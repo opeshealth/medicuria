@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/analytics-core/src/main/java/org/medicuria/analytics"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("IngestService", "MetricService", "ReportService", "FacilitySettings")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("IngestService", "MetricService", "ReportService", "FacilitySettings", "ProgrammeIndicatorService")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="(m28:[a-z_]+)"', perm_src))
@@ -65,7 +65,7 @@ perm_by_method = {}
 for sname, body in services.items():
     for m in re.finditer(r"public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\(([^)]*)\)\{\s*a\.require\(Perm\.([A-Z_]+)\);", body):
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
-FIELD_TO_SERVICE = {"ingest": "IngestService", "metrics": "MetricService", "reports": "ReportService", "settings": "FacilitySettings"}
+FIELD_TO_SERVICE = {"ingest": "IngestService", "metrics": "MetricService", "reports": "ReportService", "settings": "FacilitySettings", "programmes": "ProgrammeIndicatorService"}
 method_source = {
     (service, match.group(1)): match.group(2)
     for service, source in services.items()

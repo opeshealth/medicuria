@@ -20,7 +20,8 @@ public class Api {
  private final IngestService ingest;
  private final MetricService metrics;
  private final ReportService reports;
- public Api(Clock clock,IngestService ingest,MetricService metrics,ReportService reports,FacilitySettings settings){this.settings=settings;this.clock=clock;this.ingest=ingest;this.metrics=metrics;this.reports=reports;}
+ private final ProgrammeIndicatorService programmes;
+ public Api(Clock clock,IngestService ingest,MetricService metrics,ReportService reports,FacilitySettings settings,ProgrammeIndicatorService programmes){this.programmes=programmes;this.settings=settings;this.clock=clock;this.ingest=ingest;this.metrics=metrics;this.reports=reports;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -88,4 +89,10 @@ public class Api {
  @PostMapping("/exports/{id}/decision") public ResponseEntity<Object> exportDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody ReportService.ExportDecision b,@AuthenticationPrincipal Jwt j){return out(reports.decideExport(actor(j),key(k),id,req(b)));}
  @PostMapping("/exports/{id}/download") public ResponseEntity<Object> exportDownload(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(reports.download(actor(j),key(k),id));}
  @PostMapping("/exports/expire-due") public ResponseEntity<Object> exportExpire(@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(reports.expireDue(actor(j),key(k)));}
+ // ---- programme indicators (MAL-F-P01, UHC-F-P12, FIN-F-P13) from definitions approved in programmes-core
+ @GetMapping("/programme-indicators") public ResponseEntity<Map<String,Object>> programmeIndicators(@RequestParam String pageId,
+   @RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate from,@RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate to,
+   @AuthenticationPrincipal Jwt j){return ok(programmes.read(actor(j),pageId,from,to));}
+ @PostMapping("/programme-indicators/{id}/values") public ResponseEntity<Object> programmeIndicatorCompute(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,
+   @RequestBody ProgrammeIndicatorService.ComputeRequest b,@AuthenticationPrincipal Jwt j){return out(programmes.compute(actor(j),key(k),id,req(b)));}
 }

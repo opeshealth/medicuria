@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - 'services/programmes-core/**'
+      - 'tools/pg_required/programmes-core.txt'
       - 'contracts/openapi/medicuria-programmes-v1.yaml'
       - 'contracts/openapi/medicuria-ohn-exchange-v1.yaml'
       - 'apps/web/components/programmes/**'
@@ -21,6 +22,7 @@ on:
   pull_request:
     paths:
       - 'services/programmes-core/**'
+      - 'tools/pg_required/programmes-core.txt'
       - 'contracts/openapi/medicuria-programmes-v1.yaml'
       - 'apps/web/components/programmes/**'
       - 'apps/web/lib/programmes/**'
@@ -68,6 +70,8 @@ jobs:
       - name: Surefire summary
         if: always()
         run: grep -h "Tests run" services/programmes-core/target/surefire-reports/*.txt || true
+      - name: PostgreSQL classes really ran (skip is a failure)
+        run: python3 tools/assert_surefire_ran.py services/programmes-core/target/surefire-reports --required tools/pg_required/programmes-core.txt --allow tools/pg_skip_allowlist.txt
       - name: State what this run is not
         if: always()
         run: echo "Synthetic data and an in-test OHN peer only. No real OHN endpoint was called and gates G1 to G8 stay open."

@@ -5,6 +5,7 @@ import styles from "../offline/offline.module.css";
 import {PatientPicker} from "../shared-pickers/pickers";
 import type {MalSlug} from "../../lib/programmes/pages";
 import {Badge,Decide,Loaded,Pick,Table,Text,lines,s,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
+import {IndicatorsPanel} from "./IndicatorsPanel";
 
 /**
  * Malaria care pages (MAL-F-P01 to P04, P07 to P13) and the kit shared with the coverage and finance pages. Owner modules keep their records; these
@@ -84,11 +85,12 @@ function CareLinks({c,page,kinds,test}:{c:Ctx;page:string;kinds:string[];test?:b
 function Overview({c}:{c:Ctx}){
  const {r,reload}=useData<Row>("mal/overview");
  return <Loaded c={c} r={r} reload={reload}>{d=><>
-  <div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">{c.w("indicatorsBlocked")}</div>
+  {d.indicatorsBlockedBy?<div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">{c.w("indicatorsBlocked")}</div>:null}
   {d.configured===false?<div className={styles.state} role="status"><h3>{c.w("noCondition")}</h3></div>:<section className={styles.panel}>
    <p>{L(c,"Open signals","Signaux ouverts")}: <strong>{s(d.openSignals)}</strong> · {c.w("overdue")}: <strong>{s(d.notificationOverdue)}</strong> · {L(c,"Outcomes waiting for review","Issues en attente de revue")}: <strong>{s(d.outcomesWaitingReview)}</strong> · {c.w("links")}: <strong>{s(d.activeCareLinks)}</strong></p>
    <Table c={c} rows={(d.casesByState as Row[])??[]} cols={[["state","State","État"],["n","Cases","Cas"]]}/>
-   <Table c={c} rows={(d.approvedCodeLists as Row[])??[]} cols={[["purpose","List","Liste"],["revision","Revision","Révision"],["status","Status","Statut"]]}/></section>}</>}</Loaded>;
+   <Table c={c} rows={(d.approvedCodeLists as Row[])??[]} cols={[["purpose","List","Liste"],["revision","Revision","Révision"],["status","Status","Statut"]]}/></section>}
+  <IndicatorsPanel c={c} page="MAL-F-P01"/></>}</Loaded>;
 }
 // ---- MAL-F-P04: evidence arrives from the M11 relay only
 function Results({c}:{c:Ctx}){

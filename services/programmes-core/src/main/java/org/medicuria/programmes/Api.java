@@ -15,8 +15,8 @@ import org.medicuria.programmes.Domain.*;
 @RequestMapping("/api/v1/programmes")
 public class Api {
  private static final String K="Idempotency-Key";
- private final Clock clock;private final Governance g;private final Exchange x;private final FacilitySettings settings;private final Surveillance sur;private final HealthIds hid;private final Care care;private final Coverage cov;
- public Api(Clock clock,Governance g,Exchange x,FacilitySettings settings,Surveillance sur,HealthIds hid,Care care,Coverage cov){this.care=care;this.cov=cov;this.hid=hid;this.clock=clock;this.g=g;this.x=x;this.settings=settings;this.sur=sur;}
+ private final Clock clock;private final Governance g;private final Exchange x;private final FacilitySettings settings;private final Surveillance sur;private final HealthIds hid;private final Care care;private final Coverage cov;private final Indicators ind;
+ public Api(Clock clock,Governance g,Exchange x,FacilitySettings settings,Surveillance sur,HealthIds hid,Care care,Coverage cov,Indicators ind){this.ind=ind;this.care=care;this.cov=cov;this.hid=hid;this.clock=clock;this.g=g;this.x=x;this.settings=settings;this.sur=sur;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -122,4 +122,12 @@ public class Api {
  @PostMapping("/fin/cost-centres") public ResponseEntity<Object> finCostCentre(@RequestHeader(value=K,required=false)String k,@RequestBody Coverage.CostCentreRequest b,@AuthenticationPrincipal Jwt j){return out(cov.addCostCentre(actor(j),key(k),req(b)));}
  @PostMapping("/fin/cost-snapshots") public ResponseEntity<Object> finSnapshot(@RequestHeader(value=K,required=false)String k,@RequestBody Coverage.SnapshotRequest b,@AuthenticationPrincipal Jwt j){return out(cov.draftSnapshot(actor(j),key(k),req(b)));}
  @PostMapping("/fin/cost-snapshots/{id}/decision") public ResponseEntity<Object> finSnapshotDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Coverage.SnapshotDecision b,@AuthenticationPrincipal Jwt j){return out(cov.decideSnapshot(actor(j),key(k),id,req(b)));}
+ // ---- programme indicator definitions (MAL-F-P01, UHC-F-P12, FIN-F-P13); values are computed and read in M28
+ @GetMapping("/indicators") public ResponseEntity<Map<String,Object>> indicators(@RequestParam String page,@AuthenticationPrincipal Jwt j){return ok(ind.definitions(actor(j),page));}
+ @PostMapping("/indicators") public ResponseEntity<Object> indicatorPropose(@RequestHeader(value=K,required=false)String k,@RequestBody Indicators.DefinitionRequest b,@AuthenticationPrincipal Jwt j){return out(ind.propose(actor(j),key(k),req(b)));}
+ @PostMapping("/indicators/{id}/decision") public ResponseEntity<Object> indicatorDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Indicators.DefinitionDecision b,@AuthenticationPrincipal Jwt j){return out(ind.decide(actor(j),key(k),id,req(b)));}
+ @PostMapping("/indicators/{id}/retire") public ResponseEntity<Object> indicatorRetire(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Indicators.DefinitionDecision b,@AuthenticationPrincipal Jwt j){return out(ind.retire(actor(j),key(k),id,req(b)));}
+ // ---- FIN-F-P13: M19 expenditure feed
+ @GetMapping("/fin/expenditure-feeds") public ResponseEntity<Map<String,Object>> finFeeds(@AuthenticationPrincipal Jwt j){return ok(ind.feeds(actor(j)));}
+ @PostMapping("/fin/expenditure-feeds") public ResponseEntity<Object> finFeed(@RequestHeader(value=K,required=false)String k,@RequestBody Indicators.FeedRequest b,@AuthenticationPrincipal Jwt j){return out(ind.recordFeed(actor(j),key(k),req(b)));}
 }

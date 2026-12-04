@@ -3538,6 +3538,250 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+  /indicators:
+    get:
+      operationId: indicators
+      summary: Indicators
+      description: Requires the permission of the dataset.
+      x-permission:
+      - the permission of the dataset
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: indicatorPropose
+      summary: Indicator propose
+      description: Requires the permission of the dataset.
+      x-permission:
+      - the permission of the dataset
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DefinitionRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /indicators/{id}/decision:
+    post:
+      operationId: indicatorDecision
+      summary: Indicator decision
+      description: Requires the permission of the dataset.
+      x-permission:
+      - the permission of the dataset
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DefinitionDecision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /indicators/{id}/retire:
+    post:
+      operationId: indicatorRetire
+      summary: Indicator retire
+      description: Requires the permission of the dataset.
+      x-permission:
+      - the permission of the dataset
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DefinitionDecision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /fin/expenditure-feeds:
+    get:
+      operationId: finFeeds
+      summary: Fin feeds
+      description: Requires programmes:finance:read.
+      x-permission:
+      - programmes:finance:read
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: finFeed
+      summary: Fin feed
+      description: Requires programmes:finance:command.
+      x-permission:
+      - programmes:finance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
 components:
   securitySchemes:
     oidc:
@@ -4361,6 +4605,50 @@ components:
           type: integer
         approve:
           type: boolean
+        reason:
+          type: string
+    DefinitionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        pageId:
+          type: string
+        indicatorKey:
+          type: string
+        nameEn:
+          type: string
+        nameFr:
+          type: string
+        unit:
+          type: string
+        numeratorBasis:
+          type: string
+        numeratorFilter:
+          type: string
+        denominatorBasis:
+          type: string
+        denominatorFilter:
+          type: string
+        minCell:
+          type: integer
+        approvalRef:
+          type: string
+        reason:
+          type: string
+    DefinitionDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        reason:
+          type: string
+    FeedRequest:
+      type: object
+      additionalProperties: false
+      properties:
         reason:
           type: string
 x-permissions:

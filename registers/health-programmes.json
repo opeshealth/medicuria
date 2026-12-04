@@ -41,7 +41,13 @@
    ],
    "existingScreens": [],
    "apis": [
-    "GET /api/v1/programmes/mal/overview"
+    "GET /api/v1/programmes/mal/overview",
+    "GET /api/v1/programmes/indicators",
+    "POST /api/v1/programmes/indicators",
+    "POST /api/v1/programmes/indicators/{id}/decision",
+    "POST /api/v1/programmes/indicators/{id}/retire",
+    "GET /api/v1/analytics/programme-indicators",
+    "POST /api/v1/analytics/programme-indicators/{id}/values"
    ],
    "events": [],
    "tables": [
@@ -49,9 +55,11 @@
     "medicuria_programmes.sur_signals",
     "medicuria_programmes.care_links",
     "medicuria_programmes.episode_outcomes",
-    "medicuria_programmes.code_lists"
+    "medicuria_programmes.code_lists",
+    "medicuria_programmes.indicator_definitions",
+    "medicuria_analytics.programme_indicator_values"
    ],
-   "missing": "Counts of the case kernel and completeness are built. Programme indicators wait for G2-approved definitions and the M28 projection (analytics-core), which is not built: the page shows that instead of a number.",
+   "missing": "Counts of the case kernel and completeness are built. Indicator definitions (two-person, shipped empty) and the M28 projection are built; values exist only for ACTIVE definitions. Missing: hospital-approved definitions (G2).",
    "status": "built-unverified"
   },
   {
@@ -617,7 +625,7 @@
    "tables": [
     "medicuria_programmes.sur_report_revisions"
    ],
-   "missing": "Built over the SUR report kernel and the X reporting route. Missing: approved malaria indicator definitions (G2) and the M28 read.",
+   "missing": "Built over the SUR report kernel and the X reporting route. Indicator definitions and the M28 projection exist (MAL-F-P01); missing: approved malaria indicator definitions (G2) and linking computed values into the report snapshot.",
    "status": "built-unverified"
   },
   {
@@ -1118,10 +1126,20 @@
     }
    ],
    "existingScreens": [],
-   "apis": [],
+   "apis": [
+    "GET /api/v1/programmes/indicators",
+    "POST /api/v1/programmes/indicators",
+    "POST /api/v1/programmes/indicators/{id}/decision",
+    "POST /api/v1/programmes/indicators/{id}/retire",
+    "GET /api/v1/analytics/programme-indicators",
+    "POST /api/v1/analytics/programme-indicators/{id}/values"
+   ],
    "events": [],
-   "tables": [],
-   "missing": "Fail-closed page. Utilisation indicators have no approved definition and no signed service and claims feed.",
+   "tables": [
+    "medicuria_programmes.indicator_definitions",
+    "medicuria_analytics.programme_indicator_values"
+   ],
+   "missing": "Indicator definitions (two-person, shipped empty) and the M28 projection over coverage requests and remittance lines are built. Missing: hospital-approved definitions (G2); M20 claims are not read directly (remittance lines only).",
    "status": "built-unverified"
   },
   {
@@ -1617,13 +1635,25 @@
    "apis": [
     "GET /api/v1/operations/M19/billing/ledger/trial-balance",
     "GET /api/v1/programmes/code-lists",
-    "POST /api/v1/programmes/code-lists"
+    "POST /api/v1/programmes/code-lists",
+    "GET /api/v1/programmes/indicators",
+    "POST /api/v1/programmes/indicators",
+    "POST /api/v1/programmes/indicators/{id}/decision",
+    "POST /api/v1/programmes/indicators/{id}/retire",
+    "GET /api/v1/analytics/programme-indicators",
+    "POST /api/v1/analytics/programme-indicators/{id}/values",
+    "GET /api/v1/programmes/fin/expenditure-feeds",
+    "POST /api/v1/programmes/fin/expenditure-feeds"
    ],
    "events": [],
    "tables": [
-    "medicuria_programmes.code_lists"
+    "medicuria_programmes.code_lists",
+    "medicuria_programmes.indicator_definitions",
+    "medicuria_analytics.programme_indicator_values",
+    "medicuria_programmes.expenditure_feeds",
+    "medicuria_programmes.expenditure_lines"
    ],
-   "missing": "The approved SHA crosswalk list is built. The report needs approved definitions and an M19 expenditure feed; no report is produced.",
+   "missing": "Crosswalk, M19 expenditure feed (trial-balance read, EXPENSE accounts) and M28 indicators from approved definitions are built. Missing: hospital-approved definitions (G2/G4); M19 trial balance is cumulative, so period spending needs a read at the start and end of each period.",
    "status": "built-unverified"
   },
   {

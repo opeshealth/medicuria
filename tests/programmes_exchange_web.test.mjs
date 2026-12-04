@@ -92,12 +92,19 @@ test("malaria care, coverage and finance pages have their routes, EN/FR text and
  const care=readFileSync("apps/web/components/programmes/CareWorkspace.tsx","utf8"),fin=readFileSync("apps/web/components/programmes/FinanceWorkspace.tsx","utf8"),uhc=readFileSync("apps/web/components/programmes/UhcWorkspace.tsx","utf8");
  for(const src of [care,fin,uhc]){assert.ok(!/opeshealthnetwork/i.test(src));assert.ok(src.includes('"/workforce/clinical/"')||src.includes("OwnerScreens"));}
  // Pages without an owner, adapter or approved definition say so and change nothing.
- for(const [src,n] of [[care,2],[uhc,2],[fin,4]])assert.ok((src.match(/<Unavailable /g)??[]).length>=n);
+ for(const [src,n] of [[care,2],[uhc,1],[fin,3]])assert.ok((src.match(/<Unavailable /g)??[]).length>=n);
+ // Indicator pages show numbers only from M28 for approved definitions, and say why otherwise.
+ const ind=readFileSync("apps/web/components/programmes/IndicatorsPanel.tsx","utf8");
+ for(const page of ["MAL-F-P01","UHC-F-P12","FIN-F-P13"])assert.ok((care+uhc+fin).includes('page="'+page+'"'),page);
+ assert.ok(ind.includes("NO_APPROVED_DEFINITION")&&ind.includes('data-fail-closed="true"')&&ind.includes('"programme-indicators"'));
  assert.ok(!/dose|regimen/i.test(care.replace(/no regimen or dose|aucun schéma ni dose|no dose rule|aucune règle de dose/gi,"")),"no dose or regimen field");
 });
 test("care, coverage and finance commands are allowlisted; owner relays stay out of the browser",()=>{
  for(const p of ["code-lists","code-lists/"+id+"/decision","mal/links","mal/links/"+id+"/withdraw","mal/cases/"+id+"/outcomes","mal/outcomes/"+id+"/review","mal/interventions","mal/interventions/"+id+"/void",
   "uhc/applications","uhc/applications/"+id+"/review","uhc/applications/"+id+"/decision","uhc/applications/"+id+"/owner-record","fin/remittances","fin/remittance-lines/"+id+"/proposal","fin/cost-snapshots/"+id+"/decision"])assert.ok(allowed("POST",p),p);
+ for(const p of ["indicators","indicators/"+id+"/decision","indicators/"+id+"/retire","fin/expenditure-feeds"])assert.ok(allowed("POST",p),p);
+ assert.ok(allowed("GET","fin/expenditure-feeds"));assert.equal(query("GET","indicators",new URLSearchParams("page=UHC-F-P12"))?.toString(),"page=UHC-F-P12");
+ assert.equal(query("GET","indicators",new URLSearchParams("page=MAL-F-P02")),null);assert.ok(!allowed("POST","indicators/"+id+"/delete"));
  assert.ok(!allowed("POST","mal/lab-evidence"),"verified results come from the M11 relay only");
  assert.ok(!allowed("POST","mal/links/"+id+"/delete"));assert.ok(!allowed("POST","fin/remittances/"+id+"/write-off"));
  assert.equal(query("GET","mal/links",new URLSearchParams("page=MAL-F-P03"))?.toString(),"page=MAL-F-P03");

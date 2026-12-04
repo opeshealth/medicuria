@@ -327,15 +327,18 @@ public class Care {
  // ================================================================== MAL-F-P01: facility overview from the case kernel
  /**
   * Counts of the shared case record and its completeness for MAL conditions: cases by state, open signals, overdue notifications and reports due or
-  * missing. Programme indicators (rates, positivity, coverage) are not computed: their definitions wait for gate G2, and the M28 projection that will
-  * publish them is not built. The page says so instead of showing a number.
+  * missing. Programme indicators are computed by the M28 programme indicator projection from ACTIVE definitions (Indicators) and read from M28; until
+  * the hospital approves a definition the page says so instead of showing a number.
   */
  public Map<String,Object> overview(Actor a){
   a.require(Perm.SURVEILLANCE_READ);
   return db.scoped(a,()->{
    String mal="SELECT code FROM "+S+"sur_conditions WHERE status='ACTIVE' AND 'MAL'=ANY(programmes)";
    var conditions=db.jdbc.queryForList(mal,String.class);
-   if(conditions.isEmpty())return m("configured",false,"indicators",null,"indicatorsBlockedBy","G2");
+   // Indicator values are computed by M28 for ACTIVE definitions of this page only; without one the page has no number (gate G2).
+   long defined=db.jdbc.queryForObject("SELECT count(*) FROM "+S+"indicator_definitions WHERE page_id='MAL-F-P01' AND status='ACTIVE'",Long.class);
+   String blocked=defined==0?"G2":null;
+   if(conditions.isEmpty())return m("configured",false,"indicators",null,"indicatorDefinitionsActive",defined,"indicatorsBlockedBy",blocked);
    var byState=db.rows("SELECT state,count(*) AS n FROM "+S+"sur_cases WHERE condition_code IN("+mal+") GROUP BY state ORDER BY state");
    long signals=db.jdbc.queryForObject("SELECT count(*) FROM "+S+"sur_signals WHERE status='OPEN' AND condition_code IN("+mal+")",Long.class);
    long overdue=db.jdbc.queryForObject("SELECT count(*) FROM "+S+"sur_cases c JOIN "+S+"sur_conditions d ON d.code=c.condition_code AND d.status='ACTIVE' AND 'MAL'=ANY(d.programmes) "+
@@ -344,7 +347,7 @@ public class Care {
    long outcomesPending=db.jdbc.queryForObject("SELECT count(*) FROM "+S+"episode_outcomes WHERE status='PROPOSED'",Long.class);
    var lists=db.rows("SELECT purpose,revision,status FROM "+S+"code_lists WHERE programme='MAL' AND status='ACTIVE' ORDER BY purpose");
    return m("configured",true,"conditions",conditions,"casesByState",byState,"openSignals",signals,"notificationOverdue",overdue,"activeCareLinks",links,
-    "outcomesWaitingReview",outcomesPending,"approvedCodeLists",lists,"indicators",null,"indicatorsBlockedBy","G2","asOf",db.clock.instant().toString());
+    "outcomesWaitingReview",outcomesPending,"approvedCodeLists",lists,"indicators",null,"indicatorDefinitionsActive",defined,"indicatorsBlockedBy",blocked,"asOf",db.clock.instant().toString());
   });
  }
 }
