@@ -22,6 +22,7 @@ SERVICES = SERVICES + ["specialty-core", "portal-core", "insurance-core"]
 ALLOW = asr.read_allow(ROOT / "tools/pg_skip_allowlist.txt")
 SERVICES = SERVICES + ["privacy-client"]
 SERVICES = SERVICES + ["privacy-core"]
+SERVICES = SERVICES + ["reliability-core"]
 
 
 def scan(service):
