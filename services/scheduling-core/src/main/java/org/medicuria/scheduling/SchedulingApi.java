@@ -38,6 +38,12 @@ public class SchedulingApi {
    @RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@RequestParam(defaultValue="50") int limit){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.availability(a(jwt),id,from,to,limit));
  }
+ /** Reception day list: appointments whose slot starts in [from,to), earliest first (read only). */
+ @GetMapping("/appointments/day")
+ public ResponseEntity<Map<String,Object>> day(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@RequestParam(defaultValue="50") int limit){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.day(a(jwt),from,to,limit));
+ }
  @GetMapping("/appointments/{id:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}}")
  public ResponseEntity<Map<String,Object>> appointment(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.appointment(a(jwt),id));
