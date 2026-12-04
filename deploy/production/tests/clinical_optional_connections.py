@@ -16,13 +16,14 @@ CHART = ROOT / "deploy/production/chart/medicuria"
 HELM = "helm"
 ACTOR = "10000000-0000-4000-8000-000000000001"
 FACILITIES = ["20000000-0000-4000-8000-000000000001", "20000000-0000-4000-8000-000000000002"]
-CONTENT = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES, "packageKey": "RENDER-ONLY"}
-DEVICES = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES[:1], "productObservationCode": "RENDER-ONLY", "maxScanAgeSeconds": 120}
+CONTENT = {"enabled": True, "serviceActorId": "10000000-0000-4000-8000-000000000011", "facilityIds": FACILITIES, "packageKey": "RENDER-ONLY"}
+DEVICES = {"enabled": True, "serviceActorId": "10000000-0000-4000-8000-000000000012", "facilityIds": FACILITIES[:1], "productObservationCode": "RENDER-ONLY", "maxScanAgeSeconds": 120}
 BOTH = {"medicationContent": CONTENT, "bedsideDevices": DEVICES}
-ALERTS = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES[:1]}
+ALERTS = {"enabled": True, "serviceActorId": "10000000-0000-4000-8000-000000000013", "facilityIds": FACILITIES[:1]}
 RELAY = {"bedProjection": {"enabled": True}, "laboratoryAlerts": ALERTS}
 PEER = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES}
-M06 = {"observationContent": {**PEER, "packageKey": "RENDER-ONLY"}, "observationDevices": PEER, "observationAlerts": PEER, "paymentClearance": PEER}
+M06 = {"observationContent": {**PEER, "packageKey": "RENDER-ONLY"}, "observationDevices": {**PEER, "serviceActorId": "10000000-0000-4000-8000-000000000014"},
+       "observationAlerts": {**PEER, "serviceActorId": "10000000-0000-4000-8000-000000000015"}, "paymentClearance": {**PEER, "serviceActorId": "10000000-0000-4000-8000-000000000016"}}
 OUTBOX = {"MEDICURIA_OUTBOX_DB_URL", "MEDICURIA_OUTBOX_DB_USER", "MEDICURIA_OUTBOX_DB_PASSWORD"}
 OPTIONAL = ("MEDICURIA_M08_CONTENT_", "MEDICURIA_M09_DEVICES_", "MEDICURIA_M06_", "MEDICURIA_M11_ALERTS_", "MEDICURIA_M03_CLEARANCE_")
 
@@ -106,12 +107,16 @@ class OptionalClinicalConnections(unittest.TestCase):
                  "MEDICURIA_M06_ALERTS_": ("operations-core", "OPS", "m06-alerts", FACILITIES, {}),
                  "MEDICURIA_M11_ALERTS_": ("operations-core", "OPS", "m11-alerts", FACILITIES[:1], {}),
                  "MEDICURIA_M03_CLEARANCE_": ("operations-core", "OPS", "m03-clearance", FACILITIES, {})}
+        actors = {"MEDICURIA_M08_CONTENT_": CONTENT, "MEDICURIA_M09_DEVICES_": DEVICES, "MEDICURIA_M06_CONTENT_": M06["observationContent"],
+                  "MEDICURIA_M06_DEVICES_": M06["observationDevices"], "MEDICURIA_M06_ALERTS_": M06["observationAlerts"], "MEDICURIA_M11_ALERTS_": ALERTS,
+                  "MEDICURIA_M03_CLEARANCE_": M06["paymentClearance"]}
+        self.assertEqual(len({v["serviceActorId"] for v in actors.values()}), len(actors))
         for prefix, (service, peer_prefix, slug, facilities, extra) in peers.items():
             peer = resource(docs, "Deployment", service)["spec"]["template"]["spec"]["containers"][0]
             peer_env = {entry["name"]: entry.get("value") for entry in peer["env"]}
             settings = {name[len(prefix):]: entry["value"] for name, entry in env.items() if name.startswith(prefix)}
             self.assertEqual(settings, {"ORIGIN": f"https://{service}.render.invalid", "ISSUER": peer_env[f"MEDICURIA_{peer_prefix}_OIDC_ISSUER"],
-                                        "AUDIENCE": peer_env[f"MEDICURIA_{peer_prefix}_OIDC_AUDIENCE"], "SERVICE_ACTOR_ID": ACTOR,
+                                        "AUDIENCE": peer_env[f"MEDICURIA_{peer_prefix}_OIDC_AUDIENCE"], "SERVICE_ACTOR_ID": actors[prefix]["serviceActorId"],
                                         "TOKEN_DIR": f"/run/medicuria/{slug}", **extra})
             mount = next(item for item in container["volumeMounts"] if item["name"] == slug)
             self.assertEqual(mount, {"name": slug, "mountPath": settings["TOKEN_DIR"], "readOnly": True})
@@ -233,6 +238,10 @@ class OptionalClinicalConnections(unittest.TestCase):
             cases += [({key: value, "services": {service: {"enabled": False}}}, f"{key} requires clinicalCore and {service}"),
                       ({key: value, "services": {service: {"host": "web.render.invalid"}}}, f"{key} requires a dedicated"),
                       ({key: value, "clinicalCore": {"enabled": False}}, f"{key} requires clinicalCore")]
+        # A shared service actor id refuses to render, in any combination of connections and in any letter case.
+        cases += [({**M06, "observationAlerts": {**M06["observationAlerts"], "serviceActorId": ACTOR}}, "share serviceActorId"),
+                  ({"observationContent": M06["observationContent"], "observationDevices": {**PEER, "serviceActorId": ACTOR.upper()}}, "share serviceActorId"),
+                  ({**BOTH, **RELAY, "laboratoryAlerts": {**ALERTS, "serviceActorId": CONTENT["serviceActorId"]}}, "share serviceActorId")]
         cases += [({"observationContent": {**M06["observationContent"], "packageKey": ""}}, "packageKey"),
                   ({"observationContent": PEER}, "packageKey"), ({"observationAlerts": {**PEER, "packageKey": "NOT-USED"}}, "packageKey")]
         for values, message in cases:

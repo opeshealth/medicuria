@@ -174,6 +174,16 @@ printf 'medicuria-synthetic-m11-alerts|%s|medicuria-synthetic-operations|%s|%s|m
 printf 'medicuria-synthetic-m07-writer|%s|medicuria-synthetic-nutrition|%s|%s|m26:clinical_feed|%s\n' "$NUTRIWRITER_SECRET" "$CELL" "$FACILITY" "$NUTRIWRITER" >> "$OUT/issuer/service_clients"
 printf 'medicuria-synthetic-m07-m32|%s|medicuria-synthetic-privacy|%s|%s|m32:policy_evaluate\n' "$NUTRI_M32_SECRET" "$CELL" "$FACILITY" >> "$OUT/issuer/service_clients"
 printf '%s' "$LABALERT_SECRET" > "$OUT/clinical-core/m11_alerts_client_secret"
+# M06: codes and units from M30, device proof from M36 and critical alerts to M37. One service principal each, with only its own permissions and its own
+# actor id (the chart refuses a shared one). The issuer gives each its token and the reader renews it; operations-core admits M36 and M37 through seed.sh grants.
+M06CONTENT=$(uuid); M06CONTENT_SECRET=$(hex); M06DEVICES=$(uuid); M06DEVICES_SECRET=$(hex); M06ALERTS=$(uuid); M06ALERTS_SECRET=$(hex)
+printf 'medicuria-synthetic-m06-content|%s|medicuria-synthetic-content|%s|%s|m30:activation_read,m30:package_read|%s\n' "$M06CONTENT_SECRET" "$CELL" "$FACILITY" "$M06CONTENT" >> "$OUT/issuer/service_clients"
+printf 'medicuria-synthetic-m06-devices|%s|medicuria-synthetic-operations|%s|%s|m36:read|%s\n' "$M06DEVICES_SECRET" "$CELL" "$FACILITY" "$M06DEVICES" >> "$OUT/issuer/service_clients"
+printf 'medicuria-synthetic-m06-alerts|%s|medicuria-synthetic-operations|%s|%s|m37:create|%s\n' "$M06ALERTS_SECRET" "$CELL" "$FACILITY" "$M06ALERTS" >> "$OUT/issuer/service_clients"
+printf '%s' "$M06CONTENT_SECRET" > "$OUT/clinical-core/m06_content_client_secret"
+printf '%s' "$M06DEVICES_SECRET" > "$OUT/clinical-core/m06_devices_client_secret"
+printf '%s' "$M06ALERTS_SECRET" > "$OUT/clinical-core/m06_alerts_client_secret"
+printf "export MEDICURIA_M06_CONTENT_SERVICE_ACTOR_ID='%s' MEDICURIA_M06_DEVICES_SERVICE_ACTOR_ID='%s' MEDICURIA_M06_ALERTS_SERVICE_ACTOR_ID='%s'\n" "$M06CONTENT" "$M06DEVICES" "$M06ALERTS" >> "$OUT/clinical-core/service.env"
 printf "export MEDICURIA_TEST_CELL_ID='%s' MEDICURIA_TEST_TENANT_ID='%s' MEDICURIA_M11_ALERTS_SERVICE_ACTOR_ID='%s'\n" "$CELL" "$TENANT" "$LABALERT" >> "$OUT/clinical-core/service.env"
 printf 'medicuria-synthetic-m03-clearance|%s|medicuria-synthetic-operations|%s|%s|m19:clearance_read|%s\n' "$CLEARANCE_CLIENT_SECRET" "$CELL" "$FACILITY" "$CLEARANCESVC" >> "$OUT/issuer/service_clients"
 printf '%s' "$BILLING_CLIENT_SECRET" > "$OUT/insurance-core/ledger_client_secret"
@@ -541,6 +551,8 @@ $DEVAPPROVER|$DEVA
 $BILLINGSVC|m19:read,m19:payer
 $CLINICIAN|m37:inbox
 $LABALERT|m37:create
+$M06DEVICES|m36:read
+$M06ALERTS|m37:create
 $CLEARANCESVC|m19:clearance_read
 $STORESCLERK|$STOREP
 $ASSETOFFICER|$ASSETP

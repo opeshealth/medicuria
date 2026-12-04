@@ -37,11 +37,11 @@ class M37OpenApiParity(unittest.TestCase):
         spec = {(m, p) for p, ms in DOC["paths"].items() for m in ms}
         self.assertEqual(java_routes(), spec, {
             "missing_in_contract": sorted(java_routes() - spec), "stale": sorted(spec - java_routes())})
-        self.assertEqual(20, len(spec))
+        self.assertEqual(24, len(spec))
 
     def test_request_schemas_match_java_records(self):
         recs = records()
-        self.assertEqual({"PreferenceRequest", "TemplateRequest", "ActivateRequest", "RedriveRequest", "ScheduleRequest", "SettingsRequest", "AllocationRequest", "LimitsRequest"}, set(recs))
+        self.assertEqual({"PreferenceRequest", "TemplateRequest", "ActivateRequest", "RedriveRequest", "ScheduleRequest", "SettingsRequest", "AllocationRequest", "LimitsRequest", "RoleRouteRequest", "RoleRouteActivateRequest"}, set(recs))
         for name, fields in recs.items():
             schema = DOC["components"]["schemas"][name]
             self.assertEqual(set(fields), set(schema["properties"]), name)

@@ -66,7 +66,8 @@ jobs:
             tests/synthetic_ci_gates_default_dark.test.mjs \
             tests/facility_zone_screens.test.mjs \
             tests/m31_retention_settings.test.mjs \
-            tests/m33_grant_sync_clinical_lane.test.mjs
+            tests/m33_grant_sync_clinical_lane.test.mjs \
+            tests/m06_synthetic_alert_clients.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |
           python3 tools/check_hardcoded_settings.py

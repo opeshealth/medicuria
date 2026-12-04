@@ -49,3 +49,4 @@ TransportPgTest
 TransportTrackingPgTest
 FacilityProfilePgTest
 PaymentClearancePgTest
+NotificationRoleRecipientPgTest
