@@ -607,6 +607,16 @@ final class NotificationDeliveryPgTest {
   assertEquals(List.of("M37_ESCALATED"),actions(one));assertEquals(List.of("M37_ESCALATED"),actions(two));
   assertEquals(NotificationSweepWorker.SWEEP_PRINCIPAL,admin().queryForObject("SELECT actor_id FROM medicuria_operations.audit_events WHERE item_id=?",UUID.class,one));
  }
+ @Test void queuedMessagesAreDeliveredWithoutAPerson(){
+  ready();var rig=new Rig(null);activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}} severity {{severity}}");
+  UUID one=jobFor(checker),two=jobFor(checker),noTemplate=job(cell,facility,"internal",checker.toString(),"tpl-absent");
+  var worker=new NotificationDispatchWorker(rig.svc,runtime(),10000);
+  assertTrue(worker.runOnce()>=2);
+  assertEquals("DELIVERED",state(one));assertEquals("DELIVERED",state(two));
+  assertNotEquals("DELIVERED",state(noTemplate),"a message without an active template is refused exactly as the dispatch button refuses it");
+  assertTrue(admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id=? AND actor_id=?",Integer.class,one,NotificationDispatchWorker.DISPATCH_PRINCIPAL)>0,"the delivery is recorded under the worker");
+  assertEquals(0,worker.runOnce(),"nothing is delivered twice");
+ }
  @Test void hospitalSettingsAreRevisionedAdminOnlyAndFailClosedByDefault(){
   ready();var rig=new Rig(null);
   var d=rig.svc.getSettings(actor());

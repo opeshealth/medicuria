@@ -31,6 +31,10 @@ medicuria:
     m37-sweep:
       enabled: ${MEDICURIA_OPS_M37_SWEEP_ENABLED:true}
       poll-millis: ${MEDICURIA_OPS_M37_SWEEP_POLL_MILLIS:60000}
+    # M37 automatic delivery (NotificationDispatchWorker): on unless MEDICURIA_OPS_M37_DISPATCH_ENABLED=false.
+    m37-dispatch:
+      enabled: ${MEDICURIA_OPS_M37_DISPATCH_ENABLED:true}
+      poll-millis: ${MEDICURIA_OPS_M37_DISPATCH_POLL_MILLIS:10000}
     # native document signatures (decision 23); refused while any of these is empty
     signing:
       kek-directory: ${MEDICURIA_OPS_SIGNING_KEK_DIRECTORY:}
