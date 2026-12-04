@@ -86,7 +86,7 @@ public class Platform {
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "stale_version","idempotency_collision","duplicate_record","tray_already_issued","pending_order_exists",
+    case "stale_version","setting_not_approved","idempotency_collision","duplicate_record","tray_already_issued","pending_order_exists",
      "approved_order_exists","meal_already_planned","batch_already_planned","invalid_transition",
      "diet_safety_block","identity_mismatch","stale_source_version","source_event_conflict"->HttpStatus.CONFLICT;
     case "facility_time_zone_unavailable","database_role_denied","consent_unavailable","consent_not_configured"->HttpStatus.SERVICE_UNAVAILABLE;

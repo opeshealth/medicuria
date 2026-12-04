@@ -7,54 +7,126 @@ import org.springframework.stereotype.Service;
 import org.medicuria.hr.Db.Reply;
 import org.medicuria.hr.domain.Domain.*;
 
-/** Per-facility settings. No row means the shipped default, which is the value that was fixed in code before. Audited with the previous value and reason. */
+/**
+ * Per-facility settings. No row means the shipped default, which is the value that was fixed in code before. Audited with the previous value and reason.
+ * A governed setting ({@link SettingSpec#twoPerson()}) has no shipped value: a change is only a proposal until a second, independent person approves it.
+ * Until then the deployment value, when one is set, stands in as a seed; with neither, the action that needs it is refused with setting_not_approved.
+ */
 @Service
 public class FacilitySettings {
  static final List<SettingSpec> SPECS=List.of(
-  SettingSpec.number("shift_template_minutes","Length suggested for a new shift template, in minutes","Durée proposée pour un nouveau modèle de poste, en minutes",480,30,960));
+  SettingSpec.number("shift_template_minutes","Length suggested for a new shift template, in minutes","Durée proposée pour un nouveau modèle de poste, en minutes",480,30,960),
+  SettingSpec.governed("min_rest_hours","Minimum rest between two shifts of one person, in hours","Repos minimal entre deux postes d’une même personne, en heures",0,24));
  public record Change(Object value,Long expectedVersion,String reason){}
+ public record Decision(UUID proposalId,String decision,String note){}
  private final Db db;
  public FacilitySettings(Db db){this.db=db;}
  private static SettingSpec spec(String key){return SPECS.stream().filter(s->s.key().equals(key)).findFirst().orElseThrow(()->new Violation("not_found"));}
- /** Values in force. Call inside the scoped transaction that uses them; row level security limits the rows to the facility. */
+ /** Values in force. Call inside the scoped transaction that uses them; row level security limits the rows to the facility. A governed value without approval is the seed or null. */
  static Map<String,Object> current(Db db){
   Map<String,Object> out=new HashMap<>();
-  for(SettingSpec s:SPECS)out.put(s.key(),s.fallback());
+  for(SettingSpec s:SPECS)out.put(s.key(),s.twoPerson()?db.settingSeed(s.key()):s.fallback());
   for(var r:db.rows("SELECT setting_key,value::text AS value FROM medicuria_hr.facility_settings"))
    if(out.containsKey((String)r.get("settingKey")))out.put((String)r.get("settingKey"),spec((String)r.get("settingKey")).check(db.decode((String)r.get("value"))));
   return out;
  }
  static long number(Map<String,Object> current,String key){return ((Number)current.get(key)).longValue();}
+ /** A governed number in force, or setting_not_approved naming the key when nobody has approved one and the deployment gave no seed. */
+ static long governed(Db db,String key){
+  Object v=current(db).get(key);
+  if(v==null)throw new Violation("setting_not_approved",List.of(key));
+  return ((Number)v).longValue();
+ }
  public Map<String,Object> view(Actor a){a.require(Perm.ROSTER_READ);return db.scoped(a,()->viewOf(a));}
  private Map<String,Object> viewOf(Actor a){
   Map<String,Map<String,Object>> rows=new HashMap<>();
   for(var r:db.rows("SELECT setting_key,value::text AS value,version FROM medicuria_hr.facility_settings"))rows.put((String)r.get("settingKey"),r);
+  Map<String,Map<String,Object>> open=new HashMap<>();
+  for(var r:db.rows("SELECT proposal_id,setting_key,value::text AS value,base_version,reason,proposed_by,proposed_at FROM medicuria_hr.facility_setting_proposals WHERE status='PROPOSED'"))
+   open.put((String)r.get("settingKey"),r);
   List<Map<String,Object>> out=new ArrayList<>();
   for(SettingSpec s:SPECS){
    var r=rows.get(s.key());
-   out.add(s.view(r==null?s.fallback():db.decode((String)r.get("value")),s.fallback(),r==null?0:((Number)r.get("version")).longValue()));
+   Object seed=s.twoPerson()?db.settingSeed(s.key()):null;
+   Map<String,Object> v=new LinkedHashMap<>(s.view(r!=null?db.decode((String)r.get("value")):s.twoPerson()?seed:s.fallback(),s.fallback(),r==null?0:((Number)r.get("version")).longValue()));
+   if(s.twoPerson()){
+    v.put("source",r!=null?"approved":seed!=null?"deployment_seed":"not_set");
+    var p=open.get(s.key());
+    if(p!=null){
+     Map<String,Object> pm=new LinkedHashMap<>();
+     pm.put("proposalId",p.get("proposalId"));pm.put("value",db.decode((String)p.get("value")));pm.put("baseVersion",p.get("baseVersion"));
+     pm.put("reason",p.get("reason"));pm.put("proposedBy",p.get("proposedBy"));pm.put("proposedAt",p.get("proposedAt"));
+     pm.put("canDecide",a.has(Perm.ROSTER_MANAGE)&&!a.id().equals(p.get("proposedBy")));
+     v.put("proposal",pm);
+    }else v.put("proposal",null);
+   }
+   out.add(v);
   }
   return m("settings",out,"canEdit",a.has(Perm.ROSTER_MANAGE));
+ }
+ private static String reason(String raw){
+  String reason=raw==null?"":raw.strip();
+  if(reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))throw new Violation("invalid_setting_value");
+  return reason;
  }
  public Reply change(Actor a,UUID cmd,String key,Change c){
   a.require(Perm.ROSTER_MANAGE);
   SettingSpec s=spec(key);
-  String reason=c.reason()==null?"":c.reason().strip();
-  if(c.expectedVersion()==null||c.expectedVersion()<0||reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))throw new Violation("invalid_setting_value");
+  if(c.expectedVersion()==null||c.expectedVersion()<0)throw new Violation("invalid_setting_value");
+  String reason=reason(c.reason());
   Object value;
   try{value=s.check(c.value());}catch(IllegalArgumentException e){throw new Violation("invalid_setting_value");}
   return db.command(a,cmd,"FACILITY_SETTING|"+key,c,()->{
-   db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,24))::text","facility-settings|"+a.cell()+"|"+a.facility());
+   lock(a);
    var now=db.rows("SELECT value::text AS value,version FROM medicuria_hr.facility_settings WHERE setting_key=? FOR UPDATE",key);
    long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
    if(version!=c.expectedVersion())throw new Violation("stale_version");
    String encoded=db.encode(value);
-   if(now.isEmpty())db.jdbc.update("INSERT INTO medicuria_hr.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,?,?::jsonb,?)",a.cell(),a.facility(),key,encoded,a.id());
-   else db.jdbc.update("UPDATE medicuria_hr.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE setting_key=?",encoded,a.id(),key);
-   db.jdbc.update("INSERT INTO medicuria_hr.facility_setting_history(change_id,cell_id,facility_id,setting_key,version,previous_value,value,reason,actor_id,command_id) VALUES(?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",
-    UUID.randomUUID(),a.cell(),a.facility(),key,version+1,now.isEmpty()?null:now.getFirst().get("value"),encoded,reason,a.id(),cmd);
-   db.audit(a,cmd,"SETTING",UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+key).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"CHANGE",null,"IN_FORCE",version+1,m("key",key));
+   if(s.twoPerson()){
+    // A newer proposal replaces the open one; nothing takes force until an independent person approves.
+    db.jdbc.update("UPDATE medicuria_hr.facility_setting_proposals SET status='SUPERSEDED',decided_at=clock_timestamp() WHERE setting_key=? AND status='PROPOSED'",key);
+    UUID id=UUID.randomUUID();
+    db.jdbc.update("INSERT INTO medicuria_hr.facility_setting_proposals(proposal_id,cell_id,facility_id,setting_key,value,base_version,reason,proposed_by,command_id) VALUES(?,?,?,?,?::jsonb,?,?,?,?)",
+     id,a.cell(),a.facility(),key,encoded,version,reason,a.id(),cmd);
+    db.audit(a,cmd,"SETTING",id,"PROPOSE",null,"PROPOSED",1,m("key",key));
+    return new Reply(202,viewOf(a));
+   }
+   write(a,cmd,key,now,version,encoded,reason);
    return new Reply(200,viewOf(a));
   });
+ }
+ /** The second person approves or rejects the open proposal. The proposer can never decide it (also enforced by a database constraint). */
+ public Reply decide(Actor a,UUID cmd,String key,Decision d){
+  a.require(Perm.ROSTER_MANAGE);
+  SettingSpec s=spec(key);
+  if(!s.twoPerson()||d.proposalId()==null||!("APPROVE".equals(d.decision())||"REJECT".equals(d.decision())))throw new Violation("invalid_setting_value");
+  String note=d.note()==null||d.note().isBlank()?null:reason(d.note());
+  if("REJECT".equals(d.decision())&&note==null)throw new Violation("invalid_setting_value");
+  return db.command(a,cmd,"FACILITY_SETTING_DECISION|"+key,d,()->{
+   lock(a);
+   var p=db.rows("SELECT value::text AS value,base_version,reason,proposed_by FROM medicuria_hr.facility_setting_proposals WHERE proposal_id=? AND setting_key=? AND status='PROPOSED' FOR UPDATE",d.proposalId(),key);
+   if(p.isEmpty())throw new Violation("not_found");
+   if(a.id().equals(p.getFirst().get("proposedBy")))throw new Violation("approver_must_be_independent");
+   var now=db.rows("SELECT value::text AS value,version FROM medicuria_hr.facility_settings WHERE setting_key=? FOR UPDATE",key);
+   long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
+   boolean approve="APPROVE".equals(d.decision());
+   if(approve&&version!=((Number)p.getFirst().get("baseVersion")).longValue())throw new Violation("stale_version");
+   db.jdbc.update("UPDATE medicuria_hr.facility_setting_proposals SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=? WHERE proposal_id=?",
+    approve?"APPROVED":"REJECTED",a.id(),note,d.proposalId());
+   db.audit(a,cmd,"SETTING",d.proposalId(),approve?"APPROVE":"REJECT","PROPOSED",approve?"APPROVED":"REJECTED",2,m("key",key));
+   if(approve){
+    Object value=s.check(db.decode((String)p.getFirst().get("value")));
+    write(a,cmd,key,now,version,db.encode(value),(String)p.getFirst().get("reason"));
+   }
+   return new Reply(200,viewOf(a));
+  });
+ }
+ private void lock(Actor a){db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,24))::text","facility-settings|"+a.cell()+"|"+a.facility());}
+ private void write(Actor a,UUID cmd,String key,List<Map<String,Object>> now,long version,String encoded,String reason){
+  if(now.isEmpty())db.jdbc.update("INSERT INTO medicuria_hr.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,?,?::jsonb,?)",a.cell(),a.facility(),key,encoded,a.id());
+  else db.jdbc.update("UPDATE medicuria_hr.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE setting_key=?",encoded,a.id(),key);
+  db.jdbc.update("INSERT INTO medicuria_hr.facility_setting_history(change_id,cell_id,facility_id,setting_key,version,previous_value,value,reason,actor_id,command_id) VALUES(?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",
+   UUID.randomUUID(),a.cell(),a.facility(),key,version+1,now.isEmpty()?null:now.getFirst().get("value"),encoded,reason,a.id(),cmd);
+  db.audit(a,cmd,"SETTING",UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+key).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"CHANGE",null,"IN_FORCE",version+1,m("key",key));
  }
 }

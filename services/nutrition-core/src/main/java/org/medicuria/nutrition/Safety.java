@@ -61,7 +61,8 @@ public class Safety {
    excl,timing==null?null:timing.stream().map(MealType::valueOf).toList(),restr,
    o==null?null:DietCategory.valueOf((String)o.get("dietCategory")),
    o==null?null:Texture.valueOf((String)o.get("texture")),
-   av,codes,verified,fasting,subst,meal,mealStart,now,db.maxAllergyAge,db.mealWindow);
+   av,codes,verified,fasting,subst,meal,mealStart,now,
+   java.time.Duration.ofHours(FacilitySettings.governed(db,"allergy_max_age_hours")),java.time.Duration.ofMinutes(FacilitySettings.governed(db,"meal_window_minutes")));
   return evaluateWithTiming(in,timing==null);
  }
 

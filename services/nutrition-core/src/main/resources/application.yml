@@ -27,6 +27,8 @@ medicuria:
     issuer: ${MEDICURIA_NUTRITION_OIDC_ISSUER}
     audience: ${MEDICURIA_NUTRITION_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_NUTRITION_DB_RUNTIME_ROLE:medicuria_nutrition_runtime}
-    allergy-max-age-hours: ${MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS}
-    meal-window-minutes: ${MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES}
+    # Optional seeds for the two-person facility settings allergy_max_age_hours and meal_window_minutes. Empty: the diet safety check is refused
+    # with setting_not_approved until two people approve a value.
+    allergy-max-age-hours: ${MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:}
+    meal-window-minutes: ${MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES:}
     facility-zone: ${MEDICURIA_NUTRITION_FACILITY_ZONE:}

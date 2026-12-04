@@ -2510,6 +2510,30 @@
   }
  },
  {
+  "key": "min_rest_hours",
+  "module": "M24",
+  "labelEn": "Minimum rest between two shifts of one person, in hours",
+  "labelFr": "Repos minimal entre deux postes d’une même personne, en heures",
+  "type": "INTEGER",
+  "default": null,
+  "min": 0,
+  "max": 24,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Labour rule of the employer; no shipped value. Seed: MEDICURIA_HR_MIN_REST_HOURS. A change is a proposal until a second, independent person approves it (POST .../facility-settings/{key}/decision). Until then the action that needs it is refused with setting_not_approved. A deployment value, when set, is only a seed.",
+  "state": "working",
+  "web": {
+   "read": "/api/hr/proxy/facility-settings"
+  }
+ },
+ {
   "key": "shift_template_minutes",
   "module": "M24",
   "labelEn": "Length suggested for a new shift template, in minutes",
@@ -2620,6 +2644,54 @@
   "state": "working",
   "web": {
    "read": "/api/operations/proxy/M25/facility-settings"
+  }
+ },
+ {
+  "key": "allergy_max_age_hours",
+  "module": "M26",
+  "labelEn": "Longest time since allergies were last verified before a tray is blocked, in hours",
+  "labelFr": "Délai maximal depuis la dernière vérification des allergies avant blocage du plateau, en heures",
+  "type": "INTEGER",
+  "default": null,
+  "min": 1,
+  "max": 72,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:plan_release",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": true,
+  "basis": "Clinical value, reviewed before use; no shipped value. Seed: MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS. A change is a proposal until a second, independent person approves it (POST .../facility-settings/{key}/decision). Until then the action that needs it is refused with setting_not_approved. A deployment value, when set, is only a seed.",
+  "state": "working",
+  "web": {
+   "read": "/api/nutrition/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "meal_window_minutes",
+  "module": "M26",
+  "labelEn": "Length of a meal service checked against fasting periods, in minutes",
+  "labelFr": "Durée d’un service de repas comparée aux périodes de jeûne, en minutes",
+  "type": "INTEGER",
+  "default": null,
+  "min": 15,
+  "max": 720,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:plan_release",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": true,
+  "basis": "Clinical value, reviewed before use; no shipped value. Seed: MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES. A change is a proposal until a second, independent person approves it (POST .../facility-settings/{key}/decision). Until then the action that needs it is refused with setting_not_approved. A deployment value, when set, is only a seed.",
+  "state": "working",
+  "web": {
+   "read": "/api/nutrition/proxy/facility-settings"
   }
  },
  {

@@ -38,8 +38,8 @@ test("production configuration never enables a gated module or supplies a govern
   for(const k of GOVERNED)assert.doesNotMatch(s,new RegExp("\\$\\{"+k+":[^}]"),p+": "+k+" must keep no default");
  }
  const hr=read("services/hr-payroll-core/src/main/resources/application.yml"),nu=read("services/nutrition-core/src/main/resources/application.yml");
- assert.ok(hr.includes("${MEDICURIA_HR_MIN_REST_HOURS}"));
- assert.ok(nu.includes("${MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS}")&&nu.includes("${MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES}"));
+ assert.ok(hr.includes("${MEDICURIA_HR_MIN_REST_HOURS:}"),"an optional seed of the two-person setting");
+ assert.ok(nu.includes("${MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:}")&&nu.includes("${MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES:}"));
 });
 
 test("only the CI e2e overlay opens the gates, always with the not-authorized reference, and labels the governed values SYNTHETIC-DEMO",()=>{

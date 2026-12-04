@@ -1232,4 +1232,49 @@ class HrPgIntegrationTest {
   assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.facility_setting_history",Long.class));
   assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.facility_setting_history"));
  }
+
+ @SuppressWarnings("unchecked") static Map<String,Object> settingNamed(Map<String,Object> view,String key){
+  return ((List<Map<String,Object>>)view.get("settings")).stream().filter(x->key.equals(x.get("key"))).findFirst().orElseThrow();
+ }
+ /** min_rest_hours: no shipped value, refused until approved, a seed stands in, and only a second independent person can put a value in force. */
+ @Test void minimumRestIsATwoPersonSettingWithNoClinicalDefault(){
+  Db unseeded=new Db(new JdbcTemplate(runtimeDs),JsonMapper.builder().build(),new DataSourceTransactionManager(runtimeDs),clock,"medicuria_hr_runtime","UTC");
+  TimeService t=new TimeService(unseeded,(Long)null);
+  FacilitySettings fs=new FacilitySettings(unseeded);
+  Actor proposer=a(UUID.randomUUID(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),second=a(UUID.randomUUID(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ);
+  Map<String,Object> ro=Map.of("departmentId",dept,"periodStart","2026-01-05","periodEnd","2026-01-11");
+  var refused=assertThrows(Violation.class,()->unseeded.scoped(proposer,()->t.problems(UUID.randomUUID(),ro)));
+  assertEquals("setting_not_approved",refused.code());assertEquals(List.of("min_rest_hours"),refused.details());
+  var v=settingNamed(fs.view(proposer),"min_rest_hours");
+  assertNull(v.get("value"));assertNull(v.get("default"));assertEquals("not_set",v.get("source"));assertEquals(Boolean.TRUE,v.get("twoPerson"));
+  // the seeded service (MEDICURIA_HR_MIN_REST_HOURS=11 in this fixture) keeps working and says where the value comes from
+  assertEquals("deployment_seed",settingNamed(new FacilitySettings(db).view(proposer),"min_rest_hours").get("source"));
+  assertEquals("invalid_setting_value",code(()->fs.change(proposer,k(),"min_rest_hours",new FacilitySettings.Change(25,0L,"Local labour agreement"))));
+  assertEquals(202,fs.change(proposer,k(),"min_rest_hours",new FacilitySettings.Change(12,0L,"Local labour agreement")).status());
+  @SuppressWarnings("unchecked") Map<String,Object> proposal=(Map<String,Object>)settingNamed(fs.view(second),"min_rest_hours").get("proposal");
+  assertEquals(Boolean.TRUE,proposal.get("canDecide"));
+  assertNull(settingNamed(fs.view(second),"min_rest_hours").get("value"),"a proposal is not in force");
+  assertEquals("setting_not_approved",code(()->unseeded.scoped(proposer,()->t.problems(UUID.randomUUID(),ro))));
+  UUID pid=(UUID)proposal.get("proposalId");
+  assertEquals("approver_must_be_independent",code(()->fs.decide(proposer,k(),"min_rest_hours",new FacilitySettings.Decision(pid,"APPROVE",null))));
+  assertEquals("permission_denied",code(()->fs.decide(reader,k(),"min_rest_hours",new FacilitySettings.Decision(pid,"APPROVE",null))));
+  assertEquals("invalid_setting_value",code(()->fs.decide(second,k(),"shift_template_minutes",new FacilitySettings.Decision(pid,"APPROVE",null))),"ordinary settings have no proposals");
+  ok(fs.decide(second,k(),"min_rest_hours",new FacilitySettings.Decision(pid,"APPROVE",null)));
+  var after=settingNamed(fs.view(proposer),"min_rest_hours");
+  assertEquals(12L,((Number)after.get("value")).longValue());assertEquals("approved",after.get("source"));assertNull(after.get("proposal"));
+  assertEquals(List.of(),unseeded.scoped(proposer,()->t.problems(UUID.randomUUID(),ro)));
+  assertEquals(12L,(long)db.scoped(proposer,()->FacilitySettings.governed(db,"min_rest_hours")),"the approved value outranks the deployment seed");
+  assertEquals("not_found",code(()->fs.decide(second,k(),"min_rest_hours",new FacilitySettings.Decision(pid,"APPROVE",null))),"decided once");
+  // a rejection needs a reason and leaves the value in force
+  ok(fs.change(proposer,k(),"min_rest_hours",new FacilitySettings.Change(8,1L,"Shorter rest proposal")));
+  @SuppressWarnings("unchecked") UUID p2=(UUID)((Map<String,Object>)settingNamed(fs.view(second),"min_rest_hours").get("proposal")).get("proposalId");
+  assertEquals("invalid_setting_value",code(()->fs.decide(second,k(),"min_rest_hours",new FacilitySettings.Decision(p2,"REJECT",null))));
+  ok(fs.decide(second,k(),"min_rest_hours",new FacilitySettings.Decision(p2,"REJECT","Below the labour agreement")));
+  assertEquals(12L,((Number)settingNamed(fs.view(proposer),"min_rest_hours").get("value")).longValue());
+  // the database refuses a self-approval and any rewrite of a decided proposal, even for the owner role
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("UPDATE medicuria_hr.facility_setting_proposals SET decided_by=proposed_by WHERE proposal_id=?",p2));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.facility_setting_proposals"));
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='SETTING' AND action IN('APPROVE','REJECT')",Long.class));
+  assertEquals("not_set",settingNamed(fs.view(new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.ROSTER_READ))),"min_rest_hours").get("source"),"another hospital is not affected");
+ }
 }

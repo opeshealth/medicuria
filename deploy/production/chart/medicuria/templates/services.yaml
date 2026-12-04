@@ -137,9 +137,15 @@ spec:
               valueFrom:
                 secretKeyRef: {name: {{ $secretName }}, key: m02-client-secret}
             {{- end }}
+            {{- /* Optional seeds of two-person facility settings: the service starts without them and refuses the dependent action until a value is approved. */}}
             {{- range $env, $key := (default dict $f.governed) }}
+            {{- $seed := index (default dict $v.governed) $key }}
+            {{- if not (kindIs "invalid" $seed) }}
+            {{- if ne (toString $seed) "" }}
             - name: {{ $env }}
-              value: {{ required (printf "services.%s.governed.%s is required; it is a governed value with no default" $name $key) (index (default dict $v.governed) $key) | quote }}
+              value: {{ $seed | quote }}
+            {{- end }}
+            {{- end }}
             {{- end }}
             {{- range $env, $key := (default dict $f.secrets) }}
             - name: {{ $env }}
