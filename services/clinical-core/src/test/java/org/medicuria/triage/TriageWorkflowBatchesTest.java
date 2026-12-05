@@ -246,8 +246,8 @@ case "P06-B0143" -> {TriageCase c=base(TriageCase.Stage.ASSIGNED);
 case "P06-B0144" -> {var c=base(TriageCase.Stage.ASSESSED);var view=read.caseSummary(a,e,c,NOW);
     yes(view.id().equals(CASE)&&view.revision()==1,"case summary");
     denied(()->read.caseSummary(new TrustedAccessContext(OTHER,F,A,CAPS,Set.of(P)),e,c,NOW));}
-case "P06-B0145" -> {var c=base(TriageCase.Stage.WAITING);var out=read.facilityQueue(a,e,List.of(c,base(TriageCase.Stage.CLOSED),base(TriageCase.Stage.ASSESSING)),NOW);
-    yes(out.size()==1&&out.get(0).stage()==TriageCase.Stage.WAITING,"queue stage filtering");}
+case "P06-B0145" -> {var c=base(TriageCase.Stage.WAITING);var out=read.facilityQueue(a,e,List.of(c,base(TriageCase.Stage.CLOSED),base(TriageCase.Stage.PRIORITIZED)),NOW);
+    yes(out.size()==1&&out.get(0).stage()==TriageCase.Stage.WAITING&&read.facilityQueue(a,e,List.of(base(TriageCase.Stage.ARRIVED),base(TriageCase.Stage.ASSESSING)),NOW).size()==2,"queue stage filtering: arrival to assessment");}
 case "P06-B0146" -> {var out=read.stationQueue(a,e,List.of(base(TriageCase.Stage.WAITING)),NOW,ST);
     yes(out.size()==1&&read.stationQueue(a,e,List.of(base(TriageCase.Stage.WAITING)),NOW,OTHER).isEmpty(),"station filtering");}
 case "P06-B0147" -> {var c=special(TriageCase.Stage.ASSIGNED,Map.of("handoverRequestedAt",NOW.toString()),null,false,false,Map.of());
