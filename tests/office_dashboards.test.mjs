@@ -203,3 +203,15 @@ test("the role home hook is one small switch in ModuleHome",()=>{
  assert.match(src,/officeRoleFor\(workArea\)/);assert.match(src,/<OfficeDashboard state=\{state\} workArea=\{workArea\} lang=\{lang\}\/>/);
  assert.match(src,/office\?<OfficeDashboard/);assert.match(src,/useRoleDashboard\(state,workArea,scope==="workforce"&&allowed&&!roleHome\)/,"generic cards are not also fetched");
 });
+
+
+test("v2.2 office homes put attention and actions ahead of secondary metrics",async()=>{
+ for(const role of ["reception","finance","hr","stores","management","sysadmin"]){
+  const board=office.OFFICE_DASHBOARDS[role];
+  const {loaded}=await loadAll(board,all,ok);
+  const html=render(board,all,loaded);
+  const urgent=html.indexOf('data-office-urgent'),actions=html.indexOf('class="actions"'),figures=html.indexOf('id="office-figures"'),grid=html.indexOf('class="grid"');
+  assert.ok(urgent>=0&&actions>urgent&&figures>actions&&grid>actions,role);
+  assert.ok(role==="management"||role==="sysadmin"?figures<grid:grid<figures,role);
+ }
+});
