@@ -31,3 +31,10 @@
 
 /* One screen: the ward board takes two thirds; the short lists stack beside it. */
 @media(min-width:1200px){.home section[id="nurse-board"]{grid-row:span 4}}
+
+/* v2.2 scoped task shortcuts: real existing routes, never inferred grants. */
+.quickTasks ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:0}
+.quickTasks a{display:inline-flex;align-items:center;gap:8px;min-height:48px;max-width:100%;padding:8px 12px;border:1px solid var(--control-border);border-radius:8px;background:var(--surface);color:var(--navy);font-weight:600;font-size:.875rem;text-decoration:none;overflow-wrap:anywhere}
+.quickTasks a svg{width:20px;height:20px;flex:none;fill:none}
+.quickTasks a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:767px){.quickTasks li{min-width:0}.quickTasks a{min-height:48px}.figures dd{font-size:1.5rem;line-height:1.333}}
