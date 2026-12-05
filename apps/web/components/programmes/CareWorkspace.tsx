@@ -97,7 +97,7 @@ function Overview({c}:{c:Ctx}){
 function Results({c}:{c:Ctx}){
  const {r,reload}=useData<{items:Row[]}>("mal/links?page=MAL-F-P04");
  return <section className={styles.panel}><h2>{L(c,"Verified evidence sent","Preuves vérifiées envoyées")}</h2>
-  <p className={styles.hint}>{L(c,"Verification is done in M11. Each verified or corrected result of an approved test is listed here with its outgoing message.","La vérification se fait dans M11. Chaque résultat vérifié ou corrigé d'un test approuvé apparaît ici avec son message sortant.")}</p>
+  <p className={styles.hint}>{L(c,"Verification is done in the laboratory. Each verified or corrected result of an approved test is listed here with its outgoing message.","La vérification se fait au laboratoire. Chaque résultat vérifié ou corrigé d'un test approuvé apparaît ici avec son message sortant.")}</p>
   <Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["targetRef","Result","Résultat"],["targetVersion","Version","Version"],["testCode","Test","Test"],["caseId","Case","Cas"],["eventId","Message","Message"],["status","Status","Statut"],["createdAt","Received","Reçu"]]}/>}</Loaded></section>;
 }
 // ---- MAL-F-P09
@@ -165,9 +165,9 @@ function Commodities({c}:{c:Ctx}){
  return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=>d.state==="LIST_NOT_APPROVED"?<div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">{c.w("listMissing")}</div>
   :<><OwnerReadings c={c} owners={d.owners} staleAfterMinutes={d.staleAfterMinutes}/>
    {d.state!=="READ"?<div className={`${styles.banner} ${styles.bannerDanger}`} role="alert" data-fail-closed="true">{c.w("ownerDown")}</div>
-   :<Table c={c} rows={d.items} cols={[["code","Code","Code"],["status","Status","Statut"],["pharmacyAvailable","Pharmacy available (M13)","Disponible pharmacie (M13)"],["pharmacyUnit","Unit","Unité"],
+   :<Table c={c} rows={d.items} cols={[["code","Code","Code"],["status","Status","Statut"],["pharmacyAvailable","Pharmacy available","Disponible pharmacie"],["pharmacyUnit","Unit","Unité"],
      ["nearestExpiry","Nearest expiry","Péremption la plus proche"],["daysToNearestExpiry","Days to expiry","Jours avant péremption"],["heldOnHand","Quarantined or recalled","En quarantaine ou rappelé"],
-     ["expiredOnHand","Expired on hand","Périmé en stock"],["storesUsable","Stores usable (M22)","Utilisable magasins (M22)"],["storesReorderPoint","Reorder point","Seuil de réapprovisionnement"]]}/>}
+     ["expiredOnHand","Expired on hand","Périmé en stock"],["storesUsable","Stores usable","Utilisable magasins"],["storesReorderPoint","Reorder point","Seuil de réapprovisionnement"]]}/>}
    <p><button type="button" className={styles.btn} onClick={reload}>{L(c,"Read again","Relire")}</button></p></>}</Loaded></section>;
 }
 export const MAL_CARE:Record<Exclude<MalSlug,"cases"|"case-review"|"report">,(p:{c:Ctx})=>ReactNode>={

@@ -1,5 +1,6 @@
 "use client";
-import {screenPath,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
+import {screens,screenPath,screenLabel,moduleLabel,specificationLabel} from "../../lib/app-shell/workforce-routes.mjs";
+import {programmePageReference,programmeDisplayText} from "../../lib/programmes/pages";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent} from "react";
 import Link from "next/link";
@@ -118,21 +119,23 @@ function SettingRow({s,locale}:{s:Setting;locale:Locale}){
   const status=await send(d.path.replace("{id}",encodeURIComponent(String(row[d.idField]))),{},crypto.randomUUID()).catch(()=>0);
   if(status>=200&&status<300){setNotice(t.saved);await load();}else setNotice(problem(status,t));
  };
- const label=locale==="fr"?s.labelFr:s.labelEn,gap=locale==="fr"?s.gapFr:s.gapEn;
+ const label=programmeDisplayText(locale==="fr"?s.labelFr:s.labelEn,locale),gap=locale==="fr"?s.gapFr:s.gapEn;
+ const owner=screens.some(screen=>screen.id===s.screenId)?{href:screenPath(s.screenId),label:screenLabel(s.screenId,locale)}:programmePageReference(s.screenId,locale);
+ const areaName=s.module==="PROGRAMMES"?(locale==="fr"?"Programmes de santé":"Health programmes"):moduleLabel(s.module,locale);
  const rows=data===undefined?[]:s.web.valuePath?[{value:valueAt(data,s.web.valuePath)}]:rowsOf(data);
  const meta=(row:Record<string,unknown>)=>s.web.valuePath&&data&&typeof data==="object"?data as Record<string,unknown>:row;
  return <div>
-  <button type="button" className={styles.opsRecord} aria-expanded={open} onClick={toggle}><strong>{label}</strong><small>{s.module}{s.state==="gap"?" · "+t.gap:""}</small></button>
+  <button type="button" className={styles.opsRecord} aria-expanded={open} onClick={toggle}><strong>{label}</strong><small data-module-id={s.module}>{areaName}{s.state==="gap"?" · "+t.gap:""}</small></button>
   {open&&<div>
    <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
    {s.clinical&&<p>{t.clinical}</p>}
-   {gap&&<p>{gap}</p>}
+   {gap&&<p>{programmeDisplayText(gap,locale)}</p>}
    <dl className={styles.opsDetails}>
     <div><dt>{t.standard}</dt><dd>{s.type==="secret"?t.notReported:describe(s.default,{...t,notSet:t.none})}</dd></div>
     <div><dt>{t.allowed}</dt><dd>{limits(s)||t.ownerOnly}</dd></div>
-    <div><dt>{t.permission}</dt><dd>{s.permission}</dd></div>
-    <div><dt>{t.basis}</dt><dd lang="en">{s.basis}</dd></div>
-    <div><dt>{t.owner}</dt><dd><Link href={screenPath(s.screenId)}>{screenLabel(s.screenId,locale)}</Link></dd></div>
+    <div><dt>{t.permission}</dt><dd>{specificationLabel(s.permission,locale)}</dd></div>
+    <div><dt>{t.basis}</dt><dd lang="en">{programmeDisplayText(s.basis,"en")}</dd></div>
+    <div><dt>{t.owner}</dt><dd>{owner?<Link data-screen-id={s.screenId} href={owner.href}>{owner.label}</Link>:<span>{t.ownerOnly}</span>}</dd></div>
    </dl>
    {s.web.read?data!==undefined&&(rows.length===0?<p>{t.current}: {t.empty}</p>:<table>
     <thead><tr><th scope="col">{t.current}</th><th scope="col">{t.state}</th><th scope="col">{t.by}</th><th scope="col">{t.at}</th></tr></thead>

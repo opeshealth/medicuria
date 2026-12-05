@@ -40,7 +40,7 @@ function Values({c,page}:{c:Ctx;page:Page}){
   setBusy(false);setMsg(x.ok?L(c,"Computed.","Calculé."):x.code);reload();
  };
  if(!r)return <div className={styles.state} role="status"><h3>{c.w("loading")}</h3></div>;
- if(!r.ok)return <div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">{L(c,"Indicator values cannot be read from M28","Les valeurs des indicateurs ne peuvent pas être lues dans M28")}: {r.code}</div>;
+ if(!r.ok)return <div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">{L(c,"Indicator values cannot be read from analytics","Les valeurs des indicateurs ne peuvent pas être lues dans les analyses")}: {r.code}</div>;
  if(r.data.state==="NO_APPROVED_DEFINITION")return <div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">
   {L(c,"No indicator definition is approved for this page, so no number is shown (gate G2).","Aucune définition d'indicateur n'est approuvée pour cette page, aucun chiffre n'est donc affiché (étape G2).")}</div>;
  return <section className={styles.panel}><h2>{L(c,"Indicators","Indicateurs")}</h2>
@@ -96,13 +96,13 @@ export function IndicatorsPanel({c,page}:{c:Ctx;page:Page}){
 export function ExpenditureFeeds({c}:{c:Ctx}){
  const {r,reload}=useData<{items:(Row&{lines:Row[]})[]}>("fin/expenditure-feeds");
  const [reason,setReason]=useState("");const cmd=useCommand(c,reload);
- return <section className={styles.panel}><h2>{L(c,"Expenditure read from M19","Dépenses lues dans M19")}</h2>
-  <p className={styles.hint}>{L(c,"Each read copies the cumulative M19 balances of the expense accounts at that moment. Read once at the start and once at the end of each period. An account without a crosswalk entry is named and makes a function total incomplete.",
-   "Chaque lecture copie les soldes cumulés M19 des comptes de charges à cet instant. Lisez une fois au début et une fois à la fin de chaque période. Un compte sans correspondance est nommé et rend incomplet le total d'une fonction.")}</p>
+ return <section className={styles.panel}><h2>{L(c,"Expenditure read from billing","Dépenses lues dans la facturation")}</h2>
+  <p className={styles.hint}>{L(c,"Each read copies the cumulative billing balances of the expense accounts at that moment. Read once at the start and once at the end of each period. An account without a crosswalk entry is named and makes a function total incomplete.",
+   "Chaque lecture copie les soldes cumulés de facturation des comptes de charges à cet instant. Lisez une fois au début et une fois à la fin de chaque période. Un compte sans correspondance est nommé et rend incomplet le total d'une fonction.")}</p>
   <Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["asOf","Read at","Lu le"],["currency","Currency","Devise"],["mappedMinor","Mapped","Correspondant"],["unmappedMinor","Unmapped","Sans correspondance"],["unmappedAccounts","Accounts without crosswalk","Comptes sans correspondance"],["lineCount","Accounts","Comptes"]]}/>}</Loaded>
   <div className={styles.formGrid}><Text id="ef-reason" label={c.w("reason")} value={reason} set={setReason} area/></div>
-  <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||reason.trim().length<5} onClick={()=>void cmd.run("fin/expenditure-feeds",{reason})}>{L(c,"Read M19 now","Lire M19 maintenant")}</button></div>
+  <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||reason.trim().length<5} onClick={()=>void cmd.run("fin/expenditure-feeds",{reason})}>{L(c,"Read billing balances now","Lire les soldes de facturation")}</button></div>
   {cmd.view}
-  <p className={styles.hint}><Badge v="M19"/> {s("GET /ledger/trial-balance")}</p>
+  <p className={styles.hint}><Badge v={c.lang==="fr"?"Facturation":"Billing"}/> {s("GET /ledger/trial-balance")}</p>
  </section>;
 }

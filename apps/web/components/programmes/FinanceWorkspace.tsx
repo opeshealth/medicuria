@@ -16,7 +16,7 @@ const CLAIM_SENT="claims.claim.submitted.v1",CLAIM_DECIDED="claims.claim.adjudic
 function Exceptions({c}:{c:Ctx}){
  const rem=useData<{differences:number}>("fin/remittances?status=DIFFERENCE");
  return <section className={styles.panel}><Loaded c={c} r={rem.r} reload={rem.reload}>{d=><p>{c.w("differences")}: <strong>{d.differences}</strong> · <a className={styles.link} href="/workforce/programmes/fin/remittance">{c.lang==="fr"?"Rapprochement des règlements":"Remittance reconciliation"}</a></p>}</Loaded>
-  <p className={styles.hint}>{c.lang==="fr"?"Les soldes et les recettes se lisent dans M19 et M28 ; rien n'est copié ici.":"Balances and revenue are read in M19 and M28; nothing is copied here."}</p></section>;
+  <p className={styles.hint}>{c.lang==="fr"?"Les soldes et les recettes se lisent dans la facturation et les analyses ; rien n'est copié ici.":"Balances and revenue are read in billing and analytics; nothing is copied here."}</p></section>;
 }
 function ClaimMessages({c}:{c:Ctx}){
  const {r,reload}=useData<Paged>("outbox?dataset="+CLAIM_SENT+"&page=0&size=50");
@@ -25,7 +25,7 @@ function ClaimMessages({c}:{c:Ctx}){
 }
 function ClaimDecisions({c}:{c:Ctx}){
  const {r,reload}=useData<Paged>("inbox?page=0&size=100&dataset="+CLAIM_DECIDED);
- return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","M20 record","Enregistrement M20"]]}/>}</Loaded>
+ return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","Insurance record","Enregistrement d’assurance"]]}/>}</Loaded>
   <p><a className={styles.link} href="/workforce/programmes/exchange/inbox">{c.lang==="fr"?"Messages reçus":"Received messages"}</a></p></section>;
 }
 
@@ -97,7 +97,7 @@ function Receivables({c}:{c:Ctx}){
    :<Table c={c} rows={d.payers.map(p=>({...p,b0:band(p,0),b1:band(p,1),b2:band(p,2),b3:band(p,3)}))} cols={[["payerRef","Payer","Payeur"],["currency","Currency","Devise"],
      ["b0",`0–${n} days`,`0–${n} jours`],["b1",`${n+1}–${2*n} days`,`${n+1}–${2*n} jours`],["b2",`${2*n+1}–${3*n} days`,`${2*n+1}–${3*n} jours`],["b3",`Over ${3*n} days`,`Plus de ${3*n} jours`],
      ["openMinor","Open","Ouvert"],["overdueMinor",`Over ${n} days`,`Plus de ${n} jours`],["oldestIssued","Oldest issue date","Plus ancienne émission"],["claimRefsMissing","Shares without claim","Parts sans demande"]]}/>}
-   <p className={styles.hint}>{c.lang==="fr"?"Montants en unités mineures de la devise. Les soldes se corrigent dans M19 et M20 seulement.":"Amounts in minor units of the currency. Balances are corrected only in M19 and M20."}</p>
+   <p className={styles.hint}>{c.lang==="fr"?"Montants en unités mineures de la devise. Les soldes se corrigent uniquement dans la facturation et l’assurance.":"Amounts in minor units of the currency. Balances are corrected only in billing and insurance."}</p>
    <p><button type="button" className={styles.btn} onClick={reload}>{c.lang==="fr"?"Relire":"Read again"}</button></p></>;}}</Loaded></section>;
 }
 
