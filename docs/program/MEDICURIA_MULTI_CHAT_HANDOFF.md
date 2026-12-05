@@ -1,5 +1,9 @@
 # MEDICURIA — Shared Engineering Handoff & Multi-Chat Coordination
 
+## 500-patient hospital dataset, 5 December 2026
+
+Owner-requested [v4 dataset and import instructions](../../demo%20data/v4/README.md): 500 fictional patients, 100 practitioners, 20 support employees, the existing 100-department directory, 595 linked encounters, 79 typed tables and whole-FCFA billing. Source baseline `254627500d5473e2aabb87bcaec6787db36d8959`; publication reconciles main `662a511` without changing current UI or module behavior. The package passed 18 generator/negative-data tests and 108 real PostgreSQL 18.6 import/readback/replay/rollback checks. Full SQL loads an isolated fixture schema. The optional native adapter covers only 500 patient demographics and 100 unverified practitioner directory entries; native clinical workflows and installed UI import remain unfinished. [Exact application-import continuation](../../demo%20data/v4/APPLICATION-IMPORT-HANDOFF.md). Original v3 and CI defaults are preserved; no clinical gate, identity grant or external delivery is enabled.
+
 ## Clean public URLs follow-up, 5 December 2026
 
 The owner requires named URLs and page labels throughout the platform, including catalogues and documents. [Implementation, verification and deployment handoff](../engineering/CLEAN-PUBLIC-URLS-HANDOFF-2026-12-05.md). The patch preserves current Claude shell, dashboard, portal and specialty changes through main `87ba06477e529609ce15d5987c383e65db76f537`. It reuses existing renderers and does not change clinical authorization or mark the remaining specialty implementation complete.

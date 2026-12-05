@@ -1,0 +1,602 @@
+[
+  {
+    "id": "DEMO-DEPARTMENTS-0001",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "General Medicine",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0002",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Emergency",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0003",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Pediatrics",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0004",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Cardiology",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0005",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Endocrinology",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0006",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Pulmonology",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0007",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Neurology",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0008",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Dermatology",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0009",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Gastroenterology",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0010",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Nephrology",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0011",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Rheumatology",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0012",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Infectious Diseases",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0013",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Geriatrics",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0014",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Oncology",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0015",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Hematology",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0016",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Psychiatry",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0017",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Allergy Clinic",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0018",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Pain Clinic",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0019",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Occupational Medicine",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0020",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Family Medicine",
+    "group": "Clinical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0021",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "General Surgery",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0022",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Orthopedics",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0023",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Urology",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0024",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Ophthalmology",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0025",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "ENT",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0026",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Neurosurgery",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0027",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Plastic Surgery",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0028",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Cardiothoracic Surgery",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0029",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Vascular Surgery",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0030",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Pediatric Surgery",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0031",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Maxillofacial Surgery",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0032",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Anesthesia",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0033",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Preoperative Assessment",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0034",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Day Surgery",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0035",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Operating Theatre",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0036",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Recovery Unit",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0037",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Endoscopy",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0038",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Dental Surgery",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0039",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Trauma Surgery",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0040",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Sterile Processing",
+    "group": "Surgical"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0041",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Medical Ward",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0042",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Surgical Ward",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0043",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Pediatric Ward",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0044",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Maternity Ward",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0045",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Intensive Care",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0046",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "High Dependency Unit",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0047",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Isolation Ward",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0048",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Neonatal Unit",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0049",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Labor and Delivery",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0050",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Antenatal Clinic",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0051",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Postnatal Clinic",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0052",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Gynecology",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0053",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Family Planning",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0054",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Fertility Clinic",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0055",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Breastfeeding Support",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0056",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Observation Unit",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0057",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Stroke Unit",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0058",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Burn Unit",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0059",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Palliative Care",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0060",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Discharge Lounge",
+    "group": "Inpatient and maternal"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0061",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Phlebotomy",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0062",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Clinical Chemistry",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0063",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Microbiology",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0064",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Hematology Laboratory",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0065",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Histopathology",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0066",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Blood Bank",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0067",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Molecular Diagnostics",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0068",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Specimen Reception",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0069",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "X-ray",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0070",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Ultrasound",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0071",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "CT",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0072",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "MRI",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0073",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Mammography",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0074",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Radiology Reporting",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0075",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Physiotherapy",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0076",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Occupational Therapy",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0077",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Speech Therapy",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0078",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Nutrition and Dietetics",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0079",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Dialysis",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0080",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Audiology",
+    "group": "Diagnostics and therapy"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0081",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Registration",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0082",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Appointments",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0083",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Triage",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0084",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Outpatient Pharmacy",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0085",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Inpatient Pharmacy",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0086",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Pharmacy Stores",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0087",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Billing",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0088",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Cashier",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0089",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Insurance Claims",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0090",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Medical Records",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0091",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Patient Relations",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0092",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Social Services",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0093",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Ambulance Dispatch",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0094",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Mortuary",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0095",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Biomedical Engineering",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0096",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Infection Prevention",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0097",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Quality and Safety",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0098",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "IT and Interoperability",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0099",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Procurement",
+    "group": "Operations"
+  },
+  {
+    "id": "DEMO-DEPARTMENTS-0100",
+    "facility_id": "DEMO-FACILITIES-0001",
+    "name": "Hospital Administration",
+    "group": "Operations"
+  }
+]

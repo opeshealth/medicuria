@@ -1,0 +1,23 @@
+test_alternate_seed (__main__.DatasetTest.test_alternate_seed) ... ok
+test_counts_and_relationships (__main__.DatasetTest.test_counts_and_relationships) ... ok
+test_double_bed_rejected (__main__.DatasetTest.test_double_bed_rejected) ... ok
+test_false_no_allergy_rejected (__main__.DatasetTest.test_false_no_allergy_rejected) ... ok
+test_fractional_fcfa_rejected (__main__.DatasetTest.test_fractional_fcfa_rejected) ... ok
+test_invoice_math_rejected (__main__.DatasetTest.test_invoice_math_rejected) ... ok
+test_lab_self_verification_rejected (__main__.DatasetTest.test_lab_self_verification_rejected) ... ok
+test_live_contact_rejected (__main__.DatasetTest.test_live_contact_rejected) ... ok
+test_mortuary_before_death_rejected (__main__.DatasetTest.test_mortuary_before_death_rejected) ... ok
+test_orphan_order_rejected (__main__.DatasetTest.test_orphan_order_rejected) ... ok
+test_outbound_enabled_rejected (__main__.DatasetTest.test_outbound_enabled_rejected) ... ok
+test_overdispensing_rejected (__main__.DatasetTest.test_overdispensing_rejected) ... ok
+test_rebase_preserves_identity_and_moves_clocks (__main__.DatasetTest.test_rebase_preserves_identity_and_moves_clocks) ... ok
+test_reproducibility (__main__.DatasetTest.test_reproducibility) ... ok
+test_result_before_collection_rejected (__main__.DatasetTest.test_result_before_collection_rejected) ... ok
+test_stock_discrepancy_rejected (__main__.DatasetTest.test_stock_discrepancy_rejected) ... ok
+test_wrong_newborn_rejected (__main__.DatasetTest.test_wrong_newborn_rejected) ... ok
+test_wrong_patient_followup_rejected (__main__.DatasetTest.test_wrong_patient_followup_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 3.732s
+
+OK
