@@ -108,7 +108,7 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
  const groups=scope==="platform"?["platform"] as const:["care","coordination","operations"] as const;
  const shared=(id:string)=>catalog.shared.screens.find(screen=>screen.id===id)?.route;
  // A role with its own dashboard gets that dashboard alone: one screen, no second list of starting tasks under it.
- const dash=scope==="workforce"&&state.identityReady&&state.signedIn&&(!!roleHome||hasConfirmed&&!!roleWork.diagnostics);
+ const dash=scope==="workforce"&&state.identityReady&&state.signedIn&&(!!roleHome||!!roleWork.diagnostics);
  // The generic role home follows the same page pattern as the role dashboards: "My work", then the work area the staff member came from.
  const myWork=scope==="workforce"&&allowed&&!dash&&!roleWork.diagnostics;
  const area=workArea?workAreas.get(workArea):undefined;

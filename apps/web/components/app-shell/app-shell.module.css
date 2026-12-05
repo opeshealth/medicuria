@@ -174,7 +174,7 @@
  .areaLink{margin-top:2px}
 }
 /* The role home is one clean page: the workspace chooser and task strip stay on the task pages, where they are needed. */
-.content:has(:global([data-shell-home][data-dash])) :is(.areaNav,.taskNav){display:none}
+.content:has(:global([data-shell-home]:is([data-dash],[data-my-work]))) :is(.areaNav,.taskNav){display:none}
 .areaNav{margin:12px clamp(16px,2.5vw,32px) 0;max-width:520px}
 .areaNav summary{min-height:44px;padding:8px 14px;font-size:.9375rem;font-weight:600}
 .taskNav{margin:12px clamp(16px,2.5vw,32px) 0;padding:0;border-block:0;border-bottom:1px solid var(--border)}
@@ -217,3 +217,7 @@
 @media(min-width:1200px) and (max-width:1439px){.profileName{max-width:14ch}}
 @media(max-width:767px){.iconButton{width:48px;height:48px}.profile>summary{min-height:48px;padding:8px 12px}.profileName,.profile>summary svg:last-child{display:none}}
 @media(max-width:480px){.tools{margin-inline-start:0}.iconButton{width:44px}}
+/* Tablet: keep the bar on one row. The name stays inside the account menu. */
+@media(min-width:768px) and (max-width:1199px){.search{flex-basis:120px}.search kbd,.profileName,.profile>summary svg:last-child{display:none}.online{font-size:0;gap:0;padding:10px}.place strong{font-size:.9375rem}}
+/* Phone: the account menu spans the screen under the bar instead of hanging off the left edge. */
+@media(max-width:767px){.profile{position:static}.profileMenu{inset-inline:8px;top:calc(100% + 4px);width:auto;min-width:0;max-width:none}}

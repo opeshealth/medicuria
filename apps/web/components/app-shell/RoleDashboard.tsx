@@ -91,7 +91,10 @@ export function RoleAlerts({data,lang}:{data:RoleDashboardData;lang:Lang}){
 /** Assigned work lists: after quick actions, before secondary statistics. */
 export function RoleWorklists({data,lang}:{data:RoleDashboardData;lang:Lang}){
  if(data.diagnostics)return null;
- const t=DASHBOARD_TEXT[lang],cards=data.cards.filter(c=>!isAlert(c));
+ const t=DASHBOARD_TEXT[lang],all=data.cards.filter(c=>!isAlert(c));
+ // A list the role may not read is left out when the role has other lists to show; when every list is refused the cards stay, so the page says why it is empty.
+ const readable=all.filter(c=>data.loaded[c.id]?.phase!=="denied");
+ const cards=readable.length?readable:all;
  const own=data.cards.some(c=>c.module!=="probe");
  return <section className={styles.dashboard} aria-labelledby="role-dashboard" data-role-dashboard>
   <div className={styles.sectionHeading}><h2 id="role-dashboard">{t.title}</h2>{own?<p className={styles.description}>{t.firstPage}</p>:<p role="status" className={styles.dashState}>{t.none}</p>}</div>
