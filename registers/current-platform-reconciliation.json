@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-04T21:16:17+00:00",
-  "mainShaInspected": "3aaaf39ef69fce878e006334a9b0560817cdceba",
+  "generatedAtUtc": "2026-12-05T02:21:26+00:00",
+  "mainShaInspected": "bdbdacb01c291332be21704cb32148f0ebab8c8a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -933,7 +933,7 @@
     },
     {
       "id": "M37",
-      "codeSignals": 9,
+      "codeSignals": 10,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V014__m37_delivery_reliability.sql",
         "services/operations-core/db/migration/V015__m37_audit_chain_deadline_outbox.sql",
@@ -943,7 +943,8 @@
         "services/operations-core/db/migration/V192__m37_local_escalation.sql",
         "services/operations-core/db/migration/V193__m37_facility_delivery_limits.sql",
         "services/operations-core/db/migration/V194__m37_settings_audit_and_sweep_scopes.sql",
-        "services/operations-core/db/migration/V202__m37_role_recipients.sql"
+        "services/operations-core/db/migration/V202__m37_role_recipients.sql",
+        "services/operations-core/db/migration/V212__m37_dispatch_scopes.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -1008,7 +1009,7 @@
     },
     {
       "id": "M40",
-      "codeSignals": 40,
+      "codeSignals": 42,
       "exampleSourcePaths": [
         "apps/web/components/reliability/BackupRuns.tsx",
         "apps/web/components/reliability/Backups.tsx",
