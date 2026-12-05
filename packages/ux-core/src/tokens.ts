@@ -14,6 +14,13 @@ export const colors = Object.freeze({
   borderDecorative: '#DEDCD5',
   borderControl: '#64748B',
   focus: '#1664D4',
+  link: '#0B4AA2',
+  surfaceHover: '#F5F7FA',
+  surfacePressed: '#E2E8F0',
+  selectedBackground: '#E8F0FE',
+  selectedForeground: '#0B4AA2',
+  dangerHover: '#912018',
+  dangerPressed: '#781B14',
   infoBackground: '#EAF2FF', infoForeground: '#174EA6',
   successBackground: '#E8F5EC', successForeground: '#166534',
   warningBackground: '#FFF4D6', warningForeground: '#854D0E',
@@ -29,6 +36,14 @@ export const typography = Object.freeze({
   mobileTitlePx: 24,
   minimumTouchPx: 44,
   bedsideTouchPx: 48,
+  sectionPx: 20,
+  cardPx: 16,
+  tablePx: 14,
+  clinicalTablePx: 16,
+  nonclinicalMetadataPx: 12,
+  patientContextPx: 18,
+  kpiDesktopPx: 28,
+  kpiMobilePx: 24,
 });
 export const breakpoints = Object.freeze({ mobileMax: 767, tabletMax: 1199 });
 
@@ -59,3 +74,6 @@ export const approvedTextPairs: readonly (readonly [string, string])[] = [
   [colors.warningForeground, colors.warningBackground],
   [colors.dangerForeground, colors.dangerBackground],
 ];
+
+/** UIUX v2.2 shared geometry; no changes to workflow or authorization. */
+export const geometry = Object.freeze({ panelRadius: 12, controlRadius: 8, statusRadius: 4, sidebarWidth: 248, railWidth: 72, headerMin: 64, navItemMin: 48, iconDefault: 20, iconNav: 22, iconProminent: 24, iconStroke: 2, focusWidth: 2, tabMin: 48, tabActiveUnderline: 3, formMax: 960, dialogSimpleMax: 560, dialogReviewMax: 960, textareaMin: 120 });
