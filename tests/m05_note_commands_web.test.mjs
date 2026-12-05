@@ -117,7 +117,9 @@ test("M05-S01 hands off to the note editor without identifiers in the URL",()=>{
  const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8");
  assert.ok(ws.includes('href={screenPath("M05-S02")}')&&ws.includes("Start clinical note")&&ws.includes("Commencer une note clinique"));
  assert.ok(!/M05-S02[?]/.test(ws),"no query string on the hand-off link");
- assert.ok(ws.includes("medicuria.m05.startNote")&&ui.includes("medicuria.m05.startNote")&&ui.includes("sessionStorage.removeItem"));
+ assert.ok(ws.includes("sendNoteContext()")&&ui.includes("takeContext()"));
+ assert.doesNotMatch(ws,/sessionStorage\.setItem/);
+ const handoff=readFileSync("apps/web/lib/m05/task-context.ts","utf8");assert.doesNotMatch(handoff,/sessionStorage\.(?:getItem|setItem)/);
 });
 test("M05-S02 edits the four specified sections through set_section and remove_section and can start a draft",()=>{
  const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8");

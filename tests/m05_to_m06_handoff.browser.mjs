@@ -53,7 +53,8 @@ try{
  await top().click();await context.clearCookies();assert.equal(await take(),null);await top().click();assert.equal(await take(),null);pass();
  await cookie('synthetic-session-b');await top().click();await page.evaluate(()=>window.__setDirty(true));await page.getByRole('link',{name:'Diagnoses for this encounter',exact:true}).click();assert.equal(await take(),null);pass();
  // Codex regression: a shell intent to the named note editor must preserve verified encounter context.
- await page.evaluate(()=>{window.__setDirty(false);window.__target="/workforce/clinical-notes/note-editor";});
+ await page.evaluate(()=>{window.__setDirty(false);window.__setContext(null);});await page.locator('[data-current=""]').waitFor();
+ await page.evaluate(({patient,encounter})=>{window.__setContext({patient,encounter});window.__target="/workforce/clinical-notes/note-editor";},{patient:P,encounter:E});await page.locator(`[data-current="${P}"]`).waitFor();
  await top().click();assert.deepEqual(await page.evaluate(()=>window.__takeNote()),{patient:P,encounter:E});assert.equal(await page.evaluate(()=>window.__takeNote()),null);pass();
  await page.evaluate(()=>window.__target='/workforce/clinical/M05-S03');await top().click();assert.deepEqual(await page.evaluate(()=>window.__takeNote()),{patient:P,encounter:E});pass();
  for(const target of ["/workforce/clinical-notes/note-editor?patient=bad","/workforce/clinical-notes/note-editor#bad","https://untrusted.invalid/workforce/clinical-notes/note-editor","/workforce/observations/observation-verification-queue"]){

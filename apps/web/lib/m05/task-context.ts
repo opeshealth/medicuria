@@ -1,12 +1,11 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-/** M05 task-to-task context hand-off (navigation only, no authority).
- * Carries opaque patient / encounter / note UUIDs between the five M05 screens through sessionStorage, never the URL,
- * so no identifier reaches history, logs, analytics or the Referer header. The values are one-use and expire after
- * TTL_MS. The destination screen still loads everything through its BFF, which re-checks session, role, consent and cell scope:
- * a stale or foreign identifier only produces the destination's own denied state.
+import {observationSessionBoundary} from "./observation-handoff.ts";
+
+/** M05 task-to-task context is a one-use, session-bound navigation hint only.
+ * The next screen independently reauthorizes through its existing BFF.
+ * Nothing is persisted or added to the URL. Reload/new-tab navigation asks staff to select the record again.
  */
 export const M05_CONTEXT_KEY="medicuria.m05.taskContext";
-/** Written by the M05-S01 "Start clinical note" link (shared LongitudinalReadWorkspace); still honoured. */
 export const LEGACY_START_NOTE_KEY="medicuria.m05.startNote";
 export const TTL_MS=15*60*1000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -28,25 +27,36 @@ export function parseContext(raw:string|null,now:number,requireFresh=true):M05Co
  return n&&uuid.test(n)?{patient:p,encounter:e,note:n}:{patient:p,encounter:e};
 }
 
-/** Stores the context for the next M05 screen. A missing or invalid encounter clears any earlier hand-off. */
-export function handOff(ctx:M05Context){
- try{
-  const clean=parseContext(JSON.stringify(ctx),0,false);
-  if(!clean){window.sessionStorage.removeItem(M05_CONTEXT_KEY);return;}
-  window.sessionStorage.setItem(M05_CONTEXT_KEY,JSON.stringify({...clean,at:Date.now()}));
- }catch{/* storage blocked: the destination asks for the identifiers */}
+type Pending={context:M05Context;at:number;boundary:string};
+let pending:Pending|null=null;
+
+/** Purge older cleartext keys without restoring their unbound contents. */
+function purgeLegacyContext():void{
+ if(typeof window==="undefined")return;
+ try{window.sessionStorage.removeItem(M05_CONTEXT_KEY);window.sessionStorage.removeItem(LEGACY_START_NOTE_KEY);}catch{/* storage disabled */}
 }
 
-/** Reads and removes the hand-off (one use). The legacy M05-S01 key has no timestamp and is also consumed once. */
-export function takeContext():M05Context|null{
+/** An invalid context or changed session never preserves an older hint. */
+export function handOff(ctx:M05Context,boundary=observationSessionBoundary(),now=Date.now()):boolean{
+ pending=null;purgeLegacyContext();
+ if(typeof window==="undefined"||!boundary||boundary!==observationSessionBoundary()||!Number.isFinite(now))return false;
  try{
-  const raw=window.sessionStorage.getItem(M05_CONTEXT_KEY),legacy=window.sessionStorage.getItem(LEGACY_START_NOTE_KEY);
-  window.sessionStorage.removeItem(M05_CONTEXT_KEY);window.sessionStorage.removeItem(LEGACY_START_NOTE_KEY);
-  return parseContext(raw,Date.now())??parseContext(legacy,Date.now(),false);
- }catch{return null;}
+  const clean=parseContext(JSON.stringify(ctx),now,false);
+  if(!clean)return false;
+  pending={context:clean,at:now,boundary};return true;
+ }catch{return false;}
 }
 
-/** Clears any pending hand-off, used on "Clear patient context" so a patient switch never resurfaces the previous patient. */
-export function dropContext(){
- try{window.sessionStorage.removeItem(M05_CONTEXT_KEY);window.sessionStorage.removeItem(LEGACY_START_NOTE_KEY);}catch{/* nothing stored */}
+/** Consume before checking; refused/expired hints cannot be recovered by a later session. */
+export function takeContext(now=Date.now()):M05Context|null{
+ const value=pending;pending=null;purgeLegacyContext();
+ if(!value||!Number.isFinite(now)||value.at>now+5000||now-value.at>TTL_MS||observationSessionBoundary()!==value.boundary)return null;
+ return {...value.context};
+}
+
+export function dropContext():void{pending=null;purgeLegacyContext();}
+
+if(typeof window!=="undefined"){
+ purgeLegacyContext();
+ window.addEventListener?.("pagehide",dropContext);
 }

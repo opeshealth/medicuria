@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import {useEffect,useRef} from "react";
-import {handOff,M05_ROUTE,type M05Context,type M05Screen} from "../../lib/m05/task-context";
+import {useCallback,useEffect,useRef} from "react";
+import {handOff,dropContext,M05_ROUTE,type M05Context,type M05Screen} from "../../lib/m05/task-context";
 import {handoffScreenId} from "../../lib/app-shell/workforce-routes.mjs";
 import {handoffToObservationCapture,clearObservationCaptureHandoff,observationSessionBoundary} from "../../lib/m05/observation-handoff";
 
@@ -21,6 +21,10 @@ export function useM05NavigationHandoff(ctx:M05Context|null){
  const sourceScope=useRef<string|null>(null),sourceBoundary=useRef<string|null>(null);
  const scope=ctx?ctx.patient+"/"+ctx.encounter:null;
  if(sourceScope.current!==scope){sourceScope.current=scope;sourceBoundary.current=scope?observationSessionBoundary():null;}
+ const send=useCallback(()=>{
+  const context=current.current,boundary=sourceBoundary.current;
+  return !!context&&handOff(context,boundary);
+ },[]);
  useEffect(()=>{clearObservationCaptureHandoff();},[ctx?.patient,ctx?.encounter]);
  useEffect(()=>{
   const intent=(event:Event)=>{
@@ -31,17 +35,19 @@ export function useM05NavigationHandoff(ctx:M05Context|null){
     return;
    }
    clearObservationCaptureHandoff();
-   if(context&&target&&/^M05-S0[1-5]$/.test(target))handOff(context);
+   if(context&&target&&/^M05-S0[1-5]$/.test(target))send();
+   else if(context)dropContext();
   };
   window.addEventListener("medicuria:navigation-intent",intent);
   return()=>window.removeEventListener("medicuria:navigation-intent",intent);
- },[]);
+ },[send]);
+ return send;
 }
 
 /** Worklist → record → next-task links between the M05 screens. Only rendered with a loaded, server-verified encounter;
- * identifiers travel in sessionStorage (see lib/m05/task-context), never in the href. */
+ * identifiers travel in one-use session-bound memory (see lib/m05/task-context), never in the href or storage. */
 export function M05TaskLinks({from,targets,ctx,lang,dirty=false}:{from:M05Screen;targets:M05Screen[];ctx:M05Context|null;lang:"en"|"fr";dirty?:boolean}){
- useM05NavigationHandoff(ctx);
+ const send=useM05NavigationHandoff(ctx);
  if(!ctx)return null;
  return <nav aria-label={heading[lang]} data-m05-task-links={from}>
   <h2>{heading[lang]}</h2>
@@ -50,7 +56,7 @@ export function M05TaskLinks({from,targets,ctx,lang,dirty=false}:{from:M05Screen
     if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
     clearObservationCaptureHandoff();
     if(dirty&&!window.confirm(leave[lang])){e.preventDefault();return;}
-    handOff(ctx);
+    send();
    }}>{label[s][lang]}</Link></li>)}</ul>
  </nav>;
 }
