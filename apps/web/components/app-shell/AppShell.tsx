@@ -13,6 +13,9 @@ import {BarChart3,Bell,Building2,ChevronDown,ChevronRight,CircleUserRound,FlaskC
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import styles from "./app-shell.module.css";
 import {Logo} from "../brand/Brand";
+import {MODULE_ICONS} from "./module-icons.mjs";
+// Modules whose screens carry their own complete page navigator; the sidebar lists the module, not each page.
+const DOMAIN_TASK_NAV_MODULES=new Set(["M02","M07","M08","M09","M10","M15","M16","M19","M20","M24","M26","M28","M30","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
 
 type Lang="en"|"fr";
 const T={
