@@ -23,7 +23,7 @@ export function Field({label,lang,required,hint,error,wide,children}:{
  const existingDescription=typeof children.props["aria-describedby"]==="string"?children.props["aria-describedby"].split(/\s+/):[];
  const describedBy=[...new Set([...existingDescription,hintId,errorId].filter(Boolean))].join(" ")||undefined;
  return <div className={"field"+(wide?" field-wide":"")}>
-  <label htmlFor={id}>{label}{isRequired&&<span aria-hidden="true" style={{color:"var(--danger)"}}> *</span>}{isRequired&&<span className="visually-hidden"> ({REQUIRED[lang]})</span>}</label>
+  <label htmlFor={id} data-required-marker="managed">{label}{isRequired&&<span aria-hidden="true" style={{color:"var(--danger)"}}> *</span>}{isRequired&&<span className="visually-hidden"> ({REQUIRED[lang]})</span>}</label>
   {cloneElement(children,{id,required:isRequired,"aria-invalid":error?true:children.props["aria-invalid"],"aria-describedby":describedBy})}
   {hint&&<span id={hintId} className="field-hint">{hint}</span>}
   {error&&<span id={errorId} className="field-error">{error}</span>}
