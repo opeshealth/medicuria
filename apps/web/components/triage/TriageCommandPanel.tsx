@@ -308,6 +308,5 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
     <div className={styles.actions}><button type="button" className={cx.secondary} disabled={busy||!need(f.absentReason)} onClick={()=>void run([{action:"QUEUE_PATIENT_UNAVAILABLE",extra:{rationale:f.absentReason}}])}>{t.x.absent}</button></div></>}</div>}
    {stage!=="PRIORITIZED"&&stage!=="ASSIGNED"&&stage!=="CALLED"&&<p className={cx.note}>{t.x.notNow}</p>}
   </div>}
-  <p className={styles.footer}>{t.notCertified}</p>
  </section>;
 }
