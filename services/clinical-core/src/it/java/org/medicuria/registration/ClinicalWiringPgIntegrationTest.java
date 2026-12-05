@@ -183,7 +183,7 @@ final class ClinicalWiringPgIntegrationTest {
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","medicuria-tests",a,tenant,fac,now.minusSeconds(60),now.plusSeconds(600),true,false));},
    id->Optional.of(id.actor().equals(nurse.actorId())?new TrustedSessionAdmission.Privileges(TRI,scope,true,true):new TrustedSessionAdmission.Privileges(Set.of("patient:read"),scope,true,true)),"synthetic-issuer","medicuria-tests");
   org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource source=(a,p,c,t)->p.equals(withEvidence)?Optional.of(evidence(a,p)):Optional.empty();
-  var handler=new TriageFacilityQueueHttpHandler(new BearerAdmission(session),source,port::caseIds,new TriageAuthenticatedReadGateway(port),Clock.systemUTC());
+  var handler=new TriageFacilityQueueHttpHandler(new BearerAdmission(session),source,port::caseIdsByPatient,new TriageAuthenticatedReadGateway(port),Clock.systemUTC());
   HttpServer server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);server.createContext("/",handler);server.start();
   try{
    int p=server.getAddress().getPort();
