@@ -9,7 +9,10 @@ import {homePath as roleHomePath,homeArea,roleHomes} from "../../lib/app-shell/w
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {BarChart3,Bell,Building2,ChevronDown,ChevronRight,CircleUserRound,FlaskConical,Home,LayoutGrid,LogOut,Search,Settings,Stethoscope,Truck,Users,Wallet} from "lucide-react";
+import {Activity,ArrowRightLeft,BarChart3,Bell,Building2,ChevronDown,ChevronRight,CircleUserRound,ClipboardList,FlaskConical,Home,LayoutGrid,ListOrdered,LogOut,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Truck,UserPlus,Users,Wallet,type LucideIcon} from "lucide-react";
+// Role-menu items get an icon from what they do, so items of one module are told apart at a glance.
+const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/regist|arriv|intake/i,UserPlus],[/queue|waiting/i,ListOrdered],[/reassess/i,RefreshCw],[/assess|vital/i,Activity],[/hand ?over|transfer/i,ArrowRightLeft],[/hold|safety|alert/i,ShieldAlert],[/medic|pharm/i,Pill],[/lab|result/i,FlaskConical],[/note|record|chart/i,ClipboardList],[/patient/i,Users]];
+const roleItemIcon=(label:string)=>ROLE_ITEM_ICONS.find(([re])=>re.test(label))?.[1];
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import styles from "./app-shell.module.css";
 import {Logo} from "../brand/Brand";
@@ -227,7 +230,7 @@ const router=useRouter();
   const first=open.find(x=>x.screen.module==="SHARED"||state.statuses[x.screen.module]==="available")??open[0];
   const current=open.find(x=>x.id===activeScreenId);
   const shown=current??first;
-  return [{key:group.en,label:group[lang],href:shown.screen.route,active:!!current,icon:MODULE_ICONS[shown.screen.module]??LayoutGrid}];
+  return [{key:group.en,label:group[lang],href:shown.screen.route,active:!!current,icon:roleItemIcon(group.en)??MODULE_ICONS[shown.screen.module]??LayoutGrid}];
  }):[];
  const useRoleMenu=roleMenu.length>=3;
  const signOut=async()=>{
@@ -301,7 +304,8 @@ const router=useRouter();
       // the current module, except modules whose page already renders their complete task navigator.
       const siblings=group.modules.filter(module=>module.id===currentModule?.id||state.statuses[module.id]==="available");
       const tasks=currentModule&&!DOMAIN_TASK_NAV_MODULES.has(currentModule.id)?currentModule.screens:[];
-      if(siblings.length<2&&tasks.length<2)return link;
+      // With the role menu shown, its WORKSPACE list already holds this area's pages: never list them twice.
+      if(useRoleMenu||(siblings.length<2&&tasks.length<2))return link;
       return <div key={group.id}>{link}<ul className={styles.sideTasks} aria-label={lang==="fr"?"Pages de cet espace":"Pages in this work area"}>
        {siblings.length>1&&siblings.map(module=>{const ModuleIcon=MODULE_ICONS[module.id]??LayoutGrid;const here=module.id===currentModule?.id;const href=module.screens[0].route;
         return <li key={module.id}><Link href={href} onClick={event=>navigateIntent(event,href)} title={module[lang]} data-sidebar-module={module.id}><ModuleIcon size={20} aria-hidden="true"/><span>{module[lang]}</span></Link>
