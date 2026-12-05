@@ -142,9 +142,8 @@ test("the five canonical routes, hub and guarded proxy exist", () => {
   ["exports", "M28-S05", "Exports"],
  ];
  for (const [dir, id, component, domain] of screens) {
-  const route = `/workforce/clinical/${id}`;
-  assert.ok(read(`app/workforce/analytics/${dir}/page.tsx`).includes(`redirect("${route}")`));
-  assert.ok(navigation.includes(`href:"${route}"`));
+  assert.ok(read(`app/workforce/analytics/${dir}/page.tsx`).includes(`redirect(screenPath("${id}"))`));
+  assert.ok(navigation.includes(`href:screenPath("${id}")`));
   assert.ok(canonical.includes(`import ${component} from`));
   assert.ok(canonical.includes(domain
    ? `if(screenId==="${id}")return <Analytics domain="${domain}"/>`

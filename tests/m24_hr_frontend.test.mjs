@@ -147,7 +147,7 @@ test("the six canonical routes, hub and guarded proxy exist", () => {
   const screenId = `M24-S0${index + 1}`;
   const page = `app/workforce/hr/${dir}/page.tsx`;
   assert.ok(existsSync(join(web, page)), page);
-  assert.ok(read(page).includes(`redirect("/workforce/clinical/${screenId}")`));
+  assert.ok(read(page).includes(`redirect(screenPath("${screenId}"))`));
   assert.match(canonical, new RegExp(`"${screenId}"\\s*:\\s*${comp}\\b`));
   assert.ok(existsSync(join(web, `components/hr/${comp}.tsx`)));
  }
@@ -204,8 +204,8 @@ test("S06 shows authorizations and plain variance in EN and FR, with no toleranc
 test("S01 Open staff profile targets the canonical S02 route and keeps the staff id (the legacy redirect drops the query string)", () => {
  const src = read("components/hr/Directory.tsx");
  assert.ok(!src.includes("/workforce/hr/employment?"), "must not link through the legacy redirect, which discards ?staffId=");
- assert.equal((src.match(/\/workforce\/clinical\/M24-S02\?staffId=\$\{r\.id\}/g) ?? []).length, 2, "table and card layouts");
- assert.match(read("app/workforce/hr/employment/page.tsx"), /redirect\("\/workforce\/clinical\/M24-S02"\)/);
+ assert.equal((src.match(/\$\{screenPath\("M24-S02"\)\}\?staffId=\$\{r\.id\}/g) ?? []).length, 2, "table and card layouts");
+ assert.match(read("app/workforce/hr/employment/page.tsx"), /redirect\(screenPath\("M24-S02"\)\)/);
  assert.match(read("components/hr/Employment.tsx"), /get\("staffId"\)/);
 });
 
@@ -223,7 +223,7 @@ test("in-screen M24 navigation targets the canonical routes and marks exactly on
  const src = read("components/hr/ui.tsx");
  const nav = src.slice(src.indexOf("const NAV:"), src.indexOf("export {NAV};"));
  assert.ok(!nav.includes("/workforce/hr/"), "in-screen tabs must not link through the legacy redirects");
- for (let i = 1; i <= 6; i++) assert.ok(nav.includes(`href:"/workforce/clinical/M24-S0${i}"`), `M24-S0${i} canonical link`);
+ for (let i = 1; i <= 6; i++) assert.ok(nav.includes(`href:screenPath("M24-S0${i}")`), `M24-S0${i} canonical link`);
  assert.ok(!src.includes("n.href.endsWith(active)"), "an empty active slug (the hub) must not mark every tab current");
  assert.match(src, /aria-current=\{current\?\.id===n\.id\?"page":undefined\}/);
  assert.match(src, /data-real-screen-id=\{current\?\.id\}/);
