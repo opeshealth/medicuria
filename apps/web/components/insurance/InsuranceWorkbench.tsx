@@ -10,6 +10,8 @@ import Link from "next/link";
 import {api,uuid,hex,ident,parseServices,parseEvidence,type Row} from "../../lib/insurance/client";
 import styles from "./insurance.module.css";
 import {PayerSettings} from "./PayerSettings";
+import {insuranceCodeLabel,insuranceRefusal} from "../../lib/insurance/settings";
+import {formatMinor} from "../../lib/m19/format";
 export type Screen="M20-S01"|"M20-S02"|"M20-S03"|"M20-S04"|"M20-S05"|"M20-S06";
 type Locale="en"|"fr";
 const screens:{id:Screen;en:string;fr:string}[]=[
@@ -23,48 +25,48 @@ const screens:{id:Screen;en:string;fr:string}[]=[
 const dictionary={
  en:{language:"Language",refresh:"Refresh",work:"Live records",select:"Select",status:"Status",created:"Created",all:"All",
   empty:"No records found.",loading:"Loading",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
-  unavailable:"Insurance service unavailable.",invalid:"Check the highlighted inputs: UUIDs, 64-character SHA-256 digests, dates and amounts must be valid.",
-  denied:"Action refused: ",success:"Server accepted the action.",noSelection:"Select a record first.",
-  warning:"Payer rules, code sets, tariffs and endpoints are configured by the institution and are never assumed. Anything not configured is refused. Amounts come from the billing ledger and are in minor currency units.",
-  notCertified:"Not accepted for production: independent review (Issue #71), payer contracts and the billing ledger interface are outstanding.",
-  confirmSubmit:"Submit this exact immutable version to the payer? This cannot be undone.",confirmSettle:"Post this settlement to the billing ledger? This cannot be undone.",
+  unavailable:"Insurance service unavailable.",invalid:"Some values are missing or not in the expected format. Check the IDs, the 64-character SHA-256 values, the dates and the amounts (whole numbers).",
+  success:"Saved.",noSelection:"Select a record first.",
+  warning:"Payer rules, accepted codes and prices are set up by the hospital and are never assumed. Anything not set up is refused. Amounts come from billing and are shown in the smallest unit of the currency, without decimals.",
+  notCertified:"Not accepted for production: independent review, payer contracts and the link with billing are outstanding.",
+  confirmSubmit:"Send this version to the payer? It cannot be changed or undone afterwards.",confirmSettle:"Record this settlement in billing? This cannot be undone.",
   confirmCancel:"Cancel this record? This cannot be undone.",confirmAppeal:"Submit this appeal to the payer?",
-  patient:"Patient UUID",payer:"Payer UUID",policy:"Policy reference",member:"Member reference",holder:"Policy holder reference",from:"Coverage from",to:"Coverage to",
-  coverageCreate:"Register coverage",coverage:"Coverage UUID",responseRef:"Payer response reference",responseSha:"Payer response SHA-256",decision:"Eligibility decision",
+  patient:"Patient ID",payer:"Payer ID",policy:"Policy reference",member:"Member reference",holder:"Policy holder reference",from:"Coverage from",to:"Coverage to",
+  coverageCreate:"Register coverage",coverage:"Coverage ID",responseRef:"Payer response reference",responseSha:"Payer response SHA-256",decision:"Eligibility decision",
   confirmedFrom:"Confirmed from",confirmedTo:"Confirmed to",exclusions:"Exclusions noted",validUntil:"Decision valid until",recordElig:"Record eligibility decision",
-  history:"Eligibility checks",eligibility:"Eligibility check UUID",encounter:"Encounter UUID",serviceDate:"Date of service",reqFrom:"Requested from",reqTo:"Requested to",
-  services:"Services (one per line: system,code,quantity,estimatedMinor)",support:"Clinical support reference",supportSha:"Clinical support SHA-256",due:"Payer response due (if communicated)",
+  history:"Eligibility checks",eligibility:"Eligibility check ID",encounter:"Encounter ID",serviceDate:"Date of service",reqFrom:"Requested from",reqTo:"Requested to",
+  services:"Services (one per line: code system, code, quantity, estimate in the smallest currency unit)",support:"Clinical support reference",supportSha:"Clinical support SHA-256",due:"Payer response due (if communicated)",
   createAuth:"Save authorization draft",submitAuth:"Submit authorization request",openAuth:"Open authorization",overdue:"Overdue",
-  outcome:"Outcome",decisionRef:"Payer decision reference",decisionSha:"Payer decision SHA-256",approved:"Approved amount (minor units)",limitUnits:"Approved limit (units)",
+  outcome:"Outcome",decisionRef:"Payer decision reference",decisionSha:"Payer decision SHA-256",approved:"Approved amount (whole number, smallest currency unit)",limitUnits:"Approved limit (units)",
   denialReason:"Denial reason code",recordDecision:"Record payer decision",expire:"Mark expired",cancel:"Cancel",
-  authIds:"Authorization UUIDs (comma separated)",evidence:"Evidence (one per line: reference,sha256)",prepare:"Prepare claim from billing ledger",
+  authIds:"Authorization IDs (separated by commas)",evidence:"Supporting documents (one per line: reference, SHA-256 value)",prepare:"Prepare claim from billing",
   validate:"Validate claim",revise:"Revise (new version)",findings:"Validation findings",versions:"Retained versions",
   submitClaim:"Submit validated claim",adjudication:"Record adjudication",remittance:"Remittance reference",responseDigest:"Response SHA-256",deniedLines:"Denied lines (one code per line)",
-  confirmAdj:"Confirm adjudication (second person)",appealGround:"Appeal ground code",adjId:"Adjudication UUID",submitAppeal:"Submit appeal",
-  appealOutcome:"Appeal outcome",recordAppeal:"Record appeal decision",appealId:"Appeal UUID",payment:"Payment reference",amount:"Settlement amount (minor units)",
-  settle:"Reconcile and settle",total:"Total",approvedCol:"Approved",version:"Version",detail:"Selected record",full:"Claim detail"},
+  confirmAdj:"Confirm adjudication (second person)",appealGround:"Appeal ground code",adjId:"Payer decision",submitAppeal:"Submit appeal",
+  appealOutcome:"Appeal outcome",recordAppeal:"Record appeal decision",appealId:"Appeal",payment:"Payment reference",amount:"Settlement amount (whole number, smallest currency unit)",
+  settle:"Reconcile and settle",total:"Total (smallest currency unit)",approvedCol:"Approved",version:"Version",detail:"Selected record",full:"Claim detail"},
  fr:{language:"Langue",refresh:"Actualiser",work:"Dossiers en temps réel",select:"Sélectionner",status:"État",created:"Créé",all:"Tous",
   empty:"Aucun dossier.",loading:"Chargement",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
-  unavailable:"Service d'assurance indisponible.",invalid:"Vérifiez les champs : UUID, empreintes SHA-256 de 64 caractères, dates et montants valides.",
-  denied:"Action refusée : ",success:"Action acceptée par le serveur.",noSelection:"Sélectionnez d'abord un dossier.",
-  warning:"Les règles du payeur, jeux de codes, tarifs et points d'accès sont configurés par l'établissement et jamais supposés. Tout élément non configuré est refusé. Les montants proviennent du grand livre de facturation, en unités mineures.",
-  notCertified:"Non accepté pour la production : revue indépendante (Issue #71), contrats payeurs et interface de facturation en attente.",
-  confirmSubmit:"Soumettre cette version immuable au payeur ? Action irréversible.",confirmSettle:"Enregistrer ce règlement dans le grand livre ? Action irréversible.",
+  unavailable:"Service d'assurance indisponible.",invalid:"Des valeurs manquent ou ne sont pas au format attendu. Vérifiez les identifiants, les valeurs SHA-256 de 64 caractères, les dates et les montants (nombres entiers).",
+  success:"Enregistré.",noSelection:"Sélectionnez d'abord un dossier.",
+  warning:"Les règles du payeur, les codes acceptés et les tarifs sont paramétrés par l'hôpital et jamais supposés. Tout élément non paramétré est refusé. Les montants proviennent de la facturation et sont affichés dans la plus petite unité de la devise, sans décimales.",
+  notCertified:"Non accepté pour la production : revue indépendante, contrats avec les payeurs et liaison avec la facturation en attente.",
+  confirmSubmit:"Envoyer cette version au payeur ? Elle ne pourra plus être modifiée ni annulée.",confirmSettle:"Enregistrer ce règlement dans la facturation ? Action irréversible.",
   confirmCancel:"Annuler ce dossier ? Action irréversible.",confirmAppeal:"Soumettre cet appel au payeur ?",
-  patient:"UUID du patient",payer:"UUID du payeur",policy:"Référence de la police",member:"Référence du membre",holder:"Référence du titulaire",from:"Couverture du",to:"Couverture au",
-  coverageCreate:"Enregistrer la couverture",coverage:"UUID de la couverture",responseRef:"Référence de la réponse du payeur",responseSha:"SHA-256 de la réponse du payeur",decision:"Décision d'éligibilité",
+  patient:"Identifiant du patient",payer:"Identifiant du payeur",policy:"Référence de la police",member:"Référence du membre",holder:"Référence du titulaire",from:"Couverture du",to:"Couverture au",
+  coverageCreate:"Enregistrer la couverture",coverage:"Identifiant de la couverture",responseRef:"Référence de la réponse du payeur",responseSha:"SHA-256 de la réponse du payeur",decision:"Décision d'éligibilité",
   confirmedFrom:"Confirmée du",confirmedTo:"Confirmée au",exclusions:"Exclusions relevées",validUntil:"Décision valide jusqu'à",recordElig:"Enregistrer la décision d'éligibilité",
-  history:"Vérifications d'éligibilité",eligibility:"UUID de la vérification d'éligibilité",encounter:"UUID de la consultation",serviceDate:"Date de service",reqFrom:"Demandée du",reqTo:"Demandée au",
-  services:"Services (un par ligne : système,code,quantité,estimationMineure)",support:"Référence du justificatif clinique",supportSha:"SHA-256 du justificatif clinique",due:"Réponse du payeur attendue (si communiquée)",
+  history:"Vérifications d'éligibilité",eligibility:"Identifiant de la vérification d'éligibilité",encounter:"Identifiant de la consultation",serviceDate:"Date de service",reqFrom:"Demandée du",reqTo:"Demandée au",
+  services:"Services (un par ligne : système de codes, code, quantité, estimation dans la plus petite unité de la devise)",support:"Référence du justificatif clinique",supportSha:"SHA-256 du justificatif clinique",due:"Réponse du payeur attendue (si communiquée)",
   createAuth:"Enregistrer le brouillon",submitAuth:"Soumettre la demande d'autorisation",openAuth:"Ouvrir l'autorisation",overdue:"En retard",
-  outcome:"Résultat",decisionRef:"Référence de la décision du payeur",decisionSha:"SHA-256 de la décision",approved:"Montant approuvé (unités mineures)",limitUnits:"Limite approuvée (unités)",
+  outcome:"Résultat",decisionRef:"Référence de la décision du payeur",decisionSha:"SHA-256 de la décision",approved:"Montant approuvé (nombre entier, plus petite unité de la devise)",limitUnits:"Limite approuvée (unités)",
   denialReason:"Code du motif de refus",recordDecision:"Enregistrer la décision du payeur",expire:"Marquer expirée",cancel:"Annuler",
-  authIds:"UUID des autorisations (séparés par des virgules)",evidence:"Pièces (une par ligne : référence,sha256)",prepare:"Préparer depuis la facturation",
+  authIds:"Identifiants des autorisations (séparés par des virgules)",evidence:"Pièces justificatives (une par ligne : référence, valeur SHA-256)",prepare:"Préparer depuis la facturation",
   validate:"Valider la demande",revise:"Réviser (nouvelle version)",findings:"Constats de validation",versions:"Versions conservées",
   submitClaim:"Soumettre la demande validée",adjudication:"Enregistrer la décision",remittance:"Référence de remise",responseDigest:"SHA-256 de la réponse",deniedLines:"Lignes refusées (un code par ligne)",
-  confirmAdj:"Confirmer la décision (seconde personne)",appealGround:"Code du motif d'appel",adjId:"UUID de la décision",submitAppeal:"Soumettre l'appel",
-  appealOutcome:"Résultat de l'appel",recordAppeal:"Enregistrer la décision d'appel",appealId:"UUID de l'appel",payment:"Référence du paiement",amount:"Montant du règlement (unités mineures)",
-  settle:"Rapprocher et régler",total:"Total",approvedCol:"Approuvé",version:"Version",detail:"Dossier sélectionné",full:"Détail de la demande"}
+  confirmAdj:"Confirmer la décision (seconde personne)",appealGround:"Code du motif d'appel",adjId:"Décision du payeur",submitAppeal:"Soumettre l'appel",
+  appealOutcome:"Résultat de l'appel",recordAppeal:"Enregistrer la décision d'appel",appealId:"Appel",payment:"Référence du paiement",amount:"Montant du règlement (nombre entier, plus petite unité de la devise)",
+  settle:"Rapprocher et régler",total:"Total (plus petite unité de la devise)",approvedCol:"Approuvé",version:"Version",detail:"Dossier sélectionné",full:"Détail de la demande"}
 } as const;
 type Form=Record<string,string>;
 const initial:Form={patientRef:"",payerId:"",policyRef:"",memberRef:"",holderRef:"",coverageFrom:"",coverageTo:"",coverageId:"",responseRef:"",responseSha:"",
@@ -84,8 +86,12 @@ const filters:Record<Screen,string[]>={"M20-S01":[],"M20-S02":["DRAFT","SUBMITTE
 const minor=(v:string)=>/^\d{1,15}$/.test(v)?Number(v):null;
 const isoInstant=(v:string)=>{const d=new Date(v);return v&&!Number.isNaN(d.getTime())?d.toISOString():null;};
 export function InsuranceWorkbench({screen}:{screen:Screen}){
- useFacilityProfile();
+ const profile=useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
+ const name=(code:unknown)=>insuranceCodeLabel(code,lang);
+ // Amounts arrive as whole numbers in the smallest unit of the currency. The number of decimal places is not sent, so none is assumed.
+ const amount=(value:unknown,currency:unknown)=>value===null||value===undefined||!/^-?\d+$/.test(String(value))?"—":formatMinor(String(value),0,typeof currency==="string"?currency:"",lang);
+ const day=(value:unknown)=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value??""));if(!m)return value?String(value):"—";const f=profile.values.dateFormat;return f==="MM/DD/YYYY"?m[2]+"/"+m[3]+"/"+m[1]:f==="YYYY-MM-DD"?m[0]:m[3]+"/"+m[2]+"/"+m[1];};
  const [form,setForm]=useState<Form>(initial);
  const [rows,setRows]=useState<Row[]>([]);
  const [selected,setSelected]=useState<Row|null>(null);
@@ -111,8 +117,8 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
   setDetail(null);setChecks([]);
   if(screen==="M20-S01"){const r=await api<Row[]>("GET","eligibility/"+row.id,{query:{limit:50}});if(r.ok)setChecks(r.data);return;}
   const r=await api<Row>("GET",(route==="authorizations"?"authorization/":"claim/")+row.id);
-  if(r.ok)setDetail(r.data);else setNotice(r.error);
- },[route,screen]);
+  if(r.ok)setDetail(r.data);else setNotice(insuranceRefusal(r.error,lang));
+ },[route,screen,lang]);
  const select=(row:Row)=>{setSelected(row);setFindings([]);void loadDetail(row);};
  const run=async(path:string,body:object,confirmText?:string)=>{
   if(busy)return;
@@ -120,10 +126,10 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
   setBusy(true);setNotice("");setBad(false);
   try{
    const response=await api<Row>("POST",path,{body});
-   if(!response.ok){setNotice(t.denied+response.error.replaceAll("_"," "));setBad(true);return;}
+   if(!response.ok){setNotice(insuranceRefusal(response.error,lang));setBad(true);return;}
    if(Array.isArray(response.data.findings))setFindings(response.data.findings as Row[]);
    await refresh();if(selected)void loadDetail(selected);
-   setNotice(t.success+" ["+String(response.data.status??"")+(response.data.outcome?" "+String(response.data.outcome):"")+"]");
+   setNotice(t.success+(response.data.status?" "+t.status+(lang==="fr"?" : ":": ")+name(response.data.status):"")+(response.data.outcome?" · "+name(response.data.outcome):""));
   }finally{setBusy(false);}
  };
  const invalid=()=>{setNotice(t.invalid);setBad(true);};
@@ -217,21 +223,21 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’assurance":"Insurance tasks"}>{screens.map(s=>
    <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
-  <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
-  {state==="loading"&&<p role="status">{t.loading} / Chargement</p>}
+  <div className={styles.head}><h2>{t.work}</h2><button type="button" className={styles.secondary} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
+  {state==="loading"&&<p role="status">{t.loading}…</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&<div className={styles.panel}>
    {filters[screen].length>0&&<label className={styles.field}>{t.status}<select value={filter} onChange={e=>setFilter(e.target.value)}>
-    <option value="">{t.all}</option>{filters[screen].map(x=><option key={x}>{x}</option>)}</select></label>}
+    <option value="">{t.all}</option>{filters[screen].map(x=><option key={x} value={x}>{name(x)}</option>)}</select></label>}
    {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.patient}</th><th>{t.total}</th><th>{t.created}</th></tr></thead>
+    <thead><tr><th scope="col">{t.select}</th><th scope="col">{t.status}</th><th scope="col">{t.patient}</th><th scope="col">{t.total}</th><th scope="col">{t.created}</th></tr></thead>
     <tbody>{rows.map(row=><tr key={row.id}>
-     <td><button type="button" aria-pressed={selected?.id===row.id} onClick={()=>select(row)}>{row.id.slice(0,8)}</button></td>
-     <td>{String(row.status??"—")}{row.overdue?<strong> · {t.overdue}</strong>:null}</td>
+     <td><button type="button" className={styles.secondary} aria-pressed={selected?.id===row.id} onClick={()=>select(row)}>{row.id.slice(0,8)}</button></td>
+     <td>{name(row.status)}{row.overdue?<strong> · {t.overdue}</strong>:null}</td>
      <td><code>{String(row.patient_ref??"").slice(0,12)}…</code></td>
-     <td>{String(row.total_minor??row.estimate_minor??"—")} {String(row.currency??"")}</td>
+     <td>{amount(row.total_minor??row.estimate_minor,row.currency)}</td>
      <td>{row.created_at?showTime(String(row.created_at),{seconds:true}):"—"}</td></tr>)}</tbody>
    </table></div>}
    {selected&&<details className={styles.details} open={screen==="M20-S03"}>
@@ -239,13 +245,13 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
     <StructuredRecord value={Object.fromEntries(Object.entries(detail??selected).filter(([key])=>!["versions","validations","adjudications","appeals","settlement"].includes(key)))} lang={lang}/>
    </details>}
    {screen==="M20-S01"&&checks.length>0&&<details className={styles.details} open><summary>{t.history} ({checks.length})</summary>
-    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.decision}</th><th>{t.confirmedFrom}</th><th>{t.confirmedTo}</th><th>{t.validUntil}</th><th>{t.exclusions}</th></tr></thead>
-     <tbody>{checks.map(c=><tr key={c.id}><td>{String(c.decision)}</td><td>{String(c.confirmed_from??"—")}</td><td>{String(c.confirmed_to??"—")}</td>
-      <td>{String(c.valid_until??"—")}</td><td>{String(c.exclusions??"—")}</td></tr>)}</tbody></table></div></details>}
+    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.decision}</th><th scope="col">{t.confirmedFrom}</th><th scope="col">{t.confirmedTo}</th><th scope="col">{t.validUntil}</th><th scope="col">{t.exclusions}</th></tr></thead>
+     <tbody>{checks.map(c=><tr key={c.id}><td>{name(c.decision)}</td><td>{day(c.confirmed_from)}</td><td>{day(c.confirmed_to)}</td>
+      <td>{c.valid_until?showTime(String(c.valid_until)):"—"}</td><td>{String(c.exclusions??"—")}</td></tr>)}</tbody></table></div></details>}
    {detail&&route==="claims"&&<details className={styles.details}><summary>{t.full}</summary>
     <p>{t.versions}: {((detail.versions as Row[]|undefined)??[]).length}</p>
     <StructuredRecord value={{versions:detail.versions,validations:detail.validations,adjudications:detail.adjudications,appeals:detail.appeals,settlement:detail.settlement}} lang={lang}/></details>}
-   {findings.length>0&&<div role="alert"><h3>{t.findings}</h3><ul>{findings.map((f,i)=><li key={i}>{String(f.kind)} · {String(f.codeSystem)} / {String(f.code)}</li>)}</ul></div>}
+   {findings.length>0&&<div role="alert"><h3>{t.findings}</h3><ul>{findings.map((f,i)=><li key={i}>{name(f.kind)} · {String(f.codeSystem)} / {String(f.code)}</li>)}</ul></div>}
   </div>}
   {state==="ready"&&<div className={styles.panel}>
    {screen==="M20-S01"&&<>
@@ -261,7 +267,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
     <form onSubmit={e=>{e.preventDefault();recordElig();}}><div className={styles.grid}>
      <Field label={t.responseRef} value={form.responseRef} onChange={change("responseRef")}/><Field label={t.responseSha} value={form.responseSha} onChange={change("responseSha")}/>
      <label className={styles.field}>{t.decision}<select value={form.decision} onChange={e=>change("decision")(e.target.value)}>
-      <option>ELIGIBLE</option><option>NOT_ELIGIBLE</option><option>INCONCLUSIVE</option></select></label>
+      {["ELIGIBLE","NOT_ELIGIBLE","INCONCLUSIVE"].map(x=><option key={x} value={x}>{name(x)}</option>)}</select></label>
      <Field label={t.validUntil} type="datetime-local" value={form.validUntil} onChange={change("validUntil")}/>
      <Field label={t.confirmedFrom} type="date" value={form.confirmedFrom} onChange={change("confirmedFrom")}/><Field label={t.confirmedTo} type="date" value={form.confirmedTo} onChange={change("confirmedTo")}/>
      <Field label={t.exclusions} value={form.exclusions} onChange={change("exclusions")}/>
@@ -279,7 +285,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
    {screen==="M20-S03"&&<>
     <h2>{t.openAuth}</h2>
     {status==="SUBMITTED"&&<form onSubmit={e=>{e.preventDefault();decide();}}><div className={styles.grid}>
-     <label className={styles.field}>{t.outcome}<select value={form.outcome} onChange={e=>change("outcome")(e.target.value)}><option>APPROVED</option><option>DENIED</option></select></label>
+     <label className={styles.field}>{t.outcome}<select value={form.outcome} onChange={e=>change("outcome")(e.target.value)}>{["APPROVED","DENIED"].map(x=><option key={x} value={x}>{name(x)}</option>)}</select></label>
      <Field label={t.decisionRef} value={form.decisionRef} onChange={change("decisionRef")}/><Field label={t.decisionSha} value={form.decisionSha} onChange={change("decisionSha")}/>
      {form.outcome==="APPROVED"?<>
       <Field label={t.approved} value={form.approvedMinor} onChange={change("approvedMinor")}/><Field label={t.limitUnits} value={form.limitUnits} onChange={change("limitUnits")}/>
@@ -287,8 +293,8 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
       :<Field label={t.denialReason} value={form.denialReason} onChange={change("denialReason")}/>}
      </div><button disabled={busy} type="submit">{t.recordDecision}</button></form>}
     <div className={styles.actions}>
-     {status==="APPROVED"&&<button type="button" disabled={busy} onClick={()=>{const a=need();if(a)void run("auth-close/"+a.id+"/expire",{expectedVersion:ver(a)});}}>{t.expire}</button>}
-     {(status==="DRAFT"||status==="APPROVED")&&<button type="button" disabled={busy} onClick={()=>{const a=need();if(a)void run("auth-close/"+a.id+"/cancel",{expectedVersion:ver(a)},t.confirmCancel);}}>{t.cancel}</button>}
+     {status==="APPROVED"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>{const a=need();if(a)void run("auth-close/"+a.id+"/expire",{expectedVersion:ver(a)});}}>{t.expire}</button>}
+     {(status==="DRAFT"||status==="APPROVED")&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>{const a=need();if(a)void run("auth-close/"+a.id+"/cancel",{expectedVersion:ver(a)},t.confirmCancel);}}>{t.cancel}</button>}
     </div></>}
    {screen==="M20-S04"&&<>
     <h2>{t.prepare}</h2>
@@ -297,29 +303,29 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
      <Field label={t.authIds} value={form.authIds} onChange={change("authIds")}/><Field label={t.serviceDate} type="date" value={form.serviceDate} onChange={change("serviceDate")}/></div>
      <Area label={t.evidence} value={form.evidence} onChange={change("evidence")}/>
      <div className={styles.actions}><button disabled={busy} type="submit">{t.prepare}</button>
-      {status==="DRAFT"||status==="VALIDATED"?<button type="button" disabled={busy} onClick={revise}>{t.revise}</button>:null}</div></form>
+      {status==="DRAFT"||status==="VALIDATED"?<button type="button" className={styles.secondary} disabled={busy} onClick={revise}>{t.revise}</button>:null}</div></form>
     <div className={styles.actions}>
      {status==="DRAFT"&&<button type="button" disabled={busy} onClick={()=>simple("claim-validate")}>{t.validate}</button>}
-     {(status==="DRAFT"||status==="VALIDATED")&&<button type="button" disabled={busy} onClick={()=>simple("claim-cancel",t.confirmCancel)}>{t.cancel}</button>}</div></>}
+     {(status==="DRAFT"||status==="VALIDATED")&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>simple("claim-cancel",t.confirmCancel)}>{t.cancel}</button>}</div></>}
    {screen==="M20-S05"&&<>
     <h2>{t.adjudication}</h2>
     {status==="VALIDATED"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>simple("claim-submit",t.confirmSubmit)}>{t.submitClaim}</button></div>}
     {status==="SUBMITTED"&&<><form onSubmit={e=>{e.preventDefault();adjudicate();}}><div className={styles.grid}>
      <label className={styles.field}>{t.outcome}<select value={form.outcome==="APPROVED"?"PAID":form.outcome} onChange={e=>change("outcome")(e.target.value)}>
-      <option>PAID</option><option>PARTIAL</option><option>DENIED</option></select></label>
+      {["PAID","PARTIAL","DENIED"].map(x=><option key={x} value={x}>{name(x)}</option>)}</select></label>
      <Field label={t.approved} value={form.approvedMinor} onChange={change("approvedMinor")}/>
      <Field label={t.remittance} value={form.remittance} onChange={change("remittance")}/><Field label={t.responseDigest} value={form.responseDigest} onChange={change("responseDigest")}/>
      </div><Area label={t.deniedLines} value={form.deniedLines} onChange={change("deniedLines")}/>
      <button disabled={busy} type="submit">{t.adjudication}</button></form>
      <form onSubmit={e=>{e.preventDefault();confirmAdj();}}>
       <label className={styles.field}>{t.adjId}<select value={form.adjudicationId} onChange={e=>change("adjudicationId")(e.target.value)}>
-       <option value="">—</option>{adjudications.filter(a=>a.status==="RECORDED").map(a=><option key={String(a.id)} value={String(a.id)}>{String(a.id).slice(0,8)} · {String(a.outcome)}</option>)}</select></label>
+       <option value="">—</option>{adjudications.filter(a=>a.status==="RECORDED").map(a=><option key={String(a.id)} value={String(a.id)}>{String(a.id).slice(0,8)} · {name(a.outcome)}</option>)}</select></label>
       <button disabled={busy} type="submit">{t.confirmAdj}</button></form></>}</>}
    {screen==="M20-S06"&&<>
     <h2>{t.submitAppeal}</h2>
     {status==="ADJUDICATED"&&<><form onSubmit={e=>{e.preventDefault();appeal();}}><div className={styles.grid}>
      <label className={styles.field}>{t.adjId}<select value={form.adjudicationId} onChange={e=>change("adjudicationId")(e.target.value)}>
-      <option value="">—</option>{adjudications.filter(a=>a.status==="CONFIRMED").map(a=><option key={String(a.id)} value={String(a.id)}>{String(a.id).slice(0,8)} · {String(a.outcome)}</option>)}</select></label>
+      <option value="">—</option>{adjudications.filter(a=>a.status==="CONFIRMED").map(a=><option key={String(a.id)} value={String(a.id)}>{String(a.id).slice(0,8)} · {name(a.outcome)}</option>)}</select></label>
      <Field label={t.appealGround} value={form.groundCode} onChange={change("groundCode")}/></div>
      <Area label={t.evidence} value={form.evidence} onChange={change("evidence")}/>
      <button disabled={busy} type="submit">{t.submitAppeal}</button></form>
@@ -330,7 +336,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
      <label className={styles.field}>{t.appealId}<select value={form.appealId} onChange={e=>change("appealId")(e.target.value)}>
       <option value="">—</option>{appeals.filter(a=>a.status==="SUBMITTED").map(a=><option key={String(a.id)} value={String(a.id)}>{String(a.id).slice(0,8)}</option>)}</select></label>
      <label className={styles.field}>{t.appealOutcome}<select value={form.appealOutcome} onChange={e=>change("appealOutcome")(e.target.value)}>
-      <option>OVERTURNED</option><option>PARTIAL</option><option>UPHELD</option></select></label>
+      {["OVERTURNED","PARTIAL","UPHELD"].map(x=><option key={x} value={x}>{name(x)}</option>)}</select></label>
      <Field label={t.approved} value={form.approvedMinor} onChange={change("approvedMinor")}/>
      <Field label={t.decisionRef} value={form.decisionRef} onChange={change("decisionRef")}/><Field label={t.decisionSha} value={form.decisionSha} onChange={change("decisionSha")}/>
      </div><button disabled={busy} type="submit">{t.recordAppeal}</button></form>}</>}

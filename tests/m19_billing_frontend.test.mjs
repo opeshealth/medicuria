@@ -13,6 +13,7 @@ const i18n = await imp("lib/m19/i18n.ts");
 const policy = await imp("lib/m19/proxy-policy.ts");
 const fmt = await imp("lib/m19/format.ts");
 const client = await imp("lib/m19/client.ts");
+const amt = await imp("lib/m19/amount.ts");
 const U = "123e4567-e89b-42d3-a456-426614174000";
 
 test("EN and FR dictionaries have identical keys and placeholders, none empty", () => {
@@ -152,4 +153,121 @@ test("M19 French text is written with its accents (no unaccented forms of common
  for(const right of ["été","être","état","unité","Reçu","Référence","numéro","Espèces","Vérifier","Paramétrage","Réessayer","Solde dû"])assert.ok(fr.includes(right),"accented French present: "+right);
  assert.ok(fr.includes("L'annulation comptabilise des"),"the present-tense verb 'comptabilise' is correct and stays unaccented");
  assert.equal(i18n.dictionaries.fr["s02.tax"],"Taxe","the noun 'Taxe' stays unaccented");
+});
+
+// ---- typed-amount safety: the screen never assumes a number of decimal places (5000 XAF must never be sent as 500000)
+const refused = (input, decimals) => { const r = amt.toMinor(input, decimals); assert.equal(r.ok, false, `${input}/${decimals} must be refused`); assert.equal(amt.minorOrNull(r), null); return r.reason; };
+const minorOf = (input, decimals) => { const r = amt.toMinor(input, decimals); assert.equal(r.ok, true, `${input}/${decimals} must be accepted`); assert.equal(r.decimals, decimals); return r.minor; };
+
+test("a currency with no decimal places: 5000 stays 5000 and a decimal part is refused, never dropped", () => {
+ assert.equal(minorOf("5000", 0), 5000);
+ assert.equal(minorOf(" 5000 ", 0), 5000);
+ assert.equal(minorOf("0", 0), 0);
+ assert.equal(minorOf("0005000", 0), 5000);
+ assert.equal(refused("5000.00", 0), "too_many_decimals");
+ assert.equal(refused("5000,5", 0), "too_many_decimals");
+ assert.equal(refused("5,000", 0), "too_many_decimals", "a thousands comma is not read as 5000 or as 5");
+ const p = amt.amountProblem(amt.toMinor("5000.5", 0), "XAF", "ready", 0);
+ assert.deepEqual([p.key, p.tone, p.blocked], ["amount.whole", "error", false]);
+});
+
+test("currencies with two and three decimal places convert exactly, and extra decimals are refused without rounding", () => {
+ assert.equal(minorOf("5000", 2), 500000);
+ assert.equal(minorOf("12.50", 2), 1250);
+ assert.equal(minorOf("12,5", 2), 1250);
+ assert.equal(minorOf("0.10", 2), 10);
+ assert.equal(minorOf("0.07", 2), 7);
+ assert.equal(minorOf("0.29", 2), 29, "0.29 * 100 is 28.999… in floating point");
+ assert.equal(minorOf("19.99", 2), 1999);
+ assert.equal(minorOf("1.15", 2), 115);
+ assert.equal(refused("1.005", 2), "too_many_decimals");
+ assert.equal(refused("1.999", 2), "too_many_decimals");
+ assert.equal(minorOf("5000", 3), 5000000);
+ assert.equal(minorOf("1.005", 3), 1005);
+ assert.equal(minorOf("0.001", 3), 1);
+ assert.equal(minorOf("12,5", 3), 12500);
+ assert.equal(refused("1.0005", 3), "too_many_decimals");
+ assert.equal(minorOf("1.2345", 4), 12345);
+ const p = amt.amountProblem(amt.toMinor("1.005", 2), "XTS", "ready", 2);
+ assert.deepEqual([p.key, p.vars.n, p.vars.currency], ["amount.tooManyDecimals", 2, "XTS"]);
+});
+
+test("unknown decimal places: the amount is refused and nothing can be sent; there is no default", () => {
+ for (const d of [undefined, null, NaN, 2.5, -1, 5, "2", "0", {}, true]) assert.equal(refused("5000", d), "unknown_decimals", String(d));
+ assert.equal(refused("", undefined), "unknown_decimals");
+ assert.equal(amt.decimalsFor({}, "XAF"), null);
+ assert.equal(amt.decimalsFor(null, "XAF"), null);
+ assert.equal(amt.decimalsFor({ XAF: 0 }, ""), null);
+ assert.equal(amt.decimalsFor({ XAF: 0 }, undefined), null);
+ assert.equal(amt.decimalsFor({ XAF: 0 }, "XAF"), 0, "zero decimal places is a known value, not a missing one");
+ assert.equal(amt.decimalsFor({ XAF: 0 }, "constructor"), null);
+ assert.equal(amt.decimalsFor({ XAF: 0 }, "toString"), null);
+ assert.equal(amt.decimalsFor({ XTS: 7 }, "XTS"), null);
+ const map = amt.decimalsFromCurrencyList([
+  { code: "XAF", minor_digits: 0, status: "ACTIVE" }, { code: "XTS", minor_digits: 2, status: "RETIRED" }, { code: "XXA", minor_digits: "3", status: "ACTIVE" },
+  { code: "XXB", minor_digits: 2, status: "DRAFT" }, { code: "XXC", minor_digits: null, status: "ACTIVE" }, { code: "XXD", status: "ACTIVE" },
+  { code: "XXE", minor_digits: 5, status: "ACTIVE" }, { code: "XXF", minor_digits: 1.5, status: "ACTIVE" }, { code: "xxg", minor_digits: 2, status: "ACTIVE" },
+  { code: "XXH", minor_digits: "", status: "ACTIVE" }, { code: "XXI", minor_digits: 2 }, null, "XAF"]);
+ assert.deepEqual(map, { XAF: 0, XTS: 2, XXA: 3 }, "only approved rows with a whole number of decimals from 0 to 4 are used; a missing value is never read as 0");
+ for (const notAList of [undefined, null, {}, "x", 5]) assert.deepEqual(amt.decimalsFromCurrencyList(notAList), {});
+ for (const c of ["XXB", "XXC", "XXD", "XXE", "XXH", "XXI"]) assert.equal(refused("5000", amt.decimalsFor(map, c)), "unknown_decimals", c);
+ const why = (cur, state) => amt.amountProblem(amt.toMinor("5000", amt.decimalsFor(map, cur)), cur, state, amt.decimalsFor(map, cur));
+ assert.deepEqual([why("", "ready").key, why("", "ready").blocked, why("", "ready").retry], ["amount.needCurrency", true, false]);
+ assert.deepEqual([why("XOF", "loading").key, why("XOF", "loading").blocked, why("XOF", "loading").retry], ["amount.reading", true, false]);
+ assert.deepEqual([why("XOF", "failed").key, why("XOF", "failed").blocked, why("XOF", "failed").retry], ["amount.listFailed", true, true]);
+ assert.deepEqual([why("XOF", "ready").key, why("XOF", "ready").blocked, why("XOF", "ready").retry], ["amount.notListed", true, true]);
+ assert.equal(why("XAF", "failed"), null, "decimals already read stay usable");
+});
+
+test("malformed amounts are refused and very large amounts stay exact up to the service limit", () => {
+ for (const bad of ["abc", "-1", "+5", "1e3", "1 000", "1.", ".", ".5", "1.2.3", "1,2,3", "1,234.56", "0x10", "١٢", "5000 XAF"]) assert.equal(refused(bad, 2), "format", bad);
+ assert.equal(refused("", 2), "empty");
+ assert.equal(refused("   ", 0), "empty");
+ assert.equal(minorOf("999999999999999", 0), 999999999999999);
+ assert.equal(minorOf("9999999999999.99", 2), 999999999999999);
+ assert.equal(minorOf("8765432109876.54", 2), 876543210987654);
+ assert.equal(minorOf("123456789012.345", 3), 123456789012345);
+ assert.equal(minorOf("1000000000000000", 0), 1000000000000000, "the service limit itself is accepted");
+ assert.equal(minorOf("10000000000000.00", 2), 1000000000000000);
+ assert.ok(Number.isSafeInteger(minorOf("1000000000000000", 0)));
+ assert.equal(refused("1000000000000001", 0), "too_large");
+ assert.equal(refused("10000000000000.01", 2), "too_large");
+ assert.equal(refused("90071992547409.93", 2), "too_large", "beyond exact integers: refused, never approximated");
+ assert.equal(refused("9".repeat(40), 0), "too_large");
+ assert.equal(amt.MAX_MINOR_TEXT, "1000000000000000");
+ const body = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/Body.java"), "utf8");
+ assert.ok(body.includes("l>=0&&l<=1_000_000_000_000_000L"), "the limit matches the billing service's own amount limit");
+ for (const reason of ["empty", "format", "too_many_decimals", "too_large"]) {
+  const p = amt.amountProblem({ ok: false, reason }, "XTS", "ready", 2);
+  assert.ok(i18n.dictionaries.en[p.key] && i18n.dictionaries.fr[p.key], p.key);
+ }
+ for (const k of ["amount.needCurrency", "amount.reading", "amount.listFailed", "amount.notListed", "amount.retry", "amount.whole", "amount.readAs", "amount.positive", "field.required", "field.choose", "field.reference", "s02.qtyRule", "s02.sourceKindRule", "s04.overDue", "s04.receivedLow", "s06.overPayment", "setup.wholeNumber", "setup.instant"])
+  assert.ok(i18n.dictionaries.en[k] && i18n.dictionaries.fr[k] && i18n.dictionaries.en[k] !== i18n.dictionaries.fr[k], k);
+});
+
+test("the billing screens convert typed amounts only through the safe function and keep every request body", () => {
+ const dir = join(web, "components/m19");
+ const screens = readFileSync(join(dir, "Screens.tsx"), "utf8");
+ const ui = readFileSync(join(dir, "ui.tsx"), "utf8");
+ const bench = readFileSync(join(dir, "BillingWorkbench.tsx"), "utf8");
+ const all = screens + ui + bench;
+ assert.ok(!/\?\?\s*2\b/.test(all), "no fallback to 2 decimal places");
+ assert.ok(!all.includes("parseMajor"), "the old conversion that needed a caller-supplied default is not used by any screen");
+ assert.ok(!/digits\[/.test(all), "decimal places are read only through decimalsFor");
+ assert.ok(!all.includes("Number(c.minor_digits)"), "a missing number of decimals is never coerced to 0");
+ assert.equal((screens.match(/useAmount\(/g) ?? []).length, 7, "credit limit, discount, payment, cash received, refund, opening float, counted cash");
+ for (const id of ["clr-l", "s02-da", "s04-a", "s04-r", "s06-a", "s07-f", "s07-cc"]) assert.ok(screens.includes(`<AmountField id="${id}"`), id);
+ for (const v of ["const lim=useAmount(limit,cur);const minor=lim.minor;", "discMinor=dlg?.kind===\"discount\"?discAmt.minor:null;", "const minor=amt.minor;const recMinor=received===\"\"?null:rec.minor;",
+   "const amt=useAmount(amount,p?.currency);const minor=amt.minor;", "const fl=flAmt.minor;", "const cm=cmAmt.minor;"]) assert.ok(screens.includes(v), v);
+ for (const b of ['body:{kind,limitMinor:kind==="CREDIT"?minor:undefined,basisRef:basis.trim(),validUntil:new Date(until).toISOString()}', "body:{discountMinor:discMinor,basisRef:basis.trim(),expectedVersion:dlg!.version}",
+   "body:{invoiceId:inv,tenderCode:tender,amountMinor:minor,businessKey:bk.current,externalRef:ext.trim()||undefined,receivedMinor:isCash?recMinor:undefined}", "body:{amountMinor:minor,reason:reason.trim()}",
+   "body:{currency:cur,openingFloatMinor:fl}", "body:{countedCashMinor:cm,varianceReason:why.trim()||undefined}"]) assert.ok(screens.includes(b), "request body kept: " + b);
+ for (const guard of ["(kind===\"CREDIT\"&&(minor===null||minor<=0))", "disabled={discMinor===null||basis.trim()===\"\"}", "const bad=!invoice||!tt||minor===null||minor<=0", "if(bad||minor===null)return;",
+   "const bad=!p||minor===null||minor<=0", "if(fl===null||!cur)return;", "disabled={cm===null}"]) assert.ok(screens.includes(guard), "nothing is sent without an exact amount: " + guard);
+ const field = ui.split("export function AmountField")[1].split("export function FailureView")[0];
+ assert.ok(field.includes("disabled={amount.decimals===null}"), "amount entry is disabled while the decimal places are not known");
+ assert.ok(field.includes("onClick={reloadDigits}") && field.includes('t("amount.retry")'), "the cashier can read the currency list again");
+ assert.ok(ui.includes('call<unknown>("GET","config/currencies"') && ui.includes('setDigitsState("failed")') && ui.includes("decimalsFromCurrencyList(r.data)"));
+ assert.ok(ui.split("export function Money")[1].split("export function When")[0].includes("decimalsFor(digits,currency)"));
+ assert.ok(screens.includes('error={kind!==""&&!kindOk?t("s02.sourceKindRule"):null}') && screens.includes("const kindOk=/^[A-Za-z0-9_.:-]{1,40}$/.test(kind);"), "the source type rule is explained and unchanged");
 });

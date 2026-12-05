@@ -392,6 +392,22 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   if(v&&!UUID.test(v)){setMessage(t.invalid);return;}
   if(v===subject||!confirmLeave())return;forms.current.clear();commandEpoch.current++;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);setSubject(v);setMessage("");
  };
+ // Sign-out expires the patient cookie on the server side of this site, then leaves the portal. Unsent work is asked about first.
+ const [leaving,setLeaving]=useState(false);
+ const signOut=async()=>{
+  if(leaving||!confirmLeave())return;
+  setLeaving(true);setMessage("");
+  let done=false;
+  try{
+   const response=await fetch("/api/m18/patient-logout",{method:"POST",cache:"no-store",credentials:"same-origin",
+    headers:{"Accept":"application/json","X-Requested-With":"synq-m18-patient"}});
+   done=response.ok;
+  }catch{done=false;}
+  if(!alive.current)return;
+  if(!done){setLeaving(false);setMessage(t.signOutFailed);return;}
+  forms.current.clear();
+  window.location.assign("/login");
+ };
  const contextTicket=commandEpoch.current;
  const scopeFailure=useCallback((status:number)=>{if(alive.current&&contextTicket===commandEpoch.current)scopeLost(status);},[contextTicket,scopeLost]);
  const zoneRead=useLoad<unknown>("time-zone","");const zone=portalZone(zoneRead.data);
@@ -406,6 +422,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
     <label className={styles.lang}><span>{t.language}</span>
      <select value={lang} onChange={e=>changeLocale(e.target.value as Locale)}>
       <option value="en">English</option><option value="fr">Français</option></select></label>
+    <button type="button" className={styles.signOut} data-action="patient-sign-out" disabled={busy||leaving} onClick={()=>{void signOut();}}>{t.signOut}</button>
    </div>
   </div>
   <nav aria-label={t.title}><ul className={styles.nav}>{SCREENS.map(s=>{const Icon=NAV_ICON[s];return <li key={s}>

@@ -1,4 +1,4 @@
-.root{font-size:1rem;line-height:1.5;margin:24px auto;max-width:1320px;padding:0 0 32px;color:var(--text);min-width:0}
+.root{font-size:1rem;line-height:1.5;margin:24px auto;max-width:1320px;padding:0 clamp(16px,2.5vw,32px) 32px;color:var(--text);min-width:0}
 .intro{display:flex;flex-wrap:wrap;justify-content:space-between;gap:18px;margin:0 0 24px}
 .intro>div:first-child{flex:1 1 300px;min-width:0}
 .intro h1{margin:5px 0 8px;font-size:1.75rem;line-height:1.286;font-weight:600;letter-spacing:-.02em;color:var(--text)}

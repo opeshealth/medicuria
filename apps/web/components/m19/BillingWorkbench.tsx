@@ -2,26 +2,14 @@
 import {billingTabPath,billingTabForHref} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useEffect,useState} from "react";
-import {call} from "../../lib/m19/client";
 import {Frame,styles,useBilling} from "./ui";
 import {S01,S02,S03,S04,S05,S06,S07,Setup} from "./Screens";
 
 const TABS=["S01","S02","S03","S04","S05","S06","S07","setup"] as const;
 export type Tab=(typeof TABS)[number];
 
-/** Loads currency minor-unit digits once so every amount renders exactly; unknown currencies fall back to 2 only for display. */
-function Digits(){
- const {setDigits}=useBilling();
- useEffect(()=>{
-  const ctl=new AbortController();
-  call<{code:string;minor_digits:number;status:string}[]>("GET","config/currencies",{signal:ctl.signal}).then(r=>{
-   if(r.ok)setDigits(Object.fromEntries(r.data.map(c=>[c.code,Number(c.minor_digits)])));
-  });
-  return()=>ctl.abort();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[]);
- return null;
-}
+// The decimal places of each approved currency are read by Frame (ui.tsx), which also records a failed read and offers a retry.
+// No number of decimal places is assumed anywhere: an amount in a currency whose decimals are not known is neither converted nor sent.
 function Tabs({initial}:{initial:Tab}){
  const {t}=useBilling();
  const [tab,setTab]=useState<Tab>(initial);
@@ -71,7 +59,6 @@ function Tabs({initial}:{initial:Tab}){
   if(n>=0){e.preventDefault();pick(TABS[n]);document.getElementById("m19-tab-"+TABS[n])?.focus();}
  };
  return <>
-  <Digits/>
   <div role="tablist" aria-label={t("app.title")} className={styles.tabs}>
    {TABS.map((x,i)=><button key={x} data-screen-id={x==="setup"?undefined:"M19-"+x} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
     onClick={()=>pick(x)} onKeyDown={e=>onKey(e,i)}>{x==="setup"?t("tab.setup"):t("tab."+x)}</button>)}

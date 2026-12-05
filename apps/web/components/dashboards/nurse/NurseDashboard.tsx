@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {ArrowLeftRight,ArrowRight,BedDouble,BellRing,CalendarDays,ClipboardCheck,ClipboardList,HeartPulse,Info,ListChecks,MessagesSquare,Pill,RefreshCw,TriangleAlert,Users} from "lucide-react";
+import {ArrowLeftRight,ArrowRight,BedDouble,BellRing,CalendarDays,ClipboardCheck,ClipboardList,HeartPulse,Info,ListChecks,Lock,MessagesSquare,Pill,RefreshCw,TriangleAlert,Users} from "lucide-react";
 import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps} from "../kit/index";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -9,7 +9,7 @@ import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
  MAX_ALLERGY_READS,NURSE_TEXT,PANEL_ROWS,SCREENS,SOURCES,adtToday,allergyUrl,boardUrl,buildBoard,dueText,hasRows,isChargeView,isToday,
  mayRead,mergeTasks,needsAttention,openDutyAlerts,openObservationAlerts,parserFor,patientRef,readPhase,rosterUrl,rostersToday,screenRoute,
- shiftsToday,sortDoses,sourcesFor,urgentFigures,validId,wardTasksUrl,
+ shiftsToday,sortDoses,sourcesFor,urgentFigures,urgentView,validId,wardFigures,wardTasksUrl,
  type Allergy,type BoardRow,type Dose,type DutyAlert,type Encounter,type Handover,type ObservationAlert,type Phase,type Read,
  type Roster,type Shift,type Task,type Throughput,type Ward,
 } from "../../../lib/dashboards/nurse.mjs";
@@ -175,7 +175,10 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  const ICONS:Record<string,typeof Pill>={doses:Pill,myTasks:ClipboardList,observations:HeartPulse,duty:BellRing,handovers:MessagesSquare};
 
  const quickTasks=[{screen:SCREENS.board,label:t.board,Icon:BedDouble},{screen:SCREENS.tasks,label:t.myTasks,Icon:ClipboardList},{screen:SCREENS.doses,label:t.medRound,Icon:Pill},{screen:SCREENS.capture,label:lang==="fr"?"Saisir les constantes":"Record observations",Icon:HeartPulse},{screen:SCREENS.handovers,label:t.handovers,Icon:MessagesSquare}].filter(task=>state.statuses[task.screen.split("-")[0]]==="available");
- const needsUrgentAttention=figures.some(f=>f.count===undefined||(f.count??0)>0);
+ // A list this role may not read is left out of the top row; a failed, loading or switched-off list always stays in it.
+ const view=urgentView(figures);
+ const needsUrgentAttention=view.shown.some(f=>f.count===undefined||(f.count??0)>0);
+ const wardTiles=charge?wardFigures(currentWard):null;
  const hot=figures.some(f=>(f.count??0)>0);
  const verifyRows=rows<Task>("verify");
  const tabs:Record<Tab,{label:string;count:string|null;late:boolean}>={
@@ -187,16 +190,17 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  };
  const today=home.asOf?new Date(home.asOf).toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):null;
  const urgentStrip=(
-  <section className={styles.strip} aria-labelledby="nurse-urgent" data-nurse-urgent data-hot={hot||undefined}>
+  <section className={styles.strip} aria-labelledby="nurse-urgent" data-nurse-urgent data-hot={hot||undefined} data-locked={view.allLocked||undefined}>
    <h2 id="nurse-urgent"><TriangleAlert aria-hidden="true"/>{t.urgent}</h2>
-   <TileList label={t.urgent}>
-    {figures.map(f=>{
+   {view.allLocked?<p className={styles.note} role="status" data-nurse-locked><Lock aria-hidden="true"/>{t.deniedAll}</p>
+   :<TileList label={t.urgent}>
+    {view.shown.map(f=>{
      const label=t["u_"+f.key],href=screenRoute(f.screen),late=(f.count??0)>0;
      return f.count===undefined
-      ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={stateOf(f.phase,t)} href={f.phase==="denied"?undefined:href} linkLabel={t.open}/>
+      ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={stateOf(f.phase,t)} href={href} linkLabel={t.open}/>
       :<StatTile key={f.key} label={label} icon={ICONS[f.key]} value={(f.more?t.more:"")+f.count} tone={late?"urgent":"good"} badge={late?t.attention:t.clear} href={href} linkLabel={t.open}/>;
     })}
-   </TileList>
+   </TileList>}
   </section>
  );
  return <section className={styles.home} aria-labelledby="nurse-home" data-nurse-home={charge?"charge":"ward"}>
@@ -214,6 +218,13 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   {home.asOf&&<p className={styles.asOf} role="status">{t.asOf.replace("{t}",clock(new Date(home.asOf).toISOString()))}</p>}
 
   {needsUrgentAttention&&urgentStrip}
+  {wardTiles&&currentWard&&<section className={styles.strip} aria-labelledby="nurse-ward-figures" data-nurse-ward-figures>
+   <h2 id="nurse-ward-figures">{t.wardFigures}</h2>
+   <TileList label={t.wardFigures}>
+    {wardTiles.map(f=><StatTile key={f.key} label={t[f.key]} icon={BedDouble} hint={currentWard.ward+(currentWard.name?" — "+currentWard.name:"")}
+     value={f.of===undefined?f.value:t.ofBeds.replace("{n}",String(f.value)).replace("{t}",String(f.of))} href={screenRoute(SCREENS.board)} linkLabel={t.open}/>)}
+   </TileList>
+  </section>}
   {quickTasks.length>0&&<nav className={styles.quickTasks} aria-label={lang==="fr"?"Actions rapides":"Quick actions"}><ul>{quickTasks.map(({screen,label,Icon})=><li key={screen}><Link href={screenRoute(screen)} onClick={e=>workspaceNavigationIntent(e,screenRoute(screen))}><Icon aria-hidden="true"/>{label}</Link></li>)}</ul></nav>}
   <div className={styles.board}>
    <div className={styles.queue} data-nurse-queue>

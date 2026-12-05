@@ -53,4 +53,7 @@ export function adtToday(encounters:Encounter[]|undefined,now?:Date):{admitted:E
 export function rostersToday(rosters:Roster[]|undefined,now?:Date):Roster[];
 export function shiftsToday(shifts:Shift[]|undefined,now?:Date):{on:Shift[];later:Shift[]};
 export function urgentFigures(loaded:Record<string,Read<any>|undefined>):Figure[];
+export function urgentView(figures:Figure[]):{shown:Figure[];locked:number;allLocked:boolean};
+export type WardFigure={key:"bedsOccupied"|"bedsFree"|"bedsOut";value:number;of?:number};
+export function wardFigures(ward:Ward|null|undefined):WardFigure[]|null;
 export const NURSE_TEXT:{en:Record<string,string>;fr:Record<string,string>};

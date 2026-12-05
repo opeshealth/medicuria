@@ -5,21 +5,40 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {cloneElement,createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
 import type {ReactNode,ReactElement} from "react";
 import styles from "./billing.module.css";
-import {translate} from "../../lib/m19/i18n";
+import {dictionaries,translate} from "../../lib/m19/i18n";
 import type {Lang} from "../../lib/m19/i18n";
 import {formatMinor,STATUS_TONE} from "../../lib/m19/format";
+import {call} from "../../lib/m19/client";
 import type {Failure,Result} from "../../lib/m19/client";
+import {amountProblem,decimalsFor,decimalsFromCurrencyList,minorOrNull,toMinor} from "../../lib/m19/amount";
+import type {AmountProblem,DecimalsListState,DecimalsMap} from "../../lib/m19/amount";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 
 import {Field as SharedField} from "../dashboards/kit/Form";
 export {styles};
-type Ctx={lang:Lang;t:(k:string,v?:Record<string,string|number>)=>string;online:boolean;digits:Record<string,number>;setDigits:(d:Record<string,number>)=>void};
-const BillingContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,digits:{},setDigits:()=>{}});
+/** digits: decimal places per approved currency, from the hospital's currency list only. digitsState says whether that list has been read; reloadDigits reads it again. */
+type Ctx={lang:Lang;t:(k:string,v?:Record<string,string|number>)=>string;online:boolean;digits:DecimalsMap;digitsState:DecimalsListState;reloadDigits:()=>void};
+const BillingContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,digits:{},digitsState:"loading",reloadDigits:()=>{}});
 export function useBilling(){return useContext(BillingContext);}
 
 export function Frame({children,header}:{children:ReactNode;header:(lang:Lang,setLang:(l:string)=>void)=>ReactNode}){
  const [lang,setLang]=useShellLanguage();
  const [online,setOnline]=useState(true);
- const [digits,setDigits]=useState<Record<string,number>>({});
+ const [digits,setDigits]=useState<DecimalsMap>({});
+ const [digitsState,setDigitsState]=useState<DecimalsListState>("loading");
+ const [digitsTick,setDigitsTick]=useState(0);
+ const reloadDigits=useCallback(()=>setDigitsTick(x=>x+1),[]);
+ // The hospital's approved currency list is the only source of decimal places. A failed read is recorded as failed, never replaced by a default;
+ // decimals already read stay in use because the service never changes the decimal places of an existing currency.
+ useEffect(()=>{
+  const ctl=new AbortController();setDigitsState("loading");
+  call<unknown>("GET","config/currencies",{signal:ctl.signal}).then(r=>{
+   if(ctl.signal.aborted)return;
+   if(r.ok&&Array.isArray(r.data)){setDigits(decimalsFromCurrencyList(r.data));setDigitsState("ready");}
+   else setDigitsState("failed");
+  });
+  return()=>ctl.abort();
+ },[digitsTick]);
  useEffect(()=>{
   setOnline(navigator.onLine);
   const up=()=>setOnline(true),down=()=>setOnline(false);
@@ -29,7 +48,7 @@ export function Frame({children,header}:{children:ReactNode;header:(lang:Lang,se
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const t=useCallback((k:string,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
  const change=(v:string)=>{const n:Lang=v==="fr"?"fr":"en";setLang(n);};
- return <BillingContext.Provider value={{lang,t,online,digits,setDigits}}>
+ return <BillingContext.Provider value={{lang,t,online,digits,digitsState,reloadDigits}}>
   <div className={styles.root}><a className={styles.skip} href="#content">{t("skip")}</a>
    <div className={styles.shell}>{header(lang,change)}
     {!online&&<p role="alert" className={`${styles.notice} ${styles.noticeWarn}`}>{t("state.offline")}</p>}
@@ -38,23 +57,60 @@ export function Frame({children,header}:{children:ReactNode;header:(lang:Lang,se
 }
 
 export function Money({minor,currency}:{minor:number|string;currency:string}){
- const {lang,digits}=useBilling();
- return <span>{formatMinor(minor,digits[currency]??2,currency,lang)}</span>;
+ const {lang,digits,t}=useBilling();
+ const known=decimalsFor(digits,currency);
+ // The number of decimal places comes from the hospital's approved currency list. Until it is known the amount is shown as stored, with a label, never guessed.
+ if(known===null)return <span>{formatMinor(minor,0,currency,lang)} ({t("common.smallestUnit")})</span>;
+ return <span>{formatMinor(minor,known,currency,lang)}</span>;
+}
+/** Date and time in the hospital's own format and time zone (hospital settings). */
+export function When({value}:{value:unknown}){
+ useFacilityProfile();
+ if(typeof value!=="string"&&typeof value!=="number")return <>—</>;
+ return <>{showTime(value)}</>;
+}
+/** Plain name of a stored option code in the current language; the code itself is what is saved. */
+export function useOptionLabel(){
+ const {lang}=useBilling();
+ return useCallback((code:string)=>dictionaries[lang]["opt."+code]??dictionaries.en["opt."+code]??code,[lang]);
 }
 export function Badge({status}:{status:string}){
  const {t}=useBilling();
  return <span className={`${styles.badge} ${styles[STATUS_TONE[status]??"info"]}`}>{t("status."+status)}</span>;
 }
-export function Field({id,label,children}:{id:string;label:string;children:ReactElement<Record<string,unknown>>}){
+/** hint: what is still missing. error: what is wrong with the value typed. Both are shown under the field and read with it. */
+export function Field({id,label,hint,error,children}:{id:string;label:string;hint?:string;error?:string|null;children:ReactElement<Record<string,unknown>>}){
  const {lang}=useBilling();
- return <SharedField label={label} lang={lang}>{cloneElement(children,{id})}</SharedField>;
+ return <SharedField label={label} lang={lang} hint={hint} error={error}>{cloneElement(children,{id})}</SharedField>;
+}
+export type TypedAmount={currency:string;decimals:number|null;minor:number|null;problem:AmountProblem|null};
+/** A typed amount in one currency. minor is the exact value to send, or null: nothing may be sent (decimal places not known, or the text was refused). */
+export function useAmount(value:string,currency:string|null|undefined):TypedAmount{
+ const {digits,digitsState}=useBilling();
+ const cur=typeof currency==="string"?currency:"";
+ const decimals=decimalsFor(digits,cur);
+ const result=toMinor(value,decimals);
+ return {currency:cur,decimals,minor:minorOrNull(result),problem:amountProblem(result,cur,digitsState,decimals)};
+}
+/** Amount entry. Disabled, with the reason and a way to read the currency list again, while the decimal places of the currency are not known. */
+export function AmountField({id,label,value,onChange,amount,error,describedBy}:{id:string;label:string;value:string;onChange:(v:string)=>void;amount:TypedAmount;error?:string|null;describedBy?:string}){
+ const {t,lang,reloadDigits}=useBilling();
+ const p=amount.problem;
+ const text=p?t(p.key,p.vars):"";
+ const shownError=p?(p.tone==="error"?text:null):(error||null);
+ const shownHint=p?(p.tone==="hint"?text:undefined):(!error&&amount.minor!==null&&amount.decimals!==null?t("amount.readAs",{amount:formatMinor(amount.minor,amount.decimals,amount.currency,lang)}):undefined);
+ return <div className={styles.field}>
+  <Field id={id} label={label} hint={shownHint} error={shownError}><input className={styles.input} inputMode="decimal" autoComplete="off" value={value} onChange={e=>onChange(e.target.value)} required disabled={amount.decimals===null} aria-describedby={describedBy}/></Field>
+  {p?.retry&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={reloadDigits}>{t("amount.retry")}</button>}
+ </div>;
 }
 export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void}){
  const {t}=useBilling();
- const key=failure.code==="shift_currency_mismatch"?"conflict.shift_currency_mismatch":"state."+failure.kind;
+ const key=failure.code==="shift_currency_mismatch"?"conflict.shift_currency_mismatch":dictionaries.en["code."+failure.code]?"code."+failure.code:"state."+failure.kind;
  const tone=failure.kind==="conflict"||failure.kind==="notconfigured"||failure.kind==="invalid"?styles.noticeWarn:styles.noticeBad;
  return <div role="alert" className={`${styles.notice} ${tone}`}>
-  <p>{t(key,{code:failure.code.replaceAll("_"," ")})}</p>
+  <p>{t(key)}</p>
+  {failure.kind==="unauthorized"&&<p><a href="/login">{t("state.signin")}</a></p>}
   {onRetry&&(failure.kind==="unavailable"||failure.kind==="offline")&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}>{t("state.retry")}</button>}
  </div>;
 }

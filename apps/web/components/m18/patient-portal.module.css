@@ -20,6 +20,9 @@
 .brand a+.portalName{padding-inline-start:12px;border-inline-start:1px solid var(--border-strong,#cbd2d5)}
 .tools{display:flex;align-items:center;gap:8px;margin-inline-start:auto;min-width:0}
 .tools a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--control-border,#64748b);border-radius:8px;background:var(--surface,#fff);color:var(--navy,#073656);font-weight:600;text-decoration:none}
+/* Sign out: outlined, on the right of the brand bar. */
+.workbench .tools button.signOut{min-height:44px;padding:8px 14px;border:1px solid var(--control-border,#64748b);border-radius:8px;background:var(--surface,#fff);color:var(--navy,#073656);font-weight:600;white-space:nowrap}
+.workbench .tools button.signOut:hover:enabled{background:var(--surface-hover,#f5f7fa);border-color:var(--navy,#073656)}
 .lang{display:flex;align-items:center;gap:8px;font-size:1rem}
 /* The language list names itself ("English", "Français"); its label stays for screen readers. */
 .lang>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

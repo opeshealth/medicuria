@@ -6,3 +6,59 @@ export function payerRuleBody(f:Record<string,string>):Record<string,unknown>|nu
  if(!(PAYER_RULE_KINDS as readonly string[]).includes(kind)||!SYSTEM.test(system)||!CODE.test(code)||description.length>240)return null;
  return {ruleKind:kind,codeSystem:system,code,description:description||null,requiresAuthorization:kind==="AUTH_REQUIRED"?f.auth!=="false":null};
 }
+/** Plain names, in both languages, of the record states and decisions the insurance service stores. The stored value is never changed. */
+const CODE_LABELS:Record<string,[string,string]>={
+ DRAFT:["Draft","Brouillon"],SUBMITTED:["Sent to payer","Envoyée au payeur"],APPROVED:["Approved","Approuvée"],DENIED:["Refused by payer","Refusée par le payeur"],EXPIRED:["Expired","Expirée"],
+ CANCELLED:["Cancelled","Annulée"],VALIDATED:["Checked, ready to send","Vérifiée, prête à l'envoi"],ADJUDICATED:["Decided by payer","Décidée par le payeur"],APPEALED:["Under appeal","En recours"],
+ SETTLED:["Settled","Réglée"],ELIGIBLE:["Eligible","Éligible"],NOT_ELIGIBLE:["Not eligible","Non éligible"],INCONCLUSIVE:["No clear answer","Sans réponse claire"],PAID:["Paid in full","Payée en totalité"],
+ PARTIAL:["Paid in part","Payée en partie"],OVERTURNED:["Refusal reversed","Refus annulé"],UPHELD:["Refusal kept","Refus maintenu"],RECORDED:["Recorded, awaiting second person","Enregistrée, en attente d'une seconde personne"],
+ CONFIRMED:["Confirmed","Confirmée"],ACTIVE:["In use","En service"],SUSPENDED:["Suspended","Suspendu"],
+ AUTHORIZATION_REQUIRED:["Prior authorization is required","Une autorisation préalable est requise"],CODE_NOT_CONFIGURED:["Code not accepted by this payer","Code non accepté par ce payeur"]
+};
+export function insuranceCodeLabel(code:unknown,lang:"en"|"fr"):string{
+ if(code===null||code===undefined||code==="")return "—";
+ const hit=CODE_LABELS[String(code)];
+ return hit?hit[lang==="fr"?1:0]:String(code);
+}
+const REFUSALS:Record<string,[string,string]>={
+ offline:["You are offline. Nothing was changed.","Vous êtes hors ligne. Rien n'a été modifié."],
+ insurance_unavailable:["The insurance service did not answer. Nothing was changed. Try again.","Le service d'assurance n'a pas répondu. Rien n'a été modifié. Réessayez."],
+ billing_ledger_unavailable:["Billing did not answer, so the amounts could not be read. Nothing was changed. Try again.","La facturation n'a pas répondu ; les montants n'ont pas pu être lus. Rien n'a été modifié. Réessayez."],
+ permission_denied:["Your role does not allow this step.","Votre rôle ne permet pas cette étape."],
+ grant_denied:["Your role does not allow this step.","Votre rôle ne permet pas cette étape."],
+ grant_expired:["Your access has expired. Sign in again.","Votre accès a expiré. Reconnectez-vous."],
+ independent_checker_required:["A different person must do this step. You cannot confirm what you recorded yourself.","Une autre personne doit faire cette étape. Vous ne pouvez pas confirmer ce que vous avez saisi vous-même."],
+ stale_version:["Someone else changed this record while you were working. Refresh and try again.","Une autre personne a modifié ce dossier pendant votre travail. Actualisez et réessayez."],
+ invalid_transition:["This step is not possible for this record as it stands now. Refresh and check its status.","Cette étape n'est pas possible pour ce dossier dans sa situation actuelle. Actualisez et vérifiez son état."],
+ not_found:["The record was not found. Check the ID.","Le dossier est introuvable. Vérifiez l'identifiant."],
+ duplicate_entry:["This entry already exists.","Cette entrée existe déjà."],
+ payer_not_active:["This payer is not in use. Another authorised person must put it in use first.","Ce payeur n'est pas en service. Une autre personne autorisée doit d'abord le mettre en service."],
+ payer_active_suspend_first:["Suspend the payer before changing its rules.","Suspendez le payeur avant de modifier ses règles."],
+ payer_rules_not_configured:["This payer has no rules yet. Add them in Payer settings.","Ce payeur n'a pas encore de règles. Ajoutez-les dans Paramètres des payeurs."],
+ payer_endpoint_not_configured:["No connection to this payer is set up, so nothing was sent.","Aucune liaison avec ce payeur n'est paramétrée ; rien n'a été envoyé."],
+ code_not_configured:["A service code is not accepted by this payer. Add it in Payer settings or correct the code.","Un code de service n'est pas accepté par ce payeur. Ajoutez-le dans Paramètres des payeurs ou corrigez le code."],
+ currency_not_configured:["The currency is not accepted by this payer. Add it in Payer settings.","La devise n'est pas acceptée par ce payeur. Ajoutez-la dans Paramètres des payeurs."],
+ appeal_ground_not_configured:["This appeal ground is not accepted by this payer. Add it in Payer settings or correct the code.","Ce motif de recours n'est pas accepté par ce payeur. Ajoutez-le dans Paramètres des payeurs ou corrigez le code."],
+ coverage_not_active:["This cover is not active.","Cette couverture n'est pas active."],
+ eligibility_expired:["The eligibility decision has expired. Record a new one.","La décision d'éligibilité a expiré. Enregistrez-en une nouvelle."],
+ eligibility_not_confirmed:["Eligibility is not confirmed for this cover.","L'éligibilité n'est pas confirmée pour cette couverture."],
+ outside_confirmed_coverage:["The dates are outside the period confirmed by the payer.","Les dates sont en dehors de la période confirmée par le payeur."],
+ authorization_reference_invalid:["An authorization ID is not valid for this claim.","Un identifiant d'autorisation n'est pas valable pour cette demande."],
+ evidence_required:["Add at least one supporting document.","Ajoutez au moins une pièce justificative."],
+ denied_lines_required:["List the refused lines for this decision.","Indiquez les lignes refusées pour cette décision."],
+ validation_required:["Check the claim before sending it.","Vérifiez la demande avant de l'envoyer."],
+ no_billable_charges:["Billing has no charges to claim for this visit.","La facturation n'a aucune prestation à réclamer pour cette visite."],
+ not_appealable:["This decision cannot be appealed.","Cette décision ne peut pas faire l'objet d'un recours."],
+ not_yet_expired:["This authorization has not reached its end date yet.","Cette autorisation n'a pas encore atteint sa date de fin."],
+ nothing_to_settle:["There is nothing to settle on this claim.","Il n'y a rien à régler sur cette demande."],
+ settlement_variance_refused:["The amount does not match the amount approved by the payer. Nothing was posted.","Le montant ne correspond pas au montant approuvé par le payeur. Rien n'a été enregistré."],
+ invalid_amount:["The amount is not valid. Enter a whole number in the smallest currency unit.","Le montant n'est pas valable. Saisissez un nombre entier dans la plus petite unité de la devise."],
+ invalid_adjudication_amount:["The approved amount does not fit this decision. Check it against the payer's answer.","Le montant approuvé ne correspond pas à cette décision. Vérifiez-le avec la réponse du payeur."],
+ invalid_dates:["The dates are not valid. Check their order.","Les dates ne sont pas valables. Vérifiez leur ordre."]
+};
+/** What staff read when the insurance service refuses a step. A code with no plain text gives the general sentence, never the code. */
+export function insuranceRefusal(code:string,lang:"en"|"fr"):string{
+ const hit=REFUSALS[code];
+ if(hit)return hit[lang==="fr"?1:0];
+ return lang==="fr"?"L'action a été refusée. Rien n'a été modifié. Vérifiez les valeurs saisies et l'état du dossier.":"The action was refused. Nothing was changed. Check the values entered and the status of the record.";
+}

@@ -1,7 +1,7 @@
 import {notFound} from "next/navigation";
 import {BillingWorkbench,type Tab} from "../../../../components/m19/BillingWorkbench";
 
-export const metadata={title:"Revenue billing (M19)"};
+export const metadata={title:"Billing and cashier"};
 export default async function Page({searchParams}:{searchParams:Promise<{screen?:string|string[]}>}){
  const value=(await searchParams).screen;
  if(value!==undefined&&(typeof value!=="string"||!/^M19-(S0[1-7]|setup)$/.test(value)))notFound();

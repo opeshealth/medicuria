@@ -129,6 +129,33 @@ test("urgent figures come only from successful reads",()=>{
  assert.equal(f.handovers.phase,"loading");
 });
 
+test("the top row leaves out lists the role may not read, never a failed one, and says so once when all are refused",()=>{
+ const fig=l=>nurse.urgentFigures(l);
+ const some=nurse.urgentView(fig({doses:{phase:"denied"},myTasks:{phase:"empty",rows:[]},observations:{phase:"unavailable"},duty:{phase:"denied"},handovers:{phase:"off"}}));
+ assert.deepEqual(some.shown.map(f=>f.key),["myTasks","observations","handovers"],"a failed or switched-off list stays");
+ assert.equal(some.locked,2);assert.equal(some.allLocked,false);
+ const none=nurse.urgentView(fig({doses:{phase:"denied"},myTasks:{phase:"denied"},observations:{phase:"denied"},duty:{phase:"denied"},handovers:{phase:"denied"}}));
+ assert.deepEqual(none.shown,[]);assert.equal(none.locked,5);assert.equal(none.allLocked,true);
+ const failed=nurse.urgentView(fig({doses:{phase:"denied"},myTasks:{phase:"denied"},observations:{phase:"denied"},duty:{phase:"denied"},handovers:{phase:"unavailable"}}));
+ assert.deepEqual(failed.shown.map(f=>f.phase),["unavailable"]);assert.equal(failed.allLocked,false,"a failure is never folded into the one locked line");
+ const loading=nurse.urgentView(fig({doses:{phase:"denied"}}));
+ assert.equal(loading.shown.length,4);assert.ok(loading.shown.every(f=>f.phase==="loading"));
+ assert.equal(nurse.NURSE_TEXT.en.deniedAll,"Your role cannot view these lists. Ask the system administrator if this is wrong.");
+ assert.match(nurse.NURSE_TEXT.fr.deniedAll,/^Votre rôle ne permet pas de consulter ces listes\. /);
+ const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
+ assert.match(tsx,/view\.allLocked\?<p className=\{styles\.note\} role="status" data-nurse-locked>/);assert.match(tsx,/view\.shown\.map\(/);
+ assert.match(tsx,/notRead\.length>0&&hasRows\(home\.board\)/,"the ward board still names the columns it could not read");
+});
+
+test("charge view bed figures come only from the occupancy row of the chosen ward",()=>{
+ assert.equal(nurse.wardFigures(undefined),null);
+ assert.deepEqual(nurse.wardFigures({wardId:W1,ward:"W1",name:"",bedsInService:4,bedsOutOfService:1,occupied:2,free:2}),
+  [{key:"bedsOccupied",value:2,of:4},{key:"bedsFree",value:2},{key:"bedsOut",value:1}]);
+ for(const k of ["wardFigures","bedsOccupied","bedsFree","bedsOut","ofBeds"])for(const lang of ["en","fr"])assert.ok(nurse.NURSE_TEXT[lang][k],k+" "+lang);
+ const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
+ assert.match(tsx,/const wardTiles=charge\?wardFigures\(currentWard\):null;/,"only the charge view shows them");
+});
+
 test("times, ADT today and staffing are derived from the rows, in EN and FR",()=>{
  assert.equal(nurse.dueText(at(9,35),"en",now,true),"overdue 25 min");
  assert.equal(nurse.dueText(at(11,5),"en",now,false),"due in 1 h 5 min");

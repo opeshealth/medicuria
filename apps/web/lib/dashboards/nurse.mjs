@@ -186,9 +186,24 @@ export function urgentFigures(loaded){
  ];
 }
 
+/**
+ * The top row as shown: a list this role may not read is left out, so the row holds only figures and real states.
+ * A read that failed, is loading, needs a new sign-in or is switched off always stays. allLocked: every list was refused for the role.
+ */
+export function urgentView(figures){
+ const shown=figures.filter(f=>f.count!==undefined||f.phase!=="denied");
+ return {shown,locked:figures.length-shown.length,allLocked:figures.length>0&&shown.length===0};
+}
+/** Bed figures of one ward for the charge view, exactly as the occupancy read gave them; null without a ward. */
+export function wardFigures(ward){
+ if(!ward)return null;
+ return [{key:"bedsOccupied",value:ward.occupied,of:ward.bedsInService},{key:"bedsFree",value:ward.free},{key:"bedsOut",value:ward.bedsOutOfService}];
+}
+
 export const NURSE_TEXT=Object.freeze({
  en:{
   home:"My work",lists:"Worklists",
+  deniedAll:"Your role cannot view these lists. Ask the system administrator if this is wrong.",wardFigures:"Ward occupancy",bedsOccupied:"Beds occupied",bedsFree:"Beds free",bedsOut:"Beds out of service",ofBeds:"{n} of {t}",
   title:"Ward nursing",subtitle:"Your ward, medicines, observations and handovers for this shift.",chargeSubtitle:"Ward board, capacity and staffing for the shift in charge.",
   ward:"Ward",chooseWard:"Choose a ward",refresh:"Refresh",asOf:"Updated {t}",urgent:"Needs attention now",
   u_doses:"Doses overdue",u_myTasks:"Nursing tasks overdue",u_observations:"Observation alerts open",u_duty:"On-duty alerts waiting",u_handovers:"Handovers to acknowledge",
@@ -217,6 +232,7 @@ export const NURSE_TEXT=Object.freeze({
  },
  fr:{
   home:"Mon travail",lists:"Listes de travail",
+  deniedAll:"Votre rôle ne permet pas de consulter ces listes. Adressez-vous à l’administrateur du système si c’est une erreur.",wardFigures:"Occupation du service",bedsOccupied:"Lits occupés",bedsFree:"Lits libres",bedsOut:"Lits hors service",ofBeds:"{n} sur {t}",
   title:"Soins infirmiers du service",subtitle:"Votre service, vos médicaments, observations et transmissions pour ce poste.",chargeSubtitle:"Tableau du service, capacité et effectifs pour le poste en responsabilité.",
   ward:"Service",chooseWard:"Choisir un service",refresh:"Actualiser",asOf:"Mis à jour à {t}",urgent:"À traiter maintenant",
   u_doses:"Doses en retard",u_myTasks:"Tâches infirmières en retard",u_observations:"Alertes d’observation ouvertes",u_duty:"Alertes de garde en attente",u_handovers:"Transmissions à acquitter",
