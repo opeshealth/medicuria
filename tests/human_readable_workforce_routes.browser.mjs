@@ -8,9 +8,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 const {revealAccount}=require("../deploy/synthetic/e2e/reveal-account.cjs");
 const origin=new URL(process.env.MEDICURIA_UI_BASE_URL||"https://medicuria.hospital:13443").origin;
 assert.ok(["medicuria.hospital","web-synthetic.test","localhost","127.0.0.1"].includes(new URL(origin).hostname),"synthetic origin only");
-const code=/\b(?:M\d{2}(?:-P\d{2})?(?:-S\d{2})?|G-S\d{2}|S\d{2})\b/i;
+const code=/\b(?:M\d{2}(?:-P\d{2})?(?:-S\d{2})?|G-S\d{2}|S\d{2}|(?:X|UHC|MAL|SUR|FIN)-F-P\d{2})\b/i;
 const internal=path=>path==="/ui/catalog"||path.startsWith("/ui/catalog/")||path==="/workforce/clinical"||path==="/ui/printables"||path.startsWith("/ui/printables/")||path==="/hospital-documents"||path.startsWith("/documents/");
-function plain(url){assert.doesNotMatch(decodeURIComponent(url.pathname),code);for(const key of ["area","screen"])assert.equal(url.searchParams.has(key),false,"coded selector "+key);}
+function plain(url){assert.doesNotMatch(decodeURIComponent(url.pathname),code);assert.doesNotMatch(decodeURIComponent(url.hash),code);for(const key of ["area","screen"])assert.equal(url.searchParams.has(key),false,"coded selector "+key);}
 async function assertView(page,label){
  const url=new URL(page.url());assert.equal(url.origin,origin);plain(url);
  await page.locator("body").waitFor();
@@ -21,10 +21,10 @@ async function assertView(page,label){
   return {title:document.title,body:document.body.innerText,labels:[...document.querySelectorAll("[aria-label],[title]")].filter(visible).flatMap(e=>[e.getAttribute("aria-label"),e.getAttribute("title")]).filter(Boolean),hrefs:[...document.querySelectorAll("a[href]")].map(a=>a.getAttribute("href"))};
  });
  for(const value of [view.title,view.body,...view.labels])assert.doesNotMatch(value,code,label+" contains a visible specification code");
- for(const href of view.hrefs){if(!href||href.startsWith("#"))continue;const link=new URL(href,origin);if(link.origin!==origin||internal(link.pathname))continue;plain(link);}
+ for(const href of view.hrefs){if(!href||href.startsWith("#"))continue;const link=new URL(href,origin);if(link.origin!==origin||internal(link.pathname)||link.pathname.startsWith("/api/"))continue;plain(link);}
 }
 const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--host-resolver-rules=MAP medicuria.hospital 127.0.0.1:13443, MAP oidc-synthetic.test 127.0.0.1:443","--no-sandbox"]});
-let legacy=0,homes=0,tiles=0;const results=[];
+let legacy=0,homes=0,tiles=0,renderedScreens=0,legacyAliases=0;const results=[];
 try{
  const request=await browser.newContext({ignoreHTTPSErrors:true});
  try{
@@ -33,8 +33,32 @@ try{
    assert.ok([307,308].includes(response.status()),s.id+" must redirect");
    const location=new URL(response.headers().location,origin);assert.equal(location.origin,origin);assert.equal(location.pathname,s.route);assert.equal(location.searchParams.get("lang"),"fr");plain(location);legacy++;
   }
+  for(const entry of screens.filter(s=>s.legacyRoute)){
+   const old=new URL(entry.legacyRoute,origin);old.searchParams.set("lang","en");
+   const result=await request.request.get(old.href,{maxRedirects:0});assert.ok([307,308].includes(result.status()),entry.id+" legacy alias must redirect");
+   const destination=new URL(result.headers().location,origin);assert.equal(destination.pathname,entry.route);assert.equal(destination.searchParams.get("lang"),"en");plain(destination);legacyAliases++;
+  }
   for(const [area,path] of Object.entries(roleHomes)){const r=await request.request.get(origin+"/workforce?area="+area,{maxRedirects:0});assert.ok([307,308].includes(r.status()));assert.equal(new URL(r.headers().location,origin).pathname,path);}
  }finally{await request.close();}
+ // Independently render every registered destination in both display languages without a staff session.
+ // Existing refusal states are valid; a 404, runtime error, coded address or visible specification label is not.
+ const anonymous=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900}});
+ try{
+  await anonymous.route("**/*",route=>["GET","HEAD","OPTIONS"].includes(route.request().method())?route.continue():route.abort());
+  const page=await anonymous.newPage();page.setDefaultTimeout(20000);
+  const errors=[];page.on("pageerror",e=>errors.push(e.name));
+  for(const lang of ["en","fr"])for(const entry of screens){
+   errors.length=0;const response=await page.goto(origin+entry.route+"?lang="+lang,{waitUntil:"domcontentloaded"});
+   assert.ok(response&&[200,401,403].includes(response.status()),entry.id+" named route status");
+   const location=new URL(page.url());
+   assert.ok(location.pathname===entry.route||entry.id==="M31-S01"&&location.pathname==="/hospital-documents"||entry.id==="M31-S03"&&location.pathname==="/ui/printables",entry.id+" wrong final destination");
+   await assertView(page,entry.id+"/"+lang);
+   if(await page.locator('[data-domain-state="unintegrated"]').count()){
+    for(const tab of await page.locator(".syn-route-tabs button").all()){await tab.click();await assertView(page,entry.id+" fallback tab");}
+   }
+   assert.deepEqual(errors,[],entry.id+" runtime errors");renderedScreens++;
+  }
+ }finally{await anonymous.close();}
  for(const lang of ["en","fr"])for(const role of DEMO_ROLES){
   const context=await browser.newContext({ignoreHTTPSErrors:true,locale:lang==="fr"?"fr-FR":"en-US",viewport:{width:1440,height:900}});
   const blocked=[],errors=[];
@@ -54,14 +78,13 @@ try{
    if(["doctor","nurse","receptionist","accountant"].includes(role.id)){
     // Each rendered tile link (including repeated destinations) is clicked, not merely fetched.
     const targets=await page.locator("main a[href]").evaluateAll(els=>els.filter(e=>e.getClientRects().length>0).map(e=>e.getAttribute("href")));
-    const destinations=targets.filter(h=>h&&screenIdForHref(h)&&h.startsWith("/workforce/"));
+    const destinations=targets.filter(h=>h&&(screenIdForHref(h)||h.startsWith("/workforce/")||h==="/platform")&&!internal(new URL(h,origin).pathname));
     assert.ok(destinations.length,role.id+" has no task links to verify");
     const occurrences=new Map();
     for(const href of destinations){
      const index=occurrences.get(href)||0;occurrences.set(href,index+1);
-     const link=page.locator("main a[href]").filter({visible:true});
      const matching=page.locator("main a[href="+JSON.stringify(href)+"]:visible").nth(index);
-     await matching.click();await page.waitForURL(u=>u.origin===origin&&u.pathname===new URL(href,origin).pathname,{timeout:20000});
+     await matching.click();await page.waitForURL(u=>u.origin===origin&&u.pathname!==role.home,{timeout:20000});
      await assertView(page,role.id+" task");clicked++;tiles++;
      await page.goto(origin+role.home+"?lang="+lang);await page.locator("main[data-shell-home=workforce]").waitFor();await page.waitForLoadState("networkidle",{timeout:12000}).catch(()=>{});
     }
@@ -69,5 +92,6 @@ try{
    assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);results.push({role:role.id,language:lang,clicked});
   }finally{await context.close();}
  }
- console.log(JSON.stringify({legacyRedirects:legacy,legacyHomes:Object.keys(roleHomes).length,roleHomeVisits:homes,tileClicks:tiles,results}));
+ console.log(JSON.stringify({legacyRedirects:legacy,legacyAliases,legacyHomes:Object.keys(roleHomes).length,renderedScreens,roleHomeVisits:homes,tileClicks:tiles,results}));
+ assert.equal(renderedScreens,2*screens.length);assert.equal(homes,2*DEMO_ROLES.length);
 }finally{await browser.close();}

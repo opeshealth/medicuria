@@ -1,5 +1,9 @@
 # MEDICURIA — Shared Engineering Handoff & Multi-Chat Coordination
 
+## Human-readable workforce navigation, 5 December 2026
+
+PR #531, branch `work/chatgpt-human-readable-workforce-routes`, based on `3b869748`. [Claude deployment handoff](../engineering/HUMAN-READABLE-ROUTES-HANDOFF-2026-12-05.md). Source checks passed; local installed-demo verification is pending. [skip ci] applies. No clinical or release acceptance is asserted.
+
 **Purpose:** Synchronize every ChatGPT/automation/AI coding workstream in the EMR project. This file is a shared *handoff*, not proof that other chat sessions have read it. Before every engineering run, compare this file with the actual GitHub head, cumulative Library checkpoint, and batch/evidence registers. Never assume this file is newer than those sources.
 
 ## Desktop workforce and patient workflows, 29 November 2026
