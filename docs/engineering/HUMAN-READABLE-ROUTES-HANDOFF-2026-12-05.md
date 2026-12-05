@@ -62,7 +62,7 @@ Demo administrator assertions now verify the exact existing grants. Their proven
 
 At parent head `05628169206ca6b50326b8edd313066bd66b6f28`, CodeQL completed successfully with “No new alerts in code changed by this pull request”: https://github.com/opeshealth/medicuria/runs/145664705733. All four language analysis jobs also completed successfully in https://github.com/opeshealth/medicuria/actions/runs/47516960941.
 
-This is a scoped scanner result, not a security certification. The report records the published-head scanner status separately after push. Do not manually dispatch CI to obtain it.
+The published source commit `5ec79ac0242b0ae81217f5cf0de2db10679ef622` also completed all four analysis jobs successfully, with CodeQL reporting **No new alerts in code changed by this pull request**: https://github.com/opeshealth/medicuria/runs/145677110973. The machine-readable report records every job. This evidence-only follow-up changes no application or test source. This is a scoped scanner result, not a security certification. No CI was manually dispatched.
 
 ## Remaining verification on the installed demo
 

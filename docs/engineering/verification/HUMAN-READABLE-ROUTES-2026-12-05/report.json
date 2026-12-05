@@ -66,7 +66,62 @@
       "url": "https://github.com/opeshealth/medicuria/runs/145664705733"
     },
     "security_published_head": {
-      "status": "PENDING_AFTER_PUSH"
+      "status": "PASS",
+      "head": "5ec79ac0242b0ae81217f5cf0de2db10679ef622",
+      "title": "No new alerts in code changed by this pull request",
+      "checks": [
+        {
+          "id": 145677110973,
+          "name": "CodeQL",
+          "head": "5ec79ac0242b0ae81217f5cf0de2db10679ef622",
+          "status": "completed",
+          "conclusion": "success",
+          "title": "No new alerts in code changed by this pull request",
+          "url": "https://github.com/opeshealth/medicuria/runs/145677110973",
+          "completed_at": "2026-12-05T12:41:29Z"
+        },
+        {
+          "id": 145676960701,
+          "name": "Analyze (python)",
+          "head": "5ec79ac0242b0ae81217f5cf0de2db10679ef622",
+          "status": "completed",
+          "conclusion": "success",
+          "title": null,
+          "url": "https://github.com/opeshealth/medicuria/actions/runs/47520948872/job/145676960701",
+          "completed_at": "2026-12-05T12:42:13Z"
+        },
+        {
+          "id": 145676960669,
+          "name": "Analyze (javascript-typescript)",
+          "head": "5ec79ac0242b0ae81217f5cf0de2db10679ef622",
+          "status": "completed",
+          "conclusion": "success",
+          "title": null,
+          "url": "https://github.com/opeshealth/medicuria/actions/runs/47520948872/job/145676960669",
+          "completed_at": "2026-12-05T12:43:27Z"
+        },
+        {
+          "id": 145676960635,
+          "name": "Analyze (actions)",
+          "head": "5ec79ac0242b0ae81217f5cf0de2db10679ef622",
+          "status": "completed",
+          "conclusion": "success",
+          "title": null,
+          "url": "https://github.com/opeshealth/medicuria/actions/runs/47520948872/job/145676960635",
+          "completed_at": "2026-12-05T12:41:36Z"
+        },
+        {
+          "id": 145676960516,
+          "name": "Analyze (go)",
+          "head": "5ec79ac0242b0ae81217f5cf0de2db10679ef622",
+          "status": "completed",
+          "conclusion": "success",
+          "title": null,
+          "url": "https://github.com/opeshealth/medicuria/actions/runs/47520948872/job/145676960516",
+          "completed_at": "2026-12-05T12:42:06Z"
+        }
+      ],
+      "scope": "Tested application and test source at this commit; subsequent evidence-only documentation commit does not change that source."
     }
   },
   "remaining": [
@@ -355,5 +410,6 @@
     "backend_or_permissions_changed": false,
     "clinical_gates_changed": false,
     "manual_github_actions_dispatch": false
-  }
+  },
+  "source_commit": "5ec79ac0242b0ae81217f5cf0de2db10679ef622"
 }
