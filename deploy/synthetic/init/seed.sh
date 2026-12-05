@@ -85,7 +85,7 @@ SQL
     echo "seeded SYNTHETIC-DEMO patients outside the care scope: $n"
     echo "seeded SYNTHETIC-DEMO inpatients: $i"
   fi
-  echo "seeded SYNTHETIC-DEMO: wards=$($CL -Atc "SELECT count(*) FROM ward_units WHERE ward_name LIKE 'SYNTHETIC-DEMO %'") demo_items=$(psql -d $DB -Atc "SELECT count(*) FROM medicuria_operations.items WHERE fields->>'title' LIKE 'SYNTHETIC-DEMO %'")"
+  echo "seeded SYNTHETIC-DEMO: wards=$($CL -Atc "SELECT count(*) FROM ward_units WHERE ward_code LIKE 'W-%'") demo_items=$(psql -d $DB -Atc "SELECT count(*) FROM medicuria_operations.items WHERE fields->>'title' LIKE 'SYNTHETIC-DEMO %'")"
 else
   echo "demo dataset not mounted: SYNTHETIC-DEMO records skipped"
 fi

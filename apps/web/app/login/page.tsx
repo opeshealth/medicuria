@@ -15,9 +15,9 @@ export const metadata:Metadata={title:"Sign in · Medicuria",robots:{index:false
 
 const TEXT={
  en:{tagline:"Africa medical intelligence synchronized",heading:"Sign in",intro:"Use your hospital account to open your workspace.",signIn:"Sign in",
-  other:"Français",otherLabel:"Passer en français",banner:"Demo environment, synthetic data only",more:"More accounts",choose:"Choose a role",workAccounts:"Work accounts",demo:"Explore your workspace",demoIntro:"Choose a role to sign in as a synthetic user with that role's permissions only.",as:"Sign in as",error:"Sign-in could not be completed. Please start again.",unavailable:"The sign-in service is unavailable. Check again to continue.",retry:"Check again"},
+  other:"Français",otherLabel:"Passer en français",more:"More accounts",choose:"Choose a role",workAccounts:"Work accounts",demo:"Staff sign-in",demoIntro:"Choose your role. Each role opens only the work it is allowed to do.",as:"Sign in as",error:"Sign-in could not be completed. Please start again.",unavailable:"The sign-in service is unavailable. Check again to continue.",retry:"Check again"},
  fr:{tagline:"L'intelligence médicale africaine synchronisée",heading:"Connexion",intro:"Utilisez votre compte hospitalier pour ouvrir votre espace de travail.",signIn:"Se connecter",
-  other:"English",otherLabel:"Switch to English",banner:"Environnement de démonstration, données synthétiques uniquement",more:"Autres comptes",choose:"Choisir un rôle",workAccounts:"Comptes de travail",demo:"Découvrez votre espace",demoIntro:"Choisissez un rôle pour vous connecter en tant qu'utilisateur synthétique avec les seules permissions de ce rôle.",as:"Se connecter en tant que",error:"La connexion n’a pas abouti. Veuillez recommencer.",unavailable:"Le service de connexion est indisponible. Vérifiez sa disponibilité pour continuer.",retry:"Vérifier de nouveau"}
+  other:"English",otherLabel:"Switch to English",more:"Autres comptes",choose:"Choisir un rôle",workAccounts:"Comptes de travail",demo:"Connexion du personnel",demoIntro:"Choisissez votre rôle. Chaque rôle n’ouvre que le travail qui lui est permis.",as:"Se connecter en tant que",error:"La connexion n’a pas abouti. Veuillez recommencer.",unavailable:"Le service de connexion est indisponible. Vérifiez sa disponibilité pour continuer.",retry:"Vérifier de nouveau"}
 } as const;
 
 const FEATURED=["doctor","nurse","pharmacist","lab-technician","accountant","it-admin"];
@@ -52,7 +52,6 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
  };
  return <main className={styles.page+" "+fit.fit} lang={locale} data-demo={demo||undefined}>
   <LoginLanguagePreference language={locale} explicit={params.lang==="en"||params.lang==="fr"}/>
-  {demo&&<p className={styles.banner} role="note" data-testid="demo-banner" data-login-banner>{t.banner}</p>}
   <section className={styles.card+" "+fit.panel+" "+fit.hero} aria-labelledby="login-h">
    <Seal className={fit.watermark} size={360} color="#FFFFFF" id="login-seal"/>
    <div className={styles.top}>
