@@ -31,3 +31,8 @@ Read this first, then the per-dashboard notes beside it (`nurse-dashboard.md`, `
 - Native 200% zoom and device/assistive-technology checks.
 - Owner's 200 GB Microsoft SQL Server patient database: not started. Needs the schema only (no rows) first; must go to the owner's server, never this stack.
 - Clean-up list (worktrees `Medicuria-preview`, `Medicuria-push`, 96 local branches, about 30 GB of Docker cache): nothing deleted; show the list before deleting.
+
+## Update, same day, after the build finished
+- The web build of this work COMPILED and is live on the installed stack. Signed in as doctor, nurse, receptionist, accountant, pharmacist and lab technician: homes load in EN and FR, no page errors, no failed requests, role menu links open. Screenshots: `shots/`. Steps 1 and 2 above are done for those six roles; ward-manager, hr-manager, stores, radiographer and the rest still need a look. The React tests (step 3) are still not run.
+- Found, not fixed: the top bar shows "Facility not in session" for nurse, receptionist and pharmacist. `GET /api/operations/proxy/M29/facility-profile` answers 403 `service_access_denied` for those roles, so they get no hospital name on screen or on printouts (`apps/web/lib/facility-profile.ts`, `apps/web/lib/m29/facility-settings.ts`). `FacilityProfileService.current` is meant for any admitted staff member; the refusal is at the operations proxy/admission layer. Fix the access, then change the fallback label in `AppShell.tsx` (`t.noFacility`).
+- Found, not fixed: the nurse home still shows the "Change workspace" chooser and a second "Your workspace" title above "My work" (the nurse home is not treated as a single-dashboard page in `ModuleHome.tsx`; see the `dash` flag).
