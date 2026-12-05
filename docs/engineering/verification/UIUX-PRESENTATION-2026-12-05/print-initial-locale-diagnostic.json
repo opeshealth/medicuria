@@ -1,0 +1,778 @@
+{
+  "files": [
+    {
+      "name": "P01-en",
+      "pages": 3
+    },
+    {
+      "name": "P01-fr",
+      "pages": 3
+    },
+    {
+      "name": "P01-documents",
+      "pages": 2
+    },
+    {
+      "name": "P02-en",
+      "pages": 2
+    },
+    {
+      "name": "P02-fr",
+      "pages": 2
+    },
+    {
+      "name": "P02-documents",
+      "pages": 2
+    },
+    {
+      "name": "P03-en",
+      "pages": 2
+    },
+    {
+      "name": "P03-fr",
+      "pages": 2
+    },
+    {
+      "name": "P03-documents",
+      "pages": 2
+    },
+    {
+      "name": "P04-en",
+      "pages": 4
+    },
+    {
+      "name": "P04-fr",
+      "pages": 4
+    },
+    {
+      "name": "P04-documents",
+      "pages": 3
+    },
+    {
+      "name": "P05-en",
+      "pages": 3
+    },
+    {
+      "name": "P05-fr",
+      "pages": 3
+    },
+    {
+      "name": "P05-documents",
+      "pages": 2
+    },
+    {
+      "name": "P06-en",
+      "pages": 5
+    },
+    {
+      "name": "P06-fr",
+      "pages": 5
+    },
+    {
+      "name": "P06-documents",
+      "pages": 3
+    },
+    {
+      "name": "P07-en",
+      "pages": 4
+    },
+    {
+      "name": "P07-fr",
+      "pages": 4
+    },
+    {
+      "name": "P07-documents",
+      "pages": 2
+    },
+    {
+      "name": "P08-en",
+      "pages": 3
+    },
+    {
+      "name": "P08-fr",
+      "pages": 3
+    },
+    {
+      "name": "P08-documents",
+      "pages": 3
+    },
+    {
+      "name": "P09-en",
+      "pages": 2
+    },
+    {
+      "name": "P09-fr",
+      "pages": 2
+    },
+    {
+      "name": "P09-documents",
+      "pages": 2
+    },
+    {
+      "name": "P10-en",
+      "pages": 3
+    },
+    {
+      "name": "P10-fr",
+      "pages": 3
+    },
+    {
+      "name": "P10-documents",
+      "pages": 2
+    },
+    {
+      "name": "P11-en",
+      "pages": 5
+    },
+    {
+      "name": "P11-fr",
+      "pages": 5
+    },
+    {
+      "name": "P11-documents",
+      "pages": 2
+    },
+    {
+      "name": "P12-en",
+      "pages": 3
+    },
+    {
+      "name": "P12-fr",
+      "pages": 3
+    },
+    {
+      "name": "P12-documents",
+      "pages": 3
+    },
+    {
+      "name": "P13-en",
+      "pages": 3
+    },
+    {
+      "name": "P13-fr",
+      "pages": 3
+    },
+    {
+      "name": "P13-documents",
+      "pages": 2
+    },
+    {
+      "name": "P14-en",
+      "pages": 4
+    },
+    {
+      "name": "P14-fr",
+      "pages": 4
+    },
+    {
+      "name": "P14-documents",
+      "pages": 3
+    },
+    {
+      "name": "P15-en",
+      "pages": 3
+    },
+    {
+      "name": "P15-fr",
+      "pages": 3
+    },
+    {
+      "name": "P15-documents",
+      "pages": 2
+    },
+    {
+      "name": "P16-en",
+      "pages": 3
+    },
+    {
+      "name": "P16-fr",
+      "pages": 3
+    },
+    {
+      "name": "P16-documents",
+      "pages": 2
+    },
+    {
+      "name": "P17-en",
+      "pages": 3
+    },
+    {
+      "name": "P17-fr",
+      "pages": 3
+    },
+    {
+      "name": "P17-documents",
+      "pages": 3
+    },
+    {
+      "name": "P18-en",
+      "pages": 4
+    },
+    {
+      "name": "P18-fr",
+      "pages": 4
+    },
+    {
+      "name": "P18-documents",
+      "pages": 2
+    },
+    {
+      "name": "P06-fr-overflow",
+      "pages": 16
+    },
+    {
+      "name": "P10-fr-overflow",
+      "pages": 10
+    },
+    {
+      "name": "P11-fr-overflow",
+      "pages": 14
+    },
+    {
+      "name": "DOC-M18-01-en",
+      "pages": 2
+    },
+    {
+      "name": "DOC-M18-01-fr",
+      "pages": 2
+    }
+  ],
+  "pages": 204,
+  "failures": [
+    {
+      "name": "P02-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Rendez-vous",
+        "Préparation",
+        "Autorisation / preuve de signature",
+        "Référence de la visite",
+        "Clinicien",
+        "Date et heure locale",
+        "Lieu",
+        "Consignes données par le clinicien",
+        "État de la préparation particulière",
+        "Contact pour reporter le rendez-vous",
+        "Agent autorisant",
+        "Non valable sans document source vérifié par le serveur et validation autorisée.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P03-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Concordance du patient",
+        "Recueil du prélèvement",
+        "Traçabilité",
+        "Autorisation / preuve de signature",
+        "Identifiants approuvés du patient",
+        "Référence de l'épisode de soins et de la demande",
+        "Numéro d'enregistrement du prélèvement",
+        "Type et site du prélèvement",
+        "Date et heure du prélèvement",
+        "Initiales du préleveur",
+        "Contenant",
+        "Orientation des analyses",
+        "Statut de la source du code-barres",
+        "Vérificateur de l'étiquette",
+        "Les dimensions du support, la symbologie du code-barres, la lisibilité par les lecteurs et la concordance de l'identifiant du patient doivent être testées pour chaque imprimante. Aucun code-barres simulé n'est délivré.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P04-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Rapport",
+        "Prélèvement",
+        "Analyse",
+        "Libération",
+        "Éléments tabulaires",
+        "Autorisation / preuve de signature",
+        "Examen demandé",
+        "Numéro d'enregistrement",
+        "Statut du résultat",
+        "Clinicien prescripteur",
+        "Type de prélèvement",
+        "Site du prélèvement",
+        "Heure du prélèvement",
+        "Heure de réception",
+        "Analyte et code",
+        "Valeur observée",
+        "Unité et intervalle de référence",
+        "Alerte et interprétation",
+        "Laboratoire exécutant",
+        "Validateur",
+        "Heure d'émission et version du compte rendu",
+        "Analyte / code",
+        "Résultat",
+        "Unité",
+        "Intervalle de référence / source",
+        "Alerte / interprétation",
+        "Méthode",
+        "Analyste exécutant",
+        "Validateur autorisé des résultats",
+        "Les valeurs, unités, intervalles de référence, alertes critiques et statut d'émission doivent être liés à des observations de laboratoire versionnées. Aucun résultat médical fictif n'est affiché.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P05-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Examen",
+        "Question clinique",
+        "Constatations",
+        "Approbation",
+        "Éléments tabulaires",
+        "Autorisation / preuve de signature",
+        "Examen et modalité",
+        "Identifiant de l'examen / numéro d'enregistrement",
+        "Date et heure de réalisation",
+        "Clinicien demandeur",
+        "Examen de comparaison",
+        "Observations structurées",
+        "Conclusion et recommandations",
+        "Radiologue",
+        "Statut du compte rendu",
+        "Version émise",
+        "Examen / séquence",
+        "Site / latéralité",
+        "Constatation",
+        "Conclusion / suivi",
+        "Radiologue auteur du compte rendu",
+        "Réviseur autorisé",
+        "Non valable sans document source vérifié par le serveur et validation autorisée.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P06-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Prescription",
+        "Médicaments",
+        "Sécurité",
+        "Éléments tabulaires",
+        "Autorisation / preuve de signature",
+        "Épisode de soins et prescripteur",
+        "Date de prescription",
+        "Diagnostic ou motif et confidentialité",
+        "Nom du médicament et forme codée",
+        "Dosage et unité",
+        "Dose et unité",
+        "Voie",
+        "Fréquence et horaires",
+        "Durée",
+        "Quantité et renouvellements",
+        "Évaluation des allergies et source",
+        "Décision de substitution",
+        "Conseils au patient",
+        "Autorisation signée / version",
+        "Médicament / code",
+        "Dosage / forme",
+        "Dose + unité",
+        "Voie",
+        "Fréquence",
+        "Durée",
+        "Quantité / renouvellements",
+        "Prescripteur habilité",
+        "Dispensateur autorisé si requis",
+        "L'ordonnance n'est ni légale ni cliniquement valable tant que l'identité du prescripteur habilité, le codage du médicament, l'unité et la voie, le contrôle des allergies, la signature et la libération par le système faisant autorité ne sont pas vérifiés.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P07-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Patient et prescription",
+        "Responsabilité",
+        "Éléments tabulaires",
+        "Autorisation / preuve de signature",
+        "Identifiant de la prescription",
+        "Vérification du patient et de l'épisode de soins",
+        "Statut de l'évaluation des allergies",
+        "Code du médicament",
+        "Dose et unité",
+        "Voie",
+        "Heure prévue et heure réelle",
+        "Statut : administré ou non administré",
+        "Infirmier et vérificateur",
+        "Refus ou écart",
+        "Réponse au suivi",
+        "Heure prévue",
+        "Médicament et identifiant de prescription",
+        "Dose avec unité",
+        "Voie",
+        "Heure réelle / résultat",
+        "Personnel administrant",
+        "Infirmier administrant",
+        "Vérificateur indépendant lorsque requis",
+        "Aucune dose, voie, administration ou dispensation ne peut être déduite d'une prescription ou de ce modèle vierge.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P08-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Épisode de soins",
+        "Parcours clinique",
+        "Suivi",
+        "Éléments tabulaires",
+        "Autorisation / preuve de signature",
+        "Date d'admission",
+        "Date de sortie",
+        "Service responsable du séjour",
+        "Destination à la sortie",
+        "Diagnostics principaux et source des codes",
+        "Actes réalisés",
+        "Évolution pendant le séjour et complications",
+        "Médicaments et contrôle de sécurité",
+        "Résultats en attente et responsable",
+        "Modalités de suivi",
+        "Signes devant motiver une nouvelle consultation",
+        "Médicament de sortie ou suivi",
+        "Source / unité",
+        "Consignes",
+        "Équipe responsable",
+        "Clinicien responsable",
+        "Destinataire / témoin",
+        "Non valable sans document source vérifié par le serveur et validation autorisée.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P09-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Origine",
+        "Résumé clinique",
+        "Continuité des soins",
+        "Autorisation / preuve de signature",
+        "Clinicien et service référents",
+        "Établissement et service d'accueil",
+        "Date de la référence",
+        "Priorité",
+        "Motif",
+        "Antécédents pertinents",
+        "Diagnostic de travail",
+        "Constatations et résultats",
+        "Traitement déjà administré",
+        "Action demandée",
+        "Contact et accusé de réception",
+        "Clinicien référent",
+        "Clinicien / service d'accueil",
+        "Non valable sans document source vérifié par le serveur et validation autorisée.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P10-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Émetteur",
+        "Destinataire",
+        "Prestations",
+        "Paiement",
+        "Éléments tabulaires",
+        "Rapprochement comptable",
+        "Autorisation / preuve de signature",
+        "Identité légale de l'hôpital",
+        "Identifiant fiscal tel que configuré",
+        "Adresse et série de factures",
+        "Identité du payeur",
+        "Référence de facturation du patient si autorisée",
+        "Date d'émission et d'échéance",
+        "Code et description de la prestation",
+        "Quantité",
+        "Prix unitaire et devise",
+        "Règles de remise et de taxe",
+        "Montant dû",
+        "Paiements antérieurs et avoirs",
+        "Statut selon le grand livre",
+        "Code prestation / produit",
+        "Quantité",
+        "Prix unitaire",
+        "Catégorie fiscale",
+        "Montant de ligne",
+        "Émetteur de la facturation",
+        "Vérificateur financier",
+        "Les taux de taxe, la numérotation légale, les identifiants de l'émetteur et les mentions obligatoires propres à la juridiction doivent être configurés et vérifiés avant toute délivrance.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P11-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Paiement",
+        "Responsabilité",
+        "Éléments tabulaires",
+        "Rapprochement comptable",
+        "Autorisation / preuve de signature",
+        "Identifiant du reçu",
+        "Facture liée",
+        "Date de paiement et statut de confirmation",
+        "Montant et devise",
+        "Mode de paiement",
+        "Référence et statut du rapprochement",
+        "Statut de remboursement / d'annulation",
+        "Caissier et caisse",
+        "Entité légale",
+        "Identifiant du grand livre source",
+        "Facture / élément payé",
+        "Méthode",
+        "Référence",
+        "Montant",
+        "Caissier / encaisseur",
+        "Vérificateur du rapprochement comptable",
+        "La confirmation du paiement exige une preuve durable du grand livre ou de la passerelle faisant autorité, jamais une valeur produite par l'interface.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P12-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Périmètre",
+        "Décision",
+        "Éléments de preuve",
+        "Avertissement de consentement",
+        "Autorisation / preuve de signature",
+        "Finalité de l'acte ou du traitement des données",
+        "Identification du patient et du représentant",
+        "Risques et bénéfices",
+        "Alternatives et conséquences d'un refus",
+        "Questions et langue",
+        "Choix : accordé ou refusé",
+        "Date et heure et version de la politique",
+        "Témoin / clinicien qualifié",
+        "Identifiant de l'enregistrement du consentement",
+        "Provenance de la signature et statut d'audit",
+        "Patient / représentant autorisé",
+        "Clinicien qualifié donnant l'explication",
+        "Témoin indépendant / interprète si requis",
+        "L'explication propre à l'acte, les risques importants, les alternatives, la capacité, le libre choix et le texte légal local applicable nécessitent une approbation qualifiée. Ce modèle vierge ne peut pas recueillir un consentement valable.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P13-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Équipe et technique",
+        "Résultat",
+        "Authentification",
+        "Éléments tabulaires",
+        "Autorisation / preuve de signature",
+        "Nom de l'intervention et classification codée",
+        "Date et salle d'opération",
+        "Chirurgien et assistants",
+        "Anesthésie et anesthésiste",
+        "Voie d'abord",
+        "Constatations principales",
+        "Implants et numéro de lot",
+        "Pertes sanguines / source",
+        "Plan postopératoire",
+        "Auteur et révision de l'approbation",
+        "Étape de l'intervention",
+        "Constatation ou action clinique",
+        "Heure",
+        "Chirurgien / réviseur",
+        "Chirurgien principal",
+        "Réviseur du bloc opératoire",
+        "Non valable sans document source vérifié par le serveur et validation autorisée.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P14-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Prescription / demande",
+        "Produit",
+        "Traçabilité",
+        "Éléments tabulaires",
+        "Autorisation / preuve de signature",
+        "Identifiants du patient",
+        "Produit sanguin demandé et indication",
+        "Prescripteur",
+        "Identifiant de la poche et compatibilité",
+        "Source du groupe sanguin",
+        "Péremption et libération",
+        "Heure de début / fin",
+        "Vérification au lit du patient par deux personnes",
+        "Surveillance et événements",
+        "Personnel et devenir final",
+        "Produit sanguin / identifiant de la poche",
+        "Source de compatibilité",
+        "Heure de début / fin",
+        "Observations et réaction",
+        "Vérificateur",
+        "Contrôle au lit du patient par deux personnes",
+        "Superviseur de la transfusion",
+        "L'identité et la compatibilité du produit sanguin doivent être vérifiées de façon indépendante au lit du patient et par la banque de sang faisant autorité.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P15-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Acheteur",
+        "Fournisseur",
+        "Articles",
+        "Approbation",
+        "Éléments tabulaires",
+        "Rapprochement comptable",
+        "Autorisation / preuve de signature",
+        "Entité légale de l'hôpital et centre de coûts",
+        "Numéro du bon de commande",
+        "Fournisseur et contrat",
+        "Adresse et dates de livraison",
+        "Référence et description de l'article",
+        "Quantité et unité",
+        "Coût unitaire et taxes",
+        "Montant",
+        "Personne autorisant l'achat",
+        "Référence budgétaire et d'achat",
+        "Référence / description de l'article",
+        "Quantité",
+        "Unité",
+        "Prix unitaire",
+        "Taxe",
+        "Montant de ligne",
+        "Responsable des achats",
+        "Approbateur autorisé",
+        "Non valable sans document source vérifié par le serveur et validation autorisée.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P16-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Achat",
+        "Marchandises",
+        "Qualité",
+        "Éléments tabulaires",
+        "Rapprochement comptable",
+        "Autorisation / preuve de signature",
+        "Référence de commande / fournisseur et de livraison",
+        "Service réceptionnaire",
+        "Article et quantités commandée / livrée / acceptée",
+        "Lot et péremption",
+        "État",
+        "Écarts et quarantaine",
+        "Réceptionnaire et vérificateur",
+        "Article et lot",
+        "Qté commandée",
+        "Qté livrée",
+        "Qté acceptée",
+        "État / péremption",
+        "Réceptionnaire du magasin",
+        "Contrôleur qualité",
+        "Non valable sans document source vérifié par le serveur et validation autorisée.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P17-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Identité",
+        "Garde",
+        "Libération",
+        "Éléments tabulaires",
+        "Autorisation / preuve de signature",
+        "Identifiants du défunt et source vérifiée",
+        "Référence de l'acte de décès",
+        "Date et heure de réception",
+        "Remettant",
+        "Lieu de conservation",
+        "État / scellé",
+        "Destinataire autorisé",
+        "Habilitation légale et contrôle d'identité",
+        "Signatures et horodatage de la remise",
+        "Chaîne de garde et exceptions",
+        "Article / numéro de scellé",
+        "Origine et destination",
+        "Date / heure",
+        "Remettant",
+        "Receveur",
+        "Dépositaire expéditeur",
+        "Dépositaire receveur",
+        "Non valable sans document source vérifié par le serveur et validation autorisée.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    },
+    {
+      "name": "P18-fr",
+      "issue": "english-text-in-french",
+      "kept": [
+        "Contexte du document",
+        "Demande",
+        "Exportation",
+        "Libération",
+        "Éléments tabulaires",
+        "Autorisation / preuve de signature",
+        "Finalité d'audit autorisée",
+        "Périmètre et période",
+        "Demandeur",
+        "Nombre et types d'enregistrements",
+        "Versions des sources",
+        "Empreinte et conditionnement",
+        "Destinataire et autorisation",
+        "Chiffrement et conservation",
+        "Approbation indépendante",
+        "Identité de l'artefact",
+        "Horodatage",
+        "Accusé de prise en garde",
+        "Heure de l'événement",
+        "Acteur / périmètre",
+        "Empreinte de la source / provenance",
+        "Réviseur",
+        "Responsable de l'exportation",
+        "Réviseur d'audit indépendant",
+        "Les enregistrements d'audit exigent, avant toute délivrance, une intégrité vérifiée, une communication selon le moindre privilège, une conservation conforme et un transfert chiffré.",
+        "Seuils cliniques, unités, intervalles de référence, fiscalité et champs obligatoires nécessitent validation. Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+        "L'identité du patient et le contexte d'allergies et d'épisode de soins doivent provenir du système autorisé faisant autorité."
+      ]
+    }
+  ]
+}

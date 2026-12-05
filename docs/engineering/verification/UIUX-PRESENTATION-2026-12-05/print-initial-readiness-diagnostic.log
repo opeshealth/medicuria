@@ -1,0 +1,14 @@
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+page.goto: Timeout 30000ms exceeded.
+Call log:
+[2m  - navigating to "http://127.0.0.1:3219/ui/printables/P01", waiting until "networkidle"[22m
+
+    at open (/workspace/scratch/ee7219f94f6c/medicuria/tests/print_page_marks.mjs:54:45)
+    at /workspace/scratch/ee7219f94f6c/medicuria/tests/print_page_marks.mjs:56:9 {
+  name: 'TimeoutError'
+}
+
+Node.js v26.14.0

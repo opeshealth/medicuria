@@ -51,7 +51,16 @@ async function french(page){
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"],executablePath:process.env.CHROME_PATH||undefined});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:900}});
- const open=async path=>{const r=await page.goto(base+path,{waitUntil:"networkidle"});assert.equal(r.status(),200,path);};
+ // Blank sample readiness is its rendered mark and loaded fonts, not an unrelated facility-profile request or link prefetch.
+ // This suite does not verify a commissioned facility-profile service.
+ const open=async path=>{
+  await page.emulateMedia({media:"screen"});
+  const r=await page.goto(base+path,{waitUntil:"domcontentloaded"});assert.equal(r.status(),200,path);
+  await page.locator(".print-mark").waitFor({state:"attached"});
+  // The installed shell persists the chosen language. Start each EN/FR comparison explicitly in English.
+  if(path.startsWith("/ui/printables/")){await page.getByRole("button",{name:"English",exact:true}).click();await page.waitForFunction(()=>document.querySelector(".syn-doc-sheet")?.getAttribute("lang")==="en");}
+  await page.evaluate(()=>document.fonts.ready);
+ };
  for(const id of codes){
   await open("/ui/printables/"+id);
   const before=await labels(page);

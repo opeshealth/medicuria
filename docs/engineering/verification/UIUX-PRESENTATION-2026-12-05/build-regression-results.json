@@ -1,0 +1,12 @@
+[
+  {
+    "check": "build",
+    "exitCode": 0,
+    "seconds": 33.83
+  },
+  {
+    "check": "regression",
+    "exitCode": 0,
+    "seconds": 15.68
+  }
+]

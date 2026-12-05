@@ -1,0 +1,81 @@
+✔ commands carry CSRF and same-origin cookies and forbid redirects and caching (4.676888ms)
+✔ denials and non-JSON failures cannot become successful operation states (1.409165ms)
+✔ draft saves use PUT, current revision and CSRF without browser storage (0.301352ms)
+✔ structured fields update one authoritative configuration while preserving sibling values (0.758539ms)
+✔ node role edits preserve entered names and addresses and do not count duplicate or unknown roles (0.772098ms)
+✔ configuration updates reject prototype manipulation paths (0.212419ms)
+✔ every navigation destination and all 20 wizard stages have EN/FR labels (2.621995ms)
+✔ configuration parser rejects scalar, null and array payloads (0.268904ms)
+✔ credentials nested in configurations are denied while secret references remain permitted (0.292259ms)
+✔ handover redaction removes nested credential fields without changing reported health (0.288943ms)
+✔ missing infrastructure metrics remain unknown and distinct from measured zero (0.239219ms)
+✔ dashboard does not substitute unrelated data for a missing source (0.107501ms)
+✔ source inventory fields wire to service, database and node management views (0.250486ms)
+✔ OpenAPI describes every current Go administrative route exactly once (4.766803ms)
+✔ mutations require current-session CSRF and session exchange alone is public (0.258468ms)
+✔ draft save exposes optimistic concurrency and never authorizes execution (0.10603ms)
+✔ execution and cancellation are accepted requests and preserve independent clinical denial (0.078087ms)
+✔ contract references the existing local configuration schema without duplicating it (0.181632ms)
+✔ cluster observation requires a saved scope and exposes unavailable authority (0.130145ms)
+✔ database observations accept only a fixed view and no caller-supplied service or SQL (0.162004ms)
+(node:30) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/ee7219f94f6c/medicuria/apps/web/lib/m19/i18n.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/ee7219f94f6c/medicuria/apps/web/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ EN and FR dictionaries have identical keys and placeholders, none empty (3.545932ms)
+✔ every static translation key used by a component exists (1.867493ms)
+✔ the proxy allow-list exposes only the screens' routes and never the M20 ledger interface (2.767563ms)
+✔ clearance and the P11 receipt register: routes, states and the official mark (2.498659ms)
+✔ money is formatted and parsed exactly, with no floating point (0.351868ms)
+✔ configuration bodies are built from explicit values only; nothing is pre-filled or guessed (0.747622ms)
+✔ client classifies failures, including the fail-closed 422 (0.243345ms)
+✔ a drawer in another currency is explained in both languages, not shown as a raw code (0.928473ms)
+✔ static UX rules: dangerous actions confirm, controls are native, no inert buttons, route and proxy are wired (0.802384ms)
+✔ the proxy forwards only to routes the M19 service really serves (0.989826ms)
+✔ M19 French text is written with its accents (no unaccented forms of common words) (29.530865ms)
+✔ a recorded M19 receipt is served as stored, uncached, and cannot run a script (5.14485ms)
+✔ no session, another site, a malformed id or an answer for another document is refused without HTML (1.978959ms)
+✔ all five M32 canonical screens have Next app routes and real interactive control wiring (1.082144ms)
+✔ privacy API browser proxy does not expose institutional evidence provisioning (0.167362ms)
+✔ privacy workstations avoid fake population and use live authorized reads (0.184667ms)
+✔ static route names and semantics match canonical M32 register (1.191689ms)
+✔ M32 access recovery uses the localized unified login page for the operations identity boundary (0.236745ms)
+(node:38) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/ee7219f94f6c/medicuria/apps/web/lib/privacy/proxy-policy.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/ee7219f94f6c/medicuria/apps/web/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ proxy allow-list: governance collections are listable and creatable (3.979943ms)
+✔ proxy allow-list: only declared transitions per collection, with a UUID (0.406621ms)
+✔ safeSegments bounds path shape (3.220332ms)
+✔ query allow-list: limit/offset/status on collections; strict on accounting (1.706791ms)
+✔ EN and FR dictionaries have identical keys and no empty values (0.988593ms)
+✔ governance UI: real wiring, confirmations, states, no placeholders (0.522964ms)
+✔ governance UI is mounted in the canonical M32 workbench (0.198417ms)
+✔ accounting screen never renders staff identifiers or reason text (0.163866ms)
+✔ backend serves every route the proxy policy allows (0.67968ms)
+✔ All five canonical M34 screen IDs dispatch real Next workstations (2.068654ms)
+✔ Browser proxy never exposes ingestion, proof issuer or disposal (0.447742ms)
+✔ Workstations access real authorized events, manifest and retention evidence (0.271908ms)
+✔ M34 sends the localized sign-in action to the operations login screen (0.398347ms)
+(node:81) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/ee7219f94f6c/medicuria/apps/web/lib/audit/proxy-policy.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/ee7219f94f6c/medicuria/apps/web/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ proxy: hold placement/rescission and provenance reachable; ingest/dispose/authority are not (1.16629ms)
+✔ proxy query: bounded limit and offset only where listing is allowed (0.508694ms)
+✔ workbench: place/rescind holds, provenance search, confirmation dialogs (1.156475ms)
+✔ manifest UI states NOT_CONNECTED honestly in EN and FR (0.255173ms)
+✔ EN and FR text dictionaries have the same keys (2.342826ms)
+✔ backend exposes the routes the screens call, with offset (1.229245ms)
+✔ M27 5 canonical screen IDs, labels and actions are unchanged (1.132059ms)
+✔ M27 workstations use a separate five-screen layout with OIDC BFF, CSRF and no client bearer token (0.797637ms)
+✔ Mortuary SQL schema denies external authority spoofing and enforces signed custody & dual review (1.019891ms)
+✔ Legal holds are viewed only through the role-scoped staff gateway (5.919918ms)
+ℹ tests 61
+ℹ suites 0
+ℹ pass 61
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 262.832088

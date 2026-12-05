@@ -59,7 +59,9 @@ on:
       - 'apps/web/components/dashboards/**'
       - 'apps/web/lib/dashboards/**'
       - 'tests/dashboards_*'
-      - 'tests/uiux_v22_shared_contract.test.mjs'
+      - 'tests/uiux_*'
+      - 'apps/web/lib/ui/**'
+      - 'apps/web/public/fonts/**'
       - 'packages/ux-core/src/tokens.ts'
       - 'tests/nurse_dashboard.test.mjs'
       - 'tests/doctor_dashboard.test.mjs'
@@ -248,6 +250,7 @@ jobs:
           workspace_pid=$!
           trap 'kill "$workspace_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --retry 30 --retry-connrefused --retry-max-time 60 -o /dev/null http://127.0.0.1:3218/login
+          MEDICURIA_UI_BASE_URL=http://127.0.0.1:3218 node tests/uiux_compiled_assets.browser.mjs
           E2E_WEB_ORIGIN=http://127.0.0.1:3218 E2E_LANGUAGE_RESULTS="$MEDICURIA_UI_ARTIFACT_DIR/initial-language.json" node tests/workspace_initial_language.browser.cjs --all-routes
       - name: Inventory editable source without claiming runtime verification
         run: node tools/audit_form_persistence.mjs "$RUNNER_TEMP/form-source-inventory.json"

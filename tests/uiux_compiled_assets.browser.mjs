@@ -4,7 +4,7 @@ import {mkdir} from 'node:fs/promises';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
 const origin=process.env.MEDICURIA_UI_BASE_URL||'http://127.0.0.1:3218';
 const out=process.env.MEDICURIA_UI_ARTIFACT_DIR||'/tmp/medicuria-uiux-assets';await mkdir(out,{recursive:true});
-const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH});let assertions=0;const errors=[];
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});let assertions=0;const errors=[];
 try{
  for(const route of ['/login','/documents','/hospital-documents','/ui/printables','/ui/catalog','/ui/catalog/components'])for(const width of [320,768,1440])for(const lang of ['en','fr']){
   const page=await browser.newPage({viewport:{width,height:1000}});page.on('pageerror',e=>errors.push(e.message));
