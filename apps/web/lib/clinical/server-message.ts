@@ -1,0 +1,156 @@
+/**
+ * Plain English and French sentences for the refusal codes a clinical or patient-access screen can get back from its server.
+ * Wording only: the code itself is never changed, sent anywhere or used for a decision here.
+ * Only codes whose meaning is the same on every screen are listed. A code that is not listed keeps a safe general sentence
+ * and stays visible at the end so support can trace it; its clinical meaning is never guessed.
+ */
+type Lang="en"|"fr";
+type Pair={en:string;fr:string};
+const p=(en:string,fr:string):Pair=>({en,fr});
+
+const NOT_UNDERSTOOD=p("The request was not understood. Nothing was saved.","La demande n’a pas été comprise. Rien n’a été enregistré.");
+const CHANGED=p("The record changed since you opened it. Reload it and check before trying again.","Le dossier a changé depuis son ouverture. Rechargez-le et vérifiez avant de réessayer.");
+const NO_ANSWER=p("The service gave no usable answer. Check the record before trying again.","Le service n’a pas donné de réponse exploitable. Vérifiez le dossier avant de réessayer.");
+const NOT_REACHED=p("The service cannot be reached. Try again, and contact support if it continues.","Le service est injoignable. Réessayez et contactez l’assistance si le problème persiste.");
+const NOT_SET_UP=p("This service is not set up on this deployment. An administrator must complete the setup.","Ce service n’est pas configuré sur ce déploiement. Un administrateur doit terminer la configuration.");
+const ROLE=p("Your role does not allow this action.","Votre rôle ne permet pas cette action.");
+const SESSION=p("The session check failed. Reload the page and try again.","Le contrôle de session a échoué. Rechargez la page et réessayez.");
+
+const KNOWN:Record<string,Pair>={
+ offline:p("This device is offline. Nothing was sent.","Cet appareil est hors ligne. Rien n’a été envoyé."),
+ aborted:p("The request was stopped before an answer arrived. Check the record before trying again.","La demande a été interrompue avant la réponse. Vérifiez le dossier avant de réessayer."),
+ request_failed:p("The request was refused.","La demande a été refusée."),
+ invalid_request:NOT_UNDERSTOOD,malformed_request:NOT_UNDERSTOOD,json_required:NOT_UNDERSTOOD,invalid_json:NOT_UNDERSTOOD,
+ unsupported_media_type:NOT_UNDERSTOOD,idempotency_key_required:NOT_UNDERSTOOD,
+ invalid_path:p("This address is not valid.","Cette adresse n’est pas valide."),
+ route_denied:p("This action is not available.","Cette action n’est pas disponible."),
+ unsupported_filter:p("This filter is not supported.","Ce filtre n’est pas pris en charge."),
+ invalid_cursor:p("This page of the list is no longer valid. Load the list again.","Cette page de la liste n’est plus valide. Rechargez la liste."),
+ payload_too_large:p("The content is too large to be sent.","Le contenu est trop volumineux pour être envoyé."),
+ response_too_large:p("The answer was too large to display.","La réponse était trop volumineuse pour être affichée."),
+ invalid_response:NO_ANSWER,
+ not_found:p("Record not found, or outside your scope.","Dossier introuvable ou hors de votre périmètre."),
+ forbidden:ROLE,permission_denied:ROLE,service_access_denied:ROLE,
+ identity_denied:p("Your session is missing or has expired. Sign in with your hospital account.","Votre session est absente ou a expiré. Connectez-vous avec votre compte hospitalier."),
+ csrf_denied:SESSION,origin_denied:SESSION,missing_origin:SESSION,invalid_origin:SESSION,
+ workforce_shift_inactive:p("No active shift for this workspace. Check your shift with the person who manages your roster.","Aucune période de travail active pour cet espace. Vérifiez votre planning auprès de votre responsable."),
+ module_not_authorized:p("This module is switched off on this deployment. An administrator must turn it on.","Ce module est désactivé sur ce déploiement. Un administrateur doit l’activer."),
+ cell_not_integrated:NOT_SET_UP,
+ stale_revision:CHANGED,stale_version:CHANGED,revision_conflict:CHANGED,version_conflict:CHANGED,
+};
+
+const SUPPORT_CODE=/^[a-z0-9_.-]{1,80}$/i;
+
+/** True when this code has its own plain sentence (not the general one). */
+export function isKnownServerCode(code:unknown):boolean{
+ if(typeof code!=="string")return false;
+ return Object.hasOwn(KNOWN,code)||/(_not_configured|_not_deployed|_protocol_error|_upstream_unavailable|_service_unavailable|_database_unavailable)$/.test(code);
+}
+
+/** One plain sentence for a server refusal code, in the language of the screen. */
+export function serverMessage(code:unknown,lang:string):string{
+ const l:Lang=lang==="fr"?"fr":"en";
+ const c=typeof code==="string"?code.trim():"";
+ if(c&&Object.hasOwn(KNOWN,c))return KNOWN[c][l];
+ if(/(_not_configured|_not_deployed)$/.test(c))return NOT_SET_UP[l];
+ if(/_protocol_error$/.test(c))return NO_ANSWER[l];
+ if(/(_upstream_unavailable|_service_unavailable|_database_unavailable)$/.test(c))return NOT_REACHED[l];
+ const shown=SUPPORT_CODE.test(c)?c:"unknown";
+ return l==="fr"
+  ?"La demande n’a pas été acceptée. Vérifiez le dossier avant de réessayer. (code d’assistance : "+shown+")"
+  :"The request was not accepted. Check the record before trying again. (support code: "+shown+")";
+}
+
+/**
+ * Plain names for record states the server returns as codes (ACTIVE, DRAFT, HANDED_OVER …). These are word-for-word names of
+ * workflow states, not clinical guidance. A state that is not listed is shown as its own words (underscores removed), unchanged in meaning.
+ */
+const STATES:Record<string,Pair>={
+ ALL:p("All","Tous"),
+ ACTIVE:p("Active","Actif"),INACTIVE:p("Inactive","Inactif"),
+ DRAFT:p("Draft","Brouillon"),PROPOSED:p("Proposed","Proposé"),APPROVED:p("Approved","Approuvé"),REJECTED:p("Rejected","Rejeté"),
+ RETIRED:p("Retired","Retiré"),WITHDRAWN:p("Withdrawn","Retiré"),REVOKED:p("Revoked","Révoqué"),EXPIRED:p("Expired","Expiré"),
+ PENDING:p("Pending","En attente"),PENDING_REVIEW:p("Pending review","En attente de revue"),SUBMITTED:p("Submitted","Soumis"),
+ OPEN:p("Open","Ouvert"),CLOSED:p("Closed","Clôturé"),COMPLETED:p("Completed","Terminé"),CANCELLED:p("Cancelled","Annulé"),
+ IN_PROGRESS:p("In progress","En cours"),PLANNED:p("Planned","Planifié"),READY:p("Ready","Prêt"),BLOCKED:p("Blocked","Bloqué"),
+ PROVISIONAL:p("Provisional","Provisoire"),VERIFIED:p("Verified","Vérifié"),MERGED:p("Merged","Fusionné"),
+ CONFIRMED:p("Confirmed","Confirmé"),UNKNOWN:p("Unknown","Inconnu"),KNOWN:p("Known","Connu"),
+ REQUESTED:p("Requested","Demandé"),ACCEPTED:p("Accepted","Accepté"),DECLINED:p("Declined","Décliné"),REFUSED:p("Refused","Refusé"),
+ AUTHORIZED:p("Authorized","Autorisé"),SIGNED:p("Signed","Signé"),AMENDED:p("Amended","Amendé"),
+ ENTERED:p("Entered","Saisi"),ENTERED_IN_ERROR:p("Entered in error","Saisi par erreur"),
+ SENT:p("Sent","Envoyé"),RECEIVED:p("Received","Reçu"),RETURNED:p("Returned","Retourné"),ISSUED:p("Issued","Délivré"),
+ COLLECTED:p("Collected","Prélevé"),PROCESSED:p("Processed","Traité"),REPORTED:p("Reported","Rapporté"),
+ RECOLLECT_REQUIRED:p("New collection required","Nouveau prélèvement requis"),
+ HANDED_OVER:p("Handed over","Transmis"),NOT_HANDED_OVER:p("Not handed over","Non transmis"),
+ BOOKED:p("Booked","Réservé"),ARRIVED:p("Arrived","Arrivé"),ATTENDED:p("Attended","Présent"),WAITING:p("Waiting","En attente"),
+ CALLED:p("Called","Appelé"),OFFERED:p("Offered","Proposé"),ASSIGNED:p("Assigned","Attribué"),
+ AVAILABLE:p("Available","Disponible"),RESERVED:p("Reserved","Réservé"),OCCUPIED:p("Occupied","Occupé"),
+ OUT_OF_SERVICE:p("Out of service","Hors service"),IN_SERVICE:p("In service","En service"),
+ ADMITTED:p("Admitted","Admis"),TRANSFERRED:p("Transferred","Transféré"),DISCHARGED:p("Discharged","Sorti"),
+ DISCHARGE_PLANNED:p("Discharge planned","Sortie planifiée"),DECEASED:p("Deceased","Décédé"),
+ LEFT_AGAINST_ADVICE:p("Left against advice","Sorti contre avis médical"),
+ ROUTINE:p("Routine","Routine"),URGENT:p("Urgent","Urgent"),EMERGENCY:p("Emergency","Urgence"),
+ QUARANTINED:p("Quarantined","En quarantaine"),DISCARDED:p("Discarded","Éliminé"),HELD:p("Held","Suspendu"),
+ ADMINISTERED:p("Administered","Administré"),OMITTED:p("Omitted","Omis"),PRESCRIBED:p("Prescribed","Prescrit"),
+ NOT_PERFORMED:p("Not performed","Non réalisé"),PERFORMED:p("Performed","Réalisé"),
+ NOT_APPLICABLE:p("Not applicable","Sans objet"),NONE:p("None","Aucun"),
+ UNRESOLVED:p("Unresolved","Non résolu"),RESOLVED:p("Resolved","Résolu"),CURRENT:p("Current","Actuel"),
+ STALE:p("Out of date","Périmé"),FULFILLED:p("Fulfilled","Exécuté"),
+ ASSESSING:p("Assessment in progress","Évaluation en cours"),ASSESSED:p("Assessed","Évalué"),PRIORITIZED:p("Prioritized","Priorisé"),
+ ADMISSION_CANCELLED:p("Admission cancelled","Admission annulée"),BED_CHANGE:p("Bed change","Changement de lit"),
+ ASSIGNED_IN_ERROR:p("Assigned in error","Attribué par erreur"),
+ ADMIT:p("Admit","Admettre"),TRANSFER:p("Transfer","Transférer"),DISCHARGE:p("Discharge","Autoriser la sortie"),
+ SUSPECTED:p("Suspected","Suspecté"),RULED_OUT:p("Ruled out","Écarté"),
+ PRIMARY:p("Primary","Principal"),SECONDARY:p("Secondary","Secondaire"),COMPLICATION:p("Complication","Complication"),
+ PRELIMINARY:p("Preliminary","Préliminaire"),FINAL:p("Final","Définitif"),CORRECTED:p("Corrected","Corrigé"),INVALIDATED:p("Invalidated","Invalidé"),
+ REFERENCE_RANGE:p("Reference range","Plage de référence"),PLAUSIBILITY:p("Plausibility","Plausibilité"),
+ CRITICAL:p("Critical","Critique"),STALENESS:p("Staleness","Ancienneté"),
+ ALLERGY:p("Allergy","Allergie"),INTOLERANCE:p("Intolerance","Intolérance"),FOOD:p("Food","Aliment"),MEDICATION:p("Medication","Médicament"),
+ ENVIRONMENT:p("Environment","Environnement"),BIOLOGIC:p("Biologic","Produit biologique"),
+ LOW:p("Low","Faible"),HIGH:p("High","Élevé"),UNABLE_TO_ASSESS:p("Unable to assess","Impossible à évaluer"),
+ UNCONFIRMED:p("Unconfirmed","Non confirmé"),REFUTED:p("Refuted","Réfuté"),
+ MILD:p("Mild","Léger"),MODERATE:p("Moderate","Modéré"),SEVERE:p("Severe","Sévère"),
+ ASAP:p("As soon as possible","Dès que possible"),STAT:p("Immediate","Immédiat"),
+ AMEND:p("Amendment","Amendement"),
+ PRESUMED:p("Presumed","Présumé"),
+ MANUAL_ENTRY:p("Manual entry","Saisie manuelle"),PARTIAL:p("Partial","Partiel"),CLEARED:p("Cleared","Validé"),
+ QUANTITY:p("Number","Nombre"),TEXT:p("Text","Texte"),
+ DENIED:p("Denied","Refusé"),RECONCILED:p("Reconciled","Rapproché"),NO_STOCK_EFFECT:p("No effect on stock","Sans effet sur le stock"),
+ PRE_OP_VERIFIED:p("Pre-operative checks verified","Contrôles préopératoires vérifiés"),IN_PROCEDURE:p("In procedure","Intervention en cours"),
+ RECOVERY:p("Recovery","Salle de réveil"),ELECTIVE:p("Elective","Programmé"),
+ LEFT:p("Left","Gauche"),RIGHT:p("Right","Droite"),BILATERAL:p("Bilateral","Bilatéral"),MIDLINE:p("Midline","Médian"),
+ SENDER:p("Sender","Expéditeur"),RECIPIENT:p("Recipient","Destinataire"),
+ LOADING:p("Loading","Chargement"),REFRESH_REQUIRED:p("Refresh required","Actualisation requise"),UNAVAILABLE:p("Unavailable","Indisponible"),
+};
+
+/** A state code as plain words in the language of the screen. Empty or missing values give a dash. */
+export function stateLabel(code:unknown,lang:string):string{
+ if(typeof code!=="string"||!code.trim())return "—";
+ const key=code.trim().toUpperCase().replace(/[\s-]+/g,"_");
+ if(Object.hasOwn(STATES,key))return STATES[key][lang==="fr"?"fr":"en"];
+ const words=code.trim().replace(/[_-]+/g," ").toLowerCase();
+ return words.charAt(0).toUpperCase()+words.slice(1);
+}
+
+const OBSERVATION_STEPS:Record<string,Pair>={
+ "observation.capture_numeric":p("Record numeric value","Enregistrer une valeur numérique"),
+ "observation.capture_text":p("Record text value","Enregistrer une valeur en texte"),
+ "observation.capture_categorical":p("Record coded value","Enregistrer une valeur codée"),
+ "observation.capture_correction":p("Record correction","Enregistrer la correction"),
+ "observation.add_metadata":p("Add details","Ajouter des détails"),
+ "observation.attach_device":p("Attach device","Associer l’appareil"),
+ "observation.attach_source":p("Attach source","Associer la source"),
+ "observation.record_context":p("Record context","Enregistrer le contexte"),
+ "observation.request_verification":p("Request verification","Demander la vérification"),
+ "observation.request_recheck":p("Request recheck","Demander un nouveau contrôle"),
+ "observation.verify":p("Verify","Vérifier"),
+ "observation.verify_correction":p("Verify correction","Vérifier la correction"),
+ "observation.reject":p("Reject","Rejeter"),
+ "observation.invalidate":p("Invalidate","Invalider"),
+};
+/** The plain name of an observation step. A step that is not listed is shown as its own words. */
+export function observationStep(operation:unknown,lang:string):string{
+ if(typeof operation!=="string"||!operation)return "—";
+ if(Object.hasOwn(OBSERVATION_STEPS,operation))return OBSERVATION_STEPS[operation][lang==="fr"?"fr":"en"];
+ return stateLabel(operation.replace(/^observation\./,""),lang);
+}
