@@ -323,6 +323,45 @@ class LogicalBackupRestorePgTest {
   Files.writeString(secrets.resolve("auto-scopes"),"not-a-uuid "+facility+" k1\n");
   assertThrows(IllegalStateException.class,auto::run);
  }
+ /** A backup that cannot be taken, or that fails its checks, is told to people once, not at every retry. */
+ @Test void aFailedBackupIsToldToPeopleOnce()throws Exception{
+  List<String> notices=new java.util.concurrent.CopyOnWriteArrayList<>();java.util.Set<UUID> commands=java.util.concurrent.ConcurrentHashMap.newKeySet();
+  AutoBackup auto=new AutoBackup(db,lb,cfg,(f,c,title,ref)->{if(commands.add(c))notices.add(title);return true;});
+  Files.writeString(secrets.resolve("auto-scopes"),cell+" "+facility+" k1"+(char)10);
+  assertEquals(2,auto.run());assertEquals(List.of(),notices,"good backups send nothing");
+  // An archive damaged on disk before its check: the next backup is recorded, then fails verification.
+  settings.change(admin40,k(),"backup_auto_verify",new FacilitySettings.Change(0L,0L,"damage one before the check"));
+  clock.now=clock.now.plus(Duration.ofHours(25));
+  assertEquals(2,auto.run());
+  try(var l=Files.list(cfg.archive("x").getParent())){
+   for(Path f:l.filter(x->x.toString().endsWith(".mcbk")).toList()){
+    String name=f.getFileName().toString();
+    if(admin.queryForObject("SELECT count(*) FROM "+M40+".backups WHERE status='RECORDED' AND object_refs[1]=?",Integer.class,name)==1){Files.write(f,new byte[]{1,2,3});break;}
+   }
+  }
+  settings.change(admin40,k(),"backup_auto_verify",new FacilitySettings.Change(1L,1L,"checks back on"));
+  auto.run();
+  assertEquals(1,notices.size(),"one notice for the damaged backup: "+notices);
+  assertTrue(notices.getFirst().contains("failed its checks"));
+  auto.run();
+  assertEquals(1,notices.size(),"no second notice for the same backup");
+ }
+ /** Old archives are removed by themselves: past retention, or failed. The newest usable backup always stays. */
+ @Test void archivesPastTheirRetentionAreRemovedSoTheDiskCannotFill()throws Exception{
+  AutoBackup auto=new AutoBackup(db,lb,cfg);
+  Files.writeString(secrets.resolve("auto-scopes"),cell+" "+facility+" k1"+(char)10);
+  settings.change(admin40,k(),"backup_retention_days",new FacilitySettings.Change(2,0L,"Small disk in the pilot"));
+  java.util.function.Supplier<Long> files=()->{try(var l=Files.list(cfg.archive("x").getParent())){return l.filter(f->f.toString().endsWith(".mcbk")).count();}catch(java.io.IOException e){throw new IllegalStateException(e);}};
+  assertEquals(2,auto.run());assertEquals(2L,files.get());
+  clock.now=clock.now.plus(Duration.ofHours(25));
+  assertEquals(2,auto.run());assertEquals(4L,files.get(),"inside retention nothing is removed");
+  clock.now=clock.now.plus(Duration.ofHours(25));
+  assertEquals(2,auto.run());assertEquals(4L,files.get(),"the first day's archives are past two days and gone");
+  clock.now=clock.now.plus(Duration.ofDays(30));
+  var recorder=new org.medicuria.reliability.domain.Domain.Actor(AutoBackup.RECORDER,cell,facility,java.util.Set.of(org.medicuria.reliability.domain.Domain.Perm.BACKUP_CREATE,org.medicuria.reliability.domain.Domain.Perm.BACKUP_READ));
+  for(String target:cfg.names())auto.prune(recorder,"target/"+target);
+  assertEquals(2L,files.get(),"the newest backup of each target stays, however old");
+ }
  /** The failover set is read through its control interface, and the hospital's settings are written to it only when they differ. */
  @Test void failoverStatusIsReadAndSettingsAreApplied()throws Exception{
   Files.writeString(secrets.resolve("auto-scopes"),cell+" "+facility+" k1");

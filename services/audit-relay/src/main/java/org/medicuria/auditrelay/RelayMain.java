@@ -25,6 +25,8 @@ public final class RelayMain {
  }
  private static Relay.Connections db(String url,String user,String password){
   CellPlacements placements=CellPlacements.from(System::getenv);
+  // Without a login timeout a connection attempt made while the database leader changes can wait for ever.
+  DriverManager.setLoginTimeout(10);
   return ()->DriverManager.getConnection(url,placements.connect(user,password));
  }
  public static void main(String[] args)throws Exception{

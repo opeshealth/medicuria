@@ -22,6 +22,11 @@ fi
 CORE+=(hr-payroll-core nutrition-core m07-nutrition-delivery pharmacy-core specialty-core insurance-core portal-core)
 PROFILES+=(--profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
 TIMEOUT=${MEDICURIA_SYNTHETIC_TIMEOUT:-420}
+# A stack that people are using holds data they entered. The file .pilot-keep (made by hand: touch deploy/synthetic/.pilot-keep) stops this
+# script, because it starts by deleting the database, the backups and the backup key. Use upgrade.sh to update such a stack.
+if [ -f ./.pilot-keep ] && [ "${MEDICURIA_SYNTHETIC_WIPE:-}" != yes-delete-everything ]; then
+  echo "refused: .pilot-keep is present, so this stack keeps its data. Use upgrade.sh, or set MEDICURIA_SYNTHETIC_WIPE=yes-delete-everything to wipe it."; exit 2
+fi
 "${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1
 if [ "${1:-}" != "--nobuild" ]; then
   for s in "${CORE[@]}"; do

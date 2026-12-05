@@ -2,17 +2,34 @@
 # Values here are throw-away and synthetic; no real identity, secret or clinical value appears in this file.
 # Issue #71 gated modules are switched on HERE ONLY, for the synthetic CI browser lanes. SYNTHETIC-CI-NOT-AUTHORIZED is not an authorization:
 # it only satisfies the gate's reference format on a throw-away synthetic stack. compose.yaml and every production profile keep them dark (503).
+# Every container keeps at most 5 x 20 MB of logs, so logs cannot fill the disk.
+x-logs: &logs
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
 services:
   # The issuer registers the redirect URI at this port, so a stack on a non-default port needs it here too.
   secrets-init:
+    logging: *logs
     environment:
       MEDICURIA_SYNTHETIC_WEB_PORT: ${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
       # Browser address of the demo. This computer must resolve it to 127.0.0.1.
       MEDICURIA_SYNTHETIC_WEB_HOST: ${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}
       MEDICURIA_M05_TEST_CHARTER: ${MEDICURIA_M05_TEST_CHARTER:-0}
 
+  # A failed automatic backup is told to the IT administrator role through M37.
+  reliability-core:
+    environment:
+      MEDICURIA_RELIABILITY_NOTIFY_ORIGIN: https://ops-api-synthetic.test:8443
+      MEDICURIA_RELIABILITY_NOTIFY_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_RELIABILITY_NOTIFY_CLIENT_ID: medicuria-synthetic-backup-notices
+      MEDICURIA_RELIABILITY_NOTIFY_CLIENT_SECRET_FILE: /run/medicuria/notify_client_secret
+      MEDICURIA_RELIABILITY_NOTIFY_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_RELIABILITY_NOTIFY_RECIPIENT: role:OHN_CONNECTION_ADMIN
+
   # OHN client certificate expiry notices go to M37 with a token the service asks from the issuer.
   programmes-core:
+    logging: *logs
     environment:
       MEDICURIA_PROGRAMMES_NOTIFY_ORIGIN: https://ops-api-synthetic.test:8443
       MEDICURIA_PROGRAMMES_NOTIFY_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
@@ -21,6 +38,7 @@ services:
       MEDICURIA_PROGRAMMES_NOTIFY_AUDIENCE: medicuria-synthetic-operations
 
   clinical-core:
+    logging: *logs
     networks:
       backend:
         aliases: [clinical-core]
@@ -73,6 +91,7 @@ services:
 
   # M20 reaches the M19 ledger through the TLS edge as its own service principal (grants m19:read, m19:payer), never with the staff token.
   insurance-core:
+    logging: *logs
     environment:
       MEDICURIA_INSURANCE_BILLING_LEDGER_BASE_URL: https://ops-api-synthetic.test:8443
       MEDICURIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
@@ -84,6 +103,7 @@ services:
     profiles: !reset []
 
   operations-core:
+    logging: *logs
     environment:
       MEDICURIA_M14_ENABLED: "true"
       MEDICURIA_M14_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
@@ -101,6 +121,7 @@ services:
 
   # SYNTHETIC: renews operations-core's M02 roster token (m02:read, one facility) from the issuer. Writes only into its own volume.
   m37-roster-token:
+    logging: *logs
     image: medicuria-synthetic/web
     restart: "unless-stopped"
     user: "0:0"
@@ -121,6 +142,7 @@ services:
   # SYNTHETIC M37 role routing seed (init/seed-m37-routing.mjs): M02 resource, staff map and roster shifts covering now, then the M37 template and
   # role:M06_ON_DUTY_TEAM, each proposed by one persona and activated by another, all through the real APIs. Run by up-e2e.sh after seed.
   m37-seed:
+    logging: *logs
     image: medicuria-synthetic/web
     profiles: [tools]
     networks: [backend]
@@ -135,18 +157,21 @@ services:
       - ./init:/init:ro
 
   pharmacy-core:
+    logging: *logs
     profiles: !reset []
     environment:
       MEDICURIA_M13_ENABLED: "true"
       MEDICURIA_M13_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
 
   specialty-core:
+    logging: *logs
     profiles: !reset []
     environment:
       MEDICURIA_M17_ENABLED: "true"
       MEDICURIA_M17_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
 
   portal-core:
+    logging: *logs
     environment:
       MEDICURIA_M18_ENABLED: "true"
       MEDICURIA_M18_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
@@ -154,17 +179,20 @@ services:
   # SYNTHETIC-DEMO values, NOT real policy: no labour rule or clinical window is approved by them. They exist only so the CI browser lanes can
   # start hr-payroll-core and nutrition-core on a throw-away synthetic stack. compose.yaml keeps them empty, so a default stack still refuses to start them.
   hr-payroll-core:
+    logging: *logs
     profiles: !reset []
     environment:
       MEDICURIA_HR_MIN_REST_HOURS: "11" # SYNTHETIC-DEMO, not real policy
 
   nutrition-core:
+    logging: *logs
     profiles: !reset []
     environment:
       MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS: "24" # SYNTHETIC-DEMO, not real policy
       MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES: "60" # SYNTHETIC-DEMO, not real policy
 
   oidc-issuer:
+    logging: *logs
     networks:
       backend:
         aliases: [oidc-synthetic.test]
@@ -172,6 +200,7 @@ services:
     ports: ["${MEDICURIA_SYNTHETIC_BIND_ADDRESS:-127.0.0.1}:${MEDICURIA_SYNTHETIC_OIDC_PORT:-13444}:443"]
 
   tls-edge:
+    logging: *logs
     image: medicuria-synthetic/web
     restart: "unless-stopped"
     entrypoint: ["node", "/app/deploy/synthetic/e2e/tls-edge.mjs"]
@@ -201,6 +230,7 @@ services:
   # M07 allergy list changes to M26 nutrition. It asks the issuer for its M26 writer token and renews it. Until seed.sh wrote the facility binding, and for a patient
   # without an active M32 directive, deliveries stay pending and are retried.
   m07-nutrition-delivery:
+    logging: *logs
     image: medicuria-synthetic/clinical-core
     networks: [backend]
     restart: "unless-stopped"
@@ -239,6 +269,7 @@ services:
 
   # M13 feed relay (M08 orders to M13). Same image as pharmacy-core; idles with no effect while the M13 gate is closed.
   m13-feed-relay:
+    logging: *logs
     profiles: [m13-pharmacy]
     image: medicuria-synthetic/pharmacy-core
     networks: [backend]
@@ -259,6 +290,7 @@ services:
       tls-edge: { condition: service_healthy }
 
   web:
+    logging: *logs
     ports: !override []
     environment:
       NODE_EXTRA_CA_CERTS: /run/medicuria/ca.pem
@@ -353,10 +385,12 @@ services:
 
   # SYNTHETIC-DEMO seed (PR #432 baseline). up-e2e.sh extracts the dataset to MEDICURIA_DEMO_DATA_DIR; without it both loaders skip.
   seed:
+    logging: *logs
     volumes:
       - ${MEDICURIA_DEMO_DATA_DIR:-./e2e}:/demo:ro
 
   clinical-seed:
+    logging: *logs
     image: medicuria-synthetic/clinical-core
     profiles: [tools]
     networks: [backend]

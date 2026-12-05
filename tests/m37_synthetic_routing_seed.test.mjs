@@ -55,7 +55,7 @@ test("the seed goes through the M02 and M37 APIs with two different people and i
   const now=Date.now(),out=await seed(cfg,{schedulingBase:base,operationsBase:base,now,log:()=>{}});
   assert.equal(state.resources.length,1);assert.equal(state.resources[0].resourceType,"PROVIDER");
   assert.deepEqual(state.map,[{staffRef:STAFF,resourceId:out.resourceId,active:true,version:1}]);
-  assert.equal(state.shifts.length,7);assert.ok(state.shifts.every(s=>s.staffRef===STAFF&&s.source==="synthetic-seed"));
+  assert.equal(state.shifts.length,45);assert.ok(state.shifts.every(s=>s.staffRef===STAFF&&s.source==="synthetic-seed"));
   assert.ok(state.shifts.some(s=>Date.parse(s.startsAt)<=now&&Date.parse(s.endsAt)>now),"a shift covers now");
   assert.deepEqual(state.templates.map(t=>[t.templateRef,t.locale,t.active]),[[TEMPLATE,"en",true],[TEMPLATE,"fr",true]]);
   assert.equal(state.routes.length,1);
@@ -66,7 +66,7 @@ test("the seed goes through the M02 and M37 APIs with two different people and i
   assert.ok(state.calls.some(c=>c.actor===P&&c.path.endsWith("/role-routes/activate")));
   // a second run adds no resource, map, shift or route
   await seed(cfg,{schedulingBase:base,operationsBase:base,now:now+60_000,log:()=>{}});
-  assert.equal(state.resources.length,1);assert.equal(state.map.length,1);assert.equal(state.shifts.length,7);assert.equal(state.routes.length,1);
+  assert.equal(state.resources.length,1);assert.equal(state.map.length,1);assert.equal(state.shifts.length,45);assert.equal(state.routes.length,1);
  }finally{server.close();}
 });
 

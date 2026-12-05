@@ -381,6 +381,8 @@ public final class ProductionCompositionRoot {
   * each write transaction. The values come from the process configuration and never from the database, so a process left over from before a switch stays stale.
   */
  static DataSource driverManager(ProductionConfig cfg,ProductionConfig.Database db){
+  // Without a login timeout a connection attempt made while the database leader changes can wait for ever.
+  DriverManager.setLoginTimeout(10);
   Properties connect=new Properties();
   connect.setProperty("user",db.user());connect.setProperty("password",db.password());
   if(cfg.cellPlacements()!=null)connect.setProperty("options","-c app.m39_cell_id="+cfg.cell()+" -c app.m39_cell_placements="+cfg.cellPlacements());

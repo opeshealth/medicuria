@@ -1,6 +1,8 @@
 package org.medicuria.reliability;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -27,9 +29,11 @@ public class AutoBackup {
  static final UUID RECORDER=id("medicuria:m40:automatic-backup"),VERIFIER=id("medicuria:m40:automatic-verification");
  static final Duration RETRY=Duration.ofMinutes(15);
  private static final Logger log=LoggerFactory.getLogger(AutoBackup.class);
- private final Db db;private final LogicalBackupService backups;private final BackupConfig cfg;
+ private final Db db;private final LogicalBackupService backups;private final BackupConfig cfg;private final BackupAlerts.Sink alerts;
  private final Map<String,Instant> failed=new ConcurrentHashMap<>();
- public AutoBackup(Db db,LogicalBackupService backups,BackupConfig cfg){this.db=db;this.backups=backups;this.cfg=cfg;}
+ @org.springframework.beans.factory.annotation.Autowired
+ public AutoBackup(Db db,LogicalBackupService backups,BackupConfig cfg,BackupAlerts.Sink alerts){this.db=db;this.backups=backups;this.cfg=cfg;this.alerts=alerts;}
+ public AutoBackup(Db db,LogicalBackupService backups,BackupConfig cfg){this(db,backups,cfg,(f,c,t,r)->false);}
  private static UUID id(String s){return UUID.nameUUIDFromBytes(s.getBytes(StandardCharsets.UTF_8));}
 
  @Scheduled(initialDelayString="${medicuria.reliability.backup.auto-initial-delay-ms:60000}",fixedDelayString="${medicuria.reliability.backup.auto-check-ms:60000}")
@@ -63,14 +67,43 @@ public class AutoBackup {
       taken++;
      }
      if(verify)for(Map<String,Object> b:db.scoped(recorder,()->db.rows("SELECT id FROM medicuria_reliability.backups WHERE status='RECORDED' AND recorded_by=? AND database_ref=?",RECORDER,ref)))
-      backups.verifyArtifact(verifier,id("auto-verify|"+b.get("id")),UUID.fromString(String.valueOf(b.get("id"))),new ArtifactVerification("automatic verification of the archive"));
+     {
+      UUID backup=UUID.fromString(String.valueOf(b.get("id")));
+      backups.verifyArtifact(verifier,id("auto-verify|"+backup),backup,new ArtifactVerification("automatic verification of the archive"));
+      if(!db.scoped(recorder,()->db.rows("SELECT 1 AS failed FROM medicuria_reliability.backups WHERE id=? AND status='VERIFICATION_FAILED'",backup)).isEmpty())
+       alerts.send(s.facility(),id("auto-backup-notice|checks|"+backup),"Backup of "+target+" failed its checks and cannot be relied on","backup:"+backup);
+     }
+     prune(recorder,ref);
      failed.remove(key);
     }catch(RuntimeException e){
      failed.put(key,now);
+     // One notice per target and day, however often the attempt is repeated.
+     alerts.send(s.facility(),id("auto-backup-notice|failed|"+key+"|"+java.time.LocalDate.ofInstant(now,java.time.ZoneOffset.UTC)),"Automatic backup of "+target+" failed; it is retried every "+RETRY.toMinutes()+" minutes","backup-target:"+target);
      log.warn("automatic backup of {} failed, next attempt in {} minutes: {}",target,RETRY.toMinutes(),e.getMessage());
     }
    }
   }
   return taken;
+ }
+ /**
+  * Removes the archive files of automatic backups nobody can use any more, so the backup disk cannot fill: backups past the facility's
+  * retention, and backups that failed their checks. The newest usable backup is always kept, also past its retention, and so is the newest
+  * failed one, for whoever looks into the failure. Catalogue rows stay; backups a person recorded are never touched.
+  */
+ int prune(Actor recorder,String ref){
+  Instant now=db.clock.instant();int removed=0;boolean keptGood=false,keptFailed=false;
+  for(Map<String,Object> b:db.scoped(recorder,()->db.rows("SELECT id,object_refs,status,retention_until FROM medicuria_reliability.backups "+
+    "WHERE kind='FULL' AND database_ref=? AND recorded_by=? ORDER BY finished_at DESC,created_at DESC",ref,RECORDER))){
+   if("VERIFICATION_FAILED".equals(String.valueOf(b.get("status")).trim())){
+    if(!keptFailed){keptFailed=true;continue;}
+   }else{
+    if(!keptGood){keptGood=true;continue;}
+    if(!Instant.parse((String)b.get("retentionUntil")).isBefore(now))continue;
+   }
+   try{
+    if(Files.deleteIfExists(cfg.archive(LogicalBackupService.fileOf(b)))){removed++;log.info("removed the archive of backup {} ({})",b.get("id"),b.get("status"));}
+   }catch(IOException|RuntimeException e){log.warn("could not remove the archive of backup {}: {}",b.get("id"),e.getMessage());}
+  }
+  return removed;
  }
 }

@@ -27,8 +27,8 @@ FROM demo,jsonb_array_elements(d->'baseline'->'records'->'beds') b
 ON CONFLICT DO NOTHING;
 
 -- M11: the synthetic result verifier persona's LAB_RESULT_VERIFIER entry in the M05 professional-authority registry, granted by a different
--- synthetic person. SYNTHETIC-DEMO evidence, not a real qualification; it lasts seven days, like the stack's certificates.
+-- synthetic person. SYNTHETIC-DEMO evidence, not a real qualification; it lasts 45 days, enough for a one-month pilot.
 INSERT INTO professional_authority_grants(tenant_id,facility_id,grant_id,command_id,practitioner_id,privilege_code,evidence_ref,valid_from,valid_until,granted_by,granted_at)
 VALUES(:'tenant'::uuid,:'facility'::uuid,md5('SYNTHETIC-DEMO:LAB_RESULT_VERIFIER:'||:'labverifier')::uuid,md5('SYNTHETIC-DEMO:cmd:LAB_RESULT_VERIFIER:'||:'labverifier')::uuid,
-       :'labverifier'::uuid,'LAB_RESULT_VERIFIER','SYNTHETIC-DEMO-NOT-A-QUALIFICATION',now()-interval '1 minute',now()+interval '7 days',:'approver'::uuid,now())
+       :'labverifier'::uuid,'LAB_RESULT_VERIFIER','SYNTHETIC-DEMO-NOT-A-QUALIFICATION',now()-interval '1 minute',now()+interval '45 days',:'approver'::uuid,now())
 ON CONFLICT DO NOTHING;

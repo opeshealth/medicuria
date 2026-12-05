@@ -21,6 +21,8 @@ public final class FeedMain {
  }
  private static Feed.Connections db(String url,String user,String pw){
   CellPlacements placements=CellPlacements.from(System::getenv);
+  // Without a login timeout a connection attempt made while the database leader changes can wait for ever.
+  DriverManager.setLoginTimeout(10);
   return ()->DriverManager.getConnection(url,placements.connect(user,pw));
  }
  public static void main(String[] args)throws Exception{

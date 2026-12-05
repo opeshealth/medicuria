@@ -39,14 +39,14 @@ WARD_ID=$(cat /proc/sys/kernel/random/uuid)
 $CL -c "INSERT INTO ward_units(tenant_id,facility_id,ward_id,ward_code,ward_name,status,created_at) VALUES('$TENANT','$FACILITY','$WARD_ID','SYN-W1','SYNTHETIC ward','ACTIVE',now())"
 $CL -c "INSERT INTO ward_beds(tenant_id,facility_id,bed_id,ward_id,bed_code,status,created_at) VALUES('$TENANT','$FACILITY',gen_random_uuid(),'$WARD_ID','SYN-B1','IN_SERVICE',now())"
 # The M07 to M26 delivery worker may serve this one facility for the life of the throw-away stack.
-$CL -c "INSERT INTO m07_nutrition_delivery.bindings VALUES('medicuria_nutrition_relay','$CELL','$TENANT','$FACILITY','$NUTRIWRITER','https://nutrition-api-synthetic.test:8443','medicuria-synthetic-nutrition','https://oidc-synthetic.test','https://privacy-api-synthetic.test:8443','SYNTHETIC_CARE_TEAM',now(),now()+interval '7 days')"
+$CL -c "INSERT INTO m07_nutrition_delivery.bindings VALUES('medicuria_nutrition_relay','$CELL','$TENANT','$FACILITY','$NUTRIWRITER','https://nutrition-api-synthetic.test:8443','medicuria-synthetic-nutrition','https://oidc-synthetic.test','https://privacy-api-synthetic.test:8443','SYNTHETIC_CARE_TEAM',now(),now()+interval '45 days')"
 # The one synthetic patient the synthetic roster assigns to staff, and independently issued M32 authority evidence for it. Admin SQL because M32 has no API that issues authority
 # evidence. The directive itself is created, verified and activated by the browser journey through the real M32 API. Synthetic policy codes only.
 $CL -c "INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status) VALUES('$TENANT','$PATIENT','$FACILITY','PROVISIONAL')"
 $CL -c "INSERT INTO patient_registration_demographics(tenant_id,patient_id,facility_id,legal_name,date_of_birth,birth_information_status,preferred_language,recorded_at) VALUES('$TENANT','$PATIENT','$FACILITY','SYNTHETIC Patient','1990-01-01','KNOWN','en',now())"
 PV="psql -d privacy_synthetic_test -v ON_ERROR_STOP=1 -q"
 PROOF=$(cat /proc/sys/kernel/random/uuid)
-$PV -c "INSERT INTO medicuria_privacy.authority_evidence(proof_id,cell_id,facility_id,subject_ref,purpose,recipient,operation,source_ref,issuer,approved_by,valid_from,valid_until,digest_sha256) VALUES('$PROOF','$CELL','$FACILITY','$PATIENT','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E','$APPROVER',now()-interval '1 minute',now()+interval '7 days',repeat('a',64))"
+$PV -c "INSERT INTO medicuria_privacy.authority_evidence(proof_id,cell_id,facility_id,subject_ref,purpose,recipient,operation,source_ref,issuer,approved_by,valid_from,valid_until,digest_sha256) VALUES('$PROOF','$CELL','$FACILITY','$PATIENT','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E','$APPROVER',now()-interval '1 minute',now()+interval '45 days',repeat('a',64))"
 # The synthetic patient's portal account: the demo patient persona signs in as this account.
 psql -d portal_synthetic_test -v ON_ERROR_STOP=1 -q -c "INSERT INTO medicuria_portal.accounts(id,cell_id,facility_id,subject_ref,inviter_id) VALUES('$PORTALACCT','$CELL','$FACILITY','$PATIENT','$APPROVER')"
 # SYNTHETIC-DEMO records from the owner's fictional demo baseline (PR #432), present only when the e2e lane extracted it to /demo.
@@ -71,7 +71,7 @@ SQL
       reg "$pid" "$dob" "$lang" "$sex" "$name"
       $PV -v c="$CELL" -v f="$FACILITY" -v p="$pid" -v a="$APPROVER" <<'SQL'
 INSERT INTO medicuria_privacy.authority_evidence(proof_id,cell_id,facility_id,subject_ref,purpose,recipient,operation,source_ref,issuer,approved_by,valid_from,valid_until,digest_sha256)
- SELECT gen_random_uuid(),:'c',:'f',:'p','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E',:'a',now()-interval '1 minute',now()+interval '7 days',repeat('a',64)
+ SELECT gen_random_uuid(),:'c',:'f',:'p','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E',:'a',now()-interval '1 minute',now()+interval '45 days',repeat('a',64)
  WHERE NOT EXISTS(SELECT 1 FROM medicuria_privacy.authority_evidence WHERE subject_ref=:'p' AND purpose='SYNTHETIC_E2E_CARE');
 SQL
     done < /demo/admissions.txt

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Updates a running stack WITHOUT touching its data: builds the named services (all when none is named) and swaps each container.
+# Never removes a volume, never re-seeds. Run with the same MEDICURIA_SYNTHETIC_* environment the stack was started with.
+#   upgrade.sh                    rebuild and swap every running service
+#   upgrade.sh web operations-core
+set -uo pipefail
+cd "$(dirname "$0")"
+export MSYS_NO_PATHCONV=1
+DC=(docker compose -f compose.yaml -f compose.e2e.yaml)
+[ "${MEDICURIA_SYNTHETIC_FAILOVER:-}" = 1 ] && DC+=(-f compose.ha.yaml)
+DC+=(--profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
+# Services built from source. Databases, the router and one-off init jobs are never swapped here.
+BUILDABLE=" oidc-issuer clinical-core operations-core scheduling-core privacy-core web analytics-core audit-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core programmes-core reliability-core referrals-core analytics-feed audit-relay hr-payroll-core nutrition-core pharmacy-core specialty-core insurance-core portal-core "
+if [ $# -gt 0 ]; then SERVICES=("$@"); else
+  SERVICES=(); for s in $("${DC[@]}" ps --services --status running); do case "$BUILDABLE" in *" $s "*) SERVICES+=("$s");; esac; done
+fi
+for s in "${SERVICES[@]}"; do
+  case "$BUILDABLE" in *" $s "*) ;; *) echo "refused: $s is not a service this script updates"; exit 2;; esac
+done
+for s in "${SERVICES[@]}"; do
+  echo "-- build $s"
+  "${DC[@]}" build "$s" >"/tmp/upgrade-build-$s.log" 2>&1 || { echo "build failed: $s (nothing was swapped)"; tail -20 "/tmp/upgrade-build-$s.log" | cut -c1-200; exit 1; }
+done
+for s in "${SERVICES[@]}"; do
+  echo "-- swap $s"; "${DC[@]}" up -d --no-build --no-deps --force-recreate "$s" 2>&1 | tail -2
+done
+bash ./readiness.sh --wait "${MEDICURIA_SYNTHETIC_TIMEOUT:-420}" "${SERVICES[@]}"

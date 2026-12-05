@@ -41,7 +41,7 @@ function client(base,bearer){
 }
 function expect(res,ok,what){if(!ok.includes(res.status))throw new Error(what+" answered "+res.status+" "+JSON.stringify(res.data));return res.data;}
 
-export async function seed(cfg,{schedulingBase,operationsBase,now=Date.now(),days=7,log=console.log}){
+export async function seed(cfg,{schedulingBase,operationsBase,now=Date.now(),days=45,log=console.log}){
  const m02=client(schedulingBase+"/api/v1/scheduling",await token(cfg,cfg.scheduler,"medicuria-synthetic-scheduling"));
  const proposer=client(operationsBase,await token(cfg,cfg.proposer,"medicuria-synthetic-operations"));
  const activator=client(operationsBase,await token(cfg,cfg.activator,"medicuria-synthetic-operations"));
@@ -98,8 +98,16 @@ export const ADMIN_TEMPLATES={
  en:"The OHN connection certificate needs attention ({{reference}}). Open the OHN connection screen.",
  fr:"Le certificat de la connexion OHN demande votre attention ({{reference}}). Ouvrez l ecran de la connexion OHN."
 };
+/** Every message template the administrator role receives: OHN certificate notices and M40 backup failures. */
+export const ADMIN_TEMPLATE_SETS={
+ [ADMIN_TEMPLATE]:ADMIN_TEMPLATES,
+ M40_BACKUP_FAILED:{
+  en:"A backup needs attention ({{reference}}). Open the Backups screen.",
+  fr:"Une sauvegarde demande votre attention ({{reference}}). Ouvrez l'écran des sauvegardes."
+ }
+};
 /** Same steps as seed(), for the administrator role. Skipped when seed.json names no administrator. */
-export async function seedAdmins(cfg,{schedulingBase,operationsBase,now=Date.now(),days=7,log=console.log}){
+export async function seedAdmins(cfg,{schedulingBase,operationsBase,now=Date.now(),days=45,log=console.log}){
  if(!cfg.admins?.length)return null;
  const m02=client(schedulingBase+"/api/v1/scheduling",await token(cfg,cfg.scheduler,"medicuria-synthetic-scheduling"));
  const proposer=client(operationsBase,await token(cfg,cfg.proposer,"medicuria-synthetic-operations"));
@@ -118,9 +126,9 @@ export async function seedAdmins(cfg,{schedulingBase,operationsBase,now=Date.now
   if(current.some(s=>s.staffRef===staffRef))continue;
   for(const w of shiftWindows(now,days))expect(await m02("POST","/roster/shifts",{resourceId,staffRef,...w,qualifications:[],source:"synthetic-seed",sourceEventId:randomUUID()}),[200,201],"administrator roster shift");
  }
- for(const [locale,body] of Object.entries(ADMIN_TEMPLATES)){
-  const {version}=expect(await proposer("POST","/api/v1/operations/connectors/M37/templates",{templateRef:ADMIN_TEMPLATE,locale,body}),[200],"administrator template "+locale);
-  expect(await activator("POST","/api/v1/operations/connectors/M37/templates/activate",{templateRef:ADMIN_TEMPLATE,locale,version}),[204],"administrator template activation "+locale);
+ for(const [templateRef,bodies] of Object.entries(ADMIN_TEMPLATE_SETS))for(const [locale,body] of Object.entries(bodies)){
+  const {version}=expect(await proposer("POST","/api/v1/operations/connectors/M37/templates",{templateRef,locale,body}),[200],"administrator template "+templateRef+" "+locale);
+  expect(await activator("POST","/api/v1/operations/connectors/M37/templates/activate",{templateRef,locale,version}),[204],"administrator template activation "+templateRef+" "+locale);
  }
  const routes=expect(await proposer("GET","/api/v1/operations/connectors/M37/role-routes"),[200],"role routes read");
  if(!routes.some(r=>r.roleKey===ADMIN_ROLE&&r.status==="ACTIVE"&&r.resourceIds.includes(resourceId))){

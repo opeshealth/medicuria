@@ -5,6 +5,11 @@
 #   postgres     the router. Services keep using the address "postgres"; it always points at the current leader.
 # On one machine this proves the mechanism only. A hospital puts pg-a and pg-b on two servers and runs three witnesses on separate machines
 # (deploy/ha/FAILOVER_POLICY.md). Timings: FAILOVER_TTL_SECONDS, FAILOVER_MAX_LAG_BYTES, FAILOVER_SYNCHRONOUS (ha/node.sh).
+# Every container keeps at most 5 x 20 MB of logs, so logs cannot fill the disk.
+x-logs: &logs
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
 x-pg-node: &pg-node
   image: medicuria-synthetic/pg-ha
   build: { context: ./ha }
@@ -24,6 +29,7 @@ x-pg-node: &pg-node
 
 services:
   pg-witness:
+    logging: *logs
     image: medicuria-synthetic/pg-ha
     build: { context: ./ha }
     user: postgres
@@ -39,6 +45,7 @@ services:
       retries: 40
 
   pg-a:
+    logging: *logs
     <<: *pg-node
     environment: { NODE: pg-a }
     volumes:
@@ -46,6 +53,7 @@ services:
       - pg-a-data:/var/lib/postgresql
 
   pg-b:
+    logging: *logs
     <<: *pg-node
     environment: { NODE: pg-b }
     volumes:
@@ -53,6 +61,7 @@ services:
       - pg-b-data:/var/lib/postgresql
 
   postgres:
+    logging: *logs
     image: medicuria-synthetic/pg-ha
     build: { context: ./ha }
     entrypoint: ["haproxy"]
@@ -68,6 +77,7 @@ services:
 
   # Failover status on the Health screen, and the hospital's failover settings applied to the set (FailoverService).
   reliability-core:
+    logging: *logs
     environment:
       MEDICURIA_RELIABILITY_FAILOVER_API_URLS: http://pg-a:8008,http://pg-b:8008
 

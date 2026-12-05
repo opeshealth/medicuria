@@ -215,6 +215,8 @@ public final class SyntheticTestCompositionRoot {
  }
 
  static DataSource driverManager(SyntheticDeploymentConfig cfg){
+  // Without a login timeout a connection attempt made while the database leader changes can wait for ever.
+  DriverManager.setLoginTimeout(10);
   return (DataSource)Proxy.newProxyInstance(DataSource.class.getClassLoader(),new Class<?>[]{DataSource.class},(p,m,a)->{
    if(m.getName().equals("getConnection")&&(a==null||a.length==0))return DriverManager.getConnection(cfg.jdbcUrl(),cfg.dbUser(),cfg.dbPassword());
    if(m.getName().equals("toString"))return "SyntheticDriverManagerSource";

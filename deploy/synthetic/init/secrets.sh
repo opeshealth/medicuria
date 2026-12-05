@@ -19,13 +19,15 @@ mkdir -p "$OUT/issuer" "$OUT/db" "$OUT/seed" "$OUT/probe"
 TMP=$(mktemp -d)
 
 # TLS for the issuer: a CA that lives only in this volume, trusted only by this stack's JVMs.
+# Certificates outlive a one-month pilot. MEDICURIA_SYNTHETIC_CERT_DAYS overrides the lifetime.
+CERT_DAYS=${MEDICURIA_SYNTHETIC_CERT_DAYS:-90}
 CA_PASS=$(hex); TLS_PASS=$(hex); TRUST_PASS=$(hex)
-keytool -genkeypair -alias ca -keyalg RSA -keysize 2048 -validity 7 -dname "CN=SYNTHETIC ONLY CA" -ext bc:c \
+keytool -genkeypair -alias ca -keyalg RSA -keysize 2048 -validity "$CERT_DAYS" -dname "CN=SYNTHETIC ONLY CA" -ext bc:c \
   -keystore "$TMP/ca.p12" -storetype PKCS12 -storepass "$CA_PASS" 2>/dev/null
-keytool -genkeypair -alias server -keyalg RSA -keysize 2048 -validity 7 -dname "CN=oidc-synthetic.test" \
+keytool -genkeypair -alias server -keyalg RSA -keysize 2048 -validity "$CERT_DAYS" -dname "CN=oidc-synthetic.test" \
   -keystore "$OUT/issuer/tls.p12" -storetype PKCS12 -storepass "$TLS_PASS" 2>/dev/null
 keytool -certreq -alias server -keystore "$OUT/issuer/tls.p12" -storepass "$TLS_PASS" 2>/dev/null | \
-  keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity 7 -rfc \
+  keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity "$CERT_DAYS" -rfc \
     -ext san=dns:oidc-synthetic.test -ext eku=serverAuth -outfile "$TMP/server.pem" 2>/dev/null
 keytool -exportcert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -rfc -file "$TMP/ca.pem" 2>/dev/null
 keytool -importcert -noprompt -alias ca -file "$TMP/ca.pem" -keystore "$OUT/issuer/tls.p12" -storepass "$TLS_PASS" 2>/dev/null
@@ -49,10 +51,10 @@ WEB_HOST=${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}
 printf '%s' "$WEB_HOST" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' || { echo 'MEDICURIA_SYNTHETIC_WEB_HOST is not a host name' >&2; exit 1; }
 EDGE_PASS=$(hex)
 mkdir -p "$OUT/tls-edge" "$OUT/web"
-keytool -genkeypair -alias edge -keyalg RSA -keysize 2048 -validity 7 -dname "CN=$WEB_HOST" \
+keytool -genkeypair -alias edge -keyalg RSA -keysize 2048 -validity "$CERT_DAYS" -dname "CN=$WEB_HOST" \
   -keystore "$OUT/tls-edge/tls.p12" -storetype PKCS12 -storepass "$EDGE_PASS" 2>/dev/null
 keytool -certreq -alias edge -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null | \
-  keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity 7 -rfc \
+  keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity "$CERT_DAYS" -rfc \
     -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:$WEB_HOST,dns:clinical-api-synthetic.test,dns:programmes-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test,dns:analytics-api-synthetic.test,dns:audit-api-synthetic.test,dns:content-api-synthetic.test,dns:fleet-api-synthetic.test,dns:integrations-api-synthetic.test,dns:offline-api-synthetic.test,dns:reliability-api-synthetic.test,dns:pharmacy-api-synthetic.test,dns:insurance-api-synthetic.test,dns:specialty-api-synthetic.test,dns:referrals-api-synthetic.test,dns:portal-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
 keytool -importcert -noprompt -alias ca -file "$TMP/ca.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 keytool -importcert -noprompt -alias edge -file "$TMP/edge.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
@@ -61,7 +63,7 @@ cp "$TMP/ca.pem" "$OUT/web/ca.pem"
 
 # The M07 to M26 delivery worker accepts its database only with a verified certificate.
 openssl req -new -newkey rsa:2048 -nodes -subj /CN=postgres -keyout "$TMP/pg.key" -out "$TMP/pg.csr" 2>/dev/null
-keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity 7 -rfc -ext san=dns:postgres -ext eku=serverAuth -infile "$TMP/pg.csr" -outfile "$OUT/db/server.crt" 2>/dev/null
+keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity "$CERT_DAYS" -rfc -ext san=dns:postgres -ext eku=serverAuth -infile "$TMP/pg.csr" -outfile "$OUT/db/server.crt" 2>/dev/null
 cp "$TMP/pg.key" "$OUT/db/server.key"
 
 ADMIN=$(hex)
@@ -186,6 +188,11 @@ OHNNOTICE=$(uuid); OHNNOTICE_SECRET=$(hex)
 printf 'medicuria-synthetic-ohn-notices|%s|medicuria-synthetic-operations|%s|%s|m37:create|%s
 ' "$OHNNOTICE_SECRET" "$CELL" "$FACILITY" "$OHNNOTICE" >> "$OUT/issuer/service_clients"
 printf '%s' "$OHNNOTICE_SECRET" > "$OUT/programmes-core/notify_client_secret"
+# M40 backup failure notices: reliability-core creates the M37 message as its own service principal.
+BACKUPNOTICE=$(uuid); BACKUPNOTICE_SECRET=$(hex)
+printf 'medicuria-synthetic-backup-notices|%s|medicuria-synthetic-operations|%s|%s|m37:create|%s
+' "$BACKUPNOTICE_SECRET" "$CELL" "$FACILITY" "$BACKUPNOTICE" >> "$OUT/issuer/service_clients"
+mkdir -p "$OUT/reliability-core"; printf '%s' "$BACKUPNOTICE_SECRET" > "$OUT/reliability-core/notify_client_secret"
 # M06: codes and units from M30, device proof from M36 and critical alerts to M37. One service principal each, with only its own permissions and its own
 # actor id (the chart refuses a shared one). The issuer gives each its token and the reader renews it; operations-core admits M36 and M37 through seed.sh grants.
 M06CONTENT=$(uuid); M06CONTENT_SECRET=$(hex); M06DEVICES=$(uuid); M06DEVICES_SECRET=$(hex); M06ALERTS=$(uuid); M06ALERTS_SECRET=$(hex)
@@ -571,6 +578,7 @@ $CLINICIAN|m37:inbox
 $ITADMIN|m37:inbox
 $LABALERT|m37:create
 $OHNNOTICE|m37:create
+$BACKUPNOTICE|m37:create
 $M06DEVICES|m36:read
 $M06ALERTS|m37:create
 $CLEARANCESVC|m19:clearance_read

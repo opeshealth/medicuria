@@ -12,6 +12,13 @@ spring:
     hikari:
       maximum-pool-size: 8
       minimum-idle: 0
+      # A database failover must not leave the pool waiting for ever: a login or a query that gets no answer is given up, and idle connections are probed.
+      keepalive-time: 120000
+      data-source-properties:
+        loginTimeout: 10
+        connectTimeout: 10
+        socketTimeout: 300
+        tcpKeepAlive: true
   sql:
     init:
       mode: never
