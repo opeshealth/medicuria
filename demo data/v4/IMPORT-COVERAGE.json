@@ -1,7 +1,7 @@
 {
-  "dataset_sha256": "9a3ee1cd81ea1eac7b04cec6d949713590d1a604bc195551c1015781d5e83fbf",
+  "dataset_sha256": "7b9b98754298a04de55b356ef26e251424fd8edf75a904b7e8247f4926404f1a",
   "fixture_schema": "medicuria_demo_v4",
-  "fixture_tables": 82,
+  "fixture_tables": 92,
   "fixture_sql_status": "VERIFIED_POSTGRESQL_18_6",
   "installed_application_import": "NOT_RUN",
   "native_registry_adapter": {
@@ -48,7 +48,7 @@
       "native_application_import": "DIRECTORY_ONLY_REGISTRY_ADAPTER"
     },
     "department_assignments": {
-      "rows": 172,
+      "rows": 541,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
@@ -98,47 +98,47 @@
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "appointments": {
-      "rows": 657,
+      "rows": 770,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "encounters": {
-      "rows": 632,
+      "rows": 745,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "check_ins": {
-      "rows": 632,
+      "rows": 745,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "queue_tickets": {
-      "rows": 632,
+      "rows": 745,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "triage": {
-      "rows": 587,
+      "rows": 700,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "vitals": {
-      "rows": 588,
+      "rows": 701,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "consultations": {
-      "rows": 523,
+      "rows": 636,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "diagnoses": {
-      "rows": 522,
+      "rows": 635,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "medications": {
-      "rows": 4,
+      "rows": 24,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
@@ -148,12 +148,12 @@
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "prescription_items": {
-      "rows": 158,
+      "rows": 315,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "dispensations": {
-      "rows": 126,
+      "rows": 250,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
@@ -163,17 +163,17 @@
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "lab_orders": {
-      "rows": 110,
+      "rows": 134,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "specimens": {
-      "rows": 90,
+      "rows": 114,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "lab_results": {
-      "rows": 73,
+      "rows": 97,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
@@ -183,12 +183,12 @@
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "imaging_orders": {
-      "rows": 42,
+      "rows": 60,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "imaging_reports": {
-      "rows": 18,
+      "rows": 36,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
@@ -233,12 +233,12 @@
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "specialty_episodes": {
-      "rows": 402,
+      "rows": 515,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "procedures": {
-      "rows": 26,
+      "rows": 62,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
@@ -278,17 +278,17 @@
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "invoices": {
-      "rows": 1144,
+      "rows": 1370,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "invoice_lines": {
-      "rows": 1506,
+      "rows": 1928,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "payments": {
-      "rows": 1050,
+      "rows": 1270,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
@@ -298,17 +298,17 @@
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "insurance_claims": {
-      "rows": 100,
+      "rows": 117,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "ledger_entries": {
-      "rows": 4082,
+      "rows": 4910,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "registration_clearances": {
-      "rows": 632,
+      "rows": 745,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
@@ -318,27 +318,27 @@
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "stock_items": {
-      "rows": 44,
+      "rows": 64,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "stock_batches": {
-      "rows": 44,
+      "rows": 77,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "stock_movements": {
-      "rows": 210,
+      "rows": 380,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "medication_inventory": {
-      "rows": 4,
+      "rows": 24,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "dispensation_stock_moves": {
-      "rows": 126,
+      "rows": 250,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
@@ -428,12 +428,62 @@
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "audit_events": {
-      "rows": 3742,
+      "rows": 4325,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     },
     "department_coverage": {
       "rows": 100,
+      "fixture_sql": "VERIFIED",
+      "native_application_import": "NOT_IMPLEMENTED"
+    },
+    "specialty_assessments": {
+      "rows": 515,
+      "fixture_sql": "VERIFIED",
+      "native_application_import": "NOT_IMPLEMENTED"
+    },
+    "specialty_observations": {
+      "rows": 1545,
+      "fixture_sql": "VERIFIED",
+      "native_application_import": "NOT_IMPLEMENTED"
+    },
+    "goods_receipts": {
+      "rows": 26,
+      "fixture_sql": "VERIFIED",
+      "native_application_import": "NOT_IMPLEMENTED"
+    },
+    "supplier_invoices": {
+      "rows": 13,
+      "fixture_sql": "VERIFIED",
+      "native_application_import": "NOT_IMPLEMENTED"
+    },
+    "supplier_invoice_lines": {
+      "rows": 26,
+      "fixture_sql": "VERIFIED",
+      "native_application_import": "NOT_IMPLEMENTED"
+    },
+    "supplier_payments": {
+      "rows": 13,
+      "fixture_sql": "VERIFIED",
+      "native_application_import": "NOT_IMPLEMENTED"
+    },
+    "procurement_ledger": {
+      "rows": 38,
+      "fixture_sql": "VERIFIED",
+      "native_application_import": "NOT_IMPLEMENTED"
+    },
+    "payroll_components": {
+      "rows": 690,
+      "fixture_sql": "VERIFIED",
+      "native_application_import": "NOT_IMPLEMENTED"
+    },
+    "payroll_payments": {
+      "rows": 80,
+      "fixture_sql": "VERIFIED",
+      "native_application_import": "NOT_IMPLEMENTED"
+    },
+    "payroll_ledger": {
+      "rows": 320,
       "fixture_sql": "VERIFIED",
       "native_application_import": "NOT_IMPLEMENTED"
     }

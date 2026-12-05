@@ -45,7 +45,7 @@ table("conditions", dict(patient_id="@patients", description="text", status=stat
 table("rooms", dict(department_id="@departments", label="text", type="text"))
 table("beds", dict(room_id="@rooms", label="text", operational_status=states("active", "maintenance", "cleaning")))
 table("appointments", dict(patient_id="@patients", practitioner_id="@practitioners", department_id="@departments",
-    scheduled_at="timestamptz", status=states("booked", "arrived", "completed", "no_show", "cancelled"), reason="text"))
+    scheduled_at="timestamptz", status=states("booked", "arrived", "completed", "no_show", "cancelled", "left_without_seen"), reason="text"))
 table("encounters", dict(patient_id="@patients", appointment_id="@appointments?", practitioner_id="@practitioners?",
     department_id="@departments", type=states("outpatient", "emergency", "inpatient", "follow_up"),
     status=states("waiting", "vitals_taken", "waiting_consultation", "in_consultation", "awaiting_pharmacy", "awaiting_results",
@@ -69,11 +69,11 @@ table("consultations", dict(encounter_id="@encounters", practitioner_id="@practi
     "CHECK((status = 'draft') = (signed_at IS NULL))")
 table("diagnoses", dict(encounter_id="@encounters", description="text", certainty=states("provisional", "confirmed_synthetic"),
     code_system="text?", code="text?"))
-table("medications", dict(name="text", formulation="text", unit="text", clinical_validation=states("synthetic_not_validated")))
+table("medications", dict(name="text", formulation="text", unit="text", route="text", strength_value="numeric(10,3)", strength_unit="text", unit_price_fcfa="bigint", clinical_validation=states("synthetic_not_validated")))
 table("prescriptions", dict(encounter_id="@encounters", practitioner_id="@practitioners", prescribed_at="timestamptz",
     status=states("draft", "signed", "partially_dispensed", "dispensed", "cancelled", "held")))
 table("prescription_items", dict(prescription_id="@prescriptions", medication_id="@medications", quantity="integer",
-    route="text", instructions="text", status=states("ordered", "held", "cancelled")), "CHECK(quantity > 0)")
+    route="text", instructions="text", dose_quantity="numeric(10,3)", dose_unit="text", frequency_per_day="integer", duration_days="integer", as_needed="boolean", starts_at="timestamptz", ends_at="timestamptz", status=states("ordered", "held", "cancelled")), "CHECK(quantity > 0 AND dose_quantity > 0 AND frequency_per_day > 0 AND duration_days > 0)", "CHECK(ends_at > starts_at)")
 table("dispensations", dict(prescription_item_id="@prescription_items", practitioner_id="@practitioners", quantity="integer",
     status=states("dispensed", "returned"), dispensed_at="timestamptz"), "CHECK(quantity > 0)")
 table("medication_administrations", dict(prescription_item_id="@prescription_items", practitioner_id="@practitioners",
@@ -179,3 +179,15 @@ table("quality_incidents", dict(department_id="@departments", encounter_id="@enc
 table("backup_jobs", dict(status=states("queued", "running", "completed_fixture", "failed"), scheduled_at="timestamptz", restore_tested="boolean"))
 table("audit_events", dict(entity_table="text", entity_id="uuid", action="text", occurred_at="timestamptz", detail="text"))
 table("department_coverage", dict(department_id="@departments", evidence_table="text", evidence_id="uuid", coverage_kind=states("care", "operational")), "UNIQUE(department_id)")
+
+# Additional clinical detail and complete procurement/payroll transaction chains.
+table("specialty_assessments", dict(episode_id="@specialty_episodes", encounter_id="@encounters", department_id="@departments", practitioner_id="@practitioners", status=states("draft", "final"), complaint="text", assessment="text", reviewed_at="timestamptz", schema_version="text"), "UNIQUE(episode_id)")
+table("specialty_observations", dict(assessment_id="@specialty_assessments", field_code="text", value_numeric="numeric(12,3)?", value_text="text?", unit="text?", observed_at="timestamptz"), "UNIQUE(assessment_id,field_code)", "CHECK(num_nonnulls(value_numeric,value_text)=1)")
+table("goods_receipts", dict(purchase_order_id="@purchase_orders", stock_batch_id="@stock_batches", stock_movement_id="@stock_movements", receipt_number="text", quantity_accepted="integer", quantity_rejected="integer", received_at="timestamptz", status=states("accepted", "partially_accepted")), "UNIQUE(receipt_number)", "UNIQUE(stock_movement_id)", "CHECK(quantity_accepted>0 AND quantity_rejected>=0)")
+table("supplier_invoices", dict(purchase_order_id="@purchase_orders", supplier_id="@suppliers", invoice_number="text", issued_at="timestamptz", total_fcfa="bigint", balance_fcfa="bigint", status=states("unpaid", "partially_paid", "paid", "disputed")), "UNIQUE(invoice_number)", "UNIQUE(purchase_order_id)", "CHECK(total_fcfa>0 AND balance_fcfa BETWEEN 0 AND total_fcfa)")
+table("supplier_invoice_lines", dict(supplier_invoice_id="@supplier_invoices", goods_receipt_id="@goods_receipts", quantity="integer", unit_price_fcfa="bigint", amount_fcfa="bigint"), "UNIQUE(goods_receipt_id)", "CHECK(quantity>0 AND unit_price_fcfa>=0 AND amount_fcfa=quantity*unit_price_fcfa)")
+table("supplier_payments", dict(supplier_invoice_id="@supplier_invoices", amount_fcfa="bigint", method="text", status=states("posted", "pending", "failed"), paid_at="timestamptz", reference="text"), "UNIQUE(reference)", "CHECK(amount_fcfa>0)")
+table("procurement_ledger", dict(purchase_order_id="@purchase_orders", supplier_invoice_id="@supplier_invoices", account="text", debit_fcfa="bigint", credit_fcfa="bigint", posted_at="timestamptz"), "CHECK(debit_fcfa>=0 AND credit_fcfa>=0 AND ((debit_fcfa=0)<>(credit_fcfa=0)))")
+table("payroll_components", dict(payroll_id="@payroll", component_code="text", kind=states("earning", "deduction"), amount_fcfa="bigint", calculation_note="text"), "UNIQUE(payroll_id,component_code)", "CHECK(amount_fcfa>0)")
+table("payroll_payments", dict(payroll_id="@payroll", amount_fcfa="bigint", status=states("posted", "pending", "failed"), method="text", paid_at="timestamptz", reference="text"), "UNIQUE(payroll_id)", "UNIQUE(reference)", "CHECK(amount_fcfa>0)")
+table("payroll_ledger", dict(payroll_id="@payroll", account="text", debit_fcfa="bigint", credit_fcfa="bigint", posted_at="timestamptz"), "CHECK(debit_fcfa>=0 AND credit_fcfa>=0 AND ((debit_fcfa=0)<>(credit_fcfa=0)))")

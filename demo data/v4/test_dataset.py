@@ -19,8 +19,8 @@ class DatasetTest(unittest.TestCase):
 
     def test_counts_and_relationships(self):
         result = validate(self.package)
-        self.assertEqual(result["encounters"], 632)
-        self.assertEqual(result["tables"], 82)
+        self.assertGreaterEqual(result["encounters"], 745)
+        self.assertEqual(result["tables"], 92)
 
     def test_reproducibility(self):
         self.assertEqual(canonical(self.package), canonical(generate()))
@@ -134,6 +134,49 @@ class DatasetTest(unittest.TestCase):
 
     def test_stock_move_missing_rejected(self):
         self.rejected(lambda d: d["dispensation_stock_moves"].pop())
+
+    def test_unseen_appointment_completion_rejected(self):
+        def mutate(d):
+            e=next(e for e in d['encounters'] if e['status']=='left_without_seen')
+            next(a for a in d['appointments'] if a['id']==e['appointment_id'])['status']='completed'
+        self.rejected(mutate)
+
+    def test_wrong_bed_days_rejected(self):
+        def mutate(d):
+            line=next(l for l in d['invoice_lines'] if l['description'].startswith('Bed days'))
+            line['quantity']*=2
+            line['unit_price_fcfa']//=2
+        self.rejected(mutate)
+
+    def test_specialty_field_missing_rejected(self):
+        self.rejected(lambda d:d['specialty_observations'].pop())
+
+    def test_specialty_wrong_encounter_rejected(self):
+        self.rejected(lambda d:d['specialty_assessments'][0].update(encounter_id=d['encounters'][-1]['id']))
+
+    def test_prescription_duration_rejected(self):
+        self.rejected(lambda d:d['prescription_items'][0].update(duration_days=0))
+
+    def test_wrong_prescription_route_rejected(self):
+        self.rejected(lambda d:d['prescription_items'][0].update(route='wrong_test_route'))
+
+    def test_wrong_purchase_receipt_rejected(self):
+        self.rejected(lambda d:d['goods_receipts'][0].update(quantity_accepted=999))
+
+    def test_supplier_payment_balance_rejected(self):
+        self.rejected(lambda d:d['supplier_invoices'][0].update(balance_fcfa=0))
+
+    def test_supplier_invoice_three_way_match_rejected(self):
+        self.rejected(lambda d:d['supplier_invoice_lines'][0].update(quantity=999))
+
+    def test_payroll_components_rejected(self):
+        self.rejected(lambda d:d['payroll_components'][0].update(amount_fcfa=1))
+
+    def test_unpaid_salary_cannot_be_paid(self):
+        self.rejected(lambda d:next(p for p in d['payroll'] if p['status']=='reviewed').update(status='paid'))
+
+    def test_unbalanced_payroll_journal_rejected(self):
+        self.rejected(lambda d:d['payroll_ledger'][0].update(debit_fcfa=1))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,75 @@
+{
+  "dataset_sha256": "7b9b98754298a04de55b356ef26e251424fd8edf75a904b7e8247f4926404f1a",
+  "scope": "PostgreSQL dataset for owner-operated manual import",
+  "clinical_content": {
+    "status": "IMPLEMENTED_TESTED",
+    "formulary_entries": 24,
+    "distinct_assessments": 79,
+    "distinct_histories": 636
+  },
+  "prescription_structure": {
+    "status": "IMPLEMENTED_TESTED",
+    "prescriptions": 158,
+    "items_per_prescription": [
+      1,
+      2,
+      3
+    ],
+    "quantity_variants": 15,
+    "clinical_approval": false
+  },
+  "specialty_depth": {
+    "status": "IMPLEMENTED_TESTED",
+    "patient_facing_departments": 79,
+    "minimum_encounters_per_department": 4,
+    "assessments": 515,
+    "typed_observations": 1545,
+    "production_form_approval": false
+  },
+  "admission_billing": {
+    "status": "IMPLEMENTED_TESTED",
+    "completed_stays_hours": [
+      46.83,
+      70.83,
+      94.83,
+      118.83,
+      142.83,
+      166.83,
+      190.83,
+      214.83,
+      238.83
+    ],
+    "tariff_basis": "Invented price per commenced 24 hours; duration-derived quantity"
+  },
+  "unseen_appointments": {
+    "status": "IMPLEMENTED_TESTED",
+    "explicit_left_without_seen": 10
+  },
+  "procurement": {
+    "status": "IMPLEMENTED_TESTED",
+    "goods_receipts": 26,
+    "supplier_invoices": 13,
+    "supplier_invoice_lines": 26,
+    "supplier_payments": 13,
+    "ledger_rows": 38
+  },
+  "payroll": {
+    "status": "IMPLEMENTED_TESTED",
+    "employees": 120,
+    "components": 690,
+    "payments": 80,
+    "ledger_rows": 320,
+    "statutory_policy_claimed": false
+  },
+  "native_application_integration": {
+    "status": "UNFINISHED",
+    "available": "Optional tested demographics/practitioner registry SQL adapter",
+    "remaining": "Service-owned encrypted clinical aggregates, triage, pharmacy, lab, ADT, billing, HR and authenticated UI import/readback. The isolated fixture SQL cannot populate these by itself."
+  },
+  "verification": {
+    "unit_tests": 42,
+    "postgres_tests": 154,
+    "postgres_version": "18.6",
+    "installed_application_tested": false
+  }
+}

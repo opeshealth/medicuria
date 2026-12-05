@@ -78,3 +78,32 @@ SELECT d.name,d.division,c.coverage_kind,
        (SELECT count(*) FROM encounters e WHERE e.department_id=d.id) AS encounters,
        (SELECT count(*) FROM service_tasks t WHERE t.department_id=d.id) AS support_tasks
 FROM departments d JOIN department_coverage c ON c.department_id=d.id;
+
+CREATE OR REPLACE VIEW specialty_case_details AS
+SELECT p.mrn,p.name,d.name AS department,a.status,a.complaint,a.assessment,a.reviewed_at,
+       jsonb_object_agg(o.field_code,jsonb_build_object('number',o.value_numeric,'text',o.value_text,'unit',o.unit)) AS observations
+FROM specialty_assessments a JOIN specialty_observations o ON o.assessment_id=a.id
+JOIN encounters e ON e.id=a.encounter_id JOIN patients p ON p.id=e.patient_id JOIN departments d ON d.id=a.department_id
+GROUP BY p.mrn,p.name,d.name,a.id;
+
+CREATE OR REPLACE VIEW prescription_schedule AS
+SELECT p.mrn,p.name,rx.id AS prescription_id,rx.status,m.name AS medication,m.strength_value,m.strength_unit,
+       pi.dose_quantity,pi.dose_unit,pi.route,pi.frequency_per_day,pi.duration_days,pi.as_needed,
+       pi.starts_at,pi.ends_at,pi.quantity,pi.instructions
+FROM prescriptions rx JOIN encounters e ON e.id=rx.encounter_id JOIN patients p ON p.id=e.patient_id
+JOIN prescription_items pi ON pi.prescription_id=rx.id JOIN medications m ON m.id=pi.medication_id;
+
+CREATE OR REPLACE VIEW procurement_worklist AS
+SELECT po.id AS purchase_order_id,s.name AS supplier,si.name AS item,po.status,po.quantity AS ordered_quantity,
+       COALESCE(r.accepted,0) AS accepted_quantity,COALESCE(r.rejected,0) AS rejected_quantity,
+       po.quantity-COALESCE(r.accepted,0) AS outstanding_quantity,inv.invoice_number,inv.status AS invoice_status,
+       inv.total_fcfa,inv.balance_fcfa
+FROM purchase_orders po JOIN suppliers s ON s.id=po.supplier_id JOIN stock_items si ON si.id=po.stock_item_id
+LEFT JOIN (SELECT purchase_order_id,SUM(quantity_accepted) AS accepted,SUM(quantity_rejected) AS rejected FROM goods_receipts GROUP BY purchase_order_id) r ON r.purchase_order_id=po.id
+LEFT JOIN supplier_invoices inv ON inv.purchase_order_id=po.id;
+
+CREATE OR REPLACE VIEW payroll_register AS
+SELECT e.employee_number,e.name,e.profession,p.period,p.status,p.gross_fcfa,p.deduction_fcfa,p.net_fcfa,
+       pp.status AS payment_status,pp.amount_fcfa AS payment_amount_fcfa,
+       (SELECT jsonb_object_agg(component_code,jsonb_build_object('kind',kind,'amount_fcfa',amount_fcfa)) FROM payroll_components c WHERE c.payroll_id=p.id) AS components
+FROM payroll p JOIN employees e ON e.id=p.employee_id LEFT JOIN payroll_payments pp ON pp.payroll_id=p.id;

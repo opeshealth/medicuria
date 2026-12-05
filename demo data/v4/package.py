@@ -19,6 +19,9 @@ def main():
     postgres = json.loads((ROOT / "POSTGRES-VERIFICATION.json").read_text())
     if postgres.get("result") != "PASS" or postgres.get("dataset_sha256") != digest:
         raise SystemExit("PostgreSQL verification missing or stale: rerun the actual database tests")
+    sql_digest = hashlib.sha256((generated/'MEDICURIA_500_PATIENTS.sql').read_bytes()).hexdigest()
+    if postgres.get('sql_sha256') != sql_digest:
+        raise SystemExit('SQL import verification is stale: rerun PostgreSQL tests for these exact SQL bytes')
     run = subprocess.run([sys.executable, str(ROOT / "test_dataset.py")], text=True, capture_output=True)
     if run.returncode:
         raise SystemExit(run.stdout + run.stderr)

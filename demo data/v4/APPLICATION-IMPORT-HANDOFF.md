@@ -7,14 +7,14 @@ The owner clarified this delivery: they will import into PostgreSQL themselves. 
 ## Delivered here
 
 - `generate.py`, `schema.py`, `departments.json`: deterministic, linked data; 500 patients, 100 practitioners and 20 support employees; existing 100 departments reused.
-- The v4 archive: 82 typed relational tables, 632 encounters and full JSON/CSV/SQL exports, not just scenario narratives.
+- The v4 archive: 92 typed relational tables, 745 encounters and full JSON/CSV/SQL exports, not just scenario narratives.
 - `native-registration.sql`: additive synthetic-only registration of the 500 provisional identities/demographics and 100 unverified practitioner directory entries, with collision refusal. Real PostgreSQL checks apply the actual V001/V003/V005/V023/V046/V177/V211 migrations.
-- 79 patient-facing departments have care journeys; 21 operational departments have support records. All declared lifecycle statuses have fixtures; dispensing is reconciled to inventory, routine registration payment precedes vitals, and result/report corrections retain originals.
-- 30 validation and negative-data tests, 125 PostgreSQL checks, SQL import/readback/replay/rollback tests, ten inspection views and per-patient journey coverage.
+- 79 patient-facing departments each have at least four care journeys, with typed specialty assessments; 21 operational departments have support records. All declared lifecycle statuses have fixtures; dispensing is reconciled to inventory, routine registration payment precedes vitals, and result/report corrections retain originals.
+- 42 validation and negative-data tests, 154 PostgreSQL checks, SQL import/readback/replay/rollback tests, fourteen inspection views and per-patient journey coverage.
 
 ## Remaining: native workflow import and installed UI verification
 
-The SQL fixture schema is **not** Medicuria's service schema. No native encounters, triage queues, allergy records, prescriptions, dispensing transactions, laboratory results, ADT placements, invoices, payroll or other workflow aggregates have been imported. `IMPORT-COVERAGE.json` is explicit. The 82 fixture tables are not 82 finished native adapters. Preserve this distinction in status reports.
+The SQL fixture schema is **not** Medicuria's service schema. No native encounters, triage queues, allergy records, prescriptions, dispensing transactions, laboratory results, ADT placements, invoices, payroll or other workflow aggregates have been imported. `IMPORT-COVERAGE.json` is explicit. The 92 fixture tables are not 92 finished native adapters. Preserve this distinction in status reports.
 
 1. Locate the actual installed synthetic stack, its service versions and commissioned personas. Do not use real patient databases. Do not create or infer clinical credential/authority approval from fixture flags. Do not wipe the existing pilot stack.
 2. Reuse `deploy/synthetic/init/demo_dataset.py`, `seed.sh`, `seed-demo-clinical.sql`, `seed-clinical.sh` and the owner APIs as references. Their v3 defaults are intentionally bounded at 12 encounters and six inpatients. They also provision the ordinary reference encounters against one synthetic patient. That shortcut is unsuitable for the new dataset: **each encounter must retain its own patient UUID**.

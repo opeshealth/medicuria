@@ -6,6 +6,7 @@ Usage: python3 test_postgres.py --pg-bin /path/to/postgresql/bin
 Creates and destroys only its own TemporaryDirectory cluster; no existing database is contacted.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import socket
@@ -70,6 +71,18 @@ def exercise(bin_dir, output):
             check("ten emergency financial bypasses", c.execute("SELECT count(*) FROM medicuria_demo_v4.registration_worklist WHERE status='emergency_bypass'").fetchone()[0] == 10)
             check("routine payment pending preserved", c.execute("SELECT count(*) FROM medicuria_demo_v4.registration_worklist WHERE status='awaiting_payment'").fetchone()[0] == 45)
             check("dispensing inventory links complete", c.execute("SELECT (SELECT count(*) FROM medicuria_demo_v4.dispensations)=(SELECT count(*) FROM medicuria_demo_v4.dispensation_stock_moves)").fetchone()[0])
+            check("formulary has 24 entries", c.execute("SELECT count(*) FROM medicuria_demo_v4.medications").fetchone()[0] == 24)
+            check("every patient-facing department has at least four visits", c.execute("SELECT min(encounters) FROM medicuria_demo_v4.department_activity WHERE coverage_kind='care'").fetchone()[0] >= 4)
+            check("department-specific diagnosis variety", c.execute("SELECT count(DISTINCT description) FROM medicuria_demo_v4.diagnoses").fetchone()[0] >= 60)
+            check("multi-item prescriptions present", c.execute("SELECT max(n) FROM (SELECT prescription_id,count(*) n FROM medicuria_demo_v4.prescription_items GROUP BY prescription_id) q").fetchone()[0] == 3)
+            check("structured prescription schedule view", c.execute("SELECT count(*) FROM medicuria_demo_v4.prescription_schedule WHERE dose_quantity>0 AND frequency_per_day>0 AND duration_days>0").fetchone()[0] == len(package['records']['prescription_items']))
+            check("specialty detail view covers all episodes", c.execute("SELECT count(*) FROM medicuria_demo_v4.specialty_case_details").fetchone()[0] == len(package['records']['specialty_episodes']))
+            check("completed admissions exceed one day", c.execute("SELECT count(*) FROM medicuria_demo_v4.admissions WHERE status='discharged' AND discharge_at-admitted_at>interval '1 day'").fetchone()[0] == 20)
+            check("unseen appointments explicitly retain outcome", c.execute("SELECT count(*) FROM medicuria_demo_v4.appointments WHERE status='left_without_seen'").fetchone()[0] == 10)
+            check("procurement view covers all purchase orders", c.execute("SELECT count(*) FROM medicuria_demo_v4.procurement_worklist").fetchone()[0] == 40)
+            check("supplier invoice links include partial receipts", c.execute("SELECT count(*) FROM medicuria_demo_v4.procurement_worklist WHERE status='partially_received' AND accepted_quantity=40 AND outstanding_quantity=60 AND invoice_number IS NOT NULL").fetchone()[0] > 0)
+            check("payroll register covers 120 employees", c.execute("SELECT count(*) FROM medicuria_demo_v4.payroll_register").fetchone()[0] == 120)
+            check("40 paid salaries have posted payments", c.execute("SELECT count(*) FROM medicuria_demo_v4.payroll_register WHERE status='paid' AND payment_status='posted' AND payment_amount_fcfa=net_fcfa").fetchone()[0] == 40)
             first_count = c.execute("SELECT COUNT(*) FROM medicuria_demo_v4.audit_events").fetchone()[0]
             c.execute(statement)
             check("idempotent repeat import", c.execute("SELECT COUNT(*) FROM medicuria_demo_v4.audit_events").fetchone()[0] == first_count)
@@ -103,6 +116,16 @@ def exercise(bin_dir, output):
                 ("correction cannot lose original result", "UPDATE lab_results SET previous_result_id=NULL WHERE status='corrected';"),
                 ("transfer cannot fake destination", "UPDATE transfers SET to_department_id=from_department_id WHERE status='completed';"),
                 ("dispensing cannot use unrelated stock", "UPDATE medication_inventory SET medication_id='00000000-0000-0000-0000-000000000023' WHERE id=(SELECT id FROM medication_inventory LIMIT 1);"),
+            ]:
+                refused(c, name, "BEGIN; SET LOCAL search_path=medicuria_demo_v4,pg_catalog;"+corrupt+(ROOT/"assertions.sql").read_text()+"COMMIT;")
+            for name, corrupt in [
+                ("bed quantity must match stay even when invoice still balances", "UPDATE invoice_lines SET quantity=quantity*2,unit_price_fcfa=unit_price_fcfa/2 WHERE description LIKE 'Bed days%';"),
+                ("unseen encounter cannot have completed appointment", "UPDATE appointments SET status='completed' WHERE status='left_without_seen';"),
+                ("wrong prescription duration rejected", "UPDATE prescription_items SET duration_days=duration_days+1;"),
+                ("wrong supplier payment balance rejected", "UPDATE supplier_invoices SET balance_fcfa=0 WHERE status='unpaid';"),
+                ("purchase receipt cannot be overstated", "UPDATE goods_receipts SET quantity_accepted=quantity_accepted+1;"),
+                ("payroll component mismatch rejected", "UPDATE payroll_components SET amount_fcfa=amount_fcfa+1 WHERE kind='earning';"),
+                ("unpaid salary cannot be marked paid", "UPDATE payroll SET status='paid' WHERE status='reviewed';"),
             ]:
                 refused(c, name, "BEGIN; SET LOCAL search_path=medicuria_demo_v4,pg_catalog;"+corrupt+(ROOT/"assertions.sql").read_text()+"COMMIT;")
             admin.execute("CREATE ROLE fixture_reader NOLOGIN")
@@ -144,7 +167,7 @@ def exercise(bin_dir, output):
             c.execute("SELECT set_config('medicuria.demo_facility',%s,false)", (str(uuid.uuid4()),))
             refused(c, "unknown native facility refused", native)
             report = {"result":"PASS", "postgres_version":version, "tests":len(results), "results":results,
-                "dashboard":dashboard, "dataset_sha256":digest, "native_migrations_exercised":migration_files,
+                "dashboard":dashboard, "dataset_sha256":digest, "sql_sha256":hashlib.sha256(statement.encode()).hexdigest(), "native_migrations_exercised":migration_files,
                 "native_scope":"500 demographics and 100 unverified practitioner directory entries only",
                 "installed_application_tested":False, "full_service_import_tested":False}
             output.write_text(json.dumps(report, indent=2)+"\n")

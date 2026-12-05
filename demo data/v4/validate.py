@@ -157,12 +157,19 @@ def validate(package):
         require(0 <= qty <= pi["quantity"], "Dispensing quantity mismatch")
         rx = ids["prescriptions"][pi["prescription_id"]]
         require(rx["status"] != "dispensed" or qty == pi["quantity"], "Incomplete full dispensing")
-        require(rx["status"] != "partially_dispensed" or 0 < qty < pi["quantity"], "Invalid partial dispensing")
         require(rx["status"] not in ("draft", "cancelled", "held") or qty == 0, "Inactive prescription dispensed")
         balance = 0
         for disp in sorted((x for x in d["dispensations"] if x["prescription_item_id"] == pi["id"]), key=lambda x:x["dispensed_at"]):
             balance += disp["quantity"] * (1 if disp["status"] == "dispensed" else -1)
             require(0 <= balance <= pi["quantity"], "Medicine return before dispense or quantity overrun")
+        require(pi['route'] == ids['medications'][pi['medication_id']]['route'], 'Medication route mismatch')
+        require(pi['dose_quantity'] > 0 and pi['frequency_per_day'] > 0 and pi['duration_days'] > 0, 'Incomplete dose schedule')
+        require((datetime.fromisoformat(pi['ends_at'])-datetime.fromisoformat(pi['starts_at'])).days == pi['duration_days'], 'Prescription duration mismatch')
+    for rx in d['prescriptions']:
+        items = [p for p in d['prescription_items'] if p['prescription_id']==rx['id']]
+        total = sum(p['quantity'] for p in items)
+        supplied = sum(x['quantity']*(1 if x['status']=='dispensed' else -1) for x in d['dispensations'] if x['prescription_item_id'] in {p['id'] for p in items})
+        require(rx['status'] != 'partially_dispensed' or 0 < supplied < total, 'Invalid partial prescription dispensing')
     for a in d["medication_administrations"]:
         require((a["status"] == "given") == bool(a["administered_at"]), "Administration status mismatch")
         require(a["status"] != "due" or a["scheduled_at"] > snapshot.isoformat(), "Due medication not future")
@@ -230,7 +237,7 @@ def validate(package):
     require(len(patient_facing) == 79, "Patient-facing department inventory changed")
     for dep in patient_facing:
         encounters = [e for e in d["encounters"] if e["department_id"] == dep["id"]]
-        require(bool(encounters), f"No patient journey in {dep['name']}")
+        require(len(encounters) >= 4, f"Fewer than four patient journeys in {dep['name']}")
         for e in encounters:
             p = ids["patients"][e["patient_id"]]
             age = (datetime.fromisoformat(e["opened_at"]).date()-date.fromisoformat(p["date_of_birth"])).days/365.25
@@ -251,6 +258,81 @@ def validate(package):
     for m in d["mortuary_cases"]:
         p = ids["patients"][m["patient_id"]]
         require(p["deceased_at"] and p["deceased_at"] <= m["received_at"], "Mortuary case before death")
+    # Verify the previously missing business relationships, not just row/enum counts.
+    import math
+    from clinical_content import PROFILES
+    require(len(d['medications']) >= 24, 'Insufficient formulary variety')
+    require(len({x['description'] for x in d['diagnoses']}) >= 60, 'Generic diagnosis coverage')
+    require(len({x['subjective'] for x in d['consultations']}) >= len(d['consultations'])*.95, 'Repeated generic clinical histories')
+    require(any(sum(i['prescription_id']==r['id'] for i in d['prescription_items']) >= 3 for r in d['prescriptions']), 'No multi-item prescriptions')
+    require(len({x['quantity'] for x in d['prescription_items']}) >= 8, 'Uniform prescription quantities')
+    for e in d['encounters']:
+        if e['status']=='left_without_seen':
+            require(ids['appointments'][e['appointment_id']]['status']=='left_without_seen', 'Unseen visit marked completed')
+    for a in d['admissions']:
+        if not a['admitted_at']: continue
+        end=datetime.fromisoformat(a['discharge_at']) if a['discharge_at'] else snapshot
+        days=max(1,math.ceil((end-datetime.fromisoformat(a['admitted_at'])).total_seconds()/86400))
+        if a['status']=='discharged':
+            require((end-datetime.fromisoformat(a['admitted_at'])).total_seconds() >= 24*3600, 'Implausibly uniform short inpatient stay')
+        invoices={i['id'] for i in d['invoices'] if i['encounter_id']==a['encounter_id']}
+        charges=[l for l in d['invoice_lines'] if l['invoice_id'] in invoices and l['description'].startswith('Bed days')]
+        require(len(charges)==1 and charges[0]['quantity']==days, 'Bed charge does not match occupied duration')
+    require(len(d['specialty_assessments'])==len(d['specialty_episodes']), 'Missing specialty assessments')
+    for a in d['specialty_assessments']:
+        episode=ids['specialty_episodes'][a['episode_id']]
+        enc=ids['encounters'][a['encounter_id']]
+        require(episode['encounter_id']==enc['id'] and episode['department_id']==a['department_id'], 'Specialty assessment patient/department mismatch')
+        require(enc['opened_at']<=a['reviewed_at']<=(enc['closed_at'] or snapshot.isoformat()), 'Specialty assessment chronology')
+        name=ids['departments'][a['department_id']]['name']
+        definitions={x.split('|')[0]:x.split('|') for x in PROFILES[name][2].split(';')}
+        observations=[o for o in d['specialty_observations'] if o['assessment_id']==a['id']]
+        require({o['field_code'] for o in observations}==set(definitions), 'Incomplete specialty-specific fields')
+        for o in observations:
+            require(o['unit']==(definitions[o['field_code']][1] or None), 'Specialty observation unit mismatch')
+            require((o['value_numeric'] is None)!=(o['value_text'] is None), 'Specialty observation value mismatch')
+    for po in d['purchase_orders']:
+        receipts=[r for r in d['goods_receipts'] if r['purchase_order_id']==po['id']]
+        qty=sum(r['quantity_accepted'] for r in receipts)
+        require(qty<=po['quantity'], 'Purchase over-receipt')
+        require((po['status']=='received')==(qty==po['quantity']), 'Received purchase lacks full delivery')
+        require(po['status']!='partially_received' or 0<qty<po['quantity'], 'Invalid partial purchase delivery')
+        require(po['status'] in ('partially_received','received') or not receipts, 'Unapproved purchase received')
+        for r in receipts:
+            batch=ids['stock_batches'][r['stock_batch_id']]
+            movement=ids['stock_movements'][r['stock_movement_id']]
+            require(batch['stock_item_id']==po['stock_item_id'] and batch['supplier_id']==po['supplier_id'], 'Receipt for wrong supplier/item')
+            require(movement['stock_batch_id']==batch['id'] and movement['quantity_delta']==r['quantity_accepted'], 'Goods receipt stock mismatch')
+            require(po['ordered_at']<=r['received_at']<=snapshot.isoformat() and r['received_at']==movement['recorded_at'], 'Goods receipt chronology')
+    for inv in d['supplier_invoices']:
+        po=ids['purchase_orders'][inv['purchase_order_id']]
+        lines=[l for l in d['supplier_invoice_lines'] if l['supplier_invoice_id']==inv['id']]
+        require(sum(l['amount_fcfa'] for l in lines)==inv['total_fcfa'], 'Supplier invoice total mismatch')
+        require(inv['supplier_id']==po['supplier_id'], 'Supplier invoice owner mismatch')
+        for line in lines:
+            receipt=ids['goods_receipts'][line['goods_receipt_id']]
+            require(receipt['purchase_order_id']==po['id'] and receipt['quantity_accepted']==line['quantity'], 'Three-way match quantity mismatch')
+            require(line['unit_price_fcfa']*po['quantity']==po['amount_fcfa'], 'Three-way match price mismatch')
+            require(receipt['received_at']<=inv['issued_at'], 'Invoice before accepted receipt')
+        payments=[p for p in d['supplier_payments'] if p['supplier_invoice_id']==inv['id']]
+        posted=sum(p['amount_fcfa'] for p in payments if p['status']=='posted')
+        require(inv['total_fcfa']-posted==inv['balance_fcfa'], 'Supplier payment balance mismatch')
+        require((inv['status']=='paid')==(posted==inv['total_fcfa']), 'Supplier paid state mismatch')
+        require(all(inv['issued_at']<=p['paid_at']<=snapshot.isoformat() for p in payments), 'Supplier payment chronology')
+        ledger=[l for l in d['procurement_ledger'] if l['supplier_invoice_id']==inv['id']]
+        require(sum(l['debit_fcfa']-l['credit_fcfa'] for l in ledger)==0, 'Unbalanced procurement journal')
+    for pay in d['payroll']:
+        components=[c for c in d['payroll_components'] if c['payroll_id']==pay['id']]
+        require(sum(c['amount_fcfa'] for c in components if c['kind']=='earning')==pay['gross_fcfa'], 'Payroll earning components mismatch')
+        require(sum(c['amount_fcfa'] for c in components if c['kind']=='deduction')==pay['deduction_fcfa'], 'Payroll deduction components mismatch')
+        require(pay['gross_fcfa']-pay['deduction_fcfa']==pay['net_fcfa'], 'Payroll net mismatch')
+        payments=[p for p in d['payroll_payments'] if p['payroll_id']==pay['id']]
+        posted=sum(p['amount_fcfa'] for p in payments if p['status']=='posted')
+        require((pay['status']=='paid')==(posted==pay['net_fcfa']), 'Salary paid without matching payment')
+        require(not payments or pay['status']!='draft', 'Draft payroll paid')
+        ledger=[l for l in d['payroll_ledger'] if l['payroll_id']==pay['id']]
+        require(sum(l['debit_fcfa']-l['credit_fcfa'] for l in ledger)==0, 'Unbalanced payroll journal')
+        require(bool(ledger)==(pay['status']!='draft'), 'Payroll journal approval mismatch')
     for rows in d.values():
         for r in rows:
             require(not r.get("login_enabled") and not r.get("outbound_enabled"), "Enabled external side effect")

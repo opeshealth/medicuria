@@ -73,4 +73,46 @@ BEGIN
       OR b.stock_item_id<>mi.stock_item_id OR b.status<>'available' OR m.recorded_at<>d.dispensed_at
       OR b.expires_on<(d.dispensed_at AT TIME ZONE 'Africa/Douala')::date) THEN
    RAISE EXCEPTION 'Pharmacy inventory is not reconciled to dispensing'; END IF;
+
+ IF EXISTS(SELECT 1 FROM departments d WHERE d.division<>'Operations' AND d.name<>'Sterile Processing'
+   AND (SELECT count(*) FROM encounters e WHERE e.department_id=d.id)<4) THEN
+   RAISE EXCEPTION 'Insufficient departmental journey depth'; END IF;
+ IF EXISTS(SELECT 1 FROM encounters e JOIN appointments a ON a.id=e.appointment_id
+   WHERE e.status='left_without_seen' AND a.status<>'left_without_seen') THEN RAISE EXCEPTION 'Unseen visit marked complete'; END IF;
+ IF EXISTS(SELECT 1 FROM admissions a JOIN encounters e ON e.id=a.encounter_id JOIN invoices i ON i.encounter_id=e.id
+    JOIN invoice_lines l ON l.invoice_id=i.id CROSS JOIN dataset_manifest m
+    WHERE a.admitted_at IS NOT NULL AND l.description LIKE 'Bed days%'
+    AND l.quantity<>GREATEST(1,ceil(extract(epoch FROM (COALESCE(a.discharge_at,m.snapshot_at)-a.admitted_at))/86400))) THEN
+    RAISE EXCEPTION 'Bed-day billing mismatch'; END IF;
+ IF EXISTS(SELECT 1 FROM prescription_items i JOIN medications m ON m.id=i.medication_id
+   WHERE i.route<>m.route OR i.ends_at-i.starts_at<>make_interval(days=>i.duration_days)) THEN
+   RAISE EXCEPTION 'Prescription schedule mismatch'; END IF;
+ IF (SELECT count(*) FROM specialty_assessments)<>(SELECT count(*) FROM specialty_episodes)
+   OR EXISTS(SELECT 1 FROM specialty_assessments a JOIN specialty_episodes e ON e.id=a.episode_id
+     WHERE a.encounter_id<>e.encounter_id OR a.department_id<>e.department_id
+        OR (SELECT count(*) FROM specialty_observations o WHERE o.assessment_id=a.id)<>3) THEN
+   RAISE EXCEPTION 'Incomplete specialty assessment'; END IF;
+ IF EXISTS(SELECT 1 FROM purchase_orders po LEFT JOIN (SELECT purchase_order_id,sum(quantity_accepted) AS qty FROM goods_receipts GROUP BY purchase_order_id) r ON r.purchase_order_id=po.id
+   WHERE ((po.status='received')<>(COALESCE(r.qty,0)=po.quantity)) OR COALESCE(r.qty,0)>po.quantity
+     OR (po.status='partially_received' AND NOT (r.qty>0 AND r.qty<po.quantity))) THEN
+   RAISE EXCEPTION 'Purchase receiving mismatch'; END IF;
+ IF EXISTS(SELECT 1 FROM goods_receipts r JOIN stock_movements m ON m.id=r.stock_movement_id JOIN stock_batches b ON b.id=r.stock_batch_id
+   JOIN purchase_orders po ON po.id=r.purchase_order_id WHERE m.stock_batch_id<>b.id OR m.quantity_delta<>r.quantity_accepted
+      OR b.stock_item_id<>po.stock_item_id OR b.supplier_id<>po.supplier_id OR r.received_at<po.ordered_at) THEN
+   RAISE EXCEPTION 'Receipt stock mismatch'; END IF;
+ IF EXISTS(SELECT 1 FROM supplier_invoices i WHERE i.total_fcfa<>(SELECT sum(amount_fcfa) FROM supplier_invoice_lines l WHERE l.supplier_invoice_id=i.id)
+   OR i.balance_fcfa<>i.total_fcfa-(SELECT COALESCE(sum(amount_fcfa),0) FROM supplier_payments p WHERE p.supplier_invoice_id=i.id AND p.status='posted')) THEN
+   RAISE EXCEPTION 'Supplier invoice/payment mismatch'; END IF;
+ IF EXISTS(SELECT 1 FROM supplier_invoice_lines l JOIN supplier_invoices i ON i.id=l.supplier_invoice_id
+   JOIN goods_receipts r ON r.id=l.goods_receipt_id JOIN purchase_orders po ON po.id=i.purchase_order_id
+   WHERE r.purchase_order_id<>po.id OR l.quantity<>r.quantity_accepted OR l.unit_price_fcfa*po.quantity<>po.amount_fcfa) THEN
+   RAISE EXCEPTION 'Procurement three-way match failed'; END IF;
+ IF EXISTS(SELECT supplier_invoice_id FROM procurement_ledger GROUP BY supplier_invoice_id HAVING SUM(debit_fcfa)<>SUM(credit_fcfa)) THEN
+   RAISE EXCEPTION 'Unbalanced procurement ledger'; END IF;
+ IF EXISTS(SELECT 1 FROM payroll p WHERE p.gross_fcfa<>(SELECT sum(amount_fcfa) FROM payroll_components c WHERE c.payroll_id=p.id AND c.kind='earning')
+   OR p.deduction_fcfa<>(SELECT sum(amount_fcfa) FROM payroll_components c WHERE c.payroll_id=p.id AND c.kind='deduction')
+   OR ((p.status='paid')<>(p.net_fcfa=(SELECT COALESCE(sum(amount_fcfa),0) FROM payroll_payments x WHERE x.payroll_id=p.id AND x.status='posted')))) THEN
+   RAISE EXCEPTION 'Payroll component/payment mismatch'; END IF;
+ IF EXISTS(SELECT payroll_id FROM payroll_ledger GROUP BY payroll_id HAVING SUM(debit_fcfa)<>SUM(credit_fcfa)) THEN
+   RAISE EXCEPTION 'Unbalanced payroll ledger'; END IF;
 END $checks$;

@@ -10,6 +10,8 @@ import csv
 from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
+import math
+from clinical_content import MEDICATIONS, PROFILES
 from pathlib import Path
 import random
 import uuid
@@ -154,9 +156,9 @@ def generate(as_of="2026-12-05", seed=20261205):
                 if status == "active":
                     beds_by_ward[ward].append(bed)
     drugs = []
-    for med, form, unit in [("Paracetamol — demo", "tablet", "tablet"), ("Oral rehydration salts — demo", "sachet", "sachet"),
-                            ("Saline 0.9% — demo", "solution", "bag"), ("Sterile wound dressing — demo", "dressing", "pack")]:
-        drugs.append(add("medications", name=med, formulation=form, unit=unit, clinical_validation="synthetic_not_validated"))
+    for med, form, unit, route, strength, strength_unit, price in MEDICATIONS:
+        drugs.append(add("medications", name=med+" — synthetic demo", formulation=form, unit=unit, route=route,
+            strength_value=strength, strength_unit=strength_unit, unit_price_fcfa=price, clinical_validation="synthetic_not_validated"))
     payers = [add("payers", name=n, type=t) for n, t in [("Self-pay", "self_pay"), ("Fictional Mutual Health", "private_insurance"),
         ("Fictional Employer Plan", "employer"), ("Fictional Social Assistance", "social_fund")]]
     patient_rows = []
@@ -220,7 +222,7 @@ def generate(as_of="2026-12-05", seed=20261205):
     def make_encounter(p, dept, doctor, state, opened, cohort, current=True, previous=None):
         complete = state in ("completed", "discharged", "referred", "left_without_seen")
         a = add("appointments", patient_id=p, practitioner_id=doctor, department_id=dept, scheduled_at=opened,
-                status="completed" if complete else "arrived", reason=f"Fictional {cohort.replace('_', ' ')}")
+                status="left_without_seen" if state == "left_without_seen" else "completed" if complete else "arrived", reason=f"Fictional {cohort.replace('_', ' ')}")
         priority = "critical" if cohort == "critical_result_pending" else "urgent" if cohort in ("admitted", "admission_requested") else "routine"
         e = add("encounters", patient_id=p, appointment_id=a, practitioner_id=None if cohort in ("registered_waiting", "left_without_seen") else doctor,
             department_id=dept, type="follow_up" if previous else "inpatient" if cohort in ("admitted", "discharge_ready", "discharged") else "emergency" if priority == "critical" else "outpatient",
@@ -260,12 +262,44 @@ def generate(as_of="2026-12-05", seed=20261205):
 
     def prescription(e, i, opened, state):
         rx = add("prescriptions", encounter_id=e, practitioner_id=index[e][1]["practitioner_id"], prescribed_at=shift(opened, 55), status=state)
-        item = add("prescription_items", prescription_id=rx, medication_id=drugs[i % len(drugs)], quantity=10, route="oral" if i % 4 < 2 else "intravenous" if i % 4 == 2 else "topical",
-            instructions="SYNTHETIC TEST ORDER: no clinical dose authorized. Demonstration only.", status="held" if state == "held" else "cancelled" if state == "cancelled" else "ordered")
-        if state in ("dispensed", "partially_dispensed"):
-            add("dispensations", prescription_item_id=item, practitioner_id=practitioner("pharmacist", i), quantity=10 if state == "dispensed" else 4,
-                status="dispensed", dispensed_at=shift(opened, 75))
-        return item
+        person = index[index[e][1]["patient_id"]][1]
+        age = (datetime.fromisoformat(opened).date()-date.fromisoformat(person["date_of_birth"])).days/365.25
+        items = []
+        for number in range(1+i%3):
+            # High-risk injection catalogue entries remain stock examples, not arbitrary patient orders.
+            choices = [0,1,3,4,5,6,7,10,11,12,13,14,15,20,21,22,23]
+            department_name = dept_names[index[e][1]['department_id']]
+            choices = {'Cardiology':[9], 'Endocrinology':[8], 'Pulmonology':[15],
+                       'Dermatology':[6,12,13,21], 'Ophthalmology':[14],
+                       'Maternity Ward':[10,11], 'Neonatal Unit':[3],
+                       'Gastroenterology':[7,1], 'Allergy Clinic':[6]}.get(department_name,choices)
+            drug_index = choices[(i+number*5)%len(choices)]
+            if age < .08:
+                drug_index = 3
+            elif age < 18:
+                drug_index = [1,3,14][number % 3]
+            if drug_index in (4,17) and any(a["patient_id"] == person["id"] and a["substance"] == "Penicillin" and a["status"] == "active" for a in data["allergies"]):
+                drug_index = 0
+            med = index[drugs[drug_index]][1]
+            frequency = 1+(i+number)%3
+            days = [3,5,7,14,28][(i+number)%5]
+            discrete = med["unit"] in ("tablet", "capsule", "sachet", "pack", "bag", "vial", "ampoule")
+            quantity = max(5, frequency*days) if discrete else 1+(i+number)%3
+            if state == "partially_dispensed": quantity = max(2,quantity)
+            dose_unit = med["unit"] if discrete else "application" if med["route"] == "topical" else "drop" if med["route"] == "ophthalmic" else "actuation"
+            item = add("prescription_items", prescription_id=rx, medication_id=med["id"], quantity=quantity, route=med["route"],
+                dose_quantity=1, dose_unit=dose_unit, frequency_per_day=frequency, duration_days=days, as_needed=(i+number)%7 == 0,
+                starts_at=shift(opened,55), ends_at=shift(opened,55,days),
+                instructions="SYNTHETIC SOFTWARE TEST ORDER: numeric schedule is illustrative and is NOT a clinician-approved regimen; do not use for treatment.",
+                status="held" if state == "held" else "cancelled" if state == "cancelled" else "ordered")
+            items.append(item)
+            if state in ("dispensed", "partially_dispensed"):
+                # A one-pack item can remain pending while another item is partially supplied.
+                qty = quantity if state == "dispensed" else max(1,quantity//2) if quantity>1 else 0
+                if qty:
+                    add("dispensations", prescription_item_id=item, practitioner_id=practitioner("pharmacist", i), quantity=qty,
+                        status="dispensed", dispensed_at=shift(opened,75))
+        return items[0]
 
     def laboratory(e, i, opened, result=False, critical=False, pending_index=0):
         tests = [("Full blood count", "Haemoglobin", "g/dL", 13.2), ("Electrolytes", "Potassium", "mmol/L", 4.1),
@@ -299,10 +333,16 @@ def generate(as_of="2026-12-05", seed=20261205):
             services.append((depts["Clinical Chemistry"], "Laboratory panel (demo tariff)", 1, 7500))
         if any(x["encounter_id"] == e for x in data["imaging_orders"]):
             services.append((depts["X-ray"], "Imaging study (demo tariff)", 1, 12000))
-        if any(x["encounter_id"] == e for x in data["prescriptions"]):
-            services.append((depts["Outpatient Pharmacy"], "Dispensary item (demo tariff)", 10, 250))
-        if any(x["encounter_id"] == e and x["admitted_at"] for x in data["admissions"]):
-            services.append((enc["department_id"], "Bed days (demo tariff)", 2, 10000))
+        for rx in (x for x in data["prescriptions"] if x["encounter_id"] == e and x["status"] not in ("draft", "held", "cancelled")):
+            for item in (x for x in data["prescription_items"] if x["prescription_id"] == rx["id"]):
+                med = index[item["medication_id"]][1]
+                services.append((depts["Outpatient Pharmacy"], med["name"]+" (demo tariff)", item["quantity"], med["unit_price_fcfa"]))
+        admission = next((x for x in data["admissions"] if x["encounter_id"] == e and x["admitted_at"]), None)
+        if admission:
+            end = datetime.fromisoformat(admission["discharge_at"]) if admission["discharge_at"] else clock
+            bed_days = max(1,math.ceil((end-datetime.fromisoformat(admission["admitted_at"])).total_seconds()/86400))
+            services.append((enc["department_id"], "Bed days (demo: each commenced 24 hours)", bed_days, 10000))
+            opened = (end-timedelta(minutes=180)).isoformat()
         subtotal = sum(q*price for _, _, q, price in services)
         discount = 500 if i % 11 == 0 else 0
         total = subtotal-discount
@@ -368,6 +408,8 @@ def generate(as_of="2026-12-05", seed=20261205):
         deptname = clinical_names[i % len(clinical_names)]
         if age_days < 16*365:
             deptname = "Pediatrics"
+        elif deptname == "Geriatrics" and age_days < 60*365.25:
+            deptname = "General Medicine"
         elif deptname in ("Pediatrics", "Pediatric Surgery"):
             deptname = "General Medicine" if deptname == "Pediatrics" else "General Surgery"
         if cohort == "critical_result_pending":
@@ -385,12 +427,15 @@ def generate(as_of="2026-12-05", seed=20261205):
         if cohort in ("admitted", "discharge_ready", "discharged", "admission_requested"):
             deptname = ward
         dept = depts[deptname]
-        opened = at(-240-j*2, -13 if cohort == "discharged" else -3 if cohort in ("admitted", "discharge_ready") else 0)
+        opened = at(-240-j*2, -16 if cohort == "discharged" else -3 if cohort in ("admitted", "discharge_ready") else 0)
         if cohort == "admitted" and j < 4:
             newborn = next(x for x, c, k in patient_rows if c == "admitted" and k == 8+j)
             delivery = datetime.combine(date.fromisoformat(index[newborn][1]["date_of_birth"]), datetime.min.time(), clock.tzinfo)
             opened = (delivery-timedelta(hours=3)).isoformat()
+        discharge_minutes = (2+j%9)*1440
         e = make_encounter(p, dept, doctor, state_map[cohort], opened, cohort, previous=prior_for.get(p))
+        if cohort == "discharged":
+            index[e][1]["closed_at"] = shift(opened,discharge_minutes)
         encounter_for[p] = e
         if cohort not in ("registered_waiting", "left_without_seen"):
             vital(e, i, opened, cohort == "critical_result_pending")
@@ -424,14 +469,14 @@ def generate(as_of="2026-12-05", seed=20261205):
         if cohort in ("admission_requested", "admitted", "discharge_ready", "discharged"):
             admitted = cohort != "admission_requested"
             adm = add("admissions", encounter_id=e, department_id=dept, requested_at=shift(opened, 55), admitted_at=shift(opened, 70) if admitted else None,
-                status="requested" if not admitted else cohort, discharge_at=shift(opened, 180) if cohort == "discharged" else None)
+                status="requested" if not admitted else cohort, discharge_at=shift(opened, discharge_minutes) if cohort == "discharged" else None)
             if admitted:
                 used = historical_beds if cohort == "discharged" else occupied
                 bed = next(b for b in beds_by_ward[ward] if b not in used)
                 used.add(bed)
                 if cohort != "discharged":
                     occupied.add(bed)
-                add("bed_assignments", admission_id=adm, bed_id=bed, started_at=shift(opened, 70), ended_at=shift(opened, 180) if cohort == "discharged" else None)
+                add("bed_assignments", admission_id=adm, bed_id=bed, started_at=shift(opened, 70), ended_at=shift(opened, discharge_minutes) if cohort == "discharged" else None)
                 care = add("nursing_care_plans", admission_id=adm, practitioner_id=practitioner("nurse", i), status="completed" if cohort == "discharged" else "active",
                     goals="Synthetic monitoring, comfort, mobility and handover tasks", created_at=shift(opened, 80))
                 for k in range(3):
@@ -449,13 +494,13 @@ def generate(as_of="2026-12-05", seed=20261205):
             if cohort in ("discharge_ready", "discharged"):
                 deceased = cohort == "discharged" and j >= 17
                 if deceased:
-                    person["deceased_at"] = shift(opened, 160)
-                add("discharges", admission_id=adm, practitioner_id=doctor, status="planned" if cohort == "discharge_ready" else "completed", planned_at=shift(opened, 130),
-                    completed_at=shift(opened, 180) if cohort == "discharged" else None, instructions="Synthetic deceased-patient administrative pathway" if deceased else "Synthetic home review and follow-up instructions",
+                    person["deceased_at"] = shift(opened, discharge_minutes-20)
+                add("discharges", admission_id=adm, practitioner_id=doctor, status="planned" if cohort == "discharge_ready" else "completed", planned_at=shift(opened, discharge_minutes-50 if cohort == "discharged" else 130),
+                    completed_at=shift(opened, discharge_minutes) if cohort == "discharged" else None, instructions="Synthetic deceased-patient administrative pathway" if deceased else "Synthetic home review and follow-up instructions",
                     followup_at=None if deceased else at(0, 7), outcome="deceased" if deceased else "home")
                 if deceased:
-                    add("mortuary_cases", patient_id=p, encounter_id=e, received_at=shift(opened, 185), status=["received", "release_pending", "released"][j-17],
-                        released_at=shift(opened, 250) if j == 19 else None)
+                    add("mortuary_cases", patient_id=p, encounter_id=e, received_at=shift(opened, discharge_minutes+5), status=["received", "release_pending", "released"][j-17],
+                        released_at=shift(opened, discharge_minutes+70) if j == 19 else None)
         if cohort == "referred_out":
             add("referrals", encounter_id=e, destination="Fictional Regional Referral Centre", status=["sent", "accepted", "completed", "declined"][j % 4],
                 reason="Synthetic specialty referral", requested_at=shift(opened, 70))
@@ -483,50 +528,53 @@ def generate(as_of="2026-12-05", seed=20261205):
     # Complete patient-facing department coverage with genuine linked earlier visits.
     # Support departments remain operational: a storeroom is not an outpatient clinic.
     patient_facing = [n for n in list(depts)[:80] if n != "Sterile Processing"]
-    maternity_clinics = {"Antenatal Clinic", "Postnatal Clinic", "Gynecology", "Family Planning", "Fertility Clinic", "Breastfeeding Support"}
+    maternity_clinics = {"Antenatal Clinic", "Postnatal Clinic", "Gynecology", "Family Planning", "Fertility Clinic", "Breastfeeding Support", "Labor and Delivery"}
     lab_departments = set(list(depts)[60:68])
     imaging_departments = set(list(depts)[68:74])
-    for department_number, deptname in enumerate(patient_facing):
-        dept = depts[deptname]
-        if any(e["department_id"] == dept for e in data["encounters"]):
-            continue
-        candidates = [p for p in data["patients"] if not p["deceased_at"] and
-            (clock.date()-date.fromisoformat(p["date_of_birth"])).days > 365*18 and
-            (deptname not in maternity_clinics or p["sex"] == "female" and
-             (clock.date()-date.fromisoformat(p["date_of_birth"])).days < 365*45)]
-        if deptname in ("Pediatrics", "Pediatric Surgery", "Pediatric Ward"):
-            candidates = [p for p in data["patients"] if 365 < (clock.date()-date.fromisoformat(p["date_of_birth"])).days < 365*16]
-        if not candidates:
-            raise ValueError(f"No demographically appropriate patient for {deptname}")
-        p = candidates[department_number % len(candidates)]["id"]
-        doctor = practitioner("doctor", department_number)
-        opened = at(-360, -60)
-        e = make_encounter(p, dept, doctor, "completed", opened, f"{deptname} review", False)
-        vital(e, department_number, opened)
-        consultation(e, department_number, opened)
-        add("specialty_episodes", encounter_id=e, department_id=dept, specialty=deptname, status="completed",
-            summary=f"SYNTHETIC linked {deptname} visit; no protocol approval implied", started_at=shift(opened, 30))
-        if deptname in lab_departments:
-            order = laboratory(e, department_number, opened, result=True)
-            index[order][1]["department_id"] = dept
-            index[order][1]["test_name"] = f"Synthetic {deptname} investigation"
-            if deptname == "Histopathology":
-                next(s for s in data["specimens"] if s["lab_order_id"] == order)["specimen_type"] = "tissue"
-        elif deptname in imaging_departments:
-            order = add("imaging_orders", encounter_id=e, practitioner_id=doctor, department_id=dept, modality=deptname,
-                body_site="Synthetic study; no radiation performed", ordered_at=shift(opened, 55), status="reported")
-            add("imaging_reports", imaging_order_id=order, practitioner_id=doctor, status="final", findings=f"Fictional {deptname} report; no real image exists",
-                conclusion="Synthetic report for completed departmental journey", reported_at=shift(opened, 110), previous_report_id=None)
-        elif index[dept][1]["division"] == "Surgical" or deptname in ("Physiotherapy", "Occupational Therapy", "Speech Therapy", "Dialysis", "Audiology"):
-            add("procedures", encounter_id=e, department_id=dept, practitioner_id=doctor, name=f"Synthetic {deptname} care activity",
-                status="completed", scheduled_at=shift(opened, 70), completed_at=shift(opened, 120))
-        bill(e, 500+department_number, opened)
-        # Link the new historical visit to the patient's current visit when it is the most recent earlier encounter.
-        current_encounter = next((r for r in data["encounters"] if r["patient_id"] == p and r["is_current"]), None)
-        if current_encounter:
-            previous = current_encounter["previous_encounter_id"]
-            if previous is None or index[previous][1]["opened_at"] < opened:
-                current_encounter["previous_encounter_id"] = e
+    for coverage_round in range(4):
+        for department_number, deptname in enumerate(patient_facing):
+            dept = depts[deptname]
+            if sum(e["department_id"] == dept for e in data["encounters"]) >= 4:
+                continue
+            candidates = [p for p in data["patients"] if not p["deceased_at"] and
+                (clock.date()-date.fromisoformat(p["date_of_birth"])).days > 365*18 and
+                (deptname not in maternity_clinics or p["sex"] == "female" and
+                 (clock.date()-date.fromisoformat(p["date_of_birth"])).days < 365*45)]
+            if deptname == "Geriatrics":
+                candidates = [p for p in candidates if (clock.date()-date.fromisoformat(p["date_of_birth"])).days >= 61*365.25]
+            if deptname in ("Pediatrics", "Pediatric Surgery", "Pediatric Ward"):
+                candidates = [p for p in data["patients"] if 365 < (clock.date()-date.fromisoformat(p["date_of_birth"])).days < 365*16]
+            if not candidates:
+                raise ValueError(f"No demographically appropriate patient for {deptname}")
+            p = candidates[(department_number+coverage_round*11) % len(candidates)]["id"]
+            doctor = practitioner("doctor", department_number)
+            opened = at(-360, -75 + coverage_round*4 + department_number%3)
+            e = make_encounter(p, dept, doctor, "completed", opened, f"{deptname} review", False)
+            vital(e, department_number, opened)
+            consultation(e, department_number, opened)
+            add("specialty_episodes", encounter_id=e, department_id=dept, specialty=deptname, status="completed",
+                summary=f"SYNTHETIC linked {deptname} visit; no protocol approval implied", started_at=shift(opened, 30))
+            if deptname in lab_departments:
+                order = laboratory(e, department_number, opened, result=True)
+                index[order][1]["department_id"] = dept
+                index[order][1]["test_name"] = f"Synthetic {deptname} investigation"
+                if deptname == "Histopathology":
+                    next(s for s in data["specimens"] if s["lab_order_id"] == order)["specimen_type"] = "tissue"
+            elif deptname in imaging_departments:
+                order = add("imaging_orders", encounter_id=e, practitioner_id=doctor, department_id=dept, modality=deptname,
+                    body_site="Synthetic study; no radiation performed", ordered_at=shift(opened, 55), status="reported")
+                add("imaging_reports", imaging_order_id=order, practitioner_id=doctor, status="final", findings=f"Fictional {deptname} report; no real image exists",
+                    conclusion="Synthetic report for completed departmental journey", reported_at=shift(opened, 110), previous_report_id=None)
+            elif index[dept][1]["division"] == "Surgical" or deptname in ("Physiotherapy", "Occupational Therapy", "Speech Therapy", "Dialysis", "Audiology"):
+                add("procedures", encounter_id=e, department_id=dept, practitioner_id=doctor, name=f"Synthetic {deptname} care activity",
+                    status="completed", scheduled_at=shift(opened, 70), completed_at=shift(opened, 120))
+            bill(e, 500+department_number, opened)
+            # Link the new historical visit to the patient's current visit when it is the most recent earlier encounter.
+            current_encounter = next((r for r in data["encounters"] if r["patient_id"] == p and r["is_current"]), None)
+            if current_encounter:
+                previous = current_encounter["previous_encounter_id"]
+                if previous is None or index[previous][1]["opened_at"] < opened:
+                    current_encounter["previous_encounter_id"] = e
 
     # Add missing lifecycle examples without changing the 500 latest patient cohorts.
     for number, state in enumerate(("declined", "withdrawn")):
@@ -562,7 +610,7 @@ def generate(as_of="2026-12-05", seed=20261205):
     inpatient_item = next(r for r in data["prescription_items"] if r["prescription_id"] == inpatient_rx["id"])
     inpatient_rx["status"] = "partially_dispensed"
     add("dispensations", prescription_item_id=inpatient_item["id"], practitioner_id=practitioner("pharmacist"),
-        quantity=2, status="returned", dispensed_at=shift(inpatient_rx["prescribed_at"], 30))
+        quantity=1, status="returned", dispensed_at=shift(inpatient_rx["prescribed_at"], 30))
 
     for number, state in enumerate(("preliminary", "verified")):
         order = next(o for o in data["lab_orders"] if o["status"] == "in_progress" and
@@ -686,9 +734,9 @@ def generate(as_of="2026-12-05", seed=20261205):
     for number, medication in enumerate(data["medications"]):
         stock = add("stock_items", name=medication["name"], department_id=depts["Outpatient Pharmacy"], unit=medication["unit"], reorder_level=50)
         add("medication_inventory", medication_id=medication["id"], stock_item_id=stock)
-        batch = add("stock_batches", stock_item_id=stock, supplier_id=suppliers[number], lot=f"DEMO-RX-LOT-{number+1}",
-            expires_on=(clock.date()+timedelta(days=365)).isoformat(), quantity_on_hand=1000, status="available")
-        add("stock_movements", stock_batch_id=batch, quantity_delta=1000, reason="Synthetic pharmacy opening receipt", recorded_at=at(0, -120))
+        batch = add("stock_batches", stock_item_id=stock, supplier_id=suppliers[number % len(suppliers)], lot=f"DEMO-RX-LOT-{number+1}",
+            expires_on=(clock.date()+timedelta(days=365)).isoformat(), quantity_on_hand=10000, status="available")
+        add("stock_movements", stock_batch_id=batch, quantity_delta=10000, reason="Synthetic pharmacy opening receipt", recorded_at=at(0, -120))
         for dispense in data["dispensations"]:
             item = index[dispense["prescription_item_id"]][1]
             if item["medication_id"] != medication["id"]:
@@ -732,6 +780,8 @@ def generate(as_of="2026-12-05", seed=20261205):
             origin="Fictional Demonstration Hospital", destination="Fictional Referral Centre", status=["requested", "assigned", "en_route", "arrived", "completed"][i % 5], requested_at=shift(e["opened_at"], 80))
     for i in range(8):
         add("backup_jobs", status=["queued", "running", "completed_fixture", "failed"][i % 4], scheduled_at=at(-60*i), restore_tested=False)
+    from enrich import enrich
+    enrich(data, index, add, clock, at, shift, practitioner, depts)
     for table in ("patients", "encounters", "prescriptions", "lab_results", "invoices", "payments", "admissions", "service_tasks"):
         for row in data[table]:
             timestamp = next((row[k] for k in ("registered_at", "opened_at", "prescribed_at", "resulted_at", "issued_at", "paid_at", "requested_at", "due_at") if row.get(k)), at())

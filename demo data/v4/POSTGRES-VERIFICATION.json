@@ -1,7 +1,7 @@
 {
   "result": "PASS",
   "postgres_version": "18.6",
-  "tests": 125,
+  "tests": 154,
   "results": [
     {
       "test": "atomic full SQL import",
@@ -24,7 +24,7 @@
       "result": "PASS"
     },
     {
-      "test": "readback department_assignments: 172",
+      "test": "readback department_assignments: 541",
       "result": "PASS"
     },
     {
@@ -64,39 +64,39 @@
       "result": "PASS"
     },
     {
-      "test": "readback appointments: 657",
+      "test": "readback appointments: 770",
       "result": "PASS"
     },
     {
-      "test": "readback encounters: 632",
+      "test": "readback encounters: 745",
       "result": "PASS"
     },
     {
-      "test": "readback check_ins: 632",
+      "test": "readback check_ins: 745",
       "result": "PASS"
     },
     {
-      "test": "readback queue_tickets: 632",
+      "test": "readback queue_tickets: 745",
       "result": "PASS"
     },
     {
-      "test": "readback triage: 587",
+      "test": "readback triage: 700",
       "result": "PASS"
     },
     {
-      "test": "readback vitals: 588",
+      "test": "readback vitals: 701",
       "result": "PASS"
     },
     {
-      "test": "readback consultations: 523",
+      "test": "readback consultations: 636",
       "result": "PASS"
     },
     {
-      "test": "readback diagnoses: 522",
+      "test": "readback diagnoses: 635",
       "result": "PASS"
     },
     {
-      "test": "readback medications: 4",
+      "test": "readback medications: 24",
       "result": "PASS"
     },
     {
@@ -104,11 +104,11 @@
       "result": "PASS"
     },
     {
-      "test": "readback prescription_items: 158",
+      "test": "readback prescription_items: 315",
       "result": "PASS"
     },
     {
-      "test": "readback dispensations: 126",
+      "test": "readback dispensations: 250",
       "result": "PASS"
     },
     {
@@ -116,15 +116,15 @@
       "result": "PASS"
     },
     {
-      "test": "readback lab_orders: 110",
+      "test": "readback lab_orders: 134",
       "result": "PASS"
     },
     {
-      "test": "readback specimens: 90",
+      "test": "readback specimens: 114",
       "result": "PASS"
     },
     {
-      "test": "readback lab_results: 73",
+      "test": "readback lab_results: 97",
       "result": "PASS"
     },
     {
@@ -132,11 +132,11 @@
       "result": "PASS"
     },
     {
-      "test": "readback imaging_orders: 42",
+      "test": "readback imaging_orders: 60",
       "result": "PASS"
     },
     {
-      "test": "readback imaging_reports: 18",
+      "test": "readback imaging_reports: 36",
       "result": "PASS"
     },
     {
@@ -172,11 +172,11 @@
       "result": "PASS"
     },
     {
-      "test": "readback specialty_episodes: 402",
+      "test": "readback specialty_episodes: 515",
       "result": "PASS"
     },
     {
-      "test": "readback procedures: 26",
+      "test": "readback procedures: 62",
       "result": "PASS"
     },
     {
@@ -208,15 +208,15 @@
       "result": "PASS"
     },
     {
-      "test": "readback invoices: 1144",
+      "test": "readback invoices: 1370",
       "result": "PASS"
     },
     {
-      "test": "readback invoice_lines: 1506",
+      "test": "readback invoice_lines: 1928",
       "result": "PASS"
     },
     {
-      "test": "readback payments: 1050",
+      "test": "readback payments: 1270",
       "result": "PASS"
     },
     {
@@ -224,15 +224,15 @@
       "result": "PASS"
     },
     {
-      "test": "readback insurance_claims: 100",
+      "test": "readback insurance_claims: 117",
       "result": "PASS"
     },
     {
-      "test": "readback ledger_entries: 4082",
+      "test": "readback ledger_entries: 4910",
       "result": "PASS"
     },
     {
-      "test": "readback registration_clearances: 632",
+      "test": "readback registration_clearances: 745",
       "result": "PASS"
     },
     {
@@ -240,23 +240,23 @@
       "result": "PASS"
     },
     {
-      "test": "readback stock_items: 44",
+      "test": "readback stock_items: 64",
       "result": "PASS"
     },
     {
-      "test": "readback stock_batches: 44",
+      "test": "readback stock_batches: 77",
       "result": "PASS"
     },
     {
-      "test": "readback stock_movements: 210",
+      "test": "readback stock_movements: 380",
       "result": "PASS"
     },
     {
-      "test": "readback medication_inventory: 4",
+      "test": "readback medication_inventory: 24",
       "result": "PASS"
     },
     {
-      "test": "readback dispensation_stock_moves: 126",
+      "test": "readback dispensation_stock_moves: 250",
       "result": "PASS"
     },
     {
@@ -328,11 +328,51 @@
       "result": "PASS"
     },
     {
-      "test": "readback audit_events: 3742",
+      "test": "readback audit_events: 4325",
       "result": "PASS"
     },
     {
       "test": "readback department_coverage: 100",
+      "result": "PASS"
+    },
+    {
+      "test": "readback specialty_assessments: 515",
+      "result": "PASS"
+    },
+    {
+      "test": "readback specialty_observations: 1545",
+      "result": "PASS"
+    },
+    {
+      "test": "readback goods_receipts: 26",
+      "result": "PASS"
+    },
+    {
+      "test": "readback supplier_invoices: 13",
+      "result": "PASS"
+    },
+    {
+      "test": "readback supplier_invoice_lines: 26",
+      "result": "PASS"
+    },
+    {
+      "test": "readback supplier_payments: 13",
+      "result": "PASS"
+    },
+    {
+      "test": "readback procurement_ledger: 38",
+      "result": "PASS"
+    },
+    {
+      "test": "readback payroll_components: 690",
+      "result": "PASS"
+    },
+    {
+      "test": "readback payroll_payments: 80",
+      "result": "PASS"
+    },
+    {
+      "test": "readback payroll_ledger: 320",
       "result": "PASS"
     },
     {
@@ -389,6 +429,54 @@
     },
     {
       "test": "dispensing inventory links complete",
+      "result": "PASS"
+    },
+    {
+      "test": "formulary has 24 entries",
+      "result": "PASS"
+    },
+    {
+      "test": "every patient-facing department has at least four visits",
+      "result": "PASS"
+    },
+    {
+      "test": "department-specific diagnosis variety",
+      "result": "PASS"
+    },
+    {
+      "test": "multi-item prescriptions present",
+      "result": "PASS"
+    },
+    {
+      "test": "structured prescription schedule view",
+      "result": "PASS"
+    },
+    {
+      "test": "specialty detail view covers all episodes",
+      "result": "PASS"
+    },
+    {
+      "test": "completed admissions exceed one day",
+      "result": "PASS"
+    },
+    {
+      "test": "unseen appointments explicitly retain outcome",
+      "result": "PASS"
+    },
+    {
+      "test": "procurement view covers all purchase orders",
+      "result": "PASS"
+    },
+    {
+      "test": "supplier invoice links include partial receipts",
+      "result": "PASS"
+    },
+    {
+      "test": "payroll register covers 120 employees",
+      "result": "PASS"
+    },
+    {
+      "test": "40 paid salaries have posted payments",
       "result": "PASS"
     },
     {
@@ -456,6 +544,34 @@
       "result": "PASS"
     },
     {
+      "test": "bed quantity must match stay even when invoice still balances",
+      "result": "PASS"
+    },
+    {
+      "test": "unseen encounter cannot have completed appointment",
+      "result": "PASS"
+    },
+    {
+      "test": "wrong prescription duration rejected",
+      "result": "PASS"
+    },
+    {
+      "test": "wrong supplier payment balance rejected",
+      "result": "PASS"
+    },
+    {
+      "test": "purchase receipt cannot be overstated",
+      "result": "PASS"
+    },
+    {
+      "test": "payroll component mismatch rejected",
+      "result": "PASS"
+    },
+    {
+      "test": "unpaid salary cannot be marked paid",
+      "result": "PASS"
+    },
+    {
       "test": "fixture not exposed to PUBLIC",
       "result": "PASS"
     },
@@ -513,9 +629,10 @@
     "occupied_beds": 50,
     "available_beds": 82,
     "prescriptions_awaiting_dispensing": 51,
-    "outstanding_balance_fcfa": 1720500
+    "outstanding_balance_fcfa": 2638402
   },
-  "dataset_sha256": "9a3ee1cd81ea1eac7b04cec6d949713590d1a604bc195551c1015781d5e83fbf",
+  "dataset_sha256": "7b9b98754298a04de55b356ef26e251424fd8edf75a904b7e8247f4926404f1a",
+  "sql_sha256": "35c03ddd28e0c1973c41e857fb6865e57f7a57d49298d50b9885c2c3688e6c92",
   "native_migrations_exercised": [
     "services/clinical-core/db/migration/V001__hospital_scope_foundation.sql",
     "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql",
