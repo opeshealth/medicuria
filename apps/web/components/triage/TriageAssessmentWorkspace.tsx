@@ -149,7 +149,7 @@ export function TriageAssessmentWorkspace(){
  const label=(r:Row)=>t.arrived+" "+showTime(r.arrivedAt)+" · "+(t.stages[r.stage]??r.stage)+(r.safetyHold?" · "+t.hold:"")+(r.manualEscalation?" · "+t.escalated:"");
  const vital=(key:VitalKey)=>{const f=VITAL_FIELDS.find(x=>x.key===key)!;const id="m03-s03-"+key;const err=errText(t,errors[key]);
   return <div className={styles.field} key={key}>
-   <label htmlFor={id}>{t[key]} <span className={styles.unit}>({f.unit})</span></label>
+   <label htmlFor={id}>{(t as unknown as Record<string,string>)[key]} <span className={styles.unit}>({f.unit})</span></label>
    <input id={id} inputMode="decimal" autoComplete="off" value={form[key]} onChange={set(key)} aria-invalid={err?true:undefined} aria-describedby={id+"-hint"+(err?" "+id+"-err":"")}/>
    <span id={id+"-hint"} className={styles.hint}>{t.range}: {fmt(f.min,lang as Locale)}–{fmt(f.max,lang as Locale)} {f.unit}</span>
    {err&&<span id={id+"-err"} className={styles.error}>{err}</span>}
