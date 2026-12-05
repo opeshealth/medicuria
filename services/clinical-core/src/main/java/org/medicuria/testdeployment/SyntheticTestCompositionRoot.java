@@ -70,6 +70,9 @@ public final class SyntheticTestCompositionRoot {
   String prefix=org.medicuria.triage.TriagePaymentClearance.PREFIX;Map<String,String> m=new HashMap<>();
   for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE","CELL_ID","TENANT_ID")){String v=env.apply(prefix+k);if(v!=null&&!v.isBlank())m.put(prefix+k,v);}
   if(m.isEmpty())return org.medicuria.triage.TriagePaymentClearance.UNCONFIGURED;
+  // The facility payment policy is read from the same map; without copying it every routine call was refused as not configured.
+  String policy=env.apply(org.medicuria.triage.TriagePaymentClearance.POLICY_SETTING);
+  if(policy!=null&&!policy.isBlank())m.put(org.medicuria.triage.TriagePaymentClearance.POLICY_SETTING,policy);
   try{return org.medicuria.triage.TriagePaymentClearance.configured(m,UUID.fromString(m.get(prefix+"CELL_ID")),UUID.fromString(m.get(prefix+"TENANT_ID")),clock);}
   catch(RuntimeException e){throw new SyntheticDeploymentRefused("m03_clearance_configuration");}
  }
