@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -60,7 +61,8 @@ function takeOrder():Handoff|null{const h=handoff;handoff=null;return h&&uuid.te
 let dispenseHandoff:{id:string;at:number}|null=null;
 function stashDispense(value:unknown){const id=s(value);dispenseHandoff=uuid.test(id)?{id:id.toLowerCase(),at:Date.now()}:null;}
 function takeDispense(){const value=dispenseHandoff;dispenseHandoff=null;return value&&Date.now()-value.at<120000?value.id:"";}
-const label=(t:T,v:unknown)=>t.states[s(v)]??s(v).replaceAll("_"," ");
+const langOf=(t:unknown):"en"|"fr"=>t===(dict.fr as unknown)?"fr":"en";
+const label=(t:T,v:unknown)=>t.states[s(v)]??stateLabel(s(v),langOf(t));
 function Field({id,label:text,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
  return <label className={styles.field} htmlFor={id}>{text}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
@@ -82,7 +84,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   if(error==="cell_not_integrated"){setBlocked("nocell");return;}
   if(status===401){setBlocked("signin");return;}
   if(status===403){setBlocked("forbidden");return;}
-  setNotice(t.denied+error.replaceAll("_"," "));
+  setNotice(t.denied+serverMessage(error,lang));
  },[t.denied]);
  const get=useCallback(async<X,>(route:string):Promise<X|null>=>{
   const requested=screen;const r=await track(route,bff<X>("pharmacy","GET",route));
@@ -129,7 +131,7 @@ function Queue({t,get,busy}:Props){
  const [rows,setRows]=useState<Row[]|null>(null);
  const load=useCallback(async()=>{setRows(await get<Row[]>("queue"));},[get]);
  useEffect(()=>{void load();},[load]);
- return <><p className={styles.intro}>{t.queueIntro}</p><div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button><Link href={screenPath("M13-S06")}>{t.stockLink}</Link><Link href={screenPath("M13-S07")}>{t.movementsLink}</Link></div><Table head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,""]} empty={t.empty} rows={rows?.map(r=>[s(r.patientLabel),s(r.productCode),s(r.quantity)+" "+s(r.unit),s(r.priority),r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.none,<Link key="o" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)}>{t.open}</Link>])}/></>;
+ return <><p className={styles.intro}>{t.queueIntro}</p><div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button><Link href={screenPath("M13-S06")}>{t.stockLink}</Link><Link href={screenPath("M13-S07")}>{t.movementsLink}</Link></div><Table head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,""]} empty={t.empty} rows={rows?.map(r=>[s(r.patientLabel),s(r.productCode),s(r.quantity)+" "+s(r.unit),stateLabel(r.priority,langOf(t)),r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.none,<Link key="o" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)}>{t.open}</Link>])}/></>;
 }
 const emptyOrderDraft=(order="")=>({order,product:"",quantity:"",unit:"",location:"",substitution:"",subProduct:"",subReason:"",subId:"",dispense:"",checks:""});
 function Workbench({t,get,post,busy,setNotice}:Props){
@@ -197,7 +199,7 @@ function Release({t,get,post,busy,setNotice}:Props){
   <div className={styles.panel}><div className={styles.grid}><Field id="pr-id" label={t.dispense} value={id} onChange={setId}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   {d&&<div className={styles.panel}>
-   <dl><dt>{t.dispense}</dt><dd>{s(d.dispenseId)}</dd><dt>{t.orderVersion}</dt><dd>{s(d.orderVersion)}</dd><dt>{t.safety}</dt><dd>{live?s(live.safetyRevision):t.none}</dd><dt>{t.ticketExpiry}</dt><dd>{live?s(live.expiresAt):t.none}</dd><dt>{t.decision}</dt><dd>{decision?s(decision.outcome):label(t,d.status)}</dd></dl>
+   <dl><dt>{t.dispense}</dt><dd>{s(d.dispenseId)}</dd><dt>{t.orderVersion}</dt><dd>{s(d.orderVersion)}</dd><dt>{t.safety}</dt><dd>{live?s(live.safetyRevision):t.none}</dd><dt>{t.ticketExpiry}</dt><dd>{live?s(live.expiresAt):t.none}</dd><dt>{t.decision}</dt><dd>{decision?label(t,decision.outcome):label(t,d.status)}</dd></dl>
    <div className={styles.actions}><Link href={screenPath("M13-S01")}>{t.backToQueue}</Link>{["AUTHORIZED","HANDED_OVER"].includes(s(d.status))&&<Link href={screenPath("M13-S04")} onClick={()=>stashDispense(id)}>{t.handoverLink}</Link>}<Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}>{t.exceptionsLink}</Link></div>
    {d.status==="CONSUME_PENDING"&&<p role="alert">{t.unknown}</p>}
    {Boolean(d.stopRequested)&&<p role="alert">{t.stop}</p>}
@@ -240,9 +242,9 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
  const changeDispense=(value:string)=>{if(disp.toLowerCase()!==value.toLowerCase()){setEvidence("");setOutcome("HANDED_OVER");setSel(-1);}setDisp(value);};
  const pickException=(index:number)=>{if(index!==sel){setEvidence("");setOutcome("HANDED_OVER");}setSel(index);};
  return <>
-  <Table head={[t.kind,t.status,t.dispense,t.opened,t.escalated,t.outcome]} idKey={t.select} selected={sel} pick={pickException} empty={t.empty} rows={rows?.map(r=>[s(r.kind).replaceAll("_"," "),r.stopConfirmationStatus==="PENDING"?t.pendingStop:r.stopConfirmationStatus==="CONFIRMED"?t.confirmedStop:s(r.status),s(r.dispenseId).slice(0,8),s(r.openedAt),s(r.escalatedAt)||"—",s(r.proposedOutcome).replaceAll("_"," ")||"—"])}/>
+  <Table head={[t.kind,t.status,t.dispense,t.opened,t.escalated,t.outcome]} idKey={t.select} selected={sel} pick={pickException} empty={t.empty} rows={rows?.map(r=>[stateLabel(r.kind,langOf(t)),r.stopConfirmationStatus==="PENDING"?t.pendingStop:r.stopConfirmationStatus==="CONFIRMED"?t.confirmedStop:stateLabel(r.status,langOf(t)),s(r.dispenseId).slice(0,8),s(r.openedAt),s(r.escalatedAt)||"—",(r.proposedOutcome?stateLabel(r.proposedOutcome,langOf(t)):"—")])}/>
   <div className={styles.panel}><div className={styles.grid}>
-   <label className={styles.field} htmlFor="pe-o">{t.outcome}<select id="pe-o" value={outcome} onChange={e=>setOutcome(e.target.value)}>{["HANDED_OVER","NOT_HANDED_OVER","NO_STOCK_EFFECT"].map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select></label>
+   <label className={styles.field} htmlFor="pe-o">{t.outcome}<select id="pe-o" value={outcome} onChange={e=>setOutcome(e.target.value)}>{["HANDED_OVER","NOT_HANDED_OVER","NO_STOCK_EFFECT"].map(x=><option key={x} value={x}>{stateLabel(x,langOf(t))}</option>)}</select></label>
    <Field id="pe-e" label={t.evidence} value={evidence} onChange={setEvidence}/><Field id="pe-d" label={t.dispense} value={disp} onChange={changeDispense}/></div>
    <div className={styles.actions}>
     <button className={styles.primaryAction} type="button" disabled={busy||selected?.status!=="OPEN"} onClick={()=>{if(evidence.trim().length<3){setNotice(t.invalid);return;}void post("exceptions/"+id+"/proposal",{outcome,evidence:evidence.trim()}).then(ok=>{if(ok)void load();});}}>{t.propose}</button>
@@ -261,7 +263,7 @@ function Stock({t,get,post,busy,setNotice}:Props){
  const hold=(path:string)=>{if(reasonText.trim().length<3){setNotice(t.invalid);return;}void post("batches/"+id+"/"+path,{reason:reasonText.trim()}).then(ok=>{if(ok)void load();});};
  return <>
   <Table head={[t.product,t.batch,t.location,t.available,t.reserved,t.expiry,t.status]} idKey={t.openBatch} selected={sel} pick={i=>void open(i)} empty={t.empty}
-   rows={rows?.map(r=>[s(r.productCode),s(r.batchNo),s(r.locationCode)||"—",s(r.available)||"0",s(r.reserved)||"0",s(r.expiryDate),s(r.status)])}/>
+   rows={rows?.map(r=>[s(r.productCode),s(r.batchNo),s(r.locationCode)||"—",s(r.available)||"0",s(r.reserved)||"0",s(r.expiryDate),stateLabel(r.status,langOf(t))])}/>
   {batch&&<div className={styles.panel}><h2>{s(batch.batchNo)}</h2>
    <div className={styles.grid}><Field id="ps-r" label={t.reason} value={reasonText} onChange={setReason}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>hold("quarantine")}>{t.quarantine}</button>
@@ -288,7 +290,7 @@ function Movements({t,get,post,busy,setNotice}:Props){
    <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={submit}>{t.submit}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}><Field id="pm-p" label={t.product} value={f.product} onChange={set("product")}/><Field id="pm-n" label={t.batchNo} value={f.batchNo} onChange={set("batchNo")}/><Field id="pm-e" label={t.expiry} value={f.expiry} onChange={set("expiry")}/><Field id="pm-u" label={t.unit} value={f.unit} onChange={set("unit")}/></div>
    <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>{if(!f.product.trim()||!f.batchNo.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(f.expiry)||!f.unit.trim()){setNotice(t.invalid);return;}void post("batches",{productCode:f.product.trim(),batchNo:f.batchNo.trim(),expiryDate:f.expiry,unit:f.unit.trim()});}}>{t.newBatch}</button></div></div>
-  <Table head={[t.movementType,t.batch,t.quantity,t.source,t.reason,t.approval]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={rows?.map(r=>[t.types[s(r.movementType)]??s(r.movementType),s(r.batchId).slice(0,8),s(r.quantity),s(r.sourceRef),s(r.reasonCode),s(r.status)])}/>
+  <Table head={[t.movementType,t.batch,t.quantity,t.source,t.reason,t.approval]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={rows?.map(r=>[t.types[s(r.movementType)]??s(r.movementType),s(r.batchId).slice(0,8),s(r.quantity),s(r.sourceRef),s(r.reasonCode),stateLabel(r.status,langOf(t))])}/>
   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy||sel<0} onClick={()=>decide(true)}>{t.approve}</button><button type="button" disabled={busy||sel<0} onClick={()=>decide(false)}>{t.rejectIt}</button></div>
  </>;
 }

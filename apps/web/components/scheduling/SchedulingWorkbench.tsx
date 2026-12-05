@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -19,6 +20,20 @@ const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M02-S04",en:"Waitlist and rescheduling",fr:"Liste d'attente et reprogrammation"},
  {id:"M02-S05",en:"Resource availability",fr:"Disponibilité des ressources"}
 ];
+/* Plain names for the record fields listed under "details". Display only; the keys themselves are never sent anywhere. */
+const FIELD_NAMES:Record<string,[string,string]>={
+ id:["Record ID","ID de l'enregistrement"],status:["Status","Statut"],version:["Version","Version"],
+ created_at:["Created","Créé le"],starts_at:["Starts","Début"],ends_at:["Ends","Fin"],
+ patient_ref:["Patient reference","Référence du patient"],resource_id:["Resource ID","ID de la ressource"],
+ resource_code:["Resource code","Code de ressource"],resource_type:["Resource type","Type de ressource"],
+ slot_id:["Slot ID","ID du créneau"],proof_id:["Identity proof ID","ID de la preuve d'identité"],
+ offered_slot_id:["Offered slot ID","ID du créneau proposé"],appointment_id:["Appointment ID","ID du rendez-vous"],
+ recurrence_rule_id:["Repeat rule ID","ID de la règle de répétition"],roster_required:["Roster required","Planning requis"],
+ required_qualification:["Required qualification","Qualification requise"],priority:["Priority","Priorité"],
+ preferred_from:["Preferred from","Souhaité à partir du"],preferred_until:["Preferred until","Souhaité jusqu'au"],
+ offer_expires_at:["Offer expires","Expiration de l'offre"],block_reason:["Block reason","Motif du blocage"]
+};
+const fieldName=(key:string,lang:Locale)=>Object.hasOwn(FIELD_NAMES,key)?FIELD_NAMES[key][lang==="fr"?1:0]:key.replaceAll("_"," ");
 const dict={
  en:{language:"Language",reload:"Refresh",subject:"Verified patient",proof:"Independent patient proof UUID",
   resource:"Resource UUID",resourceCode:"Resource code",resourceType:"Resource type",slot:"Available slot UUID",
@@ -232,7 +247,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    const f=await api<Facility>("GET","facility/settings");
    if(f.ok)setFacility(f.data);
   }else{
-   setRows([]);setCursor(undefined);setSelected(null);setMessage(reply.error);
+   setRows([]);setCursor(undefined);setSelected(null);setMessage(serverMessage(reply.error,lang));
    setState(reply.status===401?"signin":reply.status===403?"forbidden":"error");
   }
  },[table,screen]);
@@ -243,7 +258,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   try{
    const reply=await api<Page>("GET",table+"/page",{query:{limit:50,after:cursor}});
    if(reply.ok){setRows(r=>[...r,...reply.data.items]);setCursor(reply.data.nextCursor);}
-   else setMessage(t.error+reply.error.replaceAll("_"," "));
+   else setMessage(t.error+serverMessage(reply.error,lang));
   }finally{setBusy(false);}
  };
  const loadLinks=useCallback(async(id:string)=>{
@@ -270,7 +285,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   if(!uuid.test(form.resourceId)){setAltNote(t.altUnknown);return;}
   const from=new Date(),to=new Date(from.getTime()+7*86400000);
   const reply=await api<Open>("GET","resources/"+form.resourceId+"/availability",{query:{from:from.toISOString(),to:to.toISOString(),limit:10}});
-  if(!reply.ok){setAltNote(t.error+reply.error.replaceAll("_"," "));return;}
+  if(!reply.ok){setAltNote(t.error+serverMessage(reply.error,lang));return;}
   if(reply.data.slots.length)setAlternatives(reply.data);else setAltNote(t.noAlternatives);
  };
  const run=async(route:string,body:object,after?:()=>Promise<void>)=>{
@@ -282,13 +297,13 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    if(!result.ok){
     if(result.error==="offline"){setOnline(false);setMessage(t.offline);return;}
     if(result.status===401){setState("signin");setMessage(t.expired);return;}
-    if(result.error==="booking_conflict"&&route==="appointments"){setMessage(t.error+result.error.replaceAll("_"," "));await loadAlternatives();return;}
+    if(result.error==="booking_conflict"&&route==="appointments"){setMessage(lang==="fr"?"Cette réservation est en conflit avec une réservation existante. Choisissez un autre créneau.":"This booking conflicts with an existing booking. Choose another time.");await loadAlternatives();return;}
     if(result.status===409){
      if(result.error==="evidence_unavailable")setForm(f=>({...f,patientRef:""}));
      await refresh();setMessage(t.conflict);return;
     }
     if(result.status===0||result.status===503){await refresh();setMessage(t.unknown);return;}
-    setMessage(t.error+result.error.replaceAll("_"," "));return;
+    setMessage(t.error+serverMessage(result.error,lang));return;
    }
    setDirty(false);
    if(route==="appointments"&&result.data.id&&uuid.test(result.data.id)){
@@ -298,7 +313,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    if(screen==="M02-S03"&&route.startsWith("appointments/")&&selected)void loadHistory(selected.id);
    const d=result.data;
    const extra=d.slotsCreated!==undefined?" "+d.slotsCreated+" "+t.created+", "+(d.slotsSkipped??0)+" "+t.skipped:"";
-   setMessage(t.done+(d.status?" ["+d.status+"]":"")+extra);
+   setMessage(t.done+(d.status?" ["+stateLabel(d.status,lang)+"]":"")+extra);
   }finally{setBusy(false);}
  };
  const booking=()=>{
@@ -366,7 +381,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   try{
    const reply=await api<Open>("GET","resources/"+form.resourceId+"/availability",
     {query:{from:from.toISOString(),to:to.toISOString(),limit:50}});
-   if(reply.ok)setOpen(reply.data);else{setOpen(null);setMessage(t.error+reply.error.replaceAll("_"," "));}
+   if(reply.ok)setOpen(reply.data);else{setOpen(null);setMessage(t.error+serverMessage(reply.error,lang));}
   }finally{setBusy(false);}
  };
  const saveLinks=()=>{
@@ -430,14 +445,14 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <tbody>{rows.map(row=><tr key={row.id}>
       <td><button type="button" aria-pressed={selected?.id===row.id}
        onClick={()=>{setSelected(row);pick("slotId",row.id);if(row.resource_id)pick("resourceId",row.resource_id);}}>
-       {row.id.slice(0,8)}</button></td><td>{row.status}</td>
+       {row.id.slice(0,8)}</button></td><td>{stateLabel(row.status,lang)}</td>
       <td>{when(row.starts_at||row.created_at)}</td>
      </tr>)}</tbody></table></div>}
    {cursor&&<div className={styles.actions}><button type="button" disabled={locked}
     onClick={()=>void loadMore()}>{t.loadMore}</button></div>}
    {selected&&<details className={styles.details}><summary>{t.details}: {selected.id}</summary>
-    <dl>{Object.entries(selected).map(([k,v])=><div key={k}><dt>{k.replaceAll("_"," ")}</dt>
-     <dd>{String(v??"—")}</dd></div>)}</dl></details>}
+    <dl>{Object.entries(selected).map(([k,v])=><div key={k}><dt>{fieldName(k,lang)}</dt>
+     <dd>{k==="status"?stateLabel(v,lang):typeof v==="boolean"?(v?(lang==="fr"?"Oui":"Yes"):(lang==="fr"?"Non":"No")):String(v??"—")}</dd></div>)}</dl></details>}
    {screen==="M02-S01"&&selected&&<Link href={screenPath("M02-S02")}
     onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({slotId:selected.id,...(selected.resource_id?{resourceId:selected.resource_id}:{})});}}>
     {t.book} — {selected.id.slice(0,8)}</Link>}
@@ -462,7 +477,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <button type="submit" disabled={locked}>{t.book}</button>
     {booked&&<p><Link href={screenPath("M02-S03")}>{t.openDetail} — {booked.slice(0,8)}</Link></p>}</form>}
    {screen==="M02-S03"&&selected&&<div>
-    <h2>{t.actions}</h2><p>{t.selected}: {selected.id} ({selected.status})</p>
+    <h2>{t.actions}</h2><p>{t.selected}: {selected.id} ({stateLabel(selected.status,lang)})</p>
     {["REQUESTED","CONFIRMED"].includes(selected.status)&&<details key={selected.id}><summary>{lang==="fr"?"La preuve de ce rendez-vous a expiré":"The proof of this appointment has expired"}</summary>
      <p className={styles.muted}>{lang==="fr"?"Contrôlez de nouveau l'identité du même patient, puis marquez l'arrivée.":"Check the same patient's identity again, then mark the arrival."}</p>
      <IdentityProofIssue id="ar-proof" lang={lang} purpose="ARRIVAL" onProof={()=>{}}/></details>}
@@ -482,7 +497,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     {history&&history.length?<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.historyAction}</th><th>{t.historyVersion}</th><th>{t.historyTime}</th>
       {history.some(h=>h.actor_id)&&<th>{t.historyActor}</th>}</tr></thead>
-     <tbody>{history.map((h,i)=><tr key={i}><td>{h.action}</td><td>{h.version}</td><td>{when(h.created_at)}</td>
+     <tbody>{history.map((h,i)=><tr key={i}><td>{stateLabel(h.action,lang)}</td><td>{h.version}</td><td>{when(h.created_at)}</td>
       {history.some(x=>x.actor_id)&&<td>{h.actor_id||"—"}</td>}</tr>)}</tbody></table></div>:
      history?<p className={styles.muted} role="status">{t.historyEmpty}</p>:<UnreadList failure={historyFailure} reading={!historyFailure}/>}
     <h2>{t.links}</h2>
@@ -542,7 +557,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.date}</th></tr></thead>
      <tbody>{appointments.filter(x=>["REQUESTED","CONFIRMED"].includes(x.status)).map(x=>
       <tr key={x.id}><td><button type="button" disabled={locked} onClick={()=>move(x.id,x.version)}>
-       {x.id.slice(0,8)}</button></td><td>{x.status}</td>
+       {x.id.slice(0,8)}</button></td><td>{stateLabel(x.status,lang)}</td>
        <td>{when(x.created_at)}</td></tr>)}</tbody>
     </table></div>
    </>}
@@ -558,7 +573,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.resourceCode} value={form.resourceCode} onChange={change("resourceCode")}/>
       <label className={styles.field}>{t.resourceType}<select value={form.resourceType}
        onChange={e=>change("resourceType")(e.target.value)}>
-       {["CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING"].map(v=><option key={v}>{v}</option>)}</select></label>
+       {["CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING"].map(v=><option key={v} value={v}>{({CLINIC:["Clinic","Consultation"],ROOM:["Room","Salle"],PROVIDER:["Care provider","Soignant"],EQUIPMENT:["Equipment","Équipement"],IMAGING:["Imaging","Imagerie"]} as Record<string,[string,string]>)[v][lang==="fr"?1:0]}</option>)}</select></label>
       <label className={styles.field}>{t.rosterRequired}<select value={form.rosterRequired}
        onChange={e=>change("rosterRequired")(e.target.value)}>
        <option value="no">{t.no}</option><option value="yes">{t.yes}</option></select></label>

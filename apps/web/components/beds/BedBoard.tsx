@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -54,12 +55,12 @@ export function BedBoard({screen}:{screen:Screen}){
  const loadBeds=useCallback(async(id:string)=>{
   const r=await bff<{beds:Bed[]}>("beds","GET","board/"+id);
   if(r.ok){setBeds(r.data.beds);setBed(p=>r.data.beds.find(b=>b.bedId===p?.bedId)||null);}
-  else{setBeds([]);setBed(null);setWard("");setNotice(t.denied+r.error);} // never leave an earlier bed list on screen after a failed read
+  else{setBeds([]);setBed(null);setWard("");setNotice(t.denied+serverMessage(r.error,lang));} // never leave an earlier bed list on screen after a failed read
  },[t.denied]);
  const load=useCallback(async()=>{
   const r=await bff<{wards:Ward[];asOf?:string;bedProjection?:BedProjection}>("beds","GET","occupancy");
   if(r.ok){const readAt=Date.now();setWards(r.data.wards);setSource({asOf:r.data.asOf,bedProjection:r.data.bedProjection,readAt});setTick(readAt);setState("ready");}
-  else{setWards([]);setWard("");setBeds([]);setBed(null);setSource(null);setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+  else{setWards([]);setWard("");setBeds([]);setBed(null);setSource(null);setNotice(serverMessage(r.error,lang));setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
  },[]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{const id=setInterval(()=>setTick(Date.now()),15000);return()=>clearInterval(id);},[]);
@@ -71,7 +72,7 @@ export function BedBoard({screen}:{screen:Screen}){
   if(busy)return;setBusy(true);setNotice("");
   try{
    const r=await bff<Record<string,unknown>>("beds","POST",route,{body});
-   if(!r.ok){setNotice(t.denied+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){setNotice(t.denied+serverMessage(r.error,lang));return;}
    setNotice(t.success);await load();if(ward)await loadBeds(ward);
   }finally{setBusy(false);}
  };
@@ -86,7 +87,7 @@ export function BedBoard({screen}:{screen:Screen}){
  const lookup=async()=>{
   if(!uuid.test(f.lookup)){setNotice(t.invalid);return;}
   const r=await bff<{ward:string;bed:string}>("beds","GET","placement/"+f.lookup.toLowerCase());
-  setNotice(r.ok?t.found+": "+r.data.ward+" / "+r.data.bed:r.status===404?t.none:t.denied+r.error);
+  setNotice(r.ok?t.found+": "+r.data.ward+" / "+r.data.bed:r.status===404?t.none:t.denied+serverMessage(r.error,lang));
  };
  return <main className={styles.root} lang={lang} data-screen-id={screen}>
   <div className={styles.head}><div><h1>{current[lang]}</h1></div>
@@ -117,7 +118,7 @@ export function BedBoard({screen}:{screen:Screen}){
   {screen==="M04-S04"&&<div className={styles.panel}><div className={styles.grid}>
    <EncounterPicker id="bb-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
    <PatientPicker id="bb-pat" lang={lang} value={f.patient} onChange={v=>setF(s=>({...s,patient:v,encounter:""}))}/>
-   <label className={styles.field} htmlFor="bb-rel">{t.reason}<select id="bb-rel" value={f.releaseReason} onChange={e=>setF(s=>({...s,releaseReason:e.target.value as typeof RELEASE[number]}))}>{RELEASE.map(x=><option key={x}>{x}</option>)}</select></label></div>
+   <label className={styles.field} htmlFor="bb-rel">{t.reason}<select id="bb-rel" value={f.releaseReason} onChange={e=>setF(s=>({...s,releaseReason:e.target.value as typeof RELEASE[number]}))}>{RELEASE.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></label></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={assign}>{t.assign}</button><button type="button" disabled={busy} onClick={release}>{t.release}</button>
     <button type="button" disabled={busy} onClick={()=>service(false)}>{t.takeOut}</button><button type="button" disabled={busy} onClick={()=>service(true)}>{t.putIn}</button></div></div>}
   {screen==="M04-S05"&&<div className={styles.panel}><div className={styles.grid}>

@@ -3,7 +3,7 @@ import {useRef,useState} from "react";
 import {call,newKey,parseJsonObject,showMoney,UUID_RE,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
 export const EXAMPLE_RULES=JSON.stringify({schemaVersion:1,currency:"XAF",rounding:{mode:"HALF_UP",scale:0},monthlyHours:"173.33",components:[
  {code:"HOUSING",kind:"EARNING",type:"FIXED",amount:"0"},{code:"OT",kind:"EARNING",type:"OVERTIME",multiplier:"1.5"}]},null,1);
@@ -38,14 +38,14 @@ function Inner(){
  const adjReason=!UUID_RE.test(af.period)||!UUID_RE.test(af.staff)||!validMoney(af.amount)||!af.reason.trim()?t("disabled.input"):null;
  const why=(allowed:string[]):string|null=>!run0?t("disabled.select"):allowed.includes(run0.status)?null:t("disabled.status",{status:enumLabel(lang,"run",run0.status)});
  const problems=failure?.code==="invalid_rule_set"?failure.details:[];
- const runName=(id:string)=>{const r=(finals.data?.items??[]).find((x:any)=>x.id===id);return r?`${r.periodStart} → ${r.periodEnd} · ${t("pp.runNo",{n:r.runNo})}`:id;};
+ const runName=(id:string)=>{const r=(finals.data?.items??[]).find((x:any)=>x.id===id);return r?`${fmtDay(r.periodStart)} → ${fmtDay(r.periodEnd)} · ${t("pp.runNo",{n:r.runNo})}`:id;};
  const target=(periods.data?.items??[]).find((p:any)=>p.id===af.period);
  const correctable=target?(finals.data?.items??[]).filter((r:any)=>["APPROVED","RECONCILED"].includes(r.status)&&r.periodEnd<target.periodStart&&r.employerCode===target.employerCode&&r.countryCode===target.countryCode):[];
  const adjustments=(list:any[])=>list.length===0?<p>{t("common.none")}</p>:<ul className={styles.list}>{list.map((a:any)=><li key={a.id} className={styles.card}>
-      <Badge tone={toneFor(a.status)}>{a.status}</Badge> {enumLabel(lang,"adj",a.kind)} · {showMoney(a.amount,lang)} <span className={styles.hint}>{a.staffNumber?`${a.familyName} ${a.staffNumber} · `:""}{a.reason}{a.correctsRunId?` · ${t("pp.correctsLinked")} ${runName(a.correctsRunId)}`:""}</span>
+      <Badge tone={toneFor(a.status)}>{enumLabel(lang,"adjst",a.status)}</Badge> {enumLabel(lang,"adj",a.kind)} · {showMoney(a.amount,lang)}{a.currency?` ${String(a.currency).trim()}`:""} <span className={styles.hint}>{a.staffNumber?`${a.familyName} ${a.staffNumber} · `:""}{a.reason}{a.correctsRunId?` · ${t("pp.correctsLinked")} ${runName(a.correctsRunId)}`:""}</span>
       <div className={styles.actions}>
-       <ActionButton label={t("common.approve")} busy={busy} reason={a.status==="REQUESTED"?null:t("disabled.status",{status:a.status})} onClick={()=>void run(()=>call("POST",`adjustments/${a.id}/decision`,{body:{expectedVersion:a.version??1,approve:true}}),()=>setDone(t("common.approve")))}/>
-       <ActionButton label={t("common.reject")} tone="secondary" reason={a.status==="REQUESTED"?null:t("disabled.status",{status:a.status})} onClick={()=>{setRej({kind:"adj",id:a.id,version:a.version??1});setRejNote("");}}/>
+       <ActionButton label={t("common.approve")} busy={busy} reason={a.status==="REQUESTED"?null:t("disabled.status",{status:enumLabel(lang,"adjst",a.status)})} onClick={()=>void run(()=>call("POST",`adjustments/${a.id}/decision`,{body:{expectedVersion:a.version??1,approve:true}}),()=>setDone(t("common.approve")))}/>
+       <ActionButton label={t("common.reject")} tone="secondary" reason={a.status==="REQUESTED"?null:t("disabled.status",{status:enumLabel(lang,"adjst",a.status)})} onClick={()=>{setRej({kind:"adj",id:a.id,version:a.version??1});setRejNote("");}}/>
       </div></li>)}</ul>;
 
  return <div className={styles.cols}>
@@ -59,7 +59,7 @@ function Inner(){
     {rules.phase==="failed"&&rules.failure&&<FailureView failure={rules.failure} onRetry={rules.reload}/>}
     {rules.data&&rules.data.length===0&&<Empty hint={false}/>}
     {rules.data&&rules.data.length>0&&<ul className={styles.list}>{rules.data.map((x:any)=><li key={x.id} className={styles.card}>
-     <Badge tone={toneFor(x.status)}>{enumLabel(lang,"rules",x.status)}</Badge> <strong>{x.countryCode} · {x.employerCode}</strong> v{x.ruleVersion} · {String(x.currency).trim()} · {x.effectiveFrom}
+     <Badge tone={toneFor(x.status)}>{enumLabel(lang,"rules",x.status)}</Badge> <strong>{x.countryCode} · {x.employerCode}</strong> v{x.ruleVersion} · {String(x.currency).trim()} · {fmtDay(x.effectiveFrom)}
      <div className={styles.hint}>{x.sourceReference}</div>
      <div className={styles.actions}>
       <ActionButton label={t("common.approve")} busy={busy} reason={x.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"rules",x.status)})} onClick={()=>void run(()=>call("POST",`rule-sets/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>
@@ -88,7 +88,7 @@ function Inner(){
    <section className={styles.panel} aria-label={t("pp.periods")}>
     <h2>{t("pp.periods")}</h2>
     {periods.data&&periods.data.items.length>0&&<ul className={styles.list}>{periods.data.items.map((p:any)=><li key={p.id} className={styles.card}>
-     <Badge tone={toneFor(p.status)}>{enumLabel(lang,"period",p.status)}</Badge> <strong>{p.employerCode} · {p.countryCode}</strong> {p.periodStart} → {p.periodEnd}
+     <Badge tone={toneFor(p.status)}>{enumLabel(lang,"period",p.status)}</Badge> <strong>{p.employerCode} · {p.countryCode}</strong> {fmtDay(p.periodStart)} → {fmtDay(p.periodEnd)}
      <div className={styles.actions}><ActionButton label={t("pp.calculate")} busy={busy} reason={p.status==="OPEN"?null:t("disabled.status",{status:enumLabel(lang,"period",p.status)})}
       onClick={()=>void run<any>(()=>call("POST",`periods/${p.id}/runs`,{body:{}}),d=>{setSel(d.id);setDone(t("pp.calculate"));})}/>
       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setAf({...af,period:p.id,corrects:""})}>{t("pp.adjust")}</button></div></li>)}</ul>}
@@ -105,10 +105,10 @@ function Inner(){
     <div className={styles.formGrid}>
      <Field id="aj-q" label={t("common.staff")} wide><input id="aj-q" type="search" className={styles.input} value={staffQ} onChange={e=>{setStaffQ(e.target.value);setAf({...af,staff:""});}}/></Field>
      {hits.data&&hits.data.items.length>0&&<ul className={styles.list} style={{gridColumn:"1/-1"}}>{hits.data.items.map((x:any)=><li key={x.id}><button type="button" className={styles.row} aria-pressed={af.staff===x.id} onClick={()=>setAf({...af,staff:x.id})}>{x.familyName}, {x.givenName} <span className={styles.mono}>{x.staffNumber}</span></button></li>)}</ul>}
-     <Field id="aj-p" label={t("pp.periods")}><select id="aj-p" className={styles.input} value={af.period} onChange={e=>setAf({...af,period:e.target.value,corrects:""})}><option value="">—</option>{(periods.data?.items??[]).map((p:any)=><option key={p.id} value={p.id}>{p.periodStart} → {p.periodEnd}</option>)}</select></Field>
+     <Field id="aj-p" label={t("pp.periods")}><select id="aj-p" className={styles.input} value={af.period} onChange={e=>setAf({...af,period:e.target.value,corrects:""})}><option value="">—</option>{(periods.data?.items??[]).map((p:any)=><option key={p.id} value={p.id}>{fmtDay(p.periodStart)} → {fmtDay(p.periodEnd)}</option>)}</select></Field>
      <Field id="aj-c" label={t("pp.corrects")} wide><select id="aj-c" className={styles.input} value={af.corrects} onChange={e=>{setAf({...af,corrects:e.target.value});k3.current=newKey();}}><option value="">{t("pp.correctsNone")}</option>{correctable.map((r:any)=><option key={r.id} value={r.id}>{runName(r.id)}</option>)}</select><span className={styles.hint}>{t("pp.correctsHelp")}</span></Field>
      <Field id="aj-k" label={t("pp.adjustKind")}><select id="aj-k" className={styles.input} value={af.kind} onChange={e=>setAf({...af,kind:e.target.value})}>{["ARREARS","BONUS","CORRECTION","ALLOWANCE","BENEFIT","DEDUCTION"].map(x=><option key={x} value={x}>{enumLabel(lang,"adj",x)}</option>)}</select></Field>
-     <Field id="aj-a" label={t("pp.amount")}><input id="aj-a" inputMode="decimal" className={`${styles.input} ${styles.mono}`} value={af.amount} onChange={e=>{setAf({...af,amount:e.target.value.trim()});k3.current=newKey();}}/></Field>
+     <Field id="aj-a" label={target?.currency?t("pp.amountIn",{currency:String(target.currency).trim()}):t("pp.amount")} hint={t("pp.amountHint")}><input id="aj-a" inputMode="decimal" aria-describedby="aj-a-hint" className={`${styles.input} ${styles.mono}`} value={af.amount} onChange={e=>{setAf({...af,amount:e.target.value.trim()});k3.current=newKey();}}/></Field>
      <Field id="aj-r" label={t("common.reason")}><input id="aj-r" className={styles.input} maxLength={300} value={af.reason} onChange={e=>{setAf({...af,reason:e.target.value});k3.current=newKey();}}/></Field>
     </div>
     <div className={styles.actions}><ActionButton label={t("pp.adjustRequest")} reason={adjReason} busy={busy} onClick={()=>void run(()=>call("POST","adjustments",{key:k3.current,body:{periodId:af.period,staffId:af.staff,kind:af.kind,amount:af.amount,reason:af.reason.trim(),...(af.corrects?{correctsRunId:af.corrects}:{})}}),()=>{k3.current=newKey();setAf({...af,amount:"",reason:""});setDone(t("pp.adjustRequest"));})}/></div>
@@ -126,7 +126,7 @@ function Inner(){
     {runs.data&&runs.data.items.length>0&&runs.phase!=="failed"&&<>
      <ul className={styles.list}>{runs.data.items.map((x:any)=><li key={x.id}>
       <button type="button" className={styles.row} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setFailure(null);}}>
-       <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"run",x.status)}</Badge> <strong>{x.employerCode} · {x.countryCode}</strong> {x.periodStart} → {x.periodEnd} · {t("pp.runNo",{n:x.runNo})}</span>
+       <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"run",x.status)}</Badge> <strong>{x.employerCode} · {x.countryCode}</strong> {fmtDay(x.periodStart)} → {fmtDay(x.periodEnd)} · {t("pp.runNo",{n:x.runNo})}</span>
        <span className={styles.hint}>{t("pp.staffCount",{n:x.staffCount})} · {t("pp.totalNet")} {showMoney(x.totalNet,lang)} {String(x.currency).trim()}</span></button></li>)}</ul>
      <Pager page={runs.data.page} size={runs.data.size} total={runs.data.total} onPage={setPage}/></>}
    </section>

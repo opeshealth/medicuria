@@ -1,7 +1,7 @@
 "use client";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {useState} from "react";
-import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,fmtTime,styles,toneFor,useAn,useLoad} from "./ui";
+import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,fmtDay,fmtTime,humanize,styles,toneFor,useAn,useLoad} from "./ui";
 import {call,newKey} from "../../lib/analytics/client";
 import type {Failure,Page} from "../../lib/analytics/client";
 import {enumLabel} from "../../lib/analytics/i18n";
@@ -49,7 +49,7 @@ function Body(){
     <Field id="ex-run" label={t("ex.run")}>
      <select id="ex-run" className={styles.input} value={runId} onChange={e=>setRunId(e.target.value)}>
       <option value="">{t("ex.pickRun")}</option>
-      {runs.data.items.map(r=><option key={r.id} value={r.id}>{nm(r)} · {r.periodStart} → {r.periodEnd}</option>)}
+      {runs.data.items.map(r=><option key={r.id} value={r.id}>{nm(r)} · {fmtDay(r.periodStart)} → {fmtDay(r.periodEnd)}</option>)}
      </select>
     </Field>
     <Field id="ex-format" label={t("ex.format")} hint={t("ex.csvOnly")}>
@@ -69,7 +69,7 @@ function Body(){
    {exps.phase==="loading"&&!exps.data?<Loading/>:exps.phase==="failed"||!exps.data?<FailureView failure={exps.failure!} onRetry={exps.reload}/>:
     exps.data.items.length===0?<Empty message="ex.noExports" hint={false}/>:<>
     <ul className={styles.list}>{exps.data.items.map(e=><li key={e.id} className={styles.card}>
-     <strong className={styles.mono}>{e.reportKey}</strong> {e.periodStart} → {e.periodEnd} <Badge tone={toneFor(e.status)}>{enumLabel(lang,"export",e.status)}</Badge>
+     <strong>{(()=>{const r=runs.data?.items.find(x=>x.id===e.runId||x.reportKey===e.reportKey);return r?nm(r):humanize(e.reportKey);})()}</strong> {fmtDay(e.periodStart)} → {fmtDay(e.periodEnd)} <Badge tone={toneFor(e.status)}>{enumLabel(lang,"export",e.status)}</Badge>
      <p>{e.purpose}</p>
      <p className={styles.hint}>{t("ex.expires")}: {fmtTime(lang,e.expiresAt)} · {t("ex.downloads",{n:e.downloads})}
       {e.artifactBytes!==null&&<> · {t("ex.size",{n:e.artifactBytes})}</>}</p>

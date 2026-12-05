@@ -55,8 +55,7 @@ export function RoleDashboardCards({cards,lang,loaded}:{cards:DashboardCard[];la
   </li>;})}</ul>;
 }
 
-export type RoleDashboardData={cards:DashboardCard[];loaded:Record<string,Loaded>;refresh:()=>void;diagnostics?:DiagnosticsRole|null;session?:string};
-/** One read per selected card; restarts when the session context (user, facility, grants) or a refresh changes. */
+export type RoleDashboardData={cards:DashboardCard[];loaded:Record<string,Loaded>;refresh:()=>void;diagnostics?:DiagnosticsRole|null;session?:string};/** One read per selected card; restarts when the session context (user, facility, grants) or a refresh changes. */
 export function useRoleDashboard(state:ShellState,workArea:string|undefined,enabled:boolean):RoleDashboardData{
  const diagnostics=enabled?diagnosticsRole(workArea,state.statuses):null;
  const cards=enabled&&!diagnostics?selectCards(state.statuses,workArea):[];
@@ -96,8 +95,11 @@ export function RoleWorklists({data,lang}:{data:RoleDashboardData;lang:Lang}){
  const readable=all.filter(c=>data.loaded[c.id]?.phase!=="denied");
  const cards=readable.length?readable:all;
  const own=data.cards.some(c=>c.module!=="probe");
- return <section className={styles.dashboard} aria-labelledby="role-dashboard" data-role-dashboard>
-  <div className={styles.sectionHeading}><h2 id="role-dashboard">{t.title}</h2>{own?<p className={styles.description}>{t.firstPage}</p>:<p role="status" className={styles.dashState}>{t.none}</p>}</div>
+ // Presentation only: when every shown list was read and is empty, one quiet line says so; the tiles and their links stay.
+ const shown=cards.filter(c=>c.module!=="probe"||["ready","empty"].includes(data.loaded[c.id]?.phase??""));
+ const calm=own&&shown.length>0&&shown.every(c=>data.loaded[c.id]?.phase==="empty");
+ return <section className={styles.dashboard} aria-labelledby="role-dashboard" data-role-dashboard data-calm-lists={calm||undefined}>
+  <div className={styles.sectionHeading}><h2 id="role-dashboard">{t.title}</h2>{own?(calm?<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.listsCalm}</p>:<p className={styles.description}>{t.firstPage}</p>):<p role="status" className={styles.dashState}>{t.none}</p>}</div>
   <RoleDashboardCards cards={cards} lang={lang} loaded={data.loaded}/>
  </section>;
 }

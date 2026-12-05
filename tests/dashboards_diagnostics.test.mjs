@@ -70,6 +70,23 @@ test("every source is an allow-listed BFF read and every panel opens a canonical
  for(const [role,targets] of Object.entries(diag.TARGETS))for(const [k,id] of Object.entries(targets))
   assert.equal(routes.get(id),screenPath(id),role+"."+k);
  for(const item of ["pharmacy","laboratory","imaging","bloodbank"])assert.ok(diag.SOURCES[item].length>0);
+ // v2.4 quick actions: every action opens a catalogued screen of the home's own module (the module whose status selects the home), in both languages, without codes.
+ const areaOf=Object.fromEntries(Object.entries(diag.DIAGNOSTICS_AREAS).map(([area,role])=>[role,area]));
+ const spec={pharmacy:["M13-S01","M13-S02","M13-S03"],laboratory:["M11-S05","M11-S06","M11-S04"],imaging:["M12-S04","M12-S02","M12-S05","M12-S06","M12-S07"],bloodbank:["M15-S03","M15-S02","M15-S04"]};
+ assert.equal(diag.ACTION_LIMIT,5);
+ for(const role of ["pharmacy","laboratory","imaging","bloodbank"]){
+  const en=diag.DIAGNOSTICS_TEXT.en[role].actions,fr=diag.DIAGNOSTICS_TEXT.fr[role].actions;
+  assert.deepEqual(Object.keys(en),Object.keys(fr),role+" keeps one row order in both languages");
+  for(const key of Object.keys(en)){
+   const id=diag.TARGETS[role][key];assert.ok(routes.has(id),role+"."+key);assert.equal(id.split("-")[0],areaOf[role],role+"."+key+" stays in the home's own module");
+   for(const label of [en[key],fr[key]])assert.doesNotMatch(label,/\bM\d\d\b|-S\d\d/,"no internal code in "+role+"."+key);
+  }
+  const row=Object.keys(en).slice(0,diag.ACTION_LIMIT).map(key=>diag.TARGETS[role][key]);
+  for(const id of spec[role])assert.ok(row.includes(id),role+" row offers "+id);
+ }
+ assert.deepEqual(Object.keys(diag.DIAGNOSTICS_TEXT.en.pharmacy.actions).slice(0,3),["queue","workbench","release"]);
+ assert.deepEqual(Object.keys(diag.DIAGNOSTICS_TEXT.en.laboratory.actions).slice(0,3),["bench","results","specimen"]);
+ assert.deepEqual(Object.keys(diag.DIAGNOSTICS_TEXT.en.imaging.actions).slice(0,5),["acquisition","screening","study","report","verify"]);
 });
 
 test("only a successful recognisable list may say nothing is waiting; gate, role and sign-in refusals stay distinct",()=>{
@@ -187,6 +204,17 @@ test("each home renders real rows, links to canonical screens and its urgent str
   for(const match of html.matchAll(/href="([^"]+)"/g))assert.ok([...routes.values()].includes(match[1]),"only canonical screen routes");
   const f=view(role,"fr",reads);assert.match(f,fr);assert.match(f,/À traiter maintenant/);
  }
+ const nav=html=>{const from=html.indexOf('class="actions"');return html.slice(from,html.indexOf("</nav>",from));};
+ const quick=[["pharmacy",pharmacyReads(),"M13-S02","Prepare dispensing","Préparer la dispensation",5],["laboratory",labReads(),"M11-S06","Enter results","Saisir les résultats",5],
+  ["laboratory",labReads(),"M11-S04","Review specimen","Examiner l’échantillon",5],["imaging",imagingReads(),"M12-S02","Review screening","Examiner le dépistage",5],
+  ["imaging",imagingReads(),"M12-S05","Open study","Ouvrir l’étude",5],["bloodbank",bloodReads(),"M15-S03","Check compatibility and reserve","Vérifier la compatibilité et réserver",4]];
+ for(const [role,reads,screen,en,fr,count] of quick){
+  const row=nav(view(role,"en",reads));
+  assert.ok(row.includes('href="'+screenPath(screen)+'"'),role+" quick action opens "+screen);assert.ok(row.includes(en),role+" "+en);
+  assert.equal((row.match(/<li/g)||[]).length,count,role+" keeps one compact row");
+  assert.ok(nav(view(role,"fr",reads)).includes(fr),role+" "+fr);
+ }
+ assert.ok(nav(view("pharmacy","en",pharmacyReads())).indexOf("Open the dispensing queue")<nav(view("pharmacy","en",pharmacyReads())).indexOf("Prepare dispensing"),"the primary action stays first");
  const lab=view("laboratory","en",labReads());
  assert.match(lab,/Turnaround time breaches/);assert.match(lab,/Quality control due/);assert.equal((lab.match(/data-gap/g)||[]).length,2);assert.match(lab,/Not connected/);
  assert.match(view("pharmacy","en",pharmacyReads()),/controlled-drug register view is not connected/);

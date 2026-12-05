@@ -44,11 +44,13 @@ export const SOURCES=Object.freeze({
  bloodbank:BLOOD_STATES.map(s=>({id:"units-"+s,module:"M15",api:"/api/m15/proxy/units?state="+s+"&limit="+BLOOD_LIMIT,cap:BLOOD_LIMIT})),
 });
 
+/** One compact row: never more than this many quick actions (the order of each home's `actions` text is the row order). */
+export const ACTION_LIMIT=5;
 /** Screens each panel opens. All are canonical /workforce/clinical/<SCREEN_ID> routes in the catalog. */
 export const TARGETS=Object.freeze({
- pharmacy:{queue:"M13-S01",release:"M13-S03",handover:"M13-S04",exceptions:"M13-S05",register:"M13-S07",stock:"M13-S06",stores:"M22-S01"},
- laboratory:{orders:"M11-S01",bench:"M11-S05",critical:"M11-S08",verify:"M11-S07"},
- imaging:{requests:"M12-S01",acquisition:"M12-S04",report:"M12-S06",verify:"M12-S07"},
+ pharmacy:{queue:"M13-S01",workbench:"M13-S02",release:"M13-S03",handover:"M13-S04",exceptions:"M13-S05",register:"M13-S07",stock:"M13-S06",stores:"M22-S01"},
+ laboratory:{orders:"M11-S01",specimen:"M11-S04",bench:"M11-S05",results:"M11-S06",critical:"M11-S08",verify:"M11-S07"},
+ imaging:{requests:"M12-S01",screening:"M12-S02",acquisition:"M12-S04",study:"M12-S05",report:"M12-S06",verify:"M12-S07"},
  bloodbank:{inventory:"M15-S01",intake:"M15-S02",reservation:"M15-S03",issue:"M15-S04",monitoring:"M15-S06"},
 });
 
@@ -184,7 +186,7 @@ const EN={
  service:"{n} of your work lists could not be read. Their figures are not shown.",urgentTitle:"Needs attention now",noUrgent:"No urgent exceptions in the lists that could be read.",
  notConnected:"Not connected",attention:"Needs attention",check:"To check",
  priority:{STAT:"STAT",ASAP:"ASAP",URGENT:"Urgent",ROUTINE:"Routine"},
- pharmacy:{actions:{queue:"Open the dispensing queue",release:"Review a clinical release",exceptions:"Review dispensing exceptions",stock:"Check medicine stock"},title:"Pharmacy",subtitle:"Prescriptions, interventions, register checks and stock alerts",
+ pharmacy:{actions:{queue:"Open the dispensing queue",workbench:"Prepare dispensing",release:"Review a clinical release",exceptions:"Review dispensing exceptions",stock:"Check medicine stock"},title:"Pharmacy",subtitle:"Prescriptions, interventions, register checks and stock alerts",
   queue:"Prescriptions to verify and dispense",queueDesc:"Active orders, STAT first. Stage comes from the latest dispense.",
   kpis:"Dispensing at a glance",inQueue:"In queue",
   stage:{verify:"To verify and reserve",release:"Awaiting clinical release",handover:"Ready to hand over",denied:"Release denied",other:"In progress"},
@@ -198,7 +200,7 @@ const EN={
   stockAlerts:"Stock alerts",stockDesc:"Pharmacy batches; low stock and near expiry from the stores reports, using this hospital's settings.",
   expired:"Expired batches still in stock",blocked:"Quarantined or recalled batches",outOfStock:"Batches with nothing available",low:"Items at or below reorder point",near:"Lots expiring within the hospital's warning window",
   lowTable:"Low stock (stores)",nearTable:"Near expiry (stores)",expiredTable:"Expired pharmacy batches"},
- laboratory:{actions:{bench:"Open the bench worklist",critical:"Acknowledge critical results",orders:"See laboratory orders"},title:"Laboratory",subtitle:"Specimens, critical results, turnaround and quality control",
+ laboratory:{actions:{bench:"Open the bench worklist",results:"Enter results",specimen:"Review specimen",critical:"Acknowledge critical results",orders:"See laboratory orders"},title:"Laboratory",subtitle:"Specimens, critical results, turnaround and quality control",
   statusTitle:"Specimen worklist by status",statusDesc:"Laboratory orders by stage. Each figure is one read of up to 100 orders.",
   status:{REQUESTED:"Requested",ACCEPTED:"Accepted, to collect",COLLECTED:"Collected, in transit",RECEIVED:"Received in the laboratory",PROCESSED:"Results entered",RECOLLECT_REQUIRED:"Recollection needed"},
   statCount:"{n} STAT",
@@ -207,7 +209,7 @@ const EN={
   critical:"Critical results awaiting acknowledgement",criticalDesc:"Open critical notifications, oldest first.",overdue:"Overdue",escalated:"Escalated",
   tat:"Turnaround time breaches",tatGap:"Turnaround targets are not configured in the laboratory service, so breaches cannot be measured. Nothing is shown rather than a guess.",
   qc:"Quality control due",qcGap:"Quality control is not connected: the laboratory service reports QC as not configured. No QC schedule can be shown."},
- imaging:{actions:{acquisition:"Open the acquisition worklist",report:"Write a report",verify:"Verify reports",requests:"See imaging requests"},title:"Imaging",subtitle:"Requests, reporting, verification and critical findings",
+ imaging:{actions:{acquisition:"Open the acquisition worklist",screening:"Review screening",study:"Open study",report:"Write a report",verify:"Verify reports",requests:"See imaging requests"},title:"Imaging",subtitle:"Requests, reporting, verification and critical findings",
   worklist:"Imaging request worklist",worklistDesc:"Open requests from the latest {n} requests, STAT first.",
   byModality:"By modality",byPriority:"By priority",
   cols:{priority:"Priority",accession:"Accession",procedure:"Procedure",modality:"Modality",state:"State",requested:"Requested",version:"Version",submitted:"Submitted",critical:"Critical finding"},
@@ -237,7 +239,7 @@ const FR={
  service:"{n} de vos listes de travail n’ont pas pu être lues. Leurs chiffres ne sont pas affichés.",urgentTitle:"À traiter maintenant",noUrgent:"Aucune urgence dans les listes qui ont pu être lues.",
  notConnected:"Non connecté",attention:"À traiter",check:"À vérifier",
  priority:{STAT:"STAT",ASAP:"Dès que possible",URGENT:"Urgent",ROUTINE:"Routine"},
- pharmacy:{actions:{queue:"Ouvrir la file de dispensation",release:"Examiner une libération clinique",exceptions:"Examiner les exceptions de dispensation",stock:"Vérifier le stock de médicaments"},title:"Pharmacie",subtitle:"Prescriptions, interventions, contrôles du registre et alertes de stock",
+ pharmacy:{actions:{queue:"Ouvrir la file de dispensation",workbench:"Préparer la dispensation",release:"Examiner une libération clinique",exceptions:"Examiner les exceptions de dispensation",stock:"Vérifier le stock de médicaments"},title:"Pharmacie",subtitle:"Prescriptions, interventions, contrôles du registre et alertes de stock",
   queue:"Prescriptions à valider et à dispenser",queueDesc:"Ordonnances actives, STAT en premier. L’étape vient de la dernière dispensation.",
   kpis:"Dispensation en bref",inQueue:"En file d’attente",
   stage:{verify:"À valider et réserver",release:"En attente de libération clinique",handover:"Prête à remettre",denied:"Libération refusée",other:"En cours"},
@@ -251,7 +253,7 @@ const FR={
   stockAlerts:"Alertes de stock",stockDesc:"Lots de la pharmacie ; stock bas et péremption proche selon les rapports du magasin et les réglages de l’hôpital.",
   expired:"Lots périmés encore en stock",blocked:"Lots en quarantaine ou rappelés",outOfStock:"Lots sans quantité disponible",low:"Articles au seuil de réapprovisionnement ou en dessous",near:"Lots qui périment dans la période d’alerte de l’hôpital",
   lowTable:"Stock bas (magasin)",nearTable:"Péremption proche (magasin)",expiredTable:"Lots de pharmacie périmés"},
- laboratory:{actions:{bench:"Ouvrir la liste de paillasse",critical:"Acquitter les résultats critiques",orders:"Voir les demandes de laboratoire"},title:"Laboratoire",subtitle:"Échantillons, résultats critiques, délais et contrôle qualité",
+ laboratory:{actions:{bench:"Ouvrir la liste de paillasse",results:"Saisir les résultats",specimen:"Examiner l’échantillon",critical:"Acquitter les résultats critiques",orders:"Voir les demandes de laboratoire"},title:"Laboratoire",subtitle:"Échantillons, résultats critiques, délais et contrôle qualité",
   statusTitle:"Échantillons par statut",statusDesc:"Demandes de laboratoire par étape. Chaque chiffre provient d’une lecture de 100 demandes au plus.",
   status:{REQUESTED:"Demandées",ACCEPTED:"Acceptées, à prélever",COLLECTED:"Prélevées, en transit",RECEIVED:"Reçues au laboratoire",PROCESSED:"Résultats saisis",RECOLLECT_REQUIRED:"Nouveau prélèvement requis"},
   statCount:"{n} STAT",
@@ -260,7 +262,7 @@ const FR={
   critical:"Résultats critiques à acquitter",criticalDesc:"Notifications critiques ouvertes, les plus anciennes en premier.",overdue:"En retard",escalated:"Escaladé",
   tat:"Dépassements de délai de rendu",tatGap:"Aucun délai cible n’est configuré dans le service de laboratoire : les dépassements ne peuvent pas être mesurés. Rien n’est affiché plutôt qu’une estimation.",
   qc:"Contrôles qualité à réaliser",qcGap:"Le contrôle qualité n’est pas connecté : le service de laboratoire indique qu’il n’est pas configuré. Aucun calendrier ne peut être affiché."},
- imaging:{actions:{acquisition:"Ouvrir la liste d’acquisition",report:"Rédiger un compte rendu",verify:"Valider les comptes rendus",requests:"Voir les demandes d’imagerie"},title:"Imagerie",subtitle:"Demandes, comptes rendus, validation et résultats critiques",
+ imaging:{actions:{acquisition:"Ouvrir la liste d’acquisition",screening:"Examiner le dépistage",study:"Ouvrir l’étude",report:"Rédiger un compte rendu",verify:"Valider les comptes rendus",requests:"Voir les demandes d’imagerie"},title:"Imagerie",subtitle:"Demandes, comptes rendus, validation et résultats critiques",
   worklist:"Liste des demandes d’imagerie",worklistDesc:"Demandes ouvertes parmi les {n} dernières, STAT en premier.",
   byModality:"Par modalité",byPriority:"Par priorité",
   cols:{priority:"Priorité",accession:"N° d’examen",procedure:"Examen",modality:"Modalité",state:"État",requested:"Demandé",version:"Version",submitted:"Soumis",critical:"Résultat critique"},

@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {TriageCasePicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -118,7 +119,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
   </form>
   <div aria-live="polite">{busy&&<p className={styles.notice}>{t.busy}</p>}{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {info&&<div className={styles.panel}><h3>{t.state}</h3><dl>
-   <dt>{t.stage}</dt><dd>{info.stage}</dd><dt>{t.revision}</dt><dd>{info.revision}</dd>
+   <dt>{t.stage}</dt><dd>{stateLabel(info.stage,lang)}</dd><dt>{t.revision}</dt><dd>{info.revision}</dd>
    <dt>{t.wait}</dt><dd>{info.waitSeconds===null?"—":info.waitSeconds+" "+t.seconds}</dd>
    <dt>{t.priority}</dt><dd>{priorityLabel??t.none}</dd>
    <dt>{t.due}</dt><dd>{info.reassessmentDueAt??t.notSet}</dd>

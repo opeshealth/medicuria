@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import styles from "./pharmacy.module.css";
 import {CODE,PHARMACY_SETTING_KINDS,pharmacySettingBody,type PharmacySettingKind} from "../../lib/pharmacy/settings";
@@ -60,7 +61,7 @@ export function PharmacySettings({lang,get,post,busy,setNotice}:{lang:Locale;get
   {rows&&!rows.length&&<p role="status">{t.none}</p>}
   {rows&&rows.length>0&&<><label className={styles.field} htmlFor="m13set-note">{t.note}<input id="m13set-note" value={note} onChange={e=>setNote(e.target.value)}/></label>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.key}</th><th scope="col">{t.version}</th><th scope="col">{t.value}</th><th scope="col">{t.status}</th><th scope="col">{t.proposedBy}</th><th scope="col"></th></tr></thead>
-   <tbody>{rows.map(r=><tr key={s(r.configId)}><td>{s(r.configKey)}</td><td>{s(r.version)}</td><td><code>{s(r.body)}</code></td><td>{t.states[s(r.status)]??s(r.status)}</td><td>{s(r.proposedBy).slice(0,8)}</td>
+   <tbody>{rows.map(r=><tr key={s(r.configId)}><td>{s(r.configKey)}</td><td>{s(r.version)}</td><td><code>{s(r.body)}</code></td><td>{t.states[s(r.status)]??stateLabel(r.status,lang)}</td><td>{s(r.proposedBy).slice(0,8)}</td>
     <td>{r.status==="PROPOSED"&&<><button type="button" disabled={busy} onClick={()=>review(s(r.configId),true)}>{t.approve}</button><button type="button" disabled={busy} onClick={()=>review(s(r.configId),false)}>{t.reject}</button></>}
      {r.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void post("config/versions/"+s(r.configId)+"/retire",{}).then(ok=>{if(ok)void load();})}>{t.retire}</button>}</td></tr>)}</tbody></table></div></>}
  </section>;

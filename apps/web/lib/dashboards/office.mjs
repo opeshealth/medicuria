@@ -103,7 +103,9 @@ const RECEPTION={
   {id:"waitlist",module:"M02",url:()=>"/api/scheduling/proxy/waitlist/page?limit=100"},
   {id:"provisional",module:"M01",url:()=>"/api/registry/proxy/provisional-worklist"},
  ],
- actions:[{screen:"M01-S02",...L("Register a new patient","Enregistrer un nouveau patient")},{screen:"M02-S02",...L("Book an appointment","Prendre un rendez-vous")},{screen:"M01-S01",...L("Find a patient","Rechercher un patient")}],
+ actions:[{screen:"M01-S02",...L("Register a new patient","Enregistrer un nouveau patient")},{screen:"M02-S02",...L("Book an appointment","Prendre un rendez-vous")},{screen:"M01-S01",...L("Find a patient","Rechercher un patient")},
+  {screen:"M02-S03",...L("Confirm arrival","Confirmer l’arrivée")},{screen:"M02-S01",...L("Find slot","Trouver un créneau")},{screen:"M02-S04",...L("Review waitlist","Examiner la liste d’attente")}],
+ lead:{M01:["M01-S01","M01-S02","M02-S03"],M02:["M02-S02","M02-S01","M02-S04"]},
  urgent:[
   {id:"late",from:["day"],target:"M02-S01",text:L("{n} expected patients are past their appointment time","{n} patients attendus ont dépassé l’heure de leur rendez-vous"),one:L("1 expected patient is past their appointment time","1 patient attendu a dépassé l’heure de son rendez-vous"),
    count:(d,ctx)=>len(items(d,"day").filter(r=>is("REQUESTED","CONFIRMED")(r)&&time(r.startsAt)!==null&&time(r.startsAt)<ctx.now.getTime()),!!at(d,"day").hasMore)},
@@ -148,7 +150,10 @@ const FINANCE={
   {id:"claims",module:"M20",url:()=>"/api/insurance/proxy/claims?limit=100"},
   {id:"auths",module:"M20",url:()=>"/api/insurance/proxy/authorizations?limit=100"},
  ],
- actions:[{screen:"M19-S04",...L("Take a payment","Encaisser un paiement")},{screen:"M19-S03",...L("Review and issue invoices","Vérifier et émettre les factures")},{screen:"M20-S04",...L("Prepare a claim","Préparer une demande de remboursement")},{screen:"M20-S02",...L("Request a prior authorisation","Demander un accord préalable")}],
+ actions:[{screen:"M19-S04",...L("Take a payment","Encaisser un paiement")},{screen:"M19-S03",...L("Review and issue invoices","Vérifier et émettre les factures")},{screen:"M20-S04",...L("Prepare a claim","Préparer une demande de remboursement")},{screen:"M20-S02",...L("Request a prior authorisation","Demander un accord préalable")},
+  {screen:"M19-S07",...L("Review unreconciled transactions","Examiner les transactions non rapprochées")},{screen:"M20-S06",...L("Review denials and settlements","Examiner les refus et règlements")},
+  {screen:"M28-S04",...L("Run a report","Lancer un rapport")},{screen:"M20-S01",...L("Check eligibility","Vérifier l’éligibilité")}],
+ lead:{M19:["M19-S07","M20-S06","M28-S04"],M20:["M20-S01","M20-S04","M20-S06"]},
  urgent:[
   {id:"lookup",from:["payments"],target:"M19-S04",text:L("{n} payments have an unknown outcome and need a lookup","{n} paiements ont un résultat inconnu et doivent être vérifiés"),one:L("1 payment has an unknown outcome and needs a lookup","1 paiement a un résultat inconnu et doit être vérifié"),count:d=>len(items(d,"payments").filter(is("UNKNOWN_PENDING_LOOKUP")))},
   {id:"disputes",from:["disputes"],target:"M19-S03",text:L("{n} invoice disputes are open","{n} contestations de facture sont ouvertes"),one:L("1 invoice dispute is open","1 contestation de facture est ouverte"),count:d=>len(items(d,"disputes").filter(is("OPEN")))},
@@ -200,7 +205,9 @@ const HR={
    each:(body,now)=>(listOf(body)??[]).filter(r=>["DRAFT","SUBMITTED","PUBLISHED"].includes(r.status)&&typeof r.period_end==="string"&&r.period_end>=todayDate(now)).map(r=>({key:r.id,row:r,url:"/api/hr/proxy/rosters/"+encodeURIComponent(r.id)+"/check"}))},
   {id:"overlaps",module:"M24",url:()=>"/api/hr/proxy/attendance/overlaps"},
  ],
- actions:[{screen:"M24-S04",...L("Review attendance and leave","Revoir présences et congés")},{screen:"M24-S03",...L("Open the staff roster","Ouvrir le planning")},{screen:"M24-S02",...L("Open an employment record","Ouvrir un dossier d’emploi")}],
+ actions:[{screen:"M24-S04",...L("Review attendance and leave","Revoir présences et congés")},{screen:"M24-S03",...L("Open the staff roster","Ouvrir le planning")},{screen:"M24-S02",...L("Open an employment record","Ouvrir un dossier d’emploi")},
+  {screen:"M24-S01",...L("Open staff profile","Ouvrir le profil")}],
+ lead:{M24:["M24-S01","M24-S03","M24-S04"]},
  urgent:[
   {id:"bank",from:["bank"],target:"M24-S02",text:L("{n} payment account changes need a second person to approve","{n} changements de compte de paiement attendent une seconde approbation"),one:L("1 payment account change needs a second person to approve","1 changement de compte de paiement attend une seconde approbation"),count:d=>count(items(d,"bank"),at(d,"bank"))},
   {id:"gaps",from:["checks"],target:"M24-S03",text:L("{n} unfilled shifts in current rosters","{n} postes non pourvus dans les plannings en cours"),one:L("1 unfilled shift in current rosters","1 poste non pourvu dans les plannings en cours"),count:d=>{const c=at(d,"checks");const v=c.results.reduce((s,x)=>s+(n(x.body?.vacancies)??0),0);return {n:v,more:c.partial};}},
@@ -242,7 +249,10 @@ const STORES={
   {id:"inspections",module:"M23",url:()=>"/api/operations/proxy/M23/maintenance/inspections/pending?limit=50"},
   {id:"assets",module:"M23",url:()=>"/api/operations/proxy/M23/items?limit=100"},
  ],
- actions:[{screen:"M22-S03",...L("Issue stock","Délivrer du stock")},{screen:"M22-S02",...L("Receive stock","Réceptionner du stock")},{screen:"M21-S02",...L("Raise a requisition","Créer une demande d’achat")},{screen:"M23-S03",...L("Open work orders","Ouvrir les ordres de travail")}],
+ actions:[{screen:"M22-S03",...L("Issue stock","Délivrer du stock")},{screen:"M22-S02",...L("Receive stock","Réceptionner du stock")},{screen:"M21-S02",...L("Raise a requisition","Créer une demande d’achat")},{screen:"M23-S03",...L("Open work orders","Ouvrir les ordres de travail")},
+  {screen:"M21-S03",...L("Review approval","Examiner l’approbation")},{screen:"M21-S04",...L("Open purchase order","Ouvrir le bon de commande")},{screen:"M22-S05",...L("Count stock","Compter le stock")},
+  {screen:"M23-S04",...L("Record maintenance","Enregistrer la maintenance")},{screen:"M23-S05",...L("Review service return","Examiner la remise en service")}],
+ lead:{M21:["M21-S02","M21-S03","M21-S04"],M22:["M22-S02","M22-S03","M22-S05"],M23:["M23-S03","M23-S04","M23-S05"]},
  urgent:[
   {id:"low",from:["reorder"],target:"M22-S01",text:L("{n} stock items are at or below their reorder point","{n} articles sont au seuil de réapprovisionnement ou en dessous"),one:L("1 stock item is at or below its reorder point","1 article est au seuil de réapprovisionnement ou en dessous"),count:d=>len(items(d,"reorder").filter(r=>r.belowReorderPoint===true),items(d,"reorder").length>=100)},
   {id:"inspections",from:["inspections"],target:"M23-S05",text:L("{n} completed work orders are waiting for your inspection","{n} interventions terminées attendent votre inspection"),one:L("1 completed work order is waiting for your inspection","1 intervention terminée attend votre inspection"),count:d=>len(items(d,"inspections"),items(d,"inspections").length>=50)},
@@ -298,7 +308,9 @@ const MANAGEMENT={
   {id:"indicators",module:"M28",url:()=>"/api/analytics/proxy/dashboard"},
   {id:"incidents",module:"M40",url:()=>"/api/reliability/proxy/incidents?size=25"},
  ],
- actions:[{screen:"M04-S04",...L("Open the bed board","Ouvrir le tableau des lits")},{screen:"M28-S01",...L("Operations dashboard","Tableau de bord des opérations")},{screen:"M28-S03",...L("Financial analytics","Analyses financières")},{screen:"M28-S04",...L("Run a report","Lancer un rapport")}],
+ actions:[{screen:"M04-S04",...L("Open the bed board","Ouvrir le tableau des lits")},{screen:"M28-S01",...L("Operations dashboard","Tableau de bord des opérations")},{screen:"M28-S03",...L("Financial analytics","Analyses financières")},{screen:"M28-S04",...L("Run a report","Lancer un rapport")},
+  {screen:"M28-S02",...L("Inspect clinical indicators","Examiner les indicateurs")}],
+ lead:{management:["M28-S01","M28-S02","M28-S04"]},
  urgent:[
   {id:"full",from:["census"],target:"M04-S04",text:L("{n} wards have no free bed","{n} services n’ont plus de lit libre"),one:L("1 ward has no free bed","1 service n’a plus de lit libre"),count:d=>len(items(d,"census","wards").filter(w=>n(w.bedsInService)>0&&n(w.free)===0))},
   incidentsUrgent,
@@ -345,7 +357,11 @@ const SYSADMIN={
   {id:"grants",module:"M33",url:()=>"/api/m33/grant-admin/requests?status=PENDING"},
   {id:"breakglass",module:"M33",url:()=>"/api/m33/screens/break-glass"},
  ],
- actions:[{screen:"M40-S02",...L("Incident workspace","Espace incidents")},{screen:"M40-S03",...L("Backups and verification","Sauvegardes et vérification")},{screen:"M33-S05",...L("Access reviews","Revues d’accès")},{screen:"M29-S04",...L("Configuration publication","Publication de la configuration")}],
+ actions:[{screen:"M40-S02",...L("Incident workspace","Espace incidents")},{screen:"M40-S03",...L("Backups and verification","Sauvegardes et vérification")},{screen:"M33-S05",...L("Access reviews","Revues d’accès")},{screen:"M29-S04",...L("Configuration publication","Publication de la configuration")},
+  {screen:"M29-S01",...L("Open facility configuration","Ouvrir la configuration")},{screen:"M29-S03",...L("Open service catalogue","Ouvrir le catalogue")},
+  {screen:"M33-S03",...L("Review access request","Examiner une demande d’accès")},{screen:"M33-S02",...L("Onboard account","Intégrer un compte")},{screen:"M33-S06",...L("Review sessions","Examiner les sessions")},
+  {screen:"M40-S01",...L("Review service health","Examiner la santé des services")},{screen:"M39-S03",...L("Open release qualification","Ouvrir la qualification")},{screen:"M39-S04",...L("Open release plan","Ouvrir le plan de version")}],
+ lead:{M29:["M29-S01","M29-S04","M29-S03"],M33:["M33-S03","M33-S02","M33-S06"],M39:["M40-S01","M39-S03","M40-S02"],M40:["M40-S02","M40-S03","M39-S04"]},
  urgent:[
   incidentsUrgent,
   {id:"posture",from:["posture"],target:"M40-S03",text:L("Backup posture needs attention","La posture de sauvegarde est à examiner"),count:d=>({n:["OK"].includes(at(d,"posture").overall)?0:1,more:false,single:true})},
@@ -389,6 +405,18 @@ export const OFFICE_DASHBOARDS=Object.freeze({reception:RECEPTION,finance:FINANC
 const navigable=s=>s==="available"||s==="check";
 /** Sources this session may request: only modules the server lets it open. */
 export function plannedSources(dashboard,statuses){return dashboard.sources.filter(s=>navigable(statuses?.[s.module]));}
+/** One compact row: never more than this many quick actions. */
+export const ACTION_LIMIT=5;
+/**
+ * Quick actions this session may be offered, in row order: the work area's own actions first (lead), then the others that
+ * belong to the same work area, then the rest. Each is shown only when its screen's module is navigable; the screen re-checks access.
+ */
+export function officeActions(dashboard,statuses,workArea){
+ const open=dashboard.actions.filter(a=>navigable(statuses?.[a.screen.split("-")[0]]));
+ const lead=typeof workArea==="string"&&dashboard.lead&&Object.hasOwn(dashboard.lead,workArea)?dashboard.lead[workArea]:[];
+ const rank=a=>{const i=lead.indexOf(a.screen);return i>=0?i:a.screen.split("-")[0]===workArea?lead.length:lead.length+1;};
+ return open.map((a,i)=>({a,i,r:rank(a)})).sort((x,y)=>x.r-y.r||x.i-y.i).map(x=>x.a);
+}
 /** Whether an item (urgent/tile/panel) is shown at all: every source module navigable. */
 export function visible(item,dashboard,statuses){return item.from.every(id=>{const s=dashboard.sources.find(x=>x.id===id);return s&&navigable(statuses?.[s.module]);});}
 

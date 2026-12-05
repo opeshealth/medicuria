@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -90,7 +91,7 @@ export function EncounterWorklist(){
    </div>
    {view==="ready"&&rows.length>0&&<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.patient}</th><th>{t.encounter}</th><th>{t.status}</th><th>{t.start}</th><th>{t.updated}</th><th>{t.open}</th></tr></thead>
-    <tbody>{rows.map(x=><tr key={x.encounterId} data-worklist-encounter={x.encounterId}><td><code>{x.patientId}</code></td><td><code>{x.encounterId}</code></td><td>{STAGES.includes(x.stage as typeof STAGES[number])?t[x.stage as typeof STAGES[number]]:x.stage}</td><td>{time(x.startedAt)}</td><td>{time(x.updatedAt)}</td>
+    <tbody>{rows.map(x=><tr key={x.encounterId} data-worklist-encounter={x.encounterId}><td><code>{x.patientId}</code></td><td><code>{x.encounterId}</code></td><td>{STAGES.includes(x.stage as typeof STAGES[number])?t[x.stage as typeof STAGES[number]]:stateLabel(x.stage,lang)}</td><td>{time(x.startedAt)}</td><td>{time(x.updatedAt)}</td>
      <td><Link href={screenPath("M04-S02")} onClick={event=>{if(isEncounterNavigation(event))setEncounterContext({patient:x.patientId,encounter:x.encounterId});}}>{t.open}<ArrowRight size={22} aria-hidden="true"/></Link></td></tr>)}</tbody></table></div>}
    {next&&<div className={styles.actions}><button type="button" onClick={()=>void load(next)}>{t.more}</button></div>}
   </div>

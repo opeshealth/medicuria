@@ -5,7 +5,7 @@ import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
 type Row={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string};
 type Org={departments:{id:string;code:string;name:string}[];positions:{id:string;code:string;title:string;departmentId:string}[]};
@@ -50,11 +50,11 @@ function Inner(){
       <tbody>{list.data.items.map(r=><tr key={r.id}>
        <th scope="row">{r.familyName}, {r.givenName}{r.classification==="CONFIDENTIAL"&&<> <Badge tone="warn">{enumLabel(lang,"class",r.classification)}</Badge></>}</th>
        <td className={styles.mono}>{r.staffNumber}</td><td>{r.departmentCode} · {r.positionTitle}</td>
-       <td><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></td><td>{r.hireDate}</td>
+       <td><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></td><td>{fmtDay(r.hireDate)}</td>
        <td><Link className={styles.link} href={`${screenPath("M24-S02")}?staffId=${r.id}`}>{t("dir.open")}</Link></td></tr>)}</tbody></table></div>
      <ul className={styles.cards}>{list.data.items.map(r=><li key={r.id} className={styles.card}>
       <strong>{r.familyName}, {r.givenName}</strong> <span className={styles.mono}>{r.staffNumber}</span>
-      <dl><dt>{t("dir.col.dept")}</dt><dd>{r.departmentCode} · {r.positionTitle}</dd><dt>{t("dir.col.status")}</dt><dd><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></dd><dt>{t("dir.col.hire")}</dt><dd>{r.hireDate}</dd></dl>
+      <dl><dt>{t("dir.col.dept")}</dt><dd>{r.departmentCode} · {r.positionTitle}</dd><dt>{t("dir.col.status")}</dt><dd><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></dd><dt>{t("dir.col.hire")}</dt><dd>{fmtDay(r.hireDate)}</dd></dl>
       <Link className={styles.link} href={`${screenPath("M24-S02")}?staffId=${r.id}`}>{t("dir.open")}</Link></li>)}</ul>
      <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
    </div>
@@ -72,7 +72,7 @@ function Inner(){
       <Field id="on-g" label={t("dir.given")}><input id="on-g" className={styles.input} value={f.given} maxLength={120} onChange={e=>edit({given:e.target.value})}/></Field>
       <Field id="on-f" label={t("dir.family")}><input id="on-f" className={styles.input} value={f.family} maxLength={120} onChange={e=>edit({family:e.target.value})}/></Field>
       <Field id="on-d" label={t("common.department")}><select id="on-d" className={styles.input} value={f.dept} onChange={e=>edit({dept:e.target.value,pos:""})}>
-       <option value="">—</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.code}</option>)}</select></Field>
+       <option value="">—</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
       <Field id="on-p" label={t("common.position")}><select id="on-p" className={styles.input} value={f.pos} onChange={e=>edit({pos:e.target.value})}>
        <option value="">—</option>{positions.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></Field>
       <Field id="on-c" label={t("dir.classification")}><select id="on-c" className={styles.input} value={f.cls} onChange={e=>edit({cls:e.target.value})}>
@@ -95,7 +95,7 @@ function Inner(){
      <Field id="np-c" label={t("dir.code")}><input id="np-c" className={styles.input} value={np.code} maxLength={32} onChange={e=>setNp({...np,code:e.target.value.trim().toUpperCase()})}/></Field>
      <Field id="np-t" label={t("dir.posTitle")}><input id="np-t" className={styles.input} value={np.title} maxLength={120} onChange={e=>setNp({...np,title:e.target.value})}/></Field>
      <Field id="np-d" label={t("common.department")} wide><select id="np-d" className={styles.input} value={np.dept} onChange={e=>setNp({...np,dept:e.target.value})}>
-      <option value="">—</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.code}</option>)}</select></Field>
+      <option value="">—</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
     </div>
     <div className={styles.actions}><ActionButton label={t("dir.addPos")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(np.code)&&np.title.trim()&&UUID_RE.test(np.dept)?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","positions",{body:{code:np.code,title:np.title.trim(),departmentId:np.dept}}),()=>{setNp({code:"",title:"",dept:""});setDone(t("dir.addPos"));})}/></div>

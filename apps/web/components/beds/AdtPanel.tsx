@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -50,7 +51,7 @@ export function CensusPanel({lang}:{lang:Locale}){
   const bad=[c,h,l].find(r=>!r.ok);
   if(!bad&&c.ok&&h.ok&&l.ok){setCensus(c.data);setTh(h.data);setLos(l.data);setState("ready");setNotice("");return;}
   const f=bad as {status:number;error:string};
-  setNotice(f.error);setState(f.status===401?"signin":f.status===403?"forbidden":"error");
+  setNotice(serverMessage(f.error,lang));setState(f.status===401?"signin":f.status===403?"forbidden":"error");
  },[days]);
  useEffect(()=>{void load();},[load]);
  return <div className={styles.panel}>
@@ -88,14 +89,14 @@ export function DispositionPanel({lang}:{lang:Locale}){
   if(busy)return false;setBusy(true);setNotice("");
   try{
    const r=await bff<Record<string,unknown>>("beds","POST",route,{body});
-   if(!r.ok){setNotice(t.denied+r.error.replaceAll("_"," "));return false;}
+   if(!r.ok){setNotice(t.denied+serverMessage(r.error,lang));return false;}
    setNotice(t.success);return true;
   }finally{setBusy(false);}
  };
  const lookup=async()=>{
   if(!uuid.test(f.encounter)){setNotice(t.invalid);return;}
   const r=await bff<Outcome>("beds","GET","outcome/"+f.encounter.toLowerCase());
-  if(r.ok){setCurrent(r.data);setNotice("");}else{setCurrent(null);setNotice(r.status===404?t.noOutcome:t.denied+r.error);}
+  if(r.ok){setCurrent(r.data);setNotice("");}else{setCurrent(null);setNotice(r.status===404?t.noOutcome:t.denied+serverMessage(r.error,lang));}
  };
  const propose=async()=>{
   if(!uuid.test(f.encounter)||!uuid.test(f.patient)||f.reason.trim().length<3){setNotice(t.invalid);return;}
@@ -115,12 +116,12 @@ export function DispositionPanel({lang}:{lang:Locale}){
   <div className={styles.grid}>
    <EncounterPicker id="dp-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
    <PatientPicker id="dp-pat" lang={lang} value={f.patient} onChange={v=>setF(s=>({...s,patient:v,encounter:""}))}/>
-   <label className={styles.field} htmlFor="dp-out">{t.outcome}<select id="dp-out" value={f.outcome} onChange={e=>setF(s=>({...s,outcome:e.target.value as typeof OUTCOMES[number]}))}>{OUTCOMES.map(x=><option key={x}>{x}</option>)}</select></label>
+   <label className={styles.field} htmlFor="dp-out">{t.outcome}<select id="dp-out" value={f.outcome} onChange={e=>setF(s=>({...s,outcome:e.target.value as typeof OUTCOMES[number]}))}>{OUTCOMES.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></label>
    <Field id="dp-reason" label={t.reason} value={f.reason} onChange={v=>setF(s=>({...s,reason:v}))}/></div>
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void propose()}>{t.propose}</button><button type="button" disabled={busy} onClick={()=>void lookup()}>{t.lookup}</button>
    <button type="button" disabled={busy||!current||current.status!=="PROPOSED"} onClick={()=>void settle("outcome-confirm")}>{t.confirm}</button>
    <button type="button" disabled={busy||!current||current.status!=="PROPOSED"} onClick={()=>void settle("outcome-withdraw")}>{t.withdraw}</button></div>
-  {current&&<p role="status">{t.current}: <strong>{current.outcome}</strong> — {current.status}</p>}
+  {current&&<p role="status">{t.current}: <strong>{stateLabel(current.outcome,lang)}</strong> — {stateLabel(current.status,lang)}</p>}
   <div className={styles.grid}>
    <label className={styles.field} htmlFor="dp-dec">{t.consentDecision}<select id="dp-dec" value={f.decision} onChange={e=>setF(s=>({...s,decision:e.target.value}))}><option>GRANTED</option><option>REFUSED</option><option>WITHDRAWN</option></select></label>
    <label className={styles.field} htmlFor="dp-basis">{t.consentBasis}<select id="dp-basis" value={f.basis} onChange={e=>setF(s=>({...s,basis:e.target.value}))}><option>PATIENT</option><option>LEGAL_REPRESENTATIVE</option></select></label>

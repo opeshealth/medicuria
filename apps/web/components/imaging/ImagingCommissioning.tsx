@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {imaging,uuid} from "../../lib/imaging/client";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
@@ -46,7 +47,7 @@ export function PacsPatientNumbers({lang}:{lang:Lang}){
  const t=dict[lang],list=useList<Mapping>("patient-identifiers"),[notice,setNotice]=useState(""),[patient,setPatient]=useState(""),[issuer,setIssuer]=useState(""),[number,setNumber]=useState("");
  const send=async(route:string,body:Record<string,unknown>)=>{if(list.busy)return;list.setBusy(true);setNotice("");
   const r=await imaging<Record<string,unknown>>("POST",route,body);list.setBusy(false);
-  setNotice(r.ok?t.ok:t.denied+r.error.replaceAll("_"," "));if(r.ok)await list.load();};
+  setNotice(r.ok?t.ok:t.denied+serverMessage(r.error,lang));if(r.ok)await list.load();};
  const propose=()=>{if(!uuid.test(patient.trim())||!issuer.trim()||!number.trim()){setNotice(t.invalid);return;}
   void send("patient-identifiers",{commandId:crypto.randomUUID(),patientId:patient.trim().toLowerCase(),issuer:issuer.trim(),externalId:number.trim()});};
  return <div className={styles.panel}><h2>{t.ids}</h2><p>{t.idsNote}</p>
@@ -79,7 +80,7 @@ export function PacsConnection({lang}:{lang:Lang}){
  const load=async()=>{const r=await imaging<{items:Version[];credentials:Record<string,boolean>}>("GET","config/pacs-connections");
   if(!r.ok){setData(null);setFailure({status:r.status,code:r.error});return;}
   setData(r.data);setFailure(null);const active=r.data.items.find(x=>x.status==="ACTIVE");if(active)setValues(Object.fromEntries(Object.entries(active.content).map(([k,v])=>[k,String(v)])));};
- const send=async(route:string,body:Record<string,unknown>)=>{if(busy)return;setBusy(true);setNotice("");const r=await imaging<Record<string,unknown>>("POST",route,body);setBusy(false);setNotice(r.ok?t.ok:t.denied+r.error.replaceAll("_"," "));if(r.ok)await load();};
+ const send=async(route:string,body:Record<string,unknown>)=>{if(busy)return;setBusy(true);setNotice("");const r=await imaging<Record<string,unknown>>("POST",route,body);setBusy(false);setNotice(r.ok?t.ok:t.denied+serverMessage(r.error,lang));if(r.ok)await load();};
  const draft=()=>{const content:Record<string,string|number>={};
   for(const f of FIELDS){const v=(values[f]??"").trim(),range=NUMBERS[f];if(!v)continue;const n=Number(v);
    if(range?!Number.isInteger(n)||n<range[0]||n>range[1]:f.endsWith("Url")&&!v.startsWith("https://")){setNotice(t.invalid);return;}content[f]=range?n:v;}

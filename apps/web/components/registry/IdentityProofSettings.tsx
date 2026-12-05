@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,reason} from "../../lib/clinical-bff";
@@ -38,7 +39,7 @@ export function IdentityProofSettings({lang}:{lang:Locale}){
    const r=await bff("registry","POST","identity-proof-settings",{body:{commandId:crypto.randomUUID(),expectedVersion:version,...values,reasonCode:why}});
    if(r.ok){setWhy("");await load();setNote(t.saved);}
    else if(r.error==="stale_revision"){await load();setNote(t.stale);}
-   else setNote(r.error==="invalid_settings"?t.invalid:t.refused+r.error.replaceAll("_"," "));
+   else setNote(r.error==="invalid_settings"?t.invalid:t.refused+serverMessage(r.error,lang));
   }finally{setBusy(false);}
  };
  const boxes=(key:"verifiedPurposes"|"evidenceKinds",all:readonly string[],names:Record<string,string>,legend:string)=>s&&<fieldset><legend>{legend}</legend>{all.map(v=>{const on=s[key].split(",").includes(v);

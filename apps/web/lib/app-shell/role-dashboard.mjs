@@ -127,7 +127,39 @@ export function cardPhase(status,body,listKey){
  return counted.count===0&&!counted.more?{phase:"empty",count:0}:{phase:"ready",...counted};
 }
 
+/**
+ * Role quick actions of the generic "My work" home (UIUX v2.4 role_profiles: R21–R61 quick actions), keyed by work area.
+ * target: a catalogue screen id (shown when the server lets the session open its module) or a programme page path
+ * (shown only after the named probe card read succeeded). Destinations re-authorise every request.
+ */
+const A=(target,en,fr,probe)=>Object.freeze(probe?{target,en,fr,probe}:{target,en,fr});
+export const ROLE_ACTIONS=Object.freeze({
+ M21:[A("M21-S02","New requisition","Nouvelle demande"),A("M21-S03","Review approvals","Examiner les approbations"),A("M21-S04","Open purchase orders","Ouvrir les bons de commande"),A("M21-S05","Match goods receipts","Rapprocher les réceptions")],
+ M22:[A("M22-S02","Receive goods","Réceptionner les biens"),A("M22-S03","Issue stock","Sortir le stock"),A("M22-S05","Count stock","Compter le stock"),A("M22-S01","Stores inventory","Inventaire du magasin")],
+ M23:[A("M23-S03","Open a fault","Ouvrir une panne"),A("M23-S04","Record maintenance","Enregistrer la maintenance"),A("M23-S05","Review return to service","Examiner la remise en service"),A("M23-S01","Asset register","Registre des équipements")],
+ M25:[A("M25-S04","Open assigned trip","Ouvrir le trajet affecté"),A("M25-S03","Review readiness","Examiner la disponibilité"),A("M25-S05","Trip history and exceptions","Historique et exceptions des trajets")],
+ M26:[A("M26-S01","Review diet orders","Examiner les régimes"),A("M26-S02","Submit a diet order","Soumettre un régime"),A("M26-S03","Meal production plan","Plan de production des repas"),A("M26-S04","Meal delivery","Livraison des repas")],
+ M27:[A("M27-S02","Record intake","Enregistrer l’admission"),A("M27-S03","Record transfer","Enregistrer le transfert"),A("M27-S04","Review release","Examiner la remise"),A("M27-S01","Mortuary register","Registre de la morgue")],
+ M29:[A("M29-S04","Review proposed changes","Examiner les modifications"),A("M29-S01","Open facility configuration","Ouvrir la configuration"),A("M29-S03","Open service catalogue","Ouvrir le catalogue des services")],
+ M34:[A("M34-S01","Search evidence","Rechercher des preuves"),A("M34-S02","Open an event","Ouvrir un événement"),A("M34-S04","Review exports","Examiner les exports"),A("M34-S05","Retention holds","Conservation et gel")],
+ M40:[A("M40-S02","Investigate incidents","Examiner les incidents"),A("M40-S03","Review backups","Examiner les sauvegardes"),A("M40-S01","Service health","Santé des services"),A("M39-S04","Open release plan","Ouvrir le plan de version")],
+ programmes:[
+  A("/workforce/programmes/uhc/eligibility","Service-date coverage check","Vérification de la couverture à la date du service","programmes-coverage"),
+  A("/workforce/programmes/uhc/preauthorization","Pre-authorisation and entitlement reservation","Accord préalable et réservation de droits","programmes-coverage"),
+  A("/workforce/programmes/uhc/enrolment","Assisted enrolment and evidence","Adhésion assistée et pièces","programmes-coverage"),
+  A("/workforce/programmes/fin/remittance","Remittance matching and payment allocation","Rapprochement des remises et affectation des paiements","programmes-remittances"),
+  A("/workforce/programmes/fin/receivables","Payer receivables and ageing","Créances des payeurs et ancienneté","programmes-remittances"),
+  A("/workforce/programmes/fin/report","Facility financing and expenditure reporting","Rapport de financement et de dépenses de l'établissement","programmes-remittances"),
+  A("/workforce/programmes/exchange/exceptions","Exchange errors","Erreurs d'échange","programmes-exceptions"),
+ ],
+});
+/** The role's quick actions this session may open: module status for screens, a successful probe read for programme pages. */
+export function roleActions(statuses,workArea,loaded){
+ const list=workArea&&Object.hasOwn(ROLE_ACTIONS,workArea)?ROLE_ACTIONS[workArea]:[];
+ return list.filter(action=>action.probe?["ready","empty"].includes(loaded?.[action.probe]?.phase??""):navigable(statuses?.[action.target.split("-")[0]]));
+}
+
 export const DASHBOARD_TEXT=Object.freeze({
- en:{title:"Your work today",alerts:"Needs attention now",service:"{n} of your work lists could not be read. Their counts are not shown.",refresh:"Refresh",open:"Open",loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",unavailable:"Unavailable. This list could not be read, so this does not mean there is nothing waiting.",more:"more than",alert:"Needs attention",calm:"Nothing needs your attention right now.",none:"No work lists are available for your role yet. Use the tasks below.",firstPage:"First page of results"},
- fr:{title:"Votre travail du jour",alerts:"À traiter maintenant",service:"{n} de vos listes de travail n’ont pas pu être lues. Leurs nombres ne sont pas affichés.",refresh:"Actualiser",open:"Ouvrir",loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",unavailable:"Indisponible. Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",more:"plus de",alert:"À traiter",calm:"Rien à traiter en urgence pour le moment.",none:"Aucune liste de travail n’est disponible pour votre rôle. Utilisez les tâches ci-dessous.",firstPage:"Première page de résultats"},
+ en:{title:"Your work today",alerts:"Needs attention now",service:"{n} of your work lists could not be read. Their counts are not shown.",refresh:"Refresh",open:"Open",loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",unavailable:"Unavailable. This list could not be read, so this does not mean there is nothing waiting.",more:"more than",alert:"Needs attention",calm:"Nothing needs your attention right now.",none:"No work lists are available for your role yet. Use the tasks below.",firstPage:"First page of results",listsCalm:"Nothing is waiting in your work lists.",actions:"Quick actions"},
+ fr:{title:"Votre travail du jour",alerts:"À traiter maintenant",service:"{n} de vos listes de travail n’ont pas pu être lues. Leurs nombres ne sont pas affichés.",refresh:"Actualiser",open:"Ouvrir",loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",unavailable:"Indisponible. Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",more:"plus de",alert:"À traiter",calm:"Rien à traiter en urgence pour le moment.",none:"Aucune liste de travail n’est disponible pour votre rôle. Utilisez les tâches ci-dessous.",firstPage:"Première page de résultats",listsCalm:"Rien n’attend dans vos listes de travail.",actions:"Actions rapides"},
 });

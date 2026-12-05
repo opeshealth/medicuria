@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel,observationStep} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -90,9 +91,9 @@ function useEncounter(props:ObservationPaneProps={},lang="en"){
     try{
      const r=await fetch(base+"/observation-lifecycle",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:crypto.randomUUID(),expectedRevision:rev,operation:steps[i].operation,inputs:steps[i].inputs})});
      if(activeScope.current!==requested)return false;
-     if(r.status!==200){if([401,403,404].includes(r.status)){deny(r.status);return false;}const why=await observationReason(r,lang);if(activeScope.current!==requested)return false;if(i>0){setPhase("unavailable");setMessage(partial+" "+steps[i].operation+(why?". "+why:""));setRevision(rev);return false;}setPhase(phaseFor(r.status));setMessage(why);return false;}
+     if(r.status!==200){if([401,403,404].includes(r.status)){deny(r.status);return false;}const why=await observationReason(r,lang);if(activeScope.current!==requested)return false;if(i>0){setPhase("unavailable");setMessage(partial+" "+observationStep(steps[i].operation,lang)+(why?". "+why:""));setRevision(rev);return false;}setPhase(phaseFor(r.status));setMessage(why);return false;}
      const j=await r.json();if(!Number.isSafeInteger(j.revision)||j.revision<1){setPhase("unavailable");return false;}rev=j.revision;
-    }catch{setPhase("unavailable");if(i>0)setMessage(partial+" "+steps[i].operation);return false;}
+    }catch{setPhase("unavailable");if(i>0)setMessage(partial+" "+observationStep(steps[i].operation,lang));return false;}
    }
    setRevision(rev);setPhase("done");setMessage(String(rev));props.onCommandComplete?.();return true;
   }finally{pending.current=false;}
@@ -135,10 +136,10 @@ function Context({e,x,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lan
   <div role="status" aria-live="polite" data-m06-lifecycle-status={e.phase}>{e.phase==="done"?x.done+" "+e.message:e.phase==="ready"?x.ready:x[e.phase]}{e.phase!=="done"&&e.message&&<span> {e.message}</span>}</div>
  </>;
 }
-function Lineage({rows,x}:{rows:Row[];x:typeof t.en}){
+function Lineage({rows,x,lang="en"}:{rows:Row[];x:typeof t.en;lang?:string}){
  return <div className="syn-m06-scroll"><table><caption>{x.obs}</caption><thead><tr><th scope="col">{x.obs}</th><th scope="col">{x.code}</th><th scope="col">{x.value}</th><th scope="col">{x.unit}</th>
   <th scope="col">{x.at}</th><th scope="col">{x.status}</th><th scope="col">{x.replaces}</th></tr></thead>
-  <tbody>{rows.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.code}</td><td>{r.value}</td><td>{r.unit}</td><td><time dateTime={r.measuredAt}>{r.measuredAt}</time></td><td>{r.status}</td><td>{r.replaces??"—"}</td></tr>)}</tbody></table></div>;
+  <tbody>{rows.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.code}</td><td>{r.value}</td><td>{r.unit}</td><td><time dateTime={r.measuredAt}>{r.measuredAt}</time></td><td>{stateLabel(r.status,lang)}</td><td>{r.replaces??"—"}</td></tr>)}</tbody></table></div>;
 }
 
 export function ObservationVerification(props:ObservationPaneProps={}){
@@ -165,7 +166,7 @@ export function ObservationVerification(props:ObservationPaneProps={}){
     <label>{x.obs}<input value={obs} onChange={ev=>{e.cancelInspect();setRows([]);setObs(ev.target.value.trim().toLowerCase());}} maxLength={36} autoComplete="off" spellCheck={false}/></label>
     <button type="submit" disabled={busy||!uuid.test(obs)}>{x.inspect}</button>
    </form>
-   {rows.length>0&&<Lineage rows={rows} x={x}/>}
+   {rows.length>0&&<Lineage rows={rows} x={x} lang={lang}/>}
    <label>{x.reason}<input value={reason} onChange={ev=>setReason(ev.target.value)} maxLength={512} autoComplete="off"/></label>
    <div className="syn-m06-actions">
     <button type="button" disabled={busy||!ready} onClick={()=>{void act("observation.verify",false);}}>{x.verify}</button>
@@ -214,7 +215,7 @@ export function ObservationCorrection(props:ObservationPaneProps={}){
     <label>{x.original}<input value={prior} onChange={ev=>{e.cancelInspect();setRows([]);setPrior(ev.target.value.trim().toLowerCase());}} maxLength={36} autoComplete="off" spellCheck={false}/></label>
     <button type="submit" disabled={busy||!uuid.test(prior)}>{x.inspect}</button>
    </form>
-   {rows.length>0&&<Lineage rows={rows} x={x}/>}
+   {rows.length>0&&<Lineage rows={rows} x={x} lang={lang}/>}
    {original&&<form noValidate onSubmit={ev=>{ev.preventDefault();void submit();}} aria-label={x.cTitle}>
     <dl><dt>{x.code}</dt><dd>{original.code}</dd><dt>{x.unit}</dt><dd>{original.unit}</dd><dt>{x.value}</dt><dd>{original.value}</dd></dl>
     <label>{x.corrected}<input value={value} maxLength={256} inputMode="decimal" onChange={ev=>setValue(ev.target.value)} autoComplete="off"/></label>

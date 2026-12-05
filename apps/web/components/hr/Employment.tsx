@@ -6,7 +6,7 @@ import {useEffect,useRef,useState} from "react";
 import {call,newKey,showMoney,UUID_RE,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
 type Staff={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionId:string;positionTitle:string;hireDate:string;terminationDate:string|null;
  lastEffectiveDate:string;version:number;changes:any[];history:any[];contracts?:any[];canManageBadge?:boolean};
@@ -213,7 +213,7 @@ function Inner(){
      {queue.phase==="ready"&&queue.data&&queue.data.items.length===0&&<Empty hint={false}/>}
      {queue.phase==="ready"&&queue.data&&queue.data.items.length>0&&<ul className={styles.list}>{queue.data.items.map((c:any)=><li key={c.id} className={styles.card}>
       <Badge tone="info">{enumLabel(lang,"kind",c.kind)}</Badge> <strong>{c.familyName}</strong> <span className={styles.mono}>{c.staffNumber}</span>
-      <div className={styles.hint}>{c.effectiveDate} · {c.reason}</div>
+      <div className={styles.hint}>{fmtDay(c.effectiveDate)} · {c.reason}</div>
       <div className={styles.actions}>
        <ActionButton label={t("common.approve")} busy={busy} onClick={()=>void run(()=>decision(`changes/${c.id}/decision`,{expectedVersion:c.version,approve:true}),()=>setDone(t("common.approve")))}/>
        <ActionButton label={t("common.reject")} tone="secondary" onClick={()=>{setRej({id:c.id,version:c.version,kind:"change"});setRejNote("");}}/>
@@ -232,8 +232,8 @@ function Inner(){
      <h2>{s.familyName}, {s.givenName} <Badge tone={toneFor(s.status)}>{enumLabel(lang,"staff",s.status)}</Badge>{s.classification==="CONFIDENTIAL"&&<> <Badge tone="warn">{enumLabel(lang,"class",s.classification)}</Badge></>}</h2>
      <dl className={styles.kv}>
       <dt>{t("dir.number")}</dt><dd className={styles.mono}>{s.staffNumber}</dd><dt>{t("common.department")}</dt><dd>{s.departmentCode} · {s.positionTitle}</dd>
-      <dt>{t("emp.hire")}</dt><dd>{s.hireDate}</dd><dt>{t("emp.last")}</dt><dd>{s.lastEffectiveDate}</dd>
-      {s.terminationDate&&<><dt>{enumLabel(lang,"kind","TERMINATE")}</dt><dd>{s.terminationDate}</dd></>}<dt>{t("common.version")}</dt><dd>{s.version}</dd>
+      <dt>{t("emp.hire")}</dt><dd>{fmtDay(s.hireDate)}</dd><dt>{t("emp.last")}</dt><dd>{fmtDay(s.lastEffectiveDate)}</dd>
+      {s.terminationDate&&<><dt>{enumLabel(lang,"kind","TERMINATE")}</dt><dd>{fmtDay(s.terminationDate)}</dd></>}<dt>{t("common.version")}</dt><dd>{s.version}</dd>
      </dl>
      {s.canManageBadge===true&&<StaffBadge key={s.id} id={s.id} number={s.staffNumber} name={s.givenName+" "+s.familyName} active={s.status==="ACTIVE"} lang={lang}/>}
      <h3>{t("emp.requestChange")}</h3>
@@ -242,7 +242,7 @@ function Inner(){
        {KINDS.map(k=><option key={k} value={k} disabled={!allowed.includes(k)}>{enumLabel(lang,"kind",k)}</option>)}</select></Field>
       <Field id="ch-d" label={t("emp.effective")}><input id="ch-d" type="date" className={styles.input} value={ch.date} onChange={e=>{editChange({...ch,date:e.target.value});key.current=newKey();}}/></Field>
       {ch.kind==="TRANSFER"&&<>
-       <Field id="ch-td" label={t("emp.toDept")}><select id="ch-td" className={styles.input} value={ch.dept} onChange={e=>editChange({...ch,dept:e.target.value,pos:""})}><option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.code}</option>)}</select></Field>
+       <Field id="ch-td" label={t("emp.toDept")}><select id="ch-td" className={styles.input} value={ch.dept} onChange={e=>editChange({...ch,dept:e.target.value,pos:""})}><option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
        <Field id="ch-tp" label={t("emp.toPos")}><select id="ch-tp" className={styles.input} value={ch.pos} onChange={e=>editChange({...ch,pos:e.target.value})}><option value="">—</option>{posForDept.map((p:any)=><option key={p.id} value={p.id}>{p.title}</option>)}</select></Field></>}
       <Field id="ch-r" label={t("common.reason")} wide><input id="ch-r" className={styles.input} maxLength={300} value={ch.reason} onChange={e=>{editChange({...ch,reason:e.target.value});key.current=newKey();}}/></Field>
      </div>
@@ -250,7 +250,7 @@ function Inner(){
       onClick={()=>void run(()=>call("POST",`staff/${s.id}/changes`,{key:key.current,body:{expectedVersion:s.version,kind:ch.kind,effectiveDate:ch.date,reason:ch.reason.trim(),toDepartmentId:ch.kind==="TRANSFER"?ch.dept:null,toPositionId:ch.kind==="TRANSFER"?ch.pos:null}}),()=>{key.current=newKey();const next={...ch,reason:""};original.current.ch=next;setCh(next);setDone(t("emp.requestAction"));},s.id)}/></div></form>
      <h3>{t("emp.changes")}</h3>
      {s.changes.length===0?<p>{t("common.none")}</p>:<ul className={styles.list}>{s.changes.map(c=><li key={c.id} className={styles.card}>
-      <Badge tone={toneFor(c.status)}>{enumLabel(lang,"change",c.status)}</Badge> {enumLabel(lang,"kind",c.kind)} · {c.effectiveDate}<div className={styles.hint}>{c.reason}</div></li>)}</ul>}
+      <Badge tone={toneFor(c.status)}>{enumLabel(lang,"change",c.status)}</Badge> {enumLabel(lang,"kind",c.kind)} · {fmtDay(c.effectiveDate)}<div className={styles.hint}>{c.reason}</div></li>)}</ul>}
      <h3>{t("common.history")}</h3>
      <ol className={styles.timeline}>{s.history.map(h=><li key={h.eventId}><strong>{h.action}</strong> {h.fromStatus?`${h.fromStatus} → `:""}{h.toStatus}<div className={styles.hint}>{fmtTime(lang,h.occurredAt)}</div></li>)}</ol>
     </section>}
@@ -260,7 +260,7 @@ function Inner(){
      {!s.contracts?<p className={styles.hint}>{t("emp.compHidden")}</p>:<>
       {s.contracts.length===0?<p>{t("emp.noContracts")}</p>:<ul className={styles.list}>{s.contracts.map(c=><li key={c.id} className={styles.card}>
        <Badge tone={toneFor(c.status)}>{enumLabel(lang,"contract",c.status)}</Badge> {t("emp.contractVersion",{v:c.contractVersion})} · {c.employerCode} · {c.countryCode}
-       <div><strong>{showMoney(c.baseAmount,lang)} {String(c.currency).trim()}</strong> · {enumLabel(lang,"basis",c.payBasis)} · {c.effectiveFrom}{c.effectiveTo?` → ${c.effectiveTo}`:""}</div>
+       <div><strong>{showMoney(c.baseAmount,lang)} {String(c.currency).trim()}</strong> · {enumLabel(lang,"basis",c.payBasis)} · {fmtDay(c.effectiveFrom)}{c.effectiveTo?` → ${fmtDay(c.effectiveTo)}`:""}</div>
        <div className={styles.actions}>
         <ActionButton label={t("common.approve")} busy={busy} reason={c.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"contract",c.status)})} onClick={()=>void run(()=>decision(`contracts/${c.id}/decision`,{expectedVersion:c.version??1,approve:true}),()=>setDone(t("common.approve")),s.id)}/>
         <ActionButton label={t("common.reject")} tone="secondary" reason={c.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"contract",c.status)})} onClick={()=>{setRej({id:c.id,version:c.version??1,kind:"contract",staffId:s.id});setRejNote("");}}/>

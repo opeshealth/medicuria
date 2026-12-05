@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,NotePicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -231,7 +232,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
   </form>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"?x.ready_:x[phase]}{message&&<span> {message}</span>}</div>
   {note&&loadedCurrent&&<section aria-label={x.status}>
-   <dl><dt>{x.status}</dt><dd>{status}</dd><dt>{x.author}</dt><dd>{note.author}</dd><dt>{x.encounterLabel}</dt><dd>{encounter}</dd></dl>
+   <dl><dt>{x.status}</dt><dd>{stateLabel(status,lang)}</dd><dt>{x.author}</dt><dd>{note.author}</dd><dt>{x.encounterLabel}</dt><dd>{encounter}</dd></dl>
    {screen==="M05-S02"&&<>
     <label>{x.title}<input value={title} maxLength={160} onChange={e=>{if(!commandPending.current)setTitle(e.target.value);}} disabled={busy||status!=="DRAFT"}/></label>
     <label>{x.body}<textarea value={body} maxLength={8192} rows={10} onChange={e=>{if(!commandPending.current)setBody(e.target.value);}} disabled={busy||status!=="DRAFT"}/></label>
@@ -266,7 +267,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     <p role="status" aria-live="polite" data-diagnosis-status={dx.state}>{dx.state==="loading"?x.dxLoading:dx.state==="signin"?x.dxSignin:dx.state==="denied"?x.dxDenied:dx.state==="unavailable"?x.dxUnavailable:dx.state==="ok"&&active.length===0?x.dxNone:""}</p>
     {active.length>0&&<div className="syn-note-table"><table>
      <thead><tr><th scope="col">{x.dxCode}</th><th scope="col">{x.dxDisplay}</th><th scope="col">{x.dxCertainty}</th><th scope="col">{x.dxRole}</th></tr></thead>
-     <tbody>{active.map(d=><tr key={d.diagnosisId}><td>{d.codeSystem} {d.code}</td><td>{d.display}</td><td>{d.certainty}</td><td>{d.role}</td></tr>)}</tbody>
+     <tbody>{active.map(d=><tr key={d.diagnosisId}><td>{d.codeSystem} {d.code}</td><td>{d.display}</td><td>{stateLabel(d.certainty,lang)}</td><td>{stateLabel(d.role,lang)}</td></tr>)}</tbody>
     </table></div>}
    </section>}
    {screen==="M05-S04"&&<div className="syn-note-actions">

@@ -3,7 +3,7 @@
 .skip:focus-visible{top:12px}
 .workbench{color:var(--text);min-width:0;overflow-wrap:anywhere}
 .header{display:flex;justify-content:space-between;align-items:start;gap:22px;flex-wrap:wrap}
-.eyebrow{font-weight:750;font-size:12px;letter-spacing:.07em;color:var(--muted);text-transform:uppercase}
+.eyebrow{font-weight:750;font-size:14px;letter-spacing:.07em;color:var(--muted);text-transform:uppercase}
 .header h1{font-size:1.75rem;line-height:1.286;margin:6px 0 18px}
 .lang{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
 .safety{border:1px solid var(--warning);border-left:4px solid var(--warning);background:var(--warning-bg);color:var(--warning);

@@ -1,4 +1,5 @@
 'use client';
+import {stateLabel} from "../lib/clinical/server-message";
 import {useEffect,useMemo,useState} from 'react';
 import {TriageCaseSession,TriageAuditPager,triageAction,type CaseSessionView,type TriageAuditRecord} from '@medicuria/ux-core';
 
@@ -59,14 +60,14 @@ export function TriageCaseWorkspace({session,patientId,caseId,locale='en',grante
  const current=state.case;
  return <section className="triage-workspace" aria-label={t.title} lang={locale}>
   <header className="triage-workspace__header"><div><p className="eyebrow">{t.context}</p><h2>{t.title}</h2></div>
-   <p className="triage-workspace__status" aria-live="polite">{t.status}: {state.status}</p></header>
+   <p className="triage-workspace__status" aria-live="polite">{t.status}: {stateLabel(state.status,locale)}</p></header>
   {error&&<p role="alert" className="triage-workspace__notice">{t.actionError}</p>}
   {!current?<div className="triage-workspace__empty" role="status">
    <p>{state.status==='loading'?t.loading:state.status==='refresh-required'?t.refresh:state.status==='closed'?t.required:t.unavailable}</p>
    {state.status==='refresh-required'&&<button type="button" onClick={()=>{setError(false);void session.refresh().catch(()=>setError(true));}}>{t.refresh}</button>}
   </div>:<>
    <dl className="triage-workspace__details">
-    <div><dt>{t.status}</dt><dd>{current.stage}</dd></div>
+    <div><dt>{t.status}</dt><dd>{stateLabel(current.stage,locale)}</dd></div>
     <div><dt>{t.revision}</dt><dd>{current.revision}</dd></div>
     <div><dt>{t.arrived}</dt><dd>{current.arrivedAt}</dd></div>
     <div><dt>{t.station}</dt><dd>{current.station??t.none}</dd></div>

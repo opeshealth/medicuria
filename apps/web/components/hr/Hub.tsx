@@ -7,7 +7,6 @@ const BLURB:Record<string,Key>={"M24-S01":"dir.intro","M24-S02":"emp.intro","M24
 function Cards(){
  const {t}=useHr();
  return <div className={styles.hub}>{NAV.map(n=><section key={n.href} className={styles.panel} aria-labelledby={`h-${n.id}`}>
-  <p className={styles.eyebrow}>{n.id}</p>
   <h2 id={`h-${n.id}`}>{t(n.key)}</h2>
   <p>{t(BLURB[n.id])}</p>
   <Link className={styles.btn} href={n.href}>{t("hub.open")}: {t(n.key)}</Link>

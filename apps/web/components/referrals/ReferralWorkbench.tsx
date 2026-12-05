@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "../evidence/EvidencePanel";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -18,6 +19,16 @@ const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M16-S04",en:"Transition handover",fr:"Transfert et remise du patient"},
  {id:"M16-S05",en:"Referral follow-up and closure",fr:"Suivi et clôture de la référence"}
 ];
+/* Plain names for the record fields listed under "details". Display only; the keys themselves are never sent anywhere. */
+const FIELD_NAMES:Record<string,[string,string]>={
+ id:["Referral ID","ID de la référence"],patient_ref:["Patient reference","Référence du patient"],
+ recipient_facility:["Receiving facility","Établissement destinataire"],reason_code:["Reason code","Code du motif"],
+ summary_sha256:["Summary fingerprint","Empreinte du résumé"],status:["Status","Statut"],version:["Version","Version"],
+ created_at:["Created","Créé le"],updated_at:["Updated","Mis à jour le"],urgency:["Urgency","Urgence"],
+ response_deadline:["Response deadline","Délai de réponse"],owner_side:["Current owner","Responsable actuel"],
+ openEscalations:["Open escalations","Escalades ouvertes"],lastTransitionReason:["Reason for last change","Motif du dernier changement"]
+};
+const fieldName=(key:string,lang:"en"|"fr")=>Object.hasOwn(FIELD_NAMES,key)?FIELD_NAMES[key][lang==="fr"?1:0]:key.replaceAll("_"," ");
 const dictionary={
  en:{language:"Language",refresh:"Refresh",loading:"Loading",all:"All",subject:"Verified patient UUID",recipient:"Receiving facility UUID",
   reason:"Referral reason code",summary:"Clinician-signed summary SHA-256",
@@ -109,7 +120,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
    setSelected(prev=>items.find(x=>x.id===prev?.id)||(after?prev:null));
    setState("ready");
   }else{
-   setRows([]);setSelected(null);setHistory([]);setDetail(null);setEscs([]);setCursor(undefined);setNotice(response.error);
+   setRows([]);setSelected(null);setHistory([]);setDetail(null);setEscs([]);setCursor(undefined);setNotice(serverMessage(response.error,lang));
    setState(response.status===401?"signin":response.status===403?"forbidden":"error");
   }
  },[filter]);
@@ -120,7 +131,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
    api<History[]>("GET","history/"+id,{query:{limit:100}})]);
   if(d.ok&&e.ok&&h.ok){setDetail(d.data);setEscs(e.data);setHistory(h.data);setDetailState("idle");}
   else{setDetail(null);setEscs([]);setDetailState("error");
-   setNotice(!d.ok?d.error:!e.ok?e.error:!h.ok?h.error:"request_failed");}
+   setNotice(serverMessage(!d.ok?d.error:!e.ok?e.error:!h.ok?h.error:"request_failed",lang));}
  },[]);
  const select=(row:Row)=>{setSelected(row);setHistory([]);setDetail(null);setEscs([]);void loadDetail(row.id);};
  const run=async(route:string,body:object)=>{
@@ -128,7 +139,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   setBusy(true);setNotice("");
   try{
    const response=await api<{id:string;status:string;version:number}>("POST",route,{body});
-   if(!response.ok){setNotice(t.denied+response.error.replaceAll("_"," "));return;}
+   if(!response.ok){setNotice(t.denied+serverMessage(response.error,lang));return;}
    await refresh();if(selected)void loadDetail(selected.id);setNotice(t.success+" ["+response.data.status+"]");
   }finally{setBusy(false);}
  };
@@ -218,15 +229,15 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   {state==="ready"&&<div className={styles.panel}>
    <label className={styles.field}>{t.status}<select value={filter}
     onChange={e=>setFilter(e.target.value)}><option value="">{t.all}</option>
-    {["DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSFERRED","ATTENDED","CLOSED","CANCELLED","WITHDRAWN"].map(x=><option key={x}>{x}</option>)}</select></label>
+    {["DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSFERRED","ATTENDED","CLOSED","CANCELLED","WITHDRAWN"].map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></label>
    {!options.length?<p role="status">{t.empty}</p>:
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.subject}</th><th>{t.urgency}</th><th>{t.deadline}</th><th>{t.owner}</th><th>{t.time}</th></tr></thead>
      <tbody>{options.map(row=><tr key={row.id}>
       <td><button type="button" aria-pressed={selected?.id===row.id}
        onClick={()=>void select(row)}>{row.id.slice(0,8)}</button></td>
-      <td>{row.status}</td><td><code>{row.patient_ref.slice(0,12)}…</code></td>
-      <td>{row.urgency??"—"}</td><td>{row.response_deadline?showTime(row.response_deadline,{seconds:true}):"—"}</td><td>{row.owner_side}</td>
+      <td>{stateLabel(row.status,lang)}</td><td><code>{row.patient_ref.slice(0,12)}…</code></td>
+      <td>{row.urgency?stateLabel(row.urgency,lang):"—"}</td><td>{row.response_deadline?showTime(row.response_deadline,{seconds:true}):"—"}</td><td>{stateLabel(row.owner_side,lang)}</td>
       <td>{showTime(row.created_at,{seconds:true})}</td></tr>)}</tbody>
     </table></div>}
    {cursor&&<button type="button" disabled={busy} onClick={()=>void refresh(cursor)}>{t.more}</button>}
@@ -235,7 +246,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
    {selected&&<details className={styles.details} open={screen==="M16-S01"}>
     <summary>{t.detail}: {selected.id}</summary>
     <dl>{Object.entries(detail??selected).filter(([,v])=>v===null||typeof v!=="object").map(([k,v])=><div key={k}>
-     <dt>{k.replaceAll("_"," ")}</dt><dd>{String(v??"—")}</dd></div>)}</dl>
+     <dt>{fieldName(k,lang)}</dt><dd>{["status","urgency","owner_side"].includes(k)&&v?stateLabel(v,lang):String(v??"—")}</dd></div>)}</dl>
    </details>}
    {selected&&<details className={styles.details}>
     <summary>{t.history} ({history.length})</summary>
@@ -275,7 +286,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
      <Field label={t.summary} value={form.summarySha256} onChange={change("summarySha256")}/>
      <Field label={t.consent} value={form.consentProofId} onChange={change("consentProofId")}/>
      <label className={styles.field}>{t.urgency}<select value={form.urgency} onChange={e=>change("urgency")(e.target.value)}>
-      <option>ROUTINE</option><option>URGENT</option><option>EMERGENCY</option></select></label>
+      <option value="ROUTINE">{stateLabel("ROUTINE",lang)}</option><option value="URGENT">{stateLabel("URGENT",lang)}</option><option value="EMERGENCY">{stateLabel("EMERGENCY",lang)}</option></select></label>
      <label className={styles.field}>{t.deadline}<input type="datetime-local" value={form.responseDeadline} onChange={e=>change("responseDeadline")(e.target.value)}/></label>
      <label className={styles.field}>{t.attachments}<textarea rows={3} spellCheck={false} autoComplete="off" value={form.attachments} onChange={e=>change("attachments")(e.target.value)}/></label>
     </div><button disabled={busy} type="submit">{t.create}</button></form>

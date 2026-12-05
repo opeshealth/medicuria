@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,styles,toneFor,useAn,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,humanize,styles,toneFor,useAn,useLoad} from "./ui";
 import {call,newKey} from "../../lib/analytics/client";
 import type {Failure,Page} from "../../lib/analytics/client";
 import {enumLabel} from "../../lib/analytics/i18n";
@@ -70,8 +70,8 @@ export default function Governance(){
    metrics.data.items.length===0?<Empty message="gv.noMetrics" hint={false}/>:<>
    <div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t("gv.key")}</th><th>{t("gv.name")}</th><th>{t("sp.domain")}</th><th>{t("gv.unit")}</th><th>{t("common.status")}</th><th>{t("common.actions")}</th></tr></thead>
-    <tbody>{metrics.data.items.map(x=><tr key={x.id}><td className={styles.mono}>{x.metricKey} v{x.versionNo}</td><td>{nm(x)}</td><td>{enumLabel(lang,"domain",x.domain)}</td><td>{x.unit}</td>
-     <td><Badge tone={toneFor(x.status)}>{enumLabel(lang,"report",x.status)}</Badge></td><td>{decisions("metric",x,`${x.metricKey} v${x.versionNo}`)}</td></tr>)}</tbody>
+    <tbody>{metrics.data.items.map(x=><tr key={x.id}><td><span className={styles.hint}>{x.metricKey} · v{x.versionNo}</span></td><td><strong>{nm(x)}</strong></td><td>{enumLabel(lang,"domain",x.domain)}</td><td>{x.unit}</td>
+     <td><Badge tone={toneFor(x.status)}>{enumLabel(lang,"report",x.status)}</Badge></td><td>{decisions("metric",x,`${nm(x)} v${x.versionNo}`)}</td></tr>)}</tbody>
    </table></div>
    <Pager page={mPage} size={10} total={metrics.data.total} onPage={setMPage}/>
   </>}
@@ -92,8 +92,8 @@ export default function Governance(){
    reports.data.items.length===0?<Empty message="gv.noReports" hint={false}/>:<>
    <div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t("gv.key")}</th><th>{t("gv.name")}</th><th>{t("rp.metrics")}</th><th>{t("common.status")}</th><th>{t("common.actions")}</th></tr></thead>
-    <tbody>{reports.data.items.map(x=><tr key={x.id}><td className={styles.mono}>{x.reportKey} v{x.versionNo}</td><td>{nm(x)}</td><td>{x.metricKeys.join(", ")}</td>
-     <td><Badge tone={toneFor(x.status)}>{enumLabel(lang,"report",x.status)}</Badge></td><td>{decisions("report",x,`${x.reportKey} v${x.versionNo}`)}</td></tr>)}</tbody>
+    <tbody>{reports.data.items.map(x=><tr key={x.id}><td><span className={styles.hint}>{x.reportKey} · v{x.versionNo}</span></td><td><strong>{nm(x)}</strong></td><td>{x.metricKeys.map(k=>{const m=metrics.data?.items.find(y=>y.metricKey===k);return m?nm(m):humanize(k);}).join(", ")}</td>
+     <td><Badge tone={toneFor(x.status)}>{enumLabel(lang,"report",x.status)}</Badge></td><td>{decisions("report",x,`${nm(x)} v${x.versionNo}`)}</td></tr>)}</tbody>
    </table></div>
    <Pager page={rPage} size={10} total={reports.data.total} onPage={setRPage}/>
   </>}

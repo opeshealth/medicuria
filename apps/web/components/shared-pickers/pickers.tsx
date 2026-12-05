@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
@@ -108,7 +109,7 @@ export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoa
    <select id={id} value={value} disabled={!patient||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.encounterId===e.target.value))onChange(e.target.value);}}>
     <option value="">{t.none}</option>
     {!known&&<option value={value}>{t.selected}</option>}
-    {rows.map(r=><option key={r.encounterId} value={r.encounterId}>{r.stage} · {r.startedAt?t.started+" "+when(r.startedAt,lang):t.notStarted} · {r.encounterId.slice(0,8)}</option>)}
+    {rows.map(r=><option key={r.encounterId} value={r.encounterId}>{stateLabel(r.stage,lang)} · {r.startedAt?t.started+" "+when(r.startedAt,lang):t.notStarted} · {r.encounterId.slice(0,8)}</option>)}
    </select></label>
   {note&&<p role="status">{note}</p>}
  </div>;
@@ -148,7 +149,7 @@ export function TriageCasePicker({id,value,onChange,lang="en",label}:{id:string;
  })();return()=>{live=false;};},[t]);
  return <div style={box} data-triage-case-picker={id}><label htmlFor={id} style={box}>{label??t.triageCase}
   <select id={id} value={value} onChange={e=>onChange(rows.find(r=>r.caseId===e.target.value)??null)}><option value="">{t.none}</option>
-   {rows.map(r=><option key={r.caseId} value={r.caseId}>{r.stage} · {t.arrived} {when(r.arrivedAt,lang)} · {r.patientId.slice(0,8)} · {r.caseId.slice(0,8)}</option>)}</select></label>
+   {rows.map(r=><option key={r.caseId} value={r.caseId}>{stateLabel(r.stage,lang)} · {t.arrived} {when(r.arrivedAt,lang)} · {r.patientId.slice(0,8)} · {r.caseId.slice(0,8)}</option>)}</select></label>
   {truncated&&<p role="note">{t.caseTrunc}</p>}
   {note&&<p role="status">{note}</p>}</div>;
 }
@@ -211,5 +212,5 @@ export function NotePicker({id,patient,encounter,value,onChange,lang="en",label}
  const current=result.patient===patient&&result.encounter===encounter;
  const rows=current?result.rows:[];
  const note=current?result.note:(patient&&encounter?"":copy.pick);
- return <div style={box}><label htmlFor={id} style={box}>{label??copy.label}<select id={id} value={value} disabled={!patient||!encounter||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.id===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.id===value)&&<option value={value}>{copy.selected}</option>}{rows.map(row=><option key={row.id} value={row.id}>{row.title} · {row.status}</option>)}</select></label>{note&&<p role="status">{note}</p>}</div>;
+ return <div style={box}><label htmlFor={id} style={box}>{label??copy.label}<select id={id} value={value} disabled={!patient||!encounter||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.id===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.id===value)&&<option value={value}>{copy.selected}</option>}{rows.map(row=><option key={row.id} value={row.id}>{row.title} · {stateLabel(row.status,lang)}</option>)}</select></label>{note&&<p role="status">{note}</p>}</div>;
 }

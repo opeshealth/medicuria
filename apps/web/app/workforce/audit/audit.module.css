@@ -4,7 +4,7 @@
 .workbench{min-width:0;color:var(--text);overflow-wrap:anywhere}
 .head{display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:18px}
 .head h1{font-size:1.75rem;line-height:1.286;font-weight:600;margin:8px 0 16px}
-.eyebrow{font-weight:750;letter-spacing:.07em;font-size:12px;color:var(--muted)}
+.eyebrow{font-weight:750;letter-spacing:.07em;font-size:14px;color:var(--muted)}
 .lang{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:700}
 .notice{border:1px solid var(--control-border);border-left:4px solid var(--control-border);background:var(--info-bg);padding:14px;border-radius:8px;line-height:1.55}
 .nav{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0}
@@ -30,11 +30,11 @@
 .table{width:100%;min-width:540px;border-collapse:collapse;text-align:left;font-size:14px}
 .table th,.table td{padding:11px 13px;border-bottom:1px solid var(--border)}
 .table th{background:var(--subtle)}
-.table code,.details code{overflow-wrap:anywhere;word-break:break-word;font-size:12px}
+.table code,.details code{overflow-wrap:anywhere;word-break:break-word;font-size:14px}
 .details{margin-top:20px;border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:15px}
 .details dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .details dl div{min-width:0;padding:9px;border-bottom:1px solid var(--border)}
-.details dt{font-size:12px;font-weight:650;color:var(--muted);text-transform:uppercase}
+.details dt{font-size:14px;font-weight:650;color:var(--muted);text-transform:uppercase}
 .details dd{margin:5px 0 0;font-size:14px}
 .actions{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px 0}
 .review{margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}

@@ -1,4 +1,5 @@
 "use client";
+import {stateWord} from "./state-words";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call,newKey,UUID_RE} from "../../lib/reliability/client";
@@ -59,7 +60,7 @@ function Body(){
     <p><strong>#{i.number} {i.title}</strong> · {i.impact}</p>
     <p className={styles.hint}>{t("in.sla",{n:i.ackSlaMinutes??0})} · {t("in.level")}: {i.escalationLevel} · {t("in.owner")}: <span className={styles.mono}>{i.ownerId?i.ownerId.slice(0,8):"—"}</span></p>
     <h3>{t("in.timeline")}</h3>
-    <ul className={styles.timeline}>{(i.timeline??[]).map((x,k)=><li key={k}><span className={styles.mono}>{x.kind}</span> {x.text} <span className={styles.hint}>{fmtTime(lang,x.at)}</span></li>)}</ul>
+    <ul className={styles.timeline}>{(i.timeline??[]).map((x,k)=><li key={k}><strong>{stateWord(lang,x.kind)}</strong> {x.text} <span className={styles.hint}>{fmtTime(lang,x.at)}</span></li>)}</ul>
     <div className={styles.formGrid}>
      <Field id="in-n" label={t("in.statusText")} wide><input id="in-n" className={styles.input} maxLength={500} value={text} onChange={e=>setText(e.target.value)}/></Field>
      <Field id="in-k" label={t("in.noteKind")}><select id="in-k" className={styles.input} value={kind} onChange={e=>setKind(e.target.value)}><option value="NOTE">{t("in.noteNote")}</option><option value="ACTION">{t("in.noteAction")}</option></select></Field>

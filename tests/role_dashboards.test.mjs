@@ -181,3 +181,31 @@ test("M05 and M09 staff worklist cards call the new paged cell routes and read t
  assert.equal(dash.selectCards({M09:"available",M10:"available"},"M10")[0].module,"M10");
  assert.ok(dash.selectCards({M09:"available",M10:"available"},"M10").some(c=>c.id==="doses-due"));
 });
+test("generic role homes lead with their v2.4 quick actions, gated like every other start",()=>{
+ const screenSet=screens;
+ for(const [area,list] of Object.entries(dash.ROLE_ACTIONS)){
+  assert.ok(list.length>=3,area+" has its spec quick actions");
+  for(const a of list){
+   assert.ok(a.en&&a.fr&&a.en!==a.fr,area+" "+a.target);
+   if(a.probe){assert.match(a.target,/^\/workforce\/programmes\/(?:uhc|fin|exchange)\/[a-z-]+$/);assert.ok(dash.DASHBOARD_CARDS.some(c=>c.id===a.probe&&c.module==="probe"),a.probe);}
+   else assert.ok(screenSet.has(a.target),a.target);
+  }
+ }
+ const ids=(statuses,area,loaded)=>dash.roleActions(statuses,area,loaded).map(a=>a.target);
+ assert.deepEqual(ids({M27:"available"},"M27"),["M27-S02","M27-S03","M27-S04","M27-S01"]);
+ for(const s of [undefined,"role","off","setup","unreachable","signin"])assert.deepEqual(ids({M27:s},"M27"),[]);
+ assert.deepEqual(ids({M40:"available",M39:"role"},"M40"),["M40-S02","M40-S03","M40-S01"],"each action follows its own module");
+ assert.deepEqual(ids({M27:"available"},undefined),[]);assert.deepEqual(ids({M27:"available"},"M05"),[]);
+ assert.deepEqual(ids({},"programmes",{}),[],"programme pages only after an authorised read");
+ assert.deepEqual(ids({},"programmes",{"programmes-coverage":{phase:"denied"}}),[]);
+ const coverage=ids({},"programmes",{"programmes-coverage":{phase:"empty"}});
+ assert.ok(coverage.length===3&&coverage.every(t=>t.startsWith("/workforce/programmes/uhc/")));
+ assert.ok(ids({},"programmes",{"programmes-remittances":{phase:"ready",count:1}}).every(t=>t.startsWith("/workforce/programmes/fin/")));
+});
+test("work lists say once, quietly, when every list was read and is empty",()=>{
+ const {RoleWorklists}=load("apps/web/components/app-shell/RoleDashboard.tsx");
+ const cards=dash.DASHBOARD_CARDS.filter(c=>c.id==="mortuary-cases");
+ const out=loaded=>renderToStaticMarkup(React.createElement(RoleWorklists,{lang:"en",data:{cards,refresh(){},loaded}}));
+ assert.match(out({"mortuary-cases":{phase:"empty",count:0}}),/data-calm-lists="true"[\s\S]*Nothing is waiting in your work lists\.[\s\S]*data-dashboard-card="mortuary-cases"/);
+ for(const phase of ["ready","unavailable","loading","login"]){const html=out({"mortuary-cases":{phase,count:2}});assert.doesNotMatch(html,/data-calm-lists|Nothing is waiting in your work lists/,phase);}
+});

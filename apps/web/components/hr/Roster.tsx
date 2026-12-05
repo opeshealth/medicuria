@@ -5,7 +5,7 @@ import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
 function Inner(){
  const {t,lang}=useHr();
@@ -42,7 +42,7 @@ function Inner(){
     <h2>{t("ro.list")}</h2>
     <div className={styles.filters}>
      <Field id="rl-d" label={t("common.department")}><select id="rl-d" className={styles.input} value={dept} onChange={e=>{setDept(e.target.value);setPage(0);}}>
-      <option value="">{t("common.any")}</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.code}</option>)}</select></Field>
+      <option value="">{t("common.any")}</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
      <Field id="rl-s" label={t("common.status")}><select id="rl-s" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}>
       <option value="">{t("common.any")}</option>{["DRAFT","SUBMITTED","PUBLISHED","SUPERSEDED","REJECTED"].map(x=><option key={x} value={x}>{enumLabel(lang,"roster",x)}</option>)}</select></Field>
     </div>
@@ -53,14 +53,14 @@ function Inner(){
      {list.data&&list.data.items.length>0&&list.phase!=="failed"&&<>
       <ul className={styles.list}>{list.data.items.map((x:any)=><li key={x.id}>
        <button type="button" className={styles.row} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setChk(null);setFailure(null);setRejecting(false);}}>
-        <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"roster",x.status)}</Badge> <strong>{x.departmentCode}</strong> · {x.periodStart} → {x.periodEnd}</span>
+        <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"roster",x.status)}</Badge> <strong>{x.departmentCode}</strong> · {fmtDay(x.periodStart)} → {fmtDay(x.periodEnd)}</span>
         <span className={styles.hint}>{t("ro.revision",{n:x.revision})}</span></button></li>)}</ul>
       <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
     </div>
     <h3>{t("ro.new")}</h3>
     <div className={styles.formGrid}>
      <Field id="rn-d" label={t("common.department")} wide><select id="rn-d" className={styles.input} value={nr.dept} onChange={e=>{setNr({...nr,dept:e.target.value});key.current=newKey();}}>
-      <option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.code}</option>)}</select></Field>
+      <option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
      <Field id="rn-s" label={t("ro.periodStart")}><input id="rn-s" type="date" className={styles.input} value={nr.start} onChange={e=>{setNr({...nr,start:e.target.value});key.current=newKey();}}/></Field>
      <Field id="rn-e" label={t("ro.periodEnd")}><input id="rn-e" type="date" className={styles.input} value={nr.end} onChange={e=>{setNr({...nr,end:e.target.value});key.current=newKey();}}/></Field>
     </div>
@@ -79,7 +79,7 @@ function Inner(){
      onClick={()=>void run(()=>call("POST","shift-templates",{body:{code:tp.code,startTime:tp.start,durationMinutes:Number(minutes)}}),()=>{setTp({...tp,code:""});setDone(t("ro.addTemplate"));})}/></div>
     <h3>{t("ro.coverage")}</h3>
     <div className={styles.formGrid}>
-     <Field id="cv-d" label={t("common.department")}><select id="cv-d" className={styles.input} value={cov.dept} onChange={e=>setCov({...cov,dept:e.target.value})}><option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.code}</option>)}</select></Field>
+     <Field id="cv-d" label={t("common.department")}><select id="cv-d" className={styles.input} value={cov.dept} onChange={e=>setCov({...cov,dept:e.target.value})}><option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
      <Field id="cv-t" label={t("ro.template")}><select id="cv-t" className={styles.input} value={cov.template} onChange={e=>setCov({...cov,template:e.target.value})}><option value="">—</option>{(tpls.data??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field>
      <Field id="cv-m" label={t("ro.minStaff")}><input id="cv-m" inputMode="numeric" className={styles.input} value={cov.min} onChange={e=>setCov({...cov,min:e.target.value.trim()})}/></Field>
     </div>
@@ -96,7 +96,7 @@ function Inner(){
     {sel&&detail.phase==="loading"&&!r&&<Loading/>}
     {sel&&detail.phase==="failed"&&detail.failure&&<FailureView failure={detail.failure} onRetry={detail.reload}/>}
     {r&&<>
-     <h2><Badge tone={toneFor(r.status)}>{enumLabel(lang,"roster",r.status)}</Badge> {r.periodStart} → {r.periodEnd} · {t("ro.revision",{n:r.revision})}</h2>
+     <h2><Badge tone={toneFor(r.status)}>{enumLabel(lang,"roster",r.status)}</Badge> {fmtDay(r.periodStart)} → {fmtDay(r.periodEnd)} · {t("ro.revision",{n:r.revision})}</h2>
      <div className={styles.actions}>
       <ActionButton label={t("ro.check")} tone="secondary" reason={r?null:t("disabled.select")} busy={busy} onClick={()=>void run<any>(()=>call("GET",`rosters/${r.id}/check`),d=>setChk(d))}/>
       <ActionButton label={t("ro.submit")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/submit`,{body:{expectedVersion:r.version}}),()=>setDone(t("ro.submit")))}/>

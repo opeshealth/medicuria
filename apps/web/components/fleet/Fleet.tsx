@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {stateWord} from "../reliability/state-words";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,Pager,fmtTime,styles,toneFor,useFl,useLoad} from "./ui";
 import {call,newKey} from "../../lib/fleet/client";
 import type {Failure,Page} from "../../lib/fleet/client";
@@ -40,7 +41,7 @@ function Body(){
     tenants.data.items.length===0?<Empty message="fl.noTenants" hint={false}/>:
     <ul className={styles.hub}>{tenants.data.items.map(x=><li key={x.id} className={styles.card}>
      <h3>{x.name}</h3><p className={styles.hint}><span className={styles.mono}>{x.tenantKey}</span> · {x.region}</p>
-     <p>{t("fl.activeCells")}: <strong>{x.activeCells}</strong> / {x.cells} <Badge tone={toneFor(x.status)}>{x.status}</Badge></p>
+     <p>{t("fl.activeCells")}: <strong>{x.activeCells}</strong> / {x.cells} <Badge tone={toneFor(x.status)}>{stateWord(lang,x.status)}</Badge></p>
     </li>)}</ul>}
   </section>
   <section className={styles.panel} aria-labelledby="ce-h">

@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,UnreadList,type ReadFailure} from "../app-shell/ListRead";
@@ -89,7 +90,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>{if(pending.current)return;if(k==="request")detailEpoch.current++;setF(previous=>({...previous,[k]:v}));};
  const fail=useCallback((error:string,status:number)=>{
   if([401,403,404].includes(status)||error==="module_not_authorized"||error==="cell_not_integrated")clearPrivate();
-  setState(error==="module_not_authorized"?"dark":error==="cell_not_integrated"?"cell":status===401?"signin":status===403?"forbidden":"error");setFailure({status,code:error});setNotice(isOutage({status,code:error})?"":error.replaceAll("_"," "));
+  setState(error==="module_not_authorized"?"dark":error==="cell_not_integrated"?"cell":status===401?"signin":status===403?"forbidden":"error");setFailure({status,code:error});setNotice(isOutage({status,code:error})?"":serverMessage(error,lang));
  },[clearPrivate]);
  const readCurrent=useCallback(async<T,>(route:string)=>{const generation=scopeEpoch.current,ticket=(reads.current[route]??0)+1;reads.current[route]=ticket;const result=await imaging<T>("GET",route);return live.current&&generation===scopeEpoch.current&&reads.current[route]===ticket?result:null;},[]);
  const worklist=useCallback(async(name:string)=>{
@@ -131,7 +132,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   try{
    const r=await imaging<Record<string,unknown>>("POST",route,{commandId:crypto.randomUUID(),...body});
    if(!live.current||generation!==scopeEpoch.current)return;
-   if(!r.ok){if([401,403,404].includes(r.status)||r.error==="module_not_authorized"||r.error==="cell_not_integrated")fail(r.error,r.status);else setNotice(t.denied+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){if([401,403,404].includes(r.status)||r.error==="module_not_authorized"||r.error==="cell_not_integrated")fail(r.error,r.status);else setNotice(t.denied+serverMessage(r.error,lang));return;}
    setNotice(t.ok);if(after)await after();
    if(detail&&generation===scopeEpoch.current&&selected.current===detail.requestId)await open(detail.requestId,true);
   }finally{pending.current=false;if(live.current)setBusy(false);}
@@ -166,7 +167,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   try{
    const r=await imaging<ViewerAnswer>("POST","requests/"+detail.requestId+"/viewer-launch",{commandId:crypto.randomUUID()});
    if(!live.current||generation!==scopeEpoch.current||selected.current!==requested)return;
-   if(!r.ok){if([401,403,404].includes(r.status)||r.error==="module_not_authorized"||r.error==="cell_not_integrated")fail(r.error,r.status);else setNotice(r.error==="viewer_launch_already_used"?t.launchUsed:t.denied+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){if([401,403,404].includes(r.status)||r.error==="module_not_authorized"||r.error==="cell_not_integrated")fail(r.error,r.status);else setNotice(r.error==="viewer_launch_already_used"?t.launchUsed:t.denied+serverMessage(r.error,lang));return;}
    setViewer(r.data);
   }finally{pending.current=false;if(live.current)setBusy(false);}
  };
@@ -186,11 +187,11 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  };
  const requestTable=(actions:(r:Row)=>ReactNode)=>!rows?<UnreadList failure={failure}/>:!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
   <thead><tr><th>{t.accession}</th><th>{t.patient}</th><th>{t.procedure}</th><th>{t.modality}</th><th>{t.priority}</th><th>{t.screening}</th><th>{t.state}</th><th>{t.version}</th><th>{t.select}</th></tr></thead>
-  <tbody>{rows.map(r=><tr key={r.requestId}><td>{r.accessionNumber}</td><td>{r.patientId.slice(0,8)}</td><td>{r.procedureCode} · {r.procedureDisplay}</td><td>{r.modalityCode}</td><td>{r.priority}</td><td>{label(r.screeningState)}</td>
-   <td>{label(r.lifecycleState)}{r.cancelledAt?" · CANCELLED":""}</td><td>{r.version}</td><td>{actions(r)}</td></tr>)}</tbody></table></div>;
+  <tbody>{rows.map(r=><tr key={r.requestId}><td>{r.accessionNumber}</td><td>{r.patientId.slice(0,8)}</td><td>{r.procedureCode} · {r.procedureDisplay}</td><td>{r.modalityCode}</td><td>{stateLabel(r.priority,lang)}</td><td>{stateLabel(r.screeningState,lang)}</td>
+   <td>{stateLabel(r.lifecycleState,lang)}{r.cancelledAt?" · "+stateLabel("CANCELLED",lang):""}</td><td>{r.version}</td><td>{actions(r)}</td></tr>)}</tbody></table></div>;
  const reportsTable=detail&&<div className={styles.panel}><h2>{t.reports}</h2>{!detail.reports.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
   <thead><tr><th>#</th><th>{t.state}</th><th>{t.author}</th><th>{t.verifiedBy}</th><th>{t.findings}</th><th>{t.impression}</th></tr></thead>
-  <tbody>{detail.reports.map(r=><tr key={r.versionId}><td>{r.versionNo} {r.kind==="AMENDMENT"?"(+)":""}</td><td>{label(r.status)}{r.criticalFinding?" · !":""}</td><td>{r.authorId.slice(0,8)}</td><td>{r.verifiedBy?r.verifiedBy.slice(0,8):"-"}</td><td>{r.findings}</td><td>{r.impression}</td></tr>)}</tbody></table></div>}</div>;
+  <tbody>{detail.reports.map(r=><tr key={r.versionId}><td>{r.versionNo} {r.kind==="AMENDMENT"?"(+)":""}</td><td>{stateLabel(r.status,lang)}{r.criticalFinding?" · !":""}</td><td>{r.authorId.slice(0,8)}</td><td>{r.verifiedBy?r.verifiedBy.slice(0,8):"-"}</td><td>{r.findings}</td><td>{r.impression}</td></tr>)}</tbody></table></div>}</div>;
  const historyTable=detail&&<div className={styles.panel}><h2>{t.history}</h2><ol>{detail.events.map(e=><li key={e.seq}>{e.seq}. {e.eventType} · {e.occurredAt} · {e.authorizationRef}</li>)}</ol></div>;
  const refuse=state==="dark"?t.notAuthorized:state==="cell"?t.notIntegrated:state==="signin"?t.signin:state==="forbidden"?t.forbidden:"";
  return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
@@ -211,7 +212,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <button type="button" disabled={busy||!!r.cancelledAt} onClick={()=>cancel(r)}>{t.cancel}</button></>)}</>}
    {screen==="M12-S04"&&<>
     <div className={styles.grid}><Field id="im-uid" label={t.study} value={f.study} onChange={set("study")}/>
-     <label className={styles.field} htmlFor="im-out">{t.outcome}<select id="im-out" value={f.outcome} onChange={e=>set("outcome")(e.target.value)}><option>COMPLETED</option><option>PARTIAL</option></select></label>
+     <label className={styles.field} htmlFor="im-out">{t.outcome}<select id="im-out" value={f.outcome} onChange={e=>set("outcome")(e.target.value)}><option value="COMPLETED">{stateLabel("COMPLETED",lang)}</option><option value="PARTIAL">{stateLabel("PARTIAL",lang)}</option></select></label>
      <Field id="im-mod" label={t.modality} value={f.modality} onChange={set("modality")}/><Field id="im-ser" label={t.series} value={f.series} onChange={set("series")}/>
      <Field id="im-ins" label={t.instances} value={f.instances} onChange={set("instances")}/>
      <label className={styles.field} htmlFor="im-at">{t.performed}<input id="im-at" type="datetime-local" value={f.performed} onChange={e=>set("performed")(e.target.value)}/></label>
@@ -230,9 +231,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
 
   {screen==="M12-S01"&&<div className={styles.panel}><div className={styles.grid}><Field id="im-req" label={t.request} value={f.request} onChange={set("request")}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void open(f.request)}>{t.load}</button></div></div>}
-  {screen==="M12-S01"&&detail&&<><div className={styles.panel}><h2>{detail.accessionNumber} · {detail.procedureDisplay}</h2><p>{label(detail.lifecycleState)} · {t.screening}: {label(detail.screeningState)}</p>
+  {screen==="M12-S01"&&detail&&<><div className={styles.panel}><h2>{detail.accessionNumber} · {detail.procedureDisplay}</h2><p>{stateLabel(detail.lifecycleState,lang)} · {t.screening}: {stateLabel(detail.screeningState,lang)}</p>
    {detail.acquisition&&<p>{t.study2}: {detail.acquisition.studyInstanceUid} ({detail.acquisition.numberOfSeries}/{detail.acquisition.numberOfInstances})</p>}
-   {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul>{detail.bookings.map(b=><li key={b.bookingId}>{b.status} · {b.resourceRef} · {b.startsAt}</li>)}</ul></>}</div>{reportsTable}{historyTable}</>}
+   {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul>{detail.bookings.map(b=><li key={b.bookingId}>{stateLabel(b.status,lang)} · {b.resourceRef} · {b.startsAt}</li>)}</ul></>}</div>{reportsTable}{historyTable}</>}
 
   {screen==="M12-S02"&&<>
    <div className={styles.panel}><h2>{t.protocols}</h2><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadProtocols()}>{t.load}</button></div>
@@ -242,7 +243,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <label className={styles.field} htmlFor="im-ps">{t.procSystem}<select id="im-ps" value={f.procSystem} onChange={e=>set("procSystem")(e.target.value)}>{["LOINC","SNOMED-CT","RADLEX","LOCAL"].map(x=><option key={x}>{x}</option>)}</select></label>
     <Field id="im-pc" label={t.procCode} value={f.procCode} onChange={set("procCode")}/><Field id="im-pd" label={t.procDisplay} value={f.procDisplay} onChange={set("procDisplay")}/>
     <Field id="im-mo" label={t.modality} value={f.modality} onChange={set("modality")}/>
-    <label className={styles.field} htmlFor="im-pr">{t.priority}<select id="im-pr" value={f.priority} onChange={e=>set("priority")(e.target.value)}>{["ROUTINE","URGENT","ASAP","STAT"].map(x=><option key={x}>{x}</option>)}</select></label>
+    <label className={styles.field} htmlFor="im-pr">{t.priority}<select id="im-pr" value={f.priority} onChange={e=>set("priority")(e.target.value)}>{["ROUTINE","URGENT","ASAP","STAT"].map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></label>
     <Field id="im-in" label={t.indication} value={f.indication} onChange={set("indication")} area/>
     <label className={styles.field} htmlFor="im-co">{t.contrast}<input id="im-co" type="checkbox" checked={f.contrast} onChange={e=>set("contrast")(e.target.checked)}/></label>
     <label className={styles.field} htmlFor="im-so">{t.screenOutcome}<select id="im-so" value={f.screenOutcome} onChange={e=>set("screenOutcome")(e.target.value)}><option value="CLEARED">{t.cleared}</option><option value="REFERRED_TO_REVIEWER">{t.referred}</option></select></label>
@@ -264,7 +265,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <dl>{Object.entries(viewer.study).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl></div>}
    <p>{t.pacsNote}</p></div>}
 
-  {screen==="M12-S06"&&detail&&<><div className={styles.panel}><h2>{detail.accessionNumber} · {detail.procedureDisplay} · {label(detail.lifecycleState)}</h2><div className={styles.grid}>
+  {screen==="M12-S06"&&detail&&<><div className={styles.panel}><h2>{detail.accessionNumber} · {detail.procedureDisplay} · {stateLabel(detail.lifecycleState,lang)}</h2><div className={styles.grid}>
     <Field id="im-fi" label={t.findings} value={f.findings} onChange={set("findings")} area/><Field id="im-im" label={t.impression} value={f.impression} onChange={set("impression")} area/>
     <Field id="im-cm" label={t.comparison} value={f.comparison} onChange={set("comparison")} area/>
     <label className={styles.field} htmlFor="im-cr">{t.critical}<input id="im-cr" type="checkbox" checked={f.critical} onChange={e=>set("critical")(e.target.checked)}/></label>

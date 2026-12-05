@@ -1,5 +1,6 @@
 "use client";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
+import {stateWord} from "./state-words";
 import {Badge,Empty,FailureView,Loading,RlFrame,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
 import type {Page} from "../../lib/reliability/client";
@@ -12,7 +13,7 @@ type FailoverState={configured:boolean;reachable:boolean;leader?:string|null;sta
 
 /** The database failover set: which server leads and whether the standby could take over now. Read only; the values are facility settings. */
 function Failover(){
- const {t}=useRl();
+ const {t,lang}=useRl();
  const f=useLoad<FailoverState>(s=>call<FailoverState>("GET","failover",{signal:s}),[]);
  if(!f.data)return null;
  const d=f.data;
@@ -23,7 +24,7 @@ function Failover(){
    <p><Badge tone={toneFor(d.standbyReady?"HEALTHY":"DOWN")}>{t(d.standbyReady?"fo.ready":"fo.notReady")}</Badge></p>
    <div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t("fo.server")}</th><th>{t("fo.role")}</th><th>{t("fo.state")}</th><th>{t("fo.behind")}</th></tr></thead>
-    <tbody>{d.members.map(x=><tr key={x.name}><td className={styles.mono}>{x.name}</td><td>{t(`fo.${x.role}`)}</td><td>{x.state}</td><td>{x.lagBytes===null?"—":String(Math.ceil(x.lagBytes/1024))}</td></tr>)}</tbody>
+    <tbody>{d.members.map(x=><tr key={x.name}><td className={styles.mono}>{x.name}</td><td>{t(`fo.${x.role}`)}</td><td>{stateWord(lang,x.state)}</td><td>{x.lagBytes===null?"—":String(Math.ceil(x.lagBytes/1024))}</td></tr>)}</tbody>
    </table></div>
    {d.takeoverSeconds?<p className={styles.hint}>{t("fo.takeover",{n:d.takeoverSeconds})} {t("fo.change")}</p>:null}
   </>}

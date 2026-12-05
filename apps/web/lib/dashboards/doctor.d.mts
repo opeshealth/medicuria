@@ -36,7 +36,10 @@ export function resultsToReview(data:{labCritical?:Result[];labResults?:Result[]
 export function urgentItems(data:Data):Urgent[];
 export function panelOrder(workArea?:string):PanelId[];
 export const QUICK_ACTIONS:readonly {id:string;screen:string;module:string;fallback?:{screen:string;module:string}}[];
-export function quickActions(statuses:Record<string,string|undefined>|undefined):{id:"note"|"order"|"find"|"handover";screen:string}[];
+export type QuickActionId="note"|"order"|"find"|"handover"|"intake"|"assess"|"reassess"|"surgicalCase"|"readiness"|"operation"|"referral"|"prepareReferral"|"handoverReview"|"result";
+export const AREA_QUICK_ACTIONS:Readonly<Record<string,readonly {id:QuickActionId;screen:string;module:string}[]>>;
+export const QUICK_ACTION_LIMIT:number;
+export function quickActions(statuses:Record<string,string|undefined>|undefined,workArea?:string):{id:QuickActionId;screen:string}[];
 export function pool<T,R>(items:T[],limit:number,job:(item:T,index:number)=>Promise<R>):Promise<R[]>;
 export function patientsToName(groups:({patientId?:string|null}[]|undefined)[],cap?:number):string[];
 export function shortRef(id:string|null|undefined):string;

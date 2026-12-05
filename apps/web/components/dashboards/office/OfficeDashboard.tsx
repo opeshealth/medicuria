@@ -5,7 +5,7 @@ import {AlertTriangle,ArrowRight,CalendarDays,CircleCheck,RefreshCw} from "lucid
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
-import {OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemState,officeRoleFor,plannedSources,readSource,visible,
+import {ACTION_LIMIT,OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemState,officeActions,officeRoleFor,plannedSources,readSource,visible,
  type Lang,type Loaded,type OfficeCell,type OfficeCtx,type OfficeDashboard as Board,type OfficePanel,type OfficeTile,type OfficeUrgent,type SourceState} from "../../../lib/dashboards/office.mjs";
 import {Badge,DashboardGrid,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
@@ -127,14 +127,14 @@ export function OfficeDashboard({state,workArea,lang}:{state:ShellState;workArea
  const role=officeRoleFor(workArea);const board=role?OFFICE_DASHBOARDS[role]:null;
  const {sources,loaded,at,refresh}=useOfficeSources(board,state);
  if(!board)return null;
- return <OfficeDashboardView board={board} statuses={state.statuses} loaded={loaded} at={at} lang={lang} connected={sources.length>0} refresh={refresh}/>;
+ return <OfficeDashboardView board={board} statuses={state.statuses} workArea={workArea} loaded={loaded} at={at} lang={lang} connected={sources.length>0} refresh={refresh}/>;
 }
 
 /** Presentation only: everything shown comes from the loaded source states. */
-export function OfficeDashboardView({board,statuses,loaded,at,lang,connected,refresh}:{board:Board;statuses:ShellState["statuses"];loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void}){
+export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,connected,refresh}:{board:Board;statuses:ShellState["statuses"];workArea?:string;loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void}){
  const ctx:OfficeCtx={lang,now:at??new Date(),digits:loaded.currencies?.phase==="ready"?configuredDigits(loaded.currencies.body):{}};
  const t=OFFICE_TEXT[lang];
- const actions=board.actions.filter(a=>{const s=statuses[a.screen.split("-")[0]];return (s==="available"||s==="check")&&route(a.screen);});
+ const actions=officeActions(board,statuses,workArea).filter(a=>route(a.screen)).slice(0,ACTION_LIMIT);
  const tiles=board.tiles.filter(x=>visible(x,board,statuses));
  const panels=board.panels.filter(x=>visible(x,board,statuses));
  const lead=board.id==="management"||board.id==="sysadmin";

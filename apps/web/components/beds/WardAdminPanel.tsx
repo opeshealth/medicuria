@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {useState} from "react";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -40,7 +41,7 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
   <div className={styles.grid}>
    <label className={styles.field} htmlFor="wa-code">{t.code}<input id="wa-code" value={code} maxLength={64} spellCheck={false} autoComplete="off" onChange={e=>setCode(e.target.value)}/></label>
    <label className={styles.field} htmlFor="wa-staff">{t.staff}<input id="wa-staff" value={staff} maxLength={36} spellCheck={false} autoComplete="off" onChange={e=>setStaff(e.target.value.trim())}/></label>
-   <label className={styles.field} htmlFor="wa-priv">{t.privilege}<select id="wa-priv" value={privilege} onChange={e=>setPrivilege(e.target.value as typeof PRIVILEGES[number])}>{PRIVILEGES.map(p=><option key={p}>{p}</option>)}</select></label>
+   <label className={styles.field} htmlFor="wa-priv">{t.privilege}<select id="wa-priv" value={privilege} onChange={e=>setPrivilege(e.target.value as typeof PRIVILEGES[number])}>{PRIVILEGES.map(p=><option key={p} value={p}>{stateLabel(p,lang)}</option>)}</select></label>
   </div>
   <div className={styles.actions}>
    <span><button type="button" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined} onClick={()=>void create()}>{t.create}</button>{createWhy&&<small id="wa-create-why"> {createWhy}</small>}</span>

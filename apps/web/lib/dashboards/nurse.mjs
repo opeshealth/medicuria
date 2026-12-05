@@ -13,7 +13,7 @@ const U=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12
 export const validId=v=>typeof v==="string"&&U.test(v);
 
 /** Canonical screens the rows open (/workforce/clinical/<SCREEN_ID>). */
-export const SCREENS=Object.freeze({board:"M04-S04",encounters:"M04-S01",capacity:"M04-S04",doses:"M09-S01",tasks:"M10-S01",verify:"M10-S01",handovers:"M10-S04",observations:"M06-S02",capture:"M06-S01",duty:"M37-S01",roster:"M24-S03",allergies:"M07-S01"});
+export const SCREENS=Object.freeze({board:"M04-S04",encounters:"M04-S01",capacity:"M04-S04",doses:"M09-S01",tasks:"M10-S01",verify:"M10-S01",handovers:"M10-S04",observations:"M06-S02",capture:"M06-S01",duty:"M37-S01",roster:"M24-S03",allergies:"M07-S01",recordTask:"M10-S03",carePlan:"M10-S05"});
 export const screenRoute=id=>screenPath(id);
 
 /** The list reads. module: the catalog module whose server status gates the read. */
@@ -194,6 +194,18 @@ export function urgentView(figures){
  const shown=figures.filter(f=>f.count!==undefined||f.phase!=="denied");
  return {shown,locked:figures.length-shown.length,allLocked:figures.length>0&&shown.length===0};
 }
+/**
+ * Tabs and side panels as shown: a part whose read this role may not open is left out, the same rule as the top row.
+ * Loading, failed, sign-in or switched-off parts always stay. parts: [{key,phase}]. allLocked: every part was refused.
+ */
+export function readableParts(parts){
+ const shown=parts.filter(p=>p.phase!=="denied").map(p=>p.key);
+ return {shown,allLocked:parts.length>0&&shown.length===0};
+}
+/** Spec v2.4 quick actions: R06 ward nurse, R07 nursing supervisor (charge view). Gated by the caller on module status. */
+export function quickActionKeys(charge){
+ return charge?["board","qOverdue","qCarePlan","qReviewHandover"]:["board","qVitals","qDose","qRecordTask","qHandover"];
+}
 /** Bed figures of one ward for the charge view, exactly as the occupancy read gave them; null without a ward. */
 export function wardFigures(ward){
  if(!ward)return null;
@@ -202,7 +214,7 @@ export function wardFigures(ward){
 
 export const NURSE_TEXT=Object.freeze({
  en:{
-  home:"My work",lists:"Worklists",
+  home:"My work",lists:"Worklists",listsLocked:"Your role cannot view the ward lists. Ask the system administrator if this is wrong.",panelsLocked:"Your role cannot view the other ward lists. Ask the system administrator if this is wrong.",qVitals:"Record vitals",qDose:"Open due dose",qRecordTask:"Record task",qHandover:"Handover",qOverdue:"Review overdue tasks",qCarePlan:"Review care plan",qReviewHandover:"Review handover",
   deniedAll:"Your role cannot view these lists. Ask the system administrator if this is wrong.",wardFigures:"Ward occupancy",bedsOccupied:"Beds occupied",bedsFree:"Beds free",bedsOut:"Beds out of service",ofBeds:"{n} of {t}",
   title:"Ward nursing",subtitle:"Your ward, medicines, observations and handovers for this shift.",chargeSubtitle:"Ward board, capacity and staffing for the shift in charge.",
   ward:"Ward",chooseWard:"Choose a ward",refresh:"Refresh",asOf:"Updated {t}",urgent:"Needs attention now",
@@ -231,7 +243,7 @@ export const NURSE_TEXT=Object.freeze({
   p_ROUTINE:"Routine",p_URGENT:"Urgent",p_ASAP:"As soon as possible",p_STAT:"Immediately",
  },
  fr:{
-  home:"Mon travail",lists:"Listes de travail",
+  home:"Mon travail",lists:"Listes de travail",listsLocked:"Votre rôle ne permet pas de consulter les listes du service. Adressez-vous à l’administrateur du système si c’est une erreur.",panelsLocked:"Votre rôle ne permet pas de consulter les autres listes du service. Adressez-vous à l’administrateur du système si c’est une erreur.",qVitals:"Saisir les constantes",qDose:"Ouvrir une dose prévue",qRecordTask:"Enregistrer une tâche",qHandover:"Transmettre",qOverdue:"Examiner les tâches en retard",qCarePlan:"Examiner le plan de soins",qReviewHandover:"Examiner la transmission",
   deniedAll:"Votre rôle ne permet pas de consulter ces listes. Adressez-vous à l’administrateur du système si c’est une erreur.",wardFigures:"Occupation du service",bedsOccupied:"Lits occupés",bedsFree:"Lits libres",bedsOut:"Lits hors service",ofBeds:"{n} sur {t}",
   title:"Soins infirmiers du service",subtitle:"Votre service, vos médicaments, observations et transmissions pour ce poste.",chargeSubtitle:"Tableau du service, capacité et effectifs pour le poste en responsabilité.",
   ward:"Service",chooseWard:"Choisir un service",refresh:"Actualiser",asOf:"Mis à jour à {t}",urgent:"À traiter maintenant",

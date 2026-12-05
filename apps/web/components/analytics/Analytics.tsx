@@ -1,6 +1,6 @@
 "use client";
 import {useMemo,useState} from "react";
-import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Pager,styles,toneFor,useAn,useLoad} from "./ui";
+import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Pager,dimLabel,fmtDay,styles,toneFor,useAn,useLoad} from "./ui";
 import {Figure,metricName} from "./parts";
 import {call,seriesPoints,showValue} from "../../lib/analytics/client";
 import type {Failure,Page,ValueRow} from "../../lib/analytics/client";
@@ -94,12 +94,12 @@ function Body({domain}:{domain:"CLINICAL"|"FINANCIAL"}){
       <thead><tr><th>{t("common.from")}</th><th>{t("common.to")}</th><th>{t("an.dimension")}</th>{domain==="FINANCIAL"&&<th>{t("an.currency")}</th>}
        <th>{t("an.metric")}</th><th>{t("an.cohort")}</th><th>{t("an.unknown")}</th><th>{t("an.source")}</th></tr></thead>
       <tbody>{shown.map(r=><tr key={r.id}>
-       <td>{r.periodStart}</td><td>{r.periodEnd}</td><td>{r.dimensionKey}</td>{domain==="FINANCIAL"&&<td>{(r.currency??"").trim()}</td>}
+       <td>{fmtDay(r.periodStart)}</td><td>{fmtDay(r.periodEnd)}</td><td>{dimLabel(lang,r.dimensionKey)}</td>{domain==="FINANCIAL"&&<td>{(r.currency??"").trim()}</td>}
        <td><Figure row={r}/></td><td>{r.state==="SUPPRESSED"?"—":r.cohortSize}</td><td>{r.unknownCount??"—"}</td><td>{r.sourceWatermark??"—"}</td>
       </tr>)}</tbody>
      </table></div>
      <ul className={styles.cards}>{shown.map(r=><li key={r.id} className={styles.card}>
-      <strong>{r.periodStart} → {r.periodEnd}</strong>
+      <strong>{fmtDay(r.periodStart)} → {fmtDay(r.periodEnd)}</strong>
       <dl><dt>{t("an.dimension")}</dt><dd>{r.dimensionKey}</dd>
        {domain==="FINANCIAL"&&<><dt>{t("an.currency")}</dt><dd>{(r.currency??"").trim()}</dd></>}
        <dt>{t("an.metric")}</dt><dd><Figure row={r}/></dd>

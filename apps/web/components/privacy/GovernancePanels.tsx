@@ -9,6 +9,7 @@ import {usePrivacyRequest} from "./session-access";
 import {code,uuid,reference,PAGE_SIZE,
  type PolicyRow,type HoldRow,type ErasureRow,type AccountingReport} from "../../lib/privacy/client";
 import {gov,failureText,type Locale} from "../../lib/privacy/strings";
+import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import styles from "../../app/workforce/privacy/privacy.module.css";
 
 export type GovView="cases"|"erasure"|"policies"|"holds";
@@ -200,7 +201,7 @@ export function RetentionPolicies({lang}:{lang:Locale}){
     <th scope="col">{t.version}</th><th scope="col">{t.actions}</th></tr></thead>
    <tbody>{list.rows.map(r=><tr key={r.id}>
     <td>{short(r.id)}</td><td>{r.record_class}</td><td>{r.retention_days}</td><td>{r.disposition}</td>
-    <td>{r.basis_ref}</td><td><strong>{r.status}</strong></td><td>{r.version}</td>
+    <td>{r.basis_ref}</td><td><strong>{codeLabel(r.status,lang)}</strong></td><td>{r.version}</td>
     <td>
      {r.status==="DRAFT"&&<button type="button" disabled={action.busy}
       aria-label={t.activate+" "+r.id.substring(0,8)}
@@ -265,7 +266,7 @@ export function LegalHolds({lang}:{lang:Locale}){
     <th scope="col">{t.actions}</th></tr></thead>
    <tbody>{list.rows.map(r=><tr key={r.id}>
     <td>{short(r.id)}</td><td>{short(r.subject_ref)}</td><td>{r.record_class||"*"}</td><td>{r.reason}</td>
-    <td><strong>{r.status}</strong></td><td>{r.version}</td>
+    <td><strong>{codeLabel(r.status,lang)}</strong></td><td>{r.version}</td>
     <td>{r.status==="ACTIVE"&&<button type="button" disabled={action.busy}
      aria-label={t.release+" "+r.id.substring(0,8)}
      onClick={()=>ask(t.releaseConfirm,()=>void action.run("legal-holds/"+r.id+"/release",{expectedVersion:r.version}))}>{t.release}</button>}</td>
@@ -339,7 +340,7 @@ export function ErasureRequests({lang}:{lang:Locale}){
     <th scope="col">{t.actions}</th></tr></thead>
    <tbody>{list.rows.map(r=><tr key={r.id}>
     <td>{short(r.id)}</td><td>{short(r.subject_ref)}</td><td>{r.record_class}</td>
-    <td>{when(r.eligible_at,lang)}</td><td><strong>{r.status}</strong></td><td>{r.version}</td>
+    <td>{when(r.eligible_at,lang)}</td><td><strong>{codeLabel(r.status,lang)}</strong></td><td>{r.version}</td>
     <td>
      {r.status==="REQUESTED"&&<div className={styles.actions}>
       <button type="button" disabled={action.busy} aria-label={t.approve+" "+r.id.substring(0,8)}
@@ -439,7 +440,7 @@ export function DisclosureAccounting({lang}:{lang:Locale}){
      <tbody>{report.disclosures.map(d=><tr key={d.id}>
       <td>{short(d.id)}</td><td>{when(d.requestedAt,lang)}</td><td>{when(d.decidedAt,lang)}</td>
       <td>{d.purpose}</td><td>{d.recipient}</td><td>{d.operation}</td><td>{d.recordClass}</td>
-      <td><strong>{d.status}</strong></td></tr>)}</tbody>
+      <td><strong>{codeLabel(d.status,lang)}</strong></td></tr>)}</tbody>
     </table></div>}
     <Pager page={page} more={more} setPage={go} lang={lang} disabled={false}/>
     <button type="button" className={styles.select} onClick={()=>window.print()}>{t.print}</button>

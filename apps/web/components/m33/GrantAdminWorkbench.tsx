@@ -5,6 +5,8 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,uuid,type RequestRow,type GrantRow,type AuditRow,type ProfileRow} from "../../lib/m33/client";
+import {stateWord} from "../reliability/state-words";
+import {showTime} from "../../lib/facility-profile";
 import {M33_NAV} from "./ScreensWorkbench";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
 
@@ -196,8 +198,8 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
       <thead><tr><th scope="col">{t.actor}</th><th scope="col">{t.perms}</th><th scope="col">{t.from}</th>
        <th scope="col">{t.until}</th><th scope="col">{t.requestedBy}</th><th scope="col">{t.status}</th><th scope="col"></th></tr></thead>
       <tbody>{requests.map(r=><tr key={r.request_id}>
-       <td>{r.actor_id}</td><td>{r.permissions.join(", ")}</td><td>{r.shift_from}</td><td>{r.shift_until}</td>
-       <td>{r.requested_by}</td><td>{r.status}</td>
+       <td>{r.actor_id}</td><td>{r.permissions.join(", ")}</td><td>{showTime(r.shift_from)}</td><td>{showTime(r.shift_until)}</td>
+       <td>{r.requested_by}</td><td>{stateWord(lang,r.status)}</td>
        <td>{r.status==="PENDING"&&<>
         <button type="button" disabled={busy} onClick={()=>setDeciding({id:r.request_id,approve:true})}>{t.approve}</button>{" "}
         <button type="button" disabled={busy} onClick={()=>setDeciding({id:r.request_id,approve:false})}>{t.reject}</button></>}</td>
@@ -214,7 +216,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
       <thead><tr><th scope="col">{t.actor}</th><th scope="col">{t.perms}</th><th scope="col">{t.until}</th>
        <th scope="col">{t.status}</th><th scope="col"></th></tr></thead>
       <tbody>{grants.map(g=><tr key={g.actor_id}>
-       <td>{g.actor_id}</td><td>{g.permissions.join(", ")}</td><td>{g.shift_until}</td>
+       <td>{g.actor_id}</td><td>{g.permissions.join(", ")}</td><td>{showTime(g.shift_until)}</td>
        <td>{g.active?t.active:t.revoked+(g.revocation_reason?": "+g.revocation_reason:"")}</td>
        <td>{g.active&&<button type="button" disabled={busy} onClick={()=>{setRevoking(g.actor_id);setReason("");}}>{t.revoke}</button>}</td>
       </tr>)}</tbody></table></div>}
@@ -229,7 +231,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
      <div className={styles.tableWrap}><table className={styles.table}>
       <thead><tr><th scope="col">{t.seq}</th><th scope="col">{t.kind}</th><th scope="col">{t.actor}</th><th scope="col">{t.when}</th>
        <th scope="col">{t.entry}</th><th scope="col">{t.prev}</th></tr></thead>
-      <tbody>{audit.map(a=><tr key={a.seq}><td>{a.seq}</td><td>{a.kind}</td><td>{a.actor_id}</td><td>{a.occurred_at}</td>
+      <tbody>{audit.map(a=><tr key={a.seq}><td>{a.seq}</td><td>{stateWord(lang,a.kind)}</td><td>{a.actor_id}</td><td>{showTime(a.occurred_at)}</td>
        <td><code>{a.entry_hash.slice(0,16)}…</code></td><td><code>{a.prev_hash.slice(0,16)}…</code></td></tr>)}</tbody></table></div>}
    </section></>}
  </main>;

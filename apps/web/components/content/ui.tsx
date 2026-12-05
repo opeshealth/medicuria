@@ -178,4 +178,11 @@ export function ActionButton({label,onClick,reason,tone="primary",busy}:{label:s
  </span>;
 }
 export function fmtTime(_lang:Lang,iso:string|null|undefined):string{return iso?showTime(iso):"—";}
+/** A readable form of an internal key ("WARD_GROUP" → "Ward group"); used only when no proper label exists. */
+export function humanize(key:string|null|undefined):string{if(!key)return "—";const s=String(key).replace(/[_.\-:]+/g," ").replace(/([a-z])([A-Z])/g,"$1 $2").trim().toLowerCase();return s.charAt(0).toUpperCase()+s.slice(1);}
+/** No staff name is read on these screens yet: a plain word plus a short reference for support. */
+export function staffRef(lang:Lang,id:string|null|undefined):string{if(!id)return "—";return (lang==="fr"?"Membre du personnel":"Staff member")+" · "+String(id).slice(0,8);}
+const SEV:Record<string,[string,string]>={CRITICAL:["Critical","Critique"],HIGH:["High","Élevée"],MAJOR:["Major","Majeure"],MODERATE:["Moderate","Modérée"],MEDIUM:["Medium","Moyenne"],MINOR:["Minor","Mineure"],LOW:["Low","Faible"],INFO:["Information","Information"],WARNING:["Warning","Avertissement"],ERROR:["Error","Erreur"]};
+/** Severity in plain words (EN/FR), humanised when unknown. */
+export function severityWord(lang:Lang,v:string|null|undefined):string{const w=SEV[String(v??"").toUpperCase()];return (lang==="fr"?"Gravité ":"Severity ")+(w?(lang==="fr"?w[1]:w[0]).toLowerCase():humanize(v).toLowerCase());}
 export {styles,dictionaries};

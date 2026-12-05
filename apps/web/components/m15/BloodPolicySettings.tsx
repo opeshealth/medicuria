@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import {api} from "../../lib/m15/client";
 import styles from "./blood-bank.module.css";
@@ -35,11 +36,11 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  const [proposals,setProposals]=useState<Proposal[]>([]),[live,setLive]=useState<Live[]>([]),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const load=useCallback(async()=>{
   const [p,l]=await Promise.all([api<Proposal[]>("GET","policy-proposals",{query:{limit:100}}),api<Live[]>("GET","policy-rows")]);
-  if(p.ok)setProposals(p.data.filter(x=>kinds.includes(x.kind)));else setNotice(p.error.replaceAll("_"," "));
+  if(p.ok)setProposals(p.data.filter(x=>kinds.includes(x.kind)));else setNotice(serverMessage(p.error,lang));
   if(l.ok)setLive(l.data.filter(x=>kinds.includes(x.kind)));
  },[kinds]);
  useEffect(()=>{void load();},[load]);
- const send=async(route:string,body:unknown)=>{if(busy)return;setBusy(true);setNotice("");try{const r=await api("POST",route,{body});setNotice(r.ok?t.ok:r.error.replaceAll("_"," "));if(r.ok)await load();}finally{setBusy(false);}};
+ const send=async(route:string,body:unknown)=>{if(busy)return;setBusy(true);setNotice("");try{const r=await api("POST",route,{body});setNotice(r.ok?t.ok:serverMessage(r.error,lang));if(r.ok)await load();}finally{setBusy(false);}};
  const propose=()=>{
   const body:Record<string,unknown>={};
   for(const k of FIELDS[kind]){const v=(f[k]??"").trim();if(!CODE.test(v)){setNotice(t.invalid);return;}body[k]=v;}
@@ -68,7 +69,7 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
   {live.length===0?<p>{t.none}</p>:<ul>{live.map(r=><li key={r.policyId}>{t.kinds[r.kind]} · {r.label} <button type="button" disabled={busy} onClick={()=>revoke(r)}>{t.revoke}</button></li>)}</ul>}
   <h3>{t.waiting}</h3>
   <label className={styles.field}>{t.note}<input value={note} onChange={e=>setNote(e.target.value)}/></label>
-  {proposals.length===0?<p>{t.none}</p>:<ul>{proposals.map(p=><li key={p.proposalId}>{t.kinds[p.kind]} · {p.action==="ADD"?t.add:t.remove} · {Object.values(p.body).map(String).join(" · ")} · {p.sourceRef} · {t.states[p.status]??p.status}
+  {proposals.length===0?<p>{t.none}</p>:<ul>{proposals.map(p=><li key={p.proposalId}>{t.kinds[p.kind]} · {p.action==="ADD"?t.add:t.remove} · {Object.values(p.body).map(String).join(" · ")} · {p.sourceRef} · {t.states[p.status]??stateLabel(p.status,lang)}
    {p.status==="PROPOSED"&&<> <button type="button" disabled={busy} onClick={()=>decide(p,true)}>{t.approve}</button><button type="button" disabled={busy} onClick={()=>decide(p,false)}>{t.reject}</button></>}</li>)}</ul>}
  </section>;
 }

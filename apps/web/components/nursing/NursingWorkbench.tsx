@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {containDialogFocus} from "../../lib/ui/dialog";
 
 import {screenPath,screenIdForHref} from "../../lib/app-shell/workforce-routes.mjs";
@@ -80,7 +81,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  useEffect(()=>{const sync=()=>{const id=screenIdForHref(location.pathname+location.search+location.hash);if(id&&/^M10-S0[1-5]$/.test(id))setView(id as Screen);};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const enumLabels:Record<string,readonly [string,string]>={PLANNED:["Planned","Planifiée"],ASSIGNED:["Assigned","Assignée"],PERFORMED:["Performed","Réalisée"],REVIEWED:["Reviewed","Revue"],NOT_DONE:["Not performed","Non réalisée"],CANCELLED:["Cancelled","Annulée"],DRAFT:["Draft","Brouillon"],ACTIVE:["Active","Actif"],REVISED:["Revised","Révisé"],CLOSED:["Closed","Clôturé"],PROPOSED:["Proposed","Proposée"],APPROVED:["Approved","Approuvée"],REJECTED:["Rejected","Rejetée"],SUBMITTED:["Submitted","Soumise"],ACKNOWLEDGED:["Acknowledged","Accusée reçue"],ROUTINE:["Routine","Courante"],URGENT:["Urgent","Urgente"],ASAP:["As soon as possible","Dès que possible"],STAT:["Immediate","Immédiate"]};
- const display=(value:unknown)=>{const code=str(value);return enumLabels[code]?.[lang==="fr"?1:0]??(code.includes("_")?code.replaceAll("_"," ")+" ("+code+")":code);};
+ const display=(value:unknown)=>{const code=str(value);return enumLabels[code]?.[lang==="fr"?1:0]??stateLabel(code,lang);};
  const changeLang=(v:Locale)=>{setLang(v);};
  const [f,setF]=useState({ward:"",encounter:"",patient:"",plan:"",task:"",assignee:"",receiver:"",title:"",goals:"",activities:"",frequency:"",reviewDate:"",note:"",reason:"",outstanding:"",
   situation:"",background:"",assessment:"",recommendation:""});
@@ -130,8 +131,8 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   if(r.error==="module_not_authorized"){setState("gated");return;}
   if(r.error==="cell_not_integrated"){setState("integrated");return;}
   if(r.status===401){setState("signin");return;}
-  if(r.status===403){setState("forbidden");setNotice(t.refused+r.error.replaceAll("_"," "));return;}
-  setNotice(t.refused+r.error.replaceAll("_"," "));
+  if(r.status===403){setState("forbidden");setNotice(t.refused+serverMessage(r.error,lang));return;}
+  setNotice(t.refused+serverMessage(r.error,lang));
  },[t.refused]);
  const read=useCallback(async(route:string,query?:string)=>{
   const epoch=loadingEpoch.current;

@@ -179,4 +179,9 @@ export function ActionButton({label,onClick,reason,tone="primary",busy}:{label:s
  </span>;
 }
 export function fmtTime(_lang:Lang,iso:string|null|undefined):string{return iso?showTime(iso):"—";}
+/** A calendar day ("2026-12-05") in the hospital date format. Read at midday UTC so no time zone moves it to another day. */
+export function fmtDay(day:string|null|undefined):string{
+ if(!day)return "—";
+ return /^\d{4}-\d{2}-\d{2}$/.test(day)?showTime(day+"T12:00:00Z",{utc:true}).split(" ")[0]:day;
+}
 export {styles,dictionaries};

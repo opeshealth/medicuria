@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -39,7 +40,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[refusal,setRefusal]=useState("");
  const [mar,setMar]=useState<Mar|null>(null),[hist,setHist]=useState<Hist|null>(null),[witnessInfo,setWitnessInfo]=useState<boolean|null>(null);
  const changeLang=(l:Lang)=>{setLang(l);};
- const fail=(code:string)=>{setNotice("");if(isRefusalCode(code)){setRefusal(code);return;}setError(t("denied")+errorText(lang,code));};
+ const fail=(code:string)=>{setNotice("");if(isRefusalCode(code)){setRefusal(code);return;}setError(t("denied")+(errorText(lang,code)===code.replaceAll("_"," ")?serverMessage(code,lang):errorText(lang,code)));};
  const invalid=()=>{setNotice("");setError(t("invalid"));};
  async function send(verb:string,subject:string,body:Record<string,unknown>,ifMatch?:number,then?:(d:Record<string,unknown>)=>void){
   if(!uuid.test(subject))return invalid();
@@ -103,7 +104,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
    <div className={styles.actions}><button type="button" disabled={busy} onClick={recordOutcome}>{t("recordOutcome")}</button></div></section>}
   {screen==="M09-S05"&&<section><div className={styles.grid}><Field id="m09-dose" text={t("dose")} value={f.dose} set={up("dose")}/></div><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadHistory()}>{t("load")}</button></div>
    {hist&&<><h2>{t("original")}</h2><dl>{Object.entries(hist.record).filter(([,v])=>v!==null).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>
-    <h2>{t("corrections")}</h2>{hist.corrections.length===0?<p>{t("noCorrections")}</p>:<ol>{hist.corrections.map(c=><li key={String(c.correctionId)}>{String(c.kind)} · {String(c.reasonCode)} · {t("actor")} {String(c.actorId)}{c.witnessId?" · "+t("witness")+" "+String(c.witnessId):""} · {t("recordedAt")} {String(c.recordedAt)}</li>)}</ol>}</>}
+    <h2>{t("corrections")}</h2>{hist.corrections.length===0?<p>{t("noCorrections")}</p>:<ol>{hist.corrections.map(c=><li key={String(c.correctionId)}>{stateLabel(String(c.kind),lang)} · {String(c.reasonCode)} · {t("actor")} {String(c.actorId)}{c.witnessId?" · "+t("witness")+" "+String(c.witnessId):""} · {t("recordedAt")} {String(c.recordedAt)}</li>)}</ol>}</>}
    <div className={styles.grid}><Field id="m09-seq" text={t("correctionSeq")} value={f.correctionSeq} set={up("correctionSeq")}/><Choice id="m09-kind" text={t("kind")} value={f.kind} set={up("kind")} options={["AMEND","ENTERED_IN_ERROR"]} render={v=>t(("kind_"+v) as Key)} empty={t("select")}/><Field id="m09-rc2" text={t("reasonCode")} value={f.reasonCode} set={up("reasonCode")}/><Field id="m09-dv" text={t("doseValue")} value={f.doseValue} set={up("doseValue")}/><Field id="m09-us" text={t("unitSystem")} value={f.unitSystem} set={up("unitSystem")}/><Field id="m09-uc" text={t("unitCode")} value={f.unitCode} set={up("unitCode")}/><Field id="m09-rs" text={t("routeSystem")} value={f.routeSystem} set={up("routeSystem")}/><Field id="m09-rcd" text={t("routeCode")} value={f.routeCode} set={up("routeCode")}/><Field id="m09-ss" text={t("siteSystem")} value={f.siteSystem} set={up("siteSystem")}/><Field id="m09-sc" text={t("siteCode")} value={f.siteCode} set={up("siteCode")}/><Field id="m09-at" text={t("occurredAt")} value={f.occurredAt} set={up("occurredAt")}/><Field id="m09-att" text={t("attestationId")} value={f.attestationId} set={up("attestationId")}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={correct}>{t("submitCorrection")}</button></div></section>}
   <p className={styles.muted}>{t("footer")}</p>

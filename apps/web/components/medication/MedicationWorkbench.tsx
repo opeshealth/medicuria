@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList} from "../app-shell/ListRead";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
@@ -91,7 +92,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   if(v?.order){setOrder(v.order);if(screen==="M08-S04"||screen==="M08-S05"||screen==="M08-S06")setAutoOrder(v.order);}
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
- const fail=(code:string)=>{if(isRefusalCode(code)){setRefusal(code);setStatus("");return;}setError(errorText(lang,code));setStatus("");};
+ const fail=(code:string)=>{if(isRefusalCode(code)){setRefusal(code);setStatus("");return;}setError(errorText(lang,code)===code.replaceAll("_"," ")?serverMessage(code,lang):errorText(lang,code));setStatus("");};
  const send=useCallback(async <T,>(key:string,route:string,body:Record<string,unknown>):Promise<T|null>=>{
   const commandId=pending.current[key]??(pending.current[key]=crypto.randomUUID());
   const r=await medicationCall<T>("POST",route,{commandId,...body});
@@ -158,7 +159,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     {review&&<div role="status" data-content-review={review.notChecked===0&&!review.more?"complete":"incomplete"}><p>{t("crChecked")}: {review.checked} · {t("crHeld")}: {review.held.length} · {t("crNotChecked")}: {review.notChecked}{review.more?" · "+t("crMore"):""}</p>
      {review.held.length>0&&<ul>{review.held.map(h=><li key={h.orderId}>{h.medication} · {h.orderId} · {t(("cr_"+h.reasonCode) as Key)}</li>)}</ul>}</div>}</>}
    {!rows?<UnreadList reading={busy} failure={refusal?{code:refusal}:null}/>:rows.length===0?<p role="status" className={styles.muted}>{t("none")}</p>:<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t(screen==="M08-S07"?"affectedOrder":"medication")}</th><th>{t("status")}</th><th>{t("priority")}</th><th>{t(screen==="M08-S07"?"responsible":"prescriber")}</th><th>{t(screen==="M08-S07"?"changedInputs":"review")}</th><th>{t(screen==="M08-S07"?"reassess":"fulfilment")}</th></tr></thead>
-    <tbody>{rows.map(r=><tr key={r.orderId}><td style={wrap}>{r.medication}<br/>{orderLink(r.orderId)}</td><td>{label(lang,"st",r.status)}</td><td>{r.priority}</td><td style={wrap}>{r.prescriberId}</td>
+    <tbody>{rows.map(r=><tr key={r.orderId}><td style={wrap}>{r.medication}<br/>{orderLink(r.orderId)}</td><td>{label(lang,"st",r.status)}</td><td>{stateLabel(r.priority,lang)}</td><td style={wrap}>{r.prescriberId}</td>
      <td>{screen==="M08-S07"?(r.changedInputs??[]).map(c=><div key={c.safetyRevision} style={wrap}>{c.safetyRevision}: {c.writerModule} {c.inputIds}</div>):(r.reviewRequired?t("yes"):t("no"))}</td>
      <td>{screen==="M08-S07"?<button type="button" disabled={busy} onClick={()=>void run(async()=>{const z=await send<{outcome:string}>("reassess-"+r.orderId,"reassess/"+r.orderId,{});if(z){setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));const q=await medicationCall<{items:Row[]}>("GET","queue");if(q.ok)setRows(q.data.items);}})}>{t("reassess")}</button>:(r.openStop?t("openStop"):"-")}</td></tr>)}</tbody></table></div>}</section>}
 

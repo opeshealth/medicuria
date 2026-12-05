@@ -7,6 +7,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,hex,type Row} from "../../lib/integrations/client";
+import {stateWord} from "../reliability/state-words";
 import {RegistryPanel} from "./RegistryPanel";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {pickCode,useFacilityCodes} from "../../lib/settings/use-facility-codes";
@@ -175,7 +176,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
      <tbody>{rows.map(x=><tr key={x.id}>
       <td><button type="button" aria-pressed={selected?.id===x.id}
        onClick={()=>setSelected(x)}>{x.id.slice(0,8)}</button></td>
-      <td>{x.status}</td><td>{showTime(x.created_at,{seconds:true})}</td>
+      <td>{stateWord(lang,x.status)}</td><td>{showTime(x.created_at,{seconds:true})}</td>
       <td>{x.partner_type||x.event_type||x.api_code||x.map_code||x.app_code||"—"}</td></tr>)}</tbody>
     </table></div>}
    {selected&&<details className={styles.details}><summary>{t.more}: {selected.id}</summary>
@@ -246,7 +247,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
      <thead><tr><th>{t.select}</th><th>{t.event}</th><th>{t.status}</th></tr></thead>
      <tbody>{messageRows.filter(m=>m.status==="QUARANTINED").map(m=><tr key={m.id}>
       <td><button type="button" onClick={()=>change("messageId")(m.id)}>{m.id.slice(0,8)}</button></td>
-      <td>{m.event_type}</td><td>{m.status}</td></tr>)}</tbody>
+      <td>{m.event_type}</td><td>{stateWord(lang,m.status)}</td></tr>)}</tbody>
     </table></div>
     {selected?.status==="REQUESTED"&&<div className={styles.actions}>
      <button disabled={busy} type="button" onClick={()=>act("review",false,true)}>{t.reviewReplay}</button>

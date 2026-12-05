@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {OutsideShell} from "../../../components/app-shell/ShellControls";
 import {PatientPicker,TriageCasePicker} from "../../../components/shared-pickers/pickers";
@@ -70,12 +71,12 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
  const detailRows:[string,string|number][]=[];
  if(status==="ready"&&data){
   if(info.mode==="facility"){const d=data as Facility;detailRows.push([t.facility,d.facilityId],[t.revision,d.revision]);}
-  else if(info.mode==="health"){detailRows.push([t.health,"Ready (backend verified)"],[t.notCertified,t.yes]);}
-  else if(info.mode==="patient"){const d=data as Patient;detailRows.push([t.patient,d.patientId],[t.facility,d.facilityId],[t.status,d.identityStatus],[t.revision,d.revision]);}
-  else {const d=(data as Triage).case;detailRows.push([t.case,d.caseId],[t.facility,(data as Triage).facilityId],[t.stage,d.stage],[t.revision,d.revision],[t.arrived,d.arrivedAt],[t.station,d.station??t.unknown],[t.assigned,d.assignee??t.unknown],[t.paused,d.paused?t.yes:t.no],[t.hold,d.safetyHold?t.yes:t.no],[t.escalation,d.manualEscalation?t.yes:t.no]);}
+  else if(info.mode==="health"){detailRows.push([t.health,lang==="fr"?"Prêt (vérifié par le serveur)":"Ready (backend verified)"],[t.notCertified,t.yes]);}
+  else if(info.mode==="patient"){const d=data as Patient;detailRows.push([t.patient,d.patientId],[t.facility,d.facilityId],[t.status,stateLabel(d.identityStatus,lang)],[t.revision,d.revision]);}
+  else {const d=(data as Triage).case;detailRows.push([t.case,d.caseId],[t.facility,(data as Triage).facilityId],[t.stage,stateLabel(d.stage,lang)],[t.revision,d.revision],[t.arrived,d.arrivedAt],[t.station,d.station??t.unknown],[t.assigned,d.assignee??t.unknown],[t.paused,d.paused?t.yes:t.no],[t.hold,d.safetyHold?t.yes:t.no],[t.escalation,d.manualEscalation?t.yes:t.no]);}
  }
  return <main className="syn-live-workspace" lang={lang} data-real-screen-id={screenId}>
-  <a className="syn-live-skip" href="#syn-live-content">Skip to main content</a>
+  <a className="syn-live-skip" href="#syn-live-content">{lang==="fr"?"Aller au contenu principal":"Skip to main content"}</a>
   <WorkspaceHomeLink lang={lang}/>
   <header className="syn-live-header"><h1>{lang==="fr"?info.fr:info.en}</h1><p>{lang==="fr"?info.limitsFr:info.limitsEn}</p><OutsideShell><div className="syn-live-languages"><button type="button" aria-pressed={lang==="en"} onClick={()=>setLang("en")}>English</button><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang("fr")}>Français</button></div></OutsideShell></header>
   <section id="syn-live-content" className="syn-live-panel"><h2>{t.source}</h2><p>{t.noInput}</p>
@@ -86,7 +87,7 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
    </form>}
    {(info.mode==="facility"||info.mode==="health")&&<div className="syn-live-actions"><button type="button" onClick={()=>void run()} disabled={status==="loading"}>{status==="ready"?t.again:t.refresh}</button><button type="button" onClick={clear}>{t.clear}</button></div>}
    <div className="syn-live-status" aria-live="polite" role="status" data-clinical-read-status={status}>{status==="not-disclosed"?t.notDisclosed:t[status]}</div>
-   {status==="ready"&&<section className="syn-live-data" aria-label={t.context}><h3>{t.context}</h3><dl>{detailRows.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{String(value)}</dd></div>)}</dl>{checkedAt&&<p>Checked at: {checkedAt}</p>}</section>}
+   {status==="ready"&&<section className="syn-live-data" aria-label={t.context}><h3>{t.context}</h3><dl>{detailRows.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{String(value)}</dd></div>)}</dl>{checkedAt&&<p>{lang==="fr"?"Vérifié à : ":"Checked at: "}{checkedAt}</p>}</section>}
    <section className="syn-live-locked"><h3>{t.gate}</h3><p>{t.locked}</p><p>{t.notCertified}</p></section>
   </section>
  </main>;

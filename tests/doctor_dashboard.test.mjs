@@ -41,6 +41,13 @@ test("clinician work areas pick the doctor home; other roles keep the generic ca
 test("every read is an allow-listed BFF route and every target a canonical clinical screen",async()=>{
  for(const s of doc.SOURCES){assert.ok(routes.get(s.target)?.startsWith("/workforce/"),s.id);assert.match(doc.sourceUrl(s,NOW),/^\/api\//);}
  for(const a of doc.QUICK_ACTIONS){assert.ok(routes.has(a.screen),a.id);if(a.fallback)assert.ok(routes.has(a.fallback.screen));}
+ for(const [area,list] of Object.entries(doc.AREA_QUICK_ACTIONS)){
+  assert.ok(doc.isDoctorHome(area),area);
+  for(const a of list){assert.ok(routes.get(a.screen)?.startsWith("/workforce/"),a.id);assert.equal(a.screen.split("-")[0],a.module,a.id+" is gated on its own module");}
+ }
+ for(const a of [...doc.QUICK_ACTIONS,...Object.values(doc.AREA_QUICK_ACTIONS).flat()])for(const lang of ["en","fr"]){
+  const label=doc.DOCTOR_TEXT[lang]["qa_"+a.id];assert.ok(label,lang+" "+a.id);assert.doesNotMatch(label,/\bM\d\d\b|-S\d\d/,"no internal code in "+a.id);
+ }
  const sched=await import(pathToFileURL(path.join(root,"apps/web/lib/scheduling/proxy-policy.ts")).href);
  const clinic=new URL("https://x"+doc.sourceUrl(doc.SOURCES.find(s=>s.id==="clinic"),NOW));
  assert.ok(sched.allowed("GET","appointments/day"));
@@ -63,6 +70,17 @@ test("reads are gated on server-derived module status",()=>{
  const ids=doc.selectSources({M04:"available",M05:"check",M11:"unavailable",M14:"available"}).map(s=>s.id);
  assert.deepEqual(ids,["encounters","notes","theatre"]);
  assert.deepEqual(doc.quickActions({M05:"available",M11:"available",M16:"available"}).map(a=>a.id+":"+a.screen),["note:M05-S02","order:M11-S02","handover:M16-S04"]);
+ const every=Object.fromEntries(["M01","M03","M05","M08","M11","M14","M16","M17"].map(m=>[m,"available"]));
+ const row=area=>doc.quickActions(every,area).map(a=>a.id+":"+a.screen);
+ assert.deepEqual(row("M05"),["note:M05-S02","order:M08-S03","find:M01-S01","handover:M03-S05"],"the general practitioner row is unchanged");
+ assert.deepEqual(row("M03"),["intake:M03-S02","assess:M03-S01","reassess:M03-S04","note:M05-S02","order:M08-S03"],"triage actions lead the triage home");
+ assert.deepEqual(row("M14"),["surgicalCase:M14-S01","readiness:M14-S03","operation:M14-S05","note:M05-S02","order:M08-S03"]);
+ assert.deepEqual(row("M16"),["referral:M16-S01","prepareReferral:M16-S02","handoverReview:M16-S04","note:M05-S02","order:M08-S03"]);
+ assert.deepEqual(row("M17"),["result:M11-S09","note:M05-S02","order:M08-S03","find:M01-S01","handover:M03-S05"]);
+ for(const area of doc.DOCTOR_AREAS)assert.ok(row(area).length<=doc.QUICK_ACTION_LIMIT&&doc.QUICK_ACTION_LIMIT===5,area+" keeps one compact row");
+ assert.deepEqual(doc.quickActions({M14:"unavailable",M05:"available"},"M14").map(a=>a.id),["note"],"a module the session cannot open adds no action");
+ assert.deepEqual(doc.quickActions({M16:"check"},"M16").map(a=>a.id+":"+a.screen),["referral:M16-S01","prepareReferral:M16-S02","handoverReview:M16-S04"],"the handover screen is offered once, not twice");
+ assert.deepEqual(doc.quickActions({M17:"available"},"M17"),[],"the specialty home gains no action unless the laboratory results screen may be opened");
 });
 
 test("parsers accept the documented contracts and refuse anything else (shown as unavailable, never empty)",()=>{
@@ -156,6 +174,12 @@ test("French render and persona ordering",()=>{
  assert.doesNotMatch(fr,/Needs attention|My patients|Nothing waiting/);
  const surgeon=render("en",fixture(),"M14");
  assert.ok(surgeon.indexOf('data-doctor-panel="theatre"')<surgeon.indexOf('data-doctor-panel="patients"'),"surgeons see the theatre list first");
+ const surgeonActions=surgeon.slice(surgeon.indexOf('class="actions"'),surgeon.indexOf("</nav>",surgeon.indexOf('class="actions"')));
+ assert.match(surgeonActions,/href="\/workforce\/surgery\/theatre-schedule"[^>]*>.*?Open surgical case/,"the surgeon's first quick action opens the theatre schedule");
+ assert.ok(surgeonActions.indexOf("Open surgical case")<surgeonActions.indexOf("Review readiness")&&surgeonActions.indexOf("Review readiness")<surgeonActions.indexOf("Record operation"));
+ assert.equal((surgeonActions.match(/<li/g)||[]).length,5,"one compact row of five");
+ const surgeonFr=render("fr",fixture(),"M14");assert.match(surgeonFr,/Ouvrir le cas chirurgical/);assert.match(surgeonFr,/Enregistrer l’intervention/);
+ assert.doesNotMatch(render("en"),/Open surgical case|Emergency intake|Open pending referral/,"another work area's actions are not shown");
  const quiet=render("en",fixture({phases:{labCritical:"empty"},data:{labCritical:[]}}));
  assert.match(quiet,/could not be read, so this strip may be incomplete/,"an unreadable list keeps the urgent strip honest");
 });

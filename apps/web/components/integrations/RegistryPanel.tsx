@@ -1,5 +1,6 @@
 "use client";
 import {showTime} from "../../lib/facility-profile";
+import {stateWord} from "../reliability/state-words";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useState} from "react";
 import {api,uuid,code,type Row} from "../../lib/integrations/client";
@@ -97,7 +98,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
    <h3>{t.registry}</h3>
    {!lists.types.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.eventType}</th><th>{t.direction}</th><th>{t.status}</th><th>{t.adapter}</th><th>{t.select}</th></tr></thead>
-    <tbody>{lists.types.map(x=><tr key={x.id}><td>{x.event_type}</td><td>{x.direction}</td><td>{x.status}</td>
+    <tbody>{lists.types.map(x=><tr key={x.id}><td>{x.event_type}</td><td>{stateWord(lang,x.direction)}</td><td>{stateWord(lang,x.status)}</td>
      <td>{x.adapter_code??"—"}</td><td>
       {x.status==="DRAFT"&&<button type="button" disabled={busy}
        onClick={()=>void run("event_types/"+x.id+"/activate",{expectedVersion:x.version})}>{t.activate}</button>}
@@ -109,7 +110,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
      <label className={styles.field}>{t.eventType}<input value={eventType} autoComplete="off" spellCheck={false}
       onChange={e=>setEventType(e.target.value)}/></label>
      <label className={styles.field}>{t.direction}<select value={direction} onChange={e=>setDirection(e.target.value)}>
-      <option>INBOUND</option><option>OUTBOUND</option></select></label>
+      <option value="INBOUND">{stateWord(lang,"INBOUND")}</option><option value="OUTBOUND">{stateWord(lang,"OUTBOUND")}</option></select></label>
      <label className={styles.field}>{t.adapter}<input value={adapter} autoComplete="off" spellCheck={false}
       onChange={e=>setAdapter(e.target.value)}/></label>
      <label className={styles.field}>{t.mapping}<input value={mapping} autoComplete="off" spellCheck={false}
@@ -132,17 +133,17 @@ export function RegistryPanel({lang}:{lang:Locale}){
    <h3>{t.schedules}</h3>
    {!lists.sched.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>ID</th><th>{t.status}</th><th>{t.tries}</th><th>{t.next}</th></tr></thead>
-    <tbody>{lists.sched.map(x=><tr key={x.id}><td>{x.id.slice(0,8)}</td><td>{x.status}</td>
+    <tbody>{lists.sched.map(x=><tr key={x.id}><td>{x.id.slice(0,8)}</td><td>{stateWord(lang,x.status)}</td>
      <td>{x.attempts_made}</td><td>{x.next_attempt_at?showTime(x.next_attempt_at,{seconds:true}):"—"}</td></tr>)}</tbody></table></div>}
    <h3>{t.attempts}</h3>
    {!lists.att.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>ID</th><th>#</th><th>{t.status}</th></tr></thead>
-    <tbody>{lists.att.map(x=><tr key={x.id}><td>{x.id.slice(0,8)}</td><td>{x.attempt_no}</td><td>{x.outcome}</td></tr>)}</tbody></table></div>}
+    <tbody>{lists.att.map(x=><tr key={x.id}><td>{x.id.slice(0,8)}</td><td>{x.attempt_no}</td><td>{stateWord(lang,x.outcome)}</td></tr>)}</tbody></table></div>}
    <h3>{t.dead}</h3>
    {!lists.dead.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>ID</th><th>{t.status}</th><th>{t.tries}</th><th>{t.select}</th></tr></thead>
     <tbody>{lists.dead.map(x=><tr key={x.id}><td>{x.id.slice(0,8)}</td>
-     <td>{x.status}{x.resolution?" / "+x.resolution:""}</td><td>{x.attempt_count}</td><td>
+     <td>{stateWord(lang,x.status)}{x.resolution?" / "+stateWord(lang,x.resolution):""}</td><td>{x.attempt_count}</td><td>
       {x.status==="OPEN"&&<><button type="button" disabled={busy} onClick={()=>resolve(x,"REPLAY_RECOMMENDED")}>{t.recommend}</button>
        <button type="button" disabled={busy} onClick={()=>resolve(x,"DISCARDED")}>{t.discard}</button></>}
      </td></tr>)}</tbody></table></div>}

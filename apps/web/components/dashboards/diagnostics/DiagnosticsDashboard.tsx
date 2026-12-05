@@ -4,7 +4,7 @@ import Link from "next/link";
 import {AlertTriangle,ArrowRight,CalendarDays,ClipboardCheck,Clock,Droplet,FlaskConical,Microscope,PackageX,Pill,RefreshCw,ScanLine,ShieldAlert,Siren,TestTubes,Warehouse} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
-import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,failedReads,imagingView,labView,pharmacyView,priorityRank,readPhase,urgentItems,
+import {ACTION_LIMIT,DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,failedReads,imagingView,labView,pharmacyView,priorityRank,readPhase,urgentItems,
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
 import {Badge,DashboardGrid,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import styles from "./diagnostics.module.css";
@@ -346,8 +346,8 @@ function BloodPanels({reads,t,lang}:{reads:Reads;t:T;lang:Lang}){
 export function DiagnosticsView({role,lang,reads,readAt,refresh,now=Date.now()}:{role:DiagnosticsRole;lang:Lang;reads:Reads;readAt:number|null;refresh:()=>void;now?:number}){
  const t=DIAGNOSTICS_TEXT[lang] as T,head=t[role];
  const today=new Date(now).toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
- // Quick actions open screens that this home's lists and alerts already open; no other destination is added.
- const actions=Object.entries((head.actions??{}) as Record<string,string>).flatMap(([key,label])=>{const target=href(TARGETS[role][key]);return target?[{key,label,target}]:[];});
+ // Quick actions open catalogued screens of this home's own department, which the server already lets the session open; one row of at most ACTION_LIMIT.
+ const actions=Object.entries((head.actions??{}) as Record<string,string>).flatMap(([key,label])=>{const target=href(TARGETS[role][key]);return target?[{key,label,target}]:[];}).slice(0,ACTION_LIMIT);
  return <section className={styles.home} aria-labelledby="diag-title" data-diagnostics-home={role}>
   <header className={styles.header}>
    <div><h2 id="diag-title">{t.myWork}</h2><p className={styles.area}>{head.title} · {head.subtitle}</p></div>

@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -111,7 +112,7 @@ function Context({e,t,prefix,lang,embedded=false}:{e:Encounter;t:Dict;prefix:str
   </div></fieldset>}
   <div className={styles.actions}><button type="button" disabled={e.busy} onClick={()=>void e.load()}>{t.load}</button></div>
   <div role="status" aria-live="polite" data-encounter-status={e.phase}>{message}</div>
-  {e.revision!==null&&<p>{t.stage}: <strong data-encounter-stage={e.stage}>{e.stage}</strong> · {t.revision}: {e.revision}</p>}
+  {e.revision!==null&&<p>{t.stage}: <strong data-encounter-stage={e.stage}>{stateLabel(e.stage,lang)}</strong> · {t.revision}: {e.revision}</p>}
   {e.revision!==null&&prefix==="es"&&<div className={workspace.links}><Link href={screenPath("M04-S03")} onClick={event=>{if(isEncounterNavigation(event))setEncounterContext({patient:e.patient,encounter:e.encounter});}}>{t.S03}</Link></div>}
  </>;
 }

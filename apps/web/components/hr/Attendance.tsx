@@ -4,7 +4,7 @@ import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
 type Tab="attendance"|"leave"|"balances";
 
@@ -103,7 +103,7 @@ function Inner(){
      {att.data&&att.data.items.length===0&&att.phase!=="failed"&&<Empty/>}
      {att.data&&att.data.items.length>0&&att.phase!=="failed"&&<>
       <ul className={styles.list}>{att.data.items.map((x:any)=><li key={x.id} className={styles.card}>
-       <Badge tone={toneFor(x.status)}>{enumLabel(lang,"att",x.status)}</Badge> <strong>{x.familyName}</strong> <span className={styles.mono}>{x.staffNumber}</span> · {x.workDate}
+       <Badge tone={toneFor(x.status)}>{enumLabel(lang,"att",x.status)}</Badge> <strong>{x.familyName}</strong> <span className={styles.mono}>{x.staffNumber}</span> · {fmtDay(x.workDate)}
        <div>{fmtTime(lang,x.clockIn)} → {x.clockOut?fmtTime(lang,x.clockOut):"…"}</div>{x.correctsId&&<div className={styles.hint}>{t("at.original")}</div>}{x.note&&<div className={styles.hint}>{x.note}</div>}
        <div className={styles.hint}>{t("at.capturedBy")}: <span className={styles.mono}>{x.capturedBy}</span> · {t("at.approver")}: <span className={styles.mono}>{x.decidedBy??t("pa.auth.pending")}</span>{x.decidedAt?` · ${fmtTime(lang,x.decidedAt)}`:""}</div>
        <div className={styles.actions}>
@@ -146,7 +146,7 @@ function Inner(){
      {leaves.data&&leaves.data.items.length>0&&leaves.phase!=="failed"&&<>
       <ul className={styles.list}>{leaves.data.items.map((x:any)=><li key={x.id} className={styles.card}>
        <Badge tone={toneFor(x.status)}>{enumLabel(lang,"leave",x.status)}</Badge> <strong>{x.familyName}</strong> · {x.leaveType}{x.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}
-       <div>{x.fromDate} → {x.toDate} · {t("at.days",{n:x.days})}</div>{x.decisionNote&&<div className={styles.hint}>{x.decisionNote}</div>}
+       <div>{fmtDay(x.fromDate)} → {fmtDay(x.toDate)} · {t("at.days",{n:x.days})}</div>{x.decisionNote&&<div className={styles.hint}>{x.decisionNote}</div>}
        <div className={styles.actions}>
         <ActionButton label={t("common.approve")} busy={busy} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>void run(()=>call("POST",`leave-requests/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>
         <ActionButton label={t("common.reject")} tone="secondary" reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>{setLrej({id:x.id,version:x.version});setLnote("");}}/>
@@ -177,7 +177,7 @@ function Inner(){
     <h2>{t("at.lookup")}</h2>
     {balances.data&&balances.data.length>0?<dl className={styles.kv}>{balances.data.map((b:any)=><div key={b.leaveType} style={{display:"contents"}}><dt>{b.leaveType}{b.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}</dt><dd>{b.balance}</dd></div>)}</dl>:<p>{t("common.none")}</p>}
     <h3>{t("at.holidays")}</h3>
-    <ul className={styles.list}>{(policy.data?.holidays??[]).map((h:any)=><li key={h.holidayDate} className={styles.card}>{h.holidayDate} · {h.name}</li>)}</ul>
+    <ul className={styles.list}>{(policy.data?.holidays??[]).map((h:any)=><li key={h.holidayDate} className={styles.card}>{fmtDay(h.holidayDate)} · {h.name}</li>)}</ul>
     <div className={styles.formGrid}>
      <Field id="hd-d" label={t("common.date")}><input id="hd-d" type="date" className={styles.input} value={hol.date} onChange={e=>setHol({...hol,date:e.target.value})}/></Field>
      <Field id="hd-n" label={t("at.holidayName")}><input id="hd-n" className={styles.input} maxLength={120} value={hol.name} onChange={e=>setHol({...hol,name:e.target.value})}/></Field>

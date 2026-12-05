@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,evidence,reason} from "../../lib/clinical-bff";
@@ -49,7 +50,7 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
   setPreview(null);
   if(!patient)return;
   const r=await bff<ReversalPreview>("registry","GET","unmerge-preview/"+patient);
-  if(r.ok){setPreview(r.data);if(stale)setNotice(t.stale);}else setNotice(t.refused+r.error.replaceAll("_"," "));
+  if(r.ok){setPreview(r.data);if(stale)setNotice(t.stale);}else setNotice(t.refused+serverMessage(r.error,lang));
  };
  useEffect(()=>setPreview(null),[source,selected,kind]);
  const impactFor=(patient:string)=>preview&&preview.sourcePatientId===patient?preview.impactDigest:null;
@@ -60,7 +61,7 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
    const r=await bff("registry","POST",route,{body});
    if(r.ok){setNotice(t.done);after();setPreview(null);setTurn(n=>n+1);await loadQueue();await loadLineage();}
    else if(r.error==="stale_impact_preview")await loadPreview(patient,true);
-   else setNotice(t.refused+r.error.replaceAll("_"," "));
+   else setNotice(t.refused+serverMessage(r.error,lang));
   }finally{setBusy(false);}
  };
  const decide=(approve:boolean)=>{
@@ -84,7 +85,7 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
   {queue&&(queue.merges.length>0||queue.unmerges.length>0)&&<div className={styles.tableWrap}><table className={styles.table}>
    <thead><tr><th>{t.choose}</th><th>{t.status}</th><th>{t.source}</th><th>{t.target}</th><th>{t.restore}</th><th>{t.evidence}</th><th>{t.requested}</th></tr></thead>
    <tbody>{queue.merges.map(m=>row("merge",m.requestId,<><td><code>{short(m.sourcePatientId)}</code></td><td><code>{short(m.targetPatientId)}</code></td><td>—</td><td>{m.evidenceRef}</td><td>{when(m.requestedAt,lang)}</td></>))}
-    {queue.unmerges.map(m=>row("unmerge",m.requestId,<><td><code>{short(m.sourcePatientId)}</code></td><td><code>{short(m.targetPatientId)}</code></td><td>{m.restoreStatus}</td><td>{m.evidenceRef}</td><td>{when(m.requestedAt,lang)}</td></>))}</tbody></table></div>}
+    {queue.unmerges.map(m=>row("unmerge",m.requestId,<><td><code>{short(m.sourcePatientId)}</code></td><td><code>{short(m.targetPatientId)}</code></td><td>{stateLabel(m.restoreStatus,lang)}</td><td>{m.evidenceRef}</td><td>{when(m.requestedAt,lang)}</td></>))}</tbody></table></div>}
   {kind==="unmerge"&&shown&&selected&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadPreview(shown)}>{t.show}</button></div>}
   {kind==="unmerge"&&selected&&preview&&<ReversalImpact lang={lang} preview={preview}/>}
   <div className={styles.grid}><label className={styles.field} htmlFor="mg-why">{t.decision}<input id="mg-why" value={why} maxLength={64} autoComplete="off" onChange={e=>setWhy(e.target.value)}/></label></div>
@@ -92,8 +93,8 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   <h2>{t.lineage}</h2>
   {!source?<p className={styles.muted}>{t.lineagePick}</p>:!lineage||(!lineage.merges.length&&!lineage.unmerges.length)?<p className={styles.muted}>{t.lineageNone}</p>:
-   <ul data-merge-lineage={source}>{lineage.merges.map(m=><li key={m.requestId}>{t.mergeRow} → <code>{short(m.targetPatientId)}</code> · {m.status} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+m.decisionReason:""}</li>)}
-    {lineage.unmerges.map(m=><li key={m.requestId}>{t.unmergeRow} → <code>{short(m.targetPatientId)}</code> · {m.status} · {t.restore}: {m.restoreStatus} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+m.decisionReason:""}</li>)}</ul>}
+   <ul data-merge-lineage={source}>{lineage.merges.map(m=><li key={m.requestId}>{t.mergeRow} → <code>{short(m.targetPatientId)}</code> · {stateLabel(m.status,lang)} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+m.decisionReason:""}</li>)}
+    {lineage.unmerges.map(m=><li key={m.requestId}>{t.unmergeRow} → <code>{short(m.targetPatientId)}</code> · {stateLabel(m.status,lang)} · {t.restore}: {stateLabel(m.restoreStatus,lang)} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+m.decisionReason:""}</li>)}</ul>}
   <h2>{t.unmergeTitle}</h2><p className={styles.muted}>{t.unmergeNote}</p>
   <div className={styles.actions}><button type="button" disabled={busy||!source} onClick={()=>void loadPreview(source)}>{t.show}</button></div>
   {!(kind==="unmerge"&&selected)&&preview&&<ReversalImpact lang={lang} preview={preview}/>}

@@ -10,6 +10,7 @@ export function diagnosticsRole(workArea:string|null|undefined,statuses:Record<s
 export const LAB_ORDER_STATUSES:readonly string[];
 export const BLOOD_STATES:readonly string[];
 export const SOURCES:Readonly<Record<DiagnosticsRole,Source[]>>;
+export const ACTION_LIMIT:number;
 export const TARGETS:Readonly<Record<DiagnosticsRole,Record<string,string>>>;
 export function readPhase(status:number,body:unknown,source?:Source):Read;
 export function priorityRank(p:unknown):number;

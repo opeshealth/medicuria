@@ -176,4 +176,13 @@ export function ActionButton({label,onClick,reason,tone="primary",busy}:{label:s
  </span>;
 }
 export function fmtTime(_lang:Lang,iso:string|null|undefined):string{return iso?showTime(iso):"—";}
+/** A calendar day (YYYY-MM-DD) in the hospital date format, without a time. */
+export function fmtDay(day:string|null|undefined):string{return day?showTime(/^\d{4}-\d{2}-\d{2}$/.test(day)?day+"T12:00:00":day).split(" ")[0]:"—";}
+/** A readable form of an internal key ("WARD_GROUP" → "Ward group"); used only when no proper label exists. */
+export function humanize(key:string|null|undefined):string{if(!key)return "—";const s=String(key).replace(/[_.\-:]+/g," ").replace(/([a-z])([A-Z])/g,"$1 $2").trim().toLowerCase();return s.charAt(0).toUpperCase()+s.slice(1);}
+/** No staff name is read on these screens yet: a plain word plus a short reference for support. */
+export function staffRef(lang:Lang,id:string|null|undefined):string{if(!id)return "—";return (lang==="fr"?"Membre du personnel":"Staff member")+" · "+String(id).slice(0,8);}
+const DIM:Record<string,[string,string]>={ALL:["All","Tous"],WARD:["Ward","Service"],DEPARTMENT:["Department","Département"],SEX:["Sex","Sexe"],AGE_BAND:["Age band","Tranche d’âge"],PAYER:["Payer","Payeur"],FACILITY:["Facility","Établissement"],UNKNOWN:["Unknown","Inconnu"]};
+/** Breakdown key in plain words. */
+export function dimLabel(lang:Lang,key:string|null|undefined):string{const k=String(key??"");const w=DIM[k.toUpperCase()];return w?(lang==="fr"?w[1]:w[0]):humanize(k);}
 export {styles,dictionaries};

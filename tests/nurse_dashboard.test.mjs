@@ -210,9 +210,35 @@ test("v2.2 nurse shortcuts are bilingual, follow attention states and omit uncon
  for(const lang of ["en","fr"]){
   const html=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state({M04:"available",M06:"role",M09:"check",M10:"available"}),lang,workArea:"M10"}));
   const shortcuts=html.match(/<nav class="quickTasks"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-  assert.ok(shortcuts);assert.ok(shortcuts.includes('href="'+screenPath("M04-S04")+'"'));assert.ok(shortcuts.includes('href="'+screenPath("M10-S01")+'"'));assert.ok(shortcuts.includes('href="'+screenPath("M10-S04")+'"'));
+  assert.ok(shortcuts);assert.ok(shortcuts.includes('href="'+screenPath("M04-S04")+'"'));assert.ok(shortcuts.includes('href="'+screenPath("M10-S03")+'"'),"v2.4 R06 Record task");assert.ok(shortcuts.includes('href="'+screenPath("M10-S04")+'"'));
   for(const id of ["M06-S01","M09-S01"])assert.equal(shortcuts.includes('href="'+screenPath(id)+'"'),false,id+" remains permission-gated");
   assert.ok(html.indexOf('data-nurse-urgent')<html.indexOf('class="quickTasks"'));
   assert.ok(html.indexOf('class="quickTasks"')<html.indexOf('id="nurse-board"'));
  }
+});
+
+test("v2.4 role quick actions: R06 ward nurse and R07 supervisor, each to an existing catalogue screen, bilingual",()=>{
+ assert.deepEqual(nurse.quickActionKeys(false),["board","qVitals","qDose","qRecordTask","qHandover"]);
+ assert.deepEqual(nurse.quickActionKeys(true),["board","qOverdue","qCarePlan","qReviewHandover"]);
+ assert.equal(nurse.SCREENS.recordTask,"M10-S03");assert.equal(nurse.SCREENS.carePlan,"M10-S05");
+ const catalog=readFileSync(path.join(root,"apps/web/lib/app-shell/catalog.json"),"utf8");
+ for(const id of ["M04-S04","M06-S01","M09-S01","M10-S01","M10-S03","M10-S04","M10-S05"])assert.ok(catalog.includes('"'+id+'"'),id);
+ for(const k of [...nurse.quickActionKeys(false),...nurse.quickActionKeys(true)].filter(k=>k!=="board"))for(const lang of ["en","fr"])assert.ok(nurse.NURSE_TEXT[lang][k],k+" "+lang);
+ assert.equal(nurse.NURSE_TEXT.en.qVitals,"Record vitals");assert.equal(nurse.NURSE_TEXT.fr.qVitals,"Saisir les constantes");
+ const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
+ assert.match(tsx,/\.filter\(task=>state\.statuses\[task\.screen\.split\("-"\)\[0\]\]==="available"\)/,"the existing module gate stays");
+});
+
+test("tabs and side lists the role may not read are left out; failed reads stay; one line when all are refused",()=>{
+ const some=nurse.readableParts([{key:"a",phase:"denied"},{key:"b",phase:"unavailable"},{key:"c",phase:"loading"},{key:"d",phase:undefined},{key:"e",phase:"ready"}]);
+ assert.deepEqual(some,{shown:["b","c","d","e"],allLocked:false});
+ assert.deepEqual(nurse.readableParts([{key:"a",phase:"denied"},{key:"b",phase:"denied"}]),{shown:[],allLocked:true});
+ assert.deepEqual(nurse.readableParts([]),{shown:[],allLocked:false});
+ for(const k of ["listsLocked","panelsLocked"])for(const lang of ["en","fr"])assert.ok(nurse.NURSE_TEXT[lang][k],k+" "+lang);
+ const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
+ assert.match(tsx,/tabParts\.allLocked\?<p className=\{styles\.note\} role="status" data-nurse-lists-locked>/);
+ assert.match(tsx,/sideParts\.allLocked&&<p className=\{styles\.note\} role="status" data-nurse-panels-locked>/);
+ for(const k of ["handovers","duty","adt"])assert.ok(tsx.includes('{side("'+k+'")&&<Panel id="nurse-'+k+'"'),k);
+ const css=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/nurse.module.css"),"utf8");
+ assert.doesNotMatch(css,/overflow-wrap:anywhere|word-break:break-all/,"never break inside a word");
 });

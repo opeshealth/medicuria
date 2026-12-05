@@ -23,14 +23,14 @@
 .syn-unified-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:14px}
 .syn-unified-card{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px}
 .syn-unified-card:focus-within{border-color:var(--blue)}
-.syn-unified-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.syn-unified-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted)}
 .syn-unified-card-head code{font-weight:700;color:var(--navy)}
 .syn-unified-card h2{font-size:16px;line-height:1.35;margin:0}
 .syn-unified-card h2 a{color:var(--navy);text-decoration:none}
 .syn-unified-card h2 a:hover{text-decoration:underline}
 .syn-unified-card p{font-size:14px;color:var(--muted);margin:0}
 .syn-unified-fr{font-style:italic}
-.syn-unified-card .syn-unified-kind{font-size:12px;color:#174ea6}
+.syn-unified-card .syn-unified-kind{font-size:14px;color:#174ea6}
 .syn-unified-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
 .syn-unified-actions a{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:750;color:#174ea6;text-decoration:underline;text-underline-offset:2px}
 .syn-unified-pages{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:18px;margin:24px 0}

@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,evidence,uuid} from "../../lib/clinical-bff";
@@ -36,7 +37,7 @@ export function ProvisionalIdentity({lang,patientId}:{lang:Locale;patientId:stri
   setBusy(true);setNote("");
   try{
    const r=await bff("registry","POST","provisional-reason/"+patientId,{body:{commandId:crypto.randomUUID(),reason:why,...(why==="NEWBORN"&&uuid.test(mother)?{motherPatientId:mother}:{}),...(ref?{noteRef:ref}:{})}});
-   if(r.ok){setNote(t.saved);await load();}else setNote(t.refused+r.error.replaceAll("_"," "));
+   if(r.ok){setNote(t.saved);await load();}else setNote(t.refused+serverMessage(r.error,lang));
   }finally{setBusy(false);}
  };
  return <section aria-labelledby="pv-title"><h3 id="pv-title">{t.title}</h3><p className={styles.muted}>{t.note}</p>

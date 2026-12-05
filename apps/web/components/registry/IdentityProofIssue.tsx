@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {useEffect,useRef,useState} from "react";
 import {bff,evidence,uuid} from "../../lib/clinical-bff";
 import {api} from "../../lib/scheduling/client";
@@ -57,7 +58,7 @@ export function IdentityProofIssue({id,lang,purpose,onProof}:{id:string;lang:Loc
  });return()=>{on=false;};},[]);
  const set=(k:keyof typeof blank)=>(e:{target:{value:string}})=>setF(s=>({...s,[k]:e.target.value}));
  const choose=(v:string)=>{live.current++;setBusy(false);setPatient(v);setF(blank);setNote("");onProof("","");};
- const why=(status:number,error:string)=>error==="offline"?t.offline:t.codes[error]??(status===403?t.codes.forbidden:status===0||status>=500?t.unavailable:error.replaceAll("_"," "));
+ const why=(status:number,error:string)=>error==="offline"?t.offline:t.codes[error]??(status===403?t.codes.forbidden:status===0||status>=500?t.unavailable:serverMessage(error,lang));
  const get=async()=>{
   const body=uuid.test(patient)?proofBody(purpose,kind,f):null;
   if(busy)return;

@@ -1,7 +1,8 @@
 "use client";
-import {AnFrame,Badge,Empty,FailureView,Loading,fmtTime,styles,useAn,useLoad} from "./ui";
+import {AnFrame,Badge,Empty,FailureView,Loading,fmtDay,fmtTime,styles,useAn,useLoad} from "./ui";
 import {Figure,Watermark,metricName} from "./parts";
 import {call} from "../../lib/analytics/client";
+import {enumLabel} from "../../lib/analytics/i18n";
 
 type Tile={metricKey:string;nameEn:string;nameFr:string;unit:string;periodStart:string;periodEnd:string;state:string;numerator:string|null;denominator:string|null;value:string|null;
  cohortSize:number;unknownCount:number;stale:boolean;computedAt:string};
@@ -23,7 +24,7 @@ function Body(){
      {tiles.map(x=><li key={x.metricKey} className={styles.card}>
       <h3>{metricName(lang,x)}</h3>
       <Figure row={x}/>
-      <p className={styles.hint}>{t("db.period")}: {x.periodStart} → {x.periodEnd} · {t("db.computed")}: {fmtTime(lang,x.computedAt)}</p>
+      <p className={styles.hint}>{t("db.period")}: {fmtDay(x.periodStart)} → {fmtDay(x.periodEnd)} · {t("db.computed")}: {fmtTime(lang,x.computedAt)}</p>
      </li>)}
     </ul>}
   </section>
@@ -33,8 +34,8 @@ function Body(){
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t("an.source")}</th><th>{t("common.status")}</th><th>{t("db.watermark")}</th><th>{t("db.freshness")}</th><th>{t("db.quarantineCol")}</th></tr></thead>
      <tbody>{freshness.map(f=><tr key={f.sourceKey}>
-      <td><span className={styles.mono}>{f.sourceKey}</span> {f.name}</td>
-      <td>{f.status}</td><td>{f.watermark?<Watermark iso={f.watermark}/>:"—"}</td>
+      <td>{f.name}</td>
+      <td>{enumLabel(lang,"source",f.status)}</td><td>{f.watermark?<Watermark iso={f.watermark}/>:"—"}</td>
       <td><Badge tone={f.stale?"warn":"ok"}>{f.stale?t("db.stale"):t("db.fresh")}</Badge></td>
       <td>{f.quarantined===null?"—":f.quarantined>0?<Badge tone="warn">{t("db.quarantined",{n:f.quarantined})}</Badge>:"0"}</td>
      </tr>)}</tbody>

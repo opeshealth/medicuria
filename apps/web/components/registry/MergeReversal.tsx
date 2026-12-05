@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,evidence,reason} from "../../lib/clinical-bff";
@@ -38,7 +39,7 @@ export function ReversalImpact({lang,preview}:{lang:Locale;preview:ReversalPrevi
  const t=dict[lang];
  const list=(rows:Count[])=>rows.length?<ul>{rows.map(r=><li key={r.recordType}>{label(RECORD_TYPES,r.recordType,lang)}: {r.count}</li>)}</ul>:<p className={styles.muted}>{t.none}</p>;
  return <section data-reversal-preview={preview.impactDigest}><h3>{t.preview}</h3>
-  <p>{t.merged}: {at(preview.mergedAt,lang)} · <code>{preview.sourcePatientId.slice(0,8)}</code> → <code>{preview.targetPatientId.slice(0,8)}</code> · {t.restores}: {preview.restoreStatus}</p>
+  <p>{t.merged}: {at(preview.mergedAt,lang)} · <code>{preview.sourcePatientId.slice(0,8)}</code> → <code>{preview.targetPatientId.slice(0,8)}</code> · {t.restores}: {stateLabel(preview.restoreStatus,lang)}</p>
   <h4>{t.returning}</h4>{list(preview.returning)}<h4>{t.ambiguous} ({preview.ambiguousTotal})</h4>{list(preview.ambiguous)}
   <p role="note">{t.others} {preview.otherServices.map(s=>label(SERVICES,s,lang)).join(", ")}.</p></section>;
 }
@@ -56,7 +57,7 @@ export function ReversalItems({lang,turn}:{lang:Locale;turn:number}){
   if(busy||!item)return;setBusy(true);setNote("");
   try{
    const r=await bff("registry","POST",route+"/"+item.itemId,{body:{commandId:crypto.randomUUID(),expectedVersion:item.version,...body}});
-   setNote(r.ok?t.done:t.refused+r.error.replaceAll("_"," "));
+   setNote(r.ok?t.done:t.refused+serverMessage(r.error,lang));
    if(r.ok){setPick("");setAbout("");setProof("");setWhy("");}
    await load();
   }finally{setBusy(false);}

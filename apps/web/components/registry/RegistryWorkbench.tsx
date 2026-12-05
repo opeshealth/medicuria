@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -72,12 +73,12 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const load=useCallback(async(after?:string)=>{
   const r=await bff<Page>("registry","GET","page",{query:after?{limit:25,after}:{limit:25}});
   if(r.ok){setRows(p=>after?[...p,...r.data.items]:r.data.items);setNext(r.data.nextCursor);setState("ready");}
-  else{setRows([]);setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+  else{setRows([]);setNotice(serverMessage(r.error,lang));setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
  },[]);
  useEffect(()=>{void load();},[load]);
  const pick=async(id:string)=>{
   const r=await bff<Detail>("registry","GET","read/"+id);
-  if(!r.ok){setNotice(t.denied+r.error);return;}
+  if(!r.ok){setNotice(t.denied+serverMessage(r.error,lang));return;}
   setSel(r.data);setCands(null);setCandErr(false);
   if(screen==="M01-S05"){const c=await bff<{items:Cand[]}>("registry","GET","candidates/"+id);if(c.ok)setCands(c.data.items);else setCandErr(true);}
   setF(s=>({...s,name:r.data.legalName||"",dob:r.data.dateOfBirth||"",birth:(BIRTH as readonly string[]).includes(r.data.birthInformation)?r.data.birthInformation as Birth:"UNKNOWN",age:r.data.estimatedAgeYears==null?"":String(r.data.estimatedAgeYears),lang:r.data.language,sex:(SEX as readonly string[]).includes(r.data.administrativeSex??"")?r.data.administrativeSex as Sex:"unknown"}));
@@ -86,7 +87,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   if(busy)return;setBusy(true);setNotice("");
   try{
    const r=await bff<Record<string,unknown>>("registry","POST",route,{body});
-   if(!r.ok){setNotice(t.denied+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){setNotice(t.denied+serverMessage(r.error,lang));return;}
    setNotice(t.success);await load();if(sel)await pick(sel.patientId);
   }finally{setBusy(false);}
  };
@@ -99,7 +100,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    try{
     const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:crypto.randomUUID(),legalName:f.name.trim()||null,dateOfBirth:f.birth==="KNOWN"?f.dob:null,
      estimatedAgeYears:f.birth==="ESTIMATED_AGE"?age:null,birthInformation:f.birth,language:f.lang,administrativeSex:f.sex,duplicateReviewCleared:f.cleared}});
-    if(!r.ok){setNotice(t.denied+r.error.replaceAll("_"," "));return;}
+    if(!r.ok){setNotice(t.denied+serverMessage(r.error,lang));return;}
     setNotice(t.registered+" ("+r.data.patientId.slice(0,8)+")");setCreated(r.data.patientId);setF(s=>({...s,name:"",dob:"",age:"",cleared:false}));await load();
    }finally{setBusy(false);}
   })();
@@ -129,10 +130,10 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   {state==="ready"&&<div className={styles.panel}>
    {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.revision}</th></tr></thead>
-    <tbody>{rows.map(p=><tr key={p.patientId}><td><button type="button" aria-pressed={sel?.patientId===p.patientId} onClick={()=>void pick(p.patientId)}>{p.patientId.slice(0,8)}</button></td><td>{p.identityStatus}</td><td>{p.revision}</td></tr>)}</tbody></table></div>}
+    <tbody>{rows.map(p=><tr key={p.patientId}><td><button type="button" aria-pressed={sel?.patientId===p.patientId} onClick={()=>void pick(p.patientId)}>{p.patientId.slice(0,8)}</button></td><td>{stateLabel(p.identityStatus,lang)}</td><td>{p.revision}</td></tr>)}</tbody></table></div>}
    {next&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load(next)}>{t.more}</button></div>}
   </div>}
-  {sel&&<div className={styles.details}><dl><div><dt>ID</dt><dd><code>{sel.patientId}</code></dd></div><div><dt>{t.status}</dt><dd>{sel.identityStatus}</dd></div>
+  {sel&&<div className={styles.details}><dl><div><dt>ID</dt><dd><code>{sel.patientId}</code></dd></div><div><dt>{t.status}</dt><dd>{stateLabel(sel.identityStatus,lang)}</dd></div>
    <div><dt>{t.revision}</dt><dd>{sel.revision}</dd></div>{sel.mergedInto&&<div><dt>{t.merged}</dt><dd><code>{sel.mergedInto}</code></dd></div>}</dl></div>}
   {screen==="M01-S02"&&<div className={styles.panel}><h2>{t.registerTitle}</h2><p className={styles.muted}>{t.unknownNote}</p><div className={styles.grid}>
    <Field id="rg-name" label={t.name} value={f.name} onChange={set("name")}/>
@@ -155,13 +156,13 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    <Field id="dx-reason" label={t.reasonCode} value={f.reason} onChange={set("reason")}/></div>
    <label className={styles.field} htmlFor="dx-correction"><span><input id="dx-correction" type="checkbox" checked={f.correction} onChange={e=>set("correction")(e.target.checked)}/> {t.correction}</span></label>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={applyDemographics}>{t.apply}</button></div>
-   <h3>{t.lineage}</h3>{!sel||!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>r{h.supersededRevision} · {h.changeKind} · {h.reasonCode} · {showTime(h.supersededAt)}</li>)}</ul>}</div>}
+   <h3>{t.lineage}</h3>{!sel||!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>r{h.supersededRevision} · {stateLabel(h.changeKind,lang)} · {h.reasonCode} · {showTime(h.supersededAt)}</li>)}</ul>}</div>}
   {screen==="M01-S05"&&<div className={styles.panel}><h2>{current[lang]}</h2><div className={styles.grid}>
    <PatientPicker id="dp-target" lang={lang} label={t.target} value={f.target} onChange={set("target")}/>
    <Field id="dp-evidence" label={t.evidence} value={f.evidence} onChange={set("evidence")}/></div>
    <h3>{t.candTitle}</h3><p className={styles.muted}>{t.candNote}</p>
    <div aria-live="polite">{candErr?<p role="alert">{t.candDenied}</p>:!sel?<p className={styles.muted}>{t.noSelection}</p>:cands===null?null:!cands.length?<p className={styles.muted}>{t.candEmpty}</p>:
-    <ul>{cands.map(c=><li key={c.patientId}><code>{c.patientId.slice(0,8)}</code> · {c.identityStatus} · r{c.candidateRevision} · {c.basis} <button type="button" onClick={()=>set("target")(c.patientId)}>{t.candUse}</button></li>)}</ul>}</div>
+    <ul>{cands.map(c=><li key={c.patientId}><code>{c.patientId.slice(0,8)}</code> · {stateLabel(c.identityStatus,lang)} · r{c.candidateRevision} · {c.basis} <button type="button" onClick={()=>set("target")(c.patientId)}>{t.candUse}</button></li>)}</ul>}</div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={propose}>{t.request}</button><button type="button" disabled={busy} onClick={verify}>{t.verify}</button></div></div>}
   {screen==="M01-S06"&&<MergeGovernance lang={lang} source={sel?.patientId??""} selected={f.request} onSelect={set("request")}/>}
   {screen==="M01-S06"&&<AttributeCodeGovernance lang={lang}/>}

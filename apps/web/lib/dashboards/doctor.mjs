@@ -180,8 +180,21 @@ export const QUICK_ACTIONS=Object.freeze([
  {id:"find",screen:"M01-S01",module:"M01"},
  {id:"handover",screen:"M03-S05",module:"M03",fallback:{screen:"M16-S04",module:"M16"}},
 ]);
-export function quickActions(statuses){
- return QUICK_ACTIONS.flatMap(a=>navigable(statuses?.[a.module])?[{id:a.id,screen:a.screen}]:a.fallback&&navigable(statuses?.[a.fallback.module])?[{id:a.id,screen:a.fallback.screen}]:[]);
+/** Quick actions that lead the row on one work area's home (v2.4 role quick actions); same gate as the shared ones. */
+export const AREA_QUICK_ACTIONS=Object.freeze({
+ M03:[{id:"intake",screen:"M03-S02",module:"M03"},{id:"assess",screen:"M03-S01",module:"M03"},{id:"reassess",screen:"M03-S04",module:"M03"}],
+ M14:[{id:"surgicalCase",screen:"M14-S01",module:"M14"},{id:"readiness",screen:"M14-S03",module:"M14"},{id:"operation",screen:"M14-S05",module:"M14"}],
+ M16:[{id:"referral",screen:"M16-S01",module:"M16"},{id:"prepareReferral",screen:"M16-S02",module:"M16"},{id:"handoverReview",screen:"M16-S04",module:"M16"}],
+ M17:[{id:"result",screen:"M11-S09",module:"M11"}],
+});
+/** One compact row: never more than this many quick actions. */
+export const QUICK_ACTION_LIMIT=5;
+export function quickActions(statuses,workArea){
+ const pick=a=>navigable(statuses?.[a.module])?[{id:a.id,screen:a.screen}]:a.fallback&&navigable(statuses?.[a.fallback.module])?[{id:a.id,screen:a.fallback.screen}]:[];
+ const lead=(typeof workArea==="string"&&Object.hasOwn(AREA_QUICK_ACTIONS,workArea)?AREA_QUICK_ACTIONS[workArea]:[]).flatMap(pick);
+ const seen=new Set(lead.map(a=>a.screen));
+ // The work area's own actions come first; a shared action that opens the same screen is not repeated.
+ return [...lead,...QUICK_ACTIONS.flatMap(pick).filter(a=>!seen.has(a.screen))].slice(0,QUICK_ACTION_LIMIT);
 }
 
 /** Run async jobs with a fixed concurrency; results keep input order. */
@@ -220,7 +233,7 @@ export const DOCTOR_TEXT=Object.freeze({
   title:"My work",lists:"Patient lists",subtitle:"Your patients and the work waiting for you, from the services you are authorised to read.",refresh:"Refresh",updated:"Updated {t}",
   urgent:"Needs attention now",act:"Act now",urgentNone:"No urgent exceptions in the lists that could be read.",urgentPartial:"{n} of your lists could not be read, so this strip may be incomplete.",
   labCritical:"Critical lab results to acknowledge",imagingCritical:"Critical imaging findings",obsCritical:"Critical observation alerts",triageEscalated:"Triage escalations and safety holds",referralsUrgent:"Emergency referrals open",medicationStop:"Medication orders with an open stop",
-  actions:"Quick actions",qa_note:"New note",qa_order:"New order",qa_find:"Find patient",qa_handover:"Handover",
+  actions:"Quick actions",qa_note:"New note",qa_order:"New order",qa_find:"Find patient",qa_handover:"Handover",qa_intake:"Emergency intake",qa_assess:"Start assessment",qa_reassess:"Reassess",qa_surgicalCase:"Open surgical case",qa_readiness:"Review readiness",qa_operation:"Record operation",qa_referral:"Open pending referral",qa_prepareReferral:"Prepare referral",qa_handoverReview:"Review handover",qa_result:"Review result",
   patients:"My patients",patientsHint:"Active encounters in your care scope. Inpatients first, longest stay first.",
   clinic:"Today's clinic",clinicHint:"Appointments in your facility with a slot today, earliest first.",
   results:"Results to review",resultsHint:"Critical first, then the longest waiting.",
@@ -245,7 +258,7 @@ export const DOCTOR_TEXT=Object.freeze({
   title:"Mon travail",lists:"Listes de patients",subtitle:"Vos patients et le travail qui vous attend, issus des services que vous êtes autorisé à consulter.",refresh:"Actualiser",updated:"Mis à jour à {t}",
   urgent:"À traiter maintenant",act:"À traiter",urgentNone:"Aucune urgence dans les listes qui ont pu être lues.",urgentPartial:"{n} de vos listes n’ont pas pu être lues ; ce bandeau peut être incomplet.",
   labCritical:"Résultats de laboratoire critiques à acquitter",imagingCritical:"Résultats d’imagerie critiques",obsCritical:"Alertes critiques de constantes",triageEscalated:"Escalades et blocages de sécurité au triage",referralsUrgent:"Orientations urgentes ouvertes",medicationStop:"Prescriptions avec un arrêt en cours",
-  actions:"Actions rapides",qa_note:"Nouvelle note",qa_order:"Nouvelle prescription",qa_find:"Rechercher un patient",qa_handover:"Transmission",
+  actions:"Actions rapides",qa_note:"Nouvelle note",qa_order:"Nouvelle prescription",qa_find:"Rechercher un patient",qa_handover:"Transmission",qa_intake:"Accueil urgence",qa_assess:"Commencer l’évaluation",qa_reassess:"Réévaluer",qa_surgicalCase:"Ouvrir le cas chirurgical",qa_readiness:"Examiner la préparation",qa_operation:"Enregistrer l’intervention",qa_referral:"Ouvrir une orientation en attente",qa_prepareReferral:"Préparer l’orientation",qa_handoverReview:"Examiner la transmission",qa_result:"Examiner le résultat",
   patients:"Mes patients",patientsHint:"Séjours actifs dans votre périmètre de soins. Patients hospitalisés d’abord, durée de séjour la plus longue d’abord.",
   clinic:"Consultations du jour",clinicHint:"Rendez-vous de votre établissement avec un créneau aujourd’hui, du plus tôt au plus tard.",
   results:"Résultats à examiner",resultsHint:"Critiques d’abord, puis les plus anciens.",

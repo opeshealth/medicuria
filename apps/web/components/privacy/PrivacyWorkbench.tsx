@@ -10,7 +10,8 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {code,uuid,type RecordRow} from "../../lib/privacy/client";
 import {PrivacySessionExpired,usePrivacyRequest} from "./session-access";
-import {gov} from "../../lib/privacy/strings";
+import {gov,failureText} from "../../lib/privacy/strings";
+import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import {GovernanceTabs,GovernancePanel,RetentionPolicies,LegalHolds,ErasureRequests,
  DisclosureAccounting,useConfirm,type GovView} from "./GovernancePanels";
 import styles from "../../app/workforce/privacy/privacy.module.css";
@@ -26,45 +27,45 @@ const screens:{id:Screen;en:string;fr:string}[]=[
 ];
 const dict={
  en:{
-  refresh:"Refresh",newRecord:"New record",subject:"Verified subject UUID",purpose:"Purpose code",
+  refresh:"Refresh",newRecord:"New record",subject:"Verified subject ID",purpose:"Purpose code",
   recipient:"Recipient code",operation:"Operation code",from:"Effective from",until:"Expires at",
-  source:"External proof UUID",submit:"Submit",select:"Select",verify:"Verify independent proof",
+  source:"External proof ID",submit:"Submit",select:"Select",verify:"Verify independent proof",
   activate:"Activate independently",revoke:"Revoke consent",disclosure:"Request scoped disclosure",
   review:"Approve authorization",deny:"Deny request",recordClass:"Record class code",
   evidenceRef:"Evidence reference",interpreterRef:"Interpreter reference (when used)",withdrawalRef:"Withdrawal information reference",expireDue:"Mark expired directives",
-  directive:"Directive UUID",reason:"Reason code",category:"Request category",close:"Close case",
+  directive:"Directive ID",reason:"Reason code",category:"Request category",close:"Close case",
   status:"Status",version:"Version",empty:"No authorized records were returned.",
   offline:"Offline. State-changing actions are unavailable.",
   loading:"Loading scoped records",notConfigured:"The privacy service is unavailable or not configured.",
   forbidden:"You are not permitted to view or update these records.",
-  signIn:"Sign in using your hospital account",success:"The server accepted the action.",
+  signIn:"Sign in using your hospital account",success:"Saved.",
   warning:"Consent must be verified by an independent authority. This module does not release clinical records. Institutional legal acceptance remains outstanding.",
   selected:"Selected record",noSelection:"Select a record before applying a decision.",
   data:"Current hospital and facility records",date:"Created",authorization:"Consent authorization only",
   noClinical:"An approved disclosure request does not itself export patient records.",
-  logout:"Sign in",language:"Language",busy:"Processing",invalid:"Check the UUIDs, dates and codes.",
+  logout:"Sign in",language:"Language",busy:"Processing",invalid:"Check the identifiers, dates and codes.",
   view:"View details",all:"All statuses",patient:"Subject reference",open:"Open privacy case",
   closed:"Mark reviewed case closed",details:"Record details",retry:"Retry",unknown:"No active selection",
   action:"Action",failure:"The server rejected this action: "
  },
  fr:{
-  refresh:"Actualiser",newRecord:"Nouvel enregistrement",subject:"UUID du sujet vérifié",purpose:"Code de finalité",
+  refresh:"Actualiser",newRecord:"Nouvel enregistrement",subject:"Identifiant du sujet vérifié",purpose:"Code de finalité",
   recipient:"Code du destinataire",operation:"Code de l'opération",from:"Début de validité",until:"Expiration",
-  source:"UUID de la preuve externe",submit:"Soumettre",select:"Sélectionner",verify:"Vérifier la preuve indépendante",
+  source:"Identifiant de la preuve externe",submit:"Soumettre",select:"Sélectionner",verify:"Vérifier la preuve indépendante",
   activate:"Activer indépendamment",revoke:"Révoquer le consentement",disclosure:"Demander la divulgation ciblée",
   review:"Approuver l'autorisation",deny:"Refuser la demande",recordClass:"Code de catégorie des dossiers",
   evidenceRef:"Référence de la preuve",interpreterRef:"Référence de l’interprète (le cas échéant)",withdrawalRef:"Référence de l’information sur le retrait",expireDue:"Marquer les directives expirées",
-  directive:"UUID de la directive",reason:"Code du motif",category:"Catégorie de la demande",close:"Clore le dossier",
+  directive:"Identifiant de la directive",reason:"Code du motif",category:"Catégorie de la demande",close:"Clore le dossier",
   status:"État",version:"Version",empty:"Aucun enregistrement autorisé retourné.",
   offline:"Hors connexion. Les modifications sont indisponibles.",
   loading:"Chargement des enregistrements autorisés",notConfigured:"Le service de confidentialité est indisponible ou non configuré.",
   forbidden:"Vous n'êtes pas autorisé à consulter ou modifier ces dossiers.",
-  signIn:"Connexion avec le compte hospitalier",success:"L'action a été acceptée par le serveur.",
+  signIn:"Connexion avec le compte hospitalier",success:"Enregistré.",
   warning:"Tout consentement doit être vérifié par une autorité indépendante. Ce module ne divulgue pas de données cliniques. La validation juridique institutionnelle reste en attente.",
   selected:"Enregistrement sélectionné",noSelection:"Sélectionnez un enregistrement avant toute décision.",
   data:"Enregistrements actuels de cet hôpital et établissement",date:"Créé le",authorization:"Autorisation de consentement uniquement",
   noClinical:"Une divulgation approuvée ne transfère aucune donnée patient.",
-  logout:"Se connecter",language:"Langue",busy:"Traitement",invalid:"Vérifiez les UUID, les dates et les codes.",
+  logout:"Se connecter",language:"Langue",busy:"Traitement",invalid:"Vérifiez les identifiants, les dates et les codes.",
   view:"Voir les détails",all:"Tous les états",patient:"Référence du sujet",open:"Ouvrir un dossier de confidentialité",
   closed:"Marquer le dossier examiné comme clos",details:"Détails de l'enregistrement",retry:"Réessayer",unknown:"Aucune sélection",
   action:"Action",failure:"Action refusée par le serveur : "
@@ -88,7 +89,7 @@ function Table({rows,selected,onSelect,lang}:{rows:RecordRow[];selected:RecordRo
    <td><button className={styles.select} type="button"
      aria-pressed={selected?.id===row.id}
      onClick={()=>onSelect(row)}>{row.id.substring(0,8)}</button></td>
-   <td><strong>{row.status}</strong></td><td><code>{row.subject_ref?.substring(0,16)}…</code></td>
+   <td><strong>{codeLabel(row.status,lang)}</strong></td><td><code>{row.subject_ref?.substring(0,16)}…</code></td>
    <td>{row.version}</td><td>{row.created_at?showTime(row.created_at,{seconds:true}):"—"}</td>
   </tr>)}</tbody>
  </table></div>;
@@ -145,7 +146,7 @@ function PrivacyContent({screen}:{screen:Screen}){
   }
  },[call,collection]);
  useEffect(()=>{void refresh();return ()=>{latest.current++;};},[refresh]);
- const setError=(error:string)=>setMessage(t.failure+error.replaceAll("_"," "));
+ const setError=(error:string)=>setMessage(failureText(lang,error));
  const run=async(route:string,body:object)=>{
   if(busy)return;
   setBusy(true);setMessage("");
@@ -156,7 +157,7 @@ function PrivacyContent({screen}:{screen:Screen}){
     setError(result.code);return;
    }
    await refresh();
-   setMessage(t.success+" ["+result.data.status+"]");
+   setMessage(t.success+" ("+codeLabel(result.data.status,lang)+")");
   }finally{setBusy(false);}
  };
  const valid=(keys:(keyof Form)[])=>keys.every(k=>k.endsWith("Id")||k==="subjectRef"||k==="evidenceId"
@@ -243,12 +244,12 @@ function PrivacyContent({screen}:{screen:Screen}){
   {status==="loading"&&<p role="status">{t.loading}</p>}
   {status==="signin"&&<p role="alert"><a href={"/login?workspace=operations&lang="+lang}>{t.signIn}</a></p>}
   {status==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {status==="error"&&<p role="alert">{t.notConfigured} ({message})</p>}
+  {status==="error"&&<p role="alert">{t.notConfigured} <button type="button" onClick={()=>void refresh()}>{t.retry}</button></p>}
   {status==="ready"&&<>
    <label className={styles.filter}>{t.status}
     <select value={filter} onChange={e=>setFilter(e.target.value)}>
      <option value="">{t.all}</option>
-     {[...new Set(rows.map(x=>x.status))].map(st=><option key={st} value={st}>{st}</option>)}
+     {[...new Set(rows.map(x=>x.status))].map(st=><option key={st} value={st}>{codeLabel(st,lang)}</option>)}
     </select>
    </label>
    <Table rows={filtered} selected={selected} onSelect={setSelected} lang={lang}/>

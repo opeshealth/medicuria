@@ -62,10 +62,10 @@ export default function TriageReassessmentReview(){
   }catch{if(!controller.signal.aborted){setRecords([]);setPhase("unavailable");}}
  },[patientId,caseId]);
  return <main className="syn-audit" data-real-screen-id="M03-S04" lang={locale}>
-  <a className="syn-audit-skip" href="#audit-content">Skip to history</a>
+  <a className="syn-audit-skip" href="#audit-content">{locale==="fr"?"Aller à l’historique":"Skip to history"}</a>
   <WorkspaceHomeLink lang={locale}/>
   <header className="syn-audit-header"><div><p className="syn-audit-kicker"><History size={16} aria-hidden="true"/> {t.source}</p><h1>{t.title}</h1><p>{t.subtitle}</p></div>
-   <div role="group" aria-label="Language" className="syn-audit-language"><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>EN</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>FR</button></div>
+   <div role="group" aria-label={locale==="fr"?"Langue":"Language"} className="syn-audit-language"><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>EN</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>FR</button></div>
   </header>
   <section id="audit-content" className="syn-audit-panel">
    <h2>{t.history}</h2><p>{t.intro}</p>

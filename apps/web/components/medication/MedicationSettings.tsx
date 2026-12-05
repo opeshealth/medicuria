@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import {medicationCall} from "../../lib/medication/client";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -26,9 +27,9 @@ export function MedicationSettings({lang}:{lang:"en"|"fr"}){
  const t=text[lang];
  const [rows,setRows]=useState<Row[]>([]),[kind,setKind]=useState<"M08_RULE_PACKAGE"|"M08_RELEASE_POLICY">("M08_RELEASE_POLICY");
  const [f,setF]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
- const load=useCallback(async()=>{const r=await medicationCall<{items:Row[]}>("GET","configList");if(r.ok)setRows(r.data.items);else setNotice(r.error.replaceAll("_"," "));},[]);
+ const load=useCallback(async()=>{const r=await medicationCall<{items:Row[]}>("GET","configList");if(r.ok)setRows(r.data.items);else setNotice(serverMessage(r.error,lang));},[]);
  useEffect(()=>{void load();},[load]);
- const post=async(route:string,body:unknown)=>{if(busy)return;setBusy(true);setNotice("");try{const r=await medicationCall("POST",route,body);setNotice(r.ok?t.ok:r.error.replaceAll("_"," "));if(r.ok)await load();}finally{setBusy(false);}};
+ const post=async(route:string,body:unknown)=>{if(busy)return;setBusy(true);setNotice("");try{const r=await medicationCall("POST",route,body);setNotice(r.ok?t.ok:serverMessage(r.error,lang));if(r.ok)await load();}finally{setBusy(false);}};
  const propose=()=>{
   let payload:Record<string,unknown>;
   if(kind==="M08_RELEASE_POLICY"){const n=Number(f.ttl);if(!Number.isInteger(n)||n<1||n>86400){setNotice(t.invalid);return;}payload={ticketTtlSeconds:n};}
@@ -51,7 +52,7 @@ export function MedicationSettings({lang}:{lang:"en"|"fr"}){
    <button type="submit" disabled={busy}>{t.propose}</button>
   </form>
   {rows.length===0?<p>{t.none}</p>:<table><thead><tr><th scope="col">{t.kind}</th><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col">{t.evidence}</th><th scope="col"></th></tr></thead>
-   <tbody>{rows.map(r=><tr key={r.kind+r.version}><td>{r.kind==="M08_RULE_PACKAGE"?t.rules:t.policy}</td><td>{r.version}</td><td>{t.states[r.status]??r.status}</td><td>{r.evidenceRef}</td>
+   <tbody>{rows.map(r=><tr key={r.kind+r.version}><td>{r.kind==="M08_RULE_PACKAGE"?t.rules:t.policy}</td><td>{r.version}</td><td>{t.states[r.status]??stateLabel(r.status,lang)}</td><td>{r.evidenceRef}</td>
     <td>{r.status==="DRAFT"&&<button type="button" disabled={busy} onClick={()=>void post("configApprove/"+subject(r),{})}>{t.approve}</button>}
      {r.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void post("configRetire/"+subject(r),{})}>{t.retire}</button>}</td></tr>)}</tbody></table>}
  </section>;

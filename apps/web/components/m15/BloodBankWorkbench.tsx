@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -116,7 +117,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[stop,setStop]=useState(false);
  const change=(k:keyof Form)=>(v:string)=>setForm(s=>({...s,[k]:v}));
  const current=screens.find(x=>x.id===screen)!;
- const explain=(code:string)=>reasons[code]?reasons[code][lang]:code.replaceAll("_"," ");
+ const explain=(code:string)=>reasons[code]?reasons[code][lang]:serverMessage(code,lang);
  const loadDetail=useCallback(async(id:string)=>{
   const [s,e,tr]=await Promise.all([api<Screening[]>("GET","screening/"+id),api<TxEvent[]>("GET","transfusion/"+id),api<Trace[]>("GET","trace/"+id)]);
   setScreening(s.ok?s.data:[]);setEvents(e.ok?e.data:[]);setTrace(tr.ok?tr.data:null);
@@ -134,7 +135,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
    if(next)void loadDetail(next.unitId);
    setState("ready");
   }else{
-   setUnits([]);setSelected(null);setNotice(list.error);
+   setUnits([]);setSelected(null);setNotice(serverMessage(list.error,lang));
    setState(list.status===401?"signin":list.status===403?"forbidden":"error");
   }
  },[filter,loadDetail]);
@@ -184,17 +185,17 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
   {state==="ready"&&<div className={styles.panel}>
    <div className={styles.head}><h2>{t.unit}</h2><button type="button" disabled={busy} onClick={()=>void refresh(sel?.unitId)}>{t.refresh}</button></div>
    <label className={styles.field}>{t.state}<select value={filter} onChange={e=>setFilter(e.target.value)}>
-    <option value="">{t.all}</option>{["RECEIVED","QUARANTINED","AVAILABLE","RESERVED","ISSUED","ADMINISTERED","RETURNED","DISCARDED"].map(x=><option key={x}>{x}</option>)}</select></label>
+    <option value="">{t.all}</option>{["RECEIVED","QUARANTINED","AVAILABLE","RESERVED","ISSUED","ADMINISTERED","RETURNED","DISCARDED"].map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></label>
    {!units.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.state}</th><th>{t.product}</th><th>{t.group}</th><th>{t.expiry}</th><th>{t.storage}</th></tr></thead>
     <tbody>{units.map(u=><tr key={u.unitId}>
      <td><button type="button" aria-pressed={sel?.unitId===u.unitId} onClick={()=>pick(u)}>{u.unitRef}</button></td>
-     <td>{u.state}</td><td>{u.productCode}</td><td>{u.groupCode}</td>
+     <td>{stateLabel(u.state,lang)}</td><td>{u.productCode}</td><td>{u.groupCode}</td>
      <td>{showTime(u.expiresAt,{seconds:true})} {u.expired&&<strong>{t.expired}</strong>}</td><td>{u.storageCode??"-"}</td></tr>)}</tbody></table></div>}
   </div>}
   {state==="ready"&&sel&&<div className={styles.panel}>
-   <h2>{sel.unitRef} - {sel.state} (v{sel.version})</h2>
-   {res&&<p className={styles.muted}>{t.reservation}: {res.status}; {t.checks}: {res.bedsideChecksPassed}/2{res.reactionOpen?" - "+t.reactionOpen:""}</p>}
+   <h2>{sel.unitRef} - {stateLabel(sel.state,lang)} (v{sel.version})</h2>
+   {res&&<p className={styles.muted}>{t.reservation}: {stateLabel(res.status,lang)}; {t.checks}: {res.bedsideChecksPassed}/2{res.reactionOpen?" - "+t.reactionOpen:""}</p>}
    {screen==="M15-S01"&&<>
     <div className={styles.actions}>
      {["RECEIVED","AVAILABLE"].includes(sel.state)&&<button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.reason)){invalid();return;}act("QUARANTINE",{reasonCode:form.reason},t.confirmQuarantine);}}>{t.quarantine}</button>}
@@ -202,7 +203,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
     </div>
     <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
     <details className={styles.details}><summary>{t.trace}</summary>
-     {unread.trace?<UnreadList failure={unread.trace}/>:!trace?<p role="status">{t.forbidden}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{trace.map(x=><tr key={x.version}><td>{x.version}</td><td>{x.action}</td><td>{x.fromState??"-"} to {x.toState}</td><td>{showTime(x.occurredAt,{seconds:true})}</td></tr>)}</tbody></table></div>}
+     {unread.trace?<UnreadList failure={unread.trace}/>:!trace?<p role="status">{t.forbidden}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{trace.map(x=><tr key={x.version}><td>{x.version}</td><td>{stateLabel(x.action,lang)}</td><td>{x.fromState?stateLabel(x.fromState,lang):"-"} → {stateLabel(x.toState,lang)}</td><td>{showTime(x.occurredAt,{seconds:true})}</td></tr>)}</tbody></table></div>}
     </details>
    </>}
    {screen==="M15-S02"&&sel.state==="RECEIVED"&&<>
@@ -252,7 +253,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
      </div></form>
    </>}
    {screen==="M15-S06"&&<><h3>{t.timeline}</h3>
-    {unread.events?<UnreadList failure={unread.events}/>:!events.length?<p role="status">{t.noEvents}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{events.map((x,i)=><tr key={i}><td>{x.kind}</td><td>{x.observationCode??"-"}</td><td>{x.observationRef??"-"}</td><td>{showTime(x.recordedAt,{seconds:true})}</td></tr>)}</tbody></table></div>}</>}
+    {unread.events?<UnreadList failure={unread.events}/>:!events.length?<p role="status">{t.noEvents}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{events.map((x,i)=><tr key={i}><td>{stateLabel(x.kind,lang)}</td><td>{x.observationCode??"-"}</td><td>{x.observationRef??"-"}</td><td>{showTime(x.recordedAt,{seconds:true})}</td></tr>)}</tbody></table></div>}</>}
   </div>}
   {state==="ready"&&screen==="M15-S02"&&<BloodPolicySettings lang={lang} kinds={S02_RULES}/>}
   {state==="ready"&&screen==="M15-S03"&&<BloodPolicySettings lang={lang} kinds={S03_RULES}/>}

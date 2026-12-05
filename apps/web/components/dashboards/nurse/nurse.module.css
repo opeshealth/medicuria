@@ -29,7 +29,7 @@
 .quickTasks{min-width:0}
 .quickTasks ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;padding:0;margin:0}
 .quickTasks li{min-width:0}
-.quickTasks a{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;padding:10px 16px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--navy);font-weight:600;font-size:1rem;line-height:1.4;text-decoration:none;overflow-wrap:anywhere}
+.quickTasks a{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;padding:10px 16px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--navy);font-weight:600;font-size:1rem;line-height:1.4;text-decoration:none;overflow-wrap:break-word;hyphens:manual;text-align:center}
 .quickTasks a svg{width:22px;height:22px;flex:none;fill:none}
 .quickTasks a:hover{background:var(--surface-hover)}
 .quickTasks a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -62,9 +62,10 @@
 .rowLink svg{width:20px;height:20px;fill:none}
 .subhead{margin:20px 0 8px;font-size:1rem;font-weight:600;color:var(--navy)}
 .subhead:first-of-type{margin-top:0}
-.figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,96px),1fr));gap:12px;margin:0 0 16px}
-.figures>div{border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:var(--surface);min-width:0}
-.figures dt{font-size:.875rem;line-height:1.43;font-weight:600;color:var(--muted);overflow-wrap:break-word}
+/* Tiles size to their label and wrap as whole tiles; a label never breaks inside a word. */
+.figures{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 16px}
+.figures>div{flex:1 1 auto;min-width:min(100%,8.5rem);border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:var(--surface)}
+.figures dt{font-size:.875rem;line-height:1.43;font-weight:600;color:var(--muted);overflow-wrap:normal;word-break:normal;hyphens:manual}
 .figures dd{margin:0;font-size:1.5rem;line-height:1.333;font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums}
 .nowrap{white-space:nowrap}
 

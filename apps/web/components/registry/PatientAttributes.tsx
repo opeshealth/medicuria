@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
 
 import {RefusalState} from "../app-shell/RefusalState";
@@ -62,7 +63,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
   const body={...payload,commandId:commandId(route,payload)};pendingCommand.current=true;setBusy(true);setNotice("");
   try{const r=await bff<{attributeId:string;replay:boolean}>("registry","POST",route,{body});
    if(epoch!==generation.current||activePatient.current!==id)return false;
-   if(!r.ok){if(!rejected(r.status))setNotice(t.refused+r.error.replaceAll("_"," "));return false;}
+   if(!r.ok){if(!rejected(r.status))setNotice(t.refused+serverMessage(r.error,lang));return false;}
    if(!r.data||!uuid.test(r.data.attributeId)||typeof r.data.replay!=="boolean"){setNotice(copy.unknown);return false;}
    const readback=await load();if(activePatient.current!==id||denied.current)return false;
    const saved=readback?.find(item=>item.attributeId===r.data.attributeId&&item.kind===f.kind&&(item.code??"")===(payload.code??"")&&Object.entries(payload).filter(([key])=>!["kind","code"].includes(key)).every(([key,value])=>item.fields[key]===value));
@@ -77,7 +78,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
   const body={...payload,commandId:commandId(route,payload)};pendingCommand.current=true;setBusy(true);setNotice("");
   try{const r=await bff<{status:string;replay:boolean}>("registry","POST",route,{body});
    if(epoch!==generation.current||activePatient.current!==patient)return;
-   if(!r.ok){if(!rejected(r.status))setNotice(t.refused+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){if(!rejected(r.status))setNotice(t.refused+serverMessage(r.error,lang));return;}
    if(r.data?.status!=="RETIRED"||typeof r.data.replay!=="boolean"){setNotice(copy.unknown);return;}
    const readback=await load();if(activePatient.current!==patient||denied.current)return;
    if(!readback||readback.some(item=>item.attributeId===id)){setNotice(copy.unknown);return;}
@@ -130,7 +131,7 @@ export function PatientSearchForm({lang,onPick}:{lang:Lang;onPick:(id:string)=>v
   <h3>{t.searchTitle}</h3><p className={styles.muted}>{t.searchNote}</p>
   <div className={styles.grid}><Text id="sr-name" label={t.name} value={name} onChange={setName}/><Text id="sr-dob" label={t.dob} value={dob} onChange={setDob}/></div>
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void run()}>{t.search}</button></div>
-  <div aria-live="polite">{msg&&<p role="alert">{msg}</p>}{hits&&(!hits.length?<p role="status">{t.noResult}</p>:<ul>{hits.map(h=><li key={h.patientId}><code>{h.patientId.slice(0,8)}</code> · {h.identityStatus} · r{h.revision} <button type="button" onClick={()=>onPick(h.patientId)}>{t.select}</button></li>)}</ul>)}</div>
+  <div aria-live="polite">{msg&&<p role="alert">{msg}</p>}{hits&&(!hits.length?<p role="status">{t.noResult}</p>:<ul>{hits.map(h=><li key={h.patientId}><code>{h.patientId.slice(0,8)}</code> · {stateLabel(h.identityStatus,lang)} · r{h.revision} <button type="button" onClick={()=>onPick(h.patientId)}>{t.select}</button></li>)}</ul>)}</div>
  </div>;
 }
 export function AttributeCodeGovernance({lang}:{lang:Lang}){
@@ -143,7 +144,7 @@ export function AttributeCodeGovernance({lang}:{lang:Lang}){
   if(!reason.test(g.reasonCode)){setNotice(t.invalid);return;}
   setBusy(true);setNotice("");
   try{const r=await bff("registry","POST",route,{body:{commandId:crypto.randomUUID(),reasonCode:g.reasonCode,...body}});
-   setNotice(r.ok?t.saved:t.refused+r.error.replaceAll("_"," "));if(r.ok)await load();
+   setNotice(r.ok?t.saved:t.refused+serverMessage(r.error,lang));if(r.ok)await load();
   }finally{setBusy(false);}
  };
  return <div className={styles.panel} data-m01-code-governance="">
@@ -151,7 +152,7 @@ export function AttributeCodeGovernance({lang}:{lang:Lang}){
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {failed?<div role="alert"><RefusalState kind="unreachable"/></div>:codes&&(!codes.length?<p className={styles.muted}>{t.govEmpty}</p>:
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.kindCode}</th><th>{t.code}</th><th>{t.label}</th><th>{t.labelFr}</th><th>{t.status}</th><th></th></tr></thead>
-    <tbody>{codes.map(c=><tr key={c.codeId}><td>{c.codeKind==="IDENTIFIER_SYSTEM"?t.system:t.use}</td><td><code>{c.code}</code></td><td>{c.labelEn}</td><td>{c.labelFr}</td><td>{c.status}</td>
+    <tbody>{codes.map(c=><tr key={c.codeId}><td>{c.codeKind==="IDENTIFIER_SYSTEM"?t.system:t.use}</td><td><code>{c.code}</code></td><td>{c.labelEn}</td><td>{c.labelFr}</td><td>{stateLabel(c.status,lang)}</td>
      <td>{c.status==="PROPOSED"?<><button type="button" disabled={busy} onClick={()=>void post("attribute-code-decision/"+c.codeId,{approve:true})}>{t.approve}</button> <button type="button" disabled={busy} onClick={()=>void post("attribute-code-decision/"+c.codeId,{approve:false})}>{t.reject}</button></>:<button type="button" disabled={busy} onClick={()=>void post("attribute-code-retire/"+c.codeId,{})}>{t.retireCode}</button>}</td></tr>)}</tbody></table></div>)}
   <div className={styles.grid}>
    <label className={styles.field} htmlFor="gv-kind">{t.kindCode}<select id="gv-kind" value={g.codeKind} onChange={e=>setG(s=>({...s,codeKind:e.target.value,issuerRequired:false}))}><option value="IDENTIFIER_SYSTEM">{t.system}</option><option value="CONTACT_USE">{t.use}</option></select></label>

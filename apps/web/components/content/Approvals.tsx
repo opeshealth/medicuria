@@ -4,7 +4,7 @@ import {call,newKey} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel,safetyLabel} from "../../lib/content/i18n";
 import {GovernancePanel} from "./Governance";
-import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,humanize,staffRef,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
 
 type Pkg={id:string;packageKey:string;versionNo:number;status:string;definitionHash:string;authorId:string;version:number;updatedAt:string;
  validationRuns?:any[];approvals?:any[];history?:any[]};
@@ -14,7 +14,7 @@ function Section({title,items}:{title:string;items:any[]}){
  const {lang}=useContent();
  if(!items||items.length===0)return null;
  return <div><h4>{title}</h4><ul className={styles.list}>{items.map((x,i)=><li key={i} className={styles.card}>
-  {typeof x==="string"?safetyLabel(lang,x):<span className={styles.mono}>{JSON.stringify(x)}</span>}</li>)}</ul></div>;
+  {typeof x==="string"?safetyLabel(lang,x):<><strong>{lang==="fr"?"Autre élément de sécurité":"Other safety item"}</strong>{x&&typeof x==="object"&&<ul className={styles.list}>{Object.entries(x).map(([k,v])=><li key={k}>{humanize(k)}: {v===null||v===undefined?"—":typeof v==="object"?Object.entries(v as Record<string,unknown>).map(([a,b])=>humanize(a)+" "+String(b)).join(" · "):String(v)}</li>)}</ul>}</>}</li>)}</ul></div>;
 }
 
 function Inner(){
@@ -104,7 +104,7 @@ function Inner(){
      <h3>{t("ap.approvals")}</h3>
      {(p.approvals??[]).length===0?<p>{t("common.none")}</p>:<ul className={styles.list}>{p.approvals!.map(a=><li key={a.id} className={styles.card}>
       <Badge tone={a.revokedAt?"danger":a.decision==="APPROVE"?"ok":"danger"}>{a.revokedAt?t("ap.revoked"):a.decision==="APPROVE"?t("ap.approve"):t("ap.reject")}</Badge> {enumLabel(lang,"role",a.role)}
-      <div>{a.reason}</div><div className={styles.hint}><span className={styles.mono}>{a.reviewerId}</span> · {t("ap.expires")} {fmtTime(lang,a.expiresAt)}</div>
+      <div>{a.reason}</div><div className={styles.hint}><span>{staffRef(lang,a.reviewerId)}</span> · {t("ap.expires")} {fmtTime(lang,a.expiresAt)}</div>
       {revokeFor===a.id?<div className={styles.formGrid}>
        <Field id={`rk-${a.id}`} label={t("ap.revokeReason")} wide><input id={`rk-${a.id}`} className={styles.input} autoFocus maxLength={500} value={revokeReason} onChange={e=>setRevokeReason(e.target.value)}/></Field>
        <div className={styles.actions}><ActionButton label={t("ap.revoke")} tone="danger" busy={busy} reason={revokeReason.trim()?null:t("err.reason_required")}

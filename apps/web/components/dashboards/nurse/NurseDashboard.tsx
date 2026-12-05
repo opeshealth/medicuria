@@ -9,7 +9,7 @@ import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
  MAX_ALLERGY_READS,NURSE_TEXT,PANEL_ROWS,SCREENS,SOURCES,adtToday,allergyUrl,boardUrl,buildBoard,dueText,hasRows,isChargeView,isToday,
  mayRead,mergeTasks,needsAttention,openDutyAlerts,openObservationAlerts,parserFor,patientRef,readPhase,rosterUrl,rostersToday,screenRoute,
- shiftsToday,sortDoses,sourcesFor,urgentFigures,urgentView,validId,wardFigures,wardTasksUrl,
+ quickActionKeys,readableParts,shiftsToday,sortDoses,sourcesFor,urgentFigures,urgentView,validId,wardFigures,wardTasksUrl,
  type Allergy,type BoardRow,type Dose,type DutyAlert,type Encounter,type Handover,type ObservationAlert,type Phase,type Read,
  type Roster,type Shift,type Task,type Throughput,type Ward,
 } from "../../../lib/dashboards/nurse.mjs";
@@ -174,7 +174,11 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  const figures=urgentFigures(loaded);
  const ICONS:Record<string,typeof Pill>={doses:Pill,myTasks:ClipboardList,observations:HeartPulse,duty:BellRing,handovers:MessagesSquare};
 
- const quickTasks=[{screen:SCREENS.board,label:t.board,Icon:BedDouble},{screen:SCREENS.tasks,label:t.myTasks,Icon:ClipboardList},{screen:SCREENS.doses,label:t.medRound,Icon:Pill},{screen:SCREENS.capture,label:lang==="fr"?"Saisir les constantes":"Record observations",Icon:HeartPulse},{screen:SCREENS.handovers,label:t.handovers,Icon:MessagesSquare}].filter(task=>state.statuses[task.screen.split("-")[0]]==="available");
+ // v2.4 role quick actions (R06 ward nurse, R07 supervisor in the charge view), each to an existing catalogue screen, shown only when its module is available.
+ const QUICK:Record<string,{screen:string;Icon:typeof Pill}>={board:{screen:SCREENS.board,Icon:BedDouble},qVitals:{screen:SCREENS.capture,Icon:HeartPulse},qDose:{screen:SCREENS.doses,Icon:Pill},
+  qRecordTask:{screen:SCREENS.recordTask,Icon:ClipboardList},qHandover:{screen:SCREENS.handovers,Icon:MessagesSquare},qOverdue:{screen:SCREENS.tasks,Icon:ClipboardList},
+  qCarePlan:{screen:SCREENS.carePlan,Icon:ClipboardCheck},qReviewHandover:{screen:SCREENS.handovers,Icon:MessagesSquare}};
+ const quickTasks=quickActionKeys(charge).map(k=>({...QUICK[k],key:k,label:k==="board"?t.board:t[k]})).filter(task=>state.statuses[task.screen.split("-")[0]]==="available");
  // A list this role may not read is left out of the top row; a failed, loading or switched-off list always stays in it.
  const view=urgentView(figures);
  const needsUrgentAttention=view.shown.some(f=>f.count===undefined||(f.count??0)>0);
@@ -188,6 +192,14 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   tasks:{label:t.myTasks,count:tally(taskRead,tasks.length),late:tasks.some(x=>x.overdue)},
   verify:{label:t.verify,count:tally(loaded.verify,verifyRows.length,true),late:false},
  };
+ // A tab or side list this role may not read is left out, as in the top row; failed or loading reads stay visible.
+ const tabParts=readableParts([{key:"board",phase:loaded.occupancy?.phase},{key:"doses",phase:loaded.doses?.phase},{key:"obs",phase:loaded.observations?.phase},{key:"tasks",phase:taskRead?.phase},{key:"verify",phase:loaded.verify?.phase}]);
+ const shownTabs=TABS.filter(k=>tabParts.shown.includes(k));
+ const active:Tab|undefined=shownTabs.includes(tab)?tab:shownTabs[0];
+ const adtPhase=loaded.encounters?.phase==="denied"&&loaded.throughput?.phase==="denied"?"denied":loaded.encounters?.phase;
+ const sideParts=readableParts([{key:"handovers",phase:loaded.handovers?.phase},{key:"duty",phase:loaded.duty?.phase},{key:"adt",phase:adtPhase},
+  ...(charge?[{key:"staffing",phase:home.staffing.phase as Phase},{key:"capacity",phase:loaded.census?.phase}]:[])]);
+ const side=(k:string)=>sideParts.shown.includes(k);
  const today=home.asOf?new Date(home.asOf).toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):null;
  const urgentStrip=(
   <section className={styles.strip} aria-labelledby="nurse-urgent" data-nurse-urgent data-hot={hot||undefined} data-locked={view.allLocked||undefined}>
@@ -225,11 +237,12 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      value={f.of===undefined?f.value:t.ofBeds.replace("{n}",String(f.value)).replace("{t}",String(f.of))} href={screenRoute(SCREENS.board)} linkLabel={t.open}/>)}
    </TileList>
   </section>}
-  {quickTasks.length>0&&<nav className={styles.quickTasks} aria-label={lang==="fr"?"Actions rapides":"Quick actions"}><ul>{quickTasks.map(({screen,label,Icon})=><li key={screen}><Link href={screenRoute(screen)} onClick={e=>workspaceNavigationIntent(e,screenRoute(screen))}><Icon aria-hidden="true"/>{label}</Link></li>)}</ul></nav>}
+  {quickTasks.length>0&&<nav className={styles.quickTasks} aria-label={lang==="fr"?"Actions rapides":"Quick actions"}><ul>{quickTasks.map(({key,screen,label,Icon})=><li key={key}><Link href={screenRoute(screen)} onClick={e=>workspaceNavigationIntent(e,screenRoute(screen))}><Icon aria-hidden="true"/>{label}</Link></li>)}</ul></nav>}
   <div className={styles.board}>
    <div className={styles.queue} data-nurse-queue>
-   <div className={styles.tabs} role="group" aria-label={t.lists}>{TABS.map(k=><button key={k} type="button" aria-pressed={k===tab} data-late={tabs[k].late||undefined} onClick={()=>setTab(k)}>{tabs[k].label}{tabs[k].count!==null&&<span> ({tabs[k].count})</span>}</button>)}</div>
-   <div hidden={tab!=="board"}>
+   {tabParts.allLocked?<p className={styles.note} role="status" data-nurse-lists-locked><Lock aria-hidden="true"/>{t.listsLocked}</p>
+   :<div className={styles.tabs} role="group" aria-label={t.lists}>{shownTabs.map(k=><button key={k} type="button" aria-pressed={k===active} data-late={tabs[k].late||undefined} onClick={()=>setTab(k)}>{tabs[k].label}{tabs[k].count!==null&&<span> ({tabs[k].count})</span>}</button>)}</div>}
+   {tabParts.shown.includes("board")&&<div hidden={active!=="board"}>
    <Panel id="nurse-board" title={t.board} icon={BedDouble} span={8} action={<OpenAll screen={SCREENS.board} t={t}/>}
     description={currentWard?`${currentWard.ward}${currentWard.name?" — "+currentWard.name:""}: ${currentWard.occupied} ${t.occupied.toLowerCase()}, ${currentWard.free} ${t.freeBeds.toLowerCase()}`:undefined}>
     {!hasRows(loaded.occupancy)?<StateMessage {...stateOf(loaded.occupancy?.phase,t)}/>
@@ -240,9 +253,9 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
     {notRead.length>0&&hasRows(home.board)&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.notJoined.replace("{l}",notRead.join(", "))}</p>}
     <p className={styles.note}><Info aria-hidden="true"/>{t.boardNotConnected} {t.refNote}</p>
    </Panel>
-   </div>
+   </div>}
 
-   <div hidden={tab!=="doses"}>
+   {tabParts.shown.includes("doses")&&<div hidden={active!=="doses"}>
    <Panel id="nurse-doses" title={t.medRound} icon={Pill} span={4} tone={hasRows(loaded.doses)&&doses.some(d=>d.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.doses} t={t}/>}>
     <WorklistTable<Dose> clinical caption={t.medCaption} rows={doses.slice(0,PANEL_ROWS)} rowKey={d=>d.doseId} rowTone={d=>d.overdue?"urgent":undefined}
      state={hasRows(loaded.doses)&&doses.length?undefined:stateOf(loaded.doses?.phase,t)}
@@ -255,9 +268,9 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      ]}/>
     <Shown read={loaded.doses} shown={Math.min(doses.length,PANEL_ROWS)} t={t}/>
    </Panel>
-   </div>
+   </div>}
 
-   <div hidden={tab!=="obs"}>
+   {tabParts.shown.includes("obs")&&<div hidden={active!=="obs"}>
    <Panel id="nurse-obs" title={t.obs} icon={HeartPulse} span={4} tone={obs.some(a=>a.kind==="CRITICAL")?"urgent":undefined} action={<OpenAll screen={SCREENS.observations} t={t}/>}>
     <WorklistTable<ObservationAlert> clinical caption={t.obsCaption} rows={obs.slice(0,PANEL_ROWS)} rowKey={a=>a.alertId} rowTone={a=>a.kind==="CRITICAL"?"urgent":"warning"}
      state={hasRows(loaded.observations)&&obs.length?undefined:hasRows(loaded.observations)?{kind:"empty",message:t.empty}:stateOf(loaded.observations?.phase,t)}
@@ -270,27 +283,28 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      ]}/>
     <p className={styles.note}><Info aria-hidden="true"/><span>{t.obsNotConnected} <Go screen={SCREENS.capture}>{t.recordObs}</Go></span></p>
    </Panel>
-   </div>
+   </div>}
 
-   <div hidden={tab!=="tasks"}>
+   {tabParts.shown.includes("tasks")&&<div hidden={active!=="tasks"}>
    <Panel id="nurse-tasks" title={t.myTasks} icon={ClipboardList} span={4} tone={tasks.some(x=>x.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.tasks} t={t}/>}>
     <WorklistTable<Task> clinical caption={t.tasksCaption} rows={tasks.slice(0,PANEL_ROWS)} rowKey={x=>x.taskId} rowTone={x=>x.overdue?"urgent":undefined}
      state={taskRead&&hasRows(taskRead)&&tasks.length?undefined:stateOf(taskRead?.phase,t)} columns={taskColumns(t,lang,SCREENS.tasks)}/>
     <Shown read={taskRead} shown={Math.min(tasks.length,PANEL_ROWS)} t={t}/>
    </Panel>
-   </div>
+   </div>}
 
-   <div hidden={tab!=="verify"}>
+   {tabParts.shown.includes("verify")&&<div hidden={active!=="verify"}>
    <Panel id="nurse-verify" title={t.verify} icon={ClipboardCheck} span={4} action={<OpenAll screen={SCREENS.verify} t={t}/>}>
     <WorklistTable<Task> clinical caption={t.verifyCaption} rows={verifyRows.slice(0,PANEL_ROWS)} rowKey={x=>x.taskId}
      state={hasRows(loaded.verify)&&verifyRows.length?undefined:stateOf(loaded.verify?.phase,t)} columns={taskColumns(t,lang,SCREENS.verify)}/>
     <Shown read={loaded.verify} shown={Math.min(verifyRows.length,PANEL_ROWS)} t={t}/>
    </Panel>
-   </div>
+   </div>}
    </div>
 
    <div className={styles.side}>
-   <Panel id="nurse-handovers" title={t.handovers} icon={MessagesSquare} span={4} action={<OpenAll screen={SCREENS.handovers} t={t}/>}>
+   {sideParts.allLocked&&<p className={styles.note} role="status" data-nurse-panels-locked><Lock aria-hidden="true"/>{t.panelsLocked}</p>}
+   {side("handovers")&&<Panel id="nurse-handovers" title={t.handovers} icon={MessagesSquare} span={4} action={<OpenAll screen={SCREENS.handovers} t={t}/>}>
     <WorklistTable<Handover> clinical caption={t.handoverCaption} rows={rows<Handover>("handovers").slice(0,PANEL_ROWS)} rowKey={h=>h.handoverId}
      state={hasRows(loaded.handovers)&&rows<Handover>("handovers").length?undefined:stateOf(loaded.handovers?.phase,t)}
      columns={[
@@ -299,9 +313,9 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
       {key:"out",label:t.outstanding,numeric:true,render:h=>h.outstanding},
       {key:"go",label:t.open,render:()=><Go screen={SCREENS.handovers}>{t.acknowledge}</Go>},
      ]}/>
-   </Panel>
+   </Panel>}
 
-   <Panel id="nurse-duty" title={t.duty} icon={BellRing} span={4} tone={duty.length?"urgent":undefined} action={<OpenAll screen={SCREENS.duty} t={t}/>}>
+   {side("duty")&&<Panel id="nurse-duty" title={t.duty} icon={BellRing} span={4} tone={duty.length?"urgent":undefined} action={<OpenAll screen={SCREENS.duty} t={t}/>}>
     <WorklistTable<DutyAlert> clinical caption={t.dutyCaption} rows={duty.slice(0,PANEL_ROWS)} rowKey={a=>a.id} rowTone={a=>a.escalated?"urgent":"warning"}
      state={hasRows(loaded.duty)&&duty.length?undefined:hasRows(loaded.duty)?{kind:"empty",message:t.empty}:stateOf(loaded.duty?.phase,t)}
      columns={[
@@ -311,17 +325,17 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
       {key:"by",label:t.ackBy,render:a=>clock(a.ackDeadline)},
       {key:"go",label:t.open,render:()=><Go screen={SCREENS.duty}>{t.open}</Go>},
      ]}/>
-   </Panel>
+   </Panel>}
 
-   <Panel id="nurse-adt" title={t.adt} icon={ArrowLeftRight} span={4} action={<OpenAll screen={SCREENS.encounters} t={t}/>}>
+   {side("adt")&&<Panel id="nurse-adt" title={t.adt} icon={ArrowLeftRight} span={4} action={<OpenAll screen={SCREENS.encounters} t={t}/>}>
     <Adt loaded={loaded} t={t}/>
-   </Panel>
+   </Panel>}
 
-   {charge&&<Panel id="nurse-staffing" title={t.staffing} icon={Users} span={4} action={<OpenAll screen={SCREENS.roster} t={t}/>}>
+   {charge&&side("staffing")&&<Panel id="nurse-staffing" title={t.staffing} icon={Users} span={4} action={<OpenAll screen={SCREENS.roster} t={t}/>}>
     <Staff staffing={home.staffing} t={t}/>
    </Panel>}
 
-   {charge&&<Panel id="nurse-capacity" title={t.capacity} icon={ListChecks} span={4} action={<OpenAll screen={SCREENS.capacity} t={t}/>}>
+   {charge&&side("capacity")&&<Panel id="nurse-capacity" title={t.capacity} icon={ListChecks} span={4} action={<OpenAll screen={SCREENS.capacity} t={t}/>}>
     <WorklistTable<Ward> clinical caption={t.capCaption} rows={rows<Ward>("census")} rowKey={w=>w.wardId??w.ward}
      rowTone={w=>w.bedsInService>0&&w.free===0?"warning":undefined}
      state={hasRows(loaded.census)&&rows<Ward>("census").length?undefined:stateOf(loaded.census?.phase,t)}

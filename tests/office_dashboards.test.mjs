@@ -49,7 +49,7 @@ async function loadAll(board,statuses,respond){
 const json=(status,body)=>({ok:status>=200&&status<300,status,json:async()=>body});
 const fixtures=officeBodies(NOW);
 const ok=u=>{const b=bodyFor(fixtures,u.pathname);return b===undefined?json(404,{error:"route_denied"}):json(200,b);};
-const render=(board,statuses,loaded,lang="en")=>renderToStaticMarkup(React.createElement(OfficeDashboardView,{board,statuses,loaded,at:NOW,lang,connected:Object.keys(loaded).length>0,refresh(){}}));
+const render=(board,statuses,loaded,lang="en",workArea=undefined)=>renderToStaticMarkup(React.createElement(OfficeDashboardView,{board,statuses,workArea,loaded,at:NOW,lang,connected:Object.keys(loaded).length>0,refresh(){}}));
 const text=html=>html.replace(/<[^>]+>/g," ").replace(/\s+/g," ");
 
 test("office areas map to their dashboards and clinical areas are left to sibling dashboards",()=>{
@@ -68,6 +68,12 @@ test("every source, target and action is a real module, catalogued screen and BF
   }
   for(const p of board.panels)for(const c of p.columns)assert.ok(c.label.en&&c.label.fr,board.id+"."+p.id+"."+c.key);
   for(const a of board.actions)assert.ok(screens.has(a.screen)&&a.en&&a.fr,a.screen);
+  assert.equal(new Set(board.actions.map(a=>a.screen)).size,board.actions.length,board.id+" offers each screen once");
+  for(const a of board.actions)for(const lang of ["en","fr"])assert.doesNotMatch(a[lang],/\bM\d\d\b|-S\d\d/,"no internal code in "+a.screen);
+  for(const [area,lead] of Object.entries(board.lead??{})){
+   assert.equal(office.officeRoleFor(area),board.id,area+" is a home of this board");assert.ok(lead.length<=office.ACTION_LIMIT,area);
+   for(const s of lead)assert.ok(board.actions.some(a=>a.screen===s),area+" leads with a declared action "+s);
+  }
   for(const x of [...board.urgent.map(u=>u.text),...board.tiles.map(t=>t.label),...board.panels.flatMap(p=>[p.title,p.empty])])assert.ok(x.en&&x.fr,JSON.stringify(x));
   assert.ok(board.title.en&&board.title.fr);
  }
@@ -196,6 +202,40 @@ test("office dashboard CSS uses tokens only: no hex colours, shadows, gradients 
  }
  const src=readFileSync(path.join(root,"apps/web/lib/dashboards/office.mjs"),"utf8");
  assert.doesNotMatch(src,/\b(?:XAF|XOF|EUR|USD|GBP|NGN|KES)\b/,"no hospital currency is hardcoded");
+});
+
+test("v2.4 quick actions: the work area's own actions lead one row of at most five, each gated on its module",async()=>{
+ const row=(role,area,statuses=all)=>office.officeActions(office.OFFICE_DASHBOARDS[role],statuses,area).slice(0,office.ACTION_LIMIT).map(a=>a.screen);
+ assert.equal(office.ACTION_LIMIT,5);
+ assert.deepEqual(row("reception","M01"),["M01-S01","M01-S02","M02-S03","M02-S02","M02-S01"]);
+ assert.deepEqual(row("reception","M02"),["M02-S02","M02-S01","M02-S04","M02-S03","M01-S02"]);
+ assert.deepEqual(row("finance","M19"),["M19-S07","M20-S06","M28-S04","M19-S04","M19-S03"]);
+ assert.deepEqual(row("finance","M20"),["M20-S01","M20-S04","M20-S06","M20-S02","M19-S04"]);
+ assert.deepEqual(row("hr","M24"),["M24-S01","M24-S03","M24-S04","M24-S02"]);
+ assert.deepEqual(row("stores","M21"),["M21-S02","M21-S03","M21-S04","M22-S03","M22-S02"]);
+ assert.deepEqual(row("stores","M22"),["M22-S02","M22-S03","M22-S05","M21-S02","M23-S03"]);
+ assert.deepEqual(row("stores","M23"),["M23-S03","M23-S04","M23-S05","M22-S03","M22-S02"]);
+ assert.deepEqual(row("management","management"),["M28-S01","M28-S02","M28-S04","M04-S04","M28-S03"]);
+ assert.deepEqual(row("sysadmin","M29"),["M29-S01","M29-S04","M29-S03","M40-S02","M40-S03"]);
+ assert.deepEqual(row("sysadmin","M33"),["M33-S03","M33-S02","M33-S06","M33-S05","M40-S02"]);
+ assert.deepEqual(row("sysadmin","M39"),["M40-S01","M39-S03","M40-S02","M39-S04","M40-S03"]);
+ assert.deepEqual(row("sysadmin","M40"),["M40-S02","M40-S03","M39-S04","M40-S01","M33-S05"]);
+ // Without a work area the declared order holds, so the earlier actions keep their places.
+ assert.deepEqual(row("finance",undefined).slice(0,4),["M19-S04","M19-S03","M20-S04","M20-S02"]);
+ // The gate is the screen's own module status: nothing is offered for a module the server does not let the session open.
+ assert.deepEqual(row("finance","M19",{M19:"available"}),["M19-S07","M19-S04","M19-S03"]);
+ assert.deepEqual(row("finance","M19",{M19:"available",M20:"unavailable",M28:"check"}),["M19-S07","M28-S04","M19-S04","M19-S03"]);
+ assert.deepEqual(row("reception","__proto__",{M01:"check"}),["M01-S02","M01-S01"]);
+ assert.deepEqual(row("sysadmin","M33",{}),[]);
+ const board=office.OFFICE_DASHBOARDS.finance,{loaded}=await loadAll(board,all,ok);
+ const nav=html=>{const from=html.indexOf('class="actions"');return html.slice(from,html.indexOf("</nav>",from));};
+ const en=nav(render(board,all,loaded,"en","M19")),fr=nav(render(board,all,loaded,"fr","M19"));
+ assert.equal((en.match(/<li/g)||[]).length,5,"one compact row of five");
+ assert.match(en,/href="\/workforce\/billing\/cashier-shift-reconciliation"[^>]*>Review unreconciled transactions/);
+ assert.ok(en.indexOf("Review unreconciled transactions")<en.indexOf("Review denials and settlements")&&en.indexOf("Review denials and settlements")<en.indexOf("Run a report"));
+ assert.match(fr,/Examiner les transactions non rapprochées/);assert.match(fr,/Lancer un rapport/);assert.doesNotMatch(fr,/Review unreconciled/);
+ const cashOnly=nav(render(board,{M19:"available"},loaded,"en","M19"));
+ assert.doesNotMatch(cashOnly,/Run a report|Review denials|Check eligibility|Prepare a claim/,"actions of modules the session cannot open are not rendered");
 });
 
 test("the role home hook is one small switch in ModuleHome",()=>{

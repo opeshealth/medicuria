@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -25,8 +26,8 @@ const t={
   unavailable:"The clinical record could not be loaded.",invalid:"Enter valid identifiers and complete every required field",
   uncertain:"The service has not confirmed the last step. Retry this submission to check its receipt and continue.",retry:"Retry this submission",
   partial:"The observation was recorded. A later step was declined. Review the recorded observation before continuing.",
-  meaning:"Interpretation",meaningNone:"Interpretation unavailable: the stored result could not be read. Do not assume the value is normal.",alertNone:"No alert was raised for this value.",alertUnknown:"The alert status could not be read. Do not assume that anyone was alerted.",alertTeam:"No clinician is named on this encounter: the alert is with the on-duty team in M06-S02.",
-  listTitle:"Recorded observations",listCode:"Code to list",listShow:"Show recorded observations",listNeed:"Enter the code to list.",listIdle:"No list requested.",listEmpty:"No observation recorded for this code.",listMore:"More rows exist; the first page is shown. Open M06-S04 for the full series.",status:"Status",
+  meaning:"Interpretation",meaningNone:"Interpretation unavailable: the stored result could not be read. Do not assume the value is normal.",alertNone:"No alert was raised for this value.",alertUnknown:"The alert status could not be read. Do not assume that anyone was alerted.",alertTeam:"No clinician is named on this encounter: the alert is with the on-duty team on the “Observation review” screen.",
+  listTitle:"Recorded observations",listCode:"Code to list",listShow:"Show recorded observations",listNeed:"Enter the code to list.",listIdle:"No list requested.",listEmpty:"No observation recorded for this code.",listMore:"More rows exist; the first page is shown. Open “Longitudinal measurements” for the full series.",status:"Status",
   note:"The server decides admission, plausibility and quarantine from reviewed policies. Nothing here is clinical approval.",lang:"Français"},
  fr:{title:"Saisie d’observation",patient:"UUID du patient",encounter:"UUID de la consultation",load:"Charger la consultation",clear:"Effacer le contexte patient",code:"Code d’observation",
   kind:"Type de valeur",numeric:"Numérique",text:"Texte",categorical:"Catégoriel",value:"Valeur",unit:"Unité",at:"Heure de mesure",method:"Méthode / contexte",
@@ -37,8 +38,8 @@ const t={
   unavailable:"Le dossier clinique n’a pas pu être chargé.",invalid:"Saisir des identifiants valides et tous les champs requis",
   uncertain:"Le service n’a pas confirmé la dernière étape. Réessayez cet envoi pour vérifier son accusé de réception et continuer.",retry:"Réessayer cet envoi",
   partial:"L’observation a été enregistrée. Une étape suivante a été refusée. Consultez l’observation enregistrée avant de continuer.",
-  meaning:"Interprétation",meaningNone:"Interprétation indisponible : le résultat enregistré n’a pas pu être lu. Ne supposez pas que la valeur est normale.",alertNone:"Aucune alerte n’a été émise pour cette valeur.",alertUnknown:"L’état de l’alerte n’a pas pu être lu. Ne supposez pas que quelqu’un a été alerté.",alertTeam:"Aucun clinicien n’est désigné pour cette consultation : l’alerte est confiée à l’équipe de garde dans M06-S02.",
-  listTitle:"Observations enregistrées",listCode:"Code à afficher",listShow:"Afficher les observations enregistrées",listNeed:"Saisissez le code à afficher.",listIdle:"Aucune liste demandée.",listEmpty:"Aucune observation enregistrée pour ce code.",listMore:"D’autres lignes existent ; la première page est affichée. Ouvrez M06-S04 pour la série complète.",status:"Statut",
+  meaning:"Interprétation",meaningNone:"Interprétation indisponible : le résultat enregistré n’a pas pu être lu. Ne supposez pas que la valeur est normale.",alertNone:"Aucune alerte n’a été émise pour cette valeur.",alertUnknown:"L’état de l’alerte n’a pas pu être lu. Ne supposez pas que quelqu’un a été alerté.",alertTeam:"Aucun clinicien n’est désigné pour cette consultation : l’alerte est confiée à l’équipe de garde sur l’écran « Revue des observations ».",
+  listTitle:"Observations enregistrées",listCode:"Code à afficher",listShow:"Afficher les observations enregistrées",listNeed:"Saisissez le code à afficher.",listIdle:"Aucune liste demandée.",listEmpty:"Aucune observation enregistrée pour ce code.",listMore:"D’autres lignes existent ; la première page est affichée. Ouvrez « Mesures longitudinales » pour la série complète.",status:"Statut",
   note:"Le serveur décide de l’admission, de la plausibilité et de la mise en quarantaine selon des politiques révisées. Aucune approbation clinique ici.",lang:"English"}
 };
 type Step={operation:string;inputs:Record<string,string>};
@@ -205,7 +206,7 @@ export default function ObservationCapture(){
    <div className="syn-m06-actions"><button type="button" disabled={listPhase==="loading"||!listCode.trim()} aria-describedby={listCode.trim()?undefined:"ob-list-need"} onClick={()=>void list()}>{x.listShow}</button>{!listCode.trim()&&<small id="ob-list-need"> {x.listNeed}</small>}</div>
    <div role="status" aria-live="polite" data-list-status={listPhase}>{listPhase==="idle"?x.listIdle:listPhase==="ready"?(listed.length?listMore?x.listMore:"":x.listEmpty):x[listPhase]}</div>
    {listed.length>0&&<table><thead><tr><th>{x.code}</th><th>{x.value}</th><th>{x.unit}</th><th>{x.at}</th><th>{x.status}</th><th>{x.meaning}</th></tr></thead>
-    <tbody>{listed.map(o=><tr key={o.id} data-observation-id={o.id}><td>{o.code}</td><td>{o.value}</td><td>{o.unit}</td><td>{o.measuredAt}</td><td>{o.status}</td><td>{interpretationText(o.interpretation,lang)}</td></tr>)}</tbody></table>}
+    <tbody>{listed.map(o=><tr key={o.id} data-observation-id={o.id}><td>{o.code}</td><td>{o.value}</td><td>{o.unit}</td><td>{o.measuredAt}</td><td>{stateLabel(o.status,lang)}</td><td>{interpretationText(o.interpretation,lang)}</td></tr>)}</tbody></table>}
   </section>}
   </fieldset>
  </main>;

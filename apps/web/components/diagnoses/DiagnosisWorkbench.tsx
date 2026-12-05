@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -62,7 +63,7 @@ export function DiagnosisWorkbench(){
   const r=await bff<{diagnoses:Row[]}>("diagnoses","GET","lineage/"+f.encounter.toLowerCase());
   if(ticket!==epoch.current||scope.current!==requested)return false;
   if(r.ok&&Array.isArray(r.data?.diagnoses)){setRows(r.data.diagnoses);setLoaded(true);setLoadedFor(requested);setState("ready");return true;}
-  setNotice(r.ok?"invalid_response":r.error);setState(!r.ok&&r.status===401?"signin":!r.ok&&(r.status===403||r.status===404)?"forbidden":"error");
+  setNotice(serverMessage(r.ok?"invalid_response":r.error,lang));setState(!r.ok&&r.status===401?"signin":!r.ok&&(r.status===403||r.status===404)?"forbidden":"error");
   if(!r.ok&&[401,403,404].includes(r.status))clearPrivate();
   return false;
  },[f.patient,f.encounter,t.invalid]);
@@ -77,9 +78,9 @@ export function DiagnosisWorkbench(){
    const response=await fetch("/api/diagnoses/proxy/"+route,{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":command.key,...csrfHeader()},cache:"no-store",credentials:"same-origin",body:JSON.stringify(command.body)});
    const value=await response.json().catch(()=>null);
    if(scope.current!==requested)return;
-   if(!response.ok){if([401,403,404].includes(response.status)){clearPrivate();setState(response.status===401?"signin":"forbidden");}setNotice(t.denied+(value?.error||value?.code||"request_failed"));return;}
+   if(!response.ok){if([401,403,404].includes(response.status)){clearPrivate();setState(response.status===401?"signin":"forbidden");}setNotice(t.denied+serverMessage(value?.error||value?.code||"request_failed",lang));return;}
    // Require an object acknowledgement. An uncertain response retains the exact retry identity.
-   if(!value||typeof value!=="object"||Array.isArray(value)||(route.startsWith("error/")?value.status!=="ENTERED_IN_ERROR":!uuid.test(value.diagnosisId)||typeof value.replay!=="boolean")){setNotice(t.denied+"invalid_response");return;}
+   if(!value||typeof value!=="object"||Array.isArray(value)||(route.startsWith("error/")?value.status!=="ENTERED_IN_ERROR":!uuid.test(value.diagnosisId)||typeof value.replay!=="boolean")){setNotice(t.denied+serverMessage("invalid_response",lang));return;}
    retry.current=null;setF(s=>({...s,...emptyFields}));setLoaded(false);setLoadedFor("");
    const refreshed=await load();setNotice(refreshed?t.ok:(lang==="fr"?"Action acceptée. Rechargez avant une autre action.":"Action accepted. Reload before another action."));
   }catch{setNotice(t.denied+"diagnoses_unavailable");}
@@ -123,14 +124,14 @@ export function DiagnosisWorkbench(){
    {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.system}</th><th>{t.code}</th><th>{t.display}</th><th>{t.certainty}</th><th>{t.role}</th><th>{t.status}</th></tr></thead>
     <tbody>{rows.map(r=><tr key={r.diagnosisId}><td><button type="button" disabled={busy||r.status!=="ACTIVE"} aria-pressed={sel?.diagnosisId===r.diagnosisId} onClick={()=>{if(!inFlight.current&&discard()){retry.current=null;setF(s=>({...s,...emptyFields}));setSel(r);}}}>{r.diagnosisId.slice(0,8)}</button></td>
-     <td>{r.codeSystem}</td><td>{r.code}</td><td>{r.display}</td><td>{r.certainty.replaceAll("_"," ")}</td><td>{r.role}</td><td>{r.status.replaceAll("_"," ")}{r.supersedes?" · "+t.supersedes+" "+r.supersedes.slice(0,8):""}{r.errorReason?" · "+r.errorReason:""}</td></tr>)}</tbody></table></div>}
+     <td>{r.codeSystem}</td><td>{r.code}</td><td>{r.display}</td><td>{stateLabel(r.certainty,lang)}</td><td>{stateLabel(r.role,lang)}</td><td>{stateLabel(r.status,lang)}{r.supersedes?" · "+t.supersedes+" "+r.supersedes.slice(0,8):""}{r.errorReason?" · "+r.errorReason:""}</td></tr>)}</tbody></table></div>}
   </div>}
   <fieldset disabled={busy} className={styles.panel}><div className={styles.grid}>
    <label className={styles.field} htmlFor="dg-sys">{t.system}<select id="dg-sys" value={f.system} onChange={e=>set("system")(e.target.value as typeof SYSTEMS[number])}>{SYSTEMS.map(x=><option key={x}>{x}</option>)}</select></label>
    <Field id="dg-code" label={t.code} value={f.code} onChange={set("code")}/>
    <Field id="dg-disp" label={t.display} value={f.display} onChange={set("display")}/>
-   <label className={styles.field} htmlFor="dg-cert">{t.certainty}<select id="dg-cert" value={f.certainty} onChange={e=>set("certainty")(e.target.value as typeof CERTAINTY[number])}>{CERTAINTY.map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select></label>
-   <label className={styles.field} htmlFor="dg-role">{t.role}<select id="dg-role" value={f.role} onChange={e=>set("role")(e.target.value as typeof ROLES[number])}>{ROLES.map(x=><option key={x}>{x}</option>)}</select></label>
+   <label className={styles.field} htmlFor="dg-cert">{t.certainty}<select id="dg-cert" value={f.certainty} onChange={e=>set("certainty")(e.target.value as typeof CERTAINTY[number])}>{CERTAINTY.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></label>
+   <label className={styles.field} htmlFor="dg-role">{t.role}<select id="dg-role" value={f.role} onChange={e=>set("role")(e.target.value as typeof ROLES[number])}>{ROLES.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></label>
    <label className={styles.field} htmlFor="dg-diff">{t.differential}<select id="dg-diff" value={f.differential} disabled={f.certainty!=="SUSPECTED"} onChange={e=>set("differential")(e.target.value)}>
     <option value="">{t.none}</option>{active.map(r=><option key={r.diagnosisId} value={r.diagnosisId}>{r.code} · {r.display}</option>)}</select></label>
    <Field id="dg-evi" label={t.evidence} value={f.evidence} onChange={set("evidence")}/>

@@ -65,7 +65,7 @@ test("M11-S01..S09 render through the one canonical route, bilingual, labelled, 
  // time alone never closes a critical result: no timeout action exists in the screens
  assert.ok(ui.includes("Time alone never closes a critical result")&&ui.includes("Le temps seul ne clôt jamais")&&!ui.includes("/timeout"));
  // label printing and analyzer binding are not faked
- assert.ok(ui.includes("P03")&&!/analyzer\s*:/i.test(ui));
+ assert.ok(ui.includes("until barcode printer validation.")&&!ui.includes("P03")&&!/analyzer\s*:/i.test(ui));
 });
 
 test("the shared BFF client knows the lab base and nothing else changed in it", () => {

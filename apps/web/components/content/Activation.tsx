@@ -3,7 +3,7 @@ import {useRef,useState} from "react";
 import {call,newKey} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel,safetyLabel} from "../../lib/content/i18n";
-import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,staffRef,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
 
 type Act={id:string;subjectType:string;subjectKey:string;subjectId:string;status:string;activatedBy:string;activatedAt:string;previousId:string|null;endReason:string|null;impact:any;version:number};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -69,7 +69,7 @@ function Inner(){
     {active.data&&rows.length===0&&active.phase!=="failed"&&<Empty message="ac.none" hint={false}/>}
     {rows.length>0&&<ul className={styles.list}>{rows.map(r=><li key={r.id} className={styles.card}>
      <Badge tone="ok">{enumLabel(lang,"subject",r.subjectType)}</Badge> <strong>{r.subjectKey}</strong>
-     <div className={styles.hint}>{t("ac.since")} {fmtTime(lang,r.activatedAt)} · <span className={styles.mono}>{r.activatedBy}</span></div>
+     <div className={styles.hint}>{t("ac.since")} {fmtTime(lang,r.activatedAt)} · <span>{staffRef(lang,r.activatedBy)}</span></div>
      <div className={styles.actions}><ActionButton label={t("ac.rollback")} tone="danger" reason={r.previousId?null:t("err.nothing_to_roll_back")} onClick={()=>{setRbFor(r);setRbReason("");}}/></div>
     </li>)}</ul>}
     {rbFor&&<form className={styles.formGrid} onSubmit={e=>e.preventDefault()}>
@@ -93,7 +93,7 @@ function Inner(){
     {hist.data&&hist.data.items.length>0&&hist.phase!=="failed"&&<>
      <ol className={styles.timeline}>{hist.data.items.map(a=><li key={a.id}>
       <Badge tone={toneFor(a.status)}>{enumLabel(lang,"activation",a.status)}</Badge> <strong>{a.subjectKey}</strong> · {enumLabel(lang,"subject",a.subjectType)}
-      <div className={styles.hint}>{fmtTime(lang,a.activatedAt)} · <span className={styles.mono}>{a.activatedBy}</span>{a.endReason?` · ${a.endReason}`:""}</div></li>)}</ol>
+      <div className={styles.hint}>{fmtTime(lang,a.activatedAt)} · <span>{staffRef(lang,a.activatedBy)}</span>{a.endReason?` · ${a.endReason}`:""}</div></li>)}</ol>
      <Pager page={hist.data.page} size={hist.data.size} total={hist.data.total} onPage={setPage}/></>}
    </div>
   </section>

@@ -3,7 +3,7 @@ import {useRef,useState} from "react";
 import {call,newKey,parseJsonObject} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel} from "../../lib/content/i18n";
-import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,humanize,severityWord,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
 
 type Pkg={id:string;packageKey:string;versionNo:number;status:string;definitionHash:string;sourceAttribution:string;effectiveFrom:string;effectiveTo:string|null;
  previousId:string|null;authorId:string;version:number;updatedAt:string;definition?:any;goldenCases?:any[]};
@@ -103,7 +103,7 @@ function Inner(){
      <div className={styles.actions}><ActionButton label={t("pk.run")} tone="secondary" reason={factsParsed.value?null:t("pk.badJson")} busy={busy}
       onClick={()=>void run<any>(()=>call("POST",`packages/${p.id}/evaluate`,{body:{facts:factsParsed.value}}),d=>setEvalOut(d))}/></div>
      {evalOut&&<><h3>{t("pk.results")}</h3><ul className={styles.list}>{evalOut.results.map((r:any)=><li key={r.ruleId} className={styles.card}>
-      <span className={styles.mono}>{r.ruleId}</span> <Badge tone={toneFor(r.verdict==="FIRED"?"FIRED":r.verdict==="INDETERMINATE"?"INDETERMINATE":"x")}>{enumLabel(lang,"verdict",r.verdict)}</Badge> {r.code} ({r.severity})</li>)}</ul></>}
+      <strong>{humanize(r.ruleId)}</strong> <Badge tone={toneFor(r.verdict==="FIRED"?"FIRED":r.verdict==="INDETERMINATE"?"INDETERMINATE":"x")}>{enumLabel(lang,"verdict",r.verdict)}</Badge> {severityWord(lang,r.severity)} <span className={styles.hint}>· {r.code}</span></li>)}</ul></>}
     </>}
    </section>
   </div>

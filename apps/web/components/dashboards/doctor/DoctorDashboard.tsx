@@ -85,7 +85,8 @@ function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,rowKey,row
 }
 
 const URGENT_ICON={labCritical:FlaskConical,imagingCritical:Activity,obsCritical:HeartPulse,triageEscalated:Siren,referralsUrgent:Send,medicationStop:Pill} as const;
-const ACTION_ICON={note:FilePen,order:ClipboardList,find:Search,handover:ArrowLeftRight} as const;
+const ACTION_ICON={note:FilePen,order:ClipboardList,find:Search,handover:ArrowLeftRight,intake:Siren,assess:Activity,reassess:RefreshCw,surgicalCase:Scissors,readiness:CalendarClock,operation:FilePen,
+ referral:Send,prepareReferral:FilePen,handoverReview:ArrowLeftRight,result:FlaskConical} as const;
 
 /**
  * Doctor / clinician role home: urgent strip, quick actions, then two columns of worklists with real rows, then statistics.
@@ -105,7 +106,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  const anyLoading=Object.values(data.phases).includes("loading");
  const down=Object.values(data.phases).filter(p=>p==="unavailable").length;
  const urgent=urgentItems(d);
- const actions=quickActions(state.statuses);
+ const actions=quickActions(state.statuses,workArea);
  const patients=myPatients(d.encounters,data.placements,now);
  const results=resultsToReview(d);
  const orders=[...(d.reassessment??[]).map(r=>({...r,reassess:true})),...(d.medication??[]).filter(m=>!(d.reassessment??[]).some(r=>r.id===m.id)).map(r=>({...r,reassess:false}))]

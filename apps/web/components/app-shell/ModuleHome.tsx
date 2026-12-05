@@ -10,6 +10,7 @@ import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {WorkspaceOverview} from "./WorkspaceOverview";
 import {RoleAlerts,RoleWorklists,useRoleDashboard} from "./RoleDashboard";
+import {roleActions,DASHBOARD_TEXT,type RoleAction} from "../../lib/app-shell/role-dashboard.mjs";
 import {NurseDashboard,isNursingArea} from "../dashboards/nurse/NurseDashboard";
 import {WorkforceAttendance} from "../hr/WorkforceAttendance";
 import {DoctorDashboard} from "../dashboards/doctor/DoctorDashboard";
@@ -73,6 +74,17 @@ function TaskLink({task,lang}:{task:StartingTask;lang:Lang}){
  </Link></li>;
 }
 
+/** A role quick action (UIUX v2.4 role profile): a catalogue screen or the role's own programme page. */
+function RoleActionLink({action,lang}:{action:RoleAction;lang:Lang}){
+ const route=action.target.startsWith("/")?action.target:screenById.get(action.target)?.route;
+ if(!route)return null;
+ const Icon=action.target.startsWith("/")?ClipboardList:(MODULE_ICONS as Record<string,LucideIcon>)[action.target.split("-")[0]]??ClipboardList;
+ return <li><Link href={route} className={styles.task} onClick={event=>startingTaskIntent(event,route)}>
+  <Icon aria-hidden="true" strokeWidth={1.6}/><span><strong>{action[lang]}</strong></span>
+  <ArrowRight className={styles.arrow} aria-hidden="true"/>
+ </Link></li>;
+}
+
 /** Curated task starts, never a module directory or a source of invented workload data.
  * ShellState is a server-derived visibility hint; each destination re-authorizes its request. */
 export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";state:ShellState;workArea?:string}){
@@ -102,9 +114,13 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
  const showAnalytics=state.statuses.M28==="available";
  const showOverview=scope==="workforce"&&(showRegistry||showAnalytics);
  // Keep this a short starting point. Domain worklists remain the place to find records.
- const tasks=preferredStart&&!hasConfirmed?[preferredStart]:scope==="platform"?starts.slice(0,6):
+ // The generic "My work" home leads with the role's own quick actions; the general starting tasks then move under "More starting tasks".
+ const myWorkHome=scope==="workforce"&&allowed&&!roleHome&&!roleWork.diagnostics;
+ const actions=myWorkHome?roleActions(state.statuses,workArea,roleWork.loaded):[];
+ const actionRoutes=new Set(actions.map(action=>action.target.startsWith("/")?action.target:screenById.get(action.target)?.route));
+ const tasks=actions.length?[]:preferredStart&&!hasConfirmed?[preferredStart]:scope==="platform"?starts.slice(0,6):
   (["care","coordination","operations"] as const).flatMap(group=>starts.filter(task=>task.group===group).slice(0,2));
- const moreTasks=candidates.filter(candidate=>!tasks.some(task=>task.id===candidate.id));
+ const moreTasks=candidates.filter(candidate=>!tasks.some(task=>task.id===candidate.id)&&!actionRoutes.has(screenById.get(candidate.id)?.route));
  const groups=scope==="platform"?["platform"] as const:["care","coordination","operations"] as const;
  const shared=(id:string)=>catalog.shared.screens.find(screen=>screen.id===id)?.route;
  // A role with its own dashboard gets that dashboard alone: one screen, no second list of starting tasks under it.
@@ -125,7 +141,8 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
    {!dash&&<div className={styles.layout} data-overview={showOverview||undefined}>
     <section className={styles.tasks} aria-labelledby="workspace-tasks"><div className={styles.sectionHeading}><h2 id="workspace-tasks">{t.start}</h2>{tasks.length>0&&!confirmed.length&&<p className={styles.description}>{t.check}</p>}</div>
      {showPlatform&&<p className={styles.platformStart}><Link className={styles.signin} href="/platform" onClick={event=>startingTaskIntent(event,"/platform")}><Settings2 aria-hidden="true"/>{t.platformAction}<ArrowRight aria-hidden="true"/></Link></p>}
-     {tasks.length===0?(showPlatform?null:<div className={styles.empty} role="status"><h3>{t.empty}</h3><p>{t.emptyBody}</p></div>):<div className={styles.quick}>{groups.map(group=>{
+     {actions.length>0&&<div className={styles.quick} data-role-actions><section className={styles.taskGroup} aria-labelledby="workspace-role"><h3 id="workspace-role">{DASHBOARD_TEXT[lang].actions}</h3><ul className={styles.taskList}>{actions.map(action=><RoleActionLink key={action.target} action={action} lang={lang}/>)}</ul></section></div>}
+     {actions.length>0?null:tasks.length===0?(showPlatform?null:<div className={styles.empty} role="status"><h3>{t.empty}</h3><p>{t.emptyBody}</p></div>):<div className={styles.quick}>{groups.map(group=>{
       const entries=tasks.filter(task=>task.group===group);if(!entries.length)return null;
       return <section key={group} className={styles.taskGroup} aria-labelledby={"workspace-"+group}><h3 id={"workspace-"+group}>{t[group]}</h3><ul className={styles.taskList}>{entries.map(task=><TaskLink key={task.id} task={task} lang={lang}/>)}</ul></section>;
      })}</div>}

@@ -106,3 +106,14 @@ Where the local stack would add them:
 - French wording of the new strings has not had human review.
 - `docs/engineering/verification/UIUX-PRESENTATION-2026-12-05/source-sha256.json` hashes for these files are now out of date.
 - A real 404 from a route that is truly missing would also read as "role cannot view" (existing rule in `readPhase`, not changed) and so would also be left out of the top row; its panel still shows the message.
+
+## Gap pass (2026-12-05, nurse and ward manager homes)
+
+Changed (only `apps/web/components/dashboards/nurse/*`, `apps/web/lib/dashboards/nurse.mjs`, `nurse.d.mts`, `tests/nurse_dashboard.test.mjs`):
+- Tabs and side lists the role may not read are now left out, the same rule as the top row (`readableParts` in nurse.mjs). Only a `denied` read is left out; loading, failed, sign-in and switched-off reads stay visible. If every tab is refused, one plain line (`data-nurse-lists-locked`); if every side list is refused, one plain line (`data-nurse-panels-locked`). The selected tab falls back to the first shown tab. ADT is left out only when both its reads are refused.
+- Quick actions follow v2.4 role profiles (`quickActionKeys`): ward nurse R06 = Ward board, Record vitals M06-S01, Open due dose M09-S01, Record task M10-S03, Handover M10-S04; nursing supervisor R07 (charge view) = Ward board, Review overdue tasks M10-S01, Review care plan M10-S05, Review handover M10-S04. All IDs exist in catalog.json; same gate as before (module status "available"). EN/FR labels from the spec. The spec has no separate "administering nurse" profile; R06 covers it.
+- ADT tiles ("Admissions", "Discharges") no longer break inside words: flex tiles sized to content, min 8.5rem, wrap as whole tiles; labels use normal word wrapping. Quick action links no longer use `overflow-wrap:anywhere`.
+- Tests: ward shortcut assertion changed from M10-S01 to M10-S03 (deliberate, spec R06); two new tests for quick actions and left-out parts.
+
+Left as is: board note "Some columns could not be read" stays (a failed/refused join must stay visible); observation alerts refusal is provisioning, access unchanged; StatTile (kit) wrapping of the ward bed tiles not editable here.
+Tests run: `node --check` on all changed JS/test files; new test bodies run with node inline against the real module (pass). Not run: full test file (needs react), web build, type check, browser at 1440/1024/375 (CSS reasoned only).

@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -28,7 +29,7 @@ const dict={
   order:"Order UUID",patient:"Patient UUID",encounter:"Encounter UUID",load:"Load",status:"Status",priority:"Priority",tests:"Tests",panelRequired:"Required analytes",panelPending:"Awaiting verification",panelMissing:"Reviewed panel unavailable",testsHint:"Test codes (space separated)",activeTests:"Active test catalogue",none:"None configured. Ordering is refused until a reviewed test catalogue exists.",
   indication:"Indication (optional)",constraints:"Collection constraints (optional)",submit:"Submit laboratory request",openRequest:"Open laboratory request",accept:"Accept order",cancel:"Cancel order",cancelReason:"Reason code",
   specimen:"Specimen",accession:"Accession",type:"Type",identifiers:"Verified patient identifiers (at least two different, space separated)",readback:"Label accession read back",container:"Container code",collectedAt:"Collection time",
-  collect:"Confirm collection",labelNote:"Label printing stays unavailable until barcode printer validation (P03). The accession above is the label content.",condition:"Specimen condition acceptable",receive:"Record receipt",reject:"Reject specimen",rejectReason:"Rejection reason (governed set)",
+  collect:"Confirm collection",labelNote:"Label printing stays unavailable until barcode printer validation. The accession above is the label content.",condition:"Specimen condition acceptable",receive:"Record receipt",reject:"Reject specimen",rejectReason:"Rejection reason (governed set)",
   noReasons:"No rejection reasons configured: rejection is refused.",note:"Note (optional)",worklist:"Received specimens",openEntry:"Open result entry",test:"Test",analyte:"Analyte code",kind:"Value kind",value:"Value",unit:"Unit",method:"Method code (optional)",observed:"Observed at",enter:"Submit for verification",
   correct:"Correct selected entry",results:"Results",interp:"Interpretation",source:"Source",enteredBy:"Entered by",verifiedBy:"Verified by",verify:"Verify",returnIt:"Return for re-entry",returnNote:"Reason for return",release:"Verify and release report",m31:"Document id (optional)",m31v:"Document version",m31d:"Document content digest",
   delta:"Delta check",qc:"Quality control",notConfigured:"NOT CONFIGURED",notPerformed:"Not performed (reason code)",notEvaluated:"NOT EVALUATED (no governed policy matched)",critical:"Critical findings",recipient:"Recipient",due:"Due",attempts:"Attempts",method2:"Method code",outcome:"Outcome code",attempt:"Record attempt",
@@ -40,7 +41,7 @@ const dict={
   order:"UUID de la demande",patient:"UUID du patient",encounter:"UUID du séjour",load:"Charger",status:"État",priority:"Priorité",tests:"Examens",panelRequired:"Analytes requis",panelPending:"En attente de vérification",panelMissing:"Panel approuvé indisponible",testsHint:"Codes d'examen (séparés par des espaces)",activeTests:"Catalogue d'examens actif",none:"Aucun configuré. La demande est refusée tant qu'un catalogue revu n'existe pas.",
   indication:"Indication (facultatif)",constraints:"Contraintes de prélèvement (facultatif)",submit:"Soumettre la demande de laboratoire",openRequest:"Ouvrir une demande de laboratoire",accept:"Accepter la demande",cancel:"Annuler la demande",cancelReason:"Code du motif",
   specimen:"Échantillon",accession:"Numéro d'accession",type:"Type",identifiers:"Identifiants patient vérifiés (au moins deux différents, séparés par des espaces)",readback:"Numéro d'accession relu sur l'étiquette",container:"Code du contenant",collectedAt:"Heure du prélèvement",
-  collect:"Confirmer le prélèvement",labelNote:"L'impression de l'étiquette reste indisponible jusqu'à la validation de l'imprimante de codes-barres (P03). Le numéro d'accession ci-dessus est le contenu de l'étiquette.",condition:"État de l'échantillon acceptable",receive:"Enregistrer la réception",reject:"Rejeter l'échantillon",rejectReason:"Motif de rejet (ensemble gouverné)",
+  collect:"Confirmer le prélèvement",labelNote:"L'impression de l'étiquette reste indisponible jusqu'à la validation de l'imprimante de codes-barres. Le numéro d'accession ci-dessus est le contenu de l'étiquette.",condition:"État de l'échantillon acceptable",receive:"Enregistrer la réception",reject:"Rejeter l'échantillon",rejectReason:"Motif de rejet (ensemble gouverné)",
   noReasons:"Aucun motif de rejet configuré : le rejet est refusé.",note:"Note (facultatif)",worklist:"Échantillons reçus",openEntry:"Ouvrir la saisie des résultats",test:"Examen",analyte:"Code de l'analyte",kind:"Type de valeur",value:"Valeur",unit:"Unité",method:"Code de méthode (facultatif)",observed:"Observé le",enter:"Soumettre pour vérification",
   correct:"Corriger la saisie sélectionnée",results:"Résultats",interp:"Interprétation",source:"Source",enteredBy:"Saisi par",verifiedBy:"Vérifié par",verify:"Vérifier",returnIt:"Renvoyer pour nouvelle saisie",returnNote:"Motif du renvoi",release:"Vérifier et valider le rapport",m31:"Identifiant du document (facultatif)",m31v:"Version du document",m31d:"Empreinte du contenu du document",
   delta:"Contrôle delta",qc:"Contrôle qualité",notConfigured:"NON CONFIGURÉ",notPerformed:"Non réalisé (motif codé)",notEvaluated:"NON ÉVALUÉ (aucune règle gouvernée applicable)",critical:"Résultats critiques",recipient:"Destinataire",due:"Échéance",attempts:"Tentatives",method2:"Code du moyen",outcome:"Code du résultat",attempt:"Enregistrer la tentative",
@@ -77,7 +78,7 @@ export function LabWorkbench({screen}:{screen:Screen}){
   if(error==="cell_not_integrated"){setBlocked("nocell");return;}
   if(status===401){clearLabTask();setBlocked("signin");return;}
   if(status===403&&error==="permission_denied"){clearLabTask();setBlocked("forbidden");return;}
-  setNotice(t.denied+error.replaceAll("_"," "));
+  setNotice(t.denied+serverMessage(error,lang));
  },[t.denied]);
  const get=useCallback(async<T,>(route:string):Promise<T|null>=>{
   const requestedScreen=activeScreen.current;
@@ -123,6 +124,7 @@ export function LabWorkbench({screen}:{screen:Screen}){
  </main>;
 }
 type T=(typeof dict)["en"]|(typeof dict)["fr"];
+const langOf=(t:unknown):"en"|"fr"=>t===(dict.fr as unknown)?"fr":"en";
 type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<boolean>;busy:boolean;setNotice:(s:string)=>void};
 const codes=(v:string)=>v.split(/\s+/).map(x=>x.trim()).filter(Boolean);
 
@@ -141,11 +143,11 @@ function Orders({t,get,post,busy,setNotice}:Props){
  const id=detail?s(detail.orderId):"";
  return <>
   <div className={styles.panel}><div className={styles.grid}>
-   <label className={styles.field} htmlFor="lo-status">{t.status}<select id="lo-status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">—</option>{["REQUESTED","ACCEPTED","COLLECTED","RECEIVED","PROCESSED","VERIFIED","RECOLLECT_REQUIRED","CANCELLED"].map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select></label></div>
+   <label className={styles.field} htmlFor="lo-status">{t.status}<select id="lo-status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">—</option>{["REQUESTED","ACCEPTED","COLLECTED","RECEIVED","PROCESSED","VERIFIED","RECOLLECT_REQUIRED","CANCELLED"].map(x=><option key={x} value={x}>{stateLabel(x,langOf(t))}</option>)}</select></label></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button><TaskLink screen="M11-S02">{t.openRequest}</TaskLink></div></div>
-  <Table head={[t.patient,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>void open(i)} empty={t.empty} rows={!read?undefined:rows.map(r=>[s(r.patientId).slice(0,8),s(r.priority),s(r.status).replaceAll("_"," ")])}/>
+  <Table head={[t.patient,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>void open(i)} empty={t.empty} rows={!read?undefined:rows.map(r=>[s(r.patientId).slice(0,8),stateLabel(r.priority,langOf(t)),stateLabel(r.status,langOf(t))])}/>
   {detail&&<div className={styles.panel}><h2>{t.names["M11-S02"]}</h2><p>{t.order}: <bdi>{id}</bdi></p><p>{t.tests}: {((detail.tests??[]) as string[]).join(", ")}</p>
-   <Table head={[t.accession,t.type,t.status]} empty={t.empty} rows={((detail.specimens??[]) as Row[]).map(x=>[s(x.accessionNo),s(x.specimenTypeCode),s(x.status).replaceAll("_"," ")])}/>
+   <Table head={[t.accession,t.type,t.status]} empty={t.empty} rows={((detail.specimens??[]) as Row[]).map(x=>[s(x.accessionNo),s(x.specimenTypeCode),stateLabel(x.status,langOf(t))])}/>
    <div className={workspace.links}>
     {["ACCEPTED","RECOLLECT_REQUIRED"].includes(s(detail.status))&&<TaskLink screen="M11-S03" context={{order:id}}>{t.names["M11-S03"]}</TaskLink>}
     {detail.status==="COLLECTED"&&<TaskLink screen="M11-S04" context={{order:id}}>{t.names["M11-S04"]}</TaskLink>}
@@ -173,7 +175,7 @@ function Request({t,get,post,busy,setNotice}:Props){
   <div className={styles.panel}><div className={styles.grid}>
    <Field id="lr-pat" label={t.patient} value={f.patient} onChange={set("patient")}/>
    <Field id="lr-enc" label={t.encounter} value={f.encounter} onChange={set("encounter")}/>
-   <label className={styles.field} htmlFor="lr-pri">{t.priority}<select id="lr-pri" value={f.priority} onChange={e=>set("priority")(e.target.value)}>{PRIORITIES.map(x=><option key={x}>{x}</option>)}</select></label>
+   <label className={styles.field} htmlFor="lr-pri">{t.priority}<select id="lr-pri" value={f.priority} onChange={e=>set("priority")(e.target.value)}>{PRIORITIES.map(x=><option key={x} value={x}>{stateLabel(x,langOf(t))}</option>)}</select></label>
    <Field id="lr-tests" label={t.testsHint} value={f.tests} onChange={set("tests")}/>
    <Field id="lr-ind" label={t.indication} value={f.indication} onChange={set("indication")}/>
    <Field id="lr-con" label={t.constraints} value={f.constraints} onChange={set("constraints")}/></div>
@@ -200,7 +202,7 @@ function Collection({t,get,post,busy,setNotice}:Props){
  return <><TaskReturn t={t} order={orderId}/><div className={styles.panel}><div className={styles.grid}>
    <Field id="lc-ord" label={t.order} value={orderId} onChange={value=>{setOrderId(value);setSpec("");setIds("");setRb("");setCont("");}}/></div>
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div>
-  <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),s(x.status).replaceAll("_"," ")])}/>
+  <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),stateLabel(x.status,langOf(t))])}/>
   <div className={styles.grid}><Field id="lc-ids" label={t.identifiers} value={ids} onChange={setIds}/><Field id="lc-rb" label={t.readback} value={rb} onChange={setRb}/>
    <Field id="lc-cont" label={t.container} value={cont} onChange={setCont}/><Field id="lc-at" label={t.collectedAt} value={at} onChange={setAt}/></div>
   <p>{t.labelNote}</p>
@@ -215,7 +217,7 @@ function Receipt({t,get,post,busy,setNotice}:Props){
  const chosen=specimens.some(row=>s(row.specimenId)===spec);
  return <><TaskReturn t={t} order={orderId}/><div className={styles.panel}><div className={styles.grid}><Field id="lp-ord" label={t.order} value={orderId} onChange={value=>{setOrderId(value);setSpec("");setRb("");setOk(false);setWhy("");setNote("");}}/></div>
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div>
-  <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),s(x.status).replaceAll("_"," ")])}/>
+  <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),stateLabel(x.status,langOf(t))])}/>
   <div className={styles.grid}><Field id="lp-rb" label={t.readback} value={rb} onChange={setRb}/>
    <label className={styles.field} htmlFor="lp-ok"><span>{t.condition}</span><input id="lp-ok" type="checkbox" checked={ok} onChange={e=>setOk(e.target.checked)}/></label>
    <label className={styles.field} htmlFor="lp-why">{t.rejectReason}<select id="lp-why" value={why} disabled={!reasons.length} onChange={e=>setWhy(e.target.value)}><option value="">—</option>{reasons.map(r=><option key={s(r.configId)} value={s(r.reasonCode)}>{s(r.display)}</option>)}</select></label>
@@ -230,7 +232,7 @@ function Worklist({t,get}:{t:T;get:Props["get"]}){
  const load=useCallback(async()=>{const request=++sequence.current;setRows([]);setRead(false);setSel(-1);const r=await get<{specimens:Row[]}>("worklist");if(request===sequence.current&&r&&Array.isArray(r.specimens)){setRows(r.specimens);setRead(true);if(context.current)setSel(r.specimens.findIndex(row=>s(row.orderId)===context.current?.order));}},[get]);
  useEffect(()=>{context.current=takeLabTask("M11-S05")??context.current;void load();return()=>{sequence.current++;};},[load]);
  return <><TaskReturn t={t} order={context.current?.order}/><div className={styles.panel}><h2>{t.worklist}</h2>
-  <Table head={[t.accession,t.type,t.priority,t.status]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={!read?undefined:rows.map(r=>[s(r.accessionNo),s(r.specimenTypeCode),s(r.priority),s(r.orderStatus).replaceAll("_"," ")])}/>
+  <Table head={[t.accession,t.type,t.priority,t.status]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={!read?undefined:rows.map(r=>[s(r.accessionNo),s(r.specimenTypeCode),stateLabel(r.priority,langOf(t)),stateLabel(r.orderStatus,langOf(t))])}/>
   <div className={styles.actions}><button type="button" onClick={()=>void load()}>{t.load}</button>
    {sel>=0?<TaskLink screen="M11-S06" context={{specimen:s(rows[sel].specimenId),order:s(rows[sel].orderId)}}>{t.openEntry}</TaskLink>:<span>{t.openEntry}</span>}</div></div></>;
 }
@@ -264,7 +266,7 @@ function Entry({t,get,post,busy,setNotice}:Props){
    <label className={styles.field} htmlFor="le-test">{t.test}<select id="le-test" value={f.test} onChange={e=>setF({...f,test:e.target.value,analyte:""})}><option value="">—</option>{((order?.tests??[]) as string[]).map(x=><option key={x}>{x}</option>)}</select></label>
    <label className={styles.field} htmlFor="le-an">{t.analyte}<select id="le-an" value={f.analyte} disabled={!analytes.length} onChange={e=>set("analyte")(e.target.value)}>
     <option value="">—</option>{analytes.map(code=><option key={code}>{code}</option>)}</select></label>
-   <label className={styles.field} htmlFor="le-kind">{t.kind}<select id="le-kind" value={f.kind} onChange={e=>set("kind")(e.target.value)}><option>QUANTITY</option><option>TEXT</option><option value="NOT_PERFORMED">{t.notPerformed}</option></select></label>
+   <label className={styles.field} htmlFor="le-kind">{t.kind}<select id="le-kind" value={f.kind} onChange={e=>set("kind")(e.target.value)}><option value="QUANTITY">{stateLabel("QUANTITY",langOf(t))}</option><option value="TEXT">{stateLabel("TEXT",langOf(t))}</option><option value="NOT_PERFORMED">{t.notPerformed}</option></select></label>
    <Field id="le-val" label={t.value} value={f.value} onChange={set("value")}/>
    <Field id="le-unit" label={t.unit} value={f.unit} onChange={set("unit")}/>
    <Field id="le-meth" label={t.method} value={f.method} onChange={set("method")}/>
@@ -279,7 +281,7 @@ function Entry({t,get,post,busy,setNotice}:Props){
 function ResultsTable({t,read,results,sel,setSel}:{t:T;read:boolean;results:Row[];sel:number;setSel:(i:number)=>void}){
  return <div className={styles.panel}><h2>{t.results}</h2>
   <Table head={[t.test,t.analyte,t.value,t.unit,t.interp,t.source,t.status]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty}
-   rows={!read?undefined:results.map(r=>[s(r.testCode),s(r.analyteCode),(r.valueKind==="NOT_PERFORMED"?t.notPerformed+": ":"")+s(r.valueNumeric??r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:s(r.interpretation).replaceAll("_"," "),s(r.sourceSystem||r.source).replaceAll("_"," "),s(r.status)])}/>
+   rows={!read?undefined:results.map(r=>[s(r.testCode),s(r.analyteCode),(r.valueKind==="NOT_PERFORMED"?t.notPerformed+": ":"")+s(r.valueNumeric??r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:s(r.interpretation).replaceAll("_"," "),stateLabel(r.sourceSystem||r.source,langOf(t)),stateLabel(r.status,langOf(t))])}/>
   <p>{t.delta}: {t.notConfigured} · {t.qc}: {t.notConfigured}</p></div>;
 }
 function Verification({t,get,post,busy,setNotice}:Props){
@@ -320,7 +322,7 @@ function Critical({t,get,post,busy,setNotice}:Props){
  return <>
   <div className={styles.panel}><h2>{t.critical}</h2>
    <Table head={[t.patient,t.interp,t.recipient,t.status,t.due,t.attempts]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty}
-    rows={!read?undefined:rows.map(r=>[s(r.patientId).slice(0,8),s(r.interpretation).replaceAll("_"," "),s(r.recipientId).slice(0,8),s(r.status),s(r.dueAt)||"—",s(r.attempts)])}/>
+    rows={!read?undefined:rows.map(r=>[s(r.patientId).slice(0,8),s(r.interpretation).replaceAll("_"," "),s(r.recipientId).slice(0,8),stateLabel(r.status,langOf(t)),s(r.dueAt)||"—",s(r.attempts)])}/>
    <p>{t.m37}</p><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button>
     <button type="button" disabled={busy} onClick={()=>void post("critical/sweep",{}).then(ok=>{if(ok)void load();})}>{t.sweep}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}><Field id="lk-m" label={t.method2} value={method} onChange={setMethod}/><Field id="lk-o" label={t.outcome} value={outcome} onChange={setOutcome}/>

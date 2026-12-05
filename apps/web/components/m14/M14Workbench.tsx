@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {OperativeSummary} from "../signing/OperativeSummary";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -116,7 +117,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
   <select value={selected} onChange={e=>setSelected(e.target.value)} required>
    <option value="">{t.select}</option>
    {cases.filter(c=>!states||states.includes(c.state)).map(c=><option key={c.caseId} value={c.caseId}>
-    {c.procedureCode} · {c.patientRef} · {c.state} · {c.scheduledStart?when(c.scheduledStart):"—"}</option>)}
+    {c.procedureCode} · {c.patientRef} · {stateLabel(c.state,locale)} · {c.scheduledStart?when(c.scheduledStart):"—"}</option>)}
   </select></Field>;
  // checklist block for one phase: items come ONLY from approved configuration
  const checklist=(ph:"SIGN_IN"|"TIME_OUT"|"SIGN_OUT")=>{
@@ -174,7 +175,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
     rows={cases.map(c=>[c.procedureCode,c.patientRef,c.laterality,s(c.roomCode),when(c.scheduledStart),c.priority,c.state,t["status"+c.signIn]||c.signIn,
      <button key={c.caseId} type="button" onClick={()=>setSelected(c.caseId)} aria-pressed={selected===c.caseId}>{t.openCase}</button>])}/>}
    {caseRow&&details&&<section aria-label={t.case}>
-    <h5>{t.case}: {s(caseRow.procedureCode)} · {s(caseRow.state)} · v{V}</h5>
+    <h5>{t.case}: {s(caseRow.procedureCode)} · {stateLabel(caseRow.state,locale)} · v{V}</h5>
     {caseRow.state==="PROPOSED"&&<form onSubmit={form((f)=>{
       const a=toInstant(String(f.get("start")||"")),b=toInstant(String(f.get("end")||""));
       if(!a||!b||b<=a){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
@@ -196,7 +197,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
   {screen==="M14-S03"&&<>
    {caseSelect(["BOOKED","PRE_OP_VERIFIED"])}
    {caseRow&&details&&<>
-    <p>{t.laterality}: {s(caseRow.laterality)} · {t.state}: {s(caseRow.state)}</p>
+    <p>{t.laterality}: {stateLabel(caseRow.laterality,locale)} · {t.state}: {stateLabel(caseRow.state,locale)}</p>
     {caseRow.state==="BOOKED"&&<>
      {checklist("SIGN_IN")}
      <form onSubmit={form((f,reset)=>{
@@ -276,7 +277,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
   {screen==="M14-S06"&&incoming.length>0&&<section aria-labelledby="m14-in"><h5 id="m14-in">{t.incoming}</h5>
    {incoming.map(h=><form key={String(h.requestId)} onSubmit={form((f,reset)=>ask(t.acceptTitle,t.acceptBody,()=>act("cases/"+String(h.caseId)+"/handover/acknowledge",
      {requestId:h.requestId,identityConfirmed:f.get("identity")==="on",readBack:f.get("readBack"),expectedVersion:Number(h.version)},reset)))}>
-    <p>{s(h.patientRef)} · {s(h.procedureCode)} · {s(h.laterality)} · {s(h.destinationCode)} · {s(h.receiverName)} · {when(h.submittedAt)}</p>
+    <p>{s(h.patientRef)} · {s(h.procedureCode)} · {stateLabel(h.laterality,locale)} · {s(h.destinationCode)} · {s(h.receiverName)} · {when(h.submittedAt)}</p>
     <dl>{SBAR.map(p=><div key={p}><dt>{t[p]}</dt><dd>{s(h[p])}</dd></div>)}</dl>
     <label className={styles.opsField}><span><input name="identity" type="checkbox" required/> {t.receiptIdentity}</span></label>
     <Field label={t.readBack}><textarea name="readBack" required maxLength={1000} rows={3}/></Field>

@@ -15,7 +15,7 @@ export type OfficePanel={id:string;from:string[];target?:string;span?:3|4|6|8|12
  rows:(d:Data,ctx:OfficeCtx)=>Record<string,unknown>[];key?:(row:any)=>string;rowTone?:(row:any,ctx:OfficeCtx)=>Tone|undefined;meter?:(row:any)=>number|null;
  columns:{key:string;label:Text;numeric?:boolean;cell:(row:any,ctx:OfficeCtx)=>OfficeCell}[]};
 export type OfficeAction={screen:string;en:string;fr:string};
-export type OfficeDashboard={id:string;title:Text;sources:OfficeSource[];actions:OfficeAction[];urgent:OfficeUrgent[];tiles:OfficeTile[];panels:OfficePanel[]};
+export type OfficeDashboard={id:string;title:Text;sources:OfficeSource[];actions:OfficeAction[];lead?:Record<string,string[]>;urgent:OfficeUrgent[];tiles:OfficeTile[];panels:OfficePanel[]};
 export const OFFICE_AREAS:Readonly<Record<string,string>>;
 export function officeRoleFor(workArea?:string|null):string|null;
 export function dayWindow(now?:Date):{start:Date;end:Date;from:string;to:string};
@@ -31,6 +31,8 @@ export function showDate(ctx:OfficeCtx,v:unknown):string;
 export function showDateTime(ctx:OfficeCtx,v:unknown):string;
 export const OFFICE_DASHBOARDS:Readonly<Record<string,OfficeDashboard>>;
 export function plannedSources(dashboard:OfficeDashboard,statuses?:Record<string,string|undefined>):OfficeSource[];
+export const ACTION_LIMIT:number;
+export function officeActions(dashboard:OfficeDashboard,statuses?:Record<string,string|undefined>,workArea?:string):OfficeAction[];
 export function visible(item:{from:string[]},dashboard:OfficeDashboard,statuses?:Record<string,string|undefined>):boolean;
 export function itemState(item:{from:string[]},loaded:Loaded,opts?:{partial?:boolean}):{phase:"loading"|"login"|"denied"|"unavailable"}|{phase:"ready";data:Data};
 export function derive<T>(fn:(...args:any[])=>T,data:any,ctx:OfficeCtx):T|null;

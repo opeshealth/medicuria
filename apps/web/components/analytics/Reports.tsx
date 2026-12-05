@@ -1,12 +1,12 @@
 "use client";
 import {useState} from "react";
-import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,fmtTime,styles,toneFor,useAn,useLoad} from "./ui";
+import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,fmtDay,fmtTime,humanize,styles,toneFor,useAn,useLoad} from "./ui";
 import {Figure} from "./parts";
 import Governance from "./Governance";
 import FeedSources from "./FeedSources";
 import {call,newKey} from "../../lib/analytics/client";
 import type {Failure,Page} from "../../lib/analytics/client";
-import {enumLabel} from "../../lib/analytics/i18n";
+import {enumLabel,errorKey} from "../../lib/analytics/i18n";
 
 type Report={id:string;reportKey:string;versionNo:number;nameEn:string;nameFr:string;metricKeys:string[];maxPeriodDays:number;requiredPermission:string;status:string};
 type Run={id:string;reportKey:string;reportVersion:number;nameEn:string;nameFr:string;periodStart:string;periodEnd:string;trigger:string;status:string;errorCode:string|null;createdAt:string;finishedAt:string|null;result?:Result|null};
@@ -50,8 +50,8 @@ function Body(){
    {reps.data.items.length===0?<Empty message="rp.noReports" hint={false}/>:
    <ul className={styles.hub}>{reps.data.items.map(r=><li key={r.id} className={styles.card}>
     <h3>{nm(r)}</h3>
-    <p className={styles.hint}><span className={styles.mono}>{r.reportKey}</span> · v{r.versionNo} · {t("rp.maxDays",{n:r.maxPeriodDays})}</p>
-    <p className={styles.hint}>{t("rp.metrics")}: {r.metricKeys.join(", ")}</p>
+    <p className={styles.hint}>{t("common.version")} {r.versionNo} · {t("rp.maxDays",{n:r.maxPeriodDays})}</p>
+    <p className={styles.hint}>{t("rp.metrics")}: {r.metricKeys.map(humanize).join(", ")}</p>
     <p className={styles.hint}>{t("rp.requires",{perm:r.requiredPermission})}</p>
     <button type="button" className={`${styles.btn} ${sel===r.id?"":styles.btnSecondary}`} aria-pressed={sel===r.id} onClick={()=>setSel(r.id)}>{t("rp.run")}</button>
    </li>)}</ul>}
@@ -76,15 +76,15 @@ function Body(){
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t("rp.catalogue")}</th><th>{t("common.from")}</th><th>{t("common.to")}</th><th>{t("common.status")}</th><th>{t("common.updated")}</th><th>{t("common.actions")}</th></tr></thead>
      <tbody>{runs.data.items.map(r=><tr key={r.id} className={open===r.id?styles.sel:undefined}>
-      <td>{nm(r)} <span className={styles.hint}>v{r.reportVersion}</span></td><td>{r.periodStart}</td><td>{r.periodEnd}</td>
-      <td><Badge tone={toneFor(r.status)}>{enumLabel(lang,"run",r.status)}</Badge>{r.errorCode&&<span className={styles.hint}> {t("rp.error")}: {r.errorCode}</span>}</td>
+      <td>{nm(r)} <span className={styles.hint}>v{r.reportVersion}</span></td><td>{fmtDay(r.periodStart)}</td><td>{fmtDay(r.periodEnd)}</td>
+      <td><Badge tone={toneFor(r.status)}>{enumLabel(lang,"run",r.status)}</Badge>{r.errorCode&&<span className={styles.hint}> {t(errorKey(r.errorCode),{code:""})}</span>}</td>
       <td>{fmtTime(lang,r.finishedAt??r.createdAt)}</td>
       <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(r.id)}>{t("common.details")}</button></td>
      </tr>)}</tbody>
     </table></div>
     <ul className={styles.cards}>{runs.data.items.map(r=><li key={r.id} className={styles.card}>
      <strong>{nm(r)}</strong>
-     <dl><dt>{t("common.from")}</dt><dd>{r.periodStart} → {r.periodEnd}</dd><dt>{t("common.status")}</dt><dd>{enumLabel(lang,"run",r.status)}</dd></dl>
+     <dl><dt>{t("common.from")}</dt><dd>{fmtDay(r.periodStart)} → {fmtDay(r.periodEnd)}</dd><dt>{t("common.status")}</dt><dd>{enumLabel(lang,"run",r.status)}</dd></dl>
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(r.id)}>{t("common.details")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={runs.data.total} onPage={setPage}/>

@@ -206,3 +206,14 @@ test("omitted curated starts remain keyboard-discoverable without inventing role
  const denied=render({M04:"check",M05:"check",M09:"role",M10:"off",M01:"check"});assert.doesNotMatch(denied,/Review medication administration|Review ward nursing tasks/);
  assert.doesNotMatch(render({M09:"available"}),/<details class="moreStarts"/);
 });
+
+test("generic role home leads with the role's quick actions and moves general starts under the disclosure",()=>{
+ const html=render({M27:"available",M28:"available"},{},"workforce","M27");
+ const quick=html.match(/<div class="quick" data-role-actions="true">[\s\S]*?<\/div>/)?.[0];assert.ok(quick);
+ for(const id of ["M27-S02","M27-S03","M27-S04","M27-S01"]){const r=catalog.groups.flatMap(g=>g.modules).flatMap(m=>m.screens).find(s=>s.id===id).route;assert.ok(quick.includes('href="'+r+'"'),id);}
+ assert.match(quick,/Record intake/);assert.doesNotMatch(quick,/Review hospital analytics/);
+ assert.match(html,/<details class="moreStarts"[\s\S]*?Review hospital analytics[\s\S]*?<\/details>/);
+ assert.doesNotMatch(html,/No suggested starting tasks/);
+ assert.doesNotMatch(render({M27:"role"},{},"workforce","M27"),/data-role-actions/);
+ assert.doesNotMatch(render({M27:"available"}),/data-role-actions/,"no work area, no role actions");
+});

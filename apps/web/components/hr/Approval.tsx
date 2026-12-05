@@ -4,7 +4,7 @@ import {call,newKey,showMoney,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
 import type {Key} from "../../lib/hr/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
 function download(name:string,content:string){
  const url=URL.createObjectURL(new Blob([content],{type:"text/csv;charset=utf-8"}));
@@ -48,7 +48,7 @@ function Inner(){
     {runs.data&&runs.data.items.length>0&&runs.phase!=="failed"&&<>
      <ul className={styles.list}>{runs.data.items.map((x:any)=><li key={x.id}>
       <button type="button" className={styles.row} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setFailure(null);setMode(null);setConf(null);setExported(null);}}>
-       <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"run",x.status)}</Badge> <strong>{x.employerCode} · {x.countryCode}</strong> {x.periodStart} → {x.periodEnd} · {t("pp.runNo",{n:x.runNo})}</span>
+       <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"run",x.status)}</Badge> <strong>{x.employerCode} · {x.countryCode}</strong> {fmtDay(x.periodStart)} → {fmtDay(x.periodEnd)} · {t("pp.runNo",{n:x.runNo})}</span>
        <span className={styles.hint}>{t("pp.staffCount",{n:x.staffCount})} · {t("pp.totalNet")} {showMoney(x.totalNet,lang)} {String(x.currency).trim()}</span></button></li>)}</ul>
      <Pager page={runs.data.page} size={runs.data.size} total={runs.data.total} onPage={setPage}/></>}
    </div>
@@ -87,7 +87,7 @@ function Inner(){
      <p className={styles.hint}>{t("pa.var.intro")}</p>
      {(!r.variance||!r.variance.previousRunId)?<p>{t("pa.var.none")}</p>:<>
       <dl className={styles.kv}>
-       <dt>{t("pa.var.previous")}</dt><dd>{r.variance.previousPeriodStart} → {r.variance.previousPeriodEnd}</dd>
+       <dt>{t("pa.var.previous")}</dt><dd>{fmtDay(r.variance.previousPeriodStart)} → {fmtDay(r.variance.previousPeriodEnd)}</dd>
        {r.variance.currencyChanged?null:<><dt>{t("pa.var.grossDelta")}</dt><dd className={styles.mono}>{showMoney(r.variance.totalGrossDelta,lang)}</dd>
        <dt>{t("pa.var.netDelta")}</dt><dd className={styles.mono}>{showMoney(r.variance.totalNetDelta,lang)}</dd></>}
        <dt>{t("pa.var.staffDelta")}</dt><dd className={styles.mono}>{r.variance.staffCountDelta}</dd>
@@ -133,7 +133,7 @@ function Inner(){
     {rec.phase==="loading"&&!rec.data&&<Loading/>}
     {rec.phase==="failed"&&rec.failure&&<FailureView failure={rec.failure} onRetry={rec.reload}/>}
     {rec.data&&<>
-     <dl className={styles.kv}><dt>{t("pa.expected")}</dt><dd className={styles.mono}>{showMoney(rec.data.expectedTotal,lang)}</dd><dt>{t("pa.confirmedTotal")}</dt><dd className={styles.mono}>{showMoney(rec.data.confirmedTotal,lang)}</dd></dl>
+     <dl className={styles.kv}><dt>{t("pa.expected")}</dt><dd className={styles.mono}>{showMoney(rec.data.expectedTotal,lang)} {String(r.currency).trim()}</dd><dt>{t("pa.confirmedTotal")}</dt><dd className={styles.mono}>{showMoney(rec.data.confirmedTotal,lang)} {String(r.currency).trim()}</dd></dl>
      {rec.data.reconciled?<Notice>{t("pa.clean")}</Notice>:<><h3>{t("pa.discrepancies")}</h3><ul className={styles.list}>{rec.data.discrepancies.map((d:any,i:number)=><li key={i} className={styles.card}><Badge tone="danger">{safetyLabel(lang,d.kind)}</Badge> <span className={styles.mono}>{d.staffNumber}</span></li>)}</ul></>}
      <ul className={styles.list}>{rec.data.lines.map((l:any)=><li key={l.staffId} className={styles.card}><span className={styles.mono}>{l.staffNumber}</span> {l.familyName} · {showMoney(l.expected,lang)} · <Badge tone={toneFor(l.state)}>{enumLabel(lang,"recon",l.state)}</Badge></li>)}</ul>
      <div className={styles.actions}><ActionButton label={t("pa.reconcile")} busy={busy} reason={why(["APPROVED"])} onClick={()=>void run(()=>call("POST",`runs/${r.id}/reconcile`,{body:{expectedVersion:r.version}}),()=>{setDone(t("pa.reconcile"));})}/></div></>}

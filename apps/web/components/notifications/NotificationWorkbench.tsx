@@ -1,4 +1,5 @@
 "use client";
+import {stateWord} from "../reliability/state-words";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -156,7 +157,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   if(!ask(t.confirmRedrive))return;
   void run("POST","connectors/M37/"+sel.item_id+"/redrive",{reason:why}).then(()=>setReason(""));
  };
- const label=(s:string)=>s.replaceAll("_"," ");
+ const label=(s:string)=>stateWord(lang,s);
  const shown=rows;
  return <section className={styles.root} lang={lang}>
   <div className={styles.head}><div><h1 data-module-id="M37" data-screen-id={screen}>{current[lang]}</h1></div>
@@ -175,14 +176,14 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
    {!shown.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.state}</th><th>{t.channel}</th><th>{t.template}</th><th>{t.attempts}</th><th>{t.sent}</th><th>{t.created}</th></tr></thead>
     <tbody>{shown.map(j=><tr key={j.item_id}><td><button type="button" aria-pressed={sel?.item_id===j.item_id} onClick={()=>void pick(j)}>{j.item_id.slice(0,8)}</button></td>
-     <td>{label(j.state)}</td><td>{j.channel}</td><td>{j.template_ref||"—"}</td><td>{j.delivery_attempts}/{j.max_attempts}</td><td>{j.sent_at?showTime(j.sent_at):"—"}</td><td>{showTime(j.created_at)}</td></tr>)}</tbody></table></div>}
+     <td>{label(j.state)}</td><td>{stateWord(lang,j.channel)}</td><td>{j.template_ref||"—"}</td><td>{j.delivery_attempts}/{j.max_attempts}</td><td>{j.sent_at?showTime(j.sent_at):"—"}</td><td>{showTime(j.created_at)}</td></tr>)}</tbody></table></div>}
    {rows.length>=25&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load(rows[rows.length-1])}>{t.more}</button></div>}
   </div>}
   {sel&&screen!=="M37-S03"&&<div className={styles.details}><dl>
     <div><dt>ID</dt><dd><code>{sel.item_id}</code></dd></div><div><dt>{t.state}</dt><dd>{label(sel.state)}</dd></div>
     {sel.next_attempt_at&&<div><dt>{t.nextAttempt}</dt><dd>{showTime(sel.next_attempt_at)}</dd></div>}
     {sel.ack_deadline_at&&<div><dt>{t.deadline}</dt><dd>{showTime(sel.ack_deadline_at)}</dd></div>}
-    {sel.last_error_class&&<div><dt>{t.error}</dt><dd>{sel.last_error_class}{sel.last_error_code?" · "+sel.last_error_code:""}</dd></div>}
+    {sel.last_error_class&&<div><dt>{t.error}</dt><dd>{stateWord(lang,sel.last_error_class)}{sel.last_error_code?" · "+stateWord(lang,sel.last_error_code):""}</dd></div>}
     {sel.state==="DEAD_LETTERED"&&<div><dt>{t.dead}</dt><dd>{sel.dead_lettered_at?showTime(sel.dead_lettered_at):""}</dd></div>}
    </dl>
    <h3>{t.attemptsTitle}</h3>{unread.attempts?<UnreadList failure={unread.attempts}/>:!attempts.length?<p className={styles.muted}>{t.none}</p>:<ul>{attempts.map(a=><li key={a.attempt_id}>#{a.attempt_no} · {a.provider} · {a.outcome}{a.error_code?" · "+a.error_code:""} · {showTime(a.created_at)}</li>)}</ul>}

@@ -3,7 +3,7 @@ import {useRef,useState} from "react";
 import {call,newKey} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel} from "../../lib/content/i18n";
-import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,staffRef,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
 
 type Entry={id:string;entryKey:string;versionNo:number;productVersionId:string;productCode:string;productDisplayEn?:string;formulation:string;route:string;permittedUse:string;
  restrictions:string[];status:string;supersedesId:string|null;authorId:string;approverId:string|null;decisionNote:string|null;version:number;updatedAt:string;history?:any[]};
@@ -96,7 +96,7 @@ function Inner(){
       <dt>{t("fm.product")}</dt><dd><span className={styles.mono}>{e.productCode}</span> {e.productDisplayEn}</dd>
       <dt>{t("fm.formulation")}</dt><dd>{e.formulation}</dd><dt>{t("fm.route")}</dt><dd>{e.route}</dd><dt>{t("fm.use")}</dt><dd>{e.permittedUse}</dd>
       <dt>{t("fm.restrictions")}</dt><dd>{e.restrictions.join("; ")||t("common.none")}</dd>
-      <dt>{t("fm.authoredBy")}</dt><dd className={styles.mono}>{e.authorId}</dd><dt>{t("fm.approvedBy")}</dt><dd className={styles.mono}>{e.approverId??"—"}</dd>
+      <dt>{t("fm.authoredBy")}</dt><dd>{staffRef(lang,e.authorId)}</dd><dt>{t("fm.approvedBy")}</dt><dd>{staffRef(lang,e.approverId)}</dd>
       {e.supersedesId&&<><dt>{t("fm.supersedes")}</dt><dd className={styles.mono}>{e.supersedesId}</dd></>}
       {e.decisionNote&&<><dt>{t("common.note")}</dt><dd>{e.decisionNote}</dd></>}
       <dt>{t("common.version")}</dt><dd>{e.version}</dd>
@@ -115,7 +115,7 @@ function Inner(){
      </div>}
      <h3>{t("fm.history")}</h3>
      <ol className={styles.timeline}>{(e.history??[]).map((h:any)=><li key={h.eventId}><strong>{h.action}</strong> {h.fromStatus?`${h.fromStatus} → `:""}{h.toStatus}
-      <div className={styles.hint}>{fmtTime(lang,h.occurredAt)} · <span className={styles.mono}>{h.actorId}</span></div></li>)}</ol>
+      <div className={styles.hint}>{fmtTime(lang,h.occurredAt)} · <span>{staffRef(lang,h.actorId)}</span></div></li>)}</ol>
     </>}
    </section>
   </div>

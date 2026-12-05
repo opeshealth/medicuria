@@ -78,7 +78,7 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
   {outage}
   <dl className={styles.opsDetails}>
    <div><dt>{t.version}</dt><dd>{detail.documentVersion??"—"}</dd></div>
-   <div><dt>{t.status}</dt><dd>{t[detail.status]||detail.status}</dd></div>
+   <div><dt>{t.status}</dt><dd>{t[detail.status]||(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(detail.status??"").replace(/_/g," ").toLowerCase())}</dd></div>
    <div><dt>{t.language}</dt><dd>{detail.language==="fr"?"Français":detail.language==="en"?"English":"—"}</dd></div>
    <div><dt>{t.access}</dt><dd>{t.accessText} {detail.accessScope.canPrint?t.canPrint:t.cannotPrint}</dd></div>
    <div><dt>{t.retention}</dt><dd>{detail.retentionCode||"—"}{detail.retentionPeriodMonths?" · "+detail.retentionPeriodMonths+" "+t.months:""}{detail.retentionBasisRef?" · "+t.basis+" "+detail.retentionBasisRef:""}</dd></div>

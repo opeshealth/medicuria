@@ -1,4 +1,5 @@
 "use client";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
@@ -66,11 +67,11 @@ function EntryFields({prefix,d,set,lang,t,mode}:{prefix:string;d:Draft;set:(next
  const errorEntry=d.verification==="entered-in-error";
  return <>
   <div className={styles.grid}>
-   <Select id={prefix+"-type"} label={t("type")} value={d.type} onChange={up("type")} options={TYPES} render={v=>v}/>
-   <Select id={prefix+"-cat"} label={t("category")} value={d.category} onChange={up("category")} options={CATEGORIES} render={v=>v} allowEmpty emptyLabel={t("none")}/>
-   <Select id={prefix+"-crit"} label={t("criticality")} value={d.criticality} onChange={up("criticality")} options={CRIT} render={v=>v} allowEmpty emptyLabel={t("none")}/>
-   <Select id={prefix+"-ver"} label={t("verification")} value={d.verification} onChange={up("verification")} options={mode==="new"?["unconfirmed","presumed","confirmed"]:VERIF} render={v=>v}/>
-   {mode==="correct"&&<Select id={prefix+"-clin"} label={t("clinical")} value={errorEntry?"":d.clinical} onChange={up("clinical")} options={CLIN} render={v=>v} disabled={errorEntry} allowEmpty emptyLabel={t("none")}/>}
+   <Select id={prefix+"-type"} label={t("type")} value={d.type} onChange={up("type")} options={TYPES} render={v=>stateLabel(v,lang)}/>
+   <Select id={prefix+"-cat"} label={t("category")} value={d.category} onChange={up("category")} options={CATEGORIES} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
+   <Select id={prefix+"-crit"} label={t("criticality")} value={d.criticality} onChange={up("criticality")} options={CRIT} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
+   <Select id={prefix+"-ver"} label={t("verification")} value={d.verification} onChange={up("verification")} options={mode==="new"?["unconfirmed","presumed","confirmed"]:VERIF} render={v=>stateLabel(v,lang)}/>
+   {mode==="correct"&&<Select id={prefix+"-clin"} label={t("clinical")} value={errorEntry?"":d.clinical} onChange={up("clinical")} options={CLIN} render={v=>stateLabel(v,lang)} disabled={errorEntry} allowEmpty emptyLabel={t("none")}/>}
    <Field id={prefix+"-sys"} label={t("system")} value={d.system} onChange={up("system")}/>
    <Field id={prefix+"-code"} label={t("code")} value={d.code} onChange={up("code")}/>
    <Field id={prefix+"-cver"} label={t("codeVersion")} value={d.codeVersion} onChange={up("codeVersion")}/>
@@ -86,7 +87,7 @@ function EntryFields({prefix,d,set,lang,t,mode}:{prefix:string;d:Draft;set:(next
     <Field id={prefix+"-rs"+i} label={t("reactionSystem")} value={r.system} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,system:v}:x)})}/>
     <Field id={prefix+"-rc"+i} label={t("reactionCode")} value={r.code} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,code:v}:x)})}/>
     <Field id={prefix+"-rd"+i} label={t("reactionDisplay")} value={r.display} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,display:v}:x)})}/>
-    <Select id={prefix+"-rv"+i} label={t("severity")} value={r.severity} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,severity:v}:x)})} options={SEV} render={v=>v} allowEmpty emptyLabel={t("none")}/>
+    <Select id={prefix+"-rv"+i} label={t("severity")} value={r.severity} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,severity:v}:x)})} options={SEV} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
    </div>)}
    <div className={styles.actions}>
     <button type="button" disabled={d.reactions.length>=20} onClick={()=>set({...d,reactions:[...d.reactions,{system:"",code:"",display:"",severity:""}]})}>{t("addReaction")}</button>
@@ -103,9 +104,9 @@ function EntryTable({items,lang,t,detail}:{items:Item[];lang:Lang;t:(k:Key)=>str
    <th scope="col">{t("colVerification")}</th><th scope="col">{t("colSource")}</th><th scope="col">{t("colRecorded")}</th><th scope="col">{t("colVersion")}</th></tr></thead>
   <tbody>{items.map(i=><tr key={i.allergyId}>
    <td>{i.substance.system?<>{i.substance.system} | {i.substance.code}{i.substance.version?" | "+i.substance.version:""}{i.substance.display?<><br/>{i.substance.display}</>:null}</>:i.substance.text}</td>
-   <td>{i.type}{i.category?" / "+i.category:""}</td>
-   <td>{i.reactions.length?<ul>{i.reactions.map((r,k)=><li key={k}>{r.system} | {r.code}{r.display?" - "+r.display:""}{r.severity?" ("+r.severity+")":""}</li>)}</ul>:"-"}</td>
-   <td>{i.criticality??"-"}</td><td>{i.clinicalStatus??"-"}</td><td>{i.verificationStatus}</td>
+   <td>{stateLabel(i.type,lang)}{i.category?" / "+stateLabel(i.category,lang):""}</td>
+   <td>{i.reactions.length?<ul>{i.reactions.map((r,k)=><li key={k}>{r.system} | {r.code}{r.display?" - "+r.display:""}{r.severity?" ("+stateLabel(r.severity,lang)+")":""}</li>)}</ul>:"-"}</td>
+   <td>{i.criticality?stateLabel(i.criticality,lang):"-"}</td><td>{i.clinicalStatus?stateLabel(i.clinicalStatus,lang):"-"}</td><td>{stateLabel(i.verificationStatus,lang)}</td>
    <td>{label(lang,"src",i.sourceType)}{i.sourceRef?" "+i.sourceRef:""}</td>
    <td>{i.recordedBy}<br/>{i.recordedAt}</td>
    <td>{detail(i.allergyId,t("colDetail")+" "+i.allergyId,<>v{i.version}</>)}</td></tr>)}</tbody>
@@ -131,7 +132,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  const changeLang=(v:string)=>{const next:Lang=v==="fr"?"fr":"en";setLang(next);};
  const fail=useCallback((status:number,error:string)=>{
   setState(status===401?"signin":status===403&&error==="permission_denied"?"forbidden":isRefusalCode(error)?"refused":"error");setRefusal(error);
-  setNotice(error==="offline"?t("offline"):t("denied")+errorText(lang,error));
+  setNotice(error==="offline"?t("offline"):t("denied")+(errorText(lang,error)===error.replaceAll("_"," ")?serverMessage(error,lang):errorText(lang,error)));
  },[lang,t]);
  const patientOk=uuid.test(patient),allergyOk=uuid.test(allergy);
  const loadSummary=useCallback(async()=>{
@@ -228,7 +229,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
     {live.length===0?<p className={styles.muted}>{t("noEntries")}</p>:<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th scope="col">{t("colSubstance")}</th><th scope="col">{t("colVerification")}</th><th scope="col">{t("disposition")}</th><th scope="col">{t("reasonCode")}</th></tr></thead>
      <tbody>{live.map(e=>{const d=dispositions[e.allergyId]??{disposition:"CONFIRM_CURRENT",reasonCode:""};return <tr key={e.allergyId}>
-      <td>{e.substance.system?e.substance.system+" | "+e.substance.code+(e.substance.display?" - "+e.substance.display:""):e.substance.text}</td><td>{e.verificationStatus}</td>
+      <td>{e.substance.system?e.substance.system+" | "+e.substance.code+(e.substance.display?" - "+e.substance.display:""):e.substance.text}</td><td>{stateLabel(e.verificationStatus,lang)}</td>
       <td><Select id={"al-d-"+e.allergyId} label={t("disposition")} value={d.disposition} onChange={v=>setDispositions({...dispositions,[e.allergyId]:{...d,disposition:v}})} options={DISP} render={v=>label(lang,"disp",v)}/></td>
       <td><Field id={"al-dr-"+e.allergyId} label={t("reasonCode")} value={d.reasonCode} onChange={v=>setDispositions({...dispositions,[e.allergyId]:{...d,reasonCode:v}})}/></td></tr>;})}</tbody></table></div>}
     <h3>{t("incoming")}</h3>
@@ -268,7 +269,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
 
   {screen==="M07-S05"&&current&&<section className={styles.panel} aria-labelledby="al-fix"><h2 id="al-fix">{t("s05")}</h2>
    <p className={styles.warning} role="note">{t("correctionNote")}</p>
-   <p>{t("currentVersion")}: <strong>{current.version}</strong> · {current.verificationStatus} · {current.clinicalStatus??"-"}</p>
+   <p>{t("currentVersion")}: <strong>{current.version}</strong> · {stateLabel(current.verificationStatus,lang)} · {current.clinicalStatus?stateLabel(current.clinicalStatus,lang):"-"}</p>
    {current.verificationStatus==="entered-in-error"?<p role="alert">{errorText(lang,"entry_closed")}</p>:<>
     {draft.verification==="entered-in-error"&&<p className={styles.muted} role="note">{t("errorNoClinical")}</p>}
     <EntryFields prefix="al-c" d={draft} set={setDraft} lang={lang} t={t} mode="correct"/>

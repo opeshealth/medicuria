@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel,observationStep} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
@@ -98,7 +99,7 @@ export function QuarantineQueue(){
   <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void load(null);}}>{x.refresh}</button></div>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"&&items.length===0?x.empty:x[phase]}{msg&&<span> {msg}</span>}</div>
   {items.length>0&&<ul className="syn-m06-list">{items.map(i=><li key={i.quarantineId}>
-   <dl><dt>{x.patient}</dt><dd>{i.patientId}</dd><dt>{x.operation}</dt><dd>{i.operation}</dd><dt>{x.code}</dt><dd>{i.code}</dd><dt>{x.unit}</dt><dd>{i.unit}</dd>
+   <dl><dt>{x.patient}</dt><dd>{i.patientId}</dd><dt>{x.operation}</dt><dd>{observationStep(i.operation,lang)}</dd><dt>{x.code}</dt><dd>{i.code}</dd><dt>{x.unit}</dt><dd>{i.unit}</dd>
     <dt>{x.reason}</dt><dd>{i.reason}</dd><dt>{x.at}</dt><dd><time dateTime={i.at}>{i.at}</time></dd></dl>
    <label>{x.resolutionCode}<input value={codes[i.quarantineId]??""} maxLength={64} autoComplete="off" onChange={e=>setCodes(c=>({...c,[i.quarantineId]:e.target.value.toUpperCase()}))}/></label>
    <div className="syn-m06-actions">
@@ -111,7 +112,7 @@ export function QuarantineQueue(){
   <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void loadReleased();}}>{x.loadReleased}</button></div>
   {rel!==null&&rel.length===0&&<p>{x.emptyRel}</p>}
   {rel!==null&&rel.length>0&&<ul className="syn-m06-list">{rel.map(i=><li key={i.quarantineId}>
-   <dl><dt>{x.patient}</dt><dd>{i.patientId}</dd><dt>{x.enc}</dt><dd>{i.encounterId??"—"}</dd><dt>{x.operation}</dt><dd>{i.operation}</dd><dt>{x.code}</dt><dd>{i.code}</dd><dt>{x.unit}</dt><dd>{i.unit}</dd>
+   <dl><dt>{x.patient}</dt><dd>{i.patientId}</dd><dt>{x.enc}</dt><dd>{i.encounterId??"—"}</dd><dt>{x.operation}</dt><dd>{observationStep(i.operation,lang)}</dd><dt>{x.code}</dt><dd>{i.code}</dd><dt>{x.unit}</dt><dd>{i.unit}</dd>
     <dt>{x.reason}</dt><dd>{i.reason}</dd><dt>{x.at}</dt><dd><time dateTime={i.at}>{i.at}</time></dd></dl>
    <div className="syn-m06-actions"><button type="button" disabled={busy||!i.encounterId} onClick={()=>{void reenter(i);}}>{x.reenter}</button></div></li>)}</ul>}
  </section>;
@@ -176,14 +177,14 @@ export function PolicyReview(){
   </form>
   {rows.length>0&&<div className="syn-m06-scroll"><table><caption>{lookup}</caption><thead><tr><th scope="col">{x.version}</th><th scope="col">{x.kind}</th><th scope="col">{x.unit}</th>
    <th scope="col">{x.lower}</th><th scope="col">{x.upper}</th><th scope="col">{x.maxAge}</th><th scope="col">{x.maxFuture}</th><th scope="col">{x.sourceRef}</th><th scope="col">{x.status}</th><th scope="col">{x.note}</th></tr></thead>
-   <tbody>{rows.map(p=><tr key={p.policyId}><td>{p.version}</td><td>{p.kind}</td><td>{p.unit}</td><td>{p.lower??"—"}</td><td>{p.upper??"—"}</td><td>{p.maxAgeSeconds??"—"}</td><td>{p.maxFutureSkewSeconds??"—"}</td>
-    <td>{p.sourceRef}</td><td>{p.status}</td><td>{(p.status==="PROPOSED"||p.status==="ACTIVE")&&<>
+   <tbody>{rows.map(p=><tr key={p.policyId}><td>{p.version}</td><td>{stateLabel(p.kind,lang)}</td><td>{p.unit}</td><td>{p.lower??"—"}</td><td>{p.upper??"—"}</td><td>{p.maxAgeSeconds??"—"}</td><td>{p.maxFutureSkewSeconds??"—"}</td>
+    <td>{p.sourceRef}</td><td>{stateLabel(p.status,lang)}</td><td>{(p.status==="PROPOSED"||p.status==="ACTIVE")&&<>
      <input aria-label={x.note} value={notes[p.policyId]??""} maxLength={512} onChange={e=>setNotes(n=>({...n,[p.policyId]:e.target.value}))}/>
      {p.status==="PROPOSED"&&<><button type="button" disabled={busy} onClick={()=>{void decide(p.policyId,"activate");}}>{x.activate}</button>
       <button type="button" disabled={busy} onClick={()=>{void decide(p.policyId,"reject");}}>{x.rejectP}</button></>}
      {p.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>{void decide(p.policyId,"retire");}}>{x.retire}</button>}</>}</td></tr>)}</tbody></table></div>}
   <form noValidate onSubmit={e=>{e.preventDefault();void propose();}} aria-label={x.propose}>
-   <label>{x.kind}<select value={kind} onChange={e=>setKind(e.target.value as (typeof KINDS)[number])}>{KINDS.map(k=><option key={k} value={k}>{k}</option>)}</select></label>
+   <label>{x.kind}<select value={kind} onChange={e=>setKind(e.target.value as (typeof KINDS)[number])}>{KINDS.map(k=><option key={k} value={k}>{stateLabel(k,lang)}</option>)}</select></label>
    <label>{x.code}<input value={code} maxLength={128} autoComplete="off" onChange={e=>setCode(e.target.value)}/></label>
    <label>{x.unit}<input value={unit} maxLength={64} autoComplete="off" onChange={e=>setUnit(e.target.value)}/></label>
    {!stal&&<><label>{x.lower}<input value={lower} inputMode="decimal" maxLength={32} autoComplete="off" onChange={e=>setLower(e.target.value)}/></label>
@@ -274,10 +275,10 @@ export function AlertWorklist(){
 
 const st={
  en:{title:"Alert and scan settings of this facility",intro:"Operational settings only. A saved change applies at once. Second-person rules and clinical limits are not set here.",load:"Load settings",save:"Save settings",saved:"Saved. The new settings apply now.",
-  onDutyRole:"On-duty team (M37 role)",alertTemplate:"M37 message template",reminderMinutes:"Minutes before an open alert is sent again (1 to 240)",retryMaxSeconds:"Longest wait between delivery attempts, in seconds (10 to 900)",
+  onDutyRole:"On-duty team (notification role)",alertTemplate:"Notification message template",reminderMinutes:"Minutes before an open alert is sent again (1 to 240)",retryMaxSeconds:"Longest wait between delivery attempts, in seconds (10 to 900)",
   scanMaxAgeSeconds:"Maximum age of a bedside scan, in seconds (10 to 900, empty: deployment value)",defaults:"Nobody has saved a setting yet. The default values are shown.",changed:"Last change",stale_version:"Somebody else changed the settings. Load them again."},
  fr:{title:"Paramètres d’alerte et de scan de cet établissement",intro:"Paramètres d’exploitation uniquement. Une modification enregistrée s’applique immédiatement. Les règles de seconde personne et les limites cliniques ne se règlent pas ici.",load:"Charger les paramètres",save:"Enregistrer les paramètres",saved:"Enregistré. Les nouveaux paramètres s’appliquent dès maintenant.",
-  onDutyRole:"Équipe de garde (rôle M37)",alertTemplate:"Modèle de message M37",reminderMinutes:"Minutes avant qu’une alerte ouverte soit renvoyée (1 à 240)",retryMaxSeconds:"Attente maximale entre deux tentatives d’envoi, en secondes (10 à 900)",
+  onDutyRole:"Équipe de garde (rôle de notification)",alertTemplate:"Modèle de message de notification",reminderMinutes:"Minutes avant qu’une alerte ouverte soit renvoyée (1 à 240)",retryMaxSeconds:"Attente maximale entre deux tentatives d’envoi, en secondes (10 à 900)",
   scanMaxAgeSeconds:"Âge maximal d’un scan au chevet, en secondes (10 à 900, vide : valeur du déploiement)",defaults:"Personne n’a encore enregistré de paramètre. Les valeurs par défaut sont affichées.",changed:"Dernière modification",stale_version:"Une autre personne a modifié les paramètres. Chargez-les à nouveau."}
 };
 const SETTINGS=["onDutyRole","alertTemplate","reminderMinutes","retryMaxSeconds","scanMaxAgeSeconds"] as const;

@@ -9,6 +9,7 @@ import {useCallback,useEffect,useId,useRef,useState} from "react";
 import Link from "next/link";
 import {call,uuid,code,type EventRow,type RequestRow,type HoldRow,
  type ChainStatus,type IntegrityManifest} from "../../lib/audit/client";
+import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import styles from "../../app/workforce/audit/audit.module.css";
 
 export type Screen="M34-S01"|"M34-S02"|"M34-S03"|"M34-S04"|"M34-S05";
@@ -25,7 +26,7 @@ const texts={
   title:"Audit and evidence governance",language:"Language",refresh:"Refresh",loading:"Loading authorized evidence…",
   noAccess:"You are not authorized to view this evidence.",signIn:"Sign in with hospital identity",
   failed:"The audit service is unavailable or returned an error.",none:"No authorized records match.",
-  select:"Select event",open:"Inspect",stream:"Stream UUID",subject:"Opaque subject",action:"Action",
+  select:"Select event",open:"Inspect",stream:"Stream ID",subject:"Opaque subject",action:"Action",
   outcome:"Outcome",sequence:"Sequence",recorded:"Recorded",search:"Filter by action, outcome or subject",
   details:"Immutable evidence detail",source:"Source reference",hash:"Event SHA-256",
   previous:"Previous digest",input:"Evidence payload digest",proof:"Independent attestation",
@@ -40,13 +41,13 @@ const texts={
   policy:"Retention policy code",holdActive:"Active hold",holdEnded:"Rescinded",
   noDelete:"A retention approval never deletes medical or audit records.",
   status:"Status",version:"Version",review:"Review",busy:"Saving",success:"Action accepted by the service.",
-  invalid:"Enter valid UUIDs, codes, ranges and a future expiry.",error:"Request rejected: ",
+  invalid:"Enter valid identifiers, codes, ranges and a future expiry.",error:"Request rejected: ",
   warning:"Metadata only. Source attestations, legal holds and original clinical documents are controlled by independent institutional authorities.",
   notProven:"Integrity checks do not establish a qualified digital signature or legal certification.",
   placeHold:"Place legal hold",authorityRef:"Authority reference (order or case number)",rescind:"Rescind hold",
   rescindConfirm:"Rescind this retention hold? The stream becomes eligible for retention review again. Rescission is recorded permanently and must be performed by a different person than the one who placed the hold.",
   approveConfirm:"Record this decision? It is permanent and audited.",confirmTitle:"Confirm action",confirm:"Confirm",cancel:"Cancel",
-  provTitle:"Provenance search by subject",provSubject:"Opaque subject UUID",provRun:"Search provenance",
+  provTitle:"Provenance search by subject",provSubject:"Subject reference",provRun:"Search provenance",
   provEmpty:"No provenance events found for this subject in your facility.",sourceActor:"Source actor",
   prevPage:"Previous page",nextPage:"Next page",page:"Page",
   signedLabel:"Signed export object",
@@ -59,7 +60,7 @@ const texts={
   title:"Gouvernance de l'audit et des preuves",language:"Langue",refresh:"Actualiser",loading:"Chargement des preuves autorisées…",
   noAccess:"Vous n'êtes pas autorisé à consulter ces preuves.",signIn:"Connexion avec l'identité hospitalière",
   failed:"Le service d'audit est indisponible ou a renvoyé une erreur.",none:"Aucun enregistrement autorisé correspondant.",
-  select:"Choisir l'événement",open:"Examiner",stream:"UUID du flux",subject:"Sujet de référence",action:"Action",
+  select:"Choisir l'événement",open:"Examiner",stream:"Identifiant du flux",subject:"Sujet de référence",action:"Action",
   outcome:"Résultat",sequence:"Séquence",recorded:"Enregistré le",search:"Filtrer par action, résultat ou sujet",
   details:"Détail des preuves immuables",source:"Référence source",hash:"SHA-256 de l'événement",
   previous:"Empreinte précédente",input:"Empreinte des données",proof:"Attestation indépendante",
@@ -74,13 +75,13 @@ const texts={
   policy:"Code de politique de conservation",holdActive:"Mesure active",holdEnded:"Mesure levée",
   noDelete:"Une approbation de conservation ne supprime jamais les dossiers médicaux ou d'audit.",
   status:"État",version:"Version",review:"Examiner",busy:"Enregistrement",success:"Action acceptée par le service.",
-  invalid:"Vérifiez UUID, codes, plages et expiration future.",error:"Demande rejetée : ",
+  invalid:"Vérifiez les identifiants, codes, plages et l'expiration future.",error:"Demande rejetée : ",
   warning:"Métadonnées uniquement. Attestations, mesures légales et documents cliniques demeurent sous contrôle des autorités institutionnelles indépendantes.",
   notProven:"Les empreintes ne constituent pas une signature numérique qualifiée ou une certification légale.",
   placeHold:"Poser un gel juridique",authorityRef:"Référence de l'autorité (ordonnance ou n° de dossier)",rescind:"Lever le gel",
   rescindConfirm:"Lever ce gel de conservation ? Le flux redevient éligible à la révision de conservation. La levée est consignée définitivement et doit être faite par une autre personne que celle qui a posé le gel.",
   approveConfirm:"Consigner cette décision ? Elle est définitive et journalisée.",confirmTitle:"Confirmer l'action",confirm:"Confirmer",cancel:"Annuler",
-  provTitle:"Recherche de provenance par sujet",provSubject:"UUID du sujet opaque",provRun:"Rechercher la provenance",
+  provTitle:"Recherche de provenance par sujet",provSubject:"Référence du sujet",provRun:"Rechercher la provenance",
   provEmpty:"Aucun événement de provenance pour ce sujet dans votre établissement.",sourceActor:"Acteur source",
   prevPage:"Page précédente",nextPage:"Page suivante",page:"Page",
   signedLabel:"Objet d'export signé",
@@ -169,7 +170,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   setBusy(true);setNotice("");
   try{
    const r=await call<{id:string;status:string;version:number}>("POST",route,{body});
-   if(!r.ok){setNotice(t.error+r.code.replaceAll("_"," "));return;}
+   if(!r.ok){setNotice(t.error+codeLabel(r.code,lang));return;}
    await refresh();setNotice(t.success);
    setSelectedRequest(null);
   }finally{setBusy(false);}
@@ -178,14 +179,14 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   setSelectedEvent(record);setDetail(null);
   const result=await call<EventRow>("GET","events/"+record.id);
   if(result.ok)setDetail(result.data);
-  else setNotice(t.error+result.code);
+  else setNotice(t.error+codeLabel(result.code,lang));
  };
  const verify=async()=>{
   if(!uuid.test(form.streamId)){setNotice(t.invalid);return;}
   setBusy(true);setChain(null);
   try{
    const result=await call<ChainStatus>("GET","streams/"+form.streamId+"/verify");
-   if(result.ok)setChain(result.data);else setNotice(t.error+result.code);
+   if(result.ok)setChain(result.data);else setNotice(t.error+codeLabel(result.code,lang));
   }finally{setBusy(false);}
  };
  const timeline=async()=>{
@@ -193,7 +194,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   setBusy(true);
   try{
    const r=await call<EventRow[]>("GET","streams/"+form.streamId+"/timeline",{query:{limit:100}});
-   if(r.ok)setRecords(r.data);else setNotice(t.error+r.code);
+   if(r.ok)setRecords(r.data);else setNotice(t.error+codeLabel(r.code,lang));
   }finally{setBusy(false);}
  };
  const requestExport=()=>{
@@ -214,7 +215,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
    const r=await call<ProvRow[]>("GET","subjects/"+form.provSubject.trim()+"/provenance",
     {query:{limit:PAGE+1,offset:page*PAGE}});
    if(r.ok){setProv(r.data.slice(0,PAGE));setProvMore(r.data.length>PAGE);setProvPage(page);setNotice("");}
-   else{setProv(null);setNotice(t.error+r.code.replaceAll("_"," "));}
+   else{setProv(null);setNotice(t.error+codeLabel(r.code,lang));}
   }finally{setBusy(false);}
  };
  const placeHold=()=>{
@@ -239,7 +240,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   if(!selectedRequest||selectedRequest.status!=="APPROVED")return;
   setManifest(null);
   const r=await call<IntegrityManifest>("GET","exports/"+selectedRequest.id+"/manifest");
-  if(r.ok)setManifest(r.data);else setNotice(t.error+r.code);
+  if(r.ok)setManifest(r.data);else setNotice(t.error+codeLabel(r.code,lang));
  };
  const eventList=records.filter(r=>!form.filter||
    [r.action,r.outcome,r.subject_ref||"",r.stream_id].some(x=>x.toLowerCase().includes(form.filter.toLowerCase())));
@@ -260,7 +261,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="signin"&&<p role="alert"><a href="/login?workspace=operations">{t.signIn}</a></p>}
   {state==="forbidden"&&<p role="alert">{t.noAccess}</p>}
-  {state==="error"&&<p role="alert">{t.failed} ({notice})</p>}
+  {state==="error"&&<p role="alert">{t.failed} ({codeLabel(notice,lang)})</p>}
   {state==="ready"&&<>
    {["M34-S01","M34-S02","M34-S03"].includes(screen)&&<div className={styles.panel}>
     {screen==="M34-S01"&&<Field label={t.search} value={form.filter} onChange={change("filter")}/>}
@@ -288,7 +289,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
         <th scope="col">{t.hash}</th></tr></thead>
        <tbody>{prov.map(r=><tr key={r.id}>
         <td>{showTime(r.occurred_at,{seconds:true})}</td><td><code>{r.stream_id.slice(0,8)}</code></td>
-        <td>{r.sequence}</td><td>{r.action}</td><td>{r.outcome}</td><td>{r.source_actor}</td>
+        <td>{r.sequence}</td><td>{codeLabel(r.action,lang)}</td><td>{codeLabel(r.outcome,lang)}</td><td>{r.source_actor}</td>
         <td><code>{r.event_sha256.slice(0,16)}…</code></td></tr>)}</tbody>
       </table></div>)}
      {prov&&<nav className={styles.actions} aria-label={t.page}>
@@ -307,7 +308,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
       <tbody>{eventList.map(e=><tr key={e.id}>
        <td><button type="button" aria-pressed={selectedEvent?.id===e.id}
         onClick={()=>void inspect(e)}>{e.id.slice(0,8)}</button></td>
-       <td>{e.action}</td><td>{e.outcome}</td><td>{e.sequence}</td>
+       <td>{codeLabel(e.action,lang)}</td><td>{codeLabel(e.outcome,lang)}</td><td>{e.sequence}</td>
        <td>{showTime(e.recorded_at,{seconds:true})}</td>
       </tr>)}</tbody>
      </table></div>}
@@ -335,10 +336,10 @@ export function AuditWorkbench({screen}:{screen:Screen}){
      <tbody>{requests.map(e=><tr key={e.id}>
       <td><button type="button" aria-pressed={selectedRequest?.id===e.id}
        onClick={()=>{setSelectedRequest(e);setManifest(null);}}>{e.id.slice(0,8)}</button></td>
-      <td><code>{e.stream_id.slice(0,12)}…</code></td><td>{e.status}</td><td>{e.version}</td>
+      <td><code>{e.stream_id.slice(0,12)}…</code></td><td>{codeLabel(e.status,lang)}</td><td>{e.version}</td>
      </tr>)}</tbody></table></div>
     {selectedRequest&&<div className={styles.review}>
-     <p>{t.selected} — {selectedRequest.id} ({selectedRequest.status})</p>
+     <p>{t.selected} — {selectedRequest.id} ({codeLabel(selectedRequest.status,lang)})</p>
      {selectedRequest.status==="PROPOSED"&&<>
       <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
       <div className={styles.actions}>
@@ -404,7 +405,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
      <tbody>{requests.map(e=><tr key={e.id}>
       <td><button type="button" aria-pressed={selectedRequest?.id===e.id}
        onClick={()=>setSelectedRequest(e)}>{e.id.slice(0,8)}</button></td>
-      <td>{e.status}</td><td>{e.version}</td></tr>)}</tbody>
+      <td>{codeLabel(e.status,lang)}</td><td>{e.version}</td></tr>)}</tbody>
     </table></div>
     {selectedRequest?.status==="PROPOSED"&&<div className={styles.review}>
      <p>{t.selected}: {selectedRequest.id}</p>
