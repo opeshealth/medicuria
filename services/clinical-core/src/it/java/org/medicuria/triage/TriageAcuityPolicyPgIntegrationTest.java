@@ -121,12 +121,16 @@ final class TriageAcuityPolicyPgIntegrationTest {
   r=enforcing.execute(clin,proof.get(),scope,cmd.apply(r),TriageAuthenticatedCommandGateway.Input.observation("OBSERVATION_RECORD",new TriageCase.Observation(UUID.randomUUID(),"obs","1","u",Instant.now().plusSeconds(2).truncatedTo(java.time.temporal.ChronoUnit.MICROS),clin.actorId(),null))).revision();
   r=enforcing.execute(clin,proof.get(),scope,cmd.apply(r),TriageAuthenticatedCommandGateway.Input.simple("ASSESSMENT_ATTEST")).revision();
   final int atPriority=r;
-  var noPolicy=assertThrows(IllegalArgumentException.class,()->enforcing.execute(clin,proof.get(),scope,cmd.apply(atPriority),TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET","SYN-A")));
+  // maker-checker: a second clinician (not the signer) sets the priority
+  var clin2=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),CLIN,Set.of(patient));
+  java.util.function.Function<Integer,TriageCommand> cmd2=rev->new TriageCommand(UUID.randomUUID(),clin2.actorId(),Instant.now().plusSeconds(5),rev,"Reviewed rationale");
+  java.util.function.Supplier<TrustedClinicalAccessEvidence> proof2=()->{Instant n=Instant.now();return new TrustedClinicalAccessEvidence(tenant,fac,clin2.actorId(),patient,n.minusSeconds(600),n.plusSeconds(600),true,true,true,true,true,true,true,clin2.capabilities());};
+  var noPolicy=assertThrows(IllegalArgumentException.class,()->enforcing.execute(clin2,proof2.get(),scope,cmd2.apply(atPriority),TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET","SYN-A")));
   assertTrue(noPolicy.getMessage().contains("no active acuity policy"),"fail closed with no ACTIVE policy");
   var p=s.propose(maker,UUID.randomUUID(),proposal(1),now);s.activate(checker,p.id(),"ok",now);
-  assertThrows(IllegalArgumentException.class,()->enforcing.execute(clin,proof.get(),scope,cmd.apply(atPriority),TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET","NOT-A-LABEL")),"label outside the policy");
+  assertThrows(IllegalArgumentException.class,()->enforcing.execute(clin2,proof2.get(),scope,cmd2.apply(atPriority),TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET","NOT-A-LABEL")),"label outside the policy");
   assertEquals(0L,count("SELECT count(*) FROM medicuria_triage_secure_events_quarantine WHERE case_id=? AND revision>?",caseId,atPriority),"refusals write nothing");
-  r=enforcing.execute(clin,proof.get(),scope,cmd.apply(atPriority),TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET","SYN-A")).revision();
+  r=enforcing.execute(clin2,proof2.get(),scope,cmd2.apply(atPriority),TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET","SYN-A")).revision();
   var loaded=port.transaction(tx->tx.loadLocked(scope));
   assertEquals("SYN-A",loaded.clinicianPriority());
   assertEquals(p.id()+"@v1",loaded.metadata().get("priorityPolicy"),"the policy version is recorded in the audited state");

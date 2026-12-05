@@ -100,7 +100,7 @@ test("emergency arrival accepts unknown identity without finance and forwards on
  assert.ok(parseEmergencyIntake(good({birthInformation:"KNOWN",dateOfBirth:"2024-02-29"})));
  assert.ok(parseEmergencyIntake(good({birthInformation:"ESTIMATED_AGE",estimatedAgeYears:0})));
 });
-test("the route file is POST-only and the M03-S02 screen is wired without hardcoded acuity or an enabled encounter button",()=>{
+test("the route file is POST-only and the M03-S02 screen is a bedside intake with no dead controls or engineering wording",()=>{
  const route=read("apps/web/app/api/clinical/triage/emergency-intake/route.ts");
  assert.ok(route.includes("export async function POST")&&!route.includes("export async function GET")&&route.includes("force-dynamic"));
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
@@ -108,9 +108,13 @@ test("the route file is POST-only and the M03-S02 screen is wired without hardco
  const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register;
  assert.ok(canon.some(s=>s.id==="M03-S02"&&s.name==="Emergency intake"));
  const ui=read("apps/web/components/triage/EmergencyIntakeWorkbench.tsx");
- for(const marker of ["Français",'aria-live="polite"','role="status"',"htmlFor=","lang={lang}","aria-describedby=\"ei-blocked\"","/api/clinical/triage/emergency-intake","crypto.randomUUID()","Admission en urgence"]) assert.ok(ui.includes(marker),marker);
- assert.ok(/<button type="button" disabled aria-disabled="true" aria-describedby="ei-blocked">\{t\.openEncounter\}/.test(ui),"open emergency encounter stays disabled with a visible reason");
- assert.ok(/<select id="ei-disp" disabled/.test(ui));
+ for(const marker of ["Français",'aria-live="polite"','role="status"',"htmlFor=","lang={lang}","/api/clinical/triage/emergency-intake","crypto.randomUUID()","Admission en urgence",
+  'submit:"Register emergency arrival"',"Enregistrer l’arrivée en urgence",'screenPath("M03-S03")',"resultRef.current?.focus()","errorRef.current?.focus()","styles.primary"]) assert.ok(ui.includes(marker),marker);
+ assert.ok(!/synthetic|certified|engineering|demo|not integrated|pas encore intégré/i.test(ui),"no engineering or demo wording on a production screen");
+ assert.ok(!/disabled aria-disabled|ei-disp|openEncounter|ei-blocked/.test(ui),"no dead encounter or disposition controls");
+ assert.equal((ui.match(/className=\{styles\.primary\}/g)||[]).length,1,"exactly one primary button");
  assert.ok(ui.includes("ARRIVAL=[\"WALK_IN\",\"APPOINTMENT\",\"REFERRAL\",\"TRANSFER\"]"));
- assert.ok(!/acuity\s*:|priority\s*:|tenantId|facilityId|actorId|disposition\s*:|localStorage/i.test(ui),"no acuity, scope or disposition is sent or stored");
+ assert.ok(!/acuity\s*:|priority\s*:|tenantId|facilityId|actorId|disposition\s*:|presentingConcern|AMBULANCE|localStorage/i.test(ui),"no acuity, scope, invented fields or storage");
+ const css=read("apps/web/components/triage/EmergencyIntakeWorkbench.module.css");
+ assert.ok(/min-height:48px/.test(css)&&/@media\(max-width:700px\)/.test(css),"48px bedside controls and a phone layout");
 });

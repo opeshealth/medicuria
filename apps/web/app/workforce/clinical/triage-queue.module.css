@@ -1,0 +1,28 @@
+/* M03-S01 triage queue. Presentation only; every rule and grant stays on the server. */
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:8px 0 14px;font-size:14px}
+.updated{font-weight:700;color:var(--navy,#073656)}
+.warn{border:2px solid #b45309;background:#fff7ed;color:#7c2d12;border-radius:8px;padding:10px 14px;margin:8px 0;font-weight:650}
+.offline{border:2px solid #b91c1c;background:#fef2f2;color:#7f1d1d;border-radius:8px;padding:10px 14px;margin:8px 0;font-weight:700}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}
+.filters label,.field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
+.filters select,.field select,.field input{min-height:48px;font:inherit;padding:8px 10px;border:1px solid var(--control-border,#64748b);border-radius:8px;background:#fff}
+.note{outline:none;font-weight:650;min-height:1.5em}
+.note:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
+.hold{display:block;border-left:6px solid #b91c1c;background:#fef2f2;color:#7f1d1d;font-weight:750;padding:6px 10px;margin:0 0 6px;border-radius:4px}
+.flag{display:block;border-left:6px solid #b45309;background:#fff7ed;color:#7c2d12;font-weight:700;padding:4px 10px;margin:0 0 6px;border-radius:4px}
+.badge{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:0 8px;font-size:13px;font-weight:700;margin-left:6px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.actions button{min-height:44px}
+.primary.primary{background:var(--button-fill,#073656);border-color:var(--button-fill,#073656);color:var(--button-label,#fff);font-weight:750}
+.table{display:block}
+.cards{display:none;list-style:none;padding:0;margin:0;gap:12px}
+.card{border:1px solid var(--border,#cbd5e1);border-radius:10px;padding:14px;background:#fff}
+.card dl{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:4px 10px;margin:8px 0 12px}
+.card dt{color:var(--muted,#475569);font-size:14px}
+.card dd{margin:0;font-weight:600}
+.card h3{margin:0 0 6px}
+@media (max-width:767px){
+ .table{display:none}
+ .cards{display:grid}
+ .actions button{min-height:48px;width:100%}
+}

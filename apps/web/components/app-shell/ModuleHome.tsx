@@ -16,6 +16,7 @@ import {WorkforceAttendance} from "../hr/WorkforceAttendance";
 import {DoctorDashboard} from "../dashboards/doctor/DoctorDashboard";
 import {isDoctorHome} from "../../lib/dashboards/doctor.mjs";
 import {OfficeDashboard} from "../dashboards/office/OfficeDashboard";
+import {TriageDashboard,isTriageArea} from "../dashboards/triage/TriageDashboard";
 import {officeRoleFor} from "../../lib/dashboards/office.mjs";
 import styles from "./workspace-home.module.css";
 
@@ -91,10 +92,12 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
  const [lang]=useShellLanguage();const t=T[lang];
  const allowed=state.identityReady&&state.signedIn;
  // A role with its own home replaces the generic work-list cards. Nursing areas take the nurse home; clinician areas the doctor home (rows from their care scope); office areas the office home.
- const nurse=scope==="workforce"&&isNursingArea(workArea);
- const doctor=scope==="workforce"&&allowed&&!nurse&&isDoctorHome(workArea);
- const office=scope==="workforce"&&!nurse&&!doctor&&!!officeRoleFor(workArea);
- const roleHome=nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={workArea} lang={lang}/>:null;
+ // Triage station (spec R05): area M03 gets its own home, never the doctor home it used to fall back to.
+ const triage=scope==="workforce"&&isTriageArea(workArea);
+ const nurse=scope==="workforce"&&!triage&&isNursingArea(workArea);
+ const doctor=scope==="workforce"&&allowed&&!triage&&!nurse&&isDoctorHome(workArea);
+ const office=scope==="workforce"&&!triage&&!nurse&&!doctor&&!!officeRoleFor(workArea);
+ const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={workArea} lang={lang}/>:null;
  const roleWork=useRoleDashboard(state,workArea,scope==="workforce"&&allowed&&!roleHome);
  const candidates=allowed?startingTasks.filter(task=>{
   const status=state.statuses[task.id.split("-")[0]];

@@ -29,7 +29,7 @@ test("every command action mirrors the Java capability map and carries no clinic
   const line=java.split("\n").find(l=>l.includes('"'+action+'"')&&l.includes("-> \"triage:"));
   assert.ok(line,action);assert.ok(line.includes('-> "'+spec.cap+'"'),action+" capability");
  }
- assert.ok(!Object.keys(TRIAGE_ACTIONS).some(a=>/^(QUEUE_(?!ENQUEUE|CALL)|SAFETY|ESCALATION|TRIAGE_CLOSED|ARRIVAL)/.test(a)),"only the S01/S03/S04/S05 actions are exposed");
+ assert.ok(!Object.keys(TRIAGE_ACTIONS).some(a=>/^(QUEUE_(?!ENQUEUE$|CALL$|PATIENT_UNAVAILABLE$)|SAFETY|ESCALATION|TRIAGE_CLOSED|ARRIVAL)/.test(a)),"only the S01/S03/S04/S05 actions are exposed");
 });
 test("parseTriageCommand refuses scope, time, other-screen actions and malformed members",()=>{
  assert.ok(parseTriageCommand(cmd()));
@@ -152,4 +152,22 @@ test("routes are method-limited and the screens are wired on the existing canoni
  assert.ok(q.includes("/api/clinical/triage/annotations/")&&q.includes("Priorité")&&q.includes("Attente"));
  const wl=read("apps/web/lib/clinical-cell.mjs");
  assert.ok(wl.includes('const triageCaseKeys=["caseId","stage","revision","station","assignee","arrivedAt","paused","safetyHold","manualEscalation"];'),"pinned worklist member set untouched");
+});
+test("M03-S01 queue: auto-loads and refreshes, keeps server order, hides revision and UUIDs, gates actions, cards on phones",()=>{
+ const q=read("apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx");
+ assert.ok(/REFRESH_MS=30_000/.test(q)&&q.includes('document.visibilityState==="visible"')&&q.includes("void load();"),"loads on open and refreshes every 30 s while visible");
+ assert.ok(q.includes("showTime(lastOk)")&&q.includes("Updated")&&q.includes("Mis à jour"),"Updated time in the hospital format");
+ assert.ok(q.includes('"offline"')&&q.includes("t.stale")&&q.includes("t.offline"),"stale and offline warnings");
+ assert.ok(!/\.sort\(\(a,b\)=>/.test(q)&&!q.includes("localeCompare"),"no client re-sort of the server order");
+ assert.ok(q.includes('unassessed:"Not yet assessed"')&&q.includes('unassessed:"Pas encore évalué"'),"unset acuity is not yet assessed");
+ assert.ok(!q.includes("{x.revision}")&&!q.includes("{r.revision}")&&!/revision:"Revision"/.test(q),"revision is never displayed");
+ assert.ok(q.includes("expectedRevision:row.revision"),"revision still fences commands");
+ assert.ok(!/<td>\{r\.(caseId|patientId|station|assignee)\}/.test(q)&&!q.includes("Station UUID")&&!q.includes("Patient UUID"),"no UUID shown or asked for by name");
+ assert.ok(q.includes("/api/clinical/patient-lookup")&&q.includes("/api/clinical/triage/facility-queue"),"existing reads only");
+ assert.ok(q.includes("className={q.hold}")&&q.includes('role="note"'),"safety hold is a visible banner, not colour only");
+ assert.ok(q.includes("canAssess&&")&&q.includes("probeAssess"),"assessment actions only for holders of triage:assess");
+ for(const f of ["t.fStation","t.fUrgency","t.fLook","t.fReassess","t.fReady"])assert.ok(q.includes(f),f);
+ assert.ok(q.includes("noteRef.current?.focus()"),"focus moves to the command result");
+ const css=read("apps/web/app/workforce/clinical/triage-queue.module.css");
+ assert.ok(/@media \(max-width:767px\)\{[^}]*\.table\{display:none\}[^}]*\.cards\{display:grid\}/.test(css)&&css.includes("min-height:48px")&&css.includes("min-height:44px"),"cards and bedside controls on phones");
 });

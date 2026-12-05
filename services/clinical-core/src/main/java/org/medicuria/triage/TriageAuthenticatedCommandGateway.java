@@ -22,12 +22,13 @@ public final class TriageAuthenticatedCommandGateway {
  private final TriageHandoverService handover=new TriageHandoverService();
  private final TriageAcuityPolicy.Source acuity;
  private final TriagePaymentClearance clearance;
- /** Historical constructor: priority is an opaque clinician-entered label (no policy enforcement). Production wiring should use the policy-enforcing one. */
- public TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator){this(coordinator,null);}
- /** Policy-enforcing constructor: a priority is accepted only if it is a label of the facility ACTIVE reviewed acuity policy; with no ACTIVE policy (or an unreachable store) the command fails closed. */
- public TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator,TriageAcuityPolicy.Source acuity){this(coordinator,acuity,null);}
- /** Production constructor: a routine call also needs the first look and a live M19 payment clearance. An emergency never waits for either. */
- public TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator,TriageAcuityPolicy.Source acuity,TriagePaymentClearance clearance){this.coordinator=Objects.requireNonNull(coordinator);this.acuity=acuity;this.clearance=clearance;}
+ /** Test-only (package-private): priority is an unvalidated label and QUEUE_CALL skips the first-look/payment rule. Unreachable from the composition roots, which live in other packages. */
+ TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator){this(coordinator,null,null,true);}
+ /** Test-only (package-private): acuity policy enforced, payment clearance skipped. */
+ TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator,TriageAcuityPolicy.Source acuity){this(coordinator,Objects.requireNonNull(acuity),null,true);}
+ /** Production constructor: every argument is required. A priority must be a label of the facility ACTIVE acuity policy; a routine call also needs the first look and a live M19 payment clearance. An emergency never waits for either. */
+ public TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator,TriageAcuityPolicy.Source acuity,TriagePaymentClearance clearance){this(coordinator,Objects.requireNonNull(acuity,"acuity policy source required"),Objects.requireNonNull(clearance,"payment clearance required"),false);}
+ private TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator,TriageAcuityPolicy.Source acuity,TriagePaymentClearance clearance,boolean testOnly){this.coordinator=Objects.requireNonNull(coordinator);this.acuity=acuity;this.clearance=clearance;}
  private TriageAcuityPolicy activePolicy(TrustedAccessContext actor){
   return acuity.active(actor).orElseThrow(()->new IllegalArgumentException("no active acuity policy for this facility"));
  }

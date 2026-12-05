@@ -37,7 +37,7 @@ final class TriagePgIntegrationTest {
  private static final Set<String> CAPS=Set.of("triage:intake","triage:queue","triage:manage","triage:assess","triage:sign","triage:prioritize","triage:handover","triage:receive","triage:read");
  private static final String MARKER="SYNTHETIC-PRIORITY-MARKER-7431";
 
- private final UUID tenant=UUID.randomUUID(),facility=UUID.randomUUID(),patient=UUID.randomUUID(),actor=UUID.randomUUID(),station=UUID.randomUUID();
+ private final UUID tenant=UUID.randomUUID(),facility=UUID.randomUUID(),patient=UUID.randomUUID(),actor=UUID.randomUUID(),prioritizer=UUID.randomUUID(),station=UUID.randomUUID();
  private final TriageJdbcPersistence port=new TriageJdbcPersistence(runtimeSource(),KEYS);
  private final TriageCommandCoordinator coordinator=new TriageCommandCoordinator(port,TestPatientGates.ALLOW_ALL);
  private final TriageAuthenticatedCommandGateway gateway=new TriageAuthenticatedCommandGateway(coordinator);
@@ -51,6 +51,8 @@ final class TriagePgIntegrationTest {
  private void exec(Connection c,String sql,Object...a)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);s.executeUpdate();}}
  private TriageCommandCoordinator.Result arrive(UUID caseId)throws Exception{var me=who(tenant,facility,actor,patient,CAPS);return coordinator.arrive(me,proof(me,patient),scope(caseId),cmd(0),null);}
  private TriageCommandCoordinator.Result step(UUID caseId,int rev,TriageAuthenticatedCommandGateway.Input in){var me=who(tenant,facility,actor,patient,CAPS);return gateway.execute(me,proof(me,patient),scope(caseId),cmd(rev),in);}
+ /** Maker-checker: the clinician priority is set by a different person from the one who signed the assessment. */
+ private TriageCommandCoordinator.Result stepAs(UUID who,UUID caseId,int rev,TriageAuthenticatedCommandGateway.Input in){var me=who(tenant,facility,who,patient,CAPS);return gateway.execute(me,proof(me,patient),scope(caseId),new TriageCommand(UUID.randomUUID(),who,Instant.now(),rev,"Reviewed rationale"),in);}
  private int journey(UUID caseId){
   int r=arrive0(caseId);
   r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","APPOINTMENT")).revision();
@@ -59,7 +61,7 @@ final class TriagePgIntegrationTest {
   r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("ASSESSMENT_BEGIN")).revision();
   r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.observation("OBSERVATION_RECORD",new TriageCase.Observation(UUID.randomUUID(),"pulse","72","/min",Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS),actor,null))).revision();
   r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("ASSESSMENT_ATTEST")).revision();
-  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET",MARKER)).revision();
+  r=stepAs(prioritizer,caseId,r,TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET",MARKER)).revision();
   r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.reference("CLINICIAN_ASSIGNMENT",actor)).revision();
   r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("HANDOVER_REQUEST")).revision();
   r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("HANDOVER_ACCEPT")).revision();
@@ -79,7 +81,7 @@ final class TriagePgIntegrationTest {
    try(Connection x=admin();PreparedStatement s=x.prepareStatement("SELECT 1 FROM medicuria_triage_secure_cases_quarantine WHERE case_id=? FOR UPDATE NOWAIT")){s.setObject(1,c);s.executeQuery();}catch(SQLException e){throw new AssertionError(e);}
    return answer.get();
   };
-  var gated=new TriageAuthenticatedCommandGateway(coordinator,null,m19);var me=who(tenant,facility,actor,patient,CAPS);
+  var gated=new TriageAuthenticatedCommandGateway(coordinator,x->Optional.empty(),m19);var me=who(tenant,facility,actor,patient,CAPS);
   java.util.function.BiFunction<UUID,Integer,java.util.function.BiFunction<String,String,TriageCommandCoordinator.Result>> run=(c,r)->(action,text)->gated.execute(me,proof(me,patient),scope(c),cmd(r),new TriageAuthenticatedCommandGateway.Input(action,text,null,null));
   UUID c=UUID.randomUUID();int r=arrive(c).revision();
   r=gated.execute(me,proof(me,patient),scope(c),cmd(r),TriageAuthenticatedCommandGateway.Input.reference("QUEUE_ENQUEUE",station)).revision();final int waiting=r;
@@ -115,12 +117,14 @@ final class TriagePgIntegrationTest {
  }
  @Test void theM19AnswerIsReadStrictly(){
   UUID c=UUID.randomUUID();var me=who(tenant,facility,actor,patient,CAPS);
-  java.util.function.Function<Object,TriagePaymentClearance.Answer> read=body->TriagePaymentClearance.over((a,path)->{assertTrue(path.endsWith("/clearance/visits/"+c+"?patientRef="+patient));return Optional.ofNullable(body);}).current(me,patient,c);
+  java.util.function.Function<Object,TriagePaymentClearance.Answer> read=body->TriagePaymentClearance.over((a,path)->{assertTrue(path.endsWith("/clearance/visits/"+c+"?patientRef="+patient));return Optional.ofNullable(body);},new TriagePaymentClearance.Policy(Set.of("PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED"))).current(me,patient,c);
   assertEquals(new TriagePaymentClearance.Answer("PAID",true,"a:1"),read.apply(Map.of("visitRef",c.toString(),"state","PAID","cleared",true,"decisionRef","a:1")));
   assertEquals("PARTIAL",read.apply(Map.of("visitRef",c.toString(),"state","PARTIAL","cleared",false,"decisionRef","a:1")).state());
-  for(Object bad:Arrays.asList(null,"x",Map.of(),Map.of("visitRef",UUID.randomUUID().toString(),"state","PAID","cleared",true,"decisionRef","a:1"),Map.of("visitRef",c.toString(),"state","PARTIAL","cleared",true,"decisionRef","a:1"),Map.of("visitRef",c.toString(),"state","PAID","cleared",true)))
+  for(Object bad:Arrays.asList(null,"x",Map.of(),Map.of("visitRef",UUID.randomUUID().toString(),"state","PAID","cleared",true,"decisionRef","a:1"),Map.of("visitRef",c.toString(),"state","PAID","cleared",true)))
    assertEquals(TriagePaymentClearance.Answer.UNAVAILABLE,read.apply(bad));
-  assertEquals(TriagePaymentClearance.Answer.UNAVAILABLE,TriagePaymentClearance.over((a,p)->{throw new org.medicuria.safety.SafetyRefused("unavailable");}).current(me,patient,c));
+  // M19 says cleared but the facility policy does not list the state: not cleared
+  assertFalse(read.apply(Map.of("visitRef",c.toString(),"state","PARTIAL","cleared",true,"decisionRef","a:1")).cleared());
+  assertEquals(TriagePaymentClearance.Answer.UNAVAILABLE,TriagePaymentClearance.over((a,p)->{throw new org.medicuria.safety.SafetyRefused("unavailable");},new TriagePaymentClearance.Policy(Set.of("PAID"))).current(me,patient,c));
   assertSame(TriagePaymentClearance.UNCONFIGURED,TriagePaymentClearance.configured(Map.of(),cellless(),tenant,Clock.systemUTC()));
  }
  private static UUID cellless(){return UUID.randomUUID();}

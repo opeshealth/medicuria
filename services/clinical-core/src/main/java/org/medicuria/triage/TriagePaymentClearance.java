@@ -7,34 +7,66 @@ import org.medicuria.security.TrustedAccessContext;
 
 /**
  * Live routine payment clearance of one triage visit, owned by M19. M03 asks only for a routine call and never for emergency care.
- * An outage, a missing setting or a malformed answer is UNAVAILABLE and is never a clearance.
+ * An outage, a missing setting or a malformed answer is UNAVAILABLE and is never a clearance. Which states clear a call is facility policy.
  */
 @FunctionalInterface public interface TriagePaymentClearance {
  record Answer(String state,boolean cleared,String reference){
-  /** The decision matrix is fixed: M03 accepts a clearance only with one of these states. NOT_REQUIRED is the facility's approved M19 policy. */
-  static final Set<String> CLEARED=Set.of("PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED"),OPEN=Set.of("NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","UNAVAILABLE");
+  /** The M19 clearance vocabulary. Which of these states let a routine call go ahead is a facility setting (see {@link Policy}), not code. */
+  static final Set<String> M19_STATES=Set.of("PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC");
+  /** Local states that are never a clearance. */
+  static final Set<String> NEVER_CLEARED=Set.of("UNAVAILABLE","POLICY_NOT_CONFIGURED");
   public static final Answer UNAVAILABLE=new Answer("UNAVAILABLE",false,null);
+  /** The facility has not set which payment states clear a routine call: routine calls are refused, emergencies still bypass. */
+  public static final Answer POLICY_NOT_CONFIGURED=new Answer("POLICY_NOT_CONFIGURED",false,null);
   public Answer{
-   if(!(cleared?CLEARED:OPEN).contains(state)||cleared&&reference==null||reference!=null&&!TriageCase.safe(reference,120))throw new IllegalArgumentException("payment clearance answer");
+   if(state==null||!(M19_STATES.contains(state)||NEVER_CLEARED.contains(state))||cleared&&(NEVER_CLEARED.contains(state)||reference==null)||reference!=null&&!TriageCase.safe(reference,120))throw new IllegalArgumentException("payment clearance answer");
   }
  }
+ /**
+  * Facility payment policy: the M19 states that clear a routine triage call. Read from the governed facility setting
+  * {@value #POLICY_SETTING} (comma-separated M19 states), set by the hospital administrator. Absent, empty or containing
+  * an unknown state means not configured, and routine calls are refused.
+  */
+ record Policy(Set<String> clearedStates){
+  public Policy{
+   clearedStates=Set.copyOf(clearedStates);
+   if(clearedStates.isEmpty()||!Answer.M19_STATES.containsAll(clearedStates))throw new IllegalArgumentException("payment policy");
+  }
+  static Optional<Policy> from(Map<String,String> env){
+   String raw=env.get(POLICY_SETTING);
+   if(raw==null||raw.isBlank())return Optional.empty();
+   var states=new HashSet<String>();
+   for(String part:raw.split(",")){String v=part.trim();if(v.isEmpty())continue;if(!Answer.M19_STATES.contains(v))return Optional.empty();states.add(v);}
+   return states.isEmpty()?Optional.empty():Optional.of(new Policy(states));
+  }
+ }
+ String POLICY_SETTING="MEDICURIA_M03_PAYMENT_CLEARED_STATES";
  Answer current(TrustedAccessContext actor,UUID patient,UUID caseId);
 
  TriagePaymentClearance UNCONFIGURED=(a,p,c)->Answer.UNAVAILABLE;
  String PREFIX="MEDICURIA_M03_CLEARANCE_";
  Set<String> PERMISSIONS=Set.of("m19:clearance_read");
 
- /** Reads M19 over HTTPS with a service identity that holds only m19:clearance_read. With no setting at all the routine call stays refused. */
+ /**
+  * Reads M19 over HTTPS with a service identity that holds only m19:clearance_read. With no M19 setting at all the routine call stays refused
+  * as unavailable; with M19 set but no facility payment policy it is refused as policy not configured.
+  */
  static TriagePaymentClearance configured(Map<String,String> env,UUID cell,UUID tenant,Clock clock){
   if(env.keySet().stream().noneMatch(k->k.startsWith(PREFIX)))return UNCONFIGURED;
-  return over(new ServiceReader.Https(env,PREFIX,PERMISSIONS,cell,tenant,clock));
+  var policy=Policy.from(env);
+  if(policy.isEmpty())return (a,p,c)->Answer.POLICY_NOT_CONFIGURED;
+  return over(new ServiceReader.Https(env,PREFIX,PERMISSIONS,cell,tenant,clock),policy.get());
  }
- static TriagePaymentClearance over(ServiceReader m19){
+ /** A routine call is cleared only when M19 says cleared AND the facility policy lists the state. Either one saying no keeps the call refused. */
+ static TriagePaymentClearance over(ServiceReader m19,Policy policy){
+  if(policy==null)return (a,p,c)->Answer.POLICY_NOT_CONFIGURED;
   return (actor,patient,caseId)->{
    try{
     if(!(m19.get(actor,"/api/v1/operations/M19/billing/clearance/visits/"+caseId+"?patientRef="+patient).orElse(null) instanceof Map<?,?> m)
-       ||!caseId.toString().equals(m.get("visitRef"))||!(m.get("state") instanceof String state)||!(m.get("cleared") instanceof Boolean cleared))return Answer.UNAVAILABLE;
-    return new Answer(state,cleared,m.get("decisionRef") instanceof String ref?ref:null);
+       ||!caseId.toString().equals(m.get("visitRef"))||!(m.get("state") instanceof String state)||!Answer.M19_STATES.contains(state)||!(m.get("cleared") instanceof Boolean cleared))return Answer.UNAVAILABLE;
+    String ref=m.get("decisionRef") instanceof String r?r:null;
+    if(cleared&&ref==null)return Answer.UNAVAILABLE;
+    return new Answer(state,cleared&&policy.clearedStates().contains(state),ref);
    }catch(RuntimeException refused){return Answer.UNAVAILABLE;}
   };
  }

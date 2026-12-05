@@ -3,6 +3,8 @@ import org.medicuria.security.*;
 import java.util.*;
 /** M03 queue operations: administrative ordering only. Clinical priority is set by clinicians elsewhere. */
 public final class TriageQueueService {
+ /** Refusal code: the facility has not set which payment states clear a routine call. Emergencies are not affected. */
+ public static final String POLICY_NOT_CONFIGURED="payment_policy_not_configured";
  public TriageCase enqueue(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,UUID station){
   return TriageMutation.change(a,e,c,q,"triage:queue","QUEUE_ENQUEUE",d->{d.require(TriageCase.Stage.ARRIVED);if(station==null)throw new IllegalArgumentException("station required");d.station=station;d.stage=TriageCase.Stage.WAITING;});
  }
@@ -21,7 +23,10 @@ public final class TriageQueueService {
    else{
     if(!d.metadata.containsKey("firstLook"))throw new TriageRoutineCallRefused(TriageRoutineCallRefused.FIRST_LOOK);
     if(payment==null)throw new TriageRoutineCallRefused(TriageRoutineCallRefused.ASK);
-    if(!payment.cleared())throw new TriageRoutineCallRefused(payment.state().equals("UNAVAILABLE")?TriageRoutineCallRefused.UNAVAILABLE:TriageRoutineCallRefused.NOT_CLEARED);
+    if(!payment.cleared())throw new TriageRoutineCallRefused(switch(payment.state()){
+     case "UNAVAILABLE"->TriageRoutineCallRefused.UNAVAILABLE;
+     case "POLICY_NOT_CONFIGURED"->POLICY_NOT_CONFIGURED;
+     default->TriageRoutineCallRefused.NOT_CLEARED;});
     record(d,q,payment.state(),payment.reference());
    }
    d.stage=TriageCase.Stage.CALLED;

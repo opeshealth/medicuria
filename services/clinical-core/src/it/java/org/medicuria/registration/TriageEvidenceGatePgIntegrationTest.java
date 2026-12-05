@@ -67,7 +67,7 @@ final class TriageEvidenceGatePgIntegrationTest {
   return id;
  }
  private TriageCommandCoordinator.Result run(TriageCommandCoordinator co,TrustedAccessContext w,UUID patient,UUID id,UUID command,int rev,TriageAuthenticatedCommandGateway.Input in){
-  return new TriageAuthenticatedCommandGateway(co).execute(w,proof(w,patient),new TriagePersistencePort.Scope(w.tenantId(),w.facilityId(),patient,id),new TriageCommand(command,w.actorId(),Instant.now(),rev,"r"),in);
+  return new TriageAuthenticatedCommandGateway(co,a->Optional.of(new org.medicuria.triage.TriageAcuityPolicy(UUID.randomUUID(),1,List.of(new org.medicuria.triage.TriageAcuityPolicy.Label("SYN-A",1,"Synthetic A","Synthetique A",null)))),org.medicuria.triage.TriagePaymentClearance.UNCONFIGURED).execute(w,proof(w,patient),new TriagePersistencePort.Scope(w.tenantId(),w.facilityId(),patient,id),new TriageCommand(command,w.actorId(),Instant.now(),rev,"r"),in);
  }
  private static TriageAuthenticatedCommandGateway.Input reason(){return TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_REASON","synthetic reason");}
  private static TriageAuthenticatedCommandGateway.Input enqueue(){return TriageAuthenticatedCommandGateway.Input.reference("QUEUE_ENQUEUE",UUID.randomUUID());}

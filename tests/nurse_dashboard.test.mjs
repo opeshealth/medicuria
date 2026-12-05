@@ -242,3 +242,11 @@ test("tabs and side lists the role may not read are left out; failed reads stay;
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/nurse.module.css"),"utf8");
  assert.doesNotMatch(css,/overflow-wrap:anywhere|word-break:break-all/,"never break inside a word");
 });
+
+test("the ward board note states what the board shows, with no 'not connected yet' wording",()=>{
+ for(const lang of ["en","fr"]){
+  const note=nurse.NURSE_TEXT[lang].boardNotConnected;
+  assert.doesNotMatch(note,/not connected|yet|pas encore/i,lang);
+  assert.match(note,lang==="en"?/two identifiers/:/deux identifiants/,lang);
+ }
+});

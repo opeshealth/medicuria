@@ -1,0 +1,47 @@
+/* M03-S02 emergency intake, UI v2.4 bedside layout. Presentation only: 48px controls, one navy primary, phone-first stacking. */
+.root{max-width:880px;margin:auto;padding:clamp(12px,2.5vw,28px);color:var(--text)}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.head h1{font-size:1.75rem;line-height:1.25;margin:6px 0 4px}
+.lead{margin:0 0 12px;color:var(--muted);line-height:1.5}
+.lang{display:flex;flex-direction:column;gap:6px;font-size:.875rem;font-weight:700}
+.panel{background:var(--surface,#fff);border:1px solid var(--border,#cbd5e1);border-radius:12px;padding:clamp(16px,3vw,24px);margin:14px 0}
+.panel h2{font-size:1.25rem;margin:0 0 10px}
+.group{border:0;padding:0;margin:0 0 18px;min-width:0}
+.group legend{font-weight:700;font-size:1rem;margin-bottom:8px;padding:0}
+.choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.choices3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.choice{position:relative;display:flex}
+.choice input{position:absolute;opacity:0;width:1px;height:1px}
+.choice span{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:8px 10px;border:1px solid var(--control-border,#64748b);
+ border-radius:8px;background:var(--surface,#fff);color:var(--navy,#073656);font-weight:650;cursor:pointer}
+.choice input:checked+span{background:#eaf2ff;border-color:#1664d4;color:#174ea6;box-shadow:inset 0 0 0 1px #1664d4}
+.choice input:focus-visible+span{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
+.choice input:disabled+span{cursor:not-allowed;opacity:.7}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.field{display:flex;flex-direction:column;gap:6px;font-size:.9375rem;font-weight:700;min-width:0}
+.field input,.field select,.lang select{background:var(--surface,#fff);color:var(--text);border:1px solid var(--control-border,#64748b);border-radius:8px;
+ padding:10px 12px;min-height:48px;width:100%;font:inherit;font-size:16px;font-weight:400}
+.hint{font-weight:400;color:var(--muted);font-size:.875rem}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.primary{min-height:48px;padding:12px 22px;border-radius:8px;border:1px solid var(--navy,#073656);background:var(--navy,#073656);color:#fff;
+ font-weight:700;font-size:1rem;cursor:pointer}
+.primary:disabled{background:var(--action-disabled,#edf2f7);color:#475569;border-color:var(--border-strong,#94a3b8);cursor:not-allowed}
+.root button:focus-visible,.root a:focus-visible,.root input:focus-visible,.root select:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
+.root button.secondary{min-height:48px}
+.notice{padding:12px 15px;border:1px solid var(--border,#cbd5e1);border-left:4px solid var(--navy,#073656);background:var(--subtle,#f8fafc);border-radius:8px;line-height:1.5}
+.error{border-left-color:#b42318;background:#fef3f2;color:#7a271a}
+.result{border:2px solid #1f7a4d;background:#f0faf4}
+.result:focus{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
+.ids{display:grid;grid-template-columns:auto 1fr auto;gap:8px 12px;align-items:center;margin:12px 0}
+.ids dt{color:var(--muted);font-weight:700;font-size:.875rem}
+.ids dd{margin:0;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;overflow-wrap:anywhere}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#fff4e5;color:#8a4b00;border:1px solid #f5c37a;font-size:.8125rem;font-weight:700;margin-left:6px}
+.linkPrimary{display:inline-flex;align-items:center;min-height:48px;padding:12px 22px;border-radius:8px;background:var(--navy,#073656);color:#fff;font-weight:700;text-decoration:none}
+.linkSecondary{display:inline-flex;align-items:center;min-height:48px;padding:12px 16px;border-radius:8px;border:1px solid var(--control-border,#64748b);color:var(--navy,#073656);background:var(--surface,#fff);font-weight:600;text-decoration:none}
+@media(max-width:700px){
+ .choices{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .choices3{grid-template-columns:1fr}
+ .grid{grid-template-columns:1fr}
+ .ids{grid-template-columns:1fr}
+ .actions>*{width:100%;justify-content:center}
+}

@@ -183,7 +183,7 @@ case "P06-B0122" -> {TriageCase c=base(TriageCase.Stage.ASSESSED);
 case "P06-B0123" -> {TriageCase c=base(TriageCase.Stage.ASSESSING);
      exercise("MEASUREMENT_DECLINED",c,q->assessment.recordDeclinedMeasurement(a,e,c,q,"temperature"));
      }
-case "P06-B0124" -> {TriageCase c=base(TriageCase.Stage.ASSESSED);
+case "P06-B0124" -> {TriageCase c=special(TriageCase.Stage.ASSESSED,Map.of("attestedBy",OTHER.toString()),null,false,false,Map.of());
      exercise("CLINICIAN_PRIORITY_SET",c,q->priority.setClinicianPriority(a,e,c,q,"clinician-level-2"));
      }
 case "P06-B0125" -> {TriageCase c=base(TriageCase.Stage.PRIORITIZED);

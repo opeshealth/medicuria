@@ -12,6 +12,7 @@ export const TRIAGE_ACTIONS=Object.freeze({
  PAYMENT_CHECK:{cap:"triage:queue",screens:["M03-S01"],shape:"none"},
  QUEUE_ENQUEUE:{cap:"triage:queue",screens:["M03-S01"],shape:"reference"},
  QUEUE_CALL:{cap:"triage:queue",screens:["M03-S01"],shape:"none"},
+ QUEUE_PATIENT_UNAVAILABLE:{cap:"triage:queue",screens:["M03-S01","M03-S05"],shape:"none",rationale:true},
  ASSESSMENT_BEGIN:{cap:"triage:assess",screens:["M03-S01","M03-S03"],shape:"none"},
  OBSERVATION_RECORD:{cap:"triage:assess",screens:["M03-S03"],shape:"observation"},
  ASSESSMENT_NARRATIVE:{cap:"triage:assess",screens:["M03-S03"],shape:"text"},
@@ -28,11 +29,12 @@ export const TRIAGE_ACTIONS=Object.freeze({
  HANDOVER_NOTE:{cap:"triage:handover",screens:["M03-S05"],shape:"text"},
  HANDOVER_REQUEST:{cap:"triage:handover",screens:["M03-S05"],shape:"none"},
  HANDOVER_ACCEPT:{cap:"triage:receive",screens:["M03-S05"],shape:"none"},
+ HANDOVER_REJECT:{cap:"triage:receive",screens:["M03-S05"],shape:"none",rationale:true},
  RECEIVER_ACKNOWLEDGEMENT:{cap:"triage:receive",screens:["M03-S05"],shape:"none"},
  HANDOVER_FINALIZED:{cap:"triage:handover",screens:["M03-S05"],shape:"none"}
 });
 /** A routine call waits for these; an emergency never does. */
-const ROUTINE_CALL_REFUSALS=["first_look_required","payment_not_cleared","payment_clearance_unavailable"];
+const ROUTINE_CALL_REFUSALS=["first_look_required","payment_not_cleared","payment_clearance_unavailable","payment_policy_not_configured"];
 const ISO=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
 async function readBounded(request,max){
  if(!request.body)return null;

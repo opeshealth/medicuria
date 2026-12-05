@@ -11,7 +11,7 @@ const env={MEDICURIA_STAFF_COOKIE_KEY:key,MEDICURIA_TRUSTED_CELL_ORIGIN:"https:/
 const now=Date.now(),token="VerifiedOpaqueToken1234567890";
 const payload={
  issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,
- bearer:token,issuedAt:now-2000,expiresAt:now+900000,capabilities:["patient:view","facility:view","triage:assess","triage:queue"]
+ bearer:token,issuedAt:now-2000,expiresAt:now+900000,capabilities:["patient:view","facility:view","triage:read","triage:assess","triage:queue"]
 };
 const cookie=sealStaffSession(payload,{env,now});
 const authorized=()=>new Request("https://app.medicuria-clinical.org/api/clinical/test",{headers:{cookie:STAFF_COOKIE+"="+cookie,Accept:"application/json"}});
@@ -184,4 +184,19 @@ test("triage CSRF uses explicit trusted browser origin behind reverse proxy, nev
  assert.equal((await readTriageWorklist(spoofed,patient,{env:reverseProxyEnv,fetcher})).status,403);
  const untrustedOriginEnv={...env,MEDICURIA_WEB_PUBLIC_ORIGIN:"http://public.medicuria-clinical.org"};
  assert.equal((await readTriageWorklist(req,patient,{env:untrustedOriginEnv,fetcher})).status,503);
+});
+test("MEDIUM-7: case read and worklist gate on triage:read + patient:view, not on write capabilities",async()=>{
+ const seal=caps=>sealStaffSession({...payload,capabilities:caps},{env,now});
+ const get=caps=>new Request("https://app.medicuria-clinical.org/api/clinical/test",{headers:{cookie:STAFF_COOKIE+"="+seal(caps),Accept:"application/json"}});
+ const post=caps=>new Request("https://app.medicuria-clinical.org/api/clinical/triage/views/"+patient,{method:"POST",headers:{Origin:"https://app.medicuria-clinical.org","Content-Type":"application/json",cookie:STAFF_COOKIE+"="+seal(caps)},body:JSON.stringify({view:"FACILITY_QUEUE",caseIds:[caseId]})});
+ const receiver=["triage:read","triage:receive","patient:view"];
+ assert.equal((await readTriageCase(get(receiver),patient,caseId,{env,fetcher})).status,200);
+ assert.equal((await readTriageWorklist(post(receiver),patient,{env,fetcher})).status,200);
+ for(const caps of [["triage:assess","triage:queue","patient:view"],["triage:read"]]){
+  requests.length=0;
+  const a=await readTriageCase(get(caps),patient,caseId,{env,fetcher});
+  assert.equal(a.status,404);assert.deepEqual(await a.json(),{status:404,code:"not_found"});
+  assert.equal((await readTriageWorklist(post(caps),patient,{env,fetcher})).status,404);
+  assert.equal(requests.length,0,"refused before any upstream call");
+ }
 });

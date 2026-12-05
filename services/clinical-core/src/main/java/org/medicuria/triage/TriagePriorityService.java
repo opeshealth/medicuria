@@ -6,7 +6,23 @@ public final class TriagePriorityService {
  public TriageCase setClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String priority){return setClinicianPriority(a,e,c,q,priority,null);}
  /** @param policyTag acuity policy version the label was validated against (audit traceability), or null when unenforced */
  public TriageCase setClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String priority,String policyTag){
-  return TriageMutation.change(a,e,c,q,"triage:prioritize","CLINICIAN_PRIORITY_SET",d->{d.require(TriageCase.Stage.ASSESSED);if(!d.signed||!TriageCase.safe(priority,64))throw new IllegalStateException("signed assessment and explicit priority required");d.priority=priority;d.stage=TriageCase.Stage.PRIORITIZED;if(policyTag!=null)d.metadata("priorityPolicy",policyTag,128);d.metadata("prioritySetBy",a.actorId().toString(),64);});
+  return TriageMutation.change(a,e,c,q,"triage:prioritize","CLINICIAN_PRIORITY_SET",d->{d.require(TriageCase.Stage.ASSESSED);if(!d.signed||!TriageCase.safe(priority,64))throw new IllegalStateException("signed assessment and explicit priority required");boolean selfApproved=requireSeparateSigner(a,c);d.priority=priority;if(selfApproved)d.metadata("prioritySignerOverride","EMERGENCY",64);d.stage=TriageCase.Stage.PRIORITIZED;if(policyTag!=null)d.metadata("priorityPolicy",policyTag,128);d.metadata("prioritySetBy",a.actorId().toString(),64);});
+ }
+ /** Refusal code: the actor who signed the assessment may not also set its clinician priority. */
+ public static final String MAKER_CHECKER="maker_checker_required";
+ /**
+  * Separation of duties (maker-checker): the clinician priority must be set by someone other than the person who signed
+  * the assessment ({@code attestedBy}). A signed case with no recorded signer fails closed. An emergency case
+  * (emergency intake, EMERGENCY first look, or an open manual escalation) is never held: the same person may proceed,
+  * and the case records {@code prioritySignerOverride=EMERGENCY} so the self-approval is visible in audit.
+  * @return true when the emergency exemption was used by the signer
+  */
+ static boolean requireSeparateSigner(TrustedAccessContext a,TriageCase c){
+  String signer=c.metadata().get("attestedBy");
+  boolean same=signer==null||signer.equals(a.actorId().toString());
+  if(!same)return false;
+  if(TriageQueueService.emergency(c))return true;
+  throw new TriageRoutineCallRefused(MAKER_CHECKER);
  }
  public TriageCase reviseClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String newPriority){return reviseClinicianPriority(a,e,c,q,newPriority,null);}
  public TriageCase reviseClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String newPriority,String policyTag){

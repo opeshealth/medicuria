@@ -161,7 +161,7 @@ export async function readPatient(request,patientId,options={}){
 }
 export async function readTriageCase(request,patientId,caseId,options={}){
  if(!validUuid(patientId)||!validUuid(caseId))return reject(400,"invalid_request");
- const scope=await admission(request,{...options,capability:"triage:assess",additionalCapabilities:["patient:view"]});
+ const scope=await admission(request,{...options,capability:"triage:read",additionalCapabilities:["patient:view"]});
  if(scope.error)return scope.error;
  if(!scope.staff.capabilities.includes("patient:view"))return reject(404,"not_found");
  const record=await safeFetch(scope.origin,"/api/v1/patients/"+encodeURIComponent(patientId),scope.staff.bearer,scope.fetcher);
@@ -230,7 +230,7 @@ export async function readTriageWorklist(request,patientId,options={}){
  if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
  const input=validateTriageViewRequest(await readBoundedJsonRequest(request));
  if(!input)return reject(400,"invalid_request");
- const scope=await admission(request,{...options,capability:"triage:queue",additionalCapabilities:["patient:view"]});
+ const scope=await admission(request,{...options,capability:"triage:read",additionalCapabilities:["patient:view"]});
  if(scope.error)return scope.error;
  if(!scope.staff.capabilities.includes("patient:view"))return reject(404,"not_found");
  const patientRecord=await safeFetch(scope.origin,"/api/v1/patients/"+patientId,scope.staff.bearer,scope.fetcher);
@@ -291,7 +291,7 @@ export async function readTriageAudit(request,patientId,caseId,options={}){
   afterRevision=Number(raw);
   if(afterRevision>2147483647)return reject(400,"invalid_cursor");
  }catch{return reject(400,"invalid_cursor");}
- const scope=await admission(request,{...options,capability:"triage:assess",additionalCapabilities:["patient:view"]});
+ const scope=await admission(request,{...options,capability:"triage:read",additionalCapabilities:["patient:view"]});
  if(scope.error)return scope.error;
  if(!scope.staff.capabilities.includes("patient:view"))return reject(404,"not_found");
  const patientSource=await safeFetch(scope.origin,"/api/v1/patients/"+patientId,scope.staff.bearer,scope.fetcher);
@@ -324,7 +324,7 @@ export async function readFacilityTriageQueue(request,options={}){
  if(!FACILITY_QUEUE_VIEWS.has(view)||(station!==null&&!validUuid(station))||(after!==null&&(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(after)||!Number.isFinite(Date.parse(after)))))return reject(400,"invalid_request");
  const needsStation=view==="STATION_QUEUE"||view==="CLINICIAN_WORKLIST",needsAfter=view==="ARRIVALS_SINCE";
  if(needsStation!==(station!==null)||needsAfter!==(after!==null))return reject(400,"invalid_request");
- const scope=await admission(request,{...options,capability:"triage:queue",additionalCapabilities:["patient:view"]});
+ const scope=await admission(request,{...options,capability:"triage:queue",additionalCapabilities:["triage:read","patient:view"]});
  if(scope.error)return scope.error;
  const query=new URLSearchParams({view,...(station?{stationOrClinician:station.toLowerCase()}:{}),...(after?{after}:{})});
  const result=await safeFetch(scope.origin,"/api/v1/triage/facility-queue?"+query.toString(),scope.staff.bearer,scope.fetcher,{maxBytes:131072});

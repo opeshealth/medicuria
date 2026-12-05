@@ -1,0 +1,179 @@
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+// Triage station home (spec R05, "Triage station / Poste de triage") for work area M03.
+// Every figure comes from the existing M03 facility-queue BFF read (/api/clinical/triage/facility-queue) and its server views.
+// The server decides who is listed and in what order; this file never re-sorts the queue and never invents a clinical rule.
+// A failed read is never shown as zero. Pure functions only (no React, no fetch): unit-tested in tests/triage_dashboard.test.mjs.
+
+export const TRIAGE_AREAS=Object.freeze(["M03"]);
+export const isTriageArea=area=>typeof area==="string"&&TRIAGE_AREAS.includes(area);
+
+const U=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const validId=v=>typeof v==="string"&&U.test(v);
+
+/** Canonical screens (/workforce/clinical/<SCREEN_ID> resolves through workforce-routes). */
+export const SCREENS=Object.freeze({queue:"M03-S01",intake:"M03-S02",assess:"M03-S03",reassess:"M03-S04",handover:"M03-S05"});
+export const screenRoute=id=>screenPath(id);
+
+/** The four reads: existing server views of the one facility-queue endpoint. None needs a station or time filter. */
+const Q="/api/clinical/triage/facility-queue?view=";
+export const SOURCES=Object.freeze({
+ queue:{module:"M03",url:Q+"FACILITY_QUEUE",screen:SCREENS.queue},
+ reassess:{module:"M03",url:Q+"PENDING_REASSESSMENTS",screen:SCREENS.reassess},
+ holds:{module:"M03",url:Q+"SAFETY_HOLDS",screen:SCREENS.queue},
+ handovers:{module:"M03",url:Q+"PENDING_HANDOVERS",screen:SCREENS.handover},
+});
+export const SOURCE_KEYS=Object.freeze(Object.keys(SOURCES));
+/** Refresh cadence while the page is visible, and how many missed refreshes make the figures stale. */
+export const REFRESH_MS=30000;
+export const STALE_AFTER_MISSES=2;
+export const PANEL_ROWS=8;
+export const QUEUE_ROWS=25;
+
+const navigable=s=>s==="available"||s==="check";
+/** A read is made only when the server lets this session open its module (same rule as the nurse home). */
+export const mayRead=(statuses,key)=>navigable(statuses?.[SOURCES[key]?.module]);
+
+export const STAGES=Object.freeze(["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"]);
+const PAYMENT=new Set(["EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED"]);
+const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
+const time=v=>typeof v==="string"&&Number.isFinite(Date.parse(v))?v:null;
+
+/** body -> rows in server order, or null when the body is not the BFF shape. Identifiers stay internal (keys and joins only). */
+export function parseQueue(b){
+ if(!isObj(b)||!Array.isArray(b.items)||typeof b.truncated!=="boolean")return null;
+ const rows=[];
+ for(const x of b.items){
+  if(!isObj(x)||!validId(x.caseId)||!validId(x.patientId)||!STAGES.includes(x.stage)||!time(x.arrivedAt))return null;
+  rows.push({caseId:x.caseId.toLowerCase(),patientId:x.patientId.toLowerCase(),stage:x.stage,arrivedAt:x.arrivedAt,
+   emergency:x.emergency===true,firstLook:x.firstLook==="EMERGENCY"||x.firstLook==="NO_EMERGENCY_SIGNS"?x.firstLook:null,
+   paymentState:PAYMENT.has(x.paymentState)?x.paymentState:null,paymentCheckedAt:time(x.paymentCheckedAt),
+   safetyHold:x.safetyHold===true,paused:x.paused===true,manualEscalation:x.manualEscalation===true,
+   assigned:validId(x.assignee),stationSet:validId(x.station)});
+ }
+ return rows;
+}
+
+/** ready | empty | denied | login | off | unavailable. Only a successful, recognisable read may be "empty". */
+export function readPhase(status,body){
+ if(status===401)return {phase:"login"};
+ if(status===403||status===404)return {phase:"denied"};
+ if(status===503&&isObj(body)&&[body.code,body.error].includes("module_not_authorized"))return {phase:"off"};
+ if(status<200||status>=300)return {phase:"unavailable"};
+ const rows=parseQueue(body);
+ if(!rows)return {phase:"unavailable"};
+ const more=body.truncated===true;
+ return rows.length===0&&!more?{phase:"empty",rows:[],more:false}:{phase:"ready",rows,more};
+}
+export const hasRows=s=>s?.phase==="ready"||s?.phase==="empty";
+
+/** Waiting for first look or call: the stages before the patient is called. */
+const BEFORE_CALL=new Set(["ARRIVED","WAITING"]);
+/** Emergency first look recorded (server flag) and the patient not yet called. */
+export const emergencyWaiting=rows=>(rows??[]).filter(r=>r.emergency&&BEFORE_CALL.has(r.stage));
+
+/** Exceptions strip, in spec order. Each figure only from a successful read; otherwise that read's state. */
+export function urgentFigures(loaded){
+ const fig=(key,source,count)=>{const s=loaded[source];return hasRows(s)?{key,count:count(s.rows),more:!!s.more,screen:SOURCES[source].screen}:{key,phase:s?.phase??"loading",screen:SOURCES[source].screen};};
+ return [
+  fig("emergency","queue",r=>emergencyWaiting(r).length),
+  fig("reassess","reassess",r=>r.length),
+  fig("holds","holds",r=>r.length),
+  fig("handovers","handovers",r=>r.length),
+ ];
+}
+/** A figure this role may not read is left out; loading, failed, sign-in and switched-off figures stay. */
+export function urgentView(figures){
+ const shown=figures.filter(f=>f.count!==undefined||f.phase!=="denied");
+ return {shown,allLocked:figures.length>0&&shown.length===0,hot:shown.some(f=>(f.count??0)>0)};
+}
+
+/** Counts by the server's stage, in the canonical stage order; null unless the queue read succeeded. Truncated -> "more". */
+export function stageCounts(read){
+ if(!hasRows(read))return null;
+ const m=new Map();for(const r of read.rows)m.set(r.stage,(m.get(r.stage)??0)+1);
+ return STAGES.filter(s=>m.has(s)).map(stage=>({stage,count:m.get(stage),more:!!read.more}));
+}
+
+/** Quick actions (spec R05): emergency intake first and primary, then start assessment, then reassess. Shown only when M03 is available. */
+export const QUICK_ACTIONS=Object.freeze([{key:"qIntake",screen:SCREENS.intake},{key:"qAssess",screen:SCREENS.queue},{key:"qReassess",screen:SCREENS.reassess}]);
+export const quickActions=statuses=>QUICK_ACTIONS.filter(a=>statuses?.[a.screen.split("-")[0]]==="available");
+
+/** Minutes since arrival; null without a valid time. */
+export const waitMinutes=(iso,now=new Date())=>{const t=Date.parse(iso??"");return Number.isFinite(t)?Math.max(0,Math.floor((now.getTime()-t)/60000)):null;};
+export function durationText(minutes,lang){
+ if(minutes===null||minutes===undefined)return "—";
+ const h=Math.floor(minutes/60),r=minutes%60;
+ return h>0?(lang==="fr"?`${h} h ${String(r).padStart(2,"0")}`:`${h} h ${r} min`):`${r} min`;
+}
+/** Position in the server's order; the only row label (the queue read carries no name, ticket or provisional ID). */
+export const queueLabel=(index,lang)=>(lang==="fr"?"N° ":"No. ")+(index+1);
+/** First look and payment: emergency never waits for payment; payment shown for routine patients only. */
+export function readinessKey(row){
+ if(row.emergency)return "emergencyNoPayment";
+ if(row.firstLook===null)return "firstLookNeeded";
+ if(row.paymentState===null)return "paymentUnchecked";
+ return "pay_"+row.paymentState;
+}
+
+/**
+ * Refresh bookkeeping. A refresh "misses" when any permitted read did not succeed or the device is offline.
+ * Returns the next {lastOk, misses}. lastOk only moves on a fully successful refresh.
+ */
+export function afterRefresh(prev,results,{online=true,now=Date.now()}={}){
+ const vals=Object.values(results??{}).filter(r=>r&&r.phase!=="denied");
+ const ok=online&&vals.length>0&&vals.every(hasRows);
+ return ok?{lastOk:now,misses:0}:{lastOk:prev?.lastOk??null,misses:(prev?.misses??0)+1};
+}
+export const isStale=state=>(state?.misses??0)>=STALE_AFTER_MISSES;
+
+/** Local service readiness: one line per read, from its last result. */
+export function serviceLines(loaded){
+ return SOURCE_KEYS.map(key=>({key,phase:loaded?.[key]?.phase??"loading"})).filter(l=>l.phase!=="denied");
+}
+
+export const TRIAGE_TEXT=Object.freeze({
+ en:{
+  home:"My work",title:"Triage station",subtitle:"Arrivals, first look, assessment, reassessment and handover for this station. The service sets the queue order.",
+  refresh:"Refresh",asOf:"Updated {t}",never:"Not updated yet",stale:"These figures are out of date: the last two refreshes failed. Do not rely on them; check the triage queue.",
+  offline:"This device is offline. Figures shown are from the last successful update.",
+  urgent:"Needs attention now",u_emergency:"Emergency patients waiting",u_reassess:"Reassessments due",u_holds:"Safety holds",u_handovers:"Handovers not accepted",
+  attention:"Act now",clear:"None waiting",open:"Open",openList:"Open full list",more:"more than ",
+  quick:"Quick actions",qIntake:"Emergency intake",qAssess:"Start assessment",qReassess:"Reassess",
+  queue:"Triage queue",queueCaption:"Patients in the queue, in the order set by the service",pos:"Queue",arrival:"Arrival",wait:"Wait",stage:"Stage",readiness:"First look and payment",flags:"Flags",reassessDue:"Reassessment",
+  dueYes:"Due",none:"—",hold:"Safety hold",paused:"Paused",escalated:"Escalated",
+  emergencyNoPayment:"Emergency: no payment check",firstLookNeeded:"First look needed",paymentUnchecked:"Payment not checked",
+  pay_NOT_REQUIRED:"Not required by hospital policy",pay_EMERGENCY_BYPASS:"Called without a payment check",pay_UNAVAILABLE:"Billing not available",pay_NO_ACCOUNT:"Cashier pending: no billing account",pay_NO_CHARGE:"Cashier pending: no charge yet",pay_UNPAID:"Cashier pending: unpaid",pay_PARTIAL:"Cashier pending: part paid",pay_DISPUTED:"Cashier pending: disputed",pay_UNVERIFIED_ELECTRONIC:"Cashier pending: transfer not verified",pay_PAID:"Paid",pay_INSURED:"Covered by insurance",pay_CREDIT:"Approved credit",pay_EXEMPT:"Approved exemption",
+  identityNote:"The queue does not yet send names, ticket numbers or provisional IDs. Open the case and confirm two identifiers before any care.",
+  truncated:"The service sent only part of the queue. Open the full list to see every patient.",shownOf:"Showing {n} of {t}.",
+  stages:"Queue by stage",stagesCaption:"Patients at each stage, from the service",count:"Patients",
+  dueReassess:"Due reassessment",dueCaption:"Patients the service lists for reassessment",
+  handovers:"Unaccepted handovers",handoverCaption:"Handovers waiting for the receiving team",
+  service:"Service readiness",serviceCaption:"State of each triage read on this page",s_queue:"Triage queue",s_reassess:"Reassessment list",s_holds:"Safety holds",s_handovers:"Handovers",
+  ok:"Working",
+  stage_ARRIVED:"Arrived",stage_WAITING:"Waiting",stage_CALLED:"Called",stage_ASSESSING:"Being assessed",stage_ASSESSED:"Assessed",stage_PRIORITIZED:"Prioritised",stage_ASSIGNED:"Assigned",stage_HANDED_OVER:"Handed over",stage_CLOSED:"Closed",
+  loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",off:"This module is not switched on at this hospital.",unavailable:"Could not be read. This does not mean there is nothing waiting.",
+  deniedAll:"Your role cannot view the triage lists. Ask the system administrator if this is wrong.",panelsLocked:"Your role cannot view the other triage lists. Ask the system administrator if this is wrong.",
+ },
+ fr:{
+  home:"Mon travail",title:"Poste de triage",subtitle:"Arrivées, premier regard, évaluation, réévaluation et transmission pour ce poste. Le service fixe l’ordre de la file.",
+  refresh:"Actualiser",asOf:"Mis à jour à {t}",never:"Pas encore mis à jour",stale:"Ces chiffres ne sont plus à jour : les deux dernières actualisations ont échoué. Ne vous y fiez pas ; consultez la file de triage.",
+  offline:"Cet appareil est hors ligne. Les chiffres affichés datent de la dernière mise à jour réussie.",
+  urgent:"À traiter maintenant",u_emergency:"Urgences en attente",u_reassess:"Réévaluations prévues",u_holds:"Blocages de sécurité",u_handovers:"Transmissions non acceptées",
+  attention:"À traiter",clear:"Rien en attente",open:"Ouvrir",openList:"Ouvrir la liste complète",more:"plus de ",
+  quick:"Actions rapides",qIntake:"Accueil urgence",qAssess:"Commencer l’évaluation",qReassess:"Réévaluer",
+  queue:"File de triage",queueCaption:"Patients de la file, dans l’ordre fixé par le service",pos:"Rang",arrival:"Arrivée",wait:"Attente",stage:"Étape",readiness:"Premier regard et paiement",flags:"Signalements",reassessDue:"Réévaluation",
+  dueYes:"Prévue",none:"—",hold:"Blocage de sécurité",paused:"Suspendu",escalated:"Escaladé",
+  emergencyNoPayment:"Urgence : aucun contrôle du paiement",firstLookNeeded:"Premier regard à faire",paymentUnchecked:"Paiement non vérifié",
+  pay_NOT_REQUIRED:"Non exigé par la politique de l’hôpital",pay_EMERGENCY_BYPASS:"Appelé sans contrôle du paiement",pay_UNAVAILABLE:"Facturation indisponible",pay_NO_ACCOUNT:"En attente de caisse : aucun compte de facturation",pay_NO_CHARGE:"En attente de caisse : aucune prestation saisie",pay_UNPAID:"En attente de caisse : impayé",pay_PARTIAL:"En attente de caisse : payé en partie",pay_DISPUTED:"En attente de caisse : litige",pay_UNVERIFIED_ELECTRONIC:"En attente de caisse : virement non vérifié",pay_PAID:"Payé",pay_INSURED:"Couvert par l’assurance",pay_CREDIT:"Crédit approuvé",pay_EXEMPT:"Exonération approuvée",
+  identityNote:"La file n’envoie pas encore les noms, numéros de ticket ou identifiants provisoires. Ouvrez le dossier et vérifiez deux identifiants avant tout soin.",
+  truncated:"Le service n’a envoyé qu’une partie de la file. Ouvrez la liste complète pour voir tous les patients.",shownOf:"{n} affichés sur {t}.",
+  stages:"File par étape",stagesCaption:"Patients à chaque étape, selon le service",count:"Patients",
+  dueReassess:"Réévaluations prévues",dueCaption:"Patients que le service liste pour réévaluation",
+  handovers:"Transmissions non acceptées",handoverCaption:"Transmissions en attente de l’équipe destinataire",
+  service:"Disponibilité du service",serviceCaption:"État de chaque lecture du triage sur cette page",s_queue:"File de triage",s_reassess:"Liste de réévaluation",s_holds:"Blocages de sécurité",s_handovers:"Transmissions",
+  ok:"Fonctionne",
+  stage_ARRIVED:"Arrivé",stage_WAITING:"En attente",stage_CALLED:"Appelé",stage_ASSESSING:"En évaluation",stage_ASSESSED:"Évalué",stage_PRIORITIZED:"Priorisé",stage_ASSIGNED:"Affecté",stage_HANDED_OVER:"Transmis",stage_CLOSED:"Clôturé",
+  loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",off:"Ce module n’est pas activé dans cet hôpital.",unavailable:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien en attente.",
+  deniedAll:"Votre rôle ne permet pas de consulter les listes du triage. Adressez-vous à l’administrateur du système si c’est une erreur.",panelsLocked:"Votre rôle ne permet pas de consulter les autres listes du triage. Adressez-vous à l’administrateur du système si c’est une erreur.",
+ },
+});

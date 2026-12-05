@@ -185,7 +185,7 @@
      "originEnv": "MEDICURIA_CLINICAL_API_ORIGIN",
      "gated": false,
      "permissionPrefixes": [
-      "m03:"
+      "triage:"
      ],
      "screens": [
       {

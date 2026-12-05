@@ -12,7 +12,7 @@ const actor="11111111-1111-4111-8111-111111111111",
  outside="66666666-6666-4666-8666-666666666666";
 const env={MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),MEDICURIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/"};
 const now=Date.now(),bearer="VerifiedOpaqueToken1234567890";
-function makeCookie(capabilities=["triage:assess","patient:view"]){
+function makeCookie(capabilities=["triage:read","patient:view"]){
  return sealStaffSession({issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer,issuedAt:now-3000,expiresAt:now+720000,capabilities},{env,now});
 }
 function request({patientId=patient,triageId=caseId,cursor="0",cookie=makeCookie(),extra=""}={}){
@@ -88,7 +88,7 @@ test("no session or insufficient role prevents any upstream access",async()=>{
  assert.equal(r.status,401);
  r=await readTriageAudit(request({cookie:makeCookie(["patient:view"])}),patient,caseId,{env,fetcher:upstream({onGet:count})});
  assert.equal(r.status,404);
- r=await readTriageAudit(request({cookie:makeCookie(["triage:assess"])}),patient,caseId,{env,fetcher:upstream({onGet:count})});
+ r=await readTriageAudit(request({cookie:makeCookie(["triage:read"])}),patient,caseId,{env,fetcher:upstream({onGet:count})});
  assert.equal(r.status,404);
  assert.equal(called,0);
 });
@@ -121,4 +121,11 @@ test("unconfigured upstream cell fails closed, without pretending audit complete
  const r=await readTriageAudit(request(),patient,caseId,{env:{MEDICURIA_STAFF_COOKIE_KEY:env.MEDICURIA_STAFF_COOKIE_KEY},fetcher:upstream()});
  assert.equal(r.status,503);
  assert.deepEqual(await r.json(),{status:503,code:"cell_not_integrated"});
+});
+test("MEDIUM-7: a receiving clinician with triage:read opens the handed-over case history; write-only rights do not read",async()=>{
+ const r=await readTriageAudit(request({cookie:makeCookie(["triage:read","triage:receive","patient:view"])}),patient,caseId,{env,fetcher:upstream()});
+ assert.equal(r.status,200);
+ let called=0;
+ const refused=await readTriageAudit(request({cookie:makeCookie(["triage:assess","triage:queue","patient:view"])}),patient,caseId,{env,fetcher:upstream({onGet:()=>called++})});
+ assert.equal(refused.status,404);assert.deepEqual(await refused.json(),{status:404,code:"not_found"});assert.equal(called,0);
 });
