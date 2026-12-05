@@ -53,7 +53,8 @@ try {
  const realClient = path.join(root, "apps/web/lib/clinical-bff.ts");
  const pickerSource = process.env.PICKER_SOURCE || path.join(root, "apps/web/components/shared-pickers/pickers.tsx");
  await writeFile(component, (await readFile(pickerSource, "utf8"))
-  .replace('"../../lib/clinical-bff"', JSON.stringify(observedClient)));
+   .replace('"../../lib/clinical-bff"', JSON.stringify(observedClient))
+  .replace('"../../lib/facility-profile"', JSON.stringify(path.join(root,"apps/web/lib/facility-profile.ts"))));
  // Observe the actual BFF promise without replacing its fetch, result, or error policy.
  // React.act can then drain the precise request's consumer updates, including a
  // stale/unmounted consumer that correctly produces no DOM or callback change.
