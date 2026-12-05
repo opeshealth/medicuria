@@ -8,10 +8,11 @@
 .fit.fit h3{font-size:inherit;margin:clamp(6px,1.4vh,14px) 0 8px}
 .fit [data-login-banner]{font-size:clamp(13px,1.7vh,16px);padding:clamp(6px,1.2vh,12px) 16px}
 .fit .panel{position:static;display:flex;flex-direction:column;justify-content:center;min-height:0;padding:clamp(18px,4vh,48px) clamp(20px,3vw,48px);border-radius:0 12px 12px 0;overflow:visible}
-.fit .hero{position:relative;overflow:hidden;justify-content:space-between;border-radius:12px 0 0 12px;background:#0A2540;border-color:#0A2540;color:#FFFFFF}
+.fit .hero{position:relative;top:auto;overflow:hidden;justify-content:flex-start;border-radius:12px 0 0 12px;background:#0A2540;border-color:#0A2540;color:#FFFFFF}
 .fit:not([data-demo]) .hero{border-radius:12px}
 .fit .hero>*{position:relative}
 .fit .hero h1,.fit .hero p{color:#FFFFFF}
+.fit.fit .hero h1{margin-top:auto}
 .fit .hero [data-login-tagline]{color:#C3D2E0;margin-top:clamp(8px,2vh,20px)}
 .fit .hero a[data-login-lang]{color:#FFFFFF;font-size:inherit}
 .fit .hero a[data-login-primary]{align-self:flex-start;background:#FFFFFF;border-color:#FFFFFF;color:#0A2540;font-size:inherit;min-height:48px}
