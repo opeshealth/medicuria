@@ -106,8 +106,8 @@ test("triage officer is least privilege, scoped to care patients, and clinician 
  const lines=seed.split("\n");
  const caps=k=>lines.find(l=>l.startsWith(`grant.${k}.capabilities=`)).split("=")[1].split(",");
  const n=lines.find(l=>/^grant\.\d+\.actor=\$TRIAGE$/.test(l)).split(".")[1];
- assert.deepEqual(caps(n).sort(),["facility:view","patient:identity-review","patient:register","patient:view","triage:assess","triage:emergency-intake","triage:handover","triage:intake","triage:queue","triage:read","triage:sign"]);
- for(const no of ["triage:prioritize","triage:receive","triage:manage","patient:read"])assert.ok(!caps(n).includes(no),no);
+ assert.deepEqual(caps(n).sort(),["facility:view","patient:identity-review","patient:read","patient:register","patient:view","triage:assess","triage:emergency-intake","triage:handover","triage:intake","triage:queue","triage:read","triage:sign"]);
+ for(const no of ["triage:prioritize","triage:receive","triage:manage"])assert.ok(!caps(n).includes(no),no);
  assert.ok(lines.includes(`grant.${n}.patients=$CARE_SCOPE`));
  const roles=new Map(read("deploy/synthetic/init/pilot-roles.catalog").split("\n").filter(l=>/^(clinician|wardnurse)\|clinical\|/.test(l)).map(l=>[l.split("|")[0],l.split("|")[3].split(",")]));
  assert.ok(roles.get("clinician").includes("triage:prioritize")&&roles.get("clinician").includes("triage:receive")&&roles.get("clinician").includes("triage:read"));

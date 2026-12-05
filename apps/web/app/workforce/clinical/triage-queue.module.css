@@ -21,7 +21,10 @@
 .actions{display:flex;flex-wrap:wrap;gap:8px}
 .actions button{min-height:44px}
 .primary.primary{background:var(--button-fill,#073656);border-color:var(--button-fill,#073656);color:var(--button-label,#fff);font-weight:750}
-.table{display:block}
+.table{display:block;overflow-x:auto}
+/* Never split a word: headings stay on one line, cells wrap only between words; the list scrolls sideways if the screen is too narrow. */
+.table :is(th,td){word-break:normal;overflow-wrap:normal;hyphens:manual}
+.table th{white-space:nowrap}
 .cards{display:none;list-style:none;padding:0;margin:0;gap:12px}
 .card{border:1px solid var(--border,#cbd5e1);border-radius:12px;padding:14px;background:#fff}
 .card dl{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:4px 10px;margin:8px 0 12px}

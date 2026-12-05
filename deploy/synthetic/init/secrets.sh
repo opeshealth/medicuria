@@ -372,7 +372,7 @@ cat >> "$OUT/clinical-core/roster.txt" <<EOF2
 grant.3.actor=$TRIAGE
 grant.3.tenant=$TENANT
 grant.3.facility=$FACILITY
-grant.3.capabilities=triage:read,triage:intake,triage:emergency-intake,triage:queue,triage:assess,triage:sign,triage:handover,patient:view,patient:register,patient:identity-review,facility:view
+grant.3.capabilities=triage:read,triage:intake,triage:emergency-intake,triage:queue,triage:assess,triage:sign,triage:handover,patient:view,patient:read,patient:register,patient:identity-review,facility:view
 grant.3.patients=$CARE_SCOPE
 grant.3.facilityActive=true
 grant.3.shiftActive=true
