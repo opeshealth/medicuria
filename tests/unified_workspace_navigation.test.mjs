@@ -22,7 +22,7 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
   if(name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:Link};
   if(name==="next/navigation")return {usePathname:()=>route,useRouter:()=>({refresh(){}})};
-  if(name.includes("facility-profile"))return {useFacilityProfile(){}};
+  if(name.includes("facility-profile"))return {useFacilityProfile:()=>({values:{hospitalName:"Synthetic facility"}})};
   if(name.includes("lang-sync"))return {useShellLanguage:()=>[language,next=>observed?.state.push(next)],useShellLangSync(){},setShellLang(){}};
   if(name.includes("clinical-bff"))return {csrfHeader(){return {};}};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
@@ -116,7 +116,7 @@ test("the former clinical directory opens the working app without removing regis
  assert.equal(catalog.shared.screens.length+catalog.groups.flatMap(group=>group.modules).flatMap(module=>module.screens).length,261);
 });
 test("main workarea and contextual navigation remain readable and responsive without decorative fills",()=>{
- assert.match(css,/\.shell\{font-size:20px/);assert.match(css,/\.sidebar a\{[^}]*font-size:20px/);assert.match(css,/\.workArea summary\{[^}]*font-size:20px/);assert.match(css,/\.taskNav a\{[^}]*font-size:20px/);
+ assert.match(css,/\.shell\{font-size:16px/);assert.match(css,/\.sidebar a\{[^}]*font-size:\.875rem/);assert.match(css,/\.workArea summary\{[^}]*font-size:\.875rem/);assert.match(css,/\.taskNav a\{[^}]*font-size:16px/);
  assert.match(css,/@media\(max-width:1199px\)/);assert.match(css,/minmax\(0,1fr\)/);assert.match(css,/\.sidebar svg\{[^}]*fill:none/);
  assert.doesNotMatch(css,/(?:box|text)-shadow:(?!none\b)|linear-gradient|radial-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
  assert.match(css,/box-shadow:none;transform:none;filter:none;transition:none/);
@@ -141,7 +141,7 @@ test("existing HR, analytics and billing task navigation is not duplicated by th
   assert.doesNotMatch(html,/class="taskNav"/);assert.ok(html.includes(module.en));assert.ok((sidebar(html).match(/<a /g)||[]).length<=2);
  }
  for(const [file,marker] of [["apps/web/components/hr/ui.tsx",'<nav aria-label={t("nav.label")}'],["apps/web/components/analytics/ui.tsx",'<nav aria-label={t("nav.label")}'],["apps/web/components/m19/BillingWorkbench.tsx",'role="tablist"']])assert.ok(readFileSync(path.join(root,file),"utf8").includes(marker));
- assert.match(css,/\.crumbs\{[^}]*font-size:20px/);
+ assert.match(css,/\.crumbs\{[^}]*font-size:16px/);
 });
 
 test("workarea entry prefers confirmed destinations and retains active task context",()=>{
