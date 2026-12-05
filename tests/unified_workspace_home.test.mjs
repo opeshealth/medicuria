@@ -54,8 +54,8 @@ test("platform and workforce starts remain scoped",()=>{
 test("no invented workload or identity-metadata clinical API",()=>{
  assert.doesNotMatch(source,/verified-session|fetch\(|localStorage|sessionStorage|Math\.random|patients waiting|appointments today/);assert.match(render({M28:"available"}),/Review hospital analytics/);
 });
-test("flat responsive20px reading surfaces retain outline icons",()=>{
- assert.match(css,/font-size:20px/);assert.match(css,/font-size:20px/);assert.match(css,/@media\(max-width:600px\)/);assert.match(css,/@media \(min-width: 1200px\)/);assert.doesNotMatch(css,/box-shadow|gradient|glow|font-size:1[0-9]px/);assert.match(css,/fill:none/);assert.match(source,/Votre espace de travail/);assert.match(source,/useShellLanguage/);
+test("flat responsive v2.2 reading surfaces retain outline icons",()=>{
+ assert.match(css,/font-size:1rem/);assert.match(css,/font-size:1\.75rem/);assert.match(css,/@media\(max-width:600px\)/);assert.match(css,/@media \(min-width: 1200px\)/);assert.doesNotMatch(css,/box-shadow|gradient|glow|font-size:1[0-9]px/);assert.match(css,/fill:none/);assert.match(source,/Votre espace de travail/);assert.match(source,/useShellLanguage/);
 });
 
 const {OverviewContent,readWorkspaceOverview,validDashboard,validRegistryPage,visibleOverviewData}=load("apps/web/components/app-shell/WorkspaceOverview.tsx");
