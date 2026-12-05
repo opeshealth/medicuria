@@ -72,15 +72,18 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    // Reading the waiting list needs triage:read; queue commands keep triage:queue.
    if(!actor.capabilities().contains("triage:read")){fail(x,404,"not_found",rid);return;}
    var patients=new TreeSet<>(actor.permittedPatientIds());
-   boolean truncated=patients.size()>MAX_PATIENTS;
+   boolean truncated=false;
    List<Item> items=new ArrayList<>();
    int visited=0;
+   // A facility-wide scope can hold thousands of patients, most with no triage case. The case-id lookup (RLS-scoped to
+   // this one patient, ids only, nothing disclosed) runs first; evidence is resolved only for patients who have a case,
+   // and the patient cap counts those patients, so patients beyond the first MAX_PATIENTS ids are no longer hidden.
    for(UUID patient:patients){
-    if(visited++==MAX_PATIENTS)break;
-    var proof=evidence.resolve(actor,patient,"triage:read",now);
-    if(proof==null||proof.isEmpty())continue;
     List<UUID> ids=cases.of(actor.tenantId(),actor.facilityId(),patient,MAX_CASES_PER_PATIENT+1);
     if(ids.isEmpty())continue;
+    if(visited++==MAX_PATIENTS){truncated=true;break;}
+    var proof=evidence.resolve(actor,patient,"triage:read",now);
+    if(proof==null||proof.isEmpty())continue;
     if(ids.size()>MAX_CASES_PER_PATIENT){truncated=true;ids=ids.subList(0,MAX_CASES_PER_PATIENT);}
     try{for(var s:reader.read(actor,proof.get(),patient,ids,kind,now,station,after).summaries())items.add(new Item(patient,s));}
     catch(SecurityException denied){/* this patient stays undisclosed; the others are unaffected */}
