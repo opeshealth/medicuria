@@ -73,3 +73,14 @@ export function specificationLabel(value,lang="en"){
  const expanded=String(value??"").replace(/\b(M\d{2}(?:-P\d{2})?)-S(\d{2})([\/–-])S(\d{2})\b/g,(_,module,first,sep,last)=>module+"-S"+first+sep+module+"-S"+last);
  return expanded.replace(/\b(?:M(?:0[1-9]|[1-3]\d|40)(?:-P\d{2})?(?:-S\d{2})?|G-S\d{2})\b/g,id=>byId.has(id)?screenLabel(id,lang):modules.some(m=>m.id===id)?moduleLabel(id,lang):lang==="fr"?"Parcours de soins":"Care pathway");
 }
+
+// Navigation hints only. Reject external, credentialed, query-bearing and fragment-bearing targets.
+// Never authorize a patient or encounter from the URL.
+export function handoffScreenId(href,origin){
+ if(typeof href!=="string")return null;
+ try{
+  const target=new URL(href,origin);
+  if(target.origin!==origin||target.username||target.password||target.search||target.hash)return null;
+  return pathScreenId(target.pathname)??legacyScreenId(target.pathname);
+ }catch{return null;}
+}

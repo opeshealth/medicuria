@@ -1,5 +1,5 @@
 "use client";
-import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {screenPath,handoffScreenId} from "../../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../../../components/app-shell/ShellControls";
 import {EncounterPicker,NotePicker,PatientPicker} from "../../../components/shared-pickers/pickers";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -151,8 +151,7 @@ export default function LongitudinalReadWorkspace({screenId,initialContext,conte
   if(screenId!=="M04-S02")return;
   const intent=(event:Event)=>{
    const href=(event as CustomEvent<unknown>).detail;
-   let target:URL;try{if(typeof href!=="string")throw Error();target=new URL(href,location.origin);}catch{clearClinicalWorkspaceEntry();return;}
-   if(target.origin===location.origin&&!target.username&&!target.password&&!target.search&&!target.hash&&target.pathname===CLINICAL_WORKSPACE_ROUTE)sendClinicalEntry();
+   if(handoffScreenId(href,location.origin)==="M05-S01")sendClinicalEntry();
    else clearClinicalWorkspaceEntry();
   };
   window.addEventListener("medicuria:navigation-intent",intent);

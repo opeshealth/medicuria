@@ -2,7 +2,8 @@
 import Link from "next/link";
 import {useEffect,useRef} from "react";
 import {handOff,M05_ROUTE,type M05Context,type M05Screen} from "../../lib/m05/task-context";
-import {OBSERVATION_CAPTURE_ROUTE,handoffToObservationCapture,clearObservationCaptureHandoff,observationSessionBoundary} from "../../lib/m05/observation-handoff";
+import {handoffScreenId} from "../../lib/app-shell/workforce-routes.mjs";
+import {handoffToObservationCapture,clearObservationCaptureHandoff,observationSessionBoundary} from "../../lib/m05/observation-handoff";
 
 const label:Record<M05Screen,{en:string;fr:string}>={
  "M05-S01":{en:"Back to clinical workspace",fr:"Retour à l’espace clinique"},
@@ -24,15 +25,13 @@ export function useM05NavigationHandoff(ctx:M05Context|null){
  useEffect(()=>{
   const intent=(event:Event)=>{
    const context=current.current,href=(event as CustomEvent<unknown>).detail;
-   if(typeof href!=="string"){clearObservationCaptureHandoff();return;}
-   let target:URL;try{target=new URL(href,window.location.origin);}catch{clearObservationCaptureHandoff();return;}
-   if(target.origin!==window.location.origin||target.username||target.password||target.search||target.hash){clearObservationCaptureHandoff();return;}
-   if(target.pathname===OBSERVATION_CAPTURE_ROUTE){
+   const target=handoffScreenId(href,window.location.origin);
+   if(target==="M06-S01"){
     if(context&&sourceBoundary.current&&sourceBoundary.current===observationSessionBoundary())handoffToObservationCapture({patient:context.patient,encounter:context.encounter});else clearObservationCaptureHandoff();
     return;
    }
    clearObservationCaptureHandoff();
-   if(context&&/^\/workforce\/clinical\/M05-S0[1-5]$/.test(target.pathname))handOff(context);
+   if(context&&target&&/^M05-S0[1-5]$/.test(target))handOff(context);
   };
   window.addEventListener("medicuria:navigation-intent",intent);
   return()=>window.removeEventListener("medicuria:navigation-intent",intent);

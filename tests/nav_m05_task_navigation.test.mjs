@@ -57,3 +57,18 @@ test("M05 canonical routes still resolve to the existing M05 renderers",()=>{
  assert.match(page,/if\(screenId==="M05-S03"\)return <DiagnosisWorkbench\/>/);
  assert.match(page,/"M05-S01"/);
 });
+
+test("shell intent uses registered destinations, not retired URL prefixes",async()=>{
+ const {handoffScreenId,screenPath}=await import("../apps/web/lib/app-shell/workforce-routes.mjs");
+ const origin="https://medicuria.invalid";
+ for(const id of ["M05-S01","M05-S02","M05-S03","M05-S04","M05-S05","M06-S01"]){
+  assert.equal(handoffScreenId(screenPath(id),origin),id);
+  assert.equal(handoffScreenId("/workforce/clinical/"+id,origin),id);
+  assert.equal(handoffScreenId(origin+screenPath(id),origin),id);
+  for(const bad of ["https://foreign.invalid"+screenPath(id),"//foreign.invalid"+screenPath(id),screenPath(id)+"?patient=bad",screenPath(id)+"#bad","https://user:secret@medicuria.invalid"+screenPath(id)])assert.equal(handoffScreenId(bad,origin),null);
+ }
+ for(const bad of [null,{},42,"/workforce/doctor","/workforce/clinical/M05-S99"])assert.equal(handoffScreenId(bad,origin),null);
+ const source=src("apps/web/components/notes/M05TaskLinks.tsx");
+ assert.match(source,/handoffScreenId\(href,window\.location\.origin\)/);
+ assert.match(source,/if\(context&&target&&\/\^M05-S0\[1-5\]\$\/\.test\(target\)\)handOff\(context\)/);
+});

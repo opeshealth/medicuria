@@ -16,3 +16,5 @@ export function patientTabForHref(href:string):string|null;
 export function canonicalRedirect(pathname:string,search:URLSearchParams|string):string|null;
 
 export function specificationLabel(value:string,lang?:"en"|"fr"):string;
+
+export function handoffScreenId(href:unknown,origin:string):string|null;
