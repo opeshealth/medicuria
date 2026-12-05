@@ -1,0 +1,415 @@
+{
+  "date": "2026-12-05",
+  "repository": "opeshealth/medicuria",
+  "pull_request": 531,
+  "base_main": "3b86974892ed9493a40fd59ba9d61d67ea61fe11",
+  "parent_head": "05628169206ca6b50326b8edd313066bd66b6f28",
+  "source_identity": "Parent commit plus the exact changed-file SHA-256 entries below; evidence-only follow-up commits do not change tested source.",
+  "toolchain": {
+    "node": "26.14.0",
+    "npm": "10.9.2",
+    "next": "16.4.5",
+    "react": "19.3.1",
+    "playwright_core": "1.58.0",
+    "chromium": "158.0.8127.0",
+    "chromium_provider": "@sparticuz/chromium@158.0.0"
+  },
+  "checks": {
+    "production_build": {
+      "status": "PASS",
+      "command": "npm exec --workspace=apps/web -- next build --webpack",
+      "generated_pages": 1375
+    },
+    "typecheck": {
+      "status": "PASS"
+    },
+    "unit_contract_regression": {
+      "status": "PASS",
+      "tests": 499,
+      "pass": 499,
+      "fail": 0,
+      "skip": 0,
+      "embedded_browser_flags": [
+        "MEDICURIA_HR_BROWSER_TESTS=1",
+        "MEDICURIA_M10_BROWSER_TESTS=1"
+      ]
+    },
+    "plain_navigation": {
+      "status": "PASS",
+      "tests": 51
+    },
+    "registers": {
+      "status": "PASS",
+      "modules": 40,
+      "screens": 261
+    },
+    "compiled_anonymous_navigation": {
+      "scope": "anonymous-navigation-only",
+      "signedInVerification": "NOT_RUN",
+      "legacyRedirects": 261,
+      "legacyAliases": 59,
+      "legacyHomes": 42,
+      "renderedScreens": 522,
+      "roleHomeVisits": 0,
+      "tileClicks": 0,
+      "results": []
+    },
+    "standalone_browser_programs": {
+      "pass": 39,
+      "blocked": 1,
+      "total": 40
+    },
+    "security_previous_head": {
+      "head": "05628169206ca6b50326b8edd313066bd66b6f28",
+      "status": "PASS",
+      "title": "No new alerts in code changed by this pull request",
+      "url": "https://github.com/opeshealth/medicuria/runs/145664705733"
+    },
+    "security_published_head": {
+      "status": "PASS",
+      "head": "5ec79ac0242b0ae81217f5cf0de2db10679ef622",
+      "title": "No new alerts in code changed by this pull request",
+      "checks": [
+        {
+          "id": 145677110973,
+          "name": "CodeQL",
+          "head": "5ec79ac0242b0ae81217f5cf0de2db10679ef622",
+          "status": "completed",
+          "conclusion": "success",
+          "title": "No new alerts in code changed by this pull request",
+          "url": "https://github.com/opeshealth/medicuria/runs/145677110973",
+          "completed_at": "2026-12-05T12:41:29Z"
+        },
+        {
+          "id": 145676960701,
+          "name": "Analyze (python)",
+          "head": "5ec79ac0242b0ae81217f5cf0de2db10679ef622",
+          "status": "completed",
+          "conclusion": "success",
+          "title": null,
+          "url": "https://github.com/opeshealth/medicuria/actions/runs/47520948872/job/145676960701",
+          "completed_at": "2026-12-05T12:42:13Z"
+        },
+        {
+          "id": 145676960669,
+          "name": "Analyze (javascript-typescript)",
+          "head": "5ec79ac0242b0ae81217f5cf0de2db10679ef622",
+          "status": "completed",
+          "conclusion": "success",
+          "title": null,
+          "url": "https://github.com/opeshealth/medicuria/actions/runs/47520948872/job/145676960669",
+          "completed_at": "2026-12-05T12:43:27Z"
+        },
+        {
+          "id": 145676960635,
+          "name": "Analyze (actions)",
+          "head": "5ec79ac0242b0ae81217f5cf0de2db10679ef622",
+          "status": "completed",
+          "conclusion": "success",
+          "title": null,
+          "url": "https://github.com/opeshealth/medicuria/actions/runs/47520948872/job/145676960635",
+          "completed_at": "2026-12-05T12:41:36Z"
+        },
+        {
+          "id": 145676960516,
+          "name": "Analyze (go)",
+          "head": "5ec79ac0242b0ae81217f5cf0de2db10679ef622",
+          "status": "completed",
+          "conclusion": "success",
+          "title": null,
+          "url": "https://github.com/opeshealth/medicuria/actions/runs/47520948872/job/145676960516",
+          "completed_at": "2026-12-05T12:42:06Z"
+        }
+      ],
+      "scope": "Tested application and test source at this commit; subsequent evidence-only documentation commit does not change that source."
+    }
+  },
+  "remaining": [
+    {
+      "id": "native-browser-zoom",
+      "status": "BLOCKED_ENVIRONMENT",
+      "command": "node tests/shared_shell_tablet_accessibility.browser.mjs",
+      "reason": "The bundled headless Chromium does not satisfy native Browser.setWindowBounds/default_zoom_level assertions. Timeout left intact; no emulation substituted for native 100%/200% zoom."
+    },
+    {
+      "id": "installed-synthetic-demo",
+      "status": "NOT_RUN",
+      "command": "npm run test:navigation:plain:browser",
+      "reason": "medicuria.hospital is not resolvable/reachable here and no Docker or Podman is installed. Requires the existing hospital-local stack. All 23 demo roles in both languages (46 home visits) and signed-in task tile navigation remain unverified."
+    },
+    {
+      "id": "deployment-and-merge",
+      "status": "NOT_CONFIRMED",
+      "reason": "No deployment to the hospital stack; PR left open. No production or clinical certification."
+    }
+  ],
+  "commands": [
+    {
+      "name": "regression-final",
+      "command": [
+        "node",
+        "--test",
+        "--test-concurrency=3",
+        "apps/web/lib/app-shell/catalog.contract.test.mjs",
+        "tests/app_shell_web.test.mjs",
+        "tests/auth_navigation_recovery.test.mjs",
+        "tests/canonical_261_route_registry.test.mjs",
+        "tests/dashboards_diagnostics.test.mjs",
+        "tests/demo_login.test.mjs",
+        "tests/doctor_dashboard.test.mjs",
+        "tests/hr_employment_persistence.test.mjs",
+        "tests/human_readable_workforce_routes.test.mjs",
+        "tests/m01_m04_web.test.mjs",
+        "tests/m01_s01_s03_web.test.mjs",
+        "tests/m02_scheduling_web.test.mjs",
+        "tests/m03_connected_screens_web.test.mjs",
+        "tests/m03_emergency_intake_web.test.mjs",
+        "tests/m04_clinical_entry.test.mjs",
+        "tests/m04_encounter_screens_web.test.mjs",
+        "tests/m04_encounter_workspace_navigation.test.mjs",
+        "tests/m05_diagnoses_web.test.mjs",
+        "tests/m05_note_commands_web.test.mjs",
+        "tests/m05_note_editor_persistence.test.mjs",
+        "tests/m05_note_rendering_security.test.mjs",
+        "tests/m05_to_m06_handoff.test.mjs",
+        "tests/m06_governance_web.test.mjs",
+        "tests/m06_lifecycle_web.test.mjs",
+        "tests/m07_allergies_web.test.mjs",
+        "tests/m09_medication_web.test.mjs",
+        "tests/m10_nurse_workspace_navigation.test.mjs",
+        "tests/m10_nursing_web.test.mjs",
+        "tests/m11_lab_workspace_navigation.test.mjs",
+        "tests/m12_imaging_web.test.mjs",
+        "tests/m13_pharmacy_web.test.mjs",
+        "tests/m13_pharmacy_workspace.test.mjs",
+        "tests/m15_blood_web.test.mjs",
+        "tests/m17_specialty_web.test.mjs",
+        "tests/m18_patient_screens_frontend.test.mjs",
+        "tests/m18_portal_frontend.test.mjs",
+        "tests/m18_portal_navigation.test.mjs",
+        "tests/m18_portal_page_docs.test.mjs",
+        "tests/m23_no_duplicate_transitions.test.mjs",
+        "tests/m24_hr_frontend.test.mjs",
+        "tests/m26_nutrition_frontend.test.mjs",
+        "tests/m28_analytics_frontend.test.mjs",
+        "tests/m29_hierarchy_screens.test.mjs",
+        "tests/m30_content_frontend.test.mjs",
+        "tests/m31_template_designer.test.mjs",
+        "tests/m31_template_editor_persistence.test.mjs",
+        "tests/module_alias_redirects.test.mjs",
+        "tests/mortuary_screen_contract.test.mjs",
+        "tests/nav_m05_task_navigation.test.mjs",
+        "tests/navigation_contract_p03.test.mjs",
+        "tests/nurse_dashboard.test.mjs",
+        "tests/office_dashboards.test.mjs",
+        "tests/operations_directory_navigation.test.mjs",
+        "tests/operations_screen_catalog.test.mjs",
+        "tests/ops001_ui_source.test.cjs",
+        "tests/ops_lang_parity.test.mjs",
+        "tests/platform_shell_layout.test.mjs",
+        "tests/production_canonical_source_reconciliation.test.mjs",
+        "tests/role_dashboards.test.mjs",
+        "tests/staff_entry_workflow_routes.test.mjs",
+        "tests/staff_worklists_bff.test.mjs",
+        "tests/unified_workspace_home.test.mjs",
+        "tests/unified_workspace_navigation.test.mjs"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "navigation-final",
+      "command": [
+        "npm",
+        "run",
+        "test:navigation:plain"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "registers-final",
+      "command": [
+        "npm",
+        "run",
+        "check:registers"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "typecheck-final",
+      "command": [
+        "npm",
+        "exec",
+        "--workspace=@medicuria/web",
+        "--",
+        "tsc",
+        "--noEmit"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "changed_tested_files": [
+    {
+      "path": "apps/web/app/workforce/clinical/StaffPreferences.tsx",
+      "sha256": "cb64769f6e283d2b40cc938af30ed98d392054c210f1c996cfd69ee5d15e3d80"
+    },
+    {
+      "path": "apps/web/components/allergies/allergy-i18n.ts",
+      "sha256": "488da6861ddd0b5e44d1bf3c3dc84526972e690637c25c302150ea04f78307b4"
+    },
+    {
+      "path": "apps/web/components/dose-administration/dose-administration-i18n.ts",
+      "sha256": "210c58c41cd00eae5455bca9f03ef98b74db677f924e96116da438da4680f1e1"
+    },
+    {
+      "path": "apps/web/components/encounters/EncounterCommands.tsx",
+      "sha256": "31e4c3fa5dcea61a7d714620bb82e92b394e826200817de6105d9ce483d6d7f7"
+    },
+    {
+      "path": "apps/web/components/encounters/EncounterWorklist.tsx",
+      "sha256": "eabc59776cd224315ad260cafde37621af1a73c6b0a841d73382aaf21904b01f"
+    },
+    {
+      "path": "apps/web/components/imaging/ImagingWorkbench.tsx",
+      "sha256": "ca7b1f80d5164a28fc764d25b0d4738bfc4dc911f513448adb92c39122ce5354"
+    },
+    {
+      "path": "apps/web/components/lab/LabWorkbench.tsx",
+      "sha256": "ea711f96ba307ef7ac766acce80f0857b81328499db8d343d8138ea3c1daee6d"
+    },
+    {
+      "path": "apps/web/components/medication/medication-i18n.ts",
+      "sha256": "3bbb8150944f9a9abc4ed47611584e275002e1ea7dcab0ddb4d0034ebf966068"
+    },
+    {
+      "path": "apps/web/components/nutrition/Worklist.tsx",
+      "sha256": "6992fc4e25b3e1baff7fa4a83cb6c90ce914c7b1df0bcc4ebe58f6aa1152be55"
+    },
+    {
+      "path": "apps/web/components/triage/EmergencyIntakeWorkbench.tsx",
+      "sha256": "472beec434ead064183eedf2de05eee065462ff2591fd0963f6863dfc6f70706"
+    },
+    {
+      "path": "apps/web/lib/dashboards/diagnostics.mjs",
+      "sha256": "ea33ffc250ae8cfcbfad13f7629b9c79fdfbe808b4dd33cb36e24b37b8e5488e"
+    },
+    {
+      "path": "tests/auth_navigation_recovery.test.mjs",
+      "sha256": "c9ee3f90fe57dbf80802fedc4ab548ed927471b8b2e1db3dff9692f1eb2486d5"
+    },
+    {
+      "path": "tests/clinical_workstation_headings.browser.mjs",
+      "sha256": "6deae9762079a0918e7499dbc99b0854b1ab1e38bf0f72a5f71423b2f0ccebfb"
+    },
+    {
+      "path": "tests/dashboards_diagnostics.browser.mjs",
+      "sha256": "e4ffa6f974009a505134f607bd77f709ac001c72d1aa5646350516ef6ce10230"
+    },
+    {
+      "path": "tests/dashboards_diagnostics.test.mjs",
+      "sha256": "0c22ba3cd3c7d0c4b67eede5347d49fd5a62c9b91ae1dc9b42cc618acba800f7"
+    },
+    {
+      "path": "tests/demo_login.test.mjs",
+      "sha256": "38de2e69ce14852b5c4599919bb3e411d160e56665d1be9e8b5e253e67a12510"
+    },
+    {
+      "path": "tests/hr_attendance_capture_persistence.browser.mjs",
+      "sha256": "c5c8e5345f368eb31fe55811b2d2dcfad1858ca1bcae0b2e419bd4d2ecd67ef1"
+    },
+    {
+      "path": "tests/human_readable_workforce_routes.browser.mjs",
+      "sha256": "859e37595b390918d1503c31c40a20da8bb28ec5fdf1a2beb26d06e4876715a0"
+    },
+    {
+      "path": "tests/m04_encounter_overview_context.browser.mjs",
+      "sha256": "52f31d8b8269725a094c7ade5c69e0153ebe04ce6613807ddeb7675e7676a1af"
+    },
+    {
+      "path": "tests/m05_handoff_navigation.browser.mjs",
+      "sha256": "a5a28b3e860ccd99bdf4fba11976a3b46322cd24ef01a6ac17a399715a25548d"
+    },
+    {
+      "path": "tests/m05_note_editor_persistence.browser.mjs",
+      "sha256": "ab375a32f20b736a6304751b8803672db6a8850b31b397609aecfc0ddc5c5281"
+    },
+    {
+      "path": "tests/m11_lab_workspace_navigation.browser.mjs",
+      "sha256": "0409bb42bcbccfb1c5103443021d0c5e7774c910ac78a89970f6da374aeaa032"
+    },
+    {
+      "path": "tests/m13_pharmacy_workspace.test.mjs",
+      "sha256": "e32a67b1d9875957d70842282e9be1e1e54c84f37ec479894538969ee4adf472"
+    },
+    {
+      "path": "tests/m17_specialty_web.test.mjs",
+      "sha256": "88006c15102d5ee07db2774b615d004afa3f3ab32b3ed797bad23155c94e7a54"
+    },
+    {
+      "path": "tests/m18_portal_draft_guard.browser.mjs",
+      "sha256": "712cd78bfa3ee80c0d64e3d6b7558255581a7f2eb3538ad6b6f87fcae233efc3"
+    },
+    {
+      "path": "tests/operations_native_return_focus.browser.mjs",
+      "sha256": "1ef3fa287016b7802b5d2e930fb8c999b280ee1e5e4f848a867f51ca3f163101"
+    },
+    {
+      "path": "tests/operations_record_write_persistence.browser.mjs",
+      "sha256": "32749f625d68eb402a18a38d98ec947d06806bf3445075773427f9c10cd011c9"
+    },
+    {
+      "path": "tests/operations_return_focus.browser.mjs",
+      "sha256": "35a727a29b48bdf8b7343a05a8fc31d2ced4c9d4628550b30ed9f01e0334b821"
+    },
+    {
+      "path": "tests/operations_workspace_return.browser.mjs",
+      "sha256": "9af49dcdeabf123eacc0b848a5d8b3937f3631712695e877879949d4a47f854a"
+    },
+    {
+      "path": "tests/ops001_ui_source.test.cjs",
+      "sha256": "7852fc35a78b6ce71bd40495a3a909eb5d98f94f5d3d85a3f21fc15dc2c7fa8c"
+    },
+    {
+      "path": "tests/platform_shell_layout.browser.mjs",
+      "sha256": "b8b1f28094dd7a23a2fcce3d342fda8d4d9d82c1f758d963347f8ccd64f81d76"
+    },
+    {
+      "path": "tests/role_dashboards.test.mjs",
+      "sha256": "d33bd6f527fae4c3b1c53ee311cfa15bb5e5ed000c89d801980c8b479898585b"
+    },
+    {
+      "path": "tests/scoped_note_bed_pickers.browser.mjs",
+      "sha256": "81ad8c6e1b014ee8d79334a867ddaa541204af94bc4152d7fb3893ca07a87af9"
+    },
+    {
+      "path": "tests/shared_navigation_usability.browser.mjs",
+      "sha256": "042119d4da89282ee2aeef81e98bf3a32d174a244062043d0fc27e8ab7dec03d"
+    },
+    {
+      "path": "tests/shared_picker_scope.browser.mjs",
+      "sha256": "03fe959c505fb1a0c473686cd82464cda6b1f9732f92726fd099a449cf7b3168"
+    },
+    {
+      "path": "tests/shared_ux_states.browser.mjs",
+      "sha256": "18ce20d26784c886c12352e9a8635dd970a3238dcaa688395f5b219c5d1e8cf0"
+    },
+    {
+      "path": "tests/staff_workbench_navigation.browser.mjs",
+      "sha256": "fb83fb824fd6a6d10d6bd3b102f251a49cfbb352b7ca6ba1760b12c72f5f2b69"
+    },
+    {
+      "path": "tests/unified_workspace_navigation.test.mjs",
+      "sha256": "3526586a222496a2d76d092b7f6b5d35a015dacaf15debedfa1b1b907be8ca41"
+    },
+    {
+      "path": "tests/workspace_recommendations.browser.mjs",
+      "sha256": "25c3eedc1d7bc4eb24d15d3564aee3f9a403674218eb576b391e6a4a10ac56ce"
+    }
+  ],
+  "constraints": {
+    "css_changed": false,
+    "backend_or_permissions_changed": false,
+    "clinical_gates_changed": false,
+    "manual_github_actions_dispatch": false
+  },
+  "source_commit": "5ec79ac0242b0ae81217f5cf0de2db10679ef622"
+}

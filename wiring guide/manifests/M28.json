@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M28-S01",
-      "route": "/workforce/clinical/M28-S01",
+      "route": "/workforce/analytics/hospital-operations-dashboard",
       "name": "Hospital operations dashboard",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M28-S02",
-      "route": "/workforce/clinical/M28-S02",
+      "route": "/workforce/analytics/clinical-service-analytics",
       "name": "Clinical service analytics",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M28-S03",
-      "route": "/workforce/clinical/M28-S03",
+      "route": "/workforce/analytics/financial-analytics",
       "name": "Financial analytics",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M28-S04",
-      "route": "/workforce/clinical/M28-S04",
+      "route": "/workforce/analytics/report-catalogue-and-execution",
       "name": "Report catalogue and execution",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M28-S05",
-      "route": "/workforce/clinical/M28-S05",
+      "route": "/workforce/analytics/report-export-and-history",
       "name": "Report export and history",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

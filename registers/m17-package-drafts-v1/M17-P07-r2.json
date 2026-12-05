@@ -1,0 +1,254 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P07",
+  "packageCode": "ONCOLOGY",
+  "nameEn": "Oncology",
+  "nameFr": "Oncologie",
+  "definitionRevision": 2,
+  "predecessorSha256": "3299fb20789f2ba30404f6634ee4e135c96b9cd8bad1285d3633c1878ce23aba",
+  "stages": [
+    {
+      "id": "M17-P07-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Oncology assessment",
+      "nameFr": "Évaluation oncologique",
+      "fields": [
+        {
+          "id": "diagnosis",
+          "stableKey": "ONCOLOGY.ASSESSMENT.diagnosis",
+          "labelEn": "Diagnosis and pathology evidence",
+          "labelFr": "Diagnostic et preuve anatomopathologique",
+          "type": "reference",
+          "ownerModules": [
+            "M05",
+            "M11"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "stage",
+          "stableKey": "ONCOLOGY.ASSESSMENT.stage",
+          "labelEn": "Clinician stage and staging-system version",
+          "labelFr": "Stade clinique et version du système",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "studies",
+          "stableKey": "ONCOLOGY.ASSESSMENT.studies",
+          "labelEn": "Imaging report references",
+          "labelFr": "Références d’imagerie",
+          "type": "reference",
+          "ownerModules": [
+            "M12"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "performance",
+          "stableKey": "ONCOLOGY.ASSESSMENT.performance",
+          "labelEn": "Approved functional assessment reference",
+          "labelFr": "Référence d’évaluation fonctionnelle approuvée",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "mdt",
+          "stableKey": "ONCOLOGY.ASSESSMENT.mdt",
+          "labelEn": "Multidisciplinary decision",
+          "labelFr": "Décision multidisciplinaire",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "protocol",
+          "stableKey": "ONCOLOGY.ASSESSMENT.protocol",
+          "labelEn": "Approved protocol reference",
+          "labelFr": "Référence de protocole approuvé",
+          "type": "reference",
+          "ownerModules": [
+            "M30"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P07-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Oncology cycle and treatment record",
+      "nameFr": "Cycle et dossier de traitement oncologique",
+      "fields": [
+        {
+          "id": "cycle",
+          "stableKey": "ONCOLOGY.TREATMENT.cycle",
+          "labelEn": "Cycle and session identity",
+          "labelFr": "Identité du cycle et de la séance",
+          "type": "reference",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "regimen",
+          "stableKey": "ONCOLOGY.TREATMENT.regimen",
+          "labelEn": "Approved regimen version and signed order",
+          "labelFr": "Version du protocole et prescription signée",
+          "type": "reference",
+          "ownerModules": [
+            "M30",
+            "M08"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "prerequisites",
+          "stableKey": "ONCOLOGY.TREATMENT.prerequisites",
+          "labelEn": "Current laboratory and safety checks",
+          "labelFr": "Examens biologiques et contrôles actuels",
+          "type": "reference",
+          "ownerModules": [
+            "M11",
+            "M07",
+            "M06"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "release",
+          "stableKey": "ONCOLOGY.TREATMENT.release",
+          "labelEn": "Medication release and fulfillment",
+          "labelFr": "Autorisation et délivrance médicamenteuse",
+          "type": "reference",
+          "ownerModules": [
+            "M13"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "administration",
+          "stableKey": "ONCOLOGY.TREATMENT.administration",
+          "labelEn": "Actual administration evidence",
+          "labelFr": "Preuve d’administration réelle",
+          "type": "reference",
+          "ownerModules": [
+            "M09"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "consent",
+          "stableKey": "ONCOLOGY.TREATMENT.consent",
+          "labelEn": "Consent evidence",
+          "labelFr": "Preuve de consentement",
+          "type": "reference",
+          "ownerModules": [
+            "M32"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "independent_check",
+          "stableKey": "ONCOLOGY.TREATMENT.independent_check",
+          "labelEn": "Required independent verification",
+          "labelFr": "Vérification indépendante requise",
+          "type": "review",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P07-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Oncology response and supportive care",
+      "nameFr": "Réponse oncologique et soins de support",
+      "fields": [
+        {
+          "id": "response",
+          "stableKey": "ONCOLOGY.FOLLOWUP.response",
+          "labelEn": "Clinician-reviewed response criteria and findings",
+          "labelFr": "Critères et constatations de réponse revus",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "toxicity",
+          "stableKey": "ONCOLOGY.FOLLOWUP.toxicity",
+          "labelEn": "Clinician-recorded toxicity assessment",
+          "labelFr": "Évaluation de toxicité par le clinicien",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "results",
+          "stableKey": "ONCOLOGY.FOLLOWUP.results",
+          "labelEn": "Reviewed investigations",
+          "labelFr": "Examens revus",
+          "type": "reference",
+          "ownerModules": [
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "support",
+          "stableKey": "ONCOLOGY.FOLLOWUP.support",
+          "labelEn": "Supportive care and nursing plan",
+          "labelFr": "Soins de support et plan infirmier",
+          "type": "reference",
+          "ownerModules": [
+            "M10"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "referral",
+          "stableKey": "ONCOLOGY.FOLLOWUP.referral",
+          "labelEn": "Referral and handover",
+          "labelFr": "Orientation et transmission",
+          "type": "reference",
+          "ownerModules": [
+            "M16"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "ONCOLOGY.FOLLOWUP.followup",
+          "labelEn": "Next review and responsible team",
+          "labelFr": "Prochaine revue et équipe responsable",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

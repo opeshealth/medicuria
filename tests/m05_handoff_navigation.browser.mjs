@@ -79,21 +79,25 @@ try{
   }catch{reply(res,500,{error:"synthetic_fixture_error"});}
  });
  server.listen(0,"127.0.0.1");await once(server,"listening");
- const origin=`http://127.0.0.1:${server.address().port}`;
+ const transport=`http://127.0.0.1:${server.address().port}`,origin="https://note-handoff.fixture";
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
- const context=await browser.newContext();const page=await context.newPage();const clientErrors=[];page.on("pageerror",error=>clientErrors.push(error.message));
+ const context=await browser.newContext();
+ await context.route(origin+"/**",async route=>{const url=new URL(route.request().url());const response=await route.fetch({url:transport+url.pathname+url.search});await route.fulfill({response});});
+ await context.addCookies([{name:"__Host-synq_ops_csrf",value:"synthetic-session-a",url:origin,secure:true,sameSite:"Strict"}]);
+ const page=await context.newPage();const clientErrors=[];page.on("pageerror",error=>clientErrors.push(error.message));
  await page.goto(origin+"/");await page.locator('[data-clinical-status="ready"]').waitFor();
  assert.equal(await page.locator("#note-patient").inputValue(),P);assert.equal(await page.locator("#note-encounter").inputValue(),E);assert.equal(await page.locator("#note-id").inputValue(),N);
  assert.equal(await page.getByLabel("Title",{exact:true}).inputValue(),"Synthetic stored title");pass();
- assert.equal(await page.evaluate(()=>sessionStorage.getItem(window.__taskContext.M05_CONTEXT_KEY)),null,"actual takeContext consumed the handoff once under StrictMode");pass();
+ assert.equal(await page.evaluate(()=>window.__taskContext.takeContext()),null,"actual takeContext consumed the handoff once under StrictMode");
+ assert.equal(await page.evaluate(()=>sessionStorage.getItem(window.__taskContext.M05_CONTEXT_KEY)),null,"handoff never persists identifiers");pass();
  const outcome=await page.evaluate(({P,P2,E,N})=>{
-  const api=window.__taskContext;api.handOff({patient:P2,encounter:E});const before=sessionStorage.getItem(api.M05_CONTEXT_KEY);let prompts=0,prevented=0;let permit=false;window.confirm=()=>{prompts++;return permit;};
+  const api=window.__taskContext,prior={patient:P2,encounter:E};let prompts=0,prevented=0;let permit=false;window.confirm=()=>{prompts++;return permit;};
   const handler=window.__handoffHandlers["M05-S02"];
   const primary={button:0,defaultPrevented:false,ctrlKey:false,metaKey:false,shiftKey:false,altKey:false,preventDefault(){prevented++;}};
   const unchanged=[];
-  for(const modifier of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1},{button:2},{defaultPrevented:true}]){handler({...primary,...modifier});unchanged.push(sessionStorage.getItem(api.M05_CONTEXT_KEY)===before);}
+  for(const modifier of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1},{button:2},{defaultPrevented:true}]){if(!api.handOff(prior))throw Error("Missing synthetic session");handler({...primary,...modifier});unchanged.push(JSON.stringify(api.takeContext())===JSON.stringify(prior));}
   const modifiedPrompts=prompts,modifiedPrevented=prevented;
-  handler(primary);const cancelledUnchanged=sessionStorage.getItem(api.M05_CONTEXT_KEY)===before;
+  api.handOff(prior);handler(primary);const cancelledUnchanged=JSON.stringify(api.takeContext())===JSON.stringify(prior);
   permit=true;handler(primary);const value=api.takeContext();const consumedAgain=api.takeContext();
   return {unchanged,modifiedPrompts,modifiedPrevented,cancelledUnchanged,prompts,prevented,value,consumedAgain};
  },{P,P2,E,N});

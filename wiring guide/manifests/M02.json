@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M02-S01",
-      "route": "/workforce/clinical/M02-S01",
+      "route": "/workforce/appointments/appointment-calendar",
       "name": "Appointment calendar",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M02-S02",
-      "route": "/workforce/clinical/M02-S02",
+      "route": "/workforce/appointments/appointment-booking",
       "name": "Appointment booking",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M02-S03",
-      "route": "/workforce/clinical/M02-S03",
+      "route": "/workforce/appointments/appointment-detail",
       "name": "Appointment detail",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M02-S04",
-      "route": "/workforce/clinical/M02-S04",
+      "route": "/workforce/appointments/waitlist-and-rescheduling",
       "name": "Waitlist and rescheduling",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M02-S05",
-      "route": "/workforce/clinical/M02-S05",
+      "route": "/workforce/appointments/resource-availability",
       "name": "Resource availability",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

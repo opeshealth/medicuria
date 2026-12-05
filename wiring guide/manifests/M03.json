@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M03-S01",
-      "route": "/workforce/clinical/M03-S01",
+      "route": "/workforce/triage/triage-queue",
       "name": "Triage queue",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M03-S02",
-      "route": "/workforce/clinical/M03-S02",
+      "route": "/workforce/triage/emergency-intake",
       "name": "Emergency intake",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M03-S03",
-      "route": "/workforce/clinical/M03-S03",
+      "route": "/workforce/triage/triage-assessment",
       "name": "Triage assessment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M03-S04",
-      "route": "/workforce/clinical/M03-S04",
+      "route": "/workforce/triage/triage-reassessment",
       "name": "Triage reassessment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M03-S05",
-      "route": "/workforce/clinical/M03-S05",
+      "route": "/workforce/triage/queue-assignment-and-handover",
       "name": "Queue assignment and handover",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

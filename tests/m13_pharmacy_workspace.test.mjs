@@ -4,6 +4,7 @@ import {readFileSync,existsSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
+import {screenPath,screenIdForHref} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 const require=createRequire(import.meta.url),appRequire=createRequire(new URL("../apps/web/package.json",import.meta.url));
 const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/server"),ts=require("typescript");
 const repository=path.resolve(path.dirname(fileURLToPath(import.meta.url)),".."),cache=new Map();
@@ -28,8 +29,11 @@ test("all existing pharmacy screens render readable task surfaces without a seco
 });
 test("connected workflow destinations are exactly existing canonical pharmacy screens",()=>{
  const screens=JSON.parse(read("registers/canonical-screens.json")).screen_register.filter(s=>s.module==="M13");
- for(const match of source.matchAll(/href="(\/workforce\/clinical\/M13-S\d+)"/g)){assert.ok(screens.some(s=>match[1].endsWith(s.id)),match[1]);assert.doesNotMatch(match[1],/[?#]/);}
- assert.match(source,/stashDispense\(r\.dispenseId\)/);assert.match(source,/href="\/workforce\/clinical\/M13-S03"/);assert.match(source,/href="\/workforce\/clinical\/M13-S04"/);assert.match(source,/href="\/workforce\/clinical\/M13-S05"/);
+ const links=[...source.matchAll(/href=\{screenPath\("(M13-S\d+)"\)\}/g)].map(match=>screenPath(match[1]));
+ assert.ok(links.length>0,"existing workflow links must be inspected");
+ for(const href of links){assert.ok(screens.some(s=>s.id===screenIdForHref(href)),href);assert.doesNotMatch(href,/[?#]/);}
+ assert.match(source,/stashDispense\(r\.dispenseId\)/);
+ for(const id of ["M13-S03","M13-S04","M13-S05"])assert.ok(links.includes(screenPath(id)),id);
 });
 test("dispensing reference handoffs validate, expire and are consumed once without browser storage",()=>{
  const id="11111111-1111-4111-8111-111111111111";fixtureNavigation.stashDispense(id);assert.equal(fixtureNavigation.takeDispense(),id);assert.equal(fixtureNavigation.takeDispense(),"");fixtureNavigation.stashDispense("wrong");assert.equal(fixtureNavigation.takeDispense(),"");
@@ -44,7 +48,7 @@ test("record reads and refusal rendering have explicit scope and pending protect
 test("release uncertainty and backend authorisation remain the action authority",()=>{
  assert.match(source,/d\.status==="CONSUME_PENDING"\?<button/);assert.match(source,/disabled=\{busy\|\|d\.status!=="AUTHORIZED"\|\|Boolean\(d\.stopRequested\)\}/);assert.match(source,/Outcome unknown: do not hand over/);assert.doesNotMatch(source,/MEDICURIA_M13_ENABLED\s*=|AUTHORIZATION_REF\s*=/);
 });
-test("pharmacy typography and responsive controls use flat20px styling",()=>{
- assert.match(css,/font-size:20px/);assert.doesNotMatch(css,/font-size:21px/);assert.match(css,/@media\(max-width:720px\)/);assert.match(css,/min-height:48px/);assert.doesNotMatch(css,/box-shadow|gradient|glow|font-size:1[0-9]px/);
+test("pharmacy typography and responsive controls use v2.2 clinical typography",()=>{
+ assert.match(css,/font-size:1rem/);assert.match(css,/font-size:\.875rem/);assert.doesNotMatch(css,/font-size:21px/);assert.match(css,/@media\(max-width:720px\)/);assert.match(css,/min-height:48px/);assert.doesNotMatch(css,/box-shadow|gradient|glow|font-size:1[0-9]px/);
  assert.match(source,/File de dispensation/);assert.match(source,/Continuer vers la remise/);assert.match(source,/Réceptions et retours/);
 });

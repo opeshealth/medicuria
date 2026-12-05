@@ -1,3 +1,4 @@
+import {screenIdForHref} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdtemp,readFile,writeFile,rm} from "node:fs/promises";
@@ -64,7 +65,7 @@ createRoot(document.getElementById("root")).render(hosts[Number(new URL(location
   else{
    const nav=page.locator('nav').first();assert.ok(await nav.getAttribute('aria-label'));const label=await nav.getAttribute('aria-label');if(host<9)assert.ok(lang==='fr'?/Tâches/.test(label):/tasks/.test(label));
    assert.doesNotMatch(await nav.textContent(),/M\d{2}-S\d{2}/);const links=nav.locator('a');assert.ok(await links.count()>=2);assert.equal(await nav.locator('a[aria-current="page"]').count(),1);
-   if(host===2||host===5)for(const href of await links.evaluateAll(items=>items.map(a=>a.getAttribute('href'))))assert.match(href,/^\/workforce\/clinical\/M(32|34)-S\d{2}$/);
+   if(host===2||host===5)for(const href of await links.evaluateAll(items=>items.map(a=>a.getAttribute('href'))))assert.match(screenIdForHref(href)??"",/^M(32|34)-S\d{2}$/);
    if(host===9||host===10){const active=nav.locator('[aria-current="page"]');assert.equal(await active.evaluate(el=>el.tagName),'A');assert.equal(await active.isVisible(),true);}
   }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'fixture overflow '+host+' '+lang+' '+width);assertions++;console.log(JSON.stringify({host,lang,width,passed:true}));

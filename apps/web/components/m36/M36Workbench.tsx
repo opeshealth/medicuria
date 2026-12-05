@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -445,7 +446,7 @@ export function M36Workbench({screen}:{screen:Screen}){
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning}>{t.warning}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches des appareils":"Device tasks"}>{screens.map(s=>
-   <Link data-screen-id={s.id} key={s.id} href={"/workforce/clinical/"+s.id} aria-current={screen===s.id?"page":undefined}>{s[lang]}</Link>)}</nav>
+   <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)} aria-current={screen===s.id?"page":undefined}>{s[lang]}</Link>)}</nav>
   {screen==="M36-S01"&&<Fleet t={t} lang={lang}/>}
   {screen==="M36-S02"&&<Enrolment t={t}/>}
   {screen==="M36-S03"&&<Associations t={t} lang={lang}/>}

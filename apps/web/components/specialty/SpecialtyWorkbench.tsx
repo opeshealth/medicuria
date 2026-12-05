@@ -1,15 +1,18 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,type Row,type Detail,type History,type Config,type OwnerStatus} from "../../lib/specialty/client";
 import {PACKAGES,STATUSES} from "../../lib/specialty/proxy-policy";
 import {handOffEpisode,takeEpisode} from "../../lib/specialty/task-context";
 import styles from "../../app/workforce/specialties/specialties.module.css";
 export type Screen="M17-S01"|"M17-S02"|"M17-S03"|"M17-S04";
+import {RequestFence} from "../../lib/specialty/request-fence";
+import {useSpecialtyCommand} from "./useSpecialtyCommand";
 type Locale="en"|"fr";
 const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M17-S01",en:"Specialty service worklist",fr:"Liste de travail des spécialités"},
@@ -67,12 +70,15 @@ function Field({label,value,onChange,type}:{label:string;value:string;onChange:(
  return <label className={styles.field}>{label}<input value={value} type={type??"text"} spellCheck={false}
   autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
-export function SpecialtyWorkbench({screen}:{screen:Screen}){
+export function SpecialtyWorkbench({screen}:{screen:Screen}){return <SpecialtyWorkbenchContent key={screen} screen={screen}/>;}
+function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
  const [rows,setRows]=useState<Row[]>([]);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
- const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const command=useSpecialtyCommand(),{busy,pending}=command;const [notice,setNotice]=useState("");
+ const lists=useRef(new RequestFence()),details=useRef(new RequestFence());
+ useEffect(()=>()=>{lists.current.cancel();details.current.cancel();},[]);
  const [filter,setFilter]=useState(""),[pkgFilter,setPkgFilter]=useState(""),[dueOnly,setDueOnly]=useState(false);
  const [selected,setSelected]=useState<string>("");
  const [detail,setDetail]=useState<Detail|null>(null),[hist,setHist]=useState<History[]>([]);
@@ -86,9 +92,11 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
   setNotice(error);setState(status===401?"signin":status===403?"forbidden":"error");
  },[]);
  const refresh=useCallback(async()=>{
+  const request=lists.current.begin();
   const query:Record<string,string|number>={limit:100};
   if(filter)query.status=filter;if(pkgFilter)query.package=pkgFilter;if(dueOnly)query.followupDue="true";
-  const [list,conf]=await Promise.all([api<Row[]>("GET","list",{query}),api<Config>("GET","config")]);
+  const [list,conf]=await Promise.all([api<Row[]>("GET","list",{query,signal:request.signal}),api<Config>("GET","config",{signal:request.signal})]);
+  if(!request.current())return;
   if(list.ok&&conf.ok){setRows(list.data);setCfg(conf.data);setState("ready");}
   else if(!list.ok)fail(list.status,list.error);
   else if(!conf.ok){setRows(list.ok?list.data:[]);setCfg(null);fail(conf.status,conf.error);}
@@ -99,19 +107,23 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
   if(id)setSelected(id);
  },[]);
  const loadDetail=useCallback(async(id:string)=>{
-  const [d,h]=await Promise.all([api<Detail>("GET","detail/"+id),api<History[]>("GET","history/"+id,{query:{limit:100}})]);
-  if(d.ok&&h.ok){setDetail(d.data);setHist(h.data);}
+  const request=details.current.begin();setDetail(null);setHist([]);
+  const [d,h]=await Promise.all([api<Detail>("GET","detail/"+id,{signal:request.signal}),api<History[]>("GET","history/"+id,{query:{limit:100},signal:request.signal})]);
+  if(!request.current())return;
+  const denied=!d.ok?d:!h.ok?h:null;
+  if(denied&&(denied.status===401||denied.status===403)){setDetail(null);setHist([]);setRows([]);setCfg(null);fail(denied.status,denied.error);return;}
+  if(d.ok&&h.ok&&d.data.id===id){setDetail(d.data);setHist(h.data);}
   else{setDetail(null);setHist([]);setNotice(t.denied+(!d.ok?d.error:!h.ok?h.error:""));}
- },[t.denied]);
- useEffect(()=>{if(selected)void loadDetail(selected);else{setDetail(null);setHist([]);}},[selected,loadDetail]);
+ },[t.denied,fail]);
+ useEffect(()=>{if(selected)void loadDetail(selected);else{setDetail(null);setHist([]);}return()=>details.current.cancel();},[selected,loadDetail]);
  const run=async(route:string,body:object,after?:()=>void)=>{
   if(busy)return;
-  setBusy(true);setNotice("");
-  try{
-   const r=await api<{id?:string;status?:string}>("POST",route,{body});
+  setNotice("");
+  {
+   const r=await command.send<{id?:string;status?:string}>(route,body);
    if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:r.error==="record_owner_unverified"?t.ownerUnavailable:r.error==="referral_already_used"?t.referralUsed:t.denied+r.error.replaceAll("_"," "));return;}
    await refresh();if(selected)await loadDetail(selected);setNotice(t.success);after?.();
-  }finally{setBusy(false);}
+  }
  };
  const need=()=>{if(!detail){setNotice(t.noSelection);return false;}return true;};
  const enrol=()=>{
@@ -154,7 +166,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
  const parsedOutcome=(s:string|null)=>{try{const x=s?JSON.parse(s):null;return x&&typeof x.text==="string"?x.text:s??"—";}catch{return s??"—";}};
  const ownerNote=(status:OwnerStatus|null)=>status==="CONFIRMED"?null:<> · {status==="WITHDRAWN"?<strong>{t.withdrawnLink}</strong>:t.legacyLink}</>;
  const selector=<label className={styles.field}>{t.select}
-  <select value={selected} onChange={e=>setSelected(e.target.value)}>
+  <select value={selected} onChange={e=>{details.current.cancel();setDetail(null);setHist([]);setNotice("");setF(v=>({...v,kind:"",content:"",supersedes:"",due:"",purpose:"",ext:"",outcome:"",transfer:"",reasonCode:""}));setSelected(e.target.value);}}>
    <option value="">—</option>
    {rows.map(r=><option key={r.id} value={r.id}>{r.id.slice(0,8)} · {r.package_code} · {r.status}</option>)}
   </select></label>;
@@ -164,12 +176,12 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.notice}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Postes de spécialité":"Specialty workstations"}>{screens.map(s=>
-   <Link key={s.id} href={"/workforce/clinical/"+s.id} data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
+   <Link key={s.id} href={screenPath(s.id)} data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
   {state==="loading"&&<p role="status">{t.loading}…</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
-  {state==="ready"&&screen==="M17-S01"&&<div className={styles.panel}>
+  <fieldset disabled={busy||!!pending} className={styles.commandScope}>{state==="ready"&&screen==="M17-S01"&&<div className={styles.panel}>
    <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
    <div className={styles.grid}>
     <label className={styles.field}>{t.status}<select value={filter} onChange={e=>setFilter(e.target.value)}>
@@ -181,7 +193,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
    {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.pkg}</th><th>{t.status}</th><th>{t.patient}</th><th>{t.followups}</th></tr></thead>
     <tbody>{rows.map(r=><tr key={r.id}>
-     <td><Link href="/workforce/clinical/M17-S03" onClick={e=>{setSelected(r.id);if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)handOffEpisode(r.id);}}>{r.id.slice(0,8)}</Link></td>
+     <td><Link href={screenPath("M17-S03")} onClick={e=>{setSelected(r.id);if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)handOffEpisode(r.id);}}>{r.id.slice(0,8)}</Link></td>
      <td>{r.package_code}</td><td>{r.status}</td><td><code>{r.patient_ref.slice(0,12)}…</code></td>
      <td>{r.next_followup_due??"—"}{r.followups_due>0?" ("+r.followups_due+")":""}</td></tr>)}</tbody></table></div>}
   </div>}
@@ -276,6 +288,8 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
     </form>:<p role="status">{detail.status}</p>}
    </>}
   </div>}
+  </fieldset>
+  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Résultat non confirmé. Vérifiez la même demande avant toute nouvelle action.":"Outcome not confirmed. Resolve the same request before another action."}</p><button type="button" disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(t.denied+r.error.replaceAll("_"," "));})}>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   <p className={styles.footer}>{t.footer}</p>
  </section>;

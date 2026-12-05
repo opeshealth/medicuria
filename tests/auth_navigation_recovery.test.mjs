@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { writeAuthNavigationError } from "../deploy/synthetic/e2e/auth-navigation.mjs";
 import {operationsSignInError} from "../apps/web/lib/auth-navigation-error.mjs";
+import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 
 function render(status, { path, headers, upstream } = {}) {
   const request = {
@@ -32,7 +33,7 @@ test("a browser identity outage has a private, localized recovery page and retai
 test("invalid or denied sign-in keeps status, authority and upstream cookie clearing", () => {
   const failed = render(400, { path: "/api/auth/oidc/callback?code=private-code", upstream: { "set-cookie": ["temporary=; Max-Age=0"] } });
   assert.equal(failed.status, 400);
-  assert.match(failed.body, /href="\/workforce\/clinical\/G-S01"/);
+  assert.ok(failed.body.includes(`href="${screenPath("G-S01")}"`));
   assert.deepEqual(failed.headers["set-cookie"], ["temporary=; Max-Age=0"]);
   assert.doesNotMatch(failed.body, /temporary|private-code/);
   assert.match(render(403).body, /Sign-in request declined/);

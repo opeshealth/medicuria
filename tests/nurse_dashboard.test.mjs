@@ -1,3 +1,4 @@
+import {screenPath,homeArea} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 // Nursing role home: pure data rules (lib/dashboards/nurse.mjs) and a server render of the component.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -50,8 +51,8 @@ test("nursing roles and work areas choose this home; the ward manager gets the c
  assert.ok(nurse.isChargeView("M04"));assert.equal(nurse.isChargeView("M10"),false);
  assert.ok(nurse.sourcesFor("M04").includes("rosters")&&nurse.sourcesFor("M04").includes("census"));
  assert.ok(!nurse.sourcesFor("M10").includes("rosters"));
- assert.ok(nurse.isNursingArea(new URL(DEMO_ROLES.find(r=>r.id==="nurse").home,"https://x.invalid").searchParams.get("area")));
- assert.ok(nurse.isChargeView(new URL(DEMO_ROLES.find(r=>r.id==="ward-manager").home,"https://x.invalid").searchParams.get("area")));
+ assert.ok(nurse.isNursingArea(homeArea(DEMO_ROLES.find(r=>r.id==="nurse").home)));
+ assert.ok(nurse.isChargeView(homeArea(DEMO_ROLES.find(r=>r.id==="ward-manager").home)));
 });
 
 test("every source is an allow-listed BFF list route gated by a real module, and every link is a canonical screen",()=>{
@@ -60,7 +61,7 @@ test("every source is an allow-listed BFF list route gated by a real module, and
   assert.match(s.url,/^\/api\/(?:beds|nursing|dose-administration|hr|operations)\/proxy\/|^\/api\/clinical\/observation-governance\/alerts\?/,k);
  }
  for(const id of Object.values(nurse.SCREENS))assert.ok(screens.has(id),id);
- assert.equal(nurse.screenRoute("M09-S01"),"/workforce/clinical/M09-S01");
+ assert.equal(nurse.screenRoute("M09-S01"),"/workforce/medication-administration/medication-administration-record");
  assert.equal(nurse.boardUrl(W1),"/api/beds/proxy/board/"+W1);assert.equal(nurse.boardUrl("../x"),null);
  assert.equal(nurse.wardTasksUrl(W1),"/api/nursing/proxy/wards/"+W1+"/tasks?limit=100");
  assert.equal(nurse.allergyUrl(P1),"/api/allergies/proxy/summary/"+P1);assert.equal(nurse.allergyUrl("x"),null);
@@ -152,7 +153,7 @@ test("server render: loading states, panels and EN/FR, with the charge panels on
  for(const s of ["Ward nursing","Needs attention now","Doses overdue","Ward board","Medication round","Observations","My nursing tasks","Tasks to verify","Handovers to acknowledge","Admissions, transfers and discharges","Critical and on-duty alerts","Loading…"])assert.ok(en.includes(s),s);
  assert.ok(!en.includes("Staffing on shift"));assert.ok(!en.includes("Bed capacity"));
  assert.match(en,/early-warning scores are not connected/);assert.match(en,/Patient names, acuity, isolation and fall-risk flags are not connected/);
- for(const id of ["M04-S04","M09-S01","M06-S02","M10-S01","M10-S04","M37-S01","M04-S01"])assert.ok(en.includes('href="/workforce/clinical/'+id+'"'),id);
+ for(const id of ["M04-S04","M09-S01","M06-S02","M10-S01","M10-S04","M37-S01","M04-S01"])assert.ok(en.includes('href="'+screenPath(id)+'"'),id);
  assert.doesNotMatch(en,/Nothing waiting/,"nothing is empty before a read");
  const fr=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state(all),lang:"fr",workArea:"M04"}));
  for(const s of ["Soins infirmiers du service","À traiter maintenant","Tableau du service","Tour des médicaments","Effectifs du poste","Capacité en lits","Chargement…"])assert.ok(fr.includes(s),s);
@@ -175,4 +176,16 @@ test("styles: tokens only, no shadows or gradients, UI/UX v1.1 section 6 type si
  assert.match(css,/outline:2px solid var\(--focus\)/);
  const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
  assert.doesNotMatch(tsx,/#[0-9a-f]{6}\b/i);assert.doesNotMatch(tsx,/style=\{/,"no inline styles");
+});
+
+
+test("v2.2 nurse shortcuts are bilingual, follow attention states and omit unconfirmed work areas",()=>{
+ for(const lang of ["en","fr"]){
+  const html=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state({M04:"available",M06:"role",M09:"check",M10:"available"}),lang,workArea:"M10"}));
+  const shortcuts=html.match(/<nav class="quickTasks"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(shortcuts);assert.ok(shortcuts.includes('href="'+screenPath("M04-S04")+'"'));assert.ok(shortcuts.includes('href="'+screenPath("M10-S01")+'"'));assert.ok(shortcuts.includes('href="'+screenPath("M10-S04")+'"'));
+  for(const id of ["M06-S01","M09-S01"])assert.equal(shortcuts.includes('href="'+screenPath(id)+'"'),false,id+" remains permission-gated");
+  assert.ok(html.indexOf('data-nurse-urgent')<html.indexOf('class="quickTasks"'));
+  assert.ok(html.indexOf('class="quickTasks"')<html.indexOf('id="nurse-board"'));
+ }
 });

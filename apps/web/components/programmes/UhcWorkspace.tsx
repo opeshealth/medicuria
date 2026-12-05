@@ -1,4 +1,5 @@
 "use client";
+import {programmeDisplayText} from "../../lib/programmes/pages";
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
@@ -39,7 +40,7 @@ function BeneficiarySearch({c}:{c:Ctx}){
 
 /** Requests for a patient (UHC-F-P03, P09, P10, P11). The requester never decides; the decision carries the authority or committee reference. */
 const APP_COLS:[string,string,string][]=[["createdAt","Submitted","Soumis"],["patientRef","Patient","Patient"],["schemeRef","Scheme","Régime"],["subject","Subject","Objet"],["amountMinor","Amount","Montant"],["currency","Currency","Devise"],
- ["status","Status","Statut"],["authorityAnswer","Authority answer","Réponse de l'autorité"],["authorityRef","Authority reference","Référence de l'autorité"],["ownerRecordRef","M19 record","Enregistrement M19"]];
+ ["status","Status","Statut"],["authorityAnswer","Authority answer","Réponse de l'autorité"],["authorityRef","Authority reference","Référence de l'autorité"],["ownerRecordRef","Billing record","Enregistrement de facturation"]];
 function Applications({c,kind,money,owner}:{c:Ctx;kind:string;money?:boolean;owner?:boolean}){
  const {r,reload}=useData<{items:Row[]}>("uhc/applications?kind="+kind);
  const [patient,setPatient]=useState("");const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
@@ -160,8 +161,8 @@ function Dashboard({c}:{c:Ctx}){
 function Feedback({c,dataset}:{c:Ctx;dataset:string}){
  const {r,reload}=useData<Paged>("inbox?page=0&size=100&dataset="+dataset);
  return <section className={styles.panel}><h2>{c.w("feedback")}</h2><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items}
-  cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","M20 record","Enregistrement M20"]]}/>}</Loaded>
-  <p><a className={styles.link} href="/workforce/programmes/exchange/inbox">X-F-P06</a></p></section>;
+  cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","Insurance record","Enregistrement d’assurance"]]}/>}</Loaded>
+  <p><a className={styles.link} href="/workforce/programmes/exchange/inbox">{c.lang==="fr"?"Messages reçus":"Received messages"}</a></p></section>;
 }
 function PatientCoverage({c,children}:{c:Ctx;children?:ReactNode}){
  const [patient,setPatient]=useState("");
@@ -170,7 +171,7 @@ function PatientCoverage({c,children}:{c:Ctx;children?:ReactNode}){
 }
 function Benefits({c}:{c:Ctx}){
  return <><OwnerScreens c={c} ids={["M20-S01","M19-S03"]}/>
-  <div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.lang==="fr"?"Aucun forfait ni prix n'est livré. Le montant vient du payeur (adaptateur) ou d'un tarif approuvé par deux personnes ; c'est une estimation, pas un règlement. Les frais restent dans M19.":"No package or price is shipped. The amount comes from the payer (adapter) or a tariff two people approved; it is an estimate, not a settlement. Charges stay in M19."}</div>
+  <div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.lang==="fr"?"Aucun forfait ni prix n'est livré. Le montant vient du payeur (adaptateur) ou d'un tarif approuvé par deux personnes ; c'est une estimation, pas un règlement. Les frais restent dans la facturation.":"No package or price is shipped. The amount comes from the payer (adapter) or a tariff two people approved; it is an estimate, not a settlement. Charges stay in billing."}</div>
   <TariffLookup c={c}/><Answers c={c} kind="TARIFF"/><Tariffs c={c}/>
   <PatientCoverage c={c}><div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>window.print()}>{c.w("print")}</button></div>
    <p>{c.w("emergency")}</p></PatientCoverage></>;
@@ -184,7 +185,7 @@ const BODY:Record<UhcSlug,(p:{c:Ctx})=>ReactNode>={
  benefits:Benefits,
  preauthorization:({c})=><><OwnerScreens c={c} ids={["M20-S02","M20-S03"]}/><Feedback c={c} dataset="coverage.reservation.changed.v1"/></>,
  "care-access":({c})=><><div className={`${styles.banner} ${styles.bannerOk}`} role="status">{c.w("emergency")}</div><OwnerScreens c={c} ids={["M03-S02","M19-S01","M20-S01"]}/><PatientCoverage c={c}/></>,
- consumption:({c})=><><OwnerScreens c={c} ids={["M19-S02"]}/><Unavailable c={c} en="Consume, release and reverse messages to the coverage authority have no agreed dataset yet, so nothing is sent. Charges stay in M19." fr="Les messages de consommation, de libération et d'annulation vers l'autorité de couverture n'ont pas encore de jeu de données convenu ; rien n'est envoyé. Les frais restent dans M19."/></>,
+ consumption:({c})=><><OwnerScreens c={c} ids={["M19-S02"]}/><Unavailable c={c} en="Consume, release and reverse messages to the coverage authority have no agreed dataset yet, so nothing is sent. Charges stay in billing." fr="Les messages de consommation, de libération et d'annulation vers l'autorité de couverture n'ont pas encore de jeu de données convenu ; rien n'est envoyé. Les frais restent dans la facturation."/></>,
  subsidy:({c})=><><OwnerScreens c={c} ids={["M19-S03"]}/><Applications c={c} kind="SUBSIDY" money owner/></>,
  contributions:({c})=><><OwnerScreens c={c} ids={["M19-S04"]}/><Applications c={c} kind="CONTRIBUTION" money owner/></>,
  grievances:({c})=><><OwnerScreens c={c} ids={["M20-S06"]}/><Applications c={c} kind="GRIEVANCE"/></>,
@@ -196,8 +197,8 @@ export function UhcWorkspace({slug}:{slug:UhcSlug}){
  const c:Ctx={lang,w:k=>word(lang,k)};const page=UHC_PAGES.find(p=>p.slug===slug)!;const Body=BODY[slug];
  return <div className={styles.root}><div className={styles.shell}>
   <header className={styles.header}><div className={styles.headerText}>
-   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w("uhcEyebrow")} · {page.id}</p>
-   <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{lang==="fr"?page.introFr:page.introEn}</p></div>
+   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w("uhcEyebrow")}</p>
+   <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{programmeDisplayText(lang==="fr"?page.introFr:page.introEn,lang)}</p></div>
    <div className={styles.langBox}><label htmlFor="u-lang">{c.w("language")}</label>
     <select id="u-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></header>
   <nav aria-label={c.w("uhcNav")}><ul className={styles.nav}>{UHC_PAGES.map(p=><li key={p.slug}><Link href={"/workforce/programmes/uhc/"+p.slug} aria-current={p.slug===slug?"page":undefined}>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>

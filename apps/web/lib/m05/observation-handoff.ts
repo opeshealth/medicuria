@@ -1,6 +1,7 @@
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 /** Navigation only: no authority, measurement defaults, notes or draft content. */
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-export const OBSERVATION_CAPTURE_ROUTE="/workforce/clinical/M06-S01";
+export const OBSERVATION_CAPTURE_ROUTE=screenPath("M06-S01");
 export const OBSERVATION_HANDOFF_TTL_MS=120000;
 export type ObservationCaptureHandoff={patient:string;encounter:string};
 type Pending={context:ObservationCaptureHandoff;created:number;expires:number;boundary:string};

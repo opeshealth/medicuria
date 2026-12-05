@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M40-S01",
-      "route": "/workforce/clinical/M40-S01",
+      "route": "/workforce/reliability/service-health-and-capacity",
       "name": "Service health and capacity",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M40-S02",
-      "route": "/workforce/clinical/M40-S02",
+      "route": "/workforce/reliability/incident-workspace",
       "name": "Incident workspace",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M40-S03",
-      "route": "/workforce/clinical/M40-S03",
+      "route": "/workforce/reliability/backup-catalogue-and-verification",
       "name": "Backup catalogue and verification",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M40-S04",
-      "route": "/workforce/clinical/M40-S04",
+      "route": "/workforce/reliability/recovery-plan-and-execution",
       "name": "Recovery plan and execution",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M40-S05",
-      "route": "/workforce/clinical/M40-S05",
+      "route": "/workforce/reliability/recovery-validation-and-reopening",
       "name": "Recovery validation and reopening",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M40-S06",
-      "route": "/workforce/clinical/M40-S06",
+      "route": "/workforce/reliability/operational-telemetry-explorer",
       "name": "Operational telemetry explorer",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

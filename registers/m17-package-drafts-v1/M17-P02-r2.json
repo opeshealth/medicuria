@@ -1,0 +1,264 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P02",
+  "packageCode": "PEDIATRICS_NEONATOLOGY",
+  "nameEn": "Pediatrics and neonatology",
+  "nameFr": "Pédiatrie et néonatologie",
+  "definitionRevision": 2,
+  "predecessorSha256": "a2f0c729e839d616ada3d71289ad7cbe5cc2b3725d66ceb67d22ac5b36b902a1",
+  "stages": [
+    {
+      "id": "M17-P02-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Child and newborn assessment",
+      "nameFr": "Évaluation de l’enfant et du nouveau-né",
+      "fields": [
+        {
+          "id": "guardian",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.ASSESSMENT.guardian",
+          "labelEn": "Verified guardian and scope",
+          "labelFr": "Tuteur vérifié et périmètre",
+          "type": "reference",
+          "ownerModules": [
+            "M32"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "birth",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.ASSESSMENT.birth",
+          "labelEn": "Birth and gestational history",
+          "labelFr": "Antécédents de naissance et gestation",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "age",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.ASSESSMENT.age",
+          "labelEn": "Age and uncertainty from identity",
+          "labelFr": "Âge et incertitude selon identité",
+          "type": "reference",
+          "ownerModules": [
+            "M01"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "growth",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.ASSESSMENT.growth",
+          "labelEn": "Growth and weight observations",
+          "labelFr": "Croissance et poids",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "feeding",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.ASSESSMENT.feeding",
+          "labelEn": "Feeding and development",
+          "labelFr": "Alimentation et développement",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "exam",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.ASSESSMENT.exam",
+          "labelEn": "Examination and findings",
+          "labelFr": "Examen et constatations",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "charts",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.ASSESSMENT.charts",
+          "labelEn": "Approved growth reference version",
+          "labelFr": "Version de référence de croissance approuvée",
+          "type": "reference",
+          "ownerModules": [
+            "M30"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P02-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Pediatric and neonatal care",
+      "nameFr": "Soins pédiatriques et néonatals",
+      "fields": [
+        {
+          "id": "plan",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.TREATMENT.plan",
+          "labelEn": "Care plan",
+          "labelFr": "Plan de soins",
+          "type": "reference",
+          "ownerModules": [
+            "M10"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "weight",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.TREATMENT.weight",
+          "labelEn": "Current weight and source time",
+          "labelFr": "Poids actuel et heure source",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.TREATMENT.orders",
+          "labelEn": "Medication and investigation orders",
+          "labelFr": "Prescriptions et examens",
+          "type": "reference",
+          "ownerModules": [
+            "M08",
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "admin",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.TREATMENT.admin",
+          "labelEn": "Administration evidence",
+          "labelFr": "Preuves d’administration",
+          "type": "reference",
+          "ownerModules": [
+            "M09"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "feeding",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.TREATMENT.feeding",
+          "labelEn": "Feeding plan and delivery",
+          "labelFr": "Plan d’alimentation et administration",
+          "type": "reference",
+          "ownerModules": [
+            "M10",
+            "M26"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "monitoring",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.TREATMENT.monitoring",
+          "labelEn": "Observations and device association",
+          "labelFr": "Observations et association appareil",
+          "type": "reference",
+          "ownerModules": [
+            "M06",
+            "M36"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "handover",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.TREATMENT.handover",
+          "labelEn": "Shift and receiving team",
+          "labelFr": "Poste et équipe destinataire",
+          "type": "reference",
+          "ownerModules": [
+            "M10"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P02-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Development and follow-up",
+      "nameFr": "Développement et suivi",
+      "fields": [
+        {
+          "id": "growth_review",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.FOLLOWUP.growth_review",
+          "labelEn": "Growth trend review",
+          "labelFr": "Revue de croissance",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "immunisation",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.FOLLOWUP.immunisation",
+          "labelEn": "Immunization evidence (owner pending)",
+          "labelFr": "Preuves vaccinales (responsable à définir)",
+          "type": "unbound",
+          "ownerModules": [],
+          "multiplicity": "single"
+        },
+        {
+          "id": "development",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.FOLLOWUP.development",
+          "labelEn": "Developmental review",
+          "labelFr": "Revue du développement",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "guardian_instructions",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.FOLLOWUP.guardian_instructions",
+          "labelEn": "Guardian instructions",
+          "labelFr": "Consignes au tuteur",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "pending",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.FOLLOWUP.pending",
+          "labelEn": "Pending results/tasks and owner",
+          "labelFr": "Résultats/tâches en attente et responsable",
+          "type": "reference",
+          "ownerModules": [
+            "M10",
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "followup",
+          "stableKey": "PEDIATRICS_NEONATOLOGY.FOLLOWUP.followup",
+          "labelEn": "Next review",
+          "labelFr": "Prochain suivi",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

@@ -87,7 +87,7 @@ function mountSessionLock(sessions,answer){
  const modules={react,"react/jsx-runtime":{jsx,jsxs:jsx,Fragment:"fragment"},"next/link":{__esModule:true,default:"a"},
   "lucide-react":new Proxy({},{get:()=>()=>null})};
  new Function("require","module","exports","fetch",compiled)(name=>modules[name]||
-  (name.endsWith("lang-sync")?{useShellLanguage:()=>["en",()=>{}]}:name.endsWith("clinical-bff")?{csrfHeader:()=>({})}:{}),
+  (name.endsWith("workforce-routes.mjs")?require("../apps/web/lib/app-shell/workforce-routes.mjs"):name.endsWith("lang-sync")?{useShellLanguage:()=>["en",()=>{}]}:name.endsWith("clinical-bff")?{csrfHeader:()=>({})}:{}),
   module,module.exports,async url=>{calls.push(url);return answer(url,calls.length);});
  const walk=(node,path)=>{
   if(node===null||node===undefined||typeof node==="boolean")return [];

@@ -133,7 +133,7 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
    </div>}
    <aside className={styles.aside} aria-label={t.support}>
     {scope==="workforce"&&allowed&&isNavigableStatus(state.statuses.M24)&&
-     <WorkforceAttendance key={JSON.stringify([state.user,state.facility])} lang={lang}/>}
+     <WorkforceAttendance key={JSON.stringify([state.scopeKey,state.user,state.facility])} lang={lang}/>}
     {!dash&&<><section className={styles.support}>
      <h2>{t.support}</h2>
      {shared("G-S11")&&<Link href={shared("G-S11")!} onClick={event=>startingTaskIntent(event,shared("G-S11")!)}>{t.help}<ArrowRight aria-hidden="true"/></Link>}

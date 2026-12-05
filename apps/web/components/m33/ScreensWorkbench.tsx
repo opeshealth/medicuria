@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
@@ -201,16 +202,16 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   </header>
   <p className={styles.notice}>{t.note}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de gestion des accès":"Access management tasks"}>
-   {M33_NAV.map(n=><Link data-screen-id={n.id} key={n.id} href={"/workforce/clinical/"+n.id} aria-current={n.id===screen?"page":undefined}>{n[lang]}</Link>)}
+   {M33_NAV.map(n=><Link data-screen-id={n.id} key={n.id} href={screenPath(n.id)} aria-current={n.id===screen?"page":undefined}>{n[lang]}</Link>)}
   </nav>
   <div role="status" aria-live="polite" className={styles.status}>{/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?"":notice}</div>
   {state==="loading"&&<p>{t.loading}</p>}
-  {state==="signin"&&<p><a href="/workforce/clinical/G-S01">{t.signIn}</a></p>}
+  {state==="signin"&&<p><a href={screenPath("G-S01")}>{t.signIn}</a></p>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>)}
   {state==="ready"&&<>
    {screen==="M33-S01"&&<section className={styles.panel} aria-labelledby="h1"><h2 id="h1">{t.accounts}</h2>
-    <Link href="/workforce/clinical/M33-S02">{t.open}</Link>
+    <Link href={screenPath("M33-S02")}>{t.open}</Link>
     {table([["subject_id",t.subject],["organization",t.org],["roles",t.roles],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy],["verified_by",t.verifiedBy]],rows,undefined,"account_id")}</section>}
    {screen==="M33-S02"&&<>
     <section className={styles.panel} aria-labelledby="h2"><h2 id="h2">{t.open}</h2>

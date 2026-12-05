@@ -56,8 +56,8 @@ export default function StaffPreferences(){
  }
  function reset(){const defaults=defaultPreferences();setP(defaults);persist(defaults);}
  return <main className="syn-settings" data-real-screen-id="G-S06" lang={p.language}>
-  <nav className="syn-settings-breadcrumb"><Link href="/workforce">{t.back}</Link><span>/</span><span>G-S06</span></nav>
-  <header><p>G-S06 · Medicuria</p><h1>{t.title}</h1><p>{t.intro}</p></header>
+  <nav className="syn-settings-breadcrumb"><Link href="/workforce">{t.back}</Link><span>/</span><span>{t.title}</span></nav>
+  <header><p>Medicuria</p><h1>{t.title}</h1><p>{t.intro}</p></header>
   <form onSubmit={e=>{e.preventDefault();persist(p);}} className="syn-settings-form">
    <label>{t.language}<select aria-label={t.language} value={p.language} onChange={e=>update("language",e.target.value as UiPreferences["language"])}><option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option></select></label>
    <label>{t.time}<select aria-label={t.time} value={p.timeFormat} onChange={e=>update("timeFormat",e.target.value as UiPreferences["timeFormat"])}><option value="24h">{p.language==="fr"?"24 heures":"24-hour"}</option><option value="12h">{p.language==="fr"?"12 heures":"12-hour"}</option></select></label>

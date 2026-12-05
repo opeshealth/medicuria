@@ -14,7 +14,7 @@ test("M17 shared screens S01-S04 are routed to distinct bilingual workstations",
  for(const id of ids){assert.ok(route.includes(id));assert.ok(ui.includes(id));}
  for(const needle of ["Français","aria-current","aria-live","role=\"status\"","role=\"alert\"","window.confirm","signin","forbidden"])assert.ok(ui.includes(needle),needle);
  assert.ok(!ui.includes("mockData"));
- assert.ok(read(root+"app/workforce/specialties/page.tsx").includes("/workforce/clinical/M17-S01"),"the nav target /workforce/specialties resolves");
+ assert.ok(read(root+"app/workforce/specialties/page.tsx").includes('redirect(screenPath("M17-S01"))'),"the specialties entry resolves the registered workstation");
 });
 test("M17 owner-evidence messages exist in both languages and withdrawn links are labelled",()=>{
  const ui=read(root+"components/specialty/SpecialtyWorkbench.tsx");

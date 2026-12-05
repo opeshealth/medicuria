@@ -15,18 +15,18 @@ import {Frame} from "./SurveillanceWorkspace";
 const CLAIM_SENT="claims.claim.submitted.v1",CLAIM_DECIDED="claims.claim.adjudicated.v1";
 function Exceptions({c}:{c:Ctx}){
  const rem=useData<{differences:number}>("fin/remittances?status=DIFFERENCE");
- return <section className={styles.panel}><Loaded c={c} r={rem.r} reload={rem.reload}>{d=><p>{c.w("differences")}: <strong>{d.differences}</strong> · <a className={styles.link} href="/workforce/programmes/fin/remittance">FIN-F-P09</a></p>}</Loaded>
-  <p className={styles.hint}>{c.lang==="fr"?"Les soldes et les recettes se lisent dans M19 et M28 ; rien n'est copié ici.":"Balances and revenue are read in M19 and M28; nothing is copied here."}</p></section>;
+ return <section className={styles.panel}><Loaded c={c} r={rem.r} reload={rem.reload}>{d=><p>{c.w("differences")}: <strong>{d.differences}</strong> · <a className={styles.link} href="/workforce/programmes/fin/remittance">{c.lang==="fr"?"Rapprochement des règlements":"Remittance reconciliation"}</a></p>}</Loaded>
+  <p className={styles.hint}>{c.lang==="fr"?"Les soldes et les recettes se lisent dans la facturation et les analyses ; rien n'est copié ici.":"Balances and revenue are read in billing and analytics; nothing is copied here."}</p></section>;
 }
 function ClaimMessages({c}:{c:Ctx}){
  const {r,reload}=useData<Paged>("outbox?dataset="+CLAIM_SENT+"&page=0&size=50");
  return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["createdAt","Created","Créé"],["sourceRecordRef","Claim","Demande"],["aggregateVersion","Revision","Révision"],["operation","Operation","Opération"],["state","State","État"],["lastCode","Last answer","Dernière réponse"]]}/>}</Loaded>
-  <p><a className={styles.link} href="/workforce/programmes/exchange/outbox">X-F-P04</a></p></section>;
+  <p><a className={styles.link} href="/workforce/programmes/exchange/outbox">{c.lang==="fr"?"Messages sortants":"Outgoing messages"}</a></p></section>;
 }
 function ClaimDecisions({c}:{c:Ctx}){
  const {r,reload}=useData<Paged>("inbox?page=0&size=100&dataset="+CLAIM_DECIDED);
- return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","M20 record","Enregistrement M20"]]}/>}</Loaded>
-  <p><a className={styles.link} href="/workforce/programmes/exchange/inbox">X-F-P06</a></p></section>;
+ return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","Insurance record","Enregistrement d’assurance"]]}/>}</Loaded>
+  <p><a className={styles.link} href="/workforce/programmes/exchange/inbox">{c.lang==="fr"?"Messages reçus":"Received messages"}</a></p></section>;
 }
 
 // ---- FIN-F-P09
@@ -97,7 +97,7 @@ function Receivables({c}:{c:Ctx}){
    :<Table c={c} rows={d.payers.map(p=>({...p,b0:band(p,0),b1:band(p,1),b2:band(p,2),b3:band(p,3)}))} cols={[["payerRef","Payer","Payeur"],["currency","Currency","Devise"],
      ["b0",`0–${n} days`,`0–${n} jours`],["b1",`${n+1}–${2*n} days`,`${n+1}–${2*n} jours`],["b2",`${2*n+1}–${3*n} days`,`${2*n+1}–${3*n} jours`],["b3",`Over ${3*n} days`,`Plus de ${3*n} jours`],
      ["openMinor","Open","Ouvert"],["overdueMinor",`Over ${n} days`,`Plus de ${n} jours`],["oldestIssued","Oldest issue date","Plus ancienne émission"],["claimRefsMissing","Shares without claim","Parts sans demande"]]}/>}
-   <p className={styles.hint}>{c.lang==="fr"?"Montants en unités mineures de la devise. Les soldes se corrigent dans M19 et M20 seulement.":"Amounts in minor units of the currency. Balances are corrected only in M19 and M20."}</p>
+   <p className={styles.hint}>{c.lang==="fr"?"Montants en unités mineures de la devise. Les soldes se corrigent uniquement dans la facturation et l’assurance.":"Amounts in minor units of the currency. Balances are corrected only in billing and insurance."}</p>
    <p><button type="button" className={styles.btn} onClick={reload}>{c.lang==="fr"?"Relire":"Read again"}</button></p></>;}}</Loaded></section>;
 }
 
@@ -121,14 +121,14 @@ function Closes({c}:{c:Ctx}){
 const BODY:Record<FinSlug,(p:{c:Ctx})=>ReactNode>={
  dashboard:({c})=><><OwnerScreens c={c} ids={["M28-S03","M19-S01","M20-S05"]}/><Exceptions c={c}/></>,
  "charge-capture":({c})=><OwnerScreens c={c} ids={["M19-S02"]}/>,
- "cost-estimate":({c})=><><OwnerScreens c={c} ids={["M19-S03","M20-S01"]}/><p className={styles.hint}><a className={styles.link} href="/workforce/programmes/uhc/subsidy">UHC-F-P09</a></p></>,
+ "cost-estimate":({c})=><><OwnerScreens c={c} ids={["M19-S03","M20-S01"]}/><p className={styles.hint}><a className={styles.link} href="/workforce/programmes/uhc/subsidy">{c.lang==="fr"?"Demandes de subvention":"Subsidy requests"}</a></p></>,
  invoice:({c})=><OwnerScreens c={c} ids={["M19-S03"]}/>,
  cashier:({c})=><><OwnerScreens c={c} ids={["M19-S04","M19-S05"]}/><Unavailable c={c} en="Live mobile money and real payment exchange stay off until gate G4 is closed by its owner." fr="L'argent mobile réel et l'échange de paiements réels restent désactivés jusqu'à la clôture de l'étape G4 par son responsable."/></>,
  claims:({c})=><><OwnerScreens c={c} ids={["M20-S04"]}/><ClaimMessages c={c}/></>,
  "claim-detail":({c})=><><OwnerScreens c={c} ids={["M20-S05","M20-S06"]}/><ClaimDecisions c={c}/></>,
  receivables:({c})=><><OwnerScreens c={c} ids={["M19-S01"]}/><Receivables c={c}/></>,
  remittance:({c})=><><OwnerScreens c={c} ids={["M20-S06","M19-S04"]}/><Remittance c={c}/></>,
- refunds:({c})=><><OwnerScreens c={c} ids={["M19-S06"]}/><p className={styles.hint}><a className={styles.link} href="/workforce/programmes/uhc/consumption">UHC-F-P08</a></p></>,
+ refunds:({c})=><><OwnerScreens c={c} ids={["M19-S06"]}/><p className={styles.hint}><a className={styles.link} href="/workforce/programmes/uhc/consumption">{c.lang==="fr"?"Consommation de la couverture":"Coverage consumption"}</a></p></>,
  "cost-centres":CostCentres,
  "cash-close":({c})=><><OwnerScreens c={c} ids={["M19-S07"]}/><Closes c={c}/></>,
  report:({c})=><><CodeLists c={c} programme="FIN" purpose="SHA_CROSSWALK" pairs/><ExpenditureFeeds c={c}/><IndicatorsPanel c={c} page="FIN-F-P13"/></>

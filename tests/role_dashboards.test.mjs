@@ -32,12 +32,14 @@ const {RoleDashboard,RoleDashboardCards}=load("apps/web/components/app-shell/Rol
 // Each demo staff role and the modules its seeded persona can open (the server derives these statuses from grants).
 const ROLE_MODULES={doctor:["M05","M01","M11","M02"],nurse:["M10","M09","M11"],pharmacist:["M13"],"lab-technician":["M11"],radiographer:["M12"],radiologist:["M12"],"facility-admin":["M29"],"facility-approver":["M29"],receptionist:["M01","M02"],
  "ward-manager":["M04","M10"],accountant:["M19","M20"],"hr-manager":["M24"],procurement:["M21"],stores:["M22"],facilities:["M23"],driver:["M25"],dietitian:["M26"],mortuary:["M27"],"it-admin":["M40"],auditor:["M34"],"programmes-coverage":[],"programmes-finance":[]};
-const area=role=>new URL(DEMO_ROLES.find(r=>r.id===role).home,"https://x.invalid").searchParams.get("area");
+const {homeArea,homePath,screenPath}=await import("../apps/web/lib/app-shell/workforce-routes.mjs");
+const area=role=>homeArea(DEMO_ROLES.find(r=>r.id===role).home);
 
 test("every staff role lands on the role home, ordered by its own work area",()=>{
  for(const role of DEMO_ROLES){
   if(role.portal){assert.match(role.home,/^\/portal\//);continue;}
-  assert.match(role.home,/^\/workforce\?area=(?:M\d{2}|programmes)$/,role.id);assert.ok(modules.has(area(role.id))||area(role.id)==="programmes",role.id);
+  assert.match(role.home,/^\/workforce\/[a-z][a-z-]*$/,role.id);assert.ok(modules.has(area(role.id))||area(role.id)==="programmes",role.id);
+  assert.equal(role.home,homePath(area(role.id)),role.id);
   assert.ok(ROLE_MODULES[role.id],"role covered by dashboard test: "+role.id);
  }
 });
@@ -91,7 +93,7 @@ test("cards render counts, alerts, empty and unavailable states in EN and FR",()
  const en=html("en",loaded,Object.keys(loaded));
  assert.match(en,/data-dashboard-card="lab-critical"[^>]*data-alert="true"/);assert.match(en,/<strong>3<\/strong>/);assert.match(en,/Needs attention/);
  assert.match(en,/Nothing waiting\./);assert.match(en,/Unavailable\. This list could not be read/);
- assert.match(en,/href="\/workforce\/clinical\/M11-S01"/);
+ assert.ok(en.includes(`href="${screenPath("M11-S01")}"`));
  assert.doesNotMatch(en.split('data-dashboard-card="hr-leave"')[1],/href=/,"denied card offers no link");
  const fr=html("fr",loaded,Object.keys(loaded));
  assert.match(fr,/Résultats critiques à acquitter/);assert.match(fr,/Rien en attente\./);assert.match(fr,/Indisponible\./);assert.match(fr,/À traiter/);

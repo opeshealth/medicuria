@@ -1,3 +1,4 @@
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import type {Metadata} from "next";
 import Link from "next/link";
 import {DEMO_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
@@ -64,7 +65,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
    {!available?<><p className={styles.error} role="alert">{t.unavailable}</p>
     <a className={styles.primary} data-login-primary href={loginUrl(locale)}>{t.retry}</a></>:<>
     {params.error&&<p className={styles.error} role="alert">{t.error}</p>}
-    <a className={styles.primary} data-login-primary href={verifiedStaff?"/workforce/clinical/G-S01":"/api/operations/auth/start"}>{t.signIn}<ArrowRight size={22} aria-hidden="true"/></a>
+    <a className={styles.primary} data-login-primary href={verifiedStaff?screenPath("G-S01"):"/api/operations/auth/start"}>{t.signIn}<ArrowRight size={22} aria-hidden="true"/></a>
    </>}
   </section>
   {demo&&<section className={styles.card+" "+fit.panel} aria-labelledby="demo-h" data-testid="demo-panel">

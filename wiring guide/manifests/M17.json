@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M17-S01",
-      "route": "/workforce/clinical/M17-S01",
+      "route": "/workforce/specialties/specialty-service-worklist",
       "name": "Specialty service worklist",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M17-S02",
-      "route": "/workforce/clinical/M17-S02",
+      "route": "/workforce/specialties/specialty-episode-enrolment",
       "name": "Specialty episode enrolment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M17-S03",
-      "route": "/workforce/clinical/M17-S03",
+      "route": "/workforce/specialties/specialty-longitudinal-overview",
       "name": "Specialty longitudinal overview",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M17-S04",
-      "route": "/workforce/clinical/M17-S04",
+      "route": "/workforce/specialties/specialty-outcome-and-closure",
       "name": "Specialty outcome and closure",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M17-P01-S01",
-      "route": "/workforce/clinical/M17-P01-S01",
+      "route": "/workforce/specialties/obstetrics-and-gynecology-assessment",
       "name": "Obstetrics and gynecology assessment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M17-P01-S02",
-      "route": "/workforce/clinical/M17-P01-S02",
+      "route": "/workforce/specialties/obstetrics-and-gynecology-treatment-record",
       "name": "Obstetrics and gynecology treatment record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -288,7 +288,7 @@
     },
     {
       "id": "M17-P01-S03",
-      "route": "/workforce/clinical/M17-P01-S03",
+      "route": "/workforce/specialties/obstetrics-and-gynecology-follow-up",
       "name": "Obstetrics and gynecology follow-up",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -334,7 +334,7 @@
     },
     {
       "id": "M17-P02-S01",
-      "route": "/workforce/clinical/M17-P02-S01",
+      "route": "/workforce/specialties/pediatrics-and-neonatology-assessment",
       "name": "Pediatrics and neonatology assessment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -380,7 +380,7 @@
     },
     {
       "id": "M17-P02-S02",
-      "route": "/workforce/clinical/M17-P02-S02",
+      "route": "/workforce/specialties/pediatrics-and-neonatology-treatment-record",
       "name": "Pediatrics and neonatology treatment record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -426,7 +426,7 @@
     },
     {
       "id": "M17-P02-S03",
-      "route": "/workforce/clinical/M17-P02-S03",
+      "route": "/workforce/specialties/pediatrics-and-neonatology-follow-up",
       "name": "Pediatrics and neonatology follow-up",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -472,7 +472,7 @@
     },
     {
       "id": "M17-P03-S01",
-      "route": "/workforce/clinical/M17-P03-S01",
+      "route": "/workforce/specialties/cardiology-assessment",
       "name": "Cardiology assessment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -518,7 +518,7 @@
     },
     {
       "id": "M17-P03-S02",
-      "route": "/workforce/clinical/M17-P03-S02",
+      "route": "/workforce/specialties/cardiology-treatment-record",
       "name": "Cardiology treatment record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -564,7 +564,7 @@
     },
     {
       "id": "M17-P03-S03",
-      "route": "/workforce/clinical/M17-P03-S03",
+      "route": "/workforce/specialties/cardiology-follow-up",
       "name": "Cardiology follow-up",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -610,7 +610,7 @@
     },
     {
       "id": "M17-P04-S01",
-      "route": "/workforce/clinical/M17-P04-S01",
+      "route": "/workforce/specialties/dentistry-assessment",
       "name": "Dentistry assessment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -656,7 +656,7 @@
     },
     {
       "id": "M17-P04-S02",
-      "route": "/workforce/clinical/M17-P04-S02",
+      "route": "/workforce/specialties/dentistry-treatment-record",
       "name": "Dentistry treatment record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -702,7 +702,7 @@
     },
     {
       "id": "M17-P04-S03",
-      "route": "/workforce/clinical/M17-P04-S03",
+      "route": "/workforce/specialties/dentistry-follow-up",
       "name": "Dentistry follow-up",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -748,7 +748,7 @@
     },
     {
       "id": "M17-P05-S01",
-      "route": "/workforce/clinical/M17-P05-S01",
+      "route": "/workforce/specialties/dermatology-assessment",
       "name": "Dermatology assessment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -794,7 +794,7 @@
     },
     {
       "id": "M17-P05-S02",
-      "route": "/workforce/clinical/M17-P05-S02",
+      "route": "/workforce/specialties/dermatology-treatment-record",
       "name": "Dermatology treatment record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -840,7 +840,7 @@
     },
     {
       "id": "M17-P05-S03",
-      "route": "/workforce/clinical/M17-P05-S03",
+      "route": "/workforce/specialties/dermatology-follow-up",
       "name": "Dermatology follow-up",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -886,7 +886,7 @@
     },
     {
       "id": "M17-P06-S01",
-      "route": "/workforce/clinical/M17-P06-S01",
+      "route": "/workforce/specialties/endocrinology-and-chronic-disease-assessment",
       "name": "Endocrinology and chronic disease assessment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -932,7 +932,7 @@
     },
     {
       "id": "M17-P06-S02",
-      "route": "/workforce/clinical/M17-P06-S02",
+      "route": "/workforce/specialties/endocrinology-and-chronic-disease-treatment-record",
       "name": "Endocrinology and chronic disease treatment record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -978,7 +978,7 @@
     },
     {
       "id": "M17-P06-S03",
-      "route": "/workforce/clinical/M17-P06-S03",
+      "route": "/workforce/specialties/endocrinology-and-chronic-disease-follow-up",
       "name": "Endocrinology and chronic disease follow-up",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -1024,7 +1024,7 @@
     },
     {
       "id": "M17-P07-S01",
-      "route": "/workforce/clinical/M17-P07-S01",
+      "route": "/workforce/specialties/oncology-assessment",
       "name": "Oncology assessment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -1070,7 +1070,7 @@
     },
     {
       "id": "M17-P07-S02",
-      "route": "/workforce/clinical/M17-P07-S02",
+      "route": "/workforce/specialties/oncology-treatment-record",
       "name": "Oncology treatment record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -1116,7 +1116,7 @@
     },
     {
       "id": "M17-P07-S03",
-      "route": "/workforce/clinical/M17-P07-S03",
+      "route": "/workforce/specialties/oncology-follow-up",
       "name": "Oncology follow-up",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -1162,7 +1162,7 @@
     },
     {
       "id": "M17-P08-S01",
-      "route": "/workforce/clinical/M17-P08-S01",
+      "route": "/workforce/specialties/rehabilitation-assessment",
       "name": "Rehabilitation assessment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -1208,7 +1208,7 @@
     },
     {
       "id": "M17-P08-S02",
-      "route": "/workforce/clinical/M17-P08-S02",
+      "route": "/workforce/specialties/rehabilitation-treatment-record",
       "name": "Rehabilitation treatment record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -1254,7 +1254,7 @@
     },
     {
       "id": "M17-P08-S03",
-      "route": "/workforce/clinical/M17-P08-S03",
+      "route": "/workforce/specialties/rehabilitation-follow-up",
       "name": "Rehabilitation follow-up",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

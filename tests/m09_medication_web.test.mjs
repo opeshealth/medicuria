@@ -1,3 +1,4 @@
+import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -116,7 +117,7 @@ test("T16 EN/FR parity, refusal codes translated, and the five screens are label
  assert.ok(!/doseId:\s*(crypto|newCommand)/.test(src),"the browser never mints a dose id");
  assert.ok(!/\b(mg|mcg|ml|paracetamol|insulin|morphine|oral|intravenous)\b/i.test(src+JSON.stringify(dict)),"no clinical vocabulary");
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");assert.ok(page.includes('screen.module==="M09"')&&page.includes("DoseAdministrationWorkbench"));
- const routes=read("registers/screen-routes.json");for(const id of ["M09-S01","M09-S02","M09-S03","M09-S04","M09-S05"])assert.ok(routes.includes("/workforce/clinical/"+id),id);
+ const routes=read("registers/screen-routes.json");for(const id of ["M09-S01","M09-S02","M09-S03","M09-S04","M09-S05"])assert.ok(JSON.parse(routes).screens.some(row=>row.screen_id===id&&row.route===screenPath(id)),id);
  const r=read("apps/web/app/api/dose-administration/proxy/[...segments]/route.ts");assert.ok(r.indexOf("moduleAuthorized()")<r.indexOf("readBoundedBody("));
 });
 

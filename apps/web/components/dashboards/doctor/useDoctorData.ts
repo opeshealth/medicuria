@@ -31,7 +31,7 @@ const failed=(status:number)=>status===401||status===403||status===404?"denied" 
  */
 export function useDoctorData(state:ShellState):DoctorData{
  const sources=useMemo(()=>selectSources(state.statuses),[state.statuses]);
- const key=[state.user,state.facility,...sources.map(s=>s.id)].join("|");
+ const key=[state.scopeKey,state.user,state.facility,...sources.map(s=>s.id)].join("|");
  const offPhases=()=>Object.fromEntries(SOURCES.map(s=>[s.id,sources.includes(s)?"loading":"off"])) as Record<SourceId,Loaded>;
  const [phases,setPhases]=useState<Record<SourceId,Loaded>>(offPhases);
  const [data,setData]=useState<Data>({});

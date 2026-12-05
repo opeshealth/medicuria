@@ -60,7 +60,7 @@ export type RoleDashboardData={cards:DashboardCard[];loaded:Record<string,Loaded
 export function useRoleDashboard(state:ShellState,workArea:string|undefined,enabled:boolean):RoleDashboardData{
  const diagnostics=enabled?diagnosticsRole(workArea,state.statuses):null;
  const cards=enabled&&!diagnostics?selectCards(state.statuses,workArea):[];
- const key=[state.user,state.facility,...cards.map(c=>c.id)].join("|");
+ const key=[state.scopeKey,state.user,state.facility,...cards.map(c=>c.id)].join("|");
  const [loaded,setLoaded]=useState<Record<string,Loaded>>({});const [tick,setTick]=useState(0);
  useEffect(()=>{
   const controller=new AbortController();setLoaded({});
@@ -68,7 +68,7 @@ export function useRoleDashboard(state:ShellState,workArea:string|undefined,enab
   return ()=>controller.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[key,tick]);
- return {cards,loaded,refresh:()=>setTick(n=>n+1),diagnostics,session:[state.user,state.facility].join("|")};
+ return {cards,loaded,refresh:()=>setTick(n=>n+1),diagnostics,session:[state.scopeKey,state.user,state.facility].join("|")};
 }
 const isAlert=(c:DashboardCard)=>!!c.urgent;
 /** Urgent actionable exceptions: shown first on the role home, above quick actions (UIUX v1.1 workforce order). */

@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M08-S01",
-      "route": "/workforce/clinical/M08-S01",
+      "route": "/workforce/prescriptions/medication-worklist",
       "name": "Medication worklist",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M08-S02",
-      "route": "/workforce/clinical/M08-S02",
+      "route": "/workforce/prescriptions/medication-reconciliation",
       "name": "Medication reconciliation",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M08-S03",
-      "route": "/workforce/clinical/M08-S03",
+      "route": "/workforce/prescriptions/prescription-editor",
       "name": "Prescription editor",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M08-S04",
-      "route": "/workforce/clinical/M08-S04",
+      "route": "/workforce/prescriptions/medication-safety-review",
       "name": "Medication safety review",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M08-S05",
-      "route": "/workforce/clinical/M08-S05",
+      "route": "/workforce/prescriptions/medication-order-detail",
       "name": "Medication order detail",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M08-S06",
-      "route": "/workforce/clinical/M08-S06",
+      "route": "/workforce/prescriptions/medication-hold-and-cancellation",
       "name": "Medication hold and cancellation",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -288,7 +288,7 @@
     },
     {
       "id": "M08-S07",
-      "route": "/workforce/clinical/M08-S07",
+      "route": "/workforce/prescriptions/medication-reassessment-queue",
       "name": "Medication reassessment queue",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

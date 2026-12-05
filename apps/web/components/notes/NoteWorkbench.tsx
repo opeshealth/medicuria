@@ -6,7 +6,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import "./note-workbench.css";
-import {takeContext} from "../../lib/m05/task-context";
+import {takeContext,dropContext} from "../../lib/m05/task-context";
 import {useUnsavedNavigation} from "./use-unsaved-navigation";
 import {M05TaskLinks,M05_LEAVE_PROMPT} from "./M05TaskLinks";
 import {noteDraftChanged,reconcileNoteDraft,savedNotePart,type EditorDraft,type SavedNotePart} from "../../lib/m05/note-editor-state";
@@ -17,8 +17,6 @@ type Diagnosis={diagnosisId:string;codeSystem:string;code:string;display:string;
 type DxState={state:"idle"|"loading"|"ok"|"signin"|"denied"|"unavailable";rows:Diagnosis[]};
 /** The four section keys named by the M05-S02 screen specification; note.set_section stores them as given. */
 const SECTION_KEYS=["history","examination","assessment","plan"] as const;
-/** M05-S01 "Start clinical note" hand-off key; read and validated by lib/m05/task-context together with the M05 task context. */
-const START_NOTE_KEY="medicuria.m05.startNote";
 type PendingNoteCommand={fingerprint:string;commandId:string;patient:string;encounter:string;note:string;screen:NoteScreen;operation:string;inputs:Record<string,string>;revision:number};
 type Phase="idle"|"loading"|"ready"|"saving"|"login"|"denied"|"unavailable"|"invalid"|"conflict";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
@@ -76,18 +74,17 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  },[]);
  const changeContext=useCallback((next:{patient:string;encounter:string;note:string})=>{
   if(commandPending.current||!confirmDiscard())return;
-  invalidateRecord();activeScope.current={...next,screen};
+  dropContext();invalidateRecord();activeScope.current={...next,screen};
   setPatient(next.patient);setEncounter(next.encounter);setNoteId(next.note);
  },[confirmDiscard,invalidateRecord,screen]);
  const scrubDenied=useCallback((status:number)=>{
-  invalidateRecord();activeScope.current={patient:"",encounter:"",note:"",screen};
+  dropContext();invalidateRecord();activeScope.current={patient:"",encounter:"",note:"",screen};
   setPatient("");setEncounter("");setNoteId("");setPhase(status===401?"login":"denied");
  },[invalidateRecord,screen]);
  useEffect(()=>{
   // One-use M05 task hand-off. Clinical text is never put in browser storage.
   if(!consumedHandoff.current||consumedHandoff.current.screen!==screen)consumedHandoff.current={screen,value:takeContext()};
   const v=consumedHandoff.current.value;
-  try{sessionStorage.removeItem(START_NOTE_KEY);}catch{/* storage blocked */}
   invalidateRecord();
   const next={patient:v?.patient??"",encounter:v?.encounter??"",note:v?.note??""};
   activeScope.current={...next,screen};setPatient(next.patient);setEncounter(next.encounter);setNoteId(next.note);setAutoLoad(!!v?.note);

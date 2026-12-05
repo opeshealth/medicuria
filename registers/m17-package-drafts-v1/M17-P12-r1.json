@@ -1,0 +1,250 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P12",
+  "packageCode": "PSYCHIATRY",
+  "nameEn": "Psychiatry",
+  "nameFr": "Psychiatrie",
+  "definitionRevision": 1,
+  "predecessorSha256": "",
+  "stages": [
+    {
+      "id": "M17-P12-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Mental health assessment",
+      "nameFr": "Évaluation de santé mentale",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "PSYCHIATRY.ASSESSMENT.history",
+          "labelEn": "Relevant psychiatric and medical history",
+          "labelFr": "Antécédents psychiatriques et médicaux pertinents",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "mental_state",
+          "stableKey": "PSYCHIATRY.ASSESSMENT.mental_state",
+          "labelEn": "Clinician mental status examination",
+          "labelFr": "Examen de l’état mental par le clinicien",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "assessment",
+          "stableKey": "PSYCHIATRY.ASSESSMENT.assessment",
+          "labelEn": "Reviewed assessment tool and version",
+          "labelFr": "Outil d’évaluation revu et version",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "capacity",
+          "stableKey": "PSYCHIATRY.ASSESSMENT.capacity",
+          "labelEn": "Capacity and decision-making evidence",
+          "labelFr": "Capacité et preuve de décision",
+          "type": "reference",
+          "ownerModules": [
+            "M32"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "medications",
+          "stableKey": "PSYCHIATRY.ASSESSMENT.medications",
+          "labelEn": "Medication and allergy review",
+          "labelFr": "Revue médicaments et allergies",
+          "type": "reference",
+          "ownerModules": [
+            "M08",
+            "M07"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "support",
+          "stableKey": "PSYCHIATRY.ASSESSMENT.support",
+          "labelEn": "Agreed supports and clinical safety considerations",
+          "labelFr": "Soutiens convenus et considérations de sécurité",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "assessment_summary",
+          "stableKey": "PSYCHIATRY.ASSESSMENT.assessment_summary",
+          "labelEn": "Clinician assessment summary",
+          "labelFr": "Synthèse clinique",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P12-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Mental health treatment plan",
+      "nameFr": "Plan de traitement en santé mentale",
+      "fields": [
+        {
+          "id": "care_goals",
+          "stableKey": "PSYCHIATRY.TREATMENT.care_goals",
+          "labelEn": "Patient-agreed goals",
+          "labelFr": "Objectifs convenus avec le patient",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "care_plan",
+          "stableKey": "PSYCHIATRY.TREATMENT.care_plan",
+          "labelEn": "Reviewed clinical care plan",
+          "labelFr": "Plan de soins clinique revu",
+          "type": "reference",
+          "ownerModules": [
+            "M10"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "PSYCHIATRY.TREATMENT.orders",
+          "labelEn": "Signed medication orders",
+          "labelFr": "Prescriptions signées",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "intervention",
+          "stableKey": "PSYCHIATRY.TREATMENT.intervention",
+          "labelEn": "Clinician-authored intervention record",
+          "labelFr": "Dossier d’intervention du clinicien",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "consent",
+          "stableKey": "PSYCHIATRY.TREATMENT.consent",
+          "labelEn": "Consent/legal authority reference",
+          "labelFr": "Référence consentement/autorité légale",
+          "type": "reference",
+          "ownerModules": [
+            "M32"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "escalation",
+          "stableKey": "PSYCHIATRY.TREATMENT.escalation",
+          "labelEn": "Named clinical escalation and handover",
+          "labelFr": "Escalade clinique nominative et transmission",
+          "type": "reference",
+          "ownerModules": [
+            "M16"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P12-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Mental health follow-up",
+      "nameFr": "Suivi de santé mentale",
+      "fields": [
+        {
+          "id": "response",
+          "stableKey": "PSYCHIATRY.FOLLOWUP.response",
+          "labelEn": "Clinician-assessed response",
+          "labelFr": "Réponse évaluée par le clinicien",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "adverse",
+          "stableKey": "PSYCHIATRY.FOLLOWUP.adverse",
+          "labelEn": "Adverse effects and medication review",
+          "labelFr": "Effets indésirables et revue médicamenteuse",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "support",
+          "stableKey": "PSYCHIATRY.FOLLOWUP.support",
+          "labelEn": "Support and follow-up arrangements",
+          "labelFr": "Soutien et dispositions de suivi",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "consent",
+          "stableKey": "PSYCHIATRY.FOLLOWUP.consent",
+          "labelEn": "Current consent and scope",
+          "labelFr": "Consentement et périmètre actuels",
+          "type": "reference",
+          "ownerModules": [
+            "M32"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "safety",
+          "stableKey": "PSYCHIATRY.FOLLOWUP.safety",
+          "labelEn": "Reviewed safety and escalation plan",
+          "labelFr": "Plan de sécurité et escalade revu",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "PSYCHIATRY.FOLLOWUP.followup",
+          "labelEn": "Named responsible review",
+          "labelFr": "Revue avec responsable désigné",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

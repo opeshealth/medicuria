@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M15-S01",
-      "route": "/workforce/clinical/M15-S01",
+      "route": "/workforce/blood-bank/blood-unit-inventory",
       "name": "Blood unit inventory",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M15-S02",
-      "route": "/workforce/clinical/M15-S02",
+      "route": "/workforce/blood-bank/blood-unit-intake-and-screening",
       "name": "Blood unit intake and screening",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M15-S03",
-      "route": "/workforce/clinical/M15-S03",
+      "route": "/workforce/blood-bank/compatibility-and-reservation",
       "name": "Compatibility and reservation",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M15-S04",
-      "route": "/workforce/clinical/M15-S04",
+      "route": "/workforce/blood-bank/blood-unit-issue-and-return",
       "name": "Blood unit issue and return",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M15-S05",
-      "route": "/workforce/clinical/M15-S05",
+      "route": "/workforce/blood-bank/bedside-transfusion-verification",
       "name": "Bedside transfusion verification",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M15-S06",
-      "route": "/workforce/clinical/M15-S06",
+      "route": "/workforce/blood-bank/transfusion-monitoring-and-reaction",
       "name": "Transfusion monitoring and reaction",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

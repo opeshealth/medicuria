@@ -154,7 +154,7 @@ button{white-space:normal;overflow-wrap:anywhere;min-width:0}
 :where(table){border-collapse:collapse}
 
 /* Forms platform-wide (zero specificity: component styles still win). */
-:where(label:has(+ :is(input,select,textarea):required),label:has(+ div :is(input,select,textarea):required))::after{content:" *";color:var(--danger);font-weight:700}
+:where(label:not([data-required-marker]):has(+ :is(input,select,textarea):required),label:not([data-required-marker]):has(+ div :is(input,select,textarea):required))::after{content:" *";color:var(--danger);font-weight:700}
 :where(input,select,textarea):user-invalid{border-color:var(--danger);outline:2px solid var(--danger);outline-offset:1px}
 :where(input,select,textarea)[aria-invalid="true"]{border-color:var(--danger);border-width:2px}
 :where(input[type="date"],input[type="time"],input[type="datetime-local"]){min-width:12ch}

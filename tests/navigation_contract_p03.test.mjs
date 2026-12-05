@@ -13,7 +13,7 @@ test("261 screen IDs have 261 stable and distinct navigation destinations",()=>{
 });
 test("all M18 portal task deep links are distinct, valid and patient-data-free",()=>{
  for(const s of screens.filter(s=>s.id.startsWith("M18-")&&s.id!=="M18-S07")){
-  const href=s.route+"&lang=fr";
+  const href=s.route+"?lang=fr";
   assert.equal(resolveScreenId(catalog,href),s.id);
   assert.equal(href.includes("patientId"),false);
  }
@@ -75,7 +75,7 @@ test("portal language navigation preserves the current non-sensitive task",()=>{
  const p=read("apps/web/components/m18/PatientPortal.tsx");
  const gate=read("apps/web/components/m18/PatientPortalGate.tsx");
  const entry=read("apps/web/components/m18/PatientPortalEntry.tsx");
- assert.ok(l.includes('"/portal/patient?screen=M18-"+screen+"&lang="+next'));
+ assert.ok(l.includes('screenPath("M18-"+screen)+"?lang="+next'));
  assert.ok(l.includes("medicuria:navigation-change"));
  assert.ok(gate.includes("(await cookies()).has(name)"));
  assert.ok(gate.includes("<PatientPortalEntry locale={locale} initial={initial} present={present} configured={name!==null}"));

@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M18-S01",
-      "route": "/portal/patient?screen=M18-S01",
+      "route": "/portal/patient/patient-home",
       "name": "Patient home",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M18-S02",
-      "route": "/portal/patient?screen=M18-S02",
+      "route": "/portal/patient/my-health-record",
       "name": "My health record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M18-S03",
-      "route": "/portal/patient?screen=M18-S03",
+      "route": "/portal/patient/patient-appointment-booking",
       "name": "Patient appointment booking",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M18-S04",
-      "route": "/portal/patient?screen=M18-S04",
+      "route": "/portal/patient/patient-appointment-detail",
       "name": "Patient appointment detail",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M18-S05",
-      "route": "/portal/patient?screen=M18-S05",
+      "route": "/portal/patient/patient-messages",
       "name": "Patient messages",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M18-S06",
-      "route": "/portal/patient?screen=M18-S06",
+      "route": "/portal/patient/patient-message-composer",
       "name": "Patient message composer",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -288,7 +288,7 @@
     },
     {
       "id": "M18-S07",
-      "route": "/workforce/clinical/M18-S07",
+      "route": "/workforce/patient-portal/proxy-access-management",
       "name": "Proxy access management",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -334,7 +334,7 @@
     },
     {
       "id": "M18-S08",
-      "route": "/portal/patient?screen=M18-S08",
+      "route": "/portal/patient/patient-bills-and-payments",
       "name": "Patient bills and payments",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -380,7 +380,7 @@
     },
     {
       "id": "M18-S09",
-      "route": "/portal/patient?screen=M18-S09",
+      "route": "/portal/patient/patient-preferences-and-correction-requests",
       "name": "Patient preferences and correction requests",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

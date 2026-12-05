@@ -306,7 +306,7 @@ try {
         return {width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth,font:getComputedStyle(button).fontSize,height:rect.height,buttonWidth:rect.width,heading:getComputedStyle(panel.querySelector("h2")).fontSize};
       });
       assert.equal(panelMetrics.width,320);assert.equal(panelMetrics.overflow,false);
-      assert.equal(panelMetrics.font,"20px");assert.equal(panelMetrics.heading,"20px");assert.ok(panelMetrics.height>=44&&panelMetrics.buttonWidth>=44);
+      assert.equal(panelMetrics.font,"16px");assert.equal(panelMetrics.heading,"20px");assert.ok(panelMetrics.height>=44&&panelMetrics.buttonWidth>=44);
       await button.focus();await page.keyboard.press("Tab");await page.keyboard.press("Shift+Tab");
       assert.equal(await button.evaluate(button=>document.activeElement===button),true);
       await button.press("Enter");

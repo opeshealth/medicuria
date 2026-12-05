@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
@@ -14,12 +15,12 @@ const RlContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),onlin
 export function useRl(){return useContext(RlContext);}
 
 const NAV:{href:string;slug:string;key:Key;id:string}[]=[
- {href:"/workforce/clinical/M40-S01",slug:"health",key:"nav.health",id:"M40-S01"},
- {href:"/workforce/clinical/M40-S02",slug:"incidents",key:"nav.incidents",id:"M40-S02"},
- {href:"/workforce/clinical/M40-S03",slug:"backups",key:"nav.backups",id:"M40-S03"},
- {href:"/workforce/clinical/M40-S04",slug:"recovery",key:"nav.recovery",id:"M40-S04"},
- {href:"/workforce/clinical/M40-S05",slug:"validation",key:"nav.validation",id:"M40-S05"},
- {href:"/workforce/clinical/M40-S06",slug:"telemetry",key:"nav.telemetry",id:"M40-S06"},
+ {href:screenPath("M40-S01"),slug:"health",key:"nav.health",id:"M40-S01"},
+ {href:screenPath("M40-S02"),slug:"incidents",key:"nav.incidents",id:"M40-S02"},
+ {href:screenPath("M40-S03"),slug:"backups",key:"nav.backups",id:"M40-S03"},
+ {href:screenPath("M40-S04"),slug:"recovery",key:"nav.recovery",id:"M40-S04"},
+ {href:screenPath("M40-S05"),slug:"validation",key:"nav.validation",id:"M40-S05"},
+ {href:screenPath("M40-S06"),slug:"telemetry",key:"nav.telemetry",id:"M40-S06"},
  {href:"/workforce/reliability/posture",slug:"posture",key:"nav.posture",id:"M40-S07"}
 ];
 export {NAV};

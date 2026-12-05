@@ -1,4 +1,5 @@
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {redirect} from "next/navigation";
 export default function LegacyM28Screen3(){
- redirect("/workforce/clinical/M28-S03");
+ redirect(screenPath("M28-S03"));
 }

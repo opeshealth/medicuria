@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M14-S01",
-      "route": "/workforce/clinical/M14-S01",
+      "route": "/workforce/surgery/theatre-schedule",
       "name": "Theatre schedule",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M14-S02",
-      "route": "/workforce/clinical/M14-S02",
+      "route": "/workforce/surgery/surgical-booking",
       "name": "Surgical booking",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M14-S03",
-      "route": "/workforce/clinical/M14-S03",
+      "route": "/workforce/surgery/preoperative-readiness",
       "name": "Preoperative readiness",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M14-S04",
-      "route": "/workforce/clinical/M14-S04",
+      "route": "/workforce/surgery/anesthesia-assessment-and-record",
       "name": "Anesthesia assessment and record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M14-S05",
-      "route": "/workforce/clinical/M14-S05",
+      "route": "/workforce/surgery/intraoperative-record",
       "name": "Intraoperative record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M14-S06",
-      "route": "/workforce/clinical/M14-S06",
+      "route": "/workforce/surgery/recovery-and-handover",
       "name": "Recovery and handover",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

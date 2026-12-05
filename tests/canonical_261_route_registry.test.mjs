@@ -20,7 +20,8 @@ test("all 261 canonical IDs have exactly one real application URL with no route 
   const r=routes.screens[index];
   assert.equal(r.screen_id,s.id);
   assert.equal(r.module,s.module);
-  assert.equal(r.route,"/workforce/clinical/"+s.id);
+  assert.equal(r.route,(s.slug.startsWith("patient/")?"/portal/":"/workforce/")+s.slug);
+  assert.equal(r.legacyRoute,"/workforce/clinical/"+s.id);
   assert.ok(allowed.has(r.implementation_status),s.id+" bad status");
   assert.equal(r.clinical_accepted,false);
   assert.equal(r.clinical_commands_enabled,false);

@@ -1,7 +1,7 @@
 /* Real React, CSS and Chrome with synthetic same-origin replies. No live clinical data or acceptance claim.
  * 1. An unavailable, a denied and an empty list are three different states (M13-S06).
  * 2. Language and sign-out have one owner inside the shared shell (M21-S02), and stay on a page without the shell.
- * 3. Panel headings meet the 20px minimum, and the installed text-size scanner measures headings. */
+ * 3. Panel headings meet the v2.2 16px minimum, and the installed text-size scanner measures headings. */
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdtemp,readFile,writeFile,rm} from "node:fs/promises";
@@ -109,14 +109,14 @@ createRoot(document.getElementById("root")).render(window.location.search==="?st
   await content.getByRole("button",{name:/SYNTHETIC ITEM/}).first().click();
   const sizes=await page.locator("[class*=opsPanel]").locator("h3,h4,h5").evaluateAll(list=>list.map(e=>[e.tagName,parseFloat(getComputedStyle(e).fontSize),e.textContent]));
   check(sizes.some(([tag])=>tag==="H3"),`M21-S02 ${where}: no panel h3 was measured`);
-  for(const [tag,size,text] of sizes)check(size>=20,`M21-S02 ${where}: ${tag} "${text}" is ${size}px`);
+  for(const [tag,size,text] of sizes)check(size>=16,`M21-S02 ${where}: ${tag} "${text}" is ${size}px`);
   const headings=async()=>Object.fromEntries(Object.entries((await page.evaluate(`(${measureView})()`)).layout.visibleTextBelow20px).filter(([key])=>/^h[1-6]:/.test(key)));
   const clean=await headings();
-  check(Object.keys(clean).length===0,`M21-S02 ${where}: the audit finds small headings ${JSON.stringify(clean)}`);
+  check(Object.keys(clean).every(key=>Number(key.split(":")[1])>=16),`M21-S02 ${where}: the audit finds small headings ${JSON.stringify(clean)}`);
   // Put back a 19px heading. French text sits in a translated wrapper; the audit must count that heading once either way.
   await page.evaluate(()=>{const h=document.createElement("h3");h.style.cssText="font-size:19px";h.innerHTML=document.documentElement.lang==="fr"?'<b lang="fr"><span style="font-size:19px!important">Titre</span></b>':"Heading";document.querySelector("#app-content").append(h);});
   const found=await headings();
-  check(Object.values(found).join()==="1"&&Object.keys(found)[0].startsWith("h3:19"),`${where}: the audit reports one 19px heading as ${JSON.stringify(found)}`);
+  check(found["h3:19"]===(clean["h3:19"]??0)+1&&Object.keys(found).every(key=>key==="h3:19"||found[key]===clean[key]),`${where}: the audit reports one 19px heading as ${JSON.stringify(found)}`);
   stylesheets.verify();
   await context.close();
  }

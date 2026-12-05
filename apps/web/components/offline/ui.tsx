@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
@@ -14,11 +15,11 @@ const OfContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),onlin
 export function useOf(){return useContext(OfContext);}
 
 const NAV:{href:string;slug:string;key:Key;id:string}[]=[
- {href:"/workforce/clinical/M38-S01",slug:"status",key:"nav.status",id:"M38-S01"},
- {href:"/workforce/clinical/M38-S02",slug:"queue",key:"nav.queue",id:"M38-S02"},
- {href:"/workforce/clinical/M38-S03",slug:"conflicts",key:"nav.conflicts",id:"M38-S03"},
- {href:"/workforce/clinical/M38-S04",slug:"transfers",key:"nav.transfers",id:"M38-S04"},
- {href:"/workforce/clinical/M38-S05",slug:"history",key:"nav.history",id:"M38-S05"}
+ {href:screenPath("M38-S01"),slug:"status",key:"nav.status",id:"M38-S01"},
+ {href:screenPath("M38-S02"),slug:"queue",key:"nav.queue",id:"M38-S02"},
+ {href:screenPath("M38-S03"),slug:"conflicts",key:"nav.conflicts",id:"M38-S03"},
+ {href:screenPath("M38-S04"),slug:"transfers",key:"nav.transfers",id:"M38-S04"},
+ {href:screenPath("M38-S05"),slug:"history",key:"nav.history",id:"M38-S05"}
 ];
 export {NAV};
 

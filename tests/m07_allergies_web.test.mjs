@@ -1,3 +1,4 @@
+import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -175,13 +176,13 @@ test("the five screens are real, labelled, live-region, bilingual and routed on 
  for(const token of ['aria-live="polite"','role="status"','role="alert"','role="note"','<nav className={styles.nav} aria-label','htmlFor={id}','data-assessment-state','useShellLanguage()','aria-current','scope="col"',"<caption"])assert.ok(src.includes(token),token);
  assert.ok(!src.includes("dangerouslySetInnerHTML")&&!src.includes("localStorage.setItem(\"synq_allergy")&&!src.includes("sessionStorage"));
  assert.ok(!/penicillin|peanut|latex|sulfa|anaphyla/i.test(src+read("apps/web/components/allergies/allergy-i18n.ts")),"no clinical vocabulary");
- assert.ok(src.includes("/workforce/clinical/")&&src.includes("allergyCall"));
+ assert.ok(src.includes("screenPath(")&&src.includes("allergyCall"));
  assert.ok(!/text-overflow|truncate|line-clamp/.test(src),"R07: no truncation of substance or reaction text");
  for(const label of ["startReconciliation","recordAllergy","requestCorrection","submitCorrection","confirm"])assert.ok(src.includes('t("'+label+'")'),label);
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  assert.ok(page.includes('screen.module==="M07"')&&page.includes("AllergyWorkbench"));
  const reg=JSON.parse(read("registers/screen-routes.json"));const routes=JSON.stringify(reg);
- for(const id of ["M07-S01","M07-S02","M07-S03","M07-S04","M07-S05"])assert.ok(routes.includes("/workforce/clinical/"+id),id);
+ for(const id of ["M07-S01","M07-S02","M07-S03","M07-S04","M07-S05"])assert.ok(JSON.parse(routes).screens.some(row=>row.screen_id===id&&row.route===screenPath(id)),id);
 });
 
 test("the proxy route is gated first, bounded and does not touch ops credentials",()=>{

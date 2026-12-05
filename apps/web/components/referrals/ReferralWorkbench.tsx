@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "../evidence/EvidencePanel";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -206,7 +207,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
    </select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Postes de référence":"Referral workstations"}>{screens.map(s=>
-   <Link key={s.id} href={"/workforce/clinical/"+s.id}
+   <Link key={s.id} href={screenPath(s.id)}
     data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2>
    <button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>

@@ -11,10 +11,10 @@ for (const [entry, moduleId] of Object.entries(entries)) {
     const target = module.screens[0].route;
     const source = read("apps/web/app/workforce/" + entry + "/page.tsx");
     assert.match(source, /import \{ redirect \} from "next\/navigation"/);
-    assert.ok(source.includes('redirect("' + target + '")'));
+    assert.ok(source.includes('redirect(screenPath("' + module.screens[0].id + '"))'));
     assert.notEqual(target, "/workforce/" + entry);
     assert.doesNotMatch(source, /<Hub|<nav|<Link|\.map\(/);
-    if (target.startsWith("/workforce/clinical/")) {
+    if (target.startsWith("/workforce/")) {
       const renderer = read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
       assert.ok(renderer.includes('"' + module.screens[0].id + '"') || renderer.includes('screen.module==="' + moduleId + '"'));
     } else {

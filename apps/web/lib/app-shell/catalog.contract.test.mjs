@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 
 const catalog=JSON.parse(readFileSync(new URL("./catalog.json",import.meta.url),"utf8"));
+const registered=JSON.parse(readFileSync(new URL("../../../../registers/canonical-screens.json",import.meta.url),"utf8")).screen_register;
 const modules=catalog.groups.flatMap(group=>group.modules);
 const screens=[...catalog.shared.screens,...modules.flatMap(module=>module.screens)];
 
@@ -28,7 +29,8 @@ test("all navigation labels are bilingual and all destinations are local paths",
  for(const screen of screens){
   assert.match(screen.route,/^\/(?!\/)[^#]*$/,`invalid local route for ${screen.id}`);
   const url=new URL(screen.route,"https://medicuria.invalid");
-  if(url.searchParams.has("screen")) assert.equal(url.searchParams.get("screen"),screen.id,`route screen selector mismatch for ${screen.id}`);
+  assert.equal(url.search,"");assert.match(url.pathname,/^\/(workforce|portal)\/[a-z0-9-]+\/[a-z0-9-]+$/);
+  const slug=registered.find(s=>s.id===screen.id).slug;assert.ok(screen.route.endsWith("/"+slug));
  }
 });
 test("M01 has the six distinct canonical registration and identity routes",()=>{
@@ -38,6 +40,6 @@ test("M01 has the six distinct canonical registration and identity routes",()=>{
   "M01-S01","M01-S02","M01-S03","M01-S04","M01-S05","M01-S06"
  ]);
  for(const screen of m01.screens){
-  assert.equal(screen.route,`/workforce/clinical/${screen.id}`);
+  assert.equal(screen.route,"/workforce/"+registered.find(s=>s.id===screen.id).slug);
  }
 });

@@ -25,8 +25,9 @@ try{
  const catalog=JSON.parse(await readFile(path.join(root,"apps/web/lib/app-shell/catalog.json"),"utf8")),screens=catalog.groups.flatMap(g=>g.modules).flatMap(m=>m.screens),route=id=>screens.find(s=>s.id===id).route;
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  for(const width of [320,1440])for(const lang of ["en","fr"])for(const scenario of scenarios){
-  const context=await browser.newContext({viewport:{width,height:1000}});await context.addInitScript(lang=>localStorage.setItem("synq_lang",lang),lang);const page=await context.newPage();const requests=[];page.on("request",request=>{if(request.url().includes("/api/"))requests.push(request.url());});page.on("pageerror",error=>errors.push(error.message));
+  const context=await browser.newContext({viewport:{width,height:1000}});await context.addInitScript(lang=>localStorage.setItem("synq_lang",lang),lang);const page=await context.newPage();const requests=[];page.on("request",request=>{if(request.url().includes("/api/")){assert.equal(request.method(),"GET","home only reads");requests.push(request.url());}});page.on("pageerror",error=>errors.push(error.message));
   await page.route("https://fixture.invalid/**",route=>route.fulfill({contentType:"text/html",body:'<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"><style>html,body{margin:0;font-family:system-ui}*{box-sizing:border-box}:root{--canvas:#f7f5f0;--surface:#fff;--text:#172b4d;--navy:#073656;--muted:#475569;--border:#cbd2d5;--focus:#1664d4;--subtle:#f1f4f6;--action:#1664d4}</style></head><body><div id="root"></div></body></html>'}));
+  await page.route("**/api/operations/proxy/M29/facility-profile",route=>route.fulfill({status:404,json:{error:"profile_not_configured"}}));
   await page.goto("https://fixture.invalid/");await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
   await page.evaluate(scenario=>window.__render({...scenario,home:true,route:scenario.scope==="platform"?"/platform":"/workforce",key:"home"}),scenario);await page.locator(`[data-shell-home="${scenario.scope}"][lang="${lang}"]`).waitFor();
   const tasks=page.locator('[data-shell-home] a.task:not(details a)');assert.deepEqual(await tasks.evaluateAll(nodes=>nodes.map(node=>node.getAttribute("href"))),scenario.ids.map(route));assertions++;
@@ -46,7 +47,7 @@ try{
    }
   }
   assertions++;
-  if(["pharmacy","platform-workforce"].includes(scenario.name)){await page.waitForTimeout(40);assert.equal(requests.length,0);assert.equal(await page.locator(".overview").count(),0);assertions++;}
+  if(["pharmacy","platform-workforce"].includes(scenario.name)){await page.waitForTimeout(40);assert.deepEqual(requests.filter(url=>["/api/registry/proxy/page","/api/analytics/proxy/dashboard"].includes(new URL(url).pathname)),[],"unrelated registry and analytics overview reads stay suppressed; role worklists have their own reads");assert.equal(await page.locator(".overview").count(),0);assertions++;}
   if(["check-only","analytics"].includes(scenario.name)){
    const confirmed=scenario.name==="analytics";
    const expected=confirmed?"/api/analytics/proxy/dashboard":"/api/registry/proxy/page";
@@ -65,7 +66,7 @@ try{
    assertions++;
   }
   const note=lang==="fr"?"L’accès est décidé à l’ouverture de la tâche.":"Access is decided when you open a task.";assert.equal(await page.locator(".sectionHeading").getByText(note,{exact:true}).count(),scenario.name==="check-only"?1:0);assertions++;
-  if(scenario.ids.length)assert.equal(await page.locator('[data-shell-home] a.task:not(details a) strong').first().evaluate(node=>getComputedStyle(node).fontSize),"20px");assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assertions++;
+  if(scenario.ids.length)assert.equal(await page.locator('[data-shell-home] a.task:not(details a) strong').first().evaluate(node=>getComputedStyle(node).fontSize),"16px");assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assertions++;
   if(width===320)await page.getByRole("button",{name:lang==="fr"?"Menu":"Menu",exact:true}).click();
   const group=catalog.groups.find(g=>g.id===scenario.area);
   const areaName=scenario.name==="analytics"?(lang==="fr"?"Analyses et rapports":"Analytics and reports"):group[lang];
@@ -73,9 +74,11 @@ try{
   if(width===320)await page.getByRole("button",{name:lang==="fr"?"Fermer le menu":"Close menu",exact:true}).click();
   if(scenario.name==="pharmacy"){
    await page.route("**/api/hr/proxy/gate/access",request=>request.fulfill({json:{self:true,attendant:false,workday:false}}));
+   const attendanceRead=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/hr/proxy/gate/access");
    await page.evaluate(scenario=>window.__render({...scenario,statuses:{...scenario.statuses,M24:"available"},home:true,route:"/workforce",key:"staff-access"}),scenario);
    await page.getByRole("region",{name:lang==="fr"?"Présence du personnel":"Staff attendance"}).waitFor();
-   assert.ok(requests.length>0&&requests.every(url=>new URL(url).pathname==="/api/hr/proxy/gate/access"));assertions++;
+   await attendanceRead;
+   assert.ok(requests.some(url=>new URL(url).pathname==="/api/hr/proxy/gate/access")&&requests.filter(url=>new URL(url).pathname.startsWith("/api/hr/")).every(url=>["gate/access","leave-requests","changes","payment-account-changes","attendance/overlaps"].some(endpoint=>new URL(url).pathname==="/api/hr/proxy/"+endpoint)),JSON.stringify(requests.filter(url=>new URL(url).pathname.startsWith("/api/hr/"))));assertions++;
   }
   if(scenario.name==="pharmacy"&&lang==="fr")await page.screenshot({path:path.join(artifacts,`pharmacy-fr-${width}.png`),fullPage:true});
   const current=catalog.groups.flatMap(g=>g.modules).find(m=>m.id===scenario.module),task=current.screens[1]??current.screens[0];await page.evaluate(({scenario,path})=>window.__render({...scenario,home:false,route:path,key:"task"}),{scenario,path:task.route});await page.getByRole("heading",{name:"Existing task"}).waitFor();

@@ -1,5 +1,13 @@
 # MEDICURIA — Shared Engineering Handoff & Multi-Chat Coordination
 
+## Styling and specialty integration, 5 December 2026
+
+The user authorized integration of all four PRs #528–#531. Source `87b58bfe08f0bdcafcd8ba6ebe056ae49e76d998` preserves their histories and main `54d3506e`; no branches are deleted. [Current evidence and remaining work](../engineering/STYLING-SPECIALTY-INTEGRATION-2026-12-05.md). Production web build, 476 integrated regression tests, 39 existing browser programs, 537 new specialty browser assertions, 113 Python contracts and five real PostgreSQL lanes passed. The final M30 assertion fix passed 11 tests. Security and merge outcome are in the current report. New clinics remain inactive; 20 bound workspaces and commissioned clinical interfaces are not claimed complete.
+
+## Earlier human-readable workforce navigation, 5 December 2026
+
+PR #531, branch `work/chatgpt-human-readable-workforce-routes`, based on `3b869748`. [Claude deployment handoff](../engineering/HUMAN-READABLE-ROUTES-HANDOFF-2026-12-05.md). Source checks passed; local installed-demo verification is pending. [skip ci] applies. No clinical or release acceptance is asserted.
+
 **Purpose:** Synchronize every ChatGPT/automation/AI coding workstream in the EMR project. This file is a shared *handoff*, not proof that other chat sessions have read it. Before every engineering run, compare this file with the actual GitHub head, cumulative Library checkpoint, and batch/evidence registers. Never assume this file is newer than those sources.
 
 ## Desktop workforce and patient workflows, 29 November 2026

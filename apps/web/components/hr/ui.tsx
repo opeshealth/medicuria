@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -16,12 +17,12 @@ export function useHr(){return useContext(HrContext);}
 
 // Canonical workstation routes only: the /workforce/hr/* paths are legacy redirects and would add a hop to history.
 const NAV:{href:string;key:Key;id:string;slug:string}[]=[
- {href:"/workforce/clinical/M24-S01",key:"nav.directory",id:"M24-S01",slug:"directory"},
- {href:"/workforce/clinical/M24-S02",key:"nav.employment",id:"M24-S02",slug:"employment"},
- {href:"/workforce/clinical/M24-S03",key:"nav.roster",id:"M24-S03",slug:"roster"},
- {href:"/workforce/clinical/M24-S04",key:"nav.attendance",id:"M24-S04",slug:"attendance"},
- {href:"/workforce/clinical/M24-S05",key:"nav.preparation",id:"M24-S05",slug:"preparation"},
- {href:"/workforce/clinical/M24-S06",key:"nav.approval",id:"M24-S06",slug:"approval"}
+ {href:screenPath("M24-S01"),key:"nav.directory",id:"M24-S01",slug:"directory"},
+ {href:screenPath("M24-S02"),key:"nav.employment",id:"M24-S02",slug:"employment"},
+ {href:screenPath("M24-S03"),key:"nav.roster",id:"M24-S03",slug:"roster"},
+ {href:screenPath("M24-S04"),key:"nav.attendance",id:"M24-S04",slug:"attendance"},
+ {href:screenPath("M24-S05"),key:"nav.preparation",id:"M24-S05",slug:"preparation"},
+ {href:screenPath("M24-S06"),key:"nav.approval",id:"M24-S06",slug:"approval"}
 ];
 export {NAV};
 

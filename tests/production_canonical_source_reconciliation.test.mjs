@@ -1,3 +1,4 @@
+import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -17,14 +18,14 @@ test("One authoritative application URL per integrated screen; alternative route
  for(const id of ["M02","M16","M35"])assert.ok(page.includes('screen.module==="'+id+'"'));
  for(const [mod,slug] of [["M02","scheduling"],["M16","referrals"],["M35","integrations"]]){
   const alt=read("apps/web/app/workforce/"+slug+"/[screen]/page.tsx");
-  assert.ok(alt.includes('redirect("/workforce/clinical/"+screen)'));
+  assert.ok(alt.includes('redirect(screenPath(screen))'));
   assert.ok(!alt.includes("Workbench"));
   const ui=read("apps/web/components/"+slug+"/"+(mod==="M02"?"Scheduling":mod==="M16"?"Referral":"Integration")+"Workbench.tsx");
-  assert.ok(ui.includes('"/workforce/clinical/"+'));
+  assert.ok(ui.includes('screenPath('));
  }
  for(const id of expected){
   const route=routes.find(x=>x.screen_id===id);
-  assert.equal(route.route,"/workforce/clinical/"+id);
+  assert.equal(route.route,screenPath(id));
   assert.equal(route.implementation_status,"source_api_workflow_ci_verified_unaccepted");
   const st=status.find(x=>x.id===id);
   assert.equal(st.implemented,true);
@@ -34,7 +35,7 @@ test("One authoritative application URL per integrated screen; alternative route
 });
 test("Canonical display module labels are derived from authority register, not stale hard-coded module names",()=>{
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
- assert.ok(page.includes("modules.module_register.map"));
+ assert.ok(page.includes("moduleLabel(screen.module"));
  assert.ok(!page.includes('M16:"Maternal'));
  assert.ok(!page.includes('M35:"Quality'));
 });
@@ -47,9 +48,9 @@ test("All preserved Claude, operations, privacy and audit sources render through
   assert.ok(page.includes(x)||page.includes('screen.module==="'+x+'"'),x);
  for(const id of ids){
   const route=routes.find(x=>x.screen_id===id);
-  assert.equal(route.route,"/workforce/clinical/"+id);
+  assert.equal(route.route,screenPath(id));
   assert.equal(status.find(x=>x.id===id).accepted,false);
  }
  const legacy=read("apps/web/app/workforce/operations/[module]/[screen]/page.tsx");
- assert.ok(legacy.includes('redirect("/workforce/clinical/"+screen)'));
+ assert.ok(legacy.includes('redirect(screenPath(screen))'));
 });

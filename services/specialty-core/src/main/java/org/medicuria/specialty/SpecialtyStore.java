@@ -34,8 +34,7 @@ public class SpecialtyStore{
  public record ActivationRequest(String packageCode,String protocolRef){}
  public record PathwayRequest(String packageCode,String pathwayCode,int pathwayVersion,String labelEn,String labelFr,String protocolRef){}
  public record ReasonRequest(String code,String labelEn,String labelFr){}
- public static final Set<String> PACKAGES=Set.of("OBGYN","PEDIATRICS_NEONATOLOGY","CARDIOLOGY","DENTISTRY",
-  "DERMATOLOGY","ENDOCRINOLOGY_CHRONIC","ONCOLOGY","REHABILITATION");
+ public static final Set<String> PACKAGES=InstalledSpecialtyCodes.VALUES;
  public static final Set<String> STATUSES=Set.of("REGISTERED","ASSESSED","TREATMENT_FOLLOWUP","CLOSED","CANCELLED");
  private static final int MAX_CONTENT=16384;
  private final JdbcTemplate jdbc;private final JsonMapper json;private final TransactionTemplate transaction;

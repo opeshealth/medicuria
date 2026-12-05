@@ -1,4 +1,5 @@
 "use client";
+import {screenPath,patientTabForHref} from "../../lib/app-shell/workforce-routes.mjs";
 
 import {usePortalLocale} from "./use-portal-locale";
 import {setShellLang} from "../../lib/app-shell/lang-sync";
@@ -105,11 +106,12 @@ function SlotResults({rows,lang,zone}:{rows:unknown;lang:Locale;zone:string|null
  const labels=SLOT_TEXT[lang];if(!Array.isArray(rows))return <p role="status">{labels.unsupported}</p>;
  if(!rows.length)return <p role="status">{labels.empty}</p>;
  const format=(date:Date)=>portalTime(date,lang,zone);
+ const displayZone=zone??"UTC";
  return <ul>{rows.map((row,index)=>{
   if(!row||typeof row!=="object"||Array.isArray(row))return <li key={index}><p role="status">{labels.unsupported}</p></li>;
   const start=row.startsAt??row.starts_at,end=row.endsAt??row.ends_at,from=slotTime(start),until=slotTime(end);
   if(!from||!until||until<=from||row.resourceId!==undefined&&(typeof row.resourceId!=="string"||!UUID.test(row.resourceId)))return <li key={index}><p role="status">{labels.unsupported}</p></li>;
-  return <li key={index}><dl><dt>{labels.start}</dt><dd><time dateTime={start}>{format(from)}</time></dd><dt>{labels.end}</dt><dd><time dateTime={end}>{format(until)}</time></dd></dl></li>;
+  return <li key={index}><dl><dt>{labels.start} ({displayZone})</dt><dd><time dateTime={start}>{format(from)}</time></dd><dt>{labels.end} ({displayZone})</dt><dd><time dateTime={end}>{format(until)}</time></dd></dl></li>;
  })}</ul>;
 }
 
@@ -328,19 +330,18 @@ export function PatientPortal({initial="S01",initialLocale="en"}:{initial?:Scree
  // Only a non-sensitive task ID is encoded in the URL. Patient/proxy scope is never a URL value.
  useEffect(()=>{
   const sync=()=>{
-   const id=new URLSearchParams(window.location.search).get("screen");
-   const part=id?.startsWith("M18-")?id.slice(4):"S01";
+   const part=patientTabForHref(window.location.pathname+window.location.search+window.location.hash)??initial;
    const next=SCREENS.includes(part as Screen)?part as Screen:"S01";
    if(next!==screenRef.current&&!confirmLeave()){if(acceptedURL.current)window.history.pushState(null,"",acceptedURL.current);return;}
    commandEpoch.current++;setScreen(next);acceptedURL.current=window.location.pathname+window.location.search+window.location.hash;
   };
   window.addEventListener("popstate",sync);
   return()=>window.removeEventListener("popstate",sync);
- },[confirmLeave]);
+ },[confirmLeave,initial]);
  const navigate=useCallback((next:Screen)=>{
   if(next===screenRef.current||!confirmLeave())return;forms.current.clear();commandEpoch.current++;setScreen(next);
   const u=new URL(window.location.href);
-  u.searchParams.set("screen","M18-"+next);
+  u.pathname=screenPath("M18-"+next);u.searchParams.delete("screen");
   window.history.pushState(null,"",u.pathname+u.search+u.hash);acceptedURL.current=u.pathname+u.search+u.hash;
   window.dispatchEvent(new Event("medicuria:navigation-change"));
  },[confirmLeave]);

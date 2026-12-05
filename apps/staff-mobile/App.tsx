@@ -5,7 +5,7 @@ import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, AppState, Key
 import OfflinePanel from './OfflinePanel';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 /** Locked pre-session shell, rendered by Root.tsx until sign-in completes: verified API authentication is not connected on this screen. `gate` is the sign-in card. */
-const colors={navy:'#073656',canvas:'#F7F5F0',surface:'#FFFFFF',text:'#172B4D',muted:'#475569',border:'#DEDCD5',blue:'#1664D4',subtle:'#F0EEE7'};
+import { colors } from '../../packages/mobile-runtime/ui/kit';
 const tabs=[{id:'work',en:'Work',fr:'Travail'},{id:'patients',en:'Patients',fr:'Patients'},{id:'tasks',en:'Tasks',fr:'Tâches'},{id:'more',en:'More',fr:'Plus'}] as const;
 type Tab=typeof tabs[number]['id'];
 type Locale='en'|'fr';
@@ -64,21 +64,21 @@ export default function App({gate,initialLocale,onLocale}:{gate?:(locale:'en'|'f
    <Text accessibilityRole={privateStatus.accessibilityRole} accessibilityLiveRegion={privateStatus.accessibilityLiveRegion} allowFontScaling={privateStatus.allowFontScaling} maxFontSizeMultiplier={privateStatus.maxFontSizeMultiplier} style={s.prototype}>{privateStatus.text}</Text>
    <RegistrationPreview locale={locale}/><Text accessibilityRole={lockedAnnouncement.accessibilityRole} accessibilityLiveRegion={lockedAnnouncement.accessibilityLiveRegion} allowFontScaling={lockedAnnouncement.allowFontScaling} maxFontSizeMultiplier={lockedAnnouncement.maxFontSizeMultiplier} style={s.prototype}>{lockedAnnouncement.text}</Text><Text style={s.prototype}>{t.prototype} · {clinicalAction.reason} · {queueStatus.reason} · {deepLink.allowed?"":"NAVIGATION_LOCKED"}</Text>
   </ScrollView>
-  <View accessibilityRole="tablist" style={s.tabs}>{tabs.map(tab=><Pressable key={tab.id} accessibilityRole="tab" accessibilityLabel={lockedTabA11y.find((_,i)=>tabs[i].id===tab.id)?.accessibilityLabel ?? (locale==='en'?tab.en:tab.fr)} accessibilityState={{selected:tab.id===active,disabled:!nativeMoreCanOpen(tab.id,false)}} accessibilityHint={safeTabLabels.find(t=>t.id===tab.id)?.reason ?? t.unavailable} disabled={!nativeMoreCanOpen(tab.id,false)} onPress={()=>{if(nativeMoreCanOpen(tab.id,false))setActive('more');}} style={s.tab}>
-   <Text style={s.tabLabel}>{locale==='en'?tab.en:tab.fr}</Text></Pressable>)}</View>
+  <View accessibilityRole="tablist" style={s.tabs}>{tabs.map(tab=><Pressable key={tab.id} accessibilityRole="tab" accessibilityLabel={lockedTabA11y.find((_,i)=>tabs[i].id===tab.id)?.accessibilityLabel ?? (locale==='en'?tab.en:tab.fr)} accessibilityState={{selected:tab.id===active,disabled:!nativeMoreCanOpen(tab.id,false)}} accessibilityHint={safeTabLabels.find(t=>t.id===tab.id)?.reason ?? t.unavailable} disabled={!nativeMoreCanOpen(tab.id,false)} onPress={()=>{if(nativeMoreCanOpen(tab.id,false))setActive('more');}} style={[s.tab,tab.id===active&&s.active]}>
+   <Text style={[s.tabLabel,tab.id===active&&s.selected]}>{locale==='en'?tab.en:tab.fr}</Text></Pressable>)}</View>
  </KeyboardAvoidingView></SafeAreaView></SafeAreaProvider>;
 }
 const s=StyleSheet.create({
- safe:{flex:1,backgroundColor:colors.canvas},keyboard:{flex:1},scroller:{flex:1},header:{backgroundColor:colors.surface,paddingHorizontal:20,paddingVertical:12,borderBottomWidth:1,borderColor:colors.border},
+ safe:{flex:1,backgroundColor:colors.canvas},keyboard:{flex:1},scroller:{flex:1},header:{backgroundColor:colors.surface,paddingHorizontal:16,paddingVertical:12,borderBottomWidth:1,borderColor:colors.border},
  headingRow:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'center',gap:8},brand:{fontSize:20,fontWeight:'800',color:colors.navy},
- context:{fontSize:14,lineHeight:22,color:colors.muted,marginTop:4},content:{padding:20,paddingBottom:32,flexGrow:1},heading:{fontSize:24,lineHeight:31,fontWeight:'700',color:colors.text},
- description:{fontSize:16,lineHeight:24,color:colors.muted,marginTop:12},card:{backgroundColor:colors.surface,padding:20,borderRadius:12,borderWidth:1,borderColor:colors.border,marginTop:24},
+ context:{fontSize:14,lineHeight:22,color:colors.muted,marginTop:4},content:{padding:16,paddingBottom:32,flexGrow:1},heading:{fontSize:24,lineHeight:32,fontWeight:'600',color:colors.text},
+ description:{fontSize:16,lineHeight:24,color:colors.muted,marginTop:12},card:{backgroundColor:colors.surface,padding:16,borderRadius:12,borderWidth:1,borderColor:colors.border,marginTop:24},
  eyebrow:{fontSize:14,lineHeight:20,color:colors.muted,fontWeight:'700'},cardTitle:{fontSize:20,lineHeight:28,fontWeight:'700',color:colors.text,marginTop:8},
- info:{backgroundColor:colors.subtle,padding:16,marginTop:16,borderRadius:10},infoText:{color:colors.text,fontSize:16,lineHeight:24},prototype:{fontSize:14,color:colors.muted,marginTop:24,lineHeight:20},
- languageRow:{flexDirection:'row',flexWrap:'wrap',gap:6},languageButton:{minWidth:48,minHeight:48,borderWidth:1,borderColor:colors.border,justifyContent:'center',alignItems:'center',borderRadius:8},
+ info:{backgroundColor:colors.subtle,padding:16,marginTop:16,borderRadius:8},infoText:{color:colors.text,fontSize:16,lineHeight:24},prototype:{fontSize:14,color:colors.muted,marginTop:24,lineHeight:20},
+ languageRow:{flexDirection:'row',flexWrap:'wrap',gap:6},languageButton:{minWidth:48,minHeight:48,borderWidth:1,borderColor:colors.control,justifyContent:'center',alignItems:'center',borderRadius:8},
  languageActive:{backgroundColor:colors.navy,borderColor:colors.navy},languageLabel:{fontSize:14,color:colors.text,fontWeight:'700'},languageSelected:{color:colors.surface},
  tabs:{flexDirection:'row',backgroundColor:colors.surface,borderTopWidth:1,borderColor:colors.border,paddingBottom:8},
- tab:{flex:1,minHeight:48,alignItems:'center',justifyContent:'center',paddingHorizontal:4,paddingVertical:8},active:{borderTopWidth:3,borderTopColor:colors.blue},
+ tab:{flex:1,minWidth:0,minHeight:48,alignItems:'center',justifyContent:'center',paddingHorizontal:4,paddingVertical:8},active:{borderTopWidth:3,borderTopColor:colors.blue},
  moreRow:{paddingVertical:12,borderBottomWidth:1,borderColor:colors.border},moreTitle:{fontSize:16,lineHeight:24,fontWeight:'700',color:colors.text},moreHint:{fontSize:14,lineHeight:22,color:colors.muted},
  tabLabel:{fontSize:14,color:colors.muted,textAlign:'center',flexShrink:1,flexWrap:'wrap'},selected:{fontWeight:'700',color:colors.navy}
 });

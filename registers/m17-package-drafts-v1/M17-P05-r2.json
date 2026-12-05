@@ -1,0 +1,251 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P05",
+  "packageCode": "DERMATOLOGY",
+  "nameEn": "Dermatology",
+  "nameFr": "Dermatologie",
+  "definitionRevision": 2,
+  "predecessorSha256": "5b1621cb0489b96cfe20d3a3bd0d4ac9a52e37e9497db15c4c768346165da732",
+  "stages": [
+    {
+      "id": "M17-P05-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Skin and lesion assessment",
+      "nameFr": "Évaluation cutanée et lésionnelle",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "DERMATOLOGY.ASSESSMENT.history",
+          "labelEn": "Symptoms and relevant history",
+          "labelFr": "Symptômes et antécédents pertinents",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "lesions",
+          "stableKey": "DERMATOLOGY.ASSESSMENT.lesions",
+          "labelEn": "Lesion body-site mapping",
+          "labelFr": "Cartographie des localisations lésionnelles",
+          "type": "body_map",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "characteristics",
+          "stableKey": "DERMATOLOGY.ASSESSMENT.characteristics",
+          "labelEn": "Morphology and descriptive findings",
+          "labelFr": "Morphologie et constatations",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "photo_consent",
+          "stableKey": "DERMATOLOGY.ASSESSMENT.photo_consent",
+          "labelEn": "Photography consent and permitted scope",
+          "labelFr": "Consentement photo et périmètre autorisé",
+          "type": "reference",
+          "ownerModules": [
+            "M32"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "photo",
+          "stableKey": "DERMATOLOGY.ASSESSMENT.photo",
+          "labelEn": "Authorized clinical image reference",
+          "labelFr": "Référence image clinique autorisée",
+          "type": "reference",
+          "ownerModules": [
+            "M31"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "diagnosis",
+          "stableKey": "DERMATOLOGY.ASSESSMENT.diagnosis",
+          "labelEn": "Recorded diagnosis",
+          "labelFr": "Diagnostic enregistré",
+          "type": "reference",
+          "ownerModules": [
+            "M05"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "investigations",
+          "stableKey": "DERMATOLOGY.ASSESSMENT.investigations",
+          "labelEn": "Relevant pathology/investigation",
+          "labelFr": "Anatomopathologie/examens pertinents",
+          "type": "reference",
+          "ownerModules": [
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        }
+      ]
+    },
+    {
+      "id": "M17-P05-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Skin treatment and procedures",
+      "nameFr": "Traitement et actes cutanés",
+      "fields": [
+        {
+          "id": "target",
+          "stableKey": "DERMATOLOGY.TREATMENT.target",
+          "labelEn": "Lesion and site verification",
+          "labelFr": "Vérification lésion et localisation",
+          "type": "body_map",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "plan",
+          "stableKey": "DERMATOLOGY.TREATMENT.plan",
+          "labelEn": "Treatment plan",
+          "labelFr": "Plan de traitement",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "procedure",
+          "stableKey": "DERMATOLOGY.TREATMENT.procedure",
+          "labelEn": "Procedure, consent and outcome evidence",
+          "labelFr": "Acte, consentement et preuve de résultat",
+          "type": "reference",
+          "ownerModules": [
+            "M14",
+            "M32"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "specimen",
+          "stableKey": "DERMATOLOGY.TREATMENT.specimen",
+          "labelEn": "Specimen chain reference",
+          "labelFr": "Référence de chaîne du prélèvement",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "DERMATOLOGY.TREATMENT.orders",
+          "labelEn": "Signed medication orders",
+          "labelFr": "Prescriptions signées",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "record",
+          "stableKey": "DERMATOLOGY.TREATMENT.record",
+          "labelEn": "Clinician-authored procedure record",
+          "labelFr": "Compte rendu clinique de l’acte",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P05-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Lesion and response review",
+      "nameFr": "Suivi lésionnel et réponse",
+      "fields": [
+        {
+          "id": "target",
+          "stableKey": "DERMATOLOGY.FOLLOWUP.target",
+          "labelEn": "Reassessed lesion",
+          "labelFr": "Lésion réévaluée",
+          "type": "body_map",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "comparison",
+          "stableKey": "DERMATOLOGY.FOLLOWUP.comparison",
+          "labelEn": "Comparison to prior lesion revision",
+          "labelFr": "Comparaison à la révision antérieure",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "photo",
+          "stableKey": "DERMATOLOGY.FOLLOWUP.photo",
+          "labelEn": "Authorized image reference",
+          "labelFr": "Référence image autorisée",
+          "type": "reference",
+          "ownerModules": [
+            "M31"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "response",
+          "stableKey": "DERMATOLOGY.FOLLOWUP.response",
+          "labelEn": "Clinical response/adverse effects",
+          "labelFr": "Réponse clinique/effets indésirables",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "results",
+          "stableKey": "DERMATOLOGY.FOLLOWUP.results",
+          "labelEn": "Reviewed pathology",
+          "labelFr": "Anatomopathologie revue",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "DERMATOLOGY.FOLLOWUP.followup",
+          "labelEn": "Follow-up and owner",
+          "labelFr": "Suivi et responsable",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

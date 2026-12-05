@@ -54,7 +54,7 @@ test("the requested role cards exist, each mapped to one distinct seeded persona
  for(const r of DEMO_ROLES){
   assert.ok(personas.has(r.persona),r.persona);
   assert.match(personas.get(r.persona).label,/^SYNTHETIC /);
-  assert.ok(r.en&&r.fr,r.id);assert.match(r.home,r.portal?/^\/portal\//:/^\/workforce\?area=(?:M\d{2}|programmes)$/);
+  assert.ok(r.en&&r.fr,r.id);assert.match(r.home,r.portal?/^\/portal\//:/^\/workforce\/[a-z][a-z-]*$/);
  }
  assert.equal(demoRole("nobody"),null);assert.equal(demoRole(undefined),null);
 });
@@ -64,11 +64,13 @@ test("no persona holds every capability and new personas carry no approval or co
   assert.ok(held(p).length<all.size,k);assert.ok(!held(p).includes("*"),k);
   // Only the booking clerk may call two services: scheduling, and clinical to issue the identity proof. The clinical entry carries no permission; the clinical roster decides.
   if(k==="scheduler")assert.deepEqual(p.ents.map(e=>e.split("=")[0]),["medicuria-synthetic-scheduling","$CLIN"]);
-  else assert.equal(p.ents.length,["clinician","pharmacist","pharmacistdenied"].includes(k)?2:1,k+": one audience per persona");
+  else assert.equal(p.ents.length,["clinician","pharmacist","pharmacistdenied","itadmin"].includes(k)?2:1,k+": only explicitly seeded audiences");
  }
  for(const k of ["coveragemaker","financemaker"])assert.doesNotMatch(held(personas.get(k)).join(","),/approve|config|authorize|manage|activate/,k);
- for(const k of ["billing","hrmanager","storekeeper","facilities","driver","dietitian","mortuary","itadmin","auditor","patient"])
+ for(const k of ["billing","hrmanager","storekeeper","facilities","driver","dietitian","mortuary","auditor","patient"])
   assert.doesNotMatch(held(personas.get(k)).join(","),/approve|config|authorize|manage|activate/,k);
+ // Existing main grants (7c049356 and 40419943): technical reliability policy and own inbox only.
+ assert.deepEqual(personas.get("itadmin").ents,["medicuria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read,m40:policy_manage","medicuria-synthetic-operations=m37:inbox"]);
 });
 test("the Doctor persona reads laboratory and medication work of its own patient and decides none of it",()=>{
  const grant=k=>seed.match(new RegExp("^grant\\.4\\."+k+"=(.*)$","m"))[1];
@@ -83,7 +85,8 @@ test("role profiles of the demo accounts: facility work, the own inbox, and a re
  for(const k of ["LABTECHBENCH","PHARMDENIED"]){assert.doesNotMatch(roster(k).caps.join(),/:facility/,k);assert.equal(roster(k).patients,"",k);}
  assert.deepEqual(personas.get("clinician").ents,["$CLIN=","$OPS=m37:inbox"]);
  assert.match(seed,/^\$CLINICIAN\|m37:inbox$/m,"the inbox also needs a current workforce grant");
- assert.doesNotMatch(seed,/^\$(ITADMIN|AUDITOR)\|/m,"an administrator gets no clinical or operations grant");
+ assert.deepEqual([...seed.matchAll(/^\$ITADMIN\|(.*)$/gm)].map(match=>match[1]),["m37:inbox"],"technical administrator gets only its own inbox in the operations roster");
+ assert.doesNotMatch(seed,/^\$AUDITOR\|/m,"the auditor gets no clinical or operations grant");
 });
 test("the patient persona is portal-only and gets no staff session",()=>{
  assert.deepEqual(personas.get("patient").ents,["medicuria-synthetic-portal=patient.self"]);

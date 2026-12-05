@@ -44,3 +44,6 @@
  .button{width:100%;justify-content:center;min-height:48px}
 }
 @media(forced-colors:active){.quickAction,.button{border-color:CanvasText}}
+
+@media(max-width:767px){.quickAction,.button,.more a{min-height:48px}.quickAction{white-space:normal;overflow-wrap:anywhere;min-width:0}}
+@media(max-width:359px){.actions ul{grid-template-columns:minmax(0,1fr)}}

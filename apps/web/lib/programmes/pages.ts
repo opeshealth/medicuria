@@ -1,4 +1,5 @@
 /** The eight facility pages of the OHN exchange (X-F-P01 to X-F-P08). The service decides who may read or act; the page only hides what it cannot use. */
+import {specificationLabel} from "../app-shell/workforce-routes.mjs";
 export type Lang="en"|"fr";
 export type Slug="connection"|"policy"|"mapping"|"outbox"|"exceptions"|"inbox"|"reconciliation"|"identity";
 export const PAGES:{slug:Slug;id:string;en:string;fr:string;introEn:string;introFr:string}[]=[
@@ -97,7 +98,7 @@ const ERR:Record<string,[string,string]>={
  owner_unavailable:["The owner module could not confirm the record. Nothing was linked; try again later.","Le module responsable n'a pas pu confirmer l'enregistrement. Rien n'a été lié ; réessayez plus tard."],
  unknown_dataset:["Unknown message type.","Type de message inconnu."]
 };
-export function errorText(lang:Lang,code:string){const e=ERR[code];return e?e[lang==="fr"?1:0]:(lang==="fr"?"Refusé : ":"Refused: ")+code;}
+export function errorText(lang:Lang,code:string){const e=ERR[code];return e?programmeDisplayText(e[lang==="fr"?1:0],lang):(lang==="fr"?"Refusé : ":"Refused: ")+code;}
 
 const W:Record<string,[string,string]>={
  language:["Language","Langue"],loading:["Loading","Chargement"],retry:["Try again","Réessayer"],empty:["Nothing to show.","Rien à afficher."],
@@ -174,7 +175,7 @@ const W:Record<string,[string,string]>={
  closes:["Monthly closes","Clôtures mensuelles"],periodMonth:["Month (first day)","Mois (premier jour)"],reports:["Included reports, one per line: COST_SNAPSHOT | id, REMITTANCE | id or DOCUMENT | reference","Rapports inclus, un par ligne : COST_SNAPSHOT | id, REMITTANCE | id ou DOCUMENT | référence"],
  propose2:["Propose the close","Proposer la clôture"],closeIt:["Close the month","Clôturer le mois"]
 };
-export function word(lang:Lang,key:keyof typeof W|string){const w=W[key];return w?w[lang==="fr"?1:0]:key;}
+export function word(lang:Lang,key:keyof typeof W|string){const w=W[key];return w?programmeDisplayText(w[lang==="fr"?1:0],lang):key;}
 export const WORD_KEYS=Object.keys(W);
 export const ERROR_KEYS=Object.keys(ERR);
 
@@ -321,3 +322,12 @@ export const FIN_PAGES:{slug:FinSlug;id:string;en:string;fr:string;introEn:strin
   introFr:"La table de correspondance approuvée des comptes de charges M19 vers les fonctions des comptes de la santé, les lectures du grand livre M19 et les indicateurs que M28 calcule seulement à partir de définitions approuvées."}
 ];
 export const finPageOf=(slug:string)=>FIN_PAGES.find(p=>p.slug===slug);
+
+/** Existing supplemental workspaces are not added to the 261-screen register. */
+const programmePages=[["exchange",PAGES],["sur",SUR_PAGES],["mal",MAL_PAGES],["uhc",UHC_PAGES],["fin",FIN_PAGES]] as const;
+export function programmePageReference(id:string,lang:Lang){
+ for(const [area,pages] of programmePages){const page=pages.find(p=>p.id===id);if(page)return {href:"/workforce/programmes/"+area+"/"+page.slug,label:page[lang]};}
+ return null;
+}
+/** Only for static programme explanations, not actual clinical or financial codes. */
+export function programmeDisplayText(value:string,lang:Lang){return specificationLabel(value,lang).replace(/\b(?:X|UHC|MAL|SUR|FIN)-F-P\d{2}\b/g,id=>programmePageReference(id,lang)?.label??(lang==="fr"?"Page du programme":"Programme page"));}

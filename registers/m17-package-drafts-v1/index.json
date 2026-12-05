@@ -1,0 +1,231 @@
+{
+  "schemaVersion": "medicuria.m17.review-index.v1",
+  "status": "NOT_INSTALLED_NOT_APPROVED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageCount": 20,
+  "stageCount": 60,
+  "fieldGroupCount": 381,
+  "packages": [
+    {
+      "packageId": "M17-P01",
+      "packageCode": "OBGYN",
+      "definitionRevision": 2,
+      "predecessorSha256": "da476271a694cc8e319b8f819d6434f18cd1c5219b59909b9949cc9fe5e77615",
+      "definitionSha256": "273e2f80ad99b3c671e2b7acee33a2d2cc145d209e64d215b5e4d7bf9e8388ab",
+      "bytes": 8664,
+      "fieldGroups": 22,
+      "file": "M17-P01-r2.json",
+      "release": "m17-p01-r2"
+    },
+    {
+      "packageId": "M17-P02",
+      "packageCode": "PEDIATRICS_NEONATOLOGY",
+      "definitionRevision": 2,
+      "predecessorSha256": "a2f0c729e839d616ada3d71289ad7cbe5cc2b3725d66ceb67d22ac5b36b902a1",
+      "definitionSha256": "bbf7ee9ee1658c1eee60f7ce63e448c5d22c0c99a56556c36122c383fc1904e9",
+      "bytes": 8233,
+      "fieldGroups": 20,
+      "file": "M17-P02-r2.json",
+      "release": "m17-p02-r2"
+    },
+    {
+      "packageId": "M17-P03",
+      "packageCode": "CARDIOLOGY",
+      "definitionRevision": 2,
+      "predecessorSha256": "db7f58c7450217a5d37f48ce63af6e38960714453c41533be66d1c34889a04ff",
+      "definitionSha256": "b2d25ecdf76e8cb3b4cfae36167c92c52bde6889147e3d0b69338a1e3c3e872e",
+      "bytes": 7207,
+      "fieldGroups": 18,
+      "file": "M17-P03-r2.json",
+      "release": "m17-p03-r2"
+    },
+    {
+      "packageId": "M17-P04",
+      "packageCode": "DENTISTRY",
+      "definitionRevision": 2,
+      "predecessorSha256": "395325ac7209e8463c2e98b65019050c138d39843b592b8a169c4768097c6e57",
+      "definitionSha256": "c62f68e4a22bd75e6d385aa2e2f818e53fb334b4a55827cb15dec0ab3860e452",
+      "bytes": 7763,
+      "fieldGroups": 20,
+      "file": "M17-P04-r2.json",
+      "release": "m17-p04-r2"
+    },
+    {
+      "packageId": "M17-P05",
+      "packageCode": "DERMATOLOGY",
+      "definitionRevision": 2,
+      "predecessorSha256": "5b1621cb0489b96cfe20d3a3bd0d4ac9a52e37e9497db15c4c768346165da732",
+      "definitionSha256": "d968c050c12ac0fe84c87cd9019ab972f878935f72b04b9a6bbda130f903569d",
+      "bytes": 7669,
+      "fieldGroups": 19,
+      "file": "M17-P05-r2.json",
+      "release": "m17-p05-r2"
+    },
+    {
+      "packageId": "M17-P06",
+      "packageCode": "ENDOCRINOLOGY_CHRONIC",
+      "definitionRevision": 2,
+      "predecessorSha256": "eaa8fda9eadb4a0bb16745d97328be67e7f5088748ceeabe169fec29751a449b",
+      "definitionSha256": "5413891dc04e159b747262f167dacf4851639f351ab08fecbc973f73fce777a9",
+      "bytes": 7545,
+      "fieldGroups": 18,
+      "file": "M17-P06-r2.json",
+      "release": "m17-p06-r2"
+    },
+    {
+      "packageId": "M17-P07",
+      "packageCode": "ONCOLOGY",
+      "definitionRevision": 2,
+      "predecessorSha256": "3299fb20789f2ba30404f6634ee4e135c96b9cd8bad1285d3633c1878ce23aba",
+      "definitionSha256": "faab0a20d9d2c6b0e9d629c5d147d25799d970e69c5beb028fa299845c20ac43",
+      "bytes": 7839,
+      "fieldGroups": 19,
+      "file": "M17-P07-r2.json",
+      "release": "m17-p07-r2"
+    },
+    {
+      "packageId": "M17-P08",
+      "packageCode": "REHABILITATION",
+      "definitionRevision": 2,
+      "predecessorSha256": "8b05f34ae63e2570d27643a9e180888de709af25f79aec714cd0db981a824a94",
+      "definitionSha256": "57693ebaf551fa50f36ff17802ba38c6522e6a28c75e0396d64adad65ccfaf8a",
+      "bytes": 7621,
+      "fieldGroups": 19,
+      "file": "M17-P08-r2.json",
+      "release": "m17-p08-r2"
+    },
+    {
+      "packageId": "M17-P09",
+      "packageCode": "OPHTHALMOLOGY",
+      "definitionRevision": 1,
+      "predecessorSha256": "",
+      "definitionSha256": "c44b52feba1f9649b41b1e495fff6ba7da867feaa922f0ef1ad3e6c8618c44f2",
+      "bytes": 7914,
+      "fieldGroups": 20,
+      "file": "M17-P09-r1.json",
+      "release": "m17-p09-r1"
+    },
+    {
+      "packageId": "M17-P10",
+      "packageCode": "ENT_AUDIOLOGY",
+      "definitionRevision": 1,
+      "predecessorSha256": "",
+      "definitionSha256": "81b570fccfcd0e442aa9623eb7685e691e9e9e22bacb4e14458215b1733ee05e",
+      "bytes": 7533,
+      "fieldGroups": 19,
+      "file": "M17-P10-r1.json",
+      "release": "m17-p10-r1"
+    },
+    {
+      "packageId": "M17-P11",
+      "packageCode": "NEPHROLOGY_DIALYSIS",
+      "definitionRevision": 1,
+      "predecessorSha256": "",
+      "definitionSha256": "71affc4c1e3b09cfdc7674623d13cbfa2830fd03bd2489d0e30717f7b8d500e7",
+      "bytes": 8743,
+      "fieldGroups": 21,
+      "file": "M17-P11-r1.json",
+      "release": "m17-p11-r1"
+    },
+    {
+      "packageId": "M17-P12",
+      "packageCode": "PSYCHIATRY",
+      "definitionRevision": 1,
+      "predecessorSha256": "",
+      "definitionSha256": "2ef8468f32841668f10e5af9e76fc03befbf6e2f10d6876c4614ca70d5c2a006",
+      "bytes": 7767,
+      "fieldGroups": 19,
+      "file": "M17-P12-r1.json",
+      "release": "m17-p12-r1"
+    },
+    {
+      "packageId": "M17-P13",
+      "packageCode": "NEUROLOGY",
+      "definitionRevision": 1,
+      "predecessorSha256": "",
+      "definitionSha256": "0af92a15f4464492fd759f89ab8d936c0d037d0a71837651117686c5511721ba",
+      "bytes": 7549,
+      "fieldGroups": 19,
+      "file": "M17-P13-r1.json",
+      "release": "m17-p13-r1"
+    },
+    {
+      "packageId": "M17-P14",
+      "packageCode": "GASTROENTEROLOGY",
+      "definitionRevision": 1,
+      "predecessorSha256": "",
+      "definitionSha256": "934c773035e95fe9b81d69b29639128ff5e85ce7a65cf5adc953c4ce2efaf67c",
+      "bytes": 7768,
+      "fieldGroups": 19,
+      "file": "M17-P14-r1.json",
+      "release": "m17-p14-r1"
+    },
+    {
+      "packageId": "M17-P15",
+      "packageCode": "PULMONOLOGY",
+      "definitionRevision": 1,
+      "predecessorSha256": "",
+      "definitionSha256": "a3bda49420546acbc31b1b29223ff70c05611263becf735fef6a4005f558562a",
+      "bytes": 7364,
+      "fieldGroups": 18,
+      "file": "M17-P15-r1.json",
+      "release": "m17-p15-r1"
+    },
+    {
+      "packageId": "M17-P16",
+      "packageCode": "UROLOGY",
+      "definitionRevision": 1,
+      "predecessorSha256": "",
+      "definitionSha256": "85fff4da29f27d369837add30982a31b242279d2e15e47a71e041687f771352e",
+      "bytes": 7470,
+      "fieldGroups": 19,
+      "file": "M17-P16-r1.json",
+      "release": "m17-p16-r1"
+    },
+    {
+      "packageId": "M17-P17",
+      "packageCode": "RHEUMATOLOGY",
+      "definitionRevision": 1,
+      "predecessorSha256": "",
+      "definitionSha256": "02f895fe4a4aa486c873b81e609681d3e30e593dec50eb77cb5bb33cfbdbd526",
+      "bytes": 7323,
+      "fieldGroups": 18,
+      "file": "M17-P17-r1.json",
+      "release": "m17-p17-r1"
+    },
+    {
+      "packageId": "M17-P18",
+      "packageCode": "HEMATOLOGY",
+      "definitionRevision": 1,
+      "predecessorSha256": "",
+      "definitionSha256": "8a5951fbd97cccc51be84102baa8de382720369f95163b91eadefe63312a9bec",
+      "bytes": 7291,
+      "fieldGroups": 18,
+      "file": "M17-P18-r1.json",
+      "release": "m17-p18-r1"
+    },
+    {
+      "packageId": "M17-P19",
+      "packageCode": "INFECTIOUS_DISEASE",
+      "definitionRevision": 1,
+      "predecessorSha256": "",
+      "definitionSha256": "6546a84cb86c7f239fc9e7cde0c917fce47538a3fc582787db01817191c3fca1",
+      "bytes": 7397,
+      "fieldGroups": 18,
+      "file": "M17-P19-r1.json",
+      "release": "m17-p19-r1"
+    },
+    {
+      "packageId": "M17-P20",
+      "packageCode": "PALLIATIVE_MEDICINE",
+      "definitionRevision": 1,
+      "predecessorSha256": "",
+      "definitionSha256": "193a4365e96aad0971d77692c3efee5c5e48e56bd6d0b534552b6c494dea0ae0",
+      "bytes": 7674,
+      "fieldGroups": 18,
+      "file": "M17-P20-r1.json",
+      "release": "m17-p20-r1"
+    }
+  ]
+}

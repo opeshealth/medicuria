@@ -16,27 +16,39 @@ export type History={from_status:string;to_status:string;actor_id:string;version
 export type Config={packages:{id:string;package_code:string;protocol_ref:string;status:string;version:number}[];
  pathways:{id:string;package_code:string;pathway_code:string;pathway_version:number;label_en:string;label_fr:string;status:string;version:number}[];
  closureReasons:{code:string;label_en:string;label_fr:string;active:boolean}[]};
-function csrf(){
+export function sessionMarker(){
  if(typeof document==="undefined")return "";
  const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
- return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
+ try{return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";}catch{return "";}
 }
-export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>}):Promise<Result<T>>{
- if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
+export type CommandAttempt=Readonly<{key:string;route:string;body:string;session:string}>;
+/** Keep this exact in-memory attempt through an unknown outcome; never write it to browser storage. */
+export function commandAttempt(route:string,body:unknown):CommandAttempt{
+ return Object.freeze({key:crypto.randomUUID(),route,body:JSON.stringify(body),session:sessionMarker()});
+}
+export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>;attempt?:CommandAttempt;signal?:AbortSignal}):Promise<Result<T>>{
+ const readSession=sessionMarker();
+ if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();
  Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));
  const endpoint="/api/specialty/proxy/"+route+(qs.size?"?"+qs.toString():"");
  const headers:Record<string,string>={"Accept":"application/json"};
+ let body:string|undefined;
  if(method==="POST"){
+  const attempt=opts?.attempt;
+  if(!attempt||!uuid.test(attempt.key)||attempt.route!==route||attempt.body!==JSON.stringify(opts?.body??{}))return {ok:false,error:"command_attempt_mismatch",status:422};
+  if(!attempt.session||attempt.session!==sessionMarker())return {ok:false,error:"session_changed",status:401};
+  body=attempt.body;
   headers["Content-Type"]="application/json";
-  headers["Idempotency-Key"]=crypto.randomUUID();
-  headers["x-synq-ops-csrf"]=csrf();
+  headers["Idempotency-Key"]=attempt.key;
+  headers["x-synq-ops-csrf"]=attempt.session;
  }
  try{
   const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",
-   body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
+   redirect:"error",signal:opts?.signal,body});
   let value:unknown;
   try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  if(readSession!==sessionMarker())return {ok:false,error:"session_changed",status:401};
   if(res.ok)return {ok:true,data:value as T,status:res.status};
   const err=value as {error?:unknown};
   return {ok:false,error:typeof err?.error==="string"?err.error:"request_failed",status:res.status};

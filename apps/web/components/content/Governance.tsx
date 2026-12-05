@@ -1,4 +1,5 @@
 "use client";
+import {moduleLabel,specificationLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useState} from "react";
 import {call} from "../../lib/content/client";
 import type {Failure,Page,Result} from "../../lib/content/client";
@@ -45,7 +46,7 @@ export function GovernancePanel(){
  const subReady=!!sub.moduleId&&!!sub.workflow.trim()&&!!sub.versionLabel.trim()&&/^[0-9a-f]{64}$/.test(sub.materialDigest.trim())&&!!sub.changeSummary.trim()&&!!sub.riskAssessmentRef.trim()&&lines(sub.evidence).length>0;
  const days=Number(dec.days),decReady=!!dec.choice&&!!dec.rationale.trim()&&lines(dec.evidence).length>0&&(dec.choice==="R"||(Number.isInteger(days)&&days>=1&&days<=(periods.data?.approvalMaxDays??366)));
  const cdays=Number(comp.days),compReady=!!comp.reviewerId.trim()&&!!comp.moduleId&&!!comp.qualification.trim()&&!!comp.registrationRef.trim()&&!!comp.evidenceRef.trim()&&Number.isInteger(cdays)&&cdays>=1&&cdays<=(periods.data?.competencyMaxDays??1096);
- const moduleSelect=(id:string,v:string,set:(x:string)=>void)=><Field id={id} label={t("gv.module")}><select id={id} className={styles.input} value={v} onChange={e=>set(e.target.value)}><option value=""></option>{MODULES.map(m=><option key={m}>{m}</option>)}</select></Field>;
+ const moduleSelect=(id:string,v:string,set:(x:string)=>void)=><Field id={id} label={t("gv.module")}><select id={id} className={styles.input} value={v} onChange={e=>set(e.target.value)}><option value=""></option>{MODULES.map(m=><option key={m} value={m}>{moduleLabel(m,lang)}</option>)}</select></Field>;
  const line=(id:string,label:string,v:string,set:(x:string)=>void,max:number)=><Field id={id} label={label}><input id={id} className={styles.input} maxLength={max} value={v} onChange={e=>set(e.target.value)}/></Field>;
  const area=(id:string,label:string,v:string,set:(x:string)=>void,max:number)=><Field id={id} label={label} wide><textarea id={id} className={styles.input} rows={3} maxLength={max} value={v} onChange={e=>set(e.target.value)}/></Field>;
  return <section className={styles.panel} aria-label={t("gv.title")}>
@@ -56,11 +57,11 @@ export function GovernancePanel(){
   {list.phase==="failed"&&list.failure&&<FailureView failure={list.failure} onRetry={list.reload}/>}
   {list.data&&list.phase!=="failed"&&<ul className={styles.list}>{list.data.items.map(x=><li key={x.moduleId+(x.workflow??"")}>
    <button type="button" className={styles.row} disabled={!x.submissionId} aria-pressed={!!sel&&sel===x.submissionId} onClick={()=>{setSel(x.submissionId);setDec(NEW_DEC);setDone(false);}}>
-    <span><Badge tone={x.review==="CURRENT"?"ok":"danger"}>{enumLabel(lang,"review",x.review)}</Badge> <strong>{x.moduleId}</strong> {x.workflow} {x.versionLabel}</span>
+    <span><Badge tone={x.review==="CURRENT"?"ok":"danger"}>{enumLabel(lang,"review",x.review)}</Badge> <strong>{moduleLabel(x.moduleId,lang)}</strong> {specificationLabel(x.workflow??"",lang)} {x.versionLabel}</span>
     {x.expiresAt&&<span className={styles.hint}>{t("ap.expires")} {fmtTime(lang,x.expiresAt)}</span>}</button>
    {x.conditions.map(c=><p key={c}>{c}</p>)}</li>)}</ul>}
   {sel&&detail.phase==="failed"&&detail.failure&&<FailureView failure={detail.failure} onRetry={detail.reload}/>}
-  {d&&<div className={styles.card}><h3>{d.moduleId} {d.workflow} {d.versionLabel}</h3>
+  {d&&<div className={styles.card}><h3>{moduleLabel(d.moduleId,lang)} {specificationLabel(d.workflow??"",lang)} {d.versionLabel}</h3>
    <p>{d.changeSummary}</p><p>{t("gv.risk")}: {d.riskAssessmentRef}</p><p className={styles.mono}>{d.materialDigest}</p><p className={styles.hint}>{t("gv.author")}: <span className={styles.mono}>{d.authorId}</span></p>
    <ul>{d.evidenceRefs.map(e=><li key={e}>{e}</li>)}</ul>
    <h4>{t("gv.decisions")}</h4>{d.decisions.length===0?<p>{t("common.none")}</p>:<ul className={styles.list}>{d.decisions.map(x=><li key={x.id} className={styles.card}>
@@ -86,7 +87,7 @@ export function GovernancePanel(){
   {people.phase==="failed"&&people.failure&&<FailureView failure={people.failure} onRetry={people.reload}/>}
   {people.data&&people.data.items.length===0&&<Empty hint={false}/>}
   {line("gr-w",t("ap.revokeReason"),why,setWhy,500)}
-  {people.data&&people.data.items.length>0&&<><ul className={styles.list}>{people.data.items.map(c=><li key={c.id} className={styles.card}><strong>{c.moduleId}</strong> {c.qualification} · {c.registrationRef} {c.revokedAt&&<Badge tone="danger">{t("ap.revoked")}</Badge>}
+  {people.data&&people.data.items.length>0&&<><ul className={styles.list}>{people.data.items.map(c=><li key={c.id} className={styles.card}><strong>{moduleLabel(c.moduleId,lang)}</strong> {c.qualification} · {c.registrationRef} {c.revokedAt&&<Badge tone="danger">{t("ap.revoked")}</Badge>}
    <div className={styles.hint}><span className={styles.mono}>{c.reviewerId}</span> · {t("gv.verifiedBy")} <span className={styles.mono}>{c.verifiedBy}</span> · {t("ap.expires")} {fmtTime(lang,c.validUntil)}</div>
    {!c.revokedAt&&<div className={styles.actions}><ActionButton label={t("gv.revokeCompetency")} tone="danger" busy={busy} reason={why.trim()?null:t("err.reason_required")} onClick={()=>void run(`governance/competencies/${c.id}/revoke`,{reason:why.trim()},()=>{})}/></div>}</li>)}</ul>
    <Pager page={people.data.page} size={people.data.size} total={people.data.total} onPage={setPage}/></>}

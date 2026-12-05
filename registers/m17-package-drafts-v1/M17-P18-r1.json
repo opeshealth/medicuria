@@ -1,0 +1,240 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P18",
+  "packageCode": "HEMATOLOGY",
+  "nameEn": "Hematology",
+  "nameFr": "Hématologie",
+  "definitionRevision": 1,
+  "predecessorSha256": "",
+  "stages": [
+    {
+      "id": "M17-P18-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Hematology assessment",
+      "nameFr": "Évaluation hématologique",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "HEMATOLOGY.ASSESSMENT.history",
+          "labelEn": "Hematologic history and symptoms",
+          "labelFr": "Antécédents et symptômes hématologiques",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "exam",
+          "stableKey": "HEMATOLOGY.ASSESSMENT.exam",
+          "labelEn": "Clinical examination",
+          "labelFr": "Examen clinique",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "labs",
+          "stableKey": "HEMATOLOGY.ASSESSMENT.labs",
+          "labelEn": "Blood count, coagulation and pathology reports",
+          "labelFr": "Hémogramme, coagulation et anatomopathologie",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "studies",
+          "stableKey": "HEMATOLOGY.ASSESSMENT.studies",
+          "labelEn": "Relevant imaging",
+          "labelFr": "Imagerie pertinente",
+          "type": "reference",
+          "ownerModules": [
+            "M12"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "diagnosis",
+          "stableKey": "HEMATOLOGY.ASSESSMENT.diagnosis",
+          "labelEn": "Recorded diagnoses and clinician classification",
+          "labelFr": "Diagnostics enregistrés et classification clinique",
+          "type": "reference",
+          "ownerModules": [
+            "M05"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "assessment",
+          "stableKey": "HEMATOLOGY.ASSESSMENT.assessment",
+          "labelEn": "Clinician assessment and reviewed reference",
+          "labelFr": "Évaluation clinique et référence revue",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P18-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Hematology treatment record",
+      "nameFr": "Dossier de traitement hématologique",
+      "fields": [
+        {
+          "id": "plan",
+          "stableKey": "HEMATOLOGY.TREATMENT.plan",
+          "labelEn": "Clinical treatment plan",
+          "labelFr": "Plan de traitement clinique",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "HEMATOLOGY.TREATMENT.orders",
+          "labelEn": "Signed medication orders",
+          "labelFr": "Prescriptions signées",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "monitoring",
+          "stableKey": "HEMATOLOGY.TREATMENT.monitoring",
+          "labelEn": "Reviewed monitoring and laboratory evidence",
+          "labelFr": "Preuve surveillance et laboratoire revue",
+          "type": "reference",
+          "ownerModules": [
+            "M06",
+            "M11"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "transfusion",
+          "stableKey": "HEMATOLOGY.TREATMENT.transfusion",
+          "labelEn": "Blood-bank request and compatibility status",
+          "labelFr": "Demande banque de sang et statut compatibilité",
+          "type": "reference",
+          "ownerModules": [
+            "M15"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "actual",
+          "stableKey": "HEMATOLOGY.TREATMENT.actual",
+          "labelEn": "Actual transfusion/administration evidence",
+          "labelFr": "Preuve transfusion/administration réelle",
+          "type": "reference",
+          "ownerModules": [
+            "M15",
+            "M09"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "handover",
+          "stableKey": "HEMATOLOGY.TREATMENT.handover",
+          "labelEn": "Responsible care team",
+          "labelFr": "Équipe de soins responsable",
+          "type": "reference",
+          "ownerModules": [
+            "M10"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P18-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Hematology review",
+      "nameFr": "Suivi hématologique",
+      "fields": [
+        {
+          "id": "labs",
+          "stableKey": "HEMATOLOGY.FOLLOWUP.labs",
+          "labelEn": "Released and amended result review",
+          "labelFr": "Revue résultats publiés et amendés",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "response",
+          "stableKey": "HEMATOLOGY.FOLLOWUP.response",
+          "labelEn": "Clinical response and complications",
+          "labelFr": "Réponse clinique et complications",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "transfusion_review",
+          "stableKey": "HEMATOLOGY.FOLLOWUP.transfusion_review",
+          "labelEn": "Transfusion outcome review",
+          "labelFr": "Revue résultat transfusion",
+          "type": "reference",
+          "ownerModules": [
+            "M15"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "med_review",
+          "stableKey": "HEMATOLOGY.FOLLOWUP.med_review",
+          "labelEn": "Treatment reassessment",
+          "labelFr": "Réévaluation du traitement",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "referral",
+          "stableKey": "HEMATOLOGY.FOLLOWUP.referral",
+          "labelEn": "Referral/next team",
+          "labelFr": "Orientation/prochaine équipe",
+          "type": "reference",
+          "ownerModules": [
+            "M16"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "HEMATOLOGY.FOLLOWUP.followup",
+          "labelEn": "Follow-up and owner",
+          "labelFr": "Suivi et responsable",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

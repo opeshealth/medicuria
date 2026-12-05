@@ -1,6 +1,7 @@
+import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync,readdirSync} from "node:fs";
+import {readFileSync,readdirSync,existsSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
@@ -26,11 +27,11 @@ function load(relative){
  const localRequire=name=>{
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:Link};
-  if(name==="next/navigation")return {usePathname:()=>"/workforce/clinical/G-S01",useRouter:()=>({refresh(){}})};
+  if(name==="next/navigation")return {usePathname:()=>screenPath("G-S01"),useRouter:()=>({refresh(){}})};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
   if(name.startsWith(".")){
    const resolved=path.resolve(path.dirname(file),name);
-   if(!path.extname(name))return load(path.relative(repository,resolved+".ts"));
+   if(!path.extname(name))return load(path.relative(repository,resolved+(existsSync(resolved+".tsx")?".tsx":".ts")));
   }
   return from(name);
  };
@@ -93,9 +94,9 @@ test("scoped task navigation preserves canonical peer destinations and current t
  const taskNav=html.match(/<details class="ops001-task-nav">([\s\S]*?)<\/details>/)?.[1];
  assert.ok(taskNav);
  for(const id of ["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09","M01-S02"]){
-  assert.ok(taskNav.includes(`href="/workforce/clinical/${id}"`),id);
+  assert.ok(taskNav.includes(`href="${screenPath(id)}"`),id);
  }
- assert.match(taskNav,/<a(?=[^>]*href="\/workforce\/clinical\/G-S01")(?=[^>]*aria-current="page")[^>]*>/);
+ assert.match(taskNav,/<a(?=[^>]*href="\/workforce\/workspace\/sign-in")(?=[^>]*aria-current="page")[^>]*>/);
  assert.doesNotMatch(html,/<aside[^>]*>[\s\S]*?<details class="module"/);
 });
 
@@ -103,7 +104,7 @@ test("unavailable modules remain non-navigable after visual cleanup",()=>{
  const html=render("G-S01");
  const rail=html.match(/<aside[^>]*>([\s\S]*?)<\/aside>/)?.[1]||"";
  assert.doesNotMatch(rail,/Clinical notes and diagnoses|data-status=/);
- assert.doesNotMatch(html,/href="\/workforce\/clinical\/M05-S01"/);
+ assert.ok(!html.includes('href="'+screenPath("M05-S01")+'"'));
  assert.match(html,/Clinical release not approved/);
  assert.match(html,/data-acceptance="partial-not-certified"/);
 });

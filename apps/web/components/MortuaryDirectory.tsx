@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import mortuary from "../lib/mortuary-screen-catalog.json";
 import styles from "../app/workforce/operations/operations.module.css";
@@ -9,7 +10,7 @@ export function MortuaryDirectory(){
  return <main className={styles.root} id="main" lang={lang}>
   <a href="#mortuary-screens" className={styles.skip}><Tx lang={lang} k="mor.skip"/></a>
   <header className={styles.header}>
-   <p className={styles.eyebrow}>Medicuria · M27</p>
+   <p className={styles.eyebrow}>Medicuria · {lang==="fr"?"Morgue":"Mortuary"}</p>
    <OpsLangSwitch lang={lang} change={change}/>
    <h1>{lang==="fr"?<span lang="fr">{mortuary.nameFr}</span>:mortuary.name}</h1>
    {lang==="fr"?<p>{mortuary.name}</p>:<p lang="fr">{mortuary.nameFr}</p>}
@@ -18,11 +19,11 @@ export function MortuaryDirectory(){
   </header>
   <section id="mortuary-screens" className={styles.modules} aria-label={txt(lang,"mor.screensLabel")}>
    {mortuary.screens.map(s=><article key={s.id} className={styles.module}>
-    <div className={styles.moduleHead}><span className={styles.moduleId}>{s.id}</span></div>
+    <div className={styles.moduleHead}><span className={styles.moduleId} data-screen-id={s.id}>{lang==="fr"?s.nameFr:s.name}</span></div>
     <h2>{lang==="fr"?<span lang="fr">{s.nameFr}</span>:s.name}</h2>
     {lang==="fr"?<p>{s.name}</p>:<p lang="fr">{s.nameFr}</p>}
     <nav className={styles.screenList}>
-     <Link href={`/workforce/operations/M27/${s.id}`}>{s.primaryAction}</Link>
+     <Link href={screenPath(s.id)}>{s.primaryAction}</Link>
     </nav>
    </article>)}
   </section>

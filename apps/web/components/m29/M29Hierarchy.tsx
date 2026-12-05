@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import type {KeyboardEvent} from "react";
@@ -86,7 +87,7 @@ export function M29Hierarchy({name,nameFr}:{name:string;nameFr:string}){
         [t.parent,selected.parentRef||t.none],[t.department,selected.departmentRef||t.none],[t.effective,selected.effectiveAt||t.none]] as const)
        .map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
      </dl>
-     <Link className={styles.opsLink} href="/workforce/clinical/M29-S02">{t.open}</Link>
+     <Link className={styles.opsLink} href={screenPath("M29-S02")}>{t.open}</Link>
     </>}
    </section>
   </div>}

@@ -19,7 +19,7 @@ test("M27 5 canonical screen IDs, labels and actions are unchanged",()=>{
 });
 test("M27 workstations use a separate five-screen layout with OIDC BFF, CSRF and no client bearer token",()=>{
  const dynamic=read("apps/web/app/workforce/operations/[module]/[screen]/page.tsx");
- assert.match(dynamic,/redirect\("\/workforce\/clinical\/"\+screen\)/);
+ assert.match(dynamic,/redirect\(screenPath\(screen\)\)/);
  assert.match(dynamic,/mortuary\.screens\.map/);
  const canonicalRoute=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  assert.match(canonicalRoute,/MortuaryWorkbench/);

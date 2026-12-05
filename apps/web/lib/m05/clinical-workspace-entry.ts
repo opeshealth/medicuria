@@ -1,8 +1,9 @@
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {uuid} from "../clinical-bff";
 import {observationSessionBoundary} from "./observation-handoff";
 
 /** A navigation hint, never authority: no URL, browser storage, note or draft data. */
-export const CLINICAL_WORKSPACE_ROUTE="/workforce/clinical/M05-S01";
+export const CLINICAL_WORKSPACE_ROUTE=screenPath("M05-S01");
 export const CLINICAL_WORKSPACE_ENTRY_TTL_MS=120000;
 export type ClinicalWorkspaceEntry={patient:string;encounter:string};
 let pending:{context:ClinicalWorkspaceEntry;created:number;expires:number;boundary:string}|null=null;

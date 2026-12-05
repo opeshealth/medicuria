@@ -7,73 +7,73 @@
     "id": "G-S01",
     "en": "Sign in",
     "fr": "Connexion",
-    "route": "/workforce/clinical/G-S01"
+    "route": "/workforce/workspace/sign-in"
    },
    {
     "id": "G-S02",
     "en": "MFA and account recovery",
     "fr": "MFA et récupération du compte",
-    "route": "/workforce/clinical/G-S02"
+    "route": "/workforce/workspace/mfa-and-account-recovery"
    },
    {
     "id": "G-S03",
     "en": "Facility role and shift selection",
     "fr": "Choix de l’établissement, du rôle et du poste",
-    "route": "/workforce/clinical/G-S03"
+    "route": "/workforce/workspace/facility-role-and-shift-selection"
    },
    {
     "id": "G-S04",
     "en": "Role home and task hub",
     "fr": "Accueil du rôle et tâches",
-    "route": "/workforce/clinical/G-S04"
+    "route": "/workforce/workspace/role-home-and-task-hub"
    },
    {
     "id": "G-S05",
     "en": "Global patient search",
     "fr": "Recherche globale de patient",
-    "route": "/workforce/clinical/G-S05"
+    "route": "/workforce/workspace/global-patient-search"
    },
    {
     "id": "G-S06",
     "en": "Personal settings and accessibility",
     "fr": "Paramètres personnels et accessibilité",
-    "route": "/workforce/clinical/G-S06"
+    "route": "/workforce/workspace/personal-settings-and-accessibility"
    },
    {
     "id": "G-S07",
     "en": "Session lock and reauthentication",
     "fr": "Verrouillage de session et réauthentification",
-    "route": "/workforce/clinical/G-S07"
+    "route": "/workforce/workspace/session-lock-and-reauthentication"
    },
    {
     "id": "G-S08",
     "en": "Access denied and access request",
     "fr": "Accès refusé et demande d’accès",
-    "route": "/workforce/clinical/G-S08"
+    "route": "/workforce/workspace/access-denied-and-access-request"
    },
    {
     "id": "G-S09",
     "en": "Emergency access request",
     "fr": "Demande d’accès d’urgence",
-    "route": "/workforce/clinical/G-S09"
+    "route": "/workforce/workspace/emergency-access-request"
    },
    {
     "id": "G-S10",
     "en": "Connectivity and service interruption",
     "fr": "Connectivité et interruption de service",
-    "route": "/workforce/clinical/G-S10"
+    "route": "/workforce/workspace/connectivity-and-service-interruption"
    },
    {
     "id": "G-S11",
     "en": "Help and support",
     "fr": "Aide et assistance",
-    "route": "/workforce/clinical/G-S11"
+    "route": "/workforce/workspace/help-and-support"
    },
    {
     "id": "G-S12",
     "en": "Not found or retired feature",
     "fr": "Page introuvable ou fonction retirée",
-    "route": "/workforce/clinical/G-S12"
+    "route": "/workforce/workspace/not-found-or-retired-feature"
    }
   ]
  },
@@ -98,39 +98,40 @@
        "id": "M01-S01",
        "en": "Patient search",
        "fr": "Recherche de patient",
-       "route": "/workforce/clinical/M01-S01"
+       "route": "/workforce/patients/patient-search"
       },
       {
        "id": "M01-S02",
        "en": "New patient registration",
        "fr": "Nouvel enregistrement de patient",
-       "route": "/workforce/clinical/M01-S02"
+       "route": "/workforce/patients/new-patient-registration"
       },
       {
        "id": "M01-S03",
        "en": "Patient identity profile",
        "fr": "Profil d’identité du patient",
-       "route": "/workforce/clinical/M01-S03"
+       "route": "/workforce/patients/patient-identity-profile"
       },
       {
        "id": "M01-S04",
        "en": "Demographic correction",
        "fr": "Correction démographique",
-       "route": "/workforce/clinical/M01-S04"
+       "route": "/workforce/patients/demographic-correction"
       },
       {
        "id": "M01-S05",
        "en": "Duplicate identity review",
        "fr": "Revue des identités en double",
-       "route": "/workforce/clinical/M01-S05"
+       "route": "/workforce/patients/duplicate-identity-review"
       },
       {
        "id": "M01-S06",
        "en": "Merge approval and lineage",
        "fr": "Approbation de fusion et lignage",
-       "route": "/workforce/clinical/M01-S06"
+       "route": "/workforce/patients/merge-approval-and-lineage"
       }
-     ]
+     ],
+     "home": "/workforce/reception"
     },
     {
      "id": "M02",
@@ -147,33 +148,34 @@
        "id": "M02-S01",
        "en": "Appointment calendar",
        "fr": "Calendrier des rendez-vous",
-       "route": "/workforce/clinical/M02-S01"
+       "route": "/workforce/appointments/appointment-calendar"
       },
       {
        "id": "M02-S02",
        "en": "Appointment booking",
        "fr": "Prise de rendez-vous",
-       "route": "/workforce/clinical/M02-S02"
+       "route": "/workforce/appointments/appointment-booking"
       },
       {
        "id": "M02-S03",
        "en": "Appointment detail",
        "fr": "Détail du rendez-vous",
-       "route": "/workforce/clinical/M02-S03"
+       "route": "/workforce/appointments/appointment-detail"
       },
       {
        "id": "M02-S04",
        "en": "Waitlist and rescheduling",
        "fr": "Liste d’attente et report",
-       "route": "/workforce/clinical/M02-S04"
+       "route": "/workforce/appointments/waitlist-and-rescheduling"
       },
       {
        "id": "M02-S05",
        "en": "Resource availability",
        "fr": "Disponibilité des ressources",
-       "route": "/workforce/clinical/M02-S05"
+       "route": "/workforce/appointments/resource-availability"
       }
-     ]
+     ],
+     "home": "/workforce/scheduler"
     },
     {
      "id": "M03",
@@ -190,33 +192,34 @@
        "id": "M03-S01",
        "en": "Triage queue",
        "fr": "File de triage",
-       "route": "/workforce/clinical/M03-S01"
+       "route": "/workforce/triage/triage-queue"
       },
       {
        "id": "M03-S02",
        "en": "Emergency intake",
        "fr": "Accueil des urgences",
-       "route": "/workforce/clinical/M03-S02"
+       "route": "/workforce/triage/emergency-intake"
       },
       {
        "id": "M03-S03",
        "en": "Triage assessment",
        "fr": "Évaluation de triage",
-       "route": "/workforce/clinical/M03-S03"
+       "route": "/workforce/triage/triage-assessment"
       },
       {
        "id": "M03-S04",
        "en": "Triage reassessment",
        "fr": "Réévaluation de triage",
-       "route": "/workforce/clinical/M03-S04"
+       "route": "/workforce/triage/triage-reassessment"
       },
       {
        "id": "M03-S05",
        "en": "Queue assignment and handover",
        "fr": "Affectation de file et transmission",
-       "route": "/workforce/clinical/M03-S05"
+       "route": "/workforce/triage/queue-assignment-and-handover"
       }
-     ]
+     ],
+     "home": "/workforce/triage-team"
     },
     {
      "id": "M16",
@@ -233,33 +236,34 @@
        "id": "M16-S01",
        "en": "Referral worklist",
        "fr": "Liste des références",
-       "route": "/workforce/clinical/M16-S01"
+       "route": "/workforce/referrals/referral-worklist"
       },
       {
        "id": "M16-S02",
        "en": "Referral preparation",
        "fr": "Préparation de la référence",
-       "route": "/workforce/clinical/M16-S02"
+       "route": "/workforce/referrals/referral-preparation"
       },
       {
        "id": "M16-S03",
        "en": "Referral acceptance review",
        "fr": "Revue d’acceptation de la référence",
-       "route": "/workforce/clinical/M16-S03"
+       "route": "/workforce/referrals/referral-acceptance-review"
       },
       {
        "id": "M16-S04",
        "en": "Transition handover",
        "fr": "Transmission de transition",
-       "route": "/workforce/clinical/M16-S04"
+       "route": "/workforce/referrals/transition-handover"
       },
       {
        "id": "M16-S05",
        "en": "Referral follow-up and closure",
        "fr": "Suivi et clôture de la référence",
-       "route": "/workforce/clinical/M16-S05"
+       "route": "/workforce/referrals/referral-follow-up-and-closure"
       }
-     ]
+     ],
+     "home": "/workforce/referral-team"
     },
     {
      "id": "M18",
@@ -276,57 +280,66 @@
        "id": "M18-S01",
        "en": "Patient home",
        "fr": "Accueil du patient",
-       "route": "/portal/patient?screen=M18-S01"
+       "route": "/portal/patient/patient-home",
+       "legacyRoute": "/portal/patient?screen=M18-S01"
       },
       {
        "id": "M18-S02",
        "en": "My health record",
        "fr": "Mon dossier de santé",
-       "route": "/portal/patient?screen=M18-S02"
+       "route": "/portal/patient/my-health-record",
+       "legacyRoute": "/portal/patient?screen=M18-S02"
       },
       {
        "id": "M18-S03",
        "en": "Patient appointment booking",
        "fr": "Prise de rendez-vous du patient",
-       "route": "/portal/patient?screen=M18-S03"
+       "route": "/portal/patient/patient-appointment-booking",
+       "legacyRoute": "/portal/patient?screen=M18-S03"
       },
       {
        "id": "M18-S04",
        "en": "Patient appointment detail",
        "fr": "Détail du rendez-vous du patient",
-       "route": "/portal/patient?screen=M18-S04"
+       "route": "/portal/patient/patient-appointment-detail",
+       "legacyRoute": "/portal/patient?screen=M18-S04"
       },
       {
        "id": "M18-S05",
        "en": "Patient messages",
        "fr": "Messages du patient",
-       "route": "/portal/patient?screen=M18-S05"
+       "route": "/portal/patient/patient-messages",
+       "legacyRoute": "/portal/patient?screen=M18-S05"
       },
       {
        "id": "M18-S06",
        "en": "Patient message composer",
        "fr": "Rédaction d’un message du patient",
-       "route": "/portal/patient?screen=M18-S06"
+       "route": "/portal/patient/patient-message-composer",
+       "legacyRoute": "/portal/patient?screen=M18-S06"
       },
       {
        "id": "M18-S07",
        "en": "Proxy access management",
        "fr": "Gestion des accès par procuration",
-       "route": "/workforce/clinical/M18-S07"
+       "route": "/workforce/patient-portal/proxy-access-management"
       },
       {
        "id": "M18-S08",
        "en": "Patient bills and payments",
        "fr": "Factures et paiements du patient",
-       "route": "/portal/patient?screen=M18-S08"
+       "route": "/portal/patient/patient-bills-and-payments",
+       "legacyRoute": "/portal/patient?screen=M18-S08"
       },
       {
        "id": "M18-S09",
        "en": "Patient preferences and correction requests",
        "fr": "Préférences et demandes de correction du patient",
-       "route": "/portal/patient?screen=M18-S09"
+       "route": "/portal/patient/patient-preferences-and-correction-requests",
+       "legacyRoute": "/portal/patient?screen=M18-S09"
       }
-     ]
+     ],
+     "home": "/workforce/patient-services"
     }
    ]
   },
@@ -350,45 +363,46 @@
        "id": "M04-S01",
        "en": "Encounter worklist",
        "fr": "Liste des séjours",
-       "route": "/workforce/clinical/M04-S01"
+       "route": "/workforce/admissions/encounter-worklist"
       },
       {
        "id": "M04-S02",
        "en": "Encounter overview",
        "fr": "Vue d’ensemble du séjour",
-       "route": "/workforce/clinical/M04-S02"
+       "route": "/workforce/admissions/encounter-overview"
       },
       {
        "id": "M04-S03",
        "en": "Admission assessment",
        "fr": "Évaluation d’admission",
-       "route": "/workforce/clinical/M04-S03"
+       "route": "/workforce/admissions/admission-assessment"
       },
       {
        "id": "M04-S04",
        "en": "Bed board",
        "fr": "Tableau des lits",
-       "route": "/workforce/clinical/M04-S04"
+       "route": "/workforce/admissions/bed-board"
       },
       {
        "id": "M04-S05",
        "en": "Transfer coordination",
        "fr": "Coordination des transferts",
-       "route": "/workforce/clinical/M04-S05"
+       "route": "/workforce/admissions/transfer-coordination"
       },
       {
        "id": "M04-S06",
        "en": "Discharge planning",
        "fr": "Planification de la sortie",
-       "route": "/workforce/clinical/M04-S06"
+       "route": "/workforce/admissions/discharge-planning"
       },
       {
        "id": "M04-S07",
        "en": "Discharge authorization",
        "fr": "Autorisation de sortie",
-       "route": "/workforce/clinical/M04-S07"
+       "route": "/workforce/admissions/discharge-authorization"
       }
-     ]
+     ],
+     "home": "/workforce/ward-manager"
     },
     {
      "id": "M05",
@@ -405,33 +419,34 @@
        "id": "M05-S01",
        "en": "Clinical workspace",
        "fr": "Espace clinique",
-       "route": "/workforce/clinical/M05-S01"
+       "route": "/workforce/clinical-notes/clinical-workspace"
       },
       {
        "id": "M05-S02",
        "en": "Note editor",
        "fr": "Éditeur de notes",
-       "route": "/workforce/clinical/M05-S02"
+       "route": "/workforce/clinical-notes/note-editor"
       },
       {
        "id": "M05-S03",
        "en": "Diagnosis and problem list",
        "fr": "Diagnostics et liste de problèmes",
-       "route": "/workforce/clinical/M05-S03"
+       "route": "/workforce/clinical-notes/diagnosis-and-problem-list"
       },
       {
        "id": "M05-S04",
        "en": "Note signing review",
        "fr": "Revue de signature des notes",
-       "route": "/workforce/clinical/M05-S04"
+       "route": "/workforce/clinical-notes/note-signing-review"
       },
       {
        "id": "M05-S05",
        "en": "Signed note and amendments",
        "fr": "Note signée et amendements",
-       "route": "/workforce/clinical/M05-S05"
+       "route": "/workforce/clinical-notes/signed-note-and-amendments"
       }
-     ]
+     ],
+     "home": "/workforce/doctor"
     },
     {
      "id": "M06",
@@ -448,33 +463,34 @@
        "id": "M06-S01",
        "en": "Observation capture",
        "fr": "Saisie des observations",
-       "route": "/workforce/clinical/M06-S01"
+       "route": "/workforce/observations/observation-capture"
       },
       {
        "id": "M06-S02",
        "en": "Observation verification queue",
        "fr": "File de vérification des observations",
-       "route": "/workforce/clinical/M06-S02"
+       "route": "/workforce/observations/observation-verification-queue"
       },
       {
        "id": "M06-S03",
        "en": "Observation verification",
        "fr": "Vérification des observations",
-       "route": "/workforce/clinical/M06-S03"
+       "route": "/workforce/observations/observation-verification"
       },
       {
        "id": "M06-S04",
        "en": "Longitudinal measurements",
        "fr": "Mesures longitudinales",
-       "route": "/workforce/clinical/M06-S04"
+       "route": "/workforce/observations/longitudinal-measurements"
       },
       {
        "id": "M06-S05",
        "en": "Observation correction",
        "fr": "Correction d’observation",
-       "route": "/workforce/clinical/M06-S05"
+       "route": "/workforce/observations/observation-correction"
       }
-     ]
+     ],
+     "home": "/workforce/observations-team"
     },
     {
      "id": "M07",
@@ -491,33 +507,34 @@
        "id": "M07-S01",
        "en": "Allergy summary",
        "fr": "Résumé des allergies",
-       "route": "/workforce/clinical/M07-S01"
+       "route": "/workforce/allergies/allergy-summary"
       },
       {
        "id": "M07-S02",
        "en": "Allergy entry",
        "fr": "Saisie d’allergie",
-       "route": "/workforce/clinical/M07-S02"
+       "route": "/workforce/allergies/allergy-entry"
       },
       {
        "id": "M07-S03",
        "en": "Allergy reconciliation",
        "fr": "Rapprochement des allergies",
-       "route": "/workforce/clinical/M07-S03"
+       "route": "/workforce/allergies/allergy-reconciliation"
       },
       {
        "id": "M07-S04",
        "en": "Allergy detail and history",
        "fr": "Détail et historique des allergies",
-       "route": "/workforce/clinical/M07-S04"
+       "route": "/workforce/allergies/allergy-detail-and-history"
       },
       {
        "id": "M07-S05",
        "en": "Allergy status correction",
        "fr": "Correction du statut d’allergie",
-       "route": "/workforce/clinical/M07-S05"
+       "route": "/workforce/allergies/allergy-status-correction"
       }
-     ]
+     ],
+     "home": "/workforce/allergy-team"
     },
     {
      "id": "M08",
@@ -534,45 +551,46 @@
        "id": "M08-S01",
        "en": "Medication worklist",
        "fr": "Liste des médicaments",
-       "route": "/workforce/clinical/M08-S01"
+       "route": "/workforce/prescriptions/medication-worklist"
       },
       {
        "id": "M08-S02",
        "en": "Medication reconciliation",
        "fr": "Rapprochement médicamenteux",
-       "route": "/workforce/clinical/M08-S02"
+       "route": "/workforce/prescriptions/medication-reconciliation"
       },
       {
        "id": "M08-S03",
        "en": "Prescription editor",
        "fr": "Éditeur de prescription",
-       "route": "/workforce/clinical/M08-S03"
+       "route": "/workforce/prescriptions/prescription-editor"
       },
       {
        "id": "M08-S04",
        "en": "Medication safety review",
        "fr": "Revue de sécurité médicamenteuse",
-       "route": "/workforce/clinical/M08-S04"
+       "route": "/workforce/prescriptions/medication-safety-review"
       },
       {
        "id": "M08-S05",
        "en": "Medication order detail",
        "fr": "Détail de l’ordonnance",
-       "route": "/workforce/clinical/M08-S05"
+       "route": "/workforce/prescriptions/medication-order-detail"
       },
       {
        "id": "M08-S06",
        "en": "Medication hold and cancellation",
        "fr": "Suspension et annulation de médicament",
-       "route": "/workforce/clinical/M08-S06"
+       "route": "/workforce/prescriptions/medication-hold-and-cancellation"
       },
       {
        "id": "M08-S07",
        "en": "Medication reassessment queue",
        "fr": "File de réévaluation médicamenteuse",
-       "route": "/workforce/clinical/M08-S07"
+       "route": "/workforce/prescriptions/medication-reassessment-queue"
       }
-     ]
+     ],
+     "home": "/workforce/prescriber"
     },
     {
      "id": "M09",
@@ -589,33 +607,34 @@
        "id": "M09-S01",
        "en": "Medication administration record",
        "fr": "Registre d’administration des médicaments",
-       "route": "/workforce/clinical/M09-S01"
+       "route": "/workforce/medication-administration/medication-administration-record"
       },
       {
        "id": "M09-S02",
        "en": "Bedside dose verification",
        "fr": "Vérification de dose au lit du patient",
-       "route": "/workforce/clinical/M09-S02"
+       "route": "/workforce/medication-administration/bedside-dose-verification"
       },
       {
        "id": "M09-S03",
        "en": "Administration recording",
        "fr": "Enregistrement de l’administration",
-       "route": "/workforce/clinical/M09-S03"
+       "route": "/workforce/medication-administration/administration-recording"
       },
       {
        "id": "M09-S04",
        "en": "Omitted refused or held dose",
        "fr": "Dose omise, refusée ou suspendue",
-       "route": "/workforce/clinical/M09-S04"
+       "route": "/workforce/medication-administration/omitted-refused-or-held-dose"
       },
       {
        "id": "M09-S05",
        "en": "Administration correction",
        "fr": "Correction d’administration",
-       "route": "/workforce/clinical/M09-S05"
+       "route": "/workforce/medication-administration/administration-correction"
       }
-     ]
+     ],
+     "home": "/workforce/medication-nurse"
     },
     {
      "id": "M10",
@@ -632,33 +651,34 @@
        "id": "M10-S01",
        "en": "Ward nursing worklist",
        "fr": "Liste de travail infirmière du service",
-       "route": "/workforce/clinical/M10-S01"
+       "route": "/workforce/nursing/ward-nursing-worklist"
       },
       {
        "id": "M10-S02",
        "en": "Nursing care plan",
        "fr": "Plan de soins infirmiers",
-       "route": "/workforce/clinical/M10-S02"
+       "route": "/workforce/nursing/nursing-care-plan"
       },
       {
        "id": "M10-S03",
        "en": "Nursing task execution",
        "fr": "Exécution des tâches infirmières",
-       "route": "/workforce/clinical/M10-S03"
+       "route": "/workforce/nursing/nursing-task-execution"
       },
       {
        "id": "M10-S04",
        "en": "Shift handover",
        "fr": "Transmission de fin de poste",
-       "route": "/workforce/clinical/M10-S04"
+       "route": "/workforce/nursing/shift-handover"
       },
       {
        "id": "M10-S05",
        "en": "Care plan review",
        "fr": "Revue du plan de soins",
-       "route": "/workforce/clinical/M10-S05"
+       "route": "/workforce/nursing/care-plan-review"
       }
-     ]
+     ],
+     "home": "/workforce/nurse"
     },
     {
      "id": "M14",
@@ -675,39 +695,40 @@
        "id": "M14-S01",
        "en": "Theatre schedule",
        "fr": "Planning du bloc opératoire",
-       "route": "/workforce/clinical/M14-S01"
+       "route": "/workforce/surgery/theatre-schedule"
       },
       {
        "id": "M14-S02",
        "en": "Surgical booking",
        "fr": "Réservation chirurgicale",
-       "route": "/workforce/clinical/M14-S02"
+       "route": "/workforce/surgery/surgical-booking"
       },
       {
        "id": "M14-S03",
        "en": "Preoperative readiness",
        "fr": "Préparation préopératoire",
-       "route": "/workforce/clinical/M14-S03"
+       "route": "/workforce/surgery/preoperative-readiness"
       },
       {
        "id": "M14-S04",
        "en": "Anesthesia assessment and record",
        "fr": "Évaluation et dossier d’anesthésie",
-       "route": "/workforce/clinical/M14-S04"
+       "route": "/workforce/surgery/anesthesia-assessment-and-record"
       },
       {
        "id": "M14-S05",
        "en": "Intraoperative record",
        "fr": "Dossier peropératoire",
-       "route": "/workforce/clinical/M14-S05"
+       "route": "/workforce/surgery/intraoperative-record"
       },
       {
        "id": "M14-S06",
        "en": "Recovery and handover",
        "fr": "Salle de réveil et transmission",
-       "route": "/workforce/clinical/M14-S06"
+       "route": "/workforce/surgery/recovery-and-handover"
       }
-     ]
+     ],
+     "home": "/workforce/theatre"
     },
     {
      "id": "M17",
@@ -724,175 +745,176 @@
        "id": "M17-S01",
        "en": "Specialty service worklist",
        "fr": "Liste de travail du service spécialisé",
-       "route": "/workforce/clinical/M17-S01",
+       "route": "/workforce/specialties/specialty-service-worklist",
        "legacyRoute": "/workforce/specialties/M17-S01"
       },
       {
        "id": "M17-S02",
        "en": "Specialty episode enrolment",
        "fr": "Inscription à un épisode spécialisé",
-       "route": "/workforce/clinical/M17-S02",
+       "route": "/workforce/specialties/specialty-episode-enrolment",
        "legacyRoute": "/workforce/specialties/M17-S02"
       },
       {
        "id": "M17-S03",
        "en": "Specialty longitudinal overview",
        "fr": "Vue longitudinale spécialisée",
-       "route": "/workforce/clinical/M17-S03",
+       "route": "/workforce/specialties/specialty-longitudinal-overview",
        "legacyRoute": "/workforce/specialties/M17-S03"
       },
       {
        "id": "M17-S04",
        "en": "Specialty outcome and closure",
        "fr": "Résultat et clôture spécialisés",
-       "route": "/workforce/clinical/M17-S04",
+       "route": "/workforce/specialties/specialty-outcome-and-closure",
        "legacyRoute": "/workforce/specialties/M17-S04"
       },
       {
        "id": "M17-P01-S01",
        "en": "Obstetrics and gynecology assessment",
        "fr": "Obstétrique et gynécologie : évaluation",
-       "route": "/workforce/clinical/M17-P01-S01"
+       "route": "/workforce/specialties/obstetrics-and-gynecology-assessment"
       },
       {
        "id": "M17-P01-S02",
        "en": "Obstetrics and gynecology treatment record",
        "fr": "Obstétrique et gynécologie : dossier de traitement",
-       "route": "/workforce/clinical/M17-P01-S02"
+       "route": "/workforce/specialties/obstetrics-and-gynecology-treatment-record"
       },
       {
        "id": "M17-P01-S03",
        "en": "Obstetrics and gynecology follow-up",
        "fr": "Obstétrique et gynécologie : suivi",
-       "route": "/workforce/clinical/M17-P01-S03"
+       "route": "/workforce/specialties/obstetrics-and-gynecology-follow-up"
       },
       {
        "id": "M17-P02-S01",
        "en": "Pediatrics and neonatology assessment",
        "fr": "Pédiatrie et néonatologie : évaluation",
-       "route": "/workforce/clinical/M17-P02-S01"
+       "route": "/workforce/specialties/pediatrics-and-neonatology-assessment"
       },
       {
        "id": "M17-P02-S02",
        "en": "Pediatrics and neonatology treatment record",
        "fr": "Pédiatrie et néonatologie : dossier de traitement",
-       "route": "/workforce/clinical/M17-P02-S02"
+       "route": "/workforce/specialties/pediatrics-and-neonatology-treatment-record"
       },
       {
        "id": "M17-P02-S03",
        "en": "Pediatrics and neonatology follow-up",
        "fr": "Pédiatrie et néonatologie : suivi",
-       "route": "/workforce/clinical/M17-P02-S03"
+       "route": "/workforce/specialties/pediatrics-and-neonatology-follow-up"
       },
       {
        "id": "M17-P03-S01",
        "en": "Cardiology assessment",
        "fr": "Cardiologie : évaluation",
-       "route": "/workforce/clinical/M17-P03-S01"
+       "route": "/workforce/specialties/cardiology-assessment"
       },
       {
        "id": "M17-P03-S02",
        "en": "Cardiology treatment record",
        "fr": "Cardiologie : dossier de traitement",
-       "route": "/workforce/clinical/M17-P03-S02"
+       "route": "/workforce/specialties/cardiology-treatment-record"
       },
       {
        "id": "M17-P03-S03",
        "en": "Cardiology follow-up",
        "fr": "Cardiologie : suivi",
-       "route": "/workforce/clinical/M17-P03-S03"
+       "route": "/workforce/specialties/cardiology-follow-up"
       },
       {
        "id": "M17-P04-S01",
        "en": "Dentistry assessment",
        "fr": "Dentisterie : évaluation",
-       "route": "/workforce/clinical/M17-P04-S01"
+       "route": "/workforce/specialties/dentistry-assessment"
       },
       {
        "id": "M17-P04-S02",
        "en": "Dentistry treatment record",
        "fr": "Dentisterie : dossier de traitement",
-       "route": "/workforce/clinical/M17-P04-S02"
+       "route": "/workforce/specialties/dentistry-treatment-record"
       },
       {
        "id": "M17-P04-S03",
        "en": "Dentistry follow-up",
        "fr": "Dentisterie : suivi",
-       "route": "/workforce/clinical/M17-P04-S03"
+       "route": "/workforce/specialties/dentistry-follow-up"
       },
       {
        "id": "M17-P05-S01",
        "en": "Dermatology assessment",
        "fr": "Dermatologie : évaluation",
-       "route": "/workforce/clinical/M17-P05-S01"
+       "route": "/workforce/specialties/dermatology-assessment"
       },
       {
        "id": "M17-P05-S02",
        "en": "Dermatology treatment record",
        "fr": "Dermatologie : dossier de traitement",
-       "route": "/workforce/clinical/M17-P05-S02"
+       "route": "/workforce/specialties/dermatology-treatment-record"
       },
       {
        "id": "M17-P05-S03",
        "en": "Dermatology follow-up",
        "fr": "Dermatologie : suivi",
-       "route": "/workforce/clinical/M17-P05-S03"
+       "route": "/workforce/specialties/dermatology-follow-up"
       },
       {
        "id": "M17-P06-S01",
        "en": "Endocrinology and chronic disease assessment",
        "fr": "Endocrinologie et maladies chroniques : évaluation",
-       "route": "/workforce/clinical/M17-P06-S01"
+       "route": "/workforce/specialties/endocrinology-and-chronic-disease-assessment"
       },
       {
        "id": "M17-P06-S02",
        "en": "Endocrinology and chronic disease treatment record",
        "fr": "Endocrinologie et maladies chroniques : dossier de traitement",
-       "route": "/workforce/clinical/M17-P06-S02"
+       "route": "/workforce/specialties/endocrinology-and-chronic-disease-treatment-record"
       },
       {
        "id": "M17-P06-S03",
        "en": "Endocrinology and chronic disease follow-up",
        "fr": "Endocrinologie et maladies chroniques : suivi",
-       "route": "/workforce/clinical/M17-P06-S03"
+       "route": "/workforce/specialties/endocrinology-and-chronic-disease-follow-up"
       },
       {
        "id": "M17-P07-S01",
        "en": "Oncology assessment",
        "fr": "Oncologie : évaluation",
-       "route": "/workforce/clinical/M17-P07-S01"
+       "route": "/workforce/specialties/oncology-assessment"
       },
       {
        "id": "M17-P07-S02",
        "en": "Oncology treatment record",
        "fr": "Oncologie : dossier de traitement",
-       "route": "/workforce/clinical/M17-P07-S02"
+       "route": "/workforce/specialties/oncology-treatment-record"
       },
       {
        "id": "M17-P07-S03",
        "en": "Oncology follow-up",
        "fr": "Oncologie : suivi",
-       "route": "/workforce/clinical/M17-P07-S03"
+       "route": "/workforce/specialties/oncology-follow-up"
       },
       {
        "id": "M17-P08-S01",
        "en": "Rehabilitation assessment",
        "fr": "Réadaptation : évaluation",
-       "route": "/workforce/clinical/M17-P08-S01"
+       "route": "/workforce/specialties/rehabilitation-assessment"
       },
       {
        "id": "M17-P08-S02",
        "en": "Rehabilitation treatment record",
        "fr": "Réadaptation : dossier de traitement",
-       "route": "/workforce/clinical/M17-P08-S02"
+       "route": "/workforce/specialties/rehabilitation-treatment-record"
       },
       {
        "id": "M17-P08-S03",
        "en": "Rehabilitation follow-up",
        "fr": "Réadaptation : suivi",
-       "route": "/workforce/clinical/M17-P08-S03"
+       "route": "/workforce/specialties/rehabilitation-follow-up"
       }
-     ]
+     ],
+     "home": "/workforce/specialty-team"
     }
    ]
   },
@@ -916,57 +938,58 @@
        "id": "M11-S01",
        "en": "Laboratory orders",
        "fr": "Demandes de laboratoire",
-       "route": "/workforce/clinical/M11-S01"
+       "route": "/workforce/laboratory/laboratory-orders"
       },
       {
        "id": "M11-S02",
        "en": "Laboratory request",
        "fr": "Demande de laboratoire",
-       "route": "/workforce/clinical/M11-S02"
+       "route": "/workforce/laboratory/laboratory-request"
       },
       {
        "id": "M11-S03",
        "en": "Specimen collection",
        "fr": "Prélèvement d’échantillons",
-       "route": "/workforce/clinical/M11-S03"
+       "route": "/workforce/laboratory/specimen-collection"
       },
       {
        "id": "M11-S04",
        "en": "Specimen receipt and rejection",
        "fr": "Réception et rejet d’échantillons",
-       "route": "/workforce/clinical/M11-S04"
+       "route": "/workforce/laboratory/specimen-receipt-and-rejection"
       },
       {
        "id": "M11-S05",
        "en": "Laboratory bench worklist",
        "fr": "Liste de travail de paillasse",
-       "route": "/workforce/clinical/M11-S05"
+       "route": "/workforce/laboratory/laboratory-bench-worklist"
       },
       {
        "id": "M11-S06",
        "en": "Result entry",
        "fr": "Saisie des résultats",
-       "route": "/workforce/clinical/M11-S06"
+       "route": "/workforce/laboratory/result-entry"
       },
       {
        "id": "M11-S07",
        "en": "Result verification and release",
        "fr": "Vérification et publication des résultats",
-       "route": "/workforce/clinical/M11-S07"
+       "route": "/workforce/laboratory/result-verification-and-release"
       },
       {
        "id": "M11-S08",
        "en": "Critical result acknowledgement",
        "fr": "Accusé de résultat critique",
-       "route": "/workforce/clinical/M11-S08"
+       "route": "/workforce/laboratory/critical-result-acknowledgement"
       },
       {
        "id": "M11-S09",
        "en": "Laboratory report and amendment",
        "fr": "Rapport de laboratoire et amendement",
-       "route": "/workforce/clinical/M11-S09"
+       "route": "/workforce/laboratory/laboratory-report-and-amendment"
       }
-     ]
+     ],
+     "home": "/workforce/laboratory"
     },
     {
      "id": "M12",
@@ -983,45 +1006,46 @@
        "id": "M12-S01",
        "en": "Imaging requests",
        "fr": "Demandes d’imagerie",
-       "route": "/workforce/clinical/M12-S01"
+       "route": "/workforce/radiology/imaging-requests"
       },
       {
        "id": "M12-S02",
        "en": "Imaging request and screening",
        "fr": "Demande et dépistage d’imagerie",
-       "route": "/workforce/clinical/M12-S02"
+       "route": "/workforce/radiology/imaging-request-and-screening"
       },
       {
        "id": "M12-S03",
        "en": "Imaging schedule",
        "fr": "Planning d’imagerie",
-       "route": "/workforce/clinical/M12-S03"
+       "route": "/workforce/radiology/imaging-schedule"
       },
       {
        "id": "M12-S04",
        "en": "Acquisition worklist",
        "fr": "Liste d’acquisition",
-       "route": "/workforce/clinical/M12-S04"
+       "route": "/workforce/radiology/acquisition-worklist"
       },
       {
        "id": "M12-S05",
        "en": "Study viewer launch",
        "fr": "Ouverture du visualiseur d’études",
-       "route": "/workforce/clinical/M12-S05"
+       "route": "/workforce/radiology/study-viewer-launch"
       },
       {
        "id": "M12-S06",
        "en": "Radiology report editor",
        "fr": "Éditeur de compte rendu radiologique",
-       "route": "/workforce/clinical/M12-S06"
+       "route": "/workforce/radiology/radiology-report-editor"
       },
       {
        "id": "M12-S07",
        "en": "Radiology verification and amendment",
        "fr": "Vérification radiologique et amendement",
-       "route": "/workforce/clinical/M12-S07"
+       "route": "/workforce/radiology/radiology-verification-and-amendment"
       }
-     ]
+     ],
+     "home": "/workforce/radiology"
     },
     {
      "id": "M13",
@@ -1039,45 +1063,46 @@
        "id": "M13-S01",
        "en": "Dispensing queue",
        "fr": "File de dispensation",
-       "route": "/workforce/clinical/M13-S01"
+       "route": "/workforce/pharmacy/dispensing-queue"
       },
       {
        "id": "M13-S02",
        "en": "Dispensing workbench",
        "fr": "Poste de dispensation",
-       "route": "/workforce/clinical/M13-S02"
+       "route": "/workforce/pharmacy/dispensing-workbench"
       },
       {
        "id": "M13-S03",
        "en": "Clinical release review",
        "fr": "Revue de libération clinique",
-       "route": "/workforce/clinical/M13-S03"
+       "route": "/workforce/pharmacy/clinical-release-review"
       },
       {
        "id": "M13-S04",
        "en": "Dispensing handover",
        "fr": "Remise de la dispensation",
-       "route": "/workforce/clinical/M13-S04"
+       "route": "/workforce/pharmacy/dispensing-handover"
       },
       {
        "id": "M13-S05",
        "en": "Dispensing exceptions",
        "fr": "Exceptions de dispensation",
-       "route": "/workforce/clinical/M13-S05"
+       "route": "/workforce/pharmacy/dispensing-exceptions"
       },
       {
        "id": "M13-S06",
        "en": "Medication stock and expiry",
        "fr": "Stock de médicaments et péremption",
-       "route": "/workforce/clinical/M13-S06"
+       "route": "/workforce/pharmacy/medication-stock-and-expiry"
       },
       {
        "id": "M13-S07",
        "en": "Medication receipt return and adjustment",
        "fr": "Réception, retour et ajustement des médicaments",
-       "route": "/workforce/clinical/M13-S07"
+       "route": "/workforce/pharmacy/medication-receipt-return-and-adjustment"
       }
-     ]
+     ],
+     "home": "/workforce/pharmacy"
     },
     {
      "id": "M15",
@@ -1094,45 +1119,46 @@
        "id": "M15-S01",
        "en": "Blood unit inventory",
        "fr": "Inventaire des unités de sang",
-       "route": "/workforce/clinical/M15-S01",
+       "route": "/workforce/blood-bank/blood-unit-inventory",
        "legacyRoute": "/workforce/blood-bank/M15-S01"
       },
       {
        "id": "M15-S02",
        "en": "Blood unit intake and screening",
        "fr": "Réception et dépistage des unités de sang",
-       "route": "/workforce/clinical/M15-S02",
+       "route": "/workforce/blood-bank/blood-unit-intake-and-screening",
        "legacyRoute": "/workforce/blood-bank/M15-S02"
       },
       {
        "id": "M15-S03",
        "en": "Compatibility and reservation",
        "fr": "Compatibilité et réservation",
-       "route": "/workforce/clinical/M15-S03",
+       "route": "/workforce/blood-bank/compatibility-and-reservation",
        "legacyRoute": "/workforce/blood-bank/M15-S03"
       },
       {
        "id": "M15-S04",
        "en": "Blood unit issue and return",
        "fr": "Délivrance et retour d’unités de sang",
-       "route": "/workforce/clinical/M15-S04",
+       "route": "/workforce/blood-bank/blood-unit-issue-and-return",
        "legacyRoute": "/workforce/blood-bank/M15-S04"
       },
       {
        "id": "M15-S05",
        "en": "Bedside transfusion verification",
        "fr": "Vérification transfusionnelle au lit du patient",
-       "route": "/workforce/clinical/M15-S05",
+       "route": "/workforce/blood-bank/bedside-transfusion-verification",
        "legacyRoute": "/workforce/blood-bank/M15-S05"
       },
       {
        "id": "M15-S06",
        "en": "Transfusion monitoring and reaction",
        "fr": "Surveillance transfusionnelle et réaction",
-       "route": "/workforce/clinical/M15-S06",
+       "route": "/workforce/blood-bank/transfusion-monitoring-and-reaction",
        "legacyRoute": "/workforce/blood-bank/M15-S06"
       }
-     ]
+     ],
+     "home": "/workforce/blood-bank-team"
     },
     {
      "id": "M36",
@@ -1149,38 +1175,39 @@
        "id": "M36-S01",
        "en": "Device and gateway fleet",
        "fr": "Parc d’appareils et passerelles",
-       "route": "/workforce/clinical/M36-S01",
+       "route": "/workforce/devices/device-and-gateway-fleet",
        "legacyRoute": "/workforce/devices/M36-S01"
       },
       {
        "id": "M36-S02",
        "en": "Device enrolment and mapping",
        "fr": "Enrôlement et correspondance des appareils",
-       "route": "/workforce/clinical/M36-S02",
+       "route": "/workforce/devices/device-enrolment-and-mapping",
        "legacyRoute": "/workforce/devices/M36-S02"
       },
       {
        "id": "M36-S03",
        "en": "Patient device association",
        "fr": "Association appareil-patient",
-       "route": "/workforce/clinical/M36-S03",
+       "route": "/workforce/devices/patient-device-association",
        "legacyRoute": "/workforce/devices/M36-S03"
       },
       {
        "id": "M36-S04",
        "en": "Device data review and quarantine",
        "fr": "Revue et quarantaine des données d’appareils",
-       "route": "/workforce/clinical/M36-S04",
+       "route": "/workforce/devices/device-data-review-and-quarantine",
        "legacyRoute": "/workforce/devices/M36-S04"
       },
       {
        "id": "M36-S05",
        "en": "Gateway diagnostics",
        "fr": "Diagnostics des passerelles",
-       "route": "/workforce/clinical/M36-S05",
+       "route": "/workforce/devices/gateway-diagnostics",
        "legacyRoute": "/workforce/devices/M36-S05"
       }
-     ]
+     ],
+     "home": "/workforce/device-team"
     }
    ]
   },
@@ -1204,39 +1231,40 @@
        "id": "M21-S01",
        "en": "Procurement requisitions",
        "fr": "Demandes d’achat",
-       "route": "/workforce/clinical/M21-S01"
+       "route": "/workforce/procurement/procurement-requisitions"
       },
       {
        "id": "M21-S02",
        "en": "Requisition editor",
        "fr": "Édition de la demande",
-       "route": "/workforce/clinical/M21-S02"
+       "route": "/workforce/procurement/requisition-editor"
       },
       {
        "id": "M21-S03",
        "en": "Purchase approval",
        "fr": "Approbation d’achat",
-       "route": "/workforce/clinical/M21-S03"
+       "route": "/workforce/procurement/purchase-approval"
       },
       {
        "id": "M21-S04",
        "en": "Purchase order",
        "fr": "Bon de commande",
-       "route": "/workforce/clinical/M21-S04"
+       "route": "/workforce/procurement/purchase-order"
       },
       {
        "id": "M21-S05",
        "en": "Goods receipt and invoice matching",
        "fr": "Réception et rapprochement des factures",
-       "route": "/workforce/clinical/M21-S05"
+       "route": "/workforce/procurement/goods-receipt-and-invoice-matching"
       },
       {
        "id": "M21-S06",
        "en": "Supplier directory and qualification",
        "fr": "Fournisseurs et qualification",
-       "route": "/workforce/clinical/M21-S06"
+       "route": "/workforce/procurement/supplier-directory-and-qualification"
       }
-     ]
+     ],
+     "home": "/workforce/procurement"
     },
     {
      "id": "M22",
@@ -1253,33 +1281,34 @@
        "id": "M22-S01",
        "en": "Stores inventory",
        "fr": "Inventaire des stocks",
-       "route": "/workforce/clinical/M22-S01"
+       "route": "/workforce/stores/stores-inventory"
       },
       {
        "id": "M22-S02",
        "en": "Stores receipt",
        "fr": "Réception en magasin",
-       "route": "/workforce/clinical/M22-S02"
+       "route": "/workforce/stores/stores-receipt"
       },
       {
        "id": "M22-S03",
        "en": "Stock request and issue",
        "fr": "Demande et sortie de stock",
-       "route": "/workforce/clinical/M22-S03"
+       "route": "/workforce/stores/stock-request-and-issue"
       },
       {
        "id": "M22-S04",
        "en": "Stock transfer and return",
        "fr": "Transfert et retour de stock",
-       "route": "/workforce/clinical/M22-S04"
+       "route": "/workforce/stores/stock-transfer-and-return"
       },
       {
        "id": "M22-S05",
        "en": "Stock count and adjustment",
        "fr": "Comptage et ajustement",
-       "route": "/workforce/clinical/M22-S05"
+       "route": "/workforce/stores/stock-count-and-adjustment"
       }
-     ]
+     ],
+     "home": "/workforce/stores"
     },
     {
      "id": "M23",
@@ -1296,33 +1325,34 @@
        "id": "M23-S01",
        "en": "Asset register",
        "fr": "Registre des équipements",
-       "route": "/workforce/clinical/M23-S01"
+       "route": "/workforce/maintenance/asset-register"
       },
       {
        "id": "M23-S02",
        "en": "Asset detail and commissioning",
        "fr": "Détails et mise en service",
-       "route": "/workforce/clinical/M23-S02"
+       "route": "/workforce/maintenance/asset-detail-and-commissioning"
       },
       {
        "id": "M23-S03",
        "en": "Maintenance work orders",
        "fr": "Ordres de maintenance",
-       "route": "/workforce/clinical/M23-S03"
+       "route": "/workforce/maintenance/maintenance-work-orders"
       },
       {
        "id": "M23-S04",
        "en": "Maintenance execution",
        "fr": "Exécution de la maintenance",
-       "route": "/workforce/clinical/M23-S04"
+       "route": "/workforce/maintenance/maintenance-execution"
       },
       {
        "id": "M23-S05",
        "en": "Asset return to service or retirement",
        "fr": "Remise en service ou retrait",
-       "route": "/workforce/clinical/M23-S05"
+       "route": "/workforce/maintenance/asset-return-to-service-or-retirement"
       }
-     ]
+     ],
+     "home": "/workforce/facilities"
     },
     {
      "id": "M25",
@@ -1339,33 +1369,34 @@
        "id": "M25-S01",
        "en": "Transport dispatch board",
        "fr": "Tableau de répartition",
-       "route": "/workforce/clinical/M25-S01"
+       "route": "/workforce/transport/transport-dispatch-board"
       },
       {
        "id": "M25-S02",
        "en": "Transport request",
        "fr": "Demande de transport",
-       "route": "/workforce/clinical/M25-S02"
+       "route": "/workforce/transport/transport-request"
       },
       {
        "id": "M25-S03",
        "en": "Dispatch assignment",
        "fr": "Affectation et départ",
-       "route": "/workforce/clinical/M25-S03"
+       "route": "/workforce/transport/dispatch-assignment"
       },
       {
        "id": "M25-S04",
        "en": "Transport execution and handover",
        "fr": "Exécution et transfert de responsabilité",
-       "route": "/workforce/clinical/M25-S04"
+       "route": "/workforce/transport/transport-execution-and-handover"
       },
       {
        "id": "M25-S05",
        "en": "Transport history and exceptions",
        "fr": "Historique et incidents",
-       "route": "/workforce/clinical/M25-S05"
+       "route": "/workforce/transport/transport-history-and-exceptions"
       }
-     ]
+     ],
+     "home": "/workforce/driver"
     },
     {
      "id": "M26",
@@ -1382,27 +1413,28 @@
        "id": "M26-S01",
        "en": "Dietary patient worklist",
        "fr": "Liste de travail diététique",
-       "route": "/workforce/clinical/M26-S01"
+       "route": "/workforce/nutrition/dietary-patient-worklist"
       },
       {
        "id": "M26-S02",
        "en": "Dietary order",
        "fr": "Commande diététique",
-       "route": "/workforce/clinical/M26-S02"
+       "route": "/workforce/nutrition/dietary-order"
       },
       {
        "id": "M26-S03",
        "en": "Meal production plan",
        "fr": "Plan de production des repas",
-       "route": "/workforce/clinical/M26-S03"
+       "route": "/workforce/nutrition/meal-production-plan"
       },
       {
        "id": "M26-S04",
        "en": "Meal delivery and acknowledgement",
        "fr": "Livraison et accusé des repas",
-       "route": "/workforce/clinical/M26-S04"
+       "route": "/workforce/nutrition/meal-delivery-and-acknowledgement"
       }
-     ]
+     ],
+     "home": "/workforce/dietitian"
     },
     {
      "id": "M27",
@@ -1419,33 +1451,34 @@
        "id": "M27-S01",
        "en": "Mortuary register",
        "fr": "Registre mortuaire",
-       "route": "/workforce/clinical/M27-S01"
+       "route": "/workforce/mortuary/mortuary-register"
       },
       {
        "id": "M27-S02",
        "en": "Mortuary intake",
        "fr": "Admission au service mortuaire",
-       "route": "/workforce/clinical/M27-S02"
+       "route": "/workforce/mortuary/mortuary-intake"
       },
       {
        "id": "M27-S03",
        "en": "Storage and custody transfer",
        "fr": "Conservation et transferts de garde",
-       "route": "/workforce/clinical/M27-S03"
+       "route": "/workforce/mortuary/storage-and-custody-transfer"
       },
       {
        "id": "M27-S04",
        "en": "Decedent release review",
        "fr": "Examen de l'autorisation de remise",
-       "route": "/workforce/clinical/M27-S04"
+       "route": "/workforce/mortuary/decedent-release-review"
       },
       {
        "id": "M27-S05",
        "en": "Decedent handover record",
        "fr": "Procès-verbal de remise du défunt",
-       "route": "/workforce/clinical/M27-S05"
+       "route": "/workforce/mortuary/decedent-handover-record"
       }
-     ]
+     ],
+     "home": "/workforce/mortuary-team"
     },
     {
      "id": "M37",
@@ -1462,27 +1495,28 @@
        "id": "M37-S01",
        "en": "Notification inbox",
        "fr": "Boîte de notifications",
-       "route": "/workforce/clinical/M37-S01"
+       "route": "/workforce/notifications/notification-inbox"
       },
       {
        "id": "M37-S02",
        "en": "Notification detail and acknowledgement",
        "fr": "Détails et accusé de réception",
-       "route": "/workforce/clinical/M37-S02"
+       "route": "/workforce/notifications/notification-detail-and-acknowledgement"
       },
       {
        "id": "M37-S03",
        "en": "Communication template and routing",
        "fr": "Modèles de communication et acheminement",
-       "route": "/workforce/clinical/M37-S03"
+       "route": "/workforce/notifications/communication-template-and-routing"
       },
       {
        "id": "M37-S04",
        "en": "Delivery failures and escalation",
        "fr": "Échecs et escalade",
-       "route": "/workforce/clinical/M37-S04"
+       "route": "/workforce/notifications/delivery-failures-and-escalation"
       }
-     ]
+     ],
+     "home": "/workforce/notifications-team"
     }
    ]
   },
@@ -1506,45 +1540,53 @@
        "id": "M19-S01",
        "en": "Billing account",
        "fr": "Compte de facturation",
-       "route": "/workforce/revenue/billing?screen=M19-S01"
+       "route": "/workforce/billing/billing-account",
+       "legacyRoute": "/workforce/revenue/billing?screen=M19-S01"
       },
       {
        "id": "M19-S02",
        "en": "Charge capture",
        "fr": "Saisie des charges",
-       "route": "/workforce/revenue/billing?screen=M19-S02"
+       "route": "/workforce/billing/charge-capture",
+       "legacyRoute": "/workforce/revenue/billing?screen=M19-S02"
       },
       {
        "id": "M19-S03",
        "en": "Invoice review and issue",
        "fr": "Revue et émission des factures",
-       "route": "/workforce/revenue/billing?screen=M19-S03"
+       "route": "/workforce/billing/invoice-review-and-issue",
+       "legacyRoute": "/workforce/revenue/billing?screen=M19-S03"
       },
       {
        "id": "M19-S04",
        "en": "Cashier payment",
        "fr": "Paiement en caisse",
-       "route": "/workforce/revenue/billing?screen=M19-S04"
+       "route": "/workforce/billing/cashier-payment",
+       "legacyRoute": "/workforce/revenue/billing?screen=M19-S04"
       },
       {
        "id": "M19-S05",
        "en": "Payment receipt",
        "fr": "Reçu de paiement",
-       "route": "/workforce/revenue/billing?screen=M19-S05"
+       "route": "/workforce/billing/payment-receipt",
+       "legacyRoute": "/workforce/revenue/billing?screen=M19-S05"
       },
       {
        "id": "M19-S06",
        "en": "Refund and reversal",
        "fr": "Remboursement et annulation",
-       "route": "/workforce/revenue/billing?screen=M19-S06"
+       "route": "/workforce/billing/refund-and-reversal",
+       "legacyRoute": "/workforce/revenue/billing?screen=M19-S06"
       },
       {
        "id": "M19-S07",
        "en": "Cashier shift reconciliation",
        "fr": "Rapprochement du poste de caisse",
-       "route": "/workforce/revenue/billing?screen=M19-S07"
+       "route": "/workforce/billing/cashier-shift-reconciliation",
+       "legacyRoute": "/workforce/revenue/billing?screen=M19-S07"
       }
-     ]
+     ],
+     "home": "/workforce/billing"
     },
     {
      "id": "M20",
@@ -1561,45 +1603,46 @@
        "id": "M20-S01",
        "en": "Payer eligibility review",
        "fr": "Revue d’éligibilité du payeur",
-       "route": "/workforce/clinical/M20-S01",
+       "route": "/workforce/insurance/payer-eligibility-review",
        "legacyRoute": "/workforce/insurance/M20-S01"
       },
       {
        "id": "M20-S02",
        "en": "Payer authorization request",
        "fr": "Demande d’autorisation au payeur",
-       "route": "/workforce/clinical/M20-S02",
+       "route": "/workforce/insurance/payer-authorization-request",
        "legacyRoute": "/workforce/insurance/M20-S02"
       },
       {
        "id": "M20-S03",
        "en": "Authorization tracking",
        "fr": "Suivi des autorisations",
-       "route": "/workforce/clinical/M20-S03",
+       "route": "/workforce/insurance/authorization-tracking",
        "legacyRoute": "/workforce/insurance/M20-S03"
       },
       {
        "id": "M20-S04",
        "en": "Claim preparation",
        "fr": "Préparation de la demande de remboursement",
-       "route": "/workforce/clinical/M20-S04",
+       "route": "/workforce/insurance/claim-preparation",
        "legacyRoute": "/workforce/insurance/M20-S04"
       },
       {
        "id": "M20-S05",
        "en": "Claim submission and adjudication",
        "fr": "Soumission et décision de la demande",
-       "route": "/workforce/clinical/M20-S05",
+       "route": "/workforce/insurance/claim-submission-and-adjudication",
        "legacyRoute": "/workforce/insurance/M20-S05"
       },
       {
        "id": "M20-S06",
        "en": "Claim appeal and settlement",
        "fr": "Recours et règlement de la demande",
-       "route": "/workforce/clinical/M20-S06",
+       "route": "/workforce/insurance/claim-appeal-and-settlement",
        "legacyRoute": "/workforce/insurance/M20-S06"
       }
-     ]
+     ],
+     "home": "/workforce/insurance-team"
     }
    ]
   },
@@ -1623,39 +1666,40 @@
        "id": "M24-S01",
        "en": "Staff directory",
        "fr": "Annuaire du personnel",
-       "route": "/workforce/clinical/M24-S01"
+       "route": "/workforce/hr/staff-directory"
       },
       {
        "id": "M24-S02",
        "en": "Employment record",
        "fr": "Dossier d’emploi",
-       "route": "/workforce/clinical/M24-S02"
+       "route": "/workforce/hr/employment-record"
       },
       {
        "id": "M24-S03",
        "en": "Staff roster",
        "fr": "Planning du personnel",
-       "route": "/workforce/clinical/M24-S03"
+       "route": "/workforce/hr/staff-roster"
       },
       {
        "id": "M24-S04",
        "en": "Attendance and leave review",
        "fr": "Revue des présences et congés",
-       "route": "/workforce/clinical/M24-S04"
+       "route": "/workforce/hr/attendance-and-leave-review"
       },
       {
        "id": "M24-S05",
        "en": "Payroll preparation",
        "fr": "Préparation de la paie",
-       "route": "/workforce/clinical/M24-S05"
+       "route": "/workforce/hr/payroll-preparation"
       },
       {
        "id": "M24-S06",
        "en": "Payroll approval and payment reconciliation",
        "fr": "Approbation de la paie et rapprochement des paiements",
-       "route": "/workforce/clinical/M24-S06"
+       "route": "/workforce/hr/payroll-approval-and-payment-reconciliation"
       }
-     ]
+     ],
+     "home": "/workforce/hr-manager"
     },
     {
      "id": "M33",
@@ -1672,52 +1716,53 @@
        "id": "M33-S01",
        "en": "Workforce accounts",
        "fr": "Comptes du personnel",
-       "route": "/workforce/clinical/M33-S01",
+       "route": "/workforce/access/workforce-accounts",
        "legacyRoute": "/workforce/access-admin/M33-S01"
       },
       {
        "id": "M33-S02",
        "en": "Account onboarding and verification",
        "fr": "Intégration et vérification des comptes",
-       "route": "/workforce/clinical/M33-S02",
+       "route": "/workforce/access/account-onboarding-and-verification",
        "legacyRoute": "/workforce/access-admin/M33-S02"
       },
       {
        "id": "M33-S03",
        "en": "Role and permission policy",
        "fr": "Politique de rôles et permissions",
-       "route": "/workforce/clinical/M33-S03",
+       "route": "/workforce/access/role-and-permission-policy",
        "legacyRoute": "/workforce/access-admin/M33-S03"
       },
       {
        "id": "M33-S04",
        "en": "Clinical privilege review",
        "fr": "Revue des privilèges cliniques",
-       "route": "/workforce/clinical/M33-S04",
+       "route": "/workforce/access/clinical-privilege-review",
        "legacyRoute": "/workforce/access-admin/M33-S04"
       },
       {
        "id": "M33-S05",
        "en": "Access reviews and revocation",
        "fr": "Revues d’accès et révocation",
-       "route": "/workforce/clinical/M33-S05",
+       "route": "/workforce/access/access-reviews-and-revocation",
        "legacyRoute": "/workforce/access-admin/M33-S05"
       },
       {
        "id": "M33-S06",
        "en": "Sessions and authentication security",
        "fr": "Sessions et sécurité d’authentification",
-       "route": "/workforce/clinical/M33-S06",
+       "route": "/workforce/access/sessions-and-authentication-security",
        "legacyRoute": "/workforce/access-admin/M33-S06"
       },
       {
        "id": "M33-S07",
        "en": "Emergency access review",
        "fr": "Revue des accès d’urgence",
-       "route": "/workforce/clinical/M33-S07",
+       "route": "/workforce/access/emergency-access-review",
        "legacyRoute": "/workforce/access-admin/M33-S07"
       }
-     ]
+     ],
+     "home": "/workforce/access-administrator"
     }
    ]
   },
@@ -1741,33 +1786,34 @@
        "id": "M28-S01",
        "en": "Hospital operations dashboard",
        "fr": "Tableau de bord des opérations",
-       "route": "/workforce/clinical/M28-S01"
+       "route": "/workforce/analytics/hospital-operations-dashboard"
       },
       {
        "id": "M28-S02",
        "en": "Clinical service analytics",
        "fr": "Analyses des services cliniques",
-       "route": "/workforce/clinical/M28-S02"
+       "route": "/workforce/analytics/clinical-service-analytics"
       },
       {
        "id": "M28-S03",
        "en": "Financial analytics",
        "fr": "Analyses financières",
-       "route": "/workforce/clinical/M28-S03"
+       "route": "/workforce/analytics/financial-analytics"
       },
       {
        "id": "M28-S04",
        "en": "Report catalogue and execution",
        "fr": "Catalogue et exécution des rapports",
-       "route": "/workforce/clinical/M28-S04"
+       "route": "/workforce/analytics/report-catalogue-and-execution"
       },
       {
        "id": "M28-S05",
        "en": "Report export and history",
        "fr": "Export et historique des rapports",
-       "route": "/workforce/clinical/M28-S05"
+       "route": "/workforce/analytics/report-export-and-history"
       }
-     ]
+     ],
+     "home": "/workforce/analytics-team"
     },
     {
      "id": "M29",
@@ -1784,27 +1830,28 @@
        "id": "M29-S01",
        "en": "Facility hierarchy",
        "fr": "Hiérarchie de l’établissement",
-       "route": "/workforce/clinical/M29-S01"
+       "route": "/workforce/facility/facility-hierarchy"
       },
       {
        "id": "M29-S02",
        "en": "Location and service editor",
        "fr": "Éditeur des lieux et services",
-       "route": "/workforce/clinical/M29-S02"
+       "route": "/workforce/facility/location-and-service-editor"
       },
       {
        "id": "M29-S03",
        "en": "Service catalogue",
        "fr": "Catalogue des prestations",
-       "route": "/workforce/clinical/M29-S03"
+       "route": "/workforce/facility/service-catalogue"
       },
       {
        "id": "M29-S04",
        "en": "Configuration impact and publication",
        "fr": "Publication et analyse d’impact",
-       "route": "/workforce/clinical/M29-S04"
+       "route": "/workforce/facility/configuration-impact-and-publication"
       }
-     ]
+     ],
+     "home": "/workforce/facility-admin"
     },
     {
      "id": "M30",
@@ -1821,33 +1868,34 @@
        "id": "M30-S01",
        "en": "Terminology browser",
        "fr": "Navigateur de terminologie",
-       "route": "/workforce/clinical/M30-S01"
+       "route": "/workforce/clinical-content/terminology-browser"
       },
       {
        "id": "M30-S02",
        "en": "Formulary editor",
        "fr": "Éditeur de formulaire thérapeutique",
-       "route": "/workforce/clinical/M30-S02"
+       "route": "/workforce/clinical-content/formulary-editor"
       },
       {
        "id": "M30-S03",
        "en": "Clinical rule package workbench",
        "fr": "Atelier des règles cliniques",
-       "route": "/workforce/clinical/M30-S03"
+       "route": "/workforce/clinical-content/clinical-rule-package-workbench"
       },
       {
        "id": "M30-S04",
        "en": "Content validation and approval",
        "fr": "Validation et approbation du contenu",
-       "route": "/workforce/clinical/M30-S04"
+       "route": "/workforce/clinical-content/content-validation-and-approval"
       },
       {
        "id": "M30-S05",
        "en": "Content activation and rollback",
        "fr": "Activation et retour arrière du contenu",
-       "route": "/workforce/clinical/M30-S05"
+       "route": "/workforce/clinical-content/content-activation-and-rollback"
       }
-     ]
+     ],
+     "home": "/workforce/content-admin"
     },
     {
      "id": "M31",
@@ -1864,39 +1912,40 @@
        "id": "M31-S01",
        "en": "Template catalogue",
        "fr": "Catalogue des modèles",
-       "route": "/workforce/clinical/M31-S01"
+       "route": "/workforce/documents/template-catalogue"
       },
       {
        "id": "M31-S02",
        "en": "Template editor",
        "fr": "Éditeur de modèles",
-       "route": "/workforce/clinical/M31-S02"
+       "route": "/workforce/documents/template-editor"
       },
       {
        "id": "M31-S03",
        "en": "Template preview and approval",
        "fr": "Aperçu et approbation",
-       "route": "/workforce/clinical/M31-S03"
+       "route": "/workforce/documents/template-preview-and-approval"
       },
       {
        "id": "M31-S04",
        "en": "Document workbench",
        "fr": "Espace de travail documentaire",
-       "route": "/workforce/clinical/M31-S04"
+       "route": "/workforce/documents/document-workbench"
       },
       {
        "id": "M31-S05",
        "en": "Document signature and amendment",
        "fr": "Signature et modification",
-       "route": "/workforce/clinical/M31-S05"
+       "route": "/workforce/documents/document-signature-and-amendment"
       },
       {
        "id": "M31-S06",
        "en": "Document archive and print",
        "fr": "Archives et impression",
-       "route": "/workforce/clinical/M31-S06"
+       "route": "/workforce/documents/document-archive-and-print"
       }
-     ]
+     ],
+     "home": "/workforce/document-admin"
     },
     {
      "id": "M32",
@@ -1913,33 +1962,34 @@
        "id": "M32-S01",
        "en": "Consent and privacy overview",
        "fr": "Vue d’ensemble du consentement et de la confidentialité",
-       "route": "/workforce/clinical/M32-S01"
+       "route": "/workforce/privacy/consent-and-privacy-overview"
       },
       {
        "id": "M32-S02",
        "en": "Consent directive capture",
        "fr": "Saisie de la directive de consentement",
-       "route": "/workforce/clinical/M32-S02"
+       "route": "/workforce/privacy/consent-directive-capture"
       },
       {
        "id": "M32-S03",
        "en": "Consent verification and revocation",
        "fr": "Vérification et révocation du consentement",
-       "route": "/workforce/clinical/M32-S03"
+       "route": "/workforce/privacy/consent-verification-and-revocation"
       },
       {
        "id": "M32-S04",
        "en": "Disclosure request review",
        "fr": "Revue des demandes de divulgation",
-       "route": "/workforce/clinical/M32-S04"
+       "route": "/workforce/privacy/disclosure-request-review"
       },
       {
        "id": "M32-S05",
        "en": "Privacy requests and incidents",
        "fr": "Demandes et incidents de confidentialité",
-       "route": "/workforce/clinical/M32-S05"
+       "route": "/workforce/privacy/privacy-requests-and-incidents"
       }
-     ]
+     ],
+     "home": "/workforce/privacy-officer"
     },
     {
      "id": "M34",
@@ -1956,33 +2006,34 @@
        "id": "M34-S01",
        "en": "Audit search",
        "fr": "Recherche d’audit",
-       "route": "/workforce/clinical/M34-S01"
+       "route": "/workforce/audit/audit-search"
       },
       {
        "id": "M34-S02",
        "en": "Audit event detail",
        "fr": "Détail de l’événement d’audit",
-       "route": "/workforce/clinical/M34-S02"
+       "route": "/workforce/audit/audit-event-detail"
       },
       {
        "id": "M34-S03",
        "en": "Clinical provenance timeline",
        "fr": "Chronologie de provenance clinique",
-       "route": "/workforce/clinical/M34-S03"
+       "route": "/workforce/audit/clinical-provenance-timeline"
       },
       {
        "id": "M34-S04",
        "en": "Audit evidence export",
        "fr": "Export des preuves d’audit",
-       "route": "/workforce/clinical/M34-S04"
+       "route": "/workforce/audit/audit-evidence-export"
       },
       {
        "id": "M34-S05",
        "en": "Retention hold and disposal review",
        "fr": "Revue de conservation et de destruction",
-       "route": "/workforce/clinical/M34-S05"
+       "route": "/workforce/audit/retention-hold-and-disposal-review"
       }
-     ]
+     ],
+     "home": "/workforce/auditor"
     },
     {
      "id": "M35",
@@ -1999,39 +2050,40 @@
        "id": "M35-S01",
        "en": "Partner integration directory",
        "fr": "Annuaire des intégrations partenaires",
-       "route": "/workforce/clinical/M35-S01"
+       "route": "/workforce/integrations/partner-integration-directory"
       },
       {
        "id": "M35-S02",
        "en": "Developer API catalogue",
        "fr": "Catalogue des API développeurs",
-       "route": "/workforce/clinical/M35-S02"
+       "route": "/workforce/integrations/developer-api-catalogue"
       },
       {
        "id": "M35-S03",
        "en": "Developer application and credentials",
        "fr": "Application développeur et identifiants",
-       "route": "/workforce/clinical/M35-S03"
+       "route": "/workforce/integrations/developer-application-and-credentials"
       },
       {
        "id": "M35-S04",
        "en": "Integration message monitor",
        "fr": "Suivi des messages d’intégration",
-       "route": "/workforce/clinical/M35-S04"
+       "route": "/workforce/integrations/integration-message-monitor"
       },
       {
        "id": "M35-S05",
        "en": "Mapping and contract validation",
        "fr": "Validation des correspondances et contrats",
-       "route": "/workforce/clinical/M35-S05"
+       "route": "/workforce/integrations/mapping-and-contract-validation"
       },
       {
        "id": "M35-S06",
        "en": "Quarantine and replay review",
        "fr": "Revue de quarantaine et de rejeu",
-       "route": "/workforce/clinical/M35-S06"
+       "route": "/workforce/integrations/quarantine-and-replay-review"
       }
-     ]
+     ],
+     "home": "/workforce/integration-team"
     },
     {
      "id": "M38",
@@ -2048,38 +2100,39 @@
        "id": "M38-S01",
        "en": "Offline synchronization status",
        "fr": "État de la synchronisation hors ligne",
-       "route": "/workforce/clinical/M38-S01",
+       "route": "/workforce/offline/offline-synchronization-status",
        "legacyRoute": "/workforce/offline/status"
       },
       {
        "id": "M38-S02",
        "en": "Pending changes queue",
        "fr": "File des changements en attente",
-       "route": "/workforce/clinical/M38-S02",
+       "route": "/workforce/offline/pending-changes-queue",
        "legacyRoute": "/workforce/offline/queue"
       },
       {
        "id": "M38-S03",
        "en": "Synchronization conflict review",
        "fr": "Revue des conflits de synchronisation",
-       "route": "/workforce/clinical/M38-S03",
+       "route": "/workforce/offline/synchronization-conflict-review",
        "legacyRoute": "/workforce/offline/conflicts"
       },
       {
        "id": "M38-S04",
        "en": "Ownership transfer review",
        "fr": "Revue des transferts de propriété",
-       "route": "/workforce/clinical/M38-S04",
+       "route": "/workforce/offline/ownership-transfer-review",
        "legacyRoute": "/workforce/offline/transfers"
       },
       {
        "id": "M38-S05",
        "en": "Reconciliation history",
        "fr": "Historique de rapprochement",
-       "route": "/workforce/clinical/M38-S05",
+       "route": "/workforce/offline/reconciliation-history",
        "legacyRoute": "/workforce/offline/history"
       }
-     ]
+     ],
+     "home": "/workforce/offline-team"
     },
     {
      "id": "M39",
@@ -2096,38 +2149,39 @@
        "id": "M39-S01",
        "en": "Tenant and cell fleet",
        "fr": "Parc de locataires et cellules",
-       "route": "/workforce/clinical/M39-S01",
+       "route": "/workforce/fleet/tenant-and-cell-fleet",
        "legacyRoute": "/workforce/fleet/fleet"
       },
       {
        "id": "M39-S02",
        "en": "Tenant provisioning",
        "fr": "Provisionnement des locataires",
-       "route": "/workforce/clinical/M39-S02",
+       "route": "/workforce/fleet/tenant-provisioning",
        "legacyRoute": "/workforce/fleet/provisioning"
       },
       {
        "id": "M39-S03",
        "en": "Cell qualification",
        "fr": "Qualification des cellules",
-       "route": "/workforce/clinical/M39-S03",
+       "route": "/workforce/fleet/cell-qualification",
        "legacyRoute": "/workforce/fleet/qualification"
       },
       {
        "id": "M39-S04",
        "en": "Fleet release rollout",
        "fr": "Déploiement des versions du parc",
-       "route": "/workforce/clinical/M39-S04",
+       "route": "/workforce/fleet/fleet-release-rollout",
        "legacyRoute": "/workforce/fleet/releases"
       },
       {
        "id": "M39-S05",
        "en": "Cell migration and routing",
        "fr": "Migration et routage des cellules",
-       "route": "/workforce/clinical/M39-S05",
+       "route": "/workforce/fleet/cell-migration-and-routing",
        "legacyRoute": "/workforce/fleet/migration"
       }
-     ]
+     ],
+     "home": "/workforce/fleet-management"
     },
     {
      "id": "M40",
@@ -2144,47 +2198,52 @@
        "id": "M40-S01",
        "en": "Service health and capacity",
        "fr": "Santé et capacité des services",
-       "route": "/workforce/clinical/M40-S01",
+       "route": "/workforce/reliability/service-health-and-capacity",
        "legacyRoute": "/workforce/reliability/health"
       },
       {
        "id": "M40-S02",
        "en": "Incident workspace",
        "fr": "Espace de gestion des incidents",
-       "route": "/workforce/clinical/M40-S02",
+       "route": "/workforce/reliability/incident-workspace",
        "legacyRoute": "/workforce/reliability/incidents"
       },
       {
        "id": "M40-S03",
        "en": "Backup catalogue and verification",
        "fr": "Catalogue et vérification des sauvegardes",
-       "route": "/workforce/clinical/M40-S03",
+       "route": "/workforce/reliability/backup-catalogue-and-verification",
        "legacyRoute": "/workforce/reliability/backups"
       },
       {
        "id": "M40-S04",
        "en": "Recovery plan and execution",
        "fr": "Plan et exécution de reprise",
-       "route": "/workforce/clinical/M40-S04",
+       "route": "/workforce/reliability/recovery-plan-and-execution",
        "legacyRoute": "/workforce/reliability/recovery"
       },
       {
        "id": "M40-S05",
        "en": "Recovery validation and reopening",
        "fr": "Validation de reprise et réouverture",
-       "route": "/workforce/clinical/M40-S05",
+       "route": "/workforce/reliability/recovery-validation-and-reopening",
        "legacyRoute": "/workforce/reliability/validation"
       },
       {
        "id": "M40-S06",
        "en": "Operational telemetry explorer",
        "fr": "Explorateur de télémétrie opérationnelle",
-       "route": "/workforce/clinical/M40-S06",
+       "route": "/workforce/reliability/operational-telemetry-explorer",
        "legacyRoute": "/workforce/reliability/telemetry"
       }
-     ]
+     ],
+     "home": "/workforce/it-admin"
     }
    ]
   }
- ]
+ ],
+ "extraHomes": {
+  "programmes": "/workforce/programmes-team",
+  "management": "/workforce/management"
+ }
 }

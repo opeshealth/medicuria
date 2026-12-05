@@ -1,4 +1,5 @@
 "use client";
+import {screenPath,patientTabForHref} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import {usePortalLocale} from "./use-portal-locale";
 import {useEffect,useState} from "react";
@@ -11,9 +12,7 @@ export function PatientPortalLocaleLink({locale,initial}:{locale:Locale;initial?
  const next=currentLocale==="fr"?"en":"fr";
  useEffect(()=>{
   const sync=()=>{
-   const qs=new URLSearchParams(window.location.search);
-   const raw=qs.get("screen");
-   const code=raw?.startsWith("M18-")?raw.slice(4):(initial||"S01");
+   const code=patientTabForHref(window.location.pathname+window.location.search+window.location.hash)??(initial||"S01");
    setScreen(SCREENS.has(code)?code as Screen:"S01");
   };
   sync();
@@ -24,7 +23,7 @@ export function PatientPortalLocaleLink({locale,initial}:{locale:Locale;initial?
    window.removeEventListener("medicuria:navigation-change",sync);
   };
  },[initial]);
- return <Link href={"/portal/patient?screen=M18-"+screen+"&lang="+next} hrefLang={next}>
+ return <Link href={screenPath("M18-"+screen)+"?lang="+next} hrefLang={next}>
   {next==="fr"?"Français":"English"}
  </Link>;
 }

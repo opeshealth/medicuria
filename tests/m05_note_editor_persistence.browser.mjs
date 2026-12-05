@@ -31,7 +31,7 @@ try{
  await writeFile(loader,`const ts=require(${JSON.stringify(ts)});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
  await writeFile(empty,'module.exports=function(){return "";};');
  await writeFile(link,`const React=require(${JSON.stringify(reactRoot)});module.exports=function Link({children,...props}){return React.createElement("a",props,children);};`);
- await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";import NoteWorkbench from ${JSON.stringify(source)};const originalFetch=window.fetch.bind(window);window.fetch=(url,options)=>originalFetch(url,window.__ignoreAbort&&options?{...options,signal:undefined}:options);const screen=new URLSearchParams(location.search).get("screen")==="M05-S05"?"M05-S05":"M05-S02";createRoot(document.getElementById("root")).render(<NoteWorkbench screen={screen}/>);`);
+ await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";import NoteWorkbench from ${JSON.stringify(source)};import {handOff} from ${JSON.stringify(path.join(root,"apps/web/lib/m05/task-context.ts"))};if(!handOff(${JSON.stringify({patient:"11111111-1111-4111-8111-111111111111",encounter:"33333333-3333-4333-8333-333333333333",note:"44444444-4444-4444-8444-444444444444"})}))throw Error("Synthetic note context not available");const originalFetch=window.fetch.bind(window);window.fetch=(url,options)=>originalFetch(url,window.__ignoreAbort&&options?{...options,signal:undefined}:options);const screen=new URLSearchParams(location.search).get("screen")==="M05-S05"?"M05-S05":"M05-S02";createRoot(document.getElementById("root")).render(<NoteWorkbench screen={screen}/>);`);
  await new Promise((resolve,reject)=>webpack({mode:"production",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:empty}]},resolve:{extensions:[".tsx",".ts",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||new Error(stats.toString({all:false,errors:true}))):resolve()));
  server=createServer(async(req,res)=>{
   try{
@@ -79,10 +79,12 @@ try{
   }catch{reply(res,500,{error:"synthetic_fixture_error"});}
  });
  server.listen(0,"127.0.0.1");await once(server,"listening");
- const origin=`http://127.0.0.1:${server.address().port}`;
+ const transport=`http://127.0.0.1:${server.address().port}`,origin="https://note-persistence.fixture";
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  const context=await browser.newContext();
- await context.addInitScript(({P,E,N})=>sessionStorage.setItem("medicuria.m05.taskContext",JSON.stringify({patient:P,encounter:E,note:N,at:Date.now()})),{P,E,N});
+ // Keep the real secure-cookie contract; only the synthetic HTTP transport is intercepted.
+ await context.route(origin+"/**",async route=>{const url=new URL(route.request().url());const response=await route.fetch({url:transport+url.pathname+url.search});await route.fulfill({response});});
+ await context.addCookies([{name:"__Host-synq_ops_csrf",value:"synthetic-session-a",url:origin,secure:true,sameSite:"Strict"}]);
  const page=await context.newPage();const clientErrors=[];page.on("pageerror",error=>clientErrors.push(error.name+": "+error.message));let dialogMode="accept",dialogs=0;const navigationMessages=[];
  page.on("dialog",async dialog=>{dialogs++;navigationMessages.push(dialog.message());await(dialogMode==="dismiss"?dialog.dismiss():dialog.accept());});
  const ready=()=>page.locator('[data-clinical-status="ready"]').waitFor();
@@ -112,7 +114,7 @@ try{
  await page.locator(".syn-note-section").filter({has:section("Assessment")}).getByRole("button",{name:"Save section",exact:true}).click();await ready();
  assert.equal(await page.getByRole("button",{name:"Request review",exact:true}).isDisabled(),false);pass();
  await page.reload();await ready();assert.equal(await body().inputValue(),"Synthetic unsaved body");assert.equal(await title().inputValue(),"Synthetic unsaved title");assert.equal(await section("Assessment").inputValue(),"Synthetic unsaved assessment");pass();
- const storage=await page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}));assert.equal(storage.includes("Synthetic unsaved"),false);pass();
+ const storage=await page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}));assert.equal(storage.includes("Synthetic unsaved")||storage.includes(P)||storage.includes(E)||storage.includes(N),false);pass();
  await body().fill("Synthetic retained failed body");fixture.nextStatus=503;await page.getByRole("button",{name:"Save text",exact:true}).click();await page.locator('[data-clinical-status="unavailable"]').waitFor();assert.equal(await body().inputValue(),"Synthetic retained failed body");pass();
  dialogMode="dismiss";const commandsBefore=fixture.commands.length;
  await page.getByRole("button",{name:"Load authorized record",exact:true}).click();await page.getByRole("button",{name:"Clear patient context",exact:true}).click();await page.getByRole("button",{name:"Start new draft",exact:true}).click();

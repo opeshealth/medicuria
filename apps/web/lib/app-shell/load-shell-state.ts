@@ -7,11 +7,13 @@ import {fetchIssuerJwks} from "../verified-oidc-session.mjs";
 import {verifiedClaims,type VerifiedClaims} from "./verified-claims.mjs";
 import {moduleStatus,type ExchangeResult,type ModuleStatus} from "./module-status.mjs";
 import catalog from "./catalog.json";
+import {workspaceScopeKey} from "./scope-key.mjs";
 
 export type ShellState={
  signedIn:boolean;identityReady:boolean;
  user:string|null;facility:string|null;
  statuses:Record<string,ModuleStatus>;
+ scopeKey?:string|null;
 };
 
 const short=(value:unknown)=>typeof value==="string"&&value?value.slice(0,8):null;
@@ -29,7 +31,7 @@ const displayName=(claims:VerifiedClaims)=>{
 const modules=catalog.groups.flatMap(group=>group.modules);
 const services=[...new Set(modules.map(m=>m.service).filter((s):s is ServiceName=>!!s))];
 
-async function exchangeResult(token:string,service:ServiceName,issuer:string,jwks:unknown):Promise<{result:ExchangeResult;facility:string|null}>{
+async function exchangeResult(token:string,service:ServiceName,issuer:string,jwks:unknown):Promise<{result:ExchangeResult;facility:string|null;scope?:unknown}>{
  const bearer=await Promise.race([
   serviceBearer(token,service),
   new Promise<null>(resolve=>setTimeout(()=>resolve(null),3000)),
@@ -40,7 +42,7 @@ async function exchangeResult(token:string,service:ServiceName,issuer:string,jwk
  const claims=verifiedClaims(bearer.token,{issuer,audience,jwks});
  // A token without a permissions claim (the clinical contract) leaves access to be decided by the service.
  const granted=claims&&Array.isArray(claims.medicuria_permissions)?claims.medicuria_permissions.filter((p):p is string=>typeof p==="string"):null;
- return {result:{ok:true,permissions:granted},facility:short(claims?.medicuria_facility)||short(claims?.facility_id)};
+ return {result:{ok:true,permissions:granted},facility:short(claims?.medicuria_facility)||short(claims?.facility_id),scope:claims};
 }
 
 /** Server only. Reads the HttpOnly session and turns real signals into module statuses; no token or grant reaches the browser. */
@@ -57,11 +59,13 @@ export const loadShellState=cache(async():Promise<ShellState>=>{
  const signedIn=!!claims;
  const exchanges:Record<string,ExchangeResult>={};
  let facility:string|null=null;
+ let scopeKey:string|null=null;
  if(signedIn&&token&&config){
   const issuer=config.issuer;
   const answers=await Promise.all(services.map(service=>exchangeResult(token,service,issuer,jwks)));
   services.forEach((service,i)=>{exchanges[service]=answers[i].result;facility=facility||answers[i].facility;});
+  scopeKey=workspaceScopeKey(token,answers.map((answer,i)=>({service:services[i],scope:answer.scope??null,result:answer.result})));
  }
  const statuses=Object.fromEntries(modules.map(m=>[m.id,moduleStatus(m,process.env,{signedIn,identityReady},exchanges)]));
- return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses};
+ return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey};
 });

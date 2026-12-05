@@ -7,7 +7,7 @@ import {useCallback,useRef,useState} from "react";
 import {bff,csrfHeader,uuid,reason} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {useEffect} from "react";
-import {takeContext,type M05Context} from "../../lib/m05/task-context";
+import {takeContext,dropContext,type M05Context} from "../../lib/m05/task-context";
 import {useUnsavedNavigation} from "../notes/use-unsaved-navigation";
 import {M05TaskLinks,M05_LEAVE_PROMPT} from "../notes/M05TaskLinks";
 type Locale="en"|"fr";
@@ -47,7 +47,7 @@ export function DiagnosisWorkbench(){
  const dirty=!!(f.code||f.display||f.evidence||f.errReason||f.differential||f.system!=="ICD-10"||f.certainty!=="CONFIRMED"||f.role!=="PRIMARY");
  const discard=()=>!dirty||window.confirm(M05_LEAVE_PROMPT[lang]);
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>{if(!inFlight.current)setF(s=>({...s,[k]:v}));};
- const clearPrivate=()=>{epoch.current++;retry.current=null;setRows([]);setSel(null);setLoaded(false);setLoadedFor("");setHanded(null);setF(s=>({...s,...emptyFields}));};
+ const clearPrivate=()=>{dropContext();epoch.current++;retry.current=null;setRows([]);setSel(null);setLoaded(false);setLoadedFor("");setHanded(null);setF(s=>({...s,...emptyFields}));};
  const changeScope=(patient:string,encounter:string)=>{if(inFlight.current||!discard())return;clearPrivate();scope.current=patient.toLowerCase()+"/"+encounter.toLowerCase();setF(s=>({...s,...emptyFields,patient,encounter}));setState("idle");setNotice("");};
  useUnsavedNavigation({dirty,pending:inFlight,lang});
  useEffect(()=>()=>{epoch.current++;},[]);

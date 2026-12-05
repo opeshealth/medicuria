@@ -132,7 +132,7 @@ test("reception shows today's queue, arrivals, waiting list and provisional iden
  assert.match(t,/Appointments today 7/);assert.match(t,/Still expected 3/);assert.match(t,/Arrived 3/);assert.match(t,/Did not attend 1/);
  assert.match(t,/On the waiting list 2/);
  assert.match(t,/Check-in queue/);assert.match(t,/SYN-CLINIC-B/);assert.match(t,/Late/);
- assert.match(html,/href="\/workforce\/clinical\/M01-S02"/,"quick register");assert.match(html,/href="\/workforce\/clinical\/M02-S02"/,"quick book");
+ assert.match(html,/href="\/workforce\/patients\/new-patient-registration"/,"quick register");assert.match(html,/href="\/workforce\/appointments\/appointment-booking"/,"quick book");
  assert.doesNotMatch(html,/00000000-0000-4000-8000-0000000000(2[123])/,"patient identifiers are not printed");
  const fr=text(render(board,all,loaded,"fr"));
  assert.match(fr,/File d’accueil/);assert.match(fr,/Rendez-vous du jour 7/);assert.match(fr,/Confirmé/);
@@ -202,4 +202,16 @@ test("the role home hook is one small switch in ModuleHome",()=>{
  const src=readFileSync(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
  assert.match(src,/officeRoleFor\(workArea\)/);assert.match(src,/<OfficeDashboard state=\{state\} workArea=\{workArea\} lang=\{lang\}\/>/);
  assert.match(src,/office\?<OfficeDashboard/);assert.match(src,/useRoleDashboard\(state,workArea,scope==="workforce"&&allowed&&!roleHome\)/,"generic cards are not also fetched");
+});
+
+
+test("v2.2 office homes put attention and actions ahead of secondary metrics",async()=>{
+ for(const role of ["reception","finance","hr","stores","management","sysadmin"]){
+  const board=office.OFFICE_DASHBOARDS[role];
+  const {loaded}=await loadAll(board,all,ok);
+  const html=render(board,all,loaded);
+  const urgent=html.indexOf('data-office-urgent'),actions=html.indexOf('class="actions"'),figures=html.indexOf('id="office-figures"'),grid=html.indexOf('class="grid"');
+  assert.ok(urgent>=0&&actions>urgent&&figures>actions&&grid>actions,role);
+  assert.ok(role==="management"||role==="sysadmin"?figures<grid:grid<figures,role);
+ }
 });

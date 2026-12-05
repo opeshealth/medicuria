@@ -1,3 +1,4 @@
+import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import assert from "node:assert/strict";
 import {mkdirSync,readFileSync,writeFileSync} from "node:fs";
 import {resolve} from "node:path";
@@ -16,7 +17,7 @@ assert.equal(new Set(registered.map(screen=>screen.route)).size,261);
 for(const screen of canonical){
  const matches=registered.filter(route=>route.screen_id===screen.id);
  assert.equal(matches.length,1,"one canonical route per screen");
- assert.equal(matches[0].route,"/workforce/clinical/"+screen.id);
+ assert.equal(matches[0].route,screenPath(screen.id));
 }
 const errors=[],samples=[],views=[],scopeRefusals=[];
 let apiChecks=0,verifiedRedirects=0;
@@ -63,7 +64,7 @@ try{
    });
    if(screen==="M03-S03"||screen==="M03-S04")await mock("**/api/clinical/triage/facility-queue*",{items:[{patientId:patient,caseId,stage:"WAITING",revision:1,station:null,assignee:null,arrivedAt:"2026-11-09T10:00:00Z",paused:false,safetyHold:false,manualEscalation:false,emergency:false,firstLook:null,paymentState:null,paymentCheckedAt:null}],truncated:false});
    try{
-    const response=await page.goto(base+"/workforce/clinical/"+screen,{waitUntil:"domcontentloaded"});
+    const response=await page.goto(base+screenPath(screen),{waitUntil:"domcontentloaded"});
     assert.equal(response?.status(),200);
     await page.locator('main[data-real-screen-id="'+screen+'"]').waitFor();
     // Both read and command panes load the queue; measure their populated native
@@ -73,7 +74,7 @@ try{
      assert.equal(await pickers.count(),2);
      for(const picker of await pickers.all()){
       await picker.locator(`option[value="${caseId}"]`).waitFor({state:"attached"});
-      assert.equal(await picker.evaluate(element=>getComputedStyle(element).fontSize),"20px");
+      assert.equal(await picker.evaluate(element=>getComputedStyle(element).fontSize),"16px");
      }
     }
     const bounds=await page.evaluate(()=>{
@@ -209,8 +210,8 @@ try{
  await page.getByText("The sign-in service is unavailable. Check again to continue.",{exact:true}).waitFor();
  // M31-S01/S03 are served by the operations workbench (opsCatalog precedes the old redirects); with no BFF configured they must fail closed.
  for(const [id,title] of [["M31-S01","Template catalogue"],["M31-S03","Template preview and approval"],["M23-S02","Asset detail and commissioning"],["M23-S04","Maintenance execution"],["M23-S05","Asset return to service or retirement"]]){
-  await page.goto(base+"/workforce/clinical/"+id);
-  if(!page.url().endsWith("/workforce/clinical/"+id))errors.push({screen:id,issue:"route unexpectedly redirected"});
+  await page.goto(base+screenPath(id));
+  if(new URL(page.url()).pathname!==screenPath(id))errors.push({screen:id,issue:"route unexpectedly redirected"});
   if(await page.getByRole("heading",{name:title}).count()!==1)errors.push({screen:id,issue:"workbench heading missing"});
   // the fail-closed notice appears after hydration and the first session probe: wait for it instead of counting immediately
   await page.getByText("operations not configured").first().waitFor({timeout:15000}).catch(()=>errors.push({screen:id,issue:"workbench did not fail closed"}));

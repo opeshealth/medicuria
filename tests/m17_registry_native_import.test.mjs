@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PACKAGES,scopedQuery,policy,upstreamRoute} from '../apps/web/lib/specialty/proxy-policy.ts';
+import {INSTALLED_SPECIALTY_CODES} from '../apps/web/lib/specialty/installed-specialty-codes.ts';
+const legacy=['OBGYN','PEDIATRICS_NEONATOLOGY','CARDIOLOGY','DENTISTRY','DERMATOLOGY','ENDOCRINOLOGY_CHRONIC','ONCOLOGY','REHABILITATION'];
+const reserved=['OPHTHALMOLOGY','ENT_AUDIOLOGY','NEPHROLOGY_DIALYSIS','PSYCHIATRY','NEUROLOGY','GASTROENTEROLOGY','PULMONOLOGY','UROLOGY','RHEUMATOLOGY','HEMATOLOGY','INFECTIOUS_DISEASE','PALLIATIVE_MEDICINE'];
+test('native TypeScript module resolution preserves eight installed codes',()=>{assert.deepEqual(PACKAGES,legacy);assert.deepEqual([...INSTALLED_SPECIALTY_CODES],legacy);assert.ok(Object.isFrozen(INSTALLED_SPECIALTY_CODES));});
+for(const code of legacy)test('existing package filter '+code,()=>assert.equal(scopedQuery('GET',new URLSearchParams({package:code})).get('package'),code));
+for(const code of reserved)test('reserved package filter refused '+code,()=>assert.equal(scopedQuery('GET',new URLSearchParams({package:code})),null));
+test('no typed or installation write routes exposed',()=>{for(const r of ['install','typed','cfg-install','activate']){assert.equal(policy('POST',r),false);assert.equal(upstreamRoute(r),null);}});

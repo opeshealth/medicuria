@@ -1,3 +1,4 @@
+import {screenPath,homeArea} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 // Diagnostics role homes (pharmacist M13, laboratory M11, imaging M12, blood bank M15): data rules, BFF allow-lists, EN/FR rendering and style rules.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -39,7 +40,7 @@ test("the diagnostics home is chosen by the role's work area, only where the ser
  assert.equal(diag.diagnosticsRole("M12",open),"imaging");assert.equal(diag.diagnosticsRole("M15",open),"bloodbank");
  for(const s of [undefined,"role","off","setup","unreachable","signin"])assert.equal(diag.diagnosticsRole("M13",{M13:s}),null,String(s));
  for(const a of [undefined,"","M05","M10","M22","programmes","__proto__","toString"])assert.equal(diag.diagnosticsRole(a,{...open,M05:"available"}),null,String(a));
- const homes=Object.fromEntries(DEMO_ROLES.filter(r=>!r.portal).map(r=>[r.id,new URL(r.home,"https://x.invalid").searchParams.get("area")]));
+ const homes=Object.fromEntries(DEMO_ROLES.filter(r=>!r.portal).map(r=>[r.id,homeArea(r.home)]));
  assert.equal(diag.diagnosticsRole(homes.pharmacist,open),"pharmacy");
  assert.equal(diag.diagnosticsRole(homes["lab-technician"],open),"laboratory");
  assert.equal(diag.diagnosticsRole(homes.radiographer,open),"imaging");
@@ -67,7 +68,7 @@ test("every source is an allow-listed BFF read and every panel opens a canonical
   }
  }
  for(const [role,targets] of Object.entries(diag.TARGETS))for(const [k,id] of Object.entries(targets))
-  assert.equal(routes.get(id),"/workforce/clinical/"+id,role+"."+k);
+  assert.equal(routes.get(id),screenPath(id),role+"."+k);
  for(const item of ["pharmacy","laboratory","imaging","bloodbank"])assert.ok(diag.SOURCES[item].length>0);
 });
 
@@ -181,9 +182,9 @@ test("each home renders real rows, links to canonical screens and its urgent str
  for(const [role,reads,row,screen,en,fr] of cases){
   const html=view(role,"en",reads);
   assert.match(html,new RegExp('data-diagnostics-home="'+role+'"'));assert.match(html,row);assert.match(html,en);
-  assert.ok(html.includes('href="/workforce/clinical/'+screen+'"'),role+" links "+screen);
+  assert.ok(html.includes('href="'+screenPath(screen)+'"'),role+" links "+screen);
   assert.match(html,/data-urgent-strip/);assert.match(html,/Needs attention now/);
-  assert.doesNotMatch(html,/href="\/workforce\/(?!clinical\/)/,"only canonical screen routes");
+  for(const match of html.matchAll(/href="([^"]+)"/g))assert.ok([...routes.values()].includes(match[1]),"only canonical screen routes");
   const f=view(role,"fr",reads);assert.match(f,fr);assert.match(f,/À traiter maintenant/);
  }
  const lab=view("laboratory","en",labReads());
@@ -234,4 +235,24 @@ test("styles use shared tokens only: no hex colours, shadows or gradients; UI/UX
  assert.match(css,/:focus-visible\{outline:2px solid var\(--focus\)/);
  const src=readFileSync(path.join(root,"apps/web/lib/dashboards/diagnostics.mjs"),"utf8")+readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx"),"utf8");
  assert.doesNotMatch(src,/XAF|FCFA|Yaound|Douala|\+237|withinDays=\d|expiry_warning_days/,"no hospital value hardcoded");
+});
+
+
+test("v2.2 diagnostics priority matches DOM order, with operational queues before secondary counts",()=>{
+ for(const lang of ["en","fr"]){
+  const cases=[["pharmacy",pharmacyReads(),["diag-urgent","diag-queue","diag-interventions"],"data-kpi-row"],["laboratory",labReads(),["diag-urgent","diag-lab-critical","diag-lab-bench"],'id="diag-lab-status"'],["bloodbank",bloodReads(),["diag-urgent","diag-blood-expiry","diag-blood-reserved","diag-blood-quarantine"],'id="diag-blood-states"']];
+  for(const [role,reads,panels,last] of cases){
+   const html=view(role,lang,reads);
+   const order=[...panels.map(id=>html.indexOf('id="'+id+'"')),html.indexOf(last)];
+   assert.ok(order.every(i=>i>=0),role+": "+order);assert.ok(order.every((i,n)=>n===0||i>order[n-1]),role+": "+order);
+  }
+ }
+ const css=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/diagnostics.module.css"),"utf8");
+ assert.doesNotMatch(css,/order:\s*-/);
+});
+
+test("diagnostics dashboard copy hides specification IDs in both languages",()=>{
+ for(const [language,copy] of Object.entries(diag.DIAGNOSTICS_TEXT)){
+  assert.doesNotMatch(JSON.stringify(copy),/\bM\d{2}(?:-S\d{2})?\b|\bG-S\d{2}\b/,language);
+ }
 });

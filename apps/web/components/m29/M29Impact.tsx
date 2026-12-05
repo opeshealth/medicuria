@@ -1,4 +1,5 @@
 "use client";
+import {moduleLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -69,7 +70,7 @@ export function M29ImpactScreen({name,nameFr}:{name:string;nameFr:string}){
      {impact.dependents.length===0?<p>{t.noDependents}</p>:
       <div className={styles.opsTableWrap} role="region" aria-label={t.dependents} tabIndex={0}><table className={styles.opsTable}>
        <thead><tr><th scope="col">{t.module}</th><th scope="col">{t.type}</th><th scope="col">{t.status}</th><th scope="col">{t.relation}</th><th scope="col">{t.count}</th></tr></thead>
-       <tbody>{impact.dependents.map(d=><tr key={d.module+d.recordType+d.status+d.relation}><td>{d.module}</td><td>{d.recordType}</td><td>{d.status}</td><td>{d.relation}</td><td>{d.count}</td></tr>)}</tbody></table></div>}
+       <tbody>{impact.dependents.map(d=><tr key={d.module+d.recordType+d.status+d.relation}><td data-module-id={d.module}>{/^M\d{2}$/.test(d.module)?moduleLabel(d.module,locale):d.module}</td><td>{d.recordType}</td><td>{d.status}</td><td>{d.relation}</td><td>{d.count}</td></tr>)}</tbody></table></div>}
      <h3>{t.descendants}</h3><p>{impact.descendantKeys.length?impact.descendantKeys.join(", "):t.none}</p>
      <h3>{t.approval}</h3>
      <p>{!impact.approval?t.approvalNotNeeded:impact.approval.present?t.approvalPresent+" "+impact.approval.validUntil:t.approvalMissing}</p>

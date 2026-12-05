@@ -1,3 +1,4 @@
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 /** M08 task-to-task hand-off (navigation only, no authority).
  * The worklist, editor, review, detail and hold screens pass an opaque order UUID (and, for reconciliation, a patient UUID) through a one-use,
  * 15-minute sessionStorage entry instead of the URL, so no identifier reaches history, logs, analytics or the Referer header.
@@ -9,7 +10,7 @@ export const TTL_MS=15*60*1000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export type M08Screen="M08-S01"|"M08-S02"|"M08-S03"|"M08-S04"|"M08-S05"|"M08-S06"|"M08-S07";
 export type M08Context={order?:string;patient?:string};
-export const M08_ROUTE=(screen:M08Screen)=>"/workforce/clinical/"+screen;
+export const M08_ROUTE=(screen:M08Screen)=>screenPath(screen);
 
 /** Pure validation, exported for the contract test. Unknown keys are dropped; nothing but well-formed UUIDs survives. */
 export function parseContext(raw:string|null,now:number):M08Context|null{

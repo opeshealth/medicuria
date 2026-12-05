@@ -1,7 +1,9 @@
 // P03: canonical task selection; never interprets or grants user permissions.
+import {screenIdForHref} from "./workforce-routes.mjs";
 const ORIGIN="https://medicuria.invalid";
 const asUrl=value=>new URL(value||"/",ORIGIN);
 export function resolveScreenId(catalog,href){
+ const registered=screenIdForHref(href);if(registered&&[...catalog.shared.screens,...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens))].some(s=>s.id===registered))return registered;
  const current=asUrl(href);
  const screens=[...catalog.shared.screens,...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens))];
  const candidates=screens.filter(screen=>asUrl(screen.route).pathname===current.pathname);

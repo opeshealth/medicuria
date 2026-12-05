@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
 import {ActionButton,Badge,Empty,fmtTime,styles,toneFor,useOf} from "./ui";
@@ -66,7 +67,7 @@ export default function QueueVisibility({device,entries,onChanged}:{device:Devic
     <dl><dt>{t("qv.attempts")}</dt><dd>{e.attempts}</dd><dt>{t("q.expires")}</dt><dd>{fmtTime(lang,e.expiresAt)}</dd>
      {e.code&&<><dt>{t("q.outcome")}</dt><dd>{safetyLabel(lang,e.code)}</dd></>}</dl>
     {e.state==="SUBMITTED"&&<p className={styles.hint}>{t("qv.inflight")}</p>}
-    {e.state==="CONFLICTED"&&<p className={styles.hint}>{t("qv.conflictHint")} <Link className={styles.link} href="/workforce/clinical/M38-S03">{t("nav.conflicts")}</Link></p>}
+    {e.state==="CONFLICTED"&&<p className={styles.hint}>{t("qv.conflictHint")} <Link className={styles.link} href={screenPath("M38-S03")}>{t("nav.conflicts")}</Link></p>}
     <div className={styles.actions}>
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy||!device||!canRetry(e)} title={canRetry(e)?undefined:t("qv.noRetry")} onClick={()=>setConfirm({kind:"retry"})}>{t("qv.retry")}</button>
      <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={busy||!device||!canDiscard(e)} title={canDiscard(e)?undefined:t("qv.noDiscard")} onClick={()=>setConfirm({kind:"discard",seq:e.seq})}>{t("qv.discard")}</button>

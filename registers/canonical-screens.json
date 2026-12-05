@@ -14,7 +14,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "workspace/sign-in"
     },
     {
       "id": "G-S02",
@@ -26,7 +27,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "workspace/mfa-and-account-recovery"
     },
     {
       "id": "G-S03",
@@ -38,7 +40,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "workspace/facility-role-and-shift-selection"
     },
     {
       "id": "G-S04",
@@ -50,7 +53,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "workspace/role-home-and-task-hub"
     },
     {
       "id": "G-S05",
@@ -62,7 +66,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "workspace/global-patient-search"
     },
     {
       "id": "G-S06",
@@ -74,7 +79,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "workspace/personal-settings-and-accessibility"
     },
     {
       "id": "G-S07",
@@ -86,7 +92,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "workspace/session-lock-and-reauthentication"
     },
     {
       "id": "G-S08",
@@ -98,7 +105,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "workspace/access-denied-and-access-request"
     },
     {
       "id": "G-S09",
@@ -110,7 +118,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "workspace/emergency-access-request"
     },
     {
       "id": "G-S10",
@@ -122,7 +131,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "workspace/connectivity-and-service-interruption"
     },
     {
       "id": "G-S11",
@@ -134,7 +144,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "workspace/help-and-support"
     },
     {
       "id": "G-S12",
@@ -146,7 +157,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "workspace/not-found-or-retired-feature"
     },
     {
       "id": "M01-S01",
@@ -158,7 +170,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patients/patient-search"
     },
     {
       "id": "M01-S02",
@@ -170,7 +183,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patients/new-patient-registration"
     },
     {
       "id": "M01-S03",
@@ -182,7 +196,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patients/patient-identity-profile"
     },
     {
       "id": "M01-S04",
@@ -194,7 +209,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patients/demographic-correction"
     },
     {
       "id": "M01-S05",
@@ -206,7 +222,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patients/duplicate-identity-review"
     },
     {
       "id": "M01-S06",
@@ -218,7 +235,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patients/merge-approval-and-lineage"
     },
     {
       "id": "M02-S01",
@@ -230,7 +248,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "appointments/appointment-calendar"
     },
     {
       "id": "M02-S02",
@@ -242,7 +261,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "appointments/appointment-booking"
     },
     {
       "id": "M02-S03",
@@ -254,7 +274,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "appointments/appointment-detail"
     },
     {
       "id": "M02-S04",
@@ -266,7 +287,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "appointments/waitlist-and-rescheduling"
     },
     {
       "id": "M02-S05",
@@ -278,7 +300,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "appointments/resource-availability"
     },
     {
       "id": "M03-S01",
@@ -290,7 +313,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "triage/triage-queue"
     },
     {
       "id": "M03-S02",
@@ -302,7 +326,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "triage/emergency-intake"
     },
     {
       "id": "M03-S03",
@@ -314,7 +339,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "triage/triage-assessment"
     },
     {
       "id": "M03-S04",
@@ -326,7 +352,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "triage/triage-reassessment"
     },
     {
       "id": "M03-S05",
@@ -338,7 +365,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "triage/queue-assignment-and-handover"
     },
     {
       "id": "M04-S01",
@@ -350,7 +378,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "admissions/encounter-worklist"
     },
     {
       "id": "M04-S02",
@@ -362,7 +391,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "admissions/encounter-overview"
     },
     {
       "id": "M04-S03",
@@ -374,7 +404,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "admissions/admission-assessment"
     },
     {
       "id": "M04-S04",
@@ -386,7 +417,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "admissions/bed-board"
     },
     {
       "id": "M04-S05",
@@ -398,7 +430,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "admissions/transfer-coordination"
     },
     {
       "id": "M04-S06",
@@ -410,7 +443,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "admissions/discharge-planning"
     },
     {
       "id": "M04-S07",
@@ -422,7 +456,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "admissions/discharge-authorization"
     },
     {
       "id": "M05-S01",
@@ -434,7 +469,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "clinical-notes/clinical-workspace"
     },
     {
       "id": "M05-S02",
@@ -446,7 +482,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "clinical-notes/note-editor"
     },
     {
       "id": "M05-S03",
@@ -458,7 +495,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "clinical-notes/diagnosis-and-problem-list"
     },
     {
       "id": "M05-S04",
@@ -470,7 +508,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "clinical-notes/note-signing-review"
     },
     {
       "id": "M05-S05",
@@ -482,7 +521,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "clinical-notes/signed-note-and-amendments"
     },
     {
       "id": "M06-S01",
@@ -494,7 +534,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "observations/observation-capture"
     },
     {
       "id": "M06-S02",
@@ -506,7 +547,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "observations/observation-verification-queue"
     },
     {
       "id": "M06-S03",
@@ -518,7 +560,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "observations/observation-verification"
     },
     {
       "id": "M06-S04",
@@ -530,7 +573,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "observations/longitudinal-measurements"
     },
     {
       "id": "M06-S05",
@@ -542,7 +586,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "observations/observation-correction"
     },
     {
       "id": "M07-S01",
@@ -554,7 +599,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "allergies/allergy-summary"
     },
     {
       "id": "M07-S02",
@@ -566,7 +612,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "allergies/allergy-entry"
     },
     {
       "id": "M07-S03",
@@ -578,7 +625,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "allergies/allergy-reconciliation"
     },
     {
       "id": "M07-S04",
@@ -590,7 +638,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "allergies/allergy-detail-and-history"
     },
     {
       "id": "M07-S05",
@@ -602,7 +651,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "allergies/allergy-status-correction"
     },
     {
       "id": "M08-S01",
@@ -614,7 +664,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "prescriptions/medication-worklist"
     },
     {
       "id": "M08-S02",
@@ -626,7 +677,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "prescriptions/medication-reconciliation"
     },
     {
       "id": "M08-S03",
@@ -638,7 +690,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "prescriptions/prescription-editor"
     },
     {
       "id": "M08-S04",
@@ -650,7 +703,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "prescriptions/medication-safety-review"
     },
     {
       "id": "M08-S05",
@@ -662,7 +716,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "prescriptions/medication-order-detail"
     },
     {
       "id": "M08-S06",
@@ -674,7 +729,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "prescriptions/medication-hold-and-cancellation"
     },
     {
       "id": "M08-S07",
@@ -686,7 +742,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "prescriptions/medication-reassessment-queue"
     },
     {
       "id": "M09-S01",
@@ -698,7 +755,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "medication-administration/medication-administration-record"
     },
     {
       "id": "M09-S02",
@@ -710,7 +768,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "medication-administration/bedside-dose-verification"
     },
     {
       "id": "M09-S03",
@@ -722,7 +781,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "medication-administration/administration-recording"
     },
     {
       "id": "M09-S04",
@@ -734,7 +794,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "medication-administration/omitted-refused-or-held-dose"
     },
     {
       "id": "M09-S05",
@@ -746,7 +807,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "medication-administration/administration-correction"
     },
     {
       "id": "M10-S01",
@@ -758,7 +820,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "nursing/ward-nursing-worklist"
     },
     {
       "id": "M10-S02",
@@ -770,7 +833,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "nursing/nursing-care-plan"
     },
     {
       "id": "M10-S03",
@@ -782,7 +846,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "nursing/nursing-task-execution"
     },
     {
       "id": "M10-S04",
@@ -794,7 +859,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "nursing/shift-handover"
     },
     {
       "id": "M10-S05",
@@ -806,7 +872,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "nursing/care-plan-review"
     },
     {
       "id": "M11-S01",
@@ -818,7 +885,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "laboratory/laboratory-orders"
     },
     {
       "id": "M11-S02",
@@ -830,7 +898,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "laboratory/laboratory-request"
     },
     {
       "id": "M11-S03",
@@ -842,7 +911,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "laboratory/specimen-collection"
     },
     {
       "id": "M11-S04",
@@ -854,7 +924,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "laboratory/specimen-receipt-and-rejection"
     },
     {
       "id": "M11-S05",
@@ -866,7 +937,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "laboratory/laboratory-bench-worklist"
     },
     {
       "id": "M11-S06",
@@ -878,7 +950,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "laboratory/result-entry"
     },
     {
       "id": "M11-S07",
@@ -890,7 +963,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "laboratory/result-verification-and-release"
     },
     {
       "id": "M11-S08",
@@ -902,7 +976,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "laboratory/critical-result-acknowledgement"
     },
     {
       "id": "M11-S09",
@@ -914,7 +989,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "laboratory/laboratory-report-and-amendment"
     },
     {
       "id": "M12-S01",
@@ -926,7 +1002,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "radiology/imaging-requests"
     },
     {
       "id": "M12-S02",
@@ -938,7 +1015,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "radiology/imaging-request-and-screening"
     },
     {
       "id": "M12-S03",
@@ -950,7 +1028,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "radiology/imaging-schedule"
     },
     {
       "id": "M12-S04",
@@ -962,7 +1041,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "radiology/acquisition-worklist"
     },
     {
       "id": "M12-S05",
@@ -974,7 +1054,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "radiology/study-viewer-launch"
     },
     {
       "id": "M12-S06",
@@ -986,7 +1067,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "radiology/radiology-report-editor"
     },
     {
       "id": "M12-S07",
@@ -998,7 +1080,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "radiology/radiology-verification-and-amendment"
     },
     {
       "id": "M13-S01",
@@ -1010,7 +1093,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "pharmacy/dispensing-queue"
     },
     {
       "id": "M13-S02",
@@ -1022,7 +1106,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "pharmacy/dispensing-workbench"
     },
     {
       "id": "M13-S03",
@@ -1034,7 +1119,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "pharmacy/clinical-release-review"
     },
     {
       "id": "M13-S04",
@@ -1046,7 +1132,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "pharmacy/dispensing-handover"
     },
     {
       "id": "M13-S05",
@@ -1058,7 +1145,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "pharmacy/dispensing-exceptions"
     },
     {
       "id": "M13-S06",
@@ -1070,7 +1158,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "pharmacy/medication-stock-and-expiry"
     },
     {
       "id": "M13-S07",
@@ -1082,7 +1171,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "pharmacy/medication-receipt-return-and-adjustment"
     },
     {
       "id": "M14-S01",
@@ -1094,7 +1184,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "surgery/theatre-schedule"
     },
     {
       "id": "M14-S02",
@@ -1106,7 +1197,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "surgery/surgical-booking"
     },
     {
       "id": "M14-S03",
@@ -1118,7 +1210,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "surgery/preoperative-readiness"
     },
     {
       "id": "M14-S04",
@@ -1130,7 +1223,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "surgery/anesthesia-assessment-and-record"
     },
     {
       "id": "M14-S05",
@@ -1142,7 +1236,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "surgery/intraoperative-record"
     },
     {
       "id": "M14-S06",
@@ -1154,7 +1249,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "surgery/recovery-and-handover"
     },
     {
       "id": "M15-S01",
@@ -1166,7 +1262,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "blood-bank/blood-unit-inventory"
     },
     {
       "id": "M15-S02",
@@ -1178,7 +1275,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "blood-bank/blood-unit-intake-and-screening"
     },
     {
       "id": "M15-S03",
@@ -1190,7 +1288,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "blood-bank/compatibility-and-reservation"
     },
     {
       "id": "M15-S04",
@@ -1202,7 +1301,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "blood-bank/blood-unit-issue-and-return"
     },
     {
       "id": "M15-S05",
@@ -1214,7 +1314,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "blood-bank/bedside-transfusion-verification"
     },
     {
       "id": "M15-S06",
@@ -1226,7 +1327,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "blood-bank/transfusion-monitoring-and-reaction"
     },
     {
       "id": "M16-S01",
@@ -1238,7 +1340,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "referrals/referral-worklist"
     },
     {
       "id": "M16-S02",
@@ -1250,7 +1353,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "referrals/referral-preparation"
     },
     {
       "id": "M16-S03",
@@ -1262,7 +1366,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "referrals/referral-acceptance-review"
     },
     {
       "id": "M16-S04",
@@ -1274,7 +1379,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "referrals/transition-handover"
     },
     {
       "id": "M16-S05",
@@ -1286,7 +1392,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "referrals/referral-follow-up-and-closure"
     },
     {
       "id": "M17-S01",
@@ -1298,7 +1405,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/specialty-service-worklist"
     },
     {
       "id": "M17-S02",
@@ -1310,7 +1418,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/specialty-episode-enrolment"
     },
     {
       "id": "M17-S03",
@@ -1322,7 +1431,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/specialty-longitudinal-overview"
     },
     {
       "id": "M17-S04",
@@ -1334,7 +1444,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/specialty-outcome-and-closure"
     },
     {
       "id": "M17-P01-S01",
@@ -1346,7 +1457,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/obstetrics-and-gynecology-assessment"
     },
     {
       "id": "M17-P01-S02",
@@ -1358,7 +1470,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/obstetrics-and-gynecology-treatment-record"
     },
     {
       "id": "M17-P01-S03",
@@ -1370,7 +1483,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/obstetrics-and-gynecology-follow-up"
     },
     {
       "id": "M17-P02-S01",
@@ -1382,7 +1496,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/pediatrics-and-neonatology-assessment"
     },
     {
       "id": "M17-P02-S02",
@@ -1394,7 +1509,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/pediatrics-and-neonatology-treatment-record"
     },
     {
       "id": "M17-P02-S03",
@@ -1406,7 +1522,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/pediatrics-and-neonatology-follow-up"
     },
     {
       "id": "M17-P03-S01",
@@ -1418,7 +1535,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/cardiology-assessment"
     },
     {
       "id": "M17-P03-S02",
@@ -1430,7 +1548,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/cardiology-treatment-record"
     },
     {
       "id": "M17-P03-S03",
@@ -1442,7 +1561,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/cardiology-follow-up"
     },
     {
       "id": "M17-P04-S01",
@@ -1454,7 +1574,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/dentistry-assessment"
     },
     {
       "id": "M17-P04-S02",
@@ -1466,7 +1587,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/dentistry-treatment-record"
     },
     {
       "id": "M17-P04-S03",
@@ -1478,7 +1600,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/dentistry-follow-up"
     },
     {
       "id": "M17-P05-S01",
@@ -1490,7 +1613,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/dermatology-assessment"
     },
     {
       "id": "M17-P05-S02",
@@ -1502,7 +1626,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/dermatology-treatment-record"
     },
     {
       "id": "M17-P05-S03",
@@ -1514,7 +1639,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/dermatology-follow-up"
     },
     {
       "id": "M17-P06-S01",
@@ -1526,7 +1652,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/endocrinology-and-chronic-disease-assessment"
     },
     {
       "id": "M17-P06-S02",
@@ -1538,7 +1665,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/endocrinology-and-chronic-disease-treatment-record"
     },
     {
       "id": "M17-P06-S03",
@@ -1550,7 +1678,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/endocrinology-and-chronic-disease-follow-up"
     },
     {
       "id": "M17-P07-S01",
@@ -1562,7 +1691,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/oncology-assessment"
     },
     {
       "id": "M17-P07-S02",
@@ -1574,7 +1704,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/oncology-treatment-record"
     },
     {
       "id": "M17-P07-S03",
@@ -1586,7 +1717,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/oncology-follow-up"
     },
     {
       "id": "M17-P08-S01",
@@ -1598,7 +1730,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/rehabilitation-assessment"
     },
     {
       "id": "M17-P08-S02",
@@ -1610,7 +1743,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/rehabilitation-treatment-record"
     },
     {
       "id": "M17-P08-S03",
@@ -1622,7 +1756,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "specialties/rehabilitation-follow-up"
     },
     {
       "id": "M18-S01",
@@ -1634,7 +1769,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patient/patient-home"
     },
     {
       "id": "M18-S02",
@@ -1646,7 +1782,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patient/my-health-record"
     },
     {
       "id": "M18-S03",
@@ -1658,7 +1795,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patient/patient-appointment-booking"
     },
     {
       "id": "M18-S04",
@@ -1670,7 +1808,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patient/patient-appointment-detail"
     },
     {
       "id": "M18-S05",
@@ -1682,7 +1821,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patient/patient-messages"
     },
     {
       "id": "M18-S06",
@@ -1694,7 +1834,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patient/patient-message-composer"
     },
     {
       "id": "M18-S07",
@@ -1706,7 +1847,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patient-portal/proxy-access-management"
     },
     {
       "id": "M18-S08",
@@ -1718,7 +1860,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patient/patient-bills-and-payments"
     },
     {
       "id": "M18-S09",
@@ -1730,7 +1873,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "patient/patient-preferences-and-correction-requests"
     },
     {
       "id": "M19-S01",
@@ -1742,7 +1886,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "billing/billing-account"
     },
     {
       "id": "M19-S02",
@@ -1754,7 +1899,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "billing/charge-capture"
     },
     {
       "id": "M19-S03",
@@ -1766,7 +1912,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "billing/invoice-review-and-issue"
     },
     {
       "id": "M19-S04",
@@ -1778,7 +1925,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "billing/cashier-payment"
     },
     {
       "id": "M19-S05",
@@ -1790,7 +1938,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "billing/payment-receipt"
     },
     {
       "id": "M19-S06",
@@ -1802,7 +1951,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "billing/refund-and-reversal"
     },
     {
       "id": "M19-S07",
@@ -1814,7 +1964,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "billing/cashier-shift-reconciliation"
     },
     {
       "id": "M20-S01",
@@ -1826,7 +1977,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "insurance/payer-eligibility-review"
     },
     {
       "id": "M20-S02",
@@ -1838,7 +1990,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "insurance/payer-authorization-request"
     },
     {
       "id": "M20-S03",
@@ -1850,7 +2003,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "insurance/authorization-tracking"
     },
     {
       "id": "M20-S04",
@@ -1862,7 +2016,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "insurance/claim-preparation"
     },
     {
       "id": "M20-S05",
@@ -1874,7 +2029,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "insurance/claim-submission-and-adjudication"
     },
     {
       "id": "M20-S06",
@@ -1886,7 +2042,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "insurance/claim-appeal-and-settlement"
     },
     {
       "id": "M21-S01",
@@ -1898,7 +2055,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "procurement/procurement-requisitions"
     },
     {
       "id": "M21-S02",
@@ -1910,7 +2068,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "procurement/requisition-editor"
     },
     {
       "id": "M21-S03",
@@ -1922,7 +2081,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "procurement/purchase-approval"
     },
     {
       "id": "M21-S04",
@@ -1934,7 +2094,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "procurement/purchase-order"
     },
     {
       "id": "M21-S05",
@@ -1946,7 +2107,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "procurement/goods-receipt-and-invoice-matching"
     },
     {
       "id": "M21-S06",
@@ -1958,7 +2120,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "procurement/supplier-directory-and-qualification"
     },
     {
       "id": "M22-S01",
@@ -1970,7 +2133,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "stores/stores-inventory"
     },
     {
       "id": "M22-S02",
@@ -1982,7 +2146,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "stores/stores-receipt"
     },
     {
       "id": "M22-S03",
@@ -1994,7 +2159,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "stores/stock-request-and-issue"
     },
     {
       "id": "M22-S04",
@@ -2006,7 +2172,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "stores/stock-transfer-and-return"
     },
     {
       "id": "M22-S05",
@@ -2018,7 +2185,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "stores/stock-count-and-adjustment"
     },
     {
       "id": "M23-S01",
@@ -2030,7 +2198,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "maintenance/asset-register"
     },
     {
       "id": "M23-S02",
@@ -2042,7 +2211,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "maintenance/asset-detail-and-commissioning"
     },
     {
       "id": "M23-S03",
@@ -2054,7 +2224,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "maintenance/maintenance-work-orders"
     },
     {
       "id": "M23-S04",
@@ -2066,7 +2237,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "maintenance/maintenance-execution"
     },
     {
       "id": "M23-S05",
@@ -2078,7 +2250,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "maintenance/asset-return-to-service-or-retirement"
     },
     {
       "id": "M24-S01",
@@ -2090,7 +2263,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "hr/staff-directory"
     },
     {
       "id": "M24-S02",
@@ -2102,7 +2276,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "hr/employment-record"
     },
     {
       "id": "M24-S03",
@@ -2114,7 +2289,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "hr/staff-roster"
     },
     {
       "id": "M24-S04",
@@ -2126,7 +2302,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "hr/attendance-and-leave-review"
     },
     {
       "id": "M24-S05",
@@ -2138,7 +2315,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "hr/payroll-preparation"
     },
     {
       "id": "M24-S06",
@@ -2150,7 +2328,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "hr/payroll-approval-and-payment-reconciliation"
     },
     {
       "id": "M25-S01",
@@ -2162,7 +2341,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "transport/transport-dispatch-board"
     },
     {
       "id": "M25-S02",
@@ -2174,7 +2354,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "transport/transport-request"
     },
     {
       "id": "M25-S03",
@@ -2186,7 +2367,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "transport/dispatch-assignment"
     },
     {
       "id": "M25-S04",
@@ -2198,7 +2380,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "transport/transport-execution-and-handover"
     },
     {
       "id": "M25-S05",
@@ -2210,7 +2393,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "transport/transport-history-and-exceptions"
     },
     {
       "id": "M26-S01",
@@ -2222,7 +2406,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "nutrition/dietary-patient-worklist"
     },
     {
       "id": "M26-S02",
@@ -2234,7 +2419,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "nutrition/dietary-order"
     },
     {
       "id": "M26-S03",
@@ -2246,7 +2432,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "nutrition/meal-production-plan"
     },
     {
       "id": "M26-S04",
@@ -2258,7 +2445,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "nutrition/meal-delivery-and-acknowledgement"
     },
     {
       "id": "M27-S01",
@@ -2270,7 +2458,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "mortuary/mortuary-register"
     },
     {
       "id": "M27-S02",
@@ -2282,7 +2471,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "mortuary/mortuary-intake"
     },
     {
       "id": "M27-S03",
@@ -2294,7 +2484,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "mortuary/storage-and-custody-transfer"
     },
     {
       "id": "M27-S04",
@@ -2306,7 +2497,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "mortuary/decedent-release-review"
     },
     {
       "id": "M27-S05",
@@ -2318,7 +2510,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "mortuary/decedent-handover-record"
     },
     {
       "id": "M28-S01",
@@ -2330,7 +2523,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "analytics/hospital-operations-dashboard"
     },
     {
       "id": "M28-S02",
@@ -2342,7 +2536,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "analytics/clinical-service-analytics"
     },
     {
       "id": "M28-S03",
@@ -2354,7 +2549,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "analytics/financial-analytics"
     },
     {
       "id": "M28-S04",
@@ -2366,7 +2562,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "analytics/report-catalogue-and-execution"
     },
     {
       "id": "M28-S05",
@@ -2378,7 +2575,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "analytics/report-export-and-history"
     },
     {
       "id": "M29-S01",
@@ -2390,7 +2588,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "facility/facility-hierarchy"
     },
     {
       "id": "M29-S02",
@@ -2402,7 +2601,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "facility/location-and-service-editor"
     },
     {
       "id": "M29-S03",
@@ -2414,7 +2614,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "facility/service-catalogue"
     },
     {
       "id": "M29-S04",
@@ -2426,7 +2627,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "facility/configuration-impact-and-publication"
     },
     {
       "id": "M30-S01",
@@ -2438,7 +2640,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "clinical-content/terminology-browser"
     },
     {
       "id": "M30-S02",
@@ -2450,7 +2653,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "clinical-content/formulary-editor"
     },
     {
       "id": "M30-S03",
@@ -2462,7 +2666,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "clinical-content/clinical-rule-package-workbench"
     },
     {
       "id": "M30-S04",
@@ -2474,7 +2679,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "clinical-content/content-validation-and-approval"
     },
     {
       "id": "M30-S05",
@@ -2486,7 +2692,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "clinical-content/content-activation-and-rollback"
     },
     {
       "id": "M31-S01",
@@ -2498,7 +2705,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "documents/template-catalogue"
     },
     {
       "id": "M31-S02",
@@ -2510,7 +2718,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "documents/template-editor"
     },
     {
       "id": "M31-S03",
@@ -2522,7 +2731,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "documents/template-preview-and-approval"
     },
     {
       "id": "M31-S04",
@@ -2534,7 +2744,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "documents/document-workbench"
     },
     {
       "id": "M31-S05",
@@ -2546,7 +2757,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "documents/document-signature-and-amendment"
     },
     {
       "id": "M31-S06",
@@ -2558,7 +2770,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "documents/document-archive-and-print"
     },
     {
       "id": "M32-S01",
@@ -2570,7 +2783,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "privacy/consent-and-privacy-overview"
     },
     {
       "id": "M32-S02",
@@ -2582,7 +2796,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "privacy/consent-directive-capture"
     },
     {
       "id": "M32-S03",
@@ -2594,7 +2809,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "privacy/consent-verification-and-revocation"
     },
     {
       "id": "M32-S04",
@@ -2606,7 +2822,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "privacy/disclosure-request-review"
     },
     {
       "id": "M32-S05",
@@ -2618,7 +2835,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "privacy/privacy-requests-and-incidents"
     },
     {
       "id": "M33-S01",
@@ -2630,7 +2848,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "access/workforce-accounts"
     },
     {
       "id": "M33-S02",
@@ -2642,7 +2861,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "access/account-onboarding-and-verification"
     },
     {
       "id": "M33-S03",
@@ -2654,7 +2874,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "access/role-and-permission-policy"
     },
     {
       "id": "M33-S04",
@@ -2666,7 +2887,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "access/clinical-privilege-review"
     },
     {
       "id": "M33-S05",
@@ -2678,7 +2900,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "access/access-reviews-and-revocation"
     },
     {
       "id": "M33-S06",
@@ -2690,7 +2913,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "access/sessions-and-authentication-security"
     },
     {
       "id": "M33-S07",
@@ -2702,7 +2926,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "access/emergency-access-review"
     },
     {
       "id": "M34-S01",
@@ -2714,7 +2939,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "audit/audit-search"
     },
     {
       "id": "M34-S02",
@@ -2726,7 +2952,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "audit/audit-event-detail"
     },
     {
       "id": "M34-S03",
@@ -2738,7 +2965,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "audit/clinical-provenance-timeline"
     },
     {
       "id": "M34-S04",
@@ -2750,7 +2978,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "audit/audit-evidence-export"
     },
     {
       "id": "M34-S05",
@@ -2762,7 +2991,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "audit/retention-hold-and-disposal-review"
     },
     {
       "id": "M35-S01",
@@ -2774,7 +3004,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "integrations/partner-integration-directory"
     },
     {
       "id": "M35-S02",
@@ -2786,7 +3017,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "integrations/developer-api-catalogue"
     },
     {
       "id": "M35-S03",
@@ -2798,7 +3030,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "integrations/developer-application-and-credentials"
     },
     {
       "id": "M35-S04",
@@ -2810,7 +3043,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "integrations/integration-message-monitor"
     },
     {
       "id": "M35-S05",
@@ -2822,7 +3056,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "integrations/mapping-and-contract-validation"
     },
     {
       "id": "M35-S06",
@@ -2834,7 +3069,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "integrations/quarantine-and-replay-review"
     },
     {
       "id": "M36-S01",
@@ -2846,7 +3082,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "devices/device-and-gateway-fleet"
     },
     {
       "id": "M36-S02",
@@ -2858,7 +3095,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "devices/device-enrolment-and-mapping"
     },
     {
       "id": "M36-S03",
@@ -2870,7 +3108,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "devices/patient-device-association"
     },
     {
       "id": "M36-S04",
@@ -2882,7 +3121,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "devices/device-data-review-and-quarantine"
     },
     {
       "id": "M36-S05",
@@ -2894,7 +3134,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "devices/gateway-diagnostics"
     },
     {
       "id": "M37-S01",
@@ -2906,7 +3147,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "notifications/notification-inbox"
     },
     {
       "id": "M37-S02",
@@ -2918,7 +3160,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "notifications/notification-detail-and-acknowledgement"
     },
     {
       "id": "M37-S03",
@@ -2930,7 +3173,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "notifications/communication-template-and-routing"
     },
     {
       "id": "M37-S04",
@@ -2942,7 +3186,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "notifications/delivery-failures-and-escalation"
     },
     {
       "id": "M38-S01",
@@ -2954,7 +3199,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "offline/offline-synchronization-status"
     },
     {
       "id": "M38-S02",
@@ -2966,7 +3212,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "offline/pending-changes-queue"
     },
     {
       "id": "M38-S03",
@@ -2978,7 +3225,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "offline/synchronization-conflict-review"
     },
     {
       "id": "M38-S04",
@@ -2990,7 +3238,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "offline/ownership-transfer-review"
     },
     {
       "id": "M38-S05",
@@ -3002,7 +3251,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "offline/reconciliation-history"
     },
     {
       "id": "M39-S01",
@@ -3014,7 +3264,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "fleet/tenant-and-cell-fleet"
     },
     {
       "id": "M39-S02",
@@ -3026,7 +3277,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "fleet/tenant-provisioning"
     },
     {
       "id": "M39-S03",
@@ -3038,7 +3290,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "fleet/cell-qualification"
     },
     {
       "id": "M39-S04",
@@ -3050,7 +3303,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "fleet/fleet-release-rollout"
     },
     {
       "id": "M39-S05",
@@ -3062,7 +3316,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "fleet/cell-migration-and-routing"
     },
     {
       "id": "M40-S01",
@@ -3074,7 +3329,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "reliability/service-health-and-capacity"
     },
     {
       "id": "M40-S02",
@@ -3086,7 +3342,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "reliability/incident-workspace"
     },
     {
       "id": "M40-S03",
@@ -3098,7 +3355,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "reliability/backup-catalogue-and-verification"
     },
     {
       "id": "M40-S04",
@@ -3110,7 +3368,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "reliability/recovery-plan-and-execution"
     },
     {
       "id": "M40-S05",
@@ -3122,7 +3381,8 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "reliability/recovery-validation-and-reopening"
     },
     {
       "id": "M40-S06",
@@ -3134,7 +3394,14 @@
       "status": "specified_baseline",
       "code_status": "not_implemented",
       "tests": [],
-      "review": "pending"
+      "review": "pending",
+      "slug": "reliability/operational-telemetry-explorer"
     }
-  ]
+  ],
+  "routePolicy": {
+    "version": 1,
+    "slugFormat": "area/english-screen-name",
+    "patientPortal": "M18 patient screens retain /portal/patient/; staff proxy-access remains /workforce/",
+    "internalIds": "Stable screen IDs are internal, not public addresses. Never regenerate existing slugs from changed display names."
+  }
 }

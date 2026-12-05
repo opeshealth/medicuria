@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M32-S01",
-      "route": "/workforce/clinical/M32-S01",
+      "route": "/workforce/privacy/consent-and-privacy-overview",
       "name": "Consent and privacy overview",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M32-S02",
-      "route": "/workforce/clinical/M32-S02",
+      "route": "/workforce/privacy/consent-directive-capture",
       "name": "Consent directive capture",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M32-S03",
-      "route": "/workforce/clinical/M32-S03",
+      "route": "/workforce/privacy/consent-verification-and-revocation",
       "name": "Consent verification and revocation",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M32-S04",
-      "route": "/workforce/clinical/M32-S04",
+      "route": "/workforce/privacy/disclosure-request-review",
       "name": "Disclosure request review",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M32-S05",
-      "route": "/workforce/clinical/M32-S05",
+      "route": "/workforce/privacy/privacy-requests-and-incidents",
       "name": "Privacy requests and incidents",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

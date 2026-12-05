@@ -1,4 +1,5 @@
 "use client";
+import {programmeDisplayText} from "../../lib/programmes/pages";
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
@@ -163,8 +164,8 @@ export function Frame({pages,base,slug,eyebrow,nav,Body}:{pages:{slug:string;id:
  const page=pages.find(p=>p.slug===slug)!;
  return <div className={styles.root}><div className={styles.shell}>
   <header className={styles.header}><div className={styles.headerText}>
-   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w(eyebrow)} · {page.id}</p>
-   <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{lang==="fr"?page.introFr:page.introEn}</p></div>
+   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w(eyebrow)}</p>
+   <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{programmeDisplayText(lang==="fr"?page.introFr:page.introEn,lang)}</p></div>
    <div className={styles.langBox}><label htmlFor="s-lang">{c.w("language")}</label>
     <select id="s-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></header>
   <nav aria-label={c.w(nav)}><ul className={styles.nav}>{pages.map(p=><li key={p.slug}><Link href={base+p.slug} aria-current={p.slug===slug?"page":undefined}>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>

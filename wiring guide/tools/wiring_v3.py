@@ -72,7 +72,8 @@ def make_manifest(module, rows, navs, workflows, root):
     for row in rows:
         sid = row["id"]
         route = navs[sid]["route"]
-        candidate = [p for p in source_route_candidates(route) if (root / p).is_file()]
+        internal = "/portal/patient" if route.startswith("/portal/") else "/workforce/clinical/" + sid
+        candidate = [p for p in source_route_candidates(internal) if (root / p).is_file()]
         screens.append({
             "id": sid, "route": route, "name": row["name"], "sourcePageCandidates": candidate,
             "actionInventoryReviewed": False, "actionInventoryReviewer": "", "screenProof": {k: False for k in SCREEN_PROOFS},

@@ -1,3 +1,4 @@
+import {screenPath,homePath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -22,9 +23,14 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
   if(name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:Link};
   if(name==="next/navigation")return {usePathname:()=>route,useRouter:()=>({refresh(){}})};
-  if(name.includes("facility-profile"))return {useFacilityProfile(){}};
+  if(name.includes("facility-profile"))return {useFacilityProfile:()=>({values:{hospitalName:"Synthetic facility"}})};
   if(name.includes("lang-sync"))return {useShellLanguage:()=>[language,next=>observed?.state.push(next)],useShellLangSync(){},setShellLang(){}};
   if(name.includes("clinical-bff"))return {csrfHeader(){return {};}};
+  if(name==="../brand/Brand"){
+   const brandFile=path.join(root,"apps/web/components/brand/Brand.tsx"),brand={exports:{}};
+   const js=ts.transpileModule(readFileSync(brandFile,"utf8"),{fileName:brandFile,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+   new Function("require","module","exports",js)(createRequire(brandFile),brand,brand.exports);return brand.exports;
+  }
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
   return from(name);
  },module,module.exports);
@@ -33,14 +39,14 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
 function sidebar(html){return html.match(/<aside[^>]*>([\s\S]*?)<\/aside>/)?.[1]||"";}
 test("Home returns with only the current navigable work area",()=>{
  for(const id of ["M05","M09","M11","M13"]){
-  const route="/workforce/clinical/"+id+"-S01";
+  const route=screenPath(id+"-S01");
   const rail=sidebar(render({route,statuses:{[id]:"check"}}));
-  assert.ok(rail.includes('href="/workforce?area='+id+'#app-content"'));
+  assert.ok(rail.includes('href="'+homePath(id)+'#app-content"'));
   const denied=sidebar(render({route,statuses:{[id]:"role"}}));
   assert.ok(denied.includes('href="/workforce"'));
   assert.ok(!denied.includes("?area="));
  }
- const platform=sidebar(render({route:"/workforce/clinical/M40-S01",shell:"platform",statuses:{M40:"available"}}));
+ const platform=sidebar(render({route:"/workforce/reliability/service-health-and-capacity",shell:"platform",statuses:{M40:"available"}}));
  assert.ok(platform.includes('href="/platform"'));
  assert.ok(!platform.includes("?area="));
 });
@@ -58,9 +64,9 @@ test("the sidebar contains primary work areas while existing module choices rema
  assert.match(rail,/Clinical/);
 });
 test("denied, missing, disabled and unavailable statuses never create module links",()=>{
- for(const status of [undefined,"setup","role","off","unreachable","signin"]){const rail=sidebar(render({statuses:{M05:status}}));assert.doesNotMatch(rail,/href="\/workforce\/clinical\/M05-/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);}
+ for(const status of [undefined,"setup","role","off","unreachable","signin"]){const rail=sidebar(render({statuses:{M05:status}}));for(const id of ["M05-S01","M05-S02","M05-S03","M05-S04","M05-S05"])assert.ok(!rail.includes('href="'+screenPath(id)+'"'));assert.doesNotMatch(rail,/Clinical notes and diagnoses/);}
  assert.match(sidebar(render({statuses:{M05:"check"}})),/Clinical/,"existing check status remains a server-gated navigation entry");
- const html=render({route:"/workforce/clinical/M05-S01",statuses:{M05:"available",M06:"role"}});assert.match(sidebar(html),/Clinical/);assert.doesNotMatch(html,/Observations and vitals/);
+ const html=render({route:"/workforce/clinical-notes/clinical-workspace",statuses:{M05:"available",M06:"role"}});assert.match(sidebar(html),/Clinical/);assert.doesNotMatch(html,/Observations and vitals/);
 });
 test("only the current permitted module exposes all existing contextual task routes",()=>{
  const module=catalog.groups.flatMap(g=>g.modules).find(m=>m.id==="M05");
@@ -92,15 +98,15 @@ test("all forty module icons match the authoritative UIUX register and exist in 
 test("related workspaces are on the right and preserve every allowed module destination",()=>{
  const modules=catalog.groups.find(group=>group.id==="clinical").modules;
  const statuses=Object.fromEntries(modules.map(module=>[module.id,"available"]));
- const html=render({route:"/workforce/clinical/M05-S01",statuses});
+ const html=render({route:"/workforce/clinical-notes/clinical-workspace",statuses});
  const right=html.match(/<nav class="areaNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];assert.ok(right);
  for(const module of modules)assert.ok(right.includes('href="'+module.screens[0].route+'"'),module.id);
  assert.match(right,/Change workspace/);assert.doesNotMatch(sidebar(html),/class="areaNav"|Change workspace/);
 });
 
 test("an existing uniquely registered module hub retains its current work area without inventing a screen for ambiguous hubs",()=>{
- const html=render({route:"/workforce/reliability",statuses:{M40:"available",M05:"role"}});
- const rail=sidebar(html);assert.match(rail,/Platform/);assert.match(rail,/<a(?=[^>]*href="\/workforce\/clinical\/M40-S01")(?=[^>]*aria-current="page")/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);
+ const html=render({route:screenPath("M40-S01"),statuses:{M40:"available",M05:"role"}});
+ const rail=sidebar(html);assert.match(rail,/Platform/);assert.match(rail,/<a(?=[^>]*href="\/workforce\/reliability\/service-health-and-capacity")(?=[^>]*aria-current="page")/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);
  const ambiguous=render({route:"/workforce/clinical",statuses:{M04:"available",M05:"available"}});assert.doesNotMatch(ambiguous,/class="taskNav"/);
 });
 
@@ -116,7 +122,9 @@ test("the former clinical directory opens the working app without removing regis
  assert.equal(catalog.shared.screens.length+catalog.groups.flatMap(group=>group.modules).flatMap(module=>module.screens).length,261);
 });
 test("main workarea and contextual navigation remain readable and responsive without decorative fills",()=>{
- assert.match(css,/\.shell\{font-size:20px/);assert.match(css,/\.sidebar a\{[^}]*font-size:20px/);assert.match(css,/\.workArea summary\{[^}]*font-size:20px/);assert.match(css,/\.taskNav a\{[^}]*font-size:20px/);
+ // The controlling v2.2 design uses a 16px body and retains readable navigation and touch targets.
+ assert.match(css,/\.shell\{font-size:16px/);assert.match(css,/\.sidebar a\{[^}]*font-size:\.875rem/);assert.match(css,/\.workArea summary\{[^}]*font-size:\.875rem/);assert.match(css,/\.taskNav a\{[^}]*font-size:16px/);
+ assert.match(css,/\.taskNav a\{[^}]*min-height:48px/);
  assert.match(css,/@media\(max-width:1199px\)/);assert.match(css,/minmax\(0,1fr\)/);assert.match(css,/\.sidebar svg\{[^}]*fill:none/);
  assert.doesNotMatch(css,/(?:box|text)-shadow:(?!none\b)|linear-gradient|radial-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
  assert.match(css,/box-shadow:none;transform:none;filter:none;transition:none/);
@@ -126,7 +134,7 @@ test("modified or already prevented link clicks never mutate the current workspa
  const prior=globalThis.window;const eventWindow=new EventTarget();globalThis.window=eventWindow;
  const intents=[];eventWindow.addEventListener("medicuria:navigation-intent",event=>intents.push(event.detail));
  try{
-  const observed={links:[],state:[]};render({route:"/workforce/clinical/M05-S01",statuses:{M05:"available"},observed});
+  const observed={links:[],state:[]};render({route:"/workforce/clinical-notes/clinical-workspace",statuses:{M05:"available"},observed});
   const targets=observed.links.filter(link=>link.onClick);assert.ok(targets.length>1);
   const primary={button:0,defaultPrevented:false,ctrlKey:false,metaKey:false,shiftKey:false,altKey:false};
   for(const target of targets){for(const modification of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1},{button:2},{defaultPrevented:true}])target.onClick({...primary,...modification});}
@@ -141,18 +149,18 @@ test("existing HR, analytics and billing task navigation is not duplicated by th
   assert.doesNotMatch(html,/class="taskNav"/);assert.ok(html.includes(module.en));assert.ok((sidebar(html).match(/<a /g)||[]).length<=2);
  }
  for(const [file,marker] of [["apps/web/components/hr/ui.tsx",'<nav aria-label={t("nav.label")}'],["apps/web/components/analytics/ui.tsx",'<nav aria-label={t("nav.label")}'],["apps/web/components/m19/BillingWorkbench.tsx",'role="tablist"']])assert.ok(readFileSync(path.join(root,file),"utf8").includes(marker));
- assert.match(css,/\.crumbs\{[^}]*font-size:20px/);
+ assert.match(css,/\.crumbs\{[^}]*font-size:16px/);
 });
 
 test("workarea entry prefers confirmed destinations and retains active task context",()=>{
- const cases=[{statuses:{M11:"check",M12:"check",M13:"available"},expected:"/workforce/clinical/M13-S01"},{statuses:{M05:"check",M10:"available"},expected:"/workforce/clinical/M10-S01"},{statuses:{M11:"available",M13:"check"},expected:"/workforce/clinical/M11-S01"}];
+ const cases=[{statuses:{M11:"check",M12:"check",M13:"available"},expected:"/workforce/pharmacy/dispensing-queue"},{statuses:{M05:"check",M10:"available"},expected:"/workforce/nursing/ward-nursing-worklist"},{statuses:{M11:"available",M13:"check"},expected:"/workforce/laboratory/laboratory-orders"}];
  for(const item of cases){const rail=sidebar(render(item));assert.ok(rail.includes('href="'+item.expected+'"'),item.expected);}
- const rail=sidebar(render({route:"/workforce/clinical/M13-S03",statuses:{M11:"available",M13:"check"}}));assert.match(rail,/<a(?=[^>]*href="\/workforce\/clinical\/M13-S03")(?=[^>]*aria-current="page")/);
+ const rail=sidebar(render({route:"/workforce/pharmacy/clinical-release-review",statuses:{M11:"available",M13:"check"}}));assert.match(rail,/<a(?=[^>]*href="\/workforce\/pharmacy\/clinical-release-review")(?=[^>]*aria-current="page")/);
 });
 test("the chooser retains every check destination after confirmed and active workspaces",()=>{
- const html=render({route:"/workforce/clinical/M13-S03",statuses:{M11:"available",M12:"check",M13:"check"}});const menu=html.match(/<nav class="areaNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];assert.ok(menu);
- for(const id of ["M11","M12","M13"])assert.ok(menu.includes('href="/workforce/clinical/'+id+(id==="M13"?'-S03"':'-S01"')));
- assert.ok(menu.indexOf('href="/workforce/clinical/M13-S03"')<menu.indexOf('href="/workforce/clinical/M11-S01"'));assert.ok(menu.indexOf('href="/workforce/clinical/M11-S01"')<menu.indexOf('href="/workforce/clinical/M12-S01"'));
+ const html=render({route:"/workforce/pharmacy/clinical-release-review",statuses:{M11:"available",M12:"check",M13:"check"}});const menu=html.match(/<nav class="areaNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];assert.ok(menu);
+ for(const id of ["M11","M12","M13"])assert.ok(menu.includes('href="'+screenPath(id+(id==="M13"?"-S03":"-S01"))+'"'));
+ assert.ok(menu.indexOf('href="/workforce/pharmacy/clinical-release-review"')<menu.indexOf('href="/workforce/laboratory/laboratory-orders"'));assert.ok(menu.indexOf('href="/workforce/laboratory/laboratory-orders"')<menu.indexOf('href="/workforce/radiology/imaging-requests"'));
 });
 
 test("the full identity and bed task menus supersede their local subset in either language",()=>{
@@ -165,7 +173,7 @@ test("the full identity and bed task menus supersede their local subset in eithe
   const component=readFileSync(path.join(root,"apps/web/components",file),"utf8");
   assert.match(component,/<nav[^>]*data-workspace-peer-navigation/);
   for(const language of ["en","fr"]){
-   const html=render({language,route:"/workforce/clinical/"+id+"-S04",statuses:{[id]:"available"}});
+   const html=render({language,route:screenPath(id+"-S04"),statuses:{[id]:"available"}});
    const tasks=html.match(/<nav class="taskNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
    assert.ok(tasks, id+" "+language);
    for(const screen of module.screens) assert.ok(tasks.includes('href="'+screen.route+'"'));

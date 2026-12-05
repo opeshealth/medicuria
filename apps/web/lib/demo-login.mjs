@@ -5,7 +5,7 @@
 export const SYNTHETIC_ISSUER="https://oidc-synthetic.test";
 const role=(id,persona,home,en,fr,portal=false)=>Object.freeze({id,persona,home,portal,en,fr});
 // Staff land on the role home (G-S04); the area orders that role's own work first.
-const home=area=>"/workforce?area="+area;
+import {homePath as home} from "./app-shell/workforce-routes.mjs";
 export const DEMO_ROLES=Object.freeze([
  role("doctor","clinician",home("M05"),"Doctor","Médecin"),
  role("nurse","wardnurse",home("M10"),"Nurse","Infirmier ou infirmière"),

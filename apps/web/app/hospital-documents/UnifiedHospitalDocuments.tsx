@@ -1,5 +1,6 @@
 "use client";
 
+import {moduleLabel,specificationLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useMemo,useState,useEffect} from "react";
 import Link from "next/link";
 import "./document-library.css";
@@ -36,17 +37,17 @@ export default function UnifiedHospitalDocuments({items}:Props){
   <aside className="syn-unified-warning"><strong>Not approved for clinical or financial issuance.</strong><p>Counts represent distinct template codes, not a guarantee of 662 clinically distinct or approved form types. Some records cover similar real-world documents. No live patient, medication, consent, payment, barcode or signature data is connected.</p></aside>
   <section className="syn-unified-filters" aria-label="Document filters">
    <label>Search by code, title or department<input disabled={!interactive} type="search" autoComplete="off" placeholder="Find a form, report, receipt or consent" value={q} onChange={e=>{setQ(e.target.value);setPage(1)}}/></label>
-   <label>Hospital module<select disabled={!interactive} value={module} onChange={e=>{setModule(e.target.value);setPage(1)}}><option value="all">All 40 modules</option>{modules.map(x=><option key={x}>{x}</option>)}</select></label>
+   <label>Hospital module<select disabled={!interactive} value={module} onChange={e=>{setModule(e.target.value);setPage(1)}}><option value="all">All 40 modules</option>{modules.map(x=><option key={x} value={x}>{moduleLabel(x,"en")}</option>)}</select></label>
    <label>Document type<select disabled={!interactive} value={kind} onChange={e=>{setKind(e.target.value);setPage(1)}}><option value="all">Every type</option>{kinds.map(x=><option key={x} value={x}>{x.replaceAll("-"," ")}</option>)}</select></label>
    <label>Template family<select disabled={!interactive} value={source} onChange={e=>{setSource(e.target.value);setPage(1)}}><option value="all">Both families</option><option value="structured-form">Structured blank forms</option><option value="pdf-sample">PDF-oriented samples</option></select></label>
    <button type="button" disabled={!interactive} onClick={clear}>Clear all filters</button>
   </section>
   <p className="syn-unified-results" role="status"><strong>{filtered.length}</strong> matching template identifiers · Page {current} of {totalPages}</p>
   <div className="syn-unified-grid">{shown.map(d=><article className="syn-unified-card" key={d.id}>
-    <div className="syn-unified-card-head"><code>{d.id}</code><span>{d.module}</span></div>
+    <div className="syn-unified-card-head"><code>{d.id}</code><span data-module-id={d.module}>{moduleLabel(d.module,"en")}</span></div>
     <h2><Link href={d.href}>{d.title}</Link></h2>
     {d.titleFr&&<p lang="fr" className="syn-unified-fr">{d.titleFr}</p>}
-    <p>{d.department}</p><p className="syn-unified-kind">{d.kind.replaceAll("-"," ")} · {d.fields} defined fields/groups</p>
+    <p>{specificationLabel(d.department,"en")}</p><p className="syn-unified-kind">{d.kind.replaceAll("-"," ")} · {d.fields} defined fields/groups</p>
     <div className="syn-unified-actions"><Link href={d.href}>View blank sample</Link>{d.alternateHref&&<Link href={d.alternateHref}>Alternative PDF layout</Link>}</div>
    </article>)}</div>
   {shown.length===0&&<section className="syn-unified-empty"><h2>No matching forms</h2><p>Adjust the filters to view the full proposed catalogue.</p><button type="button" disabled={!interactive} onClick={clear}>Clear filters</button></section>}

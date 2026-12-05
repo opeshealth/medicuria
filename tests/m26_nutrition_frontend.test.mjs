@@ -123,7 +123,7 @@ test("the four canonical routes and the guarded proxy exist", () => {
  for (const [dir, comp, id] of [["worklist", "Worklist", "M26-S01"], ["orders", "Orders", "M26-S02"], ["production", "Production", "M26-S03"], ["delivery", "Delivery", "M26-S04"]]) {
   const page = `app/workforce/nutrition/${dir}/page.tsx`;
   assert.ok(existsSync(join(web, page)), page);
-  assert.ok(read(page).includes(`/workforce/clinical/${id}`), `${page} must redirect to the canonical route`);
+  assert.ok(read(page).includes(`redirect(screenPath("${id}"))`), `${page} must redirect to the canonical route`);
   assert.ok(canonical.includes(`import {${comp}}`), `canonical page imports ${comp}`);
   assert.ok(canonical.includes(`"${id}":${comp}`), `${id} must map to ${comp}`);
   assert.ok(existsSync(join(web, `components/nutrition/${comp}.tsx`)));

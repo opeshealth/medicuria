@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M05-S01",
-      "route": "/workforce/clinical/M05-S01",
+      "route": "/workforce/clinical-notes/clinical-workspace",
       "name": "Clinical workspace",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M05-S02",
-      "route": "/workforce/clinical/M05-S02",
+      "route": "/workforce/clinical-notes/note-editor",
       "name": "Note editor",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M05-S03",
-      "route": "/workforce/clinical/M05-S03",
+      "route": "/workforce/clinical-notes/diagnosis-and-problem-list",
       "name": "Diagnosis and problem list",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M05-S04",
-      "route": "/workforce/clinical/M05-S04",
+      "route": "/workforce/clinical-notes/note-signing-review",
       "name": "Note signing review",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M05-S05",
-      "route": "/workforce/clinical/M05-S05",
+      "route": "/workforce/clinical-notes/signed-note-and-amendments",
       "name": "Signed note and amendments",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

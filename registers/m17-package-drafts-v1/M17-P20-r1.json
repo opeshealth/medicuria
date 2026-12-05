@@ -1,0 +1,243 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P20",
+  "packageCode": "PALLIATIVE_MEDICINE",
+  "nameEn": "Palliative medicine",
+  "nameFr": "Médecine palliative",
+  "definitionRevision": 1,
+  "predecessorSha256": "",
+  "stages": [
+    {
+      "id": "M17-P20-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Palliative care assessment",
+      "nameFr": "Évaluation des soins palliatifs",
+      "fields": [
+        {
+          "id": "goals",
+          "stableKey": "PALLIATIVE_MEDICINE.ASSESSMENT.goals",
+          "labelEn": "Patient-stated goals and preferences",
+          "labelFr": "Objectifs et préférences exprimés par le patient",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "symptoms",
+          "stableKey": "PALLIATIVE_MEDICINE.ASSESSMENT.symptoms",
+          "labelEn": "Clinician-reviewed symptom assessment",
+          "labelFr": "Évaluation symptomatique revue",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "function",
+          "stableKey": "PALLIATIVE_MEDICINE.ASSESSMENT.function",
+          "labelEn": "Function and support needs",
+          "labelFr": "Fonction et besoins de soutien",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "decision_authority",
+          "stableKey": "PALLIATIVE_MEDICINE.ASSESSMENT.decision_authority",
+          "labelEn": "Consent and decision authority evidence",
+          "labelFr": "Preuve consentement et autorité de décision",
+          "type": "reference",
+          "ownerModules": [
+            "M32"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "clinical_context",
+          "stableKey": "PALLIATIVE_MEDICINE.ASSESSMENT.clinical_context",
+          "labelEn": "Problems and clinical history references",
+          "labelFr": "Références problèmes et histoire clinique",
+          "type": "reference",
+          "ownerModules": [
+            "M05"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "support",
+          "stableKey": "PALLIATIVE_MEDICINE.ASSESSMENT.support",
+          "labelEn": "Family/support needs as authorized",
+          "labelFr": "Besoins famille/soutien autorisés",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P20-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Palliative care plan",
+      "nameFr": "Plan de soins palliatifs",
+      "fields": [
+        {
+          "id": "goals",
+          "stableKey": "PALLIATIVE_MEDICINE.TREATMENT.goals",
+          "labelEn": "Reviewed care goals and plan",
+          "labelFr": "Objectifs et plan de soins revus",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "PALLIATIVE_MEDICINE.TREATMENT.orders",
+          "labelEn": "Signed symptom-management orders",
+          "labelFr": "Prescriptions de gestion des symptômes signées",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "care_plan",
+          "stableKey": "PALLIATIVE_MEDICINE.TREATMENT.care_plan",
+          "labelEn": "Nursing and nutrition care plan",
+          "labelFr": "Plan soins infirmiers et nutrition",
+          "type": "reference",
+          "ownerModules": [
+            "M10",
+            "M26"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "admin",
+          "stableKey": "PALLIATIVE_MEDICINE.TREATMENT.admin",
+          "labelEn": "Actual medication administration",
+          "labelFr": "Administration médicamenteuse réelle",
+          "type": "reference",
+          "ownerModules": [
+            "M09"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "decisions",
+          "stableKey": "PALLIATIVE_MEDICINE.TREATMENT.decisions",
+          "labelEn": "Documented decisions and authority",
+          "labelFr": "Décisions documentées et autorité",
+          "type": "reference",
+          "ownerModules": [
+            "M31",
+            "M32"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "handover",
+          "stableKey": "PALLIATIVE_MEDICINE.TREATMENT.handover",
+          "labelEn": "Receiving team and support plan",
+          "labelFr": "Équipe destinataire et plan de soutien",
+          "type": "reference",
+          "ownerModules": [
+            "M04",
+            "M16"
+          ],
+          "multiplicity": "multiple"
+        }
+      ]
+    },
+    {
+      "id": "M17-P20-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Palliative care review",
+      "nameFr": "Revue des soins palliatifs",
+      "fields": [
+        {
+          "id": "symptom_review",
+          "stableKey": "PALLIATIVE_MEDICINE.FOLLOWUP.symptom_review",
+          "labelEn": "Symptom and comfort review",
+          "labelFr": "Revue symptômes et confort",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "goals",
+          "stableKey": "PALLIATIVE_MEDICINE.FOLLOWUP.goals",
+          "labelEn": "Goals revisited with patient/team",
+          "labelFr": "Objectifs revus avec patient/équipe",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "med_review",
+          "stableKey": "PALLIATIVE_MEDICINE.FOLLOWUP.med_review",
+          "labelEn": "Medication and adverse effects review",
+          "labelFr": "Revue médicaments et effets indésirables",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "support",
+          "stableKey": "PALLIATIVE_MEDICINE.FOLLOWUP.support",
+          "labelEn": "Support and caregiver follow-up",
+          "labelFr": "Suivi soutien et aidants",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "handover",
+          "stableKey": "PALLIATIVE_MEDICINE.FOLLOWUP.handover",
+          "labelEn": "Clinical responsibility and pending tasks",
+          "labelFr": "Responsabilité clinique et tâches en attente",
+          "type": "reference",
+          "ownerModules": [
+            "M04",
+            "M10",
+            "M16"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "followup",
+          "stableKey": "PALLIATIVE_MEDICINE.FOLLOWUP.followup",
+          "labelEn": "Named review plan",
+          "labelFr": "Plan de revue nominatif",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}
