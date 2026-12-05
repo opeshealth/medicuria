@@ -315,7 +315,7 @@ export async function readTriageAudit(request,patientId,caseId,options={}){
 
 const FACILITY_QUEUE_VIEWS=new Set(["FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE"]);
 const QUEUE_ITEM_KEYS="arrivedAt,assignee,caseId,emergency,firstLook,manualEscalation,patientId,paused,paymentCheckedAt,paymentState,revision,safetyHold,stage,station";
-const QUEUE_PAYMENT=new Set([null,"EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED"]);
+const QUEUE_PAYMENT=new Set([null,"EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","POLICY_NOT_CONFIGURED"]);
 /** M03-S01 facility queue. Query is a closed allowlist; the service lists only patients in the verified actor's care scope, each with its own evidence. */
 export async function readFacilityTriageQueue(request,options={}){
  const params=new URL(request.url).searchParams;

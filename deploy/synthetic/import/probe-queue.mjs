@@ -7,5 +7,5 @@ function token(actor){const now=Math.floor(Date.now()/1000);const h=b64({alg:"RS
  const p=b64({iss:"https://oidc-synthetic.test",aud:"medicuria-synthetic-clinical",sub:actor,tenant_id:ENV.TENANT,facility_id:ENV.FACILITY,jti:randomUUID().replaceAll("-",""),iat:now,nbf:now,exp:now+300,auth_time:now,mfa:true,synthetic:true});
  const s=createSign("RSA-SHA256");s.update(h+"."+p);return h+"."+p+"."+s.sign(KEY).toString("base64url");}
 await Promise.all((process.env.VIEWS??"FACILITY_QUEUE").split(",").map(async view=>{
- const r=await new Promise(res=>{const q=request({host:"clinical-core",port:8480,path:"/api/v1/triage/facility-queue?view="+view+(process.env.EXTRA??""),headers:{Authorization:"Bearer "+token(process.env.ACTOR),Accept:"application/json"}},x=>{let t="";x.on("data",c=>t+=c);x.on("end",()=>res(x.statusCode+" "+t.slice(0,300)));});q.on("error",e=>res("ERR "+e));q.end();});
+ const r=await new Promise(res=>{const q=request({host:"clinical-core",port:8480,path:"/api/v1/triage/facility-queue?view="+view+(process.env.EXTRA??""),headers:{Authorization:"Bearer "+token(process.env.ACTOR),Accept:"application/json"}},x=>{let t="";x.on("data",c=>t+=c);x.on("end",()=>res(x.statusCode+" "+(process.env.FULL?t:t.slice(0,300))));});q.on("error",e=>res("ERR "+e));q.end();});
  console.log(view,r);}));
