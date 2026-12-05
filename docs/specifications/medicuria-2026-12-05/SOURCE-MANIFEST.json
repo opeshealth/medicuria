@@ -8,16 +8,34 @@
     "sha256": "b74e3214f1df944f0b771977718584bcdfea9da78dd61fda96a3e8721e730c81"
   },
   "notes": [
-    "Original bundle and every extracted member preserved byte-for-byte.",
+    "Original ZIP and all Markdown/JSON specification documents preserved byte-for-byte.",
+    "The extracted WP02 HTML preview escapes dynamic identifiers; original bytes and original manifest remain preserved in the archive and provenance.",
     "v2.2 baseline files are the preserved version-2 presentation authority used for PR #532.",
     "Original evidence and archive instructions are historical; follow the root CLAUDE_CONTINUE.md for continuation from current main."
   ],
   "validation": {
     "archiveCrc": "PASS",
     "originalManifestEntriesVerified": 52,
-    "jsonFilesParsed": 21
+    "jsonFilesParsed": 21,
+    "extractedManifestEntriesVerified": 52,
+    "previewSecurity": {
+      "screenRenders": 112,
+      "injectionCases": 12,
+      "pageErrors": 0,
+      "status": "PASS"
+    }
   },
   "files": [
+    {
+      "path": "PREVIEW-SECURITY.md",
+      "bytes": 1880,
+      "sha256": "2061d2e474268d3c0e9f97d1ff685e1255b2babff906c7b3edcd8f688e39111b"
+    },
+    {
+      "path": "README.md",
+      "bytes": 3412,
+      "sha256": "a4e3e3e153a37db6e3d4938d5516ea60398aca04b7384fc91687cc28bd474e16"
+    },
     {
       "path": "archive/MEDICURIA_FABLE_COMPLETE_HANDOFF.zip",
       "bytes": 2270787,
@@ -189,6 +207,11 @@
       "sha256": "ee51ad85f9f0185ebd8f11c13f9670c4c4c72583afa3192fb09573224a59515b"
     },
     {
+      "path": "package/provenance/original-bundle-sha256-manifest.json",
+      "bytes": 6565,
+      "sha256": "fec67aa80a3a2d526c9cea2ea47eb57af7466604959b3b49c79968b20c60285c"
+    },
+    {
       "path": "package/provenance/original-integration-manifest.json",
       "bytes": 2086,
       "sha256": "9dfcfef3bf2c7d4c0ef149d9fd9fe93a559efb179b3dbc709b39f795b5259a29"
@@ -201,7 +224,7 @@
     {
       "path": "package/sha256-manifest.json",
       "bytes": 6565,
-      "sha256": "fec67aa80a3a2d526c9cea2ea47eb57af7466604959b3b49c79968b20c60285c"
+      "sha256": "9faaece9e51afddc0bc52afedc36ed8b15972db0fed9a7f7cbd6a7ea025f2228"
     },
     {
       "path": "package/specifications/MEDICURIA_FABLE_Master_UIUX_Design_v2.4.json",
@@ -280,8 +303,10 @@
     },
     {
       "path": "package/specifications/MEDICURIA_UIUX_WP02_Shell_Reference_r0.3.html",
-      "bytes": 110667,
-      "sha256": "005ca0cc9811f1c827f697de32ef58763a0909d4dc3a06a3db01b68671424d50"
+      "bytes": 110702,
+      "sha256": "692b3ba4cafb93996bcbc2969b4d64f8c517d22095910b7d47cbd24c5413f6d5",
+      "originalSha256": "005ca0cc9811f1c827f697de32ef58763a0909d4dc3a06a3db01b68671424d50",
+      "modification": "Escape dynamic HTML attributes and identifiers; see PREVIEW-SECURITY.md."
     },
     {
       "path": "package/specifications/MEDICURIA_WP14_Hospital_Scope_Audit.md",

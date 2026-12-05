@@ -19,7 +19,7 @@ Additional source material:
 
 ## Version and evidence boundaries
 
-The imported files and ZIP are preserved byte-for-byte. The v2.4 package incorporates the specialty extension; the preserved v2.2 baseline documents the presentation authority used in the implementation. Neither publication nor a newer design file supplies clinical authorization, approved medical definitions or commissioned owner APIs.
+The original ZIP and all specification documents are preserved byte-for-byte. The extracted WP02 HTML preview has a security correction: dynamic action, navigation and screen identifiers are HTML-escaped. Its original bytes remain in the ZIP. The original checksum manifest is retained under `package/provenance/original-bundle-sha256-manifest.json`; the extracted manifest records the corrected preview. See [the security correction and browser evidence](PREVIEW-SECURITY.md). The v2.4 package incorporates the specialty extension; the preserved v2.2 baseline documents the presentation authority used in the implementation. Neither publication nor a newer design file supplies clinical authorization, approved medical definitions or commissioned owner APIs.
 
 The archive contains an older Fable start guide and E1abc2 patch. Their source pins, planned tests and blocked-run evidence are historical. The patch's engineering work is already integrated into main; do not apply it again. Read the current reports linked from `CLAUDE_CONTINUE.md` before deciding what is unfinished.
 
@@ -30,4 +30,4 @@ cd docs/specifications/medicuria-2026-12-05/package
 python3 verify_bundle.py
 ```
 
-`SOURCE-MANIFEST.json` also records the original archive and preserved v2.2 files. The upload check verified the archive CRC, every original manifest entry and the syntax of all imported JSON files. This is document integrity verification, not execution of the historical integration scripts or validation of the clinical content.
+`SOURCE-MANIFEST.json` also records the original archive and preserved v2.2 files. The upload check verified the archive CRC, every original manifest entry against the ZIP, the updated extracted manifest, and the syntax of all imported JSON files. This is document integrity verification, not execution of the historical integration scripts or validation of the clinical content.
