@@ -54,7 +54,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
   <section className={styles.card+" "+styles.hero} aria-labelledby="login-h">
    <Seal className={styles.watermark} size={360} color="#FFFFFF" id="login-seal"/>
    <div className={styles.top}>
-    <p className={styles.brand}><Logo height={44} reversed descriptor/></p>
+    <p className={styles.brand}><Logo height={64} reversed descriptor/></p>
     <Link className={styles.lang} href={loginUrl(locale==="fr"?"en":"fr")} hrefLang={locale==="fr"?"en":"fr"} aria-label={t.otherLabel}>{t.other}</Link>
    </div>
    <p className={styles.tagline}>{t.tagline}</p>
