@@ -35,4 +35,6 @@ export function readinessKey(row:QueueRow):string;
 export function afterRefresh(prev:RefreshState|undefined,results:Partial<Record<SourceKey,Read>>|undefined,opts?:{online?:boolean;now?:number}):RefreshState;
 export function isStale(state:RefreshState|undefined):boolean;
 export function serviceLines(loaded:Partial<Record<SourceKey,Read>>|undefined):{key:SourceKey;phase:Phase}[];
+export function caseRoute(caseId:string,patientId:string):string;
+export function failedReads(loaded:Partial<Record<SourceKey,Read>>|undefined):SourceKey[];
 export const TRIAGE_TEXT:{en:Record<string,string>;fr:Record<string,string>};

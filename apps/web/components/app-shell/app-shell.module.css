@@ -155,9 +155,12 @@
 .online[data-online="false"]{background:var(--warning-bg);color:var(--warning)}
 .avatar{display:none}
 @media(max-width:767px){.place,.online,.search kbd{display:none}.search{order:6;flex-basis:100%;max-width:none}}
+/* Left column stays navy for the full page height even where the sticky 100dvh sidebar ends (tall pages, full-page captures). */
+@media(min-width:768px) and (max-width:1199px){.body::before{content:"";grid-column:1;grid-row:1;align-self:stretch;background:var(--navy)}.body>.sidebar{grid-column:1;grid-row:1}.body>.content{grid-column:2;grid-row:1}}
 @media(min-width:1200px){
  .shell{display:grid;grid-template-columns:252px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
  .body{display:contents}
+ .shell::before{content:"";grid-column:1;grid-row:1/3;background:var(--navy)}
  .top{grid-column:2;grid-row:1;min-height:68px;padding:10px 24px;gap:8px 18px}
  .top .brand{display:none}
  .sidebar{grid-column:1;grid-row:1/3;top:0;height:100dvh;padding:0 12px 16px}

@@ -7,8 +7,8 @@ import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-inten
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
- PANEL_ROWS,QUEUE_ROWS,REFRESH_MS,SCREENS,SOURCES,SOURCE_KEYS,TRIAGE_TEXT,afterRefresh,durationText,hasRows,isStale,mayRead,
- queueLabel,quickActions,readPhase,readinessKey,screenRoute,serviceLines,stageCounts,urgentFigures,urgentView,waitMinutes,
+ PANEL_ROWS,QUEUE_ROWS,REFRESH_MS,SCREENS,SOURCES,SOURCE_KEYS,TRIAGE_TEXT,afterRefresh,caseRoute,durationText,failedReads,hasRows,isStale,mayRead,
+ queueLabel,quickActions,readPhase,readinessKey,screenRoute,stageCounts,urgentFigures,urgentView,waitMinutes,
  type Phase,type QueueRow,type Read,type RefreshState,type SourceKey,
 } from "../../../lib/dashboards/triage.mjs";
 import styles from "./triage.module.css";
@@ -88,8 +88,8 @@ const stateOf=(phase:Phase|undefined,t:T):StateProps=>{
 };
 /** Time of day only, in the hospital's format and time zone. */
 const clockOnly=(v:string|number)=>{const s=showTime(typeof v==="number"?new Date(v).toISOString():v);const i=s.lastIndexOf(" ");return i>=0?s.slice(i+1):s;};
-function Go({screen,children}:{screen:string;children:ReactNode}){
- const href=screenRoute(screen);
+function Go({screen,href:to,children}:{screen?:string;href?:string;children:ReactNode}){
+ const href=to??screenRoute(screen!);
  return <Link className={styles.rowLink} href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{children}<ArrowRight aria-hidden="true"/></Link>;
 }
 const OpenAll=({screen,t}:{screen:string;t:T})=><PanelAction href={screenRoute(screen)}>{t.openList}</PanelAction>;
@@ -104,18 +104,17 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
  const figures=urgentFigures(loaded);
  const view=urgentView(figures);
  const ICONS:Record<string,typeof Siren>={emergency:Siren,reassess:RotateCcw,holds:ShieldAlert,handovers:MessagesSquare};
- const QUICK_ICONS:Record<string,typeof Siren>={qIntake:Siren,qAssess:ClipboardList,qReassess:RotateCcw};
+ const QUICK_ICONS:Record<string,typeof Siren>={qIntake:Siren,qAssess:ClipboardList,qReassess:RotateCcw,qHandover:MessagesSquare};
  const quick=quickActions(state.statuses);
  const queue=rowsOf(loaded.queue);
  // Side lists name a patient by place in the main queue, so the same patient has the same label everywhere.
  const pos=new Map(queue.map((r,i)=>[r.caseId,i]));
  const dueSet=new Set(rowsOf(loaded.reassess).map(r=>r.caseId));
  const stages=stageCounts(loaded.queue);
- const sideKeys:{key:string;phase:Phase|undefined}[]=[{key:"stages",phase:loaded.queue?.phase},{key:"reassess",phase:loaded.reassess?.phase},{key:"handovers",phase:loaded.handovers?.phase},{key:"service",phase:"ready"}];
+ const sideKeys:{key:string;phase:Phase|undefined}[]=[{key:"stages",phase:loaded.queue?.phase},{key:"reassess",phase:loaded.reassess?.phase},{key:"handovers",phase:loaded.handovers?.phase}];
  const side=new Set(sideKeys.filter(p=>p.phase!=="denied").map(p=>p.key));
- const lines=serviceLines(loaded);
+ const failed=failedReads(loaded);
  const allLocked=SOURCE_KEYS.every(k=>loaded[k]?.phase==="denied");
- if(!lines.length&&allLocked)side.delete("service");
 
  const strip=<section className={styles.strip} aria-labelledby="triage-urgent" data-triage-urgent data-hot={view.hot||undefined}>
   <h2 id="triage-urgent"><TriangleAlert aria-hidden="true"/>{t.urgent}</h2>
@@ -137,12 +136,14 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
   </div>
   <p className={styles.asOf} role="status" data-triage-updated>{home.refresh.lastOk?t.asOf.replace("{t}",clockOnly(home.refresh.lastOk)):t.never}</p>
   {!home.online&&<p className={styles.warn} role="alert" data-triage-offline><WifiOff aria-hidden="true"/>{t.offline}</p>}
+  {failed.length>0&&!home.stale&&home.online&&<p className={styles.warn} role="alert" data-triage-read-failed><TriangleAlert aria-hidden="true"/>{t.readFailed.replace("{l}",failed.map(k=>t["s_"+k]).join(", "))}</p>}
   {home.stale&&<p className={styles.warn} role="alert" data-triage-stale><TriangleAlert aria-hidden="true"/>{t.stale}</p>}
-
-  {strip}
 
   {quick.length>0&&<nav className={styles.quickTasks} aria-label={t.quick} data-triage-quick><ul>{quick.map(a=>{const Icon=QUICK_ICONS[a.key];const href=screenRoute(a.screen);
    return <li key={a.key}><Link href={href} onClick={e=>workspaceNavigationIntent(e,href)}><Icon aria-hidden="true"/>{t[a.key]}</Link></li>;})}</ul></nav>}
+
+  {strip}
+
 
   <div className={styles.board}>
    <div className={styles.main} data-triage-queue>
@@ -159,7 +160,7 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
        {key:"ready",label:t.readiness,render:r=>{const k=readinessKey(r);return <Badge tone={k==="emergencyNoPayment"?"urgent":k==="firstLookNeeded"||k==="paymentUnchecked"?"warning":"info"}>{t[k]??k}</Badge>;}},
        {key:"reassess",label:t.reassessDue,render:r=>hasRows(loaded.reassess)?(dueSet.has(r.caseId)?<Badge tone="warning">{t.dueYes}</Badge>:t.none):<span className={styles.muted}>—</span>},
        {key:"flags",label:t.flags,render:r=><span className={styles.cellStack}>{r.safetyHold&&<Badge tone="urgent">{t.hold}</Badge>}{r.paused&&<Badge tone="warning">{t.paused}</Badge>}{r.manualEscalation&&<Badge tone="urgent">{t.escalated}</Badge>}{!r.safetyHold&&!r.paused&&!r.manualEscalation&&t.none}</span>},
-       {key:"go",label:t.open,render:()=><Go screen={SCREENS.queue}>{t.open}</Go>},
+       {key:"go",label:t.open,render:r=><Go href={caseRoute(r.caseId,r.patientId)}>{t.open}</Go>},
       ]}/>
      {hasRows(loaded.queue)&&loaded.queue!.more&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.truncated}</p>}
      {queue.length>QUEUE_ROWS&&<p className={styles.muted}>{t.shownOf.replace("{n}",String(QUEUE_ROWS)).replace("{t}",String(queue.length))}</p>}
@@ -179,14 +180,6 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
     </Panel>}
     {side.has("handovers")&&<Panel id="triage-handovers" title={t.handovers} icon={MessagesSquare} span={4} action={<OpenAll screen={SCREENS.handover} t={t}/>}>
      <SmallList read={loaded.handovers} caption={t.handoverCaption} screen={SCREENS.handover} t={t} lang={lang} now={now} pos={pos}/>
-    </Panel>}
-    {side.has("service")&&lines.length>0&&<Panel id="triage-service" title={t.service} icon={Activity} span={4}>
-     <WorklistTable<{key:string;phase:Phase}> caption={t.serviceCaption} rows={lines} rowKey={l=>l.key}
-      columns={[{key:"read",label:t.service,render:l=>t["s_"+l.key]},{key:"state",label:t.stage,render:l=>{
-       const failed=(loaded[l.key as SourceKey] as {failed?:Phase}|undefined)?.failed;
-       const p=failed??l.phase;
-       return hasRows({phase:p} as Read)?<Badge tone="good">{t.ok}</Badge>:p==="loading"?<span className={styles.muted}>{t.loading}</span>:<Badge tone="warning">{stateOf(p,t).message}</Badge>;
-      }}]}/>
     </Panel>}
    </div>
   </div>

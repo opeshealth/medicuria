@@ -3,7 +3,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {TriageCasePicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import cx from "../../app/workforce/clinical/triage-review.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -13,6 +13,9 @@ export type TriageCommandScreen="M03-S03"|"M03-S04"|"M03-S05";
 type Info={caseId:string;stage:string;revision:number;arrivedAt:string;waitSeconds:number|null;priority:null|{code:string;rank:number|null;labelEn:string|null;labelFr:string|null};reassessmentDueAt:string|null;overdue:boolean};
 type Label={code:string;rank:number;labelEn:string;labelFr:string};
 type Step={action:string;extra?:Record<string,unknown>};
+type QueueRow={patientId:string;caseId:string;stage:string;arrivedAt:string};
+/** Handover list state as a code, so the message always follows the selected language. */
+type ListState="loading"|"ready"|"empty"|"signin"|"denied"|"failed";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
 const dict={
  en:{language:"Language",patient:"Patient identifier for commands",kase:"Case identifier for commands",load:"Load case",reload:"Refresh",
@@ -20,14 +23,14 @@ const dict={
   state:"Case state",stage:"Stage",revision:"Revision",wait:"Wait since arrival",priority:"Recorded priority",due:"Reassessment due",overdue:"Reassessment overdue",none:"Not recorded",
   notSet:"Not governed",seconds:"s",yes:"Yes",no:"No",busy:"Working…",
   e401:"Hospital sign-in required.",e404:"Your role or scope cannot perform this step, or the case is not visible.",e409:"The case is not in a state that allows this step.",eMaker:"A second clinician must set the priority. The nurse who signed the assessment cannot set it too.",e412:"The case changed since it was loaded. Refresh and review before retrying.",e422:"The server refused the values entered (for example no active acuity policy, or a label outside it).",e503:"The clinical service is not connected or is unavailable. Nothing was recorded.",
-  invalid:"Check the entered values.",done:"Recorded. Revision",replay:"Already processed; the original result stands.",
+  invalid:"Check the entered values.",done:"Recorded.",replay:"Already processed; the original result stands.",
   needCase:"Load a case first.",
   s03:{title:"Triage assessment",begin:"Start assessment",symptoms:"Symptoms (clinician free text)",addSymptoms:"Record symptoms",obsHeading:"Observation with unit",obsCode:"Observation name",obsValue:"Value",obsUnit:"Unit",obsTime:"Assessment time (leave empty for now)",addObs:"Record observation",
    scores:"Red flags and approved score inputs: no structured red-flag list or approved score is installed. No score is calculated and none is suggested; record clinical findings as free text.",
    submit:"Submit triage assessment",priorityHeading:"Priority from the facility's approved acuity policy",priorityLabel:"Approved priority label",setPriority:"Record priority",noPolicy:"No acuity policy is active for this facility, so no priority can be recorded. A governance proposal must be reviewed and activated by two different people first.",loadingLabels:"Loading approved labels…"},
   s04:{title:"Triage reassessment",previous:"Previous assessment",reason:"Reason for reassessment",request:"Request reassessment",start:"Start reassessment",changed:"Changed observations and findings (clinician free text)",record:"Record reassessment",
    newPriority:"New approved priority",reviseReason:"Reason for the change of priority",revise:"Revise priority",hint:"Recording documents the findings and completes the reassessment, which restarts the governed interval."},
-  s05:{title:"Queue assignment and handover",clinician:"Receiving clinician UUID",destination:"Destination",note:"Handover note",assign:"Assign and request handover",
+  s05:{title:"Queue assignment and handover",lead:"Patients waiting for handover in your care scope. Select a patient to see the handover steps.",listCaption:"Waiting for handover",colStage:"Stage",colArrived:"Arrived",colCase:"Case",open:"Open handover",selected:"Open",close:"Close",refresh:"Refresh list",loading:"Loading the handover list…",empty:"No patients are waiting for handover.",signin:"Hospital sign-in required.",denied:"Your role cannot view handovers.",failed:"The handover list is unavailable. Nothing has changed; try again.",clinician:"Receiving clinician staff reference",destination:"Destination",note:"Handover note",assign:"Assign and request handover",
    receiverHeading:"Receiving clinician",accept:"Accept handover",ack:"Document acknowledgement",finalize:"Finalize handover",hint:"Acceptance and acknowledgement can only be done by the assigned receiving clinician; the requester cannot accept their own handover."},
   x:{noRole:"Your role cannot perform these steps. Ask a colleague who holds this responsibility.",notNow:"No step is available in the current case state.",
    historyOff:"The case timeline could not be read, so step progress is unknown. Actions are limited by stage and the server rechecks every step.",
@@ -43,14 +46,14 @@ const dict={
   state:"État du dossier",stage:"Étape",revision:"Révision",wait:"Attente depuis l'arrivée",priority:"Priorité enregistrée",due:"Réévaluation due",overdue:"Réévaluation en retard",none:"Non enregistrée",
   notSet:"Non définie",seconds:"s",yes:"Oui",no:"Non",busy:"En cours…",
   e401:"Connexion hospitalière requise.",e404:"Votre rôle ou périmètre ne permet pas cette étape, ou le dossier n'est pas visible.",e409:"Le dossier n'est pas dans un état qui permet cette étape.",eMaker:"Un second clinicien doit fixer la priorité. La personne qui a signé l'évaluation ne peut pas aussi la fixer.",e412:"Le dossier a changé depuis son chargement. Actualisez et vérifiez avant de réessayer.",e422:"Le serveur a refusé les valeurs saisies (par exemple aucune politique d'acuité active, ou une étiquette hors politique).",e503:"Le service clinique n'est pas connecté ou est indisponible. Rien n'a été enregistré.",
-  invalid:"Vérifiez les valeurs saisies.",done:"Enregistré. Révision",replay:"Déjà traité ; le résultat initial est conservé.",
+  invalid:"Vérifiez les valeurs saisies.",done:"Enregistré.",replay:"Déjà traité ; le résultat initial est conservé.",
   needCase:"Chargez d'abord un dossier.",
   s03:{title:"Évaluation de triage",begin:"Commencer l'évaluation",symptoms:"Symptômes (texte libre du clinicien)",addSymptoms:"Enregistrer les symptômes",obsHeading:"Observation avec unité",obsCode:"Nom de l'observation",obsValue:"Valeur",obsUnit:"Unité",obsTime:"Heure de l'évaluation (vide = maintenant)",addObs:"Enregistrer l'observation",
    scores:"Signes d'alerte et entrées de score approuvées : aucune liste structurée de signes d'alerte ni score approuvé n'est installé. Aucun score n'est calculé ni suggéré ; consignez les constats cliniques en texte libre.",
    submit:"Soumettre l'évaluation de triage",priorityHeading:"Priorité issue de la politique d'acuité approuvée de l'établissement",priorityLabel:"Étiquette de priorité approuvée",setPriority:"Enregistrer la priorité",noPolicy:"Aucune politique d'acuité n'est active pour cet établissement ; aucune priorité ne peut donc être enregistrée. Une proposition de gouvernance doit d'abord être revue et activée par deux personnes différentes.",loadingLabels:"Chargement des étiquettes approuvées…"},
   s04:{title:"Réévaluation de triage",previous:"Évaluation précédente",reason:"Motif de la réévaluation",request:"Demander la réévaluation",start:"Commencer la réévaluation",changed:"Observations et constats modifiés (texte libre du clinicien)",record:"Enregistrer la réévaluation",
    newPriority:"Nouvelle priorité approuvée",reviseReason:"Motif du changement de priorité",revise:"Réviser la priorité",hint:"L'enregistrement documente les constats et termine la réévaluation, ce qui relance l'intervalle défini."},
-  s05:{title:"Affectation et transmission en file",clinician:"UUID du clinicien destinataire",destination:"Destination",note:"Note de transmission",assign:"Affecter et demander la transmission",
+  s05:{title:"Affectation et transmission en file",lead:"Patients en attente de transmission dans votre périmètre de soins. Choisissez un patient pour voir les étapes de transmission.",listCaption:"En attente de transmission",colStage:"Étape",colArrived:"Arrivée",colCase:"Dossier",open:"Ouvrir la transmission",selected:"Ouvert",close:"Fermer",refresh:"Actualiser la liste",loading:"Chargement de la liste des transmissions…",empty:"Aucun patient en attente de transmission.",signin:"Connexion hospitalière requise.",denied:"Votre rôle ne permet pas de voir les transmissions.",failed:"La liste des transmissions est indisponible. Rien n'a changé ; réessayez.",clinician:"Référence du clinicien destinataire",destination:"Destination",note:"Note de transmission",assign:"Affecter et demander la transmission",
    receiverHeading:"Clinicien destinataire",accept:"Accepter la transmission",ack:"Documenter l'accusé de réception",finalize:"Finaliser la transmission",hint:"L'acceptation et l'accusé de réception ne peuvent être faits que par le clinicien destinataire affecté ; le demandeur ne peut pas accepter sa propre transmission."},
   x:{noRole:"Votre rôle ne permet pas ces étapes. Demandez à un collègue qui détient cette responsabilité.",notNow:"Aucune étape n'est possible dans l'état actuel du dossier.",
    historyOff:"La chronologie du dossier n'a pas pu être lue ; la progression des étapes est inconnue. Les actions sont limitées par l'étape et le serveur revérifie chaque étape.",
@@ -111,6 +114,23 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const [before,setBefore]=useState<Info|null>(null);
  const [receiverRef,setReceiverRef]=useState("");
  const withHistory=screen==="M03-S04"||screen==="M03-S05";
+ const isS05=screen==="M03-S05";
+ const [queue,setQueue]=useState<QueueRow[]>([]),[listState,setListState]=useState<ListState>("loading");
+ /** M03-S05 list: the existing PENDING_HANDOVERS server view of the facility queue. The server decides scope and order. */
+ async function loadQueue(){
+  setListState("loading");
+  try{
+   const res=await fetch("/api/clinical/triage/facility-queue?view=PENDING_HANDOVERS",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+   if(res.status!==200){setQueue([]);setListState(res.status===401?"signin":res.status===403||res.status===404?"denied":"failed");return;}
+   const v=await res.json() as {items?:unknown};
+   const items=Array.isArray(v?.items)?(v.items as Record<string,unknown>[]).filter(x=>x&&UUID.test(String(x.patientId))&&UUID.test(String(x.caseId))&&typeof x.stage==="string"&&typeof x.arrivedAt==="string").map(x=>({patientId:String(x.patientId),caseId:String(x.caseId),stage:String(x.stage),arrivedAt:String(x.arrivedAt)})):null;
+   if(!items){setQueue([]);setListState("failed");return;}
+   setQueue(items);setListState(items.length?"ready":"empty");
+  }catch{setQueue([]);setListState("failed");}
+ }
+ useEffect(()=>{if(isS05)void loadQueue();},[isS05]);// eslint-disable-line react-hooks/exhaustive-deps
+ useEffect(()=>{if(isS05&&kase)void load();},[isS05,kase]);// eslint-disable-line react-hooks/exhaustive-deps
+ const pick=(row:{patientId:string;caseId:string}|null)=>{setPatient(row?.patientId??"");setKase(row?.caseId??"");setInfo(null);setEvents(null);setBefore(null);setReceiverRef("");setNotice("");};
  const set=(k:keyof typeof f)=>(v:string)=>setF(s=>({...s,[k]:v}));
  const fail=(s:number,code?:unknown)=>s===409&&code==="maker_checker_required"?t.eMaker:s===401?t.e401:s===404||s===403?t.e404:s===409?t.e409:s===412?t.e412:s===422?t.e422:t.e503;
  async function post(url:string,body:unknown){
@@ -180,7 +200,8 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
    }
    await refresh();
    if(screen==="M03-S04")setBefore(snapshot);
-   setNotice((replayed?t.replay+" ":"")+t.done+" "+rev);
+   if(isS05)void loadQueue();
+   setNotice((replayed?t.replay+" ":"")+t.done);
   }catch{setNotice(t.e503);}
   finally{setBusy(false);requestAnimationFrame(()=>statusRef.current?.focus());}
  }
@@ -196,19 +217,28 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const when=(iso:string|null)=>iso?showTime(iso):t.x.pending;
  const shortRef=(id:string)=>id?t.x.by+" · "+t.x.ref+" "+id.slice(0,8):t.x.by;
  return <section className={styles.root+" "+cx.cmd} lang={lang} aria-label={title} data-m03-command-screen={screen}>
-  <div className={styles.head}><div><h2>{title}</h2></div>
+  <div className={styles.head}><div><h2>{title}</h2>{isS05&&<p className={cx.lead}>{t.s05.lead}</p>}</div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <p className={styles.warning} role="note">{t.hint}</p>
+  {isS05?<div className={cx.listCard}>
+   <div className={cx.listHead}><h3 id="s05-list">{t.s05.listCaption}</h3><button type="button" className={cx.secondary} disabled={listState==="loading"} onClick={()=>void loadQueue()}>{t.s05.refresh}</button></div>
+   {listState!=="ready"?<p className={listState==="loading"||listState==="empty"?cx.note:styles.warning} role="status">{t.s05[listState]}</p>:
+   <ul className={cx.caseList} aria-labelledby="s05-list">{queue.map((r,n)=>{const open=r.caseId===kase;
+    return <li key={r.caseId} className={open?cx.caseRow+" "+cx.caseOpen:cx.caseRow}>
+     <button type="button" className={cx.caseButton} aria-expanded={open} aria-controls="s05-steps" onClick={()=>pick(open?null:r)}>
+      <span className={cx.caseMain}><strong>{t.s05.colCase} {n+1}</strong><span>{triageWord(r.stage,lang)}</span></span>
+      <span className={cx.caseMeta}>{t.s05.colArrived} {showTime(r.arrivedAt)}</span>
+      <span className={cx.caseAction}>{open?t.s05.close:t.s05.open}</span></button></li>;})}</ul>}
+  </div>:
   <form className={styles.panel} onSubmit={e=>{e.preventDefault();void load();}} noValidate>
    <div className={styles.grid}>
     
     <TriageCasePicker id={screen+"-case"} lang={lang} value={kase} onChange={r=>{setPatient(r?.patientId??"");setKase(r?.caseId??"");setInfo(null);setEvents(null);setBefore(null);setReceiverRef("");}}/>
    </div>
    <div className={styles.actions}><button type="submit" disabled={busy}>{info?t.reload:t.load}</button></div>
-  </form>
+  </form>}
   <div aria-live="polite" ref={statusRef} tabIndex={-1}>{busy&&<p className={styles.notice}>{t.busy}</p>}{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {info&&<div className={styles.panel}><h3>{t.state}</h3><dl>
-   <dt>{t.stage}</dt><dd>{triageWord(info.stage,lang)}</dd><dt>{t.revision}</dt><dd>{info.revision}</dd>
+   <dt>{t.stage}</dt><dd>{triageWord(info.stage,lang)}</dd>
    <dt>{t.wait}</dt><dd>{info.waitSeconds===null?"—":info.waitSeconds+" "+t.seconds}</dd>
    <dt>{t.priority}</dt><dd>{priorityLabel??t.none}</dd>
    <dt>{t.due}</dt><dd>{info.reassessmentDueAt?showTime(info.reassessmentDueAt):t.notSet}</dd>
@@ -266,7 +296,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
      <div className={styles.actions}><button type="button" className={cx.secondary} disabled={busy||!f.priority||!need(f.reviseReason)} onClick={()=>void run([{action:"CLINICIAN_PRIORITY_REVISED",extra:{text:f.priority,rationale:f.reviseReason}}])}>{t.s04.revise}</button></div></div>}
    </>}
   </div>}
-  {info&&screen==="M03-S05"&&<div className={styles.panel}>
+  {info&&screen==="M03-S05"&&<div className={styles.panel} id="s05-steps">
    {!prog&&<p className={styles.warning} role="note">{t.x.historyOff}</p>}
    {prog&&<ol className={cx.stepper} aria-label={t.s05.title}>{([
      [t.x.stepRequest,prog.handover.requested],[t.x.stepAccept,prog.handover.accepted],[t.x.stepAck,prog.handover.acknowledged],[t.x.stepFinal,prog.handover.finalized]

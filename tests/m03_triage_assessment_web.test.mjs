@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {buildObservations,readDeepLink,VITAL_FIELDS} from "../apps/web/lib/triage-vitals.mjs";
+import {parseTriageCommand} from "../apps/web/lib/triage-connected.mjs";
+
+const page=readFileSync(new URL("../apps/web/app/workforce/clinical/[screenId]/page.tsx",import.meta.url),"utf8");
+const src=readFileSync(new URL("../apps/web/components/triage/TriageAssessmentWorkspace.tsx",import.meta.url),"utf8");
+
+test("M03-S03 mounts the triage assessment workspace",()=>{
+ assert.match(page,/if\(screenId==="M03-S03"\)return <TriageAssessmentWorkspace\/>;/);
+});
+
+test("every EN text key has an FR translation and vice versa",()=>{
+ const block=src.slice(src.indexOf("export const ASSESSMENT_TEXT"),src.indexOf("} as const;"));
+ const en=block.slice(block.indexOf(" en:{"),block.indexOf(" fr:{")),fr=block.slice(block.indexOf(" fr:{"));
+ const keys=s=>new Set([...s.matchAll(/[{,\s]([A-Za-z0-9_]+):["{]/g)].map(m=>m[1]).filter(k=>k!=="en"&&k!=="fr"));
+ const e=keys(en),f=keys(fr);
+ assert.ok(e.size>60);
+ assert.deepEqual([...e].filter(k=>!f.has(k)),[]);
+ assert.deepEqual([...f].filter(k=>!e.has(k)),[]);
+ for(const v of VITAL_FIELDS)assert.ok(e.has(v.key),v.key);
+});
+
+test("the signer is never offered a priority action",()=>{
+ assert.doesNotMatch(src,/CLINICIAN_PRIORITY|acuity-labels/);
+ for(const a of [...src.matchAll(/action:"([A-Z_]+)"/g)].map(m=>m[1]))
+  assert.ok(["ASSESSMENT_BEGIN","ASSESSMENT_NARRATIVE","OBSERVATION_RECORD","ASSESSMENT_ATTEST"].includes(a),a);
+ assert.match(src,/checker:"Priority is set by a second clinician/);
+});
+
+test("no UUIDs or demo text are rendered",()=>{
+ assert.doesNotMatch(src,/\.slice\(0,8\)|synthetic|demo|developer/i);
+});
+
+test("vitals validate ranges and map to accepted OBSERVATION_RECORD bodies",()=>{
+ const now=new Date("2026-12-05T10:00:00Z");
+ let n=0;const id=()=>`00000000-0000-4000-8000-${String(++n).padStart(12,"0")}`;
+ const ok=buildObservations({systolic:"120",diastolic:"80",heartRate:"88",spo2:"97",oxygen:"ROOM_AIR",temperature:"37,2",avpu:"A",gcs:"15",pain:"3"},now,id);
+ assert.deepEqual(ok.errors,{});
+ assert.equal(ok.observations.length,8);
+ assert.ok(ok.observations.some(o=>o.code==="SPO2_ROOM_AIR"&&o.unit==="%"));
+ assert.ok(ok.observations.every(o=>o.takenAt===now.toISOString()));
+ for(const o of ok.observations)assert.ok(parseTriageCommand({screen:"M03-S03",commandId:id(),expectedRevision:3,action:"OBSERVATION_RECORD",observation:o}));
+ assert.equal(buildObservations({heartRate:"400"},now).errors.heartRate,"range");
+ assert.equal(buildObservations({systolic:"120"},now).errors.diastolic,"pair");
+ assert.equal(buildObservations({spo2:"95"},now).errors.oxygen,"oxygen");
+ assert.equal(buildObservations({gcs:"12.5"},now).errors.gcs,"integer");
+ assert.equal(buildObservations({takenAt:"2027-01-01T00:00"},now).errors.takenAt,"time");
+ assert.equal(buildObservations({},now).errors.form,"empty");
+});
+
+test("deep link ?patient=&case= is read, validated and pre-selects the case",()=>{
+ const p="11111111-1111-4111-8111-111111111111",c="22222222-2222-4222-8222-222222222222";
+ assert.deepEqual(readDeepLink(`?patient=${p}&case=${c}`),{patientId:p,caseId:c});
+ assert.equal(readDeepLink(`?patient=${p}&case=nope`),null);
+ assert.equal(readDeepLink(`?case=${c}`),null);
+ assert.match(src,/readDeepLink\(typeof window==="undefined"\?"":window\.location\.search\)/);
+ assert.match(src,/setCaseId\(q\.caseId\)/);
+});

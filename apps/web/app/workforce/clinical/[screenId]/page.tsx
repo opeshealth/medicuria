@@ -57,6 +57,7 @@ import {MedicationWorkbench,type MedicationScreen} from "../../../../components/
 import {DoseAdministrationWorkbench,type DoseAdministrationScreen} from "../../../../components/dose-administration/DoseAdministrationWorkbench";
 import {EmergencyIntakeWorkbench} from "../../../../components/triage/EmergencyIntakeWorkbench";
 import {TriageCommandPanel} from "../../../../components/triage/TriageCommandPanel";
+import {TriageAssessmentWorkspace} from "../../../../components/triage/TriageAssessmentWorkspace";
 import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
 import ObservationCapture from "../../../../components/observations/ObservationCapture";
 import {AlertWorklist,FacilityAlertSettings,PolicyReview,QuarantineQueue} from "../../../../components/observations/ObservationGovernance";
@@ -271,9 +272,9 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
   if(longitudinal.has(screenId))return <LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>;
   if(screenId==="G-S06")return <StaffPreferences/>;
   if(screenId==="M03-S01")return <TriageQueueWorkspace/>;
-  if(screenId==="M03-S03")return <><ClinicalReadWorkspace screenId="M03-S03"/><TriageCommandPanel screen="M03-S03"/></>;
+  if(screenId==="M03-S03")return <TriageAssessmentWorkspace/>;
   if(screenId==="M03-S04")return <><TriageReassessmentReview/><TriageCommandPanel screen="M03-S04"/></>;
-  if(screenId==="M03-S05")return <><TriageQueueWorkspace screenId="M03-S05" initialView="PENDING_HANDOVERS" fixedView/><TriageCommandPanel screen="M03-S05"/></>;
+  if(screenId==="M03-S05")return <TriageCommandPanel screen="M03-S05"/>;
   if(screenId==="G-S11")return <HelpAndSafeNavigation mode="help"/>;
   if(screenId==="G-S12")return <HelpAndSafeNavigation mode="notFound"/>;
   if(screenId==="M31-S01")redirect("/hospital-documents");

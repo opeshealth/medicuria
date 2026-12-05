@@ -139,7 +139,7 @@ test("routes are method-limited and the screens are wired on the existing canoni
  for(const r of [cmdRoute,annRoute])assert.ok(r.includes("export async function POST")&&!r.includes("export async function GET")&&r.includes("force-dynamic"));
  assert.ok(labRoute.includes("export async function GET")&&!labRoute.includes("POST"));
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
- assert.ok(page.includes('screenId==="M03-S03")return <><ClinicalReadWorkspace screenId="M03-S03"/><TriageCommandPanel screen="M03-S03"/></>'));
+ assert.ok(page.includes('screenId==="M03-S03")return <TriageAssessmentWorkspace/>'),"S03 mounts the nurse assessment workspace");
  assert.ok(page.includes('<TriageCommandPanel screen="M03-S04"/>')&&page.includes('<TriageCommandPanel screen="M03-S05"/>'));
  assert.ok(page.includes('M03-S01")return <TriageQueueWorkspace/>'),"S01 route unchanged");
  const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register;

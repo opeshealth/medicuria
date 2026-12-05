@@ -75,10 +75,22 @@ test("reads are made only when the server opens M03",()=>{
  for(const s of [undefined,"role","off","setup"])assert.equal(triage.mayRead({M03:s},"queue"),false);
 });
 
-test("quick actions follow the spec order, primary first, and need M03 available",()=>{
- assert.deepEqual(triage.quickActions({M03:"available"}).map(a=>a.screen),["M03-S02","M03-S01","M03-S04"]);
- assert.deepEqual(triage.quickActions({M03:"check"}),[]);
+test("main actions: arrival, assessment, reassess, handovers, whenever the session may open M03",()=>{
+ const want=["M03-S02","M03-S03","M03-S04","M03-S05"];
+ assert.deepEqual(triage.quickActions({M03:"available"}).map(a=>a.screen),want);
+ assert.deepEqual(triage.quickActions({M03:"check"}).map(a=>a.screen),want,"'check' is navigable (same rule as the reads)");
+ for(const s of [undefined,"denied","off","unavailable","hidden"])assert.deepEqual(triage.quickActions({M03:s}),[],String(s));
  assert.deepEqual(triage.quickActions({}),[]);
+});
+
+test("queue rows open the triage queue (no case query parameter exists on M03 screens yet)",()=>{
+ assert.equal(triage.caseRoute(C1,C1),triage.screenRoute("M03-S03")+"?patient="+C1+"&case="+C1);
+});
+
+test("failed reads: only real failures, including a failure that kept the last good rows",()=>{
+ assert.deepEqual(triage.failedReads({queue:{phase:"ready",rows:[]},reassess:{phase:"denied"},holds:{phase:"loading"},handovers:{phase:"empty",rows:[]}}),[]);
+ assert.deepEqual(triage.failedReads({queue:{phase:"ready",rows:[],failed:"unavailable"},reassess:{phase:"login"},holds:{phase:"off"}}),["queue","reassess","holds"]);
+ assert.deepEqual(triage.failedReads(undefined),[]);
 });
 
 test("read phases: failures and refusals are never shown as zero",()=>{
@@ -131,7 +143,7 @@ test("every text key exists in English and French",()=>{
  const en=Object.keys(triage.TRIAGE_TEXT.en).sort(),fr=Object.keys(triage.TRIAGE_TEXT.fr).sort();
  assert.deepEqual(en,fr);
  for(const s of triage.STAGES)assert.ok(triage.TRIAGE_TEXT.en["stage_"+s]&&triage.TRIAGE_TEXT.fr["stage_"+s],s);
- for(const k of ["qIntake","qAssess","qReassess","u_emergency","u_reassess","u_holds","u_handovers"])assert.ok(triage.TRIAGE_TEXT.fr[k],k);
+ for(const k of ["qIntake","qAssess","qReassess","qHandover","readFailed","u_emergency","u_reassess","u_holds","u_handovers"])assert.ok(triage.TRIAGE_TEXT.fr[k],k);
 });
 
 let hasReact=true;try{appRequire.resolve("react");appRequire.resolve("lucide-react");}catch{hasReact=false;}
@@ -142,12 +154,15 @@ test("server render: no UUIDs, no fake zero while loading, spec order, one prima
  assert.doesNotMatch(html,UUID);
  assert.match(html,/data-triage-home/);
  const i=k=>html.indexOf(k);
- assert.ok(i("data-triage-urgent")<i("data-triage-quick")&&i("data-triage-quick")<i("data-triage-queue"),"strip, actions, worklist order");
- assert.ok(i("Emergency intake")<i("Start assessment")&&i("Start assessment")<i("Reassess"));
+ assert.ok(i("data-triage-quick")<i("data-triage-urgent")&&i("data-triage-urgent")<i("data-triage-queue"),"actions, strip, worklist order");
+ assert.ok(i("Register emergency arrival")<i("Start triage assessment")&&i("Start triage assessment")<i(">Reassess<")&&i(">Reassess<")<i(">Handovers<"));
+ assert.doesNotMatch(html,/Service readiness|data-triage-read-failed/,"no readiness clutter while loading");
+ const checked=render({state:{...state,statuses:{M03:"check"}},lang:"en",workArea:"M03"});
+ assert.match(checked,/data-triage-quick/,"actions shown for a 'check' session");
  assert.match(html,/Loading…/);
  assert.match(html,/Not updated yet/);
  const fr=render({state,lang:"fr",workArea:"M03"});
- assert.match(fr,/Poste de triage/);assert.match(fr,/Accueil urgence/);
+ assert.match(fr,/Poste de triage/);assert.match(fr,/Enregistrer une arrivée en urgence/);
  const none=render({state:{...state,statuses:{}},lang:"en",workArea:"M03"});
  assert.doesNotMatch(none,/data-triage-quick/,"no quick actions without M03");
 });

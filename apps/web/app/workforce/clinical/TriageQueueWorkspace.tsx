@@ -20,10 +20,10 @@ const REFRESH_MS=30_000,STALE_MS=90_000;
 const extra={en:{priority:"Priority",wait:"Wait",overdue:"overdue",start:"Start assessment",notAnnotated:"Unavailable",started:"Assessment started.",startFailed:"Could not start the assessment. Refresh and review the case.",unassessed:"Not yet assessed"},fr:{priority:"Priorité",wait:"Attente",overdue:"en retard",start:"Commencer l'évaluation",notAnnotated:"Indisponible",started:"Évaluation commencée.",startFailed:"Impossible de commencer l'évaluation. Actualisez et vérifiez le dossier.",unassessed:"Pas encore évalué"}} as const;
 /** Routine call rules (decision 1): first look, then payment. An emergency skips both and its debt stays with billing. */
 const routine={
- en:{emergency:"Emergency: no payment check",pending:"First look needed",column:"Payment readiness",unchecked:"Payment not checked",checked:"checked",look:"No emergency signs",lookEmergency:"Emergency found",check:"Check payment",call:"Call patient",enqueue:"Add to queue",station:"Other station identifier (from the hospital station list)",reason:"Reason (needed for an emergency or to withdraw one)",done:"Recorded.",failed:"Not recorded. Refresh and review the case.",
+ en:{emergency:"Emergency: no payment check",pending:"First look needed",column:"Payment readiness",unchecked:"Payment not checked",checked:"checked",look:"No emergency signs",lookEmergency:"Emergency found",check:"Check payment",call:"Call patient",enqueue:"Add to queue",station:"Other station identifier (from the hospital station list)",reason:"Reason for the emergency",done:"Recorded.",failed:"Not recorded. Refresh and review the case.",
   first_look_required:"Record the first look before calling this patient.",payment_not_cleared:"Payment is not cleared. The patient keeps the original place. If the condition worsens, record an emergency first look.",payment_clearance_unavailable:"Billing cannot confirm payment now. Emergency patients can still be called.",payment_policy_not_configured:"The hospital payment policy is not set up, so routine patients cannot be called yet. Emergency patients can still be called. Ask the administrator to configure it.",
   NOT_REQUIRED:"Not required by hospital policy",EMERGENCY_BYPASS:"Called without a payment check",UNAVAILABLE:"Billing not available",NO_ACCOUNT:"Cashier pending: no billing account",NO_CHARGE:"Cashier pending: no charge yet",UNPAID:"Cashier pending: unpaid",PARTIAL:"Cashier pending: part paid",DISPUTED:"Cashier pending: disputed",UNVERIFIED_ELECTRONIC:"Cashier pending: transfer not verified",PAID:"Paid",INSURED:"Covered by insurance",CREDIT:"Approved credit",EXEMPT:"Approved exemption"},
- fr:{emergency:"Urgence : aucun contrôle du paiement",pending:"Premier regard à faire",column:"Préparation du paiement",unchecked:"Paiement non vérifié",checked:"vérifié",look:"Aucun signe d'urgence",lookEmergency:"Urgence constatée",check:"Vérifier le paiement",call:"Appeler le patient",enqueue:"Ajouter à la file",station:"Autre identifiant de poste (liste des postes de l'hôpital)",reason:"Motif (requis pour une urgence ou pour la retirer)",done:"Enregistré.",failed:"Non enregistré. Actualisez et vérifiez le dossier.",
+ fr:{emergency:"Urgence : aucun contrôle du paiement",pending:"Premier regard à faire",column:"Préparation du paiement",unchecked:"Paiement non vérifié",checked:"vérifié",look:"Aucun signe d'urgence",lookEmergency:"Urgence constatée",check:"Vérifier le paiement",call:"Appeler le patient",enqueue:"Ajouter à la file",station:"Autre identifiant de poste (liste des postes de l'hôpital)",reason:"Motif de l'urgence",done:"Enregistré.",failed:"Non enregistré. Actualisez et vérifiez le dossier.",
   first_look_required:"Enregistrez le premier regard avant d'appeler ce patient.",payment_not_cleared:"Le paiement n'est pas validé. Le patient garde sa place d'origine. Si son état s'aggrave, enregistrez un premier regard d'urgence.",payment_clearance_unavailable:"La facturation ne peut pas confirmer le paiement maintenant. Les patients en urgence peuvent toujours être appelés.",payment_policy_not_configured:"La politique de paiement de l'hôpital n'est pas configurée : les patients non urgents ne peuvent pas encore être appelés. Les patients en urgence peuvent toujours être appelés. Demandez à l'administrateur de la configurer.",
   NOT_REQUIRED:"Non exigé par la politique de l’hôpital",EMERGENCY_BYPASS:"Appelé sans contrôle du paiement",UNAVAILABLE:"Facturation indisponible",NO_ACCOUNT:"En attente de caisse : aucun compte de facturation",NO_CHARGE:"En attente de caisse : aucune prestation saisie",UNPAID:"En attente de caisse : impayé",PARTIAL:"En attente de caisse : payé en partie",DISPUTED:"En attente de caisse : litige",UNVERIFIED_ELECTRONIC:"En attente de caisse : virement non vérifié",PAID:"Payé",INSURED:"Couvert par l'assurance",CREDIT:"Crédit approuvé",EXEMPT:"Exonération approuvée"}
 } as const;
@@ -37,8 +37,8 @@ const text={
   unnamedStation:"Unnamed station",noStation:"No station",yes:"Assigned",noneAssigned:"Not assigned",
   hold:"Safety hold: do not call or move this patient until the hold is cleared.",paused:"Paused",escalated:"Manual escalation",
   fStation:"Station",fUrgency:"Urgency",fLook:"First look",fReassess:"Reassessment",fReady:"Ready or held",all:"All",lookNeeded:"Needed",lookNone:"No emergency signs",lookEmergency:"Emergency",due:"Due",overdue:"Overdue",notDue:"Not due",ready_:"Ready",held:"Held or paused",
-  enqueueStation:"Station for Add to queue",pickStation:"Choose a station",results:"patients shown",back:"Workforce",
-  notice:"First look, payment check, queue entry, call and start of assessment are the only commands here. The server rechecks your authorization for each one.",changed:"This case changed since the list was loaded. The list has been refreshed; review it and try again."},
+  enqueueStation:"Station",pickStation:"Choose a station",results:"patients shown",back:"Workforce",
+  open:"Open case",confirm:"Confirm",cancel:"Cancel",dialogLook:"Record an emergency first look",dialogEnq:"Add to queue",changed:"This case changed since the list was loaded. The list has been refreshed; review it and try again."},
  fr:{handoverTitle:"Affectation et transmission du triage",handoverSubtitle:"Dossiers en attente de transmission dans votre périmètre de soins. Les commandes de transmission sont dans le panneau ci-dessous.",title:"File de triage",subtitle:"Patients de votre périmètre de soins, dans l'ordre fixé par le service de triage. La liste s'actualise toutes les 30 secondes tant que la page est ouverte.",
   refresh:"Actualiser",loading:"Chargement de la file de triage",ready:"File de triage",login:"Connexion hospitalière requise",denied:"Votre rôle ne permet pas de voir la file de triage",unavailable:"Service de triage indisponible. Aucune copie locale n'est affichée.",noRows:"Aucun patient dans la file",noMatch:"Aucun patient ne correspond à ces filtres",
   updated:"Mis à jour",stale:"Cette liste peut être périmée : la dernière actualisation a échoué.",offline:"Cet appareil est hors ligne. La liste n'est plus mise à jour.",
@@ -47,8 +47,8 @@ const text={
   unnamedStation:"Poste sans nom",noStation:"Aucun poste",yes:"Affecté",noneAssigned:"Non attribué",
   hold:"Blocage de sécurité : ne pas appeler ni déplacer ce patient avant la levée du blocage.",paused:"Suspendu",escalated:"Escalade manuelle",
   fStation:"Poste",fUrgency:"Urgence",fLook:"Premier regard",fReassess:"Réévaluation",fReady:"Prêt ou bloqué",all:"Tous",lookNeeded:"À faire",lookNone:"Aucun signe d'urgence",lookEmergency:"Urgence",due:"Prévue",overdue:"En retard",notDue:"Non prévue",ready_:"Prêt",held:"Bloqué ou suspendu",
-  enqueueStation:"Poste pour « Ajouter à la file »",pickStation:"Choisir un poste",results:"patients affichés",back:"Personnel",
-  notice:"Premier regard, vérification du paiement, mise en file, appel et début d'évaluation sont les seules commandes ici. Le serveur revérifie votre autorisation à chaque demande.",changed:"Ce dossier a changé depuis le chargement. La liste a été actualisée ; vérifiez-la puis réessayez."}
+  enqueueStation:"Poste",pickStation:"Choisir un poste",results:"patients affichés",back:"Personnel",
+  open:"Ouvrir le dossier",confirm:"Confirmer",cancel:"Annuler",dialogLook:"Enregistrer un premier regard d'urgence",dialogEnq:"Ajouter à la file",changed:"Ce dossier a changé depuis le chargement. La liste a été actualisée ; vérifiez-la puis réessayez."}
 };
 const fetchOpts={credentials:"same-origin" as const,cache:"no-store" as const,redirect:"error" as const};
 export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FACILITY_QUEUE",fixedView=false}:{screenId?:"M03-S01"|"M03-S05";initialView?:View;fixedView?:boolean}={}){
@@ -58,9 +58,9 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("loading"),[truncated,setTruncated]=useState(false);
  const [lastOk,setLastOk]=useState<number|null>(null),[failed,setFailed]=useState(false),[online,setOnline]=useState(true),[now,setNow]=useState(()=>Date.now());
  const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,string>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null);
- const [note,setNote]=useState(""),[reason,setReason]=useState(""),[queueStation,setQueueStation]=useState(""),[otherStation,setOtherStation]=useState("");
+ const [note,setNote]=useState(""),[pending,setPending]=useState<null|{row:Row;kind:"lookE"|"enq"}>(null),[reason,setReason]=useState(""),[queueStation,setQueueStation]=useState(""),[otherStation,setOtherStation]=useState("");
  const [fStation,setFStation]=useState("all"),[fUrgency,setFUrgency]=useState("all"),[fLook,setFLook]=useState("all"),[fReassess,setFReassess]=useState("all"),[fReady,setFReady]=useState("all");
- const abort=useRef<AbortController|null>(null),probed=useRef(false),noteRef=useRef<HTMLParagraphElement|null>(null),t=text[locale],c=routine[locale],x2=extra[locale];
+ const dialogRef=useRef<HTMLDialogElement|null>(null),abort=useRef<AbortController|null>(null),probed=useRef(false),noteRef=useRef<HTMLParagraphElement|null>(null),t=text[locale],c=routine[locale],x2=extra[locale];
  const say=(key:string)=>(c as Record<string,string>)[key]??key;
  const announce=(message:string)=>{setNote(message);requestAnimationFrame(()=>noteRef.current?.focus());};
  async function annotate(result:Row[],controller:AbortController){
@@ -137,6 +137,12 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   }catch{announce(action==="ASSESSMENT_BEGIN"?x2.startFailed:c.failed);}
  }
  const why:Record<string,string>=reason.trim()?{rationale:reason.trim()}:{};
+ /** Emergency first look and queue entry need extra input; it is asked in a dialog for that row only. */
+ useEffect(()=>{const d=dialogRef.current;if(!d)return;if(pending&&!d.open)d.showModal();else if(!pending&&d.open)d.close();},[pending]);
+ const ask=(row:Row,kind:"lookE"|"enq")=>{setReason("");setQueueStation("");setOtherStation("");setPending({row,kind});};
+ const confirmPending=()=>{if(!pending)return;const {row,kind}=pending;setPending(null);
+  if(kind==="lookE")void send(row,"FIRST_LOOK",{text:"EMERGENCY",...why});else void send(row,"QUEUE_ENQUEUE",{reference:enqueueTo});};
+ const caseHref=(r:Row)=>screenPath("M03-S03")+"?"+new URLSearchParams({patient:r.patientId,case:r.caseId}).toString();
  const stations=[...new Set(rows.map(r=>r.station).filter((s):s is string=>!!s))].sort();
  const stationName=(s:string|null)=>s?t.unnamedStation+" "+(stations.indexOf(s)+1):t.noStation;
  const enqueueTo=queueStation==="other"?otherStation:queueStation;
@@ -169,8 +175,8 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   const early=["ARRIVED","WAITING"].includes(r.stage);
   if(r.stage==="CALLED"&&canAssess&&!held)list.push({key:"start",label:x2.start,run:()=>void send(r,"ASSESSMENT_BEGIN")});
   if(r.stage==="WAITING"&&!held)list.push({key:"call",label:c.call,run:()=>void send(r,"QUEUE_CALL")});
-  if(early&&canAssess){list.push({key:"look",label:c.look,run:()=>void send(r,"FIRST_LOOK",{text:"NO_EMERGENCY_SIGNS",...why})});list.push({key:"lookE",label:c.lookEmergency,disabled:!reason.trim(),run:()=>void send(r,"FIRST_LOOK",{text:"EMERGENCY",...why})});}
-  if(r.stage==="ARRIVED")list.push({key:"enq",label:c.enqueue,disabled:!uuid.test(enqueueTo),run:()=>void send(r,"QUEUE_ENQUEUE",{reference:enqueueTo})});
+  if(early&&canAssess){list.push({key:"look",label:c.look,run:()=>void send(r,"FIRST_LOOK",{text:"NO_EMERGENCY_SIGNS"})});list.push({key:"lookE",label:c.lookEmergency,run:()=>ask(r,"lookE")});}
+  if(r.stage==="ARRIVED")list.push({key:"enq",label:c.enqueue,run:()=>ask(r,"enq")});
   if(early&&!r.emergency)list.push({key:"pay",label:c.check,run:()=>void send(r,"PAYMENT_CHECK")});
   if(r.stage==="ARRIVED"&&r.firstLook===null&&canAssess){const i=list.findIndex(a=>a.key==="look");if(i>0)list.unshift(...list.splice(i,1));}
   if(!list.length)return null;
@@ -179,7 +185,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  function banners(r:Row){
   return <>{r.safetyHold&&<strong className={q.hold} role="note">{t.hold}</strong>}{r.paused&&<span className={q.flag}>{t.paused}</span>}{r.manualEscalation&&<span className={q.flag}>{t.escalated}</span>}</>;
  }
- const who=(r:Row)=><>{t.position} {position(r)}{idLabel(r)&&<span className={q.badge}>{idLabel(r)}</span>}</>;
+ const who=(r:Row)=><><Link className={q.open} href={caseHref(r)} aria-label={t.open+" · "+t.position+" "+position(r)}>{t.position} {position(r)}</Link>{idLabel(r)&&<span className={q.badge}>{idLabel(r)}</span>}</>;
  const stale=phase==="ready"&&(failed||(lastOk!==null&&now-lastOk>STALE_MS));
  const statusText=phase==="ready"?t.ready:t[phase];
  const sel=(label:string,value:string,set:(v:string)=>void,opts:[string,string][])=><label>{label}<select value={value} onChange={e=>set(e.target.value)}><option value="all">{t.all}</option>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>;
@@ -188,8 +194,9 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   <header className="syn-live-header"><h1>{fixedView?t.handoverTitle:t.title}</h1><p>{fixedView?t.handoverSubtitle:t.subtitle}</p><OutsideShell><div className="syn-live-languages"><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></div></OutsideShell></header>
   {s1&&<p><Link href={screenPath("M03-S02")}>{locale==="fr"?"Ouvrir une admission en urgence":"Open emergency intake"}</Link> · <Link href={screenPath("M03-S04")}>{locale==="fr"?"Réévaluer":"Reassess"}</Link></p>}
   <section className="syn-live-panel" aria-labelledby="triage-queue-list">
+   <h2 id="triage-queue-list" className={q.heading}>{fixedView?t.handoverTitle:t.title}</h2>
    <div className={q.bar}>
-    <span role="status" aria-live="polite" className="syn-live-status" data-triage-queue-status={phase} id="triage-queue-list">{statusText}</span>
+    {phase!=="ready"&&<span role="status" aria-live="polite" className="syn-live-status" data-triage-queue-status={phase}>{statusText}</span>}
     {lastOk!==null&&<span className={q.updated}>{t.updated} {showTime(lastOk)}</span>}
     <button type="button" className={act.secondary} onClick={()=>void load(true)}>{t.refresh}</button>
    </div>
@@ -204,20 +211,23 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
      {sel(t.fReassess,fReassess,setFReassess,[["due",t.due],["overdue",t.overdue],["none",t.notDue]])}
      {sel(t.fReady,fReady,setFReady,[["ready",t.ready_],["held",t.held]])}
     </div>
-    {s1&&<div className={q.filters}>
-     <label className={q.field}>{c.reason}<input type="text" maxLength={500} autoComplete="off" value={reason} onChange={e=>setReason(e.target.value)}/></label>
-     <label className={q.field}>{t.enqueueStation}<select value={queueStation} onChange={e=>setQueueStation(e.target.value)}><option value="">{t.pickStation}</option>{stations.map(s=><option key={s} value={s}>{stationName(s)}</option>)}<option value="other">{c.station}</option></select></label>
-     {queueStation==="other"&&<label className={q.field}>{c.station}<input type="text" maxLength={36} autoComplete="off" spellCheck={false} aria-invalid={!!otherStation&&!uuid.test(otherStation)} value={otherStation} onChange={e=>setOtherStation(e.target.value.trim().toLowerCase())}/></label>}
-    </div>}
     <p ref={noteRef} tabIndex={-1} role="status" aria-live="polite" className={q.note}>{note}</p>
     <p className="syn-live-status">{visible.length} {t.results} · {t.nameNote}</p>
-    <div className={q.table}><div className="syn-live-table-scroll"><table><caption>{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.arrived}</th><th scope="col">{t.firstLook}</th><th scope="col">{c.column}</th><th scope="col">{t.acuity}</th><th scope="col">{extra[locale].wait}</th><th scope="col">{t.reassess}</th><th scope="col">{t.stage}</th><th scope="col">{t.station}</th><th scope="col">{t.assigned}</th>{s1&&<th scope="col">{t.actions}</th>}</tr></thead>
+    <div className={q.table}><div className="syn-live-table-scroll"><table><caption className={q.srOnly}>{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.arrived}</th><th scope="col">{t.firstLook}</th><th scope="col">{c.column}</th><th scope="col">{t.acuity}</th><th scope="col">{extra[locale].wait}</th><th scope="col">{t.reassess}</th><th scope="col">{t.stage}</th><th scope="col">{t.station}</th><th scope="col">{t.assigned}</th>{s1&&<th scope="col">{t.actions}</th>}</tr></thead>
      <tbody>{visible.length?visible.map(r=><tr key={r.caseId}><th scope="row">{banners(r)}{who(r)}</th><td><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></td><td>{look(r)}</td><td>{payment(r)}</td><td>{priorityOf(r)??x2.notAnnotated}</td><td>{wait(ann[r.caseId])}</td><td>{due(ann[r.caseId])}</td><td>{stateLabel(r.stage,locale)}</td><td>{stationName(r.station)}</td><td>{r.assignee?t.yes:t.noneAssigned}</td>{s1&&<td>{rowActions(r)}</td>}</tr>):<tr><td colSpan={s1?11:10}>{rows.length?t.noMatch:t.noRows}</td></tr>}</tbody></table></div></div>
     <ul className={q.cards} aria-label={t.ready}>{visible.length?visible.map(r=><li key={r.caseId} className={q.card}>{banners(r)}<h3>{who(r)}</h3><dl>
      <dt>{t.acuity}</dt><dd>{priorityOf(r)??x2.notAnnotated}</dd><dt>{extra[locale].wait}</dt><dd>{wait(ann[r.caseId])}</dd><dt>{t.arrived}</dt><dd><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></dd>
      <dt>{t.firstLook}</dt><dd>{look(r)}</dd><dt>{c.column}</dt><dd>{payment(r)}</dd><dt>{t.reassess}</dt><dd>{due(ann[r.caseId])}</dd><dt>{t.stage}</dt><dd>{stateLabel(r.stage,locale)}</dd><dt>{t.station}</dt><dd>{stationName(r.station)}</dd><dt>{t.assigned}</dt><dd>{r.assignee?t.yes:t.noneAssigned}</dd></dl>{rowActions(r)}</li>):<li>{rows.length?t.noMatch:t.noRows}</li>}</ul>
    </>}
-   <section className="syn-live-locked"><h2>{locale==="fr"?"Commandes disponibles":"Available commands"}</h2><p>{fixedView?t.handoverSubtitle:t.notice}</p></section>
+   {s1&&<dialog ref={dialogRef} className={q.dialog} aria-labelledby="triage-row-dialog" onClose={()=>setPending(null)}>
+    {pending&&<form method="dialog" onSubmit={e=>{e.preventDefault();confirmPending();}}>
+     <h2 id="triage-row-dialog">{pending.kind==="lookE"?t.dialogLook:t.dialogEnq} · {t.position} {position(pending.row)}</h2>
+     {pending.kind==="lookE"&&<label className={q.field}>{c.reason}<input type="text" required maxLength={500} autoComplete="off" value={reason} onChange={e=>setReason(e.target.value)}/></label>}
+     {pending.kind==="enq"&&<><label className={q.field}>{t.enqueueStation}<select required value={queueStation} onChange={e=>setQueueStation(e.target.value)}><option value="">{t.pickStation}</option>{stations.map(s=><option key={s} value={s}>{stationName(s)}</option>)}<option value="other">{c.station}</option></select></label>
+     {queueStation==="other"&&<label className={q.field}>{c.station}<input type="text" maxLength={36} autoComplete="off" spellCheck={false} aria-invalid={!!otherStation&&!uuid.test(otherStation)} value={otherStation} onChange={e=>setOtherStation(e.target.value.trim().toLowerCase())}/></label>}</>}
+     <div className={q.actions}><button type="submit" className={q.primary} disabled={pending.kind==="lookE"?!reason.trim():!uuid.test(enqueueTo)}>{t.confirm}</button><button type="button" className={act.secondary} onClick={()=>setPending(null)}>{t.cancel}</button></div>
+    </form>}
+   </dialog>}
   </section>
  </main>;
 }
