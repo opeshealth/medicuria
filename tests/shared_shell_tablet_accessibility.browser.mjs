@@ -59,7 +59,7 @@ try{
    const metrics=await page.evaluate(()=>({layoutWidth:innerWidth,layoutHeight:innerHeight,devicePixelRatio,visualScale:visualViewport.scale,menuFontSize:getComputedStyle(document.querySelector('header button[aria-controls="app-sidebar"]')).fontSize}));
    assert.equal(metrics.devicePixelRatio,zoom,"native browser zoom is actually applied");
    assert.equal(metrics.visualScale,1,"this is not pinch/page-scale emulation");
-   assert.equal(metrics.menuFontSize,"20px","native 200% zoom retains the20CSSpx base");assertionGroups++;
+   assert.equal(metrics.menuFontSize,"16px","native 200% zoom retains the 16 CSS px base");assertionGroups++;
    await menu.focus();await menu.press("Enter");
    await page.waitForFunction(()=>document.querySelector('header button[aria-controls="app-sidebar"]')?.getAttribute("aria-expanded")==="true");
    assert.equal(await links.first().evaluate(e=>e===document.activeElement),true);
