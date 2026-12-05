@@ -16,14 +16,17 @@ import org.medicuria.operations.domain.WorkflowViolation;
 @Service
 public final class FacilityProfileService {
  public record Values(String hospitalName,String defaultCurrency,String defaultLanguage,String dateFormat,String timeFormat,
-  String address,String phone,String email,String logoMediaType,String logoBase64){}
+  String address,String phone,String email,String logoMediaType,String logoBase64,
+  String city,String sealMediaType,String sealBase64){}
  /** version 0 and configured=false until an administrator saves the first version; name and currency are then null, never guessed. */
  public record Profile(boolean configured,long version,Values values,String changedBy,String changedAt){}
  public record Change(long version,List<String> changedFields,String reason,String changedBy,String changedAt){}
  public record ChangeRequest(Long expectedVersion,UUID commandId,String reason,Values values){}
 
- static final Values DEFAULTS=new Values(null,null,"en","DD/MM/YYYY","24H",null,null,null,null,null);
+ static final Values DEFAULTS=new Values(null,null,"en","DD/MM/YYYY","24H",null,null,null,null,null,null,null,null);
  static final int MAX_LOGO_BASE64=24000;
+ /** A seal of the hospital's own: PNG only (it must be able to carry a transparent background), 64 KB at most. */
+ static final int MAX_SEAL_BASE64=88000;
  private static final Set<String> DATES=Set.of("DD/MM/YYYY","MM/DD/YYYY","YYYY-MM-DD");
 
  private final OperationsStore store;
@@ -60,15 +63,16 @@ public final class FacilityProfileService {
     return before;
    }
    if(before.version()!=request.expectedVersion())throw new WorkflowViolation("stale_version");
-   List<String> changed=changedFields(before.configured()?before.values():new Values(null,null,null,null,null,null,null,null,null,null),next);
+   List<String> changed=changedFields(before.configured()?before.values():new Values(null,null,null,null,null,null,null,null,null,null,null,null,null),next);
    if(changed.isEmpty())throw new WorkflowViolation("facility_profile_unchanged");
    // the audit row is written by a trigger in this transaction
    jdbc.update(c->{
     var s=c.prepareStatement("INSERT INTO medicuria_operations.facility_profile_versions(cell_id,facility_id,version,hospital_name,default_currency,"+
-     "default_language,date_format,time_format,address,phone,email,logo_media_type,logo_base64,change_reason,command_id,request_digest,changed_by,changed_fields) "+
-     "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+     "default_language,date_format,time_format,address,phone,email,logo_media_type,logo_base64,city,seal_media_type,seal_base64,"+
+     "change_reason,command_id,request_digest,changed_by,changed_fields) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
     Object[] v={actor.cell(),actor.facility(),before.version()+1,next.hospitalName(),next.defaultCurrency(),next.defaultLanguage(),next.dateFormat(),
-     next.timeFormat(),next.address(),next.phone(),next.email(),next.logoMediaType(),next.logoBase64(),reason,request.commandId(),digest,actor.actor()};
+     next.timeFormat(),next.address(),next.phone(),next.email(),next.logoMediaType(),next.logoBase64(),
+     next.city(),next.sealMediaType(),next.sealBase64(),reason,request.commandId(),digest,actor.actor()};
     for(int i=0;i<v.length;i++)s.setObject(i+1,v[i]);
     s.setArray(v.length+1,c.createArrayOf("text",changed.toArray()));
     return s;
@@ -85,14 +89,16 @@ public final class FacilityProfileService {
  private static Profile row(ResultSet rs)throws SQLException{
   return new Profile(true,rs.getLong("version"),new Values(rs.getString("hospital_name"),rs.getString("default_currency"),rs.getString("default_language"),
    rs.getString("date_format"),rs.getString("time_format"),rs.getString("address"),rs.getString("phone"),rs.getString("email"),
-   rs.getString("logo_media_type"),rs.getString("logo_base64")),rs.getString("changed_by"),rs.getTimestamp("changed_at").toInstant().toString());
+   rs.getString("logo_media_type"),rs.getString("logo_base64"),rs.getString("city"),rs.getString("seal_media_type"),rs.getString("seal_base64")),
+   rs.getString("changed_by"),rs.getTimestamp("changed_at").toInstant().toString());
  }
  static List<String> changedFields(Values was,Values now){
   List<String> out=new ArrayList<>();
   Object[][] pairs={{"hospitalName",was.hospitalName(),now.hospitalName()},{"defaultCurrency",was.defaultCurrency(),now.defaultCurrency()},
    {"defaultLanguage",was.defaultLanguage(),now.defaultLanguage()},{"dateFormat",was.dateFormat(),now.dateFormat()},{"timeFormat",was.timeFormat(),now.timeFormat()},
    {"address",was.address(),now.address()},{"phone",was.phone(),now.phone()},{"email",was.email(),now.email()},
-   {"logo",was.logoMediaType()+"|"+was.logoBase64(),now.logoMediaType()+"|"+now.logoBase64()}};
+   {"logo",was.logoMediaType()+"|"+was.logoBase64(),now.logoMediaType()+"|"+now.logoBase64()},{"city",was.city(),now.city()},
+   {"seal",was.sealMediaType()+"|"+was.sealBase64(),now.sealMediaType()+"|"+now.sealBase64()}};
   for(Object[] p:pairs)if(!Objects.equals(p[1],p[2]))out.add((String)p[0]);
   return out;
  }
@@ -123,7 +129,17 @@ public final class FacilityProfileService {
    boolean png=b.length>8&&(b[0]&255)==0x89&&b[1]=='P'&&b[2]=='N'&&b[3]=='G',jpeg=b.length>3&&(b[0]&255)==0xFF&&(b[1]&255)==0xD8&&(b[2]&255)==0xFF;
    if(!("image/png".equals(media)&&png)&&!("image/jpeg".equals(media)&&jpeg))throw invalid();
   }
+  String sealMedia=text(v.sealMediaType(),1,10,false),seal=text(v.sealBase64(),1,MAX_SEAL_BASE64,false);
+  if((sealMedia==null)!=(seal==null))throw invalid();
+  if(seal!=null){
+   byte[] b;
+   try{b=Base64.getDecoder().decode(seal);}catch(IllegalArgumentException e){throw invalid();}
+   // PNG signature, then the IHDR colour type: 3 (palette), 4 or 6 (alpha) can be transparent; 0 and 2 are opaque and are refused
+   boolean png=b.length>33&&(b[0]&255)==0x89&&b[1]=='P'&&b[2]=='N'&&b[3]=='G'&&(b[25]==3||b[25]==4||b[25]==6);
+   if(!"image/png".equals(sealMedia)||!png)throw invalid();
+  }
   return new Values(text(v.hospitalName(),2,160,true),currency,v.defaultLanguage(),v.dateFormat(),v.timeFormat(),text(v.address(),3,400,false),
-   matching(v.phone(),40,"[+0-9][0-9 ().-]{4,39}"),matching(v.email(),160,"[^@\\s]+@[^@\\s]+[.][^@\\s]+"),media,logo);
+   matching(v.phone(),40,"[+0-9][0-9 ().-]{4,39}"),matching(v.email(),160,"[^@\\s]+@[^@\\s]+[.][^@\\s]+"),media,logo,
+   text(v.city(),2,60,false),sealMedia,seal);
  }
 }

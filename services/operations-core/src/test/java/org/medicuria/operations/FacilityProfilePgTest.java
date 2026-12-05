@@ -17,6 +17,12 @@ import static org.junit.jupiter.api.Assertions.*;
 /** M29 shared facility profile on real PostgreSQL through the restricted runtime role. Synthetic values only. */
 final class FacilityProfilePgTest {
  private static final String PNG=Base64.getEncoder().encodeToString(new byte[]{(byte)0x89,'P','N','G',13,10,26,10,0,0});
+ /** A PNG header whose IHDR colour type is the given one: 6 carries an alpha channel, 2 is opaque RGB. */
+ private static String png(int colourType){
+  byte[] b=new byte[40];byte[] head={(byte)0x89,'P','N','G',13,10,26,10,0,0,0,13,'I','H','D','R',0,0,0,1,0,0,0,1,8,(byte)colourType};
+  System.arraycopy(head,0,b,0,head.length);return Base64.getEncoder().encodeToString(b);
+ }
+ private static final String SEAL=png(6);
  private final UUID cell=UUID.randomUUID(),fac=UUID.randomUUID(),admin=UUID.randomUUID();
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));}
  private final DataSource ds=new DriverManagerDataSource(String.valueOf(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL")),
@@ -25,7 +31,7 @@ final class FacilityProfilePgTest {
  private FacilityProfileService service(){return new FacilityProfileService(store(),new JdbcTemplate(ds));}
  private OperationWorkflow.Actor actor(UUID facility,String...p){return new OperationWorkflow.Actor(admin,cell,facility,Set.of(p));}
  private OperationWorkflow.Actor manager(){return actor(fac,"m29:settings_manage","m29:read");}
- private static Values values(String name,String currency){return new Values(name,currency,"fr","DD/MM/YYYY","24H","Synthetic Road 1","+000 111 222",null,null,null);}
+ private static Values values(String name,String currency){return new Values(name,currency,"fr","DD/MM/YYYY","24H","Synthetic Road 1","+000 111 222",null,null,null,null,null,null);}
  private static ChangeRequest request(long version,UUID command,Values v){return new ChangeRequest(version,command,"synthetic test",v);}
  private static void denied(String code,Runnable r){assertEquals(code,assertThrows(WorkflowViolation.class,r::run).getMessage());}
  private Long admin(String sql,Object...a){return new JdbcTemplate(new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_ADMIN_JDBC_URL"),
@@ -44,13 +50,24 @@ final class FacilityProfilePgTest {
   denied("idempotency_collision",()->s.change(manager(),request(0,command,values("Other","XAF"))));
   // a second service instance sees the change at once: nothing is cached
   var other=service();
-  var v2=s.change(manager(),request(1,UUID.randomUUID(),new Values("Synthetic Hospital","EUR","fr","DD/MM/YYYY","24H","Synthetic Road 1","+000 111 222",null,"image/png",PNG)));
+  var v2=s.change(manager(),request(1,UUID.randomUUID(),new Values("Synthetic Hospital","EUR","fr","DD/MM/YYYY","24H","Synthetic Road 1","+000 111 222",null,"image/png",PNG,null,null,null)));
   assertEquals("EUR",other.current(actor(fac,"m22:read")).values().defaultCurrency());assertEquals(2,v2.version());
   denied("idempotency_result_superseded",()->s.change(manager(),request(0,command,values("Synthetic Hospital","XAF"))));
   denied("facility_profile_unchanged",()->s.change(manager(),request(2,UUID.randomUUID(),v2.values())));
   var history=s.history(manager(),10);
   assertEquals(List.of("defaultCurrency","logo"),history.getFirst().changedFields());assertEquals(admin.toString(),history.getFirst().changedBy());
   assertEquals(2L,admin("SELECT count(*) FROM medicuria_operations.facility_profile_audit WHERE facility_id=? AND actor_id=?",fac,admin));
+ }
+ @Test void cityAndOwnSealAreOptionalVersionedAndRemovable(){
+  ready();var s=service();
+  var v1=s.change(manager(),request(0,UUID.randomUUID(),values("Synthetic Hospital","XAF")));
+  assertNull(v1.values().city());assertNull(v1.values().sealBase64(),"no seal stored: the default Medicuria seal is drawn by the application");
+  var with=new Values("Synthetic Hospital","XAF","fr","DD/MM/YYYY","24H","Synthetic Road 1","+000 111 222",null,null,null," Douala-CM ","image/png",SEAL);
+  var v2=s.change(manager(),request(1,UUID.randomUUID(),with));
+  assertEquals("Douala-CM",v2.values().city());assertEquals(SEAL,v2.values().sealBase64());
+  assertEquals(List.of("city","seal"),s.history(manager(),1).getFirst().changedFields());
+  var v3=s.change(manager(),request(2,UUID.randomUUID(),values("Synthetic Hospital","XAF")));
+  assertNull(v3.values().city());assertNull(v3.values().sealMediaType());
  }
  @Test void staleAndConcurrentChangesAreRefused()throws Exception{
   ready();var s=service();s.change(manager(),request(0,UUID.randomUUID(),values("Synthetic A","XAF")));
@@ -79,13 +96,18 @@ final class FacilityProfilePgTest {
  @Test void unsafeValuesAreRefused(){
   Values ok=values("Synthetic","XAF");
   for(Values bad:List.of(values("X","XAF"),values("Synthetic","ZZZ"),values("Synthetic","XAU"),values("Synthetic","xaf"),
-    new Values(ok.hospitalName(),"XAF","de","DD/MM/YYYY","24H",null,null,null,null,null),
-    new Values(ok.hospitalName(),"XAF","en","MM-DD","24H",null,null,null,null,null),
-    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,"call me",null,null,null),
-    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,null,"nobody",null,null),
-    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,null,null,"image/svg+xml","PHN2Zz4="),
-    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,null,null,"image/png","PHN2Zz4="),
-    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,null,null,"image/png","A".repeat(24004))))
+    new Values(ok.hospitalName(),"XAF","de","DD/MM/YYYY","24H",null,null,null,null,null,null,null,null),
+    new Values(ok.hospitalName(),"XAF","en","MM-DD","24H",null,null,null,null,null,null,null,null),
+    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,"call me",null,null,null,null,null,null),
+    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,null,"nobody",null,null,null,null,null),
+    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,null,null,"image/svg+xml","PHN2Zz4=",null,null,null),
+    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,null,null,"image/png","PHN2Zz4=",null,null,null),
+    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,null,null,"image/png","A".repeat(24004),null,null,null),
+    // city too short; a seal without its media type; a seal that is not a PNG; an opaque PNG (colour type 2 cannot be transparent)
+    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,null,null,null,null,"D",null,null),
+    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,null,null,null,null,null,null,SEAL),
+    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,null,null,null,null,null,"image/jpeg",SEAL),
+    new Values(ok.hospitalName(),"XAF","en","DD/MM/YYYY","24H",null,null,null,null,null,null,"image/png",png(2))))
    denied("invalid_facility_profile",()->FacilityProfileService.validate(bad));
   assertEquals("XAF",FacilityProfileService.validate(ok).defaultCurrency());
  }

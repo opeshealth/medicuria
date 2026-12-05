@@ -6,6 +6,7 @@ import {requestLanguage} from "../../lib/app-shell/request-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
 import {Ambulance,Archive,ArrowRight,BedDouble,Boxes,BriefcaseBusiness,ChevronDown,ClipboardCheck,FlaskConical,HandCoins,HeartHandshake,History,Pill,ScanLine,Settings,Building2,ShieldCheck,FileScan,ShoppingCart,Stethoscope,UserRound,Users,Utensils,Wallet,Wrench,type LucideIcon} from "lucide-react";
 import styles from "./login.module.css";
+import {Logo,Seal} from "../../components/brand/Brand";
 
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Sign in · Medicuria",robots:{index:false,follow:false}};
@@ -50,9 +51,10 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
  return <main className={styles.page} lang={locale} data-demo={demo||undefined}>
   <LoginLanguagePreference language={locale} explicit={params.lang==="en"||params.lang==="fr"}/>
   {demo&&<p className={styles.banner} role="note" data-testid="demo-banner">{t.banner}</p>}
-  <section className={styles.card} aria-labelledby="login-h">
+  <section className={styles.card+" "+styles.hero} aria-labelledby="login-h">
+   <Seal className={styles.watermark} size={360} color="#FFFFFF" id="login-seal"/>
    <div className={styles.top}>
-    <p className={styles.brand}>Medicuria</p>
+    <p className={styles.brand}><Logo height={44} reversed descriptor/></p>
     <Link className={styles.lang} href={loginUrl(locale==="fr"?"en":"fr")} hrefLang={locale==="fr"?"en":"fr"} aria-label={t.otherLabel}>{t.other}</Link>
    </div>
    <p className={styles.tagline}>{t.tagline}</p>

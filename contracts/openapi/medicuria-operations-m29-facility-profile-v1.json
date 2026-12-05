@@ -92,6 +92,29 @@
        "null"
       ],
       "maxLength": 24000
+     },
+     "city": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 2,
+      "maxLength": 60,
+      "description": "City line of the default seal, for example Douala-CM."
+     },
+     "sealMediaType": {
+      "enum": [
+       "image/png",
+       null
+      ]
+     },
+     "sealBase64": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 88000,
+      "description": "The hospital's own seal: a PNG that can carry a transparent background, 64 KB at most. Null uses the default Medicuria seal."
      }
     }
    },
@@ -166,6 +189,29 @@
        "null"
       ],
       "maxLength": 24000
+     },
+     "city": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "minLength": 2,
+      "maxLength": 60,
+      "description": "City line of the default seal, for example Douala-CM."
+     },
+     "sealMediaType": {
+      "enum": [
+       "image/png",
+       null
+      ]
+     },
+     "sealBase64": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 88000,
+      "description": "The hospital's own seal: a PNG that can carry a transparent background, 64 KB at most. Null uses the default Medicuria seal."
      }
     }
    },

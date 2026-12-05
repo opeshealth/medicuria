@@ -44,7 +44,7 @@ async function render(language="en",demo=true,{staffIssuer,operationsIssuer=true
 test("the public login carries the Medicuria name in both languages",async()=>{
  for(const language of ["en","fr"]){
   const html=await render(language);
-  assert.match(html,/<p class="brand">Medicuria<\/p>/);
+  assert.match(html,/<p class="brand"><img[^>]*alt="Medicuria"[^>]*data-brand-logo/);
  }
 });
 test("existing sign-in gate and all exact role POST contracts are preserved in EN/FR",async()=>{
