@@ -188,6 +188,7 @@ export function urgentFigures(loaded){
 
 export const NURSE_TEXT=Object.freeze({
  en:{
+  home:"My work",lists:"Worklists",
   title:"Ward nursing",subtitle:"Your ward, medicines, observations and handovers for this shift.",chargeSubtitle:"Ward board, capacity and staffing for the shift in charge.",
   ward:"Ward",chooseWard:"Choose a ward",refresh:"Refresh",asOf:"Updated {t}",urgent:"Needs attention now",
   u_doses:"Doses overdue",u_myTasks:"Nursing tasks overdue",u_observations:"Observation alerts open",u_duty:"On-duty alerts waiting",u_handovers:"Handovers to acknowledge",
@@ -215,6 +216,7 @@ export const NURSE_TEXT=Object.freeze({
   p_ROUTINE:"Routine",p_URGENT:"Urgent",p_ASAP:"As soon as possible",p_STAT:"Immediately",
  },
  fr:{
+  home:"Mon travail",lists:"Listes de travail",
   title:"Soins infirmiers du service",subtitle:"Votre service, vos médicaments, observations et transmissions pour ce poste.",chargeSubtitle:"Tableau du service, capacité et effectifs pour le poste en responsabilité.",
   ward:"Service",chooseWard:"Choisir un service",refresh:"Actualiser",asOf:"Mis à jour à {t}",urgent:"À traiter maintenant",
   u_doses:"Doses en retard",u_myTasks:"Tâches infirmières en retard",u_observations:"Alertes d’observation ouvertes",u_duty:"Alertes de garde en attente",u_handovers:"Transmissions à acquitter",

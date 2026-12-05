@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import Link from "next/link";
-import {AlertTriangle,ArrowRight,CircleCheck,RefreshCw} from "lucide-react";
+import {AlertTriangle,ArrowRight,CalendarDays,CircleCheck,RefreshCw} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
@@ -102,7 +102,27 @@ function OfficePanelView({panel,loaded,ctx,index}:{panel:OfficePanel;loaded:Load
  </Panel>;
 }
 
-/** Office role home: urgent strip, quick actions, figures, then work lists. Renders nothing for areas it does not own. */
+/** Lists shown beside the main card instead of as one of its tabs. The other roles show their figures there. */
+const SIDE_PANELS:Record<string,string[]>={management:["incidents"],sysadmin:["access"]};
+/** Tables that summarise rather than list work waiting: a row count on their tab would mislead. */
+const SUMMARY=new Set(["claims","gaps","wards","flow","indicators","posture"]);
+/** Whether a read may have stopped at its page limit, so a count from it is a minimum. */
+const cut=(body:unknown)=>{
+ if(!body||typeof body!=="object")return false;
+ const b=body as Record<string,unknown>;
+ return !!(b.hasMore||b.nextCursor)||(Array.isArray(body)?[body]:Object.values(b).filter(Array.isArray)).some(l=>(l as unknown[]).length>=100);
+};
+/** Rows waiting in a list, for its tab. Nothing unless every read behind the list succeeded; "+" when a read may be incomplete. */
+function tabCount(panel:OfficePanel,loaded:Loaded,ctx:OfficeCtx):string|null{
+ if(SUMMARY.has(panel.id)||!panel.from.every(id=>loaded[id]?.phase==="ready"))return null;
+ const s=itemState(panel,loaded);
+ if(s.phase!=="ready")return null;
+ const rows=derive(panel.rows,s.data,ctx) as Record<string,unknown>[]|null;
+ if(!rows)return null;
+ return rows.length+(Object.values(s.data).some(cut)?"+":"");
+}
+
+/** Office role home: title, urgent strip, quick actions, then one tabbed card of work lists with figures or a second list beside it. Renders nothing for areas it does not own. */
 export function OfficeDashboard({state,workArea,lang}:{state:ShellState;workArea?:string;lang:Lang}){
  const role=officeRoleFor(workArea);const board=role?OFFICE_DASHBOARDS[role]:null;
  const {sources,loaded,at,refresh}=useOfficeSources(board,state);
@@ -117,24 +137,41 @@ export function OfficeDashboardView({board,statuses,loaded,at,lang,connected,ref
  const actions=board.actions.filter(a=>{const s=statuses[a.screen.split("-")[0]];return (s==="available"||s==="check")&&route(a.screen);});
  const tiles=board.tiles.filter(x=>visible(x,board,statuses));
  const panels=board.panels.filter(x=>visible(x,board,statuses));
+ const lead=board.id==="management"||board.id==="sysadmin";
+ const sideIds=SIDE_PANELS[board.id]??[];
+ const main=panels.filter(p=>!sideIds.includes(p.id)),aside=panels.filter(p=>sideIds.includes(p.id));
+ const [picked,setPicked]=useState<string|null>(null);
+ const tab=main.some(p=>p.id===picked)?picked:main[0]?.id;
+ const hasSide=aside.length>0||(!lead&&tiles.length>0);
+ const today=ctx.now.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ // Management and system administration lead with their figures; the other roles keep them beside the work lists.
+ const figures=(place:"lead"|"side")=>tiles.length>0&&<section aria-labelledby="office-figures" className={styles.figures} data-place={place}><h3 id="office-figures" className={place==="lead"?styles.sub:styles.sideTitle}>{t.figures}</h3>
+  <TileList>{tiles.map(x=><Tile key={x.id} tile={x} loaded={loaded} ctx={ctx}/>)}</TileList></section>;
  return <section className={styles.office} aria-labelledby="office-title" data-office-dashboard={board.id} lang={lang}>
   <div className={styles.head}>
-   <div><h2 id="office-title">{board.title[lang]}</h2>{at&&<p className={styles.quiet}>{t.asOf.replace("{t}",new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{hour:"2-digit",minute:"2-digit"}).format(at))}</p>}</div>
+   <div><h2 id="office-title">{t.myWork}</h2><p className={styles.area}>{board.title[lang]}</p>
+    {at&&<p className={styles.quiet}>{t.asOf.replace("{t}",new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{hour:"2-digit",minute:"2-digit"}).format(at))}</p>}</div>
    <div className={styles.toolbar}>
+    <p className={styles.date} suppressHydrationWarning><CalendarDays aria-hidden="true"/>{today}</p>
     {connected&&<button type="button" className={styles.refresh} onClick={refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>}
    </div>
   </div>
   {!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>
    <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses}/>
-    {connected&&actions.length>0&&<nav className={styles.actions} aria-label={t.actions}><ul>{actions.map(a=>{const href=route(a.screen)!;
+   {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}><ul>{actions.map(a=>{const href=route(a.screen)!;
     return <li key={a.screen}><Link href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{a[lang]}<ArrowRight aria-hidden="true"/></Link></li>;})}</ul></nav>}
-   {(board.id==="management"||board.id==="sysadmin")&&<>   {tiles.length>0&&<section aria-labelledby="office-figures" className={styles.figures}><h3 id="office-figures" className={styles.sub}>{t.figures}</h3>
-    <TileList>{tiles.map(x=><Tile key={x.id} tile={x} loaded={loaded} ctx={ctx}/>)}</TileList></section>}
-</>}
-   {panels.length>0&&<DashboardGrid>{panels.map((p,i)=><OfficePanelView key={p.id} panel={p} loaded={loaded} ctx={ctx} index={i}/>)}</DashboardGrid>}
-   {board.id!=="management"&&board.id!=="sysadmin"&&<>   {tiles.length>0&&<section aria-labelledby="office-figures" className={styles.figures}><h3 id="office-figures" className={styles.sub}>{t.figures}</h3>
-    <TileList>{tiles.map(x=><Tile key={x.id} tile={x} loaded={loaded} ctx={ctx}/>)}</TileList></section>}
-</>}
+   {lead&&figures("lead")}
+   {(main.length>0||hasSide)&&<div className={styles.board}><DashboardGrid>
+    {main.length>0&&<div className={styles.queue} data-span={hasSide?8:12} data-office-queue data-tabbed={main.length>1||undefined}>
+     {main.length>1&&<div className={styles.tabs} role="group" aria-label={t.lists}>{main.map(p=>{const n=tabCount(p,loaded,ctx);
+      return <button key={p.id} type="button" aria-pressed={p.id===tab} onClick={()=>setPicked(p.id)}>{p.title[lang]}{n!==null&&<span> ({n})</span>}</button>;})}</div>}
+     {main.map(p=><div key={p.id} hidden={p.id!==tab}><OfficePanelView panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)}/></div>)}
+    </div>}
+    {hasSide&&<div className={styles.side} data-span={main.length>0?4:12}>
+     {aside.map(p=><OfficePanelView key={p.id} panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)}/>)}
+     {!lead&&figures("side")}
+    </div>}
+   </DashboardGrid></div>}
   </>}
  </section>;
 }

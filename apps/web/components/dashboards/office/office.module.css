@@ -50,3 +50,63 @@
 @media(forced-colors:active){.urgent,.urgent li a,.meter{border-color:CanvasText}.meter>span{background:Highlight}}
 
 @media(max-width:767px){.actions a,.refresh{min-height:48px;overflow-wrap:anywhere;white-space:normal}}
+
+/* My work: page title with the role area and date, a slim urgent banner, large actions, then one tabbed card of work lists with figures or a second list beside it. */
+.head h2{font-size:1.75rem;line-height:1.29;font-weight:700}
+.area{margin:2px 0 0;color:var(--muted);font-size:1rem;line-height:1.5}
+.date{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--navy);font-size:.9375rem;font-weight:500;white-space:nowrap}
+.date svg{width:20px;height:20px;fill:none;flex-shrink:0}
+
+.urgent{border:1px solid var(--danger);border-inline-start-width:4px;border-radius:var(--radius);background:var(--danger-bg);padding:14px 20px}
+.urgent h3{margin:0 0 10px;font-size:1.0625rem;font-weight:700}
+.urgent h3 svg{width:22px;height:22px}
+.urgent ul{gap:8px 12px}
+.urgent li a,.urgent li>span{min-height:48px;padding:8px 16px;font-size:.9375rem}
+.urgent .quiet{color:var(--danger)}
+.urgent[data-count="0"] .quiet{color:var(--muted)}
+
+.actions ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.actions a{inline-size:100%;min-height:52px;justify-content:center;gap:12px;border-color:var(--navy);background:var(--navy);color:var(--surface);text-align:center}
+.actions li:not(:first-child) a{border-color:var(--border-strong)}
+.actions li:first-child a:hover{background:var(--nav-hover)}
+.actions li:not(:first-child) a:hover{background:var(--surface-hover)}
+.actions a svg{width:22px;height:22px}
+
+.board{min-width:0}
+/* Below the wide layout the card and the column beside it stack at full width. */
+@media(max-width:1199px){.board>div>.queue,.board>div>.side{grid-column:1/-1}}
+.queue{align-self:start;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px 20px 20px;min-width:0}
+.queue section{border:0;border-radius:0;padding:16px 0 0}
+/* The selected tab already names the list. */
+.queue[data-tabbed] section h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0 -4px}
+.tabs button{min-height:48px;padding:10px 14px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.9375rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px}
+.tabs button:hover{color:var(--navy);background:var(--surface-hover)}
+.tabs button[aria-pressed="true"]{color:var(--link);border-bottom-color:var(--link);font-weight:700}
+.tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.queue table td[data-numeric]{white-space:nowrap}
+
+.side{display:grid;gap:20px;align-content:start;align-self:start;min-width:0}
+.side section{padding:20px}
+.figures[data-place="side"]{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.sideTitle{margin:0 0 12px;font-size:1.125rem;line-height:1.4;font-weight:700;color:var(--navy)}
+/* Beside the work lists the figures read as one quiet list, not a wall of cards. */
+@media(min-width:1200px){
+ .figures[data-place="side"] ul{grid-template-columns:minmax(0,1fr);gap:0}
+ .figures[data-place="side"] li{border-block:0;border-inline-end:0;border-radius:0;padding:12px 0}
+ .figures[data-place="side"] li:not([data-tone="urgent"],[data-tone="warning"]){border-inline-start:0}
+ .figures[data-place="side"] li:is([data-tone="urgent"],[data-tone="warning"]){padding-inline-start:12px}
+ .figures[data-place="side"] li+li{border-block-start:1px solid var(--border)}
+ .figures[data-place="side"] li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 16px}
+ .figures[data-place="side"] li>*{grid-column:1/-1;justify-self:start}
+ .figures[data-place="side"] li>h3{grid-column:1}
+ .figures[data-place="side"] li>p:first-of-type{grid-column:2;grid-row:1;justify-self:end;font-size:1.5rem;line-height:1.33}
+}
+
+@media(max-width:600px){
+ .date{inline-size:100%;justify-content:center}
+ .queue{padding:4px 12px 12px}
+ .tabs button{flex:1 1 45%}
+}
+@media(max-width:767px){.tabs button{min-height:48px}}
+@media(forced-colors:active){.queue,.figures[data-place="side"],.date{border-color:CanvasText}.tabs button[aria-pressed="true"]{border-bottom-color:Highlight}}
