@@ -25,7 +25,7 @@
 
 /* KPI tile: quiet label, one large figure, optional status words. */
 .tile{position:relative;display:flex;flex-direction:column;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;min-width:0}
-.tileLabel{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:.875rem;line-height:1.43;font-weight:600;color:var(--muted);overflow-wrap:break-word}
+.tileLabel{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:.875rem;line-height:1.43;font-weight:600;color:var(--muted);overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
 .tileLabel svg{width:20px;height:20px;flex-shrink:0;fill:none}
 .tileValue{margin:0;font-size:1.75rem;line-height:1.29;font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums;overflow-wrap:break-word}
 .tileHint{margin:0;font-size:.875rem;line-height:1.43;color:var(--muted)}
