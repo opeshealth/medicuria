@@ -1,4 +1,19 @@
-**Product name update, 2 December 2026.** The platform is Medicuria. Its website is https://medicuria.com and its repository is https://github.com/Opesware-Technologies/medicuria.
+# CONTROLLING UI/UX DESIGN AUTHORITY — 2026-12-05
+
+Owner directive: MEDICURIA Master UI/UX Design v2.2 supersedes v1.1 for presentation, layout, composition, interaction and visual acceptance. Existing clinical architecture, RBAC, security, persistence, acceptance evidence and release gates remain controlling. Do not revert newer compliant work or duplicate routes.
+
+Read the complete v2.2 design artifacts before implementing any affected screen:
+- Markdown: https://chatgpt.com/library?file_id=libfile_d4a667b9af98819183da511114806a66
+- JSON: https://chatgpt.com/library?file_id=libfile_7ac4b0a909108191a72642fc3dccaa5d
+- Traceability audit: https://chatgpt.com/library?file_id=libfile_98854bf107dc8191923b91ce98c5983b
+
+These are external handoff references, not proof that the complete specifications reside in this repository. If unavailable, do not invent missing screen contracts. Request the artifacts from the integration lead. Apply shared design tokens and preserve stable IDs, actual permission checks, owner-confirmed API contracts and clinical controls. All 1518 planned scenarios start NOT_RUN; no completion credit without executed evidence. Dark theme remains preview-only pending independent review. No force-push or blanket legacy replacement.
+
+The canonical repository is https://github.com/opeshealth/medicuria. This directive does not transfer domain ownership from current agents. Shared frontend integration must be coordinated with active module workers.
+
+---
+
+**Product name update, 2 December 2026.** The platform is Medicuria. Its website is https://medicuria.com and its repository is https://github.com/opeshealth/medicuria.
 
 # ACCEPTANCE SOURCE EXTRACTION OVERRIDE — 2026-11-08
 
@@ -14,7 +29,7 @@ Before claiming a module is complete, each agent MUST read `docs/quality/MODULE_
 
 # AUTHORITATIVE EXCLUSIVE TWO-CLAUDE MODULE OWNERSHIP — 2026-11-08
 
-**Current instruction: supersedes ALL earlier 35/2/3, 11/9/10/10, and previous original/newest Claude/Codex/ChatGPT module ownership maps in this file and in historical GitHub comments.** Latest source of truth: `registers/production-completion-ownership-40-v1.json`; execution brief in [GitHub Issue #175](https://github.com/Opesware-Technologies/medicuria/issues/175).
+**Current instruction: supersedes ALL earlier 35/2/3, 11/9/10/10, and previous original/newest Claude/Codex/ChatGPT module ownership maps in this file and in historical GitHub comments.** Latest source of truth: `registers/production-completion-ownership-40-v1.json`; execution brief in [GitHub Issue #175](https://github.com/opeshealth/medicuria/issues/175).
 
 - **Original Claude:** M01–M13, M21–M27 (exactly 20).
 - **Newest Claude:** M14–M20, M28–M40 (exactly 20).
@@ -31,12 +46,12 @@ Before claiming a module is complete, each agent MUST read `docs/quality/MODULE_
 
 # CURRENT OWNERSHIP OVERRIDE AFTER FULL PR CONSOLIDATION — 2026-11-08
 
-**Supersedes earlier owner rosters and checkpoint-based assignments in this file.** Canonical coordination: [Issue #151](https://github.com/Opesware-Technologies/medicuria/issues/151). All 5 remaining PRs #146/#147/#149/#150/#133 are merged into `main` at `24712bd86a1b6af6d6314b6b1686eb9e374a75fc` (refresh live main). **No mass module rebuilding**: complete only verified missing functionality from full architecture v2.1 and UIUX v1.1. Original Claude #1 pauses and hands off. **Newest Claude #2 owns source completion for 35 modules**: M01–M23 except M24 and M28, plus M25–M27, M29–M32, M34–M38 (excluding M33), totaling 35. **Codex owns only M24 and M28**. **ChatGPT integration lead owns M33, M39, M40 and P03/shared cross-module integration and PR merges.** For clarity, the exact machine-readable source of truth is `registers/production-completion-ownership-40-v1.json`. **14 UNKNOWN attribution modules M07–M15, M17–M20, M36 still need Issue #71 independent human review before any new high-risk implementation; source recovery and exhaustive requirements mapping are immediately authorized.** Never self-authorize clinical approvals, create duplicate domain source, manufacture issuer or provider, or report tests-only work as a finished production module.
+**Supersedes earlier owner rosters and checkpoint-based assignments in this file.** Canonical coordination: [Issue #151](https://github.com/opeshealth/medicuria/issues/151). All 5 remaining PRs #146/#147/#149/#150/#133 are merged into `main` at `24712bd86a1b6af6d6314b6b1686eb9e374a75fc` (refresh live main). **No mass module rebuilding**: complete only verified missing functionality from full architecture v2.1 and UIUX v1.1. Original Claude #1 pauses and hands off. **Newest Claude #2 owns source completion for 35 modules**: M01–M23 except M24 and M28, plus M25–M27, M29–M32, M34–M38 (excluding M33), totaling 35. **Codex owns only M24 and M28**. **ChatGPT integration lead owns M33, M39, M40 and P03/shared cross-module integration and PR merges.** For clarity, the exact machine-readable source of truth is `registers/production-completion-ownership-40-v1.json`. **14 UNKNOWN attribution modules M07–M15, M17–M20, M36 still need Issue #71 independent human review before any new high-risk implementation; source recovery and exhaustive requirements mapping are immediately authorized.** Never self-authorize clinical approvals, create duplicate domain source, manufacture issuer or provider, or report tests-only work as a finished production module.
 
 ---
 # MANDATORY CURRENT EXECUTION OVERRIDE — COMPLETE PRODUCTION FUNCTIONALITY (2026-11-08)
 
-**Before any task, read GitHub Issue [#135](https://github.com/Opesware-Technologies/medicuria/issues/135) in full.** This all-agent mandate supersedes any earlier issue text suggesting that 30 checkpoints, 600 checkpoint dossiers, route stubs, test-only PRs, UI shells, isolated source contributions, or CI success alone are full module delivery.
+**Before any task, read GitHub Issue [#135](https://github.com/opeshealth/medicuria/issues/135) in full.** This all-agent mandate supersedes any earlier issue text suggesting that 30 checkpoints, 600 checkpoint dossiers, route stubs, test-only PRs, UI shells, isolated source contributions, or CI success alone are full module delivery.
 
 For each exclusively assigned module, read the **entire** `docs/authority/MEDICURIA_Platform_Architecture_v2.1.md` and `docs/authority/MEDICURIA_UIUX_Master_v1.1.md`; extract **every** required workflow, entity, field, state transition, permission, API, persistence operation, screen action, dialog, form, report, printout, EN/FR and runtime integration. Implement **all genuinely missing production behavior**, extending the existing codebase without duplicating it. Keep working through internal engineering gaps rather than stopping at a checklist count. Test actual PostgreSQL 18.6 restricted roles/FORCE RLS, Java 25, web/native as appropriate, negative cases and real workflow integration. Preserve safe fail-closed gates when external inputs are missing, document blockers and continue independent work. Certification is later, but patient safety, privacy, auth, audit and integrity are not waived.
 
