@@ -168,9 +168,9 @@ button{white-space:normal;overflow-wrap:anywhere;min-width:0}
 :where(fieldset){min-width:0}
 :where(legend){font-weight:650;color:var(--navy);padding:0 4px}
 /* Shared form layout utilities for new or migrated forms (see components/dashboards/kit/README.md). */
-.form-section{display:grid;grid-template-columns:minmax(0,1fr);gap:16px 24px;border:1px solid var(--border-strong);border-radius:var(--radius);padding:clamp(16px,2vw,24px);margin:0 0 20px;background:var(--surface);min-width:0}
+.form-section{max-width:960px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px 24px;border:1px solid var(--border-strong);border-radius:var(--radius);padding:clamp(16px,2vw,24px);margin:0 0 20px;background:var(--surface);min-width:0}
 .form-section>legend,.form-section>h2,.form-section>h3{grid-column:1/-1}
-.form-section[data-columns="2"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}.form-section .field-wide{grid-column:1/-1}
+.form-section[data-columns="2"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(280px,calc((100% - 24px)/2))),1fr))}.form-section .field-wide{grid-column:1/-1}
 .field{display:flex;flex-direction:column;gap:8px;min-width:0}
 .field>label{font-weight:600;color:var(--text)}
 .field-hint{color:var(--muted);font-size:.875rem;line-height:1.43}

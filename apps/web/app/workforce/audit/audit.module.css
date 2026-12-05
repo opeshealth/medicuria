@@ -16,7 +16,7 @@
 .panel{border:1px solid var(--border);border-radius:12px;padding:24px;background:var(--surface);margin:18px 0}
 .panel h2{font-size:20px}
 .panel h3{font-size:1rem;line-height:1.5;margin:24px 0 12px}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin:18px 0}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(280px,calc((100% - 24px)/2))),1fr));gap:16px;margin:18px 0}
 .field{display:flex;flex-direction:column;gap:8px;min-width:0;font-size:.875rem;font-weight:700}
 .field input,.lang select{padding:10px 12px;border:1px solid var(--control-border);border-radius:8px;
  min-height:48px;width:100%;background:#fff;color:var(--text);font:inherit;font-size:16px}

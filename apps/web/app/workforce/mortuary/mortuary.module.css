@@ -21,7 +21,7 @@
 .field{display:flex;flex-direction:column;gap:6px;font-size:1rem;font-weight:650;color:var(--text);min-width:0}
 .field input{font-size:1rem;min-width:0;width:100%;min-height:48px;background:#fff;border:1px solid var(--control-border);color:var(--text);border-radius:8px;padding:10px 12px}
 .field small{font-size:1rem;font-weight:400;color:var(--muted);line-height:1.4}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin:14px 0 20px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(280px,calc((100% - 24px)/2))),1fr));gap:16px;margin:14px 0 20px}
 .cardHeading{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px}
 .state{border:1px solid var(--on-action-disabled);color:var(--navy);background:var(--action-disabled);border-radius:4px;padding:4px 8px;font-size:.875rem;font-weight:750}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}

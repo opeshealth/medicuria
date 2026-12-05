@@ -24,7 +24,7 @@ try{
  <h1>Consultations — références synthétiques</h1><p><em>Une interface lisible et accessible</em></p>
  <TileList><StatTile label='Consultations en attente de prise en charge' value={18} hint='Dernière lecture réussie à 08:15' href='#queue' linkLabel='Ouvrir la file de consultations'/></TileList>
  <Panel title='Patients synthétiques' id='queue'><WorklistTable clinical caption='Liste des patients synthétiques' columns={[{key:'name',label:'Patient',render:r=>r.name},{key:'value',label:'Résultat',render:r=>r.value}]} rows={[{id:'one',name:'SYNTHETIC PATIENT',value:'123 unités — synthétique'}]} rowKey={r=>r.id}/></Panel>
- <form onSubmit={e=>{e.preventDefault();setBusy(true)}}><div id='narrow' style={{maxWidth:520}}><FormSection legend='Informations complémentaires' columns={2}><Field label='Référence' lang='fr' required hint='Utilisez la référence fournie' error='Vérifiez cette référence'><input defaultValue='SYNTHETIC'/></Field><Field label='Description' lang='fr'><input defaultValue='SYNTHETIC DESCRIPTION'/></Field></FormSection></div>
+ <form onSubmit={e=>{e.preventDefault();setBusy(true)}}><div id='narrow' style={{maxWidth:520}}><FormSection legend='Informations complémentaires' columns={2}><Field label='Référence' lang='fr' required hint='Utilisez la référence fournie' error='Vérifiez cette référence'><input defaultValue='SYNTHETIC'/></Field><Field label='Description' lang='fr'><input defaultValue='SYNTHETIC DESCRIPTION'/></Field><Field label='Contact' lang='fr'><input defaultValue='SYNTHETIC CONTACT'/></Field><Field label='Commentaire' lang='fr'><input defaultValue='SYNTHETIC COMMENT'/></Field></FormSection></div>
  <FormActions primary='Enregistrer les informations' busyLabel='Enregistrement en cours' busy={busy} secondary={<button type='button' className='button-secondary'>Annuler les modifications</button>}/></form>
  <button id='open' type='button' onClick={()=>setOpen(true)}>Review synthetic payment</button>
  <Confirm open={open} title='Review synthetic payment' body='Confirm the selected synthetic record and amount.' confirmLabel='Record synthetic payment' danger onCancel={()=>setOpen(false)} onConfirm={()=>{window.__commits=(window.__commits||0)+1;setOpen(false)}}><p>{'Long synthetic explanation. '.repeat(80)}</p></Confirm>
@@ -58,6 +58,11 @@ try{
   check(await page.getByRole('table',{name:'Liste des patients synthétiques'}).count()===1&&await page.getByRole('columnheader').count()===2&&await page.getByRole('cell').count()===2,`${width}: table semantics survive stacking`);
   check(await page.getByRole('cell').evaluateAll(es=>es.every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)),`${width}: full-size clinical values`);
  }
+ await page.setViewportSize({width:1440,height:900});await page.locator('#narrow').evaluate(e=>e.style.maxWidth='none');
+ const boxes=await page.locator('#narrow input').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width}}));
+ check(boxes.length===4&&Math.abs(boxes[0].y-boxes[1].y)<1&&boxes[2].y>boxes[0].y&&Math.abs(boxes[2].y-boxes[3].y)<1,'two-column forms never grow a third column');
+ check(boxes.every(b=>b.width>=280),'wide form columns retain readable width');
+ check(await page.locator('.form-section').evaluate(e=>e.getBoundingClientRect().width<=960),'form max width follows the contract');
  await page.evaluate(()=>window.__busy(true));check(await page.getByRole('button',{name:'Enregistrement en cours'}).isDisabled(),'pending form cannot resubmit');
  for(const viewport of [{width:1440,height:900},{width:390,height:640},{width:320,height:320}]){
   await page.setViewportSize(viewport);const trigger=page.locator('#open');await trigger.click();const dialog=page.getByRole('dialog');await dialog.waitFor();
