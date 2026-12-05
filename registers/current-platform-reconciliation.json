@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-05T02:21:26+00:00",
-  "mainShaInspected": "bdbdacb01c291332be21704cb32148f0ebab8c8a",
+  "generatedAtUtc": "2026-12-05T02:33:17+00:00",
+  "mainShaInspected": "f25cceb2f3551051264d704ea9abaebaf4ec6f6e",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -1009,7 +1009,7 @@
     },
     {
       "id": "M40",
-      "codeSignals": 42,
+      "codeSignals": 43,
       "exampleSourcePaths": [
         "apps/web/components/reliability/BackupRuns.tsx",
         "apps/web/components/reliability/Backups.tsx",
