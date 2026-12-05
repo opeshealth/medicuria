@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createRequire} from "node:module";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const strip=s=>s.replace(/\/\*[\s\S]*?\*\//g,"");
 const globals=strip(read("apps/web/app/globals.css"));
@@ -39,4 +40,29 @@ test("shared shell and dashboard styles retain the v2.2 baseline",()=>{
  assert.match(home,/\.workspace\{[^}]*font-size:1rem/);
  for(const css of [shell,kit,home])assert.doesNotMatch(css,/(?:box|text)-shadow:\s*(?!none\b)[^;}]+|(?:linear|radial|conic)-gradient\(/);
  assert.doesNotMatch(kit,/\.panelDescription\s*\{[^}]*display:\s*none/);
+});
+
+test("shared form field keeps existing identity, validation and ARIA descriptions",()=>{
+ const appRequire=createRequire(new URL("../apps/web/package.json",import.meta.url));
+ const React=appRequire("react");
+ const {renderToStaticMarkup}=appRequire("react-dom/server");
+ const ts=appRequire("typescript");
+ const source=read("apps/web/components/dashboards/kit/Form.tsx");
+ const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const module={exports:{}};
+ new Function("require","module","exports",compiled)(appRequire,module,module.exports);
+ const {Field}=module.exports;
+ const html=renderToStaticMarkup(React.createElement(Field,{label:"Patient name",lang:"en",hint:"Registered name",error:"Review value"},React.createElement("input",{id:"patient-name",name:"name",required:true,"aria-describedby":"existing-help","aria-invalid":true,defaultValue:"Synthetic Patient"})));
+ assert.match(html,/for="patient-name"/);
+ assert.match(html,/data-required-marker="managed"/);
+ assert.match(html,/aria-describedby="existing-help patient-name-hint patient-name-error"/);
+ assert.match(html,/aria-invalid="true"/);
+ assert.match(html,/required=""/);
+ assert.match(html,/id="patient-name-error"/);
+ assert.match(html,/value="Synthetic Patient"/);
+ const noError=renderToStaticMarkup(React.createElement(Field,{label:"Nom",lang:"fr"},React.createElement("input",{id:"name",required:true,"aria-describedby":"instructions","aria-invalid":"grammar"})));
+ assert.match(noError,/aria-invalid="grammar"/);
+ assert.match(noError,/aria-describedby="instructions"/);
+ assert.match(noError,/obligatoire/);
+ assert.match(globals,/label:not\(\[data-required-marker\]\):has/);
 });
