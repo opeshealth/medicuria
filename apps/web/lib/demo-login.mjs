@@ -9,6 +9,7 @@ import {homePath as home} from "./app-shell/workforce-routes.mjs";
 export const DEMO_ROLES=Object.freeze([
  role("doctor","clinician",home("M05"),"Doctor","Médecin"),
  role("nurse","wardnurse",home("M10"),"Nurse","Infirmier ou infirmière"),
+ role("triage-nurse","triagenurse",home("M03"),"Triage nurse","Infirmier ou infirmière de triage"),
  role("patient","patient","/portal/patient","Patient","Patient",true),
  role("pharmacist","pharmacist",home("M13"),"Pharmacist","Pharmacien"),
  role("lab-technician","labtech",home("M11"),"Lab technician","Technicien de laboratoire"),
