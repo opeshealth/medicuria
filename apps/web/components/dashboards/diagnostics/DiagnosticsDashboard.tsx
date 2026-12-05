@@ -77,7 +77,7 @@ function Rows({caption,columns,rows,rowKey,rowTone,phase,capped,t,screen}:{capti
  if(!rows.length)return <StateMessage kind="empty" message={t.empty}/>;
  const total=capped?fill(t.atLeast,{n:rows.length}):String(rows.length);
  return <>
-  <WorklistTable caption={caption} columns={columns} rows={rows.slice(0,ROW_LIMIT)} rowKey={rowKey} rowTone={rowTone}/>
+  <WorklistTable clinical caption={caption} columns={columns} rows={rows.slice(0,ROW_LIMIT)} rowKey={rowKey} rowTone={rowTone}/>
   <p className={styles.more}>{fill(t.showing,{n:Math.min(rows.length,ROW_LIMIT),m:total})} <Open screen={screen} t={t}/></p>
  </>;
 }

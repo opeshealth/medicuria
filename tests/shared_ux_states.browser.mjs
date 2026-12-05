@@ -107,7 +107,8 @@ createRoot(document.getElementById("root")).render(window.location.search==="?st
 
   // 3. Panel headings, measured in the open record by the installed audit's own function.
   await content.getByRole("button",{name:/SYNTHETIC ITEM/}).first().click();
-  const sizes=await page.locator("[class*=opsPanel]").locator("h3,h4,h5").evaluateAll(list=>list.map(e=>[e.tagName,parseFloat(getComputedStyle(e).fontSize),e.textContent]));
+  // Query and measure in one browser evaluation: record refreshes can detach handles between protocol calls.
+  const sizes=await page.evaluate(()=>Array.from(document.querySelectorAll("[class*=opsPanel] h3,[class*=opsPanel] h4,[class*=opsPanel] h5")).map(e=>[e.tagName,parseFloat(getComputedStyle(e).fontSize),e.textContent]));
   check(sizes.some(([tag])=>tag==="H3"),`M21-S02 ${where}: no panel h3 was measured`);
   for(const [tag,size,text] of sizes)check(size>=16,`M21-S02 ${where}: ${tag} "${text}" is ${size}px`);
   const headings=async()=>Object.fromEntries(Object.entries((await page.evaluate(`(${measureView})()`)).layout.visibleTextBelow20px).filter(([key])=>/^h[1-6]:/.test(key)));

@@ -1,4 +1,5 @@
 "use client";
+import {FormActions} from "../dashboards/kit/Form";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/m19/client";
 import type {Failure,Result} from "../../lib/m19/client";
@@ -56,7 +57,7 @@ export function S01(){
     <Field id="s01-v" label={t("s01.visit")}><input id="s01-v" className={styles.input} value={visit} onChange={e=>{setVisit(e.target.value);act.fresh();}} autoComplete="off"/></Field>
     <Field id="s01-c" label={t("common.currency")}><select id="s01-c" className={styles.input} value={cur} onChange={e=>{setCur(e.target.value);act.fresh();}} required>
      <option value="">{t("common.select")}</option>{active.map(c=><option key={c.code} value={c.code}>{c.code}</option>)}</select></Field>
-    <button className={styles.btn} type="submit" disabled={!!reason||act.busy}>{act.busy?t("common.working"):t("s01.open")}</button>
+    <FormActions primary={act.busy?t("common.working"):t("s01.open")} disabled={!!reason||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/>
    </form>}
    <Status a={act}/>
   </section>
@@ -110,7 +111,7 @@ function Clearance({account,open}:{account:string;open:boolean}){
    <p>{t("common.total")}: <Money minor={d.obligationMinor??0} currency={cur}/> · {t("clr.confirmed")}: <Money minor={d.confirmedMinor??0} currency={cur}/> · {t("clr.insured")}: <Money minor={d.insuredMinor??0} currency={cur}/> · {t("clr.unverified")}: <Money minor={d.unverifiedMinor??0} currency={cur}/> · {t("clr.outstanding")}: <strong><Money minor={d.outstandingMinor??0} currency={cur}/></strong></p>
    {d.visitRef?<p className={styles.hint}>{t("s01.visit")}: {d.visitRef}</p>:open&&<form className={styles.grid} onSubmit={e=>{e.preventDefault();if(UUID_RE.test(visit))void act.run(k=>call("POST","accounts/"+account+"/visit",{key:k,body:{visitRef:visit}}),()=>setVisit(""));}}>
     <Field id="clr-v" label={t("s01.visit")}><input id="clr-v" className={styles.input} value={visit} onChange={e=>{setVisit(e.target.value);act.fresh();}} autoComplete="off"/></Field>
-    <button className={styles.btn} type="submit" disabled={!UUID_RE.test(visit)||act.busy}>{t("clr.link")}</button></form>}
+    <FormActions primary={t("clr.link")} disabled={!UUID_RE.test(visit)||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/></form>}
    {(d.unverifiedPayments??[]).length>0&&<><h3>{t("clr.toVerify")}</h3><ul>{(d.unverifiedPayments as Row[]).map(p=><li key={p.paymentId}>#{p.receiptNumber} · {p.tenderCode} · <Money minor={p.amountMinor} currency={cur}/> · {p.externalRef??"—"} <button type="button" className={styles.btn} onClick={()=>ask("VERIFY",p.paymentId)}>{t("clr.verify")}</button></li>)}</ul></>}
    <h3>{t("clr.coverages")}</h3>
    {(d.coverages??[]).length===0?<Empty/>:<ul>{(d.coverages as Row[]).map(c=><li key={c.coverageId}>{t("clr.kind."+c.kind)} {c.limitMinor!=null&&<Money minor={c.limitMinor} currency={cur}/>} · <Badge status={c.status}/> · {c.basisRef} · {t("clr.until")} {String(c.validUntil).slice(0,16).replace("T"," ")}{" "}
@@ -121,7 +122,7 @@ function Clearance({account,open}:{account:string;open:boolean}){
     {kind==="CREDIT"&&<Field id="clr-l" label={`${t("clr.limit")} ${cur}`}><input id="clr-l" className={styles.input} inputMode="decimal" value={limit} onChange={e=>{setLimit(e.target.value);act.fresh();}} required/></Field>}
     <Field id="clr-b" label={t("clr.basis")}><input id="clr-b" className={styles.input} value={basis} maxLength={160} onChange={e=>{setBasis(e.target.value);act.fresh();}} required/></Field>
     <Field id="clr-u" label={t("clr.until")}><input id="clr-u" type="datetime-local" className={styles.input} value={until} onChange={e=>{setUntil(e.target.value);act.fresh();}} required/></Field>
-    <button className={styles.btn} type="submit" disabled={bad||act.busy}>{t("clr.request")}</button></form>}
+    <FormActions primary={t("clr.request")} disabled={bad||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/></form>}
   </Listing>
   {!dlg&&<Status a={act}/>}
   <Confirm open={!!dlg} title={dlg?t("clr.do."+dlg.kind):""} body={t("clr.second")} confirmLabel={dlg?t("clr.do."+dlg.kind):""} danger={dlg?.kind==="REJECT"||dlg?.kind==="REVOKE"} busy={act.busy} disabled={dlg?.kind!=="APPROVE"&&dlg?.kind!=="REJECT"&&note.trim()===""} onCancel={()=>setDlg(null)} onConfirm={confirm}>
@@ -168,7 +169,7 @@ export function S02(){
     <Field id="s02-q" label={t("s02.qty")}><input id="s02-q" className={styles.input} type="number" min={1} max={100000} step={1} value={qty} onChange={e=>{setQty(e.target.value);act.fresh();}} required/></Field>
     <Field id="s02-k" label={t("s02.sourceKind")}><input id="s02-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);act.fresh();}} required maxLength={40}/></Field>
     <Field id="s02-r" label={t("s02.sourceRef")}><input id="s02-r" className={styles.input} value={ref} onChange={e=>{setRef(e.target.value);act.fresh();}} required maxLength={120}/></Field>
-    <button className={styles.btn} type="submit" disabled={bad||act.busy}>{act.busy?t("common.working"):t("s02.capture")}</button>
+    <FormActions primary={act.busy?t("common.working"):t("s02.capture")} disabled={bad||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/>
    </form><Status a={act}/>
   </section>
   {acct&&<section className={styles.panel} aria-labelledby="s02-l"><h2 id="s02-l">{t("s02.charges")}</h2>
@@ -273,7 +274,7 @@ export function S04(){
     {invoice&&<p id="s04-due" className={styles.hint}>{t("common.balance")}: <Money minor={invoice.patientDueMinor} currency={cur}/></p>}
     {isCash&&<Field id="s04-r" label={t("s04.received")}><input id="s04-r" className={styles.input} inputMode="decimal" value={received} onChange={e=>{setReceived(e.target.value);change();}} required/></Field>}
     {tt&&!isCash&&<Field id="s04-x" label={t("s04.external")}><input id="s04-x" className={styles.input} value={ext} onChange={e=>{setExt(e.target.value);change();}} maxLength={120} required={!tt.requiresGateway}/></Field>}
-    <button className={styles.btn} type="submit" disabled={bad||act.busy}>{t("s04.submit")}</button>
+    <FormActions primary={t("s04.submit")} disabled={bad||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/>
    </form>
    {isCash&&minor!==null&&recMinor!==null&&recMinor>=minor&&<p className={styles.hint}>{t("s04.change")}: <Money minor={recMinor-minor} currency={cur}/></p>}
    <Status a={act} retry={submit}/>
@@ -331,7 +332,7 @@ export function S06(){
      <option value="">{t("common.select")}</option>{(pays.data??[]).map(x=><option key={x.paymentId} value={x.paymentId}>#{x.receiptNumber} · {x.tenderCode}</option>)}</select></Field>
     <Field id="s06-a" label={t("common.amount")}><input id="s06-a" className={styles.input} inputMode="decimal" value={amount} onChange={e=>{setAmount(e.target.value);act.fresh();}} required/></Field>
     <Field id="s06-r" label={t("common.reason")}><input id="s06-r" className={styles.input} value={reason} onChange={e=>{setReason(e.target.value);act.fresh();}} maxLength={240} required/></Field>
-    <button className={styles.btn} type="submit" disabled={bad||act.busy}>{t("s06.request")}</button>
+    <FormActions primary={t("s06.request")} disabled={bad||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/>
    </form><p className={styles.hint}>{t("s06.note")}</p><Status a={act}/></section>
   <section className={styles.panel} aria-labelledby="s06-l"><h2 id="s06-l">{t("s06.list")}</h2>
    <Listing load={refunds} empty={(refunds.data??[]).length===0}>
@@ -367,7 +368,7 @@ export function S07(){
    <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(fl===null||!cur)return;void act.run(k=>call("POST","shifts",{key:k,body:{currency:cur,openingFloatMinor:fl}}));}}>
     <Field id="s07-c" label={t("common.currency")}><select id="s07-c" className={styles.input} value={cur} onChange={e=>{setCur(e.target.value);act.fresh();}} required><option value="">{t("common.select")}</option>{active.map(c=><option key={c.code} value={c.code}>{c.code}</option>)}</select></Field>
     <Field id="s07-f" label={t("s07.float")}><input id="s07-f" className={styles.input} inputMode="decimal" value={flt} onChange={e=>{setFlt(e.target.value);act.fresh();}} required/></Field>
-    <button className={styles.btn} type="submit" disabled={fl===null||!cur||act.busy}>{t("s07.open")}</button></form><Status a={act}/></section>
+    <FormActions primary={t("s07.open")} disabled={fl===null||!cur||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/></form><Status a={act}/></section>
   <section className={styles.panel} aria-labelledby="s07-l"><h2 id="s07-l">{t("s07.title")}</h2>
    <Listing load={shifts} empty={(shifts.data??[]).length===0}>
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s07.title")}</caption>
@@ -404,7 +405,7 @@ export function Setup(){
      :f.type==="bool"?<select id={"su-"+f.name} className={styles.input} value={vals[f.name]??""} onChange={e=>{setVals({...vals,[f.name]:e.target.value});act.fresh();}}><option value="">—</option><option value="true">true</option><option value="false">false</option></select>
      :<input id={"su-"+f.name} className={styles.input} value={vals[f.name]??""} onChange={e=>{setVals({...vals,[f.name]:e.target.value});act.fresh();}} required={!f.optional} autoComplete="off" inputMode={f.type==="int"||f.type==="minor"?"numeric":undefined}/>}
     </Field>)}
-    <button className={styles.btn} type="submit" disabled={!built.ok||act.busy}>{t("setup.create")}</button></form><Status a={act}/></section>
+    <FormActions primary={t("setup.create")} disabled={!built.ok||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/></form><Status a={act}/></section>
   <section className={styles.panel} aria-labelledby="su-l"><h2 id="su-l">{t("kind."+kind)}</h2>
    <Listing load={list} empty={(list.data??[]).length===0}>
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("kind."+kind)}</caption>

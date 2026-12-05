@@ -14,6 +14,10 @@ export async function trackedStylesheets(root,page){
  });
  return {
   async serve(route,url){
+   if(/^\/fonts\/inter\/InterVariable(?:-Italic)?\.woff2$/.test(url.pathname)){
+    const body=await readFile(path.join(root,"apps/web/public",url.pathname));
+    await route.fulfill({status:200,contentType:"font/woff2",body});return true;
+   }
    if(!SHARED.test(url.pathname))return false;
    const body=await readFile(path.join(root,url.pathname)).catch(()=>null);
    if(!body)return false;

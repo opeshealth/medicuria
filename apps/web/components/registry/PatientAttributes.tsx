@@ -1,4 +1,6 @@
 "use client";
+import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
+
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {bff,reason,uuid} from "../../lib/clinical-bff";
@@ -46,7 +48,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
   setItems(r.data.items);setCodes(c.data.items);setLoadedFor(id);setFailed(false);denied.current=false;return r.data.items;
  },[patientId]);
  useEffect(()=>{denied.current=false;setF(EMPTY_FORM);setWhy("");setNotice("");command.current=null;void load();return()=>{generation.current++;};},[load]);
- const requestLeave=useCallback((proceed:()=>void)=>{if(pendingCommand.current)return;if(!dirtyRef.current){proceed();return;}leaveAction.current=proceed;dialog.current?.showModal();},[]);
+ const requestLeave=useCallback((proceed:()=>void)=>{if(pendingCommand.current)return;if(!dirtyRef.current){proceed();return;}leaveAction.current=proceed;dialog.current?.showModal();focusDialogCancel(dialog.current);},[]);
  useEffect(()=>{onGuardReady?.(requestLeave);return()=>onGuardReady?.(proceed=>proceed());},[onGuardReady,requestLeave]);
  useEffect(()=>{const guard=(event:BeforeUnloadEvent)=>{if(dirtyRef.current||pendingCommand.current){event.preventDefault();event.returnValue="";}};window.addEventListener("beforeunload",guard);return()=>window.removeEventListener("beforeunload",guard);},[]);
  useEffect(()=>{const guard=(event:MouseEvent)=>{if((!dirtyRef.current&&!pendingCommand.current)||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element)?.closest?.("a[href]") as HTMLAnchorElement|null;if(!anchor||anchor.target==="_blank"||anchor.hasAttribute("download"))return;const target=new URL(anchor.href,location.href),current=new URL(location.href);if(!["http:","https:"].includes(target.protocol)||target.href===current.href||(target.origin===current.origin&&target.pathname===current.pathname&&target.search===current.search))return;event.preventDefault();event.stopPropagation();requestLeave(()=>window.location.assign(target.href));};document.addEventListener("click",guard,true);return()=>document.removeEventListener("click",guard,true);},[requestLeave]);
@@ -85,11 +87,11 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
  const leave=async(saveFirst:boolean)=>{if(pendingCommand.current)return;if(saveFirst&&(!await add()||why))return;const action=leaveAction.current;leaveAction.current=null;setF(EMPTY_FORM);setWhy("");dialog.current?.close();action?.();};
  return <div className={styles.panel} data-m01-attributes="" aria-busy={busy||!ready&&!failed}>
   <h3>{t.title}</h3>
-  <dialog ref={dialog} aria-labelledby="at-unsaved-title" onCancel={event=>{event.preventDefault();if(!busy){leaveAction.current=null;dialog.current?.close();}}}>
+  <dialog onKeyDown={containDialogFocus} ref={dialog} aria-labelledby="at-unsaved-title" onCancel={event=>{event.preventDefault();if(!busy){leaveAction.current=null;dialog.current?.close();}}}>
    <h3 id="at-unsaved-title">{copy.dirty}</h3><p>{copy.help}</p>
    <button type="button" disabled={busy||!ready||!!why} onClick={()=>void leave(true)}>{copy.save}</button>{" "}
    <button type="button" disabled={busy} onClick={()=>void leave(false)}>{copy.discard}</button>{" "}
-   <button type="button" disabled={busy} onClick={()=>{leaveAction.current=null;dialog.current?.close();}}>{copy.keep}</button>
+   <button type="button" disabled={busy} data-dialog-cancel onClick={()=>{leaveAction.current=null;dialog.current?.close();}}>{copy.keep}</button>
   </dialog>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {dirty&&ready&&<p role="status">{copy.dirty}</p>}

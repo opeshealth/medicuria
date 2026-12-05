@@ -28,14 +28,14 @@
 
 .patient{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;min-width:0}
 .patientName{font-weight:600;color:var(--link)}
-.ref{color:var(--muted);font-size:.75rem;line-height:1.33;font-variant-numeric:tabular-nums}
+.ref{color:var(--muted);font-size:1rem;line-height:1.5;font-variant-numeric:tabular-nums}
 .flags{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
 .muted{color:var(--muted)}
 .more{margin:12px 0 0;font-size:1rem}
 .more a{color:var(--link);display:inline-flex;align-items:center;min-height:44px}
 .more a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .home table td{overflow-wrap:break-word}
-.note{margin:0;color:var(--muted);font-size:.75rem;line-height:1.33}
+.note{margin:0;color:var(--muted);font-size:.875rem;line-height:1.43}
 
 @media(max-width:600px){
  .toolbar,.actions{width:100%}

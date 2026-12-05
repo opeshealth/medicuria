@@ -77,7 +77,7 @@ function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,rowKey,row
  return <Panel id={"doctor-"+id} title={title} description={hint} icon={icon} span={span}
   action={href?<PanelAction href={href}>{t.openList}</PanelAction>:undefined}>
   <div data-doctor-panel={id} data-phase={phase}>
-   <WorklistTable caption={caption??title} columns={columns} rows={shown} rowKey={rowKey} rowTone={rowTone} state={stateOf(phase,t)}/>
+   <WorklistTable clinical caption={caption??title} columns={columns} rows={shown} rowKey={rowKey} rowTone={rowTone} state={stateOf(phase,t)}/>
    {phase==="ready"&&<More count={rows.length} shown={shown.length} t={t} screen={screen}/>}
   </div>
  </Panel>;

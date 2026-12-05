@@ -1,12 +1,12 @@
-.syn-vt{border:1px solid var(--border,#D7DCE1);border-radius:12px;padding:16px;margin:18px 0;background:var(--surface,#fff)}
+.syn-vt{border:1px solid var(--border,var(--border));border-radius:12px;padding:16px;margin:18px 0;background:var(--surface,#fff)}
 .syn-vt h3{font-size:1rem;line-height:1.5;margin:0 0 6px;color:var(--navy,#073656)}
 .syn-vt-note{font-size:14px;color:var(--muted,#475569);margin:6px 0}
-.syn-vt-empty{font-size:14px;font-weight:700;color:var(--navy,#073656);background:var(--info-bg,#EAF2FF);border:1px solid #B9C9D6;border-radius:8px;padding:12px;margin:10px 0}
+.syn-vt-empty{font-size:14px;font-weight:700;color:var(--navy,#073656);background:var(--info-bg,#EAF2FF);border:1px solid var(--border);border-radius:8px;padding:12px;margin:10px 0}
 .syn-vt-figure{margin:12px 0 0;max-width:100%}
 .syn-vt-figure svg{display:block;width:100%;height:auto;max-width:100%}
 .syn-vt-figure figcaption{font-size:.875rem;color:var(--muted,#475569);margin-top:6px;overflow-wrap:anywhere}
 .syn-vt-bg{fill:#fff}
-.syn-vt-axis{stroke:#70829a;stroke-width:1}
+.syn-vt-axis{stroke:var(--control-border);stroke-width:1}
 .syn-vt-line{stroke:var(--focus,#1664D4);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .syn-vt-dot{fill:var(--focus,#1664D4);stroke:#fff;stroke-width:1.5}
 .syn-vt-label{font-size:12px;fill:#475569;font-family:inherit}

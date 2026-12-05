@@ -1,4 +1,6 @@
 "use client";
+import {containDialogFocus} from "../../lib/ui/dialog";
+
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -113,7 +115,7 @@ function Confirm({open,message,title,yes,no,onYes,onNo}:{open:boolean;message:st
   if(open&&!d.open){if(typeof d.showModal==="function")d.showModal();else d.setAttribute("open","");}
   if(!open&&d.open){if(typeof d.close==="function")d.close();else d.removeAttribute("open");}
  },[open]);
- return <dialog ref={ref} className={styles.dialog} aria-labelledby={id} onCancel={e=>{e.preventDefault();onNo();}}>
+ return <dialog onKeyDown={containDialogFocus} ref={ref} className={styles.dialog} aria-labelledby={id} onCancel={e=>{e.preventDefault();onNo();}}>
   <h3 id={id}>{title}</h3><p>{message}</p>
   <div className={styles.actions}><button type="button" autoFocus onClick={onNo}>{no}</button>
    <button type="button" onClick={onYes}>{yes}</button></div>

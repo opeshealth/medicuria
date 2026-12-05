@@ -41,7 +41,7 @@
  background:#EDF2F7;color:#475569;border-color:#64748B}
 .ops001-page a{color:#0B4AA2;text-underline-offset:3px}
 .ops001-page :is(button,a,input,summary):focus-visible{outline:2px solid var(--focus,#1664D4);outline-offset:2px}
-.ops001-notice{border:1px solid #174EA6;color:#174EA6;background:#EAF2FF;border-radius:9px;
+.ops001-notice{border:1px solid #174EA6;color:#174EA6;background:#EAF2FF;border-radius:12px;
  padding:14px 18px;margin:14px 0;line-height:1.55;font-size:14px}
 .ops001-notice--warning{border-color:#854D0E;background:#FFF4D6;color:#854D0E}
 .ops001-body{display:block;max-width:1120px;margin:20px 0}
@@ -55,7 +55,7 @@
 .ops001-card--locked>svg{color:#1664D4;margin-bottom:16px}
 .ops001-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 4px}
 .ops001-actions :is(button,a){max-width:100%}
-.ops001-facility-status{border:1px solid var(--ops-border);background:#fff;border-radius:9px;
+.ops001-facility-status{border:1px solid var(--ops-border);background:#fff;border-radius:12px;
  padding:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;
  font-size:14px;color:#475569}
 .ops001-facility-status span{flex:1}

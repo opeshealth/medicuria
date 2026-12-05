@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import {mkdirSync,writeFileSync} from "node:fs";
-import {chromium} from "playwright";
+import {createRequire} from "node:module";
+const require=createRequire(import.meta.url);
+const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 const base=process.env.MEDICURIA_UI_BASE_URL||"http://127.0.0.1:3000";
 const out=process.env.MEDICURIA_UNIFIED_DOC_EVIDENCE||"/tmp/medicuria-unified-document-evidence";
 mkdirSync(out,{recursive:true});
-const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
 const report={route:"/hospital-documents",widths:[320,768,1440],tests:[],failures:[],notes:["Sample-only UI; no medical, financial, privacy or legal issuance","No hospital-specific field dictionary or complete English/French terminology certification"]};
 try{
  for(const width of report.widths){

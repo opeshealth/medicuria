@@ -22,17 +22,17 @@
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .tableWrap { overflow-x: auto; }
 .table { border-collapse: collapse; width: 100%; font-size: 14px; }
-.table th, .table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+.table th, .table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .num { text-align: right !important; font-variant-numeric: tabular-nums; }
-.badge { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: .875rem; border: 1px solid currentColor; }
+.badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: .875rem; border: 1px solid currentColor; }
 .ok { color: var(--success); } .warn { color: var(--warning); } .bad { color: var(--danger); } .info { color: var(--info); }
-.notice { border-left: 4px solid #28496f; background: #eef3f9; padding: 8px 12px; margin: 8px 0; }
-.noticeBad { border-left-color: #9b1c1c; background: #fbeeee; }
-.noticeWarn { border-left-color: #8a5a00; background: #fff6e0; }
-.hint { color: var(--muted); font-size: 13px; margin: 4px 0; }
+.notice { border-left: 4px solid var(--link); background: var(--info-bg); padding: 16px; margin: 8px 0; }
+.noticeBad { border-left-color: var(--danger); background: var(--danger-bg); }
+.noticeWarn { border-left-color: var(--warning); background: var(--warning-bg); }
+.hint { color: var(--muted); font-size:14px; margin: 4px 0; }
 .dialog { border: 1px solid var(--control-border); border-radius: 8px; padding: 16px; max-width: min(560px,calc(100vw - 32px)); }
 .dialog::backdrop { background: rgba(0, 0, 0, .4); }
-.receipt { border: 1px dashed #526071; padding: 12px; max-width: 420px; }
+.receipt { border: 1px dashed var(--muted); padding: 12px; max-width: 420px; }
 @media print { .tabs, .btn, .skip, .noPrint { display: none !important; } .root { background: #fff; color: #000; } }
 
 /* v2.2 revenue workspace; print receipt dimensions are unchanged. */

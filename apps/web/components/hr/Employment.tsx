@@ -1,4 +1,6 @@
 "use client";
+import {containDialogFocus} from "../../lib/ui/dialog";
+
 import {StaffBadge} from "./StaffBadge";
 import {useEffect,useRef,useState} from "react";
 import {call,newKey,showMoney,UUID_RE,validMoney} from "../../lib/hr/client";
@@ -178,7 +180,7 @@ function Inner(){
   <ActionError failure={failure} onReload={()=>{rec.reload();setFailure(null);}}/>
   {done&&<Notice>{done}</Notice>}
   {dirty&&<p className={styles.hint} role="status">{copy.unsaved}</p>}
-  <dialog ref={switchDialog} aria-labelledby="em-switch-title" onCancel={event=>{event.preventDefault();setSwitchTo(null);setLeaveTo(null);}}>
+  <dialog onKeyDown={containDialogFocus} ref={switchDialog} aria-labelledby="em-switch-title" onCancel={event=>{event.preventDefault();setSwitchTo(null);setLeaveTo(null);}}>
    <h2 id="em-switch-title">{leaveTo?copy.leaveTitle:copy.switchTitle}</h2>
    <p>{leaveTo?copy.leaveHelp:copy.switchHelp}</p>
    <div className={styles.actions}>

@@ -243,6 +243,7 @@ jobs:
           node tests/m13_pharmacy_workspace.browser.mjs
           node tests/m13_queue_context.browser.mjs
           node tests/shared_ux_states.browser.mjs
+          node tests/uiux_shared_contracts.browser.mjs
           node node_modules/next/dist/bin/next start apps/web -H 127.0.0.1 -p 3218 > "$RUNNER_TEMP/workspace-language-next.log" 2>&1 &
           workspace_pid=$!
           trap 'kill "$workspace_pid" 2>/dev/null || true' EXIT

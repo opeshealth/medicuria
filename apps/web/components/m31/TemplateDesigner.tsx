@@ -1,4 +1,6 @@
 "use client";
+import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
+
 import {useEffect,useMemo,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {FIELD_TYPES,blankDefinition,blankField,blankSection,linesOf,normalise,optionLines,parseLines,parseOptions,problems} from "../../lib/m31/template-designer";
@@ -66,7 +68,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
  },[dirty,title]);
  useEffect(()=>{
   const element=dialog.current;
-  if(pending&&!element?.open)element?.showModal();
+  if(pending&&!element?.open){element?.showModal();focusDialogCancel(element);}
   else if(!pending&&element?.open)element.close();
  },[pending]);
  useEffect(()=>{
@@ -164,12 +166,12 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
   <label className={styles.opsField}><span>{label}</span><input type="text" value={value} maxLength={max} autoComplete="off" disabled={!editable} onChange={event=>onChange(event.target.value)}/></label>;
 
  return <TemplateFrame screenId="M31-S02" name={name} nameFr={nameFr} locale={locale} setLocale={setLocale} t={t} state={denied||state} notice={notice} onRefresh={refresh}>
-  <dialog ref={dialog} onCancel={event=>{event.preventDefault();if(!busy)setPending(null);}} aria-labelledby="m31-unsaved-title">
+  <dialog onKeyDown={containDialogFocus} ref={dialog} onCancel={event=>{event.preventDefault();if(!busy)setPending(null);}} aria-labelledby="m31-unsaved-title">
    <h2 id="m31-unsaved-title">{x.dirty}</h2><p>{x.confirm}</p>
    <div className={styles.opsToolbar}>
     <button type="button" disabled={busy||!dirty||!editable||issues.length>0||!linesValid||!!title.trim()&&pending?.kind!=="create"} onClick={()=>void continueAction(true)}>{x.saveContinue}</button>
     <button type="button" disabled={busy} onClick={()=>void continueAction(false)}>{x.discard}</button>
-    <button type="button" disabled={busy} onClick={()=>setPending(null)}>{t.cancel}</button>
+    <button type="button" disabled={busy} data-dialog-cancel onClick={()=>setPending(null)}>{t.cancel}</button>
    </div>
   </dialog>
   <div className={styles.opsColumns}>
