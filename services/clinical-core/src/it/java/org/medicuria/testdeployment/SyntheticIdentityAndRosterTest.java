@@ -116,6 +116,26 @@ final class SyntheticIdentityAndRosterTest {
   assertTrue(src.resolve(ctx,patient,"encounter.admission.approve",now).isEmpty(),"capability the roster did not grant");
   assertTrue(src.resolve(ctx,patient,"encounter.provision",now).isEmpty());
  }
+ /** patientScope=facility-registered: a care grant also covers patients registered later; a grant without patients, and the default file, do not. */
+ @Test void aCareGrantCanCoverEveryPatientRegisteredAtItsFacility()throws Exception{
+  UUID later=UUID.randomUUID(),clerk=UUID.randomUUID();
+  String care=rosterLine(1,actor,TENANT,FACILITY,"encounter.write",patient.toString(),true,true,false),desk=rosterLine(2,clerk,TENANT,FACILITY,"patient:register","",true,true,false);
+  var id=new TrustedSessionAdmission.VerifiedIdentity(ISSUER,AUDIENCE,actor,TENANT,FACILITY,now.minusSeconds(5),now.plusSeconds(300),true,false);
+  var deskId=new TrustedSessionAdmission.VerifiedIdentity(ISSUER,AUDIENCE,clerk,TENANT,FACILITY,now.minusSeconds(5),now.plusSeconds(300),true,false);
+  SyntheticRoster.PatientDirectory registry=(t,f,a)->{assertEquals(TENANT,t);assertEquals(FACILITY,f);return Set.of(later);};
+  var listed=SyntheticRoster.parse(Arrays.asList((HEADER+care+desk).split("\n"))).withDirectory(registry);
+  assertFalse(listed.facilityScope());
+  assertEquals(Set.of(patient),listed.forVerifiedIdentity(id).orElseThrow().patientIds(),"without the key the file is the only source");
+  var open=SyntheticRoster.parse(Arrays.asList((HEADER+"patientScope=facility-registered\n"+care+desk).split("\n")));
+  assertEquals(Set.of(patient),open.forVerifiedIdentity(id).orElseThrow().patientIds(),"no registry attached: listed patients only");
+  open=open.withDirectory(registry);
+  assertEquals(Set.of(patient,later),open.forVerifiedIdentity(id).orElseThrow().patientIds());
+  assertEquals(Set.of(),open.forVerifiedIdentity(deskId).orElseThrow().patientIds(),"a grant that lists no patient gets no clinical scope");
+  var broken=open.withDirectory((t,f,a)->{throw new IllegalStateException("registry down");});
+  assertEquals(Set.of(patient),broken.forVerifiedIdentity(id).orElseThrow().patientIds(),"registry unreadable: listed patients only");
+  var e=assertThrows(SyntheticDeploymentRefused.class,()->SyntheticRoster.parse(Arrays.asList((HEADER+"patientScope=everyone\n"+care).split("\n"))));
+  assertTrue(e.code().startsWith("roster_invalid:patientScope"),e.code());
+ }
  @Test void registryPostureFollowsTheRosterAndRefusesUnlistedRevokedOrInactiveActors()throws Exception{
   UUID good=UUID.randomUUID(),revoked=UUID.randomUUID(),off=UUID.randomUUID();
   var r=SyntheticRoster.parse(Arrays.asList((HEADER+rosterLine(1,good,TENANT,FACILITY,"patient:register","",true,true,false)+rosterLine(2,revoked,TENANT,FACILITY,"patient:register","",true,true,true)+rosterLine(3,off,TENANT,FACILITY,"patient:register","",false,false,false)).split("\n")));

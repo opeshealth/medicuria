@@ -115,9 +115,12 @@ CARE_SCOPE="$PATIENT,$DEMO_PATIENTS"
 CC_PW=$(hex)
 printf 'clinical_synthetic_test medicuria_clinical_runtime %s\n' "$CC_PW" >> "$OUT/db/role_passwords"
 mkdir -p "$OUT/clinical-core"
+# MEDICURIA_SYNTHETIC_PATIENT_SCOPE=facility-registered lets care staff open every patient registered at the facility (a pilot registers
+# new patients every day). The default keeps the listed patients as the only clinical scope.
 cat > "$OUT/clinical-core/roster.txt" <<EOF
 schema=medicuria.synthetic-roster.v1
 synthetic=true
+patientScope=${MEDICURIA_SYNTHETIC_PATIENT_SCOPE:-listed}
 grant.1.actor=$ACTOR
 grant.1.tenant=$TENANT
 grant.1.facility=$FACILITY

@@ -84,7 +84,7 @@ public final class SyntheticTestCompositionRoot {
   clock=Clock.tick(clock,java.time.Duration.ofNanos(1000));
   SyntheticDeploymentConfig.requireSyntheticIssuer(cfg.issuer());
   verifyDatabase(ds);
-  var roster=SyntheticRoster.load(cfg.rosterFile());
+  var roster=withPatientDirectory(SyntheticRoster.load(cfg.rosterFile()),ds);
   var verifier=new SyntheticTestIdentityVerifier(cfg,clock,clock.instant().plus(java.time.Duration.ofDays(31)));
   BearerAdmission bearer=SyntheticRoster.admission(verifier,roster,cfg);
   var evidence=roster.evidence(clock);
@@ -214,6 +214,27 @@ public final class SyntheticTestCompositionRoot {
   return server;
  }
 
+ /** patientScope=facility-registered: the registry is read under the caller's own tenant and facility scope, and kept for five seconds. */
+ static SyntheticRoster withPatientDirectory(SyntheticRoster roster,DataSource ds){
+  if(!roster.facilityScope())return roster;
+  record Held(long at,java.util.Set<java.util.UUID> ids){}
+  Map<String,Held> cache=new java.util.concurrent.ConcurrentHashMap<>();
+  return roster.withDirectory((tenant,facility,actor)->{
+   String key=tenant+"|"+facility;Held held=cache.get(key);long now=System.nanoTime();
+   if(held!=null&&now-held.at()<5_000_000_000L)return held.ids();
+   try(Connection c=ds.getConnection()){
+    c.setAutoCommit(false);
+    ScopedDbTransaction.bind(c,new org.medicuria.security.TrustedAccessContext(tenant,facility,actor,java.util.Set.of(),java.util.Set.of()));
+    java.util.Set<java.util.UUID> ids=new java.util.HashSet<>();
+    try(var p=c.prepareStatement("SELECT patient_id FROM patient_master_index WHERE tenant_id=? AND home_facility_id=? LIMIT 50000")){
+     p.setObject(1,tenant);p.setObject(2,facility);
+     try(var r=p.executeQuery()){while(r.next())ids.add(r.getObject(1,java.util.UUID.class));}
+    }
+    c.rollback();
+    ids=java.util.Set.copyOf(ids);cache.put(key,new Held(now,ids));return ids;
+   }catch(SQLException e){throw new IllegalStateException("patient_directory_unavailable");}
+  });
+ }
  static DataSource driverManager(SyntheticDeploymentConfig cfg){
   // Without a login timeout a connection attempt made while the database leader changes can wait for ever.
   DriverManager.setLoginTimeout(10);
