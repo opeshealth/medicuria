@@ -8,11 +8,14 @@ import {pcall,classify,UUID,CODE,type Failure} from "../../lib/m18/patient-clien
 import {pdict,type Locale} from "../../lib/m18/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/m18/portal-time.mjs";
 import styles from "./patient-portal.module.css";
+import {CalendarClock,CalendarDays,FileText,Home as HomeIcon,MessagesSquare,Send,Settings,Wallet} from "lucide-react";
 
 type T=(typeof pdict)[Locale];
 type Phase="loading"|"ready"|"signin"|"forbidden"|"unavailable"|"external"|"error";
 export type Screen="S01"|"S02"|"S03"|"S04"|"S05"|"S06"|"S08"|"S09";
 const SCREENS:Screen[]=["S01","S02","S03","S04","S05","S06","S08","S09"];
+/* Icons only decorate the menu; the visible label stays the name of each button. */
+const NAV_ICON:Record<Screen,typeof HomeIcon>={S01:HomeIcon,S02:FileText,S03:CalendarDays,S04:CalendarClock,S05:MessagesSquare,S06:Send,S08:Wallet,S09:Settings};
 
 const ScopeLossContext=createContext<(status:number)=>void>(()=>{});
 const LEAVE={en:"Discard your unsent changes and leave? Choose Cancel to keep editing.",fr:"Abandonner les modifications non envoyées et quitter ? Choisissez Annuler pour continuer la saisie."};
@@ -39,10 +42,18 @@ function useLoad<D>(route:string,subject:string,query:Record<string,string|undef
  return {phase,data,code,reload};
 }
 function StateView({phase,code,t,onRetry}:{phase:Phase;code:string;t:T;onRetry:()=>void}){
+ // A slow answer is said out loud after five seconds; the request itself is not changed or repeated.
+ const [slow,setSlow]=useState(false);
+ useEffect(()=>{
+  setSlow(false);
+  if(phase!=="loading")return undefined;
+  const timer=window.setTimeout(()=>setSlow(true),5000);
+  return()=>window.clearTimeout(timer);
+ },[phase]);
  if(phase==="ready")return null;
- if(phase==="loading")return <p role="status">{t.loading}</p>;
- const msg=phase==="signin"?t.signin:phase==="forbidden"?t.forbidden:phase==="external"?t.external:t.unavailable;
- return <div role="alert"><p>{msg}</p>{code&&<p><code>{code.replaceAll("_"," ")}</code></p>}
+ if(phase==="loading")return <><p role="status">{t.loading}</p>{slow&&<p role="status" className={styles.hint}>{t.slow}</p>}</>;
+ const msg=phase==="signin"?t.signin:phase==="forbidden"?t.forbidden:phase==="external"?t.external:phase==="error"?t.error:t.unavailable;
+ return <div role="alert" className={styles.notice} data-state={phase}><p>{msg}</p>{code&&<p className={styles.hint}>{t.detail}: {code.replaceAll("_"," ")}</p>}
   <button type="button" onClick={onRetry}>{t.refresh}</button></div>;
 }
 function Field({label,value,onChange,type="text",required=true}:{label:string;value:string;onChange:(v:string)=>void;type?:string;required?:boolean}){
@@ -60,16 +71,27 @@ function S01({c}:{c:Ctx}){
  const {t}=c;const h=useLoad<Home>("home",c.subject);
  const target=(k:string):Screen=>k==="MANAGE_APPOINTMENTS"?"S04":k==="SEND_MESSAGES"?"S05":k==="VIEW_RECORD"?"S02":"S09";
  const next=h.data?Object.entries(h.data.sections).find(([k,v])=>v.allowed&&(v.count||0)>0&&k!=="MANAGE_PREFERENCES"):undefined;
- return <div className={styles.panel}>
-  <StateView phase={h.phase} code={h.code} t={t} onRetry={()=>void h.reload()}/>
-  {h.phase==="ready"&&h.data&&<>
-   <table className={styles.table}><thead><tr><th scope="col"> </th><th scope="col">{t.items}</th></tr></thead><tbody>
-    {Object.entries(h.data.sections).map(([k,v])=><tr key={k}>
-     <th scope="row">{(t.sections as Record<string,string>)[k]||k}</th>
-     <td>{v.allowed?v.count:<span>{t.notAvailable} ({(v.reason||"").replaceAll("_"," ")})</span>}</td></tr>)}
-   </tbody></table>
-   {next?<button type="button" onClick={()=>c.go(target(next[0]))}>{t.nextTask}</button>:<p role="status">{t.noTask}</p>}
-  </>}
+ // Shortcuts to existing portal pages. One is hidden only when the server said that area is not allowed.
+ const can=(k:string)=>h.data?.sections[k]?.allowed!==false;
+ return <div className={styles.home}>
+  {h.phase==="ready"&&h.data&&<div className={styles.quick} role="group" aria-label={t.quick}>
+   {can("MANAGE_APPOINTMENTS")&&<button type="button" className={styles.quickAction} onClick={()=>c.go("S04")}><CalendarClock aria-hidden="true"/><span>{t.quickAppointments}</span></button>}
+   {can("VIEW_RECORD")&&<button type="button" className={styles.quickAction} onClick={()=>c.go("S02")}><FileText aria-hidden="true"/><span>{t.quickRecord}</span></button>}
+   {can("SEND_MESSAGES")&&<button type="button" className={styles.quickAction} onClick={()=>c.go("S06")}><Send aria-hidden="true"/><span>{t.quickMessage}</span></button>}
+  </div>}
+  <div className={styles.panel}>
+   <h2>{t.summary}</h2>
+   <StateView phase={h.phase} code={h.code} t={t} onRetry={()=>void h.reload()}/>
+   {h.phase==="ready"&&h.data&&<>
+    {Object.keys(h.data.sections).length===0?<p role="status">{t.empty}</p>:
+    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.area}</th><th scope="col">{t.items}</th></tr></thead><tbody>
+     {Object.entries(h.data.sections).map(([k,v])=><tr key={k}>
+      <th scope="row">{(t.sections as Record<string,string>)[k]||k}</th>
+      <td>{v.allowed?v.count:<span>{t.notAvailable} ({(v.reason||"").replaceAll("_"," ")})</span>}</td></tr>)}
+    </tbody></table></div>}
+    {next?<button type="button" onClick={()=>c.go(target(next[0]))}>{t.nextTask}</button>:<p role="status">{t.noTask}</p>}
+   </>}
+  </div>
  </div>;
 }
 
@@ -308,7 +330,7 @@ function S09({c}:{c:Ctx}){
 }
 
 /* ---------- shell ---------- */
-export function PatientPortal({initial="S01",initialLocale="en"}:{initial?:Screen;initialLocale?:Locale}){
+export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?:Screen;initialLocale?:Locale;brand?:ReactNode}){
  const lang=usePortalLocale(initialLocale);
  const changeLocale=(next:Locale)=>{
   const u=new URL(window.location.href);
@@ -379,20 +401,24 @@ export function PatientPortal({initial="S01",initialLocale="en"}:{initial?:Scree
   screen==="S08"?<S08 c={c}/>:<S09 c={c}/>;
  return <section className={styles.workbench} aria-label={t.title} lang={lang} data-module="M18" data-screen={screen}>
   <div className={styles.header}>
-   <div><h1>{t.title}: {t.nav[screen]}</h1></div>
-   <label className={styles.lang}>{t.language}
-    <select value={lang} onChange={e=>changeLocale(e.target.value as Locale)}>
-     <option value="en">English</option><option value="fr">Français</option></select></label>
+   <div className={styles.brand}>{brand}<span className={styles.portalName}>{t.title}</span></div>
+   <div className={styles.tools}>
+    <label className={styles.lang}><span>{t.language}</span>
+     <select value={lang} onChange={e=>changeLocale(e.target.value as Locale)}>
+      <option value="en">English</option><option value="fr">Français</option></select></label>
+   </div>
   </div>
-  <nav aria-label={t.title}><ul className={styles.nav}>{SCREENS.map(s=><li key={s}>
-   <button type="button" aria-current={s===screen?"page":undefined} disabled={busy} onClick={()=>navigate(s)}>{t.nav[s]}</button></li>)}</ul></nav>
-  <form className={styles.bar} onSubmit={e=>{e.preventDefault();applySubject();}}>
+  <nav aria-label={t.title}><ul className={styles.nav}>{SCREENS.map(s=>{const Icon=NAV_ICON[s];return <li key={s}>
+   <button type="button" aria-current={s===screen?"page":undefined} disabled={busy} onClick={()=>navigate(s)}><Icon aria-hidden="true"/><span>{t.nav[s]}</span></button></li>;})}</ul></nav>
+  <div className={styles.title}><h1>{t.nav[screen]}</h1></div>
+  <form className={styles.subject} onSubmit={e=>{e.preventDefault();applySubject();}}>
+   <p role="status" className={subject?styles.safety:undefined}>{t.actingFor}: <strong>{subject||t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
    <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}><Field label={t.actingLabel} value={draft} onChange={setDraft} required={false}/>
    <button type="submit">{t.apply}</button></fieldset>
+   <p className={styles.hint}>{t.subjectHint}</p>
   </form>
-  <p role="status" className={subject?styles.safety:undefined}>{t.actingFor}: <strong>{subject||t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
   {offline&&<p role="alert">{t.offline}</p>}
   {message&&<p role="status" aria-live="polite">{message}</p>}
-  {scopeLoss!==null?<StateView phase={scopeLoss===401?"signin":"forbidden"} code="" t={t} onRetry={()=>{if(pending.current)return;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);}}/>:<ScopeLossContext.Provider value={scopeFailure}><fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}><div key={screen+subject+epoch}>{body}</div></fieldset></ScopeLossContext.Provider>}
+  {scopeLoss!==null?<StateView phase={scopeLoss===401?"signin":"forbidden"} code="" t={t} onRetry={()=>{if(pending.current)return;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);}}/>:<ScopeLossContext.Provider value={scopeFailure}><fieldset disabled={busy} className={styles.body}><div key={screen+subject+epoch}>{body}</div></fieldset></ScopeLossContext.Provider>}
  </section>;
 }

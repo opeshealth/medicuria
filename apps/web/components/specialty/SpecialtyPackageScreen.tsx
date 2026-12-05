@@ -7,11 +7,12 @@ import {api,uuid,code,type Row,type Detail,type Config} from "../../lib/specialt
 import {KIND,composeRecord,refusal,type PackageScreen} from "../../lib/specialty/package-screens";
 import styles from "../../app/workforce/specialties/specialties.module.css";
 import {RequestFence} from "../../lib/specialty/request-fence";
+import {refusalText,statusLabel} from "../../lib/specialty/labels";
 import {useSpecialtyCommand} from "./useSpecialtyCommand";
 type Locale="en"|"fr";
 const T={
  en:{language:"Language",episode:"Specialty episode",none:"No episode of this package at this facility.",loading:"Loading",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
-  dark:"The specialty module is not authorized at this deployment. It stays off until the independent review reference is configured.",unavailable:"Specialty service unavailable.",
+  dark:"The specialty module is not authorized at this deployment. It stays off until the independent review reference is configured.",unavailable:"Specialty service unavailable.",offline:"This device is offline. Nothing was loaded or sent. Reconnect, then reload this page.",
   protocol:"No clinical protocol, chart, scale, score, threshold or regimen is built in, and none is configured here. Each field is free text written by the responsible clinician.",
   no_package:"Refused: this package is not active at this facility. A second person must approve its protocol reference first.",no_episode:"Select an episode first.",closed:"Refused: this episode is closed.",
   treatment_not_started:"Refused: treatment has not started on this episode.",start:"Start treatment and follow-up",
@@ -21,7 +22,7 @@ const T={
   due:"Due date",purpose:"Purpose code (upper case)",schedule:"Schedule follow-up",followups:"Scheduled follow-ups",completed:"Mark completed",missed:"Mark missed",invalid:"Check the due date and purpose code.",
   footer:"Not clinically accepted. Specialty protocols require independent clinical sign-off."},
  fr:{language:"Langue",episode:"Épisode de spécialité",none:"Aucun épisode de ce programme dans cet établissement.",loading:"Chargement",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
-  dark:"Le module de spécialité n'est pas autorisé sur ce déploiement. Il reste désactivé jusqu'à la configuration de la référence d'examen indépendant.",unavailable:"Service de spécialité indisponible.",
+  dark:"Le module de spécialité n'est pas autorisé sur ce déploiement. Il reste désactivé jusqu'à la configuration de la référence d'examen indépendant.",unavailable:"Service de spécialité indisponible.",offline:"Cet appareil est hors ligne. Rien n'a été chargé ni envoyé. Reconnectez-vous au réseau, puis rechargez cette page.",
   protocol:"Aucun protocole, courbe, échelle, score, seuil ou schéma thérapeutique n'est intégré ni configuré ici. Chaque champ est un texte libre rédigé par le clinicien responsable.",
   no_package:"Refusé : ce programme n'est pas actif dans cet établissement. Une seconde personne doit d'abord approuver sa référence de protocole.",no_episode:"Sélectionnez d'abord un épisode.",closed:"Refusé : cet épisode est clôturé.",
   treatment_not_started:"Refusé : le traitement n'a pas démarré pour cet épisode.",start:"Démarrer le traitement et le suivi",
@@ -36,7 +37,7 @@ export function SpecialtyPackageScreen({screen}:{screen:PackageScreen}){return <
 function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=T[lang];
- const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"dark"|"error">("loading");
+ const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"dark"|"offline"|"error">("loading");
  const [rows,setRows]=useState<Row[]>([]),[cfg,setCfg]=useState<Config|null>(null);
  const [selected,setSelected]=useState(""),[detail,setDetail]=useState<Detail|null>(null);
  const [values,setValues]=useState<Record<number,string>>({}),[due,setDue]=useState(""),[purpose,setPurpose]=useState("");
@@ -49,22 +50,22 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
   if(!request.current())return;
   if(l.ok&&c.ok){setRows(l.data);setCfg(c.data);setState("ready");return;}
   const bad=!l.ok?l:!c.ok?c:null;
-  setState(bad?.status===401?"signin":bad?.status===403?"forbidden":bad?.status===503&&bad.error==="module_not_authorized"?"dark":"error");
+  setState(bad?.status===401?"signin":bad?.status===403?"forbidden":bad?.status===503&&bad.error==="module_not_authorized"?"dark":bad?.status===0&&bad.error==="offline"?"offline":"error");
  },[screen.packageCode]);
  const load=useCallback(async(id:string)=>{
   const request=details.current.begin();setDetail(null);
   const d=await api<Detail>("GET","detail/"+id,{signal:request.signal});
   if(!request.current())return;
   if(!d.ok&&(d.status===401||d.status===403)){setDetail(null);setRows([]);setCfg(null);setState(d.status===401?"signin":"forbidden");return;}
-  if(d.ok&&d.data.id===id&&d.data.package_code===screen.packageCode)setDetail(d.data);else{setDetail(null);setNotice(t.denied+(!d.ok?d.error:"record_context_mismatch").replaceAll("_"," "));}
- },[t.denied,screen.packageCode]);
+  if(d.ok&&d.data.id===id&&d.data.package_code===screen.packageCode)setDetail(d.data);else{setDetail(null);setNotice(t.denied+refusalText(!d.ok?d.error:"record_context_mismatch",lang));}
+ },[t.denied,lang,screen.packageCode]);
  useEffect(()=>{void refresh();},[refresh]);
  useEffect(()=>{if(selected&&uuid.test(selected))void load(selected);else setDetail(null);return()=>details.current.cancel();},[selected,load]);
  const post=async(route:string,body:object,after?:()=>void)=>{
   if(busy)return;setNotice("");
   {
    const r=await command.send(route,body);
-   if(!r.ok){setNotice(t.denied+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){setNotice(t.denied+refusalText(r.error,lang));return;}
    setNotice(t.success);after?.();await refresh();if(selected)await load(selected);
   }
  };
@@ -90,11 +91,12 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
   {state==="signin"&&<p role="alert">{t.signin}</p>}
   {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
   {state==="dark"&&<p role="alert">{t.dark}</p>}
+  {state==="offline"&&<p role="alert">{t.offline}</p>}
   {state==="error"&&<p role="alert">{t.unavailable}</p>}
   {state==="ready"&&<fieldset className={styles.panel} disabled={busy||!!pending}>
    {!rows.length&&<p role="status">{t.none}</p>}
    <label className={styles.field}>{t.episode}<select value={selected} onChange={e=>{details.current.cancel();setDetail(null);setValues({});setDue("");setPurpose("");setNotice("");setSelected(e.target.value);}}>
-    <option value="">—</option>{rows.map(r=><option key={r.id} value={r.id}>{r.id.slice(0,8)} · {r.status}</option>)}</select></label>
+    <option value="">—</option>{rows.map(r=><option key={r.id} value={r.id}>{r.id.slice(0,8)} · {statusLabel(r.status,lang)}</option>)}</select></label>
    {refused&&<p role="alert">{t[refused]}</p>}
    {detail?.status==="ASSESSED"&&screen.stage!=="ASSESSMENT"&&active&&<div className={styles.actions}>
     <button type="button" disabled={busy} onClick={()=>void post("start/"+detail.id,{expectedVersion:detail.version})}>{t.start}</button></div>}
@@ -106,7 +108,7 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
    </form>
    {detail&&screen.stage==="FOLLOWUP"&&<>
     <h2>{t.followups}</h2>
-    <ul>{detail.followups.map(x=><li key={x.id}>{x.due_on} · {x.purpose_code} · {x.status}{x.status==="SCHEDULED"&&<>{" "}
+    <ul>{detail.followups.map(x=><li key={x.id}>{x.due_on} · {x.purpose_code} · {statusLabel(x.status,lang)}{x.status==="SCHEDULED"&&<>{" "}
      <button type="button" disabled={busy} onClick={()=>void post("resolve/"+x.id,{result:"COMPLETED"})}>{t.completed}</button>{" "}
      <button type="button" disabled={busy} onClick={()=>void post("resolve/"+x.id,{result:"MISSED"})}>{t.missed}</button></>}</li>)}</ul>
     {!refused&&<form onSubmit={e=>{e.preventDefault();schedule();}}><div className={styles.grid}>
@@ -117,7 +119,7 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
    {detail&&<><h2>{t.recorded}</h2>{!records.length?<p role="status">{t.nothing}</p>:
     <ul>{records.map(a=><li key={a.id}><small>{showTime(a.recorded_at,{seconds:true})}</small><pre style={{whiteSpace:"pre-wrap",margin:0}}>{text(a.content)}</pre></li>)}</ul>}</>}
   </fieldset>}
-  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Résultat non confirmé. Vérifiez la même demande avant toute nouvelle action.":"Outcome not confirmed. Resolve the same request before another action."}</p><button type="button" disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setValues({});setDue("");setPurpose("");setNotice(t.success);await refresh();if(selected)await load(selected);}else setNotice(t.denied+r.error.replaceAll("_"," "));})}>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
+  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Résultat non confirmé. Vérifiez la même demande avant toute nouvelle action.":"Outcome not confirmed. Resolve the same request before another action."}</p><button type="button" disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setValues({});setDue("");setPurpose("");setNotice(t.success);await refresh();if(selected)await load(selected);}else setNotice(t.denied+refusalText(r.error,lang));})}>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   <p className={styles.footer}>{t.footer}</p>
  </section>;

@@ -85,3 +85,38 @@ test("bound printables bind only real source fields and refuse without a source"
  const doc=read(root+"components/print-bound/BoundDocument.tsx");
  assert.ok(doc.includes("NO_PRINT_EVIDENCE")&&doc.includes("syn-doc-sample-ribbon"));
 });
+test("every M17 state and refusal code the service, proxy and client can return has its own English and French text",async()=>{
+ const {STATUS_LABELS,REFUSAL_LABELS,statusLabel,refusalText}=await import("../apps/web/lib/specialty/labels.ts");
+ const java="services/specialty-core/src/main/java/org/medicuria/specialty/";
+ const server=read(java+"SpecialtyStore.java")+read(java+"SpecialtyApplication.java")+read(java+"SpecialtyApi.java");
+ const codes=new Set([...server.matchAll(/Problem\("([a-z0-9_]+)"\)/g)].map(m=>m[1]));
+ for(const m of server.matchAll(/Map\.of\("error",(?:[^)]*\?)?"([a-z0-9_]+)"(?::"([a-z0-9_]+)")?\)/g)){codes.add(m[1]);if(m[2])codes.add(m[2]);}
+ assert.ok(codes.size>=30&&codes.has("stale_version")&&codes.has("malformed_request")&&codes.has("specialty_database_unavailable"),"server codes were read");
+ for(const m of read(root+"app/api/specialty/proxy/[...segments]/route.ts").matchAll(/fail\("([a-z0-9_]+)"/g))codes.add(m[1]);
+ for(const file of ["lib/specialty/client.ts","components/specialty/useSpecialtyCommand.ts"])
+  for(const m of read(root+file).matchAll(/error:"([a-z0-9_]+)"/g))codes.add(m[1]);
+ assert.ok(codes.has("module_not_authorized")&&codes.has("offline")&&codes.has("command_outcome_unknown"));
+ for(const c of codes){
+  assert.ok(Object.hasOwn(REFUSAL_LABELS,c),"no text for "+c);
+  const en=refusalText(c,"en"),fr=refusalText(c,"fr");
+  assert.ok(en.length>8&&fr.length>8&&en!==fr&&!en.includes("_")&&!fr.includes("_"),c);
+ }
+ const sql=read("services/specialty-core/db/migration/V100__m17_specialty_episode_core.sql")+read("services/specialty-core/db/migration/V101__m17_specialty_configuration_followups_links.sql");
+ const states=new Set([...sql.matchAll(/status IN\(([^)]*)\)/g)].flatMap(m=>[...m[1].matchAll(/'([A-Z_]+)'/g)].map(x=>x[1])));
+ assert.equal(states.size,13,[...states].join(","));
+ for(const s of states){assert.ok(Object.hasOwn(STATUS_LABELS,s),s);assert.ok(statusLabel(s,"en")!==s&&statusLabel(s,"fr")!==s&&statusLabel(s,"en")!==statusLabel(s,"fr"),s);}
+ assert.deepEqual(Object.keys(STATUS_LABELS).sort(),[...states].sort());
+ // Unknown codes stay visible; nothing is passed through as markup.
+ assert.equal(statusLabel("NEW_STATE","fr"),"NEW_STATE");assert.equal(statusLabel(null,"en"),"—");
+ assert.equal(refusalText("some_new_code","en"),"Request refused (code: some_new_code)");
+ assert.equal(refusalText("<b>x</b>","fr"),"Demande refusée (code : unknown)");
+ assert.equal(refusalText("constructor","en"),"Request refused (code: constructor)");
+ for(const name of ["SpecialtyWorkbench.tsx","SpecialtyPackageScreen.tsx"]){
+  const ui=read(root+"components/specialty/"+name);
+  assert.ok(ui.includes("refusalText(")&&ui.includes("statusLabel(")&&!ui.includes('replaceAll("_"," ")'),name);
+ }
+ const pkg=read(root+"components/specialty/SpecialtyPackageScreen.tsx");
+ assert.equal(pkg.split('offline:"').length-1,2,"offline state text in EN and FR");
+ assert.ok(pkg.includes('state==="offline"'));
+});
+

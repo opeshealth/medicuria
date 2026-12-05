@@ -2,6 +2,8 @@
 import Link from "next/link";
 import {usePortalLocale} from "./use-portal-locale";
 import styles from "./portal-entry.module.css";
+import frame from "./patient-portal.module.css";
+import {Logo} from "../brand/Brand";
 import {PatientPortalLocaleLink} from "./PatientPortalLocaleLink";
 import {PatientPortal,type Screen} from "./PatientPortal";
 import type {Locale} from "../../lib/m18/patient-i18n";
@@ -10,18 +12,26 @@ const TEXT = {
   body: "Use your hospital’s patient sign-in to open your record.",
   na: "The patient portal is not available",
   naBody: "Your hospital’s patient sign-in is unavailable. Contact the patient support team if you need access.",
-  docs: "Portal document samples", lang: "Français"},
+  docs: "Blank document samples", start: "Patient portal start page", lang: "Français"},
  fr: {title: "Portail patient", signin: "Connexion requise",
   body: "Utilisez la connexion patient de votre établissement pour accéder à votre dossier.",
   na: "Le portail patient n'est pas disponible",
   naBody: "La connexion patient de votre établissement est indisponible. Si vous avez besoin d’un accès, contactez l’assistance aux patients.",
-  docs: "Modèles de documents du portail", lang: "English"}
+  docs: "Modèles de documents vierges", start: "Page de départ du portail patient", lang: "English"}
 } as const;
 
 export function PatientPortalEntry({locale:initialLocale,initial,present,configured}:{locale:Locale;initial?:Screen;present:boolean;configured:boolean}){
  const locale=usePortalLocale(initialLocale),t=TEXT[locale];
- return <main lang={locale} className={styles.page}>
-  <nav className={styles.nav} aria-label={t.title}><Link href={"/portal?lang="+locale}>{t.title}</Link><PatientPortalLocaleLink locale={locale} initial={initial}/>{" "}<Link href={"/portal/documents?lang="+locale}>{t.docs}</Link></nav>
-  {present?<PatientPortal initial={initial} initialLocale={locale}/>:<section role="alert" aria-labelledby="pp-h"><h1 id="pp-h">{configured?t.signin:t.na}</h1><p>{configured?t.body:t.naBody}</p></section>}
+ // One brand bar in both cases: the portal draws it when the patient session is present, this page draws it otherwise.
+ const brand=<Link href={"/portal?lang="+locale} aria-label={t.start}><Logo height={30}/></Link>;
+ return <main lang={locale} className={styles.shell}>
+  {present?<PatientPortal initial={initial} initialLocale={locale} brand={brand}/>:<>
+   <header className={frame.header}>
+    <div className={frame.brand}>{brand}<span className={frame.portalName}>{t.title}</span></div>
+    <div className={frame.tools}><PatientPortalLocaleLink locale={locale} initial={initial}/></div>
+   </header>
+   <section role="alert" aria-labelledby="pp-h" className={styles.gate}><h1 id="pp-h">{configured?t.signin:t.na}</h1><p>{configured?t.body:t.naBody}</p></section>
+  </>}
+  <p className={styles.foot}><Link href={"/portal/documents?lang="+locale}>{t.docs}</Link></p>
  </main>;
 }

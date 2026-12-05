@@ -12,6 +12,7 @@ import {handOffEpisode,takeEpisode} from "../../lib/specialty/task-context";
 import styles from "../../app/workforce/specialties/specialties.module.css";
 export type Screen="M17-S01"|"M17-S02"|"M17-S03"|"M17-S04";
 import {RequestFence} from "../../lib/specialty/request-fence";
+import {refusalText,statusLabel} from "../../lib/specialty/labels";
 import {useSpecialtyCommand} from "./useSpecialtyCommand";
 type Locale="en"|"fr";
 const screens:{id:Screen;en:string;fr:string}[]=[
@@ -113,15 +114,15 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   const denied=!d.ok?d:!h.ok?h:null;
   if(denied&&(denied.status===401||denied.status===403)){setDetail(null);setHist([]);setRows([]);setCfg(null);fail(denied.status,denied.error);return;}
   if(d.ok&&h.ok&&d.data.id===id){setDetail(d.data);setHist(h.data);}
-  else{setDetail(null);setHist([]);setNotice(t.denied+(!d.ok?d.error:!h.ok?h.error:""));}
- },[t.denied,fail]);
+  else{setDetail(null);setHist([]);setNotice(t.denied+refusalText(!d.ok?d.error:!h.ok?h.error:"record_context_mismatch",lang));}
+ },[t.denied,lang,fail]);
  useEffect(()=>{if(selected)void loadDetail(selected);else{setDetail(null);setHist([]);}return()=>details.current.cancel();},[selected,loadDetail]);
  const run=async(route:string,body:object,after?:()=>void)=>{
   if(busy)return;
   setNotice("");
   {
    const r=await command.send<{id?:string;status?:string}>(route,body);
-   if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:r.error==="record_owner_unverified"?t.ownerUnavailable:r.error==="referral_already_used"?t.referralUsed:t.denied+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:r.error==="record_owner_unverified"?t.ownerUnavailable:r.error==="referral_already_used"?t.referralUsed:t.denied+refusalText(r.error,lang));return;}
    await refresh();if(selected)await loadDetail(selected);setNotice(t.success);after?.();
   }
  };
@@ -168,7 +169,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  const selector=<label className={styles.field}>{t.select}
   <select value={selected} onChange={e=>{details.current.cancel();setDetail(null);setHist([]);setNotice("");setF(v=>({...v,kind:"",content:"",supersedes:"",due:"",purpose:"",ext:"",outcome:"",transfer:"",reasonCode:""}));setSelected(e.target.value);}}>
    <option value="">—</option>
-   {rows.map(r=><option key={r.id} value={r.id}>{r.id.slice(0,8)} · {r.package_code} · {r.status}</option>)}
+   {rows.map(r=><option key={r.id} value={r.id}>{r.id.slice(0,8)} · {r.package_code} · {statusLabel(r.status,lang)}</option>)}
   </select></label>;
  return <section className={styles.root} data-workstation-state={state}>
   <div className={styles.head}><div><h1 data-screen-id={screen}>{current[lang]}</h1></div>
@@ -185,7 +186,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
    <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
    <div className={styles.grid}>
     <label className={styles.field}>{t.status}<select value={filter} onChange={e=>setFilter(e.target.value)}>
-     <option value="">{t.all}</option>{STATUSES.map(x=><option key={x}>{x}</option>)}</select></label>
+     <option value="">{t.all}</option>{STATUSES.map(x=><option key={x} value={x}>{statusLabel(x,lang)}</option>)}</select></label>
     <label className={styles.field}>{t.pkg}<select value={pkgFilter} onChange={e=>setPkgFilter(e.target.value)}>
      <option value="">{t.all}</option>{PACKAGES.map(x=><option key={x}>{x}</option>)}</select></label>
    </div>
@@ -194,7 +195,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
     <thead><tr><th>{t.select}</th><th>{t.pkg}</th><th>{t.status}</th><th>{t.patient}</th><th>{t.followups}</th></tr></thead>
     <tbody>{rows.map(r=><tr key={r.id}>
      <td><Link href={screenPath("M17-S03")} onClick={e=>{setSelected(r.id);if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)handOffEpisode(r.id);}}>{r.id.slice(0,8)}</Link></td>
-     <td>{r.package_code}</td><td>{r.status}</td><td><code>{r.patient_ref.slice(0,12)}…</code></td>
+     <td>{r.package_code}</td><td>{statusLabel(r.status,lang)}</td><td><code>{r.patient_ref.slice(0,12)}…</code></td>
      <td>{r.next_followup_due??"—"}{r.followups_due>0?" ("+r.followups_due+")":""}</td></tr>)}</tbody></table></div>}
   </div>}
   {state==="ready"&&screen==="M17-S02"&&<div className={styles.panel}>
@@ -213,7 +214,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
    </div><button type="submit" disabled={busy}>{t.enrol}</button></form>
    <h2>{t.config}</h2>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pkg}</th><th>{t.protocol}</th><th>{t.status}</th><th/></tr></thead>
-    <tbody>{(cfg?.packages??[]).map(p=><tr key={p.id}><td>{p.package_code}</td><td>{p.protocol_ref}</td><td>{p.status}</td><td>
+    <tbody>{(cfg?.packages??[]).map(p=><tr key={p.id}><td>{p.package_code}</td><td>{p.protocol_ref}</td><td>{statusLabel(p.status,lang)}</td><td>
      {p.status!=="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}>{t.approve}</button>}
      {p.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(t.suspend+"?"))void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});}}>{t.suspend}</button>}
     </td></tr>)}</tbody></table></div>
@@ -221,7 +222,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
     <Field label={t.protocol} value={f.protocol} onChange={set("protocol")}/>
     <button type="submit" disabled={busy}>{t.proposePkg}</button></form>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th/></tr></thead>
-    <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{p.pathway_code} v{p.pathway_version}</td><td>{p.package_code}</td><td>{p.status}</td><td>
+    <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{p.pathway_code} v{p.pathway_version}</td><td>{p.package_code}</td><td>{statusLabel(p.status,lang)}</td><td>
      {p.status==="PROPOSED"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}>{t.approve}</button>}
      {p.status==="APPROVED"&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(t.retire+"?"))void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});}}>{t.retire}</button>}
     </td></tr>)}</tbody></table></div>
@@ -240,7 +241,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   {state==="ready"&&(screen==="M17-S03"||screen==="M17-S04")&&<div className={styles.panel}>
    {selector}
    {!selected&&<p role="status">{t.noSelection}</p>}
-   {detail&&<dl><div><dt>{t.pkg}</dt><dd>{detail.package_code}</dd></div><div><dt>{t.status}</dt><dd>{detail.status}</dd></div>
+   {detail&&<dl><div><dt>{t.pkg}</dt><dd>{detail.package_code}</dd></div><div><dt>{t.status}</dt><dd>{statusLabel(detail.status,lang)}</dd></div>
     <div><dt>{t.version}</dt><dd>{detail.version}</dd></div><div><dt>{t.patient}</dt><dd><code>{detail.patient_ref}</code></dd></div>
     {detail.referral_ref&&<div><dt>{lang==="fr"?"Référence":"Referral"}</dt><dd><code>{detail.referral_ref}</code>{ownerNote(detail.referral_owner_status)}</dd></div>}
     {detail.closure_reason_code&&<div><dt>{t.reason}</dt><dd>{detail.closure_reason_code}</dd></div>}
@@ -256,7 +257,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
      <button type="submit" disabled={busy}>{t.record}</button></form>}
     {detail.status==="ASSESSED"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={startTreatment}>{t.startTreatment}</button></div>}
     <h2>{t.followups}</h2>
-    <ul>{detail.followups.map(x=><li key={x.id}>{x.due_on} · {x.purpose_code} · {x.status}{x.status==="SCHEDULED"&&<>{" "}
+    <ul>{detail.followups.map(x=><li key={x.id}>{x.due_on} · {x.purpose_code} · {statusLabel(x.status,lang)}{x.status==="SCHEDULED"&&<>{" "}
      <button type="button" disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"COMPLETED"})}>{t.completed}</button>{" "}
      <button type="button" disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"MISSED"})}>{t.missed}</button></>}</li>)}</ul>
     {detail.status==="TREATMENT_FOLLOWUP"&&<form onSubmit={e=>{e.preventDefault();schedule();}}>
@@ -272,7 +273,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
      <button type="submit" disabled={busy}>{t.link}</button></form>}
     <h2>{t.history}</h2>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.from}</th><th>{t.to}</th><th>{t.version}</th><th>{t.reason}</th></tr></thead>
-     <tbody>{hist.map(h=><tr key={h.version}><td>{h.from_status}</td><td>{h.to_status}</td><td>{h.version}</td><td>{h.reason_code??"—"}</td></tr>)}</tbody></table></div>
+     <tbody>{hist.map(h=><tr key={h.version}><td>{statusLabel(h.from_status,lang)}</td><td>{statusLabel(h.to_status,lang)}</td><td>{h.version}</td><td>{h.reason_code??"—"}</td></tr>)}</tbody></table></div>
    </>}
    {detail&&screen==="M17-S04"&&<>
     <h2>{t.closeTitle}</h2>
@@ -285,11 +286,11 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
      <div className={styles.actions}>
       {detail.status==="TREATMENT_FOLLOWUP"&&<button type="submit" disabled={busy}>{t.close}</button>}
       {detail.status==="REGISTERED"&&<button type="button" disabled={busy} onClick={cancel}>{t.cancel}</button>}</div>
-    </form>:<p role="status">{detail.status}</p>}
+    </form>:<p role="status">{statusLabel(detail.status,lang)}</p>}
    </>}
   </div>}
   </fieldset>
-  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Résultat non confirmé. Vérifiez la même demande avant toute nouvelle action.":"Outcome not confirmed. Resolve the same request before another action."}</p><button type="button" disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(t.denied+r.error.replaceAll("_"," "));})}>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
+  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Résultat non confirmé. Vérifiez la même demande avant toute nouvelle action.":"Outcome not confirmed. Resolve the same request before another action."}</p><button type="button" disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(t.denied+refusalText(r.error,lang));})}>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   <p className={styles.footer}>{t.footer}</p>
  </section>;
