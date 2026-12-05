@@ -1,0 +1,307 @@
+{
+  "date": "2026-12-05",
+  "repository": "https://github.com/opeshealth/medicuria",
+  "implementationBaseline": "0c8087abf16ba90e89dc57b610ac907505512798",
+  "originalBundle": {
+    "libraryFileId": "libfile_d8b50427df148191be42ae35f5dd3013",
+    "version": 2,
+    "sha256": "b74e3214f1df944f0b771977718584bcdfea9da78dd61fda96a3e8721e730c81"
+  },
+  "notes": [
+    "Original bundle and every extracted member preserved byte-for-byte.",
+    "v2.2 baseline files are the preserved version-2 presentation authority used for PR #532.",
+    "Original evidence and archive instructions are historical; follow the root CLAUDE_CONTINUE.md for continuation from current main."
+  ],
+  "validation": {
+    "archiveCrc": "PASS",
+    "originalManifestEntriesVerified": 52,
+    "jsonFilesParsed": 21
+  },
+  "files": [
+    {
+      "path": "archive/MEDICURIA_FABLE_COMPLETE_HANDOFF.zip",
+      "bytes": 2270787,
+      "sha256": "b74e3214f1df944f0b771977718584bcdfea9da78dd61fda96a3e8721e730c81"
+    },
+    {
+      "path": "baseline-v2.2/MEDICURIA_FABLE_Master_UIUX_Design_v2.2.json",
+      "bytes": 6191295,
+      "sha256": "96f2c0948b61582ca136c5a7aef1884288d595ed843b26e5a96373dba0fee9a4"
+    },
+    {
+      "path": "baseline-v2.2/MEDICURIA_FABLE_Master_UIUX_Design_v2.2.md",
+      "bytes": 1487600,
+      "sha256": "a31ba8f6fe25304f61569c8d63371b4c29d3704e79f2c51dbc5e4183bb88b7cf"
+    },
+    {
+      "path": "baseline-v2.2/MEDICURIA_UIUX_Traceability_Audit_v2.2.md",
+      "bytes": 9554,
+      "sha256": "94ccc7de7be76e1310e65e994f64ce31a4ecd994c96a2d737a634031dc5e6839"
+    },
+    {
+      "path": "package/MEDICURIA_M17_E1abc2_Integration_Corrected.patch",
+      "bytes": 911168,
+      "sha256": "18d53df4b70067ecc683250f61b76179c32cfd780ce6010440fffdb7e4f4d67c"
+    },
+    {
+      "path": "package/MEDICURIA_M17_Integration_Gate_Evidence.json",
+      "bytes": 4451,
+      "sha256": "01f39cbae9538fead070183d6dc512af507c414ead53334e1bc45d0a24a7370b"
+    },
+    {
+      "path": "package/MEDICURIA_M17_Integration_Gate_Handoff.md",
+      "bytes": 10289,
+      "sha256": "62d617ffd09fb9ae20348ec0f50b6605db15592b0dba9c8720d9b67f27be4271"
+    },
+    {
+      "path": "package/MEDICURIA_M17_Specialty_Framework_v1.0.json",
+      "bytes": 863765,
+      "sha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8"
+    },
+    {
+      "path": "package/START_HERE_FABLE.md",
+      "bytes": 8055,
+      "sha256": "b60813d6a40514c848e1496141f17b87a3ddf3f8681c53efab3d350b3d53e3b5"
+    },
+    {
+      "path": "package/local-checks/JdbcInstallationLocalChecks.log",
+      "bytes": 483,
+      "sha256": "0dee50cdef93395d732317952495f33efe1555970651151b7f3bd852bad97d25"
+    },
+    {
+      "path": "package/local-checks/JdbcTypedRecordLocalChecks.log",
+      "bytes": 566,
+      "sha256": "07f3d27c7c43e5a8a352692e5a89838958e467d67c40206a2738898c70f53a04"
+    },
+    {
+      "path": "package/local-checks/PackageInstallerLocalChecks.log",
+      "bytes": 3059,
+      "sha256": "f9a9a8bf50454f3454588e68f461670718887cacd1c0f83a4e019676c64a4902"
+    },
+    {
+      "path": "package/local-checks/TypedClinicalLocalChecks.log",
+      "bytes": 227,
+      "sha256": "d742a04b0a7a0e5fbd745f8004949470b928550768619e19f908dec896ccaa9b"
+    },
+    {
+      "path": "package/local-checks/TypedRecordLocalChecks.log",
+      "bytes": 1321,
+      "sha256": "67a34afae7a93d2e460d9ac9a7c7b939caa84aa7a549ce2353ba939a51cdfa14"
+    },
+    {
+      "path": "package/local-checks/blocked-integration-evidence.json",
+      "bytes": 1008,
+      "sha256": "f0c15618981728f378f1d1068cab815cd0f6302fc2baaeb3a308d9b0dde32077"
+    },
+    {
+      "path": "package/local-checks/blocked-run.json",
+      "bytes": 193,
+      "sha256": "3c0d635ef0863128221f8158d3c506fd467f25d94ca642ead30061ad2d65adef"
+    },
+    {
+      "path": "package/local-checks/environment-preflight.json",
+      "bytes": 554,
+      "sha256": "d23208ebcb0685b4f3cd63aaf6aedfe86b57aaf83a208cb4b4d1576169088623"
+    },
+    {
+      "path": "package/local-checks/integration-runner-tests.log",
+      "bytes": 1811,
+      "sha256": "d94029f46ae9163cd08b9a597dc1c2d73ce6657583ab61cd9ecd6e166a3e05dc"
+    },
+    {
+      "path": "package/local-checks/node-tests.log",
+      "bytes": 3768,
+      "sha256": "3cc68bf49d24f95f9295613ae7f18e77f895fa3a5e86ab2c70cda304723f2b48"
+    },
+    {
+      "path": "package/local-checks/python-tests.log",
+      "bytes": 12488,
+      "sha256": "fdbaa5c5499f39904cd8d17a9d59541e63898837d9045047d5abc9cc66c110a9"
+    },
+    {
+      "path": "package/pinned-source.json",
+      "bytes": 8761,
+      "sha256": "39427d935c1d9c202eca7b6c7b0cf947f2ea052d832b1cfd478f5a48e00b8cf9"
+    },
+    {
+      "path": "package/preflight.py",
+      "bytes": 2351,
+      "sha256": "33d3cee7a033529b019f1d08d3be0025c42b82e18df4f2314dc0a596c9869fc7"
+    },
+    {
+      "path": "package/provenance/historical-not-for-application/MEDICURIA_M17_E1a_Engineering_Handoff.md",
+      "bytes": 6724,
+      "sha256": "dacd87d6811806d5e0724bf421058700d110289a3156a5da5476db8461210338"
+    },
+    {
+      "path": "package/provenance/historical-not-for-application/MEDICURIA_M17_E1a_Evidence.json",
+      "bytes": 5809,
+      "sha256": "bb9398f657f18785bfda52cfb5b51642a2ccd3b522cc57ecaccb64952028e749"
+    },
+    {
+      "path": "package/provenance/historical-not-for-application/MEDICURIA_M17_E1b2_Engineering_Handoff.md",
+      "bytes": 7817,
+      "sha256": "11d0d266988edc4a73917215b189a9e91d08eb3e9e0b4008194f57f50752e13b"
+    },
+    {
+      "path": "package/provenance/historical-not-for-application/MEDICURIA_M17_E1b2_Evidence.json",
+      "bytes": 12910,
+      "sha256": "9c7d72d079fec52a3362d35e892fb54be3e8d43fe659cf83363af981c1796ccf"
+    },
+    {
+      "path": "package/provenance/historical-not-for-application/MEDICURIA_M17_E1b3_Engineering_Handoff.md",
+      "bytes": 15465,
+      "sha256": "c8c5c4798beebea024dcef461bf7e278f65bd0b12ea6981174e5f30f001c556b"
+    },
+    {
+      "path": "package/provenance/historical-not-for-application/MEDICURIA_M17_E1b3_Evidence.json",
+      "bytes": 5966,
+      "sha256": "8f3bf9a17cddb4dcf4d5f7d21db2dd20f51816e6db9dcc42d93e56768701e98c"
+    },
+    {
+      "path": "package/provenance/historical-not-for-application/MEDICURIA_M17_E1b_Engineering_Handoff.md",
+      "bytes": 9117,
+      "sha256": "830034216da17a8ddb3b76a31468443626646ab2d14fe3b41e8e3e3da1f924f2"
+    },
+    {
+      "path": "package/provenance/historical-not-for-application/MEDICURIA_M17_E1b_Evidence.json",
+      "bytes": 3931,
+      "sha256": "a60dd93423ddddba29eeb3041f565d1a59513689831657b2135da3b60d455121"
+    },
+    {
+      "path": "package/provenance/historical-not-for-application/MEDICURIA_M17_E1c1_Engineering_Handoff.md",
+      "bytes": 17747,
+      "sha256": "329eca734fd7440f6dc15bab7b1e9e148e6ee29dac4c1bb66b5d000b3fadd5e5"
+    },
+    {
+      "path": "package/provenance/historical-not-for-application/MEDICURIA_M17_E1c1_Evidence.json",
+      "bytes": 7281,
+      "sha256": "90ae840f2fdef4a834e2dfe98d11493efc19c6a034e57fa97cf2155b82c25698"
+    },
+    {
+      "path": "package/provenance/historical-not-for-application/MEDICURIA_M17_E1c2_Engineering_Handoff.md",
+      "bytes": 14017,
+      "sha256": "71139bbb1addd124c4e551cfc278d0bc36a8a125789745ae8cd077dbfc9de58c"
+    },
+    {
+      "path": "package/provenance/historical-not-for-application/MEDICURIA_M17_E1c2_Evidence.json",
+      "bytes": 3491,
+      "sha256": "ee51ad85f9f0185ebd8f11c13f9670c4c4c72583afa3192fb09573224a59515b"
+    },
+    {
+      "path": "package/provenance/original-integration-manifest.json",
+      "bytes": 2086,
+      "sha256": "9dfcfef3bf2c7d4c0ef149d9fd9fe93a559efb179b3dbc709b39f795b5259a29"
+    },
+    {
+      "path": "package/run_integration_gate.py",
+      "bytes": 15661,
+      "sha256": "6281568aa838d10d0aad28fa1387a99489d7f8a35d1b85e56de3ffe6226847f9"
+    },
+    {
+      "path": "package/sha256-manifest.json",
+      "bytes": 6565,
+      "sha256": "fec67aa80a3a2d526c9cea2ea47eb57af7466604959b3b49c79968b20c60285c"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_FABLE_Master_UIUX_Design_v2.4.json",
+      "bytes": 7559877,
+      "sha256": "892340e29d393a49eb071c71b9bfe27f9fc71d95b344b5527378d08bb104472c"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_FABLE_Master_UIUX_Design_v2.4.md",
+      "bytes": 1826566,
+      "sha256": "a65f3a65dd4fb5fdbaa57aba95cc5582fa0d45ff9ebd79a6ea582f53ca27d8ae"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_M17_E1c1_Field_Readiness.json",
+      "bytes": 334351,
+      "sha256": "51bc0df5c71de90f847770d71195bce6659e5e2beecaa5b226aa495285709c6c"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_M17_Specialty_Framework_v1.0.md",
+      "bytes": 262871,
+      "sha256": "8ee152078a6d3845b2d5be4145c671da1992fcad6dc9992356282432a9f6d79c"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_UIUX_Design_Reaudit_v2.1.md",
+      "bytes": 75792,
+      "sha256": "3f30663c18120fa5f2e96c68cd83378c105837ce862c59c362c0b700a352081f"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_UIUX_Traceability_Audit_v2.2.md",
+      "bytes": 9554,
+      "sha256": "94ccc7de7be76e1310e65e994f64ce31a4ecd994c96a2d737a634031dc5e6839"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_UIUX_Traceability_Evidence_v2.2.json",
+      "bytes": 4722,
+      "sha256": "ec3807587388ddee16e8b4e43178859f7110011c7a4180363d3a94e6dcf333de"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_UIUX_WP01_Component_Gallery_r0.2.html",
+      "bytes": 69324,
+      "sha256": "414b7bc24e8f9485eff36bcbccb5301f575caca83ada58e60ef96c87b9145d39"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_UIUX_WP01_Desktop_Preview_r0.2.png",
+      "bytes": 118235,
+      "sha256": "5521e915ccbdd3c689aa0e740ee100f200edf0cbaa9fd58e251fd3fb04a96914"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_UIUX_WP01_Gallery_Test_r0.2.json",
+      "bytes": 15302,
+      "sha256": "50a55d1f86df0c2c1e8947deaf821b6f5491583c64a61cb7667a3ad897dc13eb"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_UIUX_WP01_Mobile_Preview_r0.2.png",
+      "bytes": 56098,
+      "sha256": "f721462bd2e720593c7c55eb8a5bf6c15a05d37678f9ea7a672b3bd95cc4aef8"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_UIUX_WP02_Browser_Test_r0.3.json",
+      "bytes": 29966,
+      "sha256": "72365f25f9518070d373a49d573f20d34acdcd4691fdd07cdeea5b1acf600d02"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_UIUX_WP02_Desktop_r0.3.png",
+      "bytes": 190564,
+      "sha256": "62f10a80eec9c5f5efb5c6a5701bd2292c20da4bdc46ee56cafb7ce26f3367da"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_UIUX_WP02_Mobile_r0.3.png",
+      "bytes": 151571,
+      "sha256": "24f69ce341e79ef97a15e09a8870f92db3fd05ea599400f7b4783ac05efd4324"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_UIUX_WP02_Security_Review_r0.3.png",
+      "bytes": 127881,
+      "sha256": "919d7ee031e467992e5d50f0ba151b86575843437dcdc24bfa49879c1b1ab164"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_UIUX_WP02_Shell_Reference_r0.3.html",
+      "bytes": 110667,
+      "sha256": "005ca0cc9811f1c827f697de32ef58763a0909d4dc3a06a3db01b68671424d50"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_WP14_Hospital_Scope_Audit.md",
+      "bytes": 73568,
+      "sha256": "208e32478ffc80ee172040ed210536f395da05ffca2838e08a47a618bac7f808"
+    },
+    {
+      "path": "package/specifications/MEDICURIA_WP14_Hospital_Scope_Register.json",
+      "bytes": 114511,
+      "sha256": "9560abf53755e54fb4e759b6574e17e2707f9107245b0fad1984010091f900aa"
+    },
+    {
+      "path": "package/test_integration_runner.py",
+      "bytes": 3833,
+      "sha256": "f0cd436d6f8778ed13ffbfaadcaa49afc271f818dcd7b21bd92fe8a50a6a861a"
+    },
+    {
+      "path": "package/verify_bundle.py",
+      "bytes": 803,
+      "sha256": "436974e32a98173d0b5706cc9cccb1231ff9d2e19956f7cf9a3c6d084ae9db30"
+    }
+  ]
+}

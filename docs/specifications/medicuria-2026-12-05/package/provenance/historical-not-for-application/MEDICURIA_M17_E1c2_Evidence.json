@@ -1,0 +1,86 @@
+{
+  "batch": "E1c.2",
+  "status": "REVIEW_CANDIDATE_LOCAL_CHECKS_PASSED",
+  "repository": "https://github.com/opeshealth/medicuria",
+  "inspected_commit": "68424ca21d0c9e152bfa09affe9e057903904999",
+  "upstream_release": "DENIED",
+  "source_scope": {
+    "live_head_confirmed": true,
+    "live_legacy_hunk_matches": true,
+    "live_proxy_blob_matches": true,
+    "full_checkout_available": false,
+    "fixture": "Bounded original SpecialtyStore hunk and exact proxy file plus cumulative candidate files"
+  },
+  "cumulative_patch": {
+    "name": "MEDICURIA_M17_E1abc2_Cumulative.patch",
+    "sha256": "15201113cde6d26219f610e5f672351292d31a7e45faf45f60366ce6642d1701",
+    "files": 65,
+    "new_files": 63,
+    "modified_upstream_files": 2,
+    "apply_check": true,
+    "whitespace_check": true,
+    "byte_comparison_files": 65,
+    "reverse_check": true
+  },
+  "delta_patch": {
+    "name": "MEDICURIA_M17_E1c2_Typed_Record_Boundary.patch",
+    "sha256": "e283baeac9cc79de86f12cde46c808075dd67c66f38d55be2fb57d12c875f7d3"
+  },
+  "environment": {
+    "java": "openjdk version \"21.0.12.1\" 2026-08-18",
+    "postgresql_available": false,
+    "maven_available": false,
+    "clinical_authority_adapters": "UNCOMMISSIONED"
+  },
+  "executed_local_checks": {
+    "typed_field_validation_assertions": 1912,
+    "mandatory_compiler_installation_cases": 105,
+    "installer_jdbc_fixture_cases": 15,
+    "typed_record_transaction_fixture_cases": 39,
+    "typed_record_jdbc_fixture_cases": 17,
+    "registry_tests": 19,
+    "migration_generator_tests": 21,
+    "definition_projection_tests": 36,
+    "previous_install_static_tests": 13,
+    "typed_record_static_contract_tests": 16
+  },
+  "total_passed": 2193,
+  "total_failed_final_run": 0,
+  "additional_reapplication_static_checks": 16,
+  "test_scope": {
+    "typed_record_transactions": "synthetic in-memory transactions and synthetic authorities",
+    "typed_record_jdbc": "protocol-recording DataSource fixture; no PostgreSQL",
+    "postgresql_integration_test": "written; syntax/type-checked against minimal local API stubs; NOT executed",
+    "go_typescript_prior_tests": "not rerun this batch",
+    "full_maven_suite": "not executed",
+    "readiness_projection": "passed"
+  },
+  "specialty_inventory": {
+    "draft_packages": 20,
+    "initial_structural_admission_synthetic_pass": 18,
+    "blocked_packages": [
+      "M17-P02",
+      "M17-P19"
+    ],
+    "field_groups": 381,
+    "unbound_fields": 3,
+    "newly_activated_packages": 0
+  },
+  "database": {
+    "migration": "V106__m17_typed_record_boundary.sql",
+    "applied": false,
+    "new_candidate_tables": 2,
+    "automatic_grants": 0,
+    "legacy_allowlist_widened": false
+  },
+  "repository_writes": false,
+  "clinical_authorization_changed": false,
+  "limitations": [
+    "No positive production authority lease or owner activation adapter; direct-SQL writer credentials must not be commissioned",
+    "Existing episode codes and V104 revision-1 constraints preserved; new specialty enrollment and first assessment transition remain open",
+    "Durable receipt path tested only with in-memory and recording JDBC doubles; PostgreSQL V104–V106 not executed",
+    "Typed record read projections, signing, proof retention, actual clinical role/field authorization and integration remain open",
+    "No actual high-fidelity workspace rendering or production acceptance",
+    "Real Java25/Maven, DB RLS, fencing, concurrency and revocation qualification required before integration"
+  ]
+}

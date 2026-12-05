@@ -1,0 +1,95 @@
+{
+  "schema": "medicuria.m17.e1b.evidence.v1",
+  "sourceCommit": "1b8aae18aba1b5a52712b8f2a831b896063d58cf",
+  "originalE1aCommit": "5a454d1ac0ef5dc85980b9124b826138981d9a9a",
+  "status": "LOCAL_REVIEW_CANDIDATE_NOT_INTEGRATED",
+  "sourceComparison": {
+    "ahead": 1,
+    "scope": "OHN certificate alert commit; no changed M17 files",
+    "registryOnMain": false,
+    "migrationFilesOnMain": [
+      "V100",
+      "V101",
+      "V102",
+      "V103"
+    ]
+  },
+  "suiteResults": [
+    {
+      "suite": "E1a registry unit tests",
+      "executed": 19,
+      "passed": 19,
+      "scope": "offline Python"
+    },
+    {
+      "suite": "E1b migration generator unit tests",
+      "executed": 21,
+      "passed": 21,
+      "scope": "offline deterministic generation/static guards"
+    },
+    {
+      "suite": "BFF parity",
+      "assertions": 221,
+      "passed": 221,
+      "baselineBlob": "3af68c1ceede9a5c5c5de853cbdd6c0a5644f99b",
+      "scope": "compiled exact original proxy policy and patched policy; no service/network"
+    },
+    {
+      "suite": "Java registry smoke",
+      "assertions": 14,
+      "passed": 14,
+      "scope": "standalone class only (JDK21)"
+    },
+    {
+      "suite": "cumulative patch fixture application",
+      "result": "passed",
+      "scope": "bounded fixture; exact proxy source and Java excerpt only; no full checkout"
+    }
+  ],
+  "counts": {
+    "legacyDefinitionRevisions": 8,
+    "reservedDefinitions": 12,
+    "newDefinitionTables": 1,
+    "versionedExistingTables": 3,
+    "newServiceProcesses": 0,
+    "newCanonicalRoutes": 0,
+    "localAssertionsAndTestsPassed": 275
+  },
+  "notExecuted": [
+    "V104 SQL execution on PostgreSQL 18.6",
+    "Populated upgrade test SpecialtyDefinitionMigrationPgTest",
+    "full Java25 Maven baseline and post-change suite",
+    "full repository patch application",
+    "logical backup/restore of new definition metadata, fence coverage and migration rollback",
+    "clinical commissioning, real workload and live UI tests"
+  ],
+  "decisions": [
+    "Cumulative E1a/E1b patch; do not apply after E1a without reconciliation.",
+    "Use revision 1 immutable metadata for existing narrative records; do not reinterpret or rewrite old content.",
+    "Store canonical UTF-8 bytes and SHA-256; digest is not signature trust or clinical approval.",
+    "Retain original eight package constraints; no new specialty activation or package code admission.",
+    "Validate same-cell/same-facility package and definition revision on pathway/episode links; refuse pre-existing mismatches.",
+    "Global metadata table contains no PHI; FORCE RLS plus SELECT-only runtime policy; no new runtime grants to existing clinical data; attach existing M39 fence.",
+    "No approved signing/commissioning evidence; signed definition import, new versions and activation postponed to E1b2/E1c."
+  ],
+  "patchSHA256": "6b0d9279b8833797b3eb7a1767b6bd2371374993065340607fa693ac706748d3",
+  "newFiles": [
+    "apps/web/lib/specialty/installed-specialty-codes.ts",
+    "registers/m17-specialty-registry-v1.json",
+    "services/specialty-core/src/main/java/org/medicuria/specialty/InstalledSpecialtyCodes.java",
+    "tests/test_m17_registry_e1a.py",
+    "tools/m17_registry.py",
+    "registers/m17-legacy-definitions-v1.json",
+    "services/specialty-core/db/migration/V104__m17_legacy_definition_revision.sql",
+    "services/specialty-core/src/test/java/org/medicuria/specialty/SpecialtyDefinitionMigrationPgTest.java",
+    "tests/test_m17_definition_migration_e1b.py",
+    "tools/m17_definition_migration.py"
+  ],
+  "toolchain": {
+    "python": "Python 3.13.5",
+    "node": "v22.16.0",
+    "typescript": "Version 5.8.3",
+    "java": "openjdk version \"21.0.12.1\" 2026-08-18"
+  },
+  "nextGate": "Exact-head preflight, existing E0/E1a baseline regression, disposable PG18.6 V104 upgrade and full post-change regression; independently review evidence before merging or enabling anything."
+}

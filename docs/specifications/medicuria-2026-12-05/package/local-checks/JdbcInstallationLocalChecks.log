@@ -1,0 +1,16 @@
+PASS	jdbc_scope_and_all_33_parameter_bindings
+PASS	jdbc_replay_no_insert
+PASS	jdbc_role_refused_before_scope
+PASS	jdbc_nonidle_connection_refused
+PASS	jdbc_missing_legacy_refused
+PASS	jdbc_wrong_legacy_refused
+PASS	jdbc_exact_legacy_head
+PASS	jdbc_insert_error_23514
+PASS	jdbc_insert_error_23505
+PASS	jdbc_insert_error_42501
+PASS	jdbc_insert_error_55000
+PASS	jdbc_insert_error_55P03
+PASS	jdbc_insert_error_08006
+PASS	jdbc_unknown_commit
+PASS	jdbc_unknown_close_after_commit
+TOTAL	15

@@ -1,0 +1,112 @@
+{
+  "schema": "medicuria.m17.e1a.evidence.v1",
+  "baseline": {
+    "repository": "https://github.com/opeshealth/medicuria",
+    "commit": "5a454d1ac0ef5dc85980b9124b826138981d9a9a",
+    "blobs": {
+      "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStore.java": "ffe37c92cf685369a4167c5fcca373c68b02364c",
+      "apps/web/lib/specialty/proxy-policy.ts": "3af68c1ceede9a5c5c5de853cbdd6c0a5644f99b",
+      "apps/web/lib/specialty/package-screens.ts": "4f74ff3a98d1f678315b4c149ee44ef7a82fba5b",
+      "apps/web/lib/specialty/client.ts": "4a56abc568b7e854c4911247c574b7647d9a8a88",
+      "services/specialty-core/db/migration/V100__m17_specialty_episode_core.sql": "4785dea8de8f4bb61c29b6366de7b16264a8b177",
+      "services/specialty-core/db/migration/V101__m17_specialty_configuration_followups_links.sql": "65b676ef2a9ceac74402ad68bb435c22c0701e2d",
+      "services/specialty-core/db/migration/V102__m17_owner_attested_links.sql": "45c2712d0e5634ad0f638d2861601be21a9db9d9",
+      "services/specialty-core/db/migration/V103__m39_cell_write_fence.sql": "7b1c010de91fd1192034b8a8d054a12c849a2d2e",
+      "services/specialty-core/src/main/java/org/medicuria/specialty/Issue71ModuleGateFilter.java": "9514c30cf525945d97c7aad0594eb707db8c0039",
+      "registers/canonical-screens.json": "8b37878b4d3d7b6198fa49f5b560e6760e282c62",
+      "apps/web/lib/app-shell/catalog.json": "6076d5bc99f3147ffcc4ae49f323f871a46b80c4",
+      "registers/canonical-modules.json": "763750cb2596fc57fe2f98e9c9c98e638a720860",
+      "registers/acceptance/platform.json": "acdd8b25c5bcf3004711a34889dfe655c2affbe6"
+    },
+    "canonical_counts": {
+      "modules": 40,
+      "screens": 261,
+      "m17_screens": 28
+    },
+    "patch_edits": [
+      "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStore.java",
+      "apps/web/lib/specialty/proxy-policy.ts"
+    ],
+    "new_files": [
+      "apps/web/lib/specialty/installed-specialty-codes.ts",
+      "registers/m17-specialty-registry-v1.json",
+      "services/specialty-core/src/main/java/org/medicuria/specialty/InstalledSpecialtyCodes.java",
+      "tests/test_m17_registry_e1a.py",
+      "tools/m17_registry.py"
+    ],
+    "patch_sha256": "6b2b5f64b749769c5f3b341d91720a22eaa0074955cdba8483b450c20eec752f"
+  },
+  "status": "REVIEW_CANDIDATE_LOCAL_CHECKS_PASS_FULL_INTEGRATION_PENDING",
+  "scope": "E0 source/branch inspection and E1a nonbehavioral allowlist extraction only",
+  "repository_review": {
+    "open_prs": 0,
+    "branch_count_enumerated": 542,
+    "matching_branch_count": 5,
+    "matching_branch_history": "Four checked M17-named branches are ancestors of main, one diverges by a documentation-only commit. Name-based screen does not prove every other branch lacks M17 work.",
+    "checked_branch_shas": [
+      "4b16529b37a398f6d433ec65979d6a942b833110",
+      "6d743c855f7b5123879c13452a4e63cc8cea7526",
+      "a78a89d9265db2e2c0f765530c64f9db3e9df6e7",
+      "efbdd00642c639994f383fef9cd1ee5d17cff73c",
+      "32fd31176c5e2664688e54bde57b026e5b2d253e"
+    ],
+    "canonical_modules": 40,
+    "canonical_screens": 261,
+    "m17_package_screens": 24,
+    "m17_shared_screens": 4
+  },
+  "executed": [
+    {
+      "suite": "Generator contract unittest",
+      "command": "python tests/test_m17_registry_e1a.py",
+      "assertions_or_cases": 19,
+      "passed": 19,
+      "scope": "offline generated manifest validation, reserved packages excluded"
+    },
+    {
+      "suite": "BFF parity",
+      "assertions": 221,
+      "passed": 221,
+      "baselineBlob": "3af68c1ceede9a5c5c5de853cbdd6c0a5644f99b",
+      "scope": "compiled exact original proxy policy and patched policy; no service/network"
+    },
+    {
+      "suite": "Java registry smoke",
+      "assertions": 14,
+      "passed": 14,
+      "scope": "standalone class only (JDK21)"
+    },
+    {
+      "suite": "Patch fixture applicability",
+      "command": "git apply --check; git apply; python tools/m17_registry.py --check; diff exact proxy fixture",
+      "result": "passed",
+      "scope": "exact BFF source (verified Git blob), Java excerpt fixture and new files; not full repo"
+    }
+  ],
+  "toolchain": {
+    "python": "3.13.5",
+    "java": "openjdk version \"21.0.12.1\" 2026-08-18",
+    "node": "v22.16.0",
+    "typescript": "Version 5.8.3"
+  },
+  "not_executed": [
+    "Exact-head full repository patch application",
+    "Java 25 specialty-core Maven build",
+    "PostgreSQL 18.6 migration, RLS, M39 fence, owner proofs, full E0 regression suite",
+    "Live authenticated BFF and UI testing",
+    "Clinical review and release approval",
+    "Performance workload benchmark"
+  ],
+  "decisions": [
+    "Preserve original eight codes as installed definitions; status does not mean facility activated.",
+    "Reserve P09-P20 in metadata only; do not include them in compiled runtime allowlists.",
+    "No SQL migration, route-count change, authorization change, clinical content, package activation, GitHub write or CI action in this patch.",
+    "A build-time generated registry is an intermediate dependency reduction, not the final signed runtime manifest framework. Existing database and screen maps remain and must be reconciled in E1b."
+  ],
+  "source_findings_preserved": [
+    "Current client produces a new key on each submission; retained idempotency keys and response-unknown recovery are still needed.",
+    "V100/V101 constrain package codes; schema changes must be additive and reviewed. V102 owner-attested links and V103 write fences must remain.",
+    "Existing activation/pathway approval is not sufficient evidence of record/field-level authorization or approved clinical content."
+  ],
+  "next_gate": "Apply only on exact audited checkout after preflight, run E0 baseline and post-patch regression, then independently review before E1b."
+}

@@ -1,5 +1,9 @@
 # MEDICURIA — Shared Engineering Handoff & Multi-Chat Coordination
 
+## Repository-local specifications and Claude continuation, 5 December 2026
+
+The complete master UI/UX v2.4, M17 specialty framework v1.0, v2.2 presentation baseline, audits, field inventory, design previews and original handoff archive are now committed under [the specification index](../specifications/medicuria-2026-12-05/README.md). Start with [CLAUDE_CONTINUE.md](../../CLAUDE_CONTINUE.md). The implementation checkpoint is main `0c8087abf16ba90e89dc57b610ac907505512798`, including merged PRs #528–#532; refresh current main before editing. Imported historical patches and pinned runners are retained for provenance and must not be blindly reapplied. Document publication adds no application functionality or clinical approval.
+
 ## UI/UX presentation continuation, 5 December 2026
 
 PR #532 extends the already merged #528–#531 baseline. Application source `fb5f489918e84aaa16fc19b21a9ce5fc0aa40d1d`: local licensed Inter for web/SEDM, shared palette/type/geometry across 43 stylesheets, explicit dashboard links, 16px clinical tables, container-aware forms and billing integration, safe native dialog focus and keyboard behavior. [Changes, evidence and remaining acceptance](../engineering/UIUX-IMPLEMENTATION-2026-12-05.md). Full web/SEDM builds, 548 Node checks, 42 standalone browser programs after a documented measurement fix, 504 specialized prototype viewport checks, 432 public UI assertions and 522 anonymous workforce visits passed. The final tested application source CodeQL result has no new alerts; the exact merged-head result is on PR #532. Full installed-hospital, native-zoom and clinical acceptance remain unverified; new specialty owner bindings and approved field schemas are still required. No clinical gate is enabled.

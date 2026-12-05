@@ -1,0 +1,755 @@
+{
+  "browser": "Chromium (headless, standalone synthetic HTML; not deployed MEDICURIA)",
+  "counts": {
+    "data-component": 26,
+    "data-dialog": 12,
+    "data-state": 14,
+    "data-layout": 7
+  },
+  "viewport_checks": [
+    {
+      "locale": "en",
+      "viewport": 320,
+      "w": 320,
+      "doc": 320,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 360,
+      "w": 360,
+      "doc": 360,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 390,
+      "w": 390,
+      "doc": 390,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 412,
+      "w": 412,
+      "doc": 412,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 768,
+      "w": 768,
+      "doc": 768,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1024,
+      "w": 1024,
+      "doc": 1024,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1280,
+      "w": 1280,
+      "doc": 1280,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "w": 1440,
+      "doc": 1440,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1920,
+      "w": 1920,
+      "doc": 1920,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "w": 320,
+      "doc": 320,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 360,
+      "w": 360,
+      "doc": 360,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 390,
+      "w": 390,
+      "doc": 390,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 412,
+      "w": 412,
+      "doc": 412,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 768,
+      "w": 768,
+      "doc": 768,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1024,
+      "w": 1024,
+      "doc": 1024,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1280,
+      "w": 1280,
+      "doc": 1280,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "w": 1440,
+      "doc": 1440,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1920,
+      "w": 1920,
+      "doc": 1920,
+      "small": [],
+      "overflow": false,
+      "passed": true
+    }
+  ],
+  "dialog_checks": [
+    {
+      "locale": "en",
+      "viewport": 320,
+      "id": "D01",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 320,
+      "id": "D02",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 320,
+      "id": "D03",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 320,
+      "id": "D04",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 320,
+      "id": "D05",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 320,
+      "id": "D06",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 320,
+      "id": "D07",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 320,
+      "id": "D08",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 320,
+      "id": "D09",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 320,
+      "id": "D10",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 320,
+      "id": "D11",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 320,
+      "id": "D12",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "id": "D01",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "id": "D02",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "id": "D03",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "id": "D04",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "id": "D05",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "id": "D06",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "id": "D07",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "id": "D08",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "id": "D09",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "id": "D10",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "id": "D11",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "id": "D12",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "id": "D01",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "id": "D02",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "id": "D03",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "id": "D04",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "id": "D05",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "id": "D06",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "id": "D07",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "id": "D08",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "id": "D09",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "id": "D10",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "id": "D11",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "id": "D12",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "id": "D01",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "id": "D02",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "id": "D03",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "id": "D04",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "id": "D05",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "id": "D06",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "id": "D07",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "id": "D08",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "id": "D09",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "id": "D10",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "id": "D11",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "id": "D12",
+      "inside": true,
+      "focusInside": true,
+      "overflow": false,
+      "closed": true,
+      "focusReturned": true,
+      "passed": true
+    }
+  ],
+  "root_200_percent_checks": [
+    {
+      "locale": "en",
+      "viewport": 320,
+      "overflow": false,
+      "scroll": 320,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 768,
+      "overflow": false,
+      "scroll": 768,
+      "passed": true
+    },
+    {
+      "locale": "en",
+      "viewport": 1440,
+      "overflow": false,
+      "scroll": 1440,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 320,
+      "overflow": false,
+      "scroll": 320,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 768,
+      "overflow": false,
+      "scroll": 768,
+      "passed": true
+    },
+    {
+      "locale": "fr",
+      "viewport": 1440,
+      "overflow": false,
+      "scroll": 1440,
+      "passed": true
+    }
+  ],
+  "signature_demo_checkbox": true,
+  "page_errors": [],
+  "limitations": [
+    "Viewport checks test document-level horizontal overflow and visible controls minimum height only, not every component state or visual perception.",
+    "Dialog test verifies illustrative open, contained focus, Escape close and return focus; production D06 must not reveal protected background, not tested here.",
+    "No live API, authentication, clinical data, real permissions, full keyboard/screen-reader audit, 400% zoom, native mobile, dark mode, print or clinical validation.",
+    "Example table uses contained scrolling; production ordinary worklists require equivalent responsive cards."
+  ]
+}

@@ -1,0 +1,1471 @@
+{
+  "revision": "0.3.0",
+  "target": "MEDICURIA_UIUX_WP02_Shell_Reference_r0.3.html",
+  "environment": "Headless system Chromium, local HTML, synthetic fixtures; not live app or security/accessibility certification",
+  "summary": {
+    "home_viewports": {
+      "passed": 18,
+      "total": 18
+    },
+    "interaction": {
+      "passed": 12,
+      "total": 12
+    },
+    "screen_specimens": {
+      "passed": 112,
+      "total": 112
+    },
+    "text_scale_200": {
+      "passed": 6,
+      "total": 6
+    }
+  },
+  "js_errors": [],
+  "checks": [
+    {
+      "group": "home_viewports",
+      "case": "en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "en-360",
+      "passed": true,
+      "detail": {
+        "scroll": 360,
+        "width": 360,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "en-390",
+      "passed": true,
+      "detail": {
+        "scroll": 390,
+        "width": 390,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "en-412",
+      "passed": true,
+      "detail": {
+        "scroll": 412,
+        "width": 412,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "en-768",
+      "passed": true,
+      "detail": {
+        "scroll": 768,
+        "width": 768,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "en-1024",
+      "passed": true,
+      "detail": {
+        "scroll": 1024,
+        "width": 1024,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "en-1280",
+      "passed": true,
+      "detail": {
+        "scroll": 1280,
+        "width": 1280,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "en-1920",
+      "passed": true,
+      "detail": {
+        "scroll": 1920,
+        "width": 1920,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "fr-360",
+      "passed": true,
+      "detail": {
+        "scroll": 360,
+        "width": 360,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "fr-390",
+      "passed": true,
+      "detail": {
+        "scroll": 390,
+        "width": 390,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "fr-412",
+      "passed": true,
+      "detail": {
+        "scroll": 412,
+        "width": 412,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "fr-768",
+      "passed": true,
+      "detail": {
+        "scroll": 768,
+        "width": 768,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "fr-1024",
+      "passed": true,
+      "detail": {
+        "scroll": 1024,
+        "width": 1024,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "fr-1280",
+      "passed": true,
+      "detail": {
+        "scroll": 1280,
+        "width": 1280,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "home_viewports",
+      "case": "fr-1920",
+      "passed": true,
+      "detail": {
+        "scroll": 1920,
+        "width": 1920,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S01-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S02-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S03-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S04-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S05-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S06-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S07-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S08-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S09-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S10-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S11-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S12-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S01-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S02-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S03-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S04-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S05-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S06-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S07-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S01-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S02-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S03-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S04-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S01-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S02-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S03-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S04-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S05-en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S01-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S02-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S03-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S04-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S05-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S06-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S07-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S08-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S09-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S10-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S11-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S12-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S01-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S02-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S03-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S04-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S05-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S06-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S07-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S01-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S02-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S03-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S04-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S01-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S02-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S03-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S04-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S05-en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S01-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S02-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S03-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S04-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S05-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S06-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S07-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S08-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S09-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S10-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S11-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S12-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S01-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S02-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S03-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S04-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S05-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S06-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S07-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S01-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S02-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S03-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S04-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S01-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S02-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S03-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S04-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S05-fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S01-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S02-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S03-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S04-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S05-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S06-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S07-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S08-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S09-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S10-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S11-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "G-S12-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S01-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S02-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S03-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S04-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S05-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S06-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M33-S07-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S01-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S02-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S03-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M37-S04-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S01-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S02-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S03-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S04-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "screen_specimens",
+      "case": "M38-S05-fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "interaction",
+      "case": "role switch hides physician nav",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "group": "interaction",
+      "case": "synthetic role rejects unrelated route",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "group": "interaction",
+      "case": "scoped synthetic search",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "group": "interaction",
+      "case": "patient context dialog",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "group": "interaction",
+      "case": "dialog focus return",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "group": "interaction",
+      "case": "lock conceals rendered private data",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "group": "interaction",
+      "case": "demo return explicit",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "group": "interaction",
+      "case": "external outage separate local readiness",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "group": "interaction",
+      "case": "local outage independently unavailable",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "group": "interaction",
+      "case": "drawer opened and main inert",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "group": "interaction",
+      "case": "drawer Escape and focus return",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "group": "interaction",
+      "case": "drawer navigation returns focus to content",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "group": "text_scale_200",
+      "case": "en-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "text_scale_200",
+      "case": "en-768",
+      "passed": true,
+      "detail": {
+        "scroll": 768,
+        "width": 768,
+        "short": []
+      }
+    },
+    {
+      "group": "text_scale_200",
+      "case": "en-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    },
+    {
+      "group": "text_scale_200",
+      "case": "fr-320",
+      "passed": true,
+      "detail": {
+        "scroll": 320,
+        "width": 320,
+        "short": []
+      }
+    },
+    {
+      "group": "text_scale_200",
+      "case": "fr-768",
+      "passed": true,
+      "detail": {
+        "scroll": 768,
+        "width": 768,
+        "short": []
+      }
+    },
+    {
+      "group": "text_scale_200",
+      "case": "fr-1440",
+      "passed": true,
+      "detail": {
+        "scroll": 1440,
+        "width": 1440,
+        "short": []
+      }
+    }
+  ],
+  "limitations": [
+    "Layout checks: document scroll width and visible control min height only, not visual inspection of all states, full 44x44 hit area audit or real AT.",
+    "Synthetic role denial and lock only verify prototype behavior; no server auth, clinical commands or data access tested.",
+    "Prototype includes 28 representative specimens, not full form bindings or all state variants. 200% root font-size not real 400% browser zoom.",
+    "The full 28-screen matrix uses synthetic review mode, deliberately separate from role navigation; it is not a grant or real backend route access.",
+    "Font is Inter with local system fallback; actual installed Inter/font licensing and native equivalence not verified.",
+    "The lock test checks rendered DOM concealment; synthetic fixtures remain in the local HTML/JS source, so it does not establish secure data deletion or reauthentication.",
+    "The physician shell sample is intentionally limited to shared entry points; comprehensive physician navigation, order and clinical results workflow are WP04, not notification delivery.",
+    "Acuity and workload values are synthetic. No live queue policy, clinical order, notification acknowledgement, grant, sync resolution or ownership transfer is executed.",
+    "Desktop and mobile screenshot inspection is limited to representative samples; no exhaustive visual defect or actual contrast certification."
+  ],
+  "target_sha256": "005ca0cc9811f1c827f697de32ef58763a0909d4dc3a06a3db01b68671424d50",
+  "initial_harness_issue": "Chromium file URL blocked by environment; final run loaded exact generated HTML via Playwright set_content. All recorded tests executed in final harness."
+}

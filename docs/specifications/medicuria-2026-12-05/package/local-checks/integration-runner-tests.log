@@ -1,0 +1,24 @@
+test_counter_mismatch (test_integration_runner.RunnerChecks.test_counter_mismatch) ... ok
+test_duplicate_class (test_integration_runner.RunnerChecks.test_duplicate_class) ... ok
+test_error (test_integration_runner.RunnerChecks.test_error) ... ok
+test_failure (test_integration_runner.RunnerChecks.test_failure) ... ok
+test_hidden_skip (test_integration_runner.RunnerChecks.test_hidden_skip) ... ok
+test_lane_inventory (test_integration_runner.RunnerChecks.test_lane_inventory) ... ok
+test_local_node_report_refuses_skips (test_integration_runner.RunnerChecks.test_local_node_report_refuses_skips) ... ok
+test_local_python_report_refuses_skips (test_integration_runner.RunnerChecks.test_local_python_report_refuses_skips) ... ok
+test_missing_report (test_integration_runner.RunnerChecks.test_missing_report) ... ok
+test_new_output (test_integration_runner.RunnerChecks.test_new_output) ... ok
+test_no_inherited_credentials (test_integration_runner.RunnerChecks.test_no_inherited_credentials) ... ok
+test_redaction (test_integration_runner.RunnerChecks.test_redaction) ... ok
+test_reject_existing_output (test_integration_runner.RunnerChecks.test_reject_existing_output) ... ok
+test_reject_output_inside_checkout (test_integration_runner.RunnerChecks.test_reject_output_inside_checkout) ... ok
+test_report_success (test_integration_runner.RunnerChecks.test_report_success) ... ok
+test_skip (test_integration_runner.RunnerChecks.test_skip) ... ok
+test_unavailable_target_refuses (test_integration_runner.RunnerChecks.test_unavailable_target_refuses) ... ok
+test_wrong_class (test_integration_runner.RunnerChecks.test_wrong_class) ... ok
+test_zero_tests (test_integration_runner.RunnerChecks.test_zero_tests) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.007s
+
+OK
