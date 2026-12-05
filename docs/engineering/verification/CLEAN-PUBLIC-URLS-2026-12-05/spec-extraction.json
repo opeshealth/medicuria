@@ -1,0 +1,10 @@
+{
+  "summary": {
+    "modules": 40,
+    "moduleScreenRequirements": 249,
+    "specItems": 1090,
+    "platformItems": 72,
+    "independentAcceptance": "PENDING"
+  },
+  "errors": []
+}

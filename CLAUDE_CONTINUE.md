@@ -4,6 +4,8 @@
 
 The complete UI/UX and specialty specifications are now in this repository. No ChatGPT attachment or account is needed. Start with the [specification index](docs/specifications/medicuria-2026-12-05/README.md).
 
+The [clean public URL follow-up](docs/engineering/CLEAN-PUBLIC-URLS-HANDOFF-2026-12-05.md) extends the original workforce routing fix to catalogues, document templates and bare coded bookmarks. Reuse that implementation; verify the installed version before rebuilding anything.
+
 ## Starting point
 
 Pull the latest `main` from https://github.com/opeshealth/medicuria. The implementation checkpoint for this handoff is `0c8087abf16ba90e89dc57b610ac907505512798`, which contains merged PRs #528–#532. Compare with current main before editing; preserve newer work.

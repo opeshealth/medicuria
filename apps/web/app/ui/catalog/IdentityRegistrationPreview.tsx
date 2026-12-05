@@ -3,6 +3,8 @@
 import {useEffect,useId,useRef,useState} from "react";
 import type {KeyboardEvent,ReactNode} from "react";
 import Link from "next/link";
+import {screenLabel} from "../../../lib/app-shell/workforce-routes.mjs";
+import {catalogPath} from "../../../lib/app-shell/public-page-routes.mjs";
 import {
  blankRegistrationDraft, duplicateStatus, registrationSubmissionLocked,
  validateRegistrationDraft
@@ -184,7 +186,7 @@ export function IdentityRegistrationPreview({screenId,primaryAction}:{screenId:I
  function area():ReactNode{
   if(showHelp)return <div><h3>{t.help}</h3><p>{screenIntro(screenId,locale)}</p><p>{t.source}</p><Link href="/ui/catalog"> {locale==="fr"?"Retour aux écrans":"Return to all screens"}</Link>{workflow()}</div>;
   if(screenId==="M01-S01"){
-   if(section==="results")return <>{searchResults()}<Link href="/ui/catalog/M01-S02">{locale==="fr"?"Aperçu nouvelle inscription":"New registration preview"}</Link></>;
+   if(section==="results")return <>{searchResults()}<Link href={catalogPath("M01-S02")}>{locale==="fr"?"Aperçu nouvelle inscription":"New registration preview"}</Link></>;
    return <>{fieldPreview()}{section==="query"&&<div className="syn-identity-actions"><button type="button" className="syn-preview-secondary" onClick={()=>setFiltersVisible(!filtersVisible)} aria-expanded={filtersVisible}>{filtersVisible?(locale==="fr"?"Masquer les filtres":"Hide advanced filters"):(locale==="fr"?"Afficher les filtres":"Show advanced filters")}</button><button type="button" className="syn-preview-secondary" onClick={clearDraft}>{t.clearFilters}</button><button type="button" disabled>{primaryAction}</button></div>}{filtersVisible&&section==="query"&&<div className="syn-identity-filter-panel"><h4>{t.filters}</h4>{spec.fields.filter(f=>f.section==="filters").map(renderField)}</div>}<p className="syn-identity-status" role="status">{t.searchStatus}</p></>;
   }
   if(registration&&section==="review")return safeSummary();
@@ -195,12 +197,12 @@ export function IdentityRegistrationPreview({screenId,primaryAction}:{screenId:I
   return <>{fieldPreview()}{screenId==="G-S02"&&section==="recovery"&&<p>{locale==="fr"?"La récupération n'est possible qu'avec l'autorisation de l'organisation.":"Recovery is permitted only through approved organizational policies."}</p>}</>;
  }
  return <div className="syn-ui-preview syn-identity-preview" data-screen-id={screenId}>
-   <div className="syn-identity-toolbar"><span className="syn-chip">{screenId} · {locale==="fr"?"Aperçu sécurisé":"Secure preview"}</span><fieldset className="syn-lang-choice"><legend>{t.language}</legend><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></fieldset></div>
+   <div className="syn-identity-toolbar"><span className="syn-chip">{screenLabel(screenId,locale)} · {locale==="fr"?"Aperçu sécurisé":"Secure preview"}</span><fieldset className="syn-lang-choice"><legend>{t.language}</legend><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></fieldset></div>
    <div className="syn-identity-alert" role="status"><strong>{t.banner}</strong><p>{t.description}</p><p>{screenIntro(screenId,locale)}</p></div>
    <nav aria-label={screenId+" workflow links"} className="syn-identity-journey">
-    {(screenId.startsWith("G-")?["G-S01","G-S02","G-S03"]:["M01-S01","M01-S02","M01-S03","M01-S04","M01-S05","M01-S06"]).map(id=><Link key={id} href={"/ui/catalog/"+id} aria-current={screenId===id?"page":undefined}>{id==="G-S01"?"Sign in":id==="G-S02"?"MFA":id==="G-S03"?"Facility":id==="M01-S01"?"Search":id==="M01-S02"?"Registration":id==="M01-S03"?"Profile":id==="M01-S04"?"Correction":id==="M01-S05"?"Duplicate review":"Merge approval"}</Link>)}
+    {(screenId.startsWith("G-")?["G-S01","G-S02","G-S03"]:["M01-S01","M01-S02","M01-S03","M01-S04","M01-S05","M01-S06"]).map(id=><Link key={id} href={catalogPath(id)} aria-current={screenId===id?"page":undefined}>{id==="G-S01"?"Sign in":id==="G-S02"?"MFA":id==="G-S03"?"Facility":id==="M01-S01"?"Search":id==="M01-S02"?"Registration":id==="M01-S03"?"Profile":id==="M01-S04"?"Correction":id==="M01-S05"?"Duplicate review":"Merge approval"}</Link>)}
    </nav>
-   <div className="syn-real-tabs" role="tablist" aria-label={screenId+" screen sections"}>{spec.tabs.map((name,i)=><button type="button" role="tab" aria-selected={tab===i} aria-controls={base+"-panel"} id={base+"-tab-"+i} tabIndex={tab===i?0:-1} ref={node=>{tabRefs.current[i]=node;}} key={name} onClick={()=>setTab(i)} onKeyDown={e=>onTabKey(e,i)}>{name}</button>)}</div>
+   <div className="syn-real-tabs" role="tablist" aria-label={screenLabel(screenId,locale)+(locale==="fr"?" sections de l’écran":" screen sections")}>{spec.tabs.map((name,i)=><button type="button" role="tab" aria-selected={tab===i} aria-controls={base+"-panel"} id={base+"-tab-"+i} tabIndex={tab===i?0:-1} ref={node=>{tabRefs.current[i]=node;}} key={name} onClick={()=>setTab(i)} onKeyDown={e=>onTabKey(e,i)}>{name}</button>)}</div>
    <section className="syn-identity-main" role="tabpanel" id={base+"-panel"} aria-labelledby={base+"-tab-"+tab} tabIndex={0}>
      <h3>{spec.tabs[tab]}</h3><p className="syn-identity-intro">{spec.description}</p>
      {area()}

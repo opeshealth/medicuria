@@ -136,15 +136,18 @@ test("the signed-in workspace presents its tasks and scoped overview before help
 
 test("returning staff see their current work area first when the service decides access at entry",()=>{
  const statuses={M01:"check",M04:"check",M05:"check",M09:"check",M10:"check",M11:"check"};
- for(const [area,start] of [["M05","Review the patient chart"],["M09","Review medication administration"],["M10","Review ward nursing tasks"],["M11","Review laboratory orders"]]){
+ // These areas now own full dashboards; the old generic starting cards must not reappear beneath them.
+ for(const [area,heading,target] of [
+  ["M05","doctor-home","/workforce/clinical-notes/note-editor"],
+  ["M09","nurse-home","/workforce/medication-administration/medication-administration-record"],
+  ["M10","nurse-home","/workforce/nursing/ward-nursing-worklist"],
+  ["M11","diag-title","/workforce/laboratory/laboratory-orders"]
+ ]){
   const html=render(statuses,{},"workforce",area);
-  const primary=primaryMarkup(html);
-  assert.ok(primary.includes(start));
-  assert.equal((primary.match(/class="task"/g)||[]).length,1);
-  assert.ok(primary.includes("Access is decided when you open a task"));
-  assert.equal(primary.includes('id="workspace-overview"'),area==="M05");
-  assert.ok(html.includes('href="/workforce/laboratory/laboratory-orders"'));
-  assert.ok(html.includes('href="/workforce/medication-administration/medication-administration-record"'));
+  assert.ok(html.includes('id="'+heading+'"'),area);
+  assert.ok(html.includes('href="'+target+'"'),area);
+  assert.doesNotMatch(html,/id="workspace-tasks"|id="workspace-overview"|class="task"/);
+  assert.doesNotMatch(html,/>M[0-9]{2}(?:-S[0-9]{2})?</);
  }
  const fallback=render(statuses);
  for(const area of ["unknown","M28",undefined]){

@@ -16,11 +16,14 @@ export function screenLabel(id,lang="en"){return byId.get(id)?.[lang==="fr"?"fr"
 export function moduleLabel(id,lang="en"){return (id==="SHARED"?catalog.shared:modules.find(m=>m.id===id))?.[lang==="fr"?"fr":"en"]??(lang==="fr"?"Espace de travail":"Workspace");}
 export function homePath(area){return Object.hasOwn(roleHomes,area??"")?roleHomes[area]:"/workforce";}
 export function homeArea(path){return byHome.get(path)??null;}
+export function moduleAnchor(id){return id==="SHARED"?"shared-workspace":homePath(id).replace(/^\/workforce\//,"");}
 export function pathScreenId(path){return byPath.get(path)?.id??null;}
 // Compatibility for the existing alias pages, not permission grants or new screens.
 const codedModuleAliases=new Map([["scheduling","M02"],["referrals","M16"],["privacy","M32"],["audit","M34"],["integrations","M35"]]);
 const operationsModules=new Set(["M21","M22","M23","M25","M29","M31","M37"]);
 export function legacyScreenId(path){
+ const direct=path.match(/^\/(?:workforce\/)?((?:M\d{2}(?:-P\d{2})?|G)-S\d{2})$/);
+ if(direct&&byId.has(direct[1]))return direct[1];
  if(path.startsWith("/workforce/clinical/")){const id=path.slice("/workforce/clinical/".length);return byId.has(id)?id:null;}
  const registered=legacyPaths.get(path);if(registered)return registered;
  const alias=path.match(/^\/workforce\/([a-z-]+)\/(M\d{2}-S\d{2})$/);
@@ -51,6 +54,8 @@ export function patientTabForHref(href){const id=screenIdForHref(href);return id
 export function canonicalRedirect(pathname,search){
  const params=new URLSearchParams(search);
  const local=(path,remove)=>{for(const key of remove)params.delete(key);const query=params.toString();return path+(query?"?"+query:"");};
+ const moduleEntry=pathname.match(/^\/(?:workforce\/)?(M\d{2})$/);
+ if(moduleEntry&&Object.hasOwn(roleHomes,moduleEntry[1]))return local(homePath(moduleEntry[1]),["area","screen"]);
  if(pathname==="/workforce"&&params.has("area")){
   const area=params.getAll("area");return local(area.length===1?homePath(area[0]):"/workforce",["area","screen"]);
  }

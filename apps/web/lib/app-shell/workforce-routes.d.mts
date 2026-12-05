@@ -7,6 +7,7 @@ export function screenLabel(id:string,lang?:"en"|"fr"):string;
 export function moduleLabel(id:string,lang?:"en"|"fr"):string;
 export function homePath(area?:string|null):string;
 export function homeArea(path:string):string|null;
+export function moduleAnchor(id:string):string;
 export function pathScreenId(path:string):string|null;
 export function legacyScreenId(path:string):string|null;
 export function screenIdForHref(href:string):string|null;

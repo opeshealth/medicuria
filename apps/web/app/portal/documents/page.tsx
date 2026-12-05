@@ -1,3 +1,5 @@
+import {portalDocumentPath} from "../../../lib/app-shell/public-page-routes.mjs";
+import {PrintText} from "../../../components/print-marks/PrintMark";
 import Link from "next/link";
 import styles from "../../../components/m18/portal-entry.module.css";
 import documentCatalog from "../../../../../registers/hospital-document-template-catalog-v1.json";
@@ -10,7 +12,7 @@ export default async function PortalDocuments({searchParams}:{searchParams:Promi
  const rows=M18_DOC_IDS.map(id=>documentCatalog.templates.find(x=>x.id===id)).filter(Boolean);
  return <main lang={locale} className={styles.page}>
   <h1>{t.title}</h1><p role="note">{t.readonly}</p>
-  <ul>{rows.map(r=>r&&<li key={r.id}><Link href={"/portal/documents/"+r.id+"?lang="+locale}>{r.id} - {r.title}</Link></li>)}</ul>
+  <ul>{rows.map(r=>r&&<li key={r.id}><Link href={portalDocumentPath(r.id)+"?lang="+locale}><PrintText text={r.title} locale={locale}/></Link></li>)}</ul>
   <p><Link href={"/portal/patient?lang="+locale}>{t.portal}</Link></p>
  </main>;
 }

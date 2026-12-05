@@ -2,6 +2,8 @@
 import {useEffect,useId,useRef,useState} from "react";
 import type {KeyboardEvent,ReactNode} from "react";
 import Link from "next/link";
+import {catalogPath} from "../../../lib/app-shell/public-page-routes.mjs";
+import {screenLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import "./specific-screen.css";
 
 export type SpecificField={id:string;label:string;widget:"text"|"email"|"tel"|"date"|"textarea"|"restricted"|"readonly";tabIndex:number;requiredness:string;permission:string;source:string};
@@ -125,7 +127,7 @@ function Timeline({spec,tab}:{spec:SpecificScreenSpec;tab:number}){
 }
 function Dashboard({spec,tab}:{spec:SpecificScreenSpec;tab:number}){
  const [scope,setScope]=useState("");const label=tab===0?"assigned tasks":tab===1?"urgent exceptions":"service status";
- return <div><h3>{spec.tabs[tab]}</h3><div className="syn-specific-toolbar"><label>Assigned scope<select value={scope} onChange={e=>setScope(e.target.value)}><option value="">Current authorized scope</option><option value="facility">Current facility (preview)</option></select></label><LockedAction label="Refresh server status"/></div>{tab===0&&<div className="syn-specific-quick">{spec.navigation.modulePeers.filter(id=>id!==spec.id).slice(0,6).map(id=><Link href={"/ui/catalog/"+id} key={id}>{id} · Open task preview</Link>)}</div>}<Empty kind={label}/><div className="syn-specific-attrs">{spec.fields.map(f=><div key={f.id}><strong>{f.label}</strong><p>Server-owned metric or context unavailable</p></div>)}</div><LockedAction label={spec.primaryAction}/></div>;
+ return <div><h3>{spec.tabs[tab]}</h3><div className="syn-specific-toolbar"><label>Assigned scope<select value={scope} onChange={e=>setScope(e.target.value)}><option value="">Current authorized scope</option><option value="facility">Current facility (preview)</option></select></label><LockedAction label="Refresh server status"/></div>{tab===0&&<div className="syn-specific-quick">{spec.navigation.modulePeers.filter(id=>id!==spec.id).slice(0,6).map(id=><Link href={catalogPath(id)} key={id}>{screenLabel(id)}</Link>)}</div>}<Empty kind={label}/><div className="syn-specific-attrs">{spec.fields.map(f=><div key={f.id}><strong>{f.label}</strong><p>Server-owned metric or context unavailable</p></div>)}</div><LockedAction label={spec.primaryAction}/></div>;
 }
 export function SpecificScreenPreview({spec}:{spec:SpecificScreenSpec}){
  const [tab,setTab]=useState(0),[values,setValues]=useState<Record<string,string>>({}),[reason,setReason]=useState(""),[showHelp,setShowHelp]=useState(false),[state,setState]=useState("S00");
@@ -144,14 +146,14 @@ export function SpecificScreenPreview({spec}:{spec:SpecificScreenSpec}){
   }
  };
  return <div className="syn-ui-preview syn-specific" data-specific-screen={spec.id} data-layout={spec.layout}>
-  <div className="syn-specific-status"><div><strong>{spec.module} · {spec.moduleName}</strong><p>{spec.eligibilityNote} · Actual access requires server authorization.</p></div><span className="syn-chip">Screen-specific preview</span></div>
+  <div className="syn-specific-status"><div><strong>{spec.moduleName}</strong><p>{spec.eligibilityNote} · Actual access requires server authorization.</p></div><span className="syn-chip">Screen-specific preview</span></div>
   <div className="syn-specific-banner" role="status"><strong>Design specimen only — no patient or transaction data connected</strong><p>Do not enter real information. Clinical actions, exports and signed decisions cannot be performed from this interface.</p></div>
   <ProtectedContext spec={spec}/>
   <div className="syn-specific-quick"><a href="#specific-workspace">Workspace</a><a href="#specific-workflow">Workflow</a><a href="#specific-states">States</a><button type="button" className="syn-specific-secondary" onClick={()=>setShowHelp(v=>!v)} aria-expanded={showHelp}>{showHelp?"Hide help":"Help and action inventory"}</button></div>
   {showHelp&&<section className="syn-specific-help"><h3>Registered UI controls and dialogs</h3><ul>{unique(spec.controls).map(c=><li key={c}>{c}</li>)}</ul><h4>Required protected dialogs</h4><p>{spec.modalContracts.join(" · ")}</p><p>Candidate print outputs: {spec.printContractCandidates.length?spec.printContractCandidates.join(", "):"none specified for this screen"}. All exports locked.</p></section>}
   <section id="specific-workspace" aria-label={spec.title+" interactive specimen"}><TabBar spec={spec} active={tab} onChange={setTab}>{body()}</TabBar></section>
   <section id="specific-workflow" className="syn-specific-workflow"><h3>Module workflow and release preconditions</h3><p>{spec.authorityWorkflow}</p><ol><li>Verify identity, tenant, facility, role and protected resource.</li><li>Fetch current authoritative source and permissions; avoid patient existence disclosure.</li><li>Review the complete {spec.title} data groups and recorded provenance.</li><li>Perform <strong>{spec.primaryAction}</strong> only after approved validation, audit/outbox and source revision checks.</li><li>Confirm durable outcome, handle unknown status, conflict, cancellation and recovery.</li></ol><LockedAction label={spec.primaryAction}/></section>
-  <section id="specific-states" className="syn-specific-states"><h3>Interface states</h3><label>Preview interaction state<select value={state} onChange={e=>setState(e.target.value)}>{states.map(s=><option key={s.key} value={s.key}>{s.key} · {s.label}</option>)}</select></label><div role="status" className="syn-specific-notice">{states.find(s=>s.key===state)?.message}</div></section>
+  <section id="specific-states" className="syn-specific-states"><h3>Interface states</h3><label>Preview interaction state<select value={state} onChange={e=>setState(e.target.value)}>{states.map(s=><option key={s.key} value={s.key}>{s.label}</option>)}</select></label><div role="status" className="syn-specific-notice">{states.find(s=>s.key===state)?.message}</div></section>
   <div className="syn-specific-footer"><button type="button" className="syn-specific-secondary" onClick={clear}>Clear volatile preview state</button><LockedAction label="Print or export authorized record"/><p>Per-screen field types, requiredness, exact clinical action menus, English/French terms, role/permission contracts and clinical acceptance remain pending. The UI is not production-certified.</p></div>
  </div>;
 }

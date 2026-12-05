@@ -1,5 +1,9 @@
 # MEDICURIA — Shared Engineering Handoff & Multi-Chat Coordination
 
+## Clean public URLs follow-up, 5 December 2026
+
+The owner requires named URLs and page labels throughout the platform, including catalogues and documents. [Implementation, verification and deployment handoff](../engineering/CLEAN-PUBLIC-URLS-HANDOFF-2026-12-05.md). The patch preserves current Claude shell, dashboard, portal and specialty changes through main `87ba06477e529609ce15d5987c383e65db76f537`. It reuses existing renderers and does not change clinical authorization or mark the remaining specialty implementation complete.
+
 ## Repository-local specifications and Claude continuation, 5 December 2026
 
 The complete master UI/UX v2.4, M17 specialty framework v1.0, v2.2 presentation baseline, audits, field inventory, design previews and original handoff archive are now committed under [the specification index](../specifications/medicuria-2026-12-05/README.md). Start with [CLAUDE_CONTINUE.md](../../CLAUDE_CONTINUE.md). The implementation checkpoint is main `0c8087abf16ba90e89dc57b610ac907505512798`, including merged PRs #528–#532; refresh current main before editing. Imported historical patches and pinned runners are retained for provenance and must not be blindly reapplied. Document publication adds no application functionality or clinical approval.

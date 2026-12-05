@@ -1,0 +1,11 @@
+{
+  "registeredPages": 953,
+  "legacyRedirects": 953,
+  "bareRedirects": 602,
+  "catalogRenders": 261,
+  "viewportChecks": 15,
+  "historyChecks": 4,
+  "requestGuards": 15,
+  "failures": [],
+  "pageErrors": []
+}

@@ -1,6 +1,8 @@
 "use client";
 import {useMemo,useState} from "react";
 import Link from "next/link";
+import {documentPath} from "../../lib/app-shell/public-page-routes.mjs";
+import {moduleLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import "./document-catalog.css";
 
 export type DocumentListItem={id:string;title:string;module:string;media:string;canonicalPrintCode:string|null;groupKeys:string[];audience:string};
@@ -22,17 +24,17 @@ export function DocumentCatalog({items}:{items:DocumentListItem[]}){
   </header>
   <section className="syn-doc-library-controls" aria-label="Template catalogue filters">
    <div className="syn-doc-library-top"><label className="syn-doc-library-query">Search title, reference or field category<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="e.g. laboratory, consent, prescription, receipt"/></label>
-   <label>Module<select value={module} onChange={e=>setModule(e.target.value)}><option value="">All modules</option>{modules.map(m=><option key={m}>{m}</option>)}</select></label>
+   <label>Module<select value={module} onChange={e=>setModule(e.target.value)}><option value="">All modules</option>{modules.map(m=><option key={m} value={m}>{moduleLabel(m)}</option>)}</select></label>
    <label>Print media<select value={media} onChange={e=>setMedia(e.target.value)}><option value="">All media</option>{["a4","a5","receipt","label","card"].map(m=><option key={m} value={m}>{m.toUpperCase()}</option>)}</select></label></div>
    <div className="syn-doc-library-toolbar">
-    <div role="group" aria-label="Template type">{(["all","canonical","supplementary"] as const).map(v=><button key={v} type="button" aria-pressed={scope===v} onClick={()=>setScope(v)}>{v==="all"?"All templates":v==="canonical"?"P01–P18 canonical":"Additional candidates"}</button>)}</div>
+    <div role="group" aria-label="Template type">{(["all","canonical","supplementary"] as const).map(v=><button key={v} type="button" aria-pressed={scope===v} onClick={()=>setScope(v)}>{v==="all"?"All templates":v==="canonical"?"Core templates":"Additional candidates"}</button>)}</div>
     <div className="syn-doc-library-display"><label>Sort<select value={sort} onChange={e=>setSort(e.target.value as "module"|"title")}><option value="module">Module</option><option value="title">Title</option></select></label><button type="button" aria-pressed={layout==="cards"} onClick={()=>setLayout("cards")}>Cards</button><button type="button" aria-pressed={layout==="table"} onClick={()=>setLayout("table")}>Table</button><button type="button" onClick={reset}>Clear filters</button></div>
    </div>
    <p className="syn-doc-library-count" role="status">Showing {list.length} of {items.length} template definitions</p>
   </section>
   {list.length===0?<section className="syn-doc-library-empty"><h2>No matching document</h2><p>Change the filters to review the registered templates. A missing form must be raised as a scope change, not silently invented.</p><button type="button" onClick={reset}>Reset search</button></section>:layout==="cards"?
-   <section className="syn-doc-library-cards" aria-label="Matching document templates">{list.map(item=><article className="syn-doc-library-card" key={item.id}><div className="syn-doc-library-cardmeta"><span>{item.module} · {item.id}</span><span>{item.media.toUpperCase()}</span></div><h2>{item.title}</h2><p>{item.groupKeys.map(g=>g.replace(/([A-Z])/g," $1")).join(" · ")}</p><p className="syn-doc-library-status">{item.canonicalPrintCode?"Canonical output":"Proposed supplementary template"} · Sample only</p><Link href={"/documents/"+encodeURIComponent(item.id)}>Open complete form preview</Link></article>)}</section>:
-   <div className="syn-doc-library-table-wrap"><table><caption>Filtered Medicuria hospital document catalogue</caption><thead><tr><th scope="col">Reference</th><th scope="col">Document title</th><th scope="col">Module</th><th scope="col">Media</th><th scope="col">Action</th></tr></thead><tbody>{list.map(item=><tr key={item.id}><td>{item.id}</td><td>{item.title}</td><td>{item.module}</td><td>{item.media}</td><td><Link href={"/documents/"+encodeURIComponent(item.id)}>Open sample</Link></td></tr>)}</tbody></table></div>}
+   <section className="syn-doc-library-cards" aria-label="Matching document templates">{list.map(item=><article className="syn-doc-library-card" key={item.id}><div className="syn-doc-library-cardmeta"><span>{moduleLabel(item.module)}</span><span>{item.media.toUpperCase()}</span></div><h2>{item.title}</h2><p>{item.groupKeys.map(g=>g.replace(/([A-Z])/g," $1")).join(" · ")}</p><p className="syn-doc-library-status">{item.canonicalPrintCode?"Canonical output":"Proposed supplementary template"} · Sample only</p><Link href={documentPath(item.id)}>Open complete form preview</Link></article>)}</section>:
+   <div className="syn-doc-library-table-wrap"><table><caption>Filtered Medicuria hospital document catalogue</caption><thead><tr><th scope="col">Template type</th><th scope="col">Document title</th><th scope="col">Module</th><th scope="col">Media</th><th scope="col">Action</th></tr></thead><tbody>{list.map(item=><tr key={item.id}><td>{item.canonicalPrintCode?"Core template":"Additional template"}</td><td>{item.title}</td><td>{moduleLabel(item.module)}</td><td>{item.media}</td><td><Link href={documentPath(item.id)}>Open sample</Link></td></tr>)}</tbody></table></div>}
   <footer className="syn-doc-library-footer"><p><strong>Release boundary:</strong> All catalogue entries are templates for design and policy review. Patient identity, coding, diagnostic values, medication dosages, fiscal numbering, signatures and disclosure permissions must come from approved source systems and be validated before production use.</p><div><Link href="/ui/catalog">261-screen UI catalogue</Link><Link href="/ui/catalog/workflows">14 workflow maps</Link></div></footer>
  </div>;
 }

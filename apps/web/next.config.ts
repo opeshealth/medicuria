@@ -3,6 +3,9 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import type catalogShape from './lib/app-shell/catalog.json';
 const catalog: typeof catalogShape = JSON.parse(readFileSync(join(__dirname, 'lib/app-shell/catalog.json'), 'utf8'));
+const publicPages:Record<string,Record<string,string>>=JSON.parse(readFileSync(join(__dirname,'lib/app-shell/public-page-routes.json'),'utf8'));
+const publicPrefixes:Record<string,string>={catalog:"/ui/catalog/",printables:"/ui/printables/",documents:"/documents/",portalDocuments:"/portal/documents/",boundPrintables:"/workforce/printables/"};
+const publicRewrites=Object.entries(publicPages).flatMap(([kind,entries])=>Object.entries(entries).map(([id,path])=>({source:path,destination:publicPrefixes[kind]+id})));
 const screens=[...catalog.shared.screens,...catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens))];
 const homes:Record<string,string>={...Object.fromEntries(catalog.groups.flatMap(group=>group.modules.map(module=>[module.id,module.home]))),...catalog.extraHomes};
 // The registered English address is public; rewrite to the same existing server renderer.
@@ -10,5 +13,5 @@ const homes:Record<string,string>={...Object.fromEntries(catalog.groups.flatMap(
 const workstationRedirects=screens.flatMap(screen=>'legacyRoute' in screen&&typeof screen.legacyRoute==="string"&&!screen.legacyRoute.includes("?")?[{source:screen.legacyRoute,destination:screen.route,permanent:false}]:[]);
 const workstationRewrites=screens.map(screen=>({source:screen.route,destination:screen.route.startsWith("/portal/")?"/portal/patient?screen="+screen.id:"/workforce/clinical/"+screen.id}));
 const homeRewrites=Object.entries(homes).map(([area,path])=>({source:path,destination:"/workforce?area="+area}));
-const nextConfig: NextConfig={transpilePackages:['@medicuria/ux-core'],reactStrictMode:true,serverExternalPackages:['pg'],redirects:async()=>workstationRedirects,rewrites:async()=>({beforeFiles:[...workstationRewrites,...homeRewrites,{source:"/workforce/billing/settings",destination:"/workforce/revenue/billing?screen=M19-setup"}],afterFiles:[],fallback:[]})};
+const nextConfig: NextConfig={transpilePackages:['@medicuria/ux-core'],reactStrictMode:true,serverExternalPackages:['pg'],redirects:async()=>workstationRedirects,rewrites:async()=>({beforeFiles:[...publicRewrites,...workstationRewrites,...homeRewrites,{source:"/workforce/billing/settings",destination:"/workforce/revenue/billing?screen=M19-setup"}],afterFiles:[],fallback:[]})};
 export default nextConfig;

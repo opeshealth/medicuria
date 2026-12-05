@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-05",
+  "baseCommit": "87ba06477e529609ce15d5987c383e65db76f537",
+  "branch": "work/chatgpt-clean-public-page-routes-2026-12-05",
+  "buildId": "2RMTardhIrFSac2-3w8vk",
+  "status": "SOURCE_VERIFIED_INSTALLED_DEPLOYMENT_UNCONFIRMED",
+  "publicPages": {
+    "catalog": 261,
+    "printables": 376,
+    "documents": 304,
+    "portalDocuments": 6,
+    "boundPrintables": 6
+  },
+  "nodeTests": {
+    "passed": 509,
+    "failed": 0,
+    "skipped": 0
+  },
+  "namedBrowser": {
+    "registeredPages": 953,
+    "legacyRedirects": 953,
+    "bareRedirects": 602,
+    "catalogRenders": 261,
+    "viewportChecks": 15,
+    "historyChecks": 4,
+    "requestGuards": 15,
+    "failures": [],
+    "pageErrors": []
+  },
+  "specificViewportChecks": {
+    "passed": 504,
+    "failures": 0,
+    "buildId": "YzjvZAHSQTqlD1K2dcOT5",
+    "unchangedSourceAfterRun": true,
+    "note": "The subsequent change removed badges on the separate nine identity previews and incorporated concurrent portal/specialty application updates. The 252 prototype renderer, data and styles were unchanged; the final named-page browser run revisited all 261 previews."
+  },
+  "remaining": [
+    "Installed authenticated 23-role EN/FR matrix",
+    "Native 200% browser zoom and device/assistive technology review",
+    "Owner-approved specialty contracts and full institutional/clinical acceptance"
+  ],
+  "sourceHashes": {
+    "apps/web/app/documents/DocumentCatalog.tsx": "772dd74c78a7144f03f2be93bc19e60be0782b6d474fdeb7549d1859310a8df2",
+    "apps/web/app/documents/DocumentRenderer.tsx": "45b8d2dd7699157c5ca1f593af8efdd874fc6c177745c7abc5ff38808b273140",
+    "apps/web/app/documents/[templateId]/page.tsx": "58d3f56e02ca2a8c45ee2bdf9665b50860678f2e32660966412e5a1d401bb05b",
+    "apps/web/app/hospital-documents/UnifiedHospitalDocuments.tsx": "6c6813ca1493a819c263b6f6c63bc8c26e4c5897a26d8d44948f36761d0234a3",
+    "apps/web/app/hospital-documents/page.tsx": "a562c5fb5c6339dccc6cfca46d3372d49bf53147599208c3c0dcc9051e5325a0",
+    "apps/web/app/portal/documents/[docId]/page.tsx": "9116ba97110128c39d9156a1fc6f83d273864c80b9e901b3dcde45861e31ac99",
+    "apps/web/app/portal/documents/page.tsx": "c90f462d8eed734257501921b618b9b831f9c1ec43d733918d432bd26d7ff8d4",
+    "apps/web/app/ui/catalog/ComponentGallery.tsx": "b0436f0a3d4287b5d8fd232f2f8ae4113435422e8fc4142d0cafd60a0774957c",
+    "apps/web/app/ui/catalog/IdentityRegistrationPreview.tsx": "9797603186891c93cd7d3725c99bc791fd6d18d4b461ca8cc9f0b9bbad2b4a30",
+    "apps/web/app/ui/catalog/ScreenPreviewClient.tsx": "40878517bf0e4c268164fd2bf9a191200cdba23929f9a90715d5e80c970f42c4",
+    "apps/web/app/ui/catalog/SpecificScreenPreview.tsx": "15a1bdd7b620b30ba9f61b9fc8a7540628888f177c2a9fc2d7b1f2dd5f29de10",
+    "apps/web/app/ui/catalog/[screenId]/page.tsx": "9ef84774f7af1a5c8e9e7f213c7056d803bffbce4b9918a2a71219c8120b7814",
+    "apps/web/app/ui/catalog/page.tsx": "7f7dc9d1e88c550fc40470718b2c18d58a82ed826974317374d54474e7e44762",
+    "apps/web/app/ui/catalog/workflows/page.tsx": "da6e871646fbaf280b62360910569fb304805fd441e152b7bda30de8dc94f80b",
+    "apps/web/app/ui/printables/PrintLibraryClient.tsx": "582f3a03d3828e118f32640ae0c0cda8e8631c88a129a4edd2369d4dd928cbbc",
+    "apps/web/app/ui/printables/PrintablePreview.tsx": "6165f201d1024f8d7e9f924710b69b3898bf8b40d75dc7455f5e9ec873a0a749",
+    "apps/web/app/ui/printables/[templateId]/page.tsx": "692c8da14c7a0f05fbc19973c97438e38a04193548090649305addc1d36cbaa7",
+    "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx": "0ec610516f092f52c3a33a8f802276bb8a84324bd4988c631a74dc1b7c96dd9d",
+    "apps/web/app/workforce/clinical/[screenId]/page.tsx": "e58f59bea6d69d082e50d945e64819366c80a90b76c51150b0e5a753d53cae01",
+    "apps/web/app/workforce/printables/[code]/page.tsx": "c82967d1f5d0a98793114cb25ab53c7f124475a40846101d1c10129f9253c1c3",
+    "apps/web/components/m18/M18DocumentView.tsx": "0d09d47c172036b034bd5b3e934246688b6f020aa71506be0e00e820551d1fbd",
+    "apps/web/components/print-bound/BoundDocument.tsx": "b6c8e6adfeb1a116bc562c2508f1e45b30027702e1d5138ad186e0951afb8e78",
+    "apps/web/lib/app-shell/public-page-routes.d.mts": "189b3c9547d985741859b84a271ff7b571359b1fc407b633218d74047501c326",
+    "apps/web/lib/app-shell/public-page-routes.json": "ac97087b294255573102941939dbed7c15f6cce777af5fcb1c9bd8f57821ecf6",
+    "apps/web/lib/app-shell/public-page-routes.mjs": "55835f21aa4f5a23591046e3106eca1ac42c76f72e9cabe756eb2542d0ef39eb",
+    "apps/web/lib/app-shell/workforce-routes.d.mts": "b61ef2d7aed6c383a80c4334be014a5613bf2a74aa0edf79b7680040457c0eda",
+    "apps/web/lib/app-shell/workforce-routes.mjs": "6603bba7949aa40550b153a1fa780ce43750a606d87f2b8a8963e5fb6962f55a",
+    "apps/web/lib/ops-lang/i18n.ts": "ff2a613fcc1b2353f34726850342ea51b771b893ecc860324efd27433d738ba2",
+    "apps/web/next.config.ts": "fd4fda735a0a4ab14b2c15d6b7c8acf34f087cb18dca7ac1a8281e635550a577",
+    "apps/web/proxy.ts": "18ac3617a8008d3a4c0fb1c35aca19f4e317fe427abb8ef51bba7bf528f40514",
+    "tests/clean_public_page_routes.browser.mjs": "534b4fc394e7168cfbd1723244bc4299bd3bc301d839a714df64cf52f6e7f5d6",
+    "tests/clean_public_page_routes.test.mjs": "0e33b3a5f279c8377d668d3e2d190b9ac486bd3618570971b8e6438f86c4efa8",
+    "tools/generate_public_page_routes.py": "3ea274b8797491a629bf4c5067e4b2ef139b5760cf743133fa0e084371c33c5d"
+  }
+}
