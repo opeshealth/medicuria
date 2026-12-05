@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
@@ -14,11 +15,11 @@ const FlContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),onlin
 export function useFl(){return useContext(FlContext);}
 
 const NAV:{href:string;slug:string;key:Key;id:string}[]=[
- {href:"/workforce/clinical/M39-S01",slug:"fleet",key:"nav.fleet",id:"M39-S01"},
- {href:"/workforce/clinical/M39-S02",slug:"provisioning",key:"nav.provisioning",id:"M39-S02"},
- {href:"/workforce/clinical/M39-S03",slug:"qualification",key:"nav.qualification",id:"M39-S03"},
- {href:"/workforce/clinical/M39-S04",slug:"releases",key:"nav.releases",id:"M39-S04"},
- {href:"/workforce/clinical/M39-S05",slug:"migration",key:"nav.migration",id:"M39-S05"},
+ {href:screenPath("M39-S01"),slug:"fleet",key:"nav.fleet",id:"M39-S01"},
+ {href:screenPath("M39-S02"),slug:"provisioning",key:"nav.provisioning",id:"M39-S02"},
+ {href:screenPath("M39-S03"),slug:"qualification",key:"nav.qualification",id:"M39-S03"},
+ {href:screenPath("M39-S04"),slug:"releases",key:"nav.releases",id:"M39-S04"},
+ {href:screenPath("M39-S05"),slug:"migration",key:"nav.migration",id:"M39-S05"},
  {href:"/workforce/fleet/configuration",slug:"configuration",key:"nav.config",id:"M39-S06"}
 ];
 export {NAV};

@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -16,10 +17,10 @@ export function useNutrition(){return useContext(NutritionContext);}
 
 // Canonical workstation routes only; the legacy /workforce/nutrition/* paths just redirect here.
 const NAV:{href:string;key:Key;id:string;screen:string}[]=[
- {href:"/workforce/clinical/M26-S01",key:"nav.worklist",id:"M26-S01",screen:"worklist"},
- {href:"/workforce/clinical/M26-S02",key:"nav.orders",id:"M26-S02",screen:"orders"},
- {href:"/workforce/clinical/M26-S03",key:"nav.production",id:"M26-S03",screen:"production"},
- {href:"/workforce/clinical/M26-S04",key:"nav.delivery",id:"M26-S04",screen:"delivery"}
+ {href:screenPath("M26-S01"),key:"nav.worklist",id:"M26-S01",screen:"worklist"},
+ {href:screenPath("M26-S02"),key:"nav.orders",id:"M26-S02",screen:"orders"},
+ {href:screenPath("M26-S03"),key:"nav.production",id:"M26-S03",screen:"production"},
+ {href:screenPath("M26-S04"),key:"nav.delivery",id:"M26-S04",screen:"delivery"}
 ];
 export {NAV};
 /** Patient context between M26 screens lives in this tab's sessionStorage, never in the URL or logs. */

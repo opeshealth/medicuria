@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -161,7 +162,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   <div className={styles.head}><div><h1 data-module-id="M37" data-screen-id={screen}>{current[lang]}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de notification":"Notification tasks"}>{screens.map(s=><Link data-screen-id={s.id} key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de notification":"Notification tasks"}>{screens.map(s=><Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}

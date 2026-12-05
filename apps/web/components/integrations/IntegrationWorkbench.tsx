@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -159,7 +160,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning}>{t.warning}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’intégration":"Integration tasks"}>{screens.map(s=>
-   <Link data-screen-id={s.id} key={s.id} href={"/workforce/clinical/"+s.id}
+   <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)}
     aria-current={screen===s.id?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2>
    <button disabled={busy} type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>

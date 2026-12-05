@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -75,11 +76,11 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
    <dl><div><dt>ID</dt><dd><code>{sel.patientId}</code></dd></div><div><dt>{t.status}</dt><dd>{sel.identityStatus}</dd></div>
     <div><dt>#</dt><dd>{sel.revision}</dd></div>{sel.mergedInto&&<div><dt>{t.merged}</dt><dd><code>{sel.mergedInto}</code></dd></div>}</dl>
    <h4>{t.lineage}</h4>{!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>r{h.supersededRevision} · {h.changeKind} · {h.reasonCode}</li>)}</ul>}
-   {canRequestCorrection(sel.identityStatus,sel.mergedInto)&&<Link href="/workforce/clinical/M01-S04">{t.fix}</Link>}
+   {canRequestCorrection(sel.identityStatus,sel.mergedInto)&&<Link href={screenPath("M01-S04")}>{t.fix}</Link>}
    <PatientAttributesPanel key={sel.patientId} onGuardReady={registerAttributeGuard} patientId={sel.patientId} lang={lang} editable={canRequestCorrection(sel.identityStatus,sel.mergedInto)}/></div>}
-  {screen==="M01-S01"&&sel&&<p role="status"><Link href="/workforce/clinical/M01-S03">{sel.patientId.slice(0,8)} · {sel.identityStatus}</Link></p>}
+  {screen==="M01-S01"&&sel&&<p role="status"><Link href={screenPath("M01-S03")}>{sel.patientId.slice(0,8)} · {sel.identityStatus}</Link></p>}
   {screen==="M01-S03"&&<div className={styles.panel}><h3>{t.dup}</h3>{duplicatePanelMode(DUPLICATE_CANDIDATE_ROUTE_CONNECTED)==="not_connected"?<p className={styles.muted} role="note">{t.dupOff}</p>:
    <div aria-live="polite">{dupFlag.state==="unknown"?<p className={styles.muted}>{t.dupUnknown}</p>:dupFlag.state==="unavailable"?<p role="alert">{t.dupUnavailable}</p>:dupFlag.state==="none"?<p className={styles.muted}>{t.dupNone}</p>:
-    <p role="status"><strong>{dupFlag.count}</strong> {t.dupLeads} <Link href="/workforce/clinical/M01-S05">{t.review}</Link></p>}</div>}</div>}
+    <p role="status"><strong>{dupFlag.count}</strong> {t.dupLeads} <Link href={screenPath("M01-S05")}>{t.review}</Link></p>}</div>}</div>}
  </section>;
 }

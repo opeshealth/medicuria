@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
@@ -11,7 +12,7 @@ const dict={
  fr:{heading:"Messages pour vous",message:"Message",severity:"Priorité",state:"État",received:"Reçu",deadline:"À acquitter avant",action:"Action",open:"Ouvrir le dossier de laboratoire",ack:"Acquitter",more:"Charger la suite",empty:"Aucun message ne vous est adressé.",ok:"Le message est acquitté.",refused:"Action refusée : ",failed:"Vos messages n'ont pas pu être lus : ",waiting:"Pas encore livré",raised:"Urgent : signalé ici car la livraison extérieure n'est pas confirmée",refresh:"Actualiser",note:"Acquitter un message n'acquitte pas un résultat critique. Faites-le dans le dossier de laboratoire."}
 } as const;
 /** The M11 screen that owns the referenced record. The record itself is read there, inside the reader's own care scope. */
-const target=(reference:string|null)=>reference?.startsWith("m11:critical/")?"/workforce/clinical/M11-S08":reference?.startsWith("m11:order/")?"/workforce/clinical/M11-S09":null;
+const target=(reference:string|null)=>reference?.startsWith("m11:critical/")?screenPath("M11-S08"):reference?.startsWith("m11:order/")?screenPath("M11-S09"):null;
 /** Messages the server addressed to the signed-in person. Shown only to a person whose role holds an inbox; the delivery queue below is a separate staff duty. */
 export function PersonalInbox({api,lang,onAvailable}:{api:NotificationApi;lang:"en"|"fr";onAvailable:(v:boolean)=>void}){
  useFacilityProfile();

@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -15,11 +16,11 @@ const AnContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),onlin
 export function useAn(){return useContext(AnContext);}
 
 const NAV:{href:string;key:Key;id:string}[]=[
- {href:"/workforce/clinical/M28-S01",key:"nav.dashboard",id:"M28-S01"},
- {href:"/workforce/clinical/M28-S02",key:"nav.clinical",id:"M28-S02"},
- {href:"/workforce/clinical/M28-S03",key:"nav.financial",id:"M28-S03"},
- {href:"/workforce/clinical/M28-S04",key:"nav.reports",id:"M28-S04"},
- {href:"/workforce/clinical/M28-S05",key:"nav.exports",id:"M28-S05"}
+ {href:screenPath("M28-S01"),key:"nav.dashboard",id:"M28-S01"},
+ {href:screenPath("M28-S02"),key:"nav.clinical",id:"M28-S02"},
+ {href:screenPath("M28-S03"),key:"nav.financial",id:"M28-S03"},
+ {href:screenPath("M28-S04"),key:"nav.reports",id:"M28-S04"},
+ {href:screenPath("M28-S05"),key:"nav.exports",id:"M28-S05"}
 ];
 export {NAV};
 
@@ -89,7 +90,7 @@ export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void
  return <div className={`${styles.banner} ${tone}`} role="alert">
   <strong>{t(title)}</strong><p>{t(hint)}</p>
   <div className={styles.actions}>
-   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/workforce/clinical/G-S01">{t("state.signIn")}</a>}
+   {failure.kind==="unauthorized"&&<a className={styles.btn} href={screenPath("G-S01")}>{t("state.signIn")}</a>}
    {onRetry&&failure.kind!=="unauthorized"&&failure.kind!=="forbidden"&&
     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}>{t("common.retry")}</button>}
   </div>

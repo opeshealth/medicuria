@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,ListReadContext,UnreadList,useListReads} from "../app-shell/ListRead";
@@ -128,7 +129,7 @@ function Queue({t,get,busy}:Props){
  const [rows,setRows]=useState<Row[]|null>(null);
  const load=useCallback(async()=>{setRows(await get<Row[]>("queue"));},[get]);
  useEffect(()=>{void load();},[load]);
- return <><p className={styles.intro}>{t.queueIntro}</p><div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button><Link href="/workforce/clinical/M13-S06">{t.stockLink}</Link><Link href="/workforce/clinical/M13-S07">{t.movementsLink}</Link></div><Table head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,""]} empty={t.empty} rows={rows?.map(r=>[s(r.patientLabel),s(r.productCode),s(r.quantity)+" "+s(r.unit),s(r.priority),r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.none,<Link key="o" href="/workforce/clinical/M13-S02" onClick={()=>stashOrder(r)}>{t.open}</Link>])}/></>;
+ return <><p className={styles.intro}>{t.queueIntro}</p><div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button><Link href={screenPath("M13-S06")}>{t.stockLink}</Link><Link href={screenPath("M13-S07")}>{t.movementsLink}</Link></div><Table head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,""]} empty={t.empty} rows={rows?.map(r=>[s(r.patientLabel),s(r.productCode),s(r.quantity)+" "+s(r.unit),s(r.priority),r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.none,<Link key="o" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)}>{t.open}</Link>])}/></>;
 }
 const emptyOrderDraft=(order="")=>({order,product:"",quantity:"",unit:"",location:"",substitution:"",subProduct:"",subReason:"",subId:"",dispense:"",checks:""});
 function Workbench({t,get,post,busy,setNotice}:Props){
@@ -165,13 +166,13 @@ function Workbench({t,get,post,busy,setNotice}:Props){
    <Field id="pw-qty" label={t.quantity} value={f.quantity} onChange={set("quantity")}/><Field id="pw-unit" label={t.unit} value={f.unit} onChange={set("unit")}/>
    <Field id="pw-loc" label={t.location} value={f.location} onChange={set("location")}/><Field id="pw-sub" label={t.substitution} value={f.substitution} onChange={set("substitution")}/></div>
    <p>{t.fefo}</p>
-   <div className={styles.actions}><Link href="/workforce/clinical/M13-S01">{t.backToQueue}</Link><button className={styles.primaryAction} type="button" disabled={busy} onClick={reserve}>{t.reserve}</button><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
+   <div className={styles.actions}><Link href={screenPath("M13-S01")}>{t.backToQueue}</Link><button className={styles.primaryAction} type="button" disabled={busy} onClick={reserve}>{t.reserve}</button><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}>
    <Field id="pw-subp" label={t.subProduct} value={f.subProduct} onChange={set("subProduct")}/><Field id="pw-subr" label={t.subReason} value={f.subReason} onChange={set("subReason")}/><Field id="pw-subi" label={t.subId} value={f.subId} onChange={set("subId")}/></div>
    <div className={styles.actions}>
     <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>{if(!uuid.test(f.order)||!f.subProduct.trim()||f.subReason.trim().length<3){setNotice(t.invalid);return;}void post("orders/"+f.order.toLowerCase()+"/substitutions",{substituteProductCode:f.subProduct.trim(),reason:f.subReason.trim()});}}>{t.subPropose}</button>
     <button type="button" disabled={busy} onClick={()=>{if(!uuid.test(f.subId)){setNotice(t.invalid);return;}void post("substitutions/"+f.subId.toLowerCase()+"/decision",{approve:true});}}>{t.subApprove}</button></div></div>
-  <Table head={[t.dispense,t.product,t.batch,t.quantity,t.status]} empty={t.empty} rows={rows?.map(r=>[<Link key="review" href="/workforce/clinical/M13-S03" onClick={()=>stashDispense(r.dispenseId)}>{t.reviewLink}</Link>,s(r.productCode),s(r.batchId).slice(0,8),s(r.quantity)+" "+s(r.unit),label(t,r.status)])}/>
+  <Table head={[t.dispense,t.product,t.batch,t.quantity,t.status]} empty={t.empty} rows={rows?.map(r=>[<Link key="review" href={screenPath("M13-S03")} onClick={()=>stashDispense(r.dispenseId)}>{t.reviewLink}</Link>,s(r.productCode),s(r.batchId).slice(0,8),s(r.quantity)+" "+s(r.unit),label(t,r.status)])}/>
   <div className={styles.panel}><div className={styles.grid}><Field id="pw-disp" label={t.dispense} value={f.dispense} onChange={set("dispense")}/><Field id="pw-checks" label={t.checks} value={f.checks} onChange={set("checks")}/></div>
    <div className={styles.actions}>
     <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>act("release-request")}>{t.requestRelease}</button>
@@ -197,7 +198,7 @@ function Release({t,get,post,busy,setNotice}:Props){
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   {d&&<div className={styles.panel}>
    <dl><dt>{t.dispense}</dt><dd>{s(d.dispenseId)}</dd><dt>{t.orderVersion}</dt><dd>{s(d.orderVersion)}</dd><dt>{t.safety}</dt><dd>{live?s(live.safetyRevision):t.none}</dd><dt>{t.ticketExpiry}</dt><dd>{live?s(live.expiresAt):t.none}</dd><dt>{t.decision}</dt><dd>{decision?s(decision.outcome):label(t,d.status)}</dd></dl>
-   <div className={styles.actions}><Link href="/workforce/clinical/M13-S01">{t.backToQueue}</Link>{["AUTHORIZED","HANDED_OVER"].includes(s(d.status))&&<Link href="/workforce/clinical/M13-S04" onClick={()=>stashDispense(id)}>{t.handoverLink}</Link>}<Link href="/workforce/clinical/M13-S05" onClick={()=>stashDispense(id)}>{t.exceptionsLink}</Link></div>
+   <div className={styles.actions}><Link href={screenPath("M13-S01")}>{t.backToQueue}</Link>{["AUTHORIZED","HANDED_OVER"].includes(s(d.status))&&<Link href={screenPath("M13-S04")} onClick={()=>stashDispense(id)}>{t.handoverLink}</Link>}<Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}>{t.exceptionsLink}</Link></div>
    {d.status==="CONSUME_PENDING"&&<p role="alert">{t.unknown}</p>}
    {Boolean(d.stopRequested)&&<p role="alert">{t.stop}</p>}
    <div className={styles.actions}>
@@ -218,7 +219,7 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
  return <>
   <div className={styles.panel}><div className={styles.grid}><Field id="ph-id" label={t.dispense} value={id} onChange={value=>{if(!(f.recipient||f.check||f.quantity||f.witness||ack)||window.confirm(t.discard))setId(value);}}/></div><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   {d&&<div className={styles.panel}>
-   <div className={styles.actions}><Link href="/workforce/clinical/M13-S01">{t.backToQueue}</Link><Link href="/workforce/clinical/M13-S05" onClick={()=>stashDispense(id)}>{t.exceptionsLink}</Link></div>
+   <div className={styles.actions}><Link href={screenPath("M13-S01")}>{t.backToQueue}</Link><Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}>{t.exceptionsLink}</Link></div>
    <p>{t.durable}: {decision?.outcome==="AUTHORIZED"?t.states.AUTHORIZED:t.none} · {t.status}: {label(t,d.status)}</p>
    {Boolean(d.stopRequested)&&<p role="alert">{t.stop}</p>}
    <div className={styles.grid}><Field id="ph-r" label={t.recipient} value={f.recipient} onChange={set("recipient")}/><Field id="ph-c" label={t.recipientCheck} value={f.check} onChange={set("check")}/><Field id="ph-q" label={t.quantity} value={f.quantity} onChange={set("quantity")}/><Field id="ph-w" label={t.witness} value={f.witness} onChange={set("witness")}/><Field id="ph-o" label={t.occurred} value={f.occurred} onChange={set("occurred")}/>
