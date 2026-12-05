@@ -60,6 +60,7 @@ function parseCsv(file){
 const encounters=new Map(parseCsv(CSV+"/encounters.csv").map(e=>[e.id,e]));
 const vitals=new Map(parseCsv(CSV+"/vitals.csv").map(v=>[v.encounter_id,v]));
 let triage=parseCsv(CSV+"/triage.csv");
+if(process.env.ONLY_PRIORITY)triage=triage.filter(t=>t.priority===process.env.ONLY_PRIORITY);
 if(LIMIT>0)triage=triage.slice(0,LIMIT);
 
 const VITALS=[["temperature_c","BODY_TEMPERATURE","°C"],["pulse_bpm","HEART_RATE","/min"],["systolic_mmhg","BP_SYSTOLIC","mmHg"],["diastolic_mmhg","BP_DIASTOLIC","mmHg"],
@@ -81,13 +82,13 @@ async function journey(t){
  const v=vitals.get(t.encounter_id);
  const plan=[
   [NURSE,"ARRIVAL_REASON",{text:t.chief_complaint.replace(/^SYNTHETIC:\s*/,"")||"Not stated"}],
-  [NURSE,"FIRST_LOOK",{text:emergency?"EMERGENCY":"NO_EMERGENCY_SIGNS"}],
+  [NURSE,"FIRST_LOOK",emergency?{text:"EMERGENCY",rationale:"SYNTHETIC-DEMO: critical in the demo dataset"}:{text:"NO_EMERGENCY_SIGNS"}],
   [NURSE,"QUEUE_ENQUEUE",{reference:STATION}],
   ...(emergency?[]:[[NURSE,"PAYMENT_CHECK",{}]]),
   [NURSE,"QUEUE_CALL",{}],
   [NURSE,"ASSESSMENT_BEGIN",{}],
   [NURSE,"ASSESSMENT_NARRATIVE",{text:"Presenting complaint: "+(t.chief_complaint.replace(/^SYNTHETIC:\s*/,"")||"not stated")+" (SYNTHETIC-DEMO)"}],
-  ...(v?VITALS.filter(([k])=>v[k]!==""&&v[k]!=null).map(([k,code,unit])=>[NURSE,"OBSERVATION_RECORD",{observation:{id:sid(caseId,"obs",code),code,value:String(v[k]),unit,takenAt:new Date(v.measured_at).toISOString()}},code]):[]),
+  ...(v?VITALS.filter(([k])=>v[k]!==""&&v[k]!=null).map(([k,code,unit])=>[NURSE,"OBSERVATION_RECORD",{observation:{id:sid(caseId,"obs",code),code,value:String(v[k]),unit,takenAt:new Date(Date.now()-2000).toISOString()}},code]):[]),  // server refuses times before arrival; fixture time stays in the receipt
   [NURSE,"ASSESSMENT_ATTEST",{}],
   ...(PRIORITY_LABEL?.[t.priority]?[[DOCTOR,"CLINICIAN_PRIORITY_SET",{text:PRIORITY_LABEL[t.priority]}]]:[]),
   ...(t.status==="reassessment_due"&&PRIORITY_LABEL?.[t.priority]?[[DOCTOR,"REASSESSMENT_REQUESTED",{rationale:"SYNTHETIC-DEMO: reassessment due in the demo dataset"}]]:[]),
@@ -98,7 +99,7 @@ async function journey(t){
   if(r.status!==200&&r.status!==201)return {patient,steps,stopped:action};
   rev=r.body.revision;
  }
- return {patient,steps,stopped:null};
+ return {patient,steps,stopped:null,fixtureMeasuredAt:v?.measured_at??null};
 }
 
 for(const t of triage){
