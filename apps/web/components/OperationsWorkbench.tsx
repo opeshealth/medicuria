@@ -8,7 +8,7 @@ import {refusalKind} from "../lib/app-shell/module-status.mjs";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
-import {OpsLangProvider,OpsLangSwitch,Tx,codeLabel,useOpsLang,type TFn} from "./OpsLang";
+import {OpsLangProvider,OpsLangSwitch,Tx,codeLabel,columnLabel,useOpsLang,type TFn} from "./OpsLang";
 import {lookup,type Key,type Lang} from "../lib/ops-lang/i18n";
 import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
@@ -615,7 +615,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   {notice&&!(state==="unavailable"&&refusal.code==="workforce_shift_inactive")&&<p role="alert" className={styles.opsAlert}>{notice}</p>}
   {state==="loading"&&<p role="status">{t("wb.loading")}</p>}
   {state==="signin"&&<div className={styles.opsGate}>
-   <h3>{t("wb.signinRequired")}</h3>
+   <h2 className={styles.opsGateTitle}>{t("wb.signinRequired")}</h2>
    <p>{t("wb.signinNote")}</p>
    <a href="/login?workspace=operations" className={styles.opsLink}>{t("wb.signinLink")}</a>
   </div>}
@@ -628,6 +628,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
       {t("wb.reviewRequest",{n:index+1})}
      </button></div>)}</div>
    </section>}
+   <h2 className="visually-hidden">{t("wb.workArea")}</h2>
    <div className={canCreate?styles.opsColumns:styles.opsSingle}>
     <section className={styles.opsPanel} aria-label={t("wb.records")}>
      <h3><Tx lang={lang} k="wb.records"/></h3>
@@ -681,7 +682,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
        <div key={field}><dt>{(()=>{const label=definition.fields.find(entry=>entry.key===field);return label?fieldLabel(label):t(("wb.stock."+field) as Key);})()}</dt><dd>{value}</dd></div>)}</dl>
      </details>)}
     <dl className={styles.opsDetails}>
-     {Object.entries(selected.fields).map(([key,value])=><div key={key}><dt>{(()=>{const fd=definition.fields.find(f=>f.key===key);return fd?fieldLabel(fd):key;})()}</dt><dd>{String(value)}</dd></div>)}
+     {Object.entries(selected.fields).map(([key,value])=><div key={key}><dt>{(()=>{const fd=definition.fields.find(f=>f.key===key);return fd?fieldLabel(fd):columnLabel(t,key);})()}</dt><dd>{String(value)}</dd></div>)}
     </dl>
     <h4>{t("wb.domainTitle")}</h4>
     {detailsFailure?<UnreadList failure={detailsFailure}/>:!details||details.itemId!==selected.id?<p className={styles.caption}>{t("wb.loadingDetails")}</p>:
@@ -690,7 +691,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
        <table className={styles.opsTable}>
         <thead><tr><th>{t("wb.field")}</th>{details.rows.map((_,i)=><th key={i}>{t("wb.recordN",{n:i+1})}</th>)}</tr></thead>
         <tbody>{Object.keys(details.rows[0]).map(key=><tr key={key}>
-         <th scope="row">{key.replaceAll("_"," ")}</th>
+         <th scope="row">{columnLabel(t,key)}</th>
          {details.rows.map((row,i)=><td key={i}>{row[key]===null?"—":String(row[key])}</td>)}
         </tr>)}</tbody>
        </table>

@@ -37,6 +37,16 @@ export function codeLabel(t:TFn,code:string,prefix="code."):string{
  const key=prefix+code;
  return hasKey(key)?t(key):code.replaceAll("_"," ");
 }
+/** A data key as readable words in sentence case: "reorderPoint" and "lot_code" become "Reorder point" and "Lot code". */
+export function humanise(key:string):string{
+ const words=key.replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[_.\-\s]+/g," ").trim().toLowerCase();
+ return words?words.charAt(0).toUpperCase()+words.slice(1):key;
+}
+/** Heading for a table column or row named by a data key. Unknown keys are humanised, never shown raw. */
+export function columnLabel(t:TFn,key:string):string{
+ const known="col."+key;
+ return hasKey(known)?t(known):humanise(key);
+}
 
 /** Translated text; a missing French string stays English, marked lang="en" and dotted-underlined. */
 export function Tx({lang,k,vars}:{lang:Lang;k:Key;vars?:Record<string,string|number>}):ReactNode{

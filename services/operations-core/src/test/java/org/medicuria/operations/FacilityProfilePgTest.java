@@ -93,6 +93,19 @@ final class FacilityProfilePgTest {
   assertEquals(2L,admin("SELECT count(*) FROM pg_class WHERE relname IN('facility_profile_versions','facility_profile_audit') AND relrowsecurity AND relforcerowsecurity"));
   assertEquals(2L,admin("SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid WHERE t.tgname='m39_cell_write_fence' AND c.relname IN('facility_profile_versions','facility_profile_audit')"));
  }
+ @Test void aFacilityMemberWithoutAnyPermissionReadsOnlyTheirOwnFacilityAndCanDoNothingElse(){
+  ready();var s=service();
+  s.change(manager(),request(0,UUID.randomUUID(),values("Synthetic","XAF")));
+  // what FacilityMembership gives the display route: the token's scope and no permission
+  var member=new OperationWorkflow.Actor(UUID.randomUUID(),cell,fac,Set.of());
+  assertEquals("Synthetic",s.current(member).values().hospitalName());
+  assertFalse(s.current(new OperationWorkflow.Actor(member.actor(),cell,UUID.randomUUID(),Set.of())).configured(),"another facility of the same cell sees nothing");
+  assertFalse(s.current(new OperationWorkflow.Actor(member.actor(),UUID.randomUUID(),fac,Set.of())).configured(),"the same facility id in another cell sees nothing");
+  denied("capability_denied",()->s.history(member,10));
+  denied("capability_denied",()->s.change(member,request(1,UUID.randomUUID(),values("Other","XAF"))));
+  assertEquals(1,s.current(manager()).version(),"the refused change wrote nothing");
+  assertEquals(1L,admin("SELECT count(*) FROM medicuria_operations.facility_profile_audit WHERE facility_id=?",fac));
+ }
  @Test void unsafeValuesAreRefused(){
   Values ok=values("Synthetic","XAF");
   for(Values bad:List.of(values("X","XAF"),values("Synthetic","ZZZ"),values("Synthetic","XAU"),values("Synthetic","xaf"),

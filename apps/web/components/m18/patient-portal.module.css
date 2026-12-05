@@ -110,3 +110,6 @@
  .brand{flex-direction:column;align-items:flex-start;gap:0}
  .brand a+.portalName{padding-inline-start:0;border-inline-start:0;font-size:.875rem}
 }
+/* Tab labels wrap between words only, never inside a word. */
+.workbench .nav button>span{overflow-wrap:normal;word-break:normal;hyphens:none}
+@media(min-width:1280px){.nav li{min-width:min-content}}

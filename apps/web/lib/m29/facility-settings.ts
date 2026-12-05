@@ -12,13 +12,24 @@ export type ProfileChange={version:number;changedFields:string[];reason:string;c
 /** Used when no profile can be read. No hospital name and no currency is ever guessed. */
 export const NEUTRAL_PROFILE:Profile={configured:false,version:0,changedBy:null,changedAt:null,
  values:{hospitalName:null,defaultCurrency:null,defaultLanguage:"en",dateFormat:"DD/MM/YYYY",timeFormat:"24H",address:null,phone:null,email:null,logoMediaType:null,logoBase64:null,city:null,sealMediaType:null,sealBase64:null}};
-/** The profile of the signed-in facility, for any screen or print. The facility comes from the session, never from the caller. */
+/** The display route: open to every signed-in member of the facility, with no module permission. It gives the display values only. */
+export const DISPLAY_PROFILE_PATH="/api/operations/proxy/M29/facility-profile/display";
+const shown=(value:unknown):string|null=>typeof value==="string"&&value?value:null;
+/**
+ * The display profile of the signed-in facility, for any screen or print. The facility comes from the session, never from the caller.
+ * Version, changed by and changed at are not display values and are not read here: the settings screen reads them from M29/facility-profile with its own permission.
+ */
 export async function readFacilityProfile(get:typeof fetch=fetch):Promise<Profile>{
  try{
-  const res=await get("/api/operations/proxy/M29/facility-profile",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
+  const res=await get(DISPLAY_PROFILE_PATH,{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
   if(!res.ok)return NEUTRAL_PROFILE;
-  const value=await res.json() as Profile;
-  return value&&value.values&&typeof value.version==="number"?value:NEUTRAL_PROFILE;
+  const value=await res.json() as {configured?:unknown;values?:unknown;timeZone?:unknown}|null;
+  if(!value||typeof value.configured!=="boolean"||!value.values||typeof value.values!=="object"||Array.isArray(value.values))return NEUTRAL_PROFILE;
+  const v=value.values as Record<string,unknown>,neutral=NEUTRAL_PROFILE.values;
+  return {configured:value.configured,version:0,changedBy:null,changedAt:null,timeZone:shown(value.timeZone),
+   values:{hospitalName:shown(v.hospitalName),defaultCurrency:shown(v.defaultCurrency),defaultLanguage:shown(v.defaultLanguage)??neutral.defaultLanguage,
+    dateFormat:shown(v.dateFormat)??neutral.dateFormat,timeFormat:shown(v.timeFormat)??neutral.timeFormat,address:shown(v.address),phone:shown(v.phone),email:shown(v.email),
+    logoMediaType:shown(v.logoMediaType),logoBase64:shown(v.logoBase64),city:shown(v.city),sealMediaType:shown(v.sealMediaType),sealBase64:shown(v.sealBase64)}};
  }catch{return NEUTRAL_PROFILE;}
 }
 

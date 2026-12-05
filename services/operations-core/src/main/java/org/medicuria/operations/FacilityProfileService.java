@@ -33,7 +33,10 @@ public final class FacilityProfileService {
  private final JdbcTemplate jdbc;
  public FacilityProfileService(OperationsStore store,JdbcTemplate jdbc){this.store=store;this.jdbc=jdbc;}
 
- /** Any admitted staff member of the facility: every screen and print needs these non-sensitive values. */
+ /**
+  * Any member of the facility: every screen and print needs these non-sensitive values. No permission is checked here on purpose.
+  * The caller is either an admitted grant (FacilityProfileApi) or a signed-in member without one (FacilityDisplayApi); rows are scoped by RLS to its cell and facility.
+  */
  public Profile current(OperationWorkflow.Actor actor){return store.scoped(actor,()->load(actor));}
 
  public List<Change> history(OperationWorkflow.Actor actor,int limit){

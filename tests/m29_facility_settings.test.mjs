@@ -38,12 +38,23 @@ test("a proposal respects required fields, limits and lists",()=>{
 test("the profile falls back without inventing a hospital name or currency",async()=>{
  const p=await lib.readFacilityProfile(async()=>({ok:false}));
  assert.equal(p.values.hospitalName,null);assert.equal(p.values.defaultCurrency,null);assert.equal(p.configured,false);
- const live={configured:true,version:2,values:{hospitalName:"X"}};
- assert.equal(await lib.readFacilityProfile(async()=>({ok:true,json:async()=>live})),live);
+ // the display answer carries values only; version, changed by and changed at are never taken from it, even when a service sends them
+ const live={configured:true,version:2,changedBy:"someone",changedAt:"2026-12-02T00:00:00Z",values:{hospitalName:"X",defaultLanguage:"fr",address:{a:1}},timeZone:"Africa/Douala"};
+ const seen=[];
+ const read=await lib.readFacilityProfile(async(url,init)=>{seen.push([url,init]);return {ok:true,json:async()=>live};});
+ assert.deepEqual(seen.map(x=>x[0]),["/api/operations/proxy/M29/facility-profile/display"],"one read, of the display route, with no facility in the address");
+ assert.equal(seen[0][1].method,undefined);assert.equal(seen[0][1].body,undefined);
+ assert.deepEqual(read,{configured:true,version:0,changedBy:null,changedAt:null,timeZone:"Africa/Douala",
+  values:{...lib.NEUTRAL_PROFILE.values,hospitalName:"X",defaultLanguage:"fr"}});
+ for(const bad of [null,[],{values:{hospitalName:"X"}},{configured:true},{configured:true,values:[]},{configured:"yes",values:{}}])
+  assert.equal(await lib.readFacilityProfile(async()=>({ok:true,json:async()=>bad})),lib.NEUTRAL_PROFILE);
+ assert.equal(await lib.readFacilityProfile(async()=>{throw new Error("offline");}),lib.NEUTRAL_PROFILE);
 });
-test("the operations proxy opens only the three profile routes",()=>{
+test("the operations proxy opens only the three profile routes and the read-only display route",()=>{
  const slot=proxy.split("proxy slot M29 begin")[1].split("proxy slot M29 end")[0];
  assert.ok(slot.includes("extraGet.push(m29Profile,m29ProfileHistory)"));
+ assert.ok(slot.includes(String.raw`const m29ProfileDisplay=/^M29\/facility-profile\/display$/;`)&&slot.includes("extraGet.push(m29ProfileDisplay)"));
+ assert.equal(proxy.split("m29ProfileDisplay").length-1,2,"declared and opened for GET, nowhere else");
  assert.ok(!slot.includes("extraPost"));
  assert.ok(proxy.includes('if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path)||m29Profile.test(path);'));
 });

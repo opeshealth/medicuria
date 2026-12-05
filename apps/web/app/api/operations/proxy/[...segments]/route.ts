@@ -168,6 +168,9 @@ const m29Profile=/^M29\/facility-profile$/;
 const m29ProfileHistory=/^M29\/facility-profile\/history$/;
 extraGet.push(m29Profile,m29ProfileHistory);
 extraLimited.push(m29ProfileHistory);
+// M29 display profile: hospital name and print identity for any signed-in member of the facility. GET only, no query; the service scopes it to the token's facility.
+const m29ProfileDisplay=/^M29\/facility-profile\/display$/;
+extraGet.push(m29ProfileDisplay);
 // ===== proxy slot M29 end =====
 // ===== proxy slot M31 begin =====
 // M31 retention review: read-only catalogue and review-due views (no deletion route is proxied).

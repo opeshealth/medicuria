@@ -309,6 +309,25 @@
       }
      }
     ]
+   },
+   "DisplayProfile": {
+    "type": "object",
+    "description": "The display values every screen and printout shows. It carries no version and does not say who changed the profile or when.",
+    "properties": {
+     "configured": {
+      "type": "boolean"
+     },
+     "values": {
+      "$ref": "#/components/schemas/CurrentValues"
+     },
+     "timeZone": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "IANA time zone of the facility, read live from M02 and never stored here. Null while M02 is not connected or cannot be read."
+     }
+    }
    }
   }
  },
@@ -439,6 +458,37 @@
       }
      }
     ]
+   }
+  },
+  "/api/v1/operations/M29/facility-profile/display": {
+   "get": {
+    "operationId": "facilityDisplayProfile",
+    "x-java-controller": "FacilityDisplayApi",
+    "x-permission": "none: any signed-in member of the facility (FacilityMembership). A token without a module permission is accepted on this route only.",
+    "x-scope-policy": "Cell and facility come from the verified token, never from the request. FORCE RLS applies.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DisplayProfile"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Sign in required"
+     },
+     "403": {
+      "description": "The token names no facility or its lifetime is not usable"
+     }
+    }
    }
   }
  }

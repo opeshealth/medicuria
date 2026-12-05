@@ -13,6 +13,7 @@ import styles from "../app/workforce/mortuary/mortuary.module.css";
 import {PrintMark} from "./print-marks/PrintMark";
 import {OpsLangSwitch,useOpsLang} from "./OpsLang";
 import {hasKey,lookup} from "../lib/ops-lang/i18n";
+import mortuaryCatalog from "../lib/mortuary-screen-catalog.json";
 
 type CaseView={
  caseId:string;decedentRef:string;originatingUnitRef:string;belongingsSealRef:string;
@@ -35,7 +36,7 @@ type Screen="M27-S01"|"M27-S02"|"M27-S03"|"M27-S04"|"M27-S05";
 type Action="IDENTIFY"|"STORE"|"TRANSFER"|"REVIEW_RELEASE"|"AUTHORIZE_RELEASE"|"HANDOVER";
 type FieldKey="evidenceRef"|"storageCode"|"receivingStaffId"|"recipientRef"|"authorityRef"
  |"sealRef"|"conditionCode"|"witnessStaffId"|"belongingsReleaseRef";
-type Field={key:FieldKey;label:string;labelFr:string;hint:string};
+type Field={key:FieldKey;label:string;labelFr:string;hint:string;hintFr:string};
 type State="loading"|"authorized"|"signin"|"forbidden"|"unavailable";
 const taskLabelsFr:Record<Screen,string>={
  "M27-S01":"Ouvrir le dossier de garde",
@@ -49,31 +50,65 @@ const emailLessCode=/^[A-Za-z0-9_.:/-]{1,160}$/;
 const uuid=/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/;
 const fields:Record<Action,Field[]>={
  IDENTIFY:[{key:"evidenceRef",label:"Independent identity verification reference",
-  labelFr:"Référence de vérification d'identité",hint:"Must be issued by a trusted identity authority"}],
+  labelFr:"Référence de vérification d'identité",hint:"Must be issued by a trusted identity authority",
+  hintFr:"Doit être délivrée par une autorité d'identité reconnue"}],
  STORE:[
-  {key:"storageCode",label:"Secure storage code",labelFr:"Emplacement sécurisé",hint:"Validated mortuary bay"},
-  {key:"receivingStaffId",label:"Receiving staff UUID",labelFr:"Identifiant de l'agent réceptionnaire",hint:"Staff must have an active custody shift"},
-  {key:"sealRef",label:"Tamper-evident custody seal reference",labelFr:"Référence du scellé de garde",hint:"Verified sealed inventory"},
-  {key:"conditionCode",label:"Recorded custody condition code",labelFr:"Code d'état à la réception",hint:"Authorized controlled code, no free-text narrative"},
-  {key:"evidenceRef",label:"Storage safety evidence reference",labelFr:"Preuve de conformité du stockage",hint:"Independently certified storage record"}],
+  {key:"storageCode",label:"Secure storage code",labelFr:"Emplacement sécurisé",hint:"Validated mortuary bay",hintFr:"Emplacement mortuaire validé"},
+  {key:"receivingStaffId",label:"Receiving staff ID",labelFr:"Identifiant de l'agent réceptionnaire",hint:"Staff must have an active custody shift",hintFr:"L'agent doit avoir une garde en cours"},
+  {key:"sealRef",label:"Tamper-evident custody seal reference",labelFr:"Référence du scellé de garde",hint:"Verified sealed inventory",hintFr:"Inventaire scellé vérifié"},
+  {key:"conditionCode",label:"Recorded custody condition code",labelFr:"Code d'état à la réception",hint:"Authorized controlled code, no free-text narrative",hintFr:"Code contrôlé autorisé, sans texte libre"},
+  {key:"evidenceRef",label:"Storage safety evidence reference",labelFr:"Preuve de conformité du stockage",hint:"Independently certified storage record",hintFr:"Relevé de stockage certifié de façon indépendante"}],
  TRANSFER:[
-  {key:"storageCode",label:"New storage location",labelFr:"Nouvel emplacement",hint:"Different from current location"},
-  {key:"receivingStaffId",label:"Receiving staff UUID",labelFr:"Identifiant de l'agent réceptionnaire",hint:"Must be a different active employee"},
-  {key:"sealRef",label:"New custody seal reference",labelFr:"Nouveau scellé de garde",hint:"Tamper-evident documented seal"},
-  {key:"conditionCode",label:"Received condition code",labelFr:"Code de l'état reçu",hint:"Explicit controlled value"},
-  {key:"evidenceRef",label:"Independent custody acceptance",labelFr:"Attestation indépendante de transfert",hint:"Externally verified signed custody evidence"}],
+  {key:"storageCode",label:"New storage location",labelFr:"Nouvel emplacement",hint:"Different from current location",hintFr:"Différent de l'emplacement actuel"},
+  {key:"receivingStaffId",label:"Receiving staff ID",labelFr:"Identifiant de l'agent réceptionnaire",hint:"Must be a different active employee",hintFr:"Doit être un autre agent en service"},
+  {key:"sealRef",label:"New custody seal reference",labelFr:"Nouveau scellé de garde",hint:"Tamper-evident documented seal",hintFr:"Scellé inviolable documenté"},
+  {key:"conditionCode",label:"Received condition code",labelFr:"Code de l'état reçu",hint:"Explicit controlled value",hintFr:"Valeur contrôlée explicite"},
+  {key:"evidenceRef",label:"Independent custody acceptance",labelFr:"Attestation indépendante de transfert",hint:"Externally verified signed custody evidence",hintFr:"Preuve de garde signée et vérifiée par un tiers"}],
  REVIEW_RELEASE:[
-  {key:"authorityRef",label:"Legal release authority reference",labelFr:"Référence de l'autorité légale",hint:"Independently signed release eligibility"},
-  {key:"recipientRef",label:"Verified recipient reference",labelFr:"Référence du destinataire vérifié",hint:"Recipient identity authority evidence"}],
+  {key:"authorityRef",label:"Legal release authority reference",labelFr:"Référence de l'autorité légale",hint:"Independently signed release eligibility",hintFr:"Admissibilité à la remise signée de façon indépendante"},
+  {key:"recipientRef",label:"Verified recipient reference",labelFr:"Référence du destinataire vérifié",hint:"Recipient identity authority evidence",hintFr:"Preuve d'identité du destinataire délivrée par une autorité"}],
  AUTHORIZE_RELEASE:[
-  {key:"authorityRef",label:"Previously reviewed legal authority",labelFr:"Autorité légale déjà examinée",hint:"Must match independent release review"},
-  {key:"recipientRef",label:"Previously verified recipient",labelFr:"Destinataire préalablement vérifié",hint:"Must match review and be freshly reverified"}],
+  {key:"authorityRef",label:"Previously reviewed legal authority",labelFr:"Autorité légale déjà examinée",hint:"Must match independent release review",hintFr:"Doit correspondre à l'examen indépendant de la remise"},
+  {key:"recipientRef",label:"Previously verified recipient",labelFr:"Destinataire préalablement vérifié",hint:"Must match review and be freshly reverified",hintFr:"Doit correspondre à l'examen et être revérifié"}],
  HANDOVER:[
-  {key:"authorityRef",label:"Approved release authority",labelFr:"Autorité de remise approuvée",hint:"Must match both reviewers"},
-  {key:"recipientRef",label:"Verified handover recipient",labelFr:"Destinataire vérifié",hint:"Fresh identity verification required"},
-  {key:"witnessStaffId",label:"Independent witness staff UUID",labelFr:"Identifiant du témoin indépendant",hint:"Currently authorized receiving officer, separate from all release actors"},
-  {key:"belongingsReleaseRef",label:"Verified belongings return receipt",labelFr:"Récépissé de remise des effets",hint:"Independently attested belongings release"},
-  {key:"evidenceRef",label:"Signed handover receipt reference",labelFr:"Référence du récépissé signé",hint:"Externally verified handover acknowledgement"}]
+  {key:"authorityRef",label:"Approved release authority",labelFr:"Autorité de remise approuvée",hint:"Must match both reviewers",hintFr:"Doit correspondre aux deux examens"},
+  {key:"recipientRef",label:"Verified handover recipient",labelFr:"Destinataire vérifié",hint:"Fresh identity verification required",hintFr:"Nouvelle vérification d'identité requise"},
+  {key:"witnessStaffId",label:"Independent witness staff ID",labelFr:"Identifiant du témoin indépendant",hint:"Currently authorized receiving officer, separate from all release actors",hintFr:"Agent réceptionnaire habilité, distinct de tous les acteurs de la remise"},
+  {key:"belongingsReleaseRef",label:"Verified belongings return receipt",labelFr:"Récépissé de remise des effets",hint:"Independently attested belongings release",hintFr:"Remise des effets attestée de façon indépendante"},
+  {key:"evidenceRef",label:"Signed handover receipt reference",labelFr:"Référence du récépissé signé",hint:"Externally verified handover acknowledgement",hintFr:"Accusé de remise vérifié par un tiers"}]
+};
+// Display names only: the action codes sent to the server are unchanged.
+const actionTitles:Record<Action,{en:string;fr:string}>={
+ IDENTIFY:{en:"Confirm identity",fr:"Confirmer l'identité"},
+ STORE:{en:"Record storage",fr:"Enregistrer la mise en conservation"},
+ TRANSFER:{en:"Record custody transfer",fr:"Enregistrer le transfert de garde"},
+ REVIEW_RELEASE:{en:"Record release review",fr:"Enregistrer l'examen de la remise"},
+ AUTHORIZE_RELEASE:{en:"Authorize release",fr:"Autoriser la remise"},
+ HANDOVER:{en:"Confirm handover",fr:"Confirmer la remise"}
+};
+// Field names used in validation messages (intake fields and action fields).
+const fieldNames:Record<string,{en:string;fr:string}>={
+ decedentRef:{en:"Decedent ID",fr:"Identifiant du défunt"},
+ intakeRef:{en:"Intake attestation reference",fr:"Attestation d'admission"},
+ deathRef:{en:"Death record reference",fr:"Référence de l'acte de décès"},
+ originatingUnitRef:{en:"Originating clinical unit",fr:"Service d'origine"},
+ authorizationRef:{en:"Intake authorization document",fr:"Document autorisant l'admission"},
+ belongingsSealRef:{en:"Sealed belongings reference",fr:"Référence des effets personnels scellés"},
+ receivingStaffId:{en:"Receiving staff ID",fr:"Identifiant de l'agent réceptionnaire"},
+ evidenceRef:{en:"Evidence reference",fr:"Référence de la preuve"},
+ storageCode:{en:"Storage location",fr:"Emplacement"},
+ recipientRef:{en:"Recipient reference",fr:"Référence du destinataire"},
+ authorityRef:{en:"Legal authority reference",fr:"Référence de l'autorité légale"},
+ sealRef:{en:"Custody seal reference",fr:"Référence du scellé de garde"},
+ conditionCode:{en:"Condition code",fr:"Code d'état"},
+ witnessStaffId:{en:"Witness staff ID",fr:"Identifiant du témoin"},
+ belongingsReleaseRef:{en:"Belongings return receipt",fr:"Récépissé de remise des effets"}
+};
+const plainErrors:Record<string,{en:string;fr:string}>={
+ select_a_case:{en:"Choose a record from the register first.",fr:"Choisissez d'abord un dossier dans le registre."},
+ invalid_server_response:{en:"The server answer could not be read. Nothing was confirmed; try again.",fr:"La réponse du serveur est illisible. Rien n'est confirmé ; réessayez."},
+ operation_failed:{en:"The request was not completed.",fr:"La demande n'a pas abouti."},
+ "Failed to fetch":{en:"The server could not be reached. Check the connection and try again.",fr:"Le serveur est injoignable. Vérifiez la connexion et réessayez."}
 };
 const applicable:Record<Screen,Partial<Record<string,Action[]>>>={
  "M27-S01":{},
@@ -120,23 +155,80 @@ async function request<T>(path:string,body?:object):Promise<T>{
  return value as T;
 }
 const gateMessages:Record<string,{en:string;fr:string}>={
- patient_identity_not_verified:{en:"Release blocked: the M01 patient identity is still provisional and must be verified first.",
-  fr:"Remise bloquée : l'identité M01 du patient est encore provisoire et doit d'abord être vérifiée."},
- patient_identity_merged:{en:"Release blocked: the M01 patient record was merged. Resolve the identity with the registry before release.",
-  fr:"Remise bloquée : le dossier patient M01 a été fusionné. Résolvez l'identité auprès du registre avant la remise."},
- patient_identity_absent:{en:"Release blocked: no matching M01 patient record is visible to this facility.",
-  fr:"Remise bloquée : aucun dossier patient M01 correspondant n'est visible pour cet établissement."},
- patient_identity_unavailable:{en:"Release blocked: the M01 identity check could not be completed. Nothing was recorded; try again later.",
-  fr:"Remise bloquée : la vérification d'identité M01 n'a pas pu aboutir. Rien n'a été enregistré ; réessayez plus tard."},
- patient_identity_stale:{en:"Release blocked: the M01 identity answer was too old by the time it was used. Nothing was recorded; submit again.",
-  fr:"Remise bloquée : la réponse d'identité M01 était trop ancienne au moment de son utilisation. Rien n'a été enregistré ; soumettez à nouveau."},
- patient_identity_gate_not_configured:{en:"Release blocked: the M01 identity check is not configured for this environment.",
-  fr:"Remise bloquée : la vérification d'identité M01 n'est pas configurée pour cet environnement."}
+ patient_identity_not_verified:{en:"Release blocked: the patient identity in the patient register is still provisional and must be verified first.",
+  fr:"Remise bloquée : l'identité du patient au registre des patients est encore provisoire et doit d'abord être vérifiée."},
+ patient_identity_merged:{en:"Release blocked: the patient record was merged in the patient register. Resolve the identity with the registry before release.",
+  fr:"Remise bloquée : le dossier patient a été fusionné au registre des patients. Résolvez l'identité auprès du registre avant la remise."},
+ patient_identity_absent:{en:"Release blocked: no matching patient record in the patient register is visible to this facility.",
+  fr:"Remise bloquée : aucun dossier correspondant du registre des patients n'est visible pour cet établissement."},
+ patient_identity_unavailable:{en:"Release blocked: the patient register identity check could not be completed. Nothing was recorded; try again later.",
+  fr:"Remise bloquée : la vérification d'identité au registre des patients n'a pas pu aboutir. Rien n'a été enregistré ; réessayez plus tard."},
+ patient_identity_stale:{en:"Release blocked: the patient register identity answer was too old by the time it was used. Nothing was recorded; submit again.",
+  fr:"Remise bloquée : la réponse d'identité du registre des patients était trop ancienne au moment de son utilisation. Rien n'a été enregistré ; soumettez à nouveau."},
+ patient_identity_gate_not_configured:{en:"Release blocked: the patient register identity check is not configured for this environment.",
+  fr:"Remise bloquée : la vérification d'identité au registre des patients n'est pas configurée pour cet environnement."}
 };
+// Plain text for every refusal code the mortuary service returns (services/operations-core, mortuary package, plus the shared
+// permission and session refusals). Display only: the codes and the rules behind them are unchanged.
+const refusalMessages:Record<string,{en:string;fr:string}>={
+ capability_denied:{en:"Your role does not allow this action. Nothing was saved.",fr:"Votre rôle ne permet pas cette action. Rien n'a été enregistré."},
+ scope_denied:{en:"This record belongs to another facility or unit. Nothing was saved.",fr:"Ce dossier relève d'un autre établissement ou service. Rien n'a été enregistré."},
+ database_role_denied:{en:"The mortuary service is not set up correctly. Nothing was saved; tell the system administrator.",fr:"Le service mortuaire n'est pas configuré correctement. Rien n'a été enregistré ; prévenez l'administrateur du système."},
+ workforce_shift_inactive:{en:"You are not on an active shift. Nothing was saved.",fr:"Vous n'êtes pas en garde active. Rien n'a été enregistré."},
+ csrf_denied:{en:"Your session could not be confirmed. Reload the page and try again. Nothing was saved.",fr:"Votre session n'a pas pu être confirmée. Rechargez la page et réessayez. Rien n'a été enregistré."},
+ operations_unavailable:{en:"The mortuary service is not available at the moment. Nothing was saved; try again later.",fr:"Le service mortuaire est indisponible pour le moment. Rien n'a été enregistré ; réessayez plus tard."},
+ operations_identity_unavailable:{en:"Your hospital sign-in could not be checked. Sign in again.",fr:"Votre connexion hospitalière n'a pas pu être vérifiée. Reconnectez-vous."},
+ not_found:{en:"This record was not found. Refresh the register.",fr:"Ce dossier est introuvable. Actualisez le registre."},
+ stale_version:{en:"This record was changed by someone else. Refresh, check it, then try again. Nothing was saved.",fr:"Ce dossier a été modifié par une autre personne. Actualisez, vérifiez-le, puis réessayez. Rien n'a été enregistré."},
+ invalid_state_transition:{en:"This step is not allowed from the record's current state. Nothing was saved.",fr:"Cette étape n'est pas permise depuis l'état actuel du dossier. Rien n'a été enregistré."},
+ invalid_mortuary_action:{en:"This action is not valid for this record. Nothing was saved.",fr:"Cette action n'est pas valide pour ce dossier. Rien n'a été enregistré."},
+ invalid_mortuary_intake:{en:"The intake details are incomplete or not valid. Check every field. Nothing was saved.",fr:"Les informations d'admission sont incomplètes ou non valides. Vérifiez chaque champ. Rien n'a été enregistré."},
+ invalid_mortuary_reference:{en:"One of the references is not in the expected format. Nothing was saved.",fr:"L'une des références n'a pas le format attendu. Rien n'a été enregistré."},
+ missing_required_identifier:{en:"A required identifier is missing. Nothing was saved.",fr:"Un identifiant obligatoire est manquant. Rien n'a été enregistré."},
+ invalid_limit:{en:"The list could not be loaded with this number of rows.",fr:"La liste n'a pas pu être chargée avec ce nombre de lignes."},
+ idempotency_key_required:{en:"The request was incomplete. Nothing was saved; try again.",fr:"La demande était incomplète. Rien n'a été enregistré ; réessayez."},
+ idempotency_collision:{en:"This request was already sent with different details. Nothing new was saved. Refresh and check the record.",fr:"Cette demande a déjà été envoyée avec d'autres informations. Rien de nouveau n'a été enregistré. Actualisez et vérifiez le dossier."},
+ idempotency_result_superseded:{en:"This request was already handled and the record has changed since. Refresh and check the record.",fr:"Cette demande a déjà été traitée et le dossier a changé depuis. Actualisez et vérifiez le dossier."},
+ independent_mortuary_evidence_required:{en:"The evidence reference was not confirmed by its independent source. Nothing was saved.",fr:"La référence de preuve n'a pas été confirmée par sa source indépendante. Rien n'a été enregistré."},
+ mortuary_identity_proof_revoked:{en:"The identity evidence for this record has been withdrawn. Nothing was saved.",fr:"La preuve d'identité de ce dossier a été retirée. Rien n'a été enregistré."},
+ independent_intake_receiver_required:{en:"The receiving officer must be a different person from the one recording the intake. Nothing was saved.",fr:"L'agent réceptionnaire doit être une autre personne que celle qui enregistre l'admission. Rien n'a été enregistré."},
+ custody_receiver_not_on_shift:{en:"The receiving staff member is not on an active shift. Nothing was saved.",fr:"L'agent réceptionnaire n'est pas en garde active. Rien n'a été enregistré."},
+ custody_receiver_must_be_independent:{en:"The receiving staff member must be a different person from you. Nothing was saved.",fr:"L'agent réceptionnaire doit être une autre personne que vous. Rien n'a été enregistré."},
+ custody_transfer_requires_independent_receiver:{en:"A custody transfer needs a different receiving staff member. Nothing was saved.",fr:"Un transfert de garde exige un autre agent réceptionnaire. Rien n'a été enregistré."},
+ mortuary_legal_hold_active:{en:"Release blocked: a legal hold is active on this record. Nothing was saved.",fr:"Remise bloquée : une opposition légale est active sur ce dossier. Rien n'a été enregistré."},
+ release_review_missing:{en:"Release blocked: the first release review has not been recorded.",fr:"Remise bloquée : le premier examen de la remise n'est pas enregistré."},
+ release_scope_mismatch:{en:"Release blocked: the legal authority or recipient does not match the one already reviewed. Nothing was saved.",fr:"Remise bloquée : l'autorité légale ou le destinataire ne correspond pas à ce qui a déjà été examiné. Rien n'a été enregistré."},
+ dual_release_approval_required:{en:"Release blocked: two different people must review and authorize the release. Nothing was saved.",fr:"Remise bloquée : deux personnes différentes doivent examiner et autoriser la remise. Rien n'a été enregistré."},
+ independent_release_authorization_required:{en:"Release blocked: the person who reviewed the release cannot also authorize it. Nothing was saved.",fr:"Remise bloquée : la personne qui a examiné la remise ne peut pas aussi l'autoriser. Rien n'a été enregistré."},
+ intake_maker_cannot_authorize_release:{en:"Release blocked: the person who recorded the intake cannot authorize the release. Nothing was saved.",fr:"Remise bloquée : la personne qui a enregistré l'admission ne peut pas autoriser la remise. Rien n'a été enregistré."},
+ maker_checker_denied:{en:"This step must be done by a different person from the one who did the previous step. Nothing was saved.",fr:"Cette étape doit être faite par une autre personne que celle qui a fait l'étape précédente. Rien n'a été enregistré."},
+ release_handover_separation_required:{en:"Handover blocked: the person handing over must not be one of the people who approved the release. Nothing was saved.",fr:"Remise bloquée : la personne qui remet ne doit pas être l'une de celles qui ont approuvé la remise. Rien n'a été enregistré."},
+ independent_handover_witness_required:{en:"Handover blocked: the witness must be an authorized staff member who took no other part in this release. Nothing was saved.",fr:"Remise bloquée : le témoin doit être un agent habilité qui n'a pris aucune autre part à cette remise. Rien n'a été enregistré."}
+};
+// Unknown codes get one safe sentence; the code follows on its own line and is shown small, as a reference for support.
+const referenceCode=/^[A-Za-z0-9_.:-]{1,80}$/;
+function unknownRefusal(code:string,language:"en"|"fr"){
+ const text=language==="fr"?"Cette action a été refusée. Rien n'a été enregistré.":"This action was refused. Nothing was saved.";
+ // Not a code at all (a browser or network message): say only that the request was not completed.
+ if(!referenceCode.test(code))return plainErrors.operation_failed[language];
+ return text+"\n"+(language==="fr"?"Référence pour l'assistance : ":"Reference for support: ")+code;
+}
 function message(error:unknown,language:"en"|"fr"="en"){
  if(error instanceof Error&&gateMessages[error.message])return gateMessages[error.message][language];
- if(error instanceof Error)return error.message.replaceAll("_"," ");
- return "The request was not completed";
+ if(error instanceof Error){
+  const code=error.message;
+  if(plainErrors[code])return plainErrors[code][language];
+  if(refusalMessages[code])return refusalMessages[code][language];
+  const missing=code.startsWith("required_"),invalid=code.startsWith("invalid_");
+  if(missing||invalid){
+   const key=code.slice(code.indexOf("_")+1),known=fieldNames[key];
+   if(known)return missing?
+    (language==="fr"?"Renseignez le champ « "+known.fr+" ».":"Fill in “"+known.en+"”."):
+    (language==="fr"?"Le champ « "+known.fr+" » n'a pas le format attendu.":"“"+known.en+"” is not in the expected format.");
+  }
+  return unknownRefusal(code,language);
+ }
+ return plainErrors.operation_failed[language];
 }
 function readableDate(value:string|null){
  if(!value)return "—";
@@ -282,10 +374,15 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    <input type="text" maxLength={160} autoComplete="off" inputMode="text"
     aria-describedby={screenId+"-"+key+"-hint"}
     value={form[key]||""} onChange={e=>onChange(key,e.target.value)} required
-    placeholder={kind==="uuid"?"xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx":"Validated reference"}/>
+    placeholder={kind==="uuid"?"xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx":undefined}/>
    <small id={screenId+"-"+key+"-hint"}>{hint}</small>
   </label>);
  const activeAction=available[0]||null;
+ // The first failed read stored its message before the language was known here: show it in the current language.
+ const shownNotice=state!=="authorized"&&state!=="loading"&&readRefusal.code&&notice===message(new Error(readRefusal.code))?
+  message(new Error(readRefusal.code),language):notice;
+ const noticeLines=shownNotice.split("\n");
+ const intakeScreen=mortuaryCatalog.screens.find(s=>s.id==="M27-S02");
  return <main className={styles.root} lang={language} aria-labelledby="mortuary-workstation" data-module-id="M27" data-screen-id={screenId}>
   <header className={styles.intro}>
    <div>
@@ -298,11 +395,11 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    </div>
    <div className={styles.controls}>
     <OpsLangSwitch lang={language} change={setLanguage}/>
-    <button type="button" onClick={()=>load().catch(err=>setNotice(message(err)))}
+    <button type="button" onClick={()=>load().catch(err=>setNotice(message(err,language)))}
      disabled={busy} className={styles.quiet}>{say("Refresh","Actualiser")}</button>
    </div>
   </header>
-  {notice&&!(state==="forbidden"&&readRefusal.code==="workforce_shift_inactive")&&<p role="alert" className={styles.notice}>{notice}</p>}
+  {notice&&!(state==="forbidden"&&readRefusal.code==="workforce_shift_inactive")&&<p role="alert" className={styles.notice}>{noticeLines[0]}{noticeLines.length>1&&<><br/><small>{noticeLines.slice(1).join(" ")}</small></>}</p>}
   {state==="loading"&&<p role="status">{say("Verifying hospital identity and loading records…",
    "Vérification des autorisations et chargement…")}</p>}
   {state==="signin"&&<section className={styles.gate}>
@@ -316,10 +413,12 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    {state==="forbidden"&&readRefusal.code==="workforce_shift_inactive"?<RefusalState status={readRefusal.status} code={readRefusal.code}/>:<>
    <h2>{say("Access not available","Accès indisponible")}</h2>
    <p>{say("Hospital identity, roster revision, shift, operational grants and registry evidence must be configured and verified.",
-    "L'identité, les habilitations, les gardes et les justificatifs institutionnels doivent être vérifiés.")}</p></> }
+    "L'identité, les habilitations, les gardes et les justificatifs institutionnels doivent être vérifiés.")}</p>
+   {state==="unavailable"&&<button type="button" className={styles.quiet} disabled={busy}
+    onClick={()=>load().catch(err=>setNotice(message(err,language)))}>{say("Try again","Réessayer")}</button>}</> }
   </section>}
   {state==="authorized"&&<div className={styles.columns}>
-   <section className={styles.panel} aria-label="Authorized mortuary register">
+   <section className={styles.panel} aria-label={say("Case register","Registre des dossiers")}>
     <h2>{say("Case register","Registre des dossiers")}</h2>
     <label className={styles.field}><span>{say("Find case","Rechercher un dossier")}</span>
      <input value={query} onChange={e=>setQuery(e.target.value)}
@@ -334,7 +433,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
        className={styles.caseButton} onClick={()=>choose(c.caseId)}>
        <strong>{say("Case","Dossier")} {personRef(c.caseId)}</strong>
        <span>{say("Decedent","Défunt")} {personRef(c.decedentRef)}</span>
-       <span>{c.state.replaceAll("_"," ")} · v{c.version}</span>
+       <span>{codeText(c.state)} · v{c.version}</span>
        <small>{say("Received","Reçu")} {readableDate(c.receivedAt)} · {c.currentStorage||say("Not in storage","Hors stockage")}</small>
        <small>{c.state==="RECEIVED"?say("Identification: pending","Identification : en attente"):say("Identification: recorded","Identification : enregistrée")} · {c.state==="RELEASED"?say("Released","Remis"):c.state==="RELEASE_AUTHORIZED"?say("Release: authorized","Remise : autorisée"):c.state==="RELEASE_REVIEWED"?say("Release: reviewed","Remise : examinée"):say("Not released","Non remis")}</small>
       </button>
@@ -359,13 +458,13 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
       "L'acte de décès et les preuves d'identité doivent déjà figurer dans le registre compétent.")}</p>
      <form onSubmit={e=>{e.preventDefault();void execute("RECEIVE");}}>
       <div className={styles.fields}>
-       {fieldInput("decedentRef",say("Existing decedent identity UUID","Identifiant du défunt"),"Authoritatively verified registry identity","uuid")}
-       {fieldInput("intakeRef",say("Identity intake attestation reference","Attestation d'admission"),"Registered incoming custody evidence")}
-       {fieldInput("deathRef",say("Verified death record reference","Référence de l'acte de décès"),"Death confirmation from independent authority")}
-       {fieldInput("originatingUnitRef",say("Originating clinical unit","Service d'origine"),"Verified origin unit code")}
-       {fieldInput("authorizationRef",say("Intake authorization document","Document autorisant l'admission"),"Independent institutional intake authorization")}
-       {fieldInput("belongingsSealRef",say("Sealed belongings reference","Référence des effets personnels scellés"),"Independent sealed-belongings inventory")}
-       {fieldInput("receivingStaffId",say("Receiving mortuary officer UUID","Identifiant de l'agent réceptionnaire"),"Active shift, distinct from requesting intake officer","uuid")}
+       {fieldInput("decedentRef",say("Existing decedent identity ID","Identifiant du défunt"),say("Authoritatively verified registry identity","Identité vérifiée au registre"),"uuid")}
+       {fieldInput("intakeRef",say("Identity intake attestation reference","Attestation d'admission"),say("Registered incoming custody evidence","Preuve enregistrée de prise en garde"))}
+       {fieldInput("deathRef",say("Verified death record reference","Référence de l'acte de décès"),say("Death confirmation from independent authority","Constat de décès établi par une autorité indépendante"))}
+       {fieldInput("originatingUnitRef",say("Originating clinical unit","Service d'origine"),say("Verified origin unit code","Code vérifié du service d'origine"))}
+       {fieldInput("authorizationRef",say("Intake authorization document","Document autorisant l'admission"),say("Independent institutional intake authorization","Autorisation d'admission établie de façon indépendante"))}
+       {fieldInput("belongingsSealRef",say("Sealed belongings reference","Référence des effets personnels scellés"),say("Independent sealed-belongings inventory","Inventaire indépendant des effets scellés"))}
+       {fieldInput("receivingStaffId",say("Receiving mortuary officer ID","Identifiant de l'agent réceptionnaire"),say("Active shift, distinct from requesting intake officer","Garde en cours, agent distinct du demandeur de l'admission"),"uuid")}
       </div>
       <button className={styles.primary} type="submit" disabled={busy}>
        {busy?say("Submitting…","Enregistrement…"):say("Record independently verified intake","Enregistrer l'admission vérifiée")}</button>
@@ -374,7 +473,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
     {selected?<section className={styles.panel}>
       <div className={styles.cardHeading}>
        <h2>{say("Case status and custody","État du dossier et chaîne de garde")}</h2>
-       <span className={styles.state}>{selected.state.replaceAll("_"," ")}</span>
+       <span className={styles.state}>{codeText(selected.state)}</span>
       </div>
       <dl className={styles.facts}>
        <div><dt>{say("Case ID","Référence du dossier")}</dt><dd>{selected.caseId}</dd></div>
@@ -388,19 +487,18 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
        <div><dt>{say("Released","Date de remise")}</dt><dd>{readableDate(selected.releasedAt)}</dd></div>
       </dl>
       {screen!=="M27-S01"&&activeAction&&<section className={styles.actionPanel}>
-       <h3>{activeAction.replaceAll("_"," ")}</h3>
+       <h3>{say(actionTitles[activeAction].en,actionTitles[activeAction].fr)}</h3>
        <p className={styles.hint}>{say(descriptions[activeAction].en,descriptions[activeAction].fr)}</p>
        <form key={selected.caseId+"-"+activeAction} onSubmit={e=>{
         e.preventDefault();void execute(activeAction);
        }}>
         <div className={styles.fields}>
-         {fields[activeAction].map(f=>fieldInput(f.key,say(f.label,f.labelFr),f.hint,
-           f.key==="receivingStaffId"?"uuid":"text"))}
+         {fields[activeAction].map(f=>fieldInput(f.key,say(f.label,f.labelFr),say(f.hint,f.hintFr),
+           f.key==="receivingStaffId"||f.key==="witnessStaffId"?"uuid":"text"))}
         </div>
         <button className={styles.primary} type="submit" disabled={busy}>
          {busy?say("Validating…","Vérification…"):
-          say("Submit authorized "+activeAction.replaceAll("_"," ").toLowerCase(),
-           "Soumettre la transition autorisée")}</button>
+          say(actionTitles[activeAction].en,actionTitles[activeAction].fr)}</button>
        </form>
       </section>}
       {screen!=="M27-S01"&&!activeAction&&<p role="status" className={styles.hint}>
@@ -415,9 +513,9 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
          <th>{say("Seal","Scellé")}</th><th>{say("Condition","État")}</th>
          <th>{say("Time","Date")}</th></tr></thead>
         <tbody>{custody.map(e=><tr key={e.version}><td>{e.version}</td>
-         <td>{e.eventType}</td><td>{e.fromStorage||"—"}</td><td>{e.toStorage||"—"}</td>
+         <td>{codeText(e.eventType)}</td><td>{e.fromStorage||"—"}</td><td>{e.toStorage||"—"}</td>
          <td>{e.sealRef||e.belongingsRef||"—"}</td>
-         <td>{e.conditionCode||"—"}</td>
+         <td>{e.conditionCode?codeText(e.conditionCode):"—"}</td>
          <td>{readableDate(e.occurredAt)}</td></tr>)}</tbody></table></div>}
       {(screen==="M27-S04"||screen==="M27-S05")&&<>
        <h3>{say("Legal release holds","Oppositions légales à la remise")}</h3>
@@ -428,7 +526,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
          {say("No recorded legal holds in this authorized record.","Aucune opposition légale enregistrée dans ce dossier.")}</p>:
         <ul className={styles.eventList}>{holds.map(x=><li key={x.holdId}>
          {x.active?say("ACTIVE HOLD","OPPOSITION ACTIVE"):say("Rescinded","Levée")} ·
-         {x.reasonCode} · {x.authorityRef} · {readableDate(x.orderedAt)}
+         {codeText(x.reasonCode)} · {x.authorityRef} · {readableDate(x.orderedAt)}
         </li>)}</ul>}
        {screen==="M27-S04"&&(()=>{
         const review=approvals.find(x=>x.stage==="REVIEW"),authorize=approvals.find(x=>x.stage==="AUTHORIZE");
@@ -443,26 +541,26 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
           {row(review&&authorize?distinct:false,"Reviewer and authorizer are different people","Examinateur et autorisateur sont deux personnes différentes")}
           {row(holds===null?null:noHold,"No active legal hold","Aucune opposition légale active")}
          </ul>
-         <p className={styles.hint}>{say("This list only reflects stored approvals. The server re-checks every condition, identity evidence and the M01 patient identity when you submit.",
-          "Cette liste reflète seulement les approbations enregistrées. Le serveur revérifie chaque condition, les preuves d'identité et l'identité M01 à la soumission.")}</p>
+         <p className={styles.hint}>{say("This list only reflects stored approvals. The server re-checks every condition, identity evidence and the patient register identity when you submit.",
+          "Cette liste reflète seulement les approbations enregistrées. Le serveur revérifie chaque condition, les preuves d'identité et l'identité au registre des patients à la soumission.")}</p>
         </>;
        })()}
        <h3>{say("Independent release approvals","Approbations indépendantes")}</h3>
        {unread.approvals?unreadList(unread.approvals):approvals.length===0?<p className={styles.hint}>
         {say("No approved release reviews visible to this role.","Aucune approbation accessible à ce rôle.")}</p>:
         <ul className={styles.eventList}>{approvals.map(x=><li key={x.stage}>
-         {x.stage} · {personRef(x.actorId)} · v{x.caseVersion} · {readableDate(x.createdAt)}</li>)}</ul>}
+         {codeText(x.stage)} · {personRef(x.actorId)} · v{x.caseVersion} · {readableDate(x.createdAt)}</li>)}</ul>}
       </>}
       {screen==="M27-S05"&&<>
        <h3>{say("Authorized audit history","Historique d'audit autorisé")}</h3>
        {unread.audits?unreadList(unread.audits):audits.length===0?<p className={styles.hint}>{say("Audit privilege required to display the log.",
         "Le journal est réservé aux agents habilités.")}</p>:
         <ul className={styles.eventList}>{audits.map(x=><li key={x.version}>
-         v{x.version} · {x.action} · {readableDate(x.occurredAt)}</li>)}</ul>}
+         v{x.version} · {codeText(x.action)} · {readableDate(x.occurredAt)}</li>)}</ul>}
        {record&&<section className={styles.record+" print-marked"} aria-label={say("Custody and release record (sample)","Registre de garde et de remise (exemple)")}>
         <PrintMark id="P17" title="Custody and release record" titleFr="Registre de garde et de remise" locale={language} reference={record.caseId+" v"+record.version}/>
         <p className={styles.watermark} role="note">{say("SAMPLE ONLY - not an issued or signed document","EXEMPLE UNIQUEMENT - document ni émis ni signé")}</p>
-        <h3>{say("P17 custody and release record (preview)","P17 Registre de garde et de remise (aperçu)")}</h3>
+        <h3>{say("Custody and release record (preview)","Registre de garde et de remise (aperçu)")}</h3>
         <dl className={styles.facts}>
          <div><dt>{say("Document status","Statut du document")}</dt><dd>{codeText(record.documentStatus)}</dd></div>
          <div><dt>{say("Signatures","Signatures")}</dt><dd>{codeText(record.signatureStatus)}</dd></div>
@@ -483,8 +581,9 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
       </>}
      </section>:<section className={styles.panel}>
       <h2>{say("Choose a record","Sélectionner un dossier")}</h2>
-      <p>{say("Open a verified case from the register. Intake is available only on M27-S02.",
-       "Ouvrez un dossier vérifié. Les nouvelles admissions sont réservées à M27-S02.")}</p>
+      <p>{say("Open a verified case from the register.","Ouvrez un dossier vérifié dans le registre.")}</p>
+      {screen!=="M27-S02"&&intakeScreen&&<p>{say("New arrivals are recorded on this screen: ","Les nouvelles admissions s'enregistrent sur cet écran : ")}
+       <Link href={screenPath(intakeScreen.id)+"#app-content"} onClick={event=>workspaceNavigationIntent(event,screenPath(intakeScreen.id))}>{say(intakeScreen.name,intakeScreen.nameFr)}</Link></p>}
      </section>}
    </div>
   </div>}

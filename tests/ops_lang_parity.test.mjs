@@ -19,7 +19,8 @@ const COMPONENTS = [
 ];
 // Keys that were already French inline before the switch existed (not part of the review queue).
 const PRE_EXISTING_FR = ["lang.label", "ops.skip", "ops.eyebrow", "ops.title", "ops.mortuaryLink", "mor.skip", "wb.records", "wb.selectClass", "wb.stockHint"];
-const dynamicPrefixes = ["code.", "gate.", "wbf."];
+// "col." headings are looked up by data key through columnLabel (OpsLang.tsx), like "code." through codeLabel.
+const dynamicPrefixes = ["code.", "gate.", "wbf.", "col."];
 
 test("PARITY: every English key has a non-empty French value; no orphan French key; placeholders match", () => {
  const missing = Object.keys(i18n.en).filter(k => !(k in i18n.fr) || !String(i18n.fr[k]).trim());

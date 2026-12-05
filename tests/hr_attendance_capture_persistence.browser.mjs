@@ -26,7 +26,7 @@ try{
  await page.route("https://attendance.fixture/**",async route=>{
   const req=route.request(),url=new URL(req.url());
   if(url.pathname==="/"){await route.fulfill({contentType:"text/html",body:'<!doctype html><html lang="en"><meta charset="utf-8"><div id="root"></div></html>'});return;}
-  if(url.pathname==="/api/operations/proxy/M29/facility-profile"){assert.equal(req.method(),"GET");await route.fulfill({status:404,json:{error:"profile_not_configured"}});return;}
+  if(url.pathname==="/api/operations/proxy/M29/facility-profile/display"){assert.equal(req.method(),"GET");await route.fulfill({status:404,json:{error:"profile_not_configured"}});return;}
   const endpoint=url.pathname.replace("/api/hr/proxy/","");
   if(req.method()==="GET")gets.push(endpoint);
   if(endpoint==="gate/access"){await route.fulfill({json:access});return;}

@@ -35,6 +35,15 @@ const SCREENS = [
   { id: "M27-S04", en: "Decedent release review", fr: "Examen de l'autorisation de remise" },
   { id: "M27-S05", en: "Decedent handover record", fr: "Procès-verbal de remise du défunt" },
 ];
+// Task line under the h1: the catalog primary action (EN) and the workstation's French task name.
+const TASK = {
+  "M27-S01": { en: "Open custody record", fr: "Ouvrir le dossier de garde" },
+  "M27-S02": { en: "Record intake", fr: "Enregistrer l’admission" },
+  "M27-S03": { en: "Record custody transfer", fr: "Enregistrer le transfert de garde" },
+  "M27-S04": { en: "Authorize release", fr: "Autoriser la remise" },
+  "M27-S05": { en: "Confirm release", fr: "Confirmer la remise" },
+};
+const NAV = { en: "Mortuary navigation", fr: "Navigation de la morgue" };
 const route = id => `/workforce/clinical/${id}`;
 const T = {
   en: { register: "Case register", signin: "Verified hospital sign-in required", denied: "Access not available", intake: "Record independently verified intake", choose: "Choose a record" },
@@ -84,12 +93,15 @@ async function activeState(page, id, lang) {
   const crumb = page.locator('nav[aria-label="Breadcrumb"], nav[aria-label="Fil d’Ariane"]').first().locator('[aria-current="page"]');
   if (await crumb.count() !== 1 || (await crumb.innerText()).trim() !== s[lang]) throw new Broken("shell breadcrumb does not end at the screen");
 }
-// The task marker is the workbench eyebrow "Medicuria · M27 · <id>" plus its h1, and, when authorized, the register panel.
+// The task marker is the screen id carried in the workstation's data attributes (never as visible text), its h1 with the plain
+// screen name, the task line under it, and, when authorized, the register panel.
 async function taskRendered(page, id, lang, expect = "register") {
   const s = SCREENS.find(x => x.id === id);
   const main = page.locator("main[aria-labelledby='mortuary-workstation']");
   await main.waitFor({ timeout: 15000 });
-  if (!(await main.locator("p", { hasText: `M27 · ${id}` }).count())) throw new Broken("screen marker missing");
+  if (await main.getAttribute("data-module-id") !== "M27" || await main.getAttribute("data-screen-id") !== id) throw new Broken("screen marker missing");
+  if (await main.locator("header p", { hasText: TASK[id][lang] }).count() !== 1) throw new Broken(`task line "${TASK[id][lang]}" missing`);
+  if (/\bM27\b/.test(await main.locator("header").innerText())) throw new Broken("module or screen code shown as text in the workstation header");
   const h1 = (await main.locator("#mortuary-workstation").innerText()).trim();
   if (h1 !== s[lang]) throw new Broken(`h1 "${h1}" is not the ${lang} task name`);
   const want = expect === "register" ? T[lang].register : expect === "signin" ? T[lang].signin : T[lang].denied;
@@ -153,8 +165,14 @@ async function navCases(page, s) {
   });
   await check(id, "module return links resolve to real pages", async () => {
     await page.goto(WEB + route(id), { waitUntil: "domcontentloaded" });
-    const links = page.locator("nav[aria-label='Mortuary module navigation'] a");
+    const nav = page.locator(`main[aria-labelledby='mortuary-workstation'] nav[aria-label='${NAV.en}']`);
+    await nav.waitFor({ timeout: 15000 }).catch(() => { throw new Broken(`"${NAV.en}" return links not rendered`); });
+    const links = nav.locator("a");
     const hrefs = await links.evaluateAll(as => as.map(a => a.getAttribute("href")));
+    const expected = id === "M27-S01" ? ["/workforce#app-content"] : [route("M27-S01") + "#app-content", "/workforce#app-content"];
+    if (JSON.stringify(hrefs) !== JSON.stringify(expected)) throw new Broken(`return links are ${JSON.stringify(hrefs)}, expected ${JSON.stringify(expected)}`);
+    // The shell navigation is the module navigation: it must list all five mortuary screens.
+    for (const x of SCREENS) if (await sidebar(page).locator(`a[href="${route(x.id)}"]`).count() < 1) throw new Broken(`shell navigation has no link to ${x.id}`);
     // Navigate in the browser itself: the API request context does not use Chrome's host-resolver mapping.
     for (const h of hrefs) {
       const r = await page.goto(WEB + h, { waitUntil: "domcontentloaded" });

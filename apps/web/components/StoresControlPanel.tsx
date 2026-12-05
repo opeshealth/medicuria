@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {m22RefusalMessage} from "../lib/m22-stock-class";
-import {codeLabel,useT,type TFn} from "./OpsLang";
+import {codeLabel,columnLabel,useT,type TFn} from "./OpsLang";
 import {useFacilityCodes} from "../lib/settings/use-facility-codes";
 import type {Lang} from "../lib/ops-lang/i18n";
 
@@ -40,8 +40,8 @@ function Table({rows,label}:{rows:Row[];label:string}){
  if(rows.length===0)return <p className={styles.caption}>{t("common.none")}</p>;
  const keys=Object.keys(rows[0]);
  return <div className={styles.opsTableWrap} role="region" aria-label={label} tabIndex={0}>
-  <table className={styles.opsTable}><thead><tr>{keys.map(k=><th key={k} scope="col">{k}</th>)}</tr></thead>
-   <tbody>{rows.map((r,i)=><tr key={i}>{keys.map(k=><td key={k}>{r[k]===null||r[k]===undefined?"—":String(r[k])}</td>)}</tr>)}</tbody>
+  <table className={styles.opsTable}><thead><tr>{keys.map(k=><th key={k} scope="col">{columnLabel(t,k)}</th>)}</tr></thead>
+   <tbody>{rows.map((r,i)=><tr key={i}>{keys.map(k=><td key={k}>{r[k]===null||r[k]===undefined?"—":typeof r[k]==="boolean"?t(r[k]?"common.yes":"common.no"):String(r[k])}</td>)}</tr>)}</tbody>
   </table></div>;
 }
 export function StoresControlPanel({screenId,selectedItemId}:Props){

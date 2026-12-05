@@ -136,8 +136,8 @@
   },
   {
    "key": "mor.footer",
-   "en": "M27 source implementation is not an authorization for live mortuary operations. All clinical and legal release checks remain institution-controlled.",
-   "fr": "L'implémentation source M27 n'est pas une autorisation d'exploitation mortuaire réelle. Tous les contrôles cliniques et légaux de remise restent sous le contrôle de l'établissement.",
+   "en": "This mortuary software is not an authorization for live mortuary operations. All clinical and legal release checks remain institution-controlled.",
+   "fr": "Ce logiciel mortuaire n'est pas une autorisation d'exploitation mortuaire réelle. Tous les contrôles cliniques et légaux de remise restent sous le contrôle de l'établissement.",
    "source": [
     "apps/web/components/MortuaryDirectory.tsx",
     "apps/web/lib/ops-lang/i18n.ts"
@@ -337,8 +337,8 @@
   },
   {
    "key": "proc.summary",
-   "en": "Ordered {ordered} · accepted {accepted} (minor units). Three-way agreement: {agree}. External finance/ERP: {finance}.",
-   "fr": "Commandé {ordered} · accepté {accepted} (unités mineures). Concordance à trois voies : {agree}. Finance externe/ERP : {finance}.",
+   "en": "Ordered {ordered} · accepted {accepted}. Three-way agreement: {agree}. External finance/ERP: {finance}.",
+   "fr": "Commandé {ordered} · accepté {accepted}. Concordance à trois voies : {agree}. Finance externe/ERP : {finance}.",
    "source": [
     "apps/web/components/ProcurementPanel.tsx"
    ],
@@ -348,8 +348,8 @@
   },
   {
    "key": "proc.budget",
-   "en": "Budget {centre} ({currency}): committed {committed} of {limit}.",
-   "fr": "Budget {centre} ({currency}) : engagé {committed} sur {limit}.",
+   "en": "Budget {centre}: committed {committed} of {limit}.",
+   "fr": "Budget {centre} : engagé {committed} sur {limit}.",
    "source": [
     "apps/web/components/ProcurementPanel.tsx"
    ],
@@ -480,8 +480,8 @@
   },
   {
    "key": "proc.invoice",
-   "en": "Supplier invoice {ref}: {amount} {currency}.",
-   "fr": "Facture fournisseur {ref} : {amount} {currency}.",
+   "en": "Supplier invoice {ref}: {amount}.",
+   "fr": "Facture fournisseur {ref} : {amount}.",
    "source": [
     "apps/web/components/ProcurementPanel.tsx"
    ],
@@ -6301,8 +6301,8 @@
   },
   {
    "key": "wb.domainTitle",
-   "en": "Authoritative domain records and history",
-   "fr": "Enregistrements de référence du domaine et historique",
+   "en": "Linked records and history",
+   "fr": "Enregistrements liés et historique",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -6323,8 +6323,8 @@
   },
   {
    "key": "wb.noProjection",
-   "en": "No supplementary domain projection has been recorded for this item type.",
-   "fr": "Aucune projection de domaine supplémentaire n'a été enregistrée pour ce type d'élément.",
+   "en": "No linked records for this item yet.",
+   "fr": "Aucun enregistrement lié pour cet élément pour le moment.",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -6389,8 +6389,8 @@
   },
   {
    "key": "wb.transitionsTitle",
-   "en": "Available lifecycle transitions",
-   "fr": "Transitions du cycle de vie disponibles",
+   "en": "Next steps",
+   "fr": "Étapes suivantes",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -6620,8 +6620,8 @@
   },
   {
    "key": "wb.footer",
-   "en": "All commands require a signed hospital session, a current facility/shift grant, module capability, transactional PostgreSQL isolation and an immutable audit/outbox event. No action executes without backend verification.",
-   "fr": "Toutes les commandes exigent une session hospitalière signée, une habilitation d'établissement et de poste en cours, la capacité du module, l'isolation transactionnelle PostgreSQL et un événement d'audit/outbox immuable. Aucune action ne s'exécute sans vérification par le serveur.",
+   "en": "Every action is checked by the server against your sign-in, your current shift and your permissions, and is recorded in the audit trail. Nothing is saved without that check.",
+   "fr": "Chaque action est vérifiée par le serveur selon votre connexion, votre poste en cours et vos droits, puis inscrite au journal d'audit. Rien n'est enregistré sans cette vérification.",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -44276,6 +44276,1282 @@
     "apps/web/lib/print-bound/bindings.ts"
    ],
    "origin": "drafted-2026-12-04",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "proc.minorUnits",
+   "en": "minor units",
+   "fr": "unités mineures",
+   "source": [
+    "apps/web/components/ProcurementPanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.itemId",
+   "en": "Item ID",
+   "fr": "Identifiant de l'article",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.title",
+   "en": "Name",
+   "fr": "Désignation",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.sku",
+   "en": "Stock code",
+   "fr": "Code article",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.reorderPoint",
+   "en": "Reorder point",
+   "fr": "Seuil de réapprovisionnement",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.reorderQuantity",
+   "en": "Reorder quantity",
+   "fr": "Quantité à commander",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.maxLevel",
+   "en": "Maximum level",
+   "fr": "Niveau maximal",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.usableAvailable",
+   "en": "Usable stock available",
+   "fr": "Stock utilisable disponible",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.belowReorderPoint",
+   "en": "Below reorder point",
+   "fr": "Sous le seuil de réapprovisionnement",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.lot",
+   "en": "Lot",
+   "fr": "Lot",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.bin",
+   "en": "Bin",
+   "fr": "Emplacement",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.onHand",
+   "en": "On hand",
+   "fr": "En stock",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.reserved",
+   "en": "Reserved",
+   "fr": "Réservé",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.held",
+   "en": "Held",
+   "fr": "Retenu",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.expiryDate",
+   "en": "Expiry date",
+   "fr": "Date de péremption",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.status",
+   "en": "Status",
+   "fr": "Statut",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.daysToExpiry",
+   "en": "Days to expiry",
+   "fr": "Jours avant péremption",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.adjustmentId",
+   "en": "Adjustment ID",
+   "fr": "Identifiant de l'ajustement",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.direction",
+   "en": "Direction",
+   "fr": "Sens",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.quantity",
+   "en": "Quantity",
+   "fr": "Quantité",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.reasonCode",
+   "en": "Reason",
+   "fr": "Motif",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.narrative",
+   "en": "Explanation",
+   "fr": "Explication",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.countId",
+   "en": "Count ID",
+   "fr": "Identifiant du comptage",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.stockVersion",
+   "en": "Stock version",
+   "fr": "Version du stock",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.state",
+   "en": "State",
+   "fr": "État",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.requestedBy",
+   "en": "Requested by",
+   "fr": "Demandé par",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.reviewedBy",
+   "en": "Reviewed by",
+   "fr": "Examiné par",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.requestedAt",
+   "en": "Requested on",
+   "fr": "Demandé le",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.reviewedAt",
+   "en": "Reviewed on",
+   "fr": "Examiné le",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.movementId",
+   "en": "Movement ID",
+   "fr": "Identifiant du mouvement",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.destinationUnit",
+   "en": "Destination unit",
+   "fr": "Unité destinataire",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.unit",
+   "en": "Unit of measure",
+   "fr": "Unité de mesure",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.issuedBy",
+   "en": "Issued by",
+   "fr": "Sorti par",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.issuedAt",
+   "en": "Issued on",
+   "fr": "Sorti le",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.referenceCode",
+   "en": "Reference",
+   "fr": "Référence",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.unitRef",
+   "en": "Unit",
+   "fr": "Unité",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.conditionCode",
+   "en": "Condition",
+   "fr": "État constaté",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.heldQuantity",
+   "en": "Quantity held",
+   "fr": "Quantité retenue",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.recordedAt",
+   "en": "Recorded on",
+   "fr": "Enregistré le",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.returnedAt",
+   "en": "Returned on",
+   "fr": "Retourné le",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.declaredClass",
+   "en": "Declared class",
+   "fr": "Classe déclarée",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.effectiveClass",
+   "en": "Class applied",
+   "fr": "Classe appliquée",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.reasons",
+   "en": "Reasons for review",
+   "fr": "Motifs de l'examen",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.matchedTokens",
+   "en": "Words matched",
+   "fr": "Mots repérés",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.decision",
+   "en": "Decision",
+   "fr": "Décision",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.supplier_ref",
+   "en": "Supplier reference",
+   "fr": "Référence du fournisseur",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.purchase_ref",
+   "en": "Purchase order reference",
+   "fr": "Référence du bon de commande",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.amount_minor",
+   "en": "Amount (minor units)",
+   "fr": "Montant (unités mineures)",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.currency",
+   "en": "Currency",
+   "fr": "Devise",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.receipt_ref",
+   "en": "Goods receipt reference",
+   "fr": "Référence du bon de réception",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.invoice_ref",
+   "en": "Invoice reference",
+   "fr": "Référence de la facture",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.ordered_at",
+   "en": "Ordered on",
+   "fr": "Commandé le",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.lot_code",
+   "en": "Lot",
+   "fr": "Lot",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.bin_code",
+   "en": "Bin",
+   "fr": "Emplacement",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.on_hand",
+   "en": "On hand",
+   "fr": "En stock",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.version",
+   "en": "Version",
+   "fr": "Version",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.asset_ref",
+   "en": "Asset reference",
+   "fr": "Référence de l'équipement",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.technician_ref",
+   "en": "Technician reference",
+   "fr": "Référence du technicien",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.inspection_ref",
+   "en": "Inspection reference",
+   "fr": "Référence de l'inspection",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.due_at",
+   "en": "Due on",
+   "fr": "Échéance",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.verified_at",
+   "en": "Verified on",
+   "fr": "Vérifié le",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.vehicle_ref",
+   "en": "Vehicle reference",
+   "fr": "Référence du véhicule",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.driver_ref",
+   "en": "Driver reference",
+   "fr": "Référence du chauffeur",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.origin_ref",
+   "en": "Origin",
+   "fr": "Origine",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.destination_ref",
+   "en": "Destination",
+   "fr": "Destination",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.assigned_at",
+   "en": "Assigned on",
+   "fr": "Affecté le",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.ended_at",
+   "en": "Ended on",
+   "fr": "Terminé le",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.config_key",
+   "en": "Setting",
+   "fr": "Paramètre",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.schema_version",
+   "en": "Format version",
+   "fr": "Version du format",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.item_version",
+   "en": "Record version",
+   "fr": "Version de l'enregistrement",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.content_digest",
+   "en": "Content fingerprint",
+   "fr": "Empreinte du contenu",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.published_by",
+   "en": "Published by",
+   "fr": "Publié par",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.effective_at",
+   "en": "Effective from",
+   "fr": "En vigueur à partir du",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.change_impact",
+   "en": "Impact of the change",
+   "fr": "Incidence de la modification",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.publication_kind",
+   "en": "Type of publication",
+   "fr": "Type de publication",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.rollback_of",
+   "en": "Rollback of",
+   "fr": "Annulation de",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.published_at",
+   "en": "Published on",
+   "fr": "Publié le",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.superseded_at",
+   "en": "Replaced on",
+   "fr": "Remplacé le",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.superseded_by",
+   "en": "Replaced by",
+   "fr": "Remplacé par",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.document_version",
+   "en": "Document version",
+   "fr": "Version du document",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.disposition",
+   "en": "Document state",
+   "fr": "État du document",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.signature_ref",
+   "en": "Signature reference",
+   "fr": "Référence de la signature",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.previous_ref",
+   "en": "Previous version reference",
+   "fr": "Référence de la version précédente",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.actor_id",
+   "en": "Staff member ID",
+   "fr": "Identifiant de l'agent",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.occurred_at",
+   "en": "Date and time",
+   "fr": "Date et heure",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.language",
+   "en": "Language",
+   "fr": "Langue",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.retention_code",
+   "en": "Retention code",
+   "fr": "Code de conservation",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.render_version",
+   "en": "Layout version",
+   "fr": "Version de la mise en page",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.field_schema_digest",
+   "en": "Field format fingerprint",
+   "fr": "Empreinte du format des champs",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.recipient_ref",
+   "en": "Recipient reference",
+   "fr": "Référence du destinataire",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.template_ref",
+   "en": "Template reference",
+   "fr": "Référence du modèle",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.channel",
+   "en": "Channel",
+   "fr": "Canal",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.delivery_ref",
+   "en": "Delivery reference",
+   "fr": "Référence de l'envoi",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.delivery_attempts",
+   "en": "Delivery attempts",
+   "fr": "Tentatives d'envoi",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.next_attempt_at",
+   "en": "Next attempt on",
+   "fr": "Prochaine tentative le",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.acknowledged_by",
+   "en": "Acknowledged by",
+   "fr": "Accusé de réception par",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "col.updated_at",
+   "en": "Updated on",
+   "fr": "Mis à jour le",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/components/OpsLang.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wb.workArea",
+   "en": "Records and actions",
+   "fr": "Enregistrements et actions",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "drafted-2026-12-05",
    "needsClinicalTerminologyReview": false,
    "reviewed": false
   }

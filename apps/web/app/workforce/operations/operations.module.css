@@ -90,3 +90,15 @@
 /* v2.2 operations workbench: no change to print guards or task commands. */
 .opsHeader h2,.opsPanel h3{font-size:1.25rem;line-height:1.4}.opsPanel h4,.opsPanel h5{font-size:1rem;line-height:1.5}.opsPanel{padding:24px}.opsField{gap:8px}.opsField textarea{min-height:120px;max-width:100%}.opsTableWrap{min-width:0;overscroll-behavior-inline:contain}.opsTable td{font-size:1rem;line-height:1.5}.opsAction button,.opsToolbar button{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:767px){.root{padding:16px}.header h1,.opsHeader h1{font-size:1.5rem;line-height:1.333}.opsPanel{padding:16px}.opsWorkbench button,.opsToolbar button,.opsLink{min-height:48px}.opsFields,.opsDetails{grid-template-columns:minmax(0,1fr)}}
+
+/* v2.4 operations workbench: 8px corners, 1px borders, readable secondary text. Presentation only. */
+.opsPanel,.opsGate,.module{border-radius:8px}
+.opsRecord[aria-pressed="true"]{border:1px solid var(--selected-fg);border-left-width:4px}
+.opsRecord small,.opsAction small{font-size:.875rem;line-height:1.43}
+.opsTable th{font-size:.875rem;line-height:1.43;color:var(--muted)}
+.opsField input,.opsField select{border-color:var(--control-border)}
+.opsPanel form>button[type="submit"]{background:var(--button-fill);color:var(--button-label);border-color:var(--button-fill);font-weight:700}
+.opsPanel form>button[type="submit"]:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong)}
+.opsPrimary:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong)}
+/* Heading order: the workbench sign-in gate title is an h2 and keeps the size it had as an h3. */
+.opsGate h2.opsGateTitle{font-size:1.17em;line-height:1.5;margin:0 0 1em}

@@ -9,12 +9,13 @@
 .controls button{min-height:44px}
 .columns{display:grid;grid-template-columns:minmax(245px,.75fr) minmax(0,1.7fr);gap:16px}
 .mainColumn{display:grid;align-content:start;gap:16px;min-width:0}
-.panel,.gate{background:#fff;border:1px solid var(--border);border-radius:12px;padding:24px;min-width:0}
+.panel,.gate{background:#fff;border:1px solid var(--border);border-radius:8px;padding:24px;min-width:0}
 .panel h2,.gate h2{font-size:1.25rem;line-height:1.4;margin:0 0 14px}
 .panel h3{font-size:1rem;margin:24px 0 10px}
 .list{padding:0;list-style:none;display:grid;gap:8px;margin:12px 0}
 .caseButton{text-align:left;width:100%;background:var(--surface);color:var(--text);border:1px solid var(--control-border);border-radius:8px;padding:12px;display:grid;gap:5px;min-height:75px}
-.caseButton:hover,.caseButton[aria-pressed="true"]{border:2px solid var(--selected-fg);background:var(--selected-bg)}
+.caseButton:hover,.caseButton[aria-pressed="true"]{border-color:var(--selected-fg);background:var(--selected-bg)}
+.caseButton[aria-pressed="true"]{border-left-width:4px}
 .caseButton strong{font-size:1rem;overflow-wrap:anywhere}
 .caseButton span{font-size:1rem;font-weight:650}
 .caseButton small{color:var(--muted)}
@@ -28,23 +29,24 @@
 .facts div{border-radius:8px;background:var(--subtle);border:1px solid var(--border);padding:11px;min-width:0}
 .facts dt{font-size:1rem;color:var(--muted);font-weight:650}
 .facts dd{font-size:1rem;font-weight:550;overflow-wrap:anywhere;margin:6px 0 0}
-.actionPanel{margin-top:24px;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.actionPanel{margin-top:24px;padding:18px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
 .actionPanel h3{margin:0 0 8px}
 .primary,.primaryLink{display:inline-flex;align-items:center;justify-content:center;min-height:48px;max-width:100%;background:var(--button-fill);color:var(--button-label);border:1px solid var(--button-fill);border-radius:8px;font-weight:700;padding:10px 16px;text-decoration:none;cursor:pointer}
 .primary:disabled{cursor:not-allowed;background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
-.quiet{border:1px solid var(--control-border);color:var(--navy);background:#fff;border-radius:8px;padding:8px 13px;cursor:pointer}
+.quiet{min-height:44px;border:1px solid var(--control-border);color:var(--navy);background:#fff;border-radius:8px;padding:8px 13px;cursor:pointer}
 .notice{border:1px solid var(--warning);border-radius:8px;background:var(--warning-bg);color:var(--warning);padding:14px;overflow-wrap:anywhere}
 .legal{border-left:3px solid var(--info);background:var(--info-bg);padding:12px;font-size:1rem}
 .tableWrap{max-width:100%;overflow:auto}
 .table{border-collapse:collapse;width:100%;min-width:480px;font-size:1rem}
 .table th,.table td{border-bottom:1px solid var(--border);padding:10px;text-align:left;overflow-wrap:anywhere}
+.gate .quiet{margin-top:8px}
 .table th{font-size:1rem;color:var(--muted)}
 .eventList{padding:0;list-style:none;display:grid;gap:8px}
 .eventList li{padding:9px;border-left:2px solid var(--border);background:var(--subtle);font-size:1rem}
 .links{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px}
 .links a{min-height:44px;display:inline-flex;align-items:center;color:var(--link)}
 .root button:focus-visible,.root input:focus-visible,.root a:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
-.record{margin-top:22px;border:1px dashed var(--warning);border-radius:12px;padding:14px;background:var(--warning-bg)}
+.record{margin-top:22px;border:1px dashed var(--warning);border-radius:8px;padding:14px;background:var(--warning-bg)}
 .watermark{font-weight:800;letter-spacing:.06em;color:var(--warning);margin:0 0 8px;overflow-wrap:anywhere}
 @media(max-width:900px){.columns{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.fields,.facts{grid-template-columns:minmax(0,1fr)}.controls{width:100%}.controls button{flex:1}.panel{padding:16px}}

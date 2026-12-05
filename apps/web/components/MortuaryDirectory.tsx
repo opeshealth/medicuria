@@ -5,6 +5,14 @@ import mortuary from "../lib/mortuary-screen-catalog.json";
 import styles from "../app/workforce/operations/operations.module.css";
 import {OpsLangSwitch,Tx,txt,useOpsLang} from "./OpsLang";
 
+// French link text: the same task names as the mortuary workstation subtitles (MortuaryWorkbench taskLabelsFr).
+const primaryActionFr:Record<string,string>={
+ "M27-S01":"Ouvrir le dossier de garde",
+ "M27-S02":"Enregistrer l’admission",
+ "M27-S03":"Enregistrer le transfert de garde",
+ "M27-S04":"Autoriser la remise",
+ "M27-S05":"Confirmer la remise"
+};
 export function MortuaryDirectory(){
  const {lang,change}=useOpsLang();
  return <main className={styles.root} id="main" lang={lang}>
@@ -23,7 +31,7 @@ export function MortuaryDirectory(){
     <h2>{lang==="fr"?<span lang="fr">{s.nameFr}</span>:s.name}</h2>
     {lang==="fr"?<p>{s.name}</p>:<p lang="fr">{s.nameFr}</p>}
     <nav className={styles.screenList}>
-     <Link href={screenPath(s.id)}>{s.primaryAction}</Link>
+     <Link href={screenPath(s.id)}>{lang==="fr"&&primaryActionFr[s.id]?<span lang="fr">{primaryActionFr[s.id]}</span>:s.primaryAction}</Link>
     </nav>
    </article>)}
   </section>

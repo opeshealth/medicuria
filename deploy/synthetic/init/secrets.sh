@@ -659,6 +659,9 @@ chown -R 999:999 "$OUT/db" "$OUT/seed"
 chown -R 1000:1000 "$OUT/web" "$OUT/tls-edge" "$OUT/m37-seed"
 # m37-roster-token runs as uid 0 with every capability dropped, so it can only read files it owns.
 chown -R 0:0 "$OUT/m37-roster-token"
+# Every staff account may read the hospital's display profile (name, print identity, language, date display): the operations audience with no
+# permission, which operations-core serves on the display route only. Portal accounts are skipped. Runs before the pilot roles, which keep it.
+sh /init/staff-display-access.sh "$OUT"
 # Pilot roles (init/pilot-roles.catalog): the everyday jobs behind the login cards get what one person does in a small hospital. Off by default,
 # so the narrow test personas the browser lanes rely on stay as they are.
 if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/pilot-roles.sh "$OUT" /init/pilot-roles.catalog; fi
