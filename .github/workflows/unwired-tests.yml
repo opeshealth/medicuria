@@ -29,6 +29,8 @@ jobs:
         run: python3 tests/synthetic_issuer_account_picker_test.py
       - name: Synthetic issuer answers while one client is silent
         run: python3 tests/synthetic_issuer_concurrency_test.py
+      - name: Synthetic pilot-role separation of duties
+        run: node --test tests/pilot_roles_catalog.test.mjs
       - name: Every top-level test is wired or listed
         run: python3 tests/test_every_test_wired.py
       - name: Recovery DDL checks
