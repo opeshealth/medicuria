@@ -54,7 +54,7 @@ test("transfer and discharge inputs stay closed and bounded",async()=>{
 
 const row={patientId:P,caseId:E,stage:"WAITING",revision:2,station:null,assignee:null,arrivedAt:"2026-11-09T10:00:00Z",paused:false,safetyHold:false,manualEscalation:false,emergency:false,firstLook:null,paymentState:null,paymentCheckedAt:null};
 const queueReq=q=>new Request(WEB+"/api/clinical/triage/facility-queue"+q);
-const QUEUE=["patient:view","triage:queue","triage:read"];
+const QUEUE=["patient:view","triage:read"];
 test("facility queue passes the row's patient through and keeps truncation honest",async()=>{
  const c=cell(()=>json({items:[row],truncated:true}));
  const r=await readFacilityTriageQueue(queueReq("?view=FACILITY_QUEUE"),{env,fetcher:c.fetcher,sessionResolver:staff(QUEUE)});
@@ -69,7 +69,8 @@ test("facility queue refuses bad queries, missing rights and malformed source ro
   assert.equal((await readFacilityTriageQueue(queueReq(q),{env,fetcher:c.fetcher,sessionResolver:staff(QUEUE)})).status,400,q);
  assert.equal(c.calls.length,0);
  assert.equal((await readFacilityTriageQueue(queueReq("?view=FACILITY_QUEUE"),{env,fetcher:c.fetcher,sessionResolver:staff(["patient:view"])})).status,404);
- assert.equal((await readFacilityTriageQueue(queueReq("?view=FACILITY_QUEUE"),{env,fetcher:c.fetcher,sessionResolver:staff(["patient:view","triage:queue"])})).status,404,"facility queue also needs triage:read, as the backend evidence check does");
+ assert.equal((await readFacilityTriageQueue(queueReq("?view=FACILITY_QUEUE"),{env,fetcher:c.fetcher,sessionResolver:staff(["patient:view","triage:queue"])})).status,404,"the queue operator permission alone does not read the list: triage:read is needed");
+ assert.equal((await readFacilityTriageQueue(queueReq("?view=FACILITY_QUEUE"),{env,fetcher:c.fetcher,sessionResolver:staff(["triage:read"])})).status,404,"reading the list also needs patient:view");
  const bad=cell(()=>json({items:[{...row,extra:"x"}],truncated:false}));
  assert.equal((await readFacilityTriageQueue(queueReq("?view=FACILITY_QUEUE"),{env,fetcher:bad.fetcher,sessionResolver:staff(QUEUE)})).status,503);
 });

@@ -69,7 +69,8 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    var id=bearer.admit(h,now);
    if(id.isEmpty()){fail(x,401,"authentication_required",rid);return;}
    TrustedAccessContext actor=id.get();
-   if(!actor.capabilities().contains("triage:queue")){fail(x,404,"not_found",rid);return;}
+   // Reading the waiting list needs triage:read; queue commands keep triage:queue.
+   if(!actor.capabilities().contains("triage:read")){fail(x,404,"not_found",rid);return;}
    var patients=new TreeSet<>(actor.permittedPatientIds());
    boolean truncated=patients.size()>MAX_PATIENTS;
    List<Item> items=new ArrayList<>();

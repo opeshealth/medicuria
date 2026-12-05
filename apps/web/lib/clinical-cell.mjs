@@ -324,7 +324,7 @@ export async function readFacilityTriageQueue(request,options={}){
  if(!FACILITY_QUEUE_VIEWS.has(view)||(station!==null&&!validUuid(station))||(after!==null&&(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(after)||!Number.isFinite(Date.parse(after)))))return reject(400,"invalid_request");
  const needsStation=view==="STATION_QUEUE"||view==="CLINICIAN_WORKLIST",needsAfter=view==="ARRIVALS_SINCE";
  if(needsStation!==(station!==null)||needsAfter!==(after!==null))return reject(400,"invalid_request");
- const scope=await admission(request,{...options,capability:"triage:queue",additionalCapabilities:["triage:read","patient:view"]});
+ const scope=await admission(request,{...options,capability:"triage:read",additionalCapabilities:["patient:view"]});// Reading the list is triage:read (the doctor sees the waiting board); operating it is triage:queue on each command.
  if(scope.error)return scope.error;
  const query=new URLSearchParams({view,...(station?{stationOrClinician:station.toLowerCase()}:{}),...(after?{after}:{})});
  const result=await safeFetch(scope.origin,"/api/v1/triage/facility-queue?"+query.toString(),scope.staff.bearer,scope.fetcher,{maxBytes:131072});

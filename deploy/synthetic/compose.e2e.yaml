@@ -46,6 +46,8 @@ services:
       backend:
         aliases: [clinical-core]
     environment:
+      # Demo only: payment states that let a routine triage patient be called. Each hospital sets its own.
+      MEDICURIA_M03_PAYMENT_CLEARED_STATES: PAID,INSURED,EXEMPT
       MEDICURIA_M32_PROVIDER: m32-http
       MEDICURIA_M32_BASE_URL: https://privacy-api-synthetic.test:8443
       MEDICURIA_M32_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
