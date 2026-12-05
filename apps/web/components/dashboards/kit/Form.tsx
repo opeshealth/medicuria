@@ -16,11 +16,15 @@ export function FormSection({legend,columns=1,children}:{legend:string;columns?:
 export function Field({label,lang,required,hint,error,wide,children}:{
  label:string;lang:Lang;required?:boolean;hint?:string;error?:string|null;wide?:boolean;children:ReactElement<Record<string,unknown>>;
 }){
- const id=useId(),hintId=hint?id+"-hint":undefined,errorId=error?id+"-error":undefined;
- const describedBy=[hintId,errorId].filter(Boolean).join(" ")||undefined;
+ const generatedId=useId();
+ const id=typeof children.props.id==="string"&&children.props.id.trim()?children.props.id:generatedId;
+ const isRequired=required??Boolean(children.props.required);
+ const hintId=hint?id+"-hint":undefined,errorId=error?id+"-error":undefined;
+ const existingDescription=typeof children.props["aria-describedby"]==="string"?children.props["aria-describedby"].split(/\s+/):[];
+ const describedBy=[...new Set([...existingDescription,hintId,errorId].filter(Boolean))].join(" ")||undefined;
  return <div className={"field"+(wide?" field-wide":"")}>
-  <label htmlFor={id}>{label}{required&&<span aria-hidden="true" style={{color:"var(--danger)"}}> *</span>}{required&&<span className="visually-hidden"> ({REQUIRED[lang]})</span>}</label>
-  {cloneElement(children,{id,required,"aria-invalid":error?true:undefined,"aria-describedby":describedBy})}
+  <label htmlFor={id}>{label}{isRequired&&<span aria-hidden="true" style={{color:"var(--danger)"}}> *</span>}{isRequired&&<span className="visually-hidden"> ({REQUIRED[lang]})</span>}</label>
+  {cloneElement(children,{id,required:isRequired,"aria-invalid":error?true:children.props["aria-invalid"],"aria-describedby":describedBy})}
   {hint&&<span id={hintId} className="field-hint">{hint}</span>}
   {error&&<span id={errorId} className="field-error">{error}</span>}
  </div>;
