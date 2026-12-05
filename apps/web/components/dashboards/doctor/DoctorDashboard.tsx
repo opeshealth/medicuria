@@ -199,15 +199,9 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
    <div><h2 id="doctor-home">{t.title}</h2>
     {data.updatedAt&&<p className={styles.sub} aria-live="polite">{t.updated.replace("{t}",clock(data.updatedAt.toISOString()))}</p>}</div>
    <div className={styles.toolbar}>
-    {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}>
-     <ul>{actions.map(a=>{const I=ACTION_ICON[a.id];return <li key={a.id}><ScreenLink screen={a.screen} className={styles.quickAction}><I aria-hidden="true"/>{t["qa_"+a.id]}</ScreenLink></li>;})}</ul>
-    </nav>}
     <button type="button" className={styles.button} onClick={data.refresh} aria-busy={anyLoading||undefined}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
    </div>
   </div>
-
-  {stats.length>0&&<div id="doctor-stats"><TileList label={t.stats}>{stats.map(s=><StatTile key={s.id} label={t[s.id]} value={s.ok?s.value:undefined}
-   state={s.ok?undefined:{kind:anyLoading?"loading":"unavailable",message:anyLoading?t.loading:t.unavailable}} href={routes.get(s.screen)} linkLabel={t.open}/>)}</TileList></div>}
 
   {urgent.length>0||down>0?<Panel id="doctor-urgent" title={t.urgent} icon={TriangleAlert} tone={urgent.length?"urgent":undefined}>
    <div data-doctor-urgent>
@@ -216,11 +210,19 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
    </div>
   </Panel>:<div className={styles.calm} data-doctor-urgent><StateMessage kind={anyLoading?"loading":"empty"} message={anyLoading?t.loading:t.urgentNone}/></div>}
 
+    {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}>
+     <ul>{actions.map(a=>{const I=ACTION_ICON[a.id];return <li key={a.id}><ScreenLink screen={a.screen} className={styles.quickAction}><I aria-hidden="true"/>{t["qa_"+a.id]}</ScreenLink></li>;})}</ul>
+    </nav>}
+
   <div className={styles.board} data-lead={lead??"patients"}><DashboardGrid>
    {lead&&panels[lead]}
    {panels.patients}
    {rest.map(p=>panels[p])}
   </DashboardGrid></div>
+
+  {stats.length>0&&<div id="doctor-stats"><TileList label={t.stats}>{stats.map(s=><StatTile key={s.id} label={t[s.id]} value={s.ok?s.value:undefined}
+   state={s.ok?undefined:{kind:anyLoading?"loading":"unavailable",message:anyLoading?t.loading:t.unavailable}} href={routes.get(s.screen)} linkLabel={t.open}/>)}</TileList></div>}
+
 
   {data.namesConnected&&<p className={styles.note}>{t.mrn}</p>}
  </section>;
