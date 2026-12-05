@@ -55,6 +55,8 @@ on:
       - 'apps/web/components/dashboards/**'
       - 'apps/web/lib/dashboards/**'
       - 'tests/dashboards_*'
+      - 'tests/uiux_v22_shared_contract.test.mjs'
+      - 'packages/ux-core/src/tokens.ts'
       - 'tests/nurse_dashboard.test.mjs'
       - 'tests/doctor_dashboard.test.mjs'
       - 'apps/web/components/dashboards/office/**'
@@ -143,6 +145,8 @@ jobs:
           node-version: '26'
       - name: Install locked web dependencies
         run: npm ci --workspace=apps/web --workspace=packages/ux-core --include-workspace-root --ignore-scripts --no-audit
+      - name: UIUX v2.2 shared design regression (source only)
+        run: node --test tests/uiux_v22_shared_contract.test.mjs
       - name: Existing command and navigation contracts plus save regressions
         run: >-
           node --test tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs
