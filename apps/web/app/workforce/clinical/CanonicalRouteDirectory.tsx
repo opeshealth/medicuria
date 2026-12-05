@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useMemo,useState} from "react";
 import Link from "next/link";
 import {ClipboardList,FileText,Filter,LockKeyhole,Search,Stethoscope,ShieldCheck} from "lucide-react";
@@ -45,7 +46,7 @@ export default function CanonicalRouteDirectory({screens,implemented}:{screens:r
   <section className="syn-dir-panel"><h2><Tx lang={lang} k="dir.routesTitle"/></h2><p role="status" aria-live="polite">{t("dir.matching",{n:visible.length,locked:stats.locked})}</p>
    <div className="syn-dir-table-wrap"><table><thead><tr><th scope="col">{t("dir.thScreen")}</th><th scope="col">{t("dir.module")}</th><th scope="col">{t("dir.thType")}</th><th scope="col">{t("dir.thState")}</th><th scope="col">{t("dir.thRoute")}</th></tr></thead><tbody>{visible.map(s=>{
     const type=status.get(s.id)||"locked";
-    return <tr key={s.id}><td><strong>{s.id}</strong><span>{s.name}</span></td><td>{s.module}</td><td>{layoutNames[s.layout]?t(layoutNames[s.layout]):s.layout}</td><td>{t(labels[type])}</td><td><Link href={"/workforce/clinical/"+s.id}><Tx lang={lang} k="dir.open"/></Link></td></tr>;
+    return <tr key={s.id}><td><strong>{s.id}</strong><span>{s.name}</span></td><td>{s.module}</td><td>{layoutNames[s.layout]?t(layoutNames[s.layout]):s.layout}</td><td>{t(labels[type])}</td><td><Link href={screenPath(s.id)}><Tx lang={lang} k="dir.open"/></Link></td></tr>;
    })}{visible.length===0&&<tr><td colSpan={5}>{t("dir.noMatch")}</td></tr>}</tbody></table></div>
   </section>
   <footer className="syn-dir-note"><FileText size={18}/><p>{t("dir.footerNote")} <Link href="/ui/catalog/workflows">{t("dir.footerLink")}</Link></p></footer>

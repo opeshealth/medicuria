@@ -68,6 +68,7 @@ test("static specification labels become names without touching clinical values"
  assert.equal(specificationLabel("M05-S01","fr"),screenLabel("M05-S01","fr"));
  assert.equal(specificationLabel("M04","en"),moduleLabel("M04","en"));
  assert.doesNotMatch(specificationLabel("M04-S01/S02 and M20-S01–S06","en"),code);
+ for(const lang of ["en","fr"]){const label=specificationLabel("G-S01/S02, M05-S01/S02/S03 and S04",lang,"M05");assert.doesNotMatch(label,code);for(const id of ["G-S01","G-S02","M05-S01","M05-S02","M05-S03","M05-S04"])assert.ok(label.includes(screenLabel(id,lang)),id); }
 });
 
 test("all existing coded alias families preserve query context and refuse foreign IDs",()=>{

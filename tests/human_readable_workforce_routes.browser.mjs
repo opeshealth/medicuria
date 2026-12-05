@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {DEMO_ROLES} from "../apps/web/lib/demo-login.mjs";
-import {screens,roleHomes,screenIdForHref} from "../apps/web/lib/app-shell/workforce-routes.mjs";
+import {screens,roleHomes,screenIdForHref,screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 const {revealAccount}=require("../deploy/synthetic/e2e/reveal-account.cjs");
@@ -10,7 +10,7 @@ const origin=new URL(process.env.MEDICURIA_UI_BASE_URL||"https://medicuria.hospi
 assert.ok(["medicuria.hospital","web-synthetic.test","localhost","127.0.0.1"].includes(new URL(origin).hostname),"synthetic origin only");
 const code=/\b(?:M\d{2}(?:-P\d{2})?(?:-S\d{2})?|G-S\d{2}|S\d{2}|(?:X|UHC|MAL|SUR|FIN)-F-P\d{2})\b/i;
 const internal=path=>path==="/ui/catalog"||path.startsWith("/ui/catalog/")||path==="/workforce/clinical"||path==="/ui/printables"||path.startsWith("/ui/printables/")||path==="/hospital-documents"||path.startsWith("/documents/");
-function plain(url){assert.doesNotMatch(decodeURIComponent(url.pathname),code);assert.doesNotMatch(decodeURIComponent(url.hash),code);for(const key of ["area","screen"])assert.equal(url.searchParams.has(key),false,"coded selector "+key);}
+function plain(url){assert.doesNotMatch(decodeURIComponent(url.pathname),code);assert.doesNotMatch(decodeURIComponent(url.search),code);assert.doesNotMatch(decodeURIComponent(url.hash),code);for(const key of ["area","screen"])assert.equal(url.searchParams.has(key),false,"coded selector "+key);}
 async function assertView(page,label){
  const url=new URL(page.url());assert.equal(url.origin,origin);plain(url);
  await page.locator("body").waitFor();
@@ -84,7 +84,8 @@ try{
     for(const href of destinations){
      const index=occurrences.get(href)||0;occurrences.set(href,index+1);
      const matching=page.locator("main a[href="+JSON.stringify(href)+"]:visible").nth(index);
-     await matching.click();await page.waitForURL(u=>u.origin===origin&&u.pathname!==role.home,{timeout:20000});
+     const targetId=screenIdForHref(href),expected=targetId?screenPath(targetId):new URL(href,origin).pathname;
+     await matching.click();await page.waitForURL(u=>u.origin===origin&&(u.pathname===expected||targetId==="M31-S01"&&u.pathname==="/hospital-documents"||targetId==="M31-S03"&&u.pathname==="/ui/printables"),{timeout:20000});
      await assertView(page,role.id+" task");clicked++;tiles++;
      await page.goto(origin+role.home+"?lang="+lang);await page.locator("main[data-shell-home=workforce]").waitFor();await page.waitForLoadState("networkidle",{timeout:12000}).catch(()=>{});
     }
