@@ -66,3 +66,25 @@ test("shared form field keeps existing identity, validation and ARIA description
  assert.match(noError,/obligatoire/);
  assert.match(globals,/label:not\(\[data-required-marker\]\):has/);
 });
+
+test("native and deployment shared components adopt v2.2 geometry without opening gated screens",()=>{
+ const native=read("packages/mobile-runtime/ui/kit.tsx");
+ assert.match(native,/warn: theme\.warningForeground, warnBg: theme\.warningBackground/);
+ assert.match(native,/multiline: \{ minHeight: 120/);
+ assert.match(native,/btn: \{ minHeight: 48/);
+ assert.match(native,/chip: \{ minHeight: 48/);
+ for(const app of ["patient-mobile","staff-mobile"]){
+  const locked=read("apps/"+app+"/App.tsx");
+  assert.match(locked,/import \{ colors \} from '\.\.\/\.\.\/packages\/mobile-runtime\/ui\/kit'/);
+  assert.match(locked,/disabled=\{!nativeMoreCanOpen\(tab\.id,false\)\}/);
+  assert.match(locked,/style=\{\[s\.tab,tab\.id===active&&s\.active\]\}/);
+  const root=read("apps/"+app+"/Root.tsx");
+  assert.match(root,/flexWrap: 'wrap', gap: 8, minHeight: 64/);
+  assert.match(root,/!foreground\) return <App/);
+ }
+ const sedm=read("apps/deployment-manager/src/styles.css");
+ assert.match(sedm,/\.sidebar button\{min-height:48px;font-size:\.875rem/);
+ assert.match(sedm,/\.topbar\{min-height:64px\}/);
+ assert.match(sedm,/\.alert\.error\{border-color:var\(--danger-fg\)\}/);
+ assert.doesNotMatch(sedm,/border-color:var\(--primary\)/);
+});

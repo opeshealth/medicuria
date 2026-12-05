@@ -1,4 +1,4 @@
-import {registrationReleasePresentation} from '@medicuria/ux-core';
+import {registrationReleasePresentation,colors as theme} from '@medicuria/ux-core';
 import React from 'react';
 import {duplicateStatus,registrationActionPresentation,intakeA11ySummary,accessibleLockedStatus,lockedRegistrationJourney} from '@medicuria/ux-core';
 import {View,Text,Pressable,StyleSheet} from 'react-native';
@@ -22,4 +22,4 @@ export function RegistrationPreview({locale}:{locale:'en'|'fr'}){
   <Text style={s.warning}>{fr?'Aucune donnée patient ne peut être saisie ou enregistrée.':'Patient data entry and saving are disabled.'}</Text>
  </View>;
 }
-const s=StyleSheet.create({panel:{backgroundColor:'#FFFFFF',padding:20,flexShrink:1,borderRadius:12,borderWidth:1,borderColor:'#DEDCD5'},heading:{fontSize:24,lineHeight:31,fontWeight:'700',color:'#172B4D'},text:{fontSize:16,lineHeight:24,color:'#475569',marginTop:12},warning:{fontSize:16,lineHeight:24,color:'#073656',marginTop:16},disabledAction:{marginTop:16,minHeight:48,backgroundColor:'#F0EEE7',borderWidth:1,borderColor:'#64748B',borderRadius:8,alignItems:'center',justifyContent:'center',paddingVertical:12,paddingHorizontal:16},actionText:{fontSize:16,lineHeight:24,color:'#172B4D',fontWeight:'700',textAlign:'center'}});
+const s=StyleSheet.create({panel:{backgroundColor:theme.surface,padding:16,flexShrink:1,borderRadius:12,borderWidth:1,borderColor:theme.borderDecorative},heading:{fontSize:24,lineHeight:32,fontWeight:'600',color:theme.textPrimary},text:{fontSize:16,lineHeight:24,color:theme.textSecondary,marginTop:12},warning:{fontSize:16,lineHeight:24,color:theme.navy,marginTop:16},disabledAction:{marginTop:16,minHeight:48,backgroundColor:theme.neutralBackground,borderWidth:1,borderColor:theme.borderControl,borderRadius:8,alignItems:'center',justifyContent:'center',paddingVertical:12,paddingHorizontal:16},actionText:{fontSize:16,lineHeight:24,color:theme.textPrimary,fontWeight:'700',textAlign:'center'}});
