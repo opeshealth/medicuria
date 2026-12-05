@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M04-S01",
-      "route": "/workforce/clinical/M04-S01",
+      "route": "/workforce/admissions/encounter-worklist",
       "name": "Encounter worklist",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M04-S02",
-      "route": "/workforce/clinical/M04-S02",
+      "route": "/workforce/admissions/encounter-overview",
       "name": "Encounter overview",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M04-S03",
-      "route": "/workforce/clinical/M04-S03",
+      "route": "/workforce/admissions/admission-assessment",
       "name": "Admission assessment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M04-S04",
-      "route": "/workforce/clinical/M04-S04",
+      "route": "/workforce/admissions/bed-board",
       "name": "Bed board",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M04-S05",
-      "route": "/workforce/clinical/M04-S05",
+      "route": "/workforce/admissions/transfer-coordination",
       "name": "Transfer coordination",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M04-S06",
-      "route": "/workforce/clinical/M04-S06",
+      "route": "/workforce/admissions/discharge-planning",
       "name": "Discharge planning",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -288,7 +288,7 @@
     },
     {
       "id": "M04-S07",
-      "route": "/workforce/clinical/M04-S07",
+      "route": "/workforce/admissions/discharge-authorization",
       "name": "Discharge authorization",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

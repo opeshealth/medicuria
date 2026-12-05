@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M12-S01",
-      "route": "/workforce/clinical/M12-S01",
+      "route": "/workforce/radiology/imaging-requests",
       "name": "Imaging requests",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M12-S02",
-      "route": "/workforce/clinical/M12-S02",
+      "route": "/workforce/radiology/imaging-request-and-screening",
       "name": "Imaging request and screening",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M12-S03",
-      "route": "/workforce/clinical/M12-S03",
+      "route": "/workforce/radiology/imaging-schedule",
       "name": "Imaging schedule",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M12-S04",
-      "route": "/workforce/clinical/M12-S04",
+      "route": "/workforce/radiology/acquisition-worklist",
       "name": "Acquisition worklist",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M12-S05",
-      "route": "/workforce/clinical/M12-S05",
+      "route": "/workforce/radiology/study-viewer-launch",
       "name": "Study viewer launch",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M12-S06",
-      "route": "/workforce/clinical/M12-S06",
+      "route": "/workforce/radiology/radiology-report-editor",
       "name": "Radiology report editor",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -288,7 +288,7 @@
     },
     {
       "id": "M12-S07",
-      "route": "/workforce/clinical/M12-S07",
+      "route": "/workforce/radiology/radiology-verification-and-amendment",
       "name": "Radiology verification and amendment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

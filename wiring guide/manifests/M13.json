@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M13-S01",
-      "route": "/workforce/clinical/M13-S01",
+      "route": "/workforce/pharmacy/dispensing-queue",
       "name": "Dispensing queue",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M13-S02",
-      "route": "/workforce/clinical/M13-S02",
+      "route": "/workforce/pharmacy/dispensing-workbench",
       "name": "Dispensing workbench",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M13-S03",
-      "route": "/workforce/clinical/M13-S03",
+      "route": "/workforce/pharmacy/clinical-release-review",
       "name": "Clinical release review",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M13-S04",
-      "route": "/workforce/clinical/M13-S04",
+      "route": "/workforce/pharmacy/dispensing-handover",
       "name": "Dispensing handover",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M13-S05",
-      "route": "/workforce/clinical/M13-S05",
+      "route": "/workforce/pharmacy/dispensing-exceptions",
       "name": "Dispensing exceptions",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M13-S06",
-      "route": "/workforce/clinical/M13-S06",
+      "route": "/workforce/pharmacy/medication-stock-and-expiry",
       "name": "Medication stock and expiry",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -288,7 +288,7 @@
     },
     {
       "id": "M13-S07",
-      "route": "/workforce/clinical/M13-S07",
+      "route": "/workforce/pharmacy/medication-receipt-return-and-adjustment",
       "name": "Medication receipt return and adjustment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

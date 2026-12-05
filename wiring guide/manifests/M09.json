@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M09-S01",
-      "route": "/workforce/clinical/M09-S01",
+      "route": "/workforce/medication-administration/medication-administration-record",
       "name": "Medication administration record",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M09-S02",
-      "route": "/workforce/clinical/M09-S02",
+      "route": "/workforce/medication-administration/bedside-dose-verification",
       "name": "Bedside dose verification",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M09-S03",
-      "route": "/workforce/clinical/M09-S03",
+      "route": "/workforce/medication-administration/administration-recording",
       "name": "Administration recording",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M09-S04",
-      "route": "/workforce/clinical/M09-S04",
+      "route": "/workforce/medication-administration/omitted-refused-or-held-dose",
       "name": "Omitted refused or held dose",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M09-S05",
-      "route": "/workforce/clinical/M09-S05",
+      "route": "/workforce/medication-administration/administration-correction",
       "name": "Administration correction",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

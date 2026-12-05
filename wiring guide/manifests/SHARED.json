@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "G-S01",
-      "route": "/workforce/clinical/G-S01",
+      "route": "/workforce/workspace/sign-in",
       "name": "Sign in",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "G-S02",
-      "route": "/workforce/clinical/G-S02",
+      "route": "/workforce/workspace/mfa-and-account-recovery",
       "name": "MFA and account recovery",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "G-S03",
-      "route": "/workforce/clinical/G-S03",
+      "route": "/workforce/workspace/facility-role-and-shift-selection",
       "name": "Facility role and shift selection",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "G-S04",
-      "route": "/workforce/clinical/G-S04",
+      "route": "/workforce/workspace/role-home-and-task-hub",
       "name": "Role home and task hub",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "G-S05",
-      "route": "/workforce/clinical/G-S05",
+      "route": "/workforce/workspace/global-patient-search",
       "name": "Global patient search",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "G-S06",
-      "route": "/workforce/clinical/G-S06",
+      "route": "/workforce/workspace/personal-settings-and-accessibility",
       "name": "Personal settings and accessibility",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -288,7 +288,7 @@
     },
     {
       "id": "G-S07",
-      "route": "/workforce/clinical/G-S07",
+      "route": "/workforce/workspace/session-lock-and-reauthentication",
       "name": "Session lock and reauthentication",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -334,7 +334,7 @@
     },
     {
       "id": "G-S08",
-      "route": "/workforce/clinical/G-S08",
+      "route": "/workforce/workspace/access-denied-and-access-request",
       "name": "Access denied and access request",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -380,7 +380,7 @@
     },
     {
       "id": "G-S09",
-      "route": "/workforce/clinical/G-S09",
+      "route": "/workforce/workspace/emergency-access-request",
       "name": "Emergency access request",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -426,7 +426,7 @@
     },
     {
       "id": "G-S10",
-      "route": "/workforce/clinical/G-S10",
+      "route": "/workforce/workspace/connectivity-and-service-interruption",
       "name": "Connectivity and service interruption",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -472,7 +472,7 @@
     },
     {
       "id": "G-S11",
-      "route": "/workforce/clinical/G-S11",
+      "route": "/workforce/workspace/help-and-support",
       "name": "Help and support",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -518,7 +518,7 @@
     },
     {
       "id": "G-S12",
-      "route": "/workforce/clinical/G-S12",
+      "route": "/workforce/workspace/not-found-or-retired-feature",
       "name": "Not found or retired feature",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

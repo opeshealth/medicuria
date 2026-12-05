@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M11-S01",
-      "route": "/workforce/clinical/M11-S01",
+      "route": "/workforce/laboratory/laboratory-orders",
       "name": "Laboratory orders",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M11-S02",
-      "route": "/workforce/clinical/M11-S02",
+      "route": "/workforce/laboratory/laboratory-request",
       "name": "Laboratory request",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M11-S03",
-      "route": "/workforce/clinical/M11-S03",
+      "route": "/workforce/laboratory/specimen-collection",
       "name": "Specimen collection",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M11-S04",
-      "route": "/workforce/clinical/M11-S04",
+      "route": "/workforce/laboratory/specimen-receipt-and-rejection",
       "name": "Specimen receipt and rejection",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M11-S05",
-      "route": "/workforce/clinical/M11-S05",
+      "route": "/workforce/laboratory/laboratory-bench-worklist",
       "name": "Laboratory bench worklist",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M11-S06",
-      "route": "/workforce/clinical/M11-S06",
+      "route": "/workforce/laboratory/result-entry",
       "name": "Result entry",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -288,7 +288,7 @@
     },
     {
       "id": "M11-S07",
-      "route": "/workforce/clinical/M11-S07",
+      "route": "/workforce/laboratory/result-verification-and-release",
       "name": "Result verification and release",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -334,7 +334,7 @@
     },
     {
       "id": "M11-S08",
-      "route": "/workforce/clinical/M11-S08",
+      "route": "/workforce/laboratory/critical-result-acknowledgement",
       "name": "Critical result acknowledgement",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -380,7 +380,7 @@
     },
     {
       "id": "M11-S09",
-      "route": "/workforce/clinical/M11-S09",
+      "route": "/workforce/laboratory/laboratory-report-and-amendment",
       "name": "Laboratory report and amendment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

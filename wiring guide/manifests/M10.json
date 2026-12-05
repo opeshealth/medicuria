@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M10-S01",
-      "route": "/workforce/clinical/M10-S01",
+      "route": "/workforce/nursing/ward-nursing-worklist",
       "name": "Ward nursing worklist",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M10-S02",
-      "route": "/workforce/clinical/M10-S02",
+      "route": "/workforce/nursing/nursing-care-plan",
       "name": "Nursing care plan",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M10-S03",
-      "route": "/workforce/clinical/M10-S03",
+      "route": "/workforce/nursing/nursing-task-execution",
       "name": "Nursing task execution",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M10-S04",
-      "route": "/workforce/clinical/M10-S04",
+      "route": "/workforce/nursing/shift-handover",
       "name": "Shift handover",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M10-S05",
-      "route": "/workforce/clinical/M10-S05",
+      "route": "/workforce/nursing/care-plan-review",
       "name": "Care plan review",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
