@@ -260,7 +260,7 @@ public final class ProductionCompositionRoot {
   var triageIntake=new TriageIntakeHttpHandler(bearer,evidence,coordinator,clock);
   var triageRead=new TriageReadHttpHandler(bearer,evidence,reader,clock);
   var triageWorklist=new TriageWorklistHttpHandler(bearer,evidence,reader,clock);
-  var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIds,reader,clock);
+  var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,reader,clock);
   var triageAnnotations=new TriageQueueAnnotationHttpHandler(bearer,evidence,reader,acuity::active,clock);
   var emergency=new EmergencyIntakeHttpHandler(bearer,new EmergencyIntakeService(triagePort,coordinator,fingerprint.activeKey().getEncoded()),roster,clock);
   var acuityHandler=new TriageAcuityPolicyHttpHandler(bearer,acuity,clock);

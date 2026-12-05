@@ -56,6 +56,32 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
    }finally{c.rollback();}
   }catch(SQLException e){throw new IllegalStateException("triage_unavailable",e);}
  }
+ /**
+  * The same per-patient lookup for many patients over ONE connection: each patient is still read under its own
+  * transaction-local patient scope (the RLS policy is unchanged), only the connection setup is shared.
+  * Returns only patients that have at least one case, in the iteration order of {@code patients}.
+  */
+ public LinkedHashMap<UUID,List<UUID>> caseIdsByPatient(UUID tenant,UUID facility,Collection<UUID> patients,int limit){
+  var found=new LinkedHashMap<UUID,List<UUID>>();
+  try(Connection c=source.getConnection()){
+   c.setAutoCommit(false);
+   try(var b=c.prepareStatement("SELECT set_config('app.tenant_id',?,true),set_config('app.facility_id',?,true),set_config('app.patient_id',?,true)");
+       var s=c.prepareStatement("SELECT case_id FROM medicuria_triage_secure_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=? ORDER BY updated_at DESC,case_id LIMIT ?")){
+    b.setQueryTimeout(5);s.setQueryTimeout(5);
+    for(UUID patient:patients){
+     try{
+      b.setString(1,tenant.toString());b.setString(2,facility.toString());b.setString(3,patient.toString());
+      try(var r=b.executeQuery()){if(!r.next())throw new SecurityException("triage scope unavailable");}
+      List<UUID> out=new ArrayList<>();
+      s.setObject(1,tenant);s.setObject(2,facility);s.setObject(3,patient);s.setInt(4,limit);
+      try(var r=s.executeQuery()){while(r.next())out.add(r.getObject(1,UUID.class));}
+      if(!out.isEmpty())found.put(patient,out);
+     }finally{c.rollback();}
+    }
+   }
+   return found;
+  }catch(SQLException e){throw new IllegalStateException("triage_unavailable",e);}
+ }
  private final class JdbcUnit implements Unit {
   private final Connection db;
   JdbcUnit(Connection db){this.db=db;}

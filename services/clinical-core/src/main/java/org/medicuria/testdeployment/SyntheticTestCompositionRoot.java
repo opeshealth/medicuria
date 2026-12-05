@@ -159,7 +159,7 @@ public final class SyntheticTestCompositionRoot {
    else if(org.medicuria.triage.TriageQueueAnnotationHttpHandler.route(u)!=null)triageAnnotations.handle(x);
    else if(org.medicuria.triage.TriageReadHttpHandler.route(u)!=null)triageRead.handle(x);
    else ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"));}));
-   routes.put(org.medicuria.triage.TriageFacilityQueueHttpHandler.PATH,marked(new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIds,new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort),clock)));
+   routes.put(org.medicuria.triage.TriageFacilityQueueHttpHandler.PATH,marked(new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIdsByPatient,new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort),clock)));
   routes.put("/api/v1/clinical/encounters/worklist",marked(new org.medicuria.longitudinal.EncounterWorklistHttpHandler(bearer,scoped,clock)));
   routes.put(org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.PATH,marked(new org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler(bearer,scoped,clock)));
   var projection=new org.medicuria.facility.BedProjectionStatus(clock);

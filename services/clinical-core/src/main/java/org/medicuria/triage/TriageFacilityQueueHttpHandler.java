@@ -21,7 +21,8 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  private static final Set<String> VIEWS=Set.of("FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Clinical-Evidence","X-Forwarded-User");
  private static final int MAX_PATIENTS=200,MAX_CASES_PER_PATIENT=50,MAX_ITEMS=200;
- @FunctionalInterface public interface CaseIds { List<UUID> of(UUID tenant,UUID facility,UUID patient,int limit); }
+ /** Case ids per patient for the given patients (only patients with a case), each read under its own patient scope. */
+ @FunctionalInterface public interface CaseIds { Map<UUID,List<UUID>> of(UUID tenant,UUID facility,Collection<UUID> patients,int limit); }
  private final BearerAdmission bearer;private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;private final CaseIds cases;private final TriageAuthenticatedReadGateway reader;private final Clock clock;
  public TriageFacilityQueueHttpHandler(BearerAdmission bearer,LongitudinalHttpHandler.ClinicalEvidenceSource evidence,CaseIds cases,TriageAuthenticatedReadGateway reader,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.evidence=Objects.requireNonNull(evidence);this.cases=Objects.requireNonNull(cases);this.reader=Objects.requireNonNull(reader);this.clock=Objects.requireNonNull(clock);
@@ -78,9 +79,9 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    // A facility-wide scope can hold thousands of patients, most with no triage case. The case-id lookup (RLS-scoped to
    // this one patient, ids only, nothing disclosed) runs first; evidence is resolved only for patients who have a case,
    // and the patient cap counts those patients, so patients beyond the first MAX_PATIENTS ids are no longer hidden.
-   for(UUID patient:patients){
-    List<UUID> ids=cases.of(actor.tenantId(),actor.facilityId(),patient,MAX_CASES_PER_PATIENT+1);
-    if(ids.isEmpty())continue;
+   for(var entry:cases.of(actor.tenantId(),actor.facilityId(),patients,MAX_CASES_PER_PATIENT+1).entrySet()){
+    UUID patient=entry.getKey();List<UUID> ids=entry.getValue();
+    if(ids==null||ids.isEmpty())continue;
     if(visited++==MAX_PATIENTS){truncated=true;break;}
     var proof=evidence.resolve(actor,patient,"triage:read",now);
     if(proof==null||proof.isEmpty())continue;
