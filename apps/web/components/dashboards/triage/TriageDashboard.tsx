@@ -107,6 +107,20 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
  const QUICK_ICONS:Record<string,typeof Siren>={qIntake:Siren,qAssess:ClipboardList,qReassess:RotateCcw,qHandover:MessagesSquare};
  const quick=quickActions(state.statuses);
  const queue=rowsOf(loaded.queue);
+ const [names,setNames]=useState<Record<string,string|null>>({});
+ const nameKey=queue.slice(0,QUEUE_ROWS).map(r=>r.patientId).join(",");
+ useEffect(()=>{
+  const ids=[...new Set(nameKey.split(",").filter(Boolean))].filter(id=>!(id in names));if(!ids.length)return;
+  const c=new AbortController();
+  void Promise.all(ids.map(async id=>{try{
+   const r=await fetch("/api/registry/proxy/read/"+encodeURIComponent(id),{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
+   const v=r.status===200?await r.json() as {patientId?:unknown;legalName?:unknown}:null;
+   const n=v&&v.patientId===id&&typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
+   if(!c.signal.aborted)setNames(m=>({...m,[id]:n}));
+  }catch{/* name stays unknown */}}));
+  return ()=>c.abort();
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[nameKey]);
  // Side lists name a patient by place in the main queue, so the same patient has the same label everywhere.
  const pos=new Map(queue.map((r,i)=>[r.caseId,i]));
  const dueSet=new Set(rowsOf(loaded.reassess).map(r=>r.caseId));
@@ -153,7 +167,7 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
       rowTone={r=>r.emergency&&["ARRIVED","WAITING"].includes(r.stage)?"urgent":r.safetyHold?"warning":undefined}
       state={hasRows(loaded.queue)&&queue.length?undefined:stateOf(loaded.queue?.phase,t)}
       columns={[
-       {key:"pos",label:t.pos,render:r=><span className={styles.ref}>{queueLabel(queue.indexOf(r),lang)}</span>},
+       {key:"pos",label:t.patient,render:r=><span className={styles.cellStack}><strong>{names[r.patientId]??t.nameUnknown}</strong><span className={styles.ref}>{queueLabel(queue.indexOf(r),lang)}</span></span>},
        {key:"arrival",label:t.arrival,render:r=><time dateTime={r.arrivedAt}>{clockOnly(r.arrivedAt)}</time>},
        {key:"wait",label:t.wait,numeric:true,render:r=>durationText(waitMinutes(r.arrivedAt,now),lang)},
        {key:"stage",label:t.stage,render:r=>t["stage_"+r.stage]??r.stage},
