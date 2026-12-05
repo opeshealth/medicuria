@@ -1,4 +1,5 @@
 "use client";
+import {screenPath,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent} from "react";
 import Link from "next/link";
@@ -131,7 +132,7 @@ function SettingRow({s,locale}:{s:Setting;locale:Locale}){
     <div><dt>{t.allowed}</dt><dd>{limits(s)||t.ownerOnly}</dd></div>
     <div><dt>{t.permission}</dt><dd>{s.permission}</dd></div>
     <div><dt>{t.basis}</dt><dd lang="en">{s.basis}</dd></div>
-    <div><dt>{t.owner}</dt><dd><Link href={"/workforce/clinical/"+s.screenId}>{s.screenId}</Link></dd></div>
+    <div><dt>{t.owner}</dt><dd><Link href={screenPath(s.screenId)}>{screenLabel(s.screenId,locale)}</Link></dd></div>
    </dl>
    {s.web.read?data!==undefined&&(rows.length===0?<p>{t.current}: {t.empty}</p>:<table>
     <thead><tr><th scope="col">{t.current}</th><th scope="col">{t.state}</th><th scope="col">{t.by}</th><th scope="col">{t.at}</th></tr></thead>

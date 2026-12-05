@@ -1,11 +1,12 @@
+import {screenPath} from "../lib/app-shell/workforce-routes.mjs";
 import { createHash } from "node:crypto";
 
 const entries = new Map([
   ["/api/operations/auth/start", "/login?workspace=operations"],
   ["/api/operations/auth/demo-start", "/login"],
   ["/api/operations/auth/callback", "/login"],
-  ["/api/auth/oidc/start", "/workforce/clinical/G-S01"],
-  ["/api/auth/oidc/callback", "/workforce/clinical/G-S01"],
+  ["/api/auth/oidc/start", screenPath("G-S01")],
+  ["/api/auth/oidc/callback", screenPath("G-S01")],
 ]);
 const copy = {
   en: {

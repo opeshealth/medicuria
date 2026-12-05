@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "./evidence/EvidencePanel";
 
 import {showTime,useFacilityProfile} from "../lib/facility-profile";
@@ -490,7 +491,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
   {state==="authorized"&&screen==="M27-S01"&&<EvidencePanel module="M27" lang={language}/>}
   {state==="authorized"&&screen==="M27-S01"&&<ModuleSettingsPanel base="/api/operations/proxy/M27/facility-settings" lang={language}/>}
   <nav className={styles.links} aria-label={say("Mortuary navigation","Navigation de la morgue")}>
-   {screen!=="M27-S01"&&<Link href="/workforce/clinical/M27-S01#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce/clinical/M27-S01")}>{say("Back to the mortuary register","Retour au registre mortuaire")}</Link>}
+   {screen!=="M27-S01"&&<Link href={screenPath("M27-S01")+"#app-content"} onClick={event=>workspaceNavigationIntent(event,screenPath("M27-S01"))}>{say("Back to the mortuary register","Retour au registre mortuaire")}</Link>}
    <Link href="/workforce#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{say("Back to your workspace","Retour à votre espace de travail")}</Link>
   </nav>
  </main>;

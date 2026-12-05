@@ -1,4 +1,5 @@
 "use client";
+import {screenPath,moduleLabel} from "../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import catalog from "../lib/operations-screen-catalog.json";
 import styles from "../app/workforce/operations/operations.module.css";
@@ -39,14 +40,14 @@ export function OperationsCatalogue(){
    {catalog.modules.map(module=>{
     return <article className={styles.module} key={module.id}>
      <div className={styles.moduleHead}><OperationIcon id={module.id}/>
-      <span className={styles.moduleId}>{module.id}</span></div>
+      <span data-module-id={module.id} className={styles.moduleId}>{lang==="fr"?moduleLabel(module.id,"fr"):moduleLabel(module.id,"en")}</span></div>
      <h2>{module.title}</h2>
      <p lang="fr" className={styles.fr}>{module.titleFr}</p>
      <p className={styles.counter}><Tx lang={lang} k="ops.screenCount" vars={{n:module.screens.length}}/></p>
      <nav aria-label={module.title+" "+txt(lang,"ops.screenNav")} className={styles.screenList}>
       {module.screens.map(screen=><Link
-        href={`/workforce/operations/${module.id}/${screen.id}`}
-        key={screen.id}><span>{screen.id}</span> {lang==="fr"?<span lang="fr">{screen.nameFr}</span>:screen.name}</Link>)}
+        href={screenPath(screen.id)}
+        key={screen.id}>{lang==="fr"?<span lang="fr">{screen.nameFr}</span>:screen.name}</Link>)}
      </nav>
     </article>;
    })}

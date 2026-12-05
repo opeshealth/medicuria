@@ -1,4 +1,5 @@
 "use client";
+import {screenPath,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
@@ -26,7 +27,7 @@ const SCREENS:Record<string,[string,string]>={
 /** The canonical screens of the owner modules. A programme page never repeats them. */
 export function OwnerScreens({c,ids}:{c:Ctx;ids:string[]}){
  return <section className={styles.panel}><h2>{c.w("ownerScreens")}</h2><ul>{ids.map(id=><li key={id}>
-  <a className={styles.link} href={"/workforce/clinical/"+id}>{id} · {L(c,...(SCREENS[id]??[id,id]))}</a></li>)}</ul></section>;
+  <a className={styles.link} href={screenPath(id)}>{L(c,...(SCREENS[id]??[screenLabel(id,"en"),screenLabel(id,"fr")]))}</a></li>)}</ul></section>;
 }
 /** A page whose owner, adapter or approved definition does not exist yet: it says why and changes nothing. */
 export function Unavailable({c,en,fr}:{c:Ctx;en:string;fr:string}){
