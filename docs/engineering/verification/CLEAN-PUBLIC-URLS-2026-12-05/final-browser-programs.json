@@ -1,0 +1,27 @@
+[
+  {
+    "check": "clean-public",
+    "exitCode": 0,
+    "seconds": 24.72
+  },
+  {
+    "check": "public-assets",
+    "exitCode": 0,
+    "seconds": 19.24
+  },
+  {
+    "check": "catalog",
+    "exitCode": 0,
+    "seconds": 15.71
+  },
+  {
+    "check": "documents",
+    "exitCode": 0,
+    "seconds": 2.59
+  },
+  {
+    "check": "anonymous",
+    "exitCode": 0,
+    "seconds": 67.67
+  }
+]

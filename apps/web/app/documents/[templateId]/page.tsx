@@ -8,7 +8,7 @@ import type {DocumentTemplate} from "../DocumentRenderer";
 export const dynamic = "force-static";
 export function generateStaticParams(){return documentCatalog.templates.map(t=>({templateId:t.id}));}
 export function generateMetadata({params}: {params:Promise<{templateId:string}>}){
- return params.then(({templateId})=>({title:"Medicuria document preview · "+templateId,robots:{index:false,follow:false}}));
+ return params.then(({templateId})=>({title:"Medicuria document preview · "+(documentCatalog.templates.find(t=>t.id===templateId)?.title??"Document not found"),robots:{index:false,follow:false}}));
 }
 export default async function HospitalDocumentTemplate({params}:{params:Promise<{templateId:string}>}){
  const {templateId}=await params;

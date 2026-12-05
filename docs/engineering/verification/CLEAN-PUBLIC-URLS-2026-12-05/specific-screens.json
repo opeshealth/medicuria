@@ -1,0 +1,31 @@
+{
+  "scope": "252 source-specific UI prototypes plus 9 previously specialized identity routes",
+  "allCanonicalRoutes": 261,
+  "screenSpecificContracts": 252,
+  "viewports": [
+    320,
+    1440
+  ],
+  "checks": 504,
+  "expectedViewportChecks": 504,
+  "layoutCounts": {
+    "F": 95,
+    "L": 42,
+    "D": 35,
+    "X": 60,
+    "B": 10,
+    "T": 6,
+    "H": 4
+  },
+  "moduleScreenshots": 40,
+  "networkCalls": 0,
+  "failures": [],
+  "failuresTotal": 0,
+  "limits": [
+    "Automated UI checks are not clinical workflow approval",
+    "Clinical field dictionaries and permission matrices remain under review",
+    "No authorized patient records or clinical submissions",
+    "Not a full EN/FR localization or manual WCAG audit",
+    "No mobile native builds or clinical signoff"
+  ]
+}

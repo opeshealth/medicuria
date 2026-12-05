@@ -6917,8 +6917,8 @@
   },
   {
    "key": "dir.searchPlaceholder",
-   "en": "Name, code, module or workflow",
-   "fr": "Nom, code, module ou flux de travail",
+   "en": "Page name, department or workflow",
+   "fr": "Nom de page, service ou flux de travail",
    "source": [
     "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
    ],

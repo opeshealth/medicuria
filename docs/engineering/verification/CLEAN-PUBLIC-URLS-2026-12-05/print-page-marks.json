@@ -1,0 +1,242 @@
+{
+  "files": [
+    {
+      "name": "P01-en",
+      "pages": 3
+    },
+    {
+      "name": "P01-fr",
+      "pages": 3
+    },
+    {
+      "name": "P01-documents",
+      "pages": 2
+    },
+    {
+      "name": "P02-en",
+      "pages": 2
+    },
+    {
+      "name": "P02-fr",
+      "pages": 2
+    },
+    {
+      "name": "P02-documents",
+      "pages": 2
+    },
+    {
+      "name": "P03-en",
+      "pages": 2
+    },
+    {
+      "name": "P03-fr",
+      "pages": 2
+    },
+    {
+      "name": "P03-documents",
+      "pages": 2
+    },
+    {
+      "name": "P04-en",
+      "pages": 4
+    },
+    {
+      "name": "P04-fr",
+      "pages": 4
+    },
+    {
+      "name": "P04-documents",
+      "pages": 3
+    },
+    {
+      "name": "P05-en",
+      "pages": 3
+    },
+    {
+      "name": "P05-fr",
+      "pages": 3
+    },
+    {
+      "name": "P05-documents",
+      "pages": 2
+    },
+    {
+      "name": "P06-en",
+      "pages": 5
+    },
+    {
+      "name": "P06-fr",
+      "pages": 5
+    },
+    {
+      "name": "P06-documents",
+      "pages": 3
+    },
+    {
+      "name": "P07-en",
+      "pages": 4
+    },
+    {
+      "name": "P07-fr",
+      "pages": 4
+    },
+    {
+      "name": "P07-documents",
+      "pages": 2
+    },
+    {
+      "name": "P08-en",
+      "pages": 3
+    },
+    {
+      "name": "P08-fr",
+      "pages": 3
+    },
+    {
+      "name": "P08-documents",
+      "pages": 3
+    },
+    {
+      "name": "P09-en",
+      "pages": 2
+    },
+    {
+      "name": "P09-fr",
+      "pages": 2
+    },
+    {
+      "name": "P09-documents",
+      "pages": 2
+    },
+    {
+      "name": "P10-en",
+      "pages": 3
+    },
+    {
+      "name": "P10-fr",
+      "pages": 3
+    },
+    {
+      "name": "P10-documents",
+      "pages": 2
+    },
+    {
+      "name": "P11-en",
+      "pages": 5
+    },
+    {
+      "name": "P11-fr",
+      "pages": 5
+    },
+    {
+      "name": "P11-documents",
+      "pages": 2
+    },
+    {
+      "name": "P12-en",
+      "pages": 3
+    },
+    {
+      "name": "P12-fr",
+      "pages": 3
+    },
+    {
+      "name": "P12-documents",
+      "pages": 3
+    },
+    {
+      "name": "P13-en",
+      "pages": 3
+    },
+    {
+      "name": "P13-fr",
+      "pages": 3
+    },
+    {
+      "name": "P13-documents",
+      "pages": 2
+    },
+    {
+      "name": "P14-en",
+      "pages": 4
+    },
+    {
+      "name": "P14-fr",
+      "pages": 4
+    },
+    {
+      "name": "P14-documents",
+      "pages": 3
+    },
+    {
+      "name": "P15-en",
+      "pages": 3
+    },
+    {
+      "name": "P15-fr",
+      "pages": 3
+    },
+    {
+      "name": "P15-documents",
+      "pages": 2
+    },
+    {
+      "name": "P16-en",
+      "pages": 3
+    },
+    {
+      "name": "P16-fr",
+      "pages": 3
+    },
+    {
+      "name": "P16-documents",
+      "pages": 2
+    },
+    {
+      "name": "P17-en",
+      "pages": 3
+    },
+    {
+      "name": "P17-fr",
+      "pages": 3
+    },
+    {
+      "name": "P17-documents",
+      "pages": 3
+    },
+    {
+      "name": "P18-en",
+      "pages": 4
+    },
+    {
+      "name": "P18-fr",
+      "pages": 4
+    },
+    {
+      "name": "P18-documents",
+      "pages": 2
+    },
+    {
+      "name": "P06-fr-overflow",
+      "pages": 16
+    },
+    {
+      "name": "P10-fr-overflow",
+      "pages": 10
+    },
+    {
+      "name": "P11-fr-overflow",
+      "pages": 14
+    },
+    {
+      "name": "DOC-M18-01-en",
+      "pages": 2
+    },
+    {
+      "name": "DOC-M18-01-fr",
+      "pages": 2
+    }
+  ],
+  "pages": 204,
+  "failures": []
+}

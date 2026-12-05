@@ -1,3 +1,4 @@
+import {documentPath,printablePath} from "../../lib/app-shell/public-page-routes.mjs";
 import enhanced from "../../../../registers/hospital-document-template-catalog-v1.json";
 import {DOCUMENT_CATALOG} from "../ui/printables/registry";
 import UnifiedHospitalDocuments from "./UnifiedHospitalDocuments";
@@ -9,12 +10,12 @@ function buildCombinedItems():UnifiedDocumentItem[]{
   byId.set(t.id,{
    id:t.id,title:t.en,titleFr:t.fr,module:t.module,department:t.domainEn,
    kind:t.kind,sources:["structured-form"],
-   href:"/ui/printables/"+encodeURIComponent(t.id),canonical:t.canonical,
+   href:printablePath(t.id),canonical:t.canonical,
    fields:t.sections.reduce((sum,s)=>sum+s.fields.length,0)
   });
  }
  for(const t of enhanced.templates){
-  const link="/documents/"+encodeURIComponent(t.id);
+  const link=documentPath(t.id);
   const match=byId.get(t.id);
   if(match){
    byId.set(t.id,{...match,sources:["structured-form","pdf-sample"],alternateHref:link});

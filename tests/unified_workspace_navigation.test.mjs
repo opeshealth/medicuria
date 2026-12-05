@@ -139,7 +139,7 @@ test("modified or already prevented link clicks never mutate the current workspa
   const primary={button:0,defaultPrevented:false,ctrlKey:false,metaKey:false,shiftKey:false,altKey:false};
   for(const target of targets){for(const modification of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1},{button:2},{defaultPrevented:true}])target.onClick({...primary,...modification});}
   assert.deepEqual(observed.state,[]);assert.deepEqual(intents,[]);
-  targets[0].onClick(primary);assert.deepEqual(intents,[targets[0].href]);assert.deepEqual(observed.state,[targets[0].href,false]);
+  targets[0].onClick(primary);assert.deepEqual(intents,[targets[0].href]);assert.deepEqual(observed.state,[targets[0].href,false,false]);
  }finally{globalThis.window=prior;}
 });
 test("existing HR, analytics and billing task navigation is not duplicated by the generic shell",()=>{

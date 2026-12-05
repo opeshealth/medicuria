@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
 import Link from "next/link";
+import {moduleLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import type {ReactNode} from "react";
 import {DOCUMENT_RELEASE} from "./document-runtime.mjs";
 import {PrintMark} from "../../components/print-marks/PrintMark";
@@ -57,7 +58,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
  return <div className="syn-doc-app">
   <a href="#syn-doc-paper" className="syn-doc-skip">Skip to document</a>
   <div className="syn-doc-toolbar" aria-label="Template preview controls">
-   <div><Link href="/documents">All document templates</Link><span aria-hidden="true"> / </span><strong>{template.id}</strong></div>
+   <div><Link href="/documents">All document templates</Link><span aria-hidden="true"> / </span><strong>{template.title}</strong></div>
    <div className="syn-doc-toolbar-actions">
     <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>{expanded?"Hide specification":"Template specification"}</button>
     <button type="button" className="syn-doc-print-btn" onClick={()=>window.print()}>Print blank SAMPLE / Save PDF</button>
@@ -66,7 +67,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
   {expanded&&<section className="syn-doc-meta" aria-label="Template status and source">
    <h2>Template specification</h2><dl>
     <div><dt>Template ID</dt><dd>{template.id}</dd></div>
-    <div><dt>Module / owner</dt><dd>{template.module} · policy owner pending assignment</dd></div>
+    <div><dt>Module / owner</dt><dd>{moduleLabel(template.module)} · policy owner pending assignment</dd></div>
     <div><dt>Intended media</dt><dd>{requiredLabels[template.media]??template.media}</dd></div>
     <div><dt>Media calibration</dt><dd>{template.mediaPolicy}</dd></div>
     <div><dt>Language</dt><dd>English prototype · French translation approval pending</dd></div>
@@ -87,7 +88,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
    </header>
    <div className="syn-doc-sample-ribbon">SAMPLE · UNISSUED · NO PATIENT DATA · NOT VALID FOR CLINICAL OR FINANCIAL USE</div>
    <div className="syn-doc-heading">
-    <div><p className="syn-doc-kicker">{template.module} · {template.canonicalPrintCode?"Canonical output":"Supplementary candidate"} · {template.id}</p><h1>{template.title}</h1><p>Structured blank template for hospital review and printer testing.</p></div>
+    <div><p className="syn-doc-kicker">{moduleLabel(template.module)} · {template.canonicalPrintCode?"Canonical output":"Supplementary candidate"} · {template.id}</p><h1>{template.title}</h1><p>Structured blank template for hospital review and printer testing.</p></div>
     <div className="syn-doc-issue-box">
      <div><span>Status</span><strong>UNISSUED SAMPLE</strong></div>
      <div><span>Document No.</span><strong>Not assigned</strong></div>

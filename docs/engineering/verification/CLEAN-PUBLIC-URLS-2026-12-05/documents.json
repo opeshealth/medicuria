@@ -1,0 +1,45 @@
+{
+  "route": "/hospital-documents",
+  "widths": [
+    320,
+    768,
+    1440
+  ],
+  "tests": [
+    {
+      "width": 320,
+      "info": {
+        "overflow": false,
+        "glow": 0,
+        "overlap": 0,
+        "overlaps": []
+      },
+      "cardCount": 30
+    },
+    {
+      "width": 768,
+      "info": {
+        "overflow": false,
+        "glow": 0,
+        "overlap": 0,
+        "overlaps": []
+      },
+      "cardCount": 30
+    },
+    {
+      "width": 1440,
+      "info": {
+        "overflow": false,
+        "glow": 0,
+        "overlap": 0,
+        "overlaps": []
+      },
+      "cardCount": 30
+    }
+  ],
+  "failures": [],
+  "notes": [
+    "Sample-only UI; no medical, financial, privacy or legal issuance",
+    "No hospital-specific field dictionary or complete English/French terminology certification"
+  ]
+}

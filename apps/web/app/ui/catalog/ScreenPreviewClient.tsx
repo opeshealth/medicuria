@@ -2,6 +2,7 @@
 import {useId, useRef, useState} from "react";
 import type {KeyboardEvent, ReactNode} from "react";
 import Link from "next/link";
+import {catalogPath} from "../../../lib/app-shell/public-page-routes.mjs";
 import "./interaction.css";
 import {IdentityRegistrationPreview,isIdentityPreview} from "./IdentityRegistrationPreview";
 import {SpecificScreenPreview} from "./SpecificScreenPreview";
@@ -15,20 +16,20 @@ export type ScreenContract = {
 };
 type ScreenState="initial"|"loading"|"empty"|"ready"|"dirty"|"validating"|"confirmed"|"validation-error"|"denied"|"offline"|"conflict"|"unknown"|"failure"|"retired";
 const states: {id:ScreenState;label:string;message:string}[]=[
- {id:"initial",label:"S00 Initial",message:"Identity, facility and patient access must be established before data is shown."},
- {id:"loading",label:"S01 Loading",message:"Loading view. Clinical commands remain unavailable."},
- {id:"empty",label:"S02 Empty",message:"No authorized records are connected to this preview."},
- {id:"ready",label:"S03 Ready",message:"A server-authoritative result is required to enter the real ready state."},
- {id:"dirty",label:"S04 Dirty",message:"Unsaved demonstration entries exist in memory only."},
- {id:"validating",label:"S05 Validating",message:"No clinical command has been submitted."},
- {id:"confirmed",label:"S06 Confirmed",message:"Confirmation requires a server-issued result and version. Not available."},
- {id:"validation-error",label:"S07 Validation error",message:"Check the displayed demo input errors. No backend validation performed."},
- {id:"denied",label:"S08 Access denied",message:"This preview has no authorization to retrieve clinical records."},
- {id:"offline",label:"S09 Offline/stale",message:"Live connectivity and authorized offline capabilities have not been established."},
- {id:"conflict",label:"S10 Conflict",message:"Server revision comparison is unavailable; do not overwrite data."},
- {id:"unknown",label:"S11 Outcome unknown",message:"A missing response cannot be treated as clinical success or failure."},
- {id:"failure",label:"S12 Service failure",message:"Use approved downtime and support procedures. No clinical retry available."},
- {id:"retired",label:"S13 Retired/not found",message:"Return to a permitted workspace without exposing patient existence."}
+ {id:"initial",label:"Initial",message:"Identity, facility and patient access must be established before data is shown."},
+ {id:"loading",label:"Loading",message:"Loading view. Clinical commands remain unavailable."},
+ {id:"empty",label:"Empty",message:"No authorized records are connected to this preview."},
+ {id:"ready",label:"Ready",message:"A server-authoritative result is required to enter the real ready state."},
+ {id:"dirty",label:"Dirty",message:"Unsaved demonstration entries exist in memory only."},
+ {id:"validating",label:"Validating",message:"No clinical command has been submitted."},
+ {id:"confirmed",label:"Confirmed",message:"Confirmation requires a server-issued result and version. Not available."},
+ {id:"validation-error",label:"Validation error",message:"Check the displayed demo input errors. No backend validation performed."},
+ {id:"denied",label:"Access denied",message:"This preview has no authorization to retrieve clinical records."},
+ {id:"offline",label:"Offline/stale",message:"Live connectivity and authorized offline capabilities have not been established."},
+ {id:"conflict",label:"Conflict",message:"Server revision comparison is unavailable; do not overwrite data."},
+ {id:"unknown",label:"Outcome unknown",message:"A missing response cannot be treated as clinical success or failure."},
+ {id:"failure",label:"Service failure",message:"Use approved downtime and support procedures. No clinical retry available."},
+ {id:"retired",label:"Retired/not found",message:"Return to a permitted workspace without exposing patient existence."}
 ];
 const safeFields=(s:ScreenContract)=>s.fieldGroups.map((name,i)=>({id:"group-"+i,name}));
 function PreviewAlert({children}:{children:ReactNode}){return <div className="syn-action-note" role="status">{children}</div>}
@@ -86,7 +87,7 @@ function ReviewArea({contract,reason,onReason}:{contract:ScreenContract;reason:s
  return <div><SectionHeader title="Comparison and decision" sub="No actual patient versions are loaded. Human review and separation of duties remain mandatory."/><div className="syn-compare">{contract.fieldGroups.map((g,i)=><div key={i}><h4>{g}</h4><div className="syn-review-grid"><p>Current: not loaded</p><p>Proposed: not loaded</p></div></div>)}</div><label className="syn-reason">Review rationale (demonstration only)<textarea value={reason} onChange={e=>onReason(e.target.value)} rows={4} maxLength={500} placeholder="No patient identifiers; preview only"/></label><div className="syn-safety-actions"><SafeAction label={contract.primaryAction}/><SafeAction label="Request independent review"/></div></div>;
 }
 function DashboardArea({contract,related,tab}:{contract:ScreenContract;related:{id:string;name:string}[];tab:string}){
- return <div><SectionHeader title={tab==="Tasks"?"Assigned tasks and exceptions":tab} sub="Quick actions precede secondary statistics. No patient data connected."/><div className="syn-quick-grid">{related.filter(x=>x.id!==contract.screenId).slice(0,6).map(x=><Link key={x.id} href={"/ui/catalog/"+encodeURIComponent(x.id)}><span>{x.id}</span><strong>{x.name}</strong></Link>)}</div>{tab==="Tasks"?<EmptyRecords label="assigned tasks"/>:tab==="Exceptions"?<EmptyRecords label="urgent exceptions"/>:<EmptyRecords label="service status reports"/>}<div className="syn-detail-list"><div><strong>Urgent exceptions</strong><p>No connected alert feed</p></div><div><strong>Service availability</strong><p>Unverified — clinical services locked</p></div></div></div>;
+ return <div><SectionHeader title={tab==="Tasks"?"Assigned tasks and exceptions":tab} sub="Quick actions precede secondary statistics. No patient data connected."/><div className="syn-quick-grid">{related.filter(x=>x.id!==contract.screenId).slice(0,6).map(x=><Link key={x.id} href={catalogPath(x.id)}><strong>{x.name}</strong></Link>)}</div>{tab==="Tasks"?<EmptyRecords label="assigned tasks"/>:tab==="Exceptions"?<EmptyRecords label="urgent exceptions"/>:<EmptyRecords label="service status reports"/>}<div className="syn-detail-list"><div><strong>Urgent exceptions</strong><p>No connected alert feed</p></div><div><strong>Service availability</strong><p>Unverified — clinical services locked</p></div></div></div>;
 }
 function WorkflowArea({contract}:{contract:ScreenContract}){
  return <div><SectionHeader title={contract.title+" — workflow"} sub="Design-stage sequence; clinical transitions still require approved module-specific contracts."/><ol className="syn-steps"><li><strong>Authenticate and establish scope</strong><p>Verify staff identity, role, tenant, facility, patient and current encounter when applicable.</p></li><li><strong>Load authoritative context</strong><p>Retrieve current source version, allergies, consent and service status as required by the workflow.</p></li><li><strong>Review {contract.fieldGroups.join("; ")}</strong><p>Apply reviewed field dictionary, validation and terminology. No clinical values are inferred.</p></li><li><strong>{contract.primaryAction}</strong><p>Locked pending server authorization, clinical decision rules, idempotency and transactional audit.</p></li><li><strong>Confirm durable outcome</strong><p>Show server response, version, provenance, recoverable unknown outcomes and next permitted action.</p></li></ol></div>;

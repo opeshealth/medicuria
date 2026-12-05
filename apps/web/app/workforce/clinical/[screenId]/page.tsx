@@ -1,3 +1,4 @@
+import {printablePath,documentPath} from "../../../../lib/app-shell/public-page-routes.mjs";
 import {cookies} from "next/headers";
 import {OPS_COOKIE} from "../../../../lib/operations-auth";
 import {STAFF_TICKET_COOKIE} from "../../../../lib/opaque-staff-session.mjs";
@@ -284,8 +285,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  const specific=specials.remainingSpecialized.find(x=>x.id===screenId) as ExtendedSpec|undefined;
  const peers=allScreens.filter(x=>x.module===screen.module).map(x=>({id:x.id,name:x.name}));
  const flowPaths=flows.flows.filter(x=>x.ids.includes(screenId)).map(x=>({id:x.id,title:x.title,path:x.path,exceptionPath:x.exceptionPath})) as FlowPath[];
- const structured=DOCUMENT_CATALOG.filter(x=>x.module===screen.module).slice(0,6).map(x=>({id:x.id,title:x.en,href:"/ui/printables/"+encodeURIComponent(x.id)}));
- const pdf=documents.templates.filter(x=>x.module===screen.module).slice(0,6).map(x=>({id:x.id,title:x.title,href:"/documents/"+encodeURIComponent(x.id)}));
+ const structured=DOCUMENT_CATALOG.filter(x=>x.module===screen.module).slice(0,6).map(x=>({id:x.id,title:x.en,href:printablePath(x.id)}));
+ const pdf=documents.templates.filter(x=>x.module===screen.module).slice(0,6).map(x=>({id:x.id,title:x.title,href:documentPath(x.id)}));
  const related=[...structured,...pdf] satisfies DocumentLink[];
  return <UnintegratedScreen screen={screen} detail={specific}
   moduleName={moduleLabel(screen.module,await requestLanguage())}
