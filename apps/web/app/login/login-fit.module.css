@@ -25,7 +25,7 @@
 .fit .picker>summary::-webkit-details-marker{display:none}
 .fit .picker[open]>summary{border-color:#0B5FA5}
 .fit .picker[open]>ul{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;max-height:min(38vh,360px);overflow:auto;margin:0;padding:6px;list-style:none;background:#FFFFFF;border:1px solid #0B5FA5;border-radius:8px}
-.fit .picker button[data-demo-role]{width:100%;min-height:44px;padding:8px 10px;gap:10px;border:0;border-radius:6px;background:transparent;font-size:inherit;text-align:start}
+.fit .picker button[data-demo-role]{width:100%;min-height:44px;padding:8px 10px;gap:10px;border:0;border-radius:8px;background:transparent;font-size:inherit;text-align:start}
 .fit .picker button[data-demo-role]:hover:not(:disabled){background:#F3F7F9}
 .fit .picker button[data-demo-role] svg{width:20px;height:20px}
 @media(max-width:860px),(max-height:520px){

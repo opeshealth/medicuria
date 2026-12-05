@@ -1,4 +1,5 @@
 "use client";
+import {stateLabel} from "../../../lib/clinical/server-message";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
@@ -14,26 +15,26 @@ type Scope="idle"|"checking"|"verified"|"signin"|"denied"|"unavailable";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 const screens:Record<Ops001Screen,{en:string;fr:string;summaryEn:string;summaryFr:string}>={
  "G-S01":{en:"Verified staff sign-in",fr:"Connexion du personnel vérifiée",
-  summaryEn:"Begin hospital-managed OIDC authentication. Staff MFA is performed by the identity provider.",
-  summaryFr:"L’authentification OIDC et la MFA sont assurées par le fournisseur d’identité de l’hôpital."},
- "G-S02":{en:"MFA and account recovery",fr:"MFA et récupération du compte",
-  summaryEn:"Only an institution-approved identity provider may verify a second factor or recover staff credentials.",
-  summaryFr:"Seul le fournisseur d’identité agréé peut vérifier le second facteur ou rétablir les identifiants."},
+  summaryEn:"Sign in with your hospital account. The second sign-in step is handled by the hospital sign-in service.",
+  summaryFr:"Connectez-vous avec votre compte hospitalier. La seconde étape est gérée par le service de connexion de l’hôpital."},
+ "G-S02":{en:"Two-step sign-in and account recovery",fr:"Connexion en deux étapes et récupération du compte",
+  summaryEn:"Only the hospital sign-in service can check your second sign-in step or restore your account.",
+  summaryFr:"Seul le service de connexion de l’hôpital peut vérifier la seconde étape ou rétablir votre compte."},
  "G-S04":{en:"Role home and task hub",fr:"Accueil et tâches du personnel",
-  summaryEn:"Verify your current hospital assignment before accessing scoped work. Task discovery needs an approved backend.",
-  summaryFr:"Vérifiez votre affectation avant l’accès aux tâches. Leur chargement exige un service agréé."},
+  summaryEn:"Check your current hospital assignment before starting work.",
+  summaryFr:"Vérifiez votre affectation actuelle avant de commencer."},
  "G-S05":{en:"Authorized patient search",fr:"Recherche patient autorisée",
-  summaryEn:"Exact canonical patient identifier lookup only. Demographic and cross-facility searches are not yet connected.",
-  summaryFr:"Recherche uniquement par identifiant canonique exact. La recherche démographique et inter-sites reste indisponible."},
+  summaryEn:"Search by exact patient ID only. Search by name or across hospitals is not available yet.",
+  summaryFr:"Recherche par identifiant patient exact uniquement. La recherche par nom ou entre hôpitaux n’est pas encore disponible."},
  "G-S07":{en:"Session lock and reauthentication",fr:"Verrouillage et réauthentification",
-  summaryEn:"Keep clinical information concealed until the server confirms revocation and a new verified sign-in.",
-  summaryFr:"Les données restent masquées jusqu’à la révocation côté serveur et une nouvelle connexion vérifiée."},
+  summaryEn:"Patient information stays hidden until you are signed out and sign in again.",
+  summaryFr:"Les données patient restent masquées jusqu’à votre déconnexion et nouvelle connexion."},
  "G-S08":{en:"Access denied and review",fr:"Accès refusé et réexamen",
-  summaryEn:"An access denial does not confirm whether a protected patient record exists. Privilege changes require an approved review service.",
-  summaryFr:"Le refus ne confirme pas l’existence d’un dossier. Toute modification de privilèges requiert une revue approuvée."},
+  summaryEn:"You do not have access to this page. This does not say whether a patient record exists. Ask your manager or IT for access.",
+  summaryFr:"Vous n’avez pas accès à cette page. Cela n’indique pas si un dossier patient existe. Demandez l’accès à votre responsable ou à l’informatique."},
  "G-S09":{en:"Emergency access request",fr:"Demande d’accès d’urgence",
-  summaryEn:"Emergency access requires named actor, exact patient scope, purpose, bounded duration, audit and policy approval.",
-  summaryFr:"L’accès d’urgence exige un acteur identifié, un périmètre patient, un motif, une durée, un audit et une approbation."},
+  summaryEn:"Emergency access needs your name, the patient, a reason and a time limit, and is recorded and reviewed.",
+  summaryFr:"L’accès d’urgence exige votre nom, le patient, un motif et une durée limitée ; il est enregistré et revu."},
  "M01-S02":{en:"New patient registration",fr:"Enregistrement d’un nouveau patient",
   summaryEn:"Registration requires duplicate screening, verified identifiers, consent, audit and committed patient identity.",
   summaryFr:"L’enregistrement exige un contrôle des doublons, des identifiants vérifiés, le consentement et un audit."}
@@ -68,7 +69,7 @@ function AuthHealth({locale}:{locale:Locale}){
   <h2>{t(locale,"Identity provider","Fournisseur d’identité")}</h2>
   <p>{status==="loading"?t(locale,"Checking approved service…","Vérification du service…"):
    status==="ready"?t(locale,"Verified identity service installed","Service d’identité vérifié disponible"):
-   t(locale,"No approved identity service deployed for this hospital cell.","Aucun service d’identité agréé déployé pour cet établissement.")}</p>
+   t(locale,"The hospital sign-in service is not set up yet.","Le service de connexion de l’hôpital n’est pas encore configuré.")}</p>
   <div className="ops001-actions">
    {status==="ready"?<a className="ops001-primary" href="/api/auth/oidc/start"><ShieldCheck size={18} aria-hidden="true"/>
     {t(locale,"Continue to secure staff sign-in","Poursuivre la connexion sécurisée")}</a>:
@@ -129,7 +130,7 @@ function RoleHub({locale}:{locale:Locale}){
  return <div className="ops001-stack">
   <FacilityGate locale={locale} scope={scope} verify={verify}/>
   {scope==="verified"&&facility?<section className="ops001-card">
-   <h2>{t(locale,"Current hospital cell","Établissement actuel")}</h2>
+   <h2>{t(locale,"Current hospital","Établissement actuel")}</h2>
    <dl className="ops001-summary"><div><dt>{t(locale,"Facility reference","Référence établissement")}</dt><dd>{facility.facilityId}</dd></div>
     <div><dt>{t(locale,"Context revision","Révision du contexte")}</dt><dd>{facility.revision}</dd></div></dl>
   </section>:null}
@@ -192,7 +193,7 @@ function PatientLookup({locale}:{locale:Locale}){
   <FacilityGate locale={locale} scope={scope} verify={verify}/>
   <section className="ops001-card">
    <h2>{t(locale,"Exact identifier search","Recherche par identifiant exact")}</h2>
-   <p className="ops001-note">{t(locale,"Enter only an approved canonical UUID. Never enter names, phone numbers or clinical notes.",
+   <p className="ops001-note">{t(locale,"Enter the patient ID only. Never enter names, phone numbers or clinical notes.",
     "Saisissez uniquement un UUID canonique autorisé. N’entrez ni nom, ni téléphone, ni notes médicales.")}</p>
    <form onSubmit={e=>void search(e)} autoComplete="off" className="ops001-form">
     <label htmlFor="ops001-patient">{t(locale,"Canonical patient UUID","UUID canonique du patient")}</label>
@@ -212,7 +213,7 @@ function PatientLookup({locale}:{locale:Locale}){
     status==="ready"?t(locale,"Authorized identity metadata received.","Métadonnées d’identité autorisées reçues."):""}</p>
    {status==="ready"&&patient?<dl className="ops001-summary">
     <div><dt>{t(locale,"Patient reference","Référence patient")}</dt><dd>{patient.patientId}</dd></div>
-    <div><dt>{t(locale,"Identity status","Statut d’identité")}</dt><dd>{patient.identityStatus}</dd></div>
+    <div><dt>{t(locale,"Identity status","Statut d’identité")}</dt><dd>{stateLabel(patient.identityStatus,locale)}</dd></div>
     <div><dt>{t(locale,"Source revision","Révision source")}</dt><dd>{patient.revision}</dd></div>
     <div><dt>{t(locale,"Facility","Établissement")}</dt><dd>{patient.facilityId}</dd></div>
    </dl>:null}
@@ -341,12 +342,12 @@ export default function SharedOps001Workspace({screenId,sessions={staff:false,op
     </nav>
    </details>
    <Info warning><strong>{t(locale,"Clinical release not approved.","Mise en service clinique non approuvée.")}</strong>
-    {" "}{t(locale,"This screen enables only specifically verified workflows; all other functions remain blocked.",
-     "Seules les opérations spécifiquement vérifiées sont disponibles; les autres restent bloquées.")}</Info>
+    {" "}{t(locale,"Only the actions shown here are available on this screen.",
+     "Seules les actions affichées ici sont disponibles sur cet écran.")}</Info>
    <div className="ops001-body">
     {screenId==="G-S01"?<AuthHealth locale={locale}/>:null}
-    {screenId==="G-S02"?<><Info>{t(locale,"MFA and recovery stay entirely within the verified IdP. This page never collects one-time codes or passwords.",
-     "La MFA et la récupération restent gérées par le fournisseur vérifié. Cette page ne demande ni code ni mot de passe.")}</Info><AuthHealth locale={locale}/></>:null}
+    {screenId==="G-S02"?<><Info>{t(locale,"Two-step sign-in and recovery happen in the hospital sign-in service. This page never asks for codes or passwords.",
+     "La connexion en deux étapes et la récupération se font dans le service de connexion de l’hôpital. Cette page ne demande ni code ni mot de passe.")}</Info><AuthHealth locale={locale}/></>:null}
     {screenId==="G-S04"?<RoleHub locale={locale}/>:null}
     {screenId==="G-S05"?<PatientLookup locale={locale}/>:null}
     {screenId==="G-S07"?<SessionLock locale={locale} sessions={sessions}/>:null}

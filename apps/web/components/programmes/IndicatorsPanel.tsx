@@ -42,7 +42,7 @@ function Values({c,page}:{c:Ctx;page:Page}){
  if(!r)return <div className={styles.state} role="status"><h3>{c.w("loading")}</h3></div>;
  if(!r.ok)return <div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">{L(c,"Indicator values cannot be read from analytics","Les valeurs des indicateurs ne peuvent pas être lues dans les analyses")}: {r.code}</div>;
  if(r.data.state==="NO_APPROVED_DEFINITION")return <div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">
-  {L(c,"No indicator definition is approved for this page, so no number is shown (gate G2).","Aucune définition d'indicateur n'est approuvée pour cette page, aucun chiffre n'est donc affiché (étape G2).")}</div>;
+  {L(c,"No indicator definition is approved for this page, so no number is shown.","Aucune définition d'indicateur n'est approuvée pour cette page, aucun chiffre n'est donc affiché.")}</div>;
  return <section className={styles.panel}><h2>{L(c,"Indicators","Indicateurs")}</h2>
   <div className={styles.formGrid}>
    <Text id={"iv-from-"+page} label={L(c,"Period start","Début de période")} value={from} set={setFrom} type="date"/>

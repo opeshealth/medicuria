@@ -63,7 +63,7 @@ function CostCentres({c}:{c:Ctx}){
  const {r,reload}=useData<{items:Row[]}>("fin/cost-centres");
  const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
  return <>
-  <div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.lang==="fr"?"Aucune base de répartition n'est livrée. Chaque instantané nomme la sienne et son approbation financière (étape G4 ouverte).":"No allocation basis is shipped. Each snapshot names its own and its finance approval (gate G4 open)."}</div>
+  <div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.lang==="fr"?"Aucune base de répartition n'est livrée. Chaque instantané nomme la sienne et son approbation financière.":"No allocation basis is shipped. Each snapshot names its own and its finance approval."}</div>
   <section className={styles.panel}><h2>{c.w("costCentres")}</h2><Loaded c={c} r={r} reload={reload}>{d=>d.items.length?<>{d.items.map(x=><div key={String(x.id)} className={styles.panel}>
    <h3>{String(x.code)} · {c.lang==="fr"?String(x.labelFr):String(x.labelEn)}</h3>
    <Table c={c} rows={(x.snapshots as Row[])??[]} cols={[["periodStart","From","Du"],["periodEnd","To","Au"],["revision","Revision","Révision"],["directMinor","Direct","Direct"],["allocatedMinor","Allocated","Réparti"],["currency","Currency","Devise"],["allocationBasis","Basis","Base"],["financeApprovalRef","Approval","Approbation"],["status","Status","Statut"]]}
@@ -123,7 +123,7 @@ const BODY:Record<FinSlug,(p:{c:Ctx})=>ReactNode>={
  "charge-capture":({c})=><OwnerScreens c={c} ids={["M19-S02"]}/>,
  "cost-estimate":({c})=><><OwnerScreens c={c} ids={["M19-S03","M20-S01"]}/><p className={styles.hint}><a className={styles.link} href="/workforce/programmes/uhc/subsidy">{c.lang==="fr"?"Demandes de subvention":"Subsidy requests"}</a></p></>,
  invoice:({c})=><OwnerScreens c={c} ids={["M19-S03"]}/>,
- cashier:({c})=><><OwnerScreens c={c} ids={["M19-S04","M19-S05"]}/><Unavailable c={c} en="Live mobile money and real payment exchange stay off until gate G4 is closed by its owner." fr="L'argent mobile réel et l'échange de paiements réels restent désactivés jusqu'à la clôture de l'étape G4 par son responsable."/></>,
+ cashier:({c})=><><OwnerScreens c={c} ids={["M19-S04","M19-S05"]}/><Unavailable c={c} en="Live mobile money and real payment exchange stay off until their owner authorises them." fr="L'argent mobile réel et l'échange de paiements réels restent désactivés jusqu'à l'autorisation de leur responsable."/></>,
  claims:({c})=><><OwnerScreens c={c} ids={["M20-S04"]}/><ClaimMessages c={c}/></>,
  "claim-detail":({c})=><><OwnerScreens c={c} ids={["M20-S05","M20-S06"]}/><ClaimDecisions c={c}/></>,
  receivables:({c})=><><OwnerScreens c={c} ids={["M19-S01"]}/><Receivables c={c}/></>,
