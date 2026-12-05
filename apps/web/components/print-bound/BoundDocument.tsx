@@ -46,7 +46,7 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
  /** A missing value is always stated in words; it never looks like an empty answer. */
  const show=(c:Cell|undefined)=>c&&"value" in c?<strong style={{whiteSpace:"pre-wrap"}}>{c.value}</strong>:<em>[{t[c?c.gap:"noSource"]}]</em>;
  return <div className="syn-doc-app" lang={lang}>
-  <nav className="syn-doc-toolbar" aria-label={title}><div><strong>{tpl.id}</strong> {title}</div>
+  <nav className="syn-doc-toolbar" aria-label={title}><div><strong>{title}</strong></div>
    <div><button type="button" onClick={()=>setLang(lang==="en"?"fr":"en")}>{t.lang}</button>{" "}
     {state.k==="ready"&&<button type="button" onClick={()=>void print()}>{t.print}</button>}</div></nav>
   <main className="syn-doc-paper print-marked" data-template-id={tpl.id} aria-label={title}>

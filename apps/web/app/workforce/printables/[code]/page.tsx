@@ -6,6 +6,10 @@ import type {DocumentTemplate} from "../../../documents/DocumentRenderer";
 import {BoundDocument} from "../../../../components/print-bound/BoundDocument";
 import {BOUND_CODES,isBoundCode} from "../../../../lib/print-bound/bindings";
 export function generateStaticParams(){return BOUND_CODES.map(code=>({code}));}
+export async function generateMetadata({params}:{params:Promise<{code:string}>}){
+ const {code}=await params;
+ return {title:(documentCatalog.templates.find(t=>t.id===code)?.title??"Document preview")+" | Medicuria",robots:{index:false,follow:false}};
+}
 /** Authorization stays in each source BFF; this page holds no data of its own. */
 export default async function BoundPrintable({params,searchParams}:{params:Promise<{code:string}>;searchParams:Promise<{ref?:string|string[]}>}){
  const {code}=await params;const {ref}=await searchParams;

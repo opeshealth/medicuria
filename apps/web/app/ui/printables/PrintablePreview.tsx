@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import type {PrintTemplate} from "./registry";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {profileFor,isSafetyCritical} from "./print-profiles";
@@ -45,12 +46,12 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
  const paperName={"a4-portrait":"A4 portrait","a4-landscape":"A4 landscape","a5-proof":"A5 proof","label-proof":"A4 label proof","receipt-proof":"80mm thermal proof"}[p.media];
  const printSample=()=>window.print();
  return <div className="syn-doc-view" data-print-code={template.id}>
-  <nav className="syn-doc-toolbar" aria-label="Document actions"><Link href="/ui/printables">← {t.back}</Link><span className="syn-doc-toolbar-title">{t.template}: <strong>{template.id}</strong></span><fieldset><legend>{t.choose}</legend><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></fieldset><button type="button" className="syn-doc-print-button" onClick={printSample}>{t.print}</button></nav>
+  <nav className="syn-doc-toolbar" aria-label="Document actions"><Link href="/ui/printables">← {t.back}</Link><span className="syn-doc-toolbar-title">{t.template}: <strong>{locale==="fr"?template.fr:template.en}</strong></span><fieldset><legend>{t.choose}</legend><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></fieldset><button type="button" className="syn-doc-print-button" onClick={printSample}>{t.print}</button></nav>
   <aside className="syn-doc-screen-warning" role="status"><strong>{t.notIssued}</strong><p>{t.notAForm} {t.printHelp}</p></aside>
   <div className="syn-doc-paper-wrap"><article className="syn-doc-sheet print-marked" lang={locale} data-media={p.media} aria-label={locale==="fr"?template.fr:template.en}>
    <PrintMark id={template.id} title={template.en} titleFr={template.fr} locale={locale}/>
    <header className="syn-doc-letterhead"><div className="syn-doc-brand"><strong>Medicuria</strong><small>Africa medical intelligence synchronized.</small><span>{t.facility}: —</span><span>{t.location}: —</span></div><div className="syn-doc-head-meta"><strong>{t.sample}</strong><span>{t.template}: {template.id}</span><span>{t.version}: TEMPLATE 0.1</span><span>{t.status}: {t.notIssued}</span></div></header>
-   <section className="syn-doc-heading"><span className="syn-doc-category">{locale==="fr"?template.domainFr:template.domainEn} · {template.module}</span><h1>{locale==="fr"?template.fr:template.en}</h1><p>{locale==="fr"?template.en:template.fr}</p><span className="syn-doc-status-badge">{t.sample}</span></section>
+   <section className="syn-doc-heading"><span className="syn-doc-category">{locale==="fr"?template.domainFr:template.domainEn} · {moduleLabel(template.module,locale)}</span><h1>{locale==="fr"?template.fr:template.en}</h1><p>{locale==="fr"?template.en:template.fr}</p><span className="syn-doc-status-badge">{t.sample}</span></section>
    <section className="syn-doc-context" aria-label={t.context}><h2>{t.context}</h2><dl>{contextFields(template.context,t).map(([label],i)=><div key={i}><dt>{label}</dt><dd aria-label={t.noValue||"Blank"}>____________________</dd></div>)}</dl><p className="syn-doc-proof-hint">{t.patientWarning}</p></section>
    {template.sections.map(section=><section className="syn-doc-content-section" id={section.id} key={section.id}>
     <h2><PrintText text={section.heading} locale={locale}/></h2><BlankFields section={section} kind={template.kind} locale={locale}/>

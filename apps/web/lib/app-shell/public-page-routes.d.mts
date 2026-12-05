@@ -1,0 +1,10 @@
+export type PublicPageKind="catalog"|"printables"|"documents"|"portalDocuments"|"boundPrintables";
+export const publicPagePrefixes:Readonly<Record<PublicPageKind,string>>;
+export const publicPageRoutes:Readonly<Record<PublicPageKind,Readonly<Record<string,string>>>>;
+export function publicPagePath(kind:PublicPageKind,id:string):string;
+export function catalogPath(id:string):string;
+export function printablePath(id:string):string;
+export function documentPath(id:string):string;
+export function portalDocumentPath(id:string):string;
+export function boundPrintablePath(id:string):string;
+export function publicPageRedirect(pathname:string,search:URLSearchParams|string):string|null;

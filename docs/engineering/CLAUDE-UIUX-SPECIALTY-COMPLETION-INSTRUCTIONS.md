@@ -18,6 +18,8 @@ The owner still reports screens with addresses such as `/M02`. Staff must use re
 - Ensure staff links lead to operational workflows. A readable alias that only opens an unconnected prototype does not satisfy the requirement. Keep engineering catalogues separate from staff task navigation.
 - Verify final browser URLs, rendered labels, direct links, refresh, back/forward navigation and sign-in return destinations on the actual installed application, in English and French. Add regression coverage for each exposed coded entry point.
 
+The [clean public URL implementation handoff](CLEAN-PUBLIC-URLS-HANDOFF-2026-12-05.md) records the subsequent source fix and verification. Reuse the generated public-page route registry for catalogue, printable and portal document links. Do not regenerate these pages or reintroduce coded links. The source fix still requires the installed application to be updated and checked.
+
 This is a priority within the complete assignment below, not a replacement for the remaining UI/UX and specialty work.
 
 ## 1. Start from current work and prevent duplication
