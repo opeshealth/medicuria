@@ -1,0 +1,648 @@
+{
+  "result": "PASS",
+  "postgres_version": "18.6",
+  "tests": 154,
+  "results": [
+    {
+      "test": "atomic full SQL import",
+      "result": "PASS"
+    },
+    {
+      "test": "readback facilities: 1",
+      "result": "PASS"
+    },
+    {
+      "test": "readback departments: 100",
+      "result": "PASS"
+    },
+    {
+      "test": "readback employees: 120",
+      "result": "PASS"
+    },
+    {
+      "test": "readback practitioners: 100",
+      "result": "PASS"
+    },
+    {
+      "test": "readback department_assignments: 541",
+      "result": "PASS"
+    },
+    {
+      "test": "readback shifts: 360",
+      "result": "PASS"
+    },
+    {
+      "test": "readback patients: 500",
+      "result": "PASS"
+    },
+    {
+      "test": "readback patient_relationships: 4",
+      "result": "PASS"
+    },
+    {
+      "test": "readback emergency_contacts: 600",
+      "result": "PASS"
+    },
+    {
+      "test": "readback consents: 502",
+      "result": "PASS"
+    },
+    {
+      "test": "readback allergies: 91",
+      "result": "PASS"
+    },
+    {
+      "test": "readback conditions: 76",
+      "result": "PASS"
+    },
+    {
+      "test": "readback rooms: 39",
+      "result": "PASS"
+    },
+    {
+      "test": "readback beds: 156",
+      "result": "PASS"
+    },
+    {
+      "test": "readback appointments: 770",
+      "result": "PASS"
+    },
+    {
+      "test": "readback encounters: 745",
+      "result": "PASS"
+    },
+    {
+      "test": "readback check_ins: 745",
+      "result": "PASS"
+    },
+    {
+      "test": "readback queue_tickets: 745",
+      "result": "PASS"
+    },
+    {
+      "test": "readback triage: 700",
+      "result": "PASS"
+    },
+    {
+      "test": "readback vitals: 701",
+      "result": "PASS"
+    },
+    {
+      "test": "readback consultations: 636",
+      "result": "PASS"
+    },
+    {
+      "test": "readback diagnoses: 635",
+      "result": "PASS"
+    },
+    {
+      "test": "readback medications: 24",
+      "result": "PASS"
+    },
+    {
+      "test": "readback prescriptions: 158",
+      "result": "PASS"
+    },
+    {
+      "test": "readback prescription_items: 315",
+      "result": "PASS"
+    },
+    {
+      "test": "readback dispensations: 250",
+      "result": "PASS"
+    },
+    {
+      "test": "readback medication_administrations: 140",
+      "result": "PASS"
+    },
+    {
+      "test": "readback lab_orders: 134",
+      "result": "PASS"
+    },
+    {
+      "test": "readback specimens: 114",
+      "result": "PASS"
+    },
+    {
+      "test": "readback lab_results: 97",
+      "result": "PASS"
+    },
+    {
+      "test": "readback critical_alerts: 12",
+      "result": "PASS"
+    },
+    {
+      "test": "readback imaging_orders: 60",
+      "result": "PASS"
+    },
+    {
+      "test": "readback imaging_reports: 36",
+      "result": "PASS"
+    },
+    {
+      "test": "readback admissions: 85",
+      "result": "PASS"
+    },
+    {
+      "test": "readback bed_assignments: 71",
+      "result": "PASS"
+    },
+    {
+      "test": "readback transfers: 15",
+      "result": "PASS"
+    },
+    {
+      "test": "readback nursing_care_plans: 71",
+      "result": "PASS"
+    },
+    {
+      "test": "readback nursing_tasks: 210",
+      "result": "PASS"
+    },
+    {
+      "test": "readback handovers: 70",
+      "result": "PASS"
+    },
+    {
+      "test": "readback discharges: 30",
+      "result": "PASS"
+    },
+    {
+      "test": "readback referrals: 11",
+      "result": "PASS"
+    },
+    {
+      "test": "readback specialty_episodes: 515",
+      "result": "PASS"
+    },
+    {
+      "test": "readback procedures: 62",
+      "result": "PASS"
+    },
+    {
+      "test": "readback maternity_episodes: 8",
+      "result": "PASS"
+    },
+    {
+      "test": "readback immunizations: 13",
+      "result": "PASS"
+    },
+    {
+      "test": "readback blood_units: 26",
+      "result": "PASS"
+    },
+    {
+      "test": "readback transfusion_requests: 14",
+      "result": "PASS"
+    },
+    {
+      "test": "readback nutrition_orders: 70",
+      "result": "PASS"
+    },
+    {
+      "test": "readback payers: 4",
+      "result": "PASS"
+    },
+    {
+      "test": "readback insurance_policies: 167",
+      "result": "PASS"
+    },
+    {
+      "test": "readback invoices: 1370",
+      "result": "PASS"
+    },
+    {
+      "test": "readback invoice_lines: 1928",
+      "result": "PASS"
+    },
+    {
+      "test": "readback payments: 1270",
+      "result": "PASS"
+    },
+    {
+      "test": "readback refunds: 8",
+      "result": "PASS"
+    },
+    {
+      "test": "readback insurance_claims: 117",
+      "result": "PASS"
+    },
+    {
+      "test": "readback ledger_entries: 4910",
+      "result": "PASS"
+    },
+    {
+      "test": "readback registration_clearances: 745",
+      "result": "PASS"
+    },
+    {
+      "test": "readback suppliers: 8",
+      "result": "PASS"
+    },
+    {
+      "test": "readback stock_items: 64",
+      "result": "PASS"
+    },
+    {
+      "test": "readback stock_batches: 77",
+      "result": "PASS"
+    },
+    {
+      "test": "readback stock_movements: 380",
+      "result": "PASS"
+    },
+    {
+      "test": "readback medication_inventory: 24",
+      "result": "PASS"
+    },
+    {
+      "test": "readback dispensation_stock_moves: 250",
+      "result": "PASS"
+    },
+    {
+      "test": "readback purchase_orders: 40",
+      "result": "PASS"
+    },
+    {
+      "test": "readback assets: 100",
+      "result": "PASS"
+    },
+    {
+      "test": "readback maintenance_jobs: 40",
+      "result": "PASS"
+    },
+    {
+      "test": "readback service_tasks: 100",
+      "result": "PASS"
+    },
+    {
+      "test": "readback ambulance_trips: 10",
+      "result": "PASS"
+    },
+    {
+      "test": "readback mortuary_cases: 3",
+      "result": "PASS"
+    },
+    {
+      "test": "readback attendance: 120",
+      "result": "PASS"
+    },
+    {
+      "test": "readback leave_requests: 20",
+      "result": "PASS"
+    },
+    {
+      "test": "readback payroll: 120",
+      "result": "PASS"
+    },
+    {
+      "test": "readback portal_accounts: 125",
+      "result": "PASS"
+    },
+    {
+      "test": "readback notifications: 330",
+      "result": "PASS"
+    },
+    {
+      "test": "readback device_readings: 40",
+      "result": "PASS"
+    },
+    {
+      "test": "readback integration_jobs: 48",
+      "result": "PASS"
+    },
+    {
+      "test": "readback offline_sync_jobs: 48",
+      "result": "PASS"
+    },
+    {
+      "test": "readback privacy_requests: 25",
+      "result": "PASS"
+    },
+    {
+      "test": "readback quality_incidents: 26",
+      "result": "PASS"
+    },
+    {
+      "test": "readback backup_jobs: 8",
+      "result": "PASS"
+    },
+    {
+      "test": "readback audit_events: 4325",
+      "result": "PASS"
+    },
+    {
+      "test": "readback department_coverage: 100",
+      "result": "PASS"
+    },
+    {
+      "test": "readback specialty_assessments: 515",
+      "result": "PASS"
+    },
+    {
+      "test": "readback specialty_observations: 1545",
+      "result": "PASS"
+    },
+    {
+      "test": "readback goods_receipts: 26",
+      "result": "PASS"
+    },
+    {
+      "test": "readback supplier_invoices: 13",
+      "result": "PASS"
+    },
+    {
+      "test": "readback supplier_invoice_lines: 26",
+      "result": "PASS"
+    },
+    {
+      "test": "readback supplier_payments: 13",
+      "result": "PASS"
+    },
+    {
+      "test": "readback procurement_ledger: 38",
+      "result": "PASS"
+    },
+    {
+      "test": "readback payroll_components: 690",
+      "result": "PASS"
+    },
+    {
+      "test": "readback payroll_payments: 80",
+      "result": "PASS"
+    },
+    {
+      "test": "readback payroll_ledger: 320",
+      "result": "PASS"
+    },
+    {
+      "test": "50 occupied beds in ward view",
+      "result": "PASS"
+    },
+    {
+      "test": "10 unacknowledged critical results in laboratory view",
+      "result": "PASS"
+    },
+    {
+      "test": "waiting patients in queue view",
+      "result": "PASS"
+    },
+    {
+      "test": "pending pharmacy worklist includes returned quantity",
+      "result": "PASS"
+    },
+    {
+      "test": "79 patient-facing departments have care",
+      "result": "PASS"
+    },
+    {
+      "test": "21 operational departments have support work",
+      "result": "PASS"
+    },
+    {
+      "test": "called patients remain visible in queue",
+      "result": "PASS"
+    },
+    {
+      "test": "laboratory worklist shows latest correction once",
+      "result": "PASS"
+    },
+    {
+      "test": "original corrected result retained",
+      "result": "PASS"
+    },
+    {
+      "test": "unreleased preliminary and verified results visible",
+      "result": "PASS"
+    },
+    {
+      "test": "amended imaging report supersedes retained original",
+      "result": "PASS"
+    },
+    {
+      "test": "ten emergency financial bypasses",
+      "result": "PASS"
+    },
+    {
+      "test": "routine payment pending preserved",
+      "result": "PASS"
+    },
+    {
+      "test": "dispensing inventory links complete",
+      "result": "PASS"
+    },
+    {
+      "test": "formulary has 24 entries",
+      "result": "PASS"
+    },
+    {
+      "test": "every patient-facing department has at least four visits",
+      "result": "PASS"
+    },
+    {
+      "test": "department-specific diagnosis variety",
+      "result": "PASS"
+    },
+    {
+      "test": "multi-item prescriptions present",
+      "result": "PASS"
+    },
+    {
+      "test": "structured prescription schedule view",
+      "result": "PASS"
+    },
+    {
+      "test": "specialty detail view covers all episodes",
+      "result": "PASS"
+    },
+    {
+      "test": "completed admissions exceed one day",
+      "result": "PASS"
+    },
+    {
+      "test": "unseen appointments explicitly retain outcome",
+      "result": "PASS"
+    },
+    {
+      "test": "procurement view covers all purchase orders",
+      "result": "PASS"
+    },
+    {
+      "test": "supplier invoice links include partial receipts",
+      "result": "PASS"
+    },
+    {
+      "test": "payroll register covers 120 employees",
+      "result": "PASS"
+    },
+    {
+      "test": "40 paid salaries have posted payments",
+      "result": "PASS"
+    },
+    {
+      "test": "idempotent repeat import",
+      "result": "PASS"
+    },
+    {
+      "test": "database-name guard",
+      "result": "PASS"
+    },
+    {
+      "test": "guard created no schema",
+      "result": "PASS"
+    },
+    {
+      "test": "broken reference rolls back entire import",
+      "result": "PASS"
+    },
+    {
+      "test": "failed transaction leaves no partial schema",
+      "result": "PASS"
+    },
+    {
+      "test": "different dataset fingerprint refused",
+      "result": "PASS"
+    },
+    {
+      "test": "existing fingerprint retained",
+      "result": "PASS"
+    },
+    {
+      "test": "invalid lifecycle state rejected",
+      "result": "PASS"
+    },
+    {
+      "test": "negative charge rejected",
+      "result": "PASS"
+    },
+    {
+      "test": "invoice arithmetic constraint",
+      "result": "PASS"
+    },
+    {
+      "test": "missing patient reference rejected",
+      "result": "PASS"
+    },
+    {
+      "test": "duplicate open bed rejected",
+      "result": "PASS"
+    },
+    {
+      "test": "unpaid registration cannot become cleared",
+      "result": "PASS"
+    },
+    {
+      "test": "correction cannot lose original result",
+      "result": "PASS"
+    },
+    {
+      "test": "transfer cannot fake destination",
+      "result": "PASS"
+    },
+    {
+      "test": "dispensing cannot use unrelated stock",
+      "result": "PASS"
+    },
+    {
+      "test": "bed quantity must match stay even when invoice still balances",
+      "result": "PASS"
+    },
+    {
+      "test": "unseen encounter cannot have completed appointment",
+      "result": "PASS"
+    },
+    {
+      "test": "wrong prescription duration rejected",
+      "result": "PASS"
+    },
+    {
+      "test": "wrong supplier payment balance rejected",
+      "result": "PASS"
+    },
+    {
+      "test": "purchase receipt cannot be overstated",
+      "result": "PASS"
+    },
+    {
+      "test": "payroll component mismatch rejected",
+      "result": "PASS"
+    },
+    {
+      "test": "unpaid salary cannot be marked paid",
+      "result": "PASS"
+    },
+    {
+      "test": "fixture not exposed to PUBLIC",
+      "result": "PASS"
+    },
+    {
+      "test": "modified fixture row refuses replay",
+      "result": "PASS"
+    },
+    {
+      "test": "modified fixture preserved",
+      "result": "PASS"
+    },
+    {
+      "test": "native import requires explicit acknowledgement",
+      "result": "PASS"
+    },
+    {
+      "test": "native patient registry 500",
+      "result": "PASS"
+    },
+    {
+      "test": "native demographics 500",
+      "result": "PASS"
+    },
+    {
+      "test": "native practitioner registry 100",
+      "result": "PASS"
+    },
+    {
+      "test": "no professional signing grants fabricated",
+      "result": "PASS"
+    },
+    {
+      "test": "native repeat import idempotent",
+      "result": "PASS"
+    },
+    {
+      "test": "changed native identity preserved on replay",
+      "result": "PASS"
+    },
+    {
+      "test": "no patient overwritten",
+      "result": "PASS"
+    },
+    {
+      "test": "unknown native facility refused",
+      "result": "PASS"
+    }
+  ],
+  "dashboard": {
+    "patients": 500,
+    "practitioners": 100,
+    "support_employees": 20,
+    "waiting_or_in_service": 130,
+    "critical_results_awaiting_action": 10,
+    "occupied_beds": 50,
+    "available_beds": 82,
+    "prescriptions_awaiting_dispensing": 51,
+    "outstanding_balance_fcfa": 2638402
+  },
+  "dataset_sha256": "7b9b98754298a04de55b356ef26e251424fd8edf75a904b7e8247f4926404f1a",
+  "sql_sha256": "35c03ddd28e0c1973c41e857fb6865e57f7a57d49298d50b9885c2c3688e6c92",
+  "native_migrations_exercised": [
+    "services/clinical-core/db/migration/V001__hospital_scope_foundation.sql",
+    "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql",
+    "services/clinical-core/db/migration/V005__patient_registration_foundation.sql",
+    "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
+    "services/clinical-core/db/migration/V046__m05_professional_authority_registry.sql",
+    "services/clinical-core/db/migration/V177__m05_practitioner_registry_and_credentials.sql",
+    "services/clinical-core/db/migration/V211__m01_administrative_sex.sql"
+  ],
+  "native_scope": "500 demographics and 100 unverified practitioner directory entries only",
+  "installed_application_tested": false,
+  "full_service_import_tested": false
+}
