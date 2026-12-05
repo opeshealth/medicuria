@@ -1,7 +1,8 @@
 /** M17 browser BFF allow-list. Every route and query key is explicit; nothing is passed through. */
+import {INSTALLED_SPECIALTY_CODES} from "./installed-specialty-codes.ts";
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 export const STATUSES=["REGISTERED","ASSESSED","TREATMENT_FOLLOWUP","CLOSED","CANCELLED"];
-export const PACKAGES=["OBGYN","PEDIATRICS_NEONATOLOGY","CARDIOLOGY","DENTISTRY","DERMATOLOGY","ENDOCRINOLOGY_CHRONIC","ONCOLOGY","REHABILITATION"];
+export const PACKAGES=[...INSTALLED_SPECIALTY_CODES];
 const reads=new RegExp("^(detail|history)/"+uuid+"$");
 const idWrites=new RegExp("^(assess|start|followup|link|close|cancel|resolve)/"+uuid+"$");
 const cfgActions=new RegExp("^cfg-(package|pathway)/"+uuid+"/(approve|suspend|retire)$");

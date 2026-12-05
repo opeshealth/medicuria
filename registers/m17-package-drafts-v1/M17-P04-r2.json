@@ -1,0 +1,260 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P04",
+  "packageCode": "DENTISTRY",
+  "nameEn": "Dentistry",
+  "nameFr": "Dentisterie",
+  "definitionRevision": 2,
+  "predecessorSha256": "395325ac7209e8463c2e98b65019050c138d39843b592b8a169c4768097c6e57",
+  "stages": [
+    {
+      "id": "M17-P04-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Dental assessment",
+      "nameFr": "Évaluation dentaire",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "DENTISTRY.ASSESSMENT.history",
+          "labelEn": "Dental and medical history",
+          "labelFr": "Antécédents dentaires et médicaux",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "notation",
+          "stableKey": "DENTISTRY.ASSESSMENT.notation",
+          "labelEn": "Approved tooth notation",
+          "labelFr": "Notation dentaire approuvée",
+          "type": "catalog",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "odontogram",
+          "stableKey": "DENTISTRY.ASSESSMENT.odontogram",
+          "labelEn": "Tooth/surface findings",
+          "labelFr": "Constatations par dent/surface",
+          "type": "tooth_chart",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "exam",
+          "stableKey": "DENTISTRY.ASSESSMENT.exam",
+          "labelEn": "Oral examination",
+          "labelFr": "Examen buccal",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "images",
+          "stableKey": "DENTISTRY.ASSESSMENT.images",
+          "labelEn": "Dental imaging reports",
+          "labelFr": "Comptes rendus d’imagerie dentaire",
+          "type": "reference",
+          "ownerModules": [
+            "M12"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "allergies",
+          "stableKey": "DENTISTRY.ASSESSMENT.allergies",
+          "labelEn": "Verified allergy status",
+          "labelFr": "Statut allergique vérifié",
+          "type": "reference",
+          "ownerModules": [
+            "M07"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "assessment",
+          "stableKey": "DENTISTRY.ASSESSMENT.assessment",
+          "labelEn": "Clinical assessment",
+          "labelFr": "Évaluation clinique",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P04-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Dental treatment record",
+      "nameFr": "Dossier de traitement dentaire",
+      "fields": [
+        {
+          "id": "target",
+          "stableKey": "DENTISTRY.TREATMENT.target",
+          "labelEn": "Tooth and surface selection",
+          "labelFr": "Sélection dent et surface",
+          "type": "tooth_chart",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "plan",
+          "stableKey": "DENTISTRY.TREATMENT.plan",
+          "labelEn": "Planned treatment",
+          "labelFr": "Traitement prévu",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "procedure",
+          "stableKey": "DENTISTRY.TREATMENT.procedure",
+          "labelEn": "Procedure and performed outcome",
+          "labelFr": "Acte et résultat réalisé",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "consent",
+          "stableKey": "DENTISTRY.TREATMENT.consent",
+          "labelEn": "Consent evidence",
+          "labelFr": "Preuve de consentement",
+          "type": "reference",
+          "ownerModules": [
+            "M32"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "DENTISTRY.TREATMENT.orders",
+          "labelEn": "Medication/anesthetic order evidence",
+          "labelFr": "Preuve de prescription médicamenteuse/anesthésique",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "materials",
+          "stableKey": "DENTISTRY.TREATMENT.materials",
+          "labelEn": "Material and lot reference",
+          "labelFr": "Référence matériau et lot",
+          "type": "reference",
+          "ownerModules": [
+            "M22"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "performed",
+          "stableKey": "DENTISTRY.TREATMENT.performed",
+          "labelEn": "Actor and actual procedure time",
+          "labelFr": "Auteur et heure réelle de l’acte",
+          "type": "event",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P04-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Dental recall and healing",
+      "nameFr": "Rappel et cicatrisation dentaire",
+      "fields": [
+        {
+          "id": "target",
+          "stableKey": "DENTISTRY.FOLLOWUP.target",
+          "labelEn": "Reassessed tooth/surface",
+          "labelFr": "Dent/surface réévaluée",
+          "type": "tooth_chart",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "healing",
+          "stableKey": "DENTISTRY.FOLLOWUP.healing",
+          "labelEn": "Healing and symptoms",
+          "labelFr": "Cicatrisation et symptômes",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "complications",
+          "stableKey": "DENTISTRY.FOLLOWUP.complications",
+          "labelEn": "Complications and escalation",
+          "labelFr": "Complications et escalade",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "instructions",
+          "stableKey": "DENTISTRY.FOLLOWUP.instructions",
+          "labelEn": "Approved hygiene and aftercare instructions",
+          "labelFr": "Consignes d’hygiène et soins approuvés",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "DENTISTRY.FOLLOWUP.followup",
+          "labelEn": "Recall date and owner",
+          "labelFr": "Date et responsable du rappel",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "referral",
+          "stableKey": "DENTISTRY.FOLLOWUP.referral",
+          "labelEn": "Referral if needed",
+          "labelFr": "Orientation si nécessaire",
+          "type": "reference",
+          "ownerModules": [
+            "M16"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

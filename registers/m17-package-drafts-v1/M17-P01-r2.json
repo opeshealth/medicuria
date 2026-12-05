@@ -1,0 +1,289 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P01",
+  "packageCode": "OBGYN",
+  "nameEn": "Obstetrics and gynecology",
+  "nameFr": "Obstétrique et gynécologie",
+  "definitionRevision": 2,
+  "predecessorSha256": "da476271a694cc8e319b8f819d6434f18cd1c5219b59909b9949cc9fe5e77615",
+  "stages": [
+    {
+      "id": "M17-P01-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Pregnancy and gynecologic assessment",
+      "nameFr": "Évaluation obstétricale et gynécologique",
+      "fields": [
+        {
+          "id": "episode_kind",
+          "stableKey": "OBGYN.ASSESSMENT.episode_kind",
+          "labelEn": "Visit/episode type",
+          "labelFr": "Type de visite/épisode",
+          "type": "catalog",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "dating",
+          "stableKey": "OBGYN.ASSESSMENT.dating",
+          "labelEn": "Dating estimate and evidence",
+          "labelFr": "Datation estimée et preuve",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "ob_history",
+          "stableKey": "OBGYN.ASSESSMENT.ob_history",
+          "labelEn": "Obstetric and gynecologic history",
+          "labelFr": "Antécédents obstétricaux et gynécologiques",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "observations",
+          "stableKey": "OBGYN.ASSESSMENT.observations",
+          "labelEn": "Maternal observations",
+          "labelFr": "Observations maternelles",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "fetal_findings",
+          "stableKey": "OBGYN.ASSESSMENT.fetal_findings",
+          "labelEn": "Fetal observations and source",
+          "labelFr": "Observations fœtales et source",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "investigations",
+          "stableKey": "OBGYN.ASSESSMENT.investigations",
+          "labelEn": "Relevant investigations",
+          "labelFr": "Examens pertinents",
+          "type": "reference",
+          "ownerModules": [
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "pathway",
+          "stableKey": "OBGYN.ASSESSMENT.pathway",
+          "labelEn": "Approved care pathway",
+          "labelFr": "Parcours approuvé",
+          "type": "reference",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "assessment",
+          "stableKey": "OBGYN.ASSESSMENT.assessment",
+          "labelEn": "Clinician assessment",
+          "labelFr": "Évaluation clinique",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P01-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Maternal and gynecologic care",
+      "nameFr": "Soins maternels et gynécologiques",
+      "fields": [
+        {
+          "id": "care_plan",
+          "stableKey": "OBGYN.TREATMENT.care_plan",
+          "labelEn": "Care objectives and plan",
+          "labelFr": "Objectifs et plan de soins",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "labour_episode",
+          "stableKey": "OBGYN.TREATMENT.labour_episode",
+          "labelEn": "Labour/delivery workflow reference",
+          "labelFr": "Référence de travail et accouchement",
+          "type": "reference",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "maternal_monitoring",
+          "stableKey": "OBGYN.TREATMENT.maternal_monitoring",
+          "labelEn": "Maternal monitoring evidence",
+          "labelFr": "Preuves de surveillance maternelle",
+          "type": "reference",
+          "ownerModules": [
+            "M06",
+            "M10"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "fetal_monitoring",
+          "stableKey": "OBGYN.TREATMENT.fetal_monitoring",
+          "labelEn": "Fetal monitoring evidence",
+          "labelFr": "Preuves de surveillance fœtale",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "OBGYN.TREATMENT.orders",
+          "labelEn": "Signed treatment orders",
+          "labelFr": "Prescriptions signées",
+          "type": "reference",
+          "ownerModules": [
+            "M08",
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "procedure",
+          "stableKey": "OBGYN.TREATMENT.procedure",
+          "labelEn": "Procedure and readiness",
+          "labelFr": "Acte et préparation",
+          "type": "reference",
+          "ownerModules": [
+            "M14"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "consent",
+          "stableKey": "OBGYN.TREATMENT.consent",
+          "labelEn": "Consent status",
+          "labelFr": "Statut du consentement",
+          "type": "reference",
+          "ownerModules": [
+            "M32"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "handover",
+          "stableKey": "OBGYN.TREATMENT.handover",
+          "labelEn": "Handover and accountable team",
+          "labelFr": "Transmission et équipe responsable",
+          "type": "reference",
+          "ownerModules": [
+            "M04",
+            "M10",
+            "M16"
+          ],
+          "multiplicity": "multiple"
+        }
+      ]
+    },
+    {
+      "id": "M17-P01-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Postnatal and gynecologic review",
+      "nameFr": "Suivi postnatal et gynécologique",
+      "fields": [
+        {
+          "id": "outcome",
+          "stableKey": "OBGYN.FOLLOWUP.outcome",
+          "labelEn": "Clinician-authored outcome",
+          "labelFr": "Résultat rédigé par le clinicien",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "newborn_link",
+          "stableKey": "OBGYN.FOLLOWUP.newborn_link",
+          "labelEn": "Verified newborn identity link",
+          "labelFr": "Lien d’identité du nouveau-né vérifié",
+          "type": "reference",
+          "ownerModules": [
+            "M01"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "review",
+          "stableKey": "OBGYN.FOLLOWUP.review",
+          "labelEn": "Pending results review",
+          "labelFr": "Revue des résultats en attente",
+          "type": "reference",
+          "ownerModules": [
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "care",
+          "stableKey": "OBGYN.FOLLOWUP.care",
+          "labelEn": "Ongoing care and education",
+          "labelFr": "Soins et éducation à poursuivre",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "OBGYN.FOLLOWUP.followup",
+          "labelEn": "Review date and owner",
+          "labelFr": "Date et responsable du suivi",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "escalation",
+          "stableKey": "OBGYN.FOLLOWUP.escalation",
+          "labelEn": "Referral or escalation",
+          "labelFr": "Orientation ou escalade",
+          "type": "reference",
+          "ownerModules": [
+            "M16"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

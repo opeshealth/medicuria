@@ -259,7 +259,12 @@ class SpecialtyPgIntegrationTest{
  }
 
  @Test void everyTableForcesRlsAndRuntimeRoleIsRestricted(){
-  assertEquals(13,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  // V104-V106 add four tables. The full post-migration inventory must force RLS.
+  assertEquals(17,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  for(String name:List.of("package_definitions","compiled_definition_installations","typed_episode_bindings","typed_clinical_records")){
+   assertTrue(admin.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relname=? AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity)",Boolean.class,name));
+   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_specialty_runtime',?, 'INSERT')",Boolean.class,"medicuria_specialty."+name));
+  }
   assertEquals(0,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_specialty_runtime','medicuria_specialty.assessments','UPDATE')",Boolean.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_specialty_runtime','medicuria_specialty.episodes','DELETE')",Boolean.class));

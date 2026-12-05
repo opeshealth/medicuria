@@ -1,0 +1,242 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P15",
+  "packageCode": "PULMONOLOGY",
+  "nameEn": "Pulmonology",
+  "nameFr": "Pneumologie",
+  "definitionRevision": 1,
+  "predecessorSha256": "",
+  "stages": [
+    {
+      "id": "M17-P15-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Respiratory assessment",
+      "nameFr": "Évaluation respiratoire",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "PULMONOLOGY.ASSESSMENT.history",
+          "labelEn": "Respiratory symptoms and exposure history",
+          "labelFr": "Symptômes respiratoires et expositions",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "exam",
+          "stableKey": "PULMONOLOGY.ASSESSMENT.exam",
+          "labelEn": "Respiratory examination",
+          "labelFr": "Examen respiratoire",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "measurements",
+          "stableKey": "PULMONOLOGY.ASSESSMENT.measurements",
+          "labelEn": "Respiratory observations and oxygen context",
+          "labelFr": "Observations respiratoires et contexte oxygène",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "spirometry",
+          "stableKey": "PULMONOLOGY.ASSESSMENT.spirometry",
+          "labelEn": "Spirometry data and test quality evidence",
+          "labelFr": "Données spirométrie et qualité du test",
+          "type": "series",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "studies",
+          "stableKey": "PULMONOLOGY.ASSESSMENT.studies",
+          "labelEn": "Released imaging/lab reports",
+          "labelFr": "Comptes rendus d’imagerie/laboratoire publiés",
+          "type": "reference",
+          "ownerModules": [
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "assessment",
+          "stableKey": "PULMONOLOGY.ASSESSMENT.assessment",
+          "labelEn": "Clinician assessment and precautions",
+          "labelFr": "Évaluation clinique et précautions",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P15-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Respiratory treatment record",
+      "nameFr": "Dossier de traitement respiratoire",
+      "fields": [
+        {
+          "id": "plan",
+          "stableKey": "PULMONOLOGY.TREATMENT.plan",
+          "labelEn": "Reviewed respiratory care plan",
+          "labelFr": "Plan de soins respiratoires revu",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "PULMONOLOGY.TREATMENT.orders",
+          "labelEn": "Signed treatments",
+          "labelFr": "Prescriptions signées",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "delivery",
+          "stableKey": "PULMONOLOGY.TREATMENT.delivery",
+          "labelEn": "Actual medication/therapy delivery evidence",
+          "labelFr": "Preuve de traitement/administration réelle",
+          "type": "reference",
+          "ownerModules": [
+            "M09",
+            "M10"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "monitoring",
+          "stableKey": "PULMONOLOGY.TREATMENT.monitoring",
+          "labelEn": "Observations and equipment context",
+          "labelFr": "Observations et contexte équipement",
+          "type": "reference",
+          "ownerModules": [
+            "M06",
+            "M36"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "education",
+          "stableKey": "PULMONOLOGY.TREATMENT.education",
+          "labelEn": "Patient education and technique review",
+          "labelFr": "Éducation patient et revue technique",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "referral",
+          "stableKey": "PULMONOLOGY.TREATMENT.referral",
+          "labelEn": "Referral and precaution handover",
+          "labelFr": "Orientation et transmission des précautions",
+          "type": "reference",
+          "ownerModules": [
+            "M16"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P15-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Respiratory follow-up",
+      "nameFr": "Suivi respiratoire",
+      "fields": [
+        {
+          "id": "symptoms",
+          "stableKey": "PULMONOLOGY.FOLLOWUP.symptoms",
+          "labelEn": "Symptoms and functional review",
+          "labelFr": "Revue symptômes et fonction",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "trends",
+          "stableKey": "PULMONOLOGY.FOLLOWUP.trends",
+          "labelEn": "Respiratory measurement trends",
+          "labelFr": "Tendances des mesures respiratoires",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "studies",
+          "stableKey": "PULMONOLOGY.FOLLOWUP.studies",
+          "labelEn": "Reviewed investigations",
+          "labelFr": "Examens revus",
+          "type": "reference",
+          "ownerModules": [
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "med_review",
+          "stableKey": "PULMONOLOGY.FOLLOWUP.med_review",
+          "labelEn": "Treatment adherence and adverse effects",
+          "labelFr": "Observance et effets indésirables",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "precautions",
+          "stableKey": "PULMONOLOGY.FOLLOWUP.precautions",
+          "labelEn": "Reviewed precautions",
+          "labelFr": "Précautions revues",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "PULMONOLOGY.FOLLOWUP.followup",
+          "labelEn": "Review and owner",
+          "labelFr": "Revue et responsable",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

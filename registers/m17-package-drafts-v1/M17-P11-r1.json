@@ -1,0 +1,275 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P11",
+  "packageCode": "NEPHROLOGY_DIALYSIS",
+  "nameEn": "Nephrology and dialysis",
+  "nameFr": "Néphrologie et dialyse",
+  "definitionRevision": 1,
+  "predecessorSha256": "",
+  "stages": [
+    {
+      "id": "M17-P11-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Renal assessment",
+      "nameFr": "Évaluation néphrologique",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "NEPHROLOGY_DIALYSIS.ASSESSMENT.history",
+          "labelEn": "Renal history and symptoms",
+          "labelFr": "Antécédents rénaux et symptômes",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "diagnosis",
+          "stableKey": "NEPHROLOGY_DIALYSIS.ASSESSMENT.diagnosis",
+          "labelEn": "Problem and diagnosis reference",
+          "labelFr": "Référence problème et diagnostic",
+          "type": "reference",
+          "ownerModules": [
+            "M05"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "labs",
+          "stableKey": "NEPHROLOGY_DIALYSIS.ASSESSMENT.labs",
+          "labelEn": "Renal laboratory results",
+          "labelFr": "Résultats biologiques rénaux",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "measurements",
+          "stableKey": "NEPHROLOGY_DIALYSIS.ASSESSMENT.measurements",
+          "labelEn": "Weight, blood pressure and other observations",
+          "labelFr": "Poids, pression artérielle et autres observations",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "access",
+          "stableKey": "NEPHROLOGY_DIALYSIS.ASSESSMENT.access",
+          "labelEn": "Vascular/peritoneal access assessment",
+          "labelFr": "Évaluation de l’accès vasculaire/péritonéal",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "modality",
+          "stableKey": "NEPHROLOGY_DIALYSIS.ASSESSMENT.modality",
+          "labelEn": "Clinician-selected modality and pathway",
+          "labelFr": "Modalité et parcours choisis par le clinicien",
+          "type": "catalog",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "plan",
+          "stableKey": "NEPHROLOGY_DIALYSIS.ASSESSMENT.plan",
+          "labelEn": "Reviewed renal care plan",
+          "labelFr": "Plan de soins rénaux revu",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P11-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Dialysis and renal treatment record",
+      "nameFr": "Dossier de dialyse et traitement rénal",
+      "fields": [
+        {
+          "id": "session",
+          "stableKey": "NEPHROLOGY_DIALYSIS.TREATMENT.session",
+          "labelEn": "Dialysis session reference",
+          "labelFr": "Référence séance de dialyse",
+          "type": "reference",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "prescription",
+          "stableKey": "NEPHROLOGY_DIALYSIS.TREATMENT.prescription",
+          "labelEn": "Signed dialysis treatment plan/order evidence",
+          "labelFr": "Plan de dialyse signé/preuve de prescription",
+          "type": "reference",
+          "ownerModules": [
+            "M17",
+            "M08"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "station",
+          "stableKey": "NEPHROLOGY_DIALYSIS.TREATMENT.station",
+          "labelEn": "Assigned station and verified equipment",
+          "labelFr": "Poste affecté et équipement vérifié",
+          "type": "reference",
+          "ownerModules": [
+            "M02",
+            "M23",
+            "M36"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "readiness",
+          "stableKey": "NEPHROLOGY_DIALYSIS.TREATMENT.readiness",
+          "labelEn": "Independent pre-session review",
+          "labelFr": "Revue indépendante avant séance",
+          "type": "review",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "monitoring",
+          "stableKey": "NEPHROLOGY_DIALYSIS.TREATMENT.monitoring",
+          "labelEn": "Pre/during/post observation evidence",
+          "labelFr": "Preuves des observations avant/pendant/après",
+          "type": "reference",
+          "ownerModules": [
+            "M06",
+            "M36"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "medications",
+          "stableKey": "NEPHROLOGY_DIALYSIS.TREATMENT.medications",
+          "labelEn": "Actual medication administration",
+          "labelFr": "Administration médicamenteuse réelle",
+          "type": "reference",
+          "ownerModules": [
+            "M09"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "session_outcome",
+          "stableKey": "NEPHROLOGY_DIALYSIS.TREATMENT.session_outcome",
+          "labelEn": "Actual completion/interruption and clinical event",
+          "labelFr": "Réalisation/interruption réelle et événement clinique",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "handover",
+          "stableKey": "NEPHROLOGY_DIALYSIS.TREATMENT.handover",
+          "labelEn": "Post-session handover and owner",
+          "labelFr": "Transmission après séance et responsable",
+          "type": "reference",
+          "ownerModules": [
+            "M10"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P11-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Renal and dialysis follow-up",
+      "nameFr": "Suivi rénal et de dialyse",
+      "fields": [
+        {
+          "id": "session_review",
+          "stableKey": "NEPHROLOGY_DIALYSIS.FOLLOWUP.session_review",
+          "labelEn": "Reviewed session and access status",
+          "labelFr": "Séance et accès revus",
+          "type": "reference",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "labs",
+          "stableKey": "NEPHROLOGY_DIALYSIS.FOLLOWUP.labs",
+          "labelEn": "Reviewed renal investigations",
+          "labelFr": "Examens rénaux revus",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "trends",
+          "stableKey": "NEPHROLOGY_DIALYSIS.FOLLOWUP.trends",
+          "labelEn": "Measurement trend review",
+          "labelFr": "Revue des tendances de mesure",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "complications",
+          "stableKey": "NEPHROLOGY_DIALYSIS.FOLLOWUP.complications",
+          "labelEn": "Complications and escalation",
+          "labelFr": "Complications et escalade",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "next_session",
+          "stableKey": "NEPHROLOGY_DIALYSIS.FOLLOWUP.next_session",
+          "labelEn": "Next authorized appointment",
+          "labelFr": "Prochain rendez-vous autorisé",
+          "type": "reference",
+          "ownerModules": [
+            "M02"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "NEPHROLOGY_DIALYSIS.FOLLOWUP.followup",
+          "labelEn": "Clinical review and owner",
+          "labelFr": "Revue clinique et responsable",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

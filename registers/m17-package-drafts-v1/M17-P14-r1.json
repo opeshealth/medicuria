@@ -1,0 +1,253 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P14",
+  "packageCode": "GASTROENTEROLOGY",
+  "nameEn": "Gastroenterology",
+  "nameFr": "Gastro-entérologie",
+  "definitionRevision": 1,
+  "predecessorSha256": "",
+  "stages": [
+    {
+      "id": "M17-P14-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Gastrointestinal assessment",
+      "nameFr": "Évaluation gastro-intestinale",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "GASTROENTEROLOGY.ASSESSMENT.history",
+          "labelEn": "GI symptoms and relevant history",
+          "labelFr": "Symptômes digestifs et antécédents pertinents",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "exam",
+          "stableKey": "GASTROENTEROLOGY.ASSESSMENT.exam",
+          "labelEn": "Clinical examination findings",
+          "labelFr": "Constatations cliniques",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "measurements",
+          "stableKey": "GASTROENTEROLOGY.ASSESSMENT.measurements",
+          "labelEn": "Relevant observations",
+          "labelFr": "Observations pertinentes",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "labs",
+          "stableKey": "GASTROENTEROLOGY.ASSESSMENT.labs",
+          "labelEn": "Laboratory results",
+          "labelFr": "Résultats biologiques",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "studies",
+          "stableKey": "GASTROENTEROLOGY.ASSESSMENT.studies",
+          "labelEn": "Imaging/endoscopy report references",
+          "labelFr": "Références d’imagerie/endoscopie",
+          "type": "reference",
+          "ownerModules": [
+            "M12",
+            "M14"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "assessment",
+          "stableKey": "GASTROENTEROLOGY.ASSESSMENT.assessment",
+          "labelEn": "Clinical assessment and indication",
+          "labelFr": "Évaluation clinique et indication",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P14-S02",
+      "stage": "TREATMENT",
+      "nameEn": "GI treatment and endoscopy record",
+      "nameFr": "Traitement digestif et dossier d’endoscopie",
+      "fields": [
+        {
+          "id": "plan",
+          "stableKey": "GASTROENTEROLOGY.TREATMENT.plan",
+          "labelEn": "Reviewed treatment plan",
+          "labelFr": "Plan de traitement revu",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "GASTROENTEROLOGY.TREATMENT.orders",
+          "labelEn": "Signed medication and investigation orders",
+          "labelFr": "Prescriptions et examens signés",
+          "type": "reference",
+          "ownerModules": [
+            "M08",
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "procedure",
+          "stableKey": "GASTROENTEROLOGY.TREATMENT.procedure",
+          "labelEn": "Endoscopy/procedure request and actual record",
+          "labelFr": "Demande et dossier réel d’endoscopie/acte",
+          "type": "reference",
+          "ownerModules": [
+            "M14"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "prep",
+          "stableKey": "GASTROENTEROLOGY.TREATMENT.prep",
+          "labelEn": "Preparation/readiness checks",
+          "labelFr": "Contrôles préparation/prêt",
+          "type": "review",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "consent",
+          "stableKey": "GASTROENTEROLOGY.TREATMENT.consent",
+          "labelEn": "Consent and authority",
+          "labelFr": "Consentement et autorité",
+          "type": "reference",
+          "ownerModules": [
+            "M32"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "specimens",
+          "stableKey": "GASTROENTEROLOGY.TREATMENT.specimens",
+          "labelEn": "Specimen IDs and accession references",
+          "labelFr": "Identifiants prélèvements et admissions laboratoire",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "recovery",
+          "stableKey": "GASTROENTEROLOGY.TREATMENT.recovery",
+          "labelEn": "Recovery and receiving team",
+          "labelFr": "Réveil et équipe destinataire",
+          "type": "reference",
+          "ownerModules": [
+            "M14"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P14-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "GI and pathology follow-up",
+      "nameFr": "Suivi digestif et anatomopathologique",
+      "fields": [
+        {
+          "id": "report",
+          "stableKey": "GASTROENTEROLOGY.FOLLOWUP.report",
+          "labelEn": "Reviewed procedure report",
+          "labelFr": "Compte rendu d’acte revu",
+          "type": "reference",
+          "ownerModules": [
+            "M12",
+            "M14"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "pathology",
+          "stableKey": "GASTROENTEROLOGY.FOLLOWUP.pathology",
+          "labelEn": "Released pathology and amendments",
+          "labelFr": "Anatomopathologie publiée et amendements",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "response",
+          "stableKey": "GASTROENTEROLOGY.FOLLOWUP.response",
+          "labelEn": "Response and complications",
+          "labelFr": "Réponse et complications",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "instructions",
+          "stableKey": "GASTROENTEROLOGY.FOLLOWUP.instructions",
+          "labelEn": "Aftercare instructions",
+          "labelFr": "Consignes après soins",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "referral",
+          "stableKey": "GASTROENTEROLOGY.FOLLOWUP.referral",
+          "labelEn": "Referral and handover",
+          "labelFr": "Orientation et transmission",
+          "type": "reference",
+          "ownerModules": [
+            "M16"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "GASTROENTEROLOGY.FOLLOWUP.followup",
+          "labelEn": "Clinical follow-up and owner",
+          "labelFr": "Suivi clinique et responsable",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,241 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P17",
+  "packageCode": "RHEUMATOLOGY",
+  "nameEn": "Rheumatology",
+  "nameFr": "Rhumatologie",
+  "definitionRevision": 1,
+  "predecessorSha256": "",
+  "stages": [
+    {
+      "id": "M17-P17-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Rheumatology assessment",
+      "nameFr": "Évaluation rhumatologique",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "RHEUMATOLOGY.ASSESSMENT.history",
+          "labelEn": "Symptoms and inflammatory history",
+          "labelFr": "Symptômes et antécédents inflammatoires",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "joints",
+          "stableKey": "RHEUMATOLOGY.ASSESSMENT.joints",
+          "labelEn": "Joint-by-joint findings and laterality",
+          "labelFr": "Constatations articulaires et côté",
+          "type": "body_map",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "function",
+          "stableKey": "RHEUMATOLOGY.ASSESSMENT.function",
+          "labelEn": "Functional assessment and approved scale version",
+          "labelFr": "Évaluation fonctionnelle et version d’échelle approuvée",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "labs",
+          "stableKey": "RHEUMATOLOGY.ASSESSMENT.labs",
+          "labelEn": "Relevant laboratory results",
+          "labelFr": "Résultats biologiques pertinents",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "studies",
+          "stableKey": "RHEUMATOLOGY.ASSESSMENT.studies",
+          "labelEn": "Imaging reports",
+          "labelFr": "Comptes rendus d’imagerie",
+          "type": "reference",
+          "ownerModules": [
+            "M12"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "assessment",
+          "stableKey": "RHEUMATOLOGY.ASSESSMENT.assessment",
+          "labelEn": "Clinician assessment",
+          "labelFr": "Évaluation clinique",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P17-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Rheumatology care plan",
+      "nameFr": "Plan de soins rhumatologiques",
+      "fields": [
+        {
+          "id": "goals",
+          "stableKey": "RHEUMATOLOGY.TREATMENT.goals",
+          "labelEn": "Clinical goals",
+          "labelFr": "Objectifs cliniques",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "RHEUMATOLOGY.TREATMENT.orders",
+          "labelEn": "Signed medication orders",
+          "labelFr": "Prescriptions signées",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "safety",
+          "stableKey": "RHEUMATOLOGY.TREATMENT.safety",
+          "labelEn": "Reviewed monitoring and safety results",
+          "labelFr": "Résultats surveillance et sécurité revus",
+          "type": "reference",
+          "ownerModules": [
+            "M06",
+            "M07",
+            "M11"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "admin",
+          "stableKey": "RHEUMATOLOGY.TREATMENT.admin",
+          "labelEn": "Actual administration evidence",
+          "labelFr": "Preuve administration réelle",
+          "type": "reference",
+          "ownerModules": [
+            "M09"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "rehab",
+          "stableKey": "RHEUMATOLOGY.TREATMENT.rehab",
+          "labelEn": "Rehabilitation or nursing plan",
+          "labelFr": "Plan réadaptation ou soins infirmiers",
+          "type": "reference",
+          "ownerModules": [
+            "M17",
+            "M10"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "education",
+          "stableKey": "RHEUMATOLOGY.TREATMENT.education",
+          "labelEn": "Patient education and follow-up arrangements",
+          "labelFr": "Éducation patient et dispositions de suivi",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P17-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Disease activity and function review",
+      "nameFr": "Revue activité de la maladie et fonction",
+      "fields": [
+        {
+          "id": "joint_review",
+          "stableKey": "RHEUMATOLOGY.FOLLOWUP.joint_review",
+          "labelEn": "Repeat joint examination",
+          "labelFr": "Nouvel examen articulaire",
+          "type": "body_map",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "activity",
+          "stableKey": "RHEUMATOLOGY.FOLLOWUP.activity",
+          "labelEn": "Reviewed activity instrument and version",
+          "labelFr": "Instrument d’activité revu et version",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "labs",
+          "stableKey": "RHEUMATOLOGY.FOLLOWUP.labs",
+          "labelEn": "Reviewed monitoring results",
+          "labelFr": "Résultats de surveillance revus",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "response",
+          "stableKey": "RHEUMATOLOGY.FOLLOWUP.response",
+          "labelEn": "Clinical response and adverse effects",
+          "labelFr": "Réponse clinique et effets indésirables",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "RHEUMATOLOGY.FOLLOWUP.orders",
+          "labelEn": "Medication reassessment",
+          "labelFr": "Réévaluation médicamenteuse",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "RHEUMATOLOGY.FOLLOWUP.followup",
+          "labelEn": "Review and owner",
+          "labelFr": "Revue et responsable",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,260 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P09",
+  "packageCode": "OPHTHALMOLOGY",
+  "nameEn": "Ophthalmology",
+  "nameFr": "Ophtalmologie",
+  "definitionRevision": 1,
+  "predecessorSha256": "",
+  "stages": [
+    {
+      "id": "M17-P09-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Eye examination",
+      "nameFr": "Examen ophtalmologique",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "OPHTHALMOLOGY.ASSESSMENT.history",
+          "labelEn": "Eye symptoms and history",
+          "labelFr": "Symptômes et antécédents oculaires",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "acuity",
+          "stableKey": "OPHTHALMOLOGY.ASSESSMENT.acuity",
+          "labelEn": "Visual acuity by eye and correction condition",
+          "labelFr": "Acuité visuelle par œil et correction",
+          "type": "eye_measure",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "refraction",
+          "stableKey": "OPHTHALMOLOGY.ASSESSMENT.refraction",
+          "labelEn": "Refraction by eye and method",
+          "labelFr": "Réfraction par œil et méthode",
+          "type": "eye_measure",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "pressure",
+          "stableKey": "OPHTHALMOLOGY.ASSESSMENT.pressure",
+          "labelEn": "Intraocular pressure and method",
+          "labelFr": "Pression intraoculaire et méthode",
+          "type": "eye_measure",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "exam",
+          "stableKey": "OPHTHALMOLOGY.ASSESSMENT.exam",
+          "labelEn": "Anterior/posterior segment findings",
+          "labelFr": "Constatations segments antérieur/postérieur",
+          "type": "eye_findings",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "studies",
+          "stableKey": "OPHTHALMOLOGY.ASSESSMENT.studies",
+          "labelEn": "Visual field and imaging reports",
+          "labelFr": "Champ visuel et comptes rendus d’imagerie",
+          "type": "reference",
+          "ownerModules": [
+            "M12"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "assessment",
+          "stableKey": "OPHTHALMOLOGY.ASSESSMENT.assessment",
+          "labelEn": "Clinician assessment",
+          "labelFr": "Évaluation clinique",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P09-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Eye treatment and procedure record",
+      "nameFr": "Traitement et dossier d’acte ophtalmologique",
+      "fields": [
+        {
+          "id": "side",
+          "stableKey": "OPHTHALMOLOGY.TREATMENT.side",
+          "labelEn": "Intended eye/laterality",
+          "labelFr": "Œil/côté prévu",
+          "type": "laterality",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "plan",
+          "stableKey": "OPHTHALMOLOGY.TREATMENT.plan",
+          "labelEn": "Clinical treatment plan",
+          "labelFr": "Plan de traitement clinique",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "OPHTHALMOLOGY.TREATMENT.orders",
+          "labelEn": "Signed medication orders",
+          "labelFr": "Prescriptions signées",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "optical",
+          "stableKey": "OPHTHALMOLOGY.TREATMENT.optical",
+          "labelEn": "Optical prescription assessment record",
+          "labelFr": "Évaluation de prescription optique",
+          "type": "eye_measure",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "procedure",
+          "stableKey": "OPHTHALMOLOGY.TREATMENT.procedure",
+          "labelEn": "Procedure readiness and performed record",
+          "labelFr": "Préparation et réalisation de l’acte",
+          "type": "reference",
+          "ownerModules": [
+            "M14"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "consent",
+          "stableKey": "OPHTHALMOLOGY.TREATMENT.consent",
+          "labelEn": "Eye-specific consent evidence",
+          "labelFr": "Preuve de consentement spécifique à l’œil",
+          "type": "reference",
+          "ownerModules": [
+            "M32"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "instructions",
+          "stableKey": "OPHTHALMOLOGY.TREATMENT.instructions",
+          "labelEn": "Reviewed patient instructions",
+          "labelFr": "Consignes patient revues",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P09-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Vision and postoperative review",
+      "nameFr": "Suivi visuel et postopératoire",
+      "fields": [
+        {
+          "id": "side",
+          "stableKey": "OPHTHALMOLOGY.FOLLOWUP.side",
+          "labelEn": "Reviewed eye",
+          "labelFr": "Œil revu",
+          "type": "laterality",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "acuity",
+          "stableKey": "OPHTHALMOLOGY.FOLLOWUP.acuity",
+          "labelEn": "Repeat acuity and method",
+          "labelFr": "Nouvelle acuité et méthode",
+          "type": "eye_measure",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "exam",
+          "stableKey": "OPHTHALMOLOGY.FOLLOWUP.exam",
+          "labelEn": "Healing and eye findings",
+          "labelFr": "Cicatrisation et constatations oculaires",
+          "type": "eye_findings",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "results",
+          "stableKey": "OPHTHALMOLOGY.FOLLOWUP.results",
+          "labelEn": "Reviewed reports",
+          "labelFr": "Comptes rendus revus",
+          "type": "reference",
+          "ownerModules": [
+            "M12"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "review",
+          "stableKey": "OPHTHALMOLOGY.FOLLOWUP.review",
+          "labelEn": "Treatment response and complications",
+          "labelFr": "Réponse au traitement et complications",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "OPHTHALMOLOGY.FOLLOWUP.followup",
+          "labelEn": "Review date and owner",
+          "labelFr": "Date et responsable du suivi",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}
