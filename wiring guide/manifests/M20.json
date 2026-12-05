@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M20-S01",
-      "route": "/workforce/clinical/M20-S01",
+      "route": "/workforce/insurance/payer-eligibility-review",
       "name": "Payer eligibility review",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M20-S02",
-      "route": "/workforce/clinical/M20-S02",
+      "route": "/workforce/insurance/payer-authorization-request",
       "name": "Payer authorization request",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M20-S03",
-      "route": "/workforce/clinical/M20-S03",
+      "route": "/workforce/insurance/authorization-tracking",
       "name": "Authorization tracking",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M20-S04",
-      "route": "/workforce/clinical/M20-S04",
+      "route": "/workforce/insurance/claim-preparation",
       "name": "Claim preparation",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M20-S05",
-      "route": "/workforce/clinical/M20-S05",
+      "route": "/workforce/insurance/claim-submission-and-adjudication",
       "name": "Claim submission and adjudication",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M20-S06",
-      "route": "/workforce/clinical/M20-S06",
+      "route": "/workforce/insurance/claim-appeal-and-settlement",
       "name": "Claim appeal and settlement",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M26-S01",
-      "route": "/workforce/clinical/M26-S01",
+      "route": "/workforce/nutrition/dietary-patient-worklist",
       "name": "Dietary patient worklist",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M26-S02",
-      "route": "/workforce/clinical/M26-S02",
+      "route": "/workforce/nutrition/dietary-order",
       "name": "Dietary order",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M26-S03",
-      "route": "/workforce/clinical/M26-S03",
+      "route": "/workforce/nutrition/meal-production-plan",
       "name": "Meal production plan",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M26-S04",
-      "route": "/workforce/clinical/M26-S04",
+      "route": "/workforce/nutrition/meal-delivery-and-acknowledgement",
       "name": "Meal delivery and acknowledgement",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

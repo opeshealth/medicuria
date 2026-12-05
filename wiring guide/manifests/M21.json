@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M21-S01",
-      "route": "/workforce/clinical/M21-S01",
+      "route": "/workforce/procurement/procurement-requisitions",
       "name": "Procurement requisitions",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M21-S02",
-      "route": "/workforce/clinical/M21-S02",
+      "route": "/workforce/procurement/requisition-editor",
       "name": "Requisition editor",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M21-S03",
-      "route": "/workforce/clinical/M21-S03",
+      "route": "/workforce/procurement/purchase-approval",
       "name": "Purchase approval",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M21-S04",
-      "route": "/workforce/clinical/M21-S04",
+      "route": "/workforce/procurement/purchase-order",
       "name": "Purchase order",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M21-S05",
-      "route": "/workforce/clinical/M21-S05",
+      "route": "/workforce/procurement/goods-receipt-and-invoice-matching",
       "name": "Goods receipt and invoice matching",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M21-S06",
-      "route": "/workforce/clinical/M21-S06",
+      "route": "/workforce/procurement/supplier-directory-and-qualification",
       "name": "Supplier directory and qualification",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

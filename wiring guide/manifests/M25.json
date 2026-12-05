@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M25-S01",
-      "route": "/workforce/clinical/M25-S01",
+      "route": "/workforce/transport/transport-dispatch-board",
       "name": "Transport dispatch board",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M25-S02",
-      "route": "/workforce/clinical/M25-S02",
+      "route": "/workforce/transport/transport-request",
       "name": "Transport request",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M25-S03",
-      "route": "/workforce/clinical/M25-S03",
+      "route": "/workforce/transport/dispatch-assignment",
       "name": "Dispatch assignment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M25-S04",
-      "route": "/workforce/clinical/M25-S04",
+      "route": "/workforce/transport/transport-execution-and-handover",
       "name": "Transport execution and handover",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M25-S05",
-      "route": "/workforce/clinical/M25-S05",
+      "route": "/workforce/transport/transport-history-and-exceptions",
       "name": "Transport history and exceptions",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
