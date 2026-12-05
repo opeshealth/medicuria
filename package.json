@@ -22,7 +22,7 @@
     "test:fixture:m22-persistence": "node tests/m22_isolated_persistence_20261129.cjs",
     "test:fixture:m31-definition": "node tests/m31_isolated_definition_edit_20261129.cjs",
     "diagnose:synthetic:role-home": "node tests/role_home_screens.cjs",
-    "test:navigation:plain": "node --test tests/human_readable_workforce_routes.test.mjs apps/web/lib/app-shell/catalog.contract.test.mjs tests/navigation_contract_p03.test.mjs tests/module_alias_redirects.test.mjs",
+    "test:navigation:plain": "node --test tests/human_readable_workforce_routes.test.mjs apps/web/lib/app-shell/catalog.contract.test.mjs tests/navigation_contract_p03.test.mjs tests/module_alias_redirects.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m04_clinical_entry.test.mjs tests/m05_to_m06_handoff.test.mjs",
     "test:navigation:plain:browser": "node tests/human_readable_workforce_routes.browser.mjs"
   },
   "overrides": {

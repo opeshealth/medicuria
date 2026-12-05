@@ -124,7 +124,7 @@ function triageReviewStrings() {
   });
   values.set("m03.emergencyIntake." + key, {en, fr, source: intake});
  }
- const link = read(queue).match(/<Link\s+href="\/workforce\/clinical\/M03-S02">\s*\{locale\s*===\s*"fr"\s*\?\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*")\}/);
+ const link = read(queue).match(/<Link\s+href=\{screenPath\("M03-S02"\)\}>\s*\{locale\s*===\s*"fr"\s*\?\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*")\}/);
  assert.ok(link, "Bilingual emergency intake link in the triage queue");
  values.set("m03.queue.emergencyIntake", {en: JSON.parse(link[2]), fr: JSON.parse(link[1]), source: queue});
  return values;

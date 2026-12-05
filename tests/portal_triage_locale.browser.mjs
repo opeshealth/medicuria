@@ -15,7 +15,7 @@ try{
  const loader=path.join(temporary,"loader.cjs"),cssLoader=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.cjs"),entry=path.join(temporary,"entry.tsx");
  await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
  await writeFile(cssLoader,'module.exports=function(){return "export default new Proxy({},{get:(_,key)=>String(key)});";};');
- await writeFile(link,`const React=require(${JSON.stringify(reactRoot)});module.exports=function Link({onClick,...props}){return React.createElement("a",{...props,onClick:event=>{onClick?.(event);if(!event.defaultPrevented&&props.href?.startsWith("/workforce/clinical/M13-")){event.preventDefault();window.__navigate(props.href);}}});};`);
+ await writeFile(link,`const React=require(${JSON.stringify(reactRoot)});module.exports=function Link({onClick,...props}){return React.createElement("a",{...props,onClick:event=>{onClick?.(event);if(!event.defaultPrevented&&props.href?.startsWith("/workforce/pharmacy/")){event.preventDefault();window.__navigate(props.href);}}});};`);
  await writeFile(entry,`
    import React from "react";
    import {createRoot} from "react-dom/client";
@@ -39,9 +39,9 @@ try{
 
 
  await page.route("https://fixture.invalid/**",async route=>{const u=new URL(route.request().url());if(u.pathname.startsWith("/api/")){assert.equal(route.request().method(),"GET");await answer(route,200,u.pathname.endsWith("/home")?{subject:null,sections:{}}:u.pathname.includes("/registry/")?{items:[]}:[]);return;}await route.fulfill({contentType:"text/html",body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><div id="root"></div>'});});
- async function open(query,stored){
+ async function open(query,stored,pathname="/portal/patient"){
   await context.clearCookies({name:"synq_lang"});
-  await page.goto("https://fixture.invalid/portal/patient"+query);
+  await page.goto("https://fixture.invalid"+pathname+query);
   await page.evaluate(value=>{localStorage.clear();if(value)localStorage.setItem("synq_lang",value);},stored);
   await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
  }
@@ -50,8 +50,8 @@ try{
  assert.equal(await page.getByRole("heading",{name:expected==="fr"?"Connexion requise":"Sign in required",exact:true}).count(),1);assert.equal(await page.locator('a[href="/portal?lang='+expected+'"]').count(),1);assertions++;
  await page.evaluate(()=>window.lang("fr"));await page.waitForFunction(lang=>document.querySelector("main")?.lang===lang,query==="?lang=en"?"en":"fr");assertions++;
  }
- await open("","fr");await page.evaluate(()=>window.mount(false,"S06"));await page.locator('a[href="/portal/patient?screen=M18-S06&lang=en"]').waitFor();assertions++;
- await open("?screen=M18-S06","fr");await page.evaluate(()=>window.mount(true,"S06"));await page.locator("textarea").fill("SYNTHETIC UNSAVED DRAFT");await page.evaluate(()=>window.lang("en"));await page.getByRole("button",{name:"Send message",exact:true}).waitFor();assert.equal(await page.locator("textarea").inputValue(),"SYNTHETIC UNSAVED DRAFT");assert.equal(new URL(page.url()).searchParams.get("screen"),"M18-S06");assertions++;
+ await open("","fr","/portal/patient/patient-message-composer");await page.evaluate(()=>window.mount(false,"S06"));await page.locator('a[href="/portal/patient/patient-message-composer?lang=en"]').waitFor();assertions++;
+ await open("","fr","/portal/patient/patient-message-composer");await page.evaluate(()=>window.mount(true,"S06"));await page.locator("textarea").fill("SYNTHETIC UNSAVED DRAFT");await page.evaluate(()=>window.lang("en"));await page.getByRole("button",{name:"Send message",exact:true}).waitFor();assert.equal(await page.locator("textarea").inputValue(),"SYNTHETIC UNSAVED DRAFT");assert.equal(new URL(page.url()).pathname,"/portal/patient/patient-message-composer");assert.equal(new URL(page.url()).searchParams.has("screen"),false);assertions++;
  await page.locator('section[data-module="M18"] select').selectOption("fr");await page.getByRole("button",{name:"Envoyer le message",exact:true}).waitFor();assert.equal(new URL(page.url()).searchParams.get("lang"),"fr");assert.equal(await page.locator("main").getAttribute("lang"),"fr");assert.equal(await page.locator("textarea").inputValue(),"SYNTHETIC UNSAVED DRAFT");assertions++;
  await open("","fr");await page.evaluate(()=>window.mount(false,"S01",true));await page.waitForFunction(()=>document.querySelector('main[data-real-screen-id="M03-S04"]')?.lang==="fr");assert.equal(await page.getByRole("heading",{name:/R.vision|r.valuation|R..valuation|audit/i}).count()>0,true);assertions++;
  await page.evaluate(()=>window.lang("en"));await page.getByRole("heading",{name:"Reassessment audit review",exact:true}).waitFor();assert.equal(await page.locator("main").getAttribute("lang"),"en");assertions++;
@@ -61,7 +61,7 @@ try{
   await page.addScriptTag({content:bundle});
   await page.evaluate(lang=>window.mountLogin(lang,true),language);
   await page.waitForFunction(lang=>document.documentElement.lang===lang&&localStorage.getItem("synq_lang")===lang,language);
-  await page.goto("https://fixture.invalid/workforce/clinical/M03-S04");
+  await page.goto("https://fixture.invalid/workforce/triage/triage-reassessment");
   await page.addScriptTag({content:bundle});
   await page.evaluate(()=>window.mount(false,"S01",true));
   await page.waitForFunction(lang=>document.querySelector("main")?.lang===lang,language);

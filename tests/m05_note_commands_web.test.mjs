@@ -115,7 +115,7 @@ test("note read validation requires bounded, well-formed sections",()=>{
 test("M05-S01 hands off to the note editor without identifiers in the URL",()=>{
  const ws=readFileSync("apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx","utf8");
  const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8");
- assert.ok(ws.includes('href="/workforce/clinical/M05-S02"')&&ws.includes("Start clinical note")&&ws.includes("Commencer une note clinique"));
+ assert.ok(ws.includes('href={screenPath("M05-S02")}')&&ws.includes("Start clinical note")&&ws.includes("Commencer une note clinique"));
  assert.ok(!/M05-S02[?]/.test(ws),"no query string on the hand-off link");
  assert.ok(ws.includes("medicuria.m05.startNote")&&ui.includes("medicuria.m05.startNote")&&ui.includes("sessionStorage.removeItem"));
 });
