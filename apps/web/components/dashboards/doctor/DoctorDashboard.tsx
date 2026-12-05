@@ -1,14 +1,15 @@
 "use client";
-import type {ReactNode} from "react";
+import {useState,type ReactNode} from "react";
 import Link from "next/link";
-import {Activity,BedDouble,CalendarClock,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,TriangleAlert,Users,ArrowLeftRight} from "lucide-react";
+import {Activity,BedDouble,CalendarClock,CalendarDays,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,TriangleAlert,Users,ArrowLeftRight} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
+import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {DOCTOR_TEXT,LIMITS,codeLabel,myPatients,panelOrder,quickActions,resultsToReview,shortRef,urgentItems,
  type MyPatient,type PanelId,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
-import {Badge,DashboardGrid,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
+import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
 import styles from "./doctor.module.css";
 
@@ -185,7 +186,14 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"waiting",label:t.waiting,numeric:true,render:c=>waited(t,c.arrivedAt,now)},
    ]}/>,
  };
- const rest=order.filter(p=>p!==lead&&p!=="patients");
+ // One card holds the patient lists as tabs; results and notes to sign stay beside it.
+ const SIDE:PanelId[]=["results","notes"];
+ const counts:Record<PanelId,[Loaded,number]>={patients:[ph("encounters"),patients.length],clinic:[ph("clinic"),clinic.length],results:[combined([ph("labCritical"),ph("labResults"),ph("imagingResults")]),results.length],
+  notes:[ph("notes"),(d.notes??[]).length],orders:[combined([ph("medication"),ph("reassessment")]),orders.length],referrals:[ph("referrals"),referrals.length],theatre:[ph("theatre"),theatre.length],triage:[ph("triage"),triage.length]};
+ const tabs=order.filter(p=>!SIDE.includes(p)&&counts[p][0]!=="off");
+ const [picked,setPicked]=useState<PanelId|null>(null);
+ const tab=picked&&tabs.includes(picked)?picked:tabs[0];
+ const today=now.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  const ready=(id:SourceId)=>ph(id)==="ready"||ph(id)==="empty";
  const stats=[
   {id:"statPatients",value:patients.length,ok:ready("encounters"),screen:"M04-S01"},
@@ -197,28 +205,33 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  return <section className={styles.home} aria-labelledby="doctor-home" data-doctor-dashboard data-work-area={workArea}>
   <div className={styles.head}>
    <div><h2 id="doctor-home">{t.title}</h2>
+    {workArea&&<p className={styles.area}>{moduleLabel(workArea,lang)}</p>}
     {data.updatedAt&&<p className={styles.sub} aria-live="polite">{t.updated.replace("{t}",clock(data.updatedAt.toISOString()))}</p>}</div>
    <div className={styles.toolbar}>
+    <p className={styles.date} suppressHydrationWarning><CalendarDays aria-hidden="true"/>{today}</p>
     <button type="button" className={styles.button} onClick={data.refresh} aria-busy={anyLoading||undefined}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
    </div>
   </div>
 
-  {urgent.length>0||down>0?<Panel id="doctor-urgent" title={t.urgent} icon={TriangleAlert} tone={urgent.length?"urgent":undefined}>
+  {urgent.length>0||down>0?<div className={styles.urgent}><Panel id="doctor-urgent" title={t.urgent} icon={TriangleAlert} tone={urgent.length?"urgent":undefined}>
    <div data-doctor-urgent>
     {down>0&&<p className={styles.partial} role="status">{fill(t.urgentPartial,down)}</p>}
     {urgent.length>0&&<TileList label={t.urgent}>{urgent.map(u=><StatTile key={u.id} label={t[u.id]} value={u.count} icon={URGENT_ICON[u.id]} tone="urgent" badge={t.act} href={routes.get(u.target)} linkLabel={t.open}/>)}</TileList>}
    </div>
-  </Panel>:<div className={styles.calm} data-doctor-urgent><StateMessage kind={anyLoading?"loading":"empty"} message={anyLoading?t.loading:t.urgentNone}/></div>}
+  </Panel></div>:<div className={styles.calm} data-doctor-urgent><StateMessage kind={anyLoading?"loading":"empty"} message={anyLoading?t.loading:t.urgentNone}/></div>}
 
     {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}>
      <ul>{actions.map(a=>{const I=ACTION_ICON[a.id];return <li key={a.id}><ScreenLink screen={a.screen} className={styles.quickAction}><I aria-hidden="true"/>{t["qa_"+a.id]}</ScreenLink></li>;})}</ul>
     </nav>}
 
-  <div className={styles.board} data-lead={lead??"patients"}><DashboardGrid>
-   {lead&&panels[lead]}
-   {panels.patients}
-   {rest.map(p=>panels[p])}
-  </DashboardGrid></div>
+  <div className={styles.board} data-lead={lead??"patients"}>
+   <div className={styles.queue} data-doctor-queue>
+    {tabs.length>1&&<div className={styles.tabs} role="group" aria-label={t.lists}>{tabs.map(p=>{const [phase,n]=counts[p];
+     return <button key={p} type="button" aria-pressed={p===tab} onClick={()=>setPicked(p)}>{t[p]}{phase==="ready"||phase==="empty"?<span> ({n})</span>:null}</button>;})}</div>}
+    {tabs.map(p=><div key={p} hidden={p!==tab}>{panels[p]}</div>)}
+   </div>
+   <div className={styles.side}>{SIDE.map(p=>panels[p])}</div>
+  </div>
 
   {stats.length>0&&<div id="doctor-stats"><TileList label={t.stats}>{stats.map(s=><StatTile key={s.id} label={t[s.id]} value={s.ok?s.value:undefined}
    state={s.ok?undefined:{kind:anyLoading?"loading":"unavailable",message:anyLoading?t.loading:t.unavailable}} href={routes.get(s.screen)} linkLabel={t.open}/>)}</TileList></div>}

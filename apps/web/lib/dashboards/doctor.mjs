@@ -217,7 +217,7 @@ export function codeLabel(code,lang="en"){
 
 export const DOCTOR_TEXT=Object.freeze({
  en:{
-  title:"Clinician home",subtitle:"Your patients and the work waiting for you, from the services you are authorised to read.",refresh:"Refresh",updated:"Updated {t}",
+  title:"My work",lists:"Patient lists",subtitle:"Your patients and the work waiting for you, from the services you are authorised to read.",refresh:"Refresh",updated:"Updated {t}",
   urgent:"Needs attention now",act:"Act now",urgentNone:"No urgent exceptions in the lists that could be read.",urgentPartial:"{n} of your lists could not be read, so this strip may be incomplete.",
   labCritical:"Critical lab results to acknowledge",imagingCritical:"Critical imaging findings",obsCritical:"Critical observation alerts",triageEscalated:"Triage escalations and safety holds",referralsUrgent:"Emergency referrals open",medicationStop:"Medication orders with an open stop",
   actions:"Quick actions",qa_note:"New note",qa_order:"New order",qa_find:"Find patient",qa_handover:"Handover",
@@ -242,7 +242,7 @@ export const DOCTOR_TEXT=Object.freeze({
   stats:"At a glance",statPatients:"Active encounters",statInpatients:"Inpatients with a bed",statClinic:"Appointments today",statNotes:"Notes to sign",
  },
  fr:{
-  title:"Accueil clinicien",subtitle:"Vos patients et le travail qui vous attend, issus des services que vous êtes autorisé à consulter.",refresh:"Actualiser",updated:"Mis à jour à {t}",
+  title:"Mon travail",lists:"Listes de patients",subtitle:"Vos patients et le travail qui vous attend, issus des services que vous êtes autorisé à consulter.",refresh:"Actualiser",updated:"Mis à jour à {t}",
   urgent:"À traiter maintenant",act:"À traiter",urgentNone:"Aucune urgence dans les listes qui ont pu être lues.",urgentPartial:"{n} de vos listes n’ont pas pu être lues ; ce bandeau peut être incomplet.",
   labCritical:"Résultats de laboratoire critiques à acquitter",imagingCritical:"Résultats d’imagerie critiques",obsCritical:"Alertes critiques de constantes",triageEscalated:"Escalades et blocages de sécurité au triage",referralsUrgent:"Orientations urgentes ouvertes",medicationStop:"Prescriptions avec un arrêt en cours",
   actions:"Actions rapides",qa_note:"Nouvelle note",qa_order:"Nouvelle prescription",qa_find:"Rechercher un patient",qa_handover:"Transmission",
