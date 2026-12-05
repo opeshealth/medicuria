@@ -66,6 +66,7 @@
   "apps/web/public/fonts/inter/LICENSE.txt",
   "apps/web/public/fonts/inter/source.json",
   "tests/hospital_document_unified_browser.mjs",
+  "tests/print_page_marks.mjs",
   "tests/shared_ux_states.browser.mjs",
   "tests/tracked_stylesheets.mjs",
   "tests/ui_all_specific_browser_audit.mjs",

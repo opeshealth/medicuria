@@ -2,11 +2,11 @@
   {
     "check": "build",
     "exitCode": 0,
-    "seconds": 33.83
+    "seconds": 34.19
   },
   {
     "check": "regression",
     "exitCode": 0,
-    "seconds": 15.68
+    "seconds": 14.2
   }
 ]

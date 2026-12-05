@@ -2,197 +2,197 @@
   {
     "file": "tests/m05_note_editor_persistence.browser.mjs",
     "exitCode": 0,
-    "seconds": 14.99
+    "seconds": 14.23
   },
   {
     "file": "tests/m05_handoff_navigation.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.23
+    "seconds": 2.36
   },
   {
     "file": "tests/platform_shell_layout.browser.mjs",
     "exitCode": 0,
-    "seconds": 17.36
+    "seconds": 16.84
   },
   {
     "file": "tests/shared_picker_scope.browser.mjs",
     "exitCode": 0,
-    "seconds": 1.68
-  },
-  {
-    "file": "tests/m06_context_isolation.browser.mjs",
-    "exitCode": 0,
-    "seconds": 3.78
+    "seconds": 1.52
   },
   {
     "file": "tests/scoped_note_bed_pickers.browser.mjs",
     "exitCode": 0,
-    "seconds": 1.97
+    "seconds": 2.08
+  },
+  {
+    "file": "tests/m06_context_isolation.browser.mjs",
+    "exitCode": 0,
+    "seconds": 3.89
   },
   {
     "file": "tests/m05_to_m06_handoff.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.78
+    "seconds": 3.08
   },
   {
     "file": "tests/m06_shared_context.browser.mjs",
     "exitCode": 0,
-    "seconds": 4.28
+    "seconds": 4.34
   },
   {
     "file": "tests/gs06_preferences_hydration.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.49
+    "seconds": 2.79
   },
   {
     "file": "tests/m18_portal_navigation.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.49
+    "seconds": 1.97
   },
   {
     "file": "tests/m18_portal_draft_guard.browser.mjs",
     "exitCode": 0,
-    "seconds": 4.35
+    "seconds": 3.48
   },
   {
     "file": "tests/portal_triage_locale.browser.mjs",
     "exitCode": 0,
-    "seconds": 4.62
+    "seconds": 3.49
   },
   {
     "file": "tests/workspace_recommendations.browser.mjs",
     "exitCode": 0,
-    "seconds": 23.9
+    "seconds": 17.01
   },
   {
     "file": "tests/shared_navigation_usability.browser.mjs",
     "exitCode": 0,
-    "seconds": 28.58
+    "seconds": 21.09
   },
   {
     "file": "tests/dashboards_diagnostics.browser.mjs",
     "exitCode": 0,
-    "seconds": 9.59
+    "seconds": 7.11
   },
   {
     "file": "tests/m04_clinical_entry.browser.mjs",
     "exitCode": 0,
-    "seconds": 9.59
+    "seconds": 6.81
   },
   {
     "file": "tests/m25_m27_presentation.browser.mjs",
     "exitCode": 0,
-    "seconds": 9.55
+    "seconds": 8.0
   },
   {
     "file": "tests/m17_typed_fields.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.25
+    "seconds": 2.13
   },
   {
     "file": "tests/m17_specialty_safety.browser.mjs",
     "exitCode": 0,
-    "seconds": 11.74
+    "seconds": 10.24
   },
   {
     "file": "tests/operations_workbench_editability.browser.mjs",
     "exitCode": 0,
-    "seconds": 7.76
+    "seconds": 6.7
   },
   {
     "file": "tests/frame_task_bar_presentation.browser.mjs",
     "exitCode": 0,
-    "seconds": 8.29
+    "seconds": 7.56
   },
   {
     "file": "tests/operations_workspace_return.browser.mjs",
     "exitCode": 0,
-    "seconds": 6.45
+    "seconds": 6.3
   },
   {
     "file": "tests/operations_return_focus.browser.mjs",
     "exitCode": 0,
-    "seconds": 5.69
+    "seconds": 5.31
   },
   {
     "file": "tests/operations_native_return_focus.browser.mjs",
     "exitCode": 0,
-    "seconds": 8.06
+    "seconds": 8.26
   },
   {
     "file": "tests/operations_record_write_persistence.browser.mjs",
     "exitCode": 0,
-    "seconds": 33.43
+    "seconds": 32.03
   },
   {
     "file": "tests/clinical_workstation_headings.browser.mjs",
     "exitCode": 0,
-    "seconds": 7.8
+    "seconds": 7.55
   },
   {
     "file": "tests/staff_workbench_navigation.browser.mjs",
     "exitCode": 0,
-    "seconds": 11.88
+    "seconds": 11.37
   },
   {
     "file": "tests/structured_staff_detail.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.03
+    "seconds": 2.07
   },
   {
     "file": "tests/m31_template_editor_persistence.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.59
+    "seconds": 2.68
   },
   {
     "file": "tests/m31_document_print.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.58
+    "seconds": 2.88
   },
   {
     "file": "tests/m31_document_signing.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.69
+    "seconds": 2.48
   },
   {
     "file": "tests/m01_attribute_editor_persistence.browser.mjs",
     "exitCode": 0,
-    "seconds": 3.94
+    "seconds": 3.43
   },
   {
     "file": "tests/hr_attendance_capture_persistence.browser.mjs",
     "exitCode": 0,
-    "seconds": 3.93
+    "seconds": 3.98
   },
   {
     "file": "tests/m04_encounter_workspace_navigation.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.57
+    "seconds": 2.68
   },
   {
     "file": "tests/m04_encounter_overview_context.browser.mjs",
     "exitCode": 0,
-    "seconds": 3.43
+    "seconds": 3.49
   },
   {
     "file": "tests/m05_diagnosis_editor_persistence.browser.mjs",
     "exitCode": 0,
-    "seconds": 14.52
+    "seconds": 14.69
   },
   {
     "file": "tests/m11_lab_workspace_navigation.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.97
-  },
-  {
-    "file": "tests/m12_report_context.browser.mjs",
-    "exitCode": 0,
-    "seconds": 3.54
+    "seconds": 3.12
   },
   {
     "file": "tests/m13_pharmacy_workspace.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.78
+    "seconds": 2.69
+  },
+  {
+    "file": "tests/m12_report_context.browser.mjs",
+    "exitCode": 0,
+    "seconds": 3.64
   },
   {
     "file": "tests/m13_queue_context.browser.mjs",
@@ -202,11 +202,11 @@
   {
     "file": "tests/uiux_shared_contracts.browser.mjs",
     "exitCode": 0,
-    "seconds": 2.93
+    "seconds": 3.33
   },
   {
     "file": "tests/shared_ux_states.browser.mjs",
-    "exitCode": 1,
-    "seconds": 18.32
+    "exitCode": 0,
+    "seconds": 18.44
   }
 ]
