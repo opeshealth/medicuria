@@ -254,7 +254,7 @@
       "wave": "A",
       "minimum_lifecycle_invariant": "ingested → validated → published → revised; source freshness and access scope visible",
       "status": "specified_baseline",
-      "homeSlug": "management"
+      "homeSlug": "analytics-team"
     },
     {
       "id": "M29",

@@ -8,8 +8,8 @@ const byPath=new Map(screens.map(s=>[s.route,s]));
 const legacyPaths=new Map(screens.flatMap(s=>s.legacyRoute&&!s.legacyRoute.includes("?")?[[s.legacyRoute,s.id]]:[]));
 export const roleHomes=Object.freeze({...Object.fromEntries(modules.map(m=>[m.id,m.home])),...catalog.extraHomes});
 const byHome=new Map(Object.entries(roleHomes).map(([id,path])=>[path,id]));
-// Preserve the management selection and all explicitly registered module home paths.
-byHome.set("/workforce/management","management");
+// All role-home paths are distinct; the legacy management choice remains a separate home.
+
 export const billingSettingsPath="/workforce/billing/settings";
 export function screenPath(id){const found=byId.get(id);if(!found)throw new Error("Unknown workstation identifier");return found.route;}
 export function screenLabel(id,lang="en"){return byId.get(id)?.[lang==="fr"?"fr":"en"]??(lang==="fr"?"Espace de travail":"Workspace");}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
 import catalog from "../../lib/app-shell/catalog.json";
+import {homePath as roleHomePath,homeArea,roleHomes} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
@@ -24,7 +25,7 @@ const AREA_ICONS:Record<string,typeof Home>={"patient-access":Users,clinical:Ste
 
 // One transient, non-sensitive path survives workforce/platform layout remounts.
 // Only registered task paths and the two workspace homes can receive post-route focus.
-const FOCUS_DESTINATIONS=new Set(["/workforce","/platform",...catalog.shared.screens,...catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens))].map(entry=>typeof entry==="string"?entry:new URL(entry.route,"https://medicuria.invalid").pathname).filter(path=>/^\/(?:workforce|platform)(?:\/|$)/.test(path)));
+const FOCUS_DESTINATIONS=new Set(["/workforce","/platform",...Object.values(roleHomes),...catalog.shared.screens,...catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens))].map(entry=>typeof entry==="string"?entry:new URL(entry.route,"https://medicuria.invalid").pathname).filter(path=>/^\/(?:workforce|platform)(?:\/|$)/.test(path)));
 let nextShellFocus:string|null=null;
 
 type Crumb={label:string;href:string|null};
@@ -140,7 +141,7 @@ const router=useRouter();
  const activeScreenId=useMemo(()=>{
   const selected=resolveScreenId(catalog,currentHref);if(selected)return selected;
   const url=new URL(currentHref,"https://medicuria.invalid");
-  if(url.searchParams.has("screen")||url.hash)return null;
+  if(homeArea(url.pathname)||url.searchParams.has("screen")||url.hash)return null;
   // Existing module landing hubs use the unique parent of their registered task routes.
   const hubs=catalog.groups.flatMap(group=>group.modules).filter(module=>module.screens.length>0&&module.screens.every(screen=>new URL("legacyRoute" in screen && typeof screen.legacyRoute==="string"?screen.legacyRoute:screen.route,"https://medicuria.invalid").pathname.replace(/\/[^/]+$/,"")===url.pathname));
   return hubs.length===1?hubs[0].screens[0].id:null;
@@ -166,13 +167,14 @@ const router=useRouter();
  const contextualPlatform=platformGroups.map(group=>({...group,modules:group.modules.filter(module=>module.id!=="M28"&&module.screens.some(screen=>screen.id===activeScreenId))})).filter(group=>group.modules.length>0);
  const groups=shell==="platform"?platformGroups:[...catalog.groups.filter(g=>g.id!=="platform"),...platformGroups.map(g=>({...g,id:"analytics",en:"Analytics and reports",fr:"Analyses et rapports",modules:g.modules.filter(m=>m.id==="M28")})),...contextualPlatform];
  const workAreas=groups.map(group=>({...group,modules:group.modules.filter(module=>isNavigableStatus(state.statuses[module.id])).map(module=>({...module,screens:module.screens.filter(screen=>shell!=="workforce"||!screen.route.startsWith("/portal/"))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
- const currentModule=workAreas.flatMap(group=>group.modules).find(module=>module.screens.some(screen=>screen.id===activeScreenId));
+ const selectedHome=homeArea(new URL(currentHref,"https://medicuria.invalid").pathname);
+ const currentModule=workAreas.flatMap(group=>group.modules).find(module=>module.id===selectedHome||module.screens.some(screen=>screen.id===activeScreenId));
  // Health programmes are reporting/public-health work: one grouped section under "Analytics and reports", not a primary area.
  const inProgrammes=pathname.startsWith("/workforce/programmes");
  const currentArea=workAreas.find(group=>group.modules.some(module=>module.id===currentModule?.id))??(inProgrammes?workAreas.find(group=>group.id==="analytics"):undefined);
  const homePath=shell==="platform"?"/platform":"/workforce";
- const home=shell==="workforce"&&state.identityReady&&state.signedIn&&currentModule?
-  `/workforce?area=${currentModule.id}#app-content`:homePath;
+ const home=shell==="workforce"&&state.identityReady&&state.signedIn&&(currentModule||selectedHome==="programmes"||selectedHome==="management")?
+  roleHomePath(currentModule?.id??selectedHome)+"#app-content":homePath;
  const workforceHome=shell==="workforce"?home:"/workforce";
  const signOut=async()=>{
   setSignOutError(false);

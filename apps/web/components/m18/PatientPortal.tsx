@@ -1,4 +1,5 @@
 "use client";
+import {screenPath,patientTabForHref} from "../../lib/app-shell/workforce-routes.mjs";
 
 import {usePortalLocale} from "./use-portal-locale";
 import {setShellLang} from "../../lib/app-shell/lang-sync";
@@ -328,19 +329,18 @@ export function PatientPortal({initial="S01",initialLocale="en"}:{initial?:Scree
  // Only a non-sensitive task ID is encoded in the URL. Patient/proxy scope is never a URL value.
  useEffect(()=>{
   const sync=()=>{
-   const id=new URLSearchParams(window.location.search).get("screen");
-   const part=id?.startsWith("M18-")?id.slice(4):"S01";
+   const part=patientTabForHref(window.location.pathname+window.location.search+window.location.hash)??initial;
    const next=SCREENS.includes(part as Screen)?part as Screen:"S01";
    if(next!==screenRef.current&&!confirmLeave()){if(acceptedURL.current)window.history.pushState(null,"",acceptedURL.current);return;}
    commandEpoch.current++;setScreen(next);acceptedURL.current=window.location.pathname+window.location.search+window.location.hash;
   };
   window.addEventListener("popstate",sync);
   return()=>window.removeEventListener("popstate",sync);
- },[confirmLeave]);
+ },[confirmLeave,initial]);
  const navigate=useCallback((next:Screen)=>{
   if(next===screenRef.current||!confirmLeave())return;forms.current.clear();commandEpoch.current++;setScreen(next);
   const u=new URL(window.location.href);
-  u.searchParams.set("screen","M18-"+next);
+  u.pathname=screenPath("M18-"+next);u.searchParams.delete("screen");
   window.history.pushState(null,"",u.pathname+u.search+u.hash);acceptedURL.current=u.pathname+u.search+u.hash;
   window.dispatchEvent(new Event("medicuria:navigation-change"));
  },[confirmLeave]);

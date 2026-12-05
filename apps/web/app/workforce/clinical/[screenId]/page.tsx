@@ -21,8 +21,7 @@ import flows from "../../../../../../registers/ui-cross-module-workflow-14.json"
 import documents from "../../../../../../registers/hospital-document-template-catalog-v1.json";
 import implementation from "../../../../../../registers/operational-screen-progress-v0.1.json";
 import {DOCUMENT_CATALOG} from "../../../ui/printables/registry";
-import modules from "../../../../../../registers/canonical-modules.json";
-import shellCatalog from "../../../../lib/app-shell/catalog.json";
+import {screenLabel,moduleLabel} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {NotificationWorkbench,type Screen as NotificationScreen} from "../../../../components/notifications/NotificationWorkbench";
 import {SchedulingWorkbench,type Screen as SchedulingScreen} from "../../../../components/scheduling/SchedulingWorkbench";
 import {ReferralWorkbench,type Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
@@ -111,11 +110,6 @@ const registryScreens=new Set(["M01-S02","M01-S04","M01-S05","M01-S06"]);
 const bedScreens=new Set(["M04-S04","M04-S05"]);
 const noteScreens=new Set(["M05-S02","M05-S04","M05-S05"]);
 const longitudinal=new Set(["M04-S02","M05-S01","M05-S04","M05-S05","M06-S02","M06-S03","M06-S04","M06-S05"]);
-// Resolve module display text from the authoritative 40-module register, not stale UI aliases.
-const moduleNames:Record<string,string>={
- SHARED:"Shared identity and workspace",
- ...Object.fromEntries(modules.module_register.map(m=>[m.id,m.name_and_owned_records.split(";")[0]]))
-};
 
 import StatusBoard from "../../../../components/offline/StatusBoard";
 import Queue from "../../../../components/offline/Queue";
@@ -164,7 +158,8 @@ if(allScreens.length!==261||new Set(allScreens.map(s=>s.id)).size!==261)throw ne
 export function generateStaticParams(){return allScreens.map(s=>({screenId:s.id}));}
 export async function generateMetadata({params}:{params:Promise<{screenId:string}>}){
  const {screenId}=await params;const screen=allScreens.find(s=>s.id===screenId);
- return {title:screen?screenId+" · "+screen.name+" · Medicuria":"Medicuria"};
+ const lang=await requestLanguage();
+ return {title:screen?screenLabel(screenId,lang)+" · Medicuria":"Medicuria"};
 }
 export default async function OperationalScreen({params}:{params:Promise<{screenId:string}>}){
  const {screenId}=await params;
@@ -293,7 +288,6 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  const pdf=documents.templates.filter(x=>x.module===screen.module).slice(0,6).map(x=>({id:x.id,title:x.title,href:"/documents/"+encodeURIComponent(x.id)}));
  const related=[...structured,...pdf] satisfies DocumentLink[];
  return <UnintegratedScreen screen={screen} detail={specific}
-  moduleName={specific?.moduleName||moduleNames[screen.module]||screen.module}
-  peers={peers} flowPaths={flowPaths} documents={related}
-  workingRoute={shellCatalog.groups.flatMap(g=>g.modules).flatMap(m=>m.screens).find(x=>x.id===screenId&&x.route!=="/workforce/clinical/"+screenId)?.route}/>;
+  moduleName={moduleLabel(screen.module,await requestLanguage())}
+  peers={peers} flowPaths={flowPaths} documents={related}/>;
 }

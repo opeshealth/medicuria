@@ -1,4 +1,5 @@
 "use client";
+import {billingTabPath,billingTabForHref} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useEffect,useState} from "react";
 import {call} from "../../lib/m19/client";
@@ -28,20 +29,22 @@ function Tabs({initial}:{initial:Tab}){
  useEffect(()=>{
   const fromLocation=()=>{
    const u=new URL(window.location.href);
-   const param=u.searchParams.get("screen");
-   const query=param?.startsWith("M19-")?param.slice(4):null;
    const legacy=u.hash.slice(1);
-   const next=query&&TABS.includes(query as Tab)?query as Tab:
-     TABS.includes(legacy as Tab)?legacy as Tab:"S01";
+   const resolved=billingTabForHref(u.pathname+u.search+u.hash);
+   const next=TABS.includes(legacy as Tab)?legacy as Tab:resolved&&TABS.includes(resolved as Tab)?resolved as Tab:initial;
    setTab(next);
+   if(u.pathname!==billingTabPath(next)||u.searchParams.has("screen")||TABS.includes(legacy as Tab)){
+    u.pathname=billingTabPath(next);u.searchParams.delete("screen");u.hash="";
+    window.history.replaceState(null,"",u.pathname+u.search);
+    window.dispatchEvent(new Event("medicuria:navigation-change"));
+   }
   };
   const onIntent=(event:Event)=>{
    const href=(event as CustomEvent<string>).detail;
    if(typeof href!=="string")return;
    const u=new URL(href,window.location.origin);
-   if(u.pathname!=="/workforce/revenue/billing")return;
-   const task=u.searchParams.get("screen");
-   const name=task?.startsWith("M19-")?task.slice(4):null;
+   if(u.origin!==window.location.origin)return;
+   const name=billingTabForHref(u.pathname+u.search+u.hash);
    if(name&&TABS.includes(name as Tab))setTab(name as Tab);
   };
   fromLocation();
@@ -53,11 +56,11 @@ function Tabs({initial}:{initial:Tab}){
    window.removeEventListener("hashchange",fromLocation);
    window.removeEventListener("medicuria:navigation-intent",onIntent);
   };
- },[]);
+ },[initial]);
  const pick=(x:Tab)=>{
   setTab(x);
   const u=new URL(window.location.href);
-  u.searchParams.set("screen","M19-"+x);
+  u.pathname=billingTabPath(x);u.searchParams.delete("screen");
   u.hash="";
   window.history.pushState(null,"",u.pathname+u.search);
   window.dispatchEvent(new Event("medicuria:navigation-change"));
