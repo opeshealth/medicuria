@@ -36,7 +36,7 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
   const page = await ctx.newPage();
   await page.goto(WEB + "/", { waitUntil: "domcontentloaded" });
   check("/ goes to /login", new URL(page.url()).pathname === "/login", page.url());
-  check("demo banner shown", /Demo environment, synthetic data only/.test(await page.locator('[data-testid="demo-banner"]').innerText()));
+  check("no demo banner", (await page.locator('[data-testid="demo-banner"]').count()) === 0);
   check(Object.keys(ROLES).length + " role cards", (await page.locator("button[data-demo-role]").count()) === Object.keys(ROLES).length);
   check("no password input", (await page.locator('input[type="password"]').count()) === 0);
   await page.screenshot({ path: path.join(OUT, "login-desktop.png"), fullPage: true });
@@ -45,7 +45,7 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
   check("no horizontal scroll at 320px", overflow <= 0, String(overflow));
   await page.screenshot({ path: path.join(OUT, "login-320.png"), fullPage: true });
   await page.goto(WEB + "/login?lang=fr", { waitUntil: "domcontentloaded" });
-  check("French page", (await page.locator("main").getAttribute("lang")) === "fr" && /synthétiques/.test(await page.locator('[data-testid="demo-banner"]').innerText()));
+  check("French page", (await page.locator("main").getAttribute("lang")) === "fr" && /Connexion du personnel/.test(await page.locator("main").innerText()));
   await page.screenshot({ path: path.join(OUT, "login-fr-320.png"), fullPage: true });
   await ctx.close();
 

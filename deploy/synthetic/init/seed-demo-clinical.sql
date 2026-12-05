@@ -17,12 +17,12 @@ END $$;
 -- M04: demo rooms become wards, demo beds become in-service beds of those wards.
 INSERT INTO ward_units(tenant_id,facility_id,ward_id,ward_code,ward_name,status,created_at)
 SELECT :'tenant'::uuid,:'facility'::uuid,md5('SYNTHETIC-DEMO:'||(r->>'id'))::uuid,
-       'DEMO-R'||right(r->>'id',4),left('SYNTHETIC-DEMO '||(r->>'label'),120),'ACTIVE',now()
+       'W-'||right(r->>'id',2),left(r->>'label',120),'ACTIVE',now()
 FROM demo,jsonb_array_elements(d->'baseline'->'records'->'rooms') r
 ON CONFLICT DO NOTHING;
 INSERT INTO ward_beds(tenant_id,facility_id,bed_id,ward_id,bed_code,status,created_at)
 SELECT :'tenant'::uuid,:'facility'::uuid,md5('SYNTHETIC-DEMO:'||(b->>'id'))::uuid,md5('SYNTHETIC-DEMO:'||(b->>'room_id'))::uuid,
-       'DEMO-B'||right(b->>'id',4),CASE WHEN b->>'operational_status'='active' THEN 'IN_SERVICE' ELSE 'OUT_OF_SERVICE' END,now()
+       'B-'||right(b->>'id',3),CASE WHEN b->>'operational_status'='active' THEN 'IN_SERVICE' ELSE 'OUT_OF_SERVICE' END,now()
 FROM demo,jsonb_array_elements(d->'baseline'->'records'->'beds') b
 ON CONFLICT DO NOTHING;
 

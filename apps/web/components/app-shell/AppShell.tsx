@@ -233,7 +233,7 @@ const router=useRouter();
       const active=currentArea?.id===group.id;
       const confirmed=group.modules.filter(module=>state.statuses[module.id]==="available");
       const choices=confirmed.length?confirmed:group.modules;
-      const entry=active?currentModule!:choices.find(module=>group.id==="clinical"&&module.id==="M05")??choices[0];
+      const entry=active&&currentModule&&group.modules.some(module=>module.id===currentModule.id)?currentModule:choices.find(module=>group.id==="clinical"&&module.id==="M05")??choices[0];
       const destination=(active?entry.screens.find(screen=>screen.id===activeScreenId):null)?.route??entry.screens[0].route;
       return <Link key={group.id} className={styles.areaLink} href={destination} onClick={event=>navigateIntent(event,destination)} aria-current={active?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{group[lang]}</span></Link>;
      })}
