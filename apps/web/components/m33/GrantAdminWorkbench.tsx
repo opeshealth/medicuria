@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
@@ -141,12 +142,12 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
   </header>
   <p className={styles.notice}>{t.note}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de gestion des accès":"Access management tasks"}>
-   {M33_NAV.map(s=><Link data-screen-id={s.id} key={s.id} href={"/workforce/clinical/"+s.id}
+   {M33_NAV.map(s=><Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)}
     aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}
   </nav>
   <div role="status" aria-live="polite" className={styles.status}>{/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?"":notice}</div>
   {state==="loading"&&<p>{t.loading}</p>}
-  {state==="signin"&&<p><a href="/workforce/clinical/G-S01">{t.signIn}</a></p>}
+  {state==="signin"&&<p><a href={screenPath("G-S01")}>{t.signIn}</a></p>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>)}
   {state==="ready"&&screen==="M33-S03"&&<>

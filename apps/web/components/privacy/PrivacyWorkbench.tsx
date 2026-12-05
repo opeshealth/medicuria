@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "../evidence/EvidencePanel";
 
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -218,7 +219,7 @@ function PrivacyContent({screen}:{screen:Screen}){
   <p className={styles.safety} role="note">{t.warning}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de confidentialité":"Privacy tasks"}>{screens.map(s=>
    <Link data-screen-id={s.id} key={s.id} aria-current={screen===s.id?"page":undefined}
-    href={"/workforce/clinical/"+s.id}>{s[lang]}</Link>)}</nav>
+    href={screenPath(s.id)}>{s[lang]}</Link>)}</nav>
   {screen==="M32-S05"&&<GovernanceTabs view={view} onChange={setView} lang={lang}/>}
  </>;
  if(screen==="M32-S05"&&view!=="cases"){

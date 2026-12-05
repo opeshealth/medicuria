@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import Link from "next/link";
@@ -138,9 +139,9 @@ function RoleHub({locale}:{locale:Locale}){
   </section>
   <section className="ops001-card"><h2>{t(locale,"Quick actions","Actions rapides")}</h2>
    <div className="ops001-links">
-    <Link href="/workforce/clinical/G-S05">{t(locale,"Patient lookup","Recherche patient")}<ArrowRight size={16}/></Link>
-    <Link href="/workforce/clinical/M01-S01">{t(locale,"Exact patient identity","Identité du patient")}<ArrowRight size={16}/></Link>
-    <Link href="/workforce/clinical/M03-S01">{t(locale,"Triage worklist","Liste de triage")}<ArrowRight size={16}/></Link>
+    <Link href={screenPath("G-S05")}>{t(locale,"Patient lookup","Recherche patient")}<ArrowRight size={16}/></Link>
+    <Link href={screenPath("M01-S01")}>{t(locale,"Exact patient identity","Identité du patient")}<ArrowRight size={16}/></Link>
+    <Link href={screenPath("M03-S01")}>{t(locale,"Triage worklist","Liste de triage")}<ArrowRight size={16}/></Link>
    </div><p className="ops001-note">{t(locale,"Destination services independently verify authorization.",
     "Chaque destination vérifie séparément les autorisations.")}</p>
   </section>
@@ -269,7 +270,7 @@ function SessionLock({locale,sessions}:{locale:Locale;sessions:BrowserSessions})
    {operations==="uncertain"&&<button type="button" className="ops001-primary" onClick={()=>void signOutOperations()}>
     <LogOut size={18}/>{t(locale,"Retry operations sign-out","Réessayer la déconnexion des opérations")}</button>}
    {staff!=="pending"&&operations!=="pending"&&<>
-    {sessions.staff&&<Link href="/workforce/clinical/G-S01">{t(locale,"Return to verified staff sign-in","Retour à la connexion vérifiée du personnel")}<ArrowRight size={16}/></Link>}
+    {sessions.staff&&<Link href={screenPath("G-S01")}>{t(locale,"Return to verified staff sign-in","Retour à la connexion vérifiée du personnel")}<ArrowRight size={16}/></Link>}
     {(sessions.operations||!sessions.staff)&&<Link href="/login?workspace=operations">{t(locale,"Return to sign-in","Retour à la connexion")}<ArrowRight size={16}/></Link>}
    </>}
   </div>
@@ -285,7 +286,7 @@ function ReviewAccess({locale}:{locale:Locale}){
    <Info>{t(locale,"An accountable reviewer, approved ticket service and audit are required before a request can be submitted.",
     "Un réviseur désigné, un système de tickets approuvé et un audit sont nécessaires pour soumettre la demande.")}</Info>
    <div className="ops001-actions"><button disabled type="button">{t(locale,"Request authorized review — unavailable","Demander un réexamen — indisponible")}</button>
-    <Link href="/workforce/clinical/G-S11">{t(locale,"View safe help","Consulter l’aide")}<ArrowRight size={16}/></Link></div>
+    <Link href={screenPath("G-S11")}>{t(locale,"View safe help","Consulter l’aide")}<ArrowRight size={16}/></Link></div>
   </section></div>;
 }
 function EmergencyAccess({locale}:{locale:Locale}){
@@ -335,7 +336,7 @@ export default function SharedOps001Workspace({screenId,sessions={staff:false,op
    <details className="ops001-task-nav">
     <summary>{t(locale,"Shared workspace tasks","Tâches de l’espace partagé")}</summary>
     <nav aria-label={t(locale,"Shared clinical tasks","Tâches cliniques partagées")}>
-     {order.map(id=><Link key={id} data-screen-id={id} href={"/workforce/clinical/"+id}
+     {order.map(id=><Link key={id} data-screen-id={id} href={screenPath(id)}
       aria-current={id===screenId?"page":undefined}><span>{t(locale,screens[id].en,screens[id].fr)}</span></Link>)}
     </nav>
    </details>

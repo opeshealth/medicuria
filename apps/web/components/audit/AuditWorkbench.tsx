@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -250,7 +251,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   </div>
   <p className={styles.notice} role="note">{t.warning} {t.notProven}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’audit":"Audit tasks"}>{screens.map(s=>
-   <Link data-screen-id={s.id} key={s.id} href={"/workforce/clinical/"+s.id}
+   <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)}
     aria-current={screen===s.id?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div className={styles.toolbar}><h2>{t.title}</h2>
    <button type="button" onClick={()=>void refresh()} disabled={busy}>{t.refresh}</button></div>

@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState,refusalTitle} from "../app-shell/RefusalState";
 import {isOutage,UnreadList,type ReadFailure} from "../app-shell/ListRead";
@@ -101,7 +102,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   setF(previous=>({...previous,[key]:value}));
  };
  const askLeave=(action:()=>void)=>{if(writing.current)return;if(dirty){leaveAction.current=action;setConfirmLeave(true);}else action();};
- const navigate=(next:Screen)=>{setView(next);window.history.pushState(null,"","/workforce/clinical/"+next);window.dispatchEvent(new Event("medicuria:navigation-change"));};
+ const navigate=(next:Screen)=>{setView(next);window.history.pushState(null,"",screenPath(next));window.dispatchEvent(new Event("medicuria:navigation-change"));};
  const openContext=(row:Json,next:Screen)=>{
   if(!UUID.test(str(row.taskId))||!UUID.test(str(row.encounterId))||!UUID.test(str(row.patientId))){setNotice(t.invalid);return;}
   askLeave(()=>{loadingEpoch.current++;setPlanDoc(null);setTaskDoc(null);clearDrafts();setF(previous=>({...previous,task:str(row.taskId),encounter:str(row.encounterId),patient:str(row.patientId),plan:""}));navigate(next);});

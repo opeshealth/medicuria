@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
@@ -411,7 +412,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning}>{t.warning}</p>
   <nav className={styles.nav} aria-label={t.workflow}>{screens.map(x=>
-   <Link key={x.id} data-screen-id={x.id} href={"/workforce/clinical/"+x.id} aria-current={screen===x.id?"page":undefined} onClick={guard}>
+   <Link key={x.id} data-screen-id={x.id} href={screenPath(x.id)} aria-current={screen===x.id?"page":undefined} onClick={guard}>
     {x[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.records}</h2>
    <button type="button" disabled={locked} onClick={()=>void refresh()}>{t.reload}</button></div>
@@ -437,7 +438,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    {selected&&<details className={styles.details}><summary>{t.details}: {selected.id}</summary>
     <dl>{Object.entries(selected).map(([k,v])=><div key={k}><dt>{k.replaceAll("_"," ")}</dt>
      <dd>{String(v??"—")}</dd></div>)}</dl></details>}
-   {screen==="M02-S01"&&selected&&<Link href="/workforce/clinical/M02-S02"
+   {screen==="M02-S01"&&selected&&<Link href={screenPath("M02-S02")}
     onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({slotId:selected.id,...(selected.resource_id?{resourceId:selected.resource_id}:{})});}}>
     {t.book} — {selected.id.slice(0,8)}</Link>}
    {screen==="M02-S01"&&<div>
@@ -459,7 +460,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <Field label={t.extraSlots} value={form.extraSlots} onChange={change("extraSlots")}/>
     </div>{carried&&form.slotId&&<p className={styles.muted}>{t.carried}: {t.slot} {form.slotId.slice(0,8)}</p>}
     <button type="submit" disabled={locked}>{t.book}</button>
-    {booked&&<p><Link href="/workforce/clinical/M02-S03">{t.openDetail} — {booked.slice(0,8)}</Link></p>}</form>}
+    {booked&&<p><Link href={screenPath("M02-S03")}>{t.openDetail} — {booked.slice(0,8)}</Link></p>}</form>}
    {screen==="M02-S03"&&selected&&<div>
     <h2>{t.actions}</h2><p>{t.selected}: {selected.id} ({selected.status})</p>
     {["REQUESTED","CONFIRMED"].includes(selected.status)&&<details key={selected.id}><summary>{lang==="fr"?"La preuve de ce rendez-vous a expiré":"The proof of this appointment has expired"}</summary>
@@ -503,7 +504,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      {rows.findIndex(r=>r.id===selected.id)<rows.length-1&&<button type="button" disabled={locked}
       onClick={()=>{if(dirty&&!window.confirm(t.leave))return;setDirty(false);
        const next=rows[rows.findIndex(r=>r.id===selected.id)+1];wanted.current=next.id;setSelected(next);}}>{t.nextRecord}</button>}
-     <Link href="/workforce/clinical/M02-S01" onClick={guard}>{t.backCalendar}</Link></div>
+     <Link href={screenPath("M02-S01")} onClick={guard}>{t.backCalendar}</Link></div>
    </div>}
    {screen==="M02-S04"&&<>
     <h2>{t.createWait}</h2>
@@ -517,7 +518,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.prefFrom} type="datetime-local" value={form.prefFrom} onChange={change("prefFrom")}/>
       <Field label={t.prefUntil} type="datetime-local" value={form.prefUntil} onChange={change("prefUntil")}/>
      </div><button disabled={locked} type="submit">{t.createWait}</button></form>
-    {selected?.resource_id&&<p><Link href="/workforce/clinical/M02-S05"
+    {selected?.resource_id&&<p><Link href={screenPath("M02-S05")}
      onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.resource_id)writeHandoff({resourceId:selected.resource_id});}}>{t.findSlots}</Link></p>}
     <h2>{t.offer}</h2><div className={styles.grid}>
      <Field label={t.slot} value={form.offeredSlotId} onChange={change("offeredSlotId")}/>
@@ -591,7 +592,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     {open&&(open.slots.length?<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.select}</th><th>{t.start}</th><th>{t.end}</th></tr></thead>
      <tbody>{open.slots.map(s=><tr key={s.slotId}>
-      <td><Link href="/workforce/clinical/M02-S02"
+      <td><Link href={screenPath("M02-S02")}
        onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({slotId:s.slotId,resourceId:open.resourceId});}}>
        {t.bookSlot} {s.slotId.slice(0,8)}</Link></td>
       <td>{when(s.startsAt)}</td><td>{when(s.endsAt)}</td></tr>)}</tbody></table></div>:

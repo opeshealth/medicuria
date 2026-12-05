@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,ListReadContext,UnreadList,useListReads} from "../app-shell/ListRead";
@@ -52,7 +53,7 @@ const s=(v:unknown)=>v==null?"":String(v);
 // The bench worklist hands the specimen and order to result entry in memory, over a client-side navigation, read once, so no
 // identifier is put in the URL, browser history or browser storage. A reload or a new tab starts result entry empty.
 function TaskLink({screen,context,children}:{screen:Screen;context?:LabContext;children:ReactNode}){
- return <Link href={"/workforce/clinical/"+screen} onClick={event=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;if(context)handoffLabTask(screen,context);else clearLabTask();}}>{children}<ArrowRight size={22} aria-hidden="true"/></Link>;
+ return <Link href={screenPath(screen)} onClick={event=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;if(context)handoffLabTask(screen,context);else clearLabTask();}}>{children}<ArrowRight size={22} aria-hidden="true"/></Link>;
 }
 function TaskReturn({order,t}:{order?:string;t:T}){return <div className={workspace.links}><TaskLink screen="M11-S01" context={order?{order}:undefined}><ArrowLeft size={22} aria-hidden="true"/>{t.names["M11-S01"]}</TaskLink></div>;}
 function Field({id,label,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){

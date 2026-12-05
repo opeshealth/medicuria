@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -163,7 +164,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  };
  // Same-app navigation that hands the patient or allergy to the next screen in memory (no URL query, no browser storage).
  const go=(s:AllergyScreen,ctx:AllergyContext,children:ReactNode,extra?:{key?:string;label?:string;current?:boolean})=>
-  <Link key={extra?.key} href={"/workforce/clinical/"+s} aria-label={extra?.label} aria-current={extra?.current?"page":undefined} onClick={()=>setAllergyContext(ctx)}>{children}</Link>;
+  <Link key={extra?.key} href={screenPath(s)} aria-label={extra?.label} aria-current={extra?.current?"page":undefined} onClick={()=>setAllergyContext(ctx)}>{children}</Link>;
  const live=summary?.entries.filter(e=>e.clinicalStatus==="active"&&e.verificationStatus!=="refuted")??[];
  const st=summary?.assessmentState??"NOT_ASSESSED";
  const titleKey=SCREENS.find(s=>s.id===screen)!.key;
