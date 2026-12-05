@@ -611,6 +611,8 @@ CLINICIAN=$CLINICIAN
 WARD=$WARD
 WARDMGR=$WARDMGR
 ADMITAPPROVER=$ADMITAPPROVER
+MEDCFGMAKER=$MEDCFGMAKER
+MEDCFGCHECK=$MEDCFGCHECK
 EOF
 
 # SYNTHETIC M37 role routing (compose.e2e.yaml). The M37 seed signs in as two catalog personas (routeproposer, routeactivator): an issuer

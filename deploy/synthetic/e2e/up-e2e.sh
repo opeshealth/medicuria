@@ -56,5 +56,7 @@ fi
 # SYNTHETIC M37 role routing through the real M02 and M37 APIs (two personas); needs the grants seed just wrote.
 "${DC[@]}" --profile tools run --rm --no-deps m37-seed || ok=0
 [ -n "${MEDICURIA_DEMO_DATA_DIR:-}" ] && { "${DC[@]}" --profile tools run --rm --no-deps clinical-seed || ok=0; }
+# SYNTHETIC-DEMO placeholder dose administration policy (not a clinical policy), opt-in, so the M09 "doses due" list can open. Two personas, real API.
+[ "${MEDICURIA_SYNTHETIC_DEMO_DOSE_POLICY:-0}" = 1 ] && { "${DC[@]}" --profile tools run --rm --no-deps --entrypoint bash clinical-seed /init/seed-dose-policy.sh || ok=0; }
 [ "$ok" = 1 ] && { echo "STACK READY"; exit 0; }
 echo "STACK NOT READY"; exit 1
