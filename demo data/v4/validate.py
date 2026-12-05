@@ -101,7 +101,10 @@ def validate(package):
         require(ids["beds"][a["bed_id"]]["operational_status"] == "active", "Unavailable bed assigned")
         adm = ids["admissions"][a["admission_id"]]
         room = ids["rooms"][ids["beds"][a["bed_id"]]["room_id"]]
-        require(room["department_id"] == adm["department_id"], "Bed in wrong admission ward")
+        transferred = any(t["admission_id"] == adm["id"] and t["status"] == "completed" and
+                          t["from_department_id"] == room["department_id"] and t["completed_at"] == a["ended_at"]
+                          for t in d["transfers"])
+        require(room["department_id"] == adm["department_id"] or transferred, "Bed in wrong admission ward")
         require(adm["admitted_at"] <= a["started_at"], "Bed before admission")
         end = a["ended_at"] or "9999"
         require(end > a["started_at"], "Negative bed interval")
@@ -120,17 +123,46 @@ def validate(package):
         order, specimen = ids["lab_orders"][l["lab_order_id"]], ids["specimens"][l["specimen_id"]]
         require(specimen["lab_order_id"] == order["id"], "Result wrong specimen")
         require(specimen["status"] != "rejected", "Rejected specimen yielded result")
-        require(order["ordered_at"] <= specimen["collected_at"] <= specimen["received_at"] <= l["resulted_at"] <= l["released_at"] <= snapshot.isoformat(), "Lab timeline")
+        require(order["ordered_at"] <= specimen["collected_at"] <= specimen["received_at"] <= l["resulted_at"] <= snapshot.isoformat(), "Lab timeline")
+        require((l["status"] in ("released", "corrected")) == (l["released_at"] is not None), "Lab release state mismatch")
+        require(not l["released_at"] or l["resulted_at"] <= l["released_at"] <= snapshot.isoformat(), "Lab release timeline")
+        require((l["status"] == "preliminary") == (l["verifier_id"] is None), "Lab verifier state mismatch")
         require(l["author_id"] != l["verifier_id"], "Lab self-verification")
+        require((l["status"] == "corrected") == (l["previous_result_id"] is not None), "Correction missing original result")
+        if l["previous_result_id"]:
+            old = ids["lab_results"][l["previous_result_id"]]
+            require(old["lab_order_id"] == l["lab_order_id"] and old["specimen_id"] == l["specimen_id"] and
+                    old["analyte"] == l["analyte"] and old["released_at"] < l["resulted_at"], "Wrong result correction chain")
     for l in d["lab_orders"]:
         results = [r for r in d["lab_results"] if r["lab_order_id"] == l["id"]]
-        require((l["status"] == "released") == bool(results), "Pending order falsely has released result")
+        released = [r for r in results if r["status"] in ("released", "corrected")]
+        require((l["status"] == "released") == bool(released), "Pending order falsely has released result")
+        require(l["status"] != "result_ready" or any(r["status"] == "verified" for r in results), "Result ready without verification")
+    for alert in d["critical_alerts"]:
+        require((alert["status"] in ("acknowledged", "resolved")) == (alert["acknowledged_at"] is not None), "Alert acknowledgement mismatch")
+        require(not alert["acknowledged_at"] or alert["raised_at"] <= alert["acknowledged_at"] <= snapshot.isoformat(), "Alert acknowledgement chronology")
+        if alert["lab_result_id"]:
+            r = ids["lab_results"][alert["lab_result_id"]]
+            require(ids["lab_orders"][r["lab_order_id"]]["encounter_id"] == alert["encounter_id"], "Alert for wrong patient encounter")
+    for r in d["imaging_reports"]:
+        order = ids["imaging_orders"][r["imaging_order_id"]]
+        require(order["ordered_at"] <= r["reported_at"] <= snapshot.isoformat(), "Imaging chronology")
+        require((r["status"] == "amended") == (r["previous_report_id"] is not None), "Amendment missing original report")
+        require(r["status"] == "draft" or order["status"] == "reported", "Final report on unreported order")
+        if r["previous_report_id"]:
+            old = ids["imaging_reports"][r["previous_report_id"]]
+            require(old["imaging_order_id"] == r["imaging_order_id"] and old["reported_at"] < r["reported_at"], "Wrong report amendment chain")
     for pi in d["prescription_items"]:
         qty = sum(x["quantity"]*(1 if x["status"] == "dispensed" else -1) for x in d["dispensations"] if x["prescription_item_id"] == pi["id"])
         require(0 <= qty <= pi["quantity"], "Dispensing quantity mismatch")
         rx = ids["prescriptions"][pi["prescription_id"]]
         require(rx["status"] != "dispensed" or qty == pi["quantity"], "Incomplete full dispensing")
         require(rx["status"] != "partially_dispensed" or 0 < qty < pi["quantity"], "Invalid partial dispensing")
+        require(rx["status"] not in ("draft", "cancelled", "held") or qty == 0, "Inactive prescription dispensed")
+        balance = 0
+        for disp in sorted((x for x in d["dispensations"] if x["prescription_item_id"] == pi["id"]), key=lambda x:x["dispensed_at"]):
+            balance += disp["quantity"] * (1 if disp["status"] == "dispensed" else -1)
+            require(0 <= balance <= pi["quantity"], "Medicine return before dispense or quantity overrun")
     for a in d["medication_administrations"]:
         require((a["status"] == "given") == bool(a["administered_at"]), "Administration status mismatch")
         require(a["status"] != "due" or a["scheduled_at"] > snapshot.isoformat(), "Due medication not future")
@@ -148,12 +180,66 @@ def validate(package):
     for r in d["refunds"]:
         payment = ids["payments"][r["payment_id"]]
         require(payment["status"] == "posted" and 0 < r["amount_fcfa"] <= payment["amount_fcfa"], "Invalid refund")
+        require(payment["paid_at"] <= r["requested_at"] <= snapshot.isoformat(), "Refund before payment")
+        require(sum(x["amount_fcfa"] for x in d["refunds"] if x["payment_id"] == payment["id"] and x["status"] == "paid") <= payment["amount_fcfa"], "Cumulative over-refund")
+    require(len(d["registration_clearances"]) == len(d["encounters"]), "Missing registration payment clearance")
+    for clearance in d["registration_clearances"]:
+        enc = ids["encounters"][clearance["encounter_id"]]
+        require(enc["opened_at"] <= clearance["assessed_at"], "Clearance before check-in")
+        if clearance["status"] == "emergency_bypass":
+            require(enc["priority"] == "critical" and clearance["invoice_id"] is None, "Non-emergency payment bypass")
+        else:
+            invoice = ids["invoices"][clearance["invoice_id"]]
+            require(invoice["encounter_id"] == enc["id"], "Wrong patient payment clearance")
+            require((clearance["status"] == "cleared") == (invoice["status"] == "paid"), "Unpaid registration cleared")
+            if clearance["status"] == "cleared":
+                require(sum(x["amount_fcfa"] for x in d["payments"] if x["invoice_id"] == invoice["id"] and x["status"] == "posted" and
+                            x["paid_at"] <= clearance["assessed_at"]) == invoice["total_fcfa"], "Clearance before registration payment")
+        observations = [v for v in d["vitals"] if v["encounter_id"] == enc["id"]]
+        if observations:
+            require(clearance["status"] != "awaiting_payment" and clearance["assessed_at"] <= min(v["measured_at"] for v in observations), "Routine vitals before clearance")
+    for transfer in d["transfers"]:
+        require((transfer["status"] == "completed") == (transfer["completed_at"] is not None), "Transfer completion mismatch")
+        if transfer["status"] == "completed":
+            require(transfer["requested_at"] <= transfer["completed_at"], "Transfer chronology")
+            intervals = [b for b in d["bed_assignments"] if b["admission_id"] == transfer["admission_id"]]
+            for key, timestamp, department in (("ended_at", transfer["completed_at"], transfer["from_department_id"]),
+                                                ("started_at", transfer["completed_at"], transfer["to_department_id"])):
+                require(any(b[key] == timestamp and ids["rooms"][ids["beds"][b["bed_id"]]["room_id"]]["department_id"] == department for b in intervals), "Completed transfer missing bed movement")
     for stock in d["stock_batches"]:
         require(stock["quantity_on_hand"] == sum(x["quantity_delta"] for x in d["stock_movements"] if x["stock_batch_id"] == stock["id"]), "Stock balance")
+        running = 0
+        for movement in sorted((m for m in d["stock_movements"] if m["stock_batch_id"] == stock["id"]), key=lambda m:m["recorded_at"]):
+            running += movement["quantity_delta"]
+            require(running >= 0, "Negative historical stock balance")
+    require(len(d["dispensation_stock_moves"]) == len(d["dispensations"]), "Missing dispensing stock movement")
+    for link in d["dispensation_stock_moves"]:
+        dispense = ids["dispensations"][link["dispensation_id"]]
+        movement = ids["stock_movements"][link["stock_movement_id"]]
+        batch = ids["stock_batches"][movement["stock_batch_id"]]
+        item = ids["prescription_items"][dispense["prescription_item_id"]]
+        medicine = next(m for m in d["medication_inventory"] if m["medication_id"] == item["medication_id"])
+        require(batch["stock_item_id"] == medicine["stock_item_id"], "Wrong medicine stock dispensed")
+        require(batch["status"] == "available" and batch["expires_on"] >= dispense["dispensed_at"][:10], "Unavailable or expired medicine dispensed")
+        require(movement["recorded_at"] == dispense["dispensed_at"] and movement["quantity_delta"] == dispense["quantity"]*(1 if dispense["status"] == "returned" else -1), "Dispensing stock quantity or timestamp mismatch")
     for c in d["department_coverage"]:
         require(c["evidence_table"] in ids and c["evidence_id"] in ids[c["evidence_table"]], "False department coverage")
         require(ids[c["evidence_table"]][c["evidence_id"]]["department_id"] == c["department_id"], "Wrong department coverage")
     require(len({r["department_id"] for r in d["department_coverage"]}) == 100, "Missing departments")
+    patient_facing = [dep for dep in d["departments"] if dep["division"] != "Operations" and dep["name"] != "Sterile Processing"]
+    require(len(patient_facing) == 79, "Patient-facing department inventory changed")
+    for dep in patient_facing:
+        encounters = [e for e in d["encounters"] if e["department_id"] == dep["id"]]
+        require(bool(encounters), f"No patient journey in {dep['name']}")
+        for e in encounters:
+            p = ids["patients"][e["patient_id"]]
+            age = (datetime.fromisoformat(e["opened_at"]).date()-date.fromisoformat(p["date_of_birth"])).days/365.25
+            if dep["name"] in ("Antenatal Clinic", "Postnatal Clinic", "Gynecology", "Family Planning", "Fertility Clinic", "Breastfeeding Support", "Maternity Ward"):
+                require(p["sex"] == "female" and 18 <= age <= 45, "Maternity department demographics inconsistent")
+            if dep["name"] in ("Pediatrics", "Pediatric Surgery", "Pediatric Ward"):
+                require(age < 18, "Adult assigned to pediatric care")
+            if dep["name"] == "Neonatal Unit":
+                require(age < .08, "Non-newborn assigned to neonatal care")
     for m in d["maternity_episodes"]:
         mother = ids["patients"][ids["encounters"][m["encounter_id"]]["patient_id"]]
         age = (snapshot.date()-date.fromisoformat(mother["date_of_birth"])).days/365.25
@@ -161,6 +247,7 @@ def validate(package):
         if m["newborn_patient_id"]:
             baby = ids["patients"][m["newborn_patient_id"]]
             require(baby["date_of_birth"] == m["delivery_at"][:10], "Newborn birth mismatch")
+            require(ids["encounters"][m["encounter_id"]]["opened_at"] <= m["delivery_at"] <= snapshot.isoformat(), "Delivery outside maternal encounter")
     for m in d["mortuary_cases"]:
         p = ids["patients"][m["patient_id"]]
         require(p["deceased_at"] and p["deceased_at"] <= m["received_at"], "Mortuary case before death")

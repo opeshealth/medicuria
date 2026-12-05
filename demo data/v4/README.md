@@ -1,6 +1,6 @@
 # MEDICURIA: 500-patient hospital dataset
 
-**500 fictional patients, 100 healthcare practitioners, 20 support employees, 100 departments and 595 linked encounters.** The fixed snapshot is **5 December 2026, 16:00 Africa/Douala**. There are 120 earlier visits for returning patients, 475 current encounters and 25 patients with only a cancelled, missed or future appointment. The package contains 79 related tables, 16,706 records and seven inspection views. All amounts are whole **FCFA (XAF)**.
+**500 fictional patients, 100 healthcare practitioners, 20 support employees, 100 departments and 632 linked encounters.** The fixed snapshot is **5 December 2026, 16:00 Africa/Douala**. There are 157 earlier visits for returning patients, 475 current encounters and 25 patients whose current pathway is a cancelled, missed or future appointment. The package contains 82 related tables, 23,821 records and ten inspection views. All amounts are whole **FCFA (XAF)**.
 
 ## What importing this package does
 
@@ -8,7 +8,7 @@
 
 **It does not populate every running Medicuria screen.** Medicuria has multiple service databases, encrypted clinical aggregates, audit chains, access scopes and service-owned state transitions. Those cannot safely be populated by pretending fixture rows are native records. The optional `native-registration.sql` imports **500 patient demographics and 100 unverified practitioner directory entries** into the existing clinical schema; it was tested against the repository migrations. All other application import remains explicitly `NOT_IMPLEMENTED` in `IMPORT-COVERAGE.json`. No full native encounter/triage/pharmacy/lab/ADT/billing import or installed UI verification is claimed.
 
-This distinction is deliberate and visible: the requested comprehensive **data** is present; connecting every journey to the installed application is remaining integration work. The original v3 archive and lightweight synthetic CI seed are preserved. Do not pass v4 to the old v3 extractor: that importer selects only 12 encounters and six inpatients and does not preserve all patient-to-encounter associations.
+The current delivery is the PostgreSQL dataset for manual import, as requested. Connecting its workflow records to the installed application remains separate integration work. The original v3 archive and lightweight synthetic CI seed are preserved. Do not pass v4 to the old v3 extractor: that importer selects only 12 encounters and six inpatients and does not preserve all patient-to-encounter associations.
 
 ## Import the full fixture into PostgreSQL
 
@@ -29,6 +29,9 @@ Explore immediately:
 
 ```sql
 SELECT * FROM medicuria_demo_v4.dashboard_counts;
+SELECT * FROM medicuria_demo_v4.registration_worklist;
+SELECT * FROM medicuria_demo_v4.department_activity ORDER BY name;
+SELECT * FROM medicuria_demo_v4.imaging_worklist;
 SELECT * FROM medicuria_demo_v4.queue_board;
 SELECT * FROM medicuria_demo_v4.laboratory_worklist WHERE abnormal_flag = 'critical';
 SELECT * FROM medicuria_demo_v4.pharmacy_worklist WHERE remaining_quantity > 0;
@@ -37,7 +40,19 @@ SELECT * FROM medicuria_demo_v4.billing_balances WHERE balance_fcfa > 0;
 SELECT * FROM medicuria_demo_v4.patient_journey WHERE mrn = 'MC-DEMO-000001' ORDER BY opened_at;
 ```
 
-Expected snapshot counters: **130 waiting/in-service patients; 10 critical laboratory alerts awaiting acknowledgement; 50 occupied beds; 82 available beds; 50 prescriptions awaiting full dispensing; 1,610,750 FCFA outstanding**. These are fixture counters, not live dashboard verification.
+Expected snapshot counters: **130 waiting/in-service patients; 10 critical laboratory alerts awaiting acknowledgement; 50 occupied beds; 82 available beds; 51 prescriptions awaiting full dispensing (including one with returned stock); 1,720,500 FCFA outstanding**. These are fixture counters, not live dashboard verification.
+
+## Gaps filled in this revision
+
+- Added 37 linked historical journeys to cover every patient-facing department. Pediatric visits now use children; maternal visits use appropriate fictional demographics.
+- Added called queues, draft/held/cancelled prescriptions, usable medication returns linked to inventory, preliminary/verified/corrected laboratory results, draft/amended imaging reports, acknowledged/resolved critical alerts, completed/cancelled ward transfers, and pending refunds.
+- Added all declared consent, condition, referral, blood-bank request, care-plan and attendance statuses. These are synthetic workflow examples, not clinical approval.
+- Added 632 registration-clearance records: routine attended patients have a separate 500 FCFA demonstration registration receipt before vitals, ten critical patients have an emergency payment bypass, and 45 waiting/left patients retain outstanding registration charges.
+- Fixed delivery timestamps so the mother's encounter begins before delivery. Original laboratory and imaging reports survive corrections; the worklist shows the current version.
+- Every dispensing or return has a matching medicine, batch and stock movement. Completed inter-ward transfer has a released source bed and an occupied destination bed at the same timestamp.
+- Full import validates exact row counts, references and workflow consistency. Foreign keys are deferred within the transaction so links to later historical rows import correctly; all are checked before commit.
+
+If you already imported an earlier v4 package, create a **new disposable database**, for example `medicuria_demo_500_r2`. The fingerprint guard intentionally refuses mixing old and revised data. Nothing is dropped or silently replaced.
 
 ## Patient journeys
 
@@ -78,7 +93,7 @@ Support employees: three security guards, three cleaners, two drivers, two recep
 
 There are rosters, attendance, leave requests, payroll examples, department assignments, inventory and stock movements, expired/quarantined/recalled batches, purchase orders, assets and maintenance, cleaning/access/portering tasks, ambulance trips, nutrition, blood-bank stock and requests, procedures, immunizations, referrals, portal-account fixtures, privacy requests, notifications, device readings, offline conflicts, integration jobs, quality incidents and backup-job fixtures. Completed notification, synchronization and backup examples are explicitly labelled fixture states: no external action or backup occurred.
 
-The original 100-department directory is retained. **42 departments have encounter evidence; 58 have operational-task evidence**. This is not a claim of patient visits in all 100 departments or activation of uncommissioned specialty clinics. `department_coverage` links each claim to a real fixture record.
+The original 100-department directory is retained. **79 patient-facing departments have linked encounter evidence; the other 21 have operational-task evidence**. Every declared lifecycle `status` in the 82-table fixture schema has at least one example, recorded in `COVERAGE.json`. This does not claim activation of uncommissioned specialty clinics. `department_coverage` links each claim to a real fixture record.
 
 ## Financial and clinical interpretation
 
@@ -114,10 +129,10 @@ python3 "demo data/v4/test_postgres.py" --pg-bin /path/to/postgresql/bin
 python3 "demo data/v4/package.py"
 ```
 
-The generator itself requires only the Python standard library. The real database test additionally requires PostgreSQL binaries and `psycopg` 3. It starts a temporary local cluster, runs tests and removes that cluster; it does not contact the installed hospital database. Verified with **PostgreSQL 18.6**. The report records 108 database checks plus 18 generator/negative-data regression tests. This is synthetic data engineering evidence, not clinical or production certification.
+The generator itself requires only the Python standard library. The real database test additionally requires PostgreSQL binaries and `psycopg` 3. It starts a temporary local cluster, runs tests and removes that cluster; it does not contact the installed hospital database. Verified with **PostgreSQL 18.6**. The report records 125 database checks plus 30 generator/negative-data regression tests. This is synthetic data engineering evidence, not clinical or production certification.
 
 To move the demonstration date, run `generate.py --as-of YYYY-MM-DD --out /new/output/directory`. To change the fictional population, add `--seed INTEGER`. IDs remain deterministic by entity order; a different snapshot/seed must go into a new database. Rerun validation and PostgreSQL tests against the new generated output before packaging; the committed report applies only to the recorded dataset SHA-256. The standard packaging script refuses stale verification hashes.
 
-The archive includes SQL, JSON, 79 UTF-8 CSV files, the generator and schema definitions, reference views, validation reports, coverage by state and patient journey, native registry adapter, import limitations and SHA-256 hashes. CSV files are for inspection or controlled ETL; their empty cells represent nulls and are not a substitute for the typed SQL import.
+The archive includes SQL, JSON, 82 UTF-8 CSV files, the generator and schema definitions, reference views, validation reports, coverage by state and patient journey, native registry adapter, import limitations and SHA-256 hashes. CSV files are for inspection or controlled ETL; their empty cells represent nulls and are not a substitute for the typed SQL import.
 
 For the application-import continuation, read [APPLICATION-IMPORT-HANDOFF.md](APPLICATION-IMPORT-HANDOFF.md). Continue the existing module APIs; do not rebuild the application or mistake fixture creation for running-app acceptance.

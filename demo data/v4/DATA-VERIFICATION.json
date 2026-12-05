@@ -1,13 +1,13 @@
 {
   "result": "PASS",
-  "assertions": 294248,
+  "assertions": 414282,
   "patients": 500,
   "practitioners": 100,
   "support_employees": 20,
   "departments": 100,
-  "tables": 79,
-  "rows": 16706,
-  "encounters": 595,
+  "tables": 82,
+  "rows": 23821,
+  "encounters": 632,
   "native_application_import_verified": false,
   "snapshot_at": "2026-12-05T16:00:00+01:00"
 }

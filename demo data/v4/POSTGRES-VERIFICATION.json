@@ -1,7 +1,7 @@
 {
   "result": "PASS",
   "postgres_version": "18.6",
-  "tests": 108,
+  "tests": 125,
   "results": [
     {
       "test": "atomic full SQL import",
@@ -44,15 +44,15 @@
       "result": "PASS"
     },
     {
-      "test": "readback consents: 500",
+      "test": "readback consents: 502",
       "result": "PASS"
     },
     {
-      "test": "readback allergies: 90",
+      "test": "readback allergies: 91",
       "result": "PASS"
     },
     {
-      "test": "readback conditions: 74",
+      "test": "readback conditions: 76",
       "result": "PASS"
     },
     {
@@ -64,35 +64,35 @@
       "result": "PASS"
     },
     {
-      "test": "readback appointments: 620",
+      "test": "readback appointments: 657",
       "result": "PASS"
     },
     {
-      "test": "readback encounters: 595",
+      "test": "readback encounters: 632",
       "result": "PASS"
     },
     {
-      "test": "readback check_ins: 595",
+      "test": "readback check_ins: 632",
       "result": "PASS"
     },
     {
-      "test": "readback queue_tickets: 595",
+      "test": "readback queue_tickets: 632",
       "result": "PASS"
     },
     {
-      "test": "readback triage: 550",
+      "test": "readback triage: 587",
       "result": "PASS"
     },
     {
-      "test": "readback vitals: 550",
+      "test": "readback vitals: 588",
       "result": "PASS"
     },
     {
-      "test": "readback consultations: 485",
+      "test": "readback consultations: 523",
       "result": "PASS"
     },
     {
-      "test": "readback diagnoses: 485",
+      "test": "readback diagnoses: 522",
       "result": "PASS"
     },
     {
@@ -100,15 +100,15 @@
       "result": "PASS"
     },
     {
-      "test": "readback prescriptions: 155",
+      "test": "readback prescriptions: 158",
       "result": "PASS"
     },
     {
-      "test": "readback prescription_items: 155",
+      "test": "readback prescription_items: 158",
       "result": "PASS"
     },
     {
-      "test": "readback dispensations: 125",
+      "test": "readback dispensations: 126",
       "result": "PASS"
     },
     {
@@ -116,27 +116,27 @@
       "result": "PASS"
     },
     {
-      "test": "readback lab_orders: 100",
+      "test": "readback lab_orders: 110",
       "result": "PASS"
     },
     {
-      "test": "readback specimens: 80",
+      "test": "readback specimens: 90",
       "result": "PASS"
     },
     {
-      "test": "readback lab_results: 60",
+      "test": "readback lab_results: 73",
       "result": "PASS"
     },
     {
-      "test": "readback critical_alerts: 10",
+      "test": "readback critical_alerts: 12",
       "result": "PASS"
     },
     {
-      "test": "readback imaging_orders: 36",
+      "test": "readback imaging_orders: 42",
       "result": "PASS"
     },
     {
-      "test": "readback imaging_reports: 10",
+      "test": "readback imaging_reports: 18",
       "result": "PASS"
     },
     {
@@ -144,15 +144,15 @@
       "result": "PASS"
     },
     {
-      "test": "readback bed_assignments: 70",
+      "test": "readback bed_assignments: 71",
       "result": "PASS"
     },
     {
-      "test": "readback transfers: 13",
+      "test": "readback transfers: 15",
       "result": "PASS"
     },
     {
-      "test": "readback nursing_care_plans: 70",
+      "test": "readback nursing_care_plans: 71",
       "result": "PASS"
     },
     {
@@ -168,15 +168,15 @@
       "result": "PASS"
     },
     {
-      "test": "readback referrals: 10",
+      "test": "readback referrals: 11",
       "result": "PASS"
     },
     {
-      "test": "readback specialty_episodes: 365",
+      "test": "readback specialty_episodes: 402",
       "result": "PASS"
     },
     {
-      "test": "readback procedures: 14",
+      "test": "readback procedures: 26",
       "result": "PASS"
     },
     {
@@ -188,11 +188,11 @@
       "result": "PASS"
     },
     {
-      "test": "readback blood_units: 24",
+      "test": "readback blood_units: 26",
       "result": "PASS"
     },
     {
-      "test": "readback transfusion_requests: 10",
+      "test": "readback transfusion_requests: 14",
       "result": "PASS"
     },
     {
@@ -208,27 +208,31 @@
       "result": "PASS"
     },
     {
-      "test": "readback invoices: 485",
+      "test": "readback invoices: 1144",
       "result": "PASS"
     },
     {
-      "test": "readback invoice_lines: 833",
+      "test": "readback invoice_lines: 1506",
       "result": "PASS"
     },
     {
-      "test": "readback payments: 438",
+      "test": "readback payments: 1050",
       "result": "PASS"
     },
     {
-      "test": "readback refunds: 6",
+      "test": "readback refunds: 8",
       "result": "PASS"
     },
     {
-      "test": "readback insurance_claims: 96",
+      "test": "readback insurance_claims: 100",
       "result": "PASS"
     },
     {
-      "test": "readback ledger_entries: 1560",
+      "test": "readback ledger_entries: 4082",
+      "result": "PASS"
+    },
+    {
+      "test": "readback registration_clearances: 632",
       "result": "PASS"
     },
     {
@@ -236,15 +240,23 @@
       "result": "PASS"
     },
     {
-      "test": "readback stock_items: 40",
+      "test": "readback stock_items: 44",
       "result": "PASS"
     },
     {
-      "test": "readback stock_batches: 40",
+      "test": "readback stock_batches: 44",
       "result": "PASS"
     },
     {
-      "test": "readback stock_movements: 80",
+      "test": "readback stock_movements: 210",
+      "result": "PASS"
+    },
+    {
+      "test": "readback medication_inventory: 4",
+      "result": "PASS"
+    },
+    {
+      "test": "readback dispensation_stock_moves: 126",
       "result": "PASS"
     },
     {
@@ -316,7 +328,7 @@
       "result": "PASS"
     },
     {
-      "test": "readback audit_events: 2418",
+      "test": "readback audit_events: 3742",
       "result": "PASS"
     },
     {
@@ -336,7 +348,47 @@
       "result": "PASS"
     },
     {
-      "test": "pending pharmacy worklist",
+      "test": "pending pharmacy worklist includes returned quantity",
+      "result": "PASS"
+    },
+    {
+      "test": "79 patient-facing departments have care",
+      "result": "PASS"
+    },
+    {
+      "test": "21 operational departments have support work",
+      "result": "PASS"
+    },
+    {
+      "test": "called patients remain visible in queue",
+      "result": "PASS"
+    },
+    {
+      "test": "laboratory worklist shows latest correction once",
+      "result": "PASS"
+    },
+    {
+      "test": "original corrected result retained",
+      "result": "PASS"
+    },
+    {
+      "test": "unreleased preliminary and verified results visible",
+      "result": "PASS"
+    },
+    {
+      "test": "amended imaging report supersedes retained original",
+      "result": "PASS"
+    },
+    {
+      "test": "ten emergency financial bypasses",
+      "result": "PASS"
+    },
+    {
+      "test": "routine payment pending preserved",
+      "result": "PASS"
+    },
+    {
+      "test": "dispensing inventory links complete",
       "result": "PASS"
     },
     {
@@ -385,6 +437,22 @@
     },
     {
       "test": "duplicate open bed rejected",
+      "result": "PASS"
+    },
+    {
+      "test": "unpaid registration cannot become cleared",
+      "result": "PASS"
+    },
+    {
+      "test": "correction cannot lose original result",
+      "result": "PASS"
+    },
+    {
+      "test": "transfer cannot fake destination",
+      "result": "PASS"
+    },
+    {
+      "test": "dispensing cannot use unrelated stock",
       "result": "PASS"
     },
     {
@@ -444,10 +512,10 @@
     "critical_results_awaiting_action": 10,
     "occupied_beds": 50,
     "available_beds": 82,
-    "prescriptions_awaiting_dispensing": 50,
-    "outstanding_balance_fcfa": 1610750
+    "prescriptions_awaiting_dispensing": 51,
+    "outstanding_balance_fcfa": 1720500
   },
-  "dataset_sha256": "b5bb60f267881ad5b5b3868c5edd2ec1c4e2bf0d0adc39cc0b380ee1f9a5219f",
+  "dataset_sha256": "9a3ee1cd81ea1eac7b04cec6d949713590d1a604bc195551c1015781d5e83fbf",
   "native_migrations_exercised": [
     "services/clinical-core/db/migration/V001__hospital_scope_foundation.sql",
     "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql",

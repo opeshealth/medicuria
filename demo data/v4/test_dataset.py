@@ -19,8 +19,8 @@ class DatasetTest(unittest.TestCase):
 
     def test_counts_and_relationships(self):
         result = validate(self.package)
-        self.assertEqual(result["encounters"], 595)
-        self.assertEqual(result["tables"], 79)
+        self.assertEqual(result["encounters"], 632)
+        self.assertEqual(result["tables"], 82)
 
     def test_reproducibility(self):
         self.assertEqual(canonical(self.package), canonical(generate()))
@@ -86,6 +86,54 @@ class DatasetTest(unittest.TestCase):
 
     def test_mortuary_before_death_rejected(self):
         self.rejected(lambda d: d["mortuary_cases"][0].update(received_at="2000-01-01T00:00:00+01:00"))
+
+    def test_missing_patient_facing_department_rejected(self):
+        def mutate(d):
+            target = next(x["id"] for x in d["departments"] if x["name"] == "Fertility Clinic")
+            for e in d["encounters"]:
+                if e["department_id"] == target:
+                    e["department_id"] = d["departments"][0]["id"]
+        self.rejected(mutate)
+
+    def test_all_declared_statuses_exercised(self):
+        from schema import TABLES
+        for table, columns in TABLES.items():
+            spec = columns.get("status", "")
+            if spec.startswith("text:"):
+                self.assertEqual(set(spec[5:].split(",")), {r["status"] for r in self.package["records"][table]}, table)
+
+    def test_wrong_correction_patient_rejected(self):
+        def mutate(d):
+            r = next(r for r in d["lab_results"] if r["status"] == "corrected")
+            r["previous_result_id"] = next(x["id"] for x in d["lab_results"] if x["lab_order_id"] != r["lab_order_id"])
+        self.rejected(mutate)
+
+    def test_premature_lab_release_rejected(self):
+        self.rejected(lambda d: next(r for r in d["lab_results"] if r["status"] == "preliminary").update(released_at="2026-12-05T15:00:00+01:00"))
+
+    def test_fake_transfer_rejected(self):
+        self.rejected(lambda d: next(r for r in d["transfers"] if r["status"] == "completed").update(to_department_id=d["departments"][0]["id"]))
+
+    def test_return_before_dispense_rejected(self):
+        self.rejected(lambda d: next(r for r in d["dispensations"] if r["status"] == "returned").update(dispensed_at="2000-01-01T00:00:00+01:00"))
+
+    def test_held_prescription_cannot_be_dispensed(self):
+        self.rejected(lambda d: next(r for r in d["prescriptions"] if r["status"] == "dispensed").update(status="held"))
+
+    def test_unpaid_patient_not_cleared(self):
+        self.rejected(lambda d: next(r for r in d["registration_clearances"] if r["status"] == "awaiting_payment").update(status="cleared"))
+
+    def test_no_routine_emergency_bypass(self):
+        self.rejected(lambda d: next(r for r in d["registration_clearances"] if r["status"] == "cleared").update(status="emergency_bypass", invoice_id=None))
+
+    def test_delivery_before_admission_rejected(self):
+        self.rejected(lambda d: next(r for r in d["maternity_episodes"] if r["delivery_at"]).update(delivery_at="2000-01-01T00:00:00+01:00"))
+
+    def test_wrong_medication_stock_rejected(self):
+        self.rejected(lambda d: d["medication_inventory"][0].update(stock_item_id=d["medication_inventory"][1]["stock_item_id"]))
+
+    def test_stock_move_missing_rejected(self):
+        self.rejected(lambda d: d["dispensation_stock_moves"].pop())
 
 
 if __name__ == "__main__":

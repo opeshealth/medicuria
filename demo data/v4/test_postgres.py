@@ -59,7 +59,17 @@ def exercise(bin_dir, output):
             check("50 occupied beds in ward view", dashboard["occupied_beds"] == 50)
             check("10 unacknowledged critical results in laboratory view", dashboard["critical_results_awaiting_action"] == 10)
             check("waiting patients in queue view", dashboard["waiting_or_in_service"] == 130)
-            check("pending pharmacy worklist", dashboard["prescriptions_awaiting_dispensing"] == 50)
+            check("pending pharmacy worklist includes returned quantity", dashboard["prescriptions_awaiting_dispensing"] == 51)
+            check("79 patient-facing departments have care", c.execute("SELECT count(*) FROM medicuria_demo_v4.department_activity WHERE coverage_kind='care' AND encounters>0").fetchone()[0] == 79)
+            check("21 operational departments have support work", c.execute("SELECT count(*) FROM medicuria_demo_v4.department_activity WHERE coverage_kind='operational' AND support_tasks>0").fetchone()[0] == 21)
+            check("called patients remain visible in queue", c.execute("SELECT count(*) FROM medicuria_demo_v4.queue_board WHERE status='called'").fetchone()[0] == 5)
+            check("laboratory worklist shows latest correction once", c.execute("SELECT count(*) FROM medicuria_demo_v4.laboratory_worklist WHERE order_id=(SELECT lab_order_id FROM medicuria_demo_v4.lab_results WHERE status='corrected')").fetchone()[0] == 1)
+            check("original corrected result retained", c.execute("SELECT count(*) FROM medicuria_demo_v4.lab_results WHERE lab_order_id=(SELECT lab_order_id FROM medicuria_demo_v4.lab_results WHERE status='corrected')").fetchone()[0] == 2)
+            check("unreleased preliminary and verified results visible", c.execute("SELECT count(*) FROM medicuria_demo_v4.laboratory_worklist WHERE result_status IN ('preliminary','verified') AND released_at IS NULL").fetchone()[0] == 2)
+            check("amended imaging report supersedes retained original", c.execute("SELECT count(*) FROM medicuria_demo_v4.imaging_worklist WHERE order_id=(SELECT imaging_order_id FROM medicuria_demo_v4.imaging_reports WHERE status='amended') AND report_status='amended'").fetchone()[0] == 1)
+            check("ten emergency financial bypasses", c.execute("SELECT count(*) FROM medicuria_demo_v4.registration_worklist WHERE status='emergency_bypass'").fetchone()[0] == 10)
+            check("routine payment pending preserved", c.execute("SELECT count(*) FROM medicuria_demo_v4.registration_worklist WHERE status='awaiting_payment'").fetchone()[0] == 45)
+            check("dispensing inventory links complete", c.execute("SELECT (SELECT count(*) FROM medicuria_demo_v4.dispensations)=(SELECT count(*) FROM medicuria_demo_v4.dispensation_stock_moves)").fetchone()[0])
             first_count = c.execute("SELECT COUNT(*) FROM medicuria_demo_v4.audit_events").fetchone()[0]
             c.execute(statement)
             check("idempotent repeat import", c.execute("SELECT COUNT(*) FROM medicuria_demo_v4.audit_events").fetchone()[0] == first_count)
@@ -88,6 +98,13 @@ def exercise(bin_dir, output):
             refused(c, "invoice arithmetic constraint", "UPDATE medicuria_demo_v4.invoices SET total_fcfa=1")
             refused(c, "missing patient reference rejected", "UPDATE medicuria_demo_v4.encounters SET patient_id='00000000-0000-0000-0000-000000000022'")
             refused(c, "duplicate open bed rejected", "UPDATE medicuria_demo_v4.bed_assignments SET bed_id=(SELECT bed_id FROM medicuria_demo_v4.bed_assignments WHERE ended_at IS NULL LIMIT 1) WHERE ended_at IS NULL")
+            for name, corrupt in [
+                ("unpaid registration cannot become cleared", "UPDATE registration_clearances SET status='cleared' WHERE status='awaiting_payment';"),
+                ("correction cannot lose original result", "UPDATE lab_results SET previous_result_id=NULL WHERE status='corrected';"),
+                ("transfer cannot fake destination", "UPDATE transfers SET to_department_id=from_department_id WHERE status='completed';"),
+                ("dispensing cannot use unrelated stock", "UPDATE medication_inventory SET medication_id='00000000-0000-0000-0000-000000000023' WHERE id=(SELECT id FROM medication_inventory LIMIT 1);"),
+            ]:
+                refused(c, name, "BEGIN; SET LOCAL search_path=medicuria_demo_v4,pg_catalog;"+corrupt+(ROOT/"assertions.sql").read_text()+"COMMIT;")
             admin.execute("CREATE ROLE fixture_reader NOLOGIN")
             c.execute("SET ROLE fixture_reader")
             refused(c, "fixture not exposed to PUBLIC", "SELECT * FROM medicuria_demo_v4.patients")

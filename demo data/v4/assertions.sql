@@ -1,6 +1,11 @@
 -- Executed in the same transaction as the import: a failed invariant rolls everything back.
 DO $checks$
+DECLARE expected record; actual_count bigint;
 BEGIN
+ FOR expected IN SELECT key,value::bigint AS n FROM dataset_manifest,jsonb_each_text(metadata->'counts') LOOP
+   EXECUTE format('SELECT count(*) FROM medicuria_demo_v4.%I',expected.key) INTO actual_count;
+   IF actual_count <> expected.n THEN RAISE EXCEPTION 'Exact table count mismatch: %',expected.key; END IF;
+ END LOOP;
  IF (SELECT COUNT(*) FROM patients) <> 500 OR (SELECT COUNT(*) FROM practitioners) <> 100
     OR (SELECT COUNT(*) FROM employees WHERE employment_group='support') <> 20
     OR (SELECT COUNT(*) FROM employees) <> 120 OR (SELECT COUNT(*) FROM departments) <> 100 THEN
@@ -26,4 +31,46 @@ BEGIN
     OR EXISTS(SELECT 1 FROM notifications WHERE outbound_enabled) OR EXISTS(SELECT 1 FROM integration_jobs WHERE outbound_enabled) THEN
    RAISE EXCEPTION 'Fixture must not enable login or outbound delivery'; END IF;
  IF (SELECT COUNT(*) FROM department_coverage) <> 100 THEN RAISE EXCEPTION 'Department coverage incomplete'; END IF;
+ IF EXISTS(SELECT 1 FROM departments d WHERE d.division <> 'Operations' AND d.name <> 'Sterile Processing'
+   AND NOT EXISTS(SELECT 1 FROM encounters e WHERE e.department_id=d.id)) THEN
+   RAISE EXCEPTION 'Patient-facing department lacks a patient journey'; END IF;
+ IF (SELECT COUNT(*) FROM registration_clearances) <> (SELECT COUNT(*) FROM encounters) OR EXISTS(
+   SELECT 1 FROM registration_clearances c JOIN encounters e ON e.id=c.encounter_id LEFT JOIN invoices i ON i.id=c.invoice_id
+   WHERE (c.status='emergency_bypass' AND (e.priority<>'critical' OR c.invoice_id IS NOT NULL))
+      OR (c.status<>'emergency_bypass' AND (i.encounter_id<>e.id OR ((c.status='cleared')<>(i.status='paid'))))
+      OR EXISTS(SELECT 1 FROM vitals v WHERE v.encounter_id=e.id AND (c.status='awaiting_payment' OR v.measured_at<c.assessed_at))
+      OR (c.status='cleared' AND i.total_fcfa<>(SELECT COALESCE(SUM(p.amount_fcfa),0) FROM payments p
+            WHERE p.invoice_id=i.id AND p.status='posted' AND p.paid_at<=c.assessed_at))) THEN
+   RAISE EXCEPTION 'Invalid registration payment clearance'; END IF;
+ IF EXISTS(SELECT 1 FROM lab_results r JOIN specimens s ON s.id=r.specimen_id JOIN lab_orders o ON o.id=r.lab_order_id
+   WHERE s.lab_order_id<>o.id OR s.status='rejected' OR r.resulted_at<s.received_at
+     OR r.released_at<r.resulted_at OR ((r.status='preliminary')<>(r.verifier_id IS NULL))
+     OR ((r.status='corrected')<>(r.previous_result_id IS NOT NULL))) THEN
+   RAISE EXCEPTION 'Invalid laboratory result lifecycle'; END IF;
+ IF EXISTS(SELECT 1 FROM lab_results r JOIN lab_results old ON old.id=r.previous_result_id
+   WHERE r.lab_order_id<>old.lab_order_id OR r.specimen_id<>old.specimen_id OR r.analyte<>old.analyte
+      OR old.released_at>=r.resulted_at) THEN RAISE EXCEPTION 'Invalid laboratory correction chain'; END IF;
+ IF EXISTS(SELECT 1 FROM lab_orders o WHERE (o.status='released') <> EXISTS(
+   SELECT 1 FROM lab_results r WHERE r.lab_order_id=o.id AND r.status IN ('released','corrected'))) THEN
+   RAISE EXCEPTION 'Laboratory order/result release mismatch'; END IF;
+ IF EXISTS(SELECT 1 FROM critical_alerts a WHERE ((a.status IN ('acknowledged','resolved'))<>(a.acknowledged_at IS NOT NULL))
+   OR a.acknowledged_at<a.raised_at) THEN RAISE EXCEPTION 'Invalid alert acknowledgement'; END IF;
+ IF EXISTS(SELECT 1 FROM maternity_episodes m JOIN encounters e ON e.id=m.encounter_id
+   JOIN patients baby ON baby.id=m.newborn_patient_id WHERE m.delivery_at<e.opened_at
+      OR (m.delivery_at AT TIME ZONE 'Africa/Douala')::date<>baby.date_of_birth) THEN
+   RAISE EXCEPTION 'Invalid maternal/newborn chronology'; END IF;
+ IF EXISTS(SELECT 1 FROM transfers t WHERE (t.status='completed')<>(t.completed_at IS NOT NULL)
+    OR (t.status='completed' AND (NOT EXISTS(SELECT 1 FROM bed_assignments a JOIN beds b ON b.id=a.bed_id
+       JOIN rooms r ON r.id=b.room_id WHERE a.admission_id=t.admission_id AND a.ended_at=t.completed_at AND r.department_id=t.from_department_id)
+    OR NOT EXISTS(SELECT 1 FROM bed_assignments a JOIN beds b ON b.id=a.bed_id JOIN rooms r ON r.id=b.room_id
+       WHERE a.admission_id=t.admission_id AND a.started_at=t.completed_at AND r.department_id=t.to_department_id)))) THEN
+   RAISE EXCEPTION 'Completed transfer lacks bed movement'; END IF;
+ IF (SELECT COUNT(*) FROM dispensation_stock_moves)<>(SELECT COUNT(*) FROM dispensations) OR EXISTS(
+   SELECT 1 FROM dispensation_stock_moves x JOIN dispensations d ON d.id=x.dispensation_id
+   JOIN stock_movements m ON m.id=x.stock_movement_id JOIN stock_batches b ON b.id=m.stock_batch_id
+   JOIN prescription_items pi ON pi.id=d.prescription_item_id JOIN medication_inventory mi ON mi.medication_id=pi.medication_id
+   WHERE m.quantity_delta<>d.quantity*CASE WHEN d.status='returned' THEN 1 ELSE -1 END
+      OR b.stock_item_id<>mi.stock_item_id OR b.status<>'available' OR m.recorded_at<>d.dispensed_at
+      OR b.expires_on<(d.dispensed_at AT TIME ZONE 'Africa/Douala')::date) THEN
+   RAISE EXCEPTION 'Pharmacy inventory is not reconciled to dispensing'; END IF;
 END $checks$;

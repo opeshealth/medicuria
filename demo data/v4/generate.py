@@ -205,7 +205,7 @@ def generate(as_of="2026-12-05", seed=20261205):
                     status="active", onset_date=(clock.date()-timedelta(days=365)).isoformat(), clinical_validation="synthetic_not_validated")
             if i % 3 == 0:
                 status = ["active", "active", "active", "expired", "pending_verification"][i // 3 % 5]
-                policies[p] = add("insurance_policies", patient_id=p, payer_id=payers[1+i % 3], policy_number=f"DEMO-POL-{i+1:04}", status=status,
+                policies[p] = add("insurance_policies", patient_id=p, payer_id=payers[1+(i // 3) % 3], policy_number=f"DEMO-POL-{i+1:04}", status=status,
                     starts_on=(clock.date()-timedelta(days=365)).isoformat(), ends_on=(clock.date()+timedelta(days=-1 if status == "expired" else 180)).isoformat(), fixture_cover_percent=80)
             if i % 4 == 0:
                 add("portal_accounts", patient_id=p, email=f"portal{i+1:03}@hospital-demo.invalid", status=["invited", "active_fixture", "suspended"][i // 4 % 3], login_enabled=False)
@@ -368,6 +368,8 @@ def generate(as_of="2026-12-05", seed=20261205):
         deptname = clinical_names[i % len(clinical_names)]
         if age_days < 16*365:
             deptname = "Pediatrics"
+        elif deptname in ("Pediatrics", "Pediatric Surgery"):
+            deptname = "General Medicine" if deptname == "Pediatrics" else "General Surgery"
         if cohort == "critical_result_pending":
             deptname = "Emergency"
         if cohort.startswith("appointment_") or cohort == "future_appointment":
@@ -384,6 +386,10 @@ def generate(as_of="2026-12-05", seed=20261205):
             deptname = ward
         dept = depts[deptname]
         opened = at(-240-j*2, -13 if cohort == "discharged" else -3 if cohort in ("admitted", "discharge_ready") else 0)
+        if cohort == "admitted" and j < 4:
+            newborn = next(x for x, c, k in patient_rows if c == "admitted" and k == 8+j)
+            delivery = datetime.combine(date.fromisoformat(index[newborn][1]["date_of_birth"]), datetime.min.time(), clock.tzinfo)
+            opened = (delivery-timedelta(hours=3)).isoformat()
         e = make_encounter(p, dept, doctor, state_map[cohort], opened, cohort, previous=prior_for.get(p))
         encounter_for[p] = e
         if cohort not in ("registered_waiting", "left_without_seen"):
@@ -409,7 +415,7 @@ def generate(as_of="2026-12-05", seed=20261205):
                 modality=["X-ray", "Ultrasound", "CT", "MRI"][j % 4], body_site="Test study; no radiation performed", ordered_at=shift(opened, 55), status=state)
             if state == "reported":
                 add("imaging_reports", imaging_order_id=im, practitioner_id=doctor, status="final", findings="Synthetic imaging report; no real scan exists.",
-                    conclusion="Demo report ready for clinician review.", reported_at=shift(opened, 120))
+                    conclusion="Demo report ready for clinician review.", reported_at=shift(opened, 120), previous_report_id=None)
             elif state == "cancelled":
                 replacement = dict(index[im][1]); replacement.pop("id")
                 replacement["status"] = "requested"
@@ -474,6 +480,175 @@ def generate(as_of="2026-12-05", seed=20261205):
             add("procedures", encounter_id=e, department_id=depts[["Operating Theatre", "Dialysis", "Physiotherapy", "Endoscopy"][j // 3 % 4]], practitioner_id=doctor,
                 name="Synthetic procedure workflow", status=status, scheduled_at=at(30) if status == "planned" else at(-90), completed_at=at(-30) if status == "completed" else None)
 
+    # Complete patient-facing department coverage with genuine linked earlier visits.
+    # Support departments remain operational: a storeroom is not an outpatient clinic.
+    patient_facing = [n for n in list(depts)[:80] if n != "Sterile Processing"]
+    maternity_clinics = {"Antenatal Clinic", "Postnatal Clinic", "Gynecology", "Family Planning", "Fertility Clinic", "Breastfeeding Support"}
+    lab_departments = set(list(depts)[60:68])
+    imaging_departments = set(list(depts)[68:74])
+    for department_number, deptname in enumerate(patient_facing):
+        dept = depts[deptname]
+        if any(e["department_id"] == dept for e in data["encounters"]):
+            continue
+        candidates = [p for p in data["patients"] if not p["deceased_at"] and
+            (clock.date()-date.fromisoformat(p["date_of_birth"])).days > 365*18 and
+            (deptname not in maternity_clinics or p["sex"] == "female" and
+             (clock.date()-date.fromisoformat(p["date_of_birth"])).days < 365*45)]
+        if deptname in ("Pediatrics", "Pediatric Surgery", "Pediatric Ward"):
+            candidates = [p for p in data["patients"] if 365 < (clock.date()-date.fromisoformat(p["date_of_birth"])).days < 365*16]
+        if not candidates:
+            raise ValueError(f"No demographically appropriate patient for {deptname}")
+        p = candidates[department_number % len(candidates)]["id"]
+        doctor = practitioner("doctor", department_number)
+        opened = at(-360, -60)
+        e = make_encounter(p, dept, doctor, "completed", opened, f"{deptname} review", False)
+        vital(e, department_number, opened)
+        consultation(e, department_number, opened)
+        add("specialty_episodes", encounter_id=e, department_id=dept, specialty=deptname, status="completed",
+            summary=f"SYNTHETIC linked {deptname} visit; no protocol approval implied", started_at=shift(opened, 30))
+        if deptname in lab_departments:
+            order = laboratory(e, department_number, opened, result=True)
+            index[order][1]["department_id"] = dept
+            index[order][1]["test_name"] = f"Synthetic {deptname} investigation"
+            if deptname == "Histopathology":
+                next(s for s in data["specimens"] if s["lab_order_id"] == order)["specimen_type"] = "tissue"
+        elif deptname in imaging_departments:
+            order = add("imaging_orders", encounter_id=e, practitioner_id=doctor, department_id=dept, modality=deptname,
+                body_site="Synthetic study; no radiation performed", ordered_at=shift(opened, 55), status="reported")
+            add("imaging_reports", imaging_order_id=order, practitioner_id=doctor, status="final", findings=f"Fictional {deptname} report; no real image exists",
+                conclusion="Synthetic report for completed departmental journey", reported_at=shift(opened, 110), previous_report_id=None)
+        elif index[dept][1]["division"] == "Surgical" or deptname in ("Physiotherapy", "Occupational Therapy", "Speech Therapy", "Dialysis", "Audiology"):
+            add("procedures", encounter_id=e, department_id=dept, practitioner_id=doctor, name=f"Synthetic {deptname} care activity",
+                status="completed", scheduled_at=shift(opened, 70), completed_at=shift(opened, 120))
+        bill(e, 500+department_number, opened)
+        # Link the new historical visit to the patient's current visit when it is the most recent earlier encounter.
+        current_encounter = next((r for r in data["encounters"] if r["patient_id"] == p and r["is_current"]), None)
+        if current_encounter:
+            previous = current_encounter["previous_encounter_id"]
+            if previous is None or index[previous][1]["opened_at"] < opened:
+                current_encounter["previous_encounter_id"] = e
+
+    # Add missing lifecycle examples without changing the 500 latest patient cohorts.
+    for number, state in enumerate(("declined", "withdrawn")):
+        add("consents", patient_id=patient_rows[number][0], purpose="optional_synthetic_research",
+            status=state, recorded_at=at(-120), evidence_reference=f"DEMO-OPTIONAL-CONSENT-{number}")
+    past_allergy = next(a for a in data["allergies"] if a["severity"] != "severe")
+    add("allergies", patient_id=past_allergy["patient_id"], substance="Historical test adhesive sensitivity",
+        reaction="Fictional past skin irritation", severity="mild", status="resolved", recorded_at=at(0, -90))
+    for number, state in enumerate(("resolved", "under_evaluation")):
+        base_condition = data["conditions"][number]
+        add("conditions", patient_id=base_condition["patient_id"], description="Synthetic historical symptom review",
+            status=state, onset_date=(clock.date()-timedelta(days=90)).isoformat(), clinical_validation="synthetic_not_validated")
+    called = [q for q in data["queue_tickets"] if index[q["encounter_id"]][1]["is_current"] and
+              index[index[q["encounter_id"]][1]["patient_id"]][1]["cohort"] == "waiting_consultation"][:5]
+    for q in called:
+        q.update(status="called", called_at=at(-5))
+    original_vital = next(v for v in data["vitals"] if index[v["encounter_id"]][1]["status"] == "in_consultation")
+    corrected_vital = {k: v for k, v in original_vital.items() if k != "id"}
+    corrected_vital.update(status="corrected", measured_at=shift(original_vital["measured_at"], 2), pain_score=2)
+    add("vitals", **corrected_vital)
+    # Keep the draft note and add a distinct signed amendment on an already signed historical note.
+    original_note = next(n for n in data["consultations"] if n["status"] == "signed")
+    amendment = {k: v for k, v in original_note.items() if k != "id"}
+    amendment.update(status="amended", started_at=shift(original_note["signed_at"], 5), signed_at=shift(original_note["signed_at"], 10),
+        plan=f"SYNTHETIC addendum to note {original_note['id']}; original retained. Clarified follow-up text.")
+    add("consultations", **amendment)
+    draft_encounters = [e for e in data["encounters"] if e["status"] == "in_consultation"]
+    for number, state in enumerate(("draft", "held", "cancelled")):
+        e = draft_encounters[number]
+        prescription(e["id"], number, e["opened_at"], state)
+    # A real positive dispense followed by a smaller return; remaining quantity is net of returns.
+    inpatient_rx = next(r for r in data["prescriptions"] if index[r["encounter_id"]][1]["status"] == "admitted")
+    inpatient_item = next(r for r in data["prescription_items"] if r["prescription_id"] == inpatient_rx["id"])
+    inpatient_rx["status"] = "partially_dispensed"
+    add("dispensations", prescription_item_id=inpatient_item["id"], practitioner_id=practitioner("pharmacist"),
+        quantity=2, status="returned", dispensed_at=shift(inpatient_rx["prescribed_at"], 30))
+
+    for number, state in enumerate(("preliminary", "verified")):
+        order = next(o for o in data["lab_orders"] if o["status"] == "in_progress" and
+                     not any(r["lab_order_id"] == o["id"] for r in data["lab_results"]))
+        specimen = next(s for s in data["specimens"] if s["lab_order_id"] == order["id"])
+        order["status"] = "result_ready" if state == "verified" else "in_progress"
+        add("lab_results", lab_order_id=order["id"], specimen_id=specimen["id"], author_id=practitioner("laboratory_scientist", number),
+            verifier_id=None if state == "preliminary" else practitioner("laboratory_scientist", number+1),
+            analyte="Synthetic analyte review", value_numeric=None, value_text="Fictional finding pending release", unit="qualitative",
+            reference_text="Synthetic result; not released for clinical use", abnormal_flag="normal", status=state,
+            resulted_at=shift(order["ordered_at"], 45), released_at=None, previous_result_id=None)
+    original_result = next(r for r in data["lab_results"] if r["abnormal_flag"] == "normal" and r["value_numeric"] is not None)
+    correction = {k: v for k, v in original_result.items() if k != "id"}
+    correction.update(status="corrected", value_numeric=round(original_result["value_numeric"]+.1, 1),
+        resulted_at=shift(original_result["resulted_at"], 20), released_at=shift(original_result["released_at"], 20),
+        previous_result_id=original_result["id"], reference_text="SYNTHETIC correction of transcription error; original result retained")
+    add("lab_results", **correction)
+    # Extra historical critical journeys leave the existing ten open alerts untouched.
+    for number, status in enumerate(("acknowledged", "resolved")):
+        e = next(e for e in data["encounters"] if e["is_current"] and e["status"] == "discharged" and
+                 index[e["patient_id"]][1]["deceased_at"] is None and
+                 not any(a["encounter_id"] == e["id"] for a in data["critical_alerts"]))
+        laboratory(e["id"], number, e["opened_at"], result=True, critical=True)
+        alert = data["critical_alerts"][-1]
+        alert.update(status=status, acknowledged_at=shift(alert["raised_at"], 10),
+            message="Synthetic critical result acknowledged with documented fictional review")
+    waiting_image = next(o for o in data["imaging_orders"] if o["status"] == "awaiting_report")
+    add("imaging_reports", imaging_order_id=waiting_image["id"], practitioner_id=waiting_image["practitioner_id"], status="draft",
+        findings="Synthetic draft awaiting review", conclusion="Not finalized", reported_at=shift(waiting_image["ordered_at"], 50), previous_report_id=None)
+    original_report = next(r for r in data["imaging_reports"] if r["status"] == "final")
+    add("imaging_reports", imaging_order_id=original_report["imaging_order_id"], practitioner_id=original_report["practitioner_id"], status="amended",
+        findings="SYNTHETIC corrected transcription; original report retained", conclusion="Amended fictional report ready for review",
+        reported_at=shift(original_report["reported_at"], 10), previous_report_id=original_report["id"])
+    # A completed inter-ward transfer has two non-overlapping bed intervals.
+    target_admission = next(a for a in data["admissions"] if a["status"] == "admitted" and a["department_id"] == depts["Medical Ward"])
+    current_bed = next(b for b in data["bed_assignments"] if b["admission_id"] == target_admission["id"])
+    source_bed = next(b for b in beds_by_ward["Observation Unit"] if b not in occupied)
+    transfer_time = shift(current_bed["started_at"], 30)
+    add("bed_assignments", admission_id=target_admission["id"], bed_id=source_bed, started_at=current_bed["started_at"], ended_at=transfer_time)
+    current_bed["started_at"] = transfer_time
+    add("transfers", admission_id=target_admission["id"], from_department_id=depts["Observation Unit"], to_department_id=target_admission["department_id"],
+        status="completed", requested_at=shift(transfer_time, -10), completed_at=transfer_time)
+    add("transfers", admission_id=target_admission["id"], from_department_id=target_admission["department_id"], to_department_id=depts["Surgical Ward"],
+        status="cancelled", requested_at=at(-60), completed_at=None)
+    requested_admission = next(a for a in data["admissions"] if a["status"] == "requested")
+    add("nursing_care_plans", admission_id=requested_admission["id"], practitioner_id=practitioner("nurse"), status="draft",
+        goals="Synthetic draft plan awaiting admission", created_at=shift(requested_admission["requested_at"], 10))
+    add("referrals", encounter_id=draft_encounters[0]["id"], destination="Fictional Specialist Clinic", status="draft",
+        reason="Synthetic draft referral awaiting decision", requested_at=shift(draft_encounters[0]["opened_at"], 70))
+    next(s for s in data["specialty_episodes"] if s["encounter_id"] == requested_admission["encounter_id"])["status"] = "planned"
+
+    # Every routine attended encounter has a separately itemized registration receipt before vitals.
+    # This fixture represents the payment gate; it does not call or bypass the application's gate.
+    for number, e in enumerate(data["encounters"]):
+        if e["priority"] == "critical":
+            add("registration_clearances", encounter_id=e["id"], invoice_id=None, status="emergency_bypass",
+                assessed_at=shift(e["opened_at"], 1), reason="Synthetic emergency financial bypass; urgent care is not delayed for payment")
+            continue
+        paid = e["status"] not in ("waiting", "left_without_seen")
+        inv = add("invoices", encounter_id=e["id"], invoice_number=f"DEMO-INV-{len(data['invoices'])+1:05}", payer_id=payers[0],
+            issued_at=shift(e["opened_at"], 1), currency="XAF", status="paid" if paid else "unpaid", subtotal_fcfa=500,
+            discount_fcfa=0, tax_fcfa=0, total_fcfa=500, balance_fcfa=0 if paid else 500)
+        add("invoice_lines", invoice_id=inv, department_id=depts["Registration"], description="Registration (invented demo tariff)",
+            quantity=1, unit_price_fcfa=500, amount_fcfa=500)
+        for account, debit, credit in (("DEMO_RECEIVABLE", 500, 0), ("DEMO_REGISTRATION_REVENUE", 0, 500)):
+            add("ledger_entries", invoice_id=inv, account=account, debit_fcfa=debit, credit_fcfa=credit, posted_at=shift(e["opened_at"], 1))
+        if paid:
+            add("payments", invoice_id=inv, received_by=employee_by_role["cashier"][number % 2], receipt_number=f"DEMO-RCPT-{len(data['payments'])+1:05}",
+                method="cash", amount_fcfa=500, status="posted", paid_at=shift(e["opened_at"], 3))
+            for account, debit, credit in (("DEMO_CASH", 500, 0), ("DEMO_RECEIVABLE", 0, 500)):
+                add("ledger_entries", invoice_id=inv, account=account, debit_fcfa=debit, credit_fcfa=credit, posted_at=shift(e["opened_at"], 3))
+        add("registration_clearances", encounter_id=e["id"], invoice_id=inv, status="cleared" if paid else "awaiting_payment",
+            assessed_at=shift(e["opened_at"], 4), reason="Synthetic registration payment received" if paid else "Synthetic registration payment outstanding")
+    paid_invoices = [inv for inv in data["invoices"] if inv["status"] == "paid"]
+    for number, status in enumerate(("requested", "approved")):
+        inv = paid_invoices[number]
+        payment = next(p for p in data["payments"] if p["invoice_id"] == inv["id"] and p["status"] == "posted")
+        add("refunds", payment_id=payment["id"], amount_fcfa=500, status=status,
+            reason="Synthetic refund request not paid; balance remains unchanged", requested_at=shift(payment["paid_at"], 20))
+    retry = next(p for p in data["payments"] if p["status"] == "posted")
+    add("payments", invoice_id=retry["invoice_id"], received_by=retry["received_by"], receipt_number=f"DEMO-RCPT-{len(data['payments'])+1:05}",
+        method="mobile_money_test", amount_fcfa=retry["amount_fcfa"], status="reversed", paid_at=shift(retry["paid_at"], -1))
+    absent_employee = employee_by_role["it_officer"][0]
+    next(a for a in data["attendance"] if a["employee_id"] == absent_employee).update(status="absent", clock_in=None)
+    next(s for s in data["shifts"] if s["employee_id"] == absent_employee and s["status"] == "on_duty")["status"] = "absent"
+
     # Blood bank stock + linked requests, never an actual donor credential or transfusion authorization.
     for i in range(24):
         status = ["quarantined", "available", "reserved", "issued", "expired"][i % 5]
@@ -484,6 +659,17 @@ def generate(as_of="2026-12-05", seed=20261205):
             e = critical_cases[i % len(critical_cases)]["id"]
             add("transfusion_requests", encounter_id=e, blood_unit_id=unit, status="crossmatch_pending" if status == "reserved" else "issued", requested_at=at(-60),
                 note="Synthetic request; compatibility is not asserted and no transfusion is authorized")
+
+    for number, state in enumerate(("requested", "compatible", "completed", "cancelled")):
+        e = draft_encounters[number] if state in ("requested", "cancelled") else next(
+            e for e in data["encounters"] if e["status"] == "admitted" and
+            index[e["patient_id"]][1]["blood_group"] != "unknown")
+        unit = None
+        if state in ("compatible", "completed"):
+            unit = add("blood_units", blood_group=index[e["patient_id"]][1]["blood_group"], component="Packed red cells (synthetic)",
+                collected_at=at(0, -7), expires_at=at(0, 28), status="reserved" if state == "compatible" else "issued")
+        add("transfusion_requests", encounter_id=e["id"], blood_unit_id=unit, status=state, requested_at=at(-60),
+            note="SYNTHETIC workflow state only: no actual crossmatch, compatibility assessment or transfusion occurred")
 
     suppliers = [add("suppliers", name=f"Fictional Hospital Supplier {i+1}", phone=phone(50000+i), email=f"supplier{i+1}@hospital-demo.invalid", address=f"Fictional Trade Zone {i+1}, Douala") for i in range(8)]
     for i in range(40):
@@ -496,6 +682,23 @@ def generate(as_of="2026-12-05", seed=20261205):
         add("stock_movements", stock_batch_id=batch, quantity_delta=-20, reason="synthetic departmental issue", recorded_at=at(0, -1))
         add("purchase_orders", supplier_id=suppliers[i % 8], stock_item_id=item, quantity=100, amount_fcfa=50000+i*1000,
             status=["draft", "approved", "ordered", "partially_received", "received", "cancelled"][i % 6], ordered_at=at(0, -7))
+    # Tie every dispense/return to the same medicine's actual fixture stock ledger.
+    for number, medication in enumerate(data["medications"]):
+        stock = add("stock_items", name=medication["name"], department_id=depts["Outpatient Pharmacy"], unit=medication["unit"], reorder_level=50)
+        add("medication_inventory", medication_id=medication["id"], stock_item_id=stock)
+        batch = add("stock_batches", stock_item_id=stock, supplier_id=suppliers[number], lot=f"DEMO-RX-LOT-{number+1}",
+            expires_on=(clock.date()+timedelta(days=365)).isoformat(), quantity_on_hand=1000, status="available")
+        add("stock_movements", stock_batch_id=batch, quantity_delta=1000, reason="Synthetic pharmacy opening receipt", recorded_at=at(0, -120))
+        for dispense in data["dispensations"]:
+            item = index[dispense["prescription_item_id"]][1]
+            if item["medication_id"] != medication["id"]:
+                continue
+            delta = dispense["quantity"] * (-1 if dispense["status"] == "dispensed" else 1)
+            move = add("stock_movements", stock_batch_id=batch, quantity_delta=delta,
+                reason="Synthetic patient dispensing" if delta < 0 else "Synthetic unopened usable return to stock",
+                recorded_at=dispense["dispensed_at"])
+            add("dispensation_stock_moves", dispensation_id=dispense["id"], stock_movement_id=move)
+            index[batch][1]["quantity_on_hand"] += delta
     for i, dept in enumerate(depts.values()):
         asset = add("assets", department_id=dept, name=["Workstation", "Observation monitor", "Trolley", "Air conditioner"][i % 4]+f" demo {i+1}",
             serial_number=f"DEMO-ASSET-{i+1:04}", status=["in_service", "in_service", "maintenance_due", "out_of_service", "retired"][i % 5])
@@ -555,7 +758,7 @@ def sql_column(name, spec):
     spec = spec.rstrip("?")
     constraint = ""
     if spec.startswith("@"):
-        kind, constraint = "uuid", f" REFERENCES {spec[1:]}(id)"
+        kind, constraint = "uuid", f" REFERENCES {spec[1:]}(id) DEFERRABLE INITIALLY DEFERRED"
     elif spec.startswith("text:"):
         kind = "text"
         constraint = f" CHECK({name} IN ({','.join(sql_literal(x) for x in spec[5:].split(','))}))"
@@ -617,6 +820,10 @@ END $guard$;""", "REVOKE ALL ON FUNCTION preserve_fixture_replay() FROM PUBLIC;"
         "profession_counts": dict(Counter(r["profession"] for r in data["employees"])),
         "status_counts": {t: dict(sorted(Counter(r["status"] for r in rows).items())) for t, rows in data.items() if rows and "status" in rows[0]},
         "department_coverage": {kind: sum(r["coverage_kind"] == kind for r in data["department_coverage"]) for kind in ("care", "operational")},
+        "lifecycle_coverage": {t: {"declared": sorted(columns["status"][5:].split(",")),
+            "present": sorted({r["status"] for r in data[t]}),
+            "missing": sorted(set(columns["status"][5:].split(","))-{r["status"] for r in data[t]})}
+            for t, columns in TABLES.items() if columns.get("status", "").startswith("text:")},
         "patient_journeys": [{"mrn": p["mrn"], "name": p["name"], "cohort": p["cohort"], "encounter_ids": [e["id"] for e in data["encounters"] if e["patient_id"] == p["id"]]} for p in data["patients"]]}
     (out / "COVERAGE.json").write_text(json.dumps(coverage, ensure_ascii=False, indent=2)+"\n")
     (out / "manifest.json").write_text(json.dumps(package["manifest"], indent=2)+"\n")

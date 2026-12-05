@@ -19,7 +19,9 @@ SELECT p.mrn,p.name,o.id AS order_id,o.test_name,o.status,o.priority,o.ordered_a
        r.analyte,r.value_numeric,r.value_text,r.unit,r.abnormal_flag,r.status AS result_status,
        r.released_at,a.status AS critical_alert_status
 FROM lab_orders o JOIN encounters e ON e.id=o.encounter_id JOIN patients p ON p.id=e.patient_id
-LEFT JOIN lab_results r ON r.lab_order_id=o.id LEFT JOIN critical_alerts a ON a.lab_result_id=r.id;
+LEFT JOIN lab_results r ON r.lab_order_id=o.id AND NOT EXISTS
+  (SELECT 1 FROM lab_results newer WHERE newer.previous_result_id=r.id)
+LEFT JOIN critical_alerts a ON a.lab_result_id=r.id;
 
 CREATE OR REPLACE VIEW pharmacy_worklist AS
 SELECT p.mrn,p.name,rx.id AS prescription_id,rx.status,m.name AS medication,
@@ -55,3 +57,24 @@ UNION ALL SELECT 'occupied_beds',COUNT(*) FROM bed_assignments WHERE ended_at IS
 UNION ALL SELECT 'available_beds',COUNT(*) FROM ward_board WHERE bed_status='available'
 UNION ALL SELECT 'prescriptions_awaiting_dispensing',COUNT(*) FROM prescriptions WHERE status IN ('signed','partially_dispensed')
 UNION ALL SELECT 'outstanding_balance_fcfa',SUM(balance_fcfa)::bigint FROM invoices;
+
+CREATE OR REPLACE VIEW registration_worklist AS
+SELECT p.mrn,p.name,e.id AS encounter_id,e.priority,c.status,c.assessed_at,
+       i.invoice_number,i.balance_fcfa,c.reason
+FROM registration_clearances c JOIN encounters e ON e.id=c.encounter_id
+JOIN patients p ON p.id=e.patient_id LEFT JOIN invoices i ON i.id=c.invoice_id
+WHERE e.is_current;
+
+CREATE OR REPLACE VIEW imaging_worklist AS
+SELECT p.mrn,p.name,o.id AS order_id,d.name AS department,o.modality,o.status,
+       r.id AS report_id,r.status AS report_status,r.findings,r.conclusion,r.reported_at
+FROM imaging_orders o JOIN encounters e ON e.id=o.encounter_id
+JOIN patients p ON p.id=e.patient_id JOIN departments d ON d.id=o.department_id
+LEFT JOIN imaging_reports r ON r.imaging_order_id=o.id AND NOT EXISTS
+  (SELECT 1 FROM imaging_reports newer WHERE newer.previous_report_id=r.id);
+
+CREATE OR REPLACE VIEW department_activity AS
+SELECT d.name,d.division,c.coverage_kind,
+       (SELECT count(*) FROM encounters e WHERE e.department_id=d.id) AS encounters,
+       (SELECT count(*) FROM service_tasks t WHERE t.department_id=d.id) AS support_tasks
+FROM departments d JOIN department_coverage c ON c.department_id=d.id;

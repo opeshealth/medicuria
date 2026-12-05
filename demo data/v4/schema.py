@@ -95,7 +95,7 @@ table("critical_alerts", dict(encounter_id="@encounters", lab_result_id="@lab_re
 table("imaging_orders", dict(encounter_id="@encounters", practitioner_id="@practitioners", department_id="@departments", modality="text",
     body_site="text", ordered_at="timestamptz", status=states("requested", "scheduled", "in_progress", "awaiting_report", "reported", "cancelled")))
 table("imaging_reports", dict(imaging_order_id="@imaging_orders", practitioner_id="@practitioners", status=states("draft", "final", "amended"),
-    findings="text", conclusion="text", reported_at="timestamptz"))
+    findings="text", conclusion="text", reported_at="timestamptz", previous_report_id="@imaging_reports?"))
 table("admissions", dict(encounter_id="@encounters", department_id="@departments", requested_at="timestamptz", admitted_at="timestamptz?",
     status=states("requested", "admitted", "discharge_ready", "discharged"), discharge_at="timestamptz?"), "UNIQUE(encounter_id)")
 table("bed_assignments", dict(admission_id="@admissions", bed_id="@beds", started_at="timestamptz", ended_at="timestamptz?"),
@@ -141,11 +141,18 @@ table("insurance_claims", dict(invoice_id="@invoices", policy_id="@insurance_pol
     status=states("draft", "submitted", "pending_information", "approved", "rejected", "settled"), submitted_at="timestamptz?", reason="text?"))
 table("ledger_entries", dict(invoice_id="@invoices", account="text", debit_fcfa="bigint", credit_fcfa="bigint", posted_at="timestamptz"),
     "CHECK(debit_fcfa >= 0 AND credit_fcfa >= 0)", "CHECK((debit_fcfa = 0) <> (credit_fcfa = 0))")
+table("registration_clearances", dict(encounter_id="@encounters", invoice_id="@invoices?",
+    status=states("awaiting_payment", "cleared", "emergency_bypass"), assessed_at="timestamptz", reason="text"),
+    "UNIQUE(encounter_id)", "CHECK((status = 'emergency_bypass') = (invoice_id IS NULL))")
 table("suppliers", dict(name="text", phone="text", email="text", address="text"))
 table("stock_items", dict(name="text", department_id="@departments", unit="text", reorder_level="integer"))
 table("stock_batches", dict(stock_item_id="@stock_items", supplier_id="@suppliers", lot="text", expires_on="date?", quantity_on_hand="integer",
     status=states("available", "quarantined", "expired", "recalled")), "CHECK(quantity_on_hand >= 0)")
 table("stock_movements", dict(stock_batch_id="@stock_batches", quantity_delta="integer", reason="text", recorded_at="timestamptz"))
+table("medication_inventory", dict(medication_id="@medications", stock_item_id="@stock_items"),
+    "UNIQUE(medication_id)", "UNIQUE(stock_item_id)")
+table("dispensation_stock_moves", dict(dispensation_id="@dispensations", stock_movement_id="@stock_movements"),
+    "UNIQUE(dispensation_id)", "UNIQUE(stock_movement_id)")
 table("purchase_orders", dict(supplier_id="@suppliers", stock_item_id="@stock_items", quantity="integer", amount_fcfa="bigint",
     status=states("draft", "approved", "ordered", "partially_received", "received", "cancelled"), ordered_at="timestamptz"))
 table("assets", dict(department_id="@departments", name="text", serial_number="text", status=states("in_service", "maintenance_due", "out_of_service", "retired")))
