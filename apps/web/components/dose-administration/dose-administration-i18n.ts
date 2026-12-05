@@ -2,7 +2,7 @@
 export type Lang="en"|"fr";
 const en={
  language:"Language",navLabel:"Medication administration screens",patient:"Patient UUID",dose:"Dose ID (from the order)",load:"Load",loading:"Loading...",
- banner:"M09 is a gated build and is switched off until the independent reviewer signs it off (Issue #71). Nothing on these screens is pre-filled: every value must be entered and is checked by the server against the current order.",
+ banner:"Medication administration is a gated build and is switched off until the independent reviewer signs it off (Issue #71). Nothing on these screens is pre-filled: every value must be entered and is checked by the server against the current order.",
  footer:"Engineering build, not clinically certified. Doses, units, routes, reasons and witness rules come only from the reviewed policy and the order.",
  ok:"The server accepted the action.",denied:"Action refused: ",invalid:"Check the entered values.",
  s01:"Medication administration record",s02:"Bedside dose verification",s03:"Administration recording",s04:"Omitted, refused or held dose",s05:"Administration correction",
@@ -27,7 +27,7 @@ const en={
 type K=keyof typeof en;
 const fr:Record<K,string>={
  language:"Langue",navLabel:"Écrans d'administration des médicaments",patient:"UUID du patient",dose:"Identifiant de dose (issu de la prescription)",load:"Charger",loading:"Chargement...",
- banner:"M09 est une version sous réserve, désactivée jusqu'à la validation par le relecteur indépendant (Issue #71). Rien n'est prérempli sur ces écrans : chaque valeur doit être saisie et le serveur la compare à la prescription en cours.",
+ banner:"L’administration des médicaments est une version sous réserve, désactivée jusqu'à la validation par le relecteur indépendant (Issue #71). Rien n'est prérempli sur ces écrans : chaque valeur doit être saisie et le serveur la compare à la prescription en cours.",
  footer:"Version d'ingénierie, non certifiée cliniquement. Les doses, unités, voies, motifs et règles de témoin proviennent uniquement de la politique validée et de la prescription.",
  ok:"Le serveur a accepté l'action.",denied:"Action refusée : ",invalid:"Vérifiez les valeurs saisies.",
  s01:"Dossier d'administration des médicaments",s02:"Vérification de la dose au lit du patient",s03:"Enregistrement de l'administration",s04:"Dose omise, refusée ou suspendue",s05:"Correction d'une administration",

@@ -7,6 +7,10 @@ const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 const {revealAccount}=require("../deploy/synthetic/e2e/reveal-account.cjs");
 const origin=new URL(process.env.MEDICURIA_UI_BASE_URL||"https://medicuria.hospital:13443").origin;
+// Explicit subset for a locally built application without the installed demo's identity services.
+// The default remains the complete signed-in suite; this mode cannot claim role-home verification.
+const anonymousOnly=process.argv.includes("--anonymous-only");
+assert.ok(process.argv.slice(2).every(arg=>arg==="--anonymous-only"),"unknown browser test option");
 assert.ok(["medicuria.hospital","web-synthetic.test","localhost","127.0.0.1"].includes(new URL(origin).hostname),"synthetic origin only");
 const code=/\b(?:M\d{2}(?:-P\d{2})?(?:-S\d{2})?|G-S\d{2}|S\d{2}|(?:X|UHC|MAL|SUR|FIN)-F-P\d{2})\b/i;
 const internal=path=>path==="/ui/catalog"||path.startsWith("/ui/catalog/")||path==="/workforce/clinical"||path==="/ui/printables"||path.startsWith("/ui/printables/")||path==="/hospital-documents"||path.startsWith("/documents/");
@@ -24,7 +28,7 @@ async function assertView(page,label){
  for(const href of view.hrefs){if(!href||href.startsWith("#"))continue;const link=new URL(href,origin);if(link.origin!==origin||internal(link.pathname)||link.pathname.startsWith("/api/"))continue;plain(link);}
 }
 const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:["--host-resolver-rules=MAP medicuria.hospital 127.0.0.1:13443, MAP oidc-synthetic.test 127.0.0.1:443","--no-sandbox"]});
-let legacy=0,homes=0,tiles=0,renderedScreens=0,legacyAliases=0;const results=[];
+let legacy=0,homes=0,tiles=0,renderedScreens=0,legacyAliases=0;const results=[],anonymousFailures=[];
 try{
  const request=await browser.newContext({ignoreHTTPSErrors:true});
  try{
@@ -48,6 +52,7 @@ try{
   const page=await anonymous.newPage();page.setDefaultTimeout(20000);
   const errors=[];page.on("pageerror",e=>errors.push(e.name));
   for(const lang of ["en","fr"])for(const entry of screens){
+   try{
    errors.length=0;const response=await page.goto(origin+entry.route+"?lang="+lang,{waitUntil:"domcontentloaded"});
    assert.ok(response&&[200,401,403].includes(response.status()),entry.id+" named route status");
    const location=new URL(page.url());
@@ -57,9 +62,12 @@ try{
     for(const tab of await page.locator(".syn-route-tabs button").all()){await tab.click();await assertView(page,entry.id+" fallback tab");}
    }
    assert.deepEqual(errors,[],entry.id+" runtime errors");renderedScreens++;
+   }catch(error){anonymousFailures.push({screen:entry.id,language:lang,message:String(error.message).split("\n")[0]});}
   }
  }finally{await anonymous.close();}
- for(const lang of ["en","fr"])for(const role of DEMO_ROLES){
+ console.log(JSON.stringify({phase:"anonymous-navigation",legacyRedirects:legacy,legacyAliases,legacyHomes:Object.keys(roleHomes).length,renderedScreens,failures:anonymousFailures}));
+ assert.deepEqual(anonymousFailures,[],"all anonymous destinations must pass before signed-in checks");
+ for(const lang of ["en","fr"])for(const role of anonymousOnly?[]:DEMO_ROLES){
   const context=await browser.newContext({ignoreHTTPSErrors:true,locale:lang==="fr"?"fr-FR":"en-US",viewport:{width:1440,height:900}});
   const blocked=[],errors=[];
   try{
@@ -93,6 +101,6 @@ try{
    assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);results.push({role:role.id,language:lang,clicked});
   }finally{await context.close();}
  }
- console.log(JSON.stringify({legacyRedirects:legacy,legacyAliases,legacyHomes:Object.keys(roleHomes).length,renderedScreens,roleHomeVisits:homes,tileClicks:tiles,results}));
- assert.equal(renderedScreens,2*screens.length);assert.equal(homes,2*DEMO_ROLES.length);
+ console.log(JSON.stringify({scope:anonymousOnly?"anonymous-navigation-only":"installed-synthetic-demo",signedInVerification:anonymousOnly?"NOT_RUN":"PASS",legacyRedirects:legacy,legacyAliases,legacyHomes:Object.keys(roleHomes).length,renderedScreens,roleHomeVisits:homes,tileClicks:tiles,results}));
+ assert.equal(renderedScreens,2*screens.length);assert.equal(homes,anonymousOnly?0:2*DEMO_ROLES.length);
 }finally{await browser.close();}

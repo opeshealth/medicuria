@@ -1,7 +1,8 @@
 // Diagnostics role homes in a real browser: the client component reads mocked BFF responses (page.route), at desktop, tablet and phone widths, EN and FR.
-// Checks: rows render, no horizontal overflow, no text under 20px, failures are never shown as zero, and every link is a canonical /workforce/clinical/<SCREEN_ID>.
+// Checks: rows render, no horizontal overflow, no text under the v2.2 14px minimum, failures are never shown as zero, and every link is a canonical /workforce/clinical/<SCREEN_ID>.
 // Screenshots go to MEDICURIA_UI_ARTIFACT_DIR (or a temporary folder).
 import assert from "node:assert/strict";
+import {screenIdForHref} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import {createRequire} from "node:module";
 import {mkdtemp,mkdir,readFile,writeFile,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
@@ -96,15 +97,18 @@ try{
   await page.waitForFunction(()=>!document.querySelector('[data-kind="loading"]'));
  };
  const audit=async label=>{
+  assert.doesNotMatch(await page.locator("[data-diagnostics-home]").innerText(),/\bM\d{2}(?:-S\d{2})?\b|\bG-S\d{2}\b/,label+" shows no specification codes");
   const r=await page.evaluate(()=>{
-   const small=[...document.querySelectorAll("[data-diagnostics-home] *")].filter(e=>e.childNodes.length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())&&parseFloat(getComputedStyle(e).fontSize)<20).map(e=>e.tagName+":"+e.textContent.slice(0,30));
+   const small=[...document.querySelectorAll("[data-diagnostics-home] *")].filter(e=>e.childNodes.length&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())&&parseFloat(getComputedStyle(e).fontSize)>0&&parseFloat(getComputedStyle(e).fontSize)<14).map(e=>e.tagName+":"+e.textContent.slice(0,30));
+   const overlays=[...document.querySelectorAll("[data-diagnostics-home] a")].filter(e=>parseFloat(getComputedStyle(e).fontSize)===0);
+   if(overlays.some(e=>!e.closest("li.tile")||!e.textContent.trim()||!e.closest("li.tile").querySelector("h3")?.textContent.trim()))throw Error("Unnamed tile overlay");
    const hrefs=[...document.querySelectorAll("[data-diagnostics-home] a")].map(a=>a.getAttribute("href"));
    const targets=[...document.querySelectorAll("[data-diagnostics-home] a,[data-diagnostics-home] button")].filter(e=>e.getBoundingClientRect().height<44).map(e=>e.textContent.slice(0,30));
    return {overflow:document.documentElement.scrollWidth-innerWidth,small,hrefs,targets};
   });
   assert.ok(r.overflow<=1,label+" horizontal overflow "+r.overflow);
-  assert.deepEqual(r.small,[],label+" text under 20px");
-  assert.ok(r.hrefs.length>0&&r.hrefs.every(h=>/^\/workforce\/clinical\/M\d{2}-S\d{2}$/.test(h)),label+" canonical links only: "+r.hrefs.filter(h=>!/^\/workforce\/clinical\//.test(h)));
+  assert.deepEqual(r.small,[],label+" text under 14px");
+  assert.ok(r.hrefs.length>0&&r.hrefs.every(h=>screenIdForHref(h)&&!/[?#]/.test(h)&&!h.includes("/clinical/")),label+" canonical links only: "+r.hrefs.filter(h=>!/^\/workforce\/clinical\//.test(h)));
   assert.deepEqual(r.targets,[],label+" targets at least 44px");
   checks+=4;
  };

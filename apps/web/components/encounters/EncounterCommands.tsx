@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
@@ -111,7 +112,7 @@ function Context({e,t,prefix,lang,embedded=false}:{e:Encounter;t:Dict;prefix:str
   <div className={styles.actions}><button type="button" disabled={e.busy} onClick={()=>void e.load()}>{t.load}</button></div>
   <div role="status" aria-live="polite" data-encounter-status={e.phase}>{message}</div>
   {e.revision!==null&&<p>{t.stage}: <strong data-encounter-stage={e.stage}>{e.stage}</strong> · {t.revision}: {e.revision}</p>}
-  {e.revision!==null&&prefix==="es"&&<div className={workspace.links}><Link href="/workforce/clinical/M04-S03" onClick={event=>{if(isEncounterNavigation(event))setEncounterContext({patient:e.patient,encounter:e.encounter});}}>{t.S03}</Link></div>}
+  {e.revision!==null&&prefix==="es"&&<div className={workspace.links}><Link href={screenPath("M04-S03")} onClick={event=>{if(isEncounterNavigation(event))setEncounterContext({patient:e.patient,encounter:e.encounter});}}>{t.S03}</Link></div>}
  </>;
 }
 function Action({id,label,reason,busy,onClick}:{id:string;label:string;reason:string;busy:boolean;onClick:()=>void}){
@@ -142,7 +143,7 @@ export function AdmissionWorkbench(){
   <div className={styles.head}><div><p className={workspace.context}><Stethoscope size={26} aria-hidden="true"/>{lang==="fr"?"Consultation":"Encounter care"}</p><h1>{t.title}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={v=>setLang(v.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.makerChecker}</p>
-  <div className={workspace.links}><Link href="/workforce/clinical/M04-S01"><ArrowLeft size={22} aria-hidden="true"/>{t.S01}</Link></div>
+  <div className={workspace.links}><Link href={screenPath("M04-S01")}><ArrowLeft size={22} aria-hidden="true"/>{t.S01}</Link></div>
   <div className={styles.panel}><Context lang={lang} e={e} t={t} prefix="ad"/></div>
   <div className={styles.panel}><h2>{t.admissionTitle}</h2>
    <div className={styles.grid}>
@@ -162,7 +163,7 @@ export function AdmissionWorkbench(){
 function WorkbenchHeader({t,lang,setLang,screen,title}:{t:Dict;lang:Locale;setLang:(v:Locale)=>void;screen:"S06"|"S07";title:string}){
  return <><div className={styles.head}><div><p className={workspace.context}><Stethoscope size={26} aria-hidden="true"/>{lang==="fr"?"Consultation":"Encounter care"}</p><h1>{title}</h1></div>
   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={v=>setLang(v.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <div className={workspace.links}><Link href="/workforce/clinical/M04-S01"><ArrowLeft size={22} aria-hidden="true"/>{t.S01}</Link></div></>;
+  <div className={workspace.links}><Link href={screenPath("M04-S01")}><ArrowLeft size={22} aria-hidden="true"/>{t.S01}</Link></div></>;
 }
 
 /** M04-S05 alongside the bed board: the encounter transfer request, acceptance and recording commands. */

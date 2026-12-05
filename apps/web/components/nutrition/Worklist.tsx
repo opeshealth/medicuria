@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import {useState} from "react";
 import {call} from "../../lib/nutrition/client";
@@ -55,7 +56,7 @@ function Inner(){
   return <span className={styles.badges}>{r.exceptions.map(c=><Badge key={c} tone="danger">{safetyLabel(lang,c)}</Badge>)}</span>;
  }
  function openOrder(r:WorklistRow){
-  return <Link className={styles.link} href="/workforce/clinical/M26-S02" onClick={()=>carryPatient(r.patientRef)}>{t("wl.openOrder")}</Link>;
+  return <Link className={styles.link} href={screenPath("M26-S02")} onClick={()=>carryPatient(r.patientRef)}>{t("wl.openOrder")}</Link>;
  }
 
  return <>

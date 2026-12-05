@@ -236,3 +236,9 @@ test("styles use shared tokens only: no hex colours, shadows or gradients; UI/UX
  const src=readFileSync(path.join(root,"apps/web/lib/dashboards/diagnostics.mjs"),"utf8")+readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx"),"utf8");
  assert.doesNotMatch(src,/XAF|FCFA|Yaound|Douala|\+237|withinDays=\d|expiry_warning_days/,"no hospital value hardcoded");
 });
+
+test("diagnostics dashboard copy hides specification IDs in both languages",()=>{
+ for(const [language,copy] of Object.entries(diag.DIAGNOSTICS_TEXT)){
+  assert.doesNotMatch(JSON.stringify(copy),/\bM\d{2}(?:-S\d{2})?\b|\bG-S\d{2}\b/,language);
+ }
+});

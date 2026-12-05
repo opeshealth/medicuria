@@ -2,7 +2,7 @@
 export type Lang="en"|"fr";
 const en={
  language:"Language",patient:"Patient UUID",allergy:"Allergy entry UUID",load:"Load",loading:"Loading...",reload:"Refresh",
- banner:"M07 is a gated build and is switched off until the independent reviewer signs it off (Issue #71). Allergy status is an explicit assessment: not assessed is never the same as no known allergies.",
+ banner:"Allergy management is a gated build and is switched off until the independent reviewer signs it off (Issue #71). Allergy status is an explicit assessment: not assessed is never the same as no known allergies.",
  footer:"Engineering build, not clinically certified. Terminology meaning is validated by the terminology service, never here. Source attribution is mandatory.",
  signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",offline:"You are offline. Nothing was sent.",
  ok:"The server accepted the action.",denied:"Action refused: ",invalid:"Check the entered values.",
@@ -50,7 +50,7 @@ const en={
 type K=keyof typeof en;
 const fr:Record<K,string>={
  language:"Langue",patient:"UUID du patient",allergy:"UUID de l'entrée d'allergie",load:"Charger",loading:"Chargement...",reload:"Actualiser",
- banner:"M07 est une version sous réserve, désactivée jusqu'à la validation par le relecteur indépendant (Issue #71). Le statut allergique est une évaluation explicite : non évalué n'est jamais équivalent à aucune allergie connue.",
+ banner:"La gestion des allergies est une version sous réserve, désactivée jusqu'à la validation par le relecteur indépendant (Issue #71). Le statut allergique est une évaluation explicite : non évalué n'est jamais équivalent à aucune allergie connue.",
  footer:"Version d'ingénierie, non certifiée cliniquement. Le sens des terminologies est validé par le service de terminologie, jamais ici. L'attribution de la source est obligatoire.",
  signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",offline:"Vous êtes hors ligne. Rien n'a été envoyé.",
  ok:"Le serveur a accepté l'action.",denied:"Action refusée : ",invalid:"Vérifiez les valeurs saisies.",

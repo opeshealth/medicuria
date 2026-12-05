@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import {spawn} from "node:child_process";
 import {createServer} from "node:net";
 import {createRequire} from "node:module";
@@ -44,7 +45,7 @@ try{
    const runtimeErrors=[];
    page.on("pageerror",error=>runtimeErrors.push(error.message));
    for(const id of pages){
-    const response=await page.goto(origin+`/workforce/clinical/${id}`,{waitUntil:"domcontentloaded"});
+    const response=await page.goto(origin+screenPath(id),{waitUntil:"domcontentloaded"});
     assert.equal(response?.status(),200,`${id}/${language}/${width}`);
     await page.locator(`main.ops001-page[data-screen-id="${id}"][lang="${language}"]`).waitFor();
     assert.equal(await page.locator("aside").count(),1,"exactly one global rail");
@@ -61,7 +62,7 @@ try{
     assert.equal(/[\u00c2\u00c3]|\u00e2\u20ac/.test(renderedText),false,"rendered labels retain UTF-8 accents and punctuation");
     await taskNav.locator("summary").click();
     assert.equal(await taskNav.locator("a").count(),8,"all existing peer routes remain reachable");
-    assert.equal(await taskNav.locator('a[aria-current="page"]').getAttribute("href"),`/workforce/clinical/${id}`);
+    assert.equal(await taskNav.locator('a[aria-current="page"]').getAttribute("href"),screenPath(id));
     const overflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth);
     assert.ok(overflow<=2,`document overflow ${overflow}px ${id}/${language}/${width}`);
     const clipped=await taskNav.locator("a").evaluateAll(links=>links.filter(link=>link.scrollWidth>link.clientWidth+1).length);

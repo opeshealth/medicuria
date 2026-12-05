@@ -1,0 +1,226 @@
+▲ Next.js 16.4.5 (webpack)
+✓ Running next.config.ts took 47ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 13.9s
+  Running TypeScript ...
+
+  We detected TypeScript in your project and reconfigured your tsconfig.json file for you.
+  The following suggested values were added to your tsconfig.json. These values can be changed to fit your project's needs:
+
+  	- include was updated to add '.next/dev/types/**/*.ts'
+  	- plugins was updated to add { name: 'next' }
+
+  The following mandatory changes were made to your tsconfig.json:
+
+  	- jsx was set to react-jsx (next.js uses the React automatic runtime)
+
+  Finished TypeScript in 2.8s ...
+  Collecting page data using 8 workers ...
+  Generating static pages using 8 workers (0/1375) ...
+  Generating static pages using 8 workers (343/1375) 
+  Generating static pages using 8 workers (687/1375) 
+  Generating static pages using 8 workers (1031/1375) 
+✓ Generating static pages using 8 workers (1375/1375) in 3.5s
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /api/allergies/config/[...segments]
+├ ƒ /api/allergies/proxy/[...segments]
+├ ƒ /api/analytics/proxy/[...segments]
+├ ƒ /api/audit/proxy/[...segments]
+├ ƒ /api/auth/logout
+├ ƒ /api/auth/oidc/callback
+├ ƒ /api/auth/oidc/start
+├ ƒ /api/auth/status
+├ ƒ /api/beds/proxy/[...segments]
+├ ƒ /api/clinical/adt/wards/[wardId]/staff-grants
+├ ƒ /api/clinical/facility
+├ ƒ /api/clinical/health
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/[...resource]
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/adt-commands
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/commands
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/encounter-commands
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/observation-commands
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/observation-lifecycle
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/provision
+├ ƒ /api/clinical/notes/awaiting-signature
+├ ƒ /api/clinical/observation-governance/alerts
+├ ƒ /api/clinical/observation-governance/alerts/[alertId]/[action]
+├ ƒ /api/clinical/observation-governance/policies
+├ ƒ /api/clinical/observation-governance/policies/[policyId]/[action]
+├ ƒ /api/clinical/observation-governance/quarantine
+├ ƒ /api/clinical/observation-governance/quarantine/[quarantineId]/reenter
+├ ƒ /api/clinical/observation-governance/quarantine/[quarantineId]/resolve
+├ ƒ /api/clinical/observation-governance/settings
+├ ƒ /api/clinical/patient-lookup
+├ ƒ /api/clinical/patients/[patientId]
+├ ƒ /api/clinical/triage/[patientId]/[caseId]
+├ ƒ /api/clinical/triage/[patientId]/[caseId]/history
+├ ƒ /api/clinical/triage/acuity-labels
+├ ƒ /api/clinical/triage/annotations/[patientId]
+├ ƒ /api/clinical/triage/commands/[patientId]/[caseId]
+├ ƒ /api/clinical/triage/emergency-intake
+├ ƒ /api/clinical/triage/facility-queue
+├ ƒ /api/clinical/triage/views/[patientId]
+├ ƒ /api/content/proxy/[...segments]
+├ ƒ /api/diagnoses/proxy/[...segments]
+├ ƒ /api/dose-administration/config/[...segments]
+├ ƒ /api/dose-administration/proxy/[...segments]
+├ ƒ /api/fleet/proxy/[...segments]
+├ ƒ /api/hr/proxy/[...segments]
+├ ƒ /api/imaging/proxy/[...segments]
+├ ƒ /api/insurance/proxy/[...segments]
+├ ƒ /api/integrations/proxy/[...segments]
+├ ƒ /api/lab/proxy/[...segments]
+├ ƒ /api/m15/proxy/[...segments]
+├ ƒ /api/m18/patient/[...segments]
+├ ƒ /api/m18/proxy/[...segments]
+├ ƒ /api/m19/proxy/[...segments]
+├ ƒ /api/m33/grant-admin/[...segments]
+├ ƒ /api/m33/screens/[...segments]
+├ ƒ /api/m36/proxy/[...segments]
+├ ƒ /api/medication/proxy/[...segments]
+├ ƒ /api/nursing/proxy/[...segments]
+├ ƒ /api/nutrition/proxy/[...segments]
+├ ƒ /api/offline/proxy/[...segments]
+├ ƒ /api/operations/auth/callback
+├ ƒ /api/operations/auth/demo-start
+├ ƒ /api/operations/auth/logout
+├ ƒ /api/operations/auth/start
+├ ƒ /api/operations/auth/verified-session
+├ ƒ /api/operations/m19/print-documents/[documentId]
+├ ƒ /api/operations/m31/documents/[itemId]/[view]/[ref]
+├ ƒ /api/operations/proxy/[...segments]
+├ ƒ /api/ops001/facility
+├ ƒ /api/pharmacy/proxy/[...segments]
+├ ƒ /api/privacy/proxy/[...segments]
+├ ƒ /api/programmes/proxy/[...segments]
+├ ƒ /api/referrals/proxy/[...segments]
+├ ƒ /api/registry/proxy/[...segments]
+├ ƒ /api/reliability/proxy/[...segments]
+├ ƒ /api/scheduling/proxy/[...segments]
+├ ƒ /api/specialty/proxy/[...segments]
+├ ○ /documents
+├   /documents/[templateId]
+│ ├ ● /documents/P01
+│ ├ ● /documents/DOC-M01-02
+│ ├ ● /documents/DOC-M01-03
+│ └ ● [+301 more paths]
+├ ○ /hospital-documents
+├ ƒ /login
+├ ○ /patient
+├ ƒ /platform
+├ ƒ /portal
+├ ƒ /portal/documents
+├ ƒ /portal/documents/[docId]
+├ ƒ /portal/patient
+├ ○ /ui/catalog
+├   /ui/catalog/[screenId]
+│ ├ ● /ui/catalog/G-S01
+│ ├ ● /ui/catalog/G-S02
+│ ├ ● /ui/catalog/G-S03
+│ └ ● [+258 more paths]
+├ ○ /ui/catalog/components
+├ ○ /ui/catalog/workflows
+├ ○ /ui/printables
+├   /ui/printables/[templateId]
+│ ├ ● /ui/printables/P01
+│ ├ ● /ui/printables/P02
+│ ├ ● /ui/printables/P08
+│ └ ● [+373 more paths]
+├ ƒ /workforce
+├ ƒ /workforce/access-admin
+├ ƒ /workforce/access-admin/[screen]
+├ ƒ /workforce/analytics
+├ ƒ /workforce/analytics/clinical
+├ ƒ /workforce/analytics/dashboard
+├ ƒ /workforce/analytics/exports
+├ ƒ /workforce/analytics/financial
+├ ƒ /workforce/analytics/reports
+├ ƒ /workforce/audit
+├ ƒ /workforce/audit/[screen]
+├ ƒ /workforce/blood-bank
+├ ƒ /workforce/blood-bank/[screen]
+├ ƒ /workforce/clinical
+├ ƒ /workforce/clinical/[screenId]
+├ ƒ /workforce/content
+├ ƒ /workforce/content/activation
+├ ƒ /workforce/content/approvals
+├ ƒ /workforce/content/formulary
+├ ƒ /workforce/content/packages
+├ ƒ /workforce/content/terminology
+├ ƒ /workforce/devices/[screen]
+├ ƒ /workforce/fleet
+├ ƒ /workforce/fleet/configuration
+├ ƒ /workforce/fleet/fleet
+├ ƒ /workforce/fleet/migration
+├ ƒ /workforce/fleet/provisioning
+├ ƒ /workforce/fleet/qualification
+├ ƒ /workforce/fleet/releases
+├ ƒ /workforce/hr
+├ ƒ /workforce/hr/approval
+├ ƒ /workforce/hr/attendance
+├ ƒ /workforce/hr/directory
+├ ƒ /workforce/hr/employment
+├ ƒ /workforce/hr/preparation
+├ ƒ /workforce/hr/roster
+├ ƒ /workforce/insurance
+├ ƒ /workforce/insurance/[screen]
+├ ƒ /workforce/integrations
+├ ƒ /workforce/integrations/[screen]
+├ ƒ /workforce/mortuary
+├ ƒ /workforce/nutrition
+├ ƒ /workforce/nutrition/delivery
+├ ƒ /workforce/nutrition/orders
+├ ƒ /workforce/nutrition/production
+├ ƒ /workforce/nutrition/worklist
+├ ƒ /workforce/offline
+├ ƒ /workforce/offline/conflicts
+├ ƒ /workforce/offline/history
+├ ƒ /workforce/offline/queue
+├ ƒ /workforce/offline/status
+├ ƒ /workforce/offline/transfers
+├ ƒ /workforce/operations
+├ ƒ /workforce/operations/[module]
+├ ƒ /workforce/operations/[module]/[screen]
+├ ƒ /workforce/patients
+├ ƒ /workforce/patients/new
+├ ƒ /workforce/printables/[code]
+├ ƒ /workforce/privacy
+├ ƒ /workforce/privacy/[screen]
+├ ƒ /workforce/programmes
+├ ƒ /workforce/programmes/exchange
+├ ƒ /workforce/programmes/exchange/[page]
+├ ƒ /workforce/programmes/fin/[page]
+├ ƒ /workforce/programmes/mal/[page]
+├ ƒ /workforce/programmes/sur
+├ ƒ /workforce/programmes/sur/[page]
+├ ƒ /workforce/programmes/uhc/[page]
+├ ƒ /workforce/referrals
+├ ƒ /workforce/referrals/[screen]
+├ ƒ /workforce/reliability
+├ ƒ /workforce/reliability/backups
+├ ƒ /workforce/reliability/health
+├ ƒ /workforce/reliability/incidents
+├ ƒ /workforce/reliability/posture
+├ ƒ /workforce/reliability/recovery
+├ ƒ /workforce/reliability/telemetry
+├ ƒ /workforce/reliability/validation
+├ ƒ /workforce/revenue
+├ ƒ /workforce/revenue/billing
+├ ƒ /workforce/scheduling
+├ ƒ /workforce/scheduling/[screen]
+├ ƒ /workforce/specialties
+└ ƒ /workforce/specialties/[screen]
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+

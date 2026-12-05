@@ -54,9 +54,10 @@ try{
  fixture.revision++;reply(res,200,{revision:fixture.revision});return;}
  reply(res,404,{error:'synthetic_fixture_unavailable'});
  }catch{reply(res,500,{error:'synthetic_fixture_error'});}});
- server.listen(0,'127.0.0.1');await once(server,'listening');const origin=`http://127.0.0.1:${server.address().port}`;
+ server.listen(0,'127.0.0.1');await once(server,'listening');const transport=`http://127.0.0.1:${server.address().port}`,origin='https://encounter-overview.fixture';
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})});const context=await browser.newContext(),page=await context.newPage();page.setDefaultTimeout(5000);let accept=true;page.on('dialog',dialog=>accept?dialog.accept():dialog.dismiss());page.on('pageerror',e=>console.error('M04_FIXTURE_CLIENT_ERROR',e.message));
  const ready=async()=>{await page.locator('[data-clinical-status="ready"]').waitFor();await page.locator('[data-encounter-status="ready"]').waitFor();},button=name=>page.getByRole('button',{name,exact:true});
+ await context.route(origin+"/**",async route=>{const url=new URL(route.request().url());const response=await route.fetch({url:transport+url.pathname+url.search});await route.fulfill({response});});
  await context.addCookies([{name:"__Host-synq_ops_csrf",value:"synthetic-session-a",url:origin,secure:true,sameSite:"Strict"}]);
  await page.goto(origin);assert.ok(await page.evaluate(()=>document.cookie.includes("__Host-synq_ops_csrf=")));await page.getByRole('link',{name:'Open encounter',exact:true}).first().click();await ready();assert.equal(await page.locator('#lr-patient').inputValue(),P);assert.equal(await page.locator('#lr-encounter').inputValue(),E);assert.equal(await page.locator('#es-patient').count(),0);assert.equal(await page.locator('#es-encounter').count(),0);assert.equal(fixture.reads.filter(x=>x.patient===P&&x.encounter===E).length>=2,true);pass();
  await page.locator('#lr-encounter').selectOption(E2);assert.equal(await button('Check in').isDisabled(),true);assert.equal(await page.locator('[data-encounter-stage]').count(),0);await button('Load authorized record').click();await ready();assert.equal(fixture.reads.filter(x=>x.encounter===E2).length>=2,true);pass();

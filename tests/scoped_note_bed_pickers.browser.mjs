@@ -28,7 +28,7 @@ try {
   const reactDom = path.dirname(require.resolve("react-dom/package.json", {paths: [path.join(root, "apps/web")]}));
   const source = process.env.PICKER_SOURCE || path.join(root, "apps/web/components/shared-pickers/pickers.tsx");
   const component = path.join(temporary, "pickers.tsx");
-  await writeFile(component, (await readFile(source, "utf8")).replace('"../../lib/clinical-bff"', JSON.stringify(path.join(root, "apps/web/lib/clinical-bff.ts"))));
+  await writeFile(component, (await readFile(source, "utf8")).replace('"../../lib/clinical-bff"', JSON.stringify(path.join(root, "apps/web/lib/clinical-bff.ts"))).replace('"../../lib/facility-profile"', JSON.stringify(path.join(root, "apps/web/lib/facility-profile.ts"))));
   const loader = path.join(temporary, "loader.cjs");
   await writeFile(loader, `const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
   const entry = path.join(temporary, "entry.tsx");

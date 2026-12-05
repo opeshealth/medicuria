@@ -96,7 +96,7 @@ try{
   // Mobile drawer closes after an actual area route and focus leaves its now-hidden links.
   if(width===320){
    if(item.role==="platform-admin"){
-    assert.equal(await page.locator("#app-sidebar nav a").count(),1);
+    assert.deepEqual(await page.locator("#app-sidebar nav a").evaluateAll(nodes=>nodes.map(a=>a.getAttribute("href"))),[home,screen("M38-S01").route]);
     const platformLink=page.locator('header nav a[href="/platform"]');
     await platformLink.focus();await platformLink.press("Enter");
     await page.waitForFunction(()=>location.pathname==="/platform"&&document.activeElement?.id==="app-content");
@@ -119,7 +119,7 @@ try{
    const summary=more.locator("summary");await summary.focus();await summary.press("Enter");
    await more.locator('a[href="/workforce/medication-administration/medication-administration-record"]').waitFor();
    assert.ok((await more.innerText()).includes(language==="fr"?"L’accès est décidé à l’ouverture de la tâche.":"Access is decided when you open a task."));
-   assert.equal(await summary.evaluate(e=>getComputedStyle(e).fontSize),"20px");assert.ok(await summary.evaluate(e=>e.getBoundingClientRect().height>=44));
+   assert.equal(await summary.evaluate(e=>getComputedStyle(e).fontSize),"16px");assert.ok(await summary.evaluate(e=>e.getBoundingClientRect().height>=44));
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assertions++;
    const round=more.locator('a[href="/workforce/medication-administration/medication-administration-record"]');await round.focus();await round.press("Enter");
    await page.waitForFunction(()=>document.activeElement?.id==="app-content");assert.equal(await page.evaluate(()=>location.pathname),"/workforce/medication-administration/medication-administration-record");assertions++;

@@ -1,0 +1,446 @@
+{
+  "standalone_programs": 40,
+  "passed": 39,
+  "failed_or_blocked": 1,
+  "installed_demo": false,
+  "results": [
+    {
+      "command": [
+        "node",
+        "tests/m05_note_editor_persistence.browser.mjs"
+      ],
+      "exit_code": 0,
+      "output": "{\"scope\":\"synthetic_api_fixture_real_react_chrome\",\"assertions\":44,\"dialogs\":27,\"reactVersion\":\"19.3.1\",\"sourceSHA256\":\"39c002cd0040f98436dd0a599552673e933cf2816961d3ba846318f73be9a12d\",\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "c89c0cda42d9512b99240a1cf320d90334e03a53151500c273c9a53ca18b875a",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m05_handoff_navigation.browser.mjs"
+      ],
+      "exit_code": 0,
+      "output": "{\"qualification\":\"actual_React_development_StrictMode_real_Chrome_actual_M05_context_functions_controlled_HTTP\",\"assertionGroups\":6,\"modifiedClickCases\":7,\"liveClinicalIntegration\":false,\"sourceSHA256\":\"39c002cd0040f98436dd0a599552673e933cf2816961d3ba846318f73be9a12d\"}\n",
+      "output_sha256": "1faa70f4816412e3ed323dc9434c1cc8bbbd8a37cd2607808f4d9f96325fcef9",
+      "status": "PASS"
+    },
+    {
+      "file": "m04_encounter_workspace_navigation",
+      "exit_code": 0,
+      "seconds": 2.8,
+      "command": [
+        "node",
+        "tests/m04_encounter_workspace_navigation.browser.mjs"
+      ],
+      "output": "{\"scope\":\"synthetic_api_fixture_real_react_chrome\",\"assertions\":9,\"sourceSHA256\":\"31e4c3fa5dcea61a7d714620bb82e92b394e826200817de6105d9ce483d6d7f7\",\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "0487044a9fb34efb542112431bf4f6171ae63a48e908b458fb850f1944e692b1",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m04_encounter_overview_context.browser.mjs"
+      ],
+      "exit_code": 0,
+      "output": "{\"scope\":\"synthetic_api_fixture_real_react_chrome\",\"assertions\":16,\"sourceSHA256\":\"79e085f2724b4b327e8c4fb8597813639b2313bd6aab108f2fb5845fca82b118\",\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "ad7848c21221ffe61509bdfd6d2723116486b87b5b88f1667f2d367a67ee6fe5",
+      "status": "PASS"
+    },
+    {
+      "file": "m05_to_m06_handoff",
+      "exit_code": 0,
+      "seconds": 2.7,
+      "command": [
+        "node",
+        "tests/m05_to_m06_handoff.browser.mjs"
+      ],
+      "output": "{\"scope\":\"synthetic_sender_real_react_strictmode_chrome\",\"transport\":\"self_signed_loopback_fixture_no_tls_qualification\",\"assertions\":12,\"sourceSHA256\":\"d1e2ae4461f13f31ca90135198330d95d35dc2c8209fc73f0c07a52bd8f3c8f4\",\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "65152578802ce6e680c8e8cc239b11b217c7178243ad8bccb824ee66b39b6097",
+      "status": "PASS"
+    },
+    {
+      "file": "m13_queue_context",
+      "exit_code": 0,
+      "seconds": 3.2,
+      "command": [
+        "node",
+        "tests/m13_queue_context.browser.mjs"
+      ],
+      "output": "{\"scope\":\"controlled_synthetic_API_real_React_StrictMode_Chrome_queue_context\",\"assertionGroups\":19,\"clinicalWrites\":0,\"sourceSHA256\":\"c0647e6cb459827addb288d5c698ba7d9a84ef9cc943e9cd43a7c6a4323ed70b\",\"liveClinicalIntegration\":false}\n",
+      "output_sha256": "ae4ecc1ee5e746bbd24f1752fd2150d186f378a702182cab8b72cc775810a086",
+      "status": "PASS"
+    },
+    {
+      "file": "m13_pharmacy_workspace",
+      "exit_code": 0,
+      "seconds": 2.2,
+      "command": [
+        "node",
+        "tests/m13_pharmacy_workspace.browser.mjs"
+      ],
+      "output": "{\"scope\":\"synthetic_API_fixture_real_React_Chrome_no_clinical_DB\",\"assertions\":15,\"syntheticPOSTs\":3,\"sourceSHA256\":\"c0647e6cb459827addb288d5c698ba7d9a84ef9cc943e9cd43a7c6a4323ed70b\",\"liveClinicalIntegration\":false}\n",
+      "output_sha256": "5b05b8e2f0d2341abc3c6db556f21c3c8d8be2b512f4ec80ed00fcf702ceceac",
+      "status": "PASS"
+    },
+    {
+      "file": "portal_triage_locale",
+      "exit_code": 0,
+      "seconds": 3.5,
+      "command": [
+        "node",
+        "tests/portal_triage_locale.browser.mjs"
+      ],
+      "output": "{\"scope\":\"actual_React_portal_triage_and_login_language_navigation\",\"assertions\":18,\"clinicalCommands\":0,\"livePatientIntegration\":false}\n",
+      "output_sha256": "38313eca22d985b45fa48481a1e1778f758e3754ac63619bcc3b580376d908e1",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/platform_shell_layout.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 20.5,
+      "output": "{\"passed\":true,\"routeWidthLanguageChecks\":56,\"homeWidthLanguageChecks\":16,\"artifactDirectory\":\"/tmp/medicuria-platform-shell-ccujJP\"}\n",
+      "output_sha256": "baa85e30ac86acfcc70ea01ec74d15ef6f5a0703d72eec6fd2380bc49d331c29",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m06_context_isolation.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 4.0,
+      "output": "{\"scope\":\"synthetic_API_real_React_Chrome_M06_context_only\",\"assertions\":12,\"syntheticCommands\":13,\"liveClinicalIntegration\":false}\n",
+      "output_sha256": "a2bd64effd9fbf4c957b176d1cd8cb4bd73a237f4b42f50ac1975769c9f59ce9",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/shared_picker_scope.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 1.9,
+      "output": "{\"assertionGroups\":11,\"cases\":[\"initial matching patient and encounter\",\"context switch immediately clears old detail and encounters\",\"matching replacement responses populate the new context\",\"completed stale responses cannot repopulate or notify\",\"403 refusal clears encounter choices and patient detail\",\"401 refusal completes before the next scenario\",\"404 refusal completes before the next scenario\",\"wrong-patient response is rejected\",\"completed responses after unmount cannot notify\",\"French labels survive remount and refreshed requests\",\"no browser runtime errors\"],\"react\":\"real-development-StrictMode\",\"browser\":\"158.0.8127.0\",\"clinicalWrites\":0,\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "1992f5de516f2191e86b81858b3222099018b0fe27579bf80c1083a14512030c",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/scoped_note_bed_pickers.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 2.0,
+      "output": "{\"assertionGroups\":20,\"browser\":\"158.0.8127.0\",\"reactMode\":\"development StrictMode\",\"clinicalWrites\":0,\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "f8ebca9030057bb0af4b2772d22449e3b40324719e27a6cb8b809ddf59439730",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m06_shared_context.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 4.6,
+      "output": "{\"scope\":\"synthetic_API_real_React_StrictMode_Chrome_M06_shared_context_and_M05_receiver\",\"assertions\":23,\"syntheticCommands\":1,\"liveClinicalIntegration\":false}\n",
+      "output_sha256": "74905d1e0d630f8ce3257dce1099b131d477c3b714848cd121bc06c640b4d2e2",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m18_portal_navigation.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 2.4,
+      "output": "{\"groups\":8,\"widths\":[320,1440],\"locales\":[\"en\",\"fr\"],\"scope\":\"isolated_real_react_chrome_presentation\",\"livePatientIntegration\":false}\n",
+      "output_sha256": "760096b1727ffc8e865f99a633464e10cb7544d89464120396228a8b9a890c8c",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m18_portal_draft_guard.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 3.9,
+      "output": "{\"scope\":\"actual_React_StrictMode_patient_portal_memory_draft_guards\",\"assertions\":24,\"syntheticPOSTs\":7,\"livePatientIntegration\":false}\n",
+      "output_sha256": "f8c3778d03a1a6fde7569481b69c35967132a4f945eaf45e82d862ff330d20d1",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/workspace_recommendations.browser.mjs"
+      ],
+      "exit_code": 0,
+      "output": "{\"scope\":\"actual_React_StrictMode_workspace_recommendations\",\"scenarios\":28,\"assertions\":216,\"artifactDirectory\":\"/tmp/medicuria-workspace-recommendations-YhPqdM/screenshots\",\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "310b1c5fe9709876a1e487b53db52192442ac4ec346de59a028120e202f05e8d",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/shared_navigation_usability.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 20.7,
+      "output": "{\"roleWidthLanguageScenarios\":24,\"assertions\":284,\"reactMode\":\"development StrictMode\",\"clinicalWrites\":0,\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "b0adb4811aa8c74e34f9ed5af439e23cb029398109b92f117a5ce4473fb04f5a",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/shared_shell_tablet_accessibility.browser.mjs"
+      ],
+      "exit_code": 1,
+      "seconds": 33.8,
+      "output": "node:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\npage.waitForFunction: Timeout 30000ms exceeded.\n    at setLayoutSize (<workspace>/medicuria/tests/shared_shell_tablet_accessibility.browser.mjs:49:15)\n    at async file://<workspace>/medicuria/tests/shared_shell_tablet_accessibility.browser.mjs:54:4 {\n  name: 'TimeoutError'\n}\n\nNode.js v26.14.0\n",
+      "output_sha256": "3bc7d5e75f06ac1ab662dc55445ed34d3fb51a8e6cc27978daa7c9b3372fb7a0",
+      "status": "BLOCKED_NATIVE_WINDOW_ZOOM"
+    },
+    {
+      "command": [
+        "node",
+        "tests/dashboards_diagnostics.browser.mjs"
+      ],
+      "exit_code": 0,
+      "output": "{\n \"checks\": 77,\n \"screenshots\": [\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/pharmacy-desktop-en.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/pharmacy-tablet-en.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/pharmacy-phone-en.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/pharmacy-desktop-fr.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/laboratory-desktop-en.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/laboratory-tablet-en.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/laboratory-phone-en.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/laboratory-desktop-fr.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/imaging-desktop-en.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/imaging-tablet-en.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/imaging-phone-en.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/imaging-desktop-fr.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/bloodbank-desktop-en.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/bloodbank-tablet-en.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/bloodbank-phone-en.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/bloodbank-desktop-fr.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/laboratory-desktop-module-off.png\",\n  \"/tmp/medicuria-diagnostics-b0rE3i/shots/pharmacy-desktop-partial-failure.png\"\n ]\n}\n",
+      "output_sha256": "76ed2affdf0a4ef436d987b4cf970c9ba8bbe8709111b6ac647a5abe62b06947",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m25_m27_presentation.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 7.4,
+      "output": "{\"scope\":\"actual_React_StrictMode_M25_M27_existing_workstations\",\"screenRenders\":40,\"assertions\":118,\"syntheticWrites\":0,\"artifactDirectory\":\"/tmp/medicuria-transport-mortuary-presentation-cKUoCI/screenshots\",\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "aa160f690f9901b95a1e733e5568fc334d8654a805436bce42a135a3f8148138",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/operations_workbench_editability.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 6.3,
+      "output": "{\"scope\":\"real_React_StrictMode_Chrome_controlled_operations_API\",\"assertionGroups\":34,\"syntheticPOSTs\":30,\"livePersistenceOrAuthority\":false}\n",
+      "output_sha256": "f64cd5797020f8c989f8838a9961b2dfb789106284b0d6e3a0124ddc06ae7b00",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/operations_record_write_persistence.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 53.9,
+      "output": "{\"assertionGroups\":62,\"retainedRecovery\":[{\"recovery\":[{\"language\":\"en\",\"kind\":\"transition\",\"path\":\"stay\",\"originalVersion\":51,\"committedVersion\":52,\"retryVisible\":true,\"postedCommands\":2,\"sameCommand\":true,\"commits\":1},{\"language\":\"en\",\"kind\":\"transition\",\"path\":\"switch\",\"originalVersion\":51,\"committedVersion\":52,\"retryVisible\":true,\"postedCommands\":2,\"sameCommand\":true,\"commits\":1},{\"language\":\"en\",\"kind\":\"transition\",\"path\":\"close\",\"originalVersion\":51,\"committedVersion\":52,\"retryVisible\":true,\"postedCommands\":2,\"sameCommand\":true,\"commits\":1},{\"language\":\"en\",\"kind\":\"stock\",\"path\":\"stay\",\"originalVersion\":51,\"committedVersion\":52,\"retryVisible\":true,\"postedCommands\":2,\"sameCommand\":true,\"commits\":1},{\"language\":\"en\",\"kind\":\"stock\",\"path\":\"switch\",\"originalVersion\":51,\"committedVersion\":52,\"retryVisible\":true,\"postedCommands\":2,\"sameCommand\":true,\"commits\":1},{\"language\":\"en\",\"kind\":\"stock\",\"path\":\"close\",\"originalVersion\":51,\"committedVersion\":52,\"retryVisible\":true,\"postedCommands\":2,\"sameCommand\":true,\"commits\":1}],\"emptyFieldCreate\":{\"beforeHeading\":\"SYNTHETIC A\",\"afterHeading\":\"SYNTHETIC A\",\"retryVisible\":true,\"createCommits\":1},\"panelMetrics\":{\"width\":320,\"overflow\":false,\"font\":\"16px\",\"height\":46,\"buttonWidth\":286,\"heading\":\"20px\"},\"additionalAuthorizationCases\":12,\"fixturesOnly\":true,\"liveHospitalIntegration\":false},{\"recovery\":[{\"language\":\"fr\",\"kind\":\"transition\",\"path\":\"stay\",\"originalVersion\":51,\"committedVersion\":52,\"retryVisible\":true,\"postedCommands\":2,\"sameCommand\":true,\"commits\":1},{\"language\":\"fr\",\"kind\":\"transition\",\"path\":\"switch\",\"originalVersion\":51,\"committedVersion\":52,\"retryVisible\":true,\"postedCommands\":2,\"sameCommand\":true,\"commits\":1},{\"language\":\"fr\",\"kind\":\"transition\",\"path\":\"close\",\"originalVersion\":51,\"committedVersion\":52,\"retryVisible\":true,\"postedCommands\":2,\"sameCommand\":true,\"commits\":1},{\"language\":\"fr\",\"kind\":\"stock\",\"path\":\"stay\",\"originalVersion\":51,\"committedVersion\":52,\"retryVisible\":true,\"postedCommands\":2,\"sameCommand\":true,\"commits\":1},{\"language\":\"fr\",\"kind\":\"stock\",\"path\":\"switch\",\"originalVersion\":51,\"committedVersion\":52,\"retryVisible\":true,\"postedCommands\":2,\"sameCommand\":true,\"commits\":1},{\"language\":\"fr\",\"kind\":\"stock\",\"path\":\"close\",\"originalVersion\":51,\"committedVersion\":52,\"retryVisible\":true,\"postedCommands\":2,\"sameCommand\":true,\"commits\":1}],\"emptyFieldCreate\":{\"beforeHeading\":\"SYNTHETIC A\",\"afterHeading\":\"SYNTHETIC A\",\"retryVisible\":true,\"createCommits\":1},\"panelMetrics\":{\"width\":320,\"overflow\":false,\"font\":\"16px\",\"height\":46,\"buttonWidth\":286,\"heading\":\"20px\"},\"additionalAuthorizationCases\":12,\"fixturesOnly\":true,\"liveHospitalIntegration\":false}],\"actualReactStrictMode\":true,\"contract\":\"versioned Item transition versus identifier-free StockBalanceView\",\"ledgerAndAggregateVersionsCompared\":false,\"liveHospitalIntegration\":false,\"fixturesOnly\":true}\n",
+      "output_sha256": "61bfef5ab3b3d6cf98a20adf039cb9a94c850d2f99da45930f4aaf67be97a58c",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/frame_task_bar_presentation.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 11.4,
+      "output": "{\"scope\":\"real_React_StrictMode_Chrome_frame_presentation_only\",\"taskStates\":38,\"widths\":[320,1440],\"languages\":[\"en\",\"fr\"],\"assertionGroups\":153,\"liveServiceOrAuthority\":false}\n",
+      "output_sha256": "7511553a7fa5acb541f10e0a56027720c0c0fca19fe348e04e8c05ea95a46c5b",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/operations_workspace_return.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 6.8,
+      "output": "{\"scope\":\"real_React_StrictMode_existing_workspace_frames\",\"renders\":40,\"assertionGroups\":176,\"syntheticCommands\":0,\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "b0f42eb6b56bc07a9366beb1750b3e6f924340efe0f7236baa364a8dc9e4c6ab",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/operations_return_focus.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 10.9,
+      "output": "{\"scope\":\"actual_shell_and_return_components_React_StrictMode\",\"returnCases\":14,\"assertionGroups\":131,\"syntheticCommands\":0,\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "989a11c6475de0712713735fcea26587bf3a58b0b23e728659f8064265e860c3",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/operations_native_return_focus.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 8.2,
+      "output": "{\"scope\":\"actual_React_server_HTML_native_Chrome_keyboard\",\"nativeCases\":32,\"assertionGroups\":128,\"applicationScripts\":0,\"backendWrites\":0,\"rawHTMLResponseCount\":96,\"rawHTMLSHA256\":[\"3e84c1a8a9fb71674070c77d964899ca5b4263c0ac3a72b6389778fca01a51cd\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"3e84c1a8a9fb71674070c77d964899ca5b4263c0ac3a72b6389778fca01a51cd\",\"983d36d07cc3fd0e10f0fcb399564d99b127af74159664b93f28fa79c70ae16f\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"983d36d07cc3fd0e10f0fcb399564d99b127af74159664b93f28fa79c70ae16f\",\"5e76e7719f8d4ea80246d5596182bf5b450e0da57d1359b2a85e5f3325d9e403\",\"983d36d07cc3fd0e10f0fcb399564d99b127af74159664b93f28fa79c70ae16f\",\"5e76e7719f8d4ea80246d5596182bf5b450e0da57d1359b2a85e5f3325d9e403\",\"63f054e907d532078184bf151d94cfce58106ff052b8d10dc5989aeb50d800ae\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"63f054e907d532078184bf151d94cfce58106ff052b8d10dc5989aeb50d800ae\",\"e23bcf77a453577ae94d467bbe3cba24c74275da8f0d0fc46cd83a420faad579\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"e23bcf77a453577ae94d467bbe3cba24c74275da8f0d0fc46cd83a420faad579\",\"441cfcf3668c926a635ae95e986ef0b46f67b3473d3b652048bbdd3fb5e12e9c\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"441cfcf3668c926a635ae95e986ef0b46f67b3473d3b652048bbdd3fb5e12e9c\",\"106c76bf2b093acc76a1607a4be2087fb3b276c94f4912ba50767d8dafc96fbd\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"106c76bf2b093acc76a1607a4be2087fb3b276c94f4912ba50767d8dafc96fbd\",\"d6541dde0ae1f73b752435722698db5446dd278035e952d52d4534c7c9e71ceb\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"d6541dde0ae1f73b752435722698db5446dd278035e952d52d4534c7c9e71ceb\",\"c2adf91df6b09a0d5742544c5851febe09c3a7639f1fad485c1bddb6cc2d37d9\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"c2adf91df6b09a0d5742544c5851febe09c3a7639f1fad485c1bddb6cc2d37d9\",\"f35eae5b80d70d80a0d7387afc1f2f67e9a309ced817cb59e14d21ff1c63059f\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"f35eae5b80d70d80a0d7387afc1f2f67e9a309ced817cb59e14d21ff1c63059f\",\"6e7aab351cb43c1fff710ae4ecc588f0b30860add624f3423f272b50d487636c\",\"f35eae5b80d70d80a0d7387afc1f2f67e9a309ced817cb59e14d21ff1c63059f\",\"6e7aab351cb43c1fff710ae4ecc588f0b30860add624f3423f272b50d487636c\",\"a4d6d26bd2317ba07243965719b856a868b358e2dd57b341653da7e56e379c45\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"a4d6d26bd2317ba07243965719b856a868b358e2dd57b341653da7e56e379c45\",\"4dcff0e354f17adb1656e7ee740d340360acb6bd0fc609d8bed8ca8d9db86705\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"4dcff0e354f17adb1656e7ee740d340360acb6bd0fc609d8bed8ca8d9db86705\",\"0dd6b8a500fdf4f1d468fccc8258b8bb09ce09f49d3d56fef83e41d07f1c7f24\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"0dd6b8a500fdf4f1d468fccc8258b8bb09ce09f49d3d56fef83e41d07f1c7f24\",\"3402515435fdfb8333a229d62c7d52ffad73aaa8d0c263f88b5b88a3bcc952e0\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"3402515435fdfb8333a229d62c7d52ffad73aaa8d0c263f88b5b88a3bcc952e0\",\"9893a6da4a407b1f4f238ca39ecaac95b88deaf5b6fe055f89a017025de0cb0d\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"9893a6da4a407b1f4f238ca39ecaac95b88deaf5b6fe055f89a017025de0cb0d\",\"3e84c1a8a9fb71674070c77d964899ca5b4263c0ac3a72b6389778fca01a51cd\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"3e84c1a8a9fb71674070c77d964899ca5b4263c0ac3a72b6389778fca01a51cd\",\"983d36d07cc3fd0e10f0fcb399564d99b127af74159664b93f28fa79c70ae16f\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"983d36d07cc3fd0e10f0fcb399564d99b127af74159664b93f28fa79c70ae16f\",\"5e76e7719f8d4ea80246d5596182bf5b450e0da57d1359b2a85e5f3325d9e403\",\"983d36d07cc3fd0e10f0fcb399564d99b127af74159664b93f28fa79c70ae16f\",\"5e76e7719f8d4ea80246d5596182bf5b450e0da57d1359b2a85e5f3325d9e403\",\"63f054e907d532078184bf151d94cfce58106ff052b8d10dc5989aeb50d800ae\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"63f054e907d532078184bf151d94cfce58106ff052b8d10dc5989aeb50d800ae\",\"e23bcf77a453577ae94d467bbe3cba24c74275da8f0d0fc46cd83a420faad579\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"e23bcf77a453577ae94d467bbe3cba24c74275da8f0d0fc46cd83a420faad579\",\"441cfcf3668c926a635ae95e986ef0b46f67b3473d3b652048bbdd3fb5e12e9c\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"441cfcf3668c926a635ae95e986ef0b46f67b3473d3b652048bbdd3fb5e12e9c\",\"106c76bf2b093acc76a1607a4be2087fb3b276c94f4912ba50767d8dafc96fbd\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"106c76bf2b093acc76a1607a4be2087fb3b276c94f4912ba50767d8dafc96fbd\",\"d6541dde0ae1f73b752435722698db5446dd278035e952d52d4534c7c9e71ceb\",\"cfe60171612327e3cf4378a135df6f72ac5d2e8b0e709d26e327f97f70b171b6\",\"d6541dde0ae1f73b752435722698db5446dd278035e952d52d4534c7c9e71ceb\",\"c2adf91df6b09a0d5742544c5851febe09c3a7639f1fad485c1bddb6cc2d37d9\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"c2adf91df6b09a0d5742544c5851febe09c3a7639f1fad485c1bddb6cc2d37d9\",\"f35eae5b80d70d80a0d7387afc1f2f67e9a309ced817cb59e14d21ff1c63059f\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"f35eae5b80d70d80a0d7387afc1f2f67e9a309ced817cb59e14d21ff1c63059f\",\"6e7aab351cb43c1fff710ae4ecc588f0b30860add624f3423f272b50d487636c\",\"f35eae5b80d70d80a0d7387afc1f2f67e9a309ced817cb59e14d21ff1c63059f\",\"6e7aab351cb43c1fff710ae4ecc588f0b30860add624f3423f272b50d487636c\",\"a4d6d26bd2317ba07243965719b856a868b358e2dd57b341653da7e56e379c45\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"a4d6d26bd2317ba07243965719b856a868b358e2dd57b341653da7e56e379c45\",\"4dcff0e354f17adb1656e7ee740d340360acb6bd0fc609d8bed8ca8d9db86705\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"4dcff0e354f17adb1656e7ee740d340360acb6bd0fc609d8bed8ca8d9db86705\",\"0dd6b8a500fdf4f1d468fccc8258b8bb09ce09f49d3d56fef83e41d07f1c7f24\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"0dd6b8a500fdf4f1d468fccc8258b8bb09ce09f49d3d56fef83e41d07f1c7f24\",\"3402515435fdfb8333a229d62c7d52ffad73aaa8d0c263f88b5b88a3bcc952e0\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"3402515435fdfb8333a229d62c7d52ffad73aaa8d0c263f88b5b88a3bcc952e0\",\"9893a6da4a407b1f4f238ca39ecaac95b88deaf5b6fe055f89a017025de0cb0d\",\"a4b6975b9e34fa5e101231b5b59d813c727bc4f82637eb6889036d85f754a9a2\",\"9893a6da4a407b1f4f238ca39ecaac95b88deaf5b6fe055f89a017025de0cb0d\"],\"liveHospitalIntegration\":false,\"results\":[{\"id\":\"M22-S01\",\"language\":\"en\",\"width\":320,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M27-S01\",\"language\":\"en\",\"width\":320,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M27-S05\",\"language\":\"en\",\"width\":320,\"nativeTabs\":23,\"canonicalPath\":\"/workforce/mortuary/mortuary-register\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M29-S01\",\"language\":\"en\",\"width\":320,\"nativeTabs\":21,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M29-S04\",\"language\":\"en\",\"width\":320,\"nativeTabs\":21,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M31-S02\",\"language\":\"en\",\"width\":320,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M31-S03\",\"language\":\"en\",\"width\":320,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M05-S01\",\"language\":\"en\",\"width\":320,\"nativeTabs\":13,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M22-S01\",\"language\":\"fr\",\"width\":320,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M27-S01\",\"language\":\"fr\",\"width\":320,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M27-S05\",\"language\":\"fr\",\"width\":320,\"nativeTabs\":23,\"canonicalPath\":\"/workforce/mortuary/mortuary-register\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M29-S01\",\"language\":\"fr\",\"width\":320,\"nativeTabs\":21,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M29-S04\",\"language\":\"fr\",\"width\":320,\"nativeTabs\":21,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M31-S02\",\"language\":\"fr\",\"width\":320,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M31-S03\",\"language\":\"fr\",\"width\":320,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M05-S01\",\"language\":\"fr\",\"width\":320,\"nativeTabs\":13,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M22-S01\",\"language\":\"en\",\"width\":1440,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M27-S01\",\"language\":\"en\",\"width\":1440,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M27-S05\",\"language\":\"en\",\"width\":1440,\"nativeTabs\":23,\"canonicalPath\":\"/workforce/mortuary/mortuary-register\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M29-S01\",\"language\":\"en\",\"width\":1440,\"nativeTabs\":21,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M29-S04\",\"language\":\"en\",\"width\":1440,\"nativeTabs\":21,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M31-S02\",\"language\":\"en\",\"width\":1440,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M31-S03\",\"language\":\"en\",\"width\":1440,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M05-S01\",\"language\":\"en\",\"width\":1440,\"nativeTabs\":13,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M22-S01\",\"language\":\"fr\",\"width\":1440,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M27-S01\",\"language\":\"fr\",\"width\":1440,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M27-S05\",\"language\":\"fr\",\"width\":1440,\"nativeTabs\":23,\"canonicalPath\":\"/workforce/mortuary/mortuary-register\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M29-S01\",\"language\":\"fr\",\"width\":1440,\"nativeTabs\":21,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M29-S04\",\"language\":\"fr\",\"width\":1440,\"nativeTabs\":21,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M31-S02\",\"language\":\"fr\",\"width\":1440,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M31-S03\",\"language\":\"fr\",\"width\":1440,\"nativeTabs\":23,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false},{\"id\":\"M05-S01\",\"language\":\"fr\",\"width\":1440,\"nativeTabs\":13,\"canonicalPath\":\"/workforce\",\"fragment\":\"#app-content\",\"focusedRealContent\":true,\"applicationJavaScript\":false}]}\n",
+      "output_sha256": "2d8822d06948bf2186fc1c33c24bbfb1a5c411259de7cb0ac860cd58e9d10260",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/staff_workbench_navigation.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 11.0,
+      "output": "{\"host\":0,\"lang\":\"en\",\"width\":320,\"passed\":true}\n{\"host\":0,\"lang\":\"en\",\"width\":1440,\"passed\":true}\n{\"host\":0,\"lang\":\"fr\",\"width\":320,\"passed\":true}\n{\"host\":0,\"lang\":\"fr\",\"width\":1440,\"passed\":true}\n{\"host\":1,\"lang\":\"en\",\"width\":320,\"passed\":true}\n{\"host\":1,\"lang\":\"en\",\"width\":1440,\"passed\":true}\n{\"host\":1,\"lang\":\"fr\",\"width\":320,\"passed\":true}\n{\"host\":1,\"lang\":\"fr\",\"width\":1440,\"passed\":true}\n{\"host\":2,\"lang\":\"en\",\"width\":320,\"passed\":true}\n{\"host\":2,\"lang\":\"en\",\"width\":1440,\"passed\":true}\n{\"host\":2,\"lang\":\"fr\",\"width\":320,\"passed\":true}\n{\"host\":2,\"lang\":\"fr\",\"width\":1440,\"passed\":true}\n{\"host\":3,\"lang\":\"en\",\"width\":320,\"passed\":true}\n{\"host\":3,\"lang\":\"en\",\"width\":1440,\"passed\":true}\n{\"host\":3,\"lang\":\"fr\",\"width\":320,\"passed\":true}\n{\"host\":3,\"lang\":\"fr\",\"width\":1440,\"passed\":true}\n{\"host\":4,\"lang\":\"en\",\"width\":320,\"passed\":true}\n{\"host\":4,\"lang\":\"en\",\"width\":1440,\"passed\":true}\n{\"host\":4,\"lang\":\"fr\",\"width\":320,\"passed\":true}\n{\"host\":4,\"lang\":\"fr\",\"width\":1440,\"passed\":true}\n{\"host\":5,\"lang\":\"en\",\"width\":320,\"passed\":true}\n{\"host\":5,\"lang\":\"en\",\"width\":1440,\"passed\":true}\n{\"host\":5,\"lang\":\"fr\",\"width\":320,\"passed\":true}\n{\"host\":5,\"lang\":\"fr\",\"width\":1440,\"passed\":true}\n{\"host\":6,\"lang\":\"en\",\"width\":320,\"passed\":true}\n{\"host\":6,\"lang\":\"en\",\"width\":1440,\"passed\":true}\n{\"host\":6,\"lang\":\"fr\",\"width\":320,\"passed\":true}\n{\"host\":6,\"lang\":\"fr\",\"width\":1440,\"passed\":true}\n{\"host\":7,\"lang\":\"en\",\"width\":320,\"passed\":true}\n{\"host\":7,\"lang\":\"en\",\"width\":1440,\"passed\":true}\n{\"host\":7,\"lang\":\"fr\",\"width\":320,\"passed\":true}\n{\"host\":7,\"lang\":\"fr\",\"width\":1440,\"passed\":true}\n{\"host\":8,\"lang\":\"en\",\"width\":320,\"passed\":true}\n{\"host\":8,\"lang\":\"en\",\"width\":1440,\"passed\":true}\n{\"host\":8,\"lang\":\"fr\",\"width\":320,\"passed\":true}\n{\"host\":8,\"lang\":\"fr\",\"width\":1440,\"passed\":true}\n{\"host\":9,\"lang\":\"en\",\"width\":320,\"passed\":true}\n{\"host\":9,\"lang\":\"en\",\"width\":1440,\"passed\":true}\n{\"host\":9,\"lang\":\"fr\",\"width\":320,\"passed\":true}\n{\"host\":9,\"lang\":\"fr\",\"width\":1440,\"passed\":true}\n{\"host\":10,\"lang\":\"en\",\"width\":320,\"passed\":true}\n{\"host\":10,\"lang\":\"en\",\"width\":1440,\"passed\":true}\n{\"host\":10,\"lang\":\"fr\",\"width\":320,\"passed\":true}\n{\"host\":10,\"lang\":\"fr\",\"width\":1440,\"passed\":true}\n{\"groups\":44,\"apiGets\":96,\"domainWrites\":0,\"limits\":\"Controlled real React components and CSS; no full AppShell, database, installed auth or production qualification.\"}\n",
+      "output_sha256": "d3977d85460701ad950b09ace57a54c4fbf83bd1a0f9ba92f127bc181750380d",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/clinical_workstation_headings.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 6.5,
+      "output": "{\"scope\":\"actual_React_StrictMode_Chrome_clinical_presentation_only\",\"m14Tasks\":6,\"m15Tasks\":6,\"m16Tasks\":5,\"m17GenericTasks\":4,\"m17PackageTasks\":24,\"assertionGroups\":216,\"syntheticPOSTs\":0,\"liveClinicalAcceptance\":false}\n",
+      "output_sha256": "9769463dc4282943a2da7ecc865e4566e6dc3144e393d5cdc86a38fcf7756bfe",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/structured_staff_detail.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 2.1,
+      "output": "{\"scope\":\"real_React_Chrome_synthetic_response_presentation_only\",\"assertions\":24,\"widths\":[320,1440],\"languages\":[\"en\",\"fr\"],\"databaseOrSaveVerification\":false}\n",
+      "output_sha256": "6f7dbf24544926e2e853c74dbab53546d0c5d54ba9a646c5529b6cc9df4f1809",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m31_template_editor_persistence.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 3.1,
+      "output": "{\"scope\":\"synthetic_api_fixture_real_react_chrome\",\"assertions\":11,\"reactVersion\":\"19.3.1\",\"sourceSHA256\":\"add7ce6c02a172be72d631b37c4b8fdcc37f5914d7c6fa842e5b5a5bcfab36db\",\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "f94a376afb6d237025935cbfe90b422ebb772fa91fe6c54dba4c4d45bfe6cc5e",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m31_document_print.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 2.9,
+      "output": "M31-S06 browser checks passed: 8\n",
+      "output_sha256": "d4e9c3c14197e137037ea69989aeb83f6af88289f1ad8c2a7f9e5b6cb8cae476",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m31_document_signing.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 2.9,
+      "output": "M31-S05 browser checks passed: 7\n",
+      "output_sha256": "06c4afc931dbc34381bd2b4b168a10464832011584374d1bb67ad7223edc115c",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m01_attribute_editor_persistence.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 4.1,
+      "output": "{\"scope\":\"synthetic_api_fixture_real_react_chrome\",\"assertions\":13,\"reactVersion\":\"19.3.1\",\"sourceSHA256\":\"061dde53aa73e84883e5f3a9a0c8f67c9dc5300a5213798bd18067b69241b121\",\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "4c34c675432745af53d809a2e2aa4798745720901f250b557ca964e434710d19",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m05_diagnosis_editor_persistence.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 15.8,
+      "output": "{\"scope\":\"synthetic_api_fixture_real_react_chrome\",\"assertions\":29,\"dialogs\":15,\"sourceSHA256\":\"c71b55950f565acb1dc77e9a238c3e13af918b1f5e6c20b5f396140fb0dbdf93\",\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "fcadaa1cbe6781fe4e8c7b3306e618ae09f937888a166d294d0ebc2224baa711",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/hr_attendance_capture_persistence.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 4.0,
+      "output": "{\"assertionGroups\":22,\"syntheticCommands\":10,\"liveWrites\":false,\"liveHospitalIntegration\":false,\"reactErrors\":0}\n",
+      "output_sha256": "b0f20dc20640c4d6ed435a24e0e9f54d54a1ecf72076dffea85b1118aab9d102",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m11_lab_workspace_navigation.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 4.4,
+      "output": "{\"scope\":\"synthetic_api_fixture_real_react_chrome\",\"assertions\":14,\"sourceSHA256\":\"ea711f96ba307ef7ac766acce80f0857b81328499db8d343d8138ea3c1daee6d\",\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "79e3ef81c795f02e1fc48d72a506658c05995a673e6d8f238b68990a4336c0f8",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m12_report_context.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 3.7,
+      "output": "{\"scope\":\"actual_React_StrictMode_M12_request_report_context\",\"assertions\":14,\"syntheticPOSTs\":2,\"liveClinicalIntegration\":false}\n",
+      "output_sha256": "1b575352a3b83d88bea0f33dc343759743af3fe805adc861757cd5c3f31a9752",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/shared_ux_states.browser.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 18.1,
+      "output": "shared ux states: 131 assertions passed\n",
+      "output_sha256": "ef2268543ae1a84dc584d3443cb994bba256dfdfff46035503e14906672a33a1",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/m04_clinical_entry.browser.mjs"
+      ],
+      "exit_code": 0,
+      "output": "{\"assertionGroups\":21,\"cases\":[\"M04 action exists only after a matched authorized summary\",\"ordinary entry preserves scope through StrictMode and independently reauthorizes\",\"consumed entry cannot seed a later remount\",\"modified clicks do not mutate the handoff\",\"cancelled navigation cannot send context\",\"M04 401 refusal never offers or sends entry\",\"M04 403 refusal never offers or sends entry\",\"M04 404 refusal never offers or sends entry\",\"wrong-patient summary cannot create entry\",\"mismatched nested summary cannot create entry\",\"receiver rejects a mismatched nested encounter summary\",\"pending commands cannot hand off through the existing shell\",\"existing shell intent is destination and origin bound\",\"M05 401 reauthorization refusal scrubs and cannot reseed\",\"M05 403 reauthorization refusal scrubs and cannot reseed\",\"M05 404 reauthorization refusal scrubs and cannot reseed\",\"changed session before navigation cannot carry a prior actor or older legacy scope\",\"session change during independent read discards the pending scope\",\"session change during response-body parsing cannot disclose prior scope\",\"French action remains readable at 320px\",\"no browser runtime errors\"],\"browser\":\"158.0.8127.0\",\"sourceSHA256\":\"56cb831ae26d9ebca7bd268a91571ca4647bda145bd8dd6995a20f6d0dc5e296\",\"strictMode\":true,\"controlledSyntheticResponses\":true,\"clinicalWrites\":0,\"liveClinicalAcceptance\":false}\n",
+      "output_sha256": "e9645c1aa96ce99a6a9aa72f6636f0ad38e04d1ddd4cb03a3be15a1186e9975b",
+      "status": "PASS"
+    },
+    {
+      "command": [
+        "node",
+        "tests/gs06_preferences_hydration.browser.mjs"
+      ],
+      "exit_code": 0,
+      "output": "{\"scope\":\"actual_React_SSR_UTC_and_StrictMode_Chrome_hydration\",\"assertions\":12,\"timezones\":[\"UTC\",\"Africa/Douala\",\"America/New_York\"],\"storageBlockedCase\":true,\"liveHospitalIntegration\":false}\n",
+      "output_sha256": "a8ecbfc201b30cc5f79845a54145bde3694b4be88b467e14488410dcab8546e3",
+      "status": "PASS"
+    }
+  ]
+}

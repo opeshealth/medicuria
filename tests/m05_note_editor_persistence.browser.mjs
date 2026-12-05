@@ -79,9 +79,11 @@ try{
   }catch{reply(res,500,{error:"synthetic_fixture_error"});}
  });
  server.listen(0,"127.0.0.1");await once(server,"listening");
- const origin=`http://127.0.0.1:${server.address().port}`;
+ const transport=`http://127.0.0.1:${server.address().port}`,origin="https://note-persistence.fixture";
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  const context=await browser.newContext();
+ // Keep the real secure-cookie contract; only the synthetic HTTP transport is intercepted.
+ await context.route(origin+"/**",async route=>{const url=new URL(route.request().url());const response=await route.fetch({url:transport+url.pathname+url.search});await route.fulfill({response});});
  await context.addCookies([{name:"__Host-synq_ops_csrf",value:"synthetic-session-a",url:origin,secure:true,sameSite:"Strict"}]);
  const page=await context.newPage();const clientErrors=[];page.on("pageerror",error=>clientErrors.push(error.name+": "+error.message));let dialogMode="accept",dialogs=0;const navigationMessages=[];
  page.on("dialog",async dialog=>{dialogs++;navigationMessages.push(dialog.message());await(dialogMode==="dismiss"?dialog.dismiss():dialog.accept());});

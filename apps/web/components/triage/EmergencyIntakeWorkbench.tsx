@@ -1,4 +1,5 @@
 "use client";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useRef,useState} from "react";
@@ -18,7 +19,7 @@ const dict={
   birth:"Birth information",birthNames:{UNKNOWN:"Unknown",ESTIMATED_AGE:"Estimated age",KNOWN:"Known date of birth"} as Record<Birth,string>,
   name:"Legal name (leave empty if unknown)",dob:"Date of birth (YYYY-MM-DD)",age:"Estimated age (years)",lang2:"Preferred language",
   submit:"Register provisional patient and open triage case",dispo:"Immediate disposition",openEncounter:"Open emergency encounter",
-  blocked:"Unavailable: the encounter command service (M04) is not integrated yet, so no emergency encounter or disposition can be recorded from this screen.",
+  blocked:"Unavailable: the encounter command service is not integrated yet, so no emergency encounter or disposition can be recorded from this screen.",
   invalid:"Check the entered values.",ok:"Provisional patient and triage case created.",replay:"This request was already processed; the original result is shown.",
   patient:"Patient (PROVISIONAL)",kase:"Triage case",revision:"Revision",toQueue:"Go to the triage queue",
   firstLook:"Staff can begin the emergency pathway before registration or payment. Use this form to record the arrival.",
@@ -30,7 +31,7 @@ const dict={
   birth:"Information de naissance",birthNames:{UNKNOWN:"Inconnue",ESTIMATED_AGE:"Âge estimé",KNOWN:"Date de naissance connue"} as Record<Birth,string>,
   name:"Nom légal (laisser vide si inconnu)",dob:"Date de naissance (AAAA-MM-JJ)",age:"Âge estimé (années)",lang2:"Langue préférée",
   submit:"Enregistrer le patient provisoire et ouvrir le dossier de triage",dispo:"Orientation immédiate",openEncounter:"Ouvrir le séjour d'urgence",
-  blocked:"Indisponible : le service de commandes de séjour (M04) n'est pas encore intégré ; aucun séjour d'urgence ni orientation ne peut être enregistré depuis cet écran.",
+  blocked:"Indisponible : le service de commandes de séjour n'est pas encore intégré ; aucun séjour d'urgence ni orientation ne peut être enregistré depuis cet écran.",
   invalid:"Vérifiez les valeurs saisies.",ok:"Patient provisoire et dossier de triage créés.",replay:"Cette demande a déjà été traitée ; le résultat initial est affiché.",
   patient:"Patient (PROVISOIRE)",kase:"Dossier de triage",revision:"Révision",toQueue:"Aller à la file de triage",
   firstLook:"Le personnel peut engager la prise en charge urgente avant l’enregistrement ou le paiement. Ce formulaire sert à consigner l’arrivée.",
@@ -113,7 +114,7 @@ export function EmergencyIntakeWorkbench(){
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{t[notice]}</p>}</div>
   {done&&<div className={styles.panel}><dl>
    <dt>{t.patient}</dt><dd>{done.patientId}</dd><dt>{t.kase}</dt><dd>{done.caseId}</dd><dt>{t.revision}</dt><dd>{done.revision}</dd></dl>
-   <p><Link href="/workforce/clinical/M03-S01">{t.toQueue}</Link></p></div>}
+   <p><Link href={screenPath("M03-S01")}>{t.toQueue}</Link></p></div>}
   <p className={styles.footer}>{t.notCertified}</p>
  </main>;
 }
