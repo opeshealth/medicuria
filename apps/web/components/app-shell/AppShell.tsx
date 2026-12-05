@@ -8,7 +8,7 @@ import {homePath as roleHomePath,homeArea,roleHomes} from "../../lib/app-shell/w
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {BarChart3,ChevronDown,FlaskConical,Home,LayoutGrid,Settings,Stethoscope,Truck,Users,Wallet} from "lucide-react";
+import {BarChart3,Building2,ChevronDown,CircleUserRound,FlaskConical,Home,LayoutGrid,Search,Settings,Stethoscope,Truck,Users,Wallet} from "lucide-react";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import styles from "./app-shell.module.css";
@@ -16,8 +16,8 @@ import {Logo} from "../brand/Brand";
 
 type Lang="en"|"fr";
 const T={
- en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",nav:"Work areas",tasks:"Tasks in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",user:"Signed in as",facility:"Facility",noFacility:"Facility not in session",notSigned:"Not signed in",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French"},
- fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",nav:"Espaces de travail",tasks:"Tâches de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français"},
+ en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",nav:"Work areas",tasks:"Tasks in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",user:"Signed in as",facility:"Facility",noFacility:"Facility not in session",myWork:"My work",areas:"Work areas",search:"Search patient (name, record number, phone)",online:"Online",offline:"Offline",connection:"Connection",notSigned:"Not signed in",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French"},
+ fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",nav:"Espaces de travail",tasks:"Tâches de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",myWork:"Mon travail",areas:"Espaces de travail",search:"Rechercher un patient (nom, numéro de dossier, téléphone)",online:"En ligne",offline:"Hors ligne",connection:"Connexion",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français"},
 } as const;
 
 // These workstations already render a complete task navigator. Preserve it once in the workspace.
@@ -48,6 +48,8 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
  const [currentHref,setCurrentHref]=useState(pathname);
  const [headerHeight,setHeaderHeight]=useState(64);
  const [signOutError,setSignOutError]=useState(false);
+ const [online,setOnline]=useState(true);
+ useEffect(()=>{const sync=()=>setOnline(navigator.onLine);sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);return()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);};},[]);
 const router=useRouter();
  const refreshed=useRef(false);
  // The session cookie is SameSite=Strict, so the first page after the issuer's redirect arrives without it. The readable CSRF cookie
@@ -177,6 +179,13 @@ const router=useRouter();
  const home=shell==="workforce"&&state.identityReady&&state.signedIn&&(currentModule||selectedHome==="programmes"||selectedHome==="management")?
   roleHomePath(currentModule?.id??selectedHome)+"#app-content":homePath;
  const workforceHome=shell==="workforce"?home:"/workforce";
+ // Patient search opens the existing M01 search screen; shown only when this session may open it.
+ const searchHref=shell==="workforce"&&state.signedIn&&isNavigableStatus(state.statuses.M01)?catalog.groups.flatMap(g=>g.modules).find(m=>m.id==="M01")?.screens[0]?.route??null:null;
+ useEffect(()=>{
+  if(!searchHref)return;
+  const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="k"){e.preventDefault();router.push(searchHref);}};
+  window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
+ },[searchHref,router]);
  const signOut=async()=>{
   setSignOutError(false);
   try{
@@ -190,11 +199,15 @@ const router=useRouter();
   <header ref={headerRef} data-shell-header className={styles.top}>
    <button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?t.closeMenu:t.menu}</button>
    <Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)} aria-label="Medicuria"><Logo height={30}/></Link>
+   {state.signedIn&&<p className={styles.place} data-shell-place><Building2 size={26} aria-hidden="true"/><span><strong>{hospital??t.noFacility}</strong><span>{currentModule?.[lang]??(shell==="platform"?t.platform:t.workforce)}</span></span></p>}
+   {searchHref&&<Link className={styles.search} href={searchHref} onClick={event=>navigateIntent(event,searchHref)} data-shell-search><Search size={20} aria-hidden="true"/><span>{t.search}</span><kbd>Ctrl + K</kbd></Link>}
+   {state.signedIn&&<p className={styles.online} data-online={online} role="status"><span aria-hidden="true"/><span className="visually-hidden">{t.connection}: </span>{online?t.online:t.offline}</p>}
    <nav className={styles.spaces} aria-label={lang==="fr"?"Espaces":"Spaces"}>
     <Link href={workforceHome} onClick={event=>navigateIntent(event,workforceHome)} aria-current={shell==="workforce"?"page":undefined}>{t.workforce}</Link>
     <Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}>{t.platform}</Link>
    </nav>
    <p className={styles.who}>
+    {state.signedIn&&<CircleUserRound className={styles.avatar} size={30} aria-hidden="true"/>}
     {state.signedIn?<><span>{t.user} <strong>{state.user}</strong></span>{hospital?<span>{hospital}</span>:null}</>:<span>{t.notSigned}</span>}
    </p>
    <div className={styles.controls}>
@@ -211,8 +224,10 @@ const router=useRouter();
   <div className={styles.body}>
    {open&&<div className={styles.backdrop} onClick={()=>{setOpen(false);menuButton.current?.focus();}} aria-hidden="true"/>}
    <aside id="app-sidebar" className={styles.sidebar} data-open={open||undefined} aria-label={t.nav}>
+    <div className={styles.sideBrand} aria-hidden="true"><Logo height={34} reversed/></div>
     <nav aria-label={t.nav}>
      <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} aria-current={pathname===homePath||homeArea(pathname)?"page":undefined}><Home size={24} aria-hidden="true"/><span>{t.home}</span></Link>
+     {workAreas.length>0&&<p className={styles.sideLabel}>{t.areas}</p>}
      {workAreas.map(group=>{
       const Icon=AREA_ICONS[group.id]??LayoutGrid;
       const active=currentArea?.id===group.id;
