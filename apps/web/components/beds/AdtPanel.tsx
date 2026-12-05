@@ -6,6 +6,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import act from "../shared-pickers/actions.module.css";
 type Locale="en"|"fr";
 type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfService:number;occupied:number;free:number;occupancyPercent:number;longestStayHours:number;averageStayHours:number};
 type Census={asOf:string;wards:Ward[];facility:{bedsInService:number;occupied:number;free:number;occupancyPercent:number}};
@@ -57,7 +58,7 @@ export function CensusPanel({lang}:{lang:Locale}){
  return <div className={styles.panel}>
   <div className={styles.head}><h2>{t.census}</h2>
    <label className={styles.field} htmlFor="adt-days">{t.window}<select id="adt-days" value={days} onChange={e=>setDays(e.target.value)}><option>1</option><option>7</option><option>30</option><option>90</option></select></label>
-   <button type="button" onClick={()=>void load()}>{t.refresh}</button></div>
+   <button className={act.secondary} type="button" onClick={()=>void load()}>{t.refresh}</button></div>
   <p className={styles.warning} role="note">{t.note}</p>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
@@ -118,9 +119,9 @@ export function DispositionPanel({lang}:{lang:Locale}){
    <PatientPicker id="dp-pat" lang={lang} value={f.patient} onChange={v=>setF(s=>({...s,patient:v,encounter:""}))}/>
    <label className={styles.field} htmlFor="dp-out">{t.outcome}<select id="dp-out" value={f.outcome} onChange={e=>setF(s=>({...s,outcome:e.target.value as typeof OUTCOMES[number]}))}>{OUTCOMES.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></label>
    <Field id="dp-reason" label={t.reason} value={f.reason} onChange={v=>setF(s=>({...s,reason:v}))}/></div>
-  <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void propose()}>{t.propose}</button><button type="button" disabled={busy} onClick={()=>void lookup()}>{t.lookup}</button>
+  <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void propose()}>{t.propose}</button><button className={act.secondary} type="button" disabled={busy} onClick={()=>void lookup()}>{t.lookup}</button>
    <button type="button" disabled={busy||!current||current.status!=="PROPOSED"} onClick={()=>void settle("outcome-confirm")}>{t.confirm}</button>
-   <button type="button" disabled={busy||!current||current.status!=="PROPOSED"} onClick={()=>void settle("outcome-withdraw")}>{t.withdraw}</button></div>
+   <button className={act.secondary} type="button" disabled={busy||!current||current.status!=="PROPOSED"} onClick={()=>void settle("outcome-withdraw")}>{t.withdraw}</button></div>
   {current&&<p role="status">{t.current}: <strong>{stateLabel(current.outcome,lang)}</strong> — {stateLabel(current.status,lang)}</p>}
   <div className={styles.grid}>
    <label className={styles.field} htmlFor="dp-dec">{t.consentDecision}<select id="dp-dec" value={f.decision} onChange={e=>setF(s=>({...s,decision:e.target.value}))}><option>GRANTED</option><option>REFUSED</option><option>WITHDRAWN</option></select></label>

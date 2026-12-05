@@ -104,7 +104,7 @@ test("A4 print styling avoids glowing and clipping, includes page-break policy",
  assert.ok(styles.includes("prefers-reduced-motion"));
 });
 test("template search, module/media filters, canonical filter and list navigation exist",()=>{
- for(const expected of ["type=\"search\"","All modules","All media","Additional candidates","P01–P18 canonical","Clear filters","Cards","Table","Open complete form preview","Showing {list.length}"]){
+ for(const expected of ["type=\"search\"","All modules","All media","Additional candidates","Core templates","Clear filters","Cards","Table","Open complete form preview","Showing {list.length}"]){
   assert.ok(list.includes(expected),expected);
  }
  assert.ok(read("apps/web/app/documents/[templateId]/page.tsx").includes("generateStaticParams"));

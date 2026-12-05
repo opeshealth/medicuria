@@ -3,3 +3,13 @@
 /* v2.2 laboratory: preserve result values, limit width only inside the scroll frame. */
 .root label,.root th{font-size:.875rem;line-height:1.43}.root input,.root select,.root textarea,.root td{font-size:1rem;line-height:1.5}.root h1{line-height:1.286}.root textarea{min-height:120px}.root th,.root td{padding:10px 16px}.tableWrap{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}.table{width:100%;border-collapse:collapse}.root a{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:767px){.root h1{font-size:1.5rem;line-height:1.333}.root th,.root td{padding:10px 12px}}
+
+/* v2.4: one navy primary per action group; other buttons are secondary (white, navy text). Controls stay at least 44px. */
+.root button{background:var(--surface,#fff);border:1px solid var(--control-border,#64748b);color:var(--navy,#073656);min-height:48px}
+.root button.primaryAction{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label)}
+.root button:disabled,.root button.primaryAction:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
+.root button[aria-pressed=true]{color:var(--selected-fg);background:var(--selected-bg);border-color:var(--navy,#073656)}
+.root textarea:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
+/* Interpretation flags are text codes with a marked frame, never colour alone. */
+.flag{display:inline-block;font-weight:700;border:2px solid currentColor;border-radius:4px;padding:0 6px}
+@media(max-width:420px){.root table{min-width:520px}}

@@ -4,11 +4,14 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {imaging,uuid,reason} from "../../lib/imaging/client";
 import {PacsConnection,PacsPatientNumbers,ScannerWorklist} from "./ImagingCommissioning";
-import styles from "../../app/workforce/referrals/referrals.module.css";
+import baseStyles from "../../app/workforce/referrals/referrals.module.css";
+import local from "./imaging.module.css";
+const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+local.root,primaryAction:local.primaryAction};
 /** M12 imaging and radiology workflow screens S01-S07 on the canonical /workforce/clinical/M12-S0x routes (GATED BUILD, Issue #71).
  * Dark by default: the BFF answers 503 module_not_authorized until the module flag and authorization reference are configured, and 503 cell_not_integrated until a trusted cell exists.
  * No clinical content is shipped: screening questions, report templates and critical-finding definitions are governed configuration that is empty by default.
@@ -70,6 +73,7 @@ const initialForm=()=>({request:"",patient:"",encounter:"",procSystem:"LOCAL",pr
   appointment:"",reasonCode:"",study:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",identity:false,findings:"",impression:"",comparison:"",critical:false,criticalDef:"",amends:"",amendReason:""});
 const EMPTY_REPORT=JSON.stringify(["","","",false,"","",""]);
 export function ImagingWorkbench({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const [f,setF]=useState(initialForm);
  const [rows,setRows]=useState<Row[]|null>(null),[queue,setQueue]=useState<VerifyRow[]|null>(null),[review,setReview]=useState<Row[]|null>(null),[protocols,setProtocols]=useState<ConfigRow[]|null>(null);
@@ -192,7 +196,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const reportsTable=detail&&<div className={styles.panel}><h2>{t.reports}</h2>{!detail.reports.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
   <thead><tr><th>#</th><th>{t.state}</th><th>{t.author}</th><th>{t.verifiedBy}</th><th>{t.findings}</th><th>{t.impression}</th></tr></thead>
   <tbody>{detail.reports.map(r=><tr key={r.versionId}><td>{r.versionNo} {r.kind==="AMENDMENT"?"(+)":""}</td><td>{stateLabel(r.status,lang)}{r.criticalFinding?" · !":""}</td><td>{r.authorId.slice(0,8)}</td><td>{r.verifiedBy?r.verifiedBy.slice(0,8):"-"}</td><td>{r.findings}</td><td>{r.impression}</td></tr>)}</tbody></table></div>}</div>;
- const historyTable=detail&&<div className={styles.panel}><h2>{t.history}</h2><ol>{detail.events.map(e=><li key={e.seq}>{e.seq}. {e.eventType} · {e.occurredAt} · {e.authorizationRef}</li>)}</ol></div>;
+ const historyTable=detail&&<div className={styles.panel}><h2>{t.history}</h2><ol>{detail.events.map(e=><li key={e.seq}>{e.seq}. {e.eventType} · {e.occurredAt?showTime(e.occurredAt):"—"} · {e.authorizationRef}</li>)}</ol></div>;
  const refuse=state==="dark"?t.notAuthorized:state==="cell"?t.notIntegrated:state==="signin"?t.signin:state==="forbidden"?t.forbidden:"";
  return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
   <div className={styles.head}><div><h1>{title(t,screen)}</h1></div>
@@ -225,7 +229,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
 
   {screen==="M12-S01"&&<div className={styles.panel}><h2>{t.results}</h2><p>{t.readFirst}</p>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadResults()}>{t.refresh}</button></div>
-   {!results?<UnreadList failure={failure}/>:!results.length?<p role="status">{t.empty}</p>:<ul>{results.map(v=><li key={v.versionId}>{v.criticalFinding?"! ":""}{v.accessionNumber} · {v.procedureDisplay} · #{v.versionNo}{v.kind==="AMENDMENT"?" · "+t.amended+" ("+(v.amendmentReasonCode??"")+")":""} · {v.verifiedAt}{" "}
+   {!results?<UnreadList failure={failure}/>:!results.length?<p role="status">{t.empty}</p>:<ul>{results.map(v=><li key={v.versionId}>{v.criticalFinding?"! ":""}{v.accessionNumber} · {v.procedureDisplay} · #{v.versionNo}{v.kind==="AMENDMENT"?" · "+t.amended+" ("+(v.amendmentReasonCode??"")+")":""} · {v.verifiedAt?showTime(v.verifiedAt):"—"}{" "}
     <button type="button" disabled={busy} onClick={()=>void open(v.requestId)}>{t.openResult}</button>{" "}
     <button type="button" disabled={busy||!detail?.reports.some(x=>x.versionId===v.versionId&&x.status==="VERIFIED")} onClick={()=>acknowledge(v)}>{t.acknowledge}</button></li>)}</ul>}</div>}
 
@@ -233,7 +237,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void open(f.request)}>{t.load}</button></div></div>}
   {screen==="M12-S01"&&detail&&<><div className={styles.panel}><h2>{detail.accessionNumber} · {detail.procedureDisplay}</h2><p>{stateLabel(detail.lifecycleState,lang)} · {t.screening}: {stateLabel(detail.screeningState,lang)}</p>
    {detail.acquisition&&<p>{t.study2}: {detail.acquisition.studyInstanceUid} ({detail.acquisition.numberOfSeries}/{detail.acquisition.numberOfInstances})</p>}
-   {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul>{detail.bookings.map(b=><li key={b.bookingId}>{stateLabel(b.status,lang)} · {b.resourceRef} · {b.startsAt}</li>)}</ul></>}</div>{reportsTable}{historyTable}</>}
+   {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul>{detail.bookings.map(b=><li key={b.bookingId}>{stateLabel(b.status,lang)} · {b.resourceRef} · {b.startsAt?showTime(b.startsAt):"—"}</li>)}</ul></>}</div>{reportsTable}{historyTable}</>}
 
   {screen==="M12-S02"&&<>
    <div className={styles.panel}><h2>{t.protocols}</h2><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadProtocols()}>{t.load}</button></div>
@@ -248,18 +252,18 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <label className={styles.field} htmlFor="im-co">{t.contrast}<input id="im-co" type="checkbox" checked={f.contrast} onChange={e=>set("contrast")(e.target.checked)}/></label>
     <label className={styles.field} htmlFor="im-so">{t.screenOutcome}<select id="im-so" value={f.screenOutcome} onChange={e=>set("screenOutcome")(e.target.value)}><option value="CLEARED">{t.cleared}</option><option value="REFERRED_TO_REVIEWER">{t.referred}</option></select></label>
     <Field id="im-an" label={t.answers} value={f.answers} onChange={set("answers")} area/></div>
-    <div className={styles.actions}><button type="button" disabled={busy} onClick={submitRequest}>{t.s02a}</button></div></div>
+    <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={submitRequest}>{t.s02a}</button></div></div>
    <div className={styles.panel}><h2>{t.reviewTitle}</h2><div className={styles.grid}><Field id="im-rc" label={t.reasonCode} value={f.reasonCode} onChange={set("reasonCode")}/></div>
     <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadReview()}>{t.refresh}</button></div>
     {!review?<UnreadList failure={failure}/>:!review.length?<p role="status">{t.empty}</p>:<ul>{review.map(r=><li key={r.requestId}>{r.accessionNumber} · {r.procedureDisplay}{" "}
-     <button type="button" disabled={busy} onClick={()=>decide(r,"APPROVED")}>{t.approve}</button>{" "}<button type="button" disabled={busy} onClick={()=>decide(r,"DECLINED")}>{t.decline}</button></li>)}</ul>}</div></>}
+     <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>decide(r,"APPROVED")}>{t.approve}</button>{" "}<button type="button" disabled={busy} onClick={()=>decide(r,"DECLINED")}>{t.decline}</button></li>)}</ul>}</div></>}
 
   {(screen==="M12-S05"||screen==="M12-S06")&&<div className={styles.panel}><div className={styles.grid}><Field id="im-rq" label={t.request} value={f.request} onChange={set("request")}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void open(f.request)}>{t.load}</button></div></div>}
 
   {screen==="M12-S05"&&detail&&<div className={styles.panel}><h2>{detail.accessionNumber} · {detail.procedureDisplay}</h2>
    {detail.acquisition?<p>{t.study2}: {detail.acquisition.studyInstanceUid} · {detail.acquisition.numberOfSeries} / {detail.acquisition.numberOfInstances}</p>:<p role="status">{t.empty}</p>}
-   <div className={styles.actions}><button type="button" disabled={busy||!detail.acquisition} onClick={()=>void launch()}>{t.s05a}</button></div>
+   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy||!detail.acquisition} onClick={()=>void launch()}>{t.s05a}</button></div>
    {viewer&&<div role="status" aria-live="polite">{!viewer.pacs.available&&<p>{t.pacsUnavailable} ({viewer.pacs.reason.replaceAll("_"," ")})</p>}
     {viewer.pacs.available&&viewer.pacs.launchReference&&<p><a href={viewer.pacs.launchReference} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t.viewerReady}</a> {t.viewerShort}</p>}
     <dl>{Object.entries(viewer.study).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl></div>}
@@ -273,12 +277,12 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <label className={styles.field} htmlFor="im-am">{t.amend}<select id="im-am" value={f.amends} onChange={e=>set("amends")(e.target.value)}><option value="">{t.none}</option>
      {detail.reports.filter(r=>r.status==="VERIFIED").map(r=><option key={r.versionId} value={r.versionId}>#{r.versionNo}</option>)}</select></label>
     <Field id="im-ar" label={t.amendReason} value={f.amendReason} onChange={set("amendReason")}/></div>
-    <div className={styles.actions}><button type="button" disabled={busy} onClick={draft}>{t.saveDraft}</button><button type="button" disabled={busy||!open1} onClick={submitDraft}>{t.s06a}</button></div></div>{reportsTable}</>}
+    <div className={styles.actions}><button type="button" disabled={busy} onClick={draft}>{t.saveDraft}</button><button className={styles.primaryAction} type="button" disabled={busy||!open1} onClick={submitDraft}>{t.s06a}</button></div></div>{reportsTable}</>}
 
   {screen==="M12-S07"&&<div className={styles.panel}><h2>{t.queue}</h2><p>{t.sod}</p><div className={styles.grid}><Field id="im-vr" label={t.reasonCode} value={f.reasonCode} onChange={set("reasonCode")}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadQueue()}>{t.refresh}</button></div>
    {!queue?<UnreadList failure={failure}/>:!queue.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.accession}</th><th>#</th><th>{t.author}</th><th>{t.state}</th><th>{t.select}</th></tr></thead>
-    <tbody>{queue.map(v=><tr key={v.versionId}><td>{v.accessionNumber}</td><td>{v.versionNo} {v.kind==="AMENDMENT"?"(+)":""}</td><td>{v.authorId.slice(0,8)}</td><td>{v.criticalFinding?"! ":""}{v.submittedAt}</td>
+    <tbody>{queue.map(v=><tr key={v.versionId}><td>{v.accessionNumber}</td><td>{v.versionNo} {v.kind==="AMENDMENT"?"(+)":""}</td><td>{v.authorId.slice(0,8)}</td><td>{v.criticalFinding?"! ":""}{v.submittedAt?showTime(v.submittedAt):"—"}</td>
      <td><button type="button" disabled={busy} onClick={()=>verify(v)}>{t.s07a}</button>{" "}<button type="button" disabled={busy} onClick={()=>returnIt(v)}>{t.returnReport}</button></td></tr>)}</tbody></table></div>}</div>}
  </fieldset></main>;
 }

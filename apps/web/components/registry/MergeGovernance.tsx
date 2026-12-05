@@ -5,6 +5,7 @@ import {useCallback,useEffect,useState} from "react";
 import {bff,evidence,reason} from "../../lib/clinical-bff";
 import {ReversalImpact,ReversalItems,type ReversalPreview} from "./MergeReversal";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import act from "../shared-pickers/actions.module.css";
 
 /** M01-S06. Reviewers take requests from the server's queue instead of typing identifiers. Unmerge is maker-checker like merge: the service refuses the requester as decider and
  * restores only the identity status recorded for the merge. Evidence and reason codes are entered by the reviewer; none are suggested. */
@@ -77,26 +78,26 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
   if(!impactDigest){setNotice(t.needPreview);return;}
   void send("unmerge-request",{commandId:crypto.randomUUID(),sourcePatientId:source,evidenceRef:proof,impactDigest},()=>setProof(""),source);
  };
- const row=(k:"merge"|"unmerge",id:string,cells:React.ReactNode)=><tr key={id}><td><button type="button" aria-pressed={selected===id&&kind===k} onClick={()=>{setKind(k);onSelect(id);}}>{t.choose}</button></td><td>{k==="merge"?t.mergeRow:t.unmergeRow}</td>{cells}</tr>;
+ const row=(k:"merge"|"unmerge",id:string,cells:React.ReactNode)=><tr key={id}><td><button className={act.secondary} type="button" aria-pressed={selected===id&&kind===k} onClick={()=>{setKind(k);onSelect(id);}}>{t.choose}</button></td><td>{k==="merge"?t.mergeRow:t.unmergeRow}</td>{cells}</tr>;
  return <div className={styles.panel}>
-  <div className={styles.head}><h2>{t.queue}</h2><button type="button" onClick={()=>void loadQueue()}>{t.refresh}</button></div>
+  <div className={styles.head}><h2>{t.queue}</h2><button className={act.secondary} type="button" onClick={()=>void loadQueue()}>{t.refresh}</button></div>
   {queueNote&&<p role="alert">{queueNote}</p>}
   {queue&&!queue.merges.length&&!queue.unmerges.length&&<p role="status">{t.empty}</p>}
   {queue&&(queue.merges.length>0||queue.unmerges.length>0)&&<div className={styles.tableWrap}><table className={styles.table}>
    <thead><tr><th>{t.choose}</th><th>{t.status}</th><th>{t.source}</th><th>{t.target}</th><th>{t.restore}</th><th>{t.evidence}</th><th>{t.requested}</th></tr></thead>
    <tbody>{queue.merges.map(m=>row("merge",m.requestId,<><td><code>{short(m.sourcePatientId)}</code></td><td><code>{short(m.targetPatientId)}</code></td><td>—</td><td>{m.evidenceRef}</td><td>{when(m.requestedAt,lang)}</td></>))}
     {queue.unmerges.map(m=>row("unmerge",m.requestId,<><td><code>{short(m.sourcePatientId)}</code></td><td><code>{short(m.targetPatientId)}</code></td><td>{stateLabel(m.restoreStatus,lang)}</td><td>{m.evidenceRef}</td><td>{when(m.requestedAt,lang)}</td></>))}</tbody></table></div>}
-  {kind==="unmerge"&&shown&&selected&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadPreview(shown)}>{t.show}</button></div>}
+  {kind==="unmerge"&&shown&&selected&&<div className={styles.actions}><button className={act.secondary} type="button" disabled={busy} onClick={()=>void loadPreview(shown)}>{t.show}</button></div>}
   {kind==="unmerge"&&selected&&preview&&<ReversalImpact lang={lang} preview={preview}/>}
   <div className={styles.grid}><label className={styles.field} htmlFor="mg-why">{t.decision}<input id="mg-why" value={why} maxLength={64} autoComplete="off" onChange={e=>setWhy(e.target.value)}/></label></div>
-  <div className={styles.actions}><button type="button" disabled={busy||!selected} onClick={()=>decide(true)}>{t.approve}</button><button type="button" disabled={busy||!selected} onClick={()=>decide(false)}>{t.reject}</button></div>
+  <div className={styles.actions}><button type="button" disabled={busy||!selected} onClick={()=>decide(true)}>{t.approve}</button><button className={act.secondary} type="button" disabled={busy||!selected} onClick={()=>decide(false)}>{t.reject}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   <h2>{t.lineage}</h2>
   {!source?<p className={styles.muted}>{t.lineagePick}</p>:!lineage||(!lineage.merges.length&&!lineage.unmerges.length)?<p className={styles.muted}>{t.lineageNone}</p>:
    <ul data-merge-lineage={source}>{lineage.merges.map(m=><li key={m.requestId}>{t.mergeRow} → <code>{short(m.targetPatientId)}</code> · {stateLabel(m.status,lang)} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+m.decisionReason:""}</li>)}
     {lineage.unmerges.map(m=><li key={m.requestId}>{t.unmergeRow} → <code>{short(m.targetPatientId)}</code> · {stateLabel(m.status,lang)} · {t.restore}: {stateLabel(m.restoreStatus,lang)} · {t.requested} {when(m.requestedAt,lang)} · {t.decided} {when(m.decidedAt,lang)}{m.decisionReason?" · "+m.decisionReason:""}</li>)}</ul>}
   <h2>{t.unmergeTitle}</h2><p className={styles.muted}>{t.unmergeNote}</p>
-  <div className={styles.actions}><button type="button" disabled={busy||!source} onClick={()=>void loadPreview(source)}>{t.show}</button></div>
+  <div className={styles.actions}><button className={act.secondary} type="button" disabled={busy||!source} onClick={()=>void loadPreview(source)}>{t.show}</button></div>
   {!(kind==="unmerge"&&selected)&&preview&&<ReversalImpact lang={lang} preview={preview}/>}
   <div className={styles.grid}><label className={styles.field} htmlFor="mg-proof">{t.evidenceLabel}<input id="mg-proof" value={proof} maxLength={200} spellCheck={false} autoComplete="off" onChange={e=>setProof(e.target.value)}/></label></div>
   <div className={styles.actions}><button type="button" disabled={busy||!source} onClick={requestUnmerge}>{t.request}</button></div>

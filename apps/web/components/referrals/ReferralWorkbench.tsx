@@ -9,7 +9,9 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,hex,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
-import styles from "../../app/workforce/referrals/referrals.module.css";
+import baseStyles from "../../app/workforce/referrals/referrals.module.css";
+import local from "./referral-workspace.module.css";
+const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+local.root,primaryAction:local.primaryAction};
 export type Screen="M16-S01"|"M16-S02"|"M16-S03"|"M16-S04"|"M16-S05";
 type Locale="en"|"fr";
 const screens:{id:Screen;en:string;fr:string}[]=[
@@ -289,11 +291,11 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
       <option value="ROUTINE">{stateLabel("ROUTINE",lang)}</option><option value="URGENT">{stateLabel("URGENT",lang)}</option><option value="EMERGENCY">{stateLabel("EMERGENCY",lang)}</option></select></label>
      <label className={styles.field}>{t.deadline}<input type="datetime-local" value={form.responseDeadline} onChange={e=>change("responseDeadline")(e.target.value)}/></label>
      <label className={styles.field}>{t.attachments}<textarea rows={3} spellCheck={false} autoComplete="off" value={form.attachments} onChange={e=>change("attachments")(e.target.value)}/></label>
-    </div><button disabled={busy} type="submit">{t.create}</button></form>
+    </div><button className={styles.primaryAction} disabled={busy} type="submit">{t.create}</button></form>
     <div className={styles.actions}>
-     {selected?.status==="DRAFT"&&<button type="button" disabled={busy}
+     {selected?.status==="DRAFT"&&<button className={styles.primaryAction} type="button" disabled={busy}
       onClick={()=>action("authorize")}>{t.authorize}</button>}
-     {selected?.status==="AUTHORIZED"&&<button type="button" disabled={busy}
+     {selected?.status==="AUTHORIZED"&&<button className={styles.primaryAction} type="button" disabled={busy}
       onClick={()=>action("send")}>{t.send}</button>}
      {selected&&["DRAFT","AUTHORIZED"].includes(selected.status)&&
       <button type="button" disabled={busy} onClick={()=>action("cancel")}>{t.cancel}</button>}
@@ -307,12 +309,12 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
     {selected&&<form onSubmit={e=>{e.preventDefault();bind();}}><h3>{t.linkTitle}</h3>
      <Field label={t.encounter} value={form.encounterRef} onChange={change("encounterRef")}/>
      <Field label={t.appointment} value={form.appointmentRef} onChange={change("appointmentRef")}/>
-     <button type="submit" disabled={busy||!!detail?.link}>{t.bind}</button></form>}
+     <button className={styles.primaryAction} type="submit" disabled={busy||!!detail?.link}>{t.bind}</button></form>}
     {selected&&<form onSubmit={e=>{e.preventDefault();escalate();}}><h3>{t.escalate}</h3>
      <label className={styles.field}>{t.level}<select value={form.escLevel} onChange={e=>change("escLevel")(e.target.value)}>
       <option>URGENT</option><option>EMERGENCY</option></select></label>
      <Field label={t.reason} value={form.escReason} onChange={change("escReason")}/>
-     <button type="submit" disabled={busy}>{t.escalate}</button></form>}
+     <button className={styles.primaryAction} type="submit" disabled={busy}>{t.escalate}</button></form>}
    </>}
    {screen==="M16-S02"&&<EvidencePanel module="M16" lang={lang}/>}
    {screen==="M16-S03"&&<>
@@ -321,7 +323,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
     <Field label={t.capacity} value={form.capacity} onChange={change("capacity")}/>
     <Field label={t.rejectReason} value={form.rejectReason} onChange={change("rejectReason")}/>
     {selected?.status==="SENT"&&<div className={styles.actions}>
-     <button type="button" disabled={busy} onClick={accept}>{t.accept}</button>
+     <button className={styles.primaryAction} type="button" disabled={busy} onClick={accept}>{t.accept}</button>
      <button type="button" disabled={busy||!form.rejectReason} onClick={reject}>{t.reject}</button>
     </div>}
    </>}
@@ -331,7 +333,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
     <Field label={t.transport} value={form.transport} onChange={change("transport")}/>
     <Field label={t.risks} value={form.risks} onChange={change("risks")}/>
     <Field label={t.outstanding} value={form.outstanding} onChange={change("outstanding")}/>
-    {selected?.status==="ACCEPTED"&&<button type="button" disabled={busy}
+    {selected?.status==="ACCEPTED"&&<button className={styles.primaryAction} type="button" disabled={busy}
      onClick={handover}>{t.transfer}</button>}
    </>}
    {screen==="M16-S05"&&<>
@@ -339,9 +341,9 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
     <Field label={t.proof} value={form.transitionProofId} onChange={change("transitionProofId")}/>
     <Field label={t.advice} value={form.advice} onChange={change("advice")}/>
     <div className={styles.actions}>
-     {selected?.status==="TRANSFERRED"&&<button type="button" disabled={busy}
+     {selected?.status==="TRANSFERRED"&&<button className={styles.primaryAction} type="button" disabled={busy}
       onClick={()=>action("attend",true)}>{t.attend}</button>}
-     {selected?.status==="ATTENDED"&&<button type="button" disabled={busy}
+     {selected?.status==="ATTENDED"&&<button className={styles.primaryAction} type="button" disabled={busy}
       onClick={closeReferral}>{t.close}</button>}
     </div>
    </>}

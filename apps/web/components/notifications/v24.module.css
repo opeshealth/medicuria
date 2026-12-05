@@ -1,0 +1,17 @@
+/* UI v2.4 presentation for M37 actions and identifiers (display only). */
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.primary,.secondary,.danger{min-height:44px;padding:0 16px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.primary{background:#073656;color:#fff;border:2px solid #073656}
+.primary:hover:not(:disabled){background:#104766;border-color:#104766}
+.secondary{background:#fff;color:#073656;border:2px solid #073656}
+.danger{background:#B42318;color:#fff;border:2px solid #B42318}
+.primary:disabled,.secondary:disabled,.danger:disabled{background:#E5E7EB;color:#4B5563;border-color:#D1D5DB;cursor:not-allowed}
+.primary:focus-visible,.secondary:focus-visible,.danger:focus-visible{outline:2px solid #1664D4;outline-offset:2px}
+.who{display:block}
+.ref{display:block;font-size:12px;line-height:16px;color:#4B5563}
+.scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch;border-radius:12px}
+.dialog{border-radius:12px;padding:16px}
+@media (max-width:480px){
+ .primary,.secondary,.danger{min-height:48px;flex:1 1 auto}
+ .scroll table{min-width:560px}
+}

@@ -5,6 +5,7 @@ import {useCallback,useEffect,useState} from "react";
 import {bff,evidence,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {PatientPicker} from "../shared-pickers/pickers";
+import act from "../shared-pickers/actions.module.css";
 
 /** M01-S02. Why an identity is provisional, and the identities nobody has verified or merged yet. They leave the list through normal verification or a reviewed merge. */
 type Locale="en"|"fr";
@@ -47,7 +48,7 @@ export function ProvisionalIdentity({lang,patientId}:{lang:Locale;patientId:stri
    <label className={styles.field} htmlFor="pv-ref">{t.ref}<input id="pv-ref" value={ref} maxLength={200} autoComplete="off" spellCheck={false} onChange={e=>setRef(e.target.value)}/></label></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void save()}>{t.save}</button></div></>}
   <p role="status" aria-live="polite">{note}</p>
-  <div className={styles.head}><h3>{t.list}</h3><button type="button" onClick={()=>void load()}>{t.refresh}</button></div>
+  <div className={styles.head}><h3>{t.list}</h3><button className={act.secondary} type="button" onClick={()=>void load()}>{t.refresh}</button></div>
   {listNote&&<p role="alert">{listNote}</p>}
   {rows&&(!rows.length?<p className={styles.muted}>{t.empty}</p>:<><p className={styles.muted}>{t.how}</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.patient}</th><th>{t.reason}</th><th>{t.mother}</th><th>{t.since}</th></tr></thead>
    <tbody>{rows.map(r=><tr key={r.patientId}><td><code>{r.patientId.slice(0,8)}</code></td><td>{t.reasons[r.reason]}</td><td>{r.motherPatientId?<code>{r.motherPatientId.slice(0,8)}</code>:"—"}</td><td>{showTime(r.recordedAt)}</td></tr>)}</tbody></table></div></>)}

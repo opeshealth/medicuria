@@ -87,7 +87,7 @@ textarea.input{min-height:120px;resize:vertical}
 .link{color:var(--link);text-decoration:underline;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
 @media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:720px){.formGrid{grid-template-columns:minmax(0,1fr)}.tableWrap{display:none}.cards{display:grid}.kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}
+@media(max-width:720px){.formGrid{grid-template-columns:minmax(0,1fr)}.tableWrap:has(~ .cards){display:none}.cards{display:grid}.kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}
  .actions .btn{flex:1 1 100%}}
 @media(prefers-reduced-motion:reduce){.root *{animation:none!important;transition:none!important}}
 

@@ -1,6 +1,7 @@
 'use client';
 import {stateLabel} from "../lib/clinical/server-message";
 import {useEffect,useMemo,useState} from 'react';
+import {showTime,useFacilityProfile} from '../lib/facility-profile';
 import {TriageCaseSession,TriageAuditPager,triageAction,type CaseSessionView,type TriageAuditRecord} from '@medicuria/ux-core';
 
 /** Opt-in M03 staff case workspace. Parent must supply an already-verified volatile session and scoped patient/case IDs.
@@ -29,6 +30,7 @@ export function TriageCaseWorkspace({session,patientId,caseId,locale='en',grante
  session:TriageCaseSession;patientId:string;caseId:string;locale?:Locale;grantedActions:readonly string[];
 }){
  const t=copy[locale];
+ useFacilityProfile();
  const [state,setState]=useState<CaseSessionView>(()=>session.snapshot());
  const [busy,setBusy]=useState(false);const [error,setError]=useState(false);
  const [events,setEvents]=useState<readonly TriageAuditRecord[]>([]);
@@ -69,7 +71,7 @@ export function TriageCaseWorkspace({session,patientId,caseId,locale='en',grante
    <dl className="triage-workspace__details">
     <div><dt>{t.status}</dt><dd>{stateLabel(current.stage,locale)}</dd></div>
     <div><dt>{t.revision}</dt><dd>{current.revision}</dd></div>
-    <div><dt>{t.arrived}</dt><dd>{current.arrivedAt}</dd></div>
+    <div><dt>{t.arrived}</dt><dd><time dateTime={current.arrivedAt}>{showTime(current.arrivedAt)}</time></dd></div>
     <div><dt>{t.station}</dt><dd>{current.station??t.none}</dd></div>
     <div><dt>{t.assigned}</dt><dd>{current.assignee??t.none}</dd></div>
    </dl>
@@ -82,7 +84,7 @@ export function TriageCaseWorkspace({session,patientId,caseId,locale='en',grante
    <section aria-labelledby="triage-audit-heading" className="triage-workspace__panel">
     <h3 id="triage-audit-heading">{t.history}</h3>
     {events.length===0?<p>{t.noHistory}</p>:<ol className="triage-workspace__history">{events.map(record=><li key={record.revision}>
-      <span>{record.operation}</span><time dateTime={record.occurredAt}>{record.occurredAt}</time><span>#{record.revision}</span>
+      <span>{record.operation}</span><time dateTime={record.occurredAt}>{showTime(record.occurredAt,{seconds:true})}</time><span>#{record.revision}</span>
     </li>)}</ol>}
     <button type="button" disabled={busy||!hasMore} onClick={()=>void loadHistory()}>{events.length?t.more:t.loadHistory}</button>
    </section>

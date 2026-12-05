@@ -38,3 +38,28 @@ No TypeScript check, build or browser; nothing seen at 1440/1024/375 or in Frenc
 ## HR manager home (office dashboard — not edited, owned by another worker)
 
 Not reviewed in depth here; `apps/web/components/dashboards/office/` and `apps/web/lib/dashboards/office.mjs` were left untouched. Check there: links into M24 use canonical `/workforce/clinical/M24-S0x` routes, no screen codes in card text, payroll totals with record currency, and dates via `showTime`.
+
+## Second pass (5 December 2026)
+
+Presentation and wording only; no request, permission, state rule, validation or data sent changed. Nothing built, committed or pushed.
+
+Fixed:
+- Prepared/submitted/decided/reversed by (S06), captured/approved by (S04), requested/decided by (S02 account changes): no name is loaded for these user IDs, so they now read "Staff member 1a2b3c4d" / "Membre du personnel …" (new `staffWho()` in `ui.tsx`, key `common.staffMember`), not raw monospace IDs.
+- Rule-set checker problems: a translated lead-in says they are system text in English; the list is marked `lang="en"`.
+- Pay breakdown: a translated note explains items show the codes from the approved rules (no display names exist in the data).
+- Country/currency fields (rules and periods) and the payment confirmation currency: no existing read lists hospital options, so a clear EN/FR hint was added instead of a picker. Typing rules unchanged.
+- HR frame: eyebrow "Staffing and payroll" now hidden inside the shell (same `OutsideShell` as the language picker, which was already hidden there).
+- MyWorkday: times use the hospital format `showTime` (hospital time zone from the M29 profile) instead of `Intl` in the workday time zone.
+- Department shown by name (from the already-loaded organisation read) in the directory table/cards, the directory filter and roster list; code only if no name.
+- CSS: primary `.btn` is navy (#073656) with white text, not `--button-fill`; `.card` and `.state` use the 8px control radius (panels keep 12px).
+
+Tests: `node --test tests/m24_hr_frontend.test.mjs` 15/15 pass.
+
+Still open:
+- Sub-navigation of six screen links in the HR frame is kept (no shell equivalent confirmed); review against the shell sidebar.
+- Country/employer/currency remain typed codes; a picker needs a settings read that lists them. Rules entry is still raw JSON.
+- Shift templates and leave types still shown by code (no name field).
+- MyWorkday now shows the hospital time zone; if a staff workday time zone ever differs from the hospital's, times would be shown in hospital time.
+- `.timeline li` 3px left rule unchanged.
+
+Not verified: no TypeScript check, build or browser; nothing seen at 1440/1024/375 or in French on screen. New French texts need a read by a French speaker.

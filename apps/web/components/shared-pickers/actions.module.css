@@ -1,0 +1,5 @@
+/* UI v2.4: one navy primary per action group; the other actions in the group are outlined secondaries. Presentation only. */
+button.secondary.secondary{background:var(--surface,#fff);color:var(--navy,#073656);border:1px solid var(--control-border,#64748b);min-height:44px;font-weight:600}
+button.secondary.secondary[aria-pressed="true"]{background:#eaf2ff;color:#174ea6;border-color:#1664d4}
+button.secondary.secondary:disabled{background:var(--action-disabled,#edf2f7);color:#475569;border-color:var(--border-strong,#94a3b8)}
+button.secondary.secondary:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}

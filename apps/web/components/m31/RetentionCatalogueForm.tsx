@@ -49,6 +49,6 @@ export function RetentionCatalogueForm({lang}:{lang:"en"|"fr"}){
   {items.length===0?<p>{t.none}</p>:<div className={styles.opsTableWrap}><table className={styles.opsTable}>
    <thead><tr><th scope="col">{t.code}</th><th scope="col">{t.months}</th><th scope="col">{t.basis}</th><th scope="col">{t.status}</th><th scope="col"></th></tr></thead>
    <tbody>{items.map(i=><tr key={i.id}><td>{String(i.fields.retentionCode??"")}</td><td>{String(i.fields.retentionPeriodMonths??"")}</td><td>{String(i.fields.reviewBasisRef??"")}</td>
-    <td>{t.states[i.status]??i.status}</td><td>{NEXT[i.status]&&<button type="button" disabled={busy} onClick={()=>step(i)}>{label[NEXT[i.status]]}</button>}</td></tr>)}</tbody></table></div>}
+    <td>{t.states[i.status]??(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(i.status??"").replace(/_/g," ").toLowerCase())}</td><td>{NEXT[i.status]&&<button type="button" disabled={busy} onClick={()=>step(i)}>{label[NEXT[i.status]]}</button>}</td></tr>)}</tbody></table></div>}
  </section>;
 }

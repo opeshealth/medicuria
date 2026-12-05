@@ -2,6 +2,7 @@
 
 import {useEffect,useState} from "react";
 import {call, type Result} from "../../lib/hr/client";
+import {showTime} from "../../lib/facility-profile";
 import {enumLabel, type Lang} from "../../lib/hr/i18n";
 import {witness} from "../../lib/hr/gate-witness";
 import {GateAttendance} from "./GateAttendance";
@@ -62,7 +63,7 @@ function Day({lang,date,selectDate,selfScan}:{lang:Lang;date:string;selectDate:(
  },[date,attempt]);
  const day=result?.ok?result.data:null;
  function records(entries:Entry[],kind:"roster"|"att"){
-  const time=new Intl.DateTimeFormat(lang,{dateStyle:"short",timeStyle:"short",timeZone:day!.timeZone});
+  const time={format:(d:Date)=>showTime(d)}; // hospital date/time format (M29 profile)
   return entries.length?<ul>{entries.map((entry,index)=><li key={index}>
    <time dateTime={entry.startsAt}>{time.format(new Date(entry.startsAt))}</time>
    {" – "}{entry.endsAt?<time dateTime={entry.endsAt}>{time.format(new Date(entry.endsAt))}</time>:t.open}

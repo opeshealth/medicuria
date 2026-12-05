@@ -49,3 +49,28 @@ Tests re-run: same six files, 50 pass, 0 fail.
 - `dimLabel` and `severityWord` word lists cover common keys only; others are humanised English-style words also on the French screen.
 - `apps/web/components/content/*`: IDs such as product version, previous package id and definition hash remain monospace (data entry/verification fields).
 - Not checked in a browser or with TypeScript.
+
+## Third pass (same day): layout audit, French fallbacks, staff names
+
+Presentation only. No request, permission, state rule or data sent changed.
+
+Layout audit (M28 `components/analytics/*`, M30 `components/content/*`):
+- Button order fixed so the one navy primary comes first, then secondaries/danger:
+  - `content/Activation.tsx`: Activate now before "Check impact" (was after).
+  - `content/Packages.tsx`: Create package before "Use template" (was after).
+  - `content/Formulary.tsx`: Submit and Approve were both navy. Now only the one the status allows is navy (Submit when Draft, Approve when Submitted); order Submit, Approve, Edit, Withdraw, Reject.
+  - `analytics/Exports.tsx`: Approve and Download: navy only for the one the status allows (Approve when Requested, Download when Ready); order Approve, Download, Reject.
+- 44px controls: already in both CSS files (44px, 48px under 768px; tabs 48px). No change.
+- Radius: matches spec (badges 4px, controls/banners 8px, panels/cards 12px). No change.
+- Tables at 375px: the 720px rule hid every table, but only Analytics, Dashboard and the Reports run list have a card version. Feed sources, Governance (2 tables), Suppression policies and the Reports result table disappeared on phones. The rule now hides a table only when a card list follows it (`.tableWrap:has(~ .cards)`); the others scroll sideways inside their panel.
+- Raw ISO dates: none left on screen. The only `toISOString` uses fill date inputs or request bodies.
+
+French fallbacks:
+- `analytics/ui.tsx` `dimLabel`: more breakdown words in EN/FR (total, unit, service, specialty, payer type, site, encounter type, diagnosis, programme, day/week/month/quarter/year, male/female/other, none). "group:value" keys translate the group. An unknown key is shown as the code itself, same in both languages, instead of an English-style guess.
+- `content/ui.tsx` `severityWord`: more severities in EN/FR (severe, informational, notice, caution, blocking, hard stop, contraindicated, none). Unknown value shown as the code itself. Label now "Severity: x" / "Gravité : x".
+
+Staff names: no staff-name source exists to reuse. The only name read in the web app is the signed-in user's own name from the token (`lib/app-shell/load-shell-state.ts`); no staff directory or name-lookup route is proxied for M28/M30. Left as "Staff member · <first 8 characters>" / "Membre du personnel · …". Needs an authorized directory read (backend work, not in scope).
+
+Tests: `node --test tests/m28_analytics_frontend.test.mjs tests/m30_content_frontend.test.mjs`: 25 pass, 0 fail.
+
+Not verified: no TypeScript check, build or browser at 1440/1024/375; new French words need a French speaker's review.

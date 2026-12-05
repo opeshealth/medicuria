@@ -75,8 +75,8 @@ function Body(){
       {e.artifactBytes!==null&&<> · {t("ex.size",{n:e.artifactBytes})}</>}</p>
      {e.artifactSha256&&<p className={styles.hint}>{t("ex.fingerprint")}: <span className={styles.mono}>{e.artifactSha256.trim()}</span></p>}
      <div className={styles.actions}>
-      <ActionButton label={t("ex.download")} tone="secondary" busy={busy} reason={e.status!=="READY"?t("disabled.status",{status:enumLabel(lang,"export",e.status)}):null} onClick={()=>download(e)}/>
-      <ActionButton label={t("ex.approveAction")} busy={busy} reason={e.status!=="REQUESTED"?t("disabled.status",{status:enumLabel(lang,"export",e.status)}):null} onClick={()=>decide(e,true)}/>
+      <ActionButton label={t("ex.approveAction")} tone={e.status==="REQUESTED"?"primary":"secondary"} busy={busy} reason={e.status!=="REQUESTED"?t("disabled.status",{status:enumLabel(lang,"export",e.status)}):null} onClick={()=>decide(e,true)}/>
+      <ActionButton label={t("ex.download")} tone={e.status==="READY"?"primary":"secondary"} busy={busy} reason={e.status!=="READY"?t("disabled.status",{status:enumLabel(lang,"export",e.status)}):null} onClick={()=>download(e)}/>
       <ActionButton label={t("ex.rejectAction")} tone="danger" busy={busy} reason={e.status!=="REQUESTED"?t("disabled.status",{status:enumLabel(lang,"export",e.status)}):rejectReason} onClick={()=>decide(e,false)}/>
      </div>
     </li>)}</ul>

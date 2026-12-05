@@ -1,6 +1,7 @@
 "use client";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OperativeSummary} from "../signing/OperativeSummary";
 import {RefusalState} from "../app-shell/RefusalState";
 import workstationCatalog from "../../lib/app-shell/catalog.json";
@@ -46,9 +47,10 @@ function Table({head,rows,empty}:{head:string[];rows:ReactNode[][];empty:string}
    <tbody>{rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>;
 }
 const s=(v:unknown)=>v===null||v===undefined||v===""?"—":String(v);
-const when=(v:unknown)=>typeof v==="string"&&!Number.isNaN(new Date(v).getTime())?new Date(v).toISOString().replace("T"," ").slice(0,16)+" UTC":"—";
+const when=(v:unknown)=>typeof v==="string"&&!Number.isNaN(new Date(v).getTime())?showTime(v):"—";
 
 export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Locale}){
+ useFacilityProfile();
  const [locale,setLocale]=useShellLanguage(initial);const t=STRINGS[locale];
  const [phase,setPhase]=useState<Phase>("loading");const [refusalCode,setRefusalCode]=useState("");
  const [config,setConfig]=useState<ConfigRow[]>([]);
@@ -132,7 +134,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
     <Field label={t.item}><select name="item" required>{todo.map(c=><option key={c.code} value={c.code}>{configLabel(c,locale)}</option>)}</select></Field>
     <Field label={t.result}><select name="result"><option value="CONFIRMED">{t.confirmed}</option><option value="NOT_APPLICABLE">{t.notApplicable}</option></select></Field>
     <Field label={t.note}><input name="note" type="text" maxLength={500} autoComplete="off"/></Field>
-    <button type="submit" disabled={disabled}>{t.record}</button></form>}
+    <button className={styles.opsPrimary} type="submit" disabled={disabled}>{t.record}</button></form>}
   </section>;
  };
 
@@ -167,7 +169,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
    <Field label={t.surgeon}><input name="surgeonId" type="text" required pattern="[0-9a-fA-F\-]{36}" autoComplete="off"/></Field>
    <Field label={t.priority}><select name="priority">{PRIORITY.map(p=><option key={p} value={p}>{p}</option>)}</select></Field>
    <Field label={t.resources}><textarea name="resourceNeeds" maxLength={2000} rows={3}/></Field>
-   <button type="submit" disabled={disabled}>{t.submitBooking}</button></form>}
+   <button className={styles.opsPrimary} type="submit" disabled={disabled}>{t.submitBooking}</button></form>}
 
   {screen==="M14-S01"&&<>
    <Field label={t.state}><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="">—</option>{STATES.map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
@@ -183,7 +185,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
      <Field label={t.room}><select name="room" required><option value="">{t.select}</option>{rooms.map(c=><option key={c.code} value={c.code}>{configLabel(c,locale)}</option>)}</select></Field>
      <Field label={t.start}><input name="start" type="datetime-local" required/></Field>
      <Field label={t.end}><input name="end" type="datetime-local" required/></Field>
-     <button type="submit" disabled={disabled}>{t.schedule}</button></form>}
+     <button className={styles.opsPrimary} type="submit" disabled={disabled}>{t.schedule}</button></form>}
     {["PROPOSED","BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<form onSubmit={form((f,reset)=>{
       const reason=String(f.get("reason")||"").trim();if(!reason)return;
       ask(t.cancelTitle,t.cancelBody,()=>act("cases/"+selected+"/cancel",{reason,expectedVersion:V},reset));})}>
@@ -211,7 +213,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       {approvedConsentExc.length>0&&<Field label={t.useException}><select name="exc"><option value="">—</option>{approvedConsentExc.map(x=><option key={String(x.exceptionId)} value={String(x.exceptionId)}>{s(x.reasonCode)}</option>)}</select></Field>}
       <Field label={t.investigations}><input name="inv" type="text" maxLength={1000} autoComplete="off"/></Field>
       <Field label={t.equipment}><input name="eq" type="text" maxLength={1000} autoComplete="off"/></Field>
-      <button type="submit" disabled={disabled}>{t.confirmReadiness}</button></form></>}
+      <button className={styles.opsPrimary} type="submit" disabled={disabled}>{t.confirmReadiness}</button></form></>}
     {caseRow.priority==="EMERGENCY"&&["BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<section aria-labelledby="m14-exc">
      <h5 id="m14-exc">{t.emergency}</h5>
      <Table empty={t.none} head={[t.exceptionScope,t.phase,t.reason,t.rationale,t.state,""]} rows={details.exceptions.map(x=>[s(x.scope),s(x.phase),s(x.reasonCode),s(x.rationale),x.approvedBy?t.exceptionApproved:t.exceptionPending,
@@ -221,10 +223,10 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       <Field label={t.phase}><select name="phase"><option value="SIGN_IN">{t.phaseSIGN_IN}</option><option value="TIME_OUT">{t.phaseTIME_OUT}</option><option value="SIGN_OUT">{t.phaseSIGN_OUT}</option></select></Field>
       <Field label={t.reason}><select name="reason" required><option value="">{t.select}</option>{activeOf(config,"EMERGENCY_REASON").map(c=><option key={c.code} value={c.code}>{configLabel(c,locale)}</option>)}</select></Field>
       <Field label={t.rationale}><textarea name="why" required maxLength={1000} rows={2}/></Field>
-      <button type="submit" disabled={busy}>{t.recordException}</button></form></section>}
+      <button className={styles.opsPrimary} type="submit" disabled={busy}>{t.recordException}</button></form></section>}
     {caseRow.state==="PRE_OP_VERIFIED"&&<>
      {checklist("TIME_OUT")}
-     <button type="button" disabled={disabled} onClick={()=>ask(t.startTitle,t.startBody,()=>act("cases/"+selected+"/start",{expectedVersion:V}))}>{t.startProcedure}</button></>}
+     <button className={styles.opsPrimary} type="button" disabled={disabled} onClick={()=>ask(t.startTitle,t.startBody,()=>act("cases/"+selected+"/start",{expectedVersion:V}))}>{t.startProcedure}</button></>}
    </>}</>}
 
   {screen==="M14-S04"&&<>
@@ -239,7 +241,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
      <Field label={t.value}><input name="value" type="text" required maxLength={500} autoComplete="off"/></Field>
      <Field label={t.observedAt}><input name="at" type="datetime-local" required/></Field>
      <Field label={t.correctionOf}><select name="corr"><option value="">—</option>{details.anaesthesia.map(a=><option key={String(a.entryId)} value={String(a.entryId)}>{s(a.fieldCode)} · {when(a.observedAt)}</option>)}</select></Field>
-     <button type="submit" disabled={disabled}>{t.recordAnaesthesia}</button></form></>}</>}
+     <button className={styles.opsPrimary} type="submit" disabled={disabled}>{t.recordAnaesthesia}</button></form></>}</>}
 
   {screen==="M14-S05"&&<>
    {caseSelect(["IN_PROCEDURE","RECOVERY","COMPLETED"])}
@@ -261,7 +263,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       <Field label={t.after}><input name="after" type="number" min={0} step={1}/></Field>
       <Field label={t.value+" ("+t.role+" / "+t.label+" / "+t.description+")"}><input name="value" type="text" maxLength={500} autoComplete="off"/></Field>
       <Field label={t.note}><input name="note" type="text" maxLength={500} autoComplete="off"/></Field>
-      <button type="submit" disabled={disabled}>{t.recordEvent}</button></form>
+      <button className={styles.opsPrimary} type="submit" disabled={disabled}>{t.recordEvent}</button></form>
      {checklist("SIGN_OUT")}
      <form onSubmit={form((f,reset)=>{
        const at=toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
@@ -269,7 +271,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       <h5>{t.outcome}</h5>
       <Field label={t.completedAt}><input name="at" type="datetime-local" required/></Field>
       <Field label={t.summary}><textarea name="summary" required maxLength={2000} rows={3}/></Field>
-      <button type="submit" disabled={disabled}>{t.recordOutcome}</button></form></>}
+      <button className={styles.opsPrimary} type="submit" disabled={disabled}>{t.recordOutcome}</button></form></>}
     {details.outcome&&<p>{t.outcome}: {when(details.outcome.completedAt)} — {s(details.outcome.summary)}</p>}
     {details.outcome&&<OperativeSummary key={selected} caseId={selected}/>}</>}</>}
 
@@ -281,7 +283,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
     <dl>{SBAR.map(p=><div key={p}><dt>{t[p]}</dt><dd>{s(h[p])}</dd></div>)}</dl>
     <label className={styles.opsField}><span><input name="identity" type="checkbox" required/> {t.receiptIdentity}</span></label>
     <Field label={t.readBack}><textarea name="readBack" required maxLength={1000} rows={3}/></Field>
-    <button type="submit" disabled={busy}>{t.completeHandover}</button></form>)}</section>}
+    <button className={styles.opsPrimary} type="submit" disabled={busy}>{t.completeHandover}</button></form>)}</section>}
   {screen==="M14-S06"&&!receiverOnly&&<>
    {caseSelect(["RECOVERY","COMPLETED"])}
    {caseRow&&details&&<>
@@ -292,7 +294,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       <Field label={t.criterion}><select name="crit" required><option value="">{t.select}</option>{activeOf(config,"RECOVERY_CRITERION").map(c=><option key={c.code} value={c.code}>{configLabel(c,locale)}</option>)}</select></Field>
       <Field label={t.result}><select name="met"><option value="true">{t.met}</option><option value="false">{t.notMet}</option></select></Field>
       <Field label={t.observation}><input name="obs" type="text" maxLength={500} autoComplete="off"/></Field>
-      <button type="submit" disabled={disabled}>{t.assess}</button></form>
+      <button className={styles.opsPrimary} type="submit" disabled={disabled}>{t.assess}</button></form>
      {details.canRequestHandover&&<form onSubmit={form((f,reset)=>ask(t.handoverTitle,t.handoverBody,()=>act("cases/"+selected+"/handover",
        {destinationCode:f.get("dest"),receiverName:f.get("receiver"),receiverId:f.get("rid"),...Object.fromEntries(SBAR.map(p=>[p,f.get(p)])),
         ...(details.handoverRequest?{previousRequestId:details.handoverRequest.requestId,reassignReason:f.get("reassign")}:{}),expectedVersion:V},reset)))}>
@@ -312,7 +314,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
 
   {confirm&&<div role="alertdialog" aria-modal="true" aria-labelledby="m14-ct" aria-describedby="m14-cb" className={styles.opsAlert}>
    <strong id="m14-ct">{confirm.title}</strong><p id="m14-cb">{confirm.body}</p>
-   <button type="button" ref={confirmRef} disabled={busy} onClick={()=>{void confirm.run();}}>{busy?t.busy:t.confirm}</button>{" "}
+   <button className={styles.opsPrimary} type="button" ref={confirmRef} disabled={busy} onClick={()=>{void confirm.run();}}>{busy?t.busy:t.confirm}</button>{" "}
    <button type="button" disabled={busy} onClick={()=>setConfirm(null)}>{t.cancel}</button></div>}
  </section>;
 }

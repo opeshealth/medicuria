@@ -73,7 +73,7 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
   if(info.mode==="facility"){const d=data as Facility;detailRows.push([t.facility,d.facilityId],[t.revision,d.revision]);}
   else if(info.mode==="health"){detailRows.push([t.health,lang==="fr"?"Prêt (vérifié par le serveur)":"Ready (backend verified)"],[t.notCertified,t.yes]);}
   else if(info.mode==="patient"){const d=data as Patient;detailRows.push([t.patient,d.patientId],[t.facility,d.facilityId],[t.status,stateLabel(d.identityStatus,lang)],[t.revision,d.revision]);}
-  else {const d=(data as Triage).case;detailRows.push([t.case,d.caseId],[t.facility,(data as Triage).facilityId],[t.stage,stateLabel(d.stage,lang)],[t.revision,d.revision],[t.arrived,d.arrivedAt],[t.station,d.station??t.unknown],[t.assigned,d.assignee??t.unknown],[t.paused,d.paused?t.yes:t.no],[t.hold,d.safetyHold?t.yes:t.no],[t.escalation,d.manualEscalation?t.yes:t.no]);}
+  else {const d=(data as Triage).case;detailRows.push([t.case,d.caseId],[t.facility,(data as Triage).facilityId],[t.stage,stateLabel(d.stage,lang)],[t.revision,d.revision],[t.arrived,showTime(d.arrivedAt)],[t.station,d.station??t.unknown],[t.assigned,d.assignee??t.unknown],[t.paused,d.paused?t.yes:t.no],[t.hold,d.safetyHold?t.yes:t.no],[t.escalation,d.manualEscalation?t.yes:t.no]);}
  }
  return <main className="syn-live-workspace" lang={lang} data-real-screen-id={screenId}>
   <a className="syn-live-skip" href="#syn-live-content">{lang==="fr"?"Aller au contenu principal":"Skip to main content"}</a>

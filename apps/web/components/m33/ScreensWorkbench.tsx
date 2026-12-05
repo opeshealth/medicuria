@@ -6,6 +6,7 @@ import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,uuid,SCREENS} from "../../lib/m33/client";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
+import v from "./v24.module.css";
 
 export type ScreensId="M33-S01"|"M33-S02"|"M33-S04"|"M33-S06"|"M33-S07";
 type Locale="en"|"fr";
@@ -50,7 +51,7 @@ const T={
   bgAuditLoading:"Verifying audit chain…",bgAuditForbidden:"Reviewer authority is required to read the emergency access audit.",
   bgAuditError:"The audit could not be read or verified. Treat it as unverified.",bgAuditEmpty:"No emergency access events recorded.",
   chainOk:"Chain verified",chainBroken:"CHAIN BROKEN from sequence ",chainLen:"entries in chain",
-  by:"Recorded by",grantRef:"Grant",linkOk:"Link",hashOk:"Hash",pass:"OK",fail:"FAIL"},
+  by:"Recorded by",grantRef:"Grant",linkOk:"Link",hashOk:"Hash",pass:"OK",fail:"FAIL",staff:"Staff member",ref:"Reference",hashRef:"Record check"},
  fr:{title:"Administration des accès du personnel",language:"Langue",refresh:"Actualiser",loading:"Chargement…",
   signIn:"Connexion avec l'identité hospitalière",forbidden:"Vous n'êtes pas autorisé pour cette action ou ce périmètre.",
   failed:"Le service d'administration est indisponible ou a renvoyé une erreur.",none:"Aucun enregistrement.",
@@ -81,7 +82,7 @@ const T={
   bgAuditLoading:"Vérification de la chaîne d'audit…",bgAuditForbidden:"L'autorité de relecture est requise pour lire l'audit des accès d'urgence.",
   bgAuditError:"L'audit n'a pas pu être lu ni vérifié. Considérez-le comme non vérifié.",bgAuditEmpty:"Aucun événement d'accès d'urgence enregistré.",
   chainOk:"Chaîne vérifiée",chainBroken:"CHAÎNE ROMPUE à partir du n° ",chainLen:"entrées dans la chaîne",
-  by:"Enregistré par",grantRef:"Accès",linkOk:"Lien",hashOk:"Empreinte",pass:"OK",fail:"ÉCHEC"}
+  by:"Enregistré par",grantRef:"Accès",linkOk:"Lien",hashOk:"Empreinte",pass:"OK",fail:"ÉCHEC",staff:"Membre du personnel",ref:"Référence",hashRef:"Contrôle"}
 } as const;
 const ERR_FR:Record<string,string>={authority_denied:"autorisation refusée",maker_checker_violation:"séparation des tâches",
  self_onboard_forbidden:"auto-intégration interdite",self_review_forbidden:"auto-revue interdite",unknown_role:"rôle inconnu",
@@ -89,6 +90,9 @@ const ERR_FR:Record<string,string>={authority_denied:"autorisation refusée",mak
  permission_not_eligible:"permission non éligible",active_grant_exists:"un accès actif existe déjà",grant_still_active:"accès encore actif",
  reason_required:"motif obligatoire",note_required:"note obligatoire",account_not_active:"compte non actif",not_found:"introuvable"};
 const s=(v:unknown)=>v==null?"":String(v);
+// Display only: people appear as "Staff member" with a short reference; record hashes as a short check reference.
+const PERSON_KEYS=new Set(["subject_id","submitted_by","verified_by","actor_id","actor_ref","by_ref"]);
+const HASH_KEYS=new Set(["entry_hash","prev_hash"]);
 const iso=(v:string)=>new Date(v).toISOString();
 const codes=(v:string)=>v.split(",").map(x=>x.trim()).filter(Boolean);
 
@@ -188,12 +192,15 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   {(dlg.kind==="session"||(dlg.kind==="priv"&&!dlg.approve)||dlg.kind==="bgreview")&&
    <label className={styles.field}>{dlg.kind==="session"?t.reason:dlg.kind==="bgreview"?t.reviewNote:t.note2}
     <input value={text} maxLength={dlg.kind==="session"?500:1000} onChange={e=>setText(e.target.value)} autoFocus/></label>}
-  <button type="button" autoFocus={dlg.kind!=="session"&&dlg.kind!=="bgreview"&&!(dlg.kind==="priv"&&!dlg.approve)} disabled={busy} onClick={()=>void runDlg()}>{t.confirm}</button>{" "}
-  <button type="button" onClick={()=>{setDlg(null);setText("");}}>{t.cancel}</button></div>;
+  <div className={v.actions}><button type="button" className={dlg.kind==="session"||dlg.kind==="bgrevoke"||(dlg.kind!=="bgreview"&&!dlg.approve)?v.danger:v.primary} autoFocus={dlg.kind!=="session"&&dlg.kind!=="bgreview"&&!(dlg.kind==="priv"&&!dlg.approve)} disabled={busy} onClick={()=>void runDlg()}>{t.confirm}</button>
+  <button type="button" className={v.secondary} onClick={()=>{setDlg(null);setText("");}}>{t.cancel}</button></div></div>;
  const table=(cols:[string,string][],data:Row[],act?:(r:Row)=>React.ReactNode,key="id")=>data.length===0?<p>{t.none}</p>:
   <div className={styles.tableWrap}><table className={styles.table}><thead><tr>{cols.map(([k,l])=><th key={k} scope="col">{l}</th>)}{act&&<th scope="col"></th>}</tr></thead>
-   <tbody>{data.map(r=><tr key={s(r[key])}>{cols.map(([k])=><td key={k}>{Array.isArray(r[k])?(r[k] as string[]).join(", "):s(r[k])}</td>)}{act&&<td>{act(r)}</td>}</tr>)}</tbody></table></div>;
- const btn=(l:string,fn:()=>void)=><button type="button" disabled={busy} onClick={fn}>{l}</button>;
+   <tbody>{data.map(r=><tr key={s(r[key])}>{cols.map(([k])=><td key={k}>{cell(k,r[k])}</td>)}{act&&<td><div className={v.actions}>{act(r)}</div></td>}</tr>)}</tbody></table></div>;
+ const cell=(k:string,x:unknown)=>Array.isArray(x)?(x as string[]).join(", "):
+  PERSON_KEYS.has(k)&&s(x)?<><span className={v.who}>{t.staff}</span><small className={v.ref}>{t.ref} {s(x).slice(0,8)}</small></>:
+  HASH_KEYS.has(k)&&s(x)?<small className={v.ref}>{t.hashRef} {s(x).slice(0,8)}</small>:s(x);
+ const btn=(l:string,fn:()=>void,primary=false)=><button type="button" className={primary?v.primary:v.secondary} disabled={busy} onClick={fn}>{l}</button>;
  return <main className={styles.root}>
   <header className={styles.head}>
    <div><h1 data-module-id="M33" data-screen-id={screen} data-shared-screen-id={screen==="M33-S07"?"G-S09":undefined}>{t.title}: {label[lang]}</h1></div>
@@ -208,7 +215,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   {state==="loading"&&<p>{t.loading}</p>}
   {state==="signin"&&<p><a href={screenPath("G-S01")}>{t.signIn}</a></p>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>)}
+  {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" className={v.secondary} onClick={()=>void refresh()}>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" className={v.secondary} onClick={()=>void refresh()}>{t.refresh}</button></p>)}
   {state==="ready"&&<>
    {screen==="M33-S01"&&<section className={styles.panel} aria-labelledby="h1"><h2 id="h1">{t.accounts}</h2>
     <Link href={screenPath("M33-S02")}>{t.open}</Link>
@@ -219,10 +226,10 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
       <div className={styles.fields}>{field("subject",t.subject)}{field("org",t.org)}{field("evidence",t.evidence)}{field("contact",t.contact)}
        {field("employment",t.employment)}{field("expires",t.expiresAt,"datetime-local")}</div>
       {checks(roleCatalog,t.rolesNone)}
-      <button type="submit" disabled={busy}>{t.submitAccount}</button></form></section>
+      <div className={v.actions}><button type="submit" className={v.primary} disabled={busy}>{t.submitAccount}</button></div></form></section>
     <section className={styles.panel} aria-labelledby="h2b"><h2 id="h2b">{t.pending}</h2>
      {table([["subject_id",t.subject],["organization",t.org],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy]],rows,
-      r=>r.status==="PENDING_VERIFICATION"?<>{btn(t.verify,()=>setDlg({kind:"verify",id:s(r.account_id),approve:true}))}{" "}
+      r=>r.status==="PENDING_VERIFICATION"?<>{btn(t.verify,()=>setDlg({kind:"verify",id:s(r.account_id),approve:true}),true)}
        {btn(t.reject,()=>setDlg({kind:"verify",id:s(r.account_id),approve:false}))}</>:null,"account_id")}
      {dialog}</section></>}
    {screen==="M33-S04"&&<>
@@ -233,10 +240,10 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
        <label className={styles.field}>{t.procedure}<select value={f.proc||""} onChange={set("proc")}>
         <option value=""></option>{options.map(o=><option key={o} value={o}>{o}</option>)}</select></label>
        {field("cred",t.credential)}{field("evidence",t.evidence)}{field("from",t.validFrom,"datetime-local")}{field("until",t.validUntil,"datetime-local")}</div>
-      <button type="submit" disabled={busy}>{t.requestPriv}</button></form>}</section>
+      <div className={v.actions}><button type="submit" className={v.primary} disabled={busy}>{t.requestPriv}</button></div></form>}</section>
     <section className={styles.panel} aria-labelledby="h4b"><h2 id="h4b">{t.privileges}</h2>
      {table([["subject_id",t.subject],["procedure_code",t.procedure],["credential_ref",t.credential],["valid_from",t.validFrom],["valid_until",t.validUntil],["status",t.status],["decision_note",t.note2]],rows,
-      r=>r.status==="PENDING"?<>{btn(t.approve,()=>setDlg({kind:"priv",id:s(r.privilege_id),approve:true}))}{" "}
+      r=>r.status==="PENDING"?<>{btn(t.approve,()=>setDlg({kind:"priv",id:s(r.privilege_id),approve:true}),true)}
        {btn(t.reject,()=>setDlg({kind:"priv",id:s(r.privilege_id),approve:false}))}</>:null,"privilege_id")}
      {dialog}</section></>}
    {screen==="M33-S06"&&<section className={styles.panel} aria-labelledby="h6"><h2 id="h6">{t.sessions}</h2>
@@ -252,13 +259,13 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
       {checks(options,t.bgNoEligible)}
       <div className={styles.fields}>{field("reason",t.bgReason)}{field("res",t.bgResource)}</div>
       <label><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> {t.bgAck}</label>{" "}
-      <button type="submit" disabled={busy||!ack}>{t.bgActivate}</button></form>}</section>
+      <div className={v.actions}><button type="submit" className={v.danger} disabled={busy||!ack}>{t.bgActivate}</button></div></form>}</section>
     <section className={styles.panel} aria-labelledby="h7b"><h2 id="h7b">{t.bgQueue}</h2>
      {table([["actor_id",t.actor],["permissions",t.bgPerms],["reason",t.bgReason],["granted_at",t.when],["expires_at",t.expires],
       ["review_deadline",t.deadline],["flag",t.status],["review_status",t.reviewStatus]],
       rows.map(r=>({...r,flag:[r.overdue?t.overdue:"",r.no_review_shift_configured?t.noShift:"",r.currently_active?t.activeNow:""].filter(Boolean).join(" · ")})),
-      r=><>{r.currently_active&&!r.revoked_at?<>{btn(t.revokeBg,()=>setDlg({kind:"bgrevoke",id:s(r.grant_id)}))}{" "}</>:null}
-       {r.review_status==="PENDING"&&!r.currently_active?<>{btn(t.accept,()=>{setDlg({kind:"bgreview",id:s(r.grant_id),approve:true});setText("");})}{" "}
+      r=><>{r.currently_active&&!r.revoked_at?<>{btn(t.revokeBg,()=>setDlg({kind:"bgrevoke",id:s(r.grant_id)}))}</>:null}
+       {r.review_status==="PENDING"&&!r.currently_active?<>{btn(t.accept,()=>{setDlg({kind:"bgreview",id:s(r.grant_id),approve:true});setText("");},true)}
         {btn(t.escalate,()=>{setDlg({kind:"bgreview",id:s(r.grant_id),approve:false});setText("");})}</>:null}</>,"grant_id")}
      {dialog}</section></>}
    {screen==="M33-S07"&&<section className={styles.panel} aria-labelledby="bga"><h2 id="bga">{t.bgAudit}</h2>
@@ -271,11 +278,11 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
      {bga.entries.length===0?<p role="note">{t.bgAuditEmpty}</p>:
       table([["seq",t.seq],["kind",t.kind],["grant_id",t.grantRef],["actor_ref",t.actor],["by_ref",t.by],["occurred_at",t.when],
        ["entry_hash",t.entry],["link",t.linkOk],["hash",t.hashOk]],
-       bga.entries.map(a=>({...a,grant_id:s(a.grant_id).slice(0,8),entry_hash:s(a.entry_hash).slice(0,16)+"…",
+       bga.entries.map(a=>({...a,grant_id:s(a.grant_id).slice(0,8),entry_hash:s(a.entry_hash),
         link:a.link_ok?t.pass:t.fail,hash:a.hash_ok?t.pass:t.fail})),undefined,"seq")}</>}</section>}
    {screen!=="M33-S07"&&<section className={styles.panel} aria-labelledby="au"><h2 id="au">{t.audit}</h2>
     {table([["seq",t.seq],["kind",t.kind],["actor_id",t.actor],["occurred_at",t.when],["entry_hash",t.entry]],
-     audit.map(a=>({...a,entry_hash:s(a.entry_hash).slice(0,16)+"…"})),undefined,"seq")}</section>}
+     audit,undefined,"seq")}</section>}
   </>}
  </main>;
 }

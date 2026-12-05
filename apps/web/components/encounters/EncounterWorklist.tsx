@@ -14,6 +14,7 @@ import workspace from "./encounter-workspace.module.css";
 import {ArrowRight,Stethoscope} from "lucide-react";
 const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+workspace.root};
 import {setEncounterContext,isEncounterNavigation} from "./encounter-context";
+import act from "../shared-pickers/actions.module.css";
 
 /** M04-S01. Lists the encounter worklist index through the beds BFF and provisions an encounter through its BFF route. Scope comes only from the staff session. */
 type Locale="en"|"fr";
@@ -80,7 +81,7 @@ export function EncounterWorklist(){
    <div role="status" aria-live="polite" data-provision-status={provision}>{message}{created&&<> <code data-provisioned-encounter={created}>{created}</code></>}</div>
   </div>
   <div className={styles.panel}>
-   <div className={styles.head}><h2>{t.title}</h2><button type="button" onClick={()=>void load()}>{t.refresh}</button></div>
+   <div className={styles.head}><h2>{t.title}</h2><button className={act.secondary} type="button" onClick={()=>void load()}>{t.refresh}</button></div>
    <label className={styles.field} htmlFor="wl-stage">{t.filter}<select id="wl-stage" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">{t.all}</option>{STAGES.map(s=><option key={s} value={s}>{t[s]}</option>)}</select></label>
    <div aria-live="polite" data-worklist-status={view}>
     {view==="loading"&&<p role="status">{t.loading}</p>}
@@ -93,7 +94,7 @@ export function EncounterWorklist(){
     <thead><tr><th>{t.patient}</th><th>{t.encounter}</th><th>{t.status}</th><th>{t.start}</th><th>{t.updated}</th><th>{t.open}</th></tr></thead>
     <tbody>{rows.map(x=><tr key={x.encounterId} data-worklist-encounter={x.encounterId}><td><code>{x.patientId}</code></td><td><code>{x.encounterId}</code></td><td>{STAGES.includes(x.stage as typeof STAGES[number])?t[x.stage as typeof STAGES[number]]:stateLabel(x.stage,lang)}</td><td>{time(x.startedAt)}</td><td>{time(x.updatedAt)}</td>
      <td><Link href={screenPath("M04-S02")} onClick={event=>{if(isEncounterNavigation(event))setEncounterContext({patient:x.patientId,encounter:x.encounterId});}}>{t.open}<ArrowRight size={22} aria-hidden="true"/></Link></td></tr>)}</tbody></table></div>}
-   {next&&<div className={styles.actions}><button type="button" onClick={()=>void load(next)}>{t.more}</button></div>}
+   {next&&<div className={styles.actions}><button className={act.secondary} type="button" onClick={()=>void load(next)}>{t.more}</button></div>}
   </div>
   <p className={styles.footer}>{t.notCertified}</p>
  </main>;

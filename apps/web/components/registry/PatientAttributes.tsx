@@ -7,6 +7,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {bff,reason,uuid} from "../../lib/clinical-bff";
 import {ATTRIBUTE_KINDS,EMPTY_FORM,activeCodes,attributeBody,describe,searchBody,type AttributeForm,type AttributeItem,type AttributeKind,type GovernedCode} from "../../lib/registry/attributes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import act from "../shared-pickers/actions.module.css";
 type Lang="en"|"fr";
 const dict={
  en:{title:"Identifiers, contacts, address and aliases",kind:"Type",code:"Governed code",issuer:"Issuer",value:"Value",line1:"Address line 1",line2:"Address line 2",locality:"Town or city",region:"Region",postal:"Postal code",country:"Country",add:"Add",retire:"Retire",reason:"Reason code (e.g. ENTERED_IN_ERROR)",none:"Nothing recorded.",noCodes:"No governed code is active for this type. An authorized person must propose one and a different person approve it.",unavailable:"Not available: your role cannot read these fields, or the facility has not configured key custody. This is not an empty record.",saved:"Saved.",refused:"Refused: ",invalid:"Check the entered values.",
@@ -91,13 +92,13 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
   <dialog onKeyDown={containDialogFocus} ref={dialog} aria-labelledby="at-unsaved-title" onCancel={event=>{event.preventDefault();if(!busy){leaveAction.current=null;dialog.current?.close();}}}>
    <h3 id="at-unsaved-title">{copy.dirty}</h3><p>{copy.help}</p>
    <button type="button" disabled={busy||!ready||!!why} onClick={()=>void leave(true)}>{copy.save}</button>{" "}
-   <button type="button" disabled={busy} onClick={()=>void leave(false)}>{copy.discard}</button>{" "}
+   <button className={act.secondary} type="button" disabled={busy} onClick={()=>void leave(false)}>{copy.discard}</button>{" "}
    <button type="button" disabled={busy} data-dialog-cancel onClick={()=>{leaveAction.current=null;dialog.current?.close();}}>{copy.keep}</button>
   </dialog>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {dirty&&ready&&<p role="status">{copy.dirty}</p>}
   {failed?<div role="alert"><RefusalState kind="unreachable"/>{!denied.current&&<button type="button" disabled={busy} onClick={()=>void load()}>{copy.retry}</button>}</div>:ready&&items&&(!items.length?<p className={styles.muted}>{t.none}</p>:
-   <ul>{items.map(i=><li key={i.attributeId}>{t[i.kind]}{i.code?" · "+i.code:""} · <bdi>{describe(i)}</bdi>{editable&&<> <button type="button" disabled={busy} onClick={()=>void retire(i.attributeId)}>{t.retire}</button></>}</li>)}</ul>)}
+   <ul>{items.map(i=><li key={i.attributeId}>{t[i.kind]}{i.code?" · "+i.code:""} · <bdi>{describe(i)}</bdi>{editable&&<> <button className={act.secondary} type="button" disabled={busy} onClick={()=>void retire(i.attributeId)}>{t.retire}</button></>}</li>)}</ul>)}
   {editable&&!failed&&<fieldset disabled={busy||!ready}>
    <Text id="at-why" label={t.reason} value={ready?why:""} onChange={value=>{setWhy(value);setNotice("");}}/>
    <div className={styles.grid}>
@@ -131,7 +132,7 @@ export function PatientSearchForm({lang,onPick}:{lang:Lang;onPick:(id:string)=>v
   <h3>{t.searchTitle}</h3><p className={styles.muted}>{t.searchNote}</p>
   <div className={styles.grid}><Text id="sr-name" label={t.name} value={name} onChange={setName}/><Text id="sr-dob" label={t.dob} value={dob} onChange={setDob}/></div>
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void run()}>{t.search}</button></div>
-  <div aria-live="polite">{msg&&<p role="alert">{msg}</p>}{hits&&(!hits.length?<p role="status">{t.noResult}</p>:<ul>{hits.map(h=><li key={h.patientId}><code>{h.patientId.slice(0,8)}</code> · {stateLabel(h.identityStatus,lang)} · r{h.revision} <button type="button" onClick={()=>onPick(h.patientId)}>{t.select}</button></li>)}</ul>)}</div>
+  <div aria-live="polite">{msg&&<p role="alert">{msg}</p>}{hits&&(!hits.length?<p role="status">{t.noResult}</p>:<ul>{hits.map(h=><li key={h.patientId}><code>{h.patientId.slice(0,8)}</code> · {stateLabel(h.identityStatus,lang)} · r{h.revision} <button className={act.secondary} type="button" onClick={()=>onPick(h.patientId)}>{t.select}</button></li>)}</ul>)}</div>
  </div>;
 }
 export function AttributeCodeGovernance({lang}:{lang:Lang}){

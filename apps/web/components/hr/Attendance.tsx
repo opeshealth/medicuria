@@ -4,7 +4,7 @@ import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,staffWho,styles,toneFor,useHr,useLoad} from "./ui";
 
 type Tab="attendance"|"leave"|"balances";
 
@@ -105,7 +105,7 @@ function Inner(){
       <ul className={styles.list}>{att.data.items.map((x:any)=><li key={x.id} className={styles.card}>
        <Badge tone={toneFor(x.status)}>{enumLabel(lang,"att",x.status)}</Badge> <strong>{x.familyName}</strong> <span className={styles.mono}>{x.staffNumber}</span> · {fmtDay(x.workDate)}
        <div>{fmtTime(lang,x.clockIn)} → {x.clockOut?fmtTime(lang,x.clockOut):"…"}</div>{x.correctsId&&<div className={styles.hint}>{t("at.original")}</div>}{x.note&&<div className={styles.hint}>{x.note}</div>}
-       <div className={styles.hint}>{t("at.capturedBy")}: <span className={styles.mono}>{x.capturedBy}</span> · {t("at.approver")}: <span className={styles.mono}>{x.decidedBy??t("pa.auth.pending")}</span>{x.decidedAt?` · ${fmtTime(lang,x.decidedAt)}`:""}</div>
+       <div className={styles.hint}>{t("at.capturedBy")}: <span>{staffWho(t,x.capturedBy)}</span> · {t("at.approver")}: <span>{staffWho(t,x.decidedBy)??t("pa.auth.pending")}</span>{x.decidedAt?` · ${fmtTime(lang,x.decidedAt)}`:""}</div>
        <div className={styles.actions}>
         <ActionButton label={t("at.approveRec")} busy={busy} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>void run(()=>call("POST",`attendance/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("at.approveRec")))}/>
         <ActionButton label={t("at.return")} tone="secondary" busy={busy} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"return"});setFixNote("");}}/>

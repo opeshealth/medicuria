@@ -5,6 +5,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
 import {CalendarClock,ChevronRight,History,LockKeyhole,RefreshCcw,ShieldAlert} from "lucide-react";
 import "./triage-review.css";
+import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 type RecordEntry={revision:number;operation:string;occurredAt:string;digest:string};
@@ -34,6 +35,7 @@ function validPage(v:unknown,patientId:string,caseId:string,previous:number):v i
 }
 export default function TriageReassessmentReview(){
  const [locale,setLocale]=useShellLanguage();
+ useFacilityProfile();
  const [patientId,setPatientId]=useState(""),[caseId,setCaseId]=useState("");
  const [records,setRecords]=useState<RecordEntry[]>([]),[phase,setPhase]=useState<Phase>("idle");
  const [currentRevision,setCurrentRevision]=useState<number|null>(null),[facilityId,setFacilityId]=useState("");
@@ -76,7 +78,7 @@ export default function TriageReassessmentReview(){
    </form>
    <div role="status" aria-live="polite" className="syn-audit-status" data-audit-status={phase}>{t[phase]}</div>
    {phase==="ready"&&<><div className="syn-audit-summary"><div><span>{t.facility}</span><strong>{facilityId}</strong></div><div><span>{t.current}</span><strong>{currentRevision??t.unknown}</strong></div><div><span>{t.total}</span><strong>{records.length}</strong></div></div>
-    {records.length?<div className="syn-audit-scroll"><table><caption>{t.history}</caption><thead><tr><th scope="col">{t.revision}</th><th scope="col">{t.operation}</th><th scope="col">{t.occurred}</th><th scope="col">{t.digest}</th></tr></thead><tbody>{records.map(e=><tr key={e.revision}><td>{e.revision}</td><td>{e.operation.replaceAll("_"," ")}</td><td>{e.occurredAt}</td><td className="syn-audit-digest"><code>{e.digest}</code></td></tr>)}</tbody></table></div>:<p>{t.empty}</p>}
+    {records.length?<div className="syn-audit-scroll"><table><caption>{t.history}</caption><thead><tr><th scope="col">{t.revision}</th><th scope="col">{t.operation}</th><th scope="col">{t.occurred}</th><th scope="col">{t.digest}</th></tr></thead><tbody>{records.map(e=><tr key={e.revision}><td>{e.revision}</td><td>{e.operation.replaceAll("_"," ")}</td><td><time dateTime={e.occurredAt}>{showTime(e.occurredAt,{seconds:true})}</time></td><td className="syn-audit-digest"><code>{e.digest}</code></td></tr>)}</tbody></table></div>:<p>{t.empty}</p>}
     {next!==null?<button type="button" className="syn-audit-next" onClick={()=>void read(next)}><ChevronRight size={16} aria-hidden="true"/>{t.more}</button>:<p className="syn-audit-meta">{t.complete}</p>}
    </>}
    <section className="syn-audit-locked" aria-label={t.locked}><ShieldAlert size={20} aria-hidden="true"/><div><h3>{t.locked}</h3><p>{t.explain}</p></div><LockKeyhole size={19} aria-hidden="true"/></section>

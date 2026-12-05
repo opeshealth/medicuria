@@ -14,6 +14,7 @@ import {projectionNotice,readNotice,type BedProjection} from "../../lib/beds/pro
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {CensusPanel,DispositionPanel} from "./AdtPanel";
 import {WardAdminPanel} from "./WardAdminPanel";
+import act from "../shared-pickers/actions.module.css";
 export type Screen="M04-S04"|"M04-S05";
 type Locale="en"|"fr";
 type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfService:number;occupied:number;free:number};
@@ -94,7 +95,7 @@ export function BedBoard({screen}:{screen:Screen}){
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Gestion des lits":"Bed management"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
-  <div className={styles.head}><h2>{t.wards}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
+  <div className={styles.head}><h2>{t.wards}</h2><button className={act.secondary} type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
@@ -106,26 +107,26 @@ export function BedBoard({screen}:{screen:Screen}){
   {state==="ready"&&<div className={styles.panel}>
    {!wards.length?<p role="status">{t.noWards}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.inService}</th><th>{t.occupied}</th><th>{t.free}</th><th>{t.outOfService}</th></tr></thead>
-    <tbody>{wards.map(w=><tr key={w.wardId}><td><button type="button" aria-pressed={ward===w.wardId} onClick={()=>void chooseWard(w.wardId)}>{w.ward} — {w.name}</button></td>
+    <tbody>{wards.map(w=><tr key={w.wardId}><td><button className={act.secondary} type="button" aria-pressed={ward===w.wardId} onClick={()=>void chooseWard(w.wardId)}>{w.ward} — {w.name}</button></td>
      <td>{w.bedsInService}</td><td>{w.occupied}</td><td>{w.free}</td><td>{w.bedsOutOfService}</td></tr>)}</tbody></table></div>}
   </div>}
   {ward&&<div className={styles.panel}><h2>{t.beds}</h2>
    {!beds.length?<p role="status">{t.noBeds}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.bed}</th><th>{t.state}</th><th>{t.occupant}</th></tr></thead>
-    <tbody>{beds.map(b=><tr key={b.bedId}><td><button type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>setBed(b)}>{b.bed}</button></td>
+    <tbody>{beds.map(b=><tr key={b.bedId}><td><button className={act.secondary} type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>setBed(b)}>{b.bed}</button></td>
      <td>{b.status==="OUT_OF_SERVICE"?t.outOfService:b.assignmentId?t.occupied:t.free}</td><td>{b.encounterId?<code>{b.encounterId.slice(0,8)}…</code>:"—"}</td></tr>)}</tbody></table></div>}
   </div>}
   {screen==="M04-S04"&&<div className={styles.panel}><div className={styles.grid}>
    <EncounterPicker id="bb-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
    <PatientPicker id="bb-pat" lang={lang} value={f.patient} onChange={v=>setF(s=>({...s,patient:v,encounter:""}))}/>
    <label className={styles.field} htmlFor="bb-rel">{t.reason}<select id="bb-rel" value={f.releaseReason} onChange={e=>setF(s=>({...s,releaseReason:e.target.value as typeof RELEASE[number]}))}>{RELEASE.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></label></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={assign}>{t.assign}</button><button type="button" disabled={busy} onClick={release}>{t.release}</button>
-    <button type="button" disabled={busy} onClick={()=>service(false)}>{t.takeOut}</button><button type="button" disabled={busy} onClick={()=>service(true)}>{t.putIn}</button></div></div>}
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={assign}>{t.assign}</button><button className={act.secondary} type="button" disabled={busy} onClick={release}>{t.release}</button>
+    <button className={act.secondary} type="button" disabled={busy} onClick={()=>service(false)}>{t.takeOut}</button><button className={act.secondary} type="button" disabled={busy} onClick={()=>service(true)}>{t.putIn}</button></div></div>}
   {screen==="M04-S05"&&<div className={styles.panel}><div className={styles.grid}>
    <PatientPicker id="tc-pat" lang={lang} value={f.patient} onChange={v=>setF(s=>({...s,patient:v,encounter:""}))}/><EncounterPicker id="tc-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
    <label className={styles.field} htmlFor="tc-reason">{t.transferReason}<select id="tc-reason" value={f.transferReason} onChange={e=>setF(s=>({...s,transferReason:e.target.value as "BED_CHANGE"|"TRANSFERRED"}))}><option>BED_CHANGE</option><option>TRANSFERRED</option></select></label>
    <Field id="tc-look" label={t.lookup} value={f.lookup} onChange={v=>setF(s=>({...s,lookup:v}))}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={transfer}>{t.transfer}</button><button type="button" disabled={busy} onClick={()=>void lookup()}>{t.lookup}</button></div></div>}
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={transfer}>{t.transfer}</button><button className={act.secondary} type="button" disabled={busy} onClick={()=>void lookup()}>{t.lookup}</button></div></div>}
   {screen==="M04-S04"&&<WardAdminPanel lang={lang} ward={ward} onChanged={async()=>{await load();if(ward)await loadBeds(ward);}}/>}
   {screen==="M04-S04"&&<CensusPanel lang={lang}/>}
   {screen==="M04-S05"&&<TransferCommandsPanel lang={lang}/>}

@@ -10,6 +10,7 @@ import {bff} from "../../lib/clinical-bff";
 import {filterRows,STATUSES,canRequestCorrection,duplicatePanelMode,duplicateFlag,DUPLICATE_CANDIDATE_ROUTE_CONNECTED,type DuplicateFlag,type Row,type StatusFilter} from "../../lib/registry/patient-filter";
 import {PatientAttributesPanel,PatientSearchForm,type AttributeLeaveGuard} from "./PatientAttributes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import act from "../shared-pickers/actions.module.css";
 type Detail=Row&{mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;language:string;history:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
 type Page={items:Row[];nextCursor?:string};
 const dict={
@@ -63,15 +64,15 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
   <div className={styles.grid}>
    <label className={styles.field} htmlFor="pi-q">{t.q}<input id="pi-q" value={q} spellCheck={false} autoComplete="off" onChange={e=>setQ(e.target.value)}/></label>
    <label className={styles.field} htmlFor="pi-st">{t.status}<select id="pi-st" value={st} onChange={e=>setSt(e.target.value as StatusFilter)}>{STATUSES.map(s=><option key={s} value={s}>{stateLabel(s,lang)}</option>)}</select></label></div>
-  <div className={styles.actions}><button type="button" onClick={()=>void load()}>{t.refresh}</button></div>
+  <div className={styles.actions}><button className={act.secondary} type="button" onClick={()=>void load()}>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState kind="unreachable"/></div>}
   {state==="ready"&&(!shown.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
    <thead><tr><th>ID</th><th>{t.status}</th><th>#</th></tr></thead>
-   <tbody>{shown.map(p=><tr key={p.patientId}><td><button type="button" aria-pressed={picked===p.patientId} onClick={()=>setPicked(p.patientId)}>{p.patientId.slice(0,8)}</button></td><td>{stateLabel(p.identityStatus,lang)}</td><td>{p.revision}</td></tr>)}</tbody></table></div>)}
-  {next&&<div className={styles.actions}><button type="button" onClick={()=>void load(next)}>{t.more}</button></div>}
+   <tbody>{shown.map(p=><tr key={p.patientId}><td><button className={act.secondary} type="button" aria-pressed={picked===p.patientId} onClick={()=>setPicked(p.patientId)}>{p.patientId.slice(0,8)}</button></td><td>{stateLabel(p.identityStatus,lang)}</td><td>{p.revision}</td></tr>)}</tbody></table></div>)}
+  {next&&<div className={styles.actions}><button className={act.secondary} type="button" onClick={()=>void load(next)}>{t.more}</button></div>}
   <div className={styles.actions}><button type="button" disabled={!picked} onClick={()=>attributeGuard.current(()=>void open())}>{t.open}</button></div>
   {screen==="M01-S03"&&sel&&<div className={styles.details} aria-live="polite"><h3>{t.profile}</h3>
    <dl><div><dt>ID</dt><dd><code>{sel.patientId}</code></dd></div><div><dt>{t.status}</dt><dd>{stateLabel(sel.identityStatus,lang)}</dd></div>

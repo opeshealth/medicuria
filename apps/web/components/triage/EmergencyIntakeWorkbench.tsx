@@ -6,6 +6,7 @@ import {useRef,useState} from "react";
 import Link from "next/link";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
+import act from "../shared-pickers/actions.module.css";
 type Locale="en"|"fr";
 /** Same closed set as TriageIntakeService.ARRIVAL_CHANNELS; the server refuses anything else. */
 const ARRIVAL=["WALK_IN","APPOINTMENT","REFERRAL","TRANSFER"] as const;
@@ -106,7 +107,7 @@ export function EmergencyIntakeWorkbench(){
    </div></fieldset>
    <div className={styles.actions}>
     {!done&&<button type="submit" disabled={busy}>{pending?t.retry:t.submit}</button>}
-    {!busy&&(pending||done)&&<button type="button" onClick={nextPatient}>{t.next}</button>}
+    {!busy&&(pending||done)&&<button className={act.secondary} type="button" onClick={nextPatient}>{t.next}</button>}
     <button type="button" disabled aria-disabled="true" aria-describedby="ei-blocked">{t.openEncounter}</button>
    </div>
    <p id="ei-blocked" className={styles.footer}>{t.blocked}</p>

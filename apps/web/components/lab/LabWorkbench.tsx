@@ -5,6 +5,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,ListReadContext,UnreadList,useListReads} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
@@ -57,9 +58,13 @@ function TaskLink({screen,context,children}:{screen:Screen;context?:LabContext;c
  return <Link href={screenPath(screen)} onClick={event=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;if(context)handoffLabTask(screen,context);else clearLabTask();}}>{children}<ArrowRight size={22} aria-hidden="true"/></Link>;
 }
 function TaskReturn({order,t}:{order?:string;t:T}){return <div className={workspace.links}><TaskLink screen="M11-S01" context={order?{order}:undefined}><ArrowLeft size={22} aria-hidden="true"/>{t.names["M11-S01"]}</TaskLink></div>;}
-function Field({id,label,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
- return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+/** Now as a datetime-local value, so the time field shows the browser clock instead of a raw ISO string. */
+const localNow=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
+function Field({id,label,value,onChange,type}:{id:string;label:string;value:string;onChange:(v:string)=>void;type?:string}){
+ return <label className={styles.field} htmlFor={id}>{label}<input id={id} type={type} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
+/** A lab interpretation flag stays the configured code (clinical wording review pending) and is shown as framed bold text, never by colour alone. */
+function flag(code:string):ReactNode{const text=code.replaceAll("_"," ");return !code||code==="NORMAL"?text:<span className={workspace.flag}>{text}</span>;}
 function Table({head,rows,pick,selected,idKey,empty}:{head:string[];rows:ReactNode[][]|undefined;pick?:(i:number)=>void;selected?:number;idKey?:string;empty:string}){
  if(!rows)return <UnreadList/>;
  if(!rows.length)return <p role="status">{empty}</p>;
@@ -67,6 +72,7 @@ function Table({head,rows,pick,selected,idKey,empty}:{head:string[];rows:ReactNo
   <tbody>{rows.map((r,i)=><tr key={i}>{pick&&<td><button type="button" aria-pressed={selected===i} onClick={()=>pick(i)}>{idKey}</button></td>}{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>;
 }
 export function LabWorkbench({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const activeScreen=useRef(screen);activeScreen.current=screen;
  const commandPending=useRef(false);
@@ -155,7 +161,7 @@ function Orders({t,get,post,busy,setNotice}:Props){
     {["PROCESSED","VERIFIED"].includes(s(detail.status))&&<TaskLink screen="M11-S07" context={{order:id}}>{t.names["M11-S07"]}</TaskLink>}
     {detail.status==="VERIFIED"&&<TaskLink screen="M11-S09" context={{order:id}}>{t.names["M11-S09"]}</TaskLink>}
    </div>
-   <div className={styles.actions}><button type="button" disabled={busy||detail.status!=="REQUESTED"} onClick={()=>void post("orders/"+id+"/accept",{}).then(ok=>{if(ok)void load(id);})}>{t.accept}</button></div>
+   <div className={styles.actions}><button className={workspace.primaryAction} type="button" disabled={busy||detail.status!=="REQUESTED"} onClick={()=>void post("orders/"+id+"/accept",{}).then(ok=>{if(ok)void load(id);})}>{t.accept}</button></div>
    <div className={styles.grid}><Field id="lo-cr" label={t.cancelReason} value={cancel} onChange={setCancel}/></div>
    <div className={styles.actions}><button type="button" disabled={busy||!reason.test(cancel)} onClick={()=>void post("orders/"+id+"/cancel",{reasonCode:cancel}).then(ok=>{if(ok)void load(id);})}>{t.cancel}</button></div></div>}
  </>;
@@ -179,7 +185,7 @@ function Request({t,get,post,busy,setNotice}:Props){
    <Field id="lr-tests" label={t.testsHint} value={f.tests} onChange={set("tests")}/>
    <Field id="lr-ind" label={t.indication} value={f.indication} onChange={set("indication")}/>
    <Field id="lr-con" label={t.constraints} value={f.constraints} onChange={set("constraints")}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={submit}>{t.submit}</button></div></div>
+   <div className={styles.actions}><button className={workspace.primaryAction} type="button" disabled={busy} onClick={submit}>{t.submit}</button></div></div>
  </>;
 }
 function useOrder(get:Props["get"],screen:Screen){
@@ -191,7 +197,7 @@ function useOrder(get:Props["get"],screen:Screen){
 }
 function Collection({t,get,post,busy,setNotice}:Props){
  const {orderId,setOrderId,order,load}=useOrder(get,"M11-S03");
- const [spec,setSpec]=useState("");const [ids,setIds]=useState("");const [rb,setRb]=useState("");const [cont,setCont]=useState("");const [at,setAt]=useState(()=>new Date().toISOString());
+ const [spec,setSpec]=useState("");const [ids,setIds]=useState("");const [rb,setRb]=useState("");const [cont,setCont]=useState("");const [at,setAt]=useState(localNow);
  const specimens=((order?.specimens??[]) as Row[]).filter(x=>x.status==="AWAITING_COLLECTION");
  const chosen=specimens.find(x=>s(x.specimenId)===spec);
  const submit=()=>{
@@ -204,9 +210,9 @@ function Collection({t,get,post,busy,setNotice}:Props){
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div>
   <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),stateLabel(x.status,langOf(t))])}/>
   <div className={styles.grid}><Field id="lc-ids" label={t.identifiers} value={ids} onChange={setIds}/><Field id="lc-rb" label={t.readback} value={rb} onChange={setRb}/>
-   <Field id="lc-cont" label={t.container} value={cont} onChange={setCont}/><Field id="lc-at" label={t.collectedAt} value={at} onChange={setAt}/></div>
+   <Field id="lc-cont" label={t.container} value={cont} onChange={setCont}/><Field id="lc-at" type="datetime-local" label={t.collectedAt} value={at} onChange={setAt}/></div>
   <p>{t.labelNote}</p>
-  <div className={styles.actions}><button type="button" disabled={busy||!chosen} onClick={submit}>{t.collect}</button></div></div>{order&&<div className={workspace.links}><TaskLink screen="M11-S04" context={{order:orderId}}>{t.names["M11-S04"]}</TaskLink></div>}</>;
+  <div className={styles.actions}><button className={workspace.primaryAction} type="button" disabled={busy||!chosen} onClick={submit}>{t.collect}</button></div></div>{order&&<div className={workspace.links}><TaskLink screen="M11-S04" context={{order:orderId}}>{t.names["M11-S04"]}</TaskLink></div>}</>;
 }
 function Receipt({t,get,post,busy,setNotice}:Props){
  const {orderId,setOrderId,order,load}=useOrder(get,"M11-S04");
@@ -224,7 +230,7 @@ function Receipt({t,get,post,busy,setNotice}:Props){
    <Field id="lp-note" label={t.note} value={note} onChange={setNote}/></div>
   {reasonsRead&&!reasons.length&&<p role="status">{t.noReasons}</p>}
   <div className={styles.actions}>
-   <button type="button" disabled={busy||!chosen||!ok} onClick={()=>void post("specimens/"+spec+"/receive",{labelReadback:rb,conditionAcceptable:true}).then(d=>{if(d)void load();})}>{t.receive}</button>
+   <button className={workspace.primaryAction} type="button" disabled={busy||!chosen||!ok} onClick={()=>void post("specimens/"+spec+"/receive",{labelReadback:rb,conditionAcceptable:true}).then(d=>{if(d)void load();})}>{t.receive}</button>
    <button type="button" disabled={busy||!chosen||!why} onClick={()=>{if(!reason.test(why)){setNotice(t.invalid);return;}void post("specimens/"+spec+"/reject",{reasonCode:why,...(note.trim()?{note:note.trim()}:{})}).then(d=>{if(d)void load();});}}>{t.reject}</button></div></div>{order&&<div className={workspace.links}><TaskLink screen="M11-S05" context={{order:orderId}}>{t.names["M11-S05"]}</TaskLink><TaskLink screen="M11-S03" context={{order:orderId}}>{t.names["M11-S03"]}</TaskLink></div>}</>;
 }
 function Worklist({t,get}:{t:T;get:Props["get"]}){
@@ -247,7 +253,7 @@ function Entry({t,get,post,busy,setNotice}:Props){
  const sequence=useRef(0);
  useEffect(()=>()=>{sequence.current++;},[]);
  const [order,setOrder]=useState<Row|null>(null);const [results,setResults]=useState<Row[]>([]);const [sel,setSel]=useState(-1);
- const [f,setF]=useState({test:"",analyte:"",kind:"QUANTITY",value:"",unit:"",method:"",at:new Date().toISOString()});
+ const [f,setF]=useState({test:"",analyte:"",kind:"QUANTITY",value:"",unit:"",method:"",at:localNow()});
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const load=useCallback(async(initial?:string)=>{
   const id=(initial??orderId).toLowerCase();if(!uuid.test(id))return;const request=++sequence.current;setOrder(null);setResults([]);setSel(-1);
@@ -270,9 +276,9 @@ function Entry({t,get,post,busy,setNotice}:Props){
    <Field id="le-val" label={t.value} value={f.value} onChange={set("value")}/>
    <Field id="le-unit" label={t.unit} value={f.unit} onChange={set("unit")}/>
    <Field id="le-meth" label={t.method} value={f.method} onChange={set("method")}/>
-   <Field id="le-at" label={t.observed} value={f.at} onChange={set("at")}/></div>
+   <Field id="le-at" type="datetime-local" label={t.observed} value={f.at} onChange={set("at")}/></div>
    <div className={styles.actions}>
-    <button type="button" disabled={busy} onClick={()=>{if(!valid()){setNotice(t.invalid);return;}void post("specimens/"+spec+"/results",body()).then(ok=>{if(ok)void load();});}}>{t.enter}</button>
+    <button className={workspace.primaryAction} type="button" disabled={busy} onClick={()=>{if(!valid()){setNotice(t.invalid);return;}void post("specimens/"+spec+"/results",body()).then(ok=>{if(ok)void load();});}}>{t.enter}</button>
     <button type="button" disabled={busy||sel<0||results[sel]?.status!=="ENTERED"} onClick={()=>{if(!valid()){setNotice(t.invalid);return;}void post("results/"+s(results[sel].resultId)+"/supersede",body()).then(ok=>{if(ok)void load();});}}>{t.correct}</button></div></div>
   <ResultsTable t={t} read={!!order} results={results} sel={sel} setSel={setSel}/>
   {order&&<div className={workspace.links}><TaskLink screen="M11-S05" context={{order:orderId}}>{t.names["M11-S05"]}</TaskLink><TaskLink screen="M11-S07" context={{order:orderId}}>{t.names["M11-S07"]}</TaskLink></div>}
@@ -281,7 +287,7 @@ function Entry({t,get,post,busy,setNotice}:Props){
 function ResultsTable({t,read,results,sel,setSel}:{t:T;read:boolean;results:Row[];sel:number;setSel:(i:number)=>void}){
  return <div className={styles.panel}><h2>{t.results}</h2>
   <Table head={[t.test,t.analyte,t.value,t.unit,t.interp,t.source,t.status]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty}
-   rows={!read?undefined:results.map(r=>[s(r.testCode),s(r.analyteCode),(r.valueKind==="NOT_PERFORMED"?t.notPerformed+": ":"")+s(r.valueNumeric??r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:s(r.interpretation).replaceAll("_"," "),stateLabel(r.sourceSystem||r.source,langOf(t)),stateLabel(r.status,langOf(t))])}/>
+   rows={!read?undefined:results.map(r=>[s(r.testCode),s(r.analyteCode),(r.valueKind==="NOT_PERFORMED"?t.notPerformed+": ":"")+s(r.valueNumeric??r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:flag(s(r.interpretation)),stateLabel(r.sourceSystem||r.source,langOf(t)),stateLabel(r.status,langOf(t))])}/>
   <p>{t.delta}: {t.notConfigured} · {t.qc}: {t.notConfigured}</p></div>;
 }
 function Verification({t,get,post,busy,setNotice}:Props){
@@ -307,10 +313,10 @@ function Verification({t,get,post,busy,setNotice}:Props){
     Array.isArray(p.requiredAnalytes)&&Array.isArray(p.missingAnalytes)?p.missingAnalytes.join(", ")||"—":t.panelMissing])}/>}
   <div className={styles.panel}><div className={styles.grid}><Field id="lv-note" label={t.returnNote} value={note} onChange={setNote}/></div>
    <div className={styles.actions}>
-    <button type="button" disabled={busy||!isEntered} onClick={()=>void post("results/"+rid+"/verifications",{decision:"VERIFIED"}).then(ok=>{if(ok)void load();})}>{t.verify}</button>
+    <button className={workspace.primaryAction} type="button" disabled={busy||!isEntered} onClick={()=>void post("results/"+rid+"/verifications",{decision:"VERIFIED"}).then(ok=>{if(ok)void load();})}>{t.verify}</button>
     <button type="button" disabled={busy||!isEntered} onClick={()=>{if(!note.trim()){setNotice(t.invalid);return;}void post("results/"+rid+"/verifications",{decision:"RETURNED",note:note.trim()}).then(ok=>{if(ok)void load();});}}>{t.returnIt}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}><Field id="lv-m31" label={t.m31} value={m31.id} onChange={v=>setM31(x=>({...x,id:v}))}/><Field id="lv-m31v" label={t.m31v} value={m31.version} onChange={v=>setM31(x=>({...x,version:v}))}/><Field id="lv-m31d" label={t.m31d} value={m31.digest} onChange={v=>setM31(x=>({...x,digest:v}))}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy||order?.status!=="VERIFIED"||!panelReady||results.some(r=>r.status==="ENTERED")} onClick={()=>{if(m31.id.trim()&&(!uuid.test(m31.id.trim())||!/^\d+$/.test(m31.version)||!/^[0-9a-f]{64}$/.test(m31.digest.trim()))){setNotice(t.invalid);return;}void post("orders/"+orderId.toLowerCase()+"/report",link()).then(ok=>{if(ok)void load();});}}>{t.release}</button></div></div>
+   <div className={styles.actions}><button className={workspace.primaryAction} type="button" disabled={busy||order?.status!=="VERIFIED"||!panelReady||results.some(r=>r.status==="ENTERED")} onClick={()=>{if(m31.id.trim()&&(!uuid.test(m31.id.trim())||!/^\d+$/.test(m31.version)||!/^[0-9a-f]{64}$/.test(m31.digest.trim()))){setNotice(t.invalid);return;}void post("orders/"+orderId.toLowerCase()+"/report",link()).then(ok=>{if(ok)void load();});}}>{t.release}</button></div></div>
   {order&&<div className={workspace.links}><TaskLink screen="M11-S06" context={{order:orderId}}>{t.names["M11-S06"]}</TaskLink><TaskLink screen="M11-S09" context={{order:orderId}}>{t.names["M11-S09"]}</TaskLink></div>}
  </>;
 }
@@ -322,7 +328,7 @@ function Critical({t,get,post,busy,setNotice}:Props){
  return <>
   <div className={styles.panel}><h2>{t.critical}</h2>
    <Table head={[t.patient,t.interp,t.recipient,t.status,t.due,t.attempts]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty}
-    rows={!read?undefined:rows.map(r=>[s(r.patientId).slice(0,8),s(r.interpretation).replaceAll("_"," "),s(r.recipientId).slice(0,8),stateLabel(r.status,langOf(t)),s(r.dueAt)||"—",s(r.attempts)])}/>
+    rows={!read?undefined:rows.map(r=>[s(r.patientId).slice(0,8),flag(s(r.interpretation)),s(r.recipientId).slice(0,8),stateLabel(r.status,langOf(t)),r.dueAt?showTime(String(r.dueAt)):"—",s(r.attempts)])}/>
    <p>{t.m37}</p><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button>
     <button type="button" disabled={busy} onClick={()=>void post("critical/sweep",{}).then(ok=>{if(ok)void load();})}>{t.sweep}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}><Field id="lk-m" label={t.method2} value={method} onChange={setMethod}/><Field id="lk-o" label={t.outcome} value={outcome} onChange={setOutcome}/>
@@ -330,7 +336,7 @@ function Critical({t,get,post,busy,setNotice}:Props){
    <Field id="lk-n" label={t.note} value={note} onChange={setNote}/></div>
    <div className={styles.actions}>
     <button type="button" disabled={busy||sel<0} onClick={()=>{if(!reason.test(method)||!reason.test(outcome)){setNotice(t.invalid);return;}void post("critical/"+id+"/attempts",{methodCode:method,outcomeCode:outcome}).then(ok=>{if(ok)void load();});}}>{t.attempt}</button>
-    <button type="button" disabled={busy||sel<0||!rb} onClick={()=>void post("critical/"+id+"/acknowledge",{readBackConfirmed:true,...(note.trim()?{note:note.trim()}:{})}).then(ok=>{if(ok)void load();})}>{t.ack}</button></div>
+    <button className={workspace.primaryAction} type="button" disabled={busy||sel<0||!rb} onClick={()=>void post("critical/"+id+"/acknowledge",{readBackConfirmed:true,...(note.trim()?{note:note.trim()}:{})}).then(ok=>{if(ok)void load();})}>{t.ack}</button></div>
    <p>{t.noTimeout}</p></div>
  </>;
 }
@@ -338,7 +344,7 @@ function ReportScreen({t,get,post,busy,setNotice}:Props){
  const [orderId,setOrderId]=useState("");const [reports,setReports]=useState<Row[]>([]),[read,setRead]=useState(false);const [results,setResults]=useState<Row[]>([]);const [sel,setSel]=useState(-1);
  const sequence=useRef(0),handedContext=useRef<LabContext|null>(null);
  useEffect(()=>{handedContext.current=takeLabTask("M11-S09")??handedContext.current;const context=handedContext.current;if(context){setOrderId(context.order);void load(context.order);}return()=>{sequence.current++;};},[]);
- const [f,setF]=useState({reason:"",note:"",test:"",analyte:"",kind:"QUANTITY",value:"",unit:"",at:new Date().toISOString()});
+ const [f,setF]=useState({reason:"",note:"",test:"",analyte:"",kind:"QUANTITY",value:"",unit:"",at:localNow()});
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const load=useCallback(async(initial?:string)=>{
   const id=(initial??orderId).toLowerCase();if(!uuid.test(id))return;const request=++sequence.current;setReports([]);setResults([]);setRead(false);setSel(-1);
@@ -350,15 +356,15 @@ function ReportScreen({t,get,post,busy,setNotice}:Props){
   <div className={styles.panel}><div className={styles.grid}><Field id="lm-ord" label={t.order} value={orderId} onChange={value=>{handedContext.current=null;sequence.current++;setOrderId(value);setReports([]);setResults([]);setRead(false);setSel(-1);}}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   <div className={styles.panel}><h2>{t.reports}</h2>
-   <Table head={["v",t.status,t.reasonCode,t.m31]} empty={t.empty} rows={!read?undefined:reports.map(r=>[s(r.reportVersion),s(r.releasedAt),s(r.amendmentReasonCode)||"—",s(r.m31DocumentId)?s(r.m31DocumentId).slice(0,8)+" v"+s(r.m31DocumentVersion):"—"])}/>
+   <Table head={["v",t.status,t.reasonCode,t.m31]} empty={t.empty} rows={!read?undefined:reports.map(r=>[s(r.reportVersion),r.releasedAt?showTime(String(r.releasedAt)):"—",s(r.amendmentReasonCode)||"—",s(r.m31DocumentId)?s(r.m31DocumentId).slice(0,8)+" v"+s(r.m31DocumentVersion):"—"])}/>
    <p>{t.original}</p></div>
   <div className={styles.panel}><h2>{t.results}</h2>
    <Table head={[t.test,t.analyte,t.value,t.unit,t.interp]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty}
-    rows={!read?undefined:results.map(r=>[s(r.testCode),s(r.analyteCode),(r.valueKind==="NOT_PERFORMED"?t.notPerformed+": ":"")+s(r.valueNumeric??r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:s(r.interpretation).replaceAll("_"," ")])}/>
+    rows={!read?undefined:results.map(r=>[s(r.testCode),s(r.analyteCode),(r.valueKind==="NOT_PERFORMED"?t.notPerformed+": ":"")+s(r.valueNumeric??r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:flag(s(r.interpretation))])}/>
    <div className={styles.grid}><Field id="lm-val" label={t.value} value={f.value} onChange={set("value")}/><Field id="lm-unit" label={t.unit} value={f.unit} onChange={set("unit")}/>
     <Field id="lm-rs" label={t.reasonCode} value={f.reason} onChange={set("reason")}/><Field id="lm-note" label={t.note} value={f.note} onChange={set("note")}/></div>
    <div className={styles.actions}>
-    <button type="button" disabled={busy||sel<0} onClick={()=>{
+    <button className={workspace.primaryAction} type="button" disabled={busy||sel<0} onClick={()=>{
       const r=results[sel];if(!reason.test(f.reason)||!f.value.trim()||(r.valueKind==="QUANTITY"&&!f.unit.trim())){setNotice(t.invalid);return;}
       void post("results/"+s(r.resultId)+"/amendments",{reasonCode:f.reason,testCode:s(r.testCode),analyteCode:s(r.analyteCode),valueKind:s(r.valueKind),value:f.value.trim(),observedAt:new Date().toISOString(),...(r.valueKind==="QUANTITY"?{unit:f.unit.trim()}:{})}).then(ok=>{if(ok)void load();});}}>{t.amendResult}</button>
     <button type="button" disabled={busy||!latest} onClick={()=>{if(!reason.test(f.reason)||!latest){setNotice(t.invalid);return;}void post("reports/"+s(latest.reportId)+"/amendments",{reasonCode:f.reason,...(f.note.trim()?{note:f.note.trim()}:{})}).then(ok=>{if(ok)void load();});}}>{t.amendReport}</button></div></div>

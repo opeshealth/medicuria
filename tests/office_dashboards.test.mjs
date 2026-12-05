@@ -255,3 +255,20 @@ test("v2.2 office homes put attention and actions ahead of secondary metrics",as
   assert.ok(role==="management"||role==="sysadmin"?figures<grid:grid<figures,role);
  }
 });
+
+test("backup posture with nothing on record reads as not yet known, neutral, never urgent",()=>{
+ const b=office.OFFICE_DASHBOARDS.sysadmin,tile=b.tiles.find(t=>t.id==="posture"),u=b.urgent.find(t=>t.id==="posture"),pa=b.panels.find(t=>t.id==="posture");
+ for(const lang of ["en","fr"])for(const p of [{overall:"UNKNOWN"},{}]){const ctx={lang,now:NOW,digits:{}},d={posture:p,alarms:{items:[]}};
+  const v=office.derive(tile.value,d,ctx);assert.equal(v.value,lang==="en"?"Not yet known":"Pas encore connue");assert.equal(v.tone,"info");assert.ok(v.hint[lang]);assert.equal(v.badge,undefined);
+  assert.equal(office.derive(u.count,d,ctx).n,0);
+  for(const r of office.derive(pa.rows,d,ctx))assert.equal(pa.columns[1].cell(r,ctx).tone,"info");}
+ const ctx={lang:"en",now:NOW,digits:{}};
+ assert.equal(office.derive(u.count,{posture:{overall:"ATTENTION"}},ctx).n,1);assert.equal(office.derive(tile.value,{posture:{overall:"OK"}},ctx).tone,"good");
+});
+
+test("an untranslated code is shown as plain words and dates follow the hospital format when given",()=>{
+ assert.equal(office.statusText("NOT_CONFIGURED","en"),"Not configured");assert.equal(office.statusText("OK","fr"),"Conforme");assert.equal(office.statusText(null,"en"),"");
+ const ctx={lang:"en",now:NOW,digits:{},when:(v,k)=>k==="day"?"05/12/2026":k==="time"?"09:30":"05/12/2026 09:30"};
+ assert.equal(office.showDate(ctx,"2026-12-05"),"05/12/2026");assert.equal(office.showTime(ctx,"2026-12-05T09:30:00Z"),"09:30");assert.equal(office.showDateTime(ctx,"2026-12-05T09:30:00Z"),"05/12/2026 09:30");
+ assert.equal(office.showDate({lang:"en",now:NOW,digits:{}},"2026-12-05"),"5 Dec 2026");
+});

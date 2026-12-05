@@ -79,11 +79,14 @@ export const STATUS_TEXT=Object.freeze({
   CRITICAL:"Critique",HIGH:"Élevée",MEDIUM:"Moyenne",LOW:"Faible",SEV1:"Gravité 1",SEV2:"Gravité 2",SEV3:"Gravité 3",SEV4:"Gravité 4"},
 });
 /** Known status words in the session language; an unknown code is shown as received, never guessed. */
-export function statusText(code,lang){return typeof code==="string"?(STATUS_TEXT[lang]?.[code]??code):"";}
-const fmt=(ctx,v,opts)=>{const t=time(v);if(t===null)return "";try{return new Intl.DateTimeFormat(ctx.lang==="fr"?"fr":"en-GB",opts).format(new Date(t));}catch{return "";}};
-export const showTime=(ctx,v)=>fmt(ctx,v,{hour:"2-digit",minute:"2-digit"});
-export const showDate=(ctx,v)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)?fmt(ctx,v+"T12:00:00Z",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}):fmt(ctx,v,{day:"numeric",month:"short",year:"numeric"});
-export const showDateTime=(ctx,v)=>fmt(ctx,v,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+export function statusText(code,lang){if(typeof code!=="string")return "";const k=STATUS_TEXT[lang]?.[code];if(k)return k;return readable(code);}
+/** A code with no translation, as plain words ("NOT_CONFIGURED" -> "Not configured"); never invents a meaning. */
+export function readable(code){if(typeof code!=="string")return "";const w=code.trim().replace(/[_\-.]+/g," ").replace(/\s+/g," ").toLowerCase();return w?w.charAt(0).toUpperCase()+w.slice(1):"";}
+// ctx.when, when given, is the hospital date format (M29 profile); otherwise a readable fallback.
+const fmt=(ctx,v,opts,kind)=>{const t=time(v);if(t!==null&&typeof ctx.when==="function"){try{const s=ctx.when(v,kind);if(s&&s!=="—")return s;}catch{}}if(t===null)return "";try{return new Intl.DateTimeFormat(ctx.lang==="fr"?"fr":"en-GB",opts).format(new Date(t));}catch{return "";}};
+export const showTime=(ctx,v)=>fmt(ctx,v,{hour:"2-digit",minute:"2-digit"},"time");
+export const showDate=(ctx,v)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)?fmt(ctx,v+"T12:00:00Z",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"},"day"):fmt(ctx,v,{day:"numeric",month:"short",year:"numeric"},"date");
+export const showDateTime=(ctx,v)=>fmt(ctx,v,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"},"datetime");
 const L=(en,fr)=>({en,fr});
 
 // ------------------------------------------------------------------ dashboards
@@ -134,7 +137,7 @@ const RECEPTION={
     {key:"expires",label:L("Offer expires","Fin de l’offre"),cell:(r,ctx)=>r.offer_expires_at?showDateTime(ctx,r.offer_expires_at):"—"}]},
   {id:"provisional",from:["provisional"],span:6,target:"M01-S01",title:L("Provisional identities to resolve","Identités provisoires à régulariser"),empty:L("No provisional identity is waiting.","Aucune identité provisoire en attente."),
    rows:d=>items(d,"provisional"),
-   columns:[{key:"recorded",label:L("Recorded","Enregistrée"),cell:(r,ctx)=>showDateTime(ctx,r.recordedAt)},{key:"reason",label:L("Reason code","Code motif"),cell:r=>r.reason??""},{key:"newborn",label:L("Linked to mother","Liée à la mère"),cell:(r,ctx)=>r.motherPatientId?L("Yes","Oui")[ctx.lang]:L("No","Non")[ctx.lang]}]},
+   columns:[{key:"recorded",label:L("Recorded","Enregistrée"),cell:(r,ctx)=>showDateTime(ctx,r.recordedAt)},{key:"reason",label:L("Reason","Motif"),cell:r=>readable(r.reason)},{key:"newborn",label:L("Linked to mother","Liée à la mère"),cell:(r,ctx)=>r.motherPatientId?L("Yes","Oui")[ctx.lang]:L("No","Non")[ctx.lang]}]},
  ],
 };
 
@@ -226,7 +229,7 @@ const HR={
    columns:[{key:"staff",label:L("Staff","Agent"),cell:r=>[r.staff_number,r.family_name].filter(Boolean).join(" · ")},{key:"type",label:L("Leave type","Type de congé"),cell:r=>r.leave_type??""},
     {key:"dates",label:L("Dates","Dates"),cell:(r,ctx)=>showDate(ctx,r.from_date)+" – "+showDate(ctx,r.to_date)},{key:"days",label:L("Days","Jours"),numeric:true,cell:r=>r.days==null?"":String(r.days)}]},
   {id:"changes",from:["changes"],span:6,target:"M24-S02",title:L("Record changes to approve","Modifications de dossier à approuver"),empty:L("No staff record change is waiting.","Aucune modification de dossier en attente."),rows:d=>items(d,"changes"),
-   columns:[{key:"staff",label:L("Staff","Agent"),cell:r=>[r.staff_number,r.family_name].filter(Boolean).join(" · ")},{key:"kind",label:L("Change","Modification"),cell:r=>r.kind??""},{key:"effective",label:L("Effective","Effet le"),cell:(r,ctx)=>showDate(ctx,r.effective_date)}]},
+   columns:[{key:"staff",label:L("Staff","Agent"),cell:r=>[r.staff_number,r.family_name].filter(Boolean).join(" · ")},{key:"kind",label:L("Change","Modification"),cell:(r,ctx)=>statusText(r.kind,ctx.lang)},{key:"effective",label:L("Effective","Effet le"),cell:(r,ctx)=>showDate(ctx,r.effective_date)}]},
   {id:"bank",from:["bank"],span:6,target:"M24-S02",title:L("Payment account changes","Changements de compte de paiement"),description:L("Only the masked account is shown. A different person must approve.","Seul le compte masqué est affiché. Une autre personne doit approuver."),
    empty:L("No payment account change is waiting.","Aucun changement de compte en attente."),rows:d=>items(d,"bank"),
    columns:[{key:"staff",label:L("Staff","Agent"),cell:r=>[r.staff_number,r.family_name].filter(Boolean).join(" · ")},{key:"account",label:L("New account","Nouveau compte"),cell:r=>r.account_mask??""},{key:"requested",label:L("Requested","Demandé le"),cell:(r,ctx)=>showDateTime(ctx,r.created_at)}]},
@@ -347,6 +350,9 @@ const MANAGEMENT={
 };
 
 const CONFIG_WAITING=["DRAFT","REVIEWED","SERVICE_DRAFT","SERVICE_REVIEWED"];
+// Backup posture with no approved policy or verified full backup on record: not known, shown neutrally, never as "backups exist".
+const UNKNOWN_STATES=["UNKNOWN","NOT_CONFIGURED","NO_POLICY","NONE"];
+const postureKnown=p=>!!p&&typeof p.overall==="string"&&!UNKNOWN_STATES.includes(p.overall);
 const SYSADMIN={
  id:"sysadmin",title:L("System administration","Administration du système"),
  sources:[
@@ -364,13 +370,15 @@ const SYSADMIN={
  lead:{M29:["M29-S01","M29-S04","M29-S03"],M33:["M33-S03","M33-S02","M33-S06"],M39:["M40-S01","M39-S03","M40-S02"],M40:["M40-S02","M40-S03","M39-S04"]},
  urgent:[
   incidentsUrgent,
-  {id:"posture",from:["posture"],target:"M40-S03",text:L("Backup posture needs attention","La posture de sauvegarde est à examiner"),count:d=>({n:["OK"].includes(at(d,"posture").overall)?0:1,more:false,single:true})},
+  {id:"posture",from:["posture"],target:"M40-S03",text:L("Backup posture needs attention","La posture de sauvegarde est à examiner"),count:d=>({n:postureKnown(at(d,"posture"))&&at(d,"posture").overall!=="OK"?1:0,more:false,single:true})},
   {id:"breakglass",from:["breakglass"],target:"M33-S07",text:L("{n} emergency access grants are past their review deadline","{n} accès d’urgence ont dépassé leur délai de revue"),one:L("1 emergency access grant is past its review deadline","1 accès d’urgence a dépassé son délai de revue"),count:d=>len(items(d,"breakglass").filter(r=>r.overdue===true&&!r.reviewed_at))},
  ],
  tiles:[
   {id:"config",from:["config"],target:"M29-S04",label:L("Settings changes awaiting a second person","Modifications de paramètres en attente d’une seconde personne"),value:d=>({value:items(d,"config").filter(r=>CONFIG_WAITING.includes(r.status)).length,more:items(d,"config").length>=100})},
   incidentsTile,
   {id:"posture",from:["posture"],target:"M40-S03",label:L("Backup posture","Posture de sauvegarde"),value:(d,ctx)=>{const p=at(d,"posture");const ok=p.overall==="OK";
+   if(!postureKnown(p))return {value:L("Not yet known","Pas encore connue")[ctx.lang],tone:"info",
+    hint:L("No approved backup policy or verified full backup is on record yet. Open Backups and verification to see what is needed.","Aucune politique de sauvegarde approuvée ni sauvegarde complète vérifiée n’est encore enregistrée. Ouvrez Sauvegardes et vérification pour voir ce qu’il faut.")};
    return {value:statusText(p.overall,ctx.lang)||"—",tone:ok?"good":"urgent",badge:ok?L("Within policy","Conforme"):L("Check backups","Vérifier"),hint:p.backup?.lastVerifiedFullAt?L("Last verified full backup: ","Dernière sauvegarde complète vérifiée : ")[ctx.lang]+showDateTime(ctx,p.backup.lastVerifiedFullAt):undefined};}},
   {id:"grants",from:["grants"],target:"M33-S05",label:L("Access requests to approve","Demandes d’accès à approuver"),value:d=>({value:items(d,"grants").length})},
   {id:"breakglass",from:["breakglass"],target:"M33-S07",label:L("Emergency access to review","Accès d’urgence à revoir"),value:d=>{const l=items(d,"breakglass").filter(r=>!r.reviewed_at);const o=l.filter(r=>r.overdue).length;return {value:l.length,tone:o?"urgent":undefined,badge:o?L(o+" overdue",o+" en retard"):undefined};}},
@@ -388,8 +396,8 @@ const SYSADMIN={
     if(!out.length&&p.overall)out.push({key:"overall",what:L("Overall","Global"),state:p.overall,when:null});
     for(const a of (d.alarms?items(d,"alarms"):[]).slice(0,5))out.push({key:"alarm-"+a.id,what:L("Alarm: "+(a.condition??""),"Alarme : "+(a.condition??"")),state:a.outcome,when:a.evaluatedAt});
     return out;},
-   rowTone:r=>r.state&&!["FRESH","OK"].includes(r.state)?"urgent":undefined,
-   columns:[{key:"what",label:L("Check","Contrôle"),cell:(r,ctx)=>r.what[ctx.lang]},{key:"state",label:L("State","État"),cell:(r,ctx)=>({badge:statusText(r.state,ctx.lang),tone:["FRESH","OK"].includes(r.state)?"good":"urgent"})},{key:"when",label:L("Last","Dernier"),cell:(r,ctx)=>r.when?showDateTime(ctx,r.when):"—"}]},
+   rowTone:r=>r.state&&!["FRESH","OK",...UNKNOWN_STATES].includes(r.state)?"urgent":undefined,
+   columns:[{key:"what",label:L("Check","Contrôle"),cell:(r,ctx)=>r.what[ctx.lang]},{key:"state",label:L("State","État"),cell:(r,ctx)=>!r.state||UNKNOWN_STATES.includes(r.state)?{badge:L("Not yet known","Pas encore connu")[ctx.lang],tone:"info"}:{badge:statusText(r.state,ctx.lang),tone:["FRESH","OK"].includes(r.state)?"good":"urgent"}},{key:"when",label:L("Last","Dernier"),cell:(r,ctx)=>r.when?showDateTime(ctx,r.when):"—"}]},
   {id:"access",from:["grants","breakglass"],span:6,target:"M33-S05",title:L("Access reviews","Revues d’accès"),empty:L("No access request or emergency access is waiting for review.","Aucune demande d’accès ni accès d’urgence à revoir."),
    rows:d=>[...(d.grants?items(d,"grants").map(r=>({key:"g"+r.request_id,kind:"grant",perms:Array.isArray(r.permissions)?r.permissions.length:null,at:r.created_at,due:r.valid_until,overdue:false})):[]),
     ...(d.breakglass?items(d,"breakglass").filter(r=>!r.reviewed_at).map(r=>({key:"b"+r.grant_id,kind:"breakglass",perms:Array.isArray(r.permissions)?r.permissions.length:null,at:r.granted_at,due:r.review_deadline,overdue:r.overdue===true})):[])],

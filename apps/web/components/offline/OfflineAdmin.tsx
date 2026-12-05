@@ -51,7 +51,7 @@ export default function OfflineAdmin(){
   <h3>{t("ad.contracts")}</h3>
   {contracts.phase==="loading"&&!contracts.data?<Loading/>:contracts.phase==="failed"||!contracts.data?<FailureView failure={contracts.failure!} onRetry={contracts.reload}/>:
    contracts.data.length===0?<Empty message="ad.noContracts" hint={false}/>:
-   <div className={styles.tableWrap}><table className={styles.table}>
+   <div className={`${styles.tableWrap} ${styles.tableKeep}`}><table className={styles.table}>
     <thead><tr><th>{t("ad.operation")}</th><th>{t("ad.recordType")}</th><th>{t("ad.domain")}</th><th>{t("common.status")}</th><th>{t("common.actions")}</th></tr></thead>
     <tbody>{contracts.data.map(c=><tr key={c.id}><td className={styles.mono}>{c.operationType}</td><td>{c.recordType}</td><td>{c.ownerDomain}</td>
      <td><Badge tone={toneFor(c.status)}>{enumLabel(lang,"contract",c.status)}</Badge></td>

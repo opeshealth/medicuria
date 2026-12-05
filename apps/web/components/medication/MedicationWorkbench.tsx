@@ -9,6 +9,7 @@ import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/medication/client";
 import {dict,errorText,label,type Lang,type Key} from "./medication-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {MedicationSettings} from "./MedicationSettings";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -71,6 +72,7 @@ function Select({id,label:text,value,options,onChange,show}:{id:string;label:str
 
 type Review={checked:number;notChecked:number;more:boolean;held:{orderId:string;patientId:string;medication:string;reasonCode:string}[]};
 export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();
  const t=useCallback((k:Key)=>dict[lang][k],[lang]);
  const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");const [error,setError]=useState("");const [refusal,setRefusal]=useState("");
@@ -143,7 +145,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   <div><dt>{t("highAlert")}</dt><dd>{detail.highAlert?t("yes"):t("no")}</dd></div>
   {detail.independentCheck&&<div><dt>{t("checkDone")}</dt><dd style={wrap}>{detail.independentCheck}</dd></div>}
  </dl>;
- const fulfilTable=(items:Fulfil[])=><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("ticket")}</th><th>{t("quantity")}</th><th>{t("decision")}</th><th>{t("dispensingStatus")}</th><th>{t("stopReason")}</th></tr></thead><tbody>{items.map(f=><tr key={f.ticketId}><td style={wrap}>{f.dispenseId}</td><td>{f.quantity} {f.unitCode}</td><td>{f.decision?label(lang,"dec",f.decision):"-"}{f.denialCode?" ("+f.denialCode+")":""}</td><td style={wrap}>{f.handedOverAt?<>{t("handedOver")}: <time dateTime={f.handedOverAt}>{f.handedOverAt}</time><br/>{f.handedOverQuantity} {f.handedOverUnitCode}</>:t("handoverNotConfirmed")}</td><td>{f.stopReason??"-"}{f.stopReason&&!f.stopResolution?" - "+t("openStop"):""}</td></tr>)}</tbody></table></div>;
+ const fulfilTable=(items:Fulfil[])=><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("ticket")}</th><th>{t("quantity")}</th><th>{t("decision")}</th><th>{t("dispensingStatus")}</th><th>{t("stopReason")}</th></tr></thead><tbody>{items.map(f=><tr key={f.ticketId}><td style={wrap}>{f.dispenseId}</td><td>{f.quantity} {f.unitCode}</td><td>{f.decision?label(lang,"dec",f.decision):"-"}{f.denialCode?" ("+f.denialCode+")":""}</td><td style={wrap}>{f.handedOverAt?<>{t("handedOver")}: <time dateTime={f.handedOverAt}>{showTime(f.handedOverAt)}</time><br/>{f.handedOverQuantity} {f.handedOverUnitCode}</>:t("handoverNotConfirmed")}</td><td>{f.stopReason??"-"}{f.stopReason&&!f.stopResolution?" - "+t("openStop"):""}</td></tr>)}</tbody></table></div>;
  const orderPicker=<div className={styles.panel}><div className={styles.grid}><Field id="md-order" label={t("order")} value={order} onChange={setOrder}/></div><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void run(()=>loadDetail())}>{busy?t("loading"):t("load")}</button></div></div>;
 
  return <main className={styles.root} lang={lang} data-screen-id={screen}>
@@ -221,7 +223,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   {screen==="M08-S05"&&<>{orderPicker}{detail&&<><section className={styles.panel} aria-labelledby="md-det"><h2 id="md-det">{t("signed")}</h2>{orderSummary}<div className={styles.actions}><Link href={here("M08-S06")} onClick={go({order:detail.orderId})} data-m08-target="M08-S06">{t("requestChange")}</Link></div></section>
    <section className={styles.panel}><h2>{t("fulfilment")}</h2>{detail.fulfilment.length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment)}</section>
    <section className={styles.panel}><h2>{t("administrations")}</h2><p role="status">{t("administrationsNA")}</p></section>
-   <section className={styles.panel}><h2>{t("changes")}</h2><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("version")}</th><th>{t("status")}</th><th>{t("reasonCol")}</th><th>{t("effective")}</th><th>{t("recordedAt")}</th></tr></thead><tbody>{detail.versions.map(v=><tr key={v.version}><td>{v.version}</td><td>{label(lang,"st",v.status)}</td><td>{v.reasonCode??"-"}</td><td>{v.effectiveAt??"-"}</td><td>{v.recordedAt}</td></tr>)}</tbody></table></div></section></>}</>}
+   <section className={styles.panel}><h2>{t("changes")}</h2><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("version")}</th><th>{t("status")}</th><th>{t("reasonCol")}</th><th>{t("effective")}</th><th>{t("recordedAt")}</th></tr></thead><tbody>{detail.versions.map(v=><tr key={v.version}><td>{v.version}</td><td>{label(lang,"st",v.status)}</td><td>{v.reasonCode??"-"}</td><td>{v.effectiveAt?showTime(v.effectiveAt):"-"}</td><td>{showTime(v.recordedAt)}</td></tr>)}</tbody></table></div></section></>}</>}
 
   {screen==="M08-S06"&&<>{orderPicker}{detail&&<section className={styles.panel} aria-labelledby="md-hold"><h2 id="md-hold">{t("s06")}</h2>{orderSummary}
    <h3>{t("pendingDispensing")}</h3>{detail.fulfilment.filter(f=>!f.decision).length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment.filter(f=>!f.decision))}

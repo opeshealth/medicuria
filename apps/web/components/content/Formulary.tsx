@@ -102,11 +102,11 @@ function Inner(){
       <dt>{t("common.version")}</dt><dd>{e.version}</dd>
      </dl>
      <div className={styles.actions}>
+      <ActionButton label={t("fm.submit")} tone={e.status==="DRAFT"?"primary":"secondary"} reason={why(["DRAFT"])} busy={busy} onClick={()=>void step("submit",{expectedVersion:e.version})}/>
+      <ActionButton label={t("fm.approve")} tone={e.status==="SUBMITTED"?"primary":"secondary"} reason={why(["SUBMITTED"])} busy={busy} onClick={()=>void step("decision",{expectedVersion:e.version,approve:true})}/>
       <ActionButton label={t("fm.save")} tone="secondary" reason={why(["DRAFT"])} onClick={startEdit}/>
-      <ActionButton label={t("fm.submit")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void step("submit",{expectedVersion:e.version})}/>
-      <ActionButton label={t("fm.approve")} reason={why(["SUBMITTED"])} busy={busy} onClick={()=>void step("decision",{expectedVersion:e.version,approve:true})}/>
-      <ActionButton label={t("fm.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
       <ActionButton label={t("fm.withdraw")} tone="secondary" reason={why(["DRAFT","APPROVED"])} busy={busy} onClick={()=>void step("withdraw",{expectedVersion:e.version})}/>
+      <ActionButton label={t("fm.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
      </div>
      {rejecting&&<div className={styles.formGrid} style={{marginTop:12}}>
       <Field id="fm-note" label={t("fm.rejectReason")} wide><input id="fm-note" className={styles.input} autoFocus maxLength={300} value={note} onChange={ev=>setNote(ev.target.value)}/></Field>

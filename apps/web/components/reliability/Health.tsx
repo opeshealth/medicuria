@@ -22,7 +22,7 @@ function Failover(){
   {!d.configured?<p className={styles.hint}>{t("fo.off")}</p>:!d.reachable?<p><Badge tone={toneFor("DOWN")}>{t("fo.down")}</Badge></p>:<>
    <p className={styles.hint}>{t("fo.intro")}</p>
    <p><Badge tone={toneFor(d.standbyReady?"HEALTHY":"DOWN")}>{t(d.standbyReady?"fo.ready":"fo.notReady")}</Badge></p>
-   <div className={styles.tableWrap}><table className={styles.table}>
+   <div className={`${styles.tableWrap} ${styles.tableKeep}`}><table className={styles.table}>
     <thead><tr><th>{t("fo.server")}</th><th>{t("fo.role")}</th><th>{t("fo.state")}</th><th>{t("fo.behind")}</th></tr></thead>
     <tbody>{d.members.map(x=><tr key={x.name}><td className={styles.mono}>{x.name}</td><td>{t(`fo.${x.role}`)}</td><td>{stateWord(lang,x.state)}</td><td>{x.lagBytes===null?"—":String(Math.ceil(x.lagBytes/1024))}</td></tr>)}</tbody>
    </table></div>

@@ -13,6 +13,7 @@ import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
 import {dict,errorText,label,type Lang,type Key} from "./allergy-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 
 /**
  * M07-S01..S05 [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]. Talks only to /api/allergies/proxy (503 module_not_authorized / cell_not_integrated until enabled and integrated).
@@ -108,12 +109,13 @@ function EntryTable({items,lang,t,detail}:{items:Item[];lang:Lang;t:(k:Key)=>str
    <td>{i.reactions.length?<ul>{i.reactions.map((r,k)=><li key={k}>{r.system} | {r.code}{r.display?" - "+r.display:""}{r.severity?" ("+stateLabel(r.severity,lang)+")":""}</li>)}</ul>:"-"}</td>
    <td>{i.criticality?stateLabel(i.criticality,lang):"-"}</td><td>{i.clinicalStatus?stateLabel(i.clinicalStatus,lang):"-"}</td><td>{stateLabel(i.verificationStatus,lang)}</td>
    <td>{label(lang,"src",i.sourceType)}{i.sourceRef?" "+i.sourceRef:""}</td>
-   <td>{i.recordedBy}<br/>{i.recordedAt}</td>
+   <td>{i.recordedBy}<br/>{showTime(i.recordedAt)}</td>
    <td>{detail(i.allergyId,t("colDetail")+" "+i.allergyId,<>v{i.version}</>)}</td></tr>)}</tbody>
  </table></div>;
 }
 
 export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=useCallback((k:Key)=>dict[lang][k],[lang]);
  const [patient,setPatient]=useState(""),[allergy,setAllergy]=useState("");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[state,setState]=useState<"idle"|"ready"|"signin"|"forbidden"|"refused"|"error">("idle"),[refusal,setRefusal]=useState("");
@@ -177,7 +179,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
    <div><dt>{t("listVersion")}</dt><dd>{summary.listVersion}</dd></div>
    {summary.assessment&&<><div><dt>{t("basis")}</dt><dd>{label(lang,"basis",summary.assessment.basis)}{summary.assessment.reasonCode?" - "+summary.assessment.reasonCode:""}</dd></div>
     <div><dt>{t("reviewSource")}</dt><dd>{label(lang,"src",summary.assessment.sourceType)}{summary.assessment.sourceRef?" "+summary.assessment.sourceRef:""}</dd></div>
-    <div><dt>{t("assessedBy")}</dt><dd>{summary.assessment.recordedBy}</dd></div><div><dt>{t("assessedAt")}</dt><dd>{summary.assessment.recordedAt}</dd></div></>}
+    <div><dt>{t("assessedBy")}</dt><dd>{summary.assessment.recordedBy}</dd></div><div><dt>{t("assessedAt")}</dt><dd>{showTime(summary.assessment.recordedAt)}</dd></div></>}
   </dl></div></section>;
 
  return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
@@ -264,7 +266,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   {screen==="M07-S04"&&versions.length>0&&<section className={styles.panel} aria-labelledby="al-hist"><h2 id="al-hist">{t("historyHeading")}</h2>
    <EntryTable items={versions} lang={lang} t={t} detail={(_id,l,c)=><a href="#al-hist" aria-label={l}>{c}</a>}/>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t("colVersion")}</th><th scope="col">{t("reason")}</th><th scope="col">{t("assessedBy")}</th><th scope="col">{t("assessedAt")}</th></tr></thead>
-    <tbody>{versions.map(v=><tr key={v.version}><td>{v.version}</td><td>{v.reasonCode??"-"}</td><td>{v.recordedBy}</td><td>{v.recordedAt}</td></tr>)}</tbody></table></div>
+    <tbody>{versions.map(v=><tr key={v.version}><td>{v.version}</td><td>{v.reasonCode??"-"}</td><td>{v.recordedBy}</td><td>{showTime(v.recordedAt)}</td></tr>)}</tbody></table></div>
    {current&&current.verificationStatus!=="entered-in-error"&&<div className={styles.actions}>{go("M07-S05",{allergy},<button type="button">{t("requestCorrection")}</button>)}</div>}</section>}
 
   {screen==="M07-S05"&&current&&<section className={styles.panel} aria-labelledby="al-fix"><h2 id="al-fix">{t("s05")}</h2>

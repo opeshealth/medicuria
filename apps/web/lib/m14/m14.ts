@@ -165,7 +165,20 @@ export const STRINGS:Record<Locale,Record<string,string>>={
 /** Localised message for a server error code; falls back to the generic failure text and never echoes server internals. */
 export function errorText(code:string,locale:Locale):string{
  const t=STRINGS[locale];
- return t["e_"+code]||t.failed+code.replaceAll("_"," ").slice(0,80);
+ return t["e_"+code]||t.failed+plainWords(code,locale);
+}
+/** Plain words for a server code this screen has no sentence for. Kept inside lib/m14 so the node test can import this file alone; the raw code is never shown. */
+const PLAIN:Record<Locale,Record<"denied"|"invalid"|"changed"|"missing"|"other",string>>={
+ en:{denied:"you do not have permission for this step.",invalid:"check the entries and try again.",changed:"the case changed. Refresh and review.",missing:"the record was not found. Refresh the list.",other:"try again. If it keeps happening, tell the theatre lead."},
+ fr:{denied:"vous n'avez pas l'autorisation pour cette étape.",invalid:"vérifiez les saisies et réessayez.",changed:"le dossier a changé. Actualisez et vérifiez.",missing:"l'enregistrement est introuvable. Actualisez la liste.",other:"réessayez. Si cela se reproduit, prévenez le responsable du bloc."}
+};
+export function plainWords(code:string,locale:Locale):string{
+ const w=PLAIN[locale]??PLAIN.en,c=code.toLowerCase();
+ if(/forbidden|denied|capability|unauthori[sz]ed/.test(c))return w.denied;
+ if(/invalid|required|too_long|missing_field/.test(c))return w.invalid;
+ if(/conflict|stale|version|concurrent/.test(c))return w.changed;
+ if(/not_found|unknown_case|no_such/.test(c))return w.missing;
+ return w.other;
 }
 export function errorKind(e:unknown):"forbidden"|"unauthenticated"|"other"{
  const s=(e as {status?:number})?.status;

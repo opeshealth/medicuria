@@ -41,7 +41,7 @@ export function DocumentArchive({name,nameFr}:{name:string;nameFr:string}){
     <label><input type="checkbox" checked={signedOnly} onChange={e=>{setOffset(0);setSignedOnly(e.target.checked);}}/> {t.onlySigned}</label>
     {rows.length===0?<p>{t.none}</p>:<ul className={styles.opsRecords}>{rows.map(r=><li key={r.itemId}>
      <button type="button" className={styles.opsRecord} aria-pressed={selected===r.itemId} onClick={()=>setSelected(r.itemId)}>
-      <strong>{r.title}</strong><small>{t[r.status]||r.status}{r.documentVersion?" · "+t.version+" "+r.documentVersion:""}</small></button></li>)}</ul>}
+      <strong>{r.title}</strong><small>{t[r.status]||(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(r.status??"").replace(/_/g," ").toLowerCase())}{r.documentVersion?" · "+t.version+" "+r.documentVersion:""}</small></button></li>)}</ul>}
     <div className={styles.opsActions}>
      {offset>0&&<button type="button" onClick={()=>setOffset(Math.max(0,offset-PAGE))}>{t.previous}</button>}
      {rows.length===PAGE&&<button type="button" onClick={()=>setOffset(offset+PAGE)}>{t.next}</button>}

@@ -26,6 +26,7 @@ function Inner(){
   ok?.();
  }
  const edit=(patch:Partial<typeof f>)=>{setF(x=>({...x,...patch}));key.current=newKey();setFailure(null);};
+ const deptName=(code:string)=>(org.data?.departments??[]).find(d=>d.code===code)?.name||code;
  const positions=(org.data?.positions??[]).filter(p=>!f.dept||p.departmentId===f.dept);
  const onboardReason=!/^[A-Z0-9_-]{1,32}$/.test(f.number)||!f.given.trim()||!f.family.trim()||!UUID_RE.test(f.dept)||!UUID_RE.test(f.pos)||!f.hire?t("disabled.input"):null;
 
@@ -34,7 +35,7 @@ function Inner(){
    <div className={styles.filters}>
     <Field id="dr-q" label={t("dir.search")}><input id="dr-q" type="search" className={styles.input} maxLength={80} value={q} onChange={e=>{setQ(e.target.value);setPage(0);}}/></Field>
     <Field id="dr-d" label={t("common.department")}><select id="dr-d" className={styles.input} value={dept} onChange={e=>{setDept(e.target.value);setPage(0);}}>
-     <option value="">{t("common.any")}</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.code} — {d.name}</option>)}</select></Field>
+     <option value="">{t("common.any")}</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
     <Field id="dr-s" label={t("common.status")}><select id="dr-s" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}>
      <option value="">{t("common.any")}</option>{["ONBOARDING","ACTIVE","SUSPENDED","TERMINATED"].map(s=><option key={s} value={s}>{enumLabel(lang,"staff",s)}</option>)}</select></Field>
    </div>
@@ -49,12 +50,12 @@ function Inner(){
       <thead><tr><th scope="col">{t("dir.col.name")}</th><th scope="col">{t("dir.col.number")}</th><th scope="col">{t("dir.col.dept")}</th><th scope="col">{t("dir.col.status")}</th><th scope="col">{t("dir.col.hire")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
       <tbody>{list.data.items.map(r=><tr key={r.id}>
        <th scope="row">{r.familyName}, {r.givenName}{r.classification==="CONFIDENTIAL"&&<> <Badge tone="warn">{enumLabel(lang,"class",r.classification)}</Badge></>}</th>
-       <td className={styles.mono}>{r.staffNumber}</td><td>{r.departmentCode} · {r.positionTitle}</td>
+       <td className={styles.mono}>{r.staffNumber}</td><td>{deptName(r.departmentCode)} · {r.positionTitle}</td>
        <td><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></td><td>{fmtDay(r.hireDate)}</td>
        <td><Link className={styles.link} href={`${screenPath("M24-S02")}?staffId=${r.id}`}>{t("dir.open")}</Link></td></tr>)}</tbody></table></div>
      <ul className={styles.cards}>{list.data.items.map(r=><li key={r.id} className={styles.card}>
       <strong>{r.familyName}, {r.givenName}</strong> <span className={styles.mono}>{r.staffNumber}</span>
-      <dl><dt>{t("dir.col.dept")}</dt><dd>{r.departmentCode} · {r.positionTitle}</dd><dt>{t("dir.col.status")}</dt><dd><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></dd><dt>{t("dir.col.hire")}</dt><dd>{fmtDay(r.hireDate)}</dd></dl>
+      <dl><dt>{t("dir.col.dept")}</dt><dd>{deptName(r.departmentCode)} · {r.positionTitle}</dd><dt>{t("dir.col.status")}</dt><dd><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></dd><dt>{t("dir.col.hire")}</dt><dd>{fmtDay(r.hireDate)}</dd></dl>
       <Link className={styles.link} href={`${screenPath("M24-S02")}?staffId=${r.id}`}>{t("dir.open")}</Link></li>)}</ul>
      <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
    </div>

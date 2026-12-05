@@ -48,7 +48,7 @@ export function HrFrame({active,title,intro,children}:{active:string;title:Key;i
    <div className={styles.shell}>
     <header className={styles.header}>
      <div className={styles.headerText}>
-      <p className={styles.eyebrow} data-screen-id={current?.id}>{t("app.subtitle")}</p>
+      <OutsideShell><p className={styles.eyebrow} data-screen-id={current?.id}>{t("app.subtitle")}</p></OutsideShell>
       <h1 className={styles.title}>{t(title)}</h1>
       <p className={styles.intro}>{t(intro)}</p>
      </div>
@@ -183,5 +183,9 @@ export function fmtTime(_lang:Lang,iso:string|null|undefined):string{return iso?
 export function fmtDay(day:string|null|undefined):string{
  if(!day)return "—";
  return /^\d{4}-\d{2}-\d{2}$/.test(day)?showTime(day+"T12:00:00Z",{utc:true}).split(" ")[0]:day;
+}
+/** A user identifier shown to people: "Staff member" plus a short ID (no name is loaded for these fields). */
+export function staffWho(t:Ctx["t"],id:string|null|undefined):string|null{
+ if(!id)return null;const s=String(id).trim();return t("common.staffMember",{id:s.length>8?s.slice(0,8):s});
 }
 export {styles,dictionaries};

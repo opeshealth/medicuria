@@ -9,6 +9,7 @@ import {stateWord} from "../reliability/state-words";
 import {showTime} from "../../lib/facility-profile";
 import {M33_NAV} from "./ScreensWorkbench";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
+import v from "./v24.module.css";
 
 export type Screen="M33-S03"|"M33-S05";
 type Locale="en"|"fr";
@@ -35,7 +36,7 @@ const T={
   confirmRevoke:"Revoke now",revoked:"Revoked",active:"Active",audit:"Audit trail (hash-chained)",
   seq:"Seq",kind:"Event",entry:"Entry hash",prev:"Previous hash",when:"When",ok:"Action accepted.",
   invalid:"Check UUIDs, permission codes and that the dates are ordered.",error:"Rejected: ",
-  note:"Identity and facility scope come from your verified session. Authority is enforced by the database."},
+  note:"Identity and facility scope come from your verified session. Authority is enforced by the database.",staff:"Staff member",ref:"Reference",hashRef:"Record check"},
  fr:{title:"Administration des accès du personnel",language:"Langue",refresh:"Actualiser",loading:"Chargement…",
   signIn:"Connexion avec l'identité hospitalière",forbidden:"Vous n'êtes pas autorisé pour cette action ou ce périmètre.",
   failed:"Le service d'administration est indisponible ou a renvoyé une erreur.",none:"Aucun enregistrement.",
@@ -53,11 +54,15 @@ const T={
   confirmRevoke:"Révoquer maintenant",revoked:"Révoqué",active:"Actif",audit:"Piste d'audit (chaînée par empreintes)",
   seq:"N°",kind:"Événement",entry:"Empreinte",prev:"Empreinte précédente",when:"Date",ok:"Action acceptée.",
   invalid:"Vérifiez les UUID, les codes de permission et l'ordre des dates.",error:"Rejeté : ",
-  note:"L'identité et l'établissement proviennent de votre session vérifiée. Les autorisations sont appliquées par la base de données."}
+  note:"L'identité et l'établissement proviennent de votre session vérifiée. Les autorisations sont appliquées par la base de données.",staff:"Membre du personnel",ref:"Référence",hashRef:"Contrôle"}
 } as const;
 const ERR_FR:Record<string,string>={authority_denied:"autorisation refusée",maker_checker_violation:"séparation des tâches",
  self_grant_forbidden:"auto-attribution interdite",unknown_permission:"permission inconnue",invalid_transition:"transition invalide",
  request_expired:"demande expirée",stale_version:"le profil a changé entre-temps, actualisez",administration_no_clinical:"un profil d'administration ne peut pas contenir d'accès clinique",invalid_request:"données non valides",scope_denied:"périmètre refusé"};
+// Display only: a person is shown as "Staff member" with a short reference, never the full identifier.
+function Who({id,t}:{id:string;t:{staff:string;ref:string}}){
+ return <><span className={v.who}>{t.staff}</span><small className={v.ref}>{t.ref} {id.slice(0,8)}</small></>;
+}
 export function GrantAdminWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useShellLanguage();
  const t=T[lang];
@@ -151,7 +156,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
   {state==="loading"&&<p>{t.loading}</p>}
   {state==="signin"&&<p><a href={screenPath("G-S01")}>{t.signIn}</a></p>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>)}
+  {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" className={v.secondary} onClick={()=>void refresh()}>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" className={v.secondary} onClick={()=>void refresh()}>{t.refresh}</button></p>)}
   {state==="ready"&&screen==="M33-S03"&&<>
    <section className={styles.panel} aria-labelledby="newreq"><h2 id="newreq">{t.newRequest}</h2>
     <form onSubmit={e=>{e.preventDefault();void submit();}}>
@@ -170,15 +175,15 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
       <label className={styles.field}>{t.valid}<input type="datetime-local" value={f.valid} onChange={e=>setF({...f,valid:e.target.value})}/></label>
      </div>
      {profiles.length>0&&<p id="profile-note" className={styles.notice}>{t.profileNote}{profile&&<> {t.audiences}{profiles.find(p=>p.profile_code===profile)?.audiences.join(", ")}.</>}</p>}
-     <button type="submit" disabled={busy}>{t.submit}</button>
+     <div className={v.actions}><button type="submit" className={v.primary} disabled={busy}>{t.submit}</button></div>
     </form></section>
    <section className={styles.panel} aria-labelledby="profs"><h2 id="profs">{t.manage}</h2><p className={styles.notice}>{t.manageNote}</p>
-    <button type="button" disabled={busy} onClick={()=>void send("profiles/standard",{})}>{t.install}</button>{" "}
-    <button type="button" disabled={busy} onClick={()=>setEdit({code:"",expectedVersion:0,category:"CLINICAL",nameEn:"",nameFr:"",audiences:"",permissions:"",active:true})}>{t.newProfile}</button>
+    <div className={v.actions}><button type="button" className={v.secondary} disabled={busy} onClick={()=>void send("profiles/standard",{})}>{t.install}</button>
+    <button type="button" className={v.secondary} disabled={busy} onClick={()=>setEdit({code:"",expectedVersion:0,category:"CLINICAL",nameEn:"",nameFr:"",audiences:"",permissions:"",active:true})}>{t.newProfile}</button></div>
     {profiles.length>0&&<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th scope="col">{t.profile}</th><th scope="col">{t.category}</th><th scope="col">{t.perms}</th><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col"></th></tr></thead>
      <tbody>{profiles.map(p=><tr key={p.profile_code}><td>{lang==="fr"?p.name_fr:p.name_en}</td><td>{t.categories[p.category]}</td><td>{p.permissions.join(", ")}</td><td>{p.version}</td><td>{p.active&&p.usable?t.inUse:t.off}</td>
-      <td><button type="button" disabled={busy} onClick={()=>setEdit({code:p.profile_code,expectedVersion:p.version,category:p.category,nameEn:p.name_en,nameFr:p.name_fr,audiences:p.audiences.join(", "),permissions:p.permissions.join(", "),active:p.active})}>{t.editProfile}</button></td></tr>)}</tbody></table></div>}
+      <td><button type="button" className={v.secondary} disabled={busy} onClick={()=>setEdit({code:p.profile_code,expectedVersion:p.version,category:p.category,nameEn:p.name_en,nameFr:p.name_fr,audiences:p.audiences.join(", "),permissions:p.permissions.join(", "),active:p.active})}>{t.editProfile}</button></td></tr>)}</tbody></table></div>}
     {edit&&<form aria-label={t.saveProfile} onSubmit={e=>{e.preventDefault();void send("profiles",{...edit,audiences:split(edit.audiences),permissions:split(edit.permissions)});}}>
      <div className={styles.fields}>
       <label className={styles.field}>{t.code}<input value={edit.code} readOnly={edit.expectedVersion>0} maxLength={48} onChange={e=>setEdit({...edit,code:e.target.value})}/></label>
@@ -190,7 +195,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
       <label className={styles.field}>{t.perms}<input value={edit.permissions} onChange={e=>setEdit({...edit,permissions:e.target.value})}/></label>
       <label className={styles.field}>{t.inUse}<input type="checkbox" checked={edit.active} onChange={e=>setEdit({...edit,active:e.target.checked})}/></label>
      </div>
-     <button type="submit" disabled={busy}>{t.saveProfile}</button>{" "}<button type="button" onClick={()=>setEdit(null)}>{t.cancel}</button></form>}
+     <div className={v.actions}><button type="submit" className={v.primary} disabled={busy}>{t.saveProfile}</button><button type="button" className={v.secondary} onClick={()=>setEdit(null)}>{t.cancel}</button></div></form>}
    </section>
    <section className={styles.panel} aria-labelledby="reqs"><h2 id="reqs">{t.requests}</h2>
     {requests.length===0?<p>{t.none}</p>:
@@ -198,16 +203,16 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
       <thead><tr><th scope="col">{t.actor}</th><th scope="col">{t.perms}</th><th scope="col">{t.from}</th>
        <th scope="col">{t.until}</th><th scope="col">{t.requestedBy}</th><th scope="col">{t.status}</th><th scope="col"></th></tr></thead>
       <tbody>{requests.map(r=><tr key={r.request_id}>
-       <td>{r.actor_id}</td><td>{r.permissions.join(", ")}</td><td>{showTime(r.shift_from)}</td><td>{showTime(r.shift_until)}</td>
-       <td>{r.requested_by}</td><td>{stateWord(lang,r.status)}</td>
-       <td>{r.status==="PENDING"&&<>
-        <button type="button" disabled={busy} onClick={()=>setDeciding({id:r.request_id,approve:true})}>{t.approve}</button>{" "}
-        <button type="button" disabled={busy} onClick={()=>setDeciding({id:r.request_id,approve:false})}>{t.reject}</button></>}</td>
+       <td><Who id={r.actor_id} t={t}/></td><td>{r.permissions.join(", ")}</td><td>{showTime(r.shift_from)}</td><td>{showTime(r.shift_until)}</td>
+       <td><Who id={r.requested_by} t={t}/></td><td>{stateWord(lang,r.status)}</td>
+       <td>{r.status==="PENDING"&&<div className={v.actions}>
+        <button type="button" className={v.primary} disabled={busy} onClick={()=>setDeciding({id:r.request_id,approve:true})}>{t.approve}</button>
+        <button type="button" className={v.secondary} disabled={busy} onClick={()=>setDeciding({id:r.request_id,approve:false})}>{t.reject}</button></div>}</td>
       </tr>)}</tbody></table></div>}
     {deciding&&<div role="alertdialog" aria-labelledby="dlg" className={styles.confirm}>
      <p id="dlg">{deciding.approve?t.confirmApprove:t.confirmReject}</p>
-     <button type="button" autoFocus disabled={busy} onClick={()=>void decide()}>{t.confirm}</button>{" "}
-     <button type="button" onClick={()=>setDeciding(null)}>{t.cancel}</button></div>}
+     <div className={v.actions}><button type="button" className={deciding.approve?v.primary:v.danger} autoFocus disabled={busy} onClick={()=>void decide()}>{t.confirm}</button>
+     <button type="button" className={v.secondary} onClick={()=>setDeciding(null)}>{t.cancel}</button></div></div>}
    </section></>}
   {state==="ready"&&screen==="M33-S05"&&<>
    <section className={styles.panel} aria-labelledby="gr"><h2 id="gr">{t.grants}</h2>
@@ -216,23 +221,23 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
       <thead><tr><th scope="col">{t.actor}</th><th scope="col">{t.perms}</th><th scope="col">{t.until}</th>
        <th scope="col">{t.status}</th><th scope="col"></th></tr></thead>
       <tbody>{grants.map(g=><tr key={g.actor_id}>
-       <td>{g.actor_id}</td><td>{g.permissions.join(", ")}</td><td>{showTime(g.shift_until)}</td>
+       <td><Who id={g.actor_id} t={t}/></td><td>{g.permissions.join(", ")}</td><td>{showTime(g.shift_until)}</td>
        <td>{g.active?t.active:t.revoked+(g.revocation_reason?": "+g.revocation_reason:"")}</td>
-       <td>{g.active&&<button type="button" disabled={busy} onClick={()=>{setRevoking(g.actor_id);setReason("");}}>{t.revoke}</button>}</td>
+       <td>{g.active&&<button type="button" className={v.secondary} disabled={busy} onClick={()=>{setRevoking(g.actor_id);setReason("");}}>{t.revoke}</button>}</td>
       </tr>)}</tbody></table></div>}
     {revoking&&<div role="alertdialog" aria-labelledby="rv" className={styles.confirm}>
-     <h3 id="rv">{t.revokeTitle}</h3><p>{revoking}</p>
+     <h3 id="rv">{t.revokeTitle}</h3><p><Who id={revoking} t={t}/></p>
      <label className={styles.field}>{t.reason}<input value={reason} maxLength={500} onChange={e=>setReason(e.target.value)} autoFocus/></label>
-     <button type="button" disabled={busy||reason.trim().length<5} onClick={()=>void doRevoke()}>{t.confirmRevoke}</button>{" "}
-     <button type="button" onClick={()=>setRevoking(null)}>{t.cancel}</button></div>}
+     <div className={v.actions}><button type="button" className={v.danger} disabled={busy||reason.trim().length<5} onClick={()=>void doRevoke()}>{t.confirmRevoke}</button>
+     <button type="button" className={v.secondary} onClick={()=>setRevoking(null)}>{t.cancel}</button></div></div>}
    </section>
    <section className={styles.panel} aria-labelledby="au"><h2 id="au">{t.audit}</h2>
     {audit.length===0?<p>{t.none}</p>:
      <div className={styles.tableWrap}><table className={styles.table}>
       <thead><tr><th scope="col">{t.seq}</th><th scope="col">{t.kind}</th><th scope="col">{t.actor}</th><th scope="col">{t.when}</th>
        <th scope="col">{t.entry}</th><th scope="col">{t.prev}</th></tr></thead>
-      <tbody>{audit.map(a=><tr key={a.seq}><td>{a.seq}</td><td>{stateWord(lang,a.kind)}</td><td>{a.actor_id}</td><td>{showTime(a.occurred_at)}</td>
-       <td><code>{a.entry_hash.slice(0,16)}…</code></td><td><code>{a.prev_hash.slice(0,16)}…</code></td></tr>)}</tbody></table></div>}
+      <tbody>{audit.map(a=><tr key={a.seq}><td>{a.seq}</td><td>{stateWord(lang,a.kind)}</td><td><Who id={a.actor_id} t={t}/></td><td>{showTime(a.occurred_at)}</td>
+       <td><small className={v.ref}>{t.hashRef} {a.entry_hash.slice(0,8)}</small></td><td><small className={v.ref}>{t.hashRef} {a.prev_hash.slice(0,8)}</small></td></tr>)}</tbody></table></div>}
    </section></>}
  </main>;
 }

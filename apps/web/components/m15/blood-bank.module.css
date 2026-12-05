@@ -33,3 +33,10 @@
 /* v2.2: readable fields and mobile task actions; existing clinical stop and permission states remain distinct. */
 .head h1{color:var(--navy);font-weight:600}.tableWrap{min-width:0;overscroll-behavior-inline:contain}.field input,.field select,.field textarea,.lang select{font-size:1rem;line-height:1.5;min-width:0;max-width:100%}.field textarea{min-height:120px;resize:vertical}.root button,.nav a{max-width:100%;overflow-wrap:anywhere}.table th{font-size:.875rem}.table td{font-size:1rem;line-height:1.5}
 @media(max-width:767px){.root{padding:16px}.head h1{font-size:1.5rem;line-height:1.333}.panel{padding:16px}.root button,.nav a{min-height:48px}.grid{grid-template-columns:minmax(0,1fr)}}
+
+/* v2.4: one navy primary per action group; other buttons are secondary. Focus and 44px+ targets kept. */
+.root button{background:var(--surface,#fff);border:1px solid var(--control-border,#64748b);color:var(--navy,#073656);min-height:48px}
+.root button.primaryAction{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label)}
+.root button:disabled,.root button.primaryAction:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
+.root button[aria-pressed="true"]{color:var(--selected-fg);background:var(--selected-bg);border-color:var(--navy,#073656)}
+@media(max-width:420px){.table{min-width:480px}}

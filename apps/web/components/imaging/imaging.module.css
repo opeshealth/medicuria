@@ -1,0 +1,6 @@
+/* v2.4 layout: one navy primary per action group, other buttons secondary (white, navy text); 44px+ targets; visible focus; tables scroll inside their frame at 375px. Composed over the shared referrals.module.css root. */
+.root button{background:var(--surface,#fff);border:1px solid var(--control-border,#64748b);color:var(--navy,#073656);min-height:48px;border-radius:8px}
+.root button.primaryAction{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label)}
+.root button:disabled,.root button.primaryAction:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
+.root button[aria-pressed="true"]{color:var(--selected-fg);background:var(--selected-bg);border-color:var(--navy,#073656)}
+.root button:focus-visible,.root a:focus-visible,.root input:focus-visible,.root select:focus-visible,.root textarea:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}

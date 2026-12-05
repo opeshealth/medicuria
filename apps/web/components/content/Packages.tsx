@@ -72,9 +72,9 @@ function Inner(){
      <Field id="pn-p" label={t("pk.dependsOn")} wide><textarea id="pn-p" className={`${styles.input} ${styles.mono}`} rows={2} value={f.deps} onChange={e=>edit({deps:e.target.value})}/></Field>
     </div>
     <div className={styles.actions}>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>edit({def:EXAMPLE_DEFINITION,golden:EXAMPLE_GOLDEN})}>{t("pk.template")}</button>
      <ActionButton label={t("pk.create")} reason={createReason} busy={busy} onClick={()=>void run<Pkg>(()=>call("POST","packages",{key:createKey.current,body:{packageKey:f.key,definition:def.value,sourceAttribution:f.source.trim(),
       dependsOn:deps.map(k=>({type:"CODE_SYSTEM",key:k})),effectiveFrom:new Date(f.from).toISOString(),effectiveTo:f.to?new Date(f.to).toISOString():null,goldenCases:goldenParsed}}),d=>{createKey.current=newKey();setSel(d.id);setDone(t("pk.create"));})}/>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>edit({def:EXAMPLE_DEFINITION,golden:EXAMPLE_GOLDEN})}>{t("pk.template")}</button>
     </div>
    </form>
   </section>

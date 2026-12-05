@@ -24,3 +24,17 @@ No web build, type check or browser run; widths 1440/1024/375 not checked on scr
 - M35/M33/M37 buttons are unstyled native buttons in places (approve/reject/revoke, registry actions): no primary/secondary ordering; M33 shows full actor UUIDs and hash fragments; M35 detail list dumps raw field keys (`IntegrationWorkbench.tsx` "more" details).
 - Reliability/fleet/offline stylesheets: `.card` and `.state` use 12px corners (fine for panels) and `.tab` 48px; labels above fields already. Not re-audited: offline screens, fleet sub-screens, `/platform` home (rendered by app-shell, not touched).
 - `reliability/Health.tsx:26` shows server name in monospace (host name, acceptable to IT).
+
+## Second pass (M33, M35, M37) — 5 December 2026
+
+Presentation only; no request, permission check, state rule or data sent changed. Not committed, built or deployed.
+
+- New CSS modules (one per owned folder, same rules): `components/m33/v24.module.css`, `components/integrations/v24.module.css`, `components/notifications/v24.module.css`. Primary = navy #073656 / white; secondary = white with navy 2px outline; danger = red for revoke/reject final confirmations and break-glass activation; disabled neutral; 8px control radius, 12px dialog/scroll radius; 44px minimum height (48px at 480px and below); 2px focus ring #1664D4; 8px gaps.
+- M33 `GrantAdminWorkbench.tsx`, `ScreensWorkbench.tsx`: approve/verify/accept primary then reject/escalate secondary; confirm dialogs primary (or danger when revoking/rejecting) then Cancel secondary; submit buttons primary. Actor, requester, subject, submitter, verifier and audit actor show "Staff member" with an 8-character reference in small secondary text (EN/FR); entry/previous hashes show "Record check" + 8 characters. Revoke dialog no longer prints the full UUID. Data-entry fields still take a UUID (unchanged).
+- M35 `IntegrationWorkbench.tsx`: "Record details" list uses EN/FR field labels (fallback turns the key into plain words), status in plain words, times in hospital format, identifiers/digests shortened, `*_by` as "Staff member · ref". Success notice shows the state word, not `[CODE]`. All buttons classed (one primary per group). `RegistryPanel.tsx`: activate/create/schedule/recommend primary, others secondary; "ID" column headers now "Reference/Référence"; load error uses `RefusalState` instead of the raw code.
+- M37 `RoleRoutes.tsx`: role key shown as words ("On duty team (M06)"), resources as a count, escalation as "Role: …" or "Staff member, reference …", proposer/activator as "Staff member" + short ref; table wrapped in a horizontal scroll block. `NotificationWorkbench.tsx`: buttons classed, selected item shows short reference, attempt outcome/error code in plain words. `PersonalInbox.tsx`, `ProviderShare.tsx`: buttons classed.
+- Tables: M33/M35/M37 tables were already inside `tableWrap` (scroll within block) except Role routes, now wrapped.
+
+Tests (node --test, 26/26 pass): m33_grant_admin_frontend, m33_screens_frontend, m35_integrations_web, m37_notifications_web, m37_synthetic_routing_seed.
+
+Not verified: no type check, build or browser run; 1440/1024/375 not seen on screen. Shared app stylesheets (`access-admin`, `integrations`, `referrals` module CSS) were not edited, so their own button rules may still compete; check visually. Role-route form labels still describe the key/`staff:<id>` input format (input, intentionally kept).

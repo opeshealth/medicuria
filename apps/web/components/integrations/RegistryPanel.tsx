@@ -5,6 +5,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useState} from "react";
 import {api,uuid,code,type Row} from "../../lib/integrations/client";
 import styles from "../../app/workforce/integrations/integrations.module.css";
+import v24 from "./v24.module.css";
 
 type Locale="en"|"fr";
 type Any=Row&{direction?:string;adapter_code?:string;attempt_no?:number;outcome?:string;
@@ -13,7 +14,7 @@ type Any=Row&{direction?:string;adapter_code?:string;attempt_no?:number;outcome?
 const text={
  en:{title:"Event-type registry, delivery and dead letters",loading:"Loading",signin:"Hospital login required.",
   forbidden:"Your role cannot access these records.",error:"Integration service unavailable",
-  empty:"No authorized records found.",refresh:"Refresh",registry:"Event-type registry",
+  empty:"No authorized records found.",refresh:"Refresh",ref:"Reference",registry:"Event-type registry",
   eventType:"Event type",direction:"Direction",adapter:"Adapter code (optional)",mapping:"Approved mapping UUID (optional)",
   create:"Register event type (draft)",activate:"Activate (independent checker)",retire:"Retire",
   delivery:"Delivery of approved replays",replay:"Approved replay UUID",deadline:"Deadline seconds (60-86400; empty uses the hospital setting)",
@@ -26,7 +27,7 @@ const text={
   next:"Next attempt",tries:"Attempts",select:"Select"},
  fr:{title:"Registre des événements, livraisons et lettres mortes",loading:"Chargement",signin:"Connexion hospitalière requise.",
   forbidden:"Votre rôle ne permet pas cet accès.",error:"Service d'intégration indisponible",
-  empty:"Aucun enregistrement autorisé.",refresh:"Actualiser",registry:"Registre des types d'événements",
+  empty:"Aucun enregistrement autorisé.",refresh:"Actualiser",ref:"Référence",registry:"Registre des types d'événements",
   eventType:"Type d'événement",direction:"Direction",adapter:"Code de l'adaptateur (facultatif)",mapping:"UUID de correspondance approuvée (facultatif)",
   create:"Enregistrer le type (brouillon)",activate:"Activer (contrôleur indépendant)",retire:"Retirer",
   delivery:"Livraison des reprises approuvées",replay:"UUID de la reprise approuvée",deadline:"Délai en secondes (60-86400 ; vide : paramètre de l'hôpital)",
@@ -88,21 +89,21 @@ export function RegistryPanel({lang}:{lang:Locale}){
  };
  return <section className={styles.panel} aria-labelledby="m35-registry-h">
   <div className={styles.head}><h2 id="m35-registry-h">{t.title}</h2>
-   <button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
+   <button type="button" className={v24.secondary} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
   <p className={styles.warning}>{t.noAdapter}</p>
   {state==="loading"&&<p role="status">{t.loading}…</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<p role="alert">{t.error} ({notice})</p>}
+  {state==="error"&&<div role="alert"><p>{t.error}</p><RefusalState code={notice}/></div>}
   {state==="ready"&&<>
    <h3>{t.registry}</h3>
    {!lists.types.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.eventType}</th><th>{t.direction}</th><th>{t.status}</th><th>{t.adapter}</th><th>{t.select}</th></tr></thead>
     <tbody>{lists.types.map(x=><tr key={x.id}><td>{x.event_type}</td><td>{stateWord(lang,x.direction)}</td><td>{stateWord(lang,x.status)}</td>
      <td>{x.adapter_code??"—"}</td><td>
-      {x.status==="DRAFT"&&<button type="button" disabled={busy}
+      {x.status==="DRAFT"&&<button type="button" className={v24.primary} disabled={busy}
        onClick={()=>void run("event_types/"+x.id+"/activate",{expectedVersion:x.version})}>{t.activate}</button>}
-      {x.status==="ACTIVE"&&<button type="button" disabled={busy}
+      {x.status==="ACTIVE"&&<button type="button" className={v24.secondary} disabled={busy}
        onClick={()=>{if(window.confirm(t.retire+"?"))void run("event_types/"+x.id+"/retire",{expectedVersion:x.version});}}>{t.retire}</button>}
      </td></tr>)}</tbody></table></div>}
    <form onSubmit={e=>{e.preventDefault();registerType();}}>
@@ -116,7 +117,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
      <label className={styles.field}>{t.mapping}<input value={mapping} autoComplete="off" spellCheck={false}
       onChange={e=>setMapping(e.target.value)}/></label>
     </div>
-    <button type="submit" disabled={busy}>{t.create}</button>
+    <div className={v24.actions}><button type="submit" className={v24.primary} disabled={busy}>{t.create}</button></div>
    </form>
    <h3>{t.delivery}</h3>
    <div className={styles.grid}>
@@ -125,27 +126,27 @@ export function RegistryPanel({lang}:{lang:Locale}){
     <label className={styles.field}>{t.deadline}<input value={deadline} inputMode="numeric"
      onChange={e=>setDeadline(e.target.value)}/></label>
    </div>
-   <div className={styles.actions}>
-    <button type="button" disabled={busy} onClick={startSchedule}>{t.schedule}</button>
-    <button type="button" disabled={busy} onClick={()=>withReplay("deliveries/dispatch")}>{t.dispatch}</button>
-    <button type="button" disabled={busy} onClick={runDue}>{t.runDue}</button>
+   <div className={v24.actions}>
+    <button type="button" className={v24.primary} disabled={busy} onClick={startSchedule}>{t.schedule}</button>
+    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>withReplay("deliveries/dispatch")}>{t.dispatch}</button>
+    <button type="button" className={v24.secondary} disabled={busy} onClick={runDue}>{t.runDue}</button>
    </div>
    <h3>{t.schedules}</h3>
    {!lists.sched.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>ID</th><th>{t.status}</th><th>{t.tries}</th><th>{t.next}</th></tr></thead>
+    <thead><tr><th>{t.ref}</th><th>{t.status}</th><th>{t.tries}</th><th>{t.next}</th></tr></thead>
     <tbody>{lists.sched.map(x=><tr key={x.id}><td>{x.id.slice(0,8)}</td><td>{stateWord(lang,x.status)}</td>
      <td>{x.attempts_made}</td><td>{x.next_attempt_at?showTime(x.next_attempt_at,{seconds:true}):"—"}</td></tr>)}</tbody></table></div>}
    <h3>{t.attempts}</h3>
    {!lists.att.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>ID</th><th>#</th><th>{t.status}</th></tr></thead>
+    <thead><tr><th>{t.ref}</th><th>#</th><th>{t.status}</th></tr></thead>
     <tbody>{lists.att.map(x=><tr key={x.id}><td>{x.id.slice(0,8)}</td><td>{x.attempt_no}</td><td>{stateWord(lang,x.outcome)}</td></tr>)}</tbody></table></div>}
    <h3>{t.dead}</h3>
    {!lists.dead.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>ID</th><th>{t.status}</th><th>{t.tries}</th><th>{t.select}</th></tr></thead>
+    <thead><tr><th>{t.ref}</th><th>{t.status}</th><th>{t.tries}</th><th>{t.select}</th></tr></thead>
     <tbody>{lists.dead.map(x=><tr key={x.id}><td>{x.id.slice(0,8)}</td>
      <td>{stateWord(lang,x.status)}{x.resolution?" / "+stateWord(lang,x.resolution):""}</td><td>{x.attempt_count}</td><td>
-      {x.status==="OPEN"&&<><button type="button" disabled={busy} onClick={()=>resolve(x,"REPLAY_RECOMMENDED")}>{t.recommend}</button>
-       <button type="button" disabled={busy} onClick={()=>resolve(x,"DISCARDED")}>{t.discard}</button></>}
+      {x.status==="OPEN"&&<div className={v24.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>resolve(x,"REPLAY_RECOMMENDED")}>{t.recommend}</button>
+       <button type="button" className={v24.secondary} disabled={busy} onClick={()=>resolve(x,"DISCARDED")}>{t.discard}</button></div>}
      </td></tr>)}</tbody></table></div>}
    {notice&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   </>}

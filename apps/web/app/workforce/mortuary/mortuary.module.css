@@ -9,7 +9,7 @@
 .controls button{min-height:44px}
 .columns{display:grid;grid-template-columns:minmax(245px,.75fr) minmax(0,1.7fr);gap:16px}
 .mainColumn{display:grid;align-content:start;gap:16px;min-width:0}
-.panel,.gate{background:#fff;border:1px solid var(--border);border-radius:8px;padding:24px;min-width:0}
+.panel,.gate{background:#fff;border:1px solid var(--border);border-radius:12px;padding:24px;min-width:0}
 .panel h2,.gate h2{font-size:1.25rem;line-height:1.4;margin:0 0 14px}
 .panel h3{font-size:1rem;margin:24px 0 10px}
 .list{padding:0;list-style:none;display:grid;gap:8px;margin:12px 0}

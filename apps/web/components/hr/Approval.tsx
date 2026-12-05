@@ -4,7 +4,7 @@ import {call,newKey,showMoney,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
 import type {Key} from "../../lib/hr/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,staffWho,styles,toneFor,useHr,useLoad} from "./ui";
 
 function download(name:string,content:string){
  const url=URL.createObjectURL(new Blob([content],{type:"text/csv;charset=utf-8"}));
@@ -78,10 +78,10 @@ function Inner(){
        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setMode(null)}>{t("common.cancel")}</button></div></div>}
      <h3>{t("pa.auth.title")}</h3>
      <dl className={styles.kv}>
-      <dt>{t("pa.auth.preparedBy")}</dt><dd className={styles.mono}>{r.preparedBy??t("pa.auth.pending")}</dd>
-      <dt>{t("pa.auth.submittedBy")}</dt><dd className={styles.mono}>{r.submittedBy??t("pa.auth.pending")}</dd>
-      <dt>{t("pa.auth.decidedBy")}</dt><dd className={styles.mono}>{r.approvedBy??t("pa.auth.pending")}</dd>
-      {r.reversedBy&&<><dt>{t("pa.auth.reversedBy")}</dt><dd className={styles.mono}>{r.reversedBy}</dd></>}
+      <dt>{t("pa.auth.preparedBy")}</dt><dd>{staffWho(t,r.preparedBy)??t("pa.auth.pending")}</dd>
+      <dt>{t("pa.auth.submittedBy")}</dt><dd>{staffWho(t,r.submittedBy)??t("pa.auth.pending")}</dd>
+      <dt>{t("pa.auth.decidedBy")}</dt><dd>{staffWho(t,r.approvedBy)??t("pa.auth.pending")}</dd>
+      {r.reversedBy&&<><dt>{t("pa.auth.reversedBy")}</dt><dd>{staffWho(t,r.reversedBy)}</dd></>}
      </dl>
      <h3>{t("pa.var.title")}</h3>
      <p className={styles.hint}>{t("pa.var.intro")}</p>
@@ -120,7 +120,7 @@ function Inner(){
      {!conf.fail?<>
       <Field id="cf-r" label={t("pa.providerRef")}><input id="cf-r" autoComplete="off" className={`${styles.input} ${styles.mono}`} value={conf.ref} onChange={e=>{setConf({...conf,ref:e.target.value.trim()});key.current=newKey();}}/></Field>
       <Field id="cf-a" label={t("pa.confirmedAmount")}><input id="cf-a" inputMode="decimal" className={`${styles.input} ${styles.mono}`} value={conf.amount} onChange={e=>{setConf({...conf,amount:e.target.value.trim()});key.current=newKey();}}/></Field>
-      <Field id="cf-c" label={t("pa.confirmCurrency")}><input id="cf-c" className={styles.input} maxLength={3} value={conf.currency} onChange={e=>setConf({...conf,currency:e.target.value.trim().toUpperCase()})}/></Field>
+      <Field id="cf-c" label={t("pa.confirmCurrency")} hint={t("pa.confirmCurrencyHint")}><input id="cf-c" className={styles.input} maxLength={3} value={conf.currency} onChange={e=>setConf({...conf,currency:e.target.value.trim().toUpperCase()})}/></Field>
       <Field id="cf-t" label={t("pa.confirmAt")}><input id="cf-t" type="datetime-local" className={styles.input} value={conf.at} onChange={e=>setConf({...conf,at:e.target.value})}/></Field></>
       :<Field id="cf-f" label={t("pa.failReason")} wide><input id="cf-f" className={styles.input} maxLength={300} value={conf.reason} onChange={e=>setConf({...conf,reason:e.target.value})}/></Field>}
      <div className={styles.actions}><ActionButton label={conf.fail?t("pa.fail"):t("pa.confirm")} busy={busy} reason={confReason}

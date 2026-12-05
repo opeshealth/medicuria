@@ -60,7 +60,7 @@ export function DocumentContentPanel(){
   <div className={styles.opsToolbar}>
    <label className={styles.opsField}><span>{t.contentDocuments}</span>
     <select value={selected} disabled={busy} onFocus={list} onChange={e=>open(e.target.value)}><option value="">{t.select}</option>
-     {rows.map(r=><option key={r.itemId} value={r.itemId}>{r.title} · {t[r.status]||r.status}</option>)}</select></label>
+     {rows.map(r=><option key={r.itemId} value={r.itemId}>{r.title} · {t[r.status]||(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(r.status??"").replace(/_/g," ").toLowerCase())}</option>)}</select></label>
   </div>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
   {content&&<form onSubmit={e=>{e.preventDefault();save();}}>

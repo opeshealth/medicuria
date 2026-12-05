@@ -1,7 +1,7 @@
 export type Lang="en"|"fr";
 export type Text={en:string;fr:string};
 export type Tone="urgent"|"warning"|"good"|"info";
-export type OfficeCtx={lang:Lang;now:Date;digits:Record<string,number>};
+export type OfficeCtx={lang:Lang;now:Date;digits:Record<string,number>;when?:(v:string,kind:"time"|"day"|"date"|"datetime")=>string};
 export type SourceState={phase:"loading"|"login"|"denied"|"unavailable"}|{phase:"ready";body:any};
 export type Loaded=Record<string,SourceState>;
 export type Data=Record<string,any>;
@@ -26,6 +26,7 @@ export function currencyDigits(currency:string,configured?:Record<string,number>
 export function sumByCurrency(rows:any[],amountKey:string,currencyKey?:string):{currency:string;minor:number}[];
 export const STATUS_TEXT:{en:Record<string,string>;fr:Record<string,string>};
 export function statusText(code:unknown,lang:Lang):string;
+export function readable(code:unknown):string;
 export function showTime(ctx:OfficeCtx,v:unknown):string;
 export function showDate(ctx:OfficeCtx,v:unknown):string;
 export function showDateTime(ctx:OfficeCtx,v:unknown):string;

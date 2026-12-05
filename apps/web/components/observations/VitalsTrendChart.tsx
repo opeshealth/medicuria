@@ -2,6 +2,7 @@
 import "./vitals-trend.css";
 import { buildTrend, layout, DEFAULT_GEOMETRY } from "../../lib/observations/vitals-trend";
 import type { TrendRow } from "../../lib/observations/vitals-trend";
+import { showTime, useFacilityProfile } from "../../lib/facility-profile";
 
 const text = {
   en: {
@@ -29,6 +30,7 @@ const text = {
 } as const;
 
 export default function VitalsTrendChart({ rows, locale }: { rows: readonly TrendRow[]; locale: "en" | "fr" }) {
+  useFacilityProfile();
   const t = text[locale];
   const trend = buildTrend(rows);
   const g = DEFAULT_GEOMETRY;
@@ -39,7 +41,7 @@ export default function VitalsTrendChart({ rows, locale }: { rows: readonly Tren
       {trend.kind === "none" && <p className="syn-vt-empty" role="status">{trend.reason === "mixed_units" ? t.mixed : t.none}</p>}
       {trend.kind === "ok" && (() => {
         const pts = layout(trend, g);
-        const from = trend.points[0].measuredAt, to = trend.points[trend.points.length - 1].measuredAt;
+        const from = showTime(trend.points[0].measuredAt), to = showTime(trend.points[trend.points.length - 1].measuredAt);
         return (
           <figure className="syn-vt-figure">
             <svg viewBox={`0 0 ${g.width} ${g.height}`} role="img" aria-label={t.summary(trend.points.length, trend.unit, trend.min, trend.max, from, to)} preserveAspectRatio="xMidYMid meet">
@@ -48,8 +50,8 @@ export default function VitalsTrendChart({ rows, locale }: { rows: readonly Tren
               <line x1={g.padLeft} y1={g.height - g.padBottom} x2={g.width - g.padRight} y2={g.height - g.padBottom} className="syn-vt-axis" />
               <text x={g.padLeft - 6} y={g.padTop + 4} textAnchor="end" className="syn-vt-label">{trend.max}</text>
               <text x={g.padLeft - 6} y={g.height - g.padBottom} textAnchor="end" className="syn-vt-label">{trend.min}</text>
-              <text x={g.padLeft} y={g.height - 8} textAnchor="start" className="syn-vt-label">{from.slice(0, 16).replace("T", " ")}</text>
-              <text x={g.width - g.padRight} y={g.height - 8} textAnchor="end" className="syn-vt-label">{to.slice(0, 16).replace("T", " ")}</text>
+              <text x={g.padLeft} y={g.height - 8} textAnchor="start" className="syn-vt-label">{from}</text>
+              <text x={g.width - g.padRight} y={g.height - 8} textAnchor="end" className="syn-vt-label">{to}</text>
               {pts.length > 1 && <polyline points={pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")} className="syn-vt-line" fill="none" />}
               {pts.map((p) => <circle key={p.id} cx={p.x} cy={p.y} r="4" className="syn-vt-dot" />)}
             </svg>

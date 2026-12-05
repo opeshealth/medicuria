@@ -42,9 +42,9 @@ function Inner(){
      </div>
      <p className={styles.hint}>{t("ac.dryRunNote")}</p>
      <div className={styles.actions}>
-      <ActionButton label={t("ac.check")} tone="secondary" reason={idReason} busy={busy} onClick={()=>void run<any>(()=>call("GET","activations/impact",{query:{subjectType:type,subjectId:subject.trim()}}),d=>setImpact(d))}/>
       <ActionButton label={t("ac.activate")} reason={activateReason} busy={busy}
        onClick={()=>void run(()=>call("POST","activations",{key:key.current,body:{subjectType:type,subjectId:subject.trim(),expectedActiveId:currentOfSubject?.id??null}}),()=>{key.current=newKey();setImpact(null);setDone(t("ac.done"));})}/>
+      <ActionButton label={t("ac.check")} tone="secondary" reason={idReason} busy={busy} onClick={()=>void run<any>(()=>call("GET","activations/impact",{query:{subjectType:type,subjectId:subject.trim()}}),d=>setImpact(d))}/>
      </div>
     </form>
     <ActionError failure={failure} onReload={()=>{setFailure(null);setImpact(null);active.reload();}}/>

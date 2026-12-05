@@ -10,6 +10,7 @@ import Link from "next/link";
 import {api,uuid,code,type Row} from "../../lib/scheduling/client";
 import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
+import act from "../shared-pickers/actions.module.css";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
 type Locale="en"|"fr";
@@ -430,7 +431,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    <Link key={x.id} data-screen-id={x.id} href={screenPath(x.id)} aria-current={screen===x.id?"page":undefined} onClick={guard}>
     {x[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.records}</h2>
-   <button type="button" disabled={locked} onClick={()=>void refresh()}>{t.reload}</button></div>
+   <button className={act.secondary} type="button" disabled={locked} onClick={()=>void refresh()}>{t.reload}</button></div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
   {!online&&<p role="alert" className={styles.warning}>{t.offline}</p>}
   {state==="signin"&&<div role="alert">{message===t.expired&&<p>{t.expired}</p>}<RefusalState kind="signin"/></div>}
@@ -487,11 +488,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       onClick={()=>action("confirm")}>{t.confirm}</button>}
      {selected.status==="CONFIRMED"&&<>
       <button type="button" disabled={locked} onClick={()=>action("arrive")}>{t.arrive}</button>
-      <button type="button" disabled={locked} onClick={()=>action("no-show")}>{t.noShow}</button></>}
+      <button className={act.secondary} type="button" disabled={locked} onClick={()=>action("no-show")}>{t.noShow}</button></>}
      {selected.status==="ARRIVED"&&<button type="button" disabled={locked}
       onClick={()=>action("fulfil")}>{t.fulfil}</button>}
      {["REQUESTED","CONFIRMED","ARRIVED"].includes(selected.status)&&
-      <button type="button" disabled={locked} onClick={()=>action("cancel")}>{t.cancel}</button>}
+      <button className={act.secondary} type="button" disabled={locked} onClick={()=>action("cancel")}>{t.cancel}</button>}
     </div>
     <h2>{t.historyTitle}</h2>
     {history&&history.length?<div className={styles.tableWrap}><table className={styles.table}>

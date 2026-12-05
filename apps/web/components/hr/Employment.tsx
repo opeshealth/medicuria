@@ -6,7 +6,7 @@ import {useEffect,useRef,useState} from "react";
 import {call,newKey,showMoney,UUID_RE,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,Pager,staffWho,styles,toneFor,useHr,useLoad} from "./ui";
 
 type Staff={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionId:string;positionTitle:string;hireDate:string;terminationDate:string|null;
  lastEffectiveDate:string;version:number;changes:any[];history:any[];contracts?:any[];canManageBadge?:boolean};
@@ -288,7 +288,7 @@ function Inner(){
      {acctChanges.phase==="loading"?<Loading/>:acctChanges.phase==="failed"&&acctChanges.failure?<p className={styles.hint}>{t("emp.compHidden")}</p>
       :accountHistory.length>0?<ul className={styles.list}>{accountHistory.map((c:any)=><li key={c.id} className={styles.card}>
        <Badge tone={toneFor(c.status)}>{enumLabel(lang,"acct",c.status)}</Badge> <span className={styles.mono}>{c.accountMask}</span> · {fmtTime(lang,c.createdAt)}
-       <div className={styles.hint}>{t("emp.requestedBy")}: <span className={styles.mono}>{c.requestedBy}</span>{c.decidedBy?<> · {t("pa.auth.decidedBy")}: <span className={styles.mono}>{c.decidedBy}</span></>:null}{c.decisionNote?` · ${c.decisionNote}`:""}</div>
+       <div className={styles.hint}>{t("emp.requestedBy")}: <span>{staffWho(t,c.requestedBy)}</span>{c.decidedBy?<> · {t("pa.auth.decidedBy")}: <span>{staffWho(t,c.decidedBy)}</span></>:null}{c.decisionNote?` · ${c.decisionNote}`:""}</div>
        {c.status==="REQUESTED"&&<div className={styles.actions}>
         <ActionButton label={t("common.approve")} busy={busy} reason={null} onClick={()=>void run(()=>decision(`payment-account-changes/${c.id}/decision`,{expectedVersion:c.version,approve:true}),()=>setDone(t("emp.accountApproved")),s.id)}/>
         <ActionButton label={t("common.reject")} tone="secondary" busy={busy} reason={null} onClick={()=>void run(()=>decision(`payment-account-changes/${c.id}/decision`,{expectedVersion:c.version,approve:false,note:t("emp.accountRejectedNote")}),()=>setDone(t("common.reject")),s.id)}/></div>}

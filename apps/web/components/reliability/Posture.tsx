@@ -43,7 +43,7 @@ function Body(){
    <h2 id="po-h">{t("po.posture")}</h2>
    {post.phase==="loading"&&!P?<Loading/>:post.phase==="failed"||!P?<FailureView failure={post.failure!} onRetry={post.reload}/>:<>
     <dl className={styles.kv}>
-     <dt>{t("po.overall")}</dt><dd><Badge tone={toneFor(P.overall)}>{enumLabel(lang,"posture",P.overall)}</Badge></dd>
+     <dt>{t("po.overall")}</dt><dd><Badge tone={P.overall==="UNKNOWN"?"neutral":toneFor(P.overall)}>{enumLabel(lang,"posture",P.overall)}</Badge></dd>
      {P.overall==="UNKNOWN"?<><dt>{t("common.details")}</dt><dd>{t("po.noPolicyReason")}</dd></>:<>
       <dt>{t("po.backup")}</dt><dd><Badge tone={toneFor(P.backup?.state==="FRESH"?"OK":"STALE")}>{enumLabel(lang,"pstate",P.backup?.state)}</Badge> {P.backup?.lastVerifiedFullAt?fmtTime(lang,P.backup.lastVerifiedFullAt):t("po.noEvidence")}</dd>
       <dt>{t("po.drill")}</dt><dd><Badge tone={toneFor(P.restoreDrill?.state==="FRESH"?"OK":"STALE")}>{enumLabel(lang,"pstate",P.restoreDrill?.state)}</Badge> {P.restoreDrill?.lastReopenedExerciseAt?fmtTime(lang,P.restoreDrill.lastReopenedExerciseAt):t("po.noEvidence")}</dd>
@@ -70,7 +70,7 @@ function Body(){
    <h2 id="pl-h">{t("po.policies")}</h2>
    {pols.phase==="loading"&&!pols.data?<Loading/>:pols.phase==="failed"||!pols.data?<FailureView failure={pols.failure!} onRetry={pols.reload}/>:
     pols.data.items.length===0?<Empty message="po.noPolicies" hint={false}/>:<>
-    <div className={styles.tableWrap}><table className={styles.table}>
+    <div className={`${styles.tableWrap} ${styles.tableKeep}`}><table className={styles.table}>
      <thead><tr><th>{t("po.basis")}</th><th>{t("po.rpoSec")}</th><th>{t("po.rtoSec")}</th><th>{t("po.maxAge")}</th><th>{t("po.drillInt")}</th><th>{t("common.status")}</th><th>{t("common.actions")}</th></tr></thead>
      <tbody>{pols.data.items.map(x=><tr key={x.id}>
       <td className={styles.mono}>{x.basisRef}</td><td>{x.rpoObjectiveSeconds}</td><td>{x.rtoObjectiveSeconds}</td><td>{x.maxVerifiedBackupAgeSeconds}</td><td>{x.drillIntervalSeconds}</td>

@@ -163,7 +163,7 @@ test("posture and policy screens: proxy allow-list entries, route, confirmations
  assert.notEqual(i18n.dictionaries.fr["po.title"], i18n.dictionaries.en["po.title"]);
  for (const c of ["NO_ACTIVE_POLICY", "BACKUP_NONE", "BACKUP_STALE", "DRILL_NONE", "DRILL_STALE", "RTO_BREACHED", "RPO_BREACHED", "RPO_UNKNOWN"]) assert.ok(`enum.cond.${c}` in i18n.dictionaries.en, c);
  for (const c of ["invalid_policy", "invalid_evaluation"]) assert.notEqual(i18n.errorKey(c), "err.generic", c);
- assert.equal(i18n.enumLabel("fr", "posture", "UNKNOWN"), "Inconnue");
+ assert.equal(i18n.enumLabel("fr", "posture", "UNKNOWN"), "Pas encore connue");
 });
 
 test("logical backup runs and the two-person restore are reachable only through their own routes, with EN/FR wording", () => {

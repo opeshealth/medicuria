@@ -5,6 +5,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,ListReadContext,UnreadList,useListReads} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
@@ -63,8 +64,10 @@ function stashDispense(value:unknown){const id=s(value);dispenseHandoff=uuid.tes
 function takeDispense(){const value=dispenseHandoff;dispenseHandoff=null;return value&&Date.now()-value.at<120000?value.id:"";}
 const langOf=(t:unknown):"en"|"fr"=>t===(dict.fr as unknown)?"fr":"en";
 const label=(t:T,v:unknown)=>t.states[s(v)]??stateLabel(s(v),langOf(t));
-function Field({id,label:text,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
- return <label className={styles.field} htmlFor={id}>{text}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+/** Now as a datetime-local value, so the time field shows the browser clock instead of a raw ISO string. */
+const localNow=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
+function Field({id,label:text,value,onChange,type}:{id:string;label:string;value:string;onChange:(v:string)=>void;type?:string}){
+ return <label className={styles.field} htmlFor={id}>{text}<input id={id} type={type} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 function Table({head,rows,pick,selected,idKey,empty}:{head:string[];rows:ReactNode[][]|undefined;pick?:(i:number)=>void;selected?:number;idKey?:string;empty:string}){
  if(!rows)return <UnreadList/>;
@@ -73,6 +76,7 @@ function Table({head,rows,pick,selected,idKey,empty}:{head:string[];rows:ReactNo
   <tbody>{rows.map((r,i)=><tr key={i}>{pick&&<td><button type="button" aria-pressed={selected===i} onClick={()=>pick(i)}>{idKey}</button></td>}{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>;
 }
 export function PharmacyWorkbench({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dict[lang] as T;
  const requestScope=useRef(screen),admissionDenied=useRef(false),pending=useRef(false);requestScope.current=screen;
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState<""|"signin"|"forbidden"|"dark"|"nocell">("");
@@ -178,7 +182,7 @@ function Workbench({t,get,post,busy,setNotice}:Props){
   <div className={styles.panel}><div className={styles.grid}><Field id="pw-disp" label={t.dispense} value={f.dispense} onChange={set("dispense")}/><Field id="pw-checks" label={t.checks} value={f.checks} onChange={set("checks")}/></div>
    <div className={styles.actions}>
     <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>act("release-request")}>{t.requestRelease}</button>
-    <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>act("preparation",{checks:f.checks.split(/\s+/).filter(Boolean)})}>{t.prepare}</button>
+    <button type="button" disabled={busy} onClick={()=>act("preparation",{checks:f.checks.split(/\s+/).filter(Boolean)})}>{t.prepare}</button>
     <button type="button" disabled={busy} onClick={()=>act("reservation-release")}>{t.releaseReservation}</button></div></div>
  </>;
 }
@@ -199,20 +203,20 @@ function Release({t,get,post,busy,setNotice}:Props){
   <div className={styles.panel}><div className={styles.grid}><Field id="pr-id" label={t.dispense} value={id} onChange={setId}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   {d&&<div className={styles.panel}>
-   <dl><dt>{t.dispense}</dt><dd>{s(d.dispenseId)}</dd><dt>{t.orderVersion}</dt><dd>{s(d.orderVersion)}</dd><dt>{t.safety}</dt><dd>{live?s(live.safetyRevision):t.none}</dd><dt>{t.ticketExpiry}</dt><dd>{live?s(live.expiresAt):t.none}</dd><dt>{t.decision}</dt><dd>{decision?label(t,decision.outcome):label(t,d.status)}</dd></dl>
+   <dl><dt>{t.dispense}</dt><dd>{s(d.dispenseId)}</dd><dt>{t.orderVersion}</dt><dd>{s(d.orderVersion)}</dd><dt>{t.safety}</dt><dd>{live?s(live.safetyRevision):t.none}</dd><dt>{t.ticketExpiry}</dt><dd>{live&&live.expiresAt?showTime(String(live.expiresAt)):t.none}</dd><dt>{t.decision}</dt><dd>{decision?label(t,decision.outcome):label(t,d.status)}</dd></dl>
    <div className={styles.actions}><Link href={screenPath("M13-S01")}>{t.backToQueue}</Link>{["AUTHORIZED","HANDED_OVER"].includes(s(d.status))&&<Link href={screenPath("M13-S04")} onClick={()=>stashDispense(id)}>{t.handoverLink}</Link>}<Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}>{t.exceptionsLink}</Link></div>
    {d.status==="CONSUME_PENDING"&&<p role="alert">{t.unknown}</p>}
    {Boolean(d.stopRequested)&&<p role="alert">{t.stop}</p>}
    <div className={styles.actions}>
-    {d.status==="CONSUME_PENDING"?<button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>act("status-lookup")}>{t.lookup}</button>
+    {d.status==="CONSUME_PENDING"?<button type="button" disabled={busy} onClick={()=>act("status-lookup")}>{t.lookup}</button>
      :<button className={styles.primaryAction} type="button" disabled={busy||d.status!=="PREPARED"} onClick={()=>act("release-consumption")}>{t.consume}</button>}</div></div>}
  </>;
 }
 function HandoverScreen({t,get,post,busy,setNotice}:Props){
  const {id,setId,d,load}=useDispense(get);
- const [f,setF]=useState({recipient:"",check:"",quantity:"",witness:"",occurred:new Date().toISOString()});const [ack,setAck]=useState(false);
+ const [f,setF]=useState({recipient:"",check:"",quantity:"",witness:"",occurred:localNow()});const [ack,setAck]=useState(false);
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
- useEffect(()=>{setF({recipient:"",check:"",quantity:"",witness:"",occurred:new Date().toISOString()});setAck(false);},[id]);
+ useEffect(()=>{setF({recipient:"",check:"",quantity:"",witness:"",occurred:localNow()});setAck(false);},[id]);
  const decision=((d?.decision as Row[]|undefined)??[])[0];
  const confirm=()=>{
   if(!uuid.test(id)||!f.recipient.trim()||!f.check.trim()||!qty.test(f.quantity)||(f.witness&&!uuid.test(f.witness))||Number.isNaN(Date.parse(f.occurred))||!ack){setNotice(t.invalid);return;}
@@ -224,10 +228,10 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
    <div className={styles.actions}><Link href={screenPath("M13-S01")}>{t.backToQueue}</Link><Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}>{t.exceptionsLink}</Link></div>
    <p>{t.durable}: {decision?.outcome==="AUTHORIZED"?t.states.AUTHORIZED:t.none} · {t.status}: {label(t,d.status)}</p>
    {Boolean(d.stopRequested)&&<p role="alert">{t.stop}</p>}
-   <div className={styles.grid}><Field id="ph-r" label={t.recipient} value={f.recipient} onChange={set("recipient")}/><Field id="ph-c" label={t.recipientCheck} value={f.check} onChange={set("check")}/><Field id="ph-q" label={t.quantity} value={f.quantity} onChange={set("quantity")}/><Field id="ph-w" label={t.witness} value={f.witness} onChange={set("witness")}/><Field id="ph-o" label={t.occurred} value={f.occurred} onChange={set("occurred")}/>
+   <div className={styles.grid}><Field id="ph-r" label={t.recipient} value={f.recipient} onChange={set("recipient")}/><Field id="ph-c" label={t.recipientCheck} value={f.check} onChange={set("check")}/><Field id="ph-q" label={t.quantity} value={f.quantity} onChange={set("quantity")}/><Field id="ph-w" label={t.witness} value={f.witness} onChange={set("witness")}/><Field id="ph-o" type="datetime-local" label={t.occurred} value={f.occurred} onChange={set("occurred")}/>
     <label className={styles.field} htmlFor="ph-a"><input id="ph-a" type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/>{t.instructions}</label></div>
    <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy||d.status!=="AUTHORIZED"||Boolean(d.stopRequested)} onClick={confirm}>{t.handover}</button>
-    <button className={styles.primaryAction} type="button" disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/reconciliation",{}).then(()=>void load())}>{t.reconcile}</button>
+    <button type="button" disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/reconciliation",{}).then(()=>void load())}>{t.reconcile}</button>
     <button type="button" disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/handover-confirmation",{}).then(()=>void load())}>{t.retry}</button></div></div>}
  </>;
 }
@@ -242,7 +246,7 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
  const changeDispense=(value:string)=>{if(disp.toLowerCase()!==value.toLowerCase()){setEvidence("");setOutcome("HANDED_OVER");setSel(-1);}setDisp(value);};
  const pickException=(index:number)=>{if(index!==sel){setEvidence("");setOutcome("HANDED_OVER");}setSel(index);};
  return <>
-  <Table head={[t.kind,t.status,t.dispense,t.opened,t.escalated,t.outcome]} idKey={t.select} selected={sel} pick={pickException} empty={t.empty} rows={rows?.map(r=>[stateLabel(r.kind,langOf(t)),r.stopConfirmationStatus==="PENDING"?t.pendingStop:r.stopConfirmationStatus==="CONFIRMED"?t.confirmedStop:stateLabel(r.status,langOf(t)),s(r.dispenseId).slice(0,8),s(r.openedAt),s(r.escalatedAt)||"—",(r.proposedOutcome?stateLabel(r.proposedOutcome,langOf(t)):"—")])}/>
+  <Table head={[t.kind,t.status,t.dispense,t.opened,t.escalated,t.outcome]} idKey={t.select} selected={sel} pick={pickException} empty={t.empty} rows={rows?.map(r=>[stateLabel(r.kind,langOf(t)),r.stopConfirmationStatus==="PENDING"?t.pendingStop:r.stopConfirmationStatus==="CONFIRMED"?t.confirmedStop:stateLabel(r.status,langOf(t)),s(r.dispenseId).slice(0,8),r.openedAt?showTime(String(r.openedAt)):"—",r.escalatedAt?showTime(String(r.escalatedAt)):"—",(r.proposedOutcome?stateLabel(r.proposedOutcome,langOf(t)):"—")])}/>
   <div className={styles.panel}><div className={styles.grid}>
    <label className={styles.field} htmlFor="pe-o">{t.outcome}<select id="pe-o" value={outcome} onChange={e=>setOutcome(e.target.value)}>{["HANDED_OVER","NOT_HANDED_OVER","NO_STOCK_EFFECT"].map(x=><option key={x} value={x}>{stateLabel(x,langOf(t))}</option>)}</select></label>
    <Field id="pe-e" label={t.evidence} value={evidence} onChange={setEvidence}/><Field id="pe-d" label={t.dispense} value={disp} onChange={changeDispense}/></div>
@@ -270,7 +274,7 @@ function Stock({t,get,post,busy,setNotice}:Props){
     <button type="button" disabled={busy} onClick={()=>void post("batches/"+id+"/quarantine-release",{}).then(ok=>{if(ok)void load();})}>{t.quarantineRelease}</button>
     <button type="button" disabled={busy} onClick={()=>hold("recall")}>{t.recall}</button></div>
    <h3>{t.ledger}</h3>
-   <Table head={["",t.onHand,t.reserved,t.status]} empty={t.empty} rows={((batch.ledger as Row[])??[]).map(r=>[s(r.entryType),s(r.onHandDelta),s(r.reservedDelta),s(r.createdAt)])}/></div>}
+   <Table head={["",t.onHand,t.reserved,t.status]} empty={t.empty} rows={((batch.ledger as Row[])??[]).map(r=>[s(r.entryType),s(r.onHandDelta),s(r.reservedDelta),r.createdAt?showTime(String(r.createdAt)):"—"])}/></div>}
  </>;
 }
 function Movements({t,get,post,busy,setNotice}:Props){

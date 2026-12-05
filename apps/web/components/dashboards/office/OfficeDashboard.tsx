@@ -4,6 +4,7 @@ import Link from "next/link";
 import {AlertTriangle,ArrowRight,CalendarDays,CircleCheck,RefreshCw} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
+import {showTime as hospitalTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {ACTION_LIMIT,OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemState,officeActions,officeRoleFor,plannedSources,readSource,visible,
  type Lang,type Loaded,type OfficeCell,type OfficeCtx,type OfficeDashboard as Board,type OfficePanel,type OfficeTile,type OfficeUrgent,type SourceState} from "../../../lib/dashboards/office.mjs";
@@ -11,7 +12,12 @@ import {Badge,DashboardGrid,Panel,PanelAction,StatTile,StateMessage,TileList,Wor
 import styles from "./office.module.css";
 
 const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
+/** The registered address of a screen; next.config rewrites it to the canonical /workforce/clinical/<screen> renderer (coded paths are redirected here). */
 const route=(screen?:string)=>screen?routes.get(screen):undefined;
+/** Dates in the hospital format (M29 profile): "day" is a calendar day read at midday UTC so no time zone moves it. */
+const hospitalWhen=(v:string,kind:"time"|"day"|"date"|"datetime")=>{
+ const s=kind==="day"?hospitalTime(v,{utc:true}):hospitalTime(v);if(s==="—")return "";
+ const i=s.indexOf(" ");return kind==="day"||kind==="date"?s.slice(0,i<0?undefined:i).trim():kind==="time"?(i<0?s:s.slice(i+1)):s;};
 type PhaseState=Exclude<SourceState["phase"],"ready">;
 const STATE_KIND:Record<PhaseState,StateKind>={loading:"loading",denied:"denied",login:"login",unavailable:"unavailable"};
 
@@ -132,7 +138,8 @@ export function OfficeDashboard({state,workArea,lang}:{state:ShellState;workArea
 
 /** Presentation only: everything shown comes from the loaded source states. */
 export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,connected,refresh}:{board:Board;statuses:ShellState["statuses"];workArea?:string;loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void}){
- const ctx:OfficeCtx={lang,now:at??new Date(),digits:loaded.currencies?.phase==="ready"?configuredDigits(loaded.currencies.body):{}};
+ useFacilityProfile();
+ const ctx:OfficeCtx={lang,now:at??new Date(),digits:loaded.currencies?.phase==="ready"?configuredDigits(loaded.currencies.body):{},when:hospitalWhen};
  const t=OFFICE_TEXT[lang];
  const actions=officeActions(board,statuses,workArea).filter(a=>route(a.screen)).slice(0,ACTION_LIMIT);
  const tiles=board.tiles.filter(x=>visible(x,board,statuses));
@@ -150,7 +157,7 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
  return <section className={styles.office} aria-labelledby="office-title" data-office-dashboard={board.id} lang={lang}>
   <div className={styles.head}>
    <div><h2 id="office-title">{t.myWork}</h2><p className={styles.area}>{board.title[lang]}</p>
-    {at&&<p className={styles.quiet}>{t.asOf.replace("{t}",new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{hour:"2-digit",minute:"2-digit"}).format(at))}</p>}</div>
+    {at&&<p className={styles.quiet}>{t.asOf.replace("{t}",hospitalWhen(at.toISOString(),"time"))}</p>}</div>
    <div className={styles.toolbar}>
     <p className={styles.date} suppressHydrationWarning><CalendarDays aria-hidden="true"/>{today}</p>
     {connected&&<button type="button" className={styles.refresh} onClick={refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>}

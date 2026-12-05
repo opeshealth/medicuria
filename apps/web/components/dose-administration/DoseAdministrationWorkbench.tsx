@@ -10,6 +10,7 @@ import {uuid} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {dict,errorText,type Lang,type Key} from "./dose-administration-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 
 /**
  * M09-S01..S05 [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]. Talks only to /api/dose-administration/proxy (503 module_not_authorized / cell_not_integrated until enabled and integrated).
@@ -35,6 +36,7 @@ function Choice({id,text,value,set,options,render,empty}:{id:string;text:string;
 }
 
 export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationScreen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=useCallback((k:Key)=>dict[lang][k],[lang]);
  const [f,setF]=useState<Form>(EMPTY);const up=(k:keyof Form)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[refusal,setRefusal]=useState("");
@@ -88,7 +90,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
     <h2>{t("safetyHeading")}</h2><p data-safety-complete={String(mar.safety.complete)}>{mar.safety.complete?t("safetyComplete"):t("safetyIncomplete")} · {t("safetyRevision")} {mar.safety.revision}{mar.safety.missingInputIds.length?" · "+t("missing")+": "+mar.safety.missingInputIds.join(", "):""}{mar.safety.staleInputIds.length?" · "+t("stale")+": "+mar.safety.staleInputIds.join(", "):""}</p>
     {mar.doses.length===0?<p>{t("noDoses")}</p>:<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{t("s01")}</caption>
      <thead><tr><th scope="col">{t("colDose")}</th><th scope="col">{t("colMedication")}</th><th scope="col">{t("colDoseUnit")}</th><th scope="col">{t("colRoute")}</th><th scope="col">{t("colScheduled")}</th><th scope="col">{t("colActual")}</th><th scope="col">{t("colStatus")}</th><th scope="col">{t("colMarkers")}</th></tr></thead>
-     <tbody>{mar.doses.map(d=><tr key={d.doseId}><td>{d.doseId}</td><td>{d.medication}{d.medicationDisplay?<><br/>{d.medicationDisplay}</>:null}</td><td>{d.doseValue} {d.unit}</td><td>{d.route}</td><td>{d.scheduledAt}</td><td>{d.record?.occurredAt??"-"}</td><td data-dose-status={d.status}>{statusText(d.status)}</td><td>{d.late?t("late"):d.status==="HELD"?t("held"):"-"}{d.status==="DUE"&&<><br/><a href={screenPath("M09-S02")}>{t("open")}</a></>}</td></tr>)}</tbody></table></div>}
+     <tbody>{mar.doses.map(d=><tr key={d.doseId}><td>{d.doseId}</td><td>{d.medication}{d.medicationDisplay?<><br/>{d.medicationDisplay}</>:null}</td><td>{d.doseValue} {d.unit}</td><td>{d.route}</td><td>{showTime(d.scheduledAt)}</td><td>{d.record?.occurredAt?showTime(d.record.occurredAt):"-"}</td><td data-dose-status={d.status}>{statusText(d.status)}</td><td>{d.late?t("late"):d.status==="HELD"?t("held"):"-"}{d.status==="DUE"&&<><br/><a href={screenPath("M09-S02")}>{t("open")}</a></>}</td></tr>)}</tbody></table></div>}
    </>}
   </section>}
   {screen==="M09-S02"&&<section><p className={styles.muted}>{t("checkHint")}</p><p className={styles.muted}>{t("manualHint")}</p><div className={styles.grid}>{doseFields}<Field id="m09-im" text={t("identityMethod")} value={f.identityMethod} set={up("identityMethod")}/><Field id="m09-scan" text={t("scanRef")} value={f.scanRef} set={up("scanRef")}/><Choice id="m09-scan-why" text={t("scanReason")} value={f.scanReason} set={up("scanReason")} options={["SCANNER_UNAVAILABLE","WRISTBAND_UNREADABLE","PRODUCT_CODE_UNREADABLE","VERIFICATION_SERVICE_UNAVAILABLE"]} render={v=>t(("scan_"+v) as Key)} empty={t("scanMade")}/>{givenFields}</div>
@@ -104,7 +106,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
    <div className={styles.actions}><button type="button" disabled={busy} onClick={recordOutcome}>{t("recordOutcome")}</button></div></section>}
   {screen==="M09-S05"&&<section><div className={styles.grid}><Field id="m09-dose" text={t("dose")} value={f.dose} set={up("dose")}/></div><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadHistory()}>{t("load")}</button></div>
    {hist&&<><h2>{t("original")}</h2><dl>{Object.entries(hist.record).filter(([,v])=>v!==null).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>
-    <h2>{t("corrections")}</h2>{hist.corrections.length===0?<p>{t("noCorrections")}</p>:<ol>{hist.corrections.map(c=><li key={String(c.correctionId)}>{stateLabel(String(c.kind),lang)} · {String(c.reasonCode)} · {t("actor")} {String(c.actorId)}{c.witnessId?" · "+t("witness")+" "+String(c.witnessId):""} · {t("recordedAt")} {String(c.recordedAt)}</li>)}</ol>}</>}
+    <h2>{t("corrections")}</h2>{hist.corrections.length===0?<p>{t("noCorrections")}</p>:<ol>{hist.corrections.map(c=><li key={String(c.correctionId)}>{stateLabel(String(c.kind),lang)} · {String(c.reasonCode)} · {t("actor")} {String(c.actorId)}{c.witnessId?" · "+t("witness")+" "+String(c.witnessId):""} · {t("recordedAt")} {showTime(String(c.recordedAt))}</li>)}</ol>}</>}
    <div className={styles.grid}><Field id="m09-seq" text={t("correctionSeq")} value={f.correctionSeq} set={up("correctionSeq")}/><Choice id="m09-kind" text={t("kind")} value={f.kind} set={up("kind")} options={["AMEND","ENTERED_IN_ERROR"]} render={v=>t(("kind_"+v) as Key)} empty={t("select")}/><Field id="m09-rc2" text={t("reasonCode")} value={f.reasonCode} set={up("reasonCode")}/><Field id="m09-dv" text={t("doseValue")} value={f.doseValue} set={up("doseValue")}/><Field id="m09-us" text={t("unitSystem")} value={f.unitSystem} set={up("unitSystem")}/><Field id="m09-uc" text={t("unitCode")} value={f.unitCode} set={up("unitCode")}/><Field id="m09-rs" text={t("routeSystem")} value={f.routeSystem} set={up("routeSystem")}/><Field id="m09-rcd" text={t("routeCode")} value={f.routeCode} set={up("routeCode")}/><Field id="m09-ss" text={t("siteSystem")} value={f.siteSystem} set={up("siteSystem")}/><Field id="m09-sc" text={t("siteCode")} value={f.siteCode} set={up("siteCode")}/><Field id="m09-at" text={t("occurredAt")} value={f.occurredAt} set={up("occurredAt")}/><Field id="m09-att" text={t("attestationId")} value={f.attestationId} set={up("attestationId")}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={correct}>{t("submitCorrection")}</button></div></section>}
   <p className={styles.muted}>{t("footer")}</p>

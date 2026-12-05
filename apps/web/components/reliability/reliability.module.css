@@ -93,3 +93,6 @@ textarea.input{min-height:120px;resize:vertical}
 /* v2.2: independent keyboard focus and selected markers, visible wrap, aligned form geometry. */
 .title{font-weight:600}.input{font-size:1rem;line-height:1.5}.tab{border-bottom:3px solid transparent}.tab[aria-selected="true"]{border-bottom-color:var(--selected-fg)}.table td{font-size:.875rem;line-height:1.43}.card dd,.kv dd{font-size:1rem;line-height:1.5}.tableWrap{min-width:0;overscroll-behavior-inline:contain}.btn,.tab,.nav a{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:767px){.shell{padding:16px}.title{font-size:1.5rem;line-height:1.333}.panel{padding:16px}.input,.btn,.row,.link,.nav a{min-height:48px}.formGrid{grid-template-columns:minmax(0,1fr)}}
+
+/* v2.4: tables with no card fallback stay visible at 375px and scroll sideways inside their panel. */
+@media(max-width:720px){.tableWrap.tableKeep{display:block}}

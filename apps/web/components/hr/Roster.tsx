@@ -53,7 +53,7 @@ function Inner(){
      {list.data&&list.data.items.length>0&&list.phase!=="failed"&&<>
       <ul className={styles.list}>{list.data.items.map((x:any)=><li key={x.id}>
        <button type="button" className={styles.row} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setChk(null);setFailure(null);setRejecting(false);}}>
-        <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"roster",x.status)}</Badge> <strong>{x.departmentCode}</strong> · {fmtDay(x.periodStart)} → {fmtDay(x.periodEnd)}</span>
+        <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"roster",x.status)}</Badge> <strong>{(org.data?.departments??[]).find((d:any)=>d.code===x.departmentCode)?.name||x.departmentCode}</strong> · {fmtDay(x.periodStart)} → {fmtDay(x.periodEnd)}</span>
         <span className={styles.hint}>{t("ro.revision",{n:x.revision})}</span></button></li>)}</ul>
       <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
     </div>

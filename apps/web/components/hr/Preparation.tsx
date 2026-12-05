@@ -51,7 +51,7 @@ function Inner(){
  return <div className={styles.cols}>
   <div>
    <ActionError failure={failure?.code==="invalid_rule_set"?null:failure} onReload={()=>{detail.reload();setFailure(null);}}/>
-   {problems.length>0&&<div className={`${styles.banner} ${styles.bannerDanger}`} role="alert"><strong>{t("err.invalid_rule_set")}</strong><ul>{problems.slice(0,30).map((p,i)=><li key={i} className={styles.mono}>{p}</li>)}</ul></div>}
+   {problems.length>0&&<div className={`${styles.banner} ${styles.bannerDanger}`} role="alert"><strong>{t("err.invalid_rule_set")}</strong><p>{t("pp.problemsNote")}</p><ul lang="en">{problems.slice(0,30).map((p,i)=><li key={i} className={styles.mono}>{p}</li>)}</ul></div>}
    {done&&<Notice>{done}</Notice>}
    <section className={styles.panel} aria-label={t("pp.rules")}>
     <h2>{t("pp.rules")}</h2><p className={styles.hint}>{t("pp.ruleNote")}</p>
@@ -67,9 +67,9 @@ function Inner(){
      </div></li>)}</ul>}
     <h3>{t("pp.ruleNew")}</h3>
     <div className={styles.formGrid}>
-     <Field id="rs-c" label={t("pp.country")}><input id="rs-c" className={styles.input} maxLength={2} value={rf.country} onChange={e=>{setRf({...rf,country:e.target.value.trim().toUpperCase()});k1.current=newKey();}}/></Field>
+     <Field id="rs-c" label={t("pp.country")} hint={t("pp.codeHint")}><input id="rs-c" className={styles.input} maxLength={2} value={rf.country} onChange={e=>{setRf({...rf,country:e.target.value.trim().toUpperCase()});k1.current=newKey();}}/></Field>
      <Field id="rs-e" label={t("pp.employer")}><input id="rs-e" className={styles.input} maxLength={32} value={rf.employer} onChange={e=>{setRf({...rf,employer:e.target.value.trim().toUpperCase()});k1.current=newKey();}}/></Field>
-     <Field id="rs-u" label={t("pp.currency")}><input id="rs-u" className={styles.input} maxLength={3} value={rf.currency} onChange={e=>{setRf({...rf,currency:e.target.value.trim().toUpperCase()});k1.current=newKey();}}/></Field>
+     <Field id="rs-u" label={t("pp.currency")} hint={t("pp.codeHint")}><input id="rs-u" className={styles.input} maxLength={3} value={rf.currency} onChange={e=>{setRf({...rf,currency:e.target.value.trim().toUpperCase()});k1.current=newKey();}}/></Field>
      <Field id="rs-f" label={t("pp.effective")}><input id="rs-f" type="date" className={styles.input} value={rf.from} onChange={e=>{setRf({...rf,from:e.target.value});k1.current=newKey();}}/></Field>
      <Field id="rs-s" label={t("pp.source")} wide><input id="rs-s" className={styles.input} maxLength={300} value={rf.source} onChange={e=>{setRf({...rf,source:e.target.value});k1.current=newKey();}}/></Field>
      <Field id="rs-j" label={t("pp.json")} wide><textarea id="rs-j" className={`${styles.input} ${styles.mono}`} rows={10} value={rf.json} onChange={e=>{setRf({...rf,json:e.target.value});k1.current=newKey();}}/></Field>
@@ -95,8 +95,8 @@ function Inner(){
     <h3>{t("pp.periodNew")}</h3>
     <div className={styles.formGrid}>
      <Field id="pd-e" label={t("pp.employer")}><input id="pd-e" className={styles.input} maxLength={32} value={pf.employer} onChange={e=>{setPf({...pf,employer:e.target.value.trim().toUpperCase()});k2.current=newKey();}}/></Field>
-     <Field id="pd-c" label={t("pp.country")}><input id="pd-c" className={styles.input} maxLength={2} value={pf.country} onChange={e=>{setPf({...pf,country:e.target.value.trim().toUpperCase()});k2.current=newKey();}}/></Field>
-     <Field id="pd-u" label={t("pp.currency")}><input id="pd-u" className={styles.input} maxLength={3} value={pf.currency} onChange={e=>{setPf({...pf,currency:e.target.value.trim().toUpperCase()});k2.current=newKey();}}/></Field><span/>
+     <Field id="pd-c" label={t("pp.country")} hint={t("pp.codeHint")}><input id="pd-c" className={styles.input} maxLength={2} value={pf.country} onChange={e=>{setPf({...pf,country:e.target.value.trim().toUpperCase()});k2.current=newKey();}}/></Field>
+     <Field id="pd-u" label={t("pp.currency")} hint={t("pp.codeHint")}><input id="pd-u" className={styles.input} maxLength={3} value={pf.currency} onChange={e=>{setPf({...pf,currency:e.target.value.trim().toUpperCase()});k2.current=newKey();}}/></Field><span/>
      <Field id="pd-s" label={t("pp.periodStart")}><input id="pd-s" type="date" className={styles.input} value={pf.start} onChange={e=>{setPf({...pf,start:e.target.value});k2.current=newKey();}}/></Field>
      <Field id="pd-n" label={t("pp.periodEnd")}><input id="pd-n" type="date" className={styles.input} value={pf.end} onChange={e=>{setPf({...pf,end:e.target.value});k2.current=newKey();}}/></Field>
     </div>
@@ -145,7 +145,7 @@ function Inner(){
       <tbody>{run0.lines.map((l:any)=><tr key={l.id}><th scope="row">{l.familyName} <span className={styles.mono}>{l.staffNumber}</span></th><td className={styles.mono}>{showMoney(l.gross,lang)}</td><td className={styles.mono}>{showMoney(l.totalDeductions,lang)}</td><td className={styles.mono}><strong>{showMoney(l.net,lang)}</strong></td></tr>)}</tbody></table></div>
      <ul className={styles.cards}>{run0.lines.map((l:any)=><li key={l.id} className={styles.card}><strong>{l.familyName}</strong> <span className={styles.mono}>{l.staffNumber}</span>
       <dl><dt>{t("pp.gross")}</dt><dd className={styles.mono}>{showMoney(l.gross,lang)}</dd><dt>{t("pp.deductions")}</dt><dd className={styles.mono}>{showMoney(l.totalDeductions,lang)}</dd><dt>{t("pp.net")}</dt><dd className={styles.mono}><strong>{showMoney(l.net,lang)}</strong></dd></dl></li>)}</ul>
-     <details><summary>{t("pp.breakdown")}</summary>{run0.lines.map((l:any)=><div key={l.id} className={styles.card}><strong>{l.staffNumber}</strong><ul>{(l.breakdown as any[]).map((b,i)=><li key={i} className={styles.mono}>{b.kind==="EARNING"?"+":"−"} {b.code}: {showMoney(b.amount,lang)}</li>)}</ul></div>)}</details>
+     <details><summary>{t("pp.breakdown")}</summary><p className={styles.hint}>{t("pp.componentNote")}</p>{run0.lines.map((l:any)=><div key={l.id} className={styles.card}><strong>{l.staffNumber}</strong><ul>{(l.breakdown as any[]).map((b,i)=><li key={i} className={styles.mono}>{b.kind==="EARNING"?"+":"−"} {b.code}: {showMoney(b.amount,lang)}</li>)}</ul></div>)}</details>
     </>}
    </section>
   </div>

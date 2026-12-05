@@ -119,7 +119,7 @@ export function DocumentSigningPanel(){
   <div className={styles.opsToolbar}>
    <label className={styles.opsField}><span>{t.documents}</span>
     <select value={selected} disabled={busy} onFocus={list} onChange={e=>{setNotice("");open(e.target.value);}}><option value="">{t.select}</option>
-     {rows.map(r=><option key={r.itemId} value={r.itemId}>{r.title} · {t[r.status]||r.status}</option>)}</select></label>
+     {rows.map(r=><option key={r.itemId} value={r.itemId}>{r.title} · {t[r.status]||(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(r.status??"").replace(/_/g," ").toLowerCase())}</option>)}</select></label>
    {detail&&<button type="button" disabled={busy} onClick={review}>{busy?t.busy:detail.status==="DOCUMENT_SIGNED"?t.openAmendment:t.openForSignature}</button>}
    {detail?.status==="DOCUMENT_SIGNED"&&<button type="button" disabled={busy} onClick={reviewCounter}>{n.openCountersign}</button>}
   </div>

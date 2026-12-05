@@ -214,31 +214,31 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
      <button type="button" disabled={busy} onClick={()=>{const r=parseResults(form.results);if(!r){invalid();return;}act("RECORD_SCREENING",{results:r});}}>{t.addResults}</button>
     </div>
     <Field label={t.reviewStorage} value={form.storage} onChange={change("storage")}/>
-    <button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.storage)){invalid();return;}act("SCREEN_REVIEW",{storageCode:form.storage});}}>{t.review}</button>
+    <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>{if(!ref.test(form.storage)){invalid();return;}act("SCREEN_REVIEW",{storageCode:form.storage});}}>{t.review}</button>
    </>}
    {screen==="M15-S03"&&<>
     {sel.state==="AVAILABLE"&&<form onSubmit={e=>{e.preventDefault();if(!uuid.test(form.patient)||!ref.test(form.request)){invalid();return;}act("RESERVE",{patientRef:form.patient,requestRef:form.request});}}>
      <Field label={t.patient} value={form.patient} onChange={change("patient")}/><Field label={t.request} value={form.request} onChange={change("request")}/>
-     <button type="submit" disabled={busy}>{t.reserve}</button></form>}
+     <button className={styles.primaryAction} type="submit" disabled={busy}>{t.reserve}</button></form>}
     {sel.state==="RESERVED"&&<button type="button" disabled={busy} onClick={()=>act("RELEASE_RESERVATION")}>{t.release}</button>}
    </>}
    {screen==="M15-S04"&&<>
     {sel.state==="RESERVED"&&<form onSubmit={e=>{e.preventDefault();if(!uuid.test(form.receiver)||!ref.test(form.transport)){invalid();return;}act("ISSUE",{receiverId:form.receiver,transportRef:form.transport});}}>
      <Field label={t.receiver} value={form.receiver} onChange={change("receiver")}/><Field label={t.transport} value={form.transport} onChange={change("transport")}/>
-     <button type="submit" disabled={busy}>{t.issue}</button></form>}
+     <button className={styles.primaryAction} type="submit" disabled={busy}>{t.issue}</button></form>}
     {sel.state==="ISSUED"&&<form onSubmit={e=>{e.preventDefault();if(!ref.test(form.condition)){invalid();return;}act("RETURN",{conditionCode:form.condition},t.confirmReturn);}}>
-     <Field label={t.condition} value={form.condition} onChange={change("condition")}/><button type="submit" disabled={busy}>{t.returnUnit}</button></form>}
+     <Field label={t.condition} value={form.condition} onChange={change("condition")}/><button className={styles.primaryAction} type="submit" disabled={busy}>{t.returnUnit}</button></form>}
     {sel.state==="RETURNED"&&<form onSubmit={e=>{e.preventDefault();if(!ref.test(form.reason)||(form.disposition==="AVAILABLE"&&!ref.test(form.storage))){invalid();return;}
       act("RETURN_REVIEW",{reasonCode:form.reason,disposition:form.disposition,storageCode:form.disposition==="AVAILABLE"?form.storage:null},form.disposition==="DISCARD"?t.confirmDiscard:undefined);}}>
      <label className={styles.field}>{t.disposition}<select value={form.disposition} onChange={e=>change("disposition")(e.target.value)}><option value="AVAILABLE">{t.backToStock}</option><option value="DISCARD">{t.discard}</option></select></label>
      <Field label={t.reason} value={form.reason} onChange={change("reason")}/><Field label={t.reviewStorage} value={form.storage} onChange={change("storage")}/>
-     <button type="submit" disabled={busy}>{t.returnReview}</button></form>}
+     <button className={styles.primaryAction} type="submit" disabled={busy}>{t.returnReview}</button></form>}
    </>}
    {screen==="M15-S05"&&sel.state==="ISSUED"&&<>
     <p className={styles.muted}>{t.needTwo}</p>
     <form onSubmit={e=>{e.preventDefault();if(!ref.test(form.scannedUnit)||!uuid.test(form.scannedPatient)){invalid();return;}act("BEDSIDE_CHECK",{scannedUnitRef:form.scannedUnit,scannedPatientRef:form.scannedPatient});}}>
      <Field label={t.scannedUnit} value={form.scannedUnit} onChange={change("scannedUnit")}/><Field label={t.scannedPatient} value={form.scannedPatient} onChange={change("scannedPatient")}/>
-     <button type="submit" disabled={busy}>{t.check}</button></form>
+     <button className={styles.primaryAction} type="submit" disabled={busy}>{t.check}</button></form>
     <button type="button" disabled={busy||(res?.bedsideChecksPassed??0)<2} onClick={()=>act("ADMINISTER",{},t.confirmAdminister)}>{t.administer}</button>
    </>}
    {screen==="M15-S06"&&sel.state==="ADMINISTERED"&&<>
@@ -246,7 +246,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
     <form onSubmit={e=>{e.preventDefault();if(!ref.test(form.obsCode)||(form.obsRef&&!ref.test(form.obsRef))){invalid();return;}act("RECORD_OBSERVATION",{observationCode:form.obsCode,observationRef:form.obsRef||null});}}>
      <Field label={t.obsCode} value={form.obsCode} onChange={change("obsCode")}/><Field label={t.obsRef} value={form.obsRef} onChange={change("obsRef")}/>
      <div className={styles.actions}>
-      <button type="submit" disabled={busy}>{t.observe}</button>
+      <button className={styles.primaryAction} type="submit" disabled={busy}>{t.observe}</button>
       {!res?.reactionOpen&&<button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.obsCode)){invalid();return;}act("REPORT_REACTION",{observationCode:form.obsCode,observationRef:form.obsRef||null},t.confirmReaction);}}>{t.reaction}</button>}
       {res?.reactionOpen&&<button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.obsCode)){invalid();return;}act("REVIEW_REACTION",{observationCode:form.obsCode,observationRef:form.obsRef||null});}}>{t.reviewReaction}</button>}
       {res?.status==="ADMINISTERED"&&!res.reactionOpen&&<button type="button" disabled={busy} onClick={()=>act("COMPLETE_TRANSFUSION")}>{t.complete}</button>}
@@ -265,7 +265,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
     <Field label={t.collected} type="datetime-local" value={form.collected} onChange={change("collected")}/><Field label={t.expires} type="datetime-local" value={form.expires} onChange={change("expires")}/>
    </div>
    <label className={styles.field}>{t.results}<textarea rows={4} value={form.results} onChange={e=>change("results")(e.target.value)}/></label>
-   <button type="submit" disabled={busy}>{t.submitIntake}</button></form>
+   <button className={styles.primaryAction} type="submit" disabled={busy}>{t.submitIntake}</button></form>
   </div>}
   {stop&&<p className={styles.stop} role="alert">{t.mismatch}</p>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
