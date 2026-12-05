@@ -1,8 +1,8 @@
 "use client";
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {ArrowLeftRight,ArrowRight,BedDouble,BellRing,ClipboardCheck,ClipboardList,HeartPulse,Info,ListChecks,MessagesSquare,Pill,RefreshCw,Users} from "lucide-react";
-import {Badge,DashboardGrid,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps} from "../kit/index";
+import {ArrowLeftRight,ArrowRight,BedDouble,BellRing,CalendarDays,ClipboardCheck,ClipboardList,HeartPulse,Info,ListChecks,MessagesSquare,Pill,RefreshCw,TriangleAlert,Users} from "lucide-react";
+import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps} from "../kit/index";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
@@ -22,6 +22,15 @@ type Loaded=Record<string,Read<any>|undefined>;
 type Staffing={phase:Phase;on?:(Shift&{department:string})[];later?:(Shift&{department:string})[]};
 const WARD_KEY="medicuria.nurse.ward";
 const ALLERGY_PARALLEL=6;
+/** The lists that share the main card, in page order. */
+const TABS=["board","doses","obs","tasks","verify"] as const;
+type Tab=typeof TABS[number];
+/** A count for a tab only after a successful read; "+" when the service has more than it sent. */
+const tally=(read:Read<any>|undefined,shown:number,useTotal=false)=>{
+ if(!read||!hasRows(read))return null;
+ const n=useTotal?Math.max(read.total??shown,shown):shown;
+ return String(n)+(read.more&&n<=shown?"+":"");
+};
 
 /** One bounded GET on the existing BFF; offline and network failures read as unavailable, never as empty. */
 async function readList(key:string,url:string,signal:AbortSignal):Promise<Read<any>>{
@@ -144,6 +153,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  useFacilityProfile();
  const t=NURSE_TEXT[lang] as T;
  const charge=isChargeView(workArea);
+ const [tab,setTab]=useState<Tab>("board");
  const home=useNurseHome(state,workArea,state.signedIn&&state.identityReady);
  const {loaded}=home;
  const rows=<R,>(key:string)=>(hasRows(loaded[key])?loaded[key]!.rows:[]) as R[];
@@ -166,27 +176,38 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
 
  const quickTasks=[{screen:SCREENS.board,label:t.board,Icon:BedDouble},{screen:SCREENS.tasks,label:t.myTasks,Icon:ClipboardList},{screen:SCREENS.doses,label:t.medRound,Icon:Pill},{screen:SCREENS.capture,label:lang==="fr"?"Saisir les constantes":"Record observations",Icon:HeartPulse},{screen:SCREENS.handovers,label:t.handovers,Icon:MessagesSquare}].filter(task=>state.statuses[task.screen.split("-")[0]]==="available");
  const needsUrgentAttention=figures.some(f=>f.count===undefined||(f.count??0)>0);
+ const hot=figures.some(f=>(f.count??0)>0);
+ const verifyRows=rows<Task>("verify");
+ const tabs:Record<Tab,{label:string;count:string|null;late:boolean}>={
+  board:{label:t.board,count:tally(home.board,boardRows.filter(r=>r.occupied).length),late:boardRows.some(needsAttention)},
+  doses:{label:t.medRound,count:tally(loaded.doses,doses.length,true),late:hasRows(loaded.doses)&&doses.some(d=>d.overdue)},
+  obs:{label:t.obs,count:tally(loaded.observations,obs.length),late:obs.some(a=>a.kind==="CRITICAL")},
+  tasks:{label:t.myTasks,count:tally(taskRead,tasks.length),late:tasks.some(x=>x.overdue)},
+  verify:{label:t.verify,count:tally(loaded.verify,verifyRows.length,true),late:false},
+ };
+ const today=home.asOf?new Date(home.asOf).toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):null;
  const urgentStrip=(
-  <section className={styles.strip} aria-labelledby="nurse-urgent" data-nurse-urgent>
-   <h2 id="nurse-urgent">{t.urgent}</h2>
+  <section className={styles.strip} aria-labelledby="nurse-urgent" data-nurse-urgent data-hot={hot||undefined}>
+   <h2 id="nurse-urgent"><TriangleAlert aria-hidden="true"/>{t.urgent}</h2>
    <TileList label={t.urgent}>
     {figures.map(f=>{
-     const label=t["u_"+f.key],href=screenRoute(f.screen),hot=(f.count??0)>0;
+     const label=t["u_"+f.key],href=screenRoute(f.screen),late=(f.count??0)>0;
      return f.count===undefined
       ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={stateOf(f.phase,t)} href={f.phase==="denied"?undefined:href} linkLabel={t.open}/>
-      :<StatTile key={f.key} label={label} icon={ICONS[f.key]} value={(f.more?t.more:"")+f.count} tone={hot?"urgent":"good"} badge={hot?t.attention:t.clear} href={href} linkLabel={t.open}/>;
+      :<StatTile key={f.key} label={label} icon={ICONS[f.key]} value={(f.more?t.more:"")+f.count} tone={late?"urgent":"good"} badge={late?t.attention:t.clear} href={href} linkLabel={t.open}/>;
     })}
    </TileList>
   </section>
  );
  return <section className={styles.home} aria-labelledby="nurse-home" data-nurse-home={charge?"charge":"ward"}>
   <div className={styles.head}>
-   <div><h2 id="nurse-home">{t.title}</h2><p>{charge?t.chargeSubtitle:t.subtitle}</p></div>
+   <div><h2 id="nurse-home">{t.home}</h2><p className={styles.area}>{t.title}</p><p className={styles.sub}>{charge?t.chargeSubtitle:t.subtitle}</p></div>
    <div className={styles.controls}>
     {home.wards.length>0&&<div className={styles.wardPick}><label htmlFor="nurse-ward">{t.ward}</label>
      <select id="nurse-ward" value={home.ward??""} onChange={e=>home.choose(e.target.value)}>
       {home.wards.map(w=><option key={w.wardId} value={w.wardId}>{w.ward}{w.name?" — "+w.name:""}</option>)}
      </select></div>}
+    {today&&<p className={styles.date}><CalendarDays aria-hidden="true"/>{today}</p>}
     <button type="button" className={styles.refresh} onClick={home.refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
    </div>
   </div>
@@ -194,7 +215,10 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
 
   {needsUrgentAttention&&urgentStrip}
   {quickTasks.length>0&&<nav className={styles.quickTasks} aria-label={lang==="fr"?"Actions rapides":"Quick actions"}><ul>{quickTasks.map(({screen,label,Icon})=><li key={screen}><Link href={screenRoute(screen)} onClick={e=>workspaceNavigationIntent(e,screenRoute(screen))}><Icon aria-hidden="true"/>{label}</Link></li>)}</ul></nav>}
-  <DashboardGrid>
+  <div className={styles.board}>
+   <div className={styles.queue} data-nurse-queue>
+   <div className={styles.tabs} role="group" aria-label={t.lists}>{TABS.map(k=><button key={k} type="button" aria-pressed={k===tab} data-late={tabs[k].late||undefined} onClick={()=>setTab(k)}>{tabs[k].label}{tabs[k].count!==null&&<span> ({tabs[k].count})</span>}</button>)}</div>
+   <div hidden={tab!=="board"}>
    <Panel id="nurse-board" title={t.board} icon={BedDouble} span={8} action={<OpenAll screen={SCREENS.board} t={t}/>}
     description={currentWard?`${currentWard.ward}${currentWard.name?" — "+currentWard.name:""}: ${currentWard.occupied} ${t.occupied.toLowerCase()}, ${currentWard.free} ${t.freeBeds.toLowerCase()}`:undefined}>
     {!hasRows(loaded.occupancy)?<StateMessage {...stateOf(loaded.occupancy?.phase,t)}/>
@@ -205,7 +229,9 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
     {notRead.length>0&&hasRows(home.board)&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.notJoined.replace("{l}",notRead.join(", "))}</p>}
     <p className={styles.note}><Info aria-hidden="true"/>{t.boardNotConnected} {t.refNote}</p>
    </Panel>
+   </div>
 
+   <div hidden={tab!=="doses"}>
    <Panel id="nurse-doses" title={t.medRound} icon={Pill} span={4} tone={hasRows(loaded.doses)&&doses.some(d=>d.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.doses} t={t}/>}>
     <WorklistTable<Dose> clinical caption={t.medCaption} rows={doses.slice(0,PANEL_ROWS)} rowKey={d=>d.doseId} rowTone={d=>d.overdue?"urgent":undefined}
      state={hasRows(loaded.doses)&&doses.length?undefined:stateOf(loaded.doses?.phase,t)}
@@ -218,7 +244,9 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      ]}/>
     <Shown read={loaded.doses} shown={Math.min(doses.length,PANEL_ROWS)} t={t}/>
    </Panel>
+   </div>
 
+   <div hidden={tab!=="obs"}>
    <Panel id="nurse-obs" title={t.obs} icon={HeartPulse} span={4} tone={obs.some(a=>a.kind==="CRITICAL")?"urgent":undefined} action={<OpenAll screen={SCREENS.observations} t={t}/>}>
     <WorklistTable<ObservationAlert> clinical caption={t.obsCaption} rows={obs.slice(0,PANEL_ROWS)} rowKey={a=>a.alertId} rowTone={a=>a.kind==="CRITICAL"?"urgent":"warning"}
      state={hasRows(loaded.observations)&&obs.length?undefined:hasRows(loaded.observations)?{kind:"empty",message:t.empty}:stateOf(loaded.observations?.phase,t)}
@@ -231,19 +259,26 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      ]}/>
     <p className={styles.note}><Info aria-hidden="true"/><span>{t.obsNotConnected} <Go screen={SCREENS.capture}>{t.recordObs}</Go></span></p>
    </Panel>
+   </div>
 
+   <div hidden={tab!=="tasks"}>
    <Panel id="nurse-tasks" title={t.myTasks} icon={ClipboardList} span={4} tone={tasks.some(x=>x.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.tasks} t={t}/>}>
     <WorklistTable<Task> clinical caption={t.tasksCaption} rows={tasks.slice(0,PANEL_ROWS)} rowKey={x=>x.taskId} rowTone={x=>x.overdue?"urgent":undefined}
      state={taskRead&&hasRows(taskRead)&&tasks.length?undefined:stateOf(taskRead?.phase,t)} columns={taskColumns(t,lang,SCREENS.tasks)}/>
     <Shown read={taskRead} shown={Math.min(tasks.length,PANEL_ROWS)} t={t}/>
    </Panel>
+   </div>
 
+   <div hidden={tab!=="verify"}>
    <Panel id="nurse-verify" title={t.verify} icon={ClipboardCheck} span={4} action={<OpenAll screen={SCREENS.verify} t={t}/>}>
-    <WorklistTable<Task> clinical caption={t.verifyCaption} rows={rows<Task>("verify").slice(0,PANEL_ROWS)} rowKey={x=>x.taskId}
-     state={hasRows(loaded.verify)&&rows<Task>("verify").length?undefined:stateOf(loaded.verify?.phase,t)} columns={taskColumns(t,lang,SCREENS.verify)}/>
-    <Shown read={loaded.verify} shown={Math.min(rows<Task>("verify").length,PANEL_ROWS)} t={t}/>
+    <WorklistTable<Task> clinical caption={t.verifyCaption} rows={verifyRows.slice(0,PANEL_ROWS)} rowKey={x=>x.taskId}
+     state={hasRows(loaded.verify)&&verifyRows.length?undefined:stateOf(loaded.verify?.phase,t)} columns={taskColumns(t,lang,SCREENS.verify)}/>
+    <Shown read={loaded.verify} shown={Math.min(verifyRows.length,PANEL_ROWS)} t={t}/>
    </Panel>
+   </div>
+   </div>
 
+   <div className={styles.side}>
    <Panel id="nurse-handovers" title={t.handovers} icon={MessagesSquare} span={4} action={<OpenAll screen={SCREENS.handovers} t={t}/>}>
     <WorklistTable<Handover> clinical caption={t.handoverCaption} rows={rows<Handover>("handovers").slice(0,PANEL_ROWS)} rowKey={h=>h.handoverId}
      state={hasRows(loaded.handovers)&&rows<Handover>("handovers").length?undefined:stateOf(loaded.handovers?.phase,t)}
@@ -288,7 +323,8 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
       {key:"pct",label:t.occupancy,numeric:true,render:w=>w.occupancyPercent==null?"—":Math.round(w.occupancyPercent)+" %"},
      ]}/>
    </Panel>}
-  </DashboardGrid>
+   </div>
+  </div>
   {!needsUrgentAttention&&urgentStrip}
  </section>;
 }
@@ -328,7 +364,7 @@ function Adt({loaded,t}:{loaded:Loaded;t:T}){
  const seen=new Set<string>(),rows=list.filter(e=>!seen.has(e.encounterId)&&!!seen.add(e.encounterId));
  const total=(hasRows(thr)?thr!.rows![0]:null) as Throughput|null;
  return <>
-  <h3 className={styles.sub}>{t.last24}</h3>
+  <h3 className={styles.subhead}>{t.last24}</h3>
   {total?<dl className={styles.figures}>
    <div><dt>{t.admissions}</dt><dd>{total.admissions??"—"}</dd></div>
    <div><dt>{t.discharges}</dt><dd>{total.discharged??"—"}</dd></div>
@@ -355,9 +391,9 @@ function Staff({staffing,t}:{staffing:Staffing;t:T}){
   {key:when,label:when==="ends"?t.ends:t.starts,render:s=>clock(when==="ends"?s.endsAt:s.startsAt)},
  ];
  return <>
-  <h3 className={styles.sub}>{t.onNow} ({staffing.on!.length})</h3>
+  <h3 className={styles.subhead}>{t.onNow} ({staffing.on!.length})</h3>
   <WorklistTable<Row> clinical caption={t.onNow} rows={staffing.on!} rowKey={s=>s.id} columns={cols("ends")} state={staffing.on!.length?undefined:{kind:"empty",message:t.empty}}/>
-  <h3 className={styles.sub}>{t.later} ({staffing.later!.length})</h3>
+  <h3 className={styles.subhead}>{t.later} ({staffing.later!.length})</h3>
   <WorklistTable<Row> clinical caption={t.later} rows={staffing.later!} rowKey={s=>s.id} columns={cols("starts")} state={staffing.later!.length?undefined:{kind:"empty",message:t.empty}}/>
  </>;
 }

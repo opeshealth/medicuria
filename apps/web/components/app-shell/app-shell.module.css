@@ -192,3 +192,5 @@
  .search{flex-basis:180px}
 }
 @media(min-width:1200px) and (max-width:1439px){.search{flex-basis:130px}.search kbd,.avatar{display:none}.online{font-size:0;gap:0;padding:10px}.place{padding-inline-end:12px}.top{gap:8px 12px}}
+/* Role menu: the role's own tasks first, as plain labelled rows; the general work areas follow under their own label. */
+.sidebar [data-role-menu] a{padding-inline-start:16px}

@@ -416,11 +416,11 @@ export function configuredDigits(body){
 }
 
 export const OFFICE_TEXT=Object.freeze({
- en:{refresh:"Refresh",urgent:"Needs attention now",nothingUrgent:"Nothing needs attention right now.",actions:"Start a task",figures:"Today at a glance",open:"Open",openList:"Open full list",
+ en:{myWork:"My work",lists:"Work lists",refresh:"Refresh",urgent:"Needs attention now",nothingUrgent:"Nothing needs attention right now.",actions:"Start a task",figures:"Today at a glance",open:"Open",openList:"Open full list",
   loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",unavailable:"This list could not be read. This does not mean there is nothing waiting.",
   notConnected:"Not connected: none of these work lists is open to your role on this server.",more:"at least",firstRows:"Showing the first {n} rows.",asOf:"Updated {t}",
   urgentUnavailable:"{n} work lists could not be read, so some alerts may be missing.",dashboardLabel:"Role dashboard"},
- fr:{refresh:"Actualiser",urgent:"À traiter maintenant",nothingUrgent:"Rien n’est à traiter en urgence.",actions:"Commencer une tâche",figures:"La journée en bref",open:"Ouvrir",openList:"Ouvrir la liste complète",
+ fr:{myWork:"Mon travail",lists:"Listes de travail",refresh:"Actualiser",urgent:"À traiter maintenant",nothingUrgent:"Rien n’est à traiter en urgence.",actions:"Commencer une tâche",figures:"La journée en bref",open:"Ouvrir",openList:"Ouvrir la liste complète",
   loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",unavailable:"Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",
   notConnected:"Non connecté : aucune de ces listes de travail n’est ouverte à votre rôle sur ce serveur.",more:"au moins",firstRows:"Affichage des {n} premières lignes.",asOf:"Mis à jour à {t}",
   urgentUnavailable:"{n} listes de travail n’ont pas pu être lues ; certaines alertes peuvent manquer.",dashboardLabel:"Tableau de bord du rôle"},

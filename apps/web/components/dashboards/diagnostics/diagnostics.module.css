@@ -46,3 +46,59 @@
 /* v2.2: clinical urgency and primary worklists follow DOM order, including keyboard navigation. */
 .calm{margin:0}
 @media(max-width:767px){.open{min-height:48px}}
+
+/* My work: page title with the area and date, a slim urgent banner, large actions, then one tabbed card of work lists with a second panel beside it. */
+.header h2{font-size:1.75rem;line-height:1.29;font-weight:700}
+.header .area{margin:2px 0 0;font-size:1rem;line-height:1.5;max-width:80ch}
+.date{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--navy);font-size:.9375rem;font-weight:500;white-space:nowrap}
+.date svg{width:20px;height:20px;fill:none;flex-shrink:0}
+.headerActions button{gap:8px;padding:10px 16px;border:1px solid var(--control-border);background:var(--surface);color:var(--navy)}
+.headerActions button:hover{background:var(--surface-hover);text-decoration:none}
+
+.banner{min-width:0}
+.banner[data-alert]>section{background:var(--danger-bg);border-color:var(--danger);padding:14px 20px}
+.banner[data-alert]>section h2{color:var(--danger);font-size:1.0625rem;font-weight:700}
+.banner[data-alert]>section h2 svg{color:var(--danger)}
+
+.actions{min-width:0}
+.actions ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.actions a{display:inline-flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;padding:10px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--navy);font-size:1rem;line-height:1.5;font-weight:600;text-align:center;text-decoration:none;overflow-wrap:anywhere}
+.actions a svg{width:22px;height:22px;flex-shrink:0;fill:none}
+.actions a:hover{background:var(--surface-hover)}
+.actions li:first-child a{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.actions li:first-child a:hover{background:var(--nav-hover)}
+.actions a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+.board{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start;min-width:0}
+@media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}}
+.queue{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px 20px 20px;min-width:0}
+.queue section,.queue section[data-tone]{border:0;border-radius:0;padding:16px 0 0}
+/* The selected tab already names the list. */
+.queue section>div:first-child h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0 -4px}
+.tabs button{min-height:48px;padding:10px 14px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.9375rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px}
+.tabs button:hover{color:var(--navy);background:var(--surface-hover)}
+.tabs button[aria-pressed="true"]{color:var(--link);border-bottom-color:var(--link);font-weight:700}
+.tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.side{display:grid;gap:24px;align-content:start;min-width:0}
+.side section{padding:20px}
+/* Beside the work lists a panel of figures reads as one quiet list, not a wall of cards. */
+@media(min-width:1200px){
+ .side section>ul{grid-template-columns:minmax(0,1fr);gap:0}
+ .side section>ul>li{border-block:0;border-inline-end:0;border-radius:0;padding:12px 0}
+ .side section>ul>li:not([data-tone="urgent"],[data-tone="warning"]){border-inline-start:0}
+ .side section>ul>li:is([data-tone="urgent"],[data-tone="warning"]){padding-inline-start:12px}
+ .side section>ul>li+li{border-block-start:1px solid var(--border)}
+ .side section>ul>li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 16px}
+ .side section>ul>li>*{grid-column:1/-1;justify-self:start}
+ .side section>ul>li>h3{grid-column:1}
+ .side section>ul>li>p:first-of-type{grid-column:2;grid-row:1;justify-self:end;font-size:1.5rem;line-height:1.33}
+}
+@media(max-width:600px){
+ .date{width:100%;justify-content:center}
+ .headerActions button{width:100%;justify-content:center}
+ .queue{padding:4px 12px 12px}
+ .tabs button{flex:1 1 45%}
+}
+@media(max-width:767px){.actions a,.headerActions button{min-height:48px}}
+@media(forced-colors:active){.queue,.date,.actions a,.headerActions button{border-color:CanvasText}.tabs button[aria-pressed="true"]{border-bottom-color:Highlight}}
