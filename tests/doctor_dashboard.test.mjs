@@ -39,7 +39,7 @@ test("clinician work areas pick the doctor home; other roles keep the generic ca
 });
 
 test("every read is an allow-listed BFF route and every target a canonical clinical screen",async()=>{
- for(const s of doc.SOURCES){assert.ok(routes.get(s.target)?.startsWith("/workforce/clinical/"),s.id);assert.match(doc.sourceUrl(s,NOW),/^\/api\//);}
+ for(const s of doc.SOURCES){assert.ok(routes.get(s.target)?.startsWith("/workforce/"),s.id);assert.match(doc.sourceUrl(s,NOW),/^\/api\//);}
  for(const a of doc.QUICK_ACTIONS){assert.ok(routes.has(a.screen),a.id);if(a.fallback)assert.ok(routes.has(a.fallback.screen));}
  const sched=await import(pathToFileURL(path.join(root,"apps/web/lib/scheduling/proxy-policy.ts")).href);
  const clinic=new URL("https://x"+doc.sourceUrl(doc.SOURCES.find(s=>s.id==="clinic"),NOW));
@@ -142,8 +142,8 @@ test("renders real rows with names, location, stay, flags and canonical links; f
  assert.match(html,/data-doctor-panel="referrals" data-phase="empty"/);
  assert.doesNotMatch(html,/data-doctor-panel="triage"/,"a module the session cannot open has no panel");
  const hrefs=[...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
- assert.ok(hrefs.length>10);for(const h of hrefs)assert.match(h,/^\/workforce\/clinical\/(M\d\d|G)-S\d\d$/,h);
- assert.match(html,/href="\/workforce\/clinical\/M05-S02"[^>]*>.*?New note/,"new note quick action");
+ assert.ok(hrefs.length>10);for(const h of hrefs)assert.ok([...routes.values()].includes(h),h);
+ assert.match(html,/href="\/workforce\/clinical-notes\/note-editor"[^>]*>.*?New note/,"new note quick action");
  assert.match(html,/New order/);
  assert.match(html,/No medical record number scheme|no medical record number scheme/);
  // heading outline: h2 for the home and panels, never skipping to h4

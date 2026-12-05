@@ -1,3 +1,4 @@
+import {screenPath,homeArea} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 // Diagnostics role homes (pharmacist M13, laboratory M11, imaging M12, blood bank M15): data rules, BFF allow-lists, EN/FR rendering and style rules.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -67,7 +68,7 @@ test("every source is an allow-listed BFF read and every panel opens a canonical
   }
  }
  for(const [role,targets] of Object.entries(diag.TARGETS))for(const [k,id] of Object.entries(targets))
-  assert.equal(routes.get(id),"/workforce/clinical/"+id,role+"."+k);
+  assert.equal(routes.get(id),screenPath(id),role+"."+k);
  for(const item of ["pharmacy","laboratory","imaging","bloodbank"])assert.ok(diag.SOURCES[item].length>0);
 });
 
@@ -181,9 +182,9 @@ test("each home renders real rows, links to canonical screens and its urgent str
  for(const [role,reads,row,screen,en,fr] of cases){
   const html=view(role,"en",reads);
   assert.match(html,new RegExp('data-diagnostics-home="'+role+'"'));assert.match(html,row);assert.match(html,en);
-  assert.ok(html.includes('href="/workforce/clinical/'+screen+'"'),role+" links "+screen);
+  assert.ok(html.includes('href="'+screenPath(screen)+'"'),role+" links "+screen);
   assert.match(html,/data-urgent-strip/);assert.match(html,/Needs attention now/);
-  assert.doesNotMatch(html,/href="\/workforce\/(?!clinical\/)/,"only canonical screen routes");
+  for(const match of html.matchAll(/href="([^"]+)"/g))assert.ok([...routes.values()].includes(match[1]),"only canonical screen routes");
   const f=view(role,"fr",reads);assert.match(f,fr);assert.match(f,/À traiter maintenant/);
  }
  const lab=view("laboratory","en",labReads());

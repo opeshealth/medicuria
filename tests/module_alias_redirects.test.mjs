@@ -1,3 +1,4 @@
+import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 // Audit 2026-12-02: 28 module screen aliases must lead to the one canonical workstation address.
 // Runs the real next.config.ts and the real alias pages with only their Next.js navigation calls replaced. Not browser or clinical evidence.
 import test from "node:test";
@@ -12,7 +13,7 @@ const screens=catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens));
 const families={M15:["blood-bank",6],M17:["specialties",4],M20:["insurance",6],M33:["access-admin",7],M36:["devices",5]};
 const aliases=Object.entries(families).flatMap(([module,[directory,count]])=>Array.from({length:count},(_,i)=>{
  const id=module+"-S0"+(i+1);
- return {id,module,directory,legacy:"/workforce/"+directory+"/"+id,canonical:"/workforce/clinical/"+id};
+ return {id,module,directory,legacy:"/workforce/"+directory+"/"+id,canonical:screenPath(id)};
 }));
 const code=path=>stripTypeScriptTypes(read(path)).replace(/^import type .*$/gm,"");
 async function configuredRedirects(){
@@ -24,7 +25,7 @@ async function visitPage(path,screen){
   screens:aliases.filter(a=>a.module==="M36").map(a=>({id:a.id}))};
  const body=code(path).replace(/^import .*$/gm,"").replace(/export default (async )?function \w+/,"return $1function").replace(/^export /gm,"");
  const stop=value=>{throw {value};};
- const page=new Function("redirect","notFound",...Object.keys(lists),body)(to=>stop(to),()=>stop("not-found"),...Object.values(lists));
+ const page=new Function("redirect","notFound","screenPath",...Object.keys(lists),body)(to=>stop(to),()=>stop("not-found"),screenPath,...Object.values(lists));
  try{await page({params:Promise.resolve({screen})});}catch(e){if("value" in e)return e.value;throw e;}
  return "rendered in place";
 }
@@ -49,7 +50,7 @@ test("redirects cannot loop, chain, match unknown screens or leave this site",as
  const rules=await configuredRedirects(),sources=new Set(rules.map(rule=>rule.source));
  assert.equal(sources.size,rules.length);
  for(const rule of rules){
-  assert.match(rule.destination,/^\/workforce\/clinical\/M\d{2}-S\d{2}$/);
+  assert.match(rule.destination,/^\/workforce\/[a-z0-9-]+\/[a-z0-9-]+$/);
   assert.match(rule.source,/^\/workforce\/[A-Za-z0-9/-]+$/,"a literal path, never a pattern");
   assert.ok(!sources.has(rule.destination),rule.destination);
  }
@@ -61,7 +62,7 @@ test("every alias page leads to the canonical screen and still refuses unknown, 
   const foreign=module==="M15"?"M20-S01":"M15-S01";
   for(const bad of [module+"-S99",module+"-s01",foreign,"https://example.invalid","//example.invalid","..","constructor"])
    assert.equal(await visitPage(page,bad),"not-found",module+" "+bad);
-  if(module!=="M36")assert.equal(await visitPage("apps/web/app/workforce/"+directory+"/page.tsx"),"/workforce/clinical/"+module+"-S01",directory+" hub");
+  if(module!=="M36")assert.equal(await visitPage("apps/web/app/workforce/"+directory+"/page.tsx"),screenPath(module+"-S01"),directory+" hub");
  }
 });
 test("no page, component or library links to a retired alias",()=>{
@@ -93,15 +94,15 @@ test("M17 opens an episode without writing its identifier into an address",async
   globalThis.window={location:url,history:{state:{kept:1},replaceState:(state,_,href)=>{replaced.push([state,href]);window.location=new URL(href,url);}},
    sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};};
  try{
-  visit("/workforce/clinical/M17-S01");handOffEpisode(U);
-  visit("/workforce/clinical/M17-S03");
+  visit("/workforce/specialties/specialty-service-worklist");handOffEpisode(U);
+  visit("/workforce/specialties/specialty-longitudinal-overview");
   assert.equal(takeEpisode(),U);assert.equal(takeEpisode(),null,"one use");assert.equal(store.has(EPISODE_KEY),false);
   assert.deepEqual(replaced,[]);
   // An old bookmark reaches this screen through the redirect with its query; it is honoured once, then scrubbed.
-  visit("/workforce/clinical/M17-S03?episode="+U+"&lang=fr#app-content");
+  visit("/workforce/specialties/specialty-longitudinal-overview?episode="+U+"&lang=fr#app-content");
   assert.equal(takeEpisode(),U);
-  assert.deepEqual(replaced,[[{kept:1},"/workforce/clinical/M17-S03?lang=fr#app-content"]]);
-  visit("/workforce/clinical/M17-S03?episode=not-an-id");
-  assert.equal(takeEpisode(),null);assert.equal(replaced[1][1],"/workforce/clinical/M17-S03");
+  assert.deepEqual(replaced,[[{kept:1},"/workforce/specialties/specialty-longitudinal-overview?lang=fr#app-content"]]);
+  visit("/workforce/specialties/specialty-longitudinal-overview?episode=not-an-id");
+  assert.equal(takeEpisode(),null);assert.equal(replaced[1][1],"/workforce/specialties/specialty-longitudinal-overview");
  }finally{delete globalThis.window;}
 });

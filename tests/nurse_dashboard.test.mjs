@@ -1,3 +1,4 @@
+import {screenPath,homeArea} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 // Nursing role home: pure data rules (lib/dashboards/nurse.mjs) and a server render of the component.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -60,7 +61,7 @@ test("every source is an allow-listed BFF list route gated by a real module, and
   assert.match(s.url,/^\/api\/(?:beds|nursing|dose-administration|hr|operations)\/proxy\/|^\/api\/clinical\/observation-governance\/alerts\?/,k);
  }
  for(const id of Object.values(nurse.SCREENS))assert.ok(screens.has(id),id);
- assert.equal(nurse.screenRoute("M09-S01"),"/workforce/clinical/M09-S01");
+ assert.equal(nurse.screenRoute("M09-S01"),"/workforce/medication-administration/medication-administration-record");
  assert.equal(nurse.boardUrl(W1),"/api/beds/proxy/board/"+W1);assert.equal(nurse.boardUrl("../x"),null);
  assert.equal(nurse.wardTasksUrl(W1),"/api/nursing/proxy/wards/"+W1+"/tasks?limit=100");
  assert.equal(nurse.allergyUrl(P1),"/api/allergies/proxy/summary/"+P1);assert.equal(nurse.allergyUrl("x"),null);
@@ -152,7 +153,7 @@ test("server render: loading states, panels and EN/FR, with the charge panels on
  for(const s of ["Ward nursing","Needs attention now","Doses overdue","Ward board","Medication round","Observations","My nursing tasks","Tasks to verify","Handovers to acknowledge","Admissions, transfers and discharges","Critical and on-duty alerts","Loading…"])assert.ok(en.includes(s),s);
  assert.ok(!en.includes("Staffing on shift"));assert.ok(!en.includes("Bed capacity"));
  assert.match(en,/early-warning scores are not connected/);assert.match(en,/Patient names, acuity, isolation and fall-risk flags are not connected/);
- for(const id of ["M04-S04","M09-S01","M06-S02","M10-S01","M10-S04","M37-S01","M04-S01"])assert.ok(en.includes('href="/workforce/clinical/'+id+'"'),id);
+ for(const id of ["M04-S04","M09-S01","M06-S02","M10-S01","M10-S04","M37-S01","M04-S01"])assert.ok(en.includes('href="'+screenPath(id)+'"'),id);
  assert.doesNotMatch(en,/Nothing waiting/,"nothing is empty before a read");
  const fr=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state(all),lang:"fr",workArea:"M04"}));
  for(const s of ["Soins infirmiers du service","À traiter maintenant","Tableau du service","Tour des médicaments","Effectifs du poste","Capacité en lits","Chargement…"])assert.ok(fr.includes(s),s);

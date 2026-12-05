@@ -21,7 +21,9 @@ integrated={'source_api_workflow_ci_verified_unaccepted','existing_module_source
 for row in routes['screens']:
     key=row['screen_id']
     assert row['module']==canon[key]['module']==history[key]['module']
-    assert row['route']=='/workforce/clinical/'+key and row['route'] not in paths
+    prefix='/portal/' if canon[key]['slug'].startswith('patient/') else '/workforce/'
+    assert row['route']==prefix+canon[key]['slug'] and row['route'] not in paths
+    assert row['legacyRoute']=='/workforce/clinical/'+key
     paths.add(row['route'])
     assert row['clinical_accepted'] is False and row['clinical_commands_enabled'] is False
     assert history[key]['domainWorkflowAccepted'] is False and history[key]['clinicalCertification'] is False

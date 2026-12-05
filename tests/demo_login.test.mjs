@@ -54,7 +54,7 @@ test("the requested role cards exist, each mapped to one distinct seeded persona
  for(const r of DEMO_ROLES){
   assert.ok(personas.has(r.persona),r.persona);
   assert.match(personas.get(r.persona).label,/^SYNTHETIC /);
-  assert.ok(r.en&&r.fr,r.id);assert.match(r.home,r.portal?/^\/portal\//:/^\/workforce\?area=(?:M\d{2}|programmes)$/);
+  assert.ok(r.en&&r.fr,r.id);assert.match(r.home,r.portal?/^\/portal\//:/^\/workforce\/[a-z][a-z-]*$/);
  }
  assert.equal(demoRole("nobody"),null);assert.equal(demoRole(undefined),null);
 });
