@@ -1,6 +1,6 @@
 # MEDICURIA integration coordination
 
-The canonical repository is opeshealth/medicuria. MEDICURIA is the existing standalone on-premises integrated hospital information system, formerly SYNQORIA.
+The canonical repository is opeshealth/medicuria. MEDICURIA is the existing standalone on-premises integrated hospital information system.
 
 ## Concurrent engineering
 - Inspect current main, open pull requests, existing implementations and module acceptance criteria before changing code.
