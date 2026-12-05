@@ -36,3 +36,8 @@
  .cards{display:grid}
  .actions button{min-height:48px;width:100%}
 }
+/* Row actions keep whole words: the column grows to fit its buttons; dates and times never split. */
+.table td:last-child{min-width:12rem}
+.actions button{white-space:normal;word-break:normal;overflow-wrap:normal;hyphens:manual}
+.table td:nth-child(2){white-space:nowrap}
+.sub{display:block;font-size:14px;color:var(--muted,#475569);white-space:nowrap}

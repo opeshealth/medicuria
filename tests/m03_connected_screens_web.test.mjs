@@ -163,7 +163,7 @@ test("M03-S01 queue: auto-loads and refreshes, keeps server order, hides revisio
  assert.ok(!q.includes("{x.revision}")&&!q.includes("{r.revision}")&&!/revision:"Revision"/.test(q),"revision is never displayed");
  assert.ok(q.includes("expectedRevision:row.revision"),"revision still fences commands");
  assert.ok(!/<td>\{r\.(caseId|patientId|station|assignee)\}/.test(q)&&!q.includes("Station UUID")&&!q.includes("Patient UUID"),"no UUID shown or asked for by name");
- assert.ok(q.includes("/api/clinical/patient-lookup")&&q.includes("/api/clinical/triage/facility-queue"),"existing reads only");
+ assert.ok(q.includes("/api/registry/proxy/read/")&&!q.includes("/api/clinical/patient-lookup")&&q.includes("/api/clinical/triage/facility-queue"),"existing reads only: names from the patient registry, not the undeployed lookup");
  assert.ok(q.includes("className={q.hold}")&&q.includes('role="note"'),"safety hold is a visible banner, not colour only");
  assert.ok(q.includes("canAssess&&")&&q.includes("probeAssess"),"assessment actions only for holders of triage:assess");
  for(const f of ["t.fStation","t.fUrgency","t.fLook","t.fReassess","t.fReady"])assert.ok(q.includes(f),f);

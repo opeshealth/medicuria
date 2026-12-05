@@ -32,7 +32,7 @@ const text={
  en:{handoverTitle:"Queue assignment and handover review",handoverSubtitle:"Cases waiting for handover in your care scope. Handover commands are in the panel below.",title:"Triage queue",subtitle:"Patients in your care scope, in the order set by the triage service. The list refreshes every 30 seconds while this page is open.",
   refresh:"Refresh now",loading:"Loading the triage queue",ready:"Triage queue",login:"Hospital sign-in required",denied:"Your role cannot view the triage queue",unavailable:"Triage service unavailable. No local copy is shown.",noRows:"No patients in the queue",noMatch:"No patient matches these filters",
   updated:"Updated",stale:"This list may be out of date: the last refresh did not succeed.",offline:"This device is offline. The list is not being updated.",
-  patient:"Patient",position:"No.",verified:"Identity verified",provisional:"Provisional identity",merged:"Record merged",nameNote:"Name and MRN are not available from the triage service",
+  patient:"Patient",position:"No.",verified:"Identity verified",provisional:"Provisional identity",merged:"Record merged",nameNote:"Names come from the patient registry",unnamed:"Name not known",years:"yrs",
   stage:"Stage",arrived:"Arrival",firstLook:"First look",acuity:"Acuity",reassess:"Reassessment due",station:"Station",assigned:"Assigned",actions:"Actions",
   unnamedStation:"Unnamed station",noStation:"No station",yes:"Assigned",noneAssigned:"Not assigned",
   hold:"Safety hold: do not call or move this patient until the hold is cleared.",paused:"Paused",escalated:"Manual escalation",
@@ -42,7 +42,7 @@ const text={
  fr:{handoverTitle:"Affectation et transmission du triage",handoverSubtitle:"Dossiers en attente de transmission dans votre périmètre de soins. Les commandes de transmission sont dans le panneau ci-dessous.",title:"File de triage",subtitle:"Patients de votre périmètre de soins, dans l'ordre fixé par le service de triage. La liste s'actualise toutes les 30 secondes tant que la page est ouverte.",
   refresh:"Actualiser",loading:"Chargement de la file de triage",ready:"File de triage",login:"Connexion hospitalière requise",denied:"Votre rôle ne permet pas de voir la file de triage",unavailable:"Service de triage indisponible. Aucune copie locale n'est affichée.",noRows:"Aucun patient dans la file",noMatch:"Aucun patient ne correspond à ces filtres",
   updated:"Mis à jour",stale:"Cette liste peut être périmée : la dernière actualisation a échoué.",offline:"Cet appareil est hors ligne. La liste n'est plus mise à jour.",
-  patient:"Patient",position:"N°",verified:"Identité vérifiée",provisional:"Identité provisoire",merged:"Dossier fusionné",nameNote:"Le nom et le numéro de dossier ne sont pas fournis par le service de triage",
+  patient:"Patient",position:"N°",verified:"Identité vérifiée",provisional:"Identité provisoire",merged:"Dossier fusionné",nameNote:"Les noms viennent du registre des patients",unnamed:"Nom inconnu",years:"ans",
   stage:"Étape",arrived:"Arrivée",firstLook:"Premier regard",acuity:"Gravité",reassess:"Réévaluation prévue",station:"Poste",assigned:"Affecté",actions:"Actions",
   unnamedStation:"Poste sans nom",noStation:"Aucun poste",yes:"Affecté",noneAssigned:"Non attribué",
   hold:"Blocage de sécurité : ne pas appeler ni déplacer ce patient avant la levée du blocage.",paused:"Suspendu",escalated:"Escalade manuelle",
@@ -57,7 +57,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  const view=initialView,s1=screenId==="M03-S01";
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("loading"),[truncated,setTruncated]=useState(false);
  const [lastOk,setLastOk]=useState<number|null>(null),[failed,setFailed]=useState(false),[online,setOnline]=useState(true),[now,setNow]=useState(()=>Date.now());
- const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,string>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null);
+ const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null);
  const [note,setNote]=useState(""),[pending,setPending]=useState<null|{row:Row;kind:"lookE"|"enq"}>(null),[reason,setReason]=useState(""),[queueStation,setQueueStation]=useState(""),[otherStation,setOtherStation]=useState("");
  const [fStation,setFStation]=useState("all"),[fUrgency,setFUrgency]=useState("all"),[fLook,setFLook]=useState("all"),[fReassess,setFReassess]=useState("all"),[fReady,setFReady]=useState("all");
  const dialogRef=useRef<HTMLDialogElement|null>(null),abort=useRef<AbortController|null>(null),probed=useRef(false),noteRef=useRef<HTMLParagraphElement|null>(null),t=text[locale],c=routine[locale],x2=extra[locale];
@@ -79,15 +79,20 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   }
   if(!controller.signal.aborted)setAnn(next);
  }
- /** Identity status only (verified/provisional/merged) through the existing exact-id patient lookup. The service returns no name or MRN. */
+ /** Name, age and identity status from the patient registry read (exact id, server-scoped). */
  async function identify(result:Row[],controller:AbortController){
   for(const patient of [...new Set(result.map(r=>r.patientId))]){
    if(controller.signal.aborted)return;
    try{
-    const r=await fetch("/api/clinical/patient-lookup",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({patientId:patient}),...fetchOpts,signal:controller.signal});
+    const r=await fetch("/api/registry/proxy/read/"+encodeURIComponent(patient),{method:"GET",headers:{Accept:"application/json"},...fetchOpts,signal:controller.signal});
     if(r.status!==200)continue;
-    const v=await r.json() as {identityStatus?:unknown};
-    if(typeof v.identityStatus==="string"&&!controller.signal.aborted){const s=v.identityStatus;setIdentity(p=>({...p,[patient]:s}));}
+    const v=await r.json() as {patientId?:unknown;identityStatus?:unknown;legalName?:unknown;estimatedAgeYears?:unknown;dateOfBirth?:unknown;mergedInto?:unknown};
+    if(v.patientId!==patient||controller.signal.aborted)continue;
+    const status=v.mergedInto?"merged":v.identityStatus==="PROVISIONAL"?"provisional":v.identityStatus==="VERIFIED"||v.identityStatus==="ACTIVE"?"verified":"";
+    const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
+    const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?new Date(v.dateOfBirth+"T00:00:00Z"):null;
+    const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
+    setIdentity(p=>({...p,[patient]:{status,name,age}}));
    }catch{/* identity stays unknown */}
   }
  }
@@ -166,7 +171,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  const look=(r:Row)=>r.firstLook===null?c.pending:r.firstLook==="EMERGENCY"?c.lookEmergency:c.look;
  const payment=(r:Row)=>r.emergency?c.emergency:r.firstLook===null?c.pending:r.paymentState===null?c.unchecked:say(r.paymentState)+(r.paymentCheckedAt?" ("+c.checked+" "+showTime(r.paymentCheckedAt)+")":"");
  const due=(a:Ann|undefined)=>!a?x2.notAnnotated:a.reassessmentDueAt?showTime(a.reassessmentDueAt)+(a.overdue?" · "+t.overdue:""):a.overdue?t.overdue:"—";
- const idLabel=(r:Row)=>{const s=identity[r.patientId];return s==="provisional"?t.provisional:s==="verified"?t.verified:s==="merged"?t.merged:null;};
+ const idLabel=(r:Row)=>{const s=identity[r.patientId]?.status;return s==="provisional"?t.provisional:s==="verified"?t.verified:s==="merged"?t.merged:null;};
  /** One navy primary per row: the next step for the current stage. Only actions the user's grants allow are rendered. */
  function rowActions(r:Row){
   if(!s1)return null;
@@ -175,7 +180,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   const early=["ARRIVED","WAITING"].includes(r.stage);
   if(r.stage==="CALLED"&&canAssess&&!held)list.push({key:"start",label:x2.start,run:()=>void send(r,"ASSESSMENT_BEGIN")});
   if(r.stage==="WAITING"&&!held)list.push({key:"call",label:c.call,run:()=>void send(r,"QUEUE_CALL")});
-  if(early&&canAssess){list.push({key:"look",label:c.look,run:()=>void send(r,"FIRST_LOOK",{text:"NO_EMERGENCY_SIGNS"})});list.push({key:"lookE",label:c.lookEmergency,run:()=>ask(r,"lookE")});}
+  if(early&&canAssess&&r.firstLook===null){list.push({key:"look",label:c.look,run:()=>void send(r,"FIRST_LOOK",{text:"NO_EMERGENCY_SIGNS"})});list.push({key:"lookE",label:c.lookEmergency,run:()=>ask(r,"lookE")});}
   if(r.stage==="ARRIVED")list.push({key:"enq",label:c.enqueue,run:()=>ask(r,"enq")});
   if(early&&!r.emergency)list.push({key:"pay",label:c.check,run:()=>void send(r,"PAYMENT_CHECK")});
   if(r.stage==="ARRIVED"&&r.firstLook===null&&canAssess){const i=list.findIndex(a=>a.key==="look");if(i>0)list.unshift(...list.splice(i,1));}
@@ -185,7 +190,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  function banners(r:Row){
   return <>{r.safetyHold&&<strong className={q.hold} role="note">{t.hold}</strong>}{r.paused&&<span className={q.flag}>{t.paused}</span>}{r.manualEscalation&&<span className={q.flag}>{t.escalated}</span>}</>;
  }
- const who=(r:Row)=><><Link className={q.open} href={caseHref(r)} aria-label={t.open+" · "+t.position+" "+position(r)}>{t.position} {position(r)}</Link>{idLabel(r)&&<span className={q.badge}>{idLabel(r)}</span>}</>;
+ const who=(r:Row)=><><Link className={q.open} href={caseHref(r)} aria-label={t.open+" · "+(identity[r.patientId]?.name??t.unnamed)+" · "+t.position+" "+position(r)}>{identity[r.patientId]?.name??t.unnamed}</Link><span className={q.sub}>{t.position} {position(r)}{identity[r.patientId]?.age!=null?" · "+identity[r.patientId]!.age+" "+t.years:""}</span>{idLabel(r)&&<span className={q.badge}>{idLabel(r)}</span>}</>;
  const stale=phase==="ready"&&(failed||(lastOk!==null&&now-lastOk>STALE_MS));
  const statusText=phase==="ready"?t.ready:t[phase];
  const sel=(label:string,value:string,set:(v:string)=>void,opts:[string,string][])=><label>{label}<select value={value} onChange={e=>set(e.target.value)}><option value="all">{t.all}</option>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>;
