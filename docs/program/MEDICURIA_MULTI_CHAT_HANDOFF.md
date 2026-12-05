@@ -1,5 +1,9 @@
 # MEDICURIA — Shared Engineering Handoff & Multi-Chat Coordination
 
+## UI/UX presentation continuation, 5 December 2026
+
+PR #532 extends the already merged #528–#531 baseline. Application source `fb5f489918e84aaa16fc19b21a9ce5fc0aa40d1d`: local licensed Inter for web/SEDM, shared palette/type/geometry across 43 stylesheets, explicit dashboard links, 16px clinical tables, container-aware forms and billing integration, safe native dialog focus and keyboard behavior. [Changes, evidence and remaining acceptance](../engineering/UIUX-IMPLEMENTATION-2026-12-05.md). Full web/SEDM builds, 548 Node checks, 42 standalone browser programs after a documented measurement fix, 504 specialized prototype viewport checks, 432 public UI assertions and 522 anonymous workforce visits passed. The final tested application source CodeQL result has no new alerts; the exact merged-head result is on PR #532. Full installed-hospital, native-zoom and clinical acceptance remain unverified; new specialty owner bindings and approved field schemas are still required. No clinical gate is enabled.
+
 ## Styling and specialty integration, 5 December 2026
 
 The user authorized integration of all four PRs #528–#531. Source `87b58bfe08f0bdcafcd8ba6ebe056ae49e76d998` preserves their histories and main `54d3506e`; no branches are deleted. [Current evidence and remaining work](../engineering/STYLING-SPECIALTY-INTEGRATION-2026-12-05.md). Production web build, 476 integrated regression tests, 39 existing browser programs, 537 new specialty browser assertions, 113 Python contracts and five real PostgreSQL lanes passed. The final M30 assertion fix passed 11 tests. Security and merge outcome are in the current report. New clinics remain inactive; 20 bound workspaces and commissioned clinical interfaces are not claimed complete.

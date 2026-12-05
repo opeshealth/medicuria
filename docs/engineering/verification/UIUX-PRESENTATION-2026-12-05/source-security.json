@@ -1,0 +1,50 @@
+{
+  "sha": "fb5f489918e84aaa16fc19b21a9ce5fc0aa40d1d",
+  "checks": [
+    {
+      "id": 145702649463,
+      "name": "CodeQL",
+      "status": "completed",
+      "conclusion": "success",
+      "title": "No new alerts in code changed by this pull request",
+      "detailsUrl": "https://github.com/opeshealth/medicuria/runs/145702649463",
+      "completedAt": "2026-12-05T14:13:25Z"
+    },
+    {
+      "id": 145702427713,
+      "name": "Analyze (javascript-typescript)",
+      "status": "completed",
+      "conclusion": "success",
+      "title": null,
+      "detailsUrl": "https://github.com/opeshealth/medicuria/actions/runs/47529214343/job/145702427713",
+      "completedAt": "2026-12-05T14:14:41Z"
+    },
+    {
+      "id": 145702427698,
+      "name": "Analyze (actions)",
+      "status": "completed",
+      "conclusion": "success",
+      "title": null,
+      "detailsUrl": "https://github.com/opeshealth/medicuria/actions/runs/47529214343/job/145702427698",
+      "completedAt": "2026-12-05T14:13:32Z"
+    },
+    {
+      "id": 145702427668,
+      "name": "Analyze (python)",
+      "status": "completed",
+      "conclusion": "success",
+      "title": null,
+      "detailsUrl": "https://github.com/opeshealth/medicuria/actions/runs/47529214343/job/145702427668",
+      "completedAt": "2026-12-05T14:13:41Z"
+    },
+    {
+      "id": 145702427436,
+      "name": "Analyze (go)",
+      "status": "completed",
+      "conclusion": "success",
+      "title": null,
+      "detailsUrl": "https://github.com/opeshealth/medicuria/actions/runs/47529214343/job/145702427436",
+      "completedAt": "2026-12-05T14:13:47Z"
+    }
+  ]
+}

@@ -1,4 +1,6 @@
 "use client";
+import {containDialogFocus} from "../../lib/ui/dialog";
+
 import {screenPath,screenIdForHref} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState,refusalTitle} from "../app-shell/RefusalState";
@@ -205,7 +207,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   </nav>
   {!locked?<section className={styles.context} aria-label={t.context}><h2>{t.context}</h2>{f.patient||f.encounter?<dl><div><dt>{t.patient}</dt><dd>{f.patient||"—"}</dd></div><div><dt>{t.encounter}</dt><dd>{f.encounter||"—"}</dd></div></dl>:<p>{t.noContext}</p>}</section>:null}
   {dirty&&<div className={styles.notice}><p role="status">{t.unsaved}</p><button type="button" disabled={busy} onClick={()=>askLeave(clearDrafts)}>{t.clear}</button></div>}
-  <dialog ref={dialog} aria-labelledby="nursing-leave-title" onCancel={event=>{event.preventDefault();setConfirmLeave(false);leaveAction.current=null;}}><h2 id="nursing-leave-title">{t.discardTitle}</h2><p>{t.unsaved}</p><div className={styles.actions}><button type="button" onClick={()=>{setConfirmLeave(false);leaveAction.current=null;}}>{t.keep}</button><button type="button" onClick={()=>{const action=leaveAction.current;leaveAction.current=null;clearDrafts();setConfirmLeave(false);action?.();}}>{t.discard}</button></div></dialog>
+  <dialog onKeyDown={containDialogFocus} ref={dialog} aria-labelledby="nursing-leave-title" onCancel={event=>{event.preventDefault();setConfirmLeave(false);leaveAction.current=null;}}><h2 id="nursing-leave-title">{t.discardTitle}</h2><p>{t.unsaved}</p><div className={styles.actions}><button type="button" onClick={()=>{setConfirmLeave(false);leaveAction.current=null;}}>{t.keep}</button><button type="button" onClick={()=>{const action=leaveAction.current;leaveAction.current=null;clearDrafts();setConfirmLeave(false);action?.();}}>{t.discard}</button></div></dialog>
   <fieldset disabled={busy} className={styles.work} aria-busy={busy}>
   {view==="M10-S01"&&!locked&&<div className={styles.panel}>
    <p>{t.start}</p>

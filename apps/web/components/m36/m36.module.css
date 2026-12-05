@@ -33,7 +33,7 @@
 .details dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .details dt{color:var(--muted);font-size:.875rem;font-weight:700}
 .details dd{margin:4px 0;font-size:1rem;overflow-wrap:anywhere}
-.footer{margin-top:30px;font-size:13px;color:#576c7b}
+.footer{margin-top:30px;font-size:14px;color:var(--muted)}
 .skip{position:absolute;top:-200px;left:12px;padding:10px;background:#fff;z-index:10}
 .skip:focus-visible{top:12px}
 @media(max-width:700px){.grid,.details dl{grid-template-columns:1fr}.nav a{width:100%}
@@ -41,7 +41,7 @@
 @media(prefers-reduced-motion:reduce){.root *{animation:none!important;transition:none!important}}
 .select{min-height:48px}
 .badge{display:inline-block;padding:2px 8px;border-radius:4px;border:1px solid var(--control-border);font-size:.875rem;font-weight:700}
-.danger{background:#8a2b2b!important;border-color:#6d1f1f!important}
+.danger{background:var(--danger)!important;border-color:var(--danger-hover)!important}
 .section{margin-top:26px}
 
 /* v2.2: readable fields and mobile task actions; existing clinical stop and permission states remain distinct. */

@@ -3,7 +3,7 @@
 .syn-note label{display:grid;gap:.5rem;font-size:.875rem;font-weight:600}
 .syn-note input,.syn-note textarea{font:inherit;padding:.5rem;border:1px solid var(--control-border,#64748b);border-radius:8px;min-height:44px;font-size:1rem;max-width:100%;box-sizing:border-box;width:100%}
 .syn-note button{min-height:44px;padding:.4rem .9rem;margin:.2rem .2rem .2rem 0}
-.syn-note button:focus-visible,.syn-note input:focus-visible,.syn-note textarea:focus-visible{outline:3px solid Highlight;outline-offset:2px}
+.syn-note button:focus-visible,.syn-note input:focus-visible,.syn-note textarea:focus-visible{outline:2px solid Highlight;outline-offset:2px}
 .syn-note-section{display:grid;gap:.25rem}
 .syn-note-table{overflow-x:auto}
 .syn-note-actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:end}

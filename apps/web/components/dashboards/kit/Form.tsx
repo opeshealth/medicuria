@@ -4,7 +4,7 @@ import {useId,type ReactNode,type ReactElement,cloneElement} from "react";
 type Lang="en"|"fr";
 const REQUIRED={en:"required",fr:"obligatoire"};
 
-/** A titled group of fields: one column on a phone, two from 900px when columns={2}. */
+/** A titled group of fields: one column until two readable 280px fields fit when columns={2}. */
 export function FormSection({legend,columns=1,children}:{legend:string;columns?:1|2;children:ReactNode}){
  return <fieldset className="form-section" data-columns={columns}><legend>{legend}</legend>{children}</fieldset>;
 }
@@ -35,7 +35,7 @@ export function FormError({message}:{message?:string|null}){
  return message?<div role="alert" className="field-error" style={{background:"var(--danger-bg)",border:"1px solid var(--danger)",borderRadius:"var(--radius-sm)",padding:"12px 16px"}}>{message}</div>:null;
 }
 
-/** Action bar: cancel/secondary first, primary last (rightmost on wide screens, top on a phone). Primary shows a busy state. */
-export function FormActions({primary,busy,busyLabel,disabled,secondary}:{primary:string;busy?:boolean;busyLabel?:string;disabled?:boolean;secondary?:ReactNode}){
- return <div className="form-actions">{secondary}<button type="submit" disabled={disabled||busy} aria-busy={busy||undefined}>{busy?(busyLabel??primary):primary}</button></div>;
+/** Action bar: primary first in reading, keyboard and visual order on every screen. Primary shows a busy state. */
+export function FormActions({primary,busy,busyLabel,disabled,secondary,primaryClassName}:{primary:string;primaryClassName?:string;busy?:boolean;busyLabel?:string;disabled?:boolean;secondary?:ReactNode}){
+ return <div className="form-actions"><button type="submit" className={primaryClassName} disabled={disabled||busy} aria-busy={busy||undefined}>{busy?(busyLabel??primary):primary}</button>{secondary}</div>;
 }

@@ -1,0 +1,128 @@
+{
+  "date": "2026-12-05",
+  "sourceCommit": "fb5f489918e84aaa16fc19b21a9ce5fc0aa40d1d",
+  "sourceTree": "fe662960ada5e42d68f7d58e3d157332fac64e37",
+  "baseCommit": "5d7dc91d20ecb66feb93726061f58a49e43e65b2",
+  "pullRequest": 532,
+  "sourceFiles": 74,
+  "stylesheetsChanged": 43,
+  "checks": {
+    "webBuild": {
+      "status": "PASS",
+      "pages": 1376
+    },
+    "typescript": {
+      "status": "PASS"
+    },
+    "nodeRegression": {
+      "status": "PASS",
+      "passed": 487,
+      "skipped": 0
+    },
+    "targetedRegression": {
+      "status": "PASS",
+      "passed": 61,
+      "skipped": 0
+    },
+    "browserPrograms": {
+      "status": "PASS",
+      "programs": 42,
+      "initialFailure": "Shared workspace test measured a detached heading; initial failure log retained. Query and measure now execute atomically in one browser evaluation. Final rerun passes all 131 assertions.",
+      "passed": 42,
+      "failed": 0,
+      "sourceCommit": "fb5f489918e84aaa16fc19b21a9ce5fc0aa40d1d"
+    },
+    "sharedContracts": {
+      "status": "PASS",
+      "assertions": 144,
+      "viewportWidths": [
+        320,
+        360,
+        390,
+        412,
+        768,
+        1024,
+        1280,
+        1440,
+        1920
+      ]
+    },
+    "deploymentBuild": {
+      "status": "PASS"
+    },
+    "deploymentBrowser": {
+      "status": "PASS",
+      "checks": 23,
+      "fontLoadAsserted": true
+    },
+    "compiledPublicUi": {
+      "status": "PASS",
+      "visits": 36,
+      "assertions": 432,
+      "dialogVariants": 12
+    },
+    "compiledPrototypeLayouts": {
+      "status": "PASS",
+      "routes": 261,
+      "specializedScreens": 252,
+      "viewportChecks": 504,
+      "failures": 0,
+      "liveClinicalCalls": 0
+    },
+    "documentCatalog": {
+      "status": "PASS",
+      "viewports": 3,
+      "failures": 0
+    },
+    "anonymousNavigation": {
+      "status": "PASS",
+      "bilingualVisits": 522,
+      "codedRedirects": 261,
+      "aliases": 59,
+      "homeRedirects": 42,
+      "authenticatedWorkflows": "NOT_RUN"
+    },
+    "sourceSecurity": {
+      "status": "PASS",
+      "engine": "GitHub CodeQL",
+      "result": "No new alerts in code changed by this pull request",
+      "evidence": "source-security.json",
+      "sourceCommit": "fb5f489918e84aaa16fc19b21a9ce5fc0aa40d1d",
+      "scope": "Final tested application source. Final documentation-only merge-head security result is retained in the exact-head GitHub checks on PR #532."
+    },
+    "blankSamplePrint": {
+      "status": "PASS",
+      "documents": 59,
+      "physicalPages": 204,
+      "pagesWithMissingMarks": 0,
+      "languageOrOtherFailures": 0,
+      "evidence": "print-page-marks.json",
+      "harnessFixes": [
+        "Await sample content and fonts instead of background facility-profile requests/prefetch.",
+        "Explicitly reset to English before each EN/FR comparison because the shell persists French selection."
+      ]
+    },
+    "acceptanceRegisters": {
+      "status": "PASS",
+      "errors": 0,
+      "acceptanceFlagsChanged": false
+    },
+    "acceptanceCrosswalk": {
+      "status": "PASS",
+      "errors": 0,
+      "releaseAuthorized": false
+    }
+  },
+  "scopeNotes": [
+    "The final production build, Node manifest, all 42 standalone browser programs and 144 shared-component assertions exercise sourceCommit. All changed source, test and workflow files have recorded SHA-256 hashes.",
+    "The compiled public, prototype, document and print audits use identical affected application sources. The final follow-up only constrains .form-section/.formGrid/.fields/.opsFields to their original two-column ceiling. Those selectors are not used by the public catalog/print specimens; the complete standalone browser manifest passed again after the fix.",
+    "No backend, API, database, privilege, clinical package activation or acceptance flag changed.",
+    "The original four PRs #528\u2013#531 were merged before this follow-up."
+  ],
+  "remaining": [
+    "Authenticated installed-hospital role and workflow matrix",
+    "Native 200% browser zoom, real devices and assistive-technology acceptance",
+    "Approved clinical definitions and owner API bindings for the new specialty workspaces",
+    "Independent clinical, privacy, terminology and production authorization; live dark theme remains gated"
+  ]
+}

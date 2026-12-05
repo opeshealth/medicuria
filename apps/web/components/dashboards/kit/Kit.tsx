@@ -57,15 +57,15 @@ export function Badge({tone,children}:{tone?:Tone;children:ReactNode}){
 
 export type Column<Row>={key:string;label:string;numeric?:boolean;render:(row:Row)=>ReactNode};
 /** Accessible table; scrolls inside its frame on narrow screens, or stacks rows into labelled blocks with stackOnPhone. */
-export function WorklistTable<Row>({caption,columns,rows,rowKey,rowTone,stackOnPhone=true,state}:{
- caption:string;columns:Column<Row>[];rows:Row[];rowKey:(row:Row)=>string;rowTone?:(row:Row)=>Tone|undefined;stackOnPhone?:boolean;state?:StateProps;
+export function WorklistTable<Row>({caption,columns,rows,rowKey,rowTone,stackOnPhone=true,clinical=false,state}:{
+ caption:string;columns:Column<Row>[];rows:Row[];rowKey:(row:Row)=>string;rowTone?:(row:Row)=>Tone|undefined;stackOnPhone?:boolean;clinical?:boolean;state?:StateProps;
 }){
  if(state)return <StateMessage {...state}/>;
  return <div className={styles.tableWrap} data-stack={stackOnPhone||undefined} tabIndex={0} role="region" aria-label={caption}>
-  <table className={styles.table}>
+  <table className={styles.table} role="table" data-clinical={clinical||undefined}>
    <caption>{caption}</caption>
-   <thead><tr>{columns.map(c=><th key={c.key} scope="col" data-numeric={c.numeric||undefined}>{c.label}</th>)}</tr></thead>
-   <tbody>{rows.map(row=><tr key={rowKey(row)} data-tone={rowTone?.(row)}>{columns.map(c=><td key={c.key} data-label={c.label} data-numeric={c.numeric||undefined}>{c.render(row)}</td>)}</tr>)}</tbody>
+   <thead role="rowgroup"><tr role="row">{columns.map(c=><th role="columnheader" key={c.key} scope="col" data-numeric={c.numeric||undefined}>{c.label}</th>)}</tr></thead>
+   <tbody role="rowgroup">{rows.map(row=><tr role="row" key={rowKey(row)} data-tone={rowTone?.(row)}>{columns.map(c=><td role="cell" key={c.key} data-label={c.label} data-numeric={c.numeric||undefined}>{c.render(row)}</td>)}</tr>)}</tbody>
   </table>
  </div>;
 }

@@ -1,0 +1,19 @@
+{
+  "routes": 261,
+  "screenSpecific": 252,
+  "viewports": 504,
+  "expected": 504,
+  "layoutCounts": {
+    "F": 95,
+    "L": 42,
+    "D": 35,
+    "X": 60,
+    "B": 10,
+    "T": 6,
+    "H": 4
+  },
+  "screenshotModules": 40,
+  "networkCalls": 0,
+  "failures": 0,
+  "examples": []
+}

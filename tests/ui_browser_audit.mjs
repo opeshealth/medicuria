@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {resolve} from "node:path";
-import {chromium} from "playwright";
+import {createRequire} from "node:module";
+const require=createRequire(import.meta.url);
+const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 
 const base=process.env.MEDICURIA_UI_BASE_URL||"http://127.0.0.1:3000";
 const out=process.env.MEDICURIA_UI_AUDIT_DIR||"/tmp/medicuria-ui-browser-audit";
@@ -22,7 +24,7 @@ for(const s of screens){
  }catch(error){summary.routeFailures.push({id:s.id,error:String(error)});}
  summary.routesChecked++;
 }
-const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
 try{
  for(const [layout,id] of Object.entries(representatives)){
   for(const width of widths){

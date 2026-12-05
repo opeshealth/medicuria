@@ -1,13 +1,16 @@
 "use client";
+import {containDialogFocus} from "../../lib/ui/dialog";
+
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
-import type {ReactNode} from "react";
+import {cloneElement,createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
+import type {ReactNode,ReactElement} from "react";
 import styles from "./billing.module.css";
 import {translate} from "../../lib/m19/i18n";
 import type {Lang} from "../../lib/m19/i18n";
 import {formatMinor,STATUS_TONE} from "../../lib/m19/format";
 import type {Failure,Result} from "../../lib/m19/client";
 
+import {Field as SharedField} from "../dashboards/kit/Form";
 export {styles};
 type Ctx={lang:Lang;t:(k:string,v?:Record<string,string|number>)=>string;online:boolean;digits:Record<string,number>;setDigits:(d:Record<string,number>)=>void};
 const BillingContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,digits:{},setDigits:()=>{}});
@@ -42,8 +45,9 @@ export function Badge({status}:{status:string}){
  const {t}=useBilling();
  return <span className={`${styles.badge} ${styles[STATUS_TONE[status]??"info"]}`}>{t("status."+status)}</span>;
 }
-export function Field({id,label,children}:{id:string;label:string;children:ReactNode}){
- return <div className={styles.field}><label htmlFor={id}>{label}</label>{children}</div>;
+export function Field({id,label,children}:{id:string;label:string;children:ReactElement<Record<string,unknown>>}){
+ const {lang}=useBilling();
+ return <SharedField label={label} lang={lang}>{cloneElement(children,{id})}</SharedField>;
 }
 export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void}){
  const {t}=useBilling();
@@ -73,17 +77,18 @@ export function Empty({text}:{text?:string}){const {t}=useBilling();return <p cl
 export function Confirm({open,title,body,confirmLabel,danger,busy,children,onConfirm,onCancel,disabled}:{
  open:boolean;title:string;body:string;confirmLabel:string;danger?:boolean;busy?:boolean;children?:ReactNode;disabled?:boolean;onConfirm:()=>void;onCancel:()=>void}){
  const {t}=useBilling();
- const ref=useRef<HTMLDialogElement>(null);
+ const ref=useRef<HTMLDialogElement>(null),cancelRef=useRef<HTMLButtonElement>(null);
+ const titleId=useId(),bodyId=useId();
  useEffect(()=>{
   const d=ref.current;if(!d)return;
-  if(open&&!d.open)d.showModal();
+  if(open&&!d.open){d.showModal();cancelRef.current?.focus();}
   if(!open&&d.open)d.close();
  },[open]);
- return <dialog ref={ref} className={styles.dialog} aria-labelledby="m19-dlg-title" onCancel={e=>{e.preventDefault();onCancel();}}>
-  <h3 id="m19-dlg-title">{title}</h3><p>{body}</p>{children}
+ return <dialog onKeyDown={containDialogFocus} ref={ref} className={styles.dialog} aria-labelledby={titleId} aria-describedby={bodyId} onCancel={e=>{e.preventDefault();onCancel();}}>
+  <h3 id={titleId}>{title}</h3><p id={bodyId}>{body}</p>{children}
   <div className={styles.row}>
    <button type="button" className={`${styles.btn} ${danger?styles.btnDanger:""}`} disabled={busy||disabled} onClick={onConfirm}>{busy?t("common.working"):confirmLabel}</button>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onCancel}>{t("common.cancel")}</button>
+   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} ref={cancelRef} onClick={onCancel}>{t("common.cancel")}</button>
   </div>
  </dialog>;
 }

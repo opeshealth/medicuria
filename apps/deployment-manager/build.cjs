@@ -23,6 +23,7 @@ webpack({
     return;
   }
   fs.copyFileSync(path.join(root, "index.html"), path.join(output, "index.html"));
+  fs.cpSync(path.join(root,"../web/public/fonts/inter"),path.join(output,"assets/fonts/inter"),{recursive:true});
   const styles = ["../../packages/ux-core/src/action-colors.css", "src/styles.css"];
   fs.writeFileSync(path.join(output, "assets/styles.css"), styles.map(file => fs.readFileSync(path.join(root, file), "utf8")).join("\n"));
   process.stdout.write(stats.toString({all: false, assets: true}) + "\n");

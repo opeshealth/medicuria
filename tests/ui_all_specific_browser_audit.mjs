@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {resolve} from "node:path";
-import {chromium} from "playwright";
+import {createRequire} from "node:module";
+const require=createRequire(import.meta.url);
+const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 
 const base=process.env.MEDICURIA_UI_BASE_URL||"http://127.0.0.1:3000";
 const out=process.env.MEDICURIA_UI_AUDIT_DIR||"/tmp/medicuria-ui-all-screen-audit";
@@ -14,7 +16,7 @@ const layouts={F:0,L:0,D:0,X:0,B:0,T:0,H:0};
 const sampled=new Set();
 const viewports=[320,1440];
 const config={timeout:30000};
-const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
 const context=await browser.newContext({viewport:{width:1440,height:900}});
 function recordFail(spec,width,key,detail){failures.push({id:spec.id,layout:spec.layout,width,key,detail});}
 function activeLabelCount(spec,tab,counts){

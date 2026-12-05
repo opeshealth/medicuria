@@ -1,0 +1,23 @@
+{
+ "checks": 77,
+ "screenshots": [
+  "/tmp/medicuria-diagnostics-7G58K3/shots/pharmacy-desktop-en.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/pharmacy-tablet-en.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/pharmacy-phone-en.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/pharmacy-desktop-fr.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/laboratory-desktop-en.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/laboratory-tablet-en.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/laboratory-phone-en.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/laboratory-desktop-fr.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/imaging-desktop-en.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/imaging-tablet-en.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/imaging-phone-en.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/imaging-desktop-fr.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/bloodbank-desktop-en.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/bloodbank-tablet-en.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/bloodbank-phone-en.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/bloodbank-desktop-fr.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/laboratory-desktop-module-off.png",
+  "/tmp/medicuria-diagnostics-7G58K3/shots/pharmacy-desktop-partial-failure.png"
+ ]
+}

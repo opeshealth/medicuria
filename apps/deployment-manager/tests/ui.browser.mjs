@@ -63,9 +63,9 @@ const server = createServer(async (request, response) => {
     return json(404, {error:"not_found"});
   }
   const files = {"/":"index.html", "/assets/app.js":"assets/app.js", "/assets/styles.css":"assets/styles.css"};
-  const file = files[url.pathname];
+  const file = files[url.pathname] || (/^\/assets\/fonts\/inter\/InterVariable(?:-Italic)?\.woff2$/.test(url.pathname)?url.pathname.slice(1):undefined);
   if (!file) {response.writeHead(404); return response.end();}
-  response.writeHead(200, {"Content-Type":file.endsWith(".js")?"text/javascript":file.endsWith(".css")?"text/css":"text/html"});
+  response.writeHead(200, {"Content-Type":file.endsWith(".js")?"text/javascript":file.endsWith(".css")?"text/css":file.endsWith(".woff2")?"font/woff2":"text/html"});
   response.end(await readFile(path.join(dist,file)));
 });
 await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
@@ -175,6 +175,8 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(origin);
   await page.getByRole("heading",{name:"Administrator sign-in"}).waitFor();
+  await page.evaluate(()=>document.fonts.ready);
+  assert.equal(await page.evaluate(()=>[...document.fonts].some(font=>font.family==="Inter"&&font.status==="loaded")),true,"packaged Inter loads in the deployment UI");
   await page.getByLabel("Short-lived bootstrap credential",{exact:true}).fill(credential);
   await page.getByRole("button",{name:"Sign in",exact:true}).click();
   await page.getByRole("heading",{name:"Overview",exact:true}).waitFor();
