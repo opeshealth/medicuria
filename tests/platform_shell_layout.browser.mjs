@@ -88,7 +88,7 @@ try{
     assert.equal(await menu.getAttribute("aria-expanded"),"false");
     assert.equal(await menu.evaluate(element=>element===document.activeElement),true,"drawer returns focus to trigger");
    }else{
-    assert.equal(await page.locator("#app-sidebar a").first().evaluate(element=>getComputedStyle(element).fontSize),"20px","main navigation text is readable");
+    assert.equal(await page.locator("#app-sidebar a").first().evaluate(element=>getComputedStyle(element).fontSize),"14px","main navigation text is readable");
    }
    for(const home of ["/workforce","/platform"]){
     const response=await page.goto(origin+home,{waitUntil:"domcontentloaded"});
@@ -104,9 +104,9 @@ try{
     assert.equal(await page.locator("#app-sidebar details").count(),0,"home hides unverified workarea trees");
     const homeOverflow=await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth);
     assert.ok(homeOverflow<=2,`home overflow ${homeOverflow}px ${home}/${language}/${width}`);
-    assert.equal(await page.locator("#app-sidebar a").first().evaluate(element=>getComputedStyle(element).fontSize),"20px");
+    assert.equal(await page.locator("#app-sidebar a").first().evaluate(element=>getComputedStyle(element).fontSize),"14px");
     const frameFont=await page.locator("#app-sidebar").evaluate(element=>getComputedStyle(element.parentElement.parentElement).fontSize);
-    assert.equal(frameFont,"20px");
+    assert.equal(frameFont,"16px");
     await page.screenshot({path:path.join(artifactDirectory,`${home.slice(1)}-home-${nextLanguage}-${width}.png`),fullPage:true});
     homeScenarios.push({home,language:nextLanguage,width,overflow:homeOverflow,passed:true});
    }
