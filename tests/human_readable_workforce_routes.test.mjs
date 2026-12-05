@@ -69,3 +69,30 @@ test("static specification labels become names without touching clinical values"
  assert.equal(specificationLabel("M04","en"),moduleLabel("M04","en"));
  assert.doesNotMatch(specificationLabel("M04-S01/S02 and M20-S01–S06","en"),code);
 });
+
+test("all existing coded alias families preserve query context and refuse foreign IDs",()=>{
+ const aliases={M02:"scheduling",M16:"referrals",M32:"privacy",M34:"audit",M35:"integrations"};
+ for(const screen of screens){
+  const module=screen.id.split("-")[0],family=aliases[module];
+  if(family)assert.equal(canonicalRedirect("/workforce/"+family+"/"+screen.id,"lang=fr&view=read"),screen.route+"?lang=fr&view=read");
+  if(["M21","M22","M23","M25","M27","M29","M31","M37"].includes(module))assert.equal(canonicalRedirect("/workforce/operations/"+module+"/"+screen.id,"lang=en"),screen.route+"?lang=en");
+ }
+ for(const module of ["M21","M22","M23","M25","M29","M31","M37"])assert.equal(canonicalRedirect("/workforce/operations/"+module,"lang=en"),screenPath(module+"-S01")+"?lang=en");
+ for(const path of ["/workforce/scheduling/M16-S01","/workforce/operations/M21/M22-S01","/workforce/operations/M27","/workforce/operations/M99/M99-S01"])assert.equal(canonicalRedirect(path,""),null,path);
+ assert.equal(screenIdForHref("/workforce/revenue/billing?screen=M19-S01&screen=M19-S02"),null);
+});
+test("every governed setting retains its canonical or supplemental page without a code label",async()=>{
+ const {programmePageReference,programmeDisplayText}=await import("../apps/web/lib/programmes/pages.ts");
+ const settings=JSON.parse(read("apps/web/lib/m29/facility-settings.json"));
+ assert.equal(settings.length,182);
+ for(const setting of settings){
+  const canonical=screens.find(s=>s.id===setting.screenId);
+  for(const lang of ["en","fr"]){
+   const destination=canonical?{href:canonical.route,label:canonical[lang]}:programmePageReference(setting.screenId,lang);
+   assert.ok(destination,setting.key+" owner");
+   assert.match(destination.href,/^\/workforce\//);
+   assert.doesNotMatch(destination.label,code);
+  }
+ }
+ for(const lang of ["en","fr"])assert.doesNotMatch(programmeDisplayText("M19 / M20 / X-F-P06",lang),/\b(?:M\d{2}|X-F-P\d{2})\b/);
+});

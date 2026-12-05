@@ -33,8 +33,8 @@ function Tabs({initial}:{initial:Tab}){
    if(!resolved||!TABS.includes(resolved as Tab))return; // Back to another workspace is not a billing tab change.
    const next=resolved as Tab;
    setTab(next);
-   if(u.pathname!==billingTabPath(next)||u.searchParams.has("screen")){
-    const legacy=u.pathname==="/workforce/revenue/billing"&&TABS.includes(u.hash.slice(1) as Tab);
+   const legacy=TABS.includes(u.hash.slice(1) as Tab);
+   if(u.pathname!==billingTabPath(next)||u.searchParams.has("screen")||legacy){
     u.pathname=billingTabPath(next);u.searchParams.delete("screen");if(legacy)u.hash="";
     window.history.replaceState(null,"",u.pathname+u.search+u.hash);
     window.dispatchEvent(new Event("medicuria:navigation-change"));

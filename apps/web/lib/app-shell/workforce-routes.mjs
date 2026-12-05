@@ -17,13 +17,29 @@ export function moduleLabel(id,lang="en"){return (id==="SHARED"?catalog.shared:m
 export function homePath(area){return Object.hasOwn(roleHomes,area??"")?roleHomes[area]:"/workforce";}
 export function homeArea(path){return byHome.get(path)??null;}
 export function pathScreenId(path){return byPath.get(path)?.id??null;}
-export function legacyScreenId(path){if(path.startsWith("/workforce/clinical/")){const id=path.slice("/workforce/clinical/".length);return byId.has(id)?id:null;}return legacyPaths.get(path)??null;}
+// Compatibility for the existing alias pages, not permission grants or new screens.
+const codedModuleAliases=new Map([["scheduling","M02"],["referrals","M16"],["privacy","M32"],["audit","M34"],["integrations","M35"]]);
+const operationsModules=new Set(["M21","M22","M23","M25","M29","M31","M37"]);
+export function legacyScreenId(path){
+ if(path.startsWith("/workforce/clinical/")){const id=path.slice("/workforce/clinical/".length);return byId.has(id)?id:null;}
+ const registered=legacyPaths.get(path);if(registered)return registered;
+ const alias=path.match(/^\/workforce\/([a-z-]+)\/(M\d{2}-S\d{2})$/);
+ if(alias&&codedModuleAliases.get(alias[1])===alias[2].split("-")[0]&&byId.has(alias[2]))return alias[2];
+ const operations=path.match(/^\/workforce\/operations\/(M\d{2})(?:\/(M\d{2}-S\d{2}))?$/);
+ if(operations){
+  const [,area,id]=operations;
+  if(id&&(operationsModules.has(area)||area==="M27")&&id.startsWith(area+"-")&&byId.has(id))return id;
+  if(!id&&operationsModules.has(area))return modules.find(m=>m.id===area)?.screens[0]?.id??null;
+ }
+ return null;
+}
 const ORIGIN="https://medicuria.invalid";
 export function screenIdForHref(href){
  const u=new URL(href||"/",ORIGIN);if(u.origin!==ORIGIN)return null;
  const direct=pathScreenId(u.pathname)??legacyScreenId(u.pathname);
  if(direct)return direct;
- const selector=u.searchParams.get("screen");
+ const selectors=u.searchParams.getAll("screen");if(selectors.length>1)return null;
+ const selector=selectors[0]??null;
  if(u.pathname==="/workforce/revenue/billing"){const id=selector??(/^#S0[1-7]$/.test(u.hash)?"M19-"+u.hash.slice(1):"M19-S01");return /^M19-S0[1-7]$/.test(id)&&byId.has(id)?id:null;}
  if(u.pathname==="/portal/patient"){const id=selector??"M18-S01";return /^M18-S(?:01|02|03|04|05|06|08|09)$/.test(id)&&byId.has(id)?id:null;}
  return null;
@@ -43,11 +59,11 @@ export function canonicalRedirect(pathname,search){
  const legacy=legacyScreenId(pathname);
  if(legacy)return local(screenPath(legacy),["area","screen"]);
  if(pathname==="/workforce/revenue/billing"&&params.has("screen")&&params.getAll("screen").length===1){
-  const value=params.get("screen");if(value==="M19-setup")return local(billingSettingsPath,["screen"]);
-  if(/^M19-S0[1-7]$/.test(value??"")&&byId.has(value))return local(screenPath(value),["screen"]);
+  const value=params.get("screen");if(value==="M19-setup")return local(billingSettingsPath,["area","screen"]);
+  if(/^M19-S0[1-7]$/.test(value??"")&&byId.has(value))return local(screenPath(value),["area","screen"]);
  }
  if(pathname==="/portal/patient"&&params.has("screen")&&params.getAll("screen").length===1){
-  const value=params.get("screen");if(/^M18-S(?:01|02|03|04|05|06|08|09)$/.test(value??"")&&byId.has(value))return local(screenPath(value),["screen"]);
+  const value=params.get("screen");if(/^M18-S(?:01|02|03|04|05|06|08|09)$/.test(value??"")&&byId.has(value))return local(screenPath(value),["area","screen"]);
  }
  return null;
 }
