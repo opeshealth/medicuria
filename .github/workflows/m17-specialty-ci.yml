@@ -49,4 +49,116 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
-      - run: node --test tests/m17_specialty_web.test.mjs
+      - run: node --test tests/m17_specialty_web.test.mjs tests/m17_registry_native_import.test.mjs
+      - name: Registry, installer and typed-record static contracts
+        run: |
+          python3 -m unittest discover -s tests -p 'test_m17_registry_e1a.py'
+          python3 -m unittest discover -s tests -p 'test_m17_definition_migration_e1b.py'
+          python3 -m unittest discover -s tests -p 'test_m17_commissioning_e1b2.py'
+          python3 -m unittest discover -s tests -p 'test_m17_install_contract_e1b3.py'
+          python3 -m unittest discover -s tests -p 'test_m17_typed_records_e1c2.py'
+          python3 -m unittest discover -s tests -p 'test_m17_integration_gate.py'
+      - name: Source projection evidence boundary
+        run: echo 'Original design-source projection requires its independent input artifact; static tests are not clinical acceptance.'
+
+  candidate-postgres:
+    name: M17 candidate ${{ matrix.lane }} (disposable PG only; no clinical activation)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: populated-upgrade
+            db: medicuria_m17_e1b_ci
+            class: SpecialtyDefinitionMigrationPgTest
+            upgrade: '1'
+            install: '0'
+            typed: '0'
+            restricted: '0'
+            owner: postgres
+          - lane: restricted-installation
+            db: medicuria_m17_install_ci
+            class: PackageInstallerPgIntegrationTest
+            upgrade: '0'
+            install: '1'
+            typed: '0'
+            restricted: '0'
+            owner: postgres
+          - lane: typed-superuser-owner
+            db: medicuria_m17_typed_ci
+            class: TypedRecordPgIntegrationTest
+            upgrade: '0'
+            install: '0'
+            typed: '1'
+            restricted: '0'
+            owner: postgres
+          - lane: typed-restricted-owner
+            db: medicuria_m17_typed_restricted_ci
+            class: TypedRecordPgIntegrationTest
+            upgrade: '0'
+            install: '0'
+            typed: '1'
+            restricted: '1'
+            owner: medicuria_m17_test_migrator
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: services/specialty-core/pom.xml
+      - name: Provision only a fresh loopback synthetic cluster and restricted test roles
+        env:
+          DB_NAME: ${{ matrix.db }}
+          DB_OWNER: ${{ matrix.owner }}
+        run: |
+          set -euo pipefail
+          for key in ADMIN RUNTIME INSTALLER TYPED_WRITER TYPED_COMMISSIONER MIGRATOR; do
+            value=$(openssl rand -hex 24)
+            echo "::add-mask::$value"
+            export "MEDICURIA_M17_TEST_${key}_PASSWORD=$value"
+            echo "MEDICURIA_M17_TEST_${key}_PASSWORD=$value" >> "$GITHUB_ENV"
+          done
+          export POSTGRES_PASSWORD="$MEDICURIA_M17_TEST_ADMIN_PASSWORD"
+          docker run -d --name m17-candidate-pg -e POSTGRES_PASSWORD -p 127.0.0.1:5432:5432 postgres:18.6
+          for i in $(seq 1 60); do
+            if docker exec m17-candidate-pg psql -U postgres -d postgres -Atc 'SELECT 1' 2>/dev/null | grep -qx 1; then break; fi
+            sleep 1
+          done
+          test "$(docker exec m17-candidate-pg psql -U postgres -d postgres -Atc 'SHOW server_version_num')" = 180006
+          docker exec -i m17-candidate-pg psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres \
+            -v runtime_pwd="$MEDICURIA_M17_TEST_RUNTIME_PASSWORD" \
+            -v installer_pwd="$MEDICURIA_M17_TEST_INSTALLER_PASSWORD" \
+            -v writer_pwd="$MEDICURIA_M17_TEST_TYPED_WRITER_PASSWORD" \
+            -v commissioner_pwd="$MEDICURIA_M17_TEST_TYPED_COMMISSIONER_PASSWORD" \
+            -v migrator_pwd="$MEDICURIA_M17_TEST_MIGRATOR_PASSWORD" <<'SQL'
+          CREATE ROLE medicuria_specialty_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD :'runtime_pwd';
+          CREATE ROLE medicuria_specialty_installer LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD :'installer_pwd';
+          CREATE ROLE medicuria_specialty_typed_writer LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD :'writer_pwd';
+          CREATE ROLE medicuria_specialty_typed_commissioner LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD :'commissioner_pwd';
+          CREATE ROLE medicuria_m17_test_migrator LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD :'migrator_pwd';
+          SQL
+          docker exec m17-candidate-pg createdb -U postgres --owner="$DB_OWNER" "$DB_NAME"
+          echo "MEDICURIA_M17_TEST_JDBC_URL=jdbc:postgresql://127.0.0.1:5432/$DB_NAME" >> "$GITHUB_ENV"
+      - name: Execute the exact candidate integration class
+        working-directory: services/specialty-core
+        env:
+          MEDICURIA_M17_TEST_ADMIN_USER: postgres
+          MEDICURIA_M17_E1B_UPGRADE_TEST: ${{ matrix.upgrade }}
+          MEDICURIA_M17_INSTALL_PG_TEST: ${{ matrix.install }}
+          MEDICURIA_M17_TYPED_PG_TEST: ${{ matrix.typed }}
+          MEDICURIA_M17_RESTRICTED_OWNER_TEST: ${{ matrix.restricted }}
+          M17_TEST_CLASS: ${{ matrix.class }}
+        run: mvn -B -ntp "-Dtest=$M17_TEST_CLASS" clean test
+      - name: Refuse missing, skipped or failed candidate reports
+        env:
+          M17_TEST_CLASS: ${{ matrix.class }}
+        run: python3 tools/assert_surefire_ran.py services/specialty-core/target/surefire-reports "$M17_TEST_CLASS"
+      - name: Destroy the job-local scratch cluster
+        if: always()
+        run: docker rm -f m17-candidate-pg
+      - name: Evidence boundary
+        if: always()
+        run: echo 'Disposable synthetic integration only. No production database, grants, clinical activation, or acceptance.'
