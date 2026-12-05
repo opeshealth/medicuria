@@ -36,3 +36,24 @@ Read this first, then the per-dashboard notes beside it (`nurse-dashboard.md`, `
 - The web build of this work COMPILED and is live on the installed stack. Signed in as doctor, nurse, receptionist, accountant, pharmacist and lab technician: homes load in EN and FR, no page errors, no failed requests, role menu links open. Screenshots: `shots/`. Steps 1 and 2 above are done for those six roles; ward-manager, hr-manager, stores, radiographer and the rest still need a look. The React tests (step 3) are still not run.
 - Found, not fixed: the top bar shows "Facility not in session" for nurse, receptionist and pharmacist. `GET /api/operations/proxy/M29/facility-profile` answers 403 `service_access_denied` for those roles, so they get no hospital name on screen or on printouts (`apps/web/lib/facility-profile.ts`, `apps/web/lib/m29/facility-settings.ts`). `FacilityProfileService.current` is meant for any admitted staff member; the refusal is at the operations proxy/admission layer. Fix the access, then change the fallback label in `AppShell.tsx` (`t.noFacility`).
 - Found, not fixed: the nurse home still shows the "Change workspace" chooser and a second "Your workspace" title above "My work" (the nurse home is not treated as a single-dashboard page in `ModuleHome.tsx`; see the `dash` flag).
+
+## Update 2 (2026-12-05, evening) — saved because the weekly usage limit was reached
+
+This commit adds, and the demo at https://medicuria.hospital:13443 runs:
+- Top bar: notification bell and profile menu (see `top-bar.md`).
+- Generic role home restyled to the "My work" pattern (see `generic-role-home.md`).
+- Nurse home is one page (no second title or chooser): `ModuleHome.tsx` `dash` flag.
+- Top bar shows the work area name alone when the hospital name cannot be read.
+
+Checked: web build compiled (this is the only TypeScript check). Source tests 17 pass.
+On-screen check after this build: 8 of 23 roles only (accountant, auditor, dietitian, doctor,
+driver, facilities, facility-admin, facility-approver), EN and FR, 0 page errors, 0 failed requests.
+I did not look at the screenshots of this build.
+
+Not done:
+- The other 15 roles are not checked on this build. Run `roles.mjs` in batches of 8.
+- Nobody has looked at the new top bar, profile menu or generic home on screen, at any width.
+- React render tests cannot run here (no node_modules). Browser tests listed in `generic-role-home.md` not run.
+- Hospital name still refused (403) for nurse, reception and pharmacist: a design decision is needed
+  (`services/operations-core` FacilityProfileApi / ModuleGrants, `apps/web/lib/facility-profile.ts`).
+- Remaining dashboards and screens are not restyled yet. Specialty workspaces stay blocked on Issue #71.

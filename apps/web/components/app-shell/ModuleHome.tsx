@@ -24,8 +24,8 @@ type Lang="en"|"fr";
 type TaskGroup="care"|"coordination"|"operations"|"platform";
 type StartingTask={id:string;group:TaskGroup;en:string;fr:string;icon:LucideIcon;detailEn?:string;detailFr?:string;confirmedOnly?:boolean};
 const T={
- en:{title:"Your workspace",start:"Start a task",moreStarts:"More starting tasks",care:"Patient care",coordination:"Care coordination",operations:"Hospital operations",platform:"Platform operations",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",empty:"No suggested starting tasks",emptyBody:"Use the work areas in the main navigation to find your tools. Suggested tasks do not cover every available workspace.",check:"Access is decided when you open a task.",support:"Workspace help",help:"Help and safe navigation",preferences:"Workspace preferences",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation."},
- fr:{title:"Votre espace de travail",start:"Commencer une tâche",moreStarts:"Autres tâches de départ",continue:"Choisissez par où commencer",care:"Soins aux patients",coordination:"Coordination des soins",operations:"Activités de l’hôpital",platform:"Administration de la plateforme",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",empty:"Aucune tâche de départ suggérée",emptyBody:"Utilisez les espaces de travail de la navigation principale pour retrouver vos outils. Les suggestions ne couvrent pas tous les espaces disponibles.",check:"L’accès est décidé à l’ouverture de la tâche.",guidance:"Travaillez dans le bon contexte",guidanceBody:"Ouvrez une tâche, sélectionnez le patient ou le dossier et vérifiez le contexte avant toute modification.",support:"Aide de l’espace de travail",help:"Aide et navigation sûre",preferences:"Préférences de travail",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé."}
+ en:{title:"Your workspace",myWork:"My work",programmes:"Health programmes",start:"Start a task",moreStarts:"More starting tasks",care:"Patient care",coordination:"Care coordination",operations:"Hospital operations",platform:"Platform operations",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",empty:"No suggested starting tasks",emptyBody:"Use the work areas in the main navigation to find your tools. Suggested tasks do not cover every available workspace.",check:"Access is decided when you open a task.",support:"Workspace help",help:"Help and safe navigation",preferences:"Workspace preferences",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation."},
+ fr:{title:"Votre espace de travail",myWork:"Mon travail",programmes:"Programmes de santé",start:"Commencer une tâche",moreStarts:"Autres tâches de départ",continue:"Choisissez par où commencer",care:"Soins aux patients",coordination:"Coordination des soins",operations:"Activités de l’hôpital",platform:"Administration de la plateforme",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",empty:"Aucune tâche de départ suggérée",emptyBody:"Utilisez les espaces de travail de la navigation principale pour retrouver vos outils. Les suggestions ne couvrent pas tous les espaces disponibles.",check:"L’accès est décidé à l’ouverture de la tâche.",guidance:"Travaillez dans le bon contexte",guidanceBody:"Ouvrez une tâche, sélectionnez le patient ou le dossier et vérifiez le contexte avant toute modification.",support:"Aide de l’espace de travail",help:"Aide et navigation sûre",preferences:"Préférences de travail",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé."}
 } as const;
 const TASKS:readonly StartingTask[]=[
  {id:"M05-S01",group:"care",icon:FileText,en:"Review the patient chart",fr:"Consulter le dossier clinique",detailEn:"Choose a patient and encounter to review notes and diagnoses.",detailFr:"Sélectionnez le patient et le séjour pour consulter les notes et les diagnostics."},
@@ -61,6 +61,7 @@ const registeredStarts:StartingTask[]=catalog.groups.flatMap(area=>area.modules.
   en:first.en,fr:first.fr,confirmedOnly:true}];
 }));
 const startingTasks=[...TASKS,...registeredStarts];
+const workAreas=new Map(catalog.groups.flatMap(group=>group.modules).map(module=>[module.id,module]));
 
 function TaskLink({task,lang}:{task:StartingTask;lang:Lang}){
  const target=screenById.get(task.id);
@@ -107,10 +108,16 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
  const groups=scope==="platform"?["platform"] as const:["care","coordination","operations"] as const;
  const shared=(id:string)=>catalog.shared.screens.find(screen=>screen.id===id)?.route;
  // A role with its own dashboard gets that dashboard alone: one screen, no second list of starting tasks under it.
- const dash=scope==="workforce"&&state.identityReady&&state.signedIn&&hasConfirmed&&(!!roleHome||!!roleWork.diagnostics);
- return <main className={styles.workspace} lang={lang} data-shell-home={scope} data-dash={dash||undefined}>
+ const dash=scope==="workforce"&&state.identityReady&&state.signedIn&&(!!roleHome||hasConfirmed&&!!roleWork.diagnostics);
+ // The generic role home follows the same page pattern as the role dashboards: "My work", then the work area the staff member came from.
+ const myWork=scope==="workforce"&&allowed&&!dash&&!roleWork.diagnostics;
+ const area=workArea?workAreas.get(workArea):undefined;
+ const areaName=area&&isNavigableStatus(state.statuses[area.id])?area[lang]:workArea==="programmes"?t.programmes:undefined;
+ return <main className={styles.workspace} lang={lang} data-shell-home={scope} data-dash={dash||undefined} data-my-work={myWork||undefined}>
   <header className={styles.heading}>
    <h1>{t.title}</h1>
+   {myWork&&<h2 className={styles.pageTitle}>{t.myWork}</h2>}
+   {myWork&&areaName&&<p className={styles.area}>{areaName}</p>}
   </header>
   {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h2>{t.setup}</h2><p>{t.setupBody}</p></div></section>
    :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h2>{t.signin}</h2><p>{t.signinBody}</p><a className={styles.signin} href="/login">{t.signInAction}<ArrowRight aria-hidden="true"/></a></div></section>
@@ -118,10 +125,10 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
    {!dash&&<div className={styles.layout} data-overview={showOverview||undefined}>
     <section className={styles.tasks} aria-labelledby="workspace-tasks"><div className={styles.sectionHeading}><h2 id="workspace-tasks">{t.start}</h2>{tasks.length>0&&!confirmed.length&&<p className={styles.description}>{t.check}</p>}</div>
      {showPlatform&&<p className={styles.platformStart}><Link className={styles.signin} href="/platform" onClick={event=>startingTaskIntent(event,"/platform")}><Settings2 aria-hidden="true"/>{t.platformAction}<ArrowRight aria-hidden="true"/></Link></p>}
-     {tasks.length===0?(showPlatform?null:<div className={styles.empty} role="status"><h3>{t.empty}</h3><p>{t.emptyBody}</p></div>):groups.map(group=>{
+     {tasks.length===0?(showPlatform?null:<div className={styles.empty} role="status"><h3>{t.empty}</h3><p>{t.emptyBody}</p></div>):<div className={styles.quick}>{groups.map(group=>{
       const entries=tasks.filter(task=>task.group===group);if(!entries.length)return null;
       return <section key={group} className={styles.taskGroup} aria-labelledby={"workspace-"+group}><h3 id={"workspace-"+group}>{t[group]}</h3><ul className={styles.taskList}>{entries.map(task=><TaskLink key={task.id} task={task} lang={lang}/>)}</ul></section>;
-     })}
+     })}</div>}
      {moreTasks.length>0&&<details className={styles.moreStarts}>
       <summary>{t.moreStarts}</summary>
       {moreTasks.some(task=>state.statuses[task.id.split("-")[0]]==="check")&&<p className={styles.check}>{t.check}</p>}

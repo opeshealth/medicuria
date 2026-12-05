@@ -78,9 +78,13 @@ export function RoleAlerts({data,lang}:{data:RoleDashboardData;lang:Lang}){
  const shown=cards.filter(c=>c.module!=="probe"||["ready","empty"].includes(data.loaded[c.id]?.phase??""));
  const down=data.cards.filter(c=>c.module!=="probe"&&data.loaded[c.id]?.phase==="unavailable").length;
  if(!shown.length&&!down)return null;
- return <section className={styles.dashboard} aria-labelledby="role-alerts" data-role-alerts>
-  <div className={styles.overviewHeading}><h2 id="role-alerts">{t.alerts}</h2><button type="button" onClick={data.refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
+ // Presentation only: the red banner is kept for lists that returned something; when every urgent list was read and is empty, one quiet line replaces the cards.
+ const urgent=cards.filter(c=>data.loaded[c.id]?.phase==="ready").length;
+ const calm=shown.length>0&&!down&&shown.every(c=>data.loaded[c.id]?.phase==="empty");
+ return <section className={styles.dashboard} aria-labelledby="role-alerts" data-role-alerts data-urgent={urgent||undefined} data-calm={calm||undefined}>
+  <div className={styles.overviewHeading}><h2 id="role-alerts">{urgent>0&&<AlertTriangle aria-hidden="true"/>}{t.alerts}</h2><button type="button" onClick={data.refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
   {down>0&&<p role="status" className={styles.dashNotice} data-service-status>{t.service.replace("{n}",String(down))}</p>}
+  {calm&&<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.calm}</p>}
   {shown.length>0&&<RoleDashboardCards cards={cards} lang={lang} loaded={data.loaded}/>}
  </section>;
 }
