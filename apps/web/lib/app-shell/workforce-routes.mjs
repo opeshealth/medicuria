@@ -1,0 +1,55 @@
+// Generated catalogue is derived from the canonical screen and module registers.
+// Routing is presentation only; no permissions or identity scope are inferred.
+import catalog from "./catalog.json" with {type:"json"};
+const modules=catalog.groups.flatMap(g=>g.modules);
+export const screens=Object.freeze([...catalog.shared.screens,...modules.flatMap(m=>m.screens)]);
+const byId=new Map(screens.map(s=>[s.id,s]));
+const byPath=new Map(screens.map(s=>[s.route,s]));
+const legacyPaths=new Map(screens.flatMap(s=>s.legacyRoute&&!s.legacyRoute.includes("?")?[[s.legacyRoute,s.id]]:[]));
+export const roleHomes=Object.freeze({...Object.fromEntries(modules.map(m=>[m.id,m.home])),...catalog.extraHomes});
+const byHome=new Map(Object.entries(roleHomes).map(([id,path])=>[path,id]));
+// Preserve the management selection and all explicitly registered module home paths.
+byHome.set("/workforce/management","management");
+export const billingSettingsPath="/workforce/billing/settings";
+export function screenPath(id){const found=byId.get(id);if(!found)throw new Error("Unknown workstation identifier");return found.route;}
+export function screenLabel(id,lang="en"){return byId.get(id)?.[lang==="fr"?"fr":"en"]??(lang==="fr"?"Espace de travail":"Workspace");}
+export function moduleLabel(id,lang="en"){return (id==="SHARED"?catalog.shared:modules.find(m=>m.id===id))?.[lang==="fr"?"fr":"en"]??(lang==="fr"?"Espace de travail":"Workspace");}
+export function homePath(area){return Object.hasOwn(roleHomes,area??"")?roleHomes[area]:"/workforce";}
+export function homeArea(path){return byHome.get(path)??null;}
+export function pathScreenId(path){return byPath.get(path)?.id??null;}
+export function legacyScreenId(path){if(path.startsWith("/workforce/clinical/")){const id=path.slice("/workforce/clinical/".length);return byId.has(id)?id:null;}return legacyPaths.get(path)??null;}
+const ORIGIN="https://medicuria.invalid";
+export function screenIdForHref(href){
+ const u=new URL(href||"/",ORIGIN);if(u.origin!==ORIGIN)return null;
+ const direct=pathScreenId(u.pathname)??legacyScreenId(u.pathname);
+ if(direct)return direct;
+ const selector=u.searchParams.get("screen");
+ if(u.pathname==="/workforce/revenue/billing"){const id=selector??(/^#S0[1-7]$/.test(u.hash)?"M19-"+u.hash.slice(1):"M19-S01");return /^M19-S0[1-7]$/.test(id)&&byId.has(id)?id:null;}
+ if(u.pathname==="/portal/patient"){const id=selector??"M18-S01";return /^M18-S(?:01|02|03|04|05|06|08|09)$/.test(id)&&byId.has(id)?id:null;}
+ return null;
+}
+export function billingTabPath(tab){return tab==="setup"?billingSettingsPath:screenPath("M19-"+tab);}
+export function billingTabForHref(href){const u=new URL(href||"/",ORIGIN);if(u.pathname===billingSettingsPath||u.pathname==="/workforce/revenue/billing"&&(u.searchParams.get("screen")==="M19-setup"||u.hash==="#setup"))return "setup";const id=screenIdForHref(href);return id?.startsWith("M19-")?id.slice(4):null;}
+export function patientTabForHref(href){const id=screenIdForHref(href);return id&&/^M18-S(?:01|02|03|04|05|06|08|09)$/.test(id)?id.slice(4):null;}
+/** A redirect result is a local, registered route only. Never uses a URL parameter as authority. */
+export function canonicalRedirect(pathname,search){
+ const params=new URLSearchParams(search);
+ const local=(path,remove)=>{for(const key of remove)params.delete(key);const query=params.toString();return path+(query?"?"+query:"");};
+ if(pathname==="/workforce"&&params.has("area")){
+  const area=params.getAll("area");return local(area.length===1?homePath(area[0]):"/workforce",["area"]);
+ }
+ // A URL's registered path, not a query selector, chooses the task or work area.
+ if(homeArea(pathname)&&params.has("area"))return local(pathname,["area"]);
+ if(pathScreenId(pathname)&&params.has("screen"))return local(pathname,["screen"]);
+ if(pathname===billingSettingsPath&&params.has("screen"))return local(pathname,["screen"]);
+ const legacy=legacyScreenId(pathname);
+ if(legacy)return local(screenPath(legacy),["area","screen"]);
+ if(pathname==="/workforce/revenue/billing"&&params.has("screen")&&params.getAll("screen").length===1){
+  const value=params.get("screen");if(value==="M19-setup")return local(billingSettingsPath,["screen"]);
+  if(/^M19-S0[1-7]$/.test(value??"")&&byId.has(value))return local(screenPath(value),["screen"]);
+ }
+ if(pathname==="/portal/patient"&&params.has("screen")&&params.getAll("screen").length===1){
+  const value=params.get("screen");if(/^M18-S(?:01|02|03|04|05|06|08|09)$/.test(value??"")&&byId.has(value))return local(screenPath(value),["screen"]);
+ }
+ return null;
+}

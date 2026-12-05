@@ -10,7 +10,8 @@
       "owner_and_deployment": "Registration / core",
       "wave": "A",
       "minimum_lifecycle_invariant": "provisional → identified → merged; reversible reviewed merge; IDs never reassigned",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "reception"
     },
     {
       "id": "M02",
@@ -18,7 +19,8 @@
       "owner_and_deployment": "Scheduling / service",
       "wave": "A",
       "minimum_lifecycle_invariant": "requested → confirmed → arrived → fulfilled; cancellation/no-show branches; no conflicting reservation",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "scheduler"
     },
     {
       "id": "M03",
@@ -26,7 +28,8 @@
       "owner_and_deployment": "Emergency care / core",
       "wave": "A",
       "minimum_lifecycle_invariant": "waiting → assessed → prioritized → assigned → handed-over; reassessment/escalation; priority rules clinically approved",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "triage-team"
     },
     {
       "id": "M04",
@@ -34,7 +37,8 @@
       "owner_and_deployment": "ADT / core",
       "wave": "A",
       "minimum_lifecycle_invariant": "planned → active → discharge-planned → discharged; transfer subworkflow; at most one active occupant per bed",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "ward-manager"
     },
     {
       "id": "M05",
@@ -42,7 +46,8 @@
       "owner_and_deployment": "Clinical records / core",
       "wave": "A",
       "minimum_lifecycle_invariant": "draft → signed → amended; entered-in-error branch; signed content preserved",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "doctor"
     },
     {
       "id": "M06",
@@ -50,7 +55,8 @@
       "owner_and_deployment": "Clinical observations / core",
       "wave": "A",
       "minimum_lifecycle_invariant": "captured → verified → corrected; invalidated branch; units/time/source retained",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "observations-team"
     },
     {
       "id": "M07",
@@ -58,7 +64,8 @@
       "owner_and_deployment": "Allergy management / core",
       "wave": "A",
       "minimum_lifecycle_invariant": "unassessed → assessed; item statuses independently tracked; no unknown-to-negative inference",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "allergy-team"
     },
     {
       "id": "M08",
@@ -66,7 +73,8 @@
       "owner_and_deployment": "Prescribing / core",
       "wave": "A",
       "minimum_lifecycle_invariant": "draft → authorized → held/completed/discontinued; cancellation separate from fulfilment",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "prescriber"
     },
     {
       "id": "M09",
@@ -74,7 +82,8 @@
       "owner_and_deployment": "Nursing medication / core",
       "wave": "A",
       "minimum_lifecycle_invariant": "due → checked → administered; omitted/refused/held branches; one effect per dose ID",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "medication-nurse"
     },
     {
       "id": "M10",
@@ -82,7 +91,8 @@
       "owner_and_deployment": "Nursing / core",
       "wave": "B",
       "minimum_lifecycle_invariant": "planned → assigned → performed → reviewed; handover acknowledged; overdue work visible",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "nurse"
     },
     {
       "id": "M11",
@@ -90,7 +100,8 @@
       "owner_and_deployment": "Laboratory / service",
       "wave": "A",
       "minimum_lifecycle_invariant": "requested → accepted → collected → received → processed → verified; reject/recollect/amend branches",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "laboratory"
     },
     {
       "id": "M12",
@@ -98,7 +109,8 @@
       "owner_and_deployment": "Imaging / service",
       "wave": "A",
       "minimum_lifecycle_invariant": "requested → scheduled → acquired → reported → verified; amendment and cancellation history",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "radiology"
     },
     {
       "id": "M13",
@@ -106,7 +118,8 @@
       "owner_and_deployment": "Pharmacy / service",
       "wave": "A",
       "minimum_lifecycle_invariant": "reserve → authorize release → prepare → hand over → reconcile; batch/expiry and quantity traceable",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "pharmacy"
     },
     {
       "id": "M14",
@@ -114,7 +127,8 @@
       "owner_and_deployment": "Perioperative care / core extension",
       "wave": "B",
       "minimum_lifecycle_invariant": "proposed → booked → pre-op verified → in-procedure → recovery → completed; checklists and consent gates",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "theatre"
     },
     {
       "id": "M15",
@@ -122,7 +136,8 @@
       "owner_and_deployment": "Transfusion / service plus bedside core interface",
       "wave": "B",
       "minimum_lifecycle_invariant": "collected/received → screened → available → reserved → issued → administered/returned/discarded; patient/unit traceability",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "blood-bank-team"
     },
     {
       "id": "M16",
@@ -130,7 +145,8 @@
       "owner_and_deployment": "Care coordination / core",
       "wave": "A",
       "minimum_lifecycle_invariant": "initiated → accepted/rejected → transferred → attended → closed; explicit receiving owner",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "referral-team"
     },
     {
       "id": "M17",
@@ -138,7 +154,8 @@
       "owner_and_deployment": "Specialty leads / core extensions",
       "wave": "B",
       "minimum_lifecycle_invariant": "registered → assessed → treatment/follow-up → closed; specialty-specific protocols and records",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "specialty-team"
     },
     {
       "id": "M18",
@@ -146,7 +163,8 @@
       "owner_and_deployment": "Patient engagement / service",
       "wave": "A",
       "minimum_lifecycle_invariant": "invited → verified → active → suspended/closed; independent proxy authorization",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "patient-services"
     },
     {
       "id": "M19",
@@ -154,7 +172,8 @@
       "owner_and_deployment": "Revenue / service",
       "wave": "A",
       "minimum_lifecycle_invariant": "calculated → posted → invoiced → settled; refund/reversal/dispute branches; balanced ledger",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "billing"
     },
     {
       "id": "M20",
@@ -162,7 +181,8 @@
       "owner_and_deployment": "Claims / revenue service",
       "wave": "B",
       "minimum_lifecycle_invariant": "eligibility checked → authorized/denied → submitted → adjudicated → settled/appealed; claim version retained",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "insurance-team"
     },
     {
       "id": "M21",
@@ -170,7 +190,8 @@
       "owner_and_deployment": "Procurement / service",
       "wave": "C",
       "minimum_lifecycle_invariant": "requisition → approved → ordered → received → matched → closed; separation of duties",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "procurement"
     },
     {
       "id": "M22",
@@ -178,7 +199,8 @@
       "owner_and_deployment": "Stores / service",
       "wave": "B",
       "minimum_lifecycle_invariant": "receive → quarantine/available → reserve → issue → return/adjust; stock never silently overwritten",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "stores"
     },
     {
       "id": "M23",
@@ -186,7 +208,8 @@
       "owner_and_deployment": "Engineering / service",
       "wave": "B",
       "minimum_lifecycle_invariant": "registered → commissioned → active → maintenance → returned/retired; unsafe devices unavailable",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "facilities"
     },
     {
       "id": "M24",
@@ -194,7 +217,8 @@
       "owner_and_deployment": "HR / service",
       "wave": "C",
       "minimum_lifecycle_invariant": "employed → rostered → attendance-approved → payroll-approved → paid; clinical privileges separate",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "hr-manager"
     },
     {
       "id": "M25",
@@ -202,7 +226,8 @@
       "owner_and_deployment": "Transport / service",
       "wave": "B",
       "minimum_lifecycle_invariant": "requested → assigned → dispatched → arrived → completed; cancellation/escalation; handover record",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "driver"
     },
     {
       "id": "M26",
@@ -210,7 +235,8 @@
       "owner_and_deployment": "Nutrition operations / service",
       "wave": "C",
       "minimum_lifecycle_invariant": "prescribed → checked → prepared → delivered → acknowledged; dietary restrictions reconciled",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "dietitian"
     },
     {
       "id": "M27",
@@ -218,7 +244,8 @@
       "owner_and_deployment": "Mortuary / service",
       "wave": "C",
       "minimum_lifecycle_invariant": "received → identified → stored → release-authorized → released; chain of custody and dual checks",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "mortuary-team"
     },
     {
       "id": "M28",
@@ -226,7 +253,8 @@
       "owner_and_deployment": "Analytics / read services",
       "wave": "A",
       "minimum_lifecycle_invariant": "ingested → validated → published → revised; source freshness and access scope visible",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "management"
     },
     {
       "id": "M29",
@@ -234,7 +262,8 @@
       "owner_and_deployment": "Administration / management plane + local copies",
       "wave": "A",
       "minimum_lifecycle_invariant": "draft → reviewed → published → superseded; versioned impact analysis",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "facility-admin"
     },
     {
       "id": "M30",
@@ -242,7 +271,8 @@
       "owner_and_deployment": "Clinical informatics / local content service",
       "wave": "A",
       "minimum_lifecycle_invariant": "imported → validated → clinically approved → activated → retired/rolled back; version pinned per decision",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "content-admin"
     },
     {
       "id": "M31",
@@ -250,7 +280,8 @@
       "owner_and_deployment": "Document governance / core + object storage",
       "wave": "A",
       "minimum_lifecycle_invariant": "template draft → approved → published; document draft → signed → amended; schema version preserved",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "document-admin"
     },
     {
       "id": "M32",
@@ -258,7 +289,8 @@
       "owner_and_deployment": "Privacy / core policy module",
       "wave": "A",
       "minimum_lifecycle_invariant": "proposed → verified → active → expired/revoked/superseded; purpose, subject and recipient scope",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "privacy-officer"
     },
     {
       "id": "M33",
@@ -266,7 +298,8 @@
       "owner_and_deployment": "Security / local-capable IAM",
       "wave": "A",
       "minimum_lifecycle_invariant": "invited → verified → credentialed → active → revoked; role/privilege approval and expiry",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "access-administrator"
     },
     {
       "id": "M34",
@@ -274,7 +307,8 @@
       "owner_and_deployment": "Security audit / independent archival",
       "wave": "A",
       "minimum_lifecycle_invariant": "captured → sealed → archived → verified; retention/disposal authorized and evidenced",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "auditor"
     },
     {
       "id": "M35",
@@ -282,7 +316,8 @@
       "owner_and_deployment": "Integration / service",
       "wave": "A",
       "minimum_lifecycle_invariant": "partner onboarded → tested → enabled → suspended → retired; versioned contract and replay controls",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "integration-team"
     },
     {
       "id": "M36",
@@ -290,7 +325,8 @@
       "owner_and_deployment": "Device integration / local gateways",
       "wave": "A",
       "minimum_lifecycle_invariant": "enrolled → mapped → active → quarantined/retired; patient-device association and clock quality",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "device-team"
     },
     {
       "id": "M37",
@@ -298,7 +334,8 @@
       "owner_and_deployment": "Communications / workers",
       "wave": "A",
       "minimum_lifecycle_invariant": "queued → delivered → acknowledged; retry/escalate/failed; delivery is not clinical acknowledgement",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "notifications-team"
     },
     {
       "id": "M38",
@@ -306,7 +343,8 @@
       "owner_and_deployment": "Sync operations / cell-local service",
       "wave": "A",
       "minimum_lifecycle_invariant": "queued → validated → applied/conflicted → reviewed → reconciled; ownership epoch enforced",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "offline-team"
     },
     {
       "id": "M39",
@@ -314,7 +352,8 @@
       "owner_and_deployment": "Platform operations / management plane",
       "wave": "A",
       "minimum_lifecycle_invariant": "provisioning → qualified → active → draining → fenced → migrated/retired; one authoritative placement",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "fleet-management"
     },
     {
       "id": "M40",
@@ -322,7 +361,8 @@
       "owner_and_deployment": "SRE / per-cell agents and operations tools",
       "wave": "A",
       "minimum_lifecycle_invariant": "protected → monitored → incident → recovered → verified; independent restore evidence",
-      "status": "specified_baseline"
+      "status": "specified_baseline",
+      "homeSlug": "it-admin"
     }
   ]
 }

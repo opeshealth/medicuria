@@ -327,16 +327,20 @@ def french(screen_id, ops_fr):
 
 def main():
     screens = load("registers/canonical-screens.json")["screen_register"]
+    homes = {m["id"]: "/workforce/" + m["homeSlug"] for m in load("registers/canonical-modules.json")["module_register"]}
+    if len(screens) != 261 or len({s["slug"] for s in screens}) != 261 or len(homes) != 40:
+        raise ValueError("canonical route inventory mismatch")
     ops_fr = {s["id"]: s["nameFr"] for m in load("apps/web/lib/operations-screen-catalog.json")["modules"] for s in m["screens"]}
     ops_fr.update({s["id"]: s["nameFr"] for s in load("apps/web/lib/mortuary-screen-catalog.json")["screens"]})
 
     def entry(screen):
         sid = screen["id"]
-        canonical = f"/workforce/clinical/{sid}"
-        entry = {"id": sid, "en": screen["name"], "fr": french(sid, ops_fr), "route": ROUTES.get(sid, canonical)}
-        if screen["module"] in {"M15", "M17", "M20", "M33", "M36", "M38", "M39", "M40"} and entry["route"] != canonical:
-            entry["legacyRoute"] = entry["route"]
-            entry["route"] = canonical
+        old = f"/workforce/clinical/{sid}"
+        portal = sid in {f"M18-S0{i}" for i in [1, 2, 3, 4, 5, 6, 8, 9]}
+        canonical = ("/portal/" if portal else "/workforce/") + screen["slug"]
+        entry = {"id": sid, "en": screen["name"], "fr": french(sid, ops_fr), "route": canonical}
+        if sid in ROUTES and ROUTES[sid] != old:
+            entry["legacyRoute"] = ROUTES[sid]
         return entry
 
     catalog = {
@@ -353,8 +357,10 @@ def main():
                 "id": mid, "en": name_en, "fr": name_fr, "service": service, "originEnv": origin_env, "gated": gated,
                 "permissionPrefixes": PERMISSION_PREFIXES.get(mid, [mid.lower() + ":"]),
                 "screens": [entry(s) for s in screens if s["module"] == mid],
+                "home": homes[mid],
             })
         catalog["groups"].append(group)
+    catalog["extraHomes"] = {"programmes": "/workforce/programmes-team", "management": "/workforce/management"}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
