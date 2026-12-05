@@ -1,3 +1,7 @@
+# CURRENT OWNER COMPLETION ASSIGNMENT — 2026-12-05
+
+Read [the full Claude UI/UX and specialty completion instructions](docs/engineering/CLAUDE-UIUX-SPECIALTY-COMPLETION-INSTRUCTIONS.md) and [CLAUDE_CONTINUE.md](CLAUDE_CONTINUE.md). This is the current owner-authorized engineering assignment, including real operational pages and human-readable addresses instead of staff-visible specification codes. Preserve concurrent work and existing clinical/security release controls.
+
 # CONTROLLING UI/UX DESIGN AUTHORITY — 2026-12-05
 
 Owner directive: MEDICURIA Master UI/UX Design v2.2 supersedes v1.1 for presentation, layout, composition, interaction and visual acceptance. Existing clinical architecture, RBAC, security, persistence, acceptance evidence and release gates remain controlling. Do not revert newer compliant work or duplicate routes.

@@ -1,5 +1,7 @@
 # Continue MEDICURIA from current main
 
+**Current owner assignment:** read the [full UI/UX and specialty completion instructions](docs/engineering/CLAUDE-UIUX-SPECIALTY-COMPLETION-INSTRUCTIONS.md). They include the latest correction: real operational pages with readable addresses and names, never specification codes such as `/M02` in staff navigation. Continue from current main and verify the actual installed build.
+
 The complete UI/UX and specialty specifications are now in this repository. No ChatGPT attachment or account is needed. Start with the [specification index](docs/specifications/medicuria-2026-12-05/README.md).
 
 ## Starting point
