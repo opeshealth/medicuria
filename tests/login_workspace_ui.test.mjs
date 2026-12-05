@@ -52,7 +52,7 @@ test("existing sign-in gate and all exact role POST contracts are preserved in E
  const disabled=await render("en",false);assert.doesNotMatch(disabled,/<form /);assert.match(disabled,/href="\/api\/operations\/auth\/start"/);
 });
 test("featured role order uses existing catalogue and accessible disclosure preserves all other accounts",async()=>{
- const html=await render();const featured=html.slice(0,html.indexOf("<details"));assert.deepEqual([...featured.matchAll(/data-demo-role="([^"]+)"/g)].map(m=>m[1]),["doctor","nurse","pharmacist","lab-technician","accountant","it-admin"]);assert.match(html,/<details class="more"><summary>/);assert.match(css,/font-size:20px/);assert.doesNotMatch(css,/font-size:21px|box-shadow|linear-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
+ const html=await render();const picker=html.slice(html.indexOf("<details"));assert.equal((html.slice(0,html.indexOf("<details")).match(/data-demo-role=/g)||[]).length,0,"every demo account sits in the one drop-down");assert.deepEqual([...picker.matchAll(/data-demo-role="([^"]+)"/g)].map(m=>m[1]).slice(0,6),["doctor","nurse","pharmacist","lab-technician","accountant","it-admin"]);assert.match(html,/<details class="more[^"]*" data-role-picker="true"><summary>/);assert.match(css,/font-size:20px/);assert.doesNotMatch(css,/font-size:21px|box-shadow|linear-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
  const icons=[...html.matchAll(/<button[^>]*data-demo-role="([^"]+)"[^>]*>\s*<svg[^>]*class="([^"]+)"/g)].map(match=>match[2]);
  assert.equal(icons.length,DEMO_ROLES.length);
  assert.equal(new Set(icons).size,DEMO_ROLES.length,"each role has its own recognizable outline icon");
