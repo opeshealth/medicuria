@@ -1,0 +1,15 @@
+✔ the public login carries the Medicuria name in both languages (43.798955ms)
+✔ existing sign-in gate and all exact role POST contracts are preserved in EN/FR (12.661857ms)
+✔ featured role order uses existing catalogue and accessible disclosure preserves all other accounts (4.865721ms)
+✔ an unreachable operations issuer leaves the login page usable in both languages (20.165537ms)
+✔ staff-only and mixed installations keep their established sign-in paths (2.938789ms)
+{"loginUiChecks":6,"artifactDirectory":"/tmp/medicuria-login-ui-YtniWP","qualification":"actual_page_SSR_real_Chrome_no_auth_requests_or_session"}
+✔ actual SSR login HTML remains readable in Chrome EN/FR320/768/1440 (1627.972099ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2337.579459

@@ -1,6 +1,6 @@
 # MEDICURIA M17 — Integration gate correction and reproducible test handoff
 
-**Status: local regressions pass; real integration gate BLOCKED by environment.**
+**Historical candidate status below.** The 5 December integrated continuation has now executed all five real PostgreSQL 18.6 / Java 25 lanes successfully and built the application. See [current integration evidence and remaining gates](../../engineering/STYLING-SPECIALTY-INTEGRATION-2026-12-05.md). Clinical definitions, owner adapters and full specialty workspace delivery remain incomplete.
 
 Audited upstream: `opeshealth/medicuria`, `main`, `68424ca21d0c9e152bfa09affe9e057903904999` (last confirmed in this execution). No remote changes were made. The 40-module architecture, 261 canonical screens, eight-code clinical allowlist and Issue #71 release restrictions remain in force. Twelve proposed packages remain inactive. This is an engineering review candidate, not an approved release.
 

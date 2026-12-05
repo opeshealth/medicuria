@@ -1,0 +1,23 @@
+(node:13) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/ee7219f94f6c/medicuria/apps/web/lib/content/i18n.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/ee7219f94f6c/medicuria/apps/web/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ English and French dictionaries define exactly the same keys with matching placeholders (2.797799ms)
+✔ every translation key used by a component exists (4.895414ms)
+✔ server error, enum and validation codes are translated (2.126608ms)
+✔ proxy allow-list admits only documented browser routes (1.341863ms)
+✔ client: CSV parsing, canonical checksum equals the server algorithm, JSON guard, failure classification (6.950783ms)
+✔ client call() never throws and sends idempotency + CSRF on writes (2.962938ms)
+✔ the five canonical routes, hub and guarded proxy exist (0.485362ms)
+✔ static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets) (0.593966ms)
+✔ every control is wired or disabled with a visible reason; no dead links (1.165348ms)
+✔ retire and expiry-sweep are allow-listed only as POST and have EN/FR text and confirmation (0.345801ms)
+✔ governance of gated modules: documented routes only, no pre-filled approval, every refusal translated (0.864664ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 210.020879

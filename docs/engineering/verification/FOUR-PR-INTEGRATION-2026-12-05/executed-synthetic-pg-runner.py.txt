@@ -1,0 +1,55 @@
+import os, pathlib, subprocess, tempfile, secrets, json, time, shutil, sys, urllib.parse, xml.etree.ElementTree as E
+root=pathlib.Path(__file__).parent
+repo=root/'medicuria'; tools=root/'verification-tools'
+pg=tools/'node_modules/@embedded-postgres/linux-x64/native/bin'
+jdk=tools/'runtime-downloads/jdk-25.0.5.1+2'
+mvn=tools/'runtime-downloads/apache-maven-3.9.12/bin/mvn'
+out=root/'m17-pg-evidence'; out.mkdir(exist_ok=True)
+sys.path.insert(0,str(tools/'python'))
+import psycopg
+env=os.environ.copy(); env['JAVA_HOME']=str(jdk); env['PATH']=str(jdk/'bin')+':'+str(pg)+':'+env['PATH']
+scratch=pathlib.Path(tempfile.mkdtemp(prefix='m17-synthetic-')); data=scratch/'data'
+env['MAVEN_OPTS']='-Djavax.net.ssl.trustStore='+str(tools/'java-truststore')
+u=urllib.parse.urlsplit(env['HTTPS_PROXY']); config=E.Element('settings'); proxy=E.SubElement(E.SubElement(config,'proxies'),'proxy')
+for k,val in [('id','runtime'),('active','true'),('protocol','http'),('host',u.hostname),('port',str(u.port or 80)),('username',u.username),('password',u.password)]:
+ if val:E.SubElement(proxy,k).text=val
+E.ElementTree(config).write(tools/'maven-settings.xml',encoding='unicode')
+env['PGHOST']='127.0.0.1';env['PGPORT']='55439';env['PGUSER']='postgres'
+passwords={k:secrets.token_hex(24) for k in ['ADMIN','RUNTIME','INSTALLER','TYPED_WRITER','TYPED_COMMISSIONER','MIGRATOR']}
+pw=scratch/'password';pw.write_text(passwords['ADMIN']);pw.chmod(0o600)
+env['PGPASSWORD']=passwords['ADMIN']
+for k,v in passwords.items():env['MEDICURIA_M17_TEST_'+k+'_PASSWORD']=v
+env['MEDICURIA_M17_TEST_ADMIN_USER']='postgres'
+def run(args,**kw):return subprocess.run([str(a) for a in args],env=env,check=True,**kw)
+def sql(q,db='postgres'):
+ with psycopg.connect(host='127.0.0.1',port=55439,dbname=db,user='postgres',password=passwords['ADMIN'],autocommit=True) as c:
+  cur=c.execute(q)
+  return str(cur.fetchall()) if cur.description else ''
+results=json.loads((out/'results.json').read_text()) if '--baseline' in sys.argv and (out/'results.json').exists() else []
+try:
+ run([pg/'initdb','-D',data,'-U','postgres','--auth=scram-sha-256','--pwfile',pw,'--no-locale','--encoding=UTF8'],stdout=subprocess.DEVNULL)
+ run([pg/'pg_ctl','-D',data,'-l',scratch/'pg.log','-o','-h 127.0.0.1 -p 55439 -c unix_socket_directories=\"\"','start','-w'],stdout=subprocess.DEVNULL)
+ assert '180006' in sql('SHOW server_version_num;')
+ roles={'RUNTIME':'medicuria_specialty_runtime','INSTALLER':'medicuria_specialty_installer','TYPED_WRITER':'medicuria_specialty_typed_writer','TYPED_COMMISSIONER':'medicuria_specialty_typed_commissioner','MIGRATOR':'medicuria_m17_test_migrator'}
+ for k,role in roles.items():sql("CREATE ROLE "+role+" LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD '"+passwords[k]+"';")
+ lanes=[('baseline','m17_ci','postgres','SpecialtyAdmissionTest,Issue71ModuleGateFilterTest,SpecialtyPgIntegrationTest,SpecialtyJwtHttpIntegrationTest','MEDICURIA_M17_PG_TEST'),('populated-upgrade','medicuria_m17_e1b_ci','postgres','SpecialtyDefinitionMigrationPgTest','MEDICURIA_M17_E1B_UPGRADE_TEST'),('installation','medicuria_m17_install_ci','postgres','PackageInstallerPgIntegrationTest','MEDICURIA_M17_INSTALL_PG_TEST'),('typed-superuser-owner','medicuria_m17_typed_ci','postgres','TypedRecordPgIntegrationTest','MEDICURIA_M17_TYPED_PG_TEST'),('typed-restricted-owner','medicuria_m17_typed_restricted_ci','medicuria_m17_test_migrator','TypedRecordPgIntegrationTest','MEDICURIA_M17_TYPED_PG_TEST')]
+ for name,db,owner,classes,flag in lanes:
+  if '--baseline' in sys.argv and name!='baseline':continue
+  if name=='baseline':sql("ALTER ROLE medicuria_specialty_runtime PASSWORD 'm17-ci-only'")
+  sql('CREATE DATABASE '+db+' OWNER '+owner)
+  for f in ['MEDICURIA_M17_PG_TEST','MEDICURIA_M17_E1B_UPGRADE_TEST','MEDICURIA_M17_INSTALL_PG_TEST','MEDICURIA_M17_TYPED_PG_TEST','MEDICURIA_M17_RESTRICTED_OWNER_TEST']:env[f]='0'
+  env[flag]='1';env['MEDICURIA_M17_RESTRICTED_OWNER_TEST']='1' if name=='typed-restricted-owner' else '0';env['MEDICURIA_M17_TEST_JDBC_URL']='jdbc:postgresql://127.0.0.1:55439/'+db
+  print('START',name,flush=True);start=time.time()
+  with (out/(name+'.log')).open('w') as log:
+   p=subprocess.run([str(mvn),'-s',str(tools/'maven-settings.xml'),'-U','-B','-ntp','-Dtest='+classes,'clean','test'],cwd=repo/'services/specialty-core',env=env,stdout=log,stderr=subprocess.STDOUT)
+  reports=repo/'services/specialty-core/target/surefire-reports'
+  if reports.exists():shutil.copytree(reports,out/name,dirs_exist_ok=True)
+  results=[x for x in results if x['lane']!=name]
+  results.append({'lane':name,'exitCode':p.returncode,'seconds':round(time.time()-start,2),'databaseVersion':'18.6','java':'25.0.5.1','synthetic':True})
+  (out/'results.json').write_text(json.dumps(results,indent=2))
+  print('FINISH',name,p.returncode,flush=True)
+finally:
+ subprocess.run([str(pg/'pg_ctl'),'-D',str(data),'stop','-m','fast'],env=env,capture_output=True)
+ if (scratch/'pg.log').exists():shutil.copyfile(scratch/'pg.log',out/'postgres.log')
+ shutil.rmtree(scratch)
+raise SystemExit(1 if any(x['exitCode'] for x in results) else 0)

@@ -1,0 +1,60 @@
+{
+  "sourceCommit": "87b58bfe08f0bdcafcd8ba6ebe056ae49e76d998",
+  "checks": [
+    {
+      "id": 145689937482,
+      "name": "CodeQL",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "87b58bfe08f0bdcafcd8ba6ebe056ae49e76d998",
+      "url": "https://github.com/opeshealth/medicuria/runs/145689937482",
+      "title": "No new alerts in code changed by this pull request",
+      "summary": "[View all branch alerts](/opeshealth/medicuria/security/code-scanning?query=pr%3A531+tool%3ACodeQL+is%3Aopen).",
+      "annotations": 0
+    },
+    {
+      "id": 145689767717,
+      "name": "Analyze (javascript-typescript)",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "87b58bfe08f0bdcafcd8ba6ebe056ae49e76d998",
+      "url": "https://github.com/opeshealth/medicuria/actions/runs/47525091219/job/145689767717",
+      "title": null,
+      "summary": null,
+      "annotations": 1
+    },
+    {
+      "id": 145689767667,
+      "name": "Analyze (actions)",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "87b58bfe08f0bdcafcd8ba6ebe056ae49e76d998",
+      "url": "https://github.com/opeshealth/medicuria/actions/runs/47525091219/job/145689767667",
+      "title": null,
+      "summary": null,
+      "annotations": 1
+    },
+    {
+      "id": 145689767654,
+      "name": "Analyze (python)",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "87b58bfe08f0bdcafcd8ba6ebe056ae49e76d998",
+      "url": "https://github.com/opeshealth/medicuria/actions/runs/47525091219/job/145689767654",
+      "title": null,
+      "summary": null,
+      "annotations": 1
+    },
+    {
+      "id": 145689767387,
+      "name": "Analyze (go)",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "87b58bfe08f0bdcafcd8ba6ebe056ae49e76d998",
+      "url": "https://github.com/opeshealth/medicuria/actions/runs/47525091219/job/145689767387",
+      "title": null,
+      "summary": null,
+      "annotations": 1
+    }
+  ]
+}

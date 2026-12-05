@@ -1,0 +1,197 @@
+[
+  {
+    "file": "tests/m05_handoff_navigation.browser.mjs",
+    "exitCode": 0,
+    "seconds": 2.74
+  },
+  {
+    "file": "tests/m06_context_isolation.browser.mjs",
+    "exitCode": 0,
+    "seconds": 3.88
+  },
+  {
+    "file": "tests/shared_picker_scope.browser.mjs",
+    "exitCode": 0,
+    "seconds": 1.62
+  },
+  {
+    "file": "tests/m05_note_editor_persistence.browser.mjs",
+    "exitCode": 0,
+    "seconds": 13.59
+  },
+  {
+    "file": "tests/scoped_note_bed_pickers.browser.mjs",
+    "exitCode": 0,
+    "seconds": 2.02
+  },
+  {
+    "file": "tests/m05_to_m06_handoff.browser.mjs",
+    "exitCode": 0,
+    "seconds": 2.93
+  },
+  {
+    "file": "tests/m06_shared_context.browser.mjs",
+    "exitCode": 0,
+    "seconds": 4.54
+  },
+  {
+    "file": "tests/gs06_preferences_hydration.browser.mjs",
+    "exitCode": 0,
+    "seconds": 2.57
+  },
+  {
+    "file": "tests/m18_portal_navigation.browser.mjs",
+    "exitCode": 0,
+    "seconds": 2.02
+  },
+  {
+    "file": "tests/portal_triage_locale.browser.mjs",
+    "exitCode": 0,
+    "seconds": 3.33
+  },
+  {
+    "file": "tests/workspace_recommendations.browser.mjs",
+    "exitCode": 0,
+    "seconds": 15.77
+  },
+  {
+    "file": "tests/dashboards_diagnostics.browser.mjs",
+    "exitCode": 0,
+    "seconds": 6.85
+  },
+  {
+    "file": "tests/shared_navigation_usability.browser.mjs",
+    "exitCode": 0,
+    "seconds": 20.36
+  },
+  {
+    "file": "tests/operations_workbench_editability.browser.mjs",
+    "exitCode": 0,
+    "seconds": 6.3
+  },
+  {
+    "file": "tests/frame_task_bar_presentation.browser.mjs",
+    "exitCode": 0,
+    "seconds": 7.39
+  },
+  {
+    "file": "tests/operations_workspace_return.browser.mjs",
+    "exitCode": 0,
+    "seconds": 6.45
+  },
+  {
+    "file": "tests/operations_return_focus.browser.mjs",
+    "exitCode": 0,
+    "seconds": 5.35
+  },
+  {
+    "file": "tests/operations_native_return_focus.browser.mjs",
+    "exitCode": 0,
+    "seconds": 7.15
+  },
+  {
+    "file": "tests/operations_record_write_persistence.browser.mjs",
+    "exitCode": 0,
+    "seconds": 31.58
+  },
+  {
+    "file": "tests/clinical_workstation_headings.browser.mjs",
+    "exitCode": 0,
+    "seconds": 7.57
+  },
+  {
+    "file": "tests/structured_staff_detail.browser.mjs",
+    "exitCode": 0,
+    "seconds": 2.29
+  },
+  {
+    "file": "tests/staff_workbench_navigation.browser.mjs",
+    "exitCode": 0,
+    "seconds": 12.29
+  },
+  {
+    "file": "tests/m31_template_editor_persistence.browser.mjs",
+    "exitCode": 0,
+    "seconds": 2.99
+  },
+  {
+    "file": "tests/m31_document_print.browser.mjs",
+    "exitCode": 0,
+    "seconds": 2.7
+  },
+  {
+    "file": "tests/m31_document_signing.browser.mjs",
+    "exitCode": 0,
+    "seconds": 2.89
+  },
+  {
+    "file": "tests/m01_attribute_editor_persistence.browser.mjs",
+    "exitCode": 0,
+    "seconds": 4.41
+  },
+  {
+    "file": "tests/hr_attendance_capture_persistence.browser.mjs",
+    "exitCode": 0,
+    "seconds": 4.86
+  },
+  {
+    "file": "tests/m04_encounter_workspace_navigation.browser.mjs",
+    "exitCode": 0,
+    "seconds": 3.03
+  },
+  {
+    "file": "tests/m05_diagnosis_editor_persistence.browser.mjs",
+    "exitCode": 0,
+    "seconds": 16.13
+  },
+  {
+    "file": "tests/m11_lab_workspace_navigation.browser.mjs",
+    "exitCode": 0,
+    "seconds": 5.52
+  },
+  {
+    "file": "tests/m12_report_context.browser.mjs",
+    "exitCode": 0,
+    "seconds": 5.99
+  },
+  {
+    "file": "tests/m13_pharmacy_workspace.browser.mjs",
+    "exitCode": 0,
+    "seconds": 3.66
+  },
+  {
+    "file": "tests/m13_queue_context.browser.mjs",
+    "exitCode": 0,
+    "seconds": 4.77
+  },
+  {
+    "file": "tests/shared_ux_states.browser.mjs",
+    "exitCode": 0,
+    "seconds": 21.08
+  },
+  {
+    "file": "tests/m18_portal_draft_guard.browser.mjs",
+    "exitCode": 0,
+    "seconds": 4.29
+  },
+  {
+    "file": "tests/m04_clinical_entry.browser.mjs",
+    "exitCode": 0,
+    "seconds": 7.26
+  },
+  {
+    "file": "tests/platform_shell_layout.browser.mjs",
+    "exitCode": 0,
+    "seconds": 16.52
+  },
+  {
+    "file": "tests/m04_encounter_overview_context.browser.mjs",
+    "exitCode": 0,
+    "seconds": 3.85
+  },
+  {
+    "file": "tests/m25_m27_presentation.browser.mjs",
+    "exitCode": 0,
+    "seconds": 8.24
+  }
+]

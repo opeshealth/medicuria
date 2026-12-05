@@ -1,0 +1,294 @@
+{
+  "folder": "/MEDICURIA",
+  "complete": true,
+  "items": [
+    {
+      "name": "MEDICURIA_FABLE_COMPLETE_HANDOFF.zip",
+      "path": "/MEDICURIA/MEDICURIA_FABLE_COMPLETE_HANDOFF.zip",
+      "library_file_id": "libfile_d8b50427df148191be42ae35f5dd3013",
+      "version": "2",
+      "modified_at": "2026-12-05T01:56:42.666076+00:00",
+      "size_bytes": 2270787
+    },
+    {
+      "name": "MEDICURIA_M17_Integration_Gate_Evidence.json",
+      "path": "/MEDICURIA/MEDICURIA_M17_Integration_Gate_Evidence.json",
+      "library_file_id": "libfile_7b0537da12dc81919cdccf52412f4f4d",
+      "version": null,
+      "modified_at": "2026-12-05T01:21:48.865594+00:00",
+      "size_bytes": 4451
+    },
+    {
+      "name": "MEDICURIA_M17_E1abc2_Integration_Corrected.patch",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1abc2_Integration_Corrected.patch",
+      "library_file_id": "libfile_1a29622e97088191b3c1689791421884",
+      "version": null,
+      "modified_at": "2026-12-05T01:21:46.237469+00:00",
+      "size_bytes": 911168
+    },
+    {
+      "name": "MEDICURIA_M17_Integration_Gate_Handoff.md",
+      "path": "/MEDICURIA/MEDICURIA_M17_Integration_Gate_Handoff.md",
+      "library_file_id": "libfile_9e8d85f868548191ba565ddaff769e39",
+      "version": null,
+      "modified_at": "2026-12-05T01:21:43.795048+00:00",
+      "size_bytes": 10289
+    },
+    {
+      "name": "MEDICURIA_M17_Integration_Gate_Review_Package.zip",
+      "path": "/MEDICURIA/MEDICURIA_M17_Integration_Gate_Review_Package.zip",
+      "library_file_id": "libfile_f446708495688191b7f091f17d25556f",
+      "version": null,
+      "modified_at": "2026-12-05T01:21:41.175403+00:00",
+      "size_bytes": 253885
+    },
+    {
+      "name": "MEDICURIA_M17_E1c2_Evidence.json",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1c2_Evidence.json",
+      "library_file_id": "libfile_939c81a1b6e4819188e13776a07a6dfb",
+      "version": null,
+      "modified_at": "2026-12-05T01:07:40.816547+00:00",
+      "size_bytes": 3491
+    },
+    {
+      "name": "MEDICURIA_M17_E1abc2_Cumulative.patch",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1abc2_Cumulative.patch",
+      "library_file_id": "libfile_1c669038d4bc819185295e9859cf450b",
+      "version": null,
+      "modified_at": "2026-12-05T01:07:38.070607+00:00",
+      "size_bytes": 899694
+    },
+    {
+      "name": "MEDICURIA_M17_E1c2_Engineering_Handoff.md",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1c2_Engineering_Handoff.md",
+      "library_file_id": "libfile_27deaca247408191bdee8e276a1dca48",
+      "version": null,
+      "modified_at": "2026-12-05T01:07:33.954453+00:00",
+      "size_bytes": 14017
+    },
+    {
+      "name": "MEDICURIA_M17_E1c2_Review_Package.zip",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1c2_Review_Package.zip",
+      "library_file_id": "libfile_74022bfd97508191bb98a7ca18ce89e9",
+      "version": null,
+      "modified_at": "2026-12-05T01:07:31.327848+00:00",
+      "size_bytes": 386999
+    },
+    {
+      "name": "MEDICURIA_M17_E1c1_Evidence.json",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1c1_Evidence.json",
+      "library_file_id": "libfile_ea18e772a0d88191af64cab0599ed608",
+      "version": null,
+      "modified_at": "2026-12-05T00:50:50.402483+00:00",
+      "size_bytes": 7281
+    },
+    {
+      "name": "MEDICURIA_M17_E1c1_Field_Readiness.json",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1c1_Field_Readiness.json",
+      "library_file_id": "libfile_7060a123dc708191a3a359ab412907f5",
+      "version": null,
+      "modified_at": "2026-12-05T00:50:47.466462+00:00",
+      "size_bytes": 334351
+    },
+    {
+      "name": "MEDICURIA_M17_E1abc1_Cumulative.patch",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1abc1_Cumulative.patch",
+      "library_file_id": "libfile_01af0629c74c81918a4a3c259c23d5db",
+      "version": null,
+      "modified_at": "2026-12-05T00:50:44.820475+00:00",
+      "size_bytes": 804662
+    },
+    {
+      "name": "MEDICURIA_M17_E1c1_Engineering_Handoff.md",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1c1_Engineering_Handoff.md",
+      "library_file_id": "libfile_e180f99450c48191a1140425755ab798",
+      "version": null,
+      "modified_at": "2026-12-05T00:50:42.160368+00:00",
+      "size_bytes": 17747
+    },
+    {
+      "name": "MEDICURIA_M17_E1c1_Review_Package.zip",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1c1_Review_Package.zip",
+      "library_file_id": "libfile_7606162e122c8191a17d9709e2367497",
+      "version": null,
+      "modified_at": "2026-12-05T00:50:39.318542+00:00",
+      "size_bytes": 390033
+    },
+    {
+      "name": "MEDICURIA_M17_E1b3_Evidence.json",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1b3_Evidence.json",
+      "library_file_id": "libfile_137365980a188191b39fcc6534dcd563",
+      "version": null,
+      "modified_at": "2026-12-04T23:54:16.598127+00:00",
+      "size_bytes": 5966
+    },
+    {
+      "name": "MEDICURIA_M17_E1ab3_Cumulative.patch",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1ab3_Cumulative.patch",
+      "library_file_id": "libfile_acce82e0a91481918c76a6286f2bb75c",
+      "version": null,
+      "modified_at": "2026-12-04T23:54:14.036930+00:00",
+      "size_bytes": 391140
+    },
+    {
+      "name": "MEDICURIA_M17_E1b3_Engineering_Handoff.md",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1b3_Engineering_Handoff.md",
+      "library_file_id": "libfile_8f972d74e0d48191a379cee0c961e314",
+      "version": null,
+      "modified_at": "2026-12-04T23:54:11.499595+00:00",
+      "size_bytes": 15465
+    },
+    {
+      "name": "MEDICURIA_M17_E1b3_Review_Package.zip",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1b3_Review_Package.zip",
+      "library_file_id": "libfile_b45f20ea87208191b5f430233a1dc4a1",
+      "version": null,
+      "modified_at": "2026-12-04T23:54:08.054659+00:00",
+      "size_bytes": 373775
+    },
+    {
+      "name": "MEDICURIA_M17_E1b2_Evidence.json",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1b2_Evidence.json",
+      "library_file_id": "libfile_9cb39bc9d3f481919bc59bb7371e1968",
+      "version": null,
+      "modified_at": "2026-12-04T23:41:03.937518+00:00",
+      "size_bytes": 12910
+    },
+    {
+      "name": "MEDICURIA_M17_E1ab2_Cumulative.patch",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1ab2_Cumulative.patch",
+      "library_file_id": "libfile_6ac3b34656b881918de37608bc090bdd",
+      "version": null,
+      "modified_at": "2026-12-04T23:41:01.382667+00:00",
+      "size_bytes": 294360
+    },
+    {
+      "name": "MEDICURIA_M17_E1b2_Engineering_Handoff.md",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1b2_Engineering_Handoff.md",
+      "library_file_id": "libfile_e0bc10f8863c8191acb0e86b0779a19a",
+      "version": null,
+      "modified_at": "2026-12-04T23:40:58.831901+00:00",
+      "size_bytes": 7817
+    },
+    {
+      "name": "MEDICURIA_M17_E1b2_Review_Package.zip",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1b2_Review_Package.zip",
+      "library_file_id": "libfile_0a1d6230998c8191aa7afc3b97484b45",
+      "version": null,
+      "modified_at": "2026-12-04T23:40:56.253836+00:00",
+      "size_bytes": 246554
+    },
+    {
+      "name": "MEDICURIA_M17_E1b_Evidence.json",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1b_Evidence.json",
+      "library_file_id": "libfile_58f5dfe3e9ec819185795c68b1479079",
+      "version": null,
+      "modified_at": "2026-12-04T23:17:28.711063+00:00",
+      "size_bytes": 3931
+    },
+    {
+      "name": "MEDICURIA_M17_E1ab_Cumulative.patch",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1ab_Cumulative.patch",
+      "library_file_id": "libfile_3160b1bc3e9c819193b63ab3bce32e49",
+      "version": null,
+      "modified_at": "2026-12-04T23:17:25.692197+00:00",
+      "size_bytes": 59972
+    },
+    {
+      "name": "MEDICURIA_M17_E1b_Engineering_Handoff.md",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1b_Engineering_Handoff.md",
+      "library_file_id": "libfile_d819895e4d848191b20f11fcd1a649ec",
+      "version": null,
+      "modified_at": "2026-12-04T23:17:23.112015+00:00",
+      "size_bytes": 9117
+    },
+    {
+      "name": "MEDICURIA_M17_E1b_Review_Package.zip",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1b_Review_Package.zip",
+      "library_file_id": "libfile_b011025ed7848191906ce7167857a5bf",
+      "version": null,
+      "modified_at": "2026-12-04T23:17:20.473518+00:00",
+      "size_bytes": 41569
+    },
+    {
+      "name": "MEDICURIA_M17_E1a_Evidence.json",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1a_Evidence.json",
+      "library_file_id": "libfile_e21865fcf4b08191ade624007c0c24ac",
+      "version": null,
+      "modified_at": "2026-12-04T23:11:26.205325+00:00",
+      "size_bytes": 5809
+    },
+    {
+      "name": "MEDICURIA_M17_E1a_Registry.patch",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1a_Registry.patch",
+      "library_file_id": "libfile_8ec3ed19c3148191b45cbb188de4b0a5",
+      "version": null,
+      "modified_at": "2026-12-04T23:11:23.707106+00:00",
+      "size_bytes": 19965
+    },
+    {
+      "name": "MEDICURIA_M17_E1a_Engineering_Handoff.md",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1a_Engineering_Handoff.md",
+      "library_file_id": "libfile_7f0338decf3881918cba79441f18b8e5",
+      "version": null,
+      "modified_at": "2026-12-04T23:11:21.031239+00:00",
+      "size_bytes": 6724
+    },
+    {
+      "name": "MEDICURIA_M17_E1a_Review_Package.zip",
+      "path": "/MEDICURIA/MEDICURIA_M17_E1a_Review_Package.zip",
+      "library_file_id": "libfile_ca2721720f288191831a6f72d5e9901a",
+      "version": null,
+      "modified_at": "2026-12-04T23:11:18.485070+00:00",
+      "size_bytes": 21191
+    },
+    {
+      "name": "MEDICURIA_FABLE_Master_UIUX_Design_v2.4(1).json",
+      "path": "/MEDICURIA/MEDICURIA_FABLE_Master_UIUX_Design_v2.4(1).json",
+      "library_file_id": "libfile_15b87ff741348191aeeac385ccdaeb49",
+      "version": null,
+      "modified_at": "2026-12-04T23:03:59.443029+00:00",
+      "size_bytes": 7559877
+    },
+    {
+      "name": "MEDICURIA_M17_Specialty_Framework_v1.0(1).json",
+      "path": "/MEDICURIA/MEDICURIA_M17_Specialty_Framework_v1.0(1).json",
+      "library_file_id": "libfile_20dadc1b03f88191b3b9ae5829023b90",
+      "version": null,
+      "modified_at": "2026-12-04T23:03:43.475718+00:00",
+      "size_bytes": 863765
+    },
+    {
+      "name": "MEDICURIA_FABLE_Master_UIUX_Design_v2.4.json",
+      "path": "/MEDICURIA/MEDICURIA_FABLE_Master_UIUX_Design_v2.4.json",
+      "library_file_id": "libfile_84aa3363ae8881918daaaf1c50b55181",
+      "version": null,
+      "modified_at": "2026-12-04T23:03:35.046245+00:00",
+      "size_bytes": 7559877
+    },
+    {
+      "name": "MEDICURIA_M17_Specialty_Framework_v1.0.json",
+      "path": "/MEDICURIA/MEDICURIA_M17_Specialty_Framework_v1.0.json",
+      "library_file_id": "libfile_2fd67b52cd408191a21437a129de0093",
+      "version": null,
+      "modified_at": "2026-12-04T23:03:32.514520+00:00",
+      "size_bytes": 863765
+    },
+    {
+      "name": "MEDICURIA_FABLE_Master_UIUX_Design_v2.4.md",
+      "path": "/MEDICURIA/MEDICURIA_FABLE_Master_UIUX_Design_v2.4.md",
+      "library_file_id": "libfile_c14b2d4ed11081919e999556363c7b22",
+      "version": null,
+      "modified_at": "2026-12-04T23:03:27.077327+00:00",
+      "size_bytes": 1826566
+    },
+    {
+      "name": "MEDICURIA_M17_Specialty_Framework_v1.0.md",
+      "path": "/MEDICURIA/MEDICURIA_M17_Specialty_Framework_v1.0.md",
+      "library_file_id": "libfile_8e73c0ef52dc81919e0e316697884d88",
+      "version": null,
+      "modified_at": "2026-12-04T23:03:24.455276+00:00",
+      "size_bytes": 262871
+    }
+  ]
+}

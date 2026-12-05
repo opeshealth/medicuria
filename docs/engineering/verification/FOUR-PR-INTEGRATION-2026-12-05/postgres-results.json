@@ -1,0 +1,267 @@
+[
+  {
+    "lane": "populated-upgrade",
+    "exitCode": 0,
+    "seconds": 6.22,
+    "databaseVersion": "18.6",
+    "java": "25.0.5.1",
+    "synthetic": true,
+    "reports": [
+      {
+        "name": "org.medicuria.specialty.SpecialtyDefinitionMigrationPgTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "rawReportSha256": "80f6702af53d11f9ac9a9f41fe15822e6a38c3b93de624ca0489422e3b4bfe97",
+        "cases": [
+          {
+            "class": "org.medicuria.specialty.SpecialtyDefinitionMigrationPgTest",
+            "name": "populatedUpgradePreservesLegacyRecordsAndRejectsUninstalledDefinitions",
+            "seconds": "1.906"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "lane": "installation",
+    "exitCode": 0,
+    "seconds": 10.86,
+    "databaseVersion": "18.6",
+    "java": "25.0.5.1",
+    "synthetic": true,
+    "reports": [
+      {
+        "name": "org.medicuria.specialty.install.PackageInstallerPgIntegrationTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "rawReportSha256": "3ba79adcc5348d411149e22d8883cd94f2974eda1206688dc71ff906de4eac7e",
+        "cases": [
+          {
+            "class": "org.medicuria.specialty.install.PackageInstallerPgIntegrationTest",
+            "name": "freshMigrationScopedInstallReplayImmutabilityAndWriteFence",
+            "seconds": "6.247"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "lane": "typed-superuser-owner",
+    "exitCode": 0,
+    "seconds": 5.45,
+    "databaseVersion": "18.6",
+    "java": "25.0.5.1",
+    "synthetic": true,
+    "reports": [
+      {
+        "name": "org.medicuria.specialty.install.TypedRecordPgIntegrationTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "rawReportSha256": "26170da4a853116c4b31b0a5d42e05f88a8f95502bed9127d91bd2fca6f591cb",
+        "cases": [
+          {
+            "class": "org.medicuria.specialty.install.TypedRecordPgIntegrationTest",
+            "name": "migrationsAndTypedRecordRoundTrip",
+            "seconds": "0.854"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "lane": "typed-restricted-owner",
+    "exitCode": 0,
+    "seconds": 5.49,
+    "databaseVersion": "18.6",
+    "java": "25.0.5.1",
+    "synthetic": true,
+    "reports": [
+      {
+        "name": "org.medicuria.specialty.install.TypedRecordPgIntegrationTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "rawReportSha256": "a8b04cb35fcecfb0faba43733a3c72b45c20e9c7f2ed60cbd3e605100a5c6b63",
+        "cases": [
+          {
+            "class": "org.medicuria.specialty.install.TypedRecordPgIntegrationTest",
+            "name": "migrationsAndTypedRecordRoundTrip",
+            "seconds": "0.922"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "lane": "baseline",
+    "exitCode": 0,
+    "seconds": 32.84,
+    "databaseVersion": "18.6",
+    "java": "25.0.5.1",
+    "synthetic": true,
+    "reports": [
+      {
+        "name": "org.medicuria.specialty.SpecialtyAdmissionTest",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "rawReportSha256": "3bd7c86bcaea7b13eab8682c1c34aede2852469a7a54cb15d60dba24bc5cda3c",
+        "cases": [
+          {
+            "class": "org.medicuria.specialty.SpecialtyAdmissionTest",
+            "name": "storeRefusesAnyRoleButTheRestrictedRuntimeRole",
+            "seconds": "0.001"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyAdmissionTest",
+            "name": "productionPatientVerifierFailsClosed",
+            "seconds": "0.001"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyAdmissionTest",
+            "name": "validGrantProducesScopedActor",
+            "seconds": "0.001"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyAdmissionTest",
+            "name": "contractViolationsAreRefused",
+            "seconds": "0.001"
+          }
+        ]
+      },
+      {
+        "name": "org.medicuria.specialty.SpecialtyJwtHttpIntegrationTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "rawReportSha256": "e0411911cdf749a61d18ba8759a861079e880a8cde7b2cb0423525eadd19524d",
+        "cases": [
+          {
+            "class": "org.medicuria.specialty.SpecialtyJwtHttpIntegrationTest",
+            "name": "configurationFlowEnforcesEachPermissionAndIndependentApproval",
+            "seconds": "21.951"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyJwtHttpIntegrationTest",
+            "name": "forgedExpiredAndMisbehavingTokensNeverReachTheStore",
+            "seconds": "0.196"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyJwtHttpIntegrationTest",
+            "name": "specialtyLinkEndpointRequiresTheOwningServiceForPatientAndEpisode",
+            "seconds": "0.304"
+          }
+        ]
+      },
+      {
+        "name": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "rawReportSha256": "a2a9a83c2ce1539ebcade8cae01242c2c0f49d7e745e78f042726f8dfefa0fe9",
+        "cases": [
+          {
+            "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+            "name": "cancelOnlyBeforeAssessmentAndNeedsConfiguredReason",
+            "seconds": "0.381"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+            "name": "referralEnrolmentRequiresOwnerReleaseForPatientAndCannotBeReused",
+            "seconds": "0.281"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+            "name": "everyTableForcesRlsAndRuntimeRoleIsRestricted",
+            "seconds": "0.193"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+            "name": "fullLifecycleWithIndependentRulesAuditOutboxAndImmutability",
+            "seconds": "0.502"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+            "name": "idempotencyScopeIsolationAndPermissions",
+            "seconds": "0.233"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+            "name": "configurationNeedsAnIndependentApprover",
+            "seconds": "0.211"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+            "name": "ownerCorrelationBindsRecordScopeKindPatientEpisodeAndIssuingService",
+            "seconds": "0.432"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+            "name": "shipsEmptyAndEnrolmentFailsClosedUntilConfiguredAndIdentityVerified",
+            "seconds": "0.227"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+            "name": "cancelledEnrolmentReleasesItsReferralWhileAnActiveOneKeepsIt",
+            "seconds": "0.288"
+          },
+          {
+            "class": "org.medicuria.specialty.SpecialtyPgIntegrationTest",
+            "name": "ownerWithdrawalOrReassignmentAfterLinkingIsShownOnTheSavedLinkAndReferral",
+            "seconds": "0.396"
+          }
+        ]
+      },
+      {
+        "name": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "rawReportSha256": "68cf1317b9624a5fca2c175d13e2591a4cd1aed079bf0bf7688a0e2e71831495",
+        "cases": [
+          {
+            "class": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+            "name": "bothSettingsAreRequiredAndValidated",
+            "seconds": "0.007"
+          },
+          {
+            "class": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+            "name": "pathTricksDoNotReachAGatedRoute",
+            "seconds": "0.001"
+          },
+          {
+            "class": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+            "name": "revocationTakesEffectOnTheNextRequest",
+            "seconds": "0.001"
+          },
+          {
+            "class": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+            "name": "everyGatedPrefixIsDarkByDefault",
+            "seconds": "0.0"
+          },
+          {
+            "class": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+            "name": "ungatedRoutesAreUntouched",
+            "seconds": "0.001"
+          },
+          {
+            "class": "org.medicuria.specialty.Issue71ModuleGateFilterTest",
+            "name": "filterIsARegisteredBeanFirstInTheChain",
+            "seconds": "0.001"
+          }
+        ]
+      }
+    ]
+  }
+]

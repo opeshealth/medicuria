@@ -1,5 +1,7 @@
 # Human-readable workforce navigation — verification and deployment handoff
 
+**Current continuation:** [Four-PR styling and specialty integration](STYLING-SPECIALTY-INTEGRATION-2026-12-05.md). Its source, tests, merge authorization and remaining delivery supersede the earlier navigation-only snapshot below. Installed validation remains required before deployment acceptance.
+
 Repository: https://github.com/opeshealth/medicuria
 
 PR: https://github.com/opeshealth/medicuria/pull/531
@@ -10,7 +12,7 @@ Base: `3b86974892ed9493a40fd59ba9d61d67ea61fe11`
 
 Verification continuation parent: `05628169206ca6b50326b8edd313066bd66b6f28`
 
-## Current result
+## Earlier navigation-only result
 
 The production web build, TypeScript check, canonical register checks, 499 regression tests and compiled anonymous navigation scan pass. Of the 40 standalone browser programs in the existing UI persistence workflow, 39 pass and one remains blocked by the available browser runtime. Hospital-local deployment and the 23-role installed-demo sign-in matrix remain unverified. PR #531 is deliberately still open; this is not production or clinical certification.
 
