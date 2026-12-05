@@ -1,0 +1,121 @@
+{
+  "schemaVersion": "medicuria.m17.e1b3.evidence.v1",
+  "status": "LOCAL_INACTIVE_INSTALLATION_BOUNDARY_CANDIDATE_NOT_INTEGRATED",
+  "sourceCommit": "68424ca21d0c9e152bfa09affe9e057903904999",
+  "mainUnchangedOnFinalCheck": true,
+  "previousEvidenceSHA256": "9c7d72d079fec52a3362d35e892fb54be3e8d43fe659cf83363af981c1796ccf",
+  "counts": {
+    "newLocalChecksExecuted": 131,
+    "inheritedChecksRerun": 412,
+    "executedInThisBatch": 543,
+    "passedInThisBatch": 543,
+    "historicalCliChecksNotRerun": 4,
+    "newFiles": 10,
+    "newDbTablesCandidate": 1,
+    "newAlwaysOnServices": 0,
+    "newRoutes": 0,
+    "newActivatedSpecialties": 0,
+    "draftDefinitionsRefused": 20
+  },
+  "suites": [
+    {
+      "log": "local-checks/java-install-policy.log",
+      "executed": 103,
+      "passed": 103,
+      "kind": "standalone JDK21; synthetic authorities and in-memory transaction fixture"
+    },
+    {
+      "log": "local-checks/jdbc-fixture.log",
+      "executed": 15,
+      "passed": 15,
+      "kind": "actual adapter with recording JDBC double, no database"
+    },
+    {
+      "log": "local-checks/static-contract.log",
+      "executed": 13,
+      "passed": 13,
+      "kind": "static source assertions, no SQL execution"
+    },
+    {
+      "log": "local-checks/registry-rerun.log",
+      "executed": 19,
+      "passed": 19,
+      "kind": "inherited local compatibility or unit checks"
+    },
+    {
+      "log": "local-checks/migration-generator-rerun.log",
+      "executed": 21,
+      "passed": 21,
+      "kind": "inherited local compatibility or unit checks"
+    },
+    {
+      "log": "local-checks/projection-rerun.log",
+      "executed": 36,
+      "passed": 36,
+      "kind": "inherited local compatibility or unit checks"
+    },
+    {
+      "log": "local-checks/go-race-rerun.jsonl",
+      "executed": 101,
+      "passed": 101,
+      "kind": "inherited local compatibility or unit checks"
+    },
+    {
+      "log": "local-checks/bff-parity-rerun.json",
+      "executed": 221,
+      "passed": 221,
+      "kind": "inherited local compatibility or unit checks"
+    },
+    {
+      "log": "local-checks/java-registry-rerun.json",
+      "executed": 14,
+      "passed": 14,
+      "kind": "inherited local compatibility or unit checks"
+    }
+  ],
+  "additionalChecks": {
+    "javaSourcesCompiledOnJDK21": true,
+    "goVetPassed": true,
+    "patchApplyCheck": true,
+    "patchAppliedToBoundedFixture": true,
+    "patchReverseCheck": true,
+    "sourceFixtureLimitation": "Original exact proxy policy and Java patch-context excerpt; not full repository checkout."
+  },
+  "newFileHashes": {
+    "docs/program/m17/E1B3_INSTALLATION_BOUNDARY.md": "753c3973d36fbfbeb02e167372fd0e9bd1fbfbcbdfbf11ff0dcd1dafa9904a69",
+    "services/specialty-core/db/migration/V105__m17_compiled_install_ledger.sql": "7c5bafe155ffebba7435b653eae3e133d389db5bce94e80eb8a9453b2778cf41",
+    "services/specialty-core/src/main/java/org/medicuria/specialty/install/InstallCatalog.java": "224664e7220f289b46dae0b168a4f1038abe32679408dd795f934d66205a8076",
+    "services/specialty-core/src/main/java/org/medicuria/specialty/install/JdbcInstallationStore.java": "0bc2e5bbcaf7739eb6f774a6ebe54517bdc94af5ff97d12cdfbd37d31590c6f1",
+    "services/specialty-core/src/main/java/org/medicuria/specialty/install/PackageInstaller.java": "80bbbd287d3440927f84e1c97a8da003ea1dc252351be10c47c2cbd6fff06c99",
+    "services/specialty-core/src/test/java/org/medicuria/specialty/install/JdbcInstallationLocalChecks.java": "e1d7eb70737a65df933d5f86139df263774a960f40c89cb7023d71b3ccf6bc01",
+    "services/specialty-core/src/test/java/org/medicuria/specialty/install/PackageInstallerLocalChecks.java": "cc74c2da8ceb8edb13470a6a3e7c05646d2075baab8a61aeee6efad94e5bae15",
+    "services/specialty-core/src/test/java/org/medicuria/specialty/install/PackageInstallerPgIntegrationTest.java": "167db02e7496347e563d8c57ca334ceccfaa01983c9f5a846406c7e97c447aa1",
+    "tests/test_m17_install_contract_e1b3.py": "45d6e05aefea26176831ee368818d8dba9c503483a44018bc335fd2d89e4bcee",
+    "tools/m17_install/installer-role-grants.REVIEW_ONLY.sql": "97202ec016cb6eaaf9aa11fbb7057d7c39dddf8dcd20b2b4280924a974e15588"
+  },
+  "artifacts": {
+    "MEDICURIA_M17_E1b3_Install_Boundary.patch": "602c83ee9d986d87ab3c6f028bda333c10abe3c66aee9ee8d64ba436fac637a4",
+    "MEDICURIA_M17_E1ab3_Cumulative.patch": "de208f6fc756554b3dcab813b0035d2ffc17ba29909ef80f37546d541651d0bc"
+  },
+  "notExecuted": [
+    "Full Java25/Maven application build and regression suite",
+    "V104 populated PostgreSQL 18.6 migration",
+    "V105 PostgreSQL 18.6 migration and actual JDBC integration test",
+    "Integrated M30 and SEDM current authority adapters and revocation-race tests",
+    "Actual compiled specialty field schema/clinical validation",
+    "Production role commissioning, M39 site qualification, restore and audit relay integration",
+    "Real clinical workflow or package activation"
+  ],
+  "decisions": [
+    "Build inactive-only installation ledger separately from clinical activation and legacy schema bindings",
+    "Keep all 20 existing review artifact digests denied; no real compiled artifacts supplied",
+    "Use proposed independent installer credential and proposed m17:install_definition permission; no grants automatically created",
+    "Require unconditional current M30 approval and separate operation-bound approval, current evidence <=30s and operation validity <=1h; proposed limits require site review",
+    "Reuse SEDM manifest signature format with exact canonical byte restriction; full SEDM interoperability pending",
+    "Use candidate V105 additive SQL; no actual PostgreSQL execution or proven SQL grammar",
+    "No new service endpoint or production wiring; uncommissioned authority port refuses"
+  ],
+  "sourceWrites": false,
+  "productionRelease": "DENIED",
+  "next": "E1c actual compiled definition schema/validator and trusted authority adapters; run full E0/E1b migration and integration acceptance in parallel."
+}

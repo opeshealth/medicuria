@@ -1,0 +1,21 @@
+{
+  "MEDICURIA_M17_E1abc2_Integration_Corrected.patch": "18d53df4b70067ecc683250f61b76179c32cfd780ce6010440fffdb7e4f4d67c",
+  "MEDICURIA_M17_Integration_Gate_Evidence.json": "01f39cbae9538fead070183d6dc512af507c414ead53334e1bc45d0a24a7370b",
+  "MEDICURIA_M17_Integration_Gate_Handoff.md": "62d617ffd09fb9ae20348ec0f50b6605db15592b0dba9c8720d9b67f27be4271",
+  "MEDICURIA_M17_Specialty_Framework_v1.0.json": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "local-checks/JdbcInstallationLocalChecks.log": "0dee50cdef93395d732317952495f33efe1555970651151b7f3bd852bad97d25",
+  "local-checks/JdbcTypedRecordLocalChecks.log": "07f3d27c7c43e5a8a352692e5a89838958e467d67c40206a2738898c70f53a04",
+  "local-checks/PackageInstallerLocalChecks.log": "f9a9a8bf50454f3454588e68f461670718887cacd1c0f83a4e019676c64a4902",
+  "local-checks/TypedClinicalLocalChecks.log": "d742a04b0a7a0e5fbd745f8004949470b928550768619e19f908dec896ccaa9b",
+  "local-checks/TypedRecordLocalChecks.log": "67a34afae7a93d2e460d9ac9a7c7b939caa84aa7a549ce2353ba939a51cdfa14",
+  "local-checks/blocked-integration-evidence.json": "f0c15618981728f378f1d1068cab815cd0f6302fc2baaeb3a308d9b0dde32077",
+  "local-checks/blocked-run.json": "3c0d635ef0863128221f8158d3c506fd467f25d94ca642ead30061ad2d65adef",
+  "local-checks/environment-preflight.json": "d23208ebcb0685b4f3cd63aaf6aedfe86b57aaf83a208cb4b4d1576169088623",
+  "local-checks/integration-runner-tests.log": "d94029f46ae9163cd08b9a597dc1c2d73ce6657583ab61cd9ecd6e166a3e05dc",
+  "local-checks/node-tests.log": "3cc68bf49d24f95f9295613ae7f18e77f895fa3a5e86ab2c70cda304723f2b48",
+  "local-checks/python-tests.log": "fdbaa5c5499f39904cd8d17a9d59541e63898837d9045047d5abc9cc66c110a9",
+  "pinned-source.json": "39427d935c1d9c202eca7b6c7b0cf947f2ea052d832b1cfd478f5a48e00b8cf9",
+  "preflight.py": "33d3cee7a033529b019f1d08d3be0025c42b82e18df4f2314dc0a596c9869fc7",
+  "run_integration_gate.py": "6281568aa838d10d0aad28fa1387a99489d7f8a35d1b85e56de3ffe6226847f9",
+  "test_integration_runner.py": "f0cd436d6f8778ed13ffbfaadcaa49afc271f818dcd7b21bd92fe8a50a6a861a"
+}

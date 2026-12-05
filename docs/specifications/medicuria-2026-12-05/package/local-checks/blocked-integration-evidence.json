@@ -1,0 +1,33 @@
+{
+  "status": "BLOCKED",
+  "source_head": "68424ca21d0c9e152bfa09affe9e057903904999",
+  "patch_sha256": "18d53df4b70067ecc683250f61b76179c32cfd780ce6010440fffdb7e4f4d67c",
+  "environment": {
+    "java": [
+      "openjdk version \"21.0.12.1\" 2026-08-18",
+      "OpenJDK Runtime Environment (build 21.0.12.1+1-1-deb13u1-Debian)",
+      "OpenJDK 64-Bit Server VM (build 21.0.12.1+1-1-deb13u1-Debian, mixed mode, sharing)"
+    ],
+    "javac": [
+      "javac 21.0.12.1"
+    ],
+    "node": [
+      "v22.16.0"
+    ],
+    "ready": false,
+    "blockers": [
+      "missing executable: mvn",
+      "missing executable: docker",
+      "java: target version not available",
+      "javac: target version not available",
+      "node: target version not available"
+    ]
+  },
+  "lanes": {},
+  "clinical_acceptance": "NOT_EVALUATED",
+  "production_activation": "NOT_AUTHORIZED",
+  "authority_adapters": "UNCOMMISSIONED",
+  "repo_writes": false,
+  "cleanup": [],
+  "failure": "target environment prerequisites unavailable"
+}

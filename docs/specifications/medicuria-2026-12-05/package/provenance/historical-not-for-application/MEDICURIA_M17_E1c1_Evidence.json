@@ -1,0 +1,168 @@
+{
+  "schemaVersion": "medicuria.m17.e1c1.evidence.v1",
+  "status": "TYPED_VALIDATION_CANDIDATE_NOT_PERSISTED_NOT_INTEGRATED",
+  "sourceCommit": "68424ca21d0c9e152bfa09affe9e057903904999",
+  "repository": "https://github.com/opeshealth/medicuria",
+  "mainUnchangedOnFinalCheck": true,
+  "previousEvidenceSHA256": "8f3bf9a17cddb4dcf4d5f7d21db2dd20f51816e6db9dcc42d93e56768701e98c",
+  "counts": {
+    "newLocalAssertionsExecuted": 1912,
+    "inheritedChecksRerun": 207,
+    "executedInThisBatch": 2119,
+    "passedInThisBatch": 2119,
+    "newFiles": 7,
+    "newDbTables": 0,
+    "newAlwaysOnServices": 0,
+    "newRoutes": 0,
+    "clinicalDefinitionsApproved": 0,
+    "newActivatedSpecialties": 0,
+    "passed": 1912,
+    "failed": 0,
+    "syntheticPackagesCompiled": 18,
+    "unresolvedPackagesRefused": 2,
+    "syntheticStagesValidated": 54,
+    "syntheticFieldsExercised": 343,
+    "nonUnboundControlTypes": 15,
+    "fieldShapesChecked": 378,
+    "unboundFieldsChecked": 3
+  },
+  "inventory": {
+    "packages": 20,
+    "stages": 60,
+    "fieldGroups": 381,
+    "structurallySupportedGroups": 378,
+    "unboundGroups": 3,
+    "controlCategories": {
+      "audiogram": 2,
+      "body_map": 11,
+      "catalog": 3,
+      "event": 3,
+      "eye_findings": 3,
+      "eye_measure": 5,
+      "followup": 21,
+      "laterality": 3,
+      "narrative": 86,
+      "reference": 186,
+      "restricted": 17,
+      "review": 3,
+      "series": 1,
+      "structured": 31,
+      "tooth_chart": 3,
+      "unbound": 3
+    },
+    "clinicalDefinitionsApproved": 0
+  },
+  "unboundFields": [
+    {
+      "packageCode": "PEDIATRICS_NEONATOLOGY",
+      "fieldKeys": [
+        "PEDIATRICS_NEONATOLOGY.FOLLOWUP.immunisation"
+      ]
+    },
+    {
+      "packageCode": "INFECTIOUS_DISEASE",
+      "fieldKeys": [
+        "INFECTIOUS_DISEASE.TREATMENT.reporting",
+        "INFECTIOUS_DISEASE.FOLLOWUP.report_status"
+      ]
+    }
+  ],
+  "suites": [
+    {
+      "log": "local-checks/typed-validation.json",
+      "executed": 1912,
+      "passed": 1912,
+      "kind": "JDK21 synthetic structural schemas, value validation and authority refusal cases",
+      "sha256": "d742a04b0a7a0e5fbd745f8004949470b928550768619e19f908dec896ccaa9b"
+    },
+    {
+      "log": "local-checks/installation-policy-rerun.log",
+      "executed": 103,
+      "passed": 103,
+      "kind": "Synthetic authority and installation transaction fixture",
+      "sha256": "816101ead34e6307b5cf24e17ff2b25e95193b318c7acb54194b8ac8de5ee61d"
+    },
+    {
+      "log": "local-checks/jdbc-fixture-rerun.log",
+      "executed": 15,
+      "passed": 15,
+      "kind": "Recording DataSource fixture, no PostgreSQL",
+      "sha256": "a65d3be7bd6b68998299c87d866e3d21107ed0ffe6751c5458c362b8ec4e7cd0"
+    },
+    {
+      "log": "local-checks/registry-rerun.log",
+      "executed": 19,
+      "passed": 19,
+      "kind": "Python registry unit checks",
+      "sha256": "66bf7bf04ac2a02a6f5dce25fdd2136d3ae0c20526fd3f709b1749fa30e05f7b"
+    },
+    {
+      "log": "local-checks/migration-generator-rerun.log",
+      "executed": 21,
+      "passed": 21,
+      "kind": "Python migration generator checks",
+      "sha256": "734a5d13baf91b3ecce776a54717f3b63a3dd3469ad2b4a6763c71ef964f838a"
+    },
+    {
+      "log": "local-checks/projection-rerun.log",
+      "executed": 36,
+      "passed": 36,
+      "kind": "Python definition projection checks",
+      "sha256": "da87a9533b41cab5a284f68a47b68fac52895826adfe0dc89f5a2e229b2d0785"
+    },
+    {
+      "log": "local-checks/static-contract-rerun.log",
+      "executed": 13,
+      "passed": 13,
+      "kind": "Python static installation consistency checks",
+      "sha256": "59a29047646128e368c0dc6f1f0f96d65e94bfdb89430456b7cc54ec8c065e5a"
+    }
+  ],
+  "additionalChecks": {
+    "patchApplyCheck": true,
+    "patchAppliedToReconstructedBoundedFixture": true,
+    "patchReverseCheck": true,
+    "gitDiffWhitespaceCheck": true,
+    "projectionDriftCheckAfterReapplication": true,
+    "sourceFixtureLimitation": "Bounded earlier E1b3 fixture, with original pinned proxy source and Java patch-context excerpt. Not full repository checkout."
+  },
+  "environment": {
+    "java": "openjdk version \"21.0.12.1\" 2026-08-18",
+    "postgresql": "Unavailable for integrated verification",
+    "maven": "Unavailable",
+    "fixture": "Isolated bounded repository fixture"
+  },
+  "newFileHashes": {
+    "docs/program/m17/E1C1_TYPED_CLINICAL_VALIDATION.md": "177734c590180f98e85470a77210d75e185c19ef9e8a6a9f80d43eb4131d7d88",
+    "registers/m17-typed-readiness-v1.json": "51bc0df5c71de90f847770d71195bce6659e5e2beecaa5b226aa495285709c6c",
+    "services/specialty-core/src/main/java/org/medicuria/specialty/install/StrictJson.java": "0832c6e5bf14951345adac468ad574a9bd68a773ef49251e20b1a0007b272ff2",
+    "services/specialty-core/src/main/java/org/medicuria/specialty/install/TypedDefinition.java": "3778b33f11e5b5de5c2523e7022834b00c29c4a8ae15513f04db2ce6f08c88c8",
+    "services/specialty-core/src/main/java/org/medicuria/specialty/install/TypedSubmissionValidator.java": "f23008a21926942b79efca26341f757fb22f3b29aeaa5c885407b2a8144eb8f3",
+    "services/specialty-core/src/test/java/org/medicuria/specialty/install/TypedClinicalLocalChecks.java": "5ea6661311e0dfe11512e9fa561d77d305a33e6cc9e56150448f5dec234f7706",
+    "tools/m17_typed_readiness.py": "9aa9d7415011fe0da91b996e4a05aa7e010730bd5144a1506937b9798adfbcf2"
+  },
+  "artifacts": {
+    "MEDICURIA_M17_E1abc1_Cumulative.patch": "f86a85c54e6bb68e797b21ae49b36eacc447e65f55d27b974ed7f4616554da34",
+    "MEDICURIA_M17_E1c1_Typed_Engine.patch": "f4487299712bab6edf015ddafec0c2e25c1e99d3e0af550ef4828d4e0dd0d9ca",
+    "MEDICURIA_M17_E1c1_Field_Readiness.json": "51bc0df5c71de90f847770d71195bce6659e5e2beecaa5b226aa495285709c6c"
+  },
+  "decisions": [
+    "Retain all current 20 review-only definition digests and the eight-package installed allowlist.",
+    "Build a dependency-free structural compiler and validation boundary; do not interpret policyRef or synthetic codes as actual clinical policy.",
+    "Use exact initial source inventory and predecessor/revision pinning; future reviewed catalogue revision path remains open.",
+    "Require trusted context, field-level permission and owner/terminology authority; uncommissioned adapter refuses.",
+    "Do not change the previous installation service or wire it into Spring; compileForAdmission is not yet mandatory there.",
+    "No clinical persistence, runtime endpoints, activation, or new grants in this batch."
+  ],
+  "notExecuted": [
+    "Full checkout compilation with Java25/Maven and PostgreSQL 18.6 V104/V105 integration",
+    "Real M30, SEDM, patient identity, M33 assignment, M32 privacy and owner-module adapters",
+    "Per-field approved clinical rules, terminology and source record-kind mapping",
+    "Mandatory compiler integration into installation boundary and structured clinical write/read lifecycle",
+    "Go/TypeScript compatibility and CLI smoke checks not rerun in this batch",
+    "Browser rendering, actual clinical flow, load/performance, deployment or clinical acceptance"
+  ],
+  "sourceWrites": false,
+  "productionRelease": "DENIED",
+  "next": "E1c.2 mandatory typed admission, trusted authority binding and versioned durable clinical record lifecycle; run full baseline/V104/V105 acceptance."
+}

@@ -3,11 +3,11 @@
 Owner directive: MEDICURIA Master UI/UX Design v2.2 supersedes v1.1 for presentation, layout, composition, interaction and visual acceptance. Existing clinical architecture, RBAC, security, persistence, acceptance evidence and release gates remain controlling. Do not revert newer compliant work or duplicate routes.
 
 Read the complete v2.2 design artifacts before implementing any affected screen:
-- Markdown: https://chatgpt.com/library?file_id=libfile_d4a667b9af98819183da511114806a66
-- JSON: https://chatgpt.com/library?file_id=libfile_7ac4b0a909108191a72642fc3dccaa5d
-- Traceability audit: https://chatgpt.com/library?file_id=libfile_98854bf107dc8191923b91ce98c5983b
+- [Markdown](docs/specifications/medicuria-2026-12-05/baseline-v2.2/MEDICURIA_FABLE_Master_UIUX_Design_v2.2.md)
+- [JSON](docs/specifications/medicuria-2026-12-05/baseline-v2.2/MEDICURIA_FABLE_Master_UIUX_Design_v2.2.json)
+- [Traceability audit](docs/specifications/medicuria-2026-12-05/baseline-v2.2/MEDICURIA_UIUX_Traceability_Audit_v2.2.md)
 
-These are external handoff references, not proof that the complete specifications reside in this repository. If unavailable, do not invent missing screen contracts. Request the artifacts from the integration lead. Apply shared design tokens and preserve stable IDs, actual permission checks, owner-confirmed API contracts and clinical controls. All 1518 planned scenarios start NOT_RUN; no completion credit without executed evidence. Dark theme remains preview-only pending independent review. No force-push or blanket legacy replacement.
+The complete files now reside in this repository. The [specification index](docs/specifications/medicuria-2026-12-05/README.md) also contains master v2.4, the M17 specialty framework v1.0, visual references and the original complete handoff archive. Read [CLAUDE_CONTINUE.md](CLAUDE_CONTINUE.md) before using archived patches or source pins: PRs #528–#532 are already merged. Original file identities and hashes are recorded in the source manifest. If a required contract is genuinely absent, do not invent it. Apply shared design tokens and preserve stable IDs, actual permission checks, owner-confirmed API contracts and clinical controls. All 1518 planned scenarios start NOT_RUN; no completion credit without executed evidence. Dark theme remains preview-only pending independent review. No force-push or blanket legacy replacement.
 
 The canonical repository is https://github.com/opeshealth/medicuria. This directive does not transfer domain ownership from current agents. Shared frontend integration must be coordinated with active module workers.
 

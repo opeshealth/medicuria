@@ -1,0 +1,2314 @@
+{
+  "id": "MEDICURIA-WP14-SCOPE-001",
+  "version": "1.0",
+  "status": "CAPABILITY_AUDIT_DRAFT_SCOPE_DECISIONS_RECOMMENDED_NOT_RELEASED",
+  "repository": {
+    "url": "https://github.com/opeshealth/medicuria",
+    "commit": "90f9dfebe37e46ddbfa41fec974400eccc1237be",
+    "baseline_commit": "4419935bc432a38b8b888588b6ad5e2b2c35d56c",
+    "canonical_modules": 40,
+    "canonical_screens": 261,
+    "production_release": "DENIED"
+  },
+  "method": {
+    "baseline": "actual v2.2 JSON and Markdown; exact parity checked; canonical registers re-read at current head; targeted source and contract inspection; service/app/contract filename inventory",
+    "classification": "explicit_scope_gap / explicit_blocker = directly evidenced restriction; partial = adjacent or incomplete evidence; unverified dedicated = no dedicated lifecycle established in reviewed material, not proven absent; existing scope retain = already registered capability, not clinically certified",
+    "decision": "Recommend core support and owner decisions, conditionally activate service-specific functions according to hospital service catalogue, do not silently add modules or grants. No new permanent IDs until scope approval.",
+    "boundary": "No live browser, hospital field survey, exhaustive semantic backend scan, or tests executed in this batch."
+  },
+  "evidence": [
+    {
+      "id": "E01",
+      "path": "registers/canonical-modules.json",
+      "blob": "763750cb2596fc57fe2f98e9c9c98e638a720860",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/registers/canonical-modules.json",
+      "finding": "40 unchanged modules"
+    },
+    {
+      "id": "E02",
+      "path": "registers/canonical-screens.json",
+      "blob": "8b37878b4d3d7b6198fa49f5b560e6760e282c62",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/registers/canonical-screens.json",
+      "finding": "261 unchanged canonical screens; only eight M17 packages"
+    },
+    {
+      "id": "E03",
+      "path": "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStore.java",
+      "blob": "ffe37c92cf685369a4167c5fcca373c68b02364c",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStore.java",
+      "finding": "Fixed eight-code allowlist; no clinical scoring, protocols empty until approved; episode lifecycle and order links"
+    },
+    {
+      "id": "E04",
+      "path": "apps/web/lib/specialty/package-screens.ts",
+      "blob": "4f74ff3a98d1f678315b4c149ee44ef7a82fba5b",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/apps/web/lib/specialty/package-screens.ts",
+      "finding": "P01–P08 field groups are clinician-authored free text, no defined clinical charts/scores/regimens"
+    },
+    {
+      "id": "E05",
+      "path": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java",
+      "blob": "f76e56fc2a51e0dda4642d6d452d17132d96c483",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java",
+      "finding": "Existing billing accounts, charges, invoices, disputes, payer allocations, ledger journal and trial-balance GET endpoints"
+    },
+    {
+      "id": "E06",
+      "path": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingLedgerPort.java",
+      "blob": "16808755802804ddfe6474e29ec2c5613f618338",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/services/operations-core/src/main/java/org/medicuria/operations/billing/BillingLedgerPort.java",
+      "finding": "Balanced posting and fail-closed configured accounts for payer settlement"
+    },
+    {
+      "id": "E07",
+      "path": "contracts/openapi/medicuria-m23-maintenance-v1.yaml",
+      "blob": "7a8dae26ccafd3a7dbced48caf7b16094e53",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/contracts/openapi/medicuria-m23-maintenance-v1.yaml",
+      "finding": "Maintenance and calibration evidence; administrative repair cost references are not ledger postings"
+    },
+    {
+      "id": "E08",
+      "path": "apps/web/components/programmes/CareWorkspace.tsx",
+      "blob": "52345b6115475e30386e2ed00088b5cdeac57103",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/apps/web/components/programmes/CareWorkspace.tsx",
+      "finding": "Malaria vaccination explicitly unavailable pending general immunisation owner; other programme pages reuse owner modules"
+    },
+    {
+      "id": "E09",
+      "path": "registers/hospital-document-template-catalog-v1.json",
+      "blob": "8dbb4945a076864c9273f968710ba58d2abe94a7",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/registers/hospital-document-template-catalog-v1.json",
+      "finding": "304 document catalogue entries, template scope is not clinical implementation"
+    },
+    {
+      "id": "E10",
+      "path": "apps/web/app/ui/printables/registry.ts",
+      "blob": "407ceb2e9846567f17dff8977927677f0969999d",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/apps/web/app/ui/printables/registry.ts",
+      "finding": "Separate 24-domain structured print registry, 376 entries as previously reconciled; 18 common print identifiers"
+    },
+    {
+      "id": "E11",
+      "path": "apps/web/lib/m29/facility-settings.json",
+      "blob": "c63cab45ddb44f2774d5ed4baac733892a22e619",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/apps/web/lib/m29/facility-settings.json",
+      "finding": "182 existing governed setting entries; acuity gap remains; three new failover setting keys absent from this catalogue"
+    },
+    {
+      "id": "E12",
+      "path": "registers/acceptance/platform.json",
+      "blob": "acdd8b25c5bcf3004711a34889dfe655c2affbe6",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/registers/acceptance/platform.json",
+      "finding": "Hospital production release DENIED; coverage not verified"
+    },
+    {
+      "id": "E13",
+      "path": "apps/web/components/app-shell/AppShell.tsx",
+      "blob": "0a3c9b66a2a50ca5a7c2ef371f5b43014c546499",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/apps/web/components/app-shell/AppShell.tsx",
+      "finding": "Header uses job title and configured hospital name; preserve recent improvement"
+    },
+    {
+      "id": "E14",
+      "path": "apps/web/lib/app-shell/load-shell-state.ts",
+      "blob": "fdc92126bd54b1a802592b192e3f6188befb8e71",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/apps/web/lib/app-shell/load-shell-state.ts",
+      "finding": "Current shell state and display naming; do not use presentation name as authorization or session identity"
+    },
+    {
+      "id": "E15",
+      "path": "apps/web/components/reliability/Health.tsx",
+      "blob": "08030df3c7416df1008a403e219ac1660125f18e",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/apps/web/components/reliability/Health.tsx",
+      "finding": "Failover panel exists; returns null without data; existing module settings panel"
+    },
+    {
+      "id": "E16",
+      "path": "services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java",
+      "blob": "dd504932fefa8291d253fcfa5ae6bfddf52261c7",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/services/reliability-core/src/main/java/org/medicuria/reliability/FacilitySettings.java",
+      "finding": "Three bounded failover setting definitions"
+    },
+    {
+      "id": "E17",
+      "path": "services/reliability-core/src/main/java/org/medicuria/reliability/FailoverService.java",
+      "blob": "f5375ebcb301d3bebc9bf8f7eaddad050dde3a89",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/services/reliability-core/src/main/java/org/medicuria/reliability/FailoverService.java",
+      "finding": "Asynchronous desired configuration application; first auto scope; read-only status; no promotion command"
+    },
+    {
+      "id": "E18",
+      "path": "deploy/ha/FAILOVER_POLICY.md",
+      "blob": "4d7aead65840876b1f17b4b805d80b486d9a6132",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/deploy/ha/FAILOVER_POLICY.md",
+      "finding": "Synthetic topology is not site qualification; single-writer fencing, measured RPO/RTO"
+    },
+    {
+      "id": "E19",
+      "path": "apps/web/lib/programmes/pages.ts",
+      "blob": "2fec1e9aa94ababcc9220031dbfdbc3b7309d8c3",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/apps/web/lib/programmes/pages.ts",
+      "finding": "51 facility programme pages retain existing domain ownership"
+    },
+    {
+      "id": "E20",
+      "path": "apps/web/lib/app-shell/catalog.json",
+      "blob": "6076d5bc99f3147ffcc4ae49f323f871a46b80c4",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/apps/web/lib/app-shell/catalog.json",
+      "finding": "Canonical routes and existing module grouping"
+    },
+    {
+      "id": "E21",
+      "path": "contracts/openapi/medicuria-m28-analytics-v1.yaml",
+      "blob": "69a391ddbdb25fa47cca2652fda5171e8bde16d1",
+      "url": "https://github.com/opeshealth/medicuria/blob/90f9dfebe37e46ddbfa41fec974400eccc1237be/contracts/openapi/medicuria-m28-analytics-v1.yaml",
+      "finding": "Existing analytics/report contracts; not proof of incident management ownership"
+    }
+  ],
+  "external_references": [
+    {
+      "id": "REF01",
+      "title": "WHO Harmonized Health Facility Assessment (HHFA)",
+      "url": "https://www.who.int/data/data-collection-tools/harmonized-health-facility-assessment",
+      "use": "Facility service availability, readiness, quality and management/finance lens. Not a complete tertiary hospital software checklist."
+    },
+    {
+      "id": "REF02",
+      "title": "WHO Minimum requirements for infection prevention and control programmes (2019)",
+      "url": "https://www.who.int/publications/i/item/9789241516945",
+      "use": "IPC governance, minimum protection and facility safety context."
+    },
+    {
+      "id": "REF03",
+      "title": "WHO Decontamination and reprocessing of medical devices for health-care facilities (2016)",
+      "url": "https://www.who.int/publications/i/item/9789241549851",
+      "use": "Reprocessing and sterile services scope; clinical release protocols require local approval."
+    },
+    {
+      "id": "REF04",
+      "title": "WHO Health-care waste (2024)",
+      "url": "https://www.who.int/news-room/fact-sheets/detail/health-care-waste/",
+      "use": "Waste segregation and safe custody scope."
+    },
+    {
+      "id": "REF05",
+      "title": "WHO Package of eye care interventions (2022)",
+      "url": "https://www.who.int/publications/i/item/9789240048959",
+      "use": "Eye-care continuum and specialty planning."
+    },
+    {
+      "id": "REF06",
+      "title": "WHO Package of interventions for rehabilitation (2023)",
+      "url": "https://www.who.int/publications/i/item/9789240067097",
+      "use": "Rehabilitation service planning and multidisciplinary workforce; not copied treatment protocols."
+    }
+  ],
+  "capability_register": [
+    {
+      "id": "SC01",
+      "capability": "Ophthalmology and optometry",
+      "coverage_class": "explicit_scope_gap",
+      "recommendation": "extend_M17_if_service_offered",
+      "related_modules": [
+        "M17",
+        "M06",
+        "M02",
+        "M05",
+        "M12",
+        "M08",
+        "M14"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E03",
+        "E04"
+      ],
+      "responsible_profiles": "Ophthalmologist; optometrist",
+      "home": "Eye clinic queue, investigations, follow-up and procedure readiness",
+      "navigation": [
+        "Queue",
+        "eye assessment",
+        "investigations",
+        "refraction",
+        "treatment",
+        "follow-up",
+        "documents"
+      ],
+      "workflow": "Assigned patient → laterality-specific exam → reviewed findings and diagnosis → shared orders or procedure → signed plan → recall",
+      "exception": "Unknown eye or missing device calibration; cannot sign a laterality-dependent procedure; preserve original record",
+      "acceptance": "Each eye and observation source remains distinct; wrong-eye selection blocks consequence; existing M17 rejects unsupported package until approved",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC02",
+      "capability": "Rehabilitation and physiotherapy",
+      "coverage_class": "partial_existing",
+      "recommendation": "deepen_existing_M17",
+      "related_modules": [
+        "M17",
+        "M02",
+        "M06",
+        "M10",
+        "M23"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E03",
+        "E04"
+      ],
+      "responsible_profiles": "Physiotherapist; occupational therapist; speech therapist where offered",
+      "home": "Today's sessions, functional goals, overdue reviews, assistive equipment",
+      "navigation": [
+        "Caseload",
+        "assessment",
+        "treatment sessions",
+        "goals",
+        "devices",
+        "discharge"
+      ],
+      "workflow": "Referral → enrol existing rehabilitation episode → approved assessment → scheduled intervention → recorded tolerance/progress → goal review and discharge",
+      "exception": "Missed session or new precaution; reschedule and escalate; no inferred improvement",
+      "acceptance": "Original assessment and subsequent measures preserved with same scale/version; appointment and session are not duplicates",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC03",
+      "capability": "General accounting and statutory reporting",
+      "coverage_class": "partial_existing",
+      "recommendation": "extend_M19_or_integrate_one_authoritative_GL",
+      "related_modules": [
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M28",
+        "M29"
+      ],
+      "evidence_ids": [
+        "E05",
+        "E06",
+        "E07",
+        "E19"
+      ],
+      "responsible_profiles": "Accountant; finance controller; independent approver",
+      "home": "Unposted source transactions, bank exceptions, close checklist, receivables and payables",
+      "navigation": [
+        "Journal read",
+        "chart of accounts",
+        "reconciliation",
+        "payables",
+        "assets",
+        "period close",
+        "reports"
+      ],
+      "workflow": "Source journal → reviewed classification → balanced posting through owner → reconcile bank/cash/payroll/procurement → independently close → statutory report",
+      "exception": "Duplicate source posting, unbalanced or wrong currency, closed period; reject or approved reversal, never edit posted lines",
+      "acceptance": "Replay same source event posts once; trial balance balances by currency; source-to-journal drilldown; actual SYSCOHADA account/report mappings reviewed by accountant",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 1 — core hospital support and ownership decisions"
+    },
+    {
+      "id": "SC04",
+      "capability": "Central sterile services and reusable instrument traceability (CSSD)",
+      "coverage_class": "unverified_dedicated_workflow",
+      "recommendation": "core_safety_extension_where_reprocessing_performed",
+      "related_modules": [
+        "M14",
+        "M22",
+        "M23",
+        "M36",
+        "M31"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Sterile-services technician; release reviewer; theatre nurse",
+      "home": "Dirty receipts, processing loads, quarantines, release queue and available sets",
+      "navigation": [
+        "Receive",
+        "clean/inspect",
+        "assembly",
+        "cycle evidence",
+        "release",
+        "storage",
+        "distribution",
+        "recall"
+      ],
+      "workflow": "Used set received → decontamination evidence → inspect/assemble → approved processing cycle → independent release evidence → sterile store → issue to case → return or recall",
+      "exception": "Failed cycle, missing indicator, wet pack, recall; quarantine affected set and trace uses; do not assign to theatre",
+      "acceptance": "No release without approved cycle evidence; every issued set links to released load and procedure; recall identifies affected cases without mutating surgical history",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 1 — core hospital support and ownership decisions"
+    },
+    {
+      "id": "SC05",
+      "capability": "Infection prevention and control (IPC)",
+      "coverage_class": "partial_adjacent",
+      "recommendation": "core_safety_extension",
+      "related_modules": [
+        "M04",
+        "M06",
+        "M11",
+        "M14",
+        "M28",
+        "M32",
+        "M36",
+        "M37"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E19",
+        "E21"
+      ],
+      "responsible_profiles": "IPC nurse; infection control lead",
+      "home": "Isolation precautions, suspected infections, exposures, overdue investigations and surveillance completeness",
+      "navigation": [
+        "Cases/signals",
+        "precautions",
+        "exposure follow-up",
+        "audits",
+        "outbreak response",
+        "reports"
+      ],
+      "workflow": "Authorized clinical/lab evidence → IPC review against approved definition → precautions and actions → assign owner → review/resolve → aggregate report",
+      "exception": "Missing definition or uncertain linkage; no automatic classification; urgent clinical escalation continues",
+      "acceptance": "No infection count without approved definition and eligible denominator; precautions visible at point of care; authorized amendment recomputes report version",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 1 — core hospital support and ownership decisions"
+    },
+    {
+      "id": "SC06",
+      "capability": "Patient safety, quality and complaints",
+      "coverage_class": "partial_adjacent",
+      "recommendation": "core_governance_extension",
+      "related_modules": [
+        "M28",
+        "M34",
+        "M37",
+        "M32",
+        "M10",
+        "M14"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10",
+        "E21"
+      ],
+      "responsible_profiles": "Quality manager; patient safety officer; independent reviewer",
+      "home": "New reports, high-severity follow-up, overdue corrective actions and quality trends",
+      "navigation": [
+        "Report event",
+        "triage",
+        "investigate",
+        "corrective actions",
+        "learning",
+        "complaints",
+        "measures"
+      ],
+      "workflow": "Confidential incident intake → safety review → investigation and owner → action plan → verify effectiveness → close → anonymized learning",
+      "exception": "Immediate risk escalates separately; restricted reports remain private; complainant identity controlled; never delete original report",
+      "acceptance": "An incident is not an IT outage or audit log; report and corrective action cannot close without evidence and independent review where required",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 1 — core hospital support and ownership decisions"
+    },
+    {
+      "id": "SC07",
+      "capability": "Clinical waste and sharps custody",
+      "coverage_class": "unverified_dedicated_workflow",
+      "recommendation": "core_environmental_safety_extension",
+      "related_modules": [
+        "M22",
+        "M23",
+        "M25",
+        "M27",
+        "M34"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Waste officer; collection attendant; disposal reviewer",
+      "home": "Collection schedule, hazardous streams, overdue pickups and custody exceptions",
+      "navigation": [
+        "Collection points",
+        "manifests",
+        "transfer",
+        "treatment/disposal evidence",
+        "incidents",
+        "reports"
+      ],
+      "workflow": "Approved waste category → labeled collection batch → custody transfer → treatment/disposal evidence from authorized operator → reconciliation",
+      "exception": "Spill or missing manifest; isolate, escalate and preserve chain; no inferred disposal",
+      "acceptance": "One traceable batch through custody events; weight/unit and source kept; unauthorised disposal action rejected",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 1 — core hospital support and ownership decisions"
+    },
+    {
+      "id": "SC08",
+      "capability": "Housekeeping, bed turnover and environmental cleaning",
+      "coverage_class": "partial_adjacent",
+      "recommendation": "core_operations_extension",
+      "related_modules": [
+        "M04",
+        "M23",
+        "M24",
+        "M29"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E07",
+        "E09"
+      ],
+      "responsible_profiles": "Housekeeping supervisor; cleaner; ward manager",
+      "home": "Rooms awaiting cleaning, precaution-specific tasks, inspection and ready-for-bed list",
+      "navigation": [
+        "Room tasks",
+        "cleaning checklist",
+        "inspection",
+        "exceptions",
+        "supplies"
+      ],
+      "workflow": "Discharge or room transfer → owner marks cleaning required → assigned task → documented cleaning/inspection → bed authority confirms readiness",
+      "exception": "Isolation precautions, missing supplies or failed inspection; hold bed eligibility per approved policy",
+      "acceptance": "Dirty or unverified bed never auto-released by a task-complete flag; housekeeping sees minimum necessary precautions, not full clinical chart",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 1 — core hospital support and ownership decisions"
+    },
+    {
+      "id": "SC09",
+      "capability": "Laundry and linen circulation",
+      "coverage_class": "unverified_dedicated_workflow",
+      "recommendation": "conditional_support_extension",
+      "related_modules": [
+        "M22",
+        "M23",
+        "M24"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E07",
+        "E09"
+      ],
+      "responsible_profiles": "Laundry supervisor; ward supply officer",
+      "home": "Soiled collection, wash batches, clean stock, losses and quarantine",
+      "navigation": [
+        "Collect",
+        "process",
+        "inspect",
+        "distribute",
+        "inventory",
+        "exceptions"
+      ],
+      "workflow": "Ward issue → soiled return → segregated processing under policy → clean receipt → stock issue → reconcile",
+      "exception": "Contaminated linen, failed process, mismatch; hold batch and record exception",
+      "acceptance": "Clean/soiled states cannot be conflated; quantities reconcile and rejected batches unavailable for issue",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 3 — conditional institutional support"
+    },
+    {
+      "id": "SC10",
+      "capability": "Occupational health and staff exposure",
+      "coverage_class": "unverified_dedicated_workflow",
+      "recommendation": "core_confidential_care_extension",
+      "related_modules": [
+        "M05",
+        "M06",
+        "M24",
+        "M32",
+        "M37"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Occupational health clinician; staff member",
+      "home": "Confidential appointment queue, exposure follow-up and fitness-review tasks",
+      "navigation": [
+        "Staff health visits",
+        "exposure records",
+        "vaccination links",
+        "restrictions",
+        "follow-up"
+      ],
+      "workflow": "Staff seeks care → separately authorized clinical encounter → exposure assessment and plan → follow-up → minimal authorized work restriction disclosure",
+      "exception": "Employer requests full medical note; deny and disclose only authorized fitness outcome",
+      "acceptance": "HR/payroll cannot access clinical notes; occupational health records are patient-scoped with distinct confidentiality and audit",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 1 — core hospital support and ownership decisions"
+    },
+    {
+      "id": "SC11",
+      "capability": "Telemedicine and remote follow-up",
+      "coverage_class": "unverified_dedicated_workflow",
+      "recommendation": "conditional_integration",
+      "related_modules": [
+        "M02",
+        "M05",
+        "M16",
+        "M18",
+        "M31",
+        "M32",
+        "M35"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E10"
+      ],
+      "responsible_profiles": "Remote clinician; patient",
+      "home": "Remote appointment list, connection readiness and consent",
+      "navigation": [
+        "Schedule",
+        "waiting room",
+        "verify identity",
+        "consultation",
+        "orders",
+        "follow-up"
+      ],
+      "workflow": "Book → check identity/location/consent → connect approved service → record encounter → sign note → follow-up",
+      "exception": "No connectivity, emergency, wrong identity or expired consent; use safe alternative and record outcome; no recording by default",
+      "acceptance": "No encounter silently marked completed by video connection; no remote media stored without authority; local care independent of WAN",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 3 — conditional institutional support"
+    },
+    {
+      "id": "SC12",
+      "capability": "Intensive care and high-dependency care",
+      "coverage_class": "partial_adjacent",
+      "recommendation": "conditional_high_acuity_extension",
+      "related_modules": [
+        "M04",
+        "M06",
+        "M08",
+        "M09",
+        "M10",
+        "M36"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Intensivist; critical care nurse",
+      "home": "Assigned beds, device/observation freshness, due tasks and escalation",
+      "navigation": [
+        "Census",
+        "flowsheet",
+        "infusions/orders",
+        "device associations",
+        "rounds",
+        "handover"
+      ],
+      "workflow": "Admit → patient/device verification → approved flowsheet observations → reviewed orders and tasks → reassess → transfer or discharge",
+      "exception": "Stale device data, disconnection, wrong association, unavailable clinical policy; flag and follow clinical downtime procedure",
+      "acceptance": "No automatic ventilator or infusion control; source/time/unit retained; stale value cannot appear current; independent checks for high-risk actions",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC13",
+      "capability": "Maternity, labour and delivery",
+      "coverage_class": "partial_existing",
+      "recommendation": "deepen_existing_M17_M14",
+      "related_modules": [
+        "M17",
+        "M14",
+        "M04",
+        "M06",
+        "M09",
+        "M10",
+        "M31"
+      ],
+      "evidence_ids": [
+        "E03",
+        "E04",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Midwife; obstetrician; theatre team",
+      "home": "Labour ward census, assigned maternal episodes, pending assessments and readiness",
+      "navigation": [
+        "Antenatal",
+        "labour",
+        "monitoring",
+        "delivery",
+        "newborn link",
+        "postnatal",
+        "discharge"
+      ],
+      "workflow": "Existing OBGYN episode → verified mother and pregnancy → approved labour observations → delivery/procedure record → separate newborn identity → maternal/newborn follow-up",
+      "exception": "Multiple births, unresolved identity, emergency, unavailable approved charts; capture source facts and escalate",
+      "acceptance": "Mother/newborn identifiers never interchangeable; each newborn separately registered; no automatically generated clinical threshold or delivery decision",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC14",
+      "capability": "Neonatal and paediatric care",
+      "coverage_class": "partial_existing",
+      "recommendation": "deepen_existing_M17",
+      "related_modules": [
+        "M17",
+        "M01",
+        "M04",
+        "M06",
+        "M08",
+        "M09",
+        "M10",
+        "M32"
+      ],
+      "evidence_ids": [
+        "E03",
+        "E04",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Paediatrician; neonatologist; neonatal nurse",
+      "home": "Assigned children/newborns, growth review, feeding/tasks and follow-up",
+      "navigation": [
+        "Episode",
+        "guardian",
+        "growth",
+        "observations",
+        "orders",
+        "care",
+        "discharge"
+      ],
+      "workflow": "Verify child/guardian → approved age and growth measurements → clinical assessment → shared medication/care orders → follow-up",
+      "exception": "Unknown birth date or weight, disputed guardian; show unknown and block actions requiring verified facts",
+      "acceptance": "No estimated weight reused as measured; growth chart source/version displayed; proxy expiry respected",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC15",
+      "capability": "Dialysis and renal care",
+      "coverage_class": "explicit_specialty_scope_gap",
+      "recommendation": "conditional_M17_extension",
+      "related_modules": [
+        "M17",
+        "M02",
+        "M04",
+        "M06",
+        "M08",
+        "M09",
+        "M10",
+        "M36"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E03",
+        "E04"
+      ],
+      "responsible_profiles": "Nephrologist; dialysis nurse",
+      "home": "Session schedule, equipment readiness, access concerns and follow-up",
+      "navigation": [
+        "Patients",
+        "sessions",
+        "pre-session review",
+        "treatment record",
+        "observations",
+        "reconciliation"
+      ],
+      "workflow": "Verify patient and prescription → schedule session/resource → capture authorized pre/during/post facts → document outcome → follow-up",
+      "exception": "Wrong patient/access, unavailable machine or prescribed plan, interruption; hold/escalate",
+      "acceptance": "No invented ultrafiltration or medication settings; session identity and equipment link preserved; no double completion",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC16",
+      "capability": "Endoscopy and interventional procedures",
+      "coverage_class": "partial_adjacent",
+      "recommendation": "conditional_procedure_extension",
+      "related_modules": [
+        "M02",
+        "M12",
+        "M14",
+        "M15",
+        "M31",
+        "M32"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Endoscopist; procedure nurse",
+      "home": "Procedure list, preparation and consent readiness, specimen and recovery exceptions",
+      "navigation": [
+        "Schedule",
+        "preparation",
+        "procedure",
+        "specimen",
+        "recovery",
+        "report"
+      ],
+      "workflow": "Booked procedure → verified consent/prep → safety review → procedure record → specimen handoff → recovery and report",
+      "exception": "Missing consent or incomplete reprocessing evidence; cancel/hold or approved emergency route",
+      "acceptance": "Procedure, reusable instrument release and specimen linked; no unverified device deemed sterile; cancellation retains history",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC17",
+      "capability": "ENT and audiology",
+      "coverage_class": "explicit_specialty_scope_gap",
+      "recommendation": "conditional_M17_extension",
+      "related_modules": [
+        "M17",
+        "M06",
+        "M02",
+        "M12",
+        "M14"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E03",
+        "E04"
+      ],
+      "responsible_profiles": "ENT clinician; audiologist",
+      "home": "Clinic queue, hearing investigations and review",
+      "navigation": [
+        "Assessment",
+        "laterality",
+        "audiology findings",
+        "procedure",
+        "follow-up"
+      ],
+      "workflow": "Verify patient/side → record exam and approved measurement source → shared order/procedure → review plan",
+      "exception": "Missing test calibration or laterality; mark unknown and prevent dependent action",
+      "acceptance": "Side-specific evidence and units preserved; no automated diagnostic interpretation without approved content",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC18",
+      "capability": "Mental health and psychiatry",
+      "coverage_class": "explicit_specialty_scope_gap",
+      "recommendation": "conditional_M17_extension",
+      "related_modules": [
+        "M17",
+        "M05",
+        "M07",
+        "M08",
+        "M10",
+        "M16",
+        "M32"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E03",
+        "E04"
+      ],
+      "responsible_profiles": "Mental health clinician; psychiatric nurse",
+      "home": "Restricted caseload, appointments, risk-review and assigned follow-up",
+      "navigation": [
+        "Assessment",
+        "confidential notes",
+        "care plan",
+        "medication",
+        "referral",
+        "follow-up"
+      ],
+      "workflow": "Scoped assessment → clinician-authored safety/care plan → approved treatment/shared orders → follow-up and accepted referral",
+      "exception": "Urgent risk, capacity or consent issue; governed escalation and restricted disclosure",
+      "acceptance": "No unapproved risk score; break-glass audited; sensitive information not exposed on generic dashboards",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC19",
+      "capability": "Palliative and supportive care",
+      "coverage_class": "unverified_dedicated_workflow",
+      "recommendation": "conditional_M17_or_shared_care_extension",
+      "related_modules": [
+        "M05",
+        "M08",
+        "M09",
+        "M10",
+        "M16",
+        "M31",
+        "M32"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E03",
+        "E09"
+      ],
+      "responsible_profiles": "Palliative clinician; care coordinator",
+      "home": "Care plan reviews, symptom review, caregiver communication and transitions",
+      "navigation": [
+        "Assessment",
+        "goals",
+        "care preferences",
+        "medicines",
+        "care tasks",
+        "transition"
+      ],
+      "workflow": "Verify patient/preferences → reviewed plan → shared orders → caregiver instruction with consent → follow-up or transition",
+      "exception": "Conflicting authority, changed preferences or acute deterioration; review and escalate without inventing directives",
+      "acceptance": "Advance care preferences versioned and accessible only within scope; no unsupported medical/legal decision automation",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC20",
+      "capability": "General immunization and cold-chain linkage",
+      "coverage_class": "explicit_blocker",
+      "recommendation": "core_owner_decision_before_programme_expansion",
+      "related_modules": [
+        "M01",
+        "M06",
+        "M09",
+        "M17",
+        "M22",
+        "M13",
+        "M30",
+        "M35"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E03",
+        "E08",
+        "E09"
+      ],
+      "responsible_profiles": "Vaccination nurse; immunization programme lead",
+      "home": "Eligible appointments, recorded administrations, inventory/cold-chain alerts and follow-up",
+      "navigation": [
+        "Registry",
+        "assessment",
+        "administration",
+        "lot/expiry",
+        "history",
+        "corrections",
+        "reports"
+      ],
+      "workflow": "One authoritative immunization record → verified patient and approved schedule → valid product/lot → authorized administration record → report to programme via owner",
+      "exception": "Unknown prior dose, expired lot, cold-chain excursion or no approved schedule; review; do not duplicate malaria vaccine register",
+      "acceptance": "One administration ID links patient, product, lot and source; corrections versioned; national report must not double count; no automatically invented schedule",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 1 — core hospital support and ownership decisions"
+    },
+    {
+      "id": "SC21",
+      "capability": "HIV, TB and chronic infectious-disease care",
+      "coverage_class": "partial_adjacent",
+      "recommendation": "conditional_programme_extension",
+      "related_modules": [
+        "M17",
+        "M05",
+        "M11",
+        "M08",
+        "M13",
+        "M16",
+        "M32",
+        "M35"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E03",
+        "E19"
+      ],
+      "responsible_profiles": "Programme clinician; case manager",
+      "home": "Restricted case follow-up, pending verified results and care continuity",
+      "navigation": [
+        "Case/episode",
+        "diagnosis evidence",
+        "shared orders",
+        "follow-up",
+        "transfer",
+        "reporting"
+      ],
+      "workflow": "Scoped diagnosis/evidence → governed pathway → shared treatment and monitoring → consent-aware transfer → aggregate reporting",
+      "exception": "Missing approved case definition; confidential records restricted; no duplicate clinical diagnosis from reporting",
+      "acceptance": "Programme case links owner record; transfer receipt distinct from treatment; no unauthorized disclosure",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC22",
+      "capability": "Pathology and cytology",
+      "coverage_class": "partial_adjacent",
+      "recommendation": "deepen_M11_if_offered",
+      "related_modules": [
+        "M11",
+        "M14",
+        "M31",
+        "M36"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Pathologist; histology technician",
+      "home": "Specimen/accession queue, processing and report verification",
+      "navigation": [
+        "Accession",
+        "grossing",
+        "processing",
+        "slides/blocks",
+        "report",
+        "amendments",
+        "retention"
+      ],
+      "workflow": "Specimen receipt → approved handling and sub-specimen tracking → assigned review → verified report → release → amendment or archive",
+      "exception": "Mislabeled specimen, missing tissue, discordant review; quarantine/recollect or investigate per policy",
+      "acceptance": "Parent-child specimen lineage intact; no invented pathology result; report revision and release separate from slide availability",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC23",
+      "capability": "Blood donor service and hemovigilance",
+      "coverage_class": "partial_existing",
+      "recommendation": "deepen_M15_if_collection_offered",
+      "related_modules": [
+        "M15",
+        "M11",
+        "M01",
+        "M32",
+        "M37"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Donor nurse; blood bank reviewer",
+      "home": "Donor appointments, screening review, units in quarantine and reactions",
+      "navigation": [
+        "Donor registration",
+        "eligibility",
+        "collection",
+        "testing",
+        "component processing",
+        "release",
+        "reactions"
+      ],
+      "workflow": "Consent and verified donor → approved eligibility review → collection and component IDs → screening/quarantine → independent release → traceability",
+      "exception": "Unknown eligibility or test, reaction, recall; block release and retain custody",
+      "acceptance": "Donor and recipient scopes separated; incompatible or unverified unit cannot issue; recall links all affected units",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC24",
+      "capability": "Oncology day unit and governed regimens",
+      "coverage_class": "partial_existing",
+      "recommendation": "deepen_M17_if_offered",
+      "related_modules": [
+        "M17",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M13",
+        "M30"
+      ],
+      "evidence_ids": [
+        "E03",
+        "E04",
+        "E09"
+      ],
+      "responsible_profiles": "Oncologist; oncology pharmacist; infusion nurse",
+      "home": "Scheduled cycles, prerequisite evidence, signed orders and unresolved toxicity",
+      "navigation": [
+        "Episode",
+        "protocol review",
+        "cycles",
+        "safety",
+        "shared orders",
+        "administration",
+        "follow-up"
+      ],
+      "workflow": "Reviewed approved regimen reference → prerequisite evidence → authorized shared orders → preparation and verified administration → monitored outcome",
+      "exception": "Missing approved regimen or changed labs; refuse automated progression; authorized reassessment",
+      "acceptance": "No hard-coded regimen, dose or thresholds; protocol version pinned and independent checks retained",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC25",
+      "capability": "Dental charting and oral care",
+      "coverage_class": "partial_existing",
+      "recommendation": "deepen_M17_if_offered",
+      "related_modules": [
+        "M17",
+        "M05",
+        "M08",
+        "M12",
+        "M14"
+      ],
+      "evidence_ids": [
+        "E03",
+        "E04",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Dentist; dental assistant",
+      "home": "Dental queue, planned procedures, incomplete records and recall",
+      "navigation": [
+        "Assessment",
+        "odontogram",
+        "treatment",
+        "orders",
+        "consent",
+        "recall"
+      ],
+      "workflow": "Select approved tooth notation → assessment → reviewed plan → procedure and materials → follow-up",
+      "exception": "Ambiguous tooth or side, changed plan; verify before procedure",
+      "acceptance": "Text alternative to odontogram; tooth/surface identity and history preserved; no generic free-text substitution for approved record",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC26",
+      "capability": "Dermatology images and lesion tracking",
+      "coverage_class": "partial_existing",
+      "recommendation": "deepen_M17_if_offered",
+      "related_modules": [
+        "M17",
+        "M05",
+        "M11",
+        "M31",
+        "M32"
+      ],
+      "evidence_ids": [
+        "E03",
+        "E04",
+        "E09"
+      ],
+      "responsible_profiles": "Dermatologist",
+      "home": "Assigned clinic, lesion follow-ups, biopsy results",
+      "navigation": [
+        "Assessment",
+        "body map",
+        "images",
+        "pathology",
+        "treatment",
+        "follow-up"
+      ],
+      "workflow": "Verify patient and consent → record location/source images → approved assessment → shared orders → compare versions",
+      "exception": "Revoked consent, wrong image association or missing provenance; restrict access",
+      "acceptance": "Image attaches to verified patient and encounter with authority; no inferred diagnosis; original versions preserved",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC27",
+      "capability": "Social work, discharge support and patient advocacy",
+      "coverage_class": "partial_adjacent",
+      "recommendation": "core_care_coordination_extension",
+      "related_modules": [
+        "M04",
+        "M16",
+        "M18",
+        "M20",
+        "M32",
+        "M37"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E19"
+      ],
+      "responsible_profiles": "Social worker; discharge coordinator",
+      "home": "Assigned support needs, unresolved placements and pending referrals",
+      "navigation": [
+        "Assessment",
+        "support plan",
+        "consent",
+        "coordination",
+        "follow-up"
+      ],
+      "workflow": "Clinician or patient request → restricted assessment → authorized support/referral → receiver acceptance → follow-up",
+      "exception": "Unsafe discharge or unavailable service; escalate to responsible clinician; no assumed service acceptance",
+      "acceptance": "Clinical and social responsibilities distinct; only approved minimum data shared; outstanding tasks survive encounter closure",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 1 — core hospital support and ownership decisions"
+    },
+    {
+      "id": "SC28",
+      "capability": "Facilities utilities and critical supply continuity",
+      "coverage_class": "partial_existing",
+      "recommendation": "deepen_M23_M40",
+      "related_modules": [
+        "M23",
+        "M22",
+        "M25",
+        "M29",
+        "M40"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E07",
+        "E18"
+      ],
+      "responsible_profiles": "Facilities engineer; utility operator",
+      "home": "Power, water, oxygen and equipment availability evidence, outages and work orders",
+      "navigation": [
+        "Utilities",
+        "inspections",
+        "alarms",
+        "work orders",
+        "contingency",
+        "acceptance"
+      ],
+      "workflow": "Evidence of supply or interruption → scoped incident → response work order → independent recovery evidence → close",
+      "exception": "Unavailable telemetry, low supply or power outage; show unknown and trigger approved contingency",
+      "acceptance": "No fabricated live sensor data; clinical oxygen decisions not controlled by maintenance UI; service recovery independently confirmed",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 1 — core hospital support and ownership decisions"
+    },
+    {
+      "id": "SC29",
+      "capability": "Facility capability/service catalogue and credential readiness",
+      "coverage_class": "partial_existing",
+      "recommendation": "core_configuration_extension",
+      "related_modules": [
+        "M29",
+        "M24",
+        "M33",
+        "M23",
+        "M30",
+        "M02"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E11",
+        "E20"
+      ],
+      "responsible_profiles": "Hospital administrator; independent approver",
+      "home": "Active services, setup/credential gaps and requested changes",
+      "navigation": [
+        "Facility hierarchy",
+        "offered services",
+        "resources",
+        "prerequisites",
+        "policy",
+        "publication"
+      ],
+      "workflow": "Configure offered service → verify staff privilege, equipment and approved policy → review impact → publish → schedule",
+      "exception": "Service disabled, capability expired or missing reviewer; new actions blocked, existing follow-up remains accessible",
+      "acceptance": "No service available badge based solely on configured department; approved effective version required; no privilege inferred from job title",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 0 — safety and existing-scope closure"
+    },
+    {
+      "id": "SC30",
+      "capability": "Medical records release and coding quality",
+      "coverage_class": "partial_existing",
+      "recommendation": "deepen_M31_M32_M34",
+      "related_modules": [
+        "M01",
+        "M05",
+        "M30",
+        "M31",
+        "M32",
+        "M34"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10",
+        "E11"
+      ],
+      "responsible_profiles": "Medical records officer; clinical coder; privacy reviewer",
+      "home": "Incomplete records, coding review, requests and amendments",
+      "navigation": [
+        "Record queue",
+        "coding",
+        "documents",
+        "disclosure",
+        "audit",
+        "retention"
+      ],
+      "workflow": "Review signed record → authorized coding and provenance → release request/redaction approval → document rendition → audit",
+      "exception": "Unverified signature, withdrawn access, legal hold or conflicting code version; block release",
+      "acceptance": "Original clinician record never overwritten by coder; protected export and retention decision reauthorized",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 0 — safety and existing-scope closure"
+    },
+    {
+      "id": "SC31",
+      "capability": "Clinical education and competency administration",
+      "coverage_class": "partial_adjacent",
+      "recommendation": "conditional_training_extension",
+      "related_modules": [
+        "M24",
+        "M30",
+        "M33",
+        "M34"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Training coordinator; clinical privilege reviewer",
+      "home": "Expiring credentials, required training and approval requests",
+      "navigation": [
+        "Training",
+        "credentials",
+        "verification",
+        "competencies",
+        "privilege review"
+      ],
+      "workflow": "Record training evidence → verify credential → independently review clinical privilege → effective scope → expiry review",
+      "exception": "Expired or unverifiable competency; do not grant access; training completion is not a clinical privilege",
+      "acceptance": "No course completion auto-grants clinical permission; issuer and expiry verified",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 3 — conditional institutional support"
+    },
+    {
+      "id": "SC32",
+      "capability": "Research, trials and secondary data use",
+      "coverage_class": "unverified_dedicated_workflow",
+      "recommendation": "optional_external_or_governed_extension",
+      "related_modules": [
+        "M05",
+        "M28",
+        "M31",
+        "M32",
+        "M34",
+        "M35"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Research governance officer; authorized investigator",
+      "home": "Approved protocols and data requests only",
+      "navigation": [
+        "Protocol",
+        "consent/authority",
+        "dataset scope",
+        "review",
+        "export audit"
+      ],
+      "workflow": "Approval and purpose → approved dataset selection → privacy/security review → de-identified or authorized release → audit",
+      "exception": "No approval or reidentification risk; refuse; no production patient data in design or demo",
+      "acceptance": "Research access separate from clinical care; no inferred consent or unrestricted bulk exports",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 3 — conditional institutional support"
+    },
+    {
+      "id": "SC33",
+      "capability": "Hospital reporting and public-health exchange",
+      "coverage_class": "existing_scope_retain",
+      "recommendation": "retain_existing_owners",
+      "related_modules": [
+        "M28",
+        "M35",
+        "M37",
+        "M38"
+      ],
+      "evidence_ids": [
+        "E19",
+        "E21",
+        "E02"
+      ],
+      "responsible_profiles": "Reporting officer; OHN exchange steward",
+      "home": "Report completeness, exceptions, receipts and source freshness",
+      "navigation": [
+        "Indicators",
+        "reports",
+        "mappings",
+        "outbox",
+        "exceptions",
+        "feedback",
+        "reconciliation"
+      ],
+      "workflow": "Approved definition → owner data projection → report review → send via approved route → receipt → reconciliation",
+      "exception": "Unmapped code, incomplete period, disabled connection; no guessed zero or duplicate notification",
+      "acceptance": "One reporting owner per period/scope; unknown not zero; revision and acknowledgements remain distinct",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 0 — safety and existing-scope closure"
+    },
+    {
+      "id": "SC34",
+      "capability": "Patient feedback, accessibility and interpreter support",
+      "coverage_class": "partial_adjacent",
+      "recommendation": "core_patient_experience_extension",
+      "related_modules": [
+        "M01",
+        "M05",
+        "M18",
+        "M28",
+        "M32"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Reception; patient experience officer; interpreter",
+      "home": "Communication preferences, interpreter requests and complaints",
+      "navigation": [
+        "Preferences",
+        "interpreter request",
+        "visit support",
+        "feedback",
+        "follow-up"
+      ],
+      "workflow": "Capture preferred language/access needs → arrange authorized support → document interpretation where needed → feedback",
+      "exception": "Unverified interpreter or capacity issue; approved alternative; protect sensitive content",
+      "acceptance": "No flags for language selection; interpreter only scoped access; complaints tracked independently of clinical record",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 1 — core hospital support and ownership decisions"
+    },
+    {
+      "id": "SC35",
+      "capability": "Security, downtime and disaster recovery",
+      "coverage_class": "existing_scope_retain",
+      "recommendation": "retain_and_harden_M33_M38_M39_M40",
+      "related_modules": [
+        "M33",
+        "M34",
+        "M38",
+        "M39",
+        "M40"
+      ],
+      "evidence_ids": [
+        "E12",
+        "E13",
+        "E14",
+        "E15",
+        "E16",
+        "E17",
+        "E18"
+      ],
+      "responsible_profiles": "Security administrator; infrastructure administrator; recovery approver",
+      "home": "Service health, stale/unknown signals, backup runs, restore requests and failover evidence",
+      "navigation": [
+        "Access review",
+        "telemetry",
+        "incidents",
+        "backup",
+        "restore",
+        "failover",
+        "acceptance"
+      ],
+      "workflow": "Detect outage → preserve transaction state → verified recovery plan/fencing → restore/reconnect → reconciliation → approved reopening",
+      "exception": "Unknown outcome, split-brain risk, stale evidence, missing qualified policy; remain blocked",
+      "acceptance": "No automatic promotion in UI; one writable owner proof; saved config distinct from applied config; test no duplicate effect after reconnect",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 0 — safety and existing-scope closure"
+    },
+    {
+      "id": "SC36",
+      "capability": "Ambulance, prehospital and interfacility transport",
+      "coverage_class": "partial_existing",
+      "recommendation": "deepen_M25_and_M16",
+      "related_modules": [
+        "M25",
+        "M03",
+        "M04",
+        "M16",
+        "M37"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Dispatcher; transport crew; receiving clinician",
+      "home": "Dispatch queue, vehicles, pending handovers and route exceptions",
+      "navigation": [
+        "Requests",
+        "availability",
+        "dispatch",
+        "trip",
+        "handover",
+        "history"
+      ],
+      "workflow": "Authorized request → assigned crew/vehicle → preparation → pickup and recorded care → receiving acknowledgement → close",
+      "exception": "Vehicle unavailable, delay, refused handover; escalation and responsibility stays assigned",
+      "acceptance": "Transport completion does not imply clinical transfer accepted; location freshness explicit; patient data minimum necessary",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC37",
+      "capability": "Pharmacy compounding and controlled medicines",
+      "coverage_class": "partial_adjacent",
+      "recommendation": "conditional_M13_extension",
+      "related_modules": [
+        "M13",
+        "M08",
+        "M09",
+        "M22",
+        "M30",
+        "M32"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Licensed pharmacist; independent checker",
+      "home": "Controlled-stock discrepancy, preparation queue, review and recall",
+      "navigation": [
+        "Preparation",
+        "batch",
+        "stock",
+        "controlled register",
+        "verification",
+        "handover",
+        "waste"
+      ],
+      "workflow": "Authorized order → approved formulation/ingredients → preparation evidence → independent review → release and traceable handover",
+      "exception": "Missing approved formulation, expiry, discrepancy or adverse event; quarantine/escalate",
+      "acceptance": "No generated formulation or dose; ingredients/lot traceable; stock reconciliation distinct from prescription authority",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 2 — offered clinical service depth"
+    },
+    {
+      "id": "SC38",
+      "capability": "Hospital legal, contract and vendor governance",
+      "coverage_class": "partial_adjacent",
+      "recommendation": "conditional_operational_extension",
+      "related_modules": [
+        "M21",
+        "M24",
+        "M29",
+        "M31",
+        "M32",
+        "M34"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E10"
+      ],
+      "responsible_profiles": "Contract administrator; legal/privacy reviewer",
+      "home": "Expiring agreements, supplier qualification and pending approval",
+      "navigation": [
+        "Contracts",
+        "commitments",
+        "qualification",
+        "documents",
+        "review",
+        "renewals"
+      ],
+      "workflow": "Draft authorized agreement → independent review → signed version → controlled effective date → renewal or termination",
+      "exception": "Missing approval, expired document or disclosure restriction; block action based on unverified contract",
+      "acceptance": "Document signature and contract operational authority separate; no legal advice or fabricated compliance certification",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 3 — conditional institutional support"
+    },
+    {
+      "id": "SC39",
+      "capability": "Emergency care, trauma and mass-casualty surge readiness",
+      "coverage_class": "partial_existing",
+      "recommendation": "deepen_M03_M04_M14",
+      "related_modules": [
+        "M03",
+        "M04",
+        "M06",
+        "M10",
+        "M14",
+        "M25",
+        "M37"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E11"
+      ],
+      "responsible_profiles": "Emergency clinician; triage lead",
+      "home": "Acuity-governed arrivals, reassessment, available capacity and escalation",
+      "navigation": [
+        "Emergency intake",
+        "queue",
+        "assessment",
+        "reassessment",
+        "handover",
+        "capacity"
+      ],
+      "workflow": "First look → emergency/provisional identity if necessary → approved triage → assigned receiver → treatment/admission/transfer",
+      "exception": "Payment or external identity unavailable; emergency bypass; absent acuity policy use approved manual process only",
+      "acceptance": "No invented acuity scoring; no routine-payment block to emergency; concurrent claim produces single authorized owner",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 0 — safety and existing-scope closure"
+    },
+    {
+      "id": "SC40",
+      "capability": "Patient portal, patient self-service and proxy",
+      "coverage_class": "existing_scope_retain",
+      "recommendation": "retain_and_validate_M18",
+      "related_modules": [
+        "M18",
+        "M01",
+        "M02",
+        "M19",
+        "M32",
+        "M33"
+      ],
+      "evidence_ids": [
+        "E02",
+        "E09",
+        "E20"
+      ],
+      "responsible_profiles": "Patient; authorized proxy",
+      "home": "Upcoming care, released results, bills and messages",
+      "navigation": [
+        "Home",
+        "record",
+        "appointments",
+        "messages",
+        "bills",
+        "proxy",
+        "preferences"
+      ],
+      "workflow": "Verified portal identity → authorized subject → released record or appointment/payment → confirmed outcome",
+      "exception": "Proxy expiry, wrong patient, provider timeout; revoke view and reconcile transaction; emergency advice routes",
+      "acceptance": "Staff role cannot open patient portal as patient; no unreleased result; idempotent payment start and status lookup",
+      "activation": "DESIGN_ONLY; reconcile existing domain contracts and obtain approved owner, facility service applicability, role/action matrix and release authority before enabling any new route or mutation",
+      "test_status": "NOT_RUN",
+      "screen_id_policy": "Candidate capability ID only. Reuse existing canonical routes where valid; allocate new IDs only through approved change control.",
+      "scope_evidence_limit": "Evidence supports the baseline/overlap or explicit restriction, not an exhaustive negative code search or runtime acceptance.",
+      "wave": "Wave 0 — safety and existing-scope closure"
+    }
+  ],
+  "module_crosswalk": {
+    "M01": {
+      "baseline_review": "Retain reception home and patient search; add duplicate/provisional worklist, identity evidence and document verification, manual-review candidates and merge lineage. Use newly bound P01 only through scoped preview; support OHN merge notice and second-person proposal. Do not equate demographic match with identity.",
+      "candidate_capabilities": [
+        "SC14",
+        "SC20",
+        "SC23",
+        "SC30",
+        "SC34",
+        "SC40"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M02": {
+      "baseline_review": "Retain day appointment read and calendar; differentiate expected, arrived, fulfilled, canceled, missed and waitlisted; preserve resource/time-zone/slot eligibility and offer expiry. Use facility calendar boundaries rather than browser-local day; P02 preview refused for closed appointments.",
+      "candidate_capabilities": [
+        "SC01",
+        "SC02",
+        "SC11",
+        "SC15",
+        "SC16",
+        "SC17",
+        "SC29",
+        "SC40"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M03": {
+      "baseline_review": "Separate arrivals, first look, routine clearance (never emergency prerequisite), assessment, reassessment, safety hold, assigned and pending/accepted handover. Retain source queue and emergency intake; add server-scoped clinician queue and atomic eligible claim, priority order from governed policy. Acuity policy setting is still gap; never invent ranks or clinical scoring.",
+      "candidate_capabilities": [
+        "SC36",
+        "SC39"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M04": {
+      "baseline_review": "Retain encounter worklist and bed board; unify named patient and encounter context, ward occupancy, capacity and accepted transfer. Distinguish patient status, encounter state, bed reservation, occupied/cleaning/isolated/out of service and pending discharge tasks. Unknown placement is not outpatient.",
+      "candidate_capabilities": [
+        "SC05",
+        "SC08",
+        "SC12",
+        "SC13",
+        "SC14",
+        "SC15",
+        "SC27",
+        "SC36",
+        "SC39"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M05": {
+      "baseline_review": "Retain notes awaiting signature read and note editor; patient context with overview, notes, diagnoses, orders, results, history and disposition. Separate draft, review, sign, amendments and encounter completion; preserve same encounter when visiting M08/M11/M12. No new clinical note store.",
+      "candidate_capabilities": [
+        "SC01",
+        "SC10",
+        "SC11",
+        "SC18",
+        "SC19",
+        "SC21",
+        "SC25",
+        "SC26",
+        "SC30",
+        "SC32",
+        "SC34"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M06": {
+      "baseline_review": "Record value, unit, source, occurrence and verification; separate manual/device/unverified data, corrections, quality quarantine, alerts and escalation; retain dashboard observation worklist and governed on-duty routing. Never derive a normal value without reviewed policy.",
+      "candidate_capabilities": [
+        "SC01",
+        "SC02",
+        "SC05",
+        "SC10",
+        "SC12",
+        "SC13",
+        "SC14",
+        "SC15",
+        "SC17",
+        "SC20",
+        "SC39"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M07": {
+      "baseline_review": "Persistent summary and freshness on clinical pages; distinguish not assessed, no known allergy, active/inactive/entered-in-error, source and reconciliation. Keep full history and governed status corrections; recheck impacted medication work.",
+      "candidate_capabilities": [
+        "SC18"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M08": {
+      "baseline_review": "Keep medication workbench and safety review, orders and reassessment lists. Preserve formulary/code/version, unit, dose instructions, missing facts and version-bound authorization; show pharmacy fulfillment and nursing administration separately, with substitution or stop exceptions.",
+      "candidate_capabilities": [
+        "SC01",
+        "SC12",
+        "SC14",
+        "SC15",
+        "SC18",
+        "SC19",
+        "SC21",
+        "SC24",
+        "SC25",
+        "SC37"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M09": {
+      "baseline_review": "Reuse new due-dose worklist and nursing medication round. Display exact scheduled dose instance, due/overdue and documented actual administration, patient/barcode match, route/time/witness; separate missed/held/refused and linked corrections.",
+      "candidate_capabilities": [
+        "SC12",
+        "SC13",
+        "SC14",
+        "SC15",
+        "SC19",
+        "SC20",
+        "SC24",
+        "SC37"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M10": {
+      "baseline_review": "Reuse new nurse dashboard (ward board, medication round, observations, tasks, handovers, charge view). Explicit assigned shift and ward, tasks requiring verification, handover acknowledgement; own task vs ward view distinct; show unknown joined source.",
+      "candidate_capabilities": [
+        "SC02",
+        "SC06",
+        "SC12",
+        "SC13",
+        "SC14",
+        "SC15",
+        "SC18",
+        "SC19",
+        "SC24",
+        "SC39"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M11": {
+      "baseline_review": "Reuse diagnostic dashboard orders/bench/critical lists. Specimen lifecycle, barcode/recollection, QC and verified release; source-based critical/normal/unevaluated; TAT/QC panels currently explicitly not connected, design unavailable state rather than invented analytics. Verified report inbox separate from tech queue.",
+      "candidate_capabilities": [
+        "SC05",
+        "SC21",
+        "SC22",
+        "SC23",
+        "SC24",
+        "SC26"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M12": {
+      "baseline_review": "Reuse shared imaging diagnostic home; modality, room, appointments, screening, acquisition, report drafts, verification and amendments. Sonographer/radiographer/radiologist compositions filter authorized modality and action. PACS is qualified external viewer. Read released reports without granting verifier access.",
+      "candidate_capabilities": [
+        "SC01",
+        "SC16",
+        "SC17",
+        "SC25"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M13": {
+      "baseline_review": "Retain diagnostic dashboard queue, interventions and stock; exact medication name where authorized, batch/expiry/location and quantity. Clinical release ticket, durable consumption, physical handover and reconciliation separate; M22 read-only related stock only under explicit mapping. Preserve contained scrolling for long codes.",
+      "candidate_capabilities": [
+        "SC20",
+        "SC21",
+        "SC24",
+        "SC37"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M14": {
+      "baseline_review": "Reuse theatre-today read; distinct surgeon/anesthesia/theatre nurse homes, schedule and readiness gates, time-out, monitoring, operative record, recovery and accepted handover. Governed checklist/monitoring configuration; count discrepancies block or follow approved exception.",
+      "candidate_capabilities": [
+        "SC01",
+        "SC04",
+        "SC05",
+        "SC06",
+        "SC13",
+        "SC16",
+        "SC17",
+        "SC22",
+        "SC25",
+        "SC39"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M15": {
+      "baseline_review": "Retain diagnostic inventory by authoritative unit state; compatibility, reservation, issue/return, bedside checks, reaction and monitoring. Distinguish unit issued, received, transfused, returned and quarantined; bedside privileges distinct from bank role.",
+      "candidate_capabilities": [
+        "SC16",
+        "SC23"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M16": {
+      "baseline_review": "Reuse referral worklist and new EvidencePanel. Draft -> disclosure review -> sent -> receiving decision -> accepted handover -> outcome/closure; sender responsibility persists until accepted. Evidence request/independent issue/reject/revoke, commissioned issuer and signed immutable evidence.",
+      "candidate_capabilities": [
+        "SC11",
+        "SC18",
+        "SC19",
+        "SC21",
+        "SC27",
+        "SC36"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M17": {
+      "baseline_review": "Keep all 8 approved packages and 24 variant pages. Active specialty episode, assessment, shared orders, treatment record, follow-up and closure with approved content; separate pediatric and neonatal subject context, maternal/newborn link, dental chart alternative, image consent.",
+      "candidate_capabilities": [
+        "SC01",
+        "SC02",
+        "SC13",
+        "SC14",
+        "SC15",
+        "SC17",
+        "SC18",
+        "SC20",
+        "SC21",
+        "SC24",
+        "SC25",
+        "SC26"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M18": {
+      "baseline_review": "Retain distinct patient shell; released data only, appointment and message flows, bills and requests. Proxy self-service distinct from staff M18-S07 and independent approval; persistent subject and expiry. Timezone/slot validity and M18 payment-start idempotency key; content not connected stays explicit.",
+      "candidate_capabilities": [
+        "SC11",
+        "SC27",
+        "SC34",
+        "SC40"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M19": {
+      "baseline_review": "Keep seven billing tabs and setup. Retain finance dashboard; invoice, charge, allocation, payment, receipt, dispute, refund, reconciliation and policy. Expose verified ledger account configuration and read-only trial-balance integration only when authorized; full statutory GL scope not proven. Explicit XAF/decimal minor units, no cross-currency sums.",
+      "candidate_capabilities": [
+        "SC03",
+        "SC40"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M20": {
+      "baseline_review": "Retain finance worklists, payer eligibility by service date, authorization deadlines, claim preparation/validation, adjudication, remittance and appeal. Display UHC adapters as governed linked source, not guaranteed coverage. M19 remains payment owner.",
+      "candidate_capabilities": [
+        "SC03",
+        "SC27"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M21": {
+      "baseline_review": "Reuse stores/operations composition; requisition, RFQ/quotation comparison where contracted, approvals, PO, receipt/invoice match and supplier qualification. Separate requestor/approver and version; preserve owner transitions and procurement settings.",
+      "candidate_capabilities": [
+        "SC03",
+        "SC38"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M22": {
+      "baseline_review": "Reuse stores dashboard and M22 reports; item/lot/location, quantity/unit, reserved/held/available, reorder, expiry, issue/transfer/return/count/adjustment. Distinguish pharmacy-controlled stock; do not hide long codes via wrapping clinical identifiers.",
+      "candidate_capabilities": [
+        "SC03",
+        "SC04",
+        "SC07",
+        "SC09",
+        "SC20",
+        "SC28",
+        "SC37"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M23": {
+      "baseline_review": "Retain asset register, maintenance work orders, preventive and inspection panels. Show downtime, critical service impact, calibration/qualification, next due, restrictions and signed return-to-service review.",
+      "candidate_capabilities": [
+        "SC02",
+        "SC03",
+        "SC04",
+        "SC07",
+        "SC08",
+        "SC09",
+        "SC28",
+        "SC29"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M24": {
+      "baseline_review": "Retain HR dashboard, staff directory, roster/leave/attendance, payroll preparation and approval. Gate self/assisted QR + facility witness; secure pending receipt and no cross-site fake punch; min-rest and shift rules governed; account changes and payroll maker-checker.",
+      "candidate_capabilities": [
+        "SC03",
+        "SC08",
+        "SC09",
+        "SC10",
+        "SC29",
+        "SC31",
+        "SC38"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M25": {
+      "baseline_review": "Keep dispatch board/driver task view with accepted request, assigned vehicle/crew, equipment and destination, position freshness, trip timeline and receiving acknowledgement. Distinguish dispatch vs care record; clinical scope restricted.",
+      "candidate_capabilities": [
+        "SC07",
+        "SC28",
+        "SC36",
+        "SC39"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M26": {
+      "baseline_review": "Keep separate dietitian order and catering production/delivery views. Show latest approved diet/allergy/fasting/texture, meal cutoff, portion and ward tray; govern allergy max age and meal window.",
+      "candidate_capabilities": [],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M27": {
+      "baseline_review": "Retain custody register and new evidence panel. Intake/identity, storage/seals, belongings, movement, release authority and verified physical handover. Explicit legal hold and sensitive identity access; requester and issuer distinct.",
+      "candidate_capabilities": [
+        "SC07"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M28": {
+      "baseline_review": "Keep analytics source freshness and suppression; separate hospital executive view from admin settings. Use definitions, denominator, exclusions, period and owner; new approved programme indicators compute in M28 only. Use drill-down respecting aggregate privacy.",
+      "candidate_capabilities": [
+        "SC03",
+        "SC05",
+        "SC06",
+        "SC32",
+        "SC33",
+        "SC34"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M29": {
+      "baseline_review": "Retain facility hierarchy, profile/letterhead, service catalogue and impact review. Add searchable 182-entry governed settings index, owner-module navigation, effective version, scope, proposal and independent approval. Separate facility editor from approver; no platform credentials or broad patient access.",
+      "candidate_capabilities": [
+        "SC03",
+        "SC08",
+        "SC28",
+        "SC29",
+        "SC38"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M30": {
+      "baseline_review": "Keep terminology/formulary/packages/approval/activation screens. Code system and version, mapping/licensing, test evidence, reviewed clinical content, effective activation/rollback and impact review; no unlicensed data imports or inferred clinical meanings.",
+      "candidate_capabilities": [
+        "SC20",
+        "SC24",
+        "SC29",
+        "SC30",
+        "SC31",
+        "SC37"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M31": {
+      "baseline_review": "Retain designer, preview, document workbench, signature/amendment, archive/print and retention catalogue; handle both 304 and 376 registries (18 shared IDs). Six bound preview codes with data gaps and release denied; EN/FR draft translations, versioned letterhead; no duplicate template IDs.",
+      "candidate_capabilities": [
+        "SC04",
+        "SC11",
+        "SC13",
+        "SC16",
+        "SC19",
+        "SC22",
+        "SC26",
+        "SC30",
+        "SC32",
+        "SC38"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M32": {
+      "baseline_review": "Keep consent directive, authority evidence, revocation, disclosure and case worklists. Add new evidence request/independent issue/revoke panel; show purposes, recipient, exact scope, duration and restrictions. No unrestricted subject reveal.",
+      "candidate_capabilities": [
+        "SC05",
+        "SC06",
+        "SC10",
+        "SC11",
+        "SC14",
+        "SC16",
+        "SC18",
+        "SC19",
+        "SC21",
+        "SC23",
+        "SC26",
+        "SC27",
+        "SC30",
+        "SC32",
+        "SC34",
+        "SC37",
+        "SC38",
+        "SC40"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M33": {
+      "baseline_review": "Keep account, onboarding, role policy, privilege, access review, sessions and emergency access workstations. Distinguish security admin, reviewer, clinician privilege and facility admin; verified assignment context and server policy, not query area or demo persona.",
+      "candidate_capabilities": [
+        "SC29",
+        "SC31",
+        "SC35",
+        "SC40"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M34": {
+      "baseline_review": "Keep authorized audit search/detail, version timeline, controlled export and retention hold. Redact field values and sensitive evidence; audit exact actor/time/outcome and integrity; no broad clinical content by default.",
+      "candidate_capabilities": [
+        "SC06",
+        "SC07",
+        "SC30",
+        "SC31",
+        "SC32",
+        "SC35",
+        "SC38"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M35": {
+      "baseline_review": "Keep integration partner, API registry, credentials references, monitor, mapping and quarantine/replay. Distinguish system admin from OHN exchange steward, versioned scoped contracts and side effects. Show metadata only unless explicit authorization.",
+      "candidate_capabilities": [
+        "SC11",
+        "SC20",
+        "SC21",
+        "SC32",
+        "SC33"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M36": {
+      "baseline_review": "Keep device fleet/enrolment, association, verification/quarantine and diagnostics. Named device/location, calibration, unit/source and verified patient association; data verifier and engineer separated. No diagnostic waveform interpretation claim.",
+      "candidate_capabilities": [
+        "SC04",
+        "SC05",
+        "SC12",
+        "SC15",
+        "SC22"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M37": {
+      "baseline_review": "Retain personal inbox and delivery monitor. Add existing RoleRoutes configuration: role, resources, escalation target, proposed/approved versions and effective roster. Message read/ack, delivery receipt and clinical result acknowledgement distinct; route alerts to accountable coverage.",
+      "candidate_capabilities": [
+        "SC05",
+        "SC06",
+        "SC10",
+        "SC23",
+        "SC27",
+        "SC33",
+        "SC36",
+        "SC39"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M38": {
+      "baseline_review": "Keep status, pending queue, conflict review, ownership transfer and history. Separate internet vs local server vs service readiness; encrypted approved draft scope, pending vs committed, expected version, fencing and authoritative reconciliation.",
+      "candidate_capabilities": [
+        "SC33",
+        "SC35"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M39": {
+      "baseline_review": "Keep fleet/provisioning/qualification/releases/migration. Standalone facility context; fleet only explicitly scoped technical admins. Signed manifest, version, migration fence and independent qualification; show health gate and blocked operations. SEDM separate local console.",
+      "candidate_capabilities": [
+        "SC35"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    },
+    "M40": {
+      "baseline_review": "Keep health/incident/backup/recovery/validation/telemetry. Include BackupRuns: configured target, key reference, schedule/retention, encrypted backup, artifact verification, restore request, independent approval, version-bound one-time execution, outcome and recovery validation. Automatic runs and checks surfaced with evidence, not green assumed. W56 adds synthetic/site HA evidence panels; no production automatic-failover claim.",
+      "candidate_capabilities": [
+        "SC28",
+        "SC35"
+      ],
+      "disposition": "Retain canonical module, exact existing screen contracts and authorizations; reconcile proposed capability ownership before assigning new screens."
+    }
+  },
+  "execution_waves": {
+    "Wave 0 — safety and existing-scope closure": [
+      "SC29",
+      "SC35",
+      "SC39",
+      "SC40",
+      "SC33",
+      "SC30"
+    ],
+    "Wave 1 — core hospital support and ownership decisions": [
+      "SC04",
+      "SC05",
+      "SC06",
+      "SC07",
+      "SC08",
+      "SC10",
+      "SC20",
+      "SC27",
+      "SC34",
+      "SC03",
+      "SC28"
+    ],
+    "Wave 2 — offered clinical service depth": [
+      "SC01",
+      "SC02",
+      "SC12",
+      "SC13",
+      "SC14",
+      "SC15",
+      "SC16",
+      "SC17",
+      "SC18",
+      "SC19",
+      "SC21",
+      "SC22",
+      "SC23",
+      "SC24",
+      "SC25",
+      "SC26",
+      "SC36",
+      "SC37"
+    ],
+    "Wave 3 — conditional institutional support": [
+      "SC09",
+      "SC11",
+      "SC31",
+      "SC32",
+      "SC38"
+    ]
+  },
+  "latest_source_delta": {
+    "header": "Preserve current job title and configured hospital name; still show verified active assignment and non-PHI synthetic environment marker where applicable. Use stable server-verified subject/scope, not display title, for cache or session isolation.",
+    "failover": {
+      "settings": [
+        {
+          "key": "failover_takeover_seconds",
+          "owner": "M40",
+          "screen": "M40-S01",
+          "type": "integer seconds",
+          "source_default": 30,
+          "min": 20,
+          "max": 300,
+          "catalogue_status": "ABSENT_FROM_182_ENTRY_CENTRAL_CATALOGUE",
+          "source_evidence": "E16",
+          "policy": "m40:policy_manage is not automatic; approved site policy, configuration owner, effective version and applied readback required. Source defaults not production policy recommendations."
+        },
+        {
+          "key": "failover_max_lag_kb",
+          "owner": "M40",
+          "screen": "M40-S01",
+          "type": "integer KiB (confirm UI unit wording against owner)",
+          "source_default": 1024,
+          "min": 0,
+          "max": 1048576,
+          "catalogue_status": "ABSENT_FROM_182_ENTRY_CENTRAL_CATALOGUE",
+          "source_evidence": "E16",
+          "policy": "m40:policy_manage is not automatic; approved site policy, configuration owner, effective version and applied readback required. Source defaults not production policy recommendations."
+        },
+        {
+          "key": "failover_synchronous",
+          "owner": "M40",
+          "screen": "M40-S01",
+          "type": "0/1; displayed as explicit asynchronous/synchronous policy choice",
+          "source_default": 1,
+          "min": 0,
+          "max": 1,
+          "catalogue_status": "ABSENT_FROM_182_ENTRY_CENTRAL_CATALOGUE",
+          "source_evidence": "E16",
+          "policy": "m40:policy_manage is not automatic; approved site policy, configuration owner, effective version and applied readback required. Source defaults not production policy recommendations."
+        }
+      ],
+      "status_panel": "Retain existing M40-S01 panel. Explicit loading, unavailable, refused, stale, not configured, configured but unreachable, partial and unknown states; include timestamp and source. Do not hide when read fails. Distinguish standby technical readiness from site-qualified automatic failover.",
+      "application": "Show requested revision/value, authoritative effective value, last verified application, requested/pending/applied/failed/unknown. Require approved policy and exact controlling facility or installation; ambiguous multiple auto scopes are blocked for configuration authority, not assumed correct. No invented status API; if readback unavailable display unknown. Do not issue promotion from UI.",
+      "validation": [
+        "Test 5-second request refused against source min 20; legal in-range value remains pending until provider readback confirms.",
+        "Missing configuration, unreachable control interface, stale lag and conflicting leader observations each distinct.",
+        "Test sync mode change rejected without approved durability policy; no secret exposed.",
+        "Multiple facility settings sources cannot silently select controlling policy; explicit authority and reconciliation required.",
+        "Synthetic single-host HA cannot be labeled site-qualified."
+      ]
+    }
+  },
+  "exit_gates": [
+    "All offered services reconciled with hospital service catalogue by institutional owners.",
+    "Every new capability receives existing owner or approved bounded context; no duplicate clinical/financial state.",
+    "Approved clinical policies and terminology validated; release gates remain enforced.",
+    "WP15 exact field/API/action/RBAC matrix; WP16 owner transitions and end-to-end handoff tests; WP17 responsive prototypes; WP18 final source reconciliation; WP19 execution/independent acceptance."
+  ],
+  "validation": {
+    "capabilities": 40,
+    "modules_crosswalk": 40,
+    "classified": {
+      "explicit_scope_gap": 1,
+      "partial_existing": 13,
+      "unverified_dedicated_workflow": 7,
+      "partial_adjacent": 12,
+      "explicit_specialty_scope_gap": 3,
+      "explicit_blocker": 1,
+      "existing_scope_retain": 3
+    },
+    "wave_counts": {
+      "Wave 0 — safety and existing-scope closure": 6,
+      "Wave 1 — core hospital support and ownership decisions": 11,
+      "Wave 2 — offered clinical service depth": 18,
+      "Wave 3 — conditional institutional support": 5
+    },
+    "unresolved_module_or_evidence_ids": 0,
+    "duplicate_scope_ids": 0,
+    "prior_json_markdown_parity": true,
+    "new_runtime_tests_executed": 0,
+    "scope_decisions_accepted": 0,
+    "canonical_module_or_screen_ids_added": 0,
+    "central_settings_catalogue_count": 182,
+    "additional_source_settings_pending_catalogue_reconciliation": 3
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "status": "BLOCKED",
+  "completed_lanes": [],
+  "evidence": "/tmp/m17-runner-blocked.fPOsTt/result/integration-evidence.json",
+  "failure": "target environment prerequisites unavailable"
+}
