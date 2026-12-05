@@ -1,5 +1,6 @@
+import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import { redirect } from "next/navigation";
 
 export default function Page() {
-  redirect("/workforce/clinical/M30-S01");
+  redirect(screenPath("M30-S01"));
 }
