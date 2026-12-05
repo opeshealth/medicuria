@@ -161,7 +161,7 @@ function Feedback({c,dataset}:{c:Ctx;dataset:string}){
  const {r,reload}=useData<Paged>("inbox?page=0&size=100&dataset="+dataset);
  return <section className={styles.panel}><h2>{c.w("feedback")}</h2><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items}
   cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","M20 record","Enregistrement M20"]]}/>}</Loaded>
-  <p><a className={styles.link} href="/workforce/programmes/exchange/inbox">X-F-P06</a></p></section>;
+  <p><a className={styles.link} href="/workforce/programmes/exchange/inbox">{c.lang==="fr"?"Messages reçus":"Received messages"}</a></p></section>;
 }
 function PatientCoverage({c,children}:{c:Ctx;children?:ReactNode}){
  const [patient,setPatient]=useState("");
@@ -196,7 +196,7 @@ export function UhcWorkspace({slug}:{slug:UhcSlug}){
  const c:Ctx={lang,w:k=>word(lang,k)};const page=UHC_PAGES.find(p=>p.slug===slug)!;const Body=BODY[slug];
  return <div className={styles.root}><div className={styles.shell}>
   <header className={styles.header}><div className={styles.headerText}>
-   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w("uhcEyebrow")} · {page.id}</p>
+   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w("uhcEyebrow")}</p>
    <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{lang==="fr"?page.introFr:page.introEn}</p></div>
    <div className={styles.langBox}><label htmlFor="u-lang">{c.w("language")}</label>
     <select id="u-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></header>

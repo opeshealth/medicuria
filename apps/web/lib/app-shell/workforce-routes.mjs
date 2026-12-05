@@ -39,9 +39,7 @@ export function canonicalRedirect(pathname,search){
   const area=params.getAll("area");return local(area.length===1?homePath(area[0]):"/workforce",["area"]);
  }
  // A URL's registered path, not a query selector, chooses the task or work area.
- if(homeArea(pathname)&&params.has("area"))return local(pathname,["area"]);
- if(pathScreenId(pathname)&&params.has("screen"))return local(pathname,["screen"]);
- if(pathname===billingSettingsPath&&params.has("screen"))return local(pathname,["screen"]);
+ if((homeArea(pathname)||pathScreenId(pathname)||pathname===billingSettingsPath)&&(params.has("area")||params.has("screen")))return local(pathname,["area","screen"]);
  const legacy=legacyScreenId(pathname);
  if(legacy)return local(screenPath(legacy),["area","screen"]);
  if(pathname==="/workforce/revenue/billing"&&params.has("screen")&&params.getAll("screen").length===1){
@@ -52,4 +50,9 @@ export function canonicalRedirect(pathname,search){
   const value=params.get("screen");if(/^M18-S(?:01|02|03|04|05|06|08|09)$/.test(value??"")&&byId.has(value))return local(screenPath(value),["screen"]);
  }
  return null;
+}
+
+/** Render specification references as names. Only use for static specification metadata, never patient or clinical codes. */
+export function specificationLabel(value,lang="en"){
+ return String(value??"").replace(/\b(?:M(?:0[1-9]|[1-3]\d|40)(?:-P\d{2})?(?:-S\d{2})?|G-S\d{2})\b/g,id=>byId.has(id)?screenLabel(id,lang):modules.some(m=>m.id===id)?moduleLabel(id,lang):lang==="fr"?"Parcours de soins":"Care pathway");
 }

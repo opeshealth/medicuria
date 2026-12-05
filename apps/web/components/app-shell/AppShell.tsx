@@ -164,10 +164,10 @@ const router=useRouter();
  },[open]);
  const trail=useMemo(()=>crumbs(activeScreenId,lang),[activeScreenId,lang]);
  const platformGroups=catalog.groups.filter(group=>group.id==="platform");
- const contextualPlatform=platformGroups.map(group=>({...group,modules:group.modules.filter(module=>module.id!=="M28"&&module.screens.some(screen=>screen.id===activeScreenId))})).filter(group=>group.modules.length>0);
+ const selectedHome=homeArea(new URL(currentHref,"https://medicuria.invalid").pathname);
+ const contextualPlatform=platformGroups.map(group=>({...group,modules:group.modules.filter(module=>module.id!=="M28"&&(module.id===selectedHome||module.screens.some(screen=>screen.id===activeScreenId)))})).filter(group=>group.modules.length>0);
  const groups=shell==="platform"?platformGroups:[...catalog.groups.filter(g=>g.id!=="platform"),...platformGroups.map(g=>({...g,id:"analytics",en:"Analytics and reports",fr:"Analyses et rapports",modules:g.modules.filter(m=>m.id==="M28")})),...contextualPlatform];
  const workAreas=groups.map(group=>({...group,modules:group.modules.filter(module=>isNavigableStatus(state.statuses[module.id])).map(module=>({...module,screens:module.screens.filter(screen=>shell!=="workforce"||!screen.route.startsWith("/portal/"))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
- const selectedHome=homeArea(new URL(currentHref,"https://medicuria.invalid").pathname);
  const currentModule=workAreas.flatMap(group=>group.modules).find(module=>module.id===selectedHome||module.screens.some(screen=>screen.id===activeScreenId));
  // Health programmes are reporting/public-health work: one grouped section under "Analytics and reports", not a primary area.
  const inProgrammes=pathname.startsWith("/workforce/programmes");

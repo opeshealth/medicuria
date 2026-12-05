@@ -1,5 +1,5 @@
 "use client";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {screenPath,screenIdForHref} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState,refusalTitle} from "../app-shell/RefusalState";
 import {isOutage,UnreadList,type ReadFailure} from "../app-shell/ListRead";
@@ -75,7 +75,7 @@ const str=(v:unknown)=>typeof v==="string"?v:"";
 export function NursingWorkbench({screen}:{screen:Screen}){
  const [view,setView]=useState<Screen>(screen);
  useEffect(()=>{setView(screen);},[screen]);
- useEffect(()=>{const sync=()=>{const match=location.pathname.match(/\/workforce\/clinical\/(M10-S0[1-5])$/);if(match)setView(match[1] as Screen);};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
+ useEffect(()=>{const sync=()=>{const id=screenIdForHref(location.pathname+location.search+location.hash);if(id&&/^M10-S0[1-5]$/.test(id))setView(id as Screen);};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const enumLabels:Record<string,readonly [string,string]>={PLANNED:["Planned","Planifiée"],ASSIGNED:["Assigned","Assignée"],PERFORMED:["Performed","Réalisée"],REVIEWED:["Reviewed","Revue"],NOT_DONE:["Not performed","Non réalisée"],CANCELLED:["Cancelled","Annulée"],DRAFT:["Draft","Brouillon"],ACTIVE:["Active","Actif"],REVISED:["Revised","Révisé"],CLOSED:["Closed","Clôturé"],PROPOSED:["Proposed","Proposée"],APPROVED:["Approved","Approuvée"],REJECTED:["Rejected","Rejetée"],SUBMITTED:["Submitted","Soumise"],ACKNOWLEDGED:["Acknowledged","Accusée reçue"],ROUTINE:["Routine","Courante"],URGENT:["Urgent","Urgente"],ASAP:["As soon as possible","Dès que possible"],STAT:["Immediate","Immédiate"]};
  const display=(value:unknown)=>{const code=str(value);return enumLabels[code]?.[lang==="fr"?1:0]??(code.includes("_")?code.replaceAll("_"," ")+" ("+code+")":code);};

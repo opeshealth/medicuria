@@ -14,3 +14,5 @@ export function billingTabPath(tab:string):string;
 export function billingTabForHref(href:string):string|null;
 export function patientTabForHref(href:string):string|null;
 export function canonicalRedirect(pathname:string,search:URLSearchParams|string):string|null;
+
+export function specificationLabel(value:string,lang?:"en"|"fr"):string;

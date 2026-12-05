@@ -29,13 +29,14 @@ function Tabs({initial}:{initial:Tab}){
  useEffect(()=>{
   const fromLocation=()=>{
    const u=new URL(window.location.href);
-   const legacy=u.hash.slice(1);
    const resolved=billingTabForHref(u.pathname+u.search+u.hash);
-   const next=TABS.includes(legacy as Tab)?legacy as Tab:resolved&&TABS.includes(resolved as Tab)?resolved as Tab:initial;
+   if(!resolved||!TABS.includes(resolved as Tab))return; // Back to another workspace is not a billing tab change.
+   const next=resolved as Tab;
    setTab(next);
-   if(u.pathname!==billingTabPath(next)||u.searchParams.has("screen")||TABS.includes(legacy as Tab)){
-    u.pathname=billingTabPath(next);u.searchParams.delete("screen");u.hash="";
-    window.history.replaceState(null,"",u.pathname+u.search);
+   if(u.pathname!==billingTabPath(next)||u.searchParams.has("screen")){
+    const legacy=u.pathname==="/workforce/revenue/billing"&&TABS.includes(u.hash.slice(1) as Tab);
+    u.pathname=billingTabPath(next);u.searchParams.delete("screen");if(legacy)u.hash="";
+    window.history.replaceState(null,"",u.pathname+u.search+u.hash);
     window.dispatchEvent(new Event("medicuria:navigation-change"));
    }
   };

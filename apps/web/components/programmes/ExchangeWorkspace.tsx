@@ -316,7 +316,7 @@ export function ExchangeWorkspace({slug}:{slug:Slug}){
  const page=PAGES.find(p=>p.slug===slug)!;const Body=BODY[slug];
  return <div className={styles.root}><div className={styles.shell}>
   <header className={styles.header}><div className={styles.headerText}>
-   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w("eyebrow")} · {page.id}</p>
+   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w("eyebrow")}</p>
    <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{lang==="fr"?page.introFr:page.introEn}</p></div>
    <div className={styles.langBox}><label htmlFor="x-lang">{c.w("language")}</label>
     <select id="x-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></header>
