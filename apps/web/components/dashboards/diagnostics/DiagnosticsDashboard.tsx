@@ -94,7 +94,7 @@ const countText=(t:T,count:number|null,capped:boolean)=>count===null?"—":cappe
 function UrgentStrip({role,reads,t,now}:{role:DiagnosticsRole;reads:Reads;t:T;now:number}){
  const items=urgentItems(role,reads,now),down=failedReads(role,reads);
  const loading=SOURCES[role].some(s=>!reads[s.id]);
- // Nothing urgent is one quiet line under the figures, not a card.
+ // Nothing urgent is one quiet line above the worklist, not a card.
  if(!items.length&&!down)return <div data-span={12} data-calm className={styles.calm}><StateMessage kind={loading?"loading":"empty"} message={loading?t.loading:t.noUrgent}/></div>;
  return <Panel id="diag-urgent" title={t.urgentTitle} icon={Siren} tone={items.length?"urgent":undefined}>
   {down>0&&<StateMessage kind="unavailable" message={fill(t.service,{n:down})}/>}
@@ -121,13 +121,6 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
   :<StatTile label={label} state={stateFor(qPhase,t)}/>;
  const exPhase=combinedPhase(reads,["exceptions"]);
  return <>
-  <div data-span={12} data-kpi-row><TileList label={p.kpis}>
-   {kpi(p.inQueue,v.queue.length,g.queue)}
-   {kpi(stage("verify"),v.toVerify.length,g.queue)}
-   {kpi(stage("release"),v.inRelease.length,g.queue)}
-   {kpi(stage("handover"),v.toHandOver.length,g.queue)}
-   {exPhase==="ready"||exPhase==="empty"?<StatTile label={p.interventions} value={countText(t,v.exceptions.length,!!(reads.exceptions as Read)?.capped)} tone={v.exceptions.length?"warning":undefined} href={href(g.exceptions)} linkLabel={t.open}/>:<StatTile label={p.interventions} state={stateFor(exPhase,t)}/>}
-  </TileList></div>
   <Panel id="diag-queue" span={8} headingLevel={3} icon={Pill} title={p.queue} description={p.queueDesc} action={<Open screen={g.queue} t={t}/>}>
    {qPhase==="ready"&&<Counts label={p.stageCounts} items={(["verify","release","handover","denied"] as const).map(s=>({value:s,label:stage(s),count:v.queue.filter(r=>r.stage===s).length})).filter(x=>x.count>0)}/>}
    <Rows t={t} screen={g.queue} phase={qPhase} capped={(reads.queue as Read)?.capped} caption={p.queue} rows={v.queue} rowKey={r=>show(r.orderRef)}
@@ -145,6 +138,13 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
     {key:"opened",label:c.opened,render:r=>when(lang,r.openedAt)},
     {key:"status",label:c.status,render:r=>show(r.status)}]}/>
   </Panel>
+  <div data-span={12} data-kpi-row><TileList label={p.kpis}>
+   {kpi(p.inQueue,v.queue.length,g.queue)}
+   {kpi(stage("verify"),v.toVerify.length,g.queue)}
+   {kpi(stage("release"),v.inRelease.length,g.queue)}
+   {kpi(stage("handover"),v.toHandOver.length,g.queue)}
+   {exPhase==="ready"||exPhase==="empty"?<StatTile label={p.interventions} value={countText(t,v.exceptions.length,!!(reads.exceptions as Read)?.capped)} tone={v.exceptions.length?"warning":undefined} href={href(g.exceptions)} linkLabel={t.open}/>:<StatTile label={p.interventions} state={stateFor(exPhase,t)}/>}
+  </TileList></div>
   <Panel id="diag-register" span={6} headingLevel={3} icon={ClipboardCheck} title={p.register} description={p.registerDesc} action={<Open screen={g.register} t={t}/>}>
    <Rows t={t} screen={g.register} phase={combinedPhase(reads,["movements"])} capped={(reads.movements as Read)?.capped} caption={p.register} rows={v.registerChecks}
     rowKey={r=>show(r.movementId)} columns={[
@@ -187,13 +187,6 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
 function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
  const l=t.laboratory,c=l.cols,v=labView(reads,now),g=TARGETS.laboratory;
  return <>
-  <Panel id="diag-lab-status" headingLevel={3} icon={TestTubes} title={l.statusTitle} description={l.statusDesc} action={<Open screen={g.orders} t={t}/>}>
-   <TileList label={l.statusTitle}>{v.statuses.map(s=>{const label=(l.status as Record<string,string>)[s.status]??s.status;
-    return s.phase==="ready"||s.phase==="empty"?<StatTile key={s.status} label={label} value={countText(t,s.count,s.capped)}
-     tone={s.stat?"urgent":s.status==="RECOLLECT_REQUIRED"&&s.count?"warning":undefined} badge={s.stat?fill(l.statCount,{n:s.stat}):s.status==="RECOLLECT_REQUIRED"&&s.count?t.check:undefined}
-     href={href(s.status==="RECEIVED"||s.status==="PROCESSED"?g.bench:g.orders)} linkLabel={t.open}/>
-     :<StatTile key={s.status} label={label} state={stateFor(s.phase,t)}/>;})}</TileList>
-  </Panel>
   <Panel id="diag-lab-critical" span={6} headingLevel={3} icon={AlertTriangle} tone={v.critical.length?"urgent":undefined} title={l.critical} description={l.criticalDesc} action={<Open screen={g.critical} t={t}/>}>
    <Rows t={t} screen={g.critical} phase={combinedPhase(reads,["critical"])} capped={(reads.critical as Read)?.capped} caption={l.critical} rows={v.critical}
     rowKey={r=>show(r.notificationId)} rowTone={r=>r.overdue?"urgent":undefined} columns={[
@@ -212,6 +205,13 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
     {key:"received",label:c.received,render:r=>when(lang,r.receivedAt)},
     {key:"entered",label:c.entered,numeric:true,render:r=>show(r.enteredResults)},
     {key:"verified",label:c.verified,numeric:true,render:r=>show(r.verifiedResults)}]}/>
+  </Panel>
+  <Panel id="diag-lab-status" headingLevel={3} icon={TestTubes} title={l.statusTitle} description={l.statusDesc} action={<Open screen={g.orders} t={t}/>}>
+   <TileList label={l.statusTitle}>{v.statuses.map(s=>{const label=(l.status as Record<string,string>)[s.status]??s.status;
+    return s.phase==="ready"||s.phase==="empty"?<StatTile key={s.status} label={label} value={countText(t,s.count,s.capped)}
+     tone={s.stat?"urgent":s.status==="RECOLLECT_REQUIRED"&&s.count?"warning":undefined} badge={s.stat?fill(l.statCount,{n:s.stat}):s.status==="RECOLLECT_REQUIRED"&&s.count?t.check:undefined}
+     href={href(s.status==="RECEIVED"||s.status==="PROCESSED"?g.bench:g.orders)} linkLabel={t.open}/>
+     :<StatTile key={s.status} label={label} state={stateFor(s.phase,t)}/>;})}</TileList>
   </Panel>
   <Panel id="diag-lab-tat" span={6} headingLevel={3} icon={Clock} title={l.tat}><Gap t={t}>{l.tatGap}</Gap></Panel>
   <Panel id="diag-lab-qc" span={6} headingLevel={3} icon={FlaskConical} title={l.qc}><Gap t={t}>{l.qcGap}</Gap></Panel>
@@ -268,12 +268,6 @@ function BloodPanels({reads,t,lang}:{reads:Reads;t:T;lang:Lang}){
  const state=(s:unknown)=>(b.state as Record<string,string>)[String(s)]??show(s);
  const expires=(r:Row)=><span className={styles.cell}>{when(lang,r.expiresAt)}{r.expired===true&&<Badge tone="urgent">{b.expired}</Badge>}</span>;
  return <>
-  <Panel id="diag-blood-states" headingLevel={3} icon={Droplet} title={b.states} description={fill(b.statesDesc,{n:200})} action={<Open screen={g.inventory} t={t}/>}>
-   <TileList label={b.states}>{v.counts.map(s=>s.phase==="ready"||s.phase==="empty"
-    ?<StatTile key={s.state} label={state(s.state)} value={countText(t,s.count,s.capped)} tone={s.state==="QUARANTINED"&&s.count?"warning":undefined} badge={s.state==="QUARANTINED"&&s.count?t.check:undefined}
-      href={href(s.state==="RESERVED"?g.reservation:s.state==="ISSUED"?g.issue:s.state==="AVAILABLE"?g.inventory:g.intake)} linkLabel={t.open}/>
-    :<StatTile key={s.state} label={state(s.state)} state={stateFor(s.phase,t)}/>)}</TileList>
-  </Panel>
   <Panel id="diag-blood-expiry" headingLevel={3} icon={Clock} title={b.expiry} description={b.expiryDesc} action={<Open screen={g.inventory} t={t}/>}>
    {combinedPhase(reads,["units-AVAILABLE"])==="ready"&&<Counts label={b.byGroup} items={v.byGroup}/>}
    <Rows t={t} screen={g.inventory} phase={combinedPhase(reads,["units-AVAILABLE"])} capped={(reads["units-AVAILABLE"] as Read)?.capped} caption={b.expiry} rows={v.available}
@@ -302,6 +296,12 @@ function BloodPanels({reads,t,lang}:{reads:Reads;t:T;lang:Lang}){
     {key:"group",label:c.group,render:r=>show(r.groupCode)},
     {key:"received",label:c.received,render:r=>when(lang,r.receivedAt)},
     {key:"expires",label:c.expires,render:expires}]}/>
+  </Panel>
+  <Panel id="diag-blood-states" headingLevel={3} icon={Droplet} title={b.states} description={fill(b.statesDesc,{n:200})} action={<Open screen={g.inventory} t={t}/>}>
+   <TileList label={b.states}>{v.counts.map(s=>s.phase==="ready"||s.phase==="empty"
+    ?<StatTile key={s.state} label={state(s.state)} value={countText(t,s.count,s.capped)} tone={s.state==="QUARANTINED"&&s.count?"warning":undefined} badge={s.state==="QUARANTINED"&&s.count?t.check:undefined}
+      href={href(s.state==="RESERVED"?g.reservation:s.state==="ISSUED"?g.issue:s.state==="AVAILABLE"?g.inventory:g.intake)} linkLabel={t.open}/>
+    :<StatTile key={s.state} label={state(s.state)} state={stateFor(s.phase,t)}/>)}</TileList>
   </Panel>
  </>;
 }

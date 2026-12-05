@@ -1,2 +1,4 @@
 SpecialtyPgIntegrationTest
 SpecialtyJwtHttpIntegrationTest
+PackageInstallerPgIntegrationTest
+TypedRecordPgIntegrationTest

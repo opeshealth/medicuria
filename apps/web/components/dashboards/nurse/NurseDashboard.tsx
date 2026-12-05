@@ -38,7 +38,7 @@ const storeWard=(id:string)=>{try{window.localStorage.setItem(WARD_KEY,id);}catc
 /** Every read of the nursing home. Restarts when the session (user, facility, grants) changes or on Refresh. */
 export function useNurseHome(state:ShellState,workArea:string|undefined,enabled:boolean){
  const keys=sourcesFor(workArea);
- const session=[state.user,state.facility,workArea,...keys.map(k=>k+":"+state.statuses[SOURCES[k].module])].join("|");
+ const session=[state.scopeKey,state.user,state.facility,workArea,...keys.map(k=>k+":"+state.statuses[SOURCES[k].module])].join("|");
  const [loaded,setLoaded]=useState<Loaded>({});
  const [ward,setWard]=useState<string|null>(null);
  const [board,setBoard]=useState<Read<any>|undefined>();
@@ -164,6 +164,21 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  const figures=urgentFigures(loaded);
  const ICONS:Record<string,typeof Pill>={doses:Pill,myTasks:ClipboardList,observations:HeartPulse,duty:BellRing,handovers:MessagesSquare};
 
+ const quickTasks=[{screen:SCREENS.board,label:t.board,Icon:BedDouble},{screen:SCREENS.tasks,label:t.myTasks,Icon:ClipboardList},{screen:SCREENS.doses,label:t.medRound,Icon:Pill},{screen:SCREENS.capture,label:lang==="fr"?"Saisir les constantes":"Record observations",Icon:HeartPulse},{screen:SCREENS.handovers,label:t.handovers,Icon:MessagesSquare}].filter(task=>state.statuses[task.screen.split("-")[0]]==="available");
+ const needsUrgentAttention=figures.some(f=>f.count===undefined||(f.count??0)>0);
+ const urgentStrip=(
+  <section className={styles.strip} aria-labelledby="nurse-urgent" data-nurse-urgent>
+   <h2 id="nurse-urgent">{t.urgent}</h2>
+   <TileList label={t.urgent}>
+    {figures.map(f=>{
+     const label=t["u_"+f.key],href=screenRoute(f.screen),hot=(f.count??0)>0;
+     return f.count===undefined
+      ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={stateOf(f.phase,t)} href={f.phase==="denied"?undefined:href} linkLabel={t.open}/>
+      :<StatTile key={f.key} label={label} icon={ICONS[f.key]} value={(f.more?t.more:"")+f.count} tone={hot?"urgent":"good"} badge={hot?t.attention:t.clear} href={href} linkLabel={t.open}/>;
+    })}
+   </TileList>
+  </section>
+ );
  return <section className={styles.home} aria-labelledby="nurse-home" data-nurse-home={charge?"charge":"ward"}>
   <div className={styles.head}>
    <div><h2 id="nurse-home">{t.title}</h2><p>{charge?t.chargeSubtitle:t.subtitle}</p></div>
@@ -177,18 +192,8 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   </div>
   {home.asOf&&<p className={styles.asOf} role="status">{t.asOf.replace("{t}",clock(new Date(home.asOf).toISOString()))}</p>}
 
-  <section className={styles.strip} aria-labelledby="nurse-urgent" data-nurse-urgent>
-   <h2 id="nurse-urgent">{t.urgent}</h2>
-   <TileList label={t.urgent}>
-    {figures.map(f=>{
-     const label=t["u_"+f.key],href=screenRoute(f.screen),hot=(f.count??0)>0;
-     return f.count===undefined
-      ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={stateOf(f.phase,t)} href={f.phase==="denied"?undefined:href} linkLabel={t.open}/>
-      :<StatTile key={f.key} label={label} icon={ICONS[f.key]} value={(f.more?t.more:"")+f.count} tone={hot?"urgent":"good"} badge={hot?t.attention:t.clear} href={href} linkLabel={t.open}/>;
-    })}
-   </TileList>
-  </section>
-
+  {needsUrgentAttention&&urgentStrip}
+  {quickTasks.length>0&&<nav className={styles.quickTasks} aria-label={lang==="fr"?"Actions rapides":"Quick actions"}><ul>{quickTasks.map(({screen,label,Icon})=><li key={screen}><Link href={screenRoute(screen)} onClick={e=>workspaceNavigationIntent(e,screenRoute(screen))}><Icon aria-hidden="true"/>{label}</Link></li>)}</ul></nav>}
   <DashboardGrid>
    <Panel id="nurse-board" title={t.board} icon={BedDouble} span={8} action={<OpenAll screen={SCREENS.board} t={t}/>}
     description={currentWard?`${currentWard.ward}${currentWard.name?" — "+currentWard.name:""}: ${currentWard.occupied} ${t.occupied.toLowerCase()}, ${currentWard.free} ${t.freeBeds.toLowerCase()}`:undefined}>
@@ -284,6 +289,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      ]}/>
    </Panel>}
   </DashboardGrid>
+  {!needsUrgentAttention&&urgentStrip}
  </section>;
 }
 

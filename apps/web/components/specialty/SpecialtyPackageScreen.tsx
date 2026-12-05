@@ -2,10 +2,12 @@
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {api,uuid,code,type Row,type Detail,type Config} from "../../lib/specialty/client";
 import {KIND,composeRecord,refusal,type PackageScreen} from "../../lib/specialty/package-screens";
 import styles from "../../app/workforce/specialties/specialties.module.css";
+import {RequestFence} from "../../lib/specialty/request-fence";
+import {useSpecialtyCommand} from "./useSpecialtyCommand";
 type Locale="en"|"fr";
 const T={
  en:{language:"Language",episode:"Specialty episode",none:"No episode of this package at this facility.",loading:"Loading",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
@@ -30,33 +32,41 @@ const T={
   footer:"Non accepté cliniquement. Les protocoles de spécialité exigent une validation clinique indépendante."}
 } as const;
 const text=(s:string)=>{try{const x=JSON.parse(s);return typeof x?.text==="string"?x.text:s;}catch{return s;}};
-export function SpecialtyPackageScreen({screen}:{screen:PackageScreen}){
+export function SpecialtyPackageScreen({screen}:{screen:PackageScreen}){return <SpecialtyPackageScreenContent key={screen.id} screen={screen}/>;}
+function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=T[lang];
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"dark"|"error">("loading");
  const [rows,setRows]=useState<Row[]>([]),[cfg,setCfg]=useState<Config|null>(null);
  const [selected,setSelected]=useState(""),[detail,setDetail]=useState<Detail|null>(null);
  const [values,setValues]=useState<Record<number,string>>({}),[due,setDue]=useState(""),[purpose,setPurpose]=useState("");
- const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const command=useSpecialtyCommand(),{busy,pending}=command;const [notice,setNotice]=useState("");
+ const lists=useRef(new RequestFence()),details=useRef(new RequestFence());
+ useEffect(()=>()=>{lists.current.cancel();details.current.cancel();},[]);
  const refresh=useCallback(async()=>{
-  const [l,c]=await Promise.all([api<Row[]>("GET","list",{query:{limit:100,package:screen.packageCode}}),api<Config>("GET","config")]);
+  const request=lists.current.begin();
+  const [l,c]=await Promise.all([api<Row[]>("GET","list",{query:{limit:100,package:screen.packageCode},signal:request.signal}),api<Config>("GET","config",{signal:request.signal})]);
+  if(!request.current())return;
   if(l.ok&&c.ok){setRows(l.data);setCfg(c.data);setState("ready");return;}
   const bad=!l.ok?l:!c.ok?c:null;
   setState(bad?.status===401?"signin":bad?.status===403?"forbidden":bad?.status===503&&bad.error==="module_not_authorized"?"dark":"error");
  },[screen.packageCode]);
  const load=useCallback(async(id:string)=>{
-  const d=await api<Detail>("GET","detail/"+id);
-  if(d.ok)setDetail(d.data);else{setDetail(null);setNotice(t.denied+d.error.replaceAll("_"," "));}
- },[t.denied]);
+  const request=details.current.begin();setDetail(null);
+  const d=await api<Detail>("GET","detail/"+id,{signal:request.signal});
+  if(!request.current())return;
+  if(!d.ok&&(d.status===401||d.status===403)){setDetail(null);setRows([]);setCfg(null);setState(d.status===401?"signin":"forbidden");return;}
+  if(d.ok&&d.data.id===id&&d.data.package_code===screen.packageCode)setDetail(d.data);else{setDetail(null);setNotice(t.denied+(!d.ok?d.error:"record_context_mismatch").replaceAll("_"," "));}
+ },[t.denied,screen.packageCode]);
  useEffect(()=>{void refresh();},[refresh]);
- useEffect(()=>{if(selected&&uuid.test(selected))void load(selected);else setDetail(null);},[selected,load]);
+ useEffect(()=>{if(selected&&uuid.test(selected))void load(selected);else setDetail(null);return()=>details.current.cancel();},[selected,load]);
  const post=async(route:string,body:object,after?:()=>void)=>{
-  if(busy)return;setBusy(true);setNotice("");
-  try{
-   const r=await api("POST",route,{body});
+  if(busy)return;setNotice("");
+  {
+   const r=await command.send(route,body);
    if(!r.ok){setNotice(t.denied+r.error.replaceAll("_"," "));return;}
    setNotice(t.success);after?.();await refresh();if(selected)await load(selected);
-  }finally{setBusy(false);}
+  }
  };
  const active=(cfg?.packages??[]).some(p=>p.package_code===screen.packageCode&&p.status==="ACTIVE");
  const refused=refusal(screen.stage,active,detail?.status??null);
@@ -81,9 +91,9 @@ export function SpecialtyPackageScreen({screen}:{screen:PackageScreen}){
   {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
   {state==="dark"&&<p role="alert">{t.dark}</p>}
   {state==="error"&&<p role="alert">{t.unavailable}</p>}
-  {state==="ready"&&<div className={styles.panel}>
+  {state==="ready"&&<fieldset className={styles.panel} disabled={busy||!!pending}>
    {!rows.length&&<p role="status">{t.none}</p>}
-   <label className={styles.field}>{t.episode}<select value={selected} onChange={e=>setSelected(e.target.value)}>
+   <label className={styles.field}>{t.episode}<select value={selected} onChange={e=>{details.current.cancel();setDetail(null);setValues({});setDue("");setPurpose("");setNotice("");setSelected(e.target.value);}}>
     <option value="">—</option>{rows.map(r=><option key={r.id} value={r.id}>{r.id.slice(0,8)} · {r.status}</option>)}</select></label>
    {refused&&<p role="alert">{t[refused]}</p>}
    {detail?.status==="ASSESSED"&&screen.stage!=="ASSESSMENT"&&active&&<div className={styles.actions}>
@@ -106,7 +116,8 @@ export function SpecialtyPackageScreen({screen}:{screen:PackageScreen}){
    </>}
    {detail&&<><h2>{t.recorded}</h2>{!records.length?<p role="status">{t.nothing}</p>:
     <ul>{records.map(a=><li key={a.id}><small>{showTime(a.recorded_at,{seconds:true})}</small><pre style={{whiteSpace:"pre-wrap",margin:0}}>{text(a.content)}</pre></li>)}</ul>}</>}
-  </div>}
+  </fieldset>}
+  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Résultat non confirmé. Vérifiez la même demande avant toute nouvelle action.":"Outcome not confirmed. Resolve the same request before another action."}</p><button type="button" disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setValues({});setDue("");setPurpose("");setNotice(t.success);await refresh();if(selected)await load(selected);}else setNotice(t.denied+r.error.replaceAll("_"," "));})}>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   <p className={styles.footer}>{t.footer}</p>
  </section>;

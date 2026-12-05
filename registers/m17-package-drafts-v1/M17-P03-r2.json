@@ -1,0 +1,240 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P03",
+  "packageCode": "CARDIOLOGY",
+  "nameEn": "Cardiology",
+  "nameFr": "Cardiologie",
+  "definitionRevision": 2,
+  "predecessorSha256": "db7f58c7450217a5d37f48ce63af6e38960714453c41533be66d1c34889a04ff",
+  "stages": [
+    {
+      "id": "M17-P03-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Cardiovascular assessment",
+      "nameFr": "Évaluation cardiovasculaire",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "CARDIOLOGY.ASSESSMENT.history",
+          "labelEn": "Cardiac history and symptoms",
+          "labelFr": "Antécédents et symptômes cardiaques",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "exam",
+          "stableKey": "CARDIOLOGY.ASSESSMENT.exam",
+          "labelEn": "Examination findings",
+          "labelFr": "Constatations cliniques",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "observations",
+          "stableKey": "CARDIOLOGY.ASSESSMENT.observations",
+          "labelEn": "Vitals and measurements",
+          "labelFr": "Constantes et mesures",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "ecg",
+          "stableKey": "CARDIOLOGY.ASSESSMENT.ecg",
+          "labelEn": "ECG report reference",
+          "labelFr": "Référence du compte rendu ECG",
+          "type": "reference",
+          "ownerModules": [
+            "M12"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "investigations",
+          "stableKey": "CARDIOLOGY.ASSESSMENT.investigations",
+          "labelEn": "Relevant laboratory and imaging",
+          "labelFr": "Laboratoire et imagerie pertinents",
+          "type": "reference",
+          "ownerModules": [
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "assessment",
+          "stableKey": "CARDIOLOGY.ASSESSMENT.assessment",
+          "labelEn": "Clinical assessment and approved scale reference",
+          "labelFr": "Évaluation clinique et échelle approuvée",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P03-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Cardiology treatment review",
+      "nameFr": "Revue du traitement cardiologique",
+      "fields": [
+        {
+          "id": "goal",
+          "stableKey": "CARDIOLOGY.TREATMENT.goal",
+          "labelEn": "Care goals",
+          "labelFr": "Objectifs de soins",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "CARDIOLOGY.TREATMENT.orders",
+          "labelEn": "Signed medication orders",
+          "labelFr": "Prescriptions signées",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "procedure",
+          "stableKey": "CARDIOLOGY.TREATMENT.procedure",
+          "labelEn": "Procedure and readiness",
+          "labelFr": "Acte et préparation",
+          "type": "reference",
+          "ownerModules": [
+            "M14"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "monitoring",
+          "stableKey": "CARDIOLOGY.TREATMENT.monitoring",
+          "labelEn": "Monitoring plan and recorded values",
+          "labelFr": "Plan de surveillance et valeurs",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "report",
+          "stableKey": "CARDIOLOGY.TREATMENT.report",
+          "labelEn": "Study report and version",
+          "labelFr": "Compte rendu et version",
+          "type": "reference",
+          "ownerModules": [
+            "M12"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "team",
+          "stableKey": "CARDIOLOGY.TREATMENT.team",
+          "labelEn": "Responsible clinician and escalation",
+          "labelFr": "Clinicien responsable et escalade",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P03-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Cardiac follow-up",
+      "nameFr": "Suivi cardiologique",
+      "fields": [
+        {
+          "id": "symptoms",
+          "stableKey": "CARDIOLOGY.FOLLOWUP.symptoms",
+          "labelEn": "Symptoms and functional change",
+          "labelFr": "Symptômes et évolution fonctionnelle",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "trends",
+          "stableKey": "CARDIOLOGY.FOLLOWUP.trends",
+          "labelEn": "Reviewed measurement trends",
+          "labelFr": "Tendances des mesures revues",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "results",
+          "stableKey": "CARDIOLOGY.FOLLOWUP.results",
+          "labelEn": "Reviewed released investigations",
+          "labelFr": "Examens publiés revus",
+          "type": "reference",
+          "ownerModules": [
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "medication_review",
+          "stableKey": "CARDIOLOGY.FOLLOWUP.medication_review",
+          "labelEn": "Medication reconciliation/review",
+          "labelFr": "Rapprochement et revue médicamenteuse",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "CARDIOLOGY.FOLLOWUP.followup",
+          "labelEn": "Review plan and owner",
+          "labelFr": "Plan et responsable du suivi",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "referral",
+          "stableKey": "CARDIOLOGY.FOLLOWUP.referral",
+          "labelEn": "Referral status",
+          "labelFr": "Statut de l’orientation",
+          "type": "reference",
+          "ownerModules": [
+            "M16"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

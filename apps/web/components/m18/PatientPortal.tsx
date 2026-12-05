@@ -106,11 +106,12 @@ function SlotResults({rows,lang,zone}:{rows:unknown;lang:Locale;zone:string|null
  const labels=SLOT_TEXT[lang];if(!Array.isArray(rows))return <p role="status">{labels.unsupported}</p>;
  if(!rows.length)return <p role="status">{labels.empty}</p>;
  const format=(date:Date)=>portalTime(date,lang,zone);
+ const displayZone=zone??"UTC";
  return <ul>{rows.map((row,index)=>{
   if(!row||typeof row!=="object"||Array.isArray(row))return <li key={index}><p role="status">{labels.unsupported}</p></li>;
   const start=row.startsAt??row.starts_at,end=row.endsAt??row.ends_at,from=slotTime(start),until=slotTime(end);
   if(!from||!until||until<=from||row.resourceId!==undefined&&(typeof row.resourceId!=="string"||!UUID.test(row.resourceId)))return <li key={index}><p role="status">{labels.unsupported}</p></li>;
-  return <li key={index}><dl><dt>{labels.start}</dt><dd><time dateTime={start}>{format(from)}</time></dd><dt>{labels.end}</dt><dd><time dateTime={end}>{format(until)}</time></dd></dl></li>;
+  return <li key={index}><dl><dt>{labels.start} ({displayZone})</dt><dd><time dateTime={start}>{format(from)}</time></dd><dt>{labels.end} ({displayZone})</dt><dd><time dateTime={end}>{format(until)}</time></dd></dl></li>;
  })}</ul>;
 }
 

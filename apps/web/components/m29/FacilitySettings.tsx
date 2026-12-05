@@ -10,11 +10,12 @@ import register from "../../lib/m29/facility-settings.json";
 import {TEXT,changedAt,changedBy,describe,limits,proposal,reviewState,rowsOf,valueAt} from "../../lib/m29/facility-settings";
 import type {Profile,ProfileChange,ProfileValues,Setting} from "../../lib/m29/facility-settings";
 import type {Locale} from "../../lib/m29/hierarchy";
+import {Seal} from "../brand/Brand";
 
 const SETTINGS=register as unknown as Setting[];
 const CHOICES:Partial<Record<keyof ProfileValues,string[]>>={defaultLanguage:["en","fr"],dateFormat:["DD/MM/YYYY","MM/DD/YYYY","YYYY-MM-DD"],timeFormat:["24H","12H"]};
-const PROFILE_FIELDS=["hospitalName","defaultCurrency","defaultLanguage","dateFormat","timeFormat","address","phone","email"] as const;
-const LENGTH:Record<string,number>={hospitalName:160,defaultCurrency:3,address:400,phone:40,email:160};
+const PROFILE_FIELDS=["hospitalName","defaultCurrency","defaultLanguage","dateFormat","timeFormat","address","phone","email","city"] as const;
+const LENGTH:Record<string,number>={hospitalName:160,defaultCurrency:3,address:400,phone:40,email:160,city:60};
 const problem=(status:number,t:{denied:string;failed:string;unavailable:string})=>status===401||status===403?t.denied:status>=400&&status<500?t.failed:t.unavailable;
 
 /** M29-S01: shared hospital profile and the register of every module's settings. Authorization is decided by each owner service. */
@@ -56,6 +57,14 @@ function ProfileForm({locale}:{locale:Locale}){
   let binary="";bytes.forEach(b=>{binary+=String.fromCharCode(b);});
   setNotice("");setValues(old=>old&&{...old,logoMediaType:file.type,logoBase64:btoa(binary)});
  };
+ const pickSeal=async(file?:File)=>{
+  if(!file)return;
+  // PNG only: it is the format that keeps a transparent background. The service checks the file again.
+  if(file.type!=="image/png"||file.size>64000){setNotice(t.sealBad);return;}
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  let binary="";bytes.forEach(b=>{binary+=String.fromCharCode(b);});
+  setNotice("");setValues(old=>old&&{...old,sealMediaType:"image/png",sealBase64:btoa(binary)});
+ };
  const save=async(e:FormEvent)=>{
   e.preventDefault();
   if(!profile||!values)return;
@@ -85,6 +94,12 @@ function ProfileForm({locale}:{locale:Locale}){
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src={"data:"+values.logoMediaType+";base64,"+values.logoBase64} alt={t.logo} style={{maxHeight:64}}/>
     <button type="button" onClick={()=>setValues({...values,logoMediaType:null,logoBase64:null})}>{t.removeLogo}</button></p>}
+   <label className={styles.opsField}><span>{t.seal}</span><input type="file" accept="image/png" onChange={e=>void pickSeal(e.target.files?.[0])}/></label>
+   <div data-seal-preview={values.sealBase64?"uploaded":"default"}>
+    <p>{values.sealBase64?t.sealPreview:t.sealDefault}</p>
+    <Seal hospitalName={values.hospitalName} city={values.city} sealMediaType={values.sealMediaType} sealBase64={values.sealBase64} size={132} id="settings-seal"/>
+    {values.sealBase64&&<p><button type="button" onClick={()=>setValues({...values,sealMediaType:null,sealBase64:null})}>{t.removeSeal}</button></p>}
+   </div>
    <label className={styles.opsField}><span>{t.reason}</span><input value={reason} required minLength={3} maxLength={200} onChange={e=>setReason(e.target.value)}/></label>
    <div className={styles.opsActions}><button type="submit" disabled={busy}>{t.save}</button></div>
   </form>}

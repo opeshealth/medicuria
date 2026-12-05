@@ -1,0 +1,240 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P06",
+  "packageCode": "ENDOCRINOLOGY_CHRONIC",
+  "nameEn": "Endocrinology and chronic disease",
+  "nameFr": "Endocrinologie et maladies chroniques",
+  "definitionRevision": 2,
+  "predecessorSha256": "eaa8fda9eadb4a0bb16745d97328be67e7f5088748ceeabe169fec29751a449b",
+  "stages": [
+    {
+      "id": "M17-P06-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Endocrine and chronic assessment",
+      "nameFr": "Évaluation endocrinienne et chronique",
+      "fields": [
+        {
+          "id": "condition",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.ASSESSMENT.condition",
+          "labelEn": "Condition/problem references",
+          "labelFr": "Références des affections/problèmes",
+          "type": "reference",
+          "ownerModules": [
+            "M05"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "history",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.ASSESSMENT.history",
+          "labelEn": "History and symptoms",
+          "labelFr": "Antécédents et symptômes",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "measurements",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.ASSESSMENT.measurements",
+          "labelEn": "Longitudinal measurements",
+          "labelFr": "Mesures longitudinales",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "labs",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.ASSESSMENT.labs",
+          "labelEn": "Relevant released laboratory results",
+          "labelFr": "Résultats biologiques publiés pertinents",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "medications",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.ASSESSMENT.medications",
+          "labelEn": "Current medication review",
+          "labelFr": "Revue médicamenteuse actuelle",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "assessment",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.ASSESSMENT.assessment",
+          "labelEn": "Clinician assessment and approved risk reference",
+          "labelFr": "Évaluation clinique et référence de risque approuvée",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P06-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Chronic disease care plan",
+      "nameFr": "Plan de soins des maladies chroniques",
+      "fields": [
+        {
+          "id": "goals",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.TREATMENT.goals",
+          "labelEn": "Agreed goals and evidence source",
+          "labelFr": "Objectifs convenus et source",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.TREATMENT.orders",
+          "labelEn": "Signed treatment orders",
+          "labelFr": "Prescriptions signées",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "care_plan",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.TREATMENT.care_plan",
+          "labelEn": "Nursing and nutrition plan",
+          "labelFr": "Plan infirmier et nutritionnel",
+          "type": "reference",
+          "ownerModules": [
+            "M10",
+            "M26"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "monitoring",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.TREATMENT.monitoring",
+          "labelEn": "Monitoring plan",
+          "labelFr": "Plan de surveillance",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "education",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.TREATMENT.education",
+          "labelEn": "Education and agreed actions",
+          "labelFr": "Éducation et actions convenues",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "next_review",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.TREATMENT.next_review",
+          "labelEn": "Planned review",
+          "labelFr": "Revue planifiée",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P06-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Chronic monitoring review",
+      "nameFr": "Revue du suivi chronique",
+      "fields": [
+        {
+          "id": "trends",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.FOLLOWUP.trends",
+          "labelEn": "Measurement and laboratory trends",
+          "labelFr": "Tendances des mesures et du laboratoire",
+          "type": "reference",
+          "ownerModules": [
+            "M06",
+            "M11"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "adherence",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.FOLLOWUP.adherence",
+          "labelEn": "Adherence discussion",
+          "labelFr": "Discussion sur l’observance",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "goals",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.FOLLOWUP.goals",
+          "labelEn": "Goal review with approved reference",
+          "labelFr": "Revue des objectifs avec référence approuvée",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "complications",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.FOLLOWUP.complications",
+          "labelEn": "Complications and escalations",
+          "labelFr": "Complications et escalades",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.FOLLOWUP.orders",
+          "labelEn": "Reviewed medication decisions",
+          "labelFr": "Décisions médicamenteuses revues",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "ENDOCRINOLOGY_CHRONIC.FOLLOWUP.followup",
+          "labelEn": "Follow-up plan",
+          "labelFr": "Plan de suivi",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

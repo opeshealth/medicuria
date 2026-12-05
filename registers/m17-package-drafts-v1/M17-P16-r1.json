@@ -1,0 +1,253 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P16",
+  "packageCode": "UROLOGY",
+  "nameEn": "Urology",
+  "nameFr": "Urologie",
+  "definitionRevision": 1,
+  "predecessorSha256": "",
+  "stages": [
+    {
+      "id": "M17-P16-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Urological assessment",
+      "nameFr": "Évaluation urologique",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "UROLOGY.ASSESSMENT.history",
+          "labelEn": "Urological history and symptoms",
+          "labelFr": "Antécédents et symptômes urologiques",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "exam",
+          "stableKey": "UROLOGY.ASSESSMENT.exam",
+          "labelEn": "Site-specific examination and findings",
+          "labelFr": "Examen et constatations par site",
+          "type": "body_map",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "observations",
+          "stableKey": "UROLOGY.ASSESSMENT.observations",
+          "labelEn": "Relevant observations and urine measurements",
+          "labelFr": "Observations et mesures urinaires pertinentes",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "labs",
+          "stableKey": "UROLOGY.ASSESSMENT.labs",
+          "labelEn": "Laboratory investigations",
+          "labelFr": "Examens biologiques",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "studies",
+          "stableKey": "UROLOGY.ASSESSMENT.studies",
+          "labelEn": "Imaging and procedure reports",
+          "labelFr": "Comptes rendus imagerie et actes",
+          "type": "reference",
+          "ownerModules": [
+            "M12",
+            "M14"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "assessment",
+          "stableKey": "UROLOGY.ASSESSMENT.assessment",
+          "labelEn": "Clinician assessment",
+          "labelFr": "Évaluation clinique",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P16-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Urology treatment and procedure",
+      "nameFr": "Traitement et acte urologique",
+      "fields": [
+        {
+          "id": "site",
+          "stableKey": "UROLOGY.TREATMENT.site",
+          "labelEn": "Verified site and laterality",
+          "labelFr": "Site et côté vérifiés",
+          "type": "body_map",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "plan",
+          "stableKey": "UROLOGY.TREATMENT.plan",
+          "labelEn": "Treatment plan",
+          "labelFr": "Plan de traitement",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "UROLOGY.TREATMENT.orders",
+          "labelEn": "Signed medication/investigation orders",
+          "labelFr": "Prescriptions/examens signés",
+          "type": "reference",
+          "ownerModules": [
+            "M08",
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "procedure",
+          "stableKey": "UROLOGY.TREATMENT.procedure",
+          "labelEn": "Procedure readiness and outcome",
+          "labelFr": "Préparation et résultat de l’acte",
+          "type": "reference",
+          "ownerModules": [
+            "M14"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "consent",
+          "stableKey": "UROLOGY.TREATMENT.consent",
+          "labelEn": "Consent evidence",
+          "labelFr": "Preuve de consentement",
+          "type": "reference",
+          "ownerModules": [
+            "M32"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "device_care",
+          "stableKey": "UROLOGY.TREATMENT.device_care",
+          "labelEn": "Catheter/device nursing care reference",
+          "labelFr": "Référence soins infirmiers sonde/appareil",
+          "type": "reference",
+          "ownerModules": [
+            "M10"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "handover",
+          "stableKey": "UROLOGY.TREATMENT.handover",
+          "labelEn": "Postprocedure handover",
+          "labelFr": "Transmission après acte",
+          "type": "reference",
+          "ownerModules": [
+            "M04"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P16-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Urology review and follow-up",
+      "nameFr": "Revue et suivi urologiques",
+      "fields": [
+        {
+          "id": "response",
+          "stableKey": "UROLOGY.FOLLOWUP.response",
+          "labelEn": "Symptoms and response",
+          "labelFr": "Symptômes et réponse",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "results",
+          "stableKey": "UROLOGY.FOLLOWUP.results",
+          "labelEn": "Reviewed investigation/pathology",
+          "labelFr": "Examens/anatomopathologie revus",
+          "type": "reference",
+          "ownerModules": [
+            "M11",
+            "M12"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "device",
+          "stableKey": "UROLOGY.FOLLOWUP.device",
+          "labelEn": "Device removal/review evidence",
+          "labelFr": "Preuve retrait/revue appareil",
+          "type": "reference",
+          "ownerModules": [
+            "M10"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "complications",
+          "stableKey": "UROLOGY.FOLLOWUP.complications",
+          "labelEn": "Complications and escalation",
+          "labelFr": "Complications et escalade",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "med_review",
+          "stableKey": "UROLOGY.FOLLOWUP.med_review",
+          "labelEn": "Medication review",
+          "labelFr": "Revue médicamenteuse",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "UROLOGY.FOLLOWUP.followup",
+          "labelEn": "Review and responsible clinician",
+          "labelFr": "Revue et clinicien responsable",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

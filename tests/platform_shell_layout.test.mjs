@@ -1,7 +1,7 @@
 import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync,readdirSync} from "node:fs";
+import {readFileSync,readdirSync,existsSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
@@ -31,7 +31,7 @@ function load(relative){
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
   if(name.startsWith(".")){
    const resolved=path.resolve(path.dirname(file),name);
-   if(!path.extname(name))return load(path.relative(repository,resolved+".ts"));
+   if(!path.extname(name))return load(path.relative(repository,resolved+(existsSync(resolved+".tsx")?".tsx":".ts")));
   }
   return from(name);
  };

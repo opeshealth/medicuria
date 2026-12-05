@@ -1,0 +1,2 @@
+SpecialtyPgIntegrationTest
+SpecialtyJwtHttpIntegrationTest

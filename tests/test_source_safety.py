@@ -9,7 +9,12 @@ for app in ('staff-mobile','patient-mobile'):
     assert "Not connected" in text
     assert 'accessibilityRole="tab"' in text
     assert text.count("id:'")>=4
-    assert '#F7F5F0' in text and '#073656' in text
+    assert "import { colors } from '../../packages/mobile-runtime/ui/kit'" in text
+    assert 'backgroundColor:colors.canvas' in text and 'color:colors.navy' in text
+    kit=(root/'packages/mobile-runtime/ui/kit.tsx').read_text()
+    tokens=(root/'packages/ux-core/src/tokens.ts').read_text()
+    assert 'canvas: theme.canvas' in kit and 'navy: theme.navy' in kit
+    assert "canvas: '#F7F5F0'" in tokens and "navy: '#073656'" in tokens
     assert 'clinical' in text.lower() or 'medical' in text.lower()
 assert (root/'apps/web/app/workforce/page.tsx').exists()
 assert (root/'apps/web/app/portal/page.tsx').exists()

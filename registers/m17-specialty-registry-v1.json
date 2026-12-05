@@ -1,0 +1,250 @@
+{
+  "schemaVersion": "medicuria.m17.registry.v1",
+  "revision": 1,
+  "sourceCommit": "5a454d1ac0ef5dc85980b9124b826138981d9a9a",
+  "status": "REVIEW_CANDIDATE_NOT_COMMISSIONED",
+  "activationAuthority": "Existing facility activation, approved pathway, verified grants and independent clinical module release gate; this inventory grants none.",
+  "definitionPolicy": "Only eight legacy definitions are installed in E1a. Candidate definitions are reserved design identifiers only. No automatic promotion, clinical schema or activation.",
+  "packages": [
+    {
+      "id": "M17-P01",
+      "code": "OBGYN",
+      "nameEn": "Obstetrics and gynecology",
+      "nameFr": "Obstétrique et gynécologie",
+      "definitionStatus": "INSTALLED_LEGACY",
+      "stageIds": [
+        "M17-P01-S01",
+        "M17-P01-S02",
+        "M17-P01-S03"
+      ]
+    },
+    {
+      "id": "M17-P02",
+      "code": "PEDIATRICS_NEONATOLOGY",
+      "nameEn": "Pediatrics and neonatology",
+      "nameFr": "Pédiatrie et néonatologie",
+      "definitionStatus": "INSTALLED_LEGACY",
+      "stageIds": [
+        "M17-P02-S01",
+        "M17-P02-S02",
+        "M17-P02-S03"
+      ]
+    },
+    {
+      "id": "M17-P03",
+      "code": "CARDIOLOGY",
+      "nameEn": "Cardiology",
+      "nameFr": "Cardiologie",
+      "definitionStatus": "INSTALLED_LEGACY",
+      "stageIds": [
+        "M17-P03-S01",
+        "M17-P03-S02",
+        "M17-P03-S03"
+      ]
+    },
+    {
+      "id": "M17-P04",
+      "code": "DENTISTRY",
+      "nameEn": "Dentistry",
+      "nameFr": "Dentisterie",
+      "definitionStatus": "INSTALLED_LEGACY",
+      "stageIds": [
+        "M17-P04-S01",
+        "M17-P04-S02",
+        "M17-P04-S03"
+      ]
+    },
+    {
+      "id": "M17-P05",
+      "code": "DERMATOLOGY",
+      "nameEn": "Dermatology",
+      "nameFr": "Dermatologie",
+      "definitionStatus": "INSTALLED_LEGACY",
+      "stageIds": [
+        "M17-P05-S01",
+        "M17-P05-S02",
+        "M17-P05-S03"
+      ]
+    },
+    {
+      "id": "M17-P06",
+      "code": "ENDOCRINOLOGY_CHRONIC",
+      "nameEn": "Endocrinology and chronic disease",
+      "nameFr": "Endocrinologie et maladies chroniques",
+      "definitionStatus": "INSTALLED_LEGACY",
+      "stageIds": [
+        "M17-P06-S01",
+        "M17-P06-S02",
+        "M17-P06-S03"
+      ]
+    },
+    {
+      "id": "M17-P07",
+      "code": "ONCOLOGY",
+      "nameEn": "Oncology",
+      "nameFr": "Oncologie",
+      "definitionStatus": "INSTALLED_LEGACY",
+      "stageIds": [
+        "M17-P07-S01",
+        "M17-P07-S02",
+        "M17-P07-S03"
+      ]
+    },
+    {
+      "id": "M17-P08",
+      "code": "REHABILITATION",
+      "nameEn": "Rehabilitation",
+      "nameFr": "Réadaptation",
+      "definitionStatus": "INSTALLED_LEGACY",
+      "stageIds": [
+        "M17-P08-S01",
+        "M17-P08-S02",
+        "M17-P08-S03"
+      ]
+    },
+    {
+      "id": "M17-P09",
+      "code": "OPHTHALMOLOGY",
+      "nameEn": "Ophthalmology",
+      "nameFr": "Ophtalmologie",
+      "definitionStatus": "RESERVED_NOT_INSTALLED",
+      "stageIds": [
+        "M17-P09-S01",
+        "M17-P09-S02",
+        "M17-P09-S03"
+      ]
+    },
+    {
+      "id": "M17-P10",
+      "code": "ENT_AUDIOLOGY",
+      "nameEn": "ENT and audiology",
+      "nameFr": "ORL et audiologie",
+      "definitionStatus": "RESERVED_NOT_INSTALLED",
+      "stageIds": [
+        "M17-P10-S01",
+        "M17-P10-S02",
+        "M17-P10-S03"
+      ]
+    },
+    {
+      "id": "M17-P11",
+      "code": "NEPHROLOGY_DIALYSIS",
+      "nameEn": "Nephrology and dialysis",
+      "nameFr": "Néphrologie et dialyse",
+      "definitionStatus": "RESERVED_NOT_INSTALLED",
+      "stageIds": [
+        "M17-P11-S01",
+        "M17-P11-S02",
+        "M17-P11-S03"
+      ]
+    },
+    {
+      "id": "M17-P12",
+      "code": "PSYCHIATRY",
+      "nameEn": "Psychiatry",
+      "nameFr": "Psychiatrie",
+      "definitionStatus": "RESERVED_NOT_INSTALLED",
+      "stageIds": [
+        "M17-P12-S01",
+        "M17-P12-S02",
+        "M17-P12-S03"
+      ]
+    },
+    {
+      "id": "M17-P13",
+      "code": "NEUROLOGY",
+      "nameEn": "Neurology",
+      "nameFr": "Neurologie",
+      "definitionStatus": "RESERVED_NOT_INSTALLED",
+      "stageIds": [
+        "M17-P13-S01",
+        "M17-P13-S02",
+        "M17-P13-S03"
+      ]
+    },
+    {
+      "id": "M17-P14",
+      "code": "GASTROENTEROLOGY",
+      "nameEn": "Gastroenterology",
+      "nameFr": "Gastro-entérologie",
+      "definitionStatus": "RESERVED_NOT_INSTALLED",
+      "stageIds": [
+        "M17-P14-S01",
+        "M17-P14-S02",
+        "M17-P14-S03"
+      ]
+    },
+    {
+      "id": "M17-P15",
+      "code": "PULMONOLOGY",
+      "nameEn": "Pulmonology",
+      "nameFr": "Pneumologie",
+      "definitionStatus": "RESERVED_NOT_INSTALLED",
+      "stageIds": [
+        "M17-P15-S01",
+        "M17-P15-S02",
+        "M17-P15-S03"
+      ]
+    },
+    {
+      "id": "M17-P16",
+      "code": "UROLOGY",
+      "nameEn": "Urology",
+      "nameFr": "Urologie",
+      "definitionStatus": "RESERVED_NOT_INSTALLED",
+      "stageIds": [
+        "M17-P16-S01",
+        "M17-P16-S02",
+        "M17-P16-S03"
+      ]
+    },
+    {
+      "id": "M17-P17",
+      "code": "RHEUMATOLOGY",
+      "nameEn": "Rheumatology",
+      "nameFr": "Rhumatologie",
+      "definitionStatus": "RESERVED_NOT_INSTALLED",
+      "stageIds": [
+        "M17-P17-S01",
+        "M17-P17-S02",
+        "M17-P17-S03"
+      ]
+    },
+    {
+      "id": "M17-P18",
+      "code": "HEMATOLOGY",
+      "nameEn": "Hematology",
+      "nameFr": "Hématologie",
+      "definitionStatus": "RESERVED_NOT_INSTALLED",
+      "stageIds": [
+        "M17-P18-S01",
+        "M17-P18-S02",
+        "M17-P18-S03"
+      ]
+    },
+    {
+      "id": "M17-P19",
+      "code": "INFECTIOUS_DISEASE",
+      "nameEn": "Infectious disease medicine",
+      "nameFr": "Maladies infectieuses",
+      "definitionStatus": "RESERVED_NOT_INSTALLED",
+      "stageIds": [
+        "M17-P19-S01",
+        "M17-P19-S02",
+        "M17-P19-S03"
+      ]
+    },
+    {
+      "id": "M17-P20",
+      "code": "PALLIATIVE_MEDICINE",
+      "nameEn": "Palliative medicine",
+      "nameFr": "Médecine palliative",
+      "definitionStatus": "RESERVED_NOT_INSTALLED",
+      "stageIds": [
+        "M17-P20-S01",
+        "M17-P20-S02",
+        "M17-P20-S03"
+      ]
+    }
+  ]
+}

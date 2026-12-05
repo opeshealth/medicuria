@@ -43,8 +43,6 @@
 }
 @media(forced-colors:active){.urgent a,.urgent li>span,.counts li,.gap{border-color:CanvasText}}
 
-/* One screen: figures first, then anything urgent, then the lists. */
-.home [data-kpi-row]{order:-2}
-.home [id="diag-urgent"],.calm{order:-1}
-.calm{margin:-12px 0}
-.header p:not(.readAt){display:none}
+/* v2.2: clinical urgency and primary worklists follow DOM order, including keyboard navigation. */
+.calm{margin:0}
+@media(max-width:767px){.open{min-height:48px}}

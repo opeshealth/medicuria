@@ -1,0 +1,234 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P19",
+  "packageCode": "INFECTIOUS_DISEASE",
+  "nameEn": "Infectious disease medicine",
+  "nameFr": "Maladies infectieuses",
+  "definitionRevision": 1,
+  "predecessorSha256": "",
+  "stages": [
+    {
+      "id": "M17-P19-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Infectious disease assessment",
+      "nameFr": "Évaluation infectiologique",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "INFECTIOUS_DISEASE.ASSESSMENT.history",
+          "labelEn": "Symptoms and exposure history",
+          "labelFr": "Symptômes et antécédents d’exposition",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "exam",
+          "stableKey": "INFECTIOUS_DISEASE.ASSESSMENT.exam",
+          "labelEn": "Clinical findings",
+          "labelFr": "Constatations cliniques",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "labs",
+          "stableKey": "INFECTIOUS_DISEASE.ASSESSMENT.labs",
+          "labelEn": "Microbiology and other released results",
+          "labelFr": "Microbiologie et autres résultats publiés",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "diagnosis",
+          "stableKey": "INFECTIOUS_DISEASE.ASSESSMENT.diagnosis",
+          "labelEn": "Clinical diagnosis and status",
+          "labelFr": "Diagnostic clinique et statut",
+          "type": "reference",
+          "ownerModules": [
+            "M05"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "precautions",
+          "stableKey": "INFECTIOUS_DISEASE.ASSESSMENT.precautions",
+          "labelEn": "Approved precaution plan and source",
+          "labelFr": "Plan de précautions approuvé et source",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "assessment",
+          "stableKey": "INFECTIOUS_DISEASE.ASSESSMENT.assessment",
+          "labelEn": "Clinician assessment",
+          "labelFr": "Évaluation clinique",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P19-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Infectious disease care record",
+      "nameFr": "Dossier de soins infectiologiques",
+      "fields": [
+        {
+          "id": "plan",
+          "stableKey": "INFECTIOUS_DISEASE.TREATMENT.plan",
+          "labelEn": "Reviewed clinical care plan",
+          "labelFr": "Plan de soins clinique revu",
+          "type": "reference",
+          "ownerModules": [
+            "M10"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "orders",
+          "stableKey": "INFECTIOUS_DISEASE.TREATMENT.orders",
+          "labelEn": "Signed antimicrobial/treatment orders",
+          "labelFr": "Prescriptions antimicrobiennes/traitements signées",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "susceptibility",
+          "stableKey": "INFECTIOUS_DISEASE.TREATMENT.susceptibility",
+          "labelEn": "Released susceptibility evidence",
+          "labelFr": "Preuve d’antibiogramme publiée",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "delivery",
+          "stableKey": "INFECTIOUS_DISEASE.TREATMENT.delivery",
+          "labelEn": "Actual administration evidence",
+          "labelFr": "Preuve administration réelle",
+          "type": "reference",
+          "ownerModules": [
+            "M09"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "precautions",
+          "stableKey": "INFECTIOUS_DISEASE.TREATMENT.precautions",
+          "labelEn": "Precaution handover",
+          "labelFr": "Transmission des précautions",
+          "type": "reference",
+          "ownerModules": [
+            "M10"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "reporting",
+          "stableKey": "INFECTIOUS_DISEASE.TREATMENT.reporting",
+          "labelEn": "Approved programme/reporting reference",
+          "labelFr": "Référence programme/rapport approuvé",
+          "type": "unbound",
+          "ownerModules": [],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P19-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Infection and response review",
+      "nameFr": "Suivi infectieux et réponse",
+      "fields": [
+        {
+          "id": "response",
+          "stableKey": "INFECTIOUS_DISEASE.FOLLOWUP.response",
+          "labelEn": "Clinical response and complications",
+          "labelFr": "Réponse clinique et complications",
+          "type": "restricted",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "labs",
+          "stableKey": "INFECTIOUS_DISEASE.FOLLOWUP.labs",
+          "labelEn": "Reviewed lab results and amendments",
+          "labelFr": "Résultats biologiques et amendements revus",
+          "type": "reference",
+          "ownerModules": [
+            "M11"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "therapy_review",
+          "stableKey": "INFECTIOUS_DISEASE.FOLLOWUP.therapy_review",
+          "labelEn": "Medication reassessment",
+          "labelFr": "Réévaluation médicamenteuse",
+          "type": "reference",
+          "ownerModules": [
+            "M08"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "precaution_review",
+          "stableKey": "INFECTIOUS_DISEASE.FOLLOWUP.precaution_review",
+          "labelEn": "Clinician review of precautions",
+          "labelFr": "Revue clinique des précautions",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "report_status",
+          "stableKey": "INFECTIOUS_DISEASE.FOLLOWUP.report_status",
+          "labelEn": "Authorized reporting status",
+          "labelFr": "Statut rapport autorisé",
+          "type": "unbound",
+          "ownerModules": [],
+          "multiplicity": "single"
+        },
+        {
+          "id": "followup",
+          "stableKey": "INFECTIOUS_DISEASE.FOLLOWUP.followup",
+          "labelEn": "Follow-up and owner",
+          "labelFr": "Suivi et responsable",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

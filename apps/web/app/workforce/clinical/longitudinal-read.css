@@ -14,7 +14,7 @@
 .syn-long-warning{max-width:1300px;display:flex;align-items:flex-start;gap:12px;background:#FFF2E4;color:#673C07;border:1px solid #B06A16;border-radius:9px;margin:18px 0;padding:14px}
 .syn-long-warning svg{flex:0 0 auto}.syn-long-warning p{font-size:14px;margin:0;color:#673C07}
 .syn-long-panel h2{font-size:21px;color:#073656;margin:0 0 15px}
-.syn-long-panel h3{font-size:20px;color:#073656;margin:0 0 15px}
+.syn-long-panel h3{font-size:1rem;color:var(--navy,#073656);margin:0 0 15px}
 .syn-long-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:18px}
 .syn-long-form label{display:grid;gap:8px;font-size:14px;font-weight:700;color:#172B4D}
 .syn-long-form input,.syn-long-search input{font:inherit;color:#172B4D;background:#fff;border:1px solid #70829a;border-radius:8px;min-height:48px;padding:10px 12px;width:100%;font-size:16px}
@@ -40,26 +40,30 @@
 .syn-long-locked{border:1px solid #B06A16;background:#FFF2E4;padding:16px;border-radius:9px;display:flex;align-items:flex-start;gap:12px;color:#673C07;margin-top:20px}
 .syn-long-locked svg{flex:0 0 auto}.syn-long-locked h3{color:#673C07;font-size:20px;margin:0 0 4px}
 .syn-long-locked p{color:#673C07;font-size:14px;margin:0}
-.syn-long :is(a,button,input):focus-visible{outline:3px solid #1664D4;outline-offset:2px}
+.syn-long :is(a,button,input):focus-visible{outline:2px solid var(--focus,#1664D4);outline-offset:2px}
 @media(max-width:767px){.syn-long-head{flex-direction:column}.syn-long-form{grid-template-columns:1fr}.syn-long-grid{grid-template-columns:1fr}.syn-long-actions button{flex:1 1 170px}.syn-long-search{grid-template-columns:1fr}.syn-long-search svg{display:none}}
 @media(max-width:370px){.syn-long{padding:10px}.syn-long-head,.syn-long-panel{padding:13px}.syn-long-actions button{flex:1 1 100%}}
 @media(prefers-reduced-motion:reduce){.syn-long *{transition:none!important;animation:none!important}}
 @media print{.syn-long-form,.syn-long-status,.syn-long-language,.syn-long-actions{display:none!important}.syn-long{background:#fff}.syn-long-note-body{display:none!important}}
 
 /* Preserve the existing record arrangement with readable, human task presentation. */
-.syn-long{font-size:20px;line-height:1.55;padding:clamp(20px,3vw,40px)}
+.syn-long{font-size:1rem;line-height:1.5;padding:32px}
 .syn-long-header-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;max-width:1300px;margin-bottom:24px}
-.syn-long-header-actions>a{display:inline-flex;align-items:center;gap:10px;min-height:48px;font-size:20px;color:#073656;text-underline-offset:4px}
-.syn-long-head{display:block;padding:clamp(24px,3vw,36px);margin-bottom:24px}
-.syn-long-head h1{font-size:clamp(30px,3vw,38px);line-height:1.25;font-weight:650}
-.syn-long :is(p,label,input,select,textarea,button,a,dt,dd,th,td,caption){font-size:20px;line-height:1.5}
+.syn-long-header-actions>a{display:inline-flex;align-items:center;gap:10px;min-height:48px;font-size:1rem;color:var(--navy,#073656);text-underline-offset:4px}
+.syn-long-head{display:block;padding:24px;margin-bottom:24px}
+.syn-long-head h1{font-size:1.75rem;line-height:1.286;font-weight:600}
+.syn-long :is(p,input,select,textarea,button,a,dd,td,caption){font-size:1rem;line-height:1.5}.syn-long :is(label,dt,th){font-size:.875rem;line-height:1.43}
 .syn-long input,.syn-long select{width:100%;min-width:0;max-width:100%;min-height:48px}
 .syn-long button{min-height:48px}
-.syn-long-panel{padding:clamp(24px,3vw,36px);margin-bottom:24px}
+.syn-long-panel{padding:24px;margin-bottom:24px}
 .syn-long-form{gap:24px;margin-block:24px}
-.syn-long-panel h2{font-size:25px}.syn-long-locked h3{font-size:22px}.syn-long-locked p{font-size:20px}
+.syn-long-panel h2{font-size:1.25rem;line-height:1.4}.syn-long-locked h3{font-size:1rem}.syn-long-locked p{font-size:1rem}
 .syn-long-locked{border-color:#cbd2d5;background:#f7f5f0;color:#172b4d;padding:24px;gap:16px}
-.syn-long-locked :is(h3,p){color:#172b4d}.syn-long svg{fill:none;flex:none;stroke-width:1.75}
-@media(max-width:600px){.syn-long{padding:24px 16px}.syn-long-head,.syn-long-panel{padding:24px 16px}.syn-long-header-actions{gap:12px}.syn-long-head h1{font-size:30px}}
+.syn-long-locked :is(h3,p){color:#172b4d}.syn-long svg{fill:none;flex:none;stroke-width:2}
+@media(max-width:600px){.syn-long{padding:24px 16px}.syn-long-head,.syn-long-panel{padding:24px 16px}.syn-long-header-actions{gap:12px}.syn-long-head h1{font-size:1.5rem}}
 
-.syn-long-entry-action{display:inline-flex;align-items:center;min-height:48px;max-width:100%;padding:12px 16px;font-size:20px;line-height:1.5;border:1px solid var(--sq-border-control,#64748B);border-radius:8px;color:var(--sq-link,#0B4AA2);background:var(--sq-surface,#FFFFFF);text-decoration:underline}
+.syn-long-entry-action{display:inline-flex;align-items:center;min-height:48px;max-width:100%;padding:12px 16px;font-size:1rem;line-height:1.5;border:1px solid var(--sq-border-control,#64748B);border-radius:8px;color:var(--sq-link,#0B4AA2);background:var(--sq-surface,#FFFFFF);text-decoration:underline}
+
+/* v2.2 longitudinal chart: no print-policy or clinical-data changes. */
+.syn-long-panel h3,.syn-long-note h4{font-size:1rem;line-height:1.5}.syn-long textarea{min-height:120px}.syn-long-table-wrap{overscroll-behavior-inline:contain}
+@media screen and (max-width:1199px){.syn-long{padding:24px}}@media screen and (max-width:767px){.syn-long{padding:16px}.syn-long-head,.syn-long-panel{padding:16px}.syn-long-head h1{font-size:1.5rem;line-height:1.333}}

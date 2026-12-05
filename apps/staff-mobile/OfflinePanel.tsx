@@ -38,8 +38,8 @@ export default function OfflinePanel({ locale }: { locale: 'en' | 'fr' }) {
  </View>;
 }
 const s = StyleSheet.create({
- card: { backgroundColor: '#FFFFFF', padding: 20, borderRadius: 12, borderWidth: 1, borderColor: '#DEDCD5', marginTop: 24 },
- title: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: '#172B4D' }, text: { fontSize: 16, lineHeight: 24, color: '#475569', marginTop: 8 },
- row: { fontSize: 14, lineHeight: 22, color: '#172B4D', marginTop: 4 }, actions: { flexDirection: 'row', gap: 8, marginTop: 12 },
- btn: { minHeight: 48, minWidth: 48, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 8, backgroundColor: theme.primary }, btnText: { color: '#FFFFFF', fontWeight: '700' }
+ card: { backgroundColor: theme.surface, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: theme.borderDecorative, marginTop: 24 },
+ title: { fontSize: 20, lineHeight: 28, fontWeight: '600', color: theme.textPrimary }, text: { fontSize: 16, lineHeight: 24, color: theme.textSecondary, marginTop: 8 },
+ row: { fontSize: 16, lineHeight: 24, color: theme.textPrimary, marginTop: 4 }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+ btn: { minHeight: 48, minWidth: 48, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 8, backgroundColor: theme.primary }, btnText: { color: theme.surface, fontSize: 16, fontWeight: '600', textAlign: 'center' }
 });

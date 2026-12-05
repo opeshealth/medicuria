@@ -7,15 +7,17 @@ import {requestLanguage} from "../../lib/app-shell/request-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
 import {Ambulance,Archive,ArrowRight,BedDouble,Boxes,BriefcaseBusiness,ChevronDown,ClipboardCheck,FlaskConical,HandCoins,HeartHandshake,History,Pill,ScanLine,Settings,Building2,ShieldCheck,FileScan,ShoppingCart,Stethoscope,UserRound,Users,Utensils,Wallet,Wrench,type LucideIcon} from "lucide-react";
 import styles from "./login.module.css";
+import fit from "./login-fit.module.css";
+import {Logo,Seal} from "../../components/brand/Brand";
 
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Sign in · Medicuria",robots:{index:false,follow:false}};
 
 const TEXT={
  en:{tagline:"Africa medical intelligence synchronized",heading:"Sign in",intro:"Use your hospital account to open your workspace.",signIn:"Sign in",
-  other:"Français",otherLabel:"Passer en français",banner:"Demo environment, synthetic data only",more:"More accounts",workAccounts:"Work accounts",demo:"Explore your workspace",demoIntro:"Choose a role to sign in as a synthetic user with that role's permissions only.",as:"Sign in as",error:"Sign-in could not be completed. Please start again.",unavailable:"The sign-in service is unavailable. Check again to continue.",retry:"Check again"},
+  other:"Français",otherLabel:"Passer en français",banner:"Demo environment, synthetic data only",more:"More accounts",choose:"Choose a role",workAccounts:"Work accounts",demo:"Explore your workspace",demoIntro:"Choose a role to sign in as a synthetic user with that role's permissions only.",as:"Sign in as",error:"Sign-in could not be completed. Please start again.",unavailable:"The sign-in service is unavailable. Check again to continue.",retry:"Check again"},
  fr:{tagline:"L'intelligence médicale africaine synchronisée",heading:"Connexion",intro:"Utilisez votre compte hospitalier pour ouvrir votre espace de travail.",signIn:"Se connecter",
-  other:"English",otherLabel:"Switch to English",banner:"Environnement de démonstration, données synthétiques uniquement",more:"Autres comptes",workAccounts:"Comptes de travail",demo:"Découvrez votre espace",demoIntro:"Choisissez un rôle pour vous connecter en tant qu'utilisateur synthétique avec les seules permissions de ce rôle.",as:"Se connecter en tant que",error:"La connexion n’a pas abouti. Veuillez recommencer.",unavailable:"Le service de connexion est indisponible. Vérifiez sa disponibilité pour continuer.",retry:"Vérifier de nouveau"}
+  other:"English",otherLabel:"Switch to English",banner:"Environnement de démonstration, données synthétiques uniquement",more:"Autres comptes",choose:"Choisir un rôle",workAccounts:"Comptes de travail",demo:"Découvrez votre espace",demoIntro:"Choisissez un rôle pour vous connecter en tant qu'utilisateur synthétique avec les seules permissions de ce rôle.",as:"Se connecter en tant que",error:"La connexion n’a pas abouti. Veuillez recommencer.",unavailable:"Le service de connexion est indisponible. Vérifiez sa disponibilité pour continuer.",retry:"Vérifier de nouveau"}
 } as const;
 
 const FEATURED=["doctor","nurse","pharmacist","lab-technician","accountant","it-admin"];
@@ -48,31 +50,32 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
    <button type="submit" disabled={!available} className={styles.role} data-demo-role={role.id} aria-label={t.as+" "+role[locale]}><Icon size={26} aria-hidden="true"/><span>{role[locale]}</span><ArrowRight size={22} aria-hidden="true"/></button>
   </form></li>;
  };
- return <main className={styles.page} lang={locale} data-demo={demo||undefined}>
+ return <main className={styles.page+" "+fit.fit} lang={locale} data-demo={demo||undefined}>
   <LoginLanguagePreference language={locale} explicit={params.lang==="en"||params.lang==="fr"}/>
-  {demo&&<p className={styles.banner} role="note" data-testid="demo-banner">{t.banner}</p>}
-  <section className={styles.card} aria-labelledby="login-h">
+  {demo&&<p className={styles.banner} role="note" data-testid="demo-banner" data-login-banner>{t.banner}</p>}
+  <section className={styles.card+" "+fit.panel+" "+fit.hero} aria-labelledby="login-h">
+   <Seal className={fit.watermark} size={360} color="#FFFFFF" id="login-seal"/>
    <div className={styles.top}>
-    <p className={styles.brand}>Medicuria</p>
-    <Link className={styles.lang} href={loginUrl(locale==="fr"?"en":"fr")} hrefLang={locale==="fr"?"en":"fr"} aria-label={t.otherLabel}>{t.other}</Link>
+    <p className={styles.brand}><Logo height={64} reversed descriptor/></p>
+    <Link className={styles.lang} data-login-lang href={loginUrl(locale==="fr"?"en":"fr")} hrefLang={locale==="fr"?"en":"fr"} aria-label={t.otherLabel}>{t.other}</Link>
    </div>
-   <p className={styles.tagline}>{t.tagline}</p>
+   <p className={styles.tagline} data-login-tagline>{t.tagline}</p>
    <h1 id="login-h">{t.heading}</h1>
    <p>{t.intro}</p>
    {!available?<><p className={styles.error} role="alert">{t.unavailable}</p>
-    <a className={styles.primary} href={loginUrl(locale)}>{t.retry}</a></>:<>
+    <a className={styles.primary} data-login-primary href={loginUrl(locale)}>{t.retry}</a></>:<>
     {params.error&&<p className={styles.error} role="alert">{t.error}</p>}
-    <a className={styles.primary} href={verifiedStaff?screenPath("G-S01"):"/api/operations/auth/start"}>{t.signIn}<ArrowRight size={22} aria-hidden="true"/></a>
+    <a className={styles.primary} data-login-primary href={verifiedStaff?screenPath("G-S01"):"/api/operations/auth/start"}>{t.signIn}<ArrowRight size={22} aria-hidden="true"/></a>
    </>}
   </section>
-  {demo&&<section className={styles.card} aria-labelledby="demo-h" data-testid="demo-panel">
+  {demo&&<section className={styles.card+" "+fit.panel} aria-labelledby="demo-h" data-testid="demo-panel">
    <h2 id="demo-h">{t.demo}</h2>
    <p>{t.demoIntro}</p>
    <h3 className={styles.subheading}>{t.workAccounts}</h3>
-   <ul className={styles.roles}>{featured.map(account)}</ul>
-   <details className={styles.more}>
-    <summary><span>{t.more}</span><ChevronDown size={22} aria-hidden="true"/></summary>
-    <ul className={styles.roles}>{others.map(account)}</ul>
+   {/* One drop-down holds every demo account, the everyday roles first. Each entry is still its own POST form. */}
+   <details className={styles.more+" "+fit.picker} data-role-picker>
+    <summary><span>{t.choose}</span><ChevronDown size={22} aria-hidden="true"/></summary>
+    <ul className={styles.roles}>{[...featured,...others].map(account)}</ul>
    </details>
   </section>}
  </main>;

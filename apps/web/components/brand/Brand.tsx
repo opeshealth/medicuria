@@ -1,0 +1,30 @@
+/* eslint-disable @next/next/no-img-element */
+import {BRAND,logoSvg,markSvg,sealSvg,uploadedSealUrl} from "../../lib/brand/marks.mjs";
+
+/**
+ * Medicuria brand artwork as images. The drawings come from lib/brand/marks.mjs, which escapes every value it is given, and are shown as
+ * SVG data images so that no page style can recolour them. Every drawing has a transparent background.
+ */
+const uri=(svg:string)=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+
+/** The leaf mark. reversed is for dark backgrounds. */
+export function Mark({size=32,reversed=false,className}:{size?:number;reversed?:boolean;className?:string}){
+ return <img className={className} src={uri(markSvg(reversed?{fill:BRAND.white,wave:BRAND.navy}:{}))} alt="Medicuria" width={size} height={size}/>;
+}
+
+/** The mark with the name. descriptor adds "Integrated Hospital Information System" under it. */
+export function Logo({height=32,reversed=false,descriptor=false,className}:{height?:number;reversed?:boolean;descriptor?:boolean;className?:string}){
+ return <img className={className} src={uri(logoSvg({descriptor,...(reversed?{fill:BRAND.white,wave:BRAND.navy,ink:BRAND.white}:{})}))} alt="Medicuria"
+  height={height} width={Math.round(height*272/64)} data-brand-logo/>;
+}
+
+/**
+ * The seal of a document or screen. A hospital that uploaded its own seal gets that image; otherwise the default Medicuria seal is drawn with the
+ * hospital name and city of the M29 profile. Decorative: it certifies nothing, so it carries no alternative text.
+ */
+export function Seal({hospitalName,city,sealMediaType,sealBase64,size=96,color=BRAND.blue,id="seal",className,style}:
+ {hospitalName?:string|null;city?:string|null;sealMediaType?:string|null;sealBase64?:string|null;size?:number;color?:string;id?:string;className?:string;style?:React.CSSProperties}){
+ const own=uploadedSealUrl(sealMediaType,sealBase64);
+ return <img className={className} src={own??uri(sealSvg({hospitalName:hospitalName??"",city:city??"",id,color}))} alt="" width={size} height={size}
+  style={{objectFit:"contain",...style}} data-seal={own?"uploaded":"default"}/>;
+}

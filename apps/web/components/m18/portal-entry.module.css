@@ -4,22 +4,25 @@
   min-width: 0;
   margin: 0 auto;
   padding: clamp(1rem, 4vw, 2.5rem);
-  font-size: 20px;
+  font-size: 1rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
   color: var(--text, #172b4d);
   background: var(--surface, #fff);
 }
 .page * { box-sizing: border-box; }
-.page h1 { font-size: 1.8em; line-height: 1.2; }
-.page h2 { font-size: 1.25em; }
+.page h1 { font-size: 1.75rem; line-height: 1.286; font-weight: 600; }
+.page h2 { font-size: 1.25rem; line-height: 1.4; }
 .page a { color: var(--navy, #073656); text-underline-offset: .2em; }
-.page a:focus-visible { outline: 3px solid var(--focus, #1664d4); outline-offset: 4px; }
+.page a:focus-visible { outline: 2px solid var(--focus, #1664d4); outline-offset: 2px; }
 .nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .nav a, .card a { display: inline-flex; align-items: center; min-height: 48px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.25rem; margin: 2rem 0; }
-.card { min-width: 0; padding: 1.25rem; border: 1px solid var(--border, #dedcd5); border-radius: .4rem; }
-.card svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.card { min-width: 0; padding: 1.25rem; border: 1px solid var(--border, #dedcd5); border-radius: 12px; }
+.card svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+
+@media screen and (max-width:767px){.page{padding:16px}.page h1{font-size:1.5rem;line-height:1.333}.cards{grid-template-columns:minmax(0,1fr)}.card{padding:16px}}
 
 /* Printed documents use the existing paper and type rules. */
 @media screen {

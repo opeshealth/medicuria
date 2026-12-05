@@ -39,4 +39,4 @@ export default function Root() {
   </ScrollView>
  </SafeAreaView></SafeAreaProvider>;
 }
-const s = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.canvas }, header: { backgroundColor: colors.surface, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderColor: colors.border }, brand: { fontSize: 20, fontWeight: '800', color: colors.navy }, content: { padding: 16, paddingBottom: 32 } });
+const s = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.canvas }, header: { backgroundColor: colors.surface, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8, minHeight: 64, justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderColor: colors.border }, brand: { fontSize: 20, fontWeight: '700', color: colors.navy }, content: { padding: 16, paddingBottom: 32 } });

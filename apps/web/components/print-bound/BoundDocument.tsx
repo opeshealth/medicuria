@@ -1,5 +1,6 @@
 "use client";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {Seal} from "../brand/Brand";
 import {useCallback,useEffect,useState} from "react";
 import {flushSync} from "react-dom";
 import {checkPrintGate} from "../../app/ui/printables/issuance-gate";
@@ -9,6 +10,7 @@ import {STRINGS,at,letterhead,load,present,type BoundCode,type Cell,type Reason}
 import type {DocumentTemplate} from "../../app/documents/DocumentRenderer";
 import {PrintMark,PrintText,frenchText} from "../print-marks/PrintMark";
 import "../../app/documents/document-print.css";
+const sealText=(v:unknown)=>typeof v==="string"?v:null;
 type State={k:"loading"}|{k:"ready";records:Record<string,unknown>;readAt:string}|{k:"refused";reason:Reason};
 export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentTemplate;reference:string|null}){
  const [lang,setLang]=useShellLanguage();const t=STRINGS[lang];
@@ -52,7 +54,10 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
    <div className="syn-doc-sample-ribbon">{t.ribbon}</div>
    {(()=>{const h=letterhead(profile,brand,lang);return <header className="syn-doc-letterhead" aria-label={t.facility}>
     {h.logo&&<img src={h.logo} alt="" style={{maxHeight:"48px",maxWidth:"160px"}}/>}
-    <div><strong>{h.name??<em>[{t.noFacility}]</em>}</strong>{h.lines.map((x,i)=><p key={i} style={{whiteSpace:"pre-wrap",margin:0}}>{x}</p>)}</div></header>;})()}
+    <div><strong>{h.name??<em>[{t.noFacility}]</em>}</strong>{h.lines.map((x,i)=><p key={i} style={{whiteSpace:"pre-wrap",margin:0}}>{x}</p>)}</div>
+    {/* The hospital's own seal when it uploaded one, else the default Medicuria seal with its name and city. Decorative: it certifies nothing. */}
+    <span style={{marginLeft:"auto",color:"#0B5FA5"}} data-doc-seal aria-hidden="true"><Seal hospitalName={h.name} city={sealText(profile?.values.city)}
+     sealMediaType={sealText(profile?.values.sealMediaType)} sealBase64={sealText(profile?.values.sealBase64)} size={72} id="doc-seal"/></span></header>;})()}
    <h1><PrintText text={tpl.title} locale={lang}/></h1>
    <p role="note">{t.note}</p>
    {state.k==="loading"&&<p role="status">{t.loading}…</p>}

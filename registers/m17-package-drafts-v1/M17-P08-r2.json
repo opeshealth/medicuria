@@ -1,0 +1,250 @@
+{
+  "schemaVersion": "medicuria.m17.review-definition.v1",
+  "purpose": "DESIGN_REVIEW_ONLY",
+  "clinicalApproval": "NOT_GRANTED",
+  "activation": "DENIED",
+  "registrySha256": "bf54b94243a7aad3b99f74dfaeb2d151b39eb6f341b5088a570381fec5d908a1",
+  "designSpecSha256": "1b3d0c19e7905abbefb8c466c3ddd5f69842c0b91b1848916522731f4a9b18f8",
+  "packageId": "M17-P08",
+  "packageCode": "REHABILITATION",
+  "nameEn": "Rehabilitation",
+  "nameFr": "Réadaptation",
+  "definitionRevision": 2,
+  "predecessorSha256": "8b05f34ae63e2570d27643a9e180888de709af25f79aec714cd0db981a824a94",
+  "stages": [
+    {
+      "id": "M17-P08-S01",
+      "stage": "ASSESSMENT",
+      "nameEn": "Rehabilitation assessment",
+      "nameFr": "Évaluation de réadaptation",
+      "fields": [
+        {
+          "id": "history",
+          "stableKey": "REHABILITATION.ASSESSMENT.history",
+          "labelEn": "Functional history and precautions",
+          "labelFr": "Antécédents fonctionnels et précautions",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "function",
+          "stableKey": "REHABILITATION.ASSESSMENT.function",
+          "labelEn": "Functional assessment with scale version",
+          "labelFr": "Évaluation fonctionnelle avec version d’échelle",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "laterality",
+          "stableKey": "REHABILITATION.ASSESSMENT.laterality",
+          "labelEn": "Affected site/side",
+          "labelFr": "Localisation/côté atteint",
+          "type": "body_map",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "measurements",
+          "stableKey": "REHABILITATION.ASSESSMENT.measurements",
+          "labelEn": "Relevant measurements",
+          "labelFr": "Mesures pertinentes",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "goals",
+          "stableKey": "REHABILITATION.ASSESSMENT.goals",
+          "labelEn": "Patient-agreed functional goals",
+          "labelFr": "Objectifs fonctionnels convenus",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "plan",
+          "stableKey": "REHABILITATION.ASSESSMENT.plan",
+          "labelEn": "Therapy plan and clinician",
+          "labelFr": "Plan de thérapie et clinicien",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P08-S02",
+      "stage": "TREATMENT",
+      "nameEn": "Therapy session record",
+      "nameFr": "Dossier de séance de réadaptation",
+      "fields": [
+        {
+          "id": "session",
+          "stableKey": "REHABILITATION.TREATMENT.session",
+          "labelEn": "Session and appointment reference",
+          "labelFr": "Référence séance et rendez-vous",
+          "type": "reference",
+          "ownerModules": [
+            "M02"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "intervention",
+          "stableKey": "REHABILITATION.TREATMENT.intervention",
+          "labelEn": "Intervention performed",
+          "labelFr": "Intervention réalisée",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "assistance",
+          "stableKey": "REHABILITATION.TREATMENT.assistance",
+          "labelEn": "Assistance/equipment used",
+          "labelFr": "Assistance/équipement utilisé",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "tolerance",
+          "stableKey": "REHABILITATION.TREATMENT.tolerance",
+          "labelEn": "Tolerance and response",
+          "labelFr": "Tolérance et réponse",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "measurements",
+          "stableKey": "REHABILITATION.TREATMENT.measurements",
+          "labelEn": "Recorded measurements",
+          "labelFr": "Mesures enregistrées",
+          "type": "reference",
+          "ownerModules": [
+            "M06"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "performed",
+          "stableKey": "REHABILITATION.TREATMENT.performed",
+          "labelEn": "Actual session time and therapist",
+          "labelFr": "Heure réelle et thérapeute",
+          "type": "event",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "exception",
+          "stableKey": "REHABILITATION.TREATMENT.exception",
+          "labelEn": "Safety event or missed session",
+          "labelFr": "Événement de sécurité ou absence",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    },
+    {
+      "id": "M17-P08-S03",
+      "stage": "FOLLOWUP",
+      "nameEn": "Functional progress and discharge",
+      "nameFr": "Progression fonctionnelle et sortie",
+      "fields": [
+        {
+          "id": "progress",
+          "stableKey": "REHABILITATION.FOLLOWUP.progress",
+          "labelEn": "Functional reassessment",
+          "labelFr": "Réévaluation fonctionnelle",
+          "type": "structured",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "goals",
+          "stableKey": "REHABILITATION.FOLLOWUP.goals",
+          "labelEn": "Goal progress",
+          "labelFr": "Progression des objectifs",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "aids",
+          "stableKey": "REHABILITATION.FOLLOWUP.aids",
+          "labelEn": "Aids and support requirements",
+          "labelFr": "Besoins d’aides et de soutien",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "home_plan",
+          "stableKey": "REHABILITATION.FOLLOWUP.home_plan",
+          "labelEn": "Home plan",
+          "labelFr": "Plan à domicile",
+          "type": "narrative",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        },
+        {
+          "id": "handover",
+          "stableKey": "REHABILITATION.FOLLOWUP.handover",
+          "labelEn": "Discharge and referral coordination",
+          "labelFr": "Coordination sortie et orientation",
+          "type": "reference",
+          "ownerModules": [
+            "M04",
+            "M16"
+          ],
+          "multiplicity": "multiple"
+        },
+        {
+          "id": "followup",
+          "stableKey": "REHABILITATION.FOLLOWUP.followup",
+          "labelEn": "Review and owner",
+          "labelFr": "Revue et responsable",
+          "type": "followup",
+          "ownerModules": [
+            "M17"
+          ],
+          "multiplicity": "single"
+        }
+      ]
+    }
+  ]
+}

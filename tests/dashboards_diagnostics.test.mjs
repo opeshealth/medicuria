@@ -237,6 +237,20 @@ test("styles use shared tokens only: no hex colours, shadows or gradients; UI/UX
  assert.doesNotMatch(src,/XAF|FCFA|Yaound|Douala|\+237|withinDays=\d|expiry_warning_days/,"no hospital value hardcoded");
 });
 
+
+test("v2.2 diagnostics priority matches DOM order, with operational queues before secondary counts",()=>{
+ for(const lang of ["en","fr"]){
+  const cases=[["pharmacy",pharmacyReads(),["diag-urgent","diag-queue","diag-interventions"],"data-kpi-row"],["laboratory",labReads(),["diag-urgent","diag-lab-critical","diag-lab-bench"],'id="diag-lab-status"'],["bloodbank",bloodReads(),["diag-urgent","diag-blood-expiry","diag-blood-reserved","diag-blood-quarantine"],'id="diag-blood-states"']];
+  for(const [role,reads,panels,last] of cases){
+   const html=view(role,lang,reads);
+   const order=[...panels.map(id=>html.indexOf('id="'+id+'"')),html.indexOf(last)];
+   assert.ok(order.every(i=>i>=0),role+": "+order);assert.ok(order.every((i,n)=>n===0||i>order[n-1]),role+": "+order);
+  }
+ }
+ const css=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/diagnostics.module.css"),"utf8");
+ assert.doesNotMatch(css,/order:\s*-/);
+});
+
 test("diagnostics dashboard copy hides specification IDs in both languages",()=>{
  for(const [language,copy] of Object.entries(diag.DIAGNOSTICS_TEXT)){
   assert.doesNotMatch(JSON.stringify(copy),/\bM\d{2}(?:-S\d{2})?\b|\bG-S\d{2}\b/,language);

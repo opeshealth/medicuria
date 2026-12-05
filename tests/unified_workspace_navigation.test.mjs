@@ -26,6 +26,11 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
   if(name.includes("facility-profile"))return {useFacilityProfile:()=>({values:{hospitalName:"Synthetic facility"}})};
   if(name.includes("lang-sync"))return {useShellLanguage:()=>[language,next=>observed?.state.push(next)],useShellLangSync(){},setShellLang(){}};
   if(name.includes("clinical-bff"))return {csrfHeader(){return {};}};
+  if(name==="../brand/Brand"){
+   const brandFile=path.join(root,"apps/web/components/brand/Brand.tsx"),brand={exports:{}};
+   const js=ts.transpileModule(readFileSync(brandFile,"utf8"),{fileName:brandFile,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+   new Function("require","module","exports",js)(createRequire(brandFile),brand,brand.exports);return brand.exports;
+  }
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
   return from(name);
  },module,module.exports);

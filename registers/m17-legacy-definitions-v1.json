@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "medicuria.m17.legacy-definitions.v1",
+  "status": "COMPATIBILITY_ONLY_NOT_CLINICAL_APPROVAL",
+  "definitions": [
+    {
+      "packageCode": "OBGYN",
+      "definitionRevision": 1,
+      "payloadUtf8": "{\"authority\":\"COMPATIBILITY_ONLY_NOT_CLINICAL_APPROVAL\",\"definitionRevision\":1,\"nameEn\":\"Obstetrics and gynecology\",\"nameFr\":\"Obstétrique et gynécologie\",\"packageCode\":\"OBGYN\",\"packageId\":\"M17-P01\",\"recordFormat\":\"LEGACY_NARRATIVE\",\"schema\":\"medicuria.m17.legacy-definition.v1\",\"stageIds\":[\"M17-P01-S01\",\"M17-P01-S02\",\"M17-P01-S03\"]}",
+      "sha256": "da476271a694cc8e319b8f819d6434f18cd1c5219b59909b9949cc9fe5e77615"
+    },
+    {
+      "packageCode": "PEDIATRICS_NEONATOLOGY",
+      "definitionRevision": 1,
+      "payloadUtf8": "{\"authority\":\"COMPATIBILITY_ONLY_NOT_CLINICAL_APPROVAL\",\"definitionRevision\":1,\"nameEn\":\"Pediatrics and neonatology\",\"nameFr\":\"Pédiatrie et néonatologie\",\"packageCode\":\"PEDIATRICS_NEONATOLOGY\",\"packageId\":\"M17-P02\",\"recordFormat\":\"LEGACY_NARRATIVE\",\"schema\":\"medicuria.m17.legacy-definition.v1\",\"stageIds\":[\"M17-P02-S01\",\"M17-P02-S02\",\"M17-P02-S03\"]}",
+      "sha256": "a2f0c729e839d616ada3d71289ad7cbe5cc2b3725d66ceb67d22ac5b36b902a1"
+    },
+    {
+      "packageCode": "CARDIOLOGY",
+      "definitionRevision": 1,
+      "payloadUtf8": "{\"authority\":\"COMPATIBILITY_ONLY_NOT_CLINICAL_APPROVAL\",\"definitionRevision\":1,\"nameEn\":\"Cardiology\",\"nameFr\":\"Cardiologie\",\"packageCode\":\"CARDIOLOGY\",\"packageId\":\"M17-P03\",\"recordFormat\":\"LEGACY_NARRATIVE\",\"schema\":\"medicuria.m17.legacy-definition.v1\",\"stageIds\":[\"M17-P03-S01\",\"M17-P03-S02\",\"M17-P03-S03\"]}",
+      "sha256": "db7f58c7450217a5d37f48ce63af6e38960714453c41533be66d1c34889a04ff"
+    },
+    {
+      "packageCode": "DENTISTRY",
+      "definitionRevision": 1,
+      "payloadUtf8": "{\"authority\":\"COMPATIBILITY_ONLY_NOT_CLINICAL_APPROVAL\",\"definitionRevision\":1,\"nameEn\":\"Dentistry\",\"nameFr\":\"Dentisterie\",\"packageCode\":\"DENTISTRY\",\"packageId\":\"M17-P04\",\"recordFormat\":\"LEGACY_NARRATIVE\",\"schema\":\"medicuria.m17.legacy-definition.v1\",\"stageIds\":[\"M17-P04-S01\",\"M17-P04-S02\",\"M17-P04-S03\"]}",
+      "sha256": "395325ac7209e8463c2e98b65019050c138d39843b592b8a169c4768097c6e57"
+    },
+    {
+      "packageCode": "DERMATOLOGY",
+      "definitionRevision": 1,
+      "payloadUtf8": "{\"authority\":\"COMPATIBILITY_ONLY_NOT_CLINICAL_APPROVAL\",\"definitionRevision\":1,\"nameEn\":\"Dermatology\",\"nameFr\":\"Dermatologie\",\"packageCode\":\"DERMATOLOGY\",\"packageId\":\"M17-P05\",\"recordFormat\":\"LEGACY_NARRATIVE\",\"schema\":\"medicuria.m17.legacy-definition.v1\",\"stageIds\":[\"M17-P05-S01\",\"M17-P05-S02\",\"M17-P05-S03\"]}",
+      "sha256": "5b1621cb0489b96cfe20d3a3bd0d4ac9a52e37e9497db15c4c768346165da732"
+    },
+    {
+      "packageCode": "ENDOCRINOLOGY_CHRONIC",
+      "definitionRevision": 1,
+      "payloadUtf8": "{\"authority\":\"COMPATIBILITY_ONLY_NOT_CLINICAL_APPROVAL\",\"definitionRevision\":1,\"nameEn\":\"Endocrinology and chronic disease\",\"nameFr\":\"Endocrinologie et maladies chroniques\",\"packageCode\":\"ENDOCRINOLOGY_CHRONIC\",\"packageId\":\"M17-P06\",\"recordFormat\":\"LEGACY_NARRATIVE\",\"schema\":\"medicuria.m17.legacy-definition.v1\",\"stageIds\":[\"M17-P06-S01\",\"M17-P06-S02\",\"M17-P06-S03\"]}",
+      "sha256": "eaa8fda9eadb4a0bb16745d97328be67e7f5088748ceeabe169fec29751a449b"
+    },
+    {
+      "packageCode": "ONCOLOGY",
+      "definitionRevision": 1,
+      "payloadUtf8": "{\"authority\":\"COMPATIBILITY_ONLY_NOT_CLINICAL_APPROVAL\",\"definitionRevision\":1,\"nameEn\":\"Oncology\",\"nameFr\":\"Oncologie\",\"packageCode\":\"ONCOLOGY\",\"packageId\":\"M17-P07\",\"recordFormat\":\"LEGACY_NARRATIVE\",\"schema\":\"medicuria.m17.legacy-definition.v1\",\"stageIds\":[\"M17-P07-S01\",\"M17-P07-S02\",\"M17-P07-S03\"]}",
+      "sha256": "3299fb20789f2ba30404f6634ee4e135c96b9cd8bad1285d3633c1878ce23aba"
+    },
+    {
+      "packageCode": "REHABILITATION",
+      "definitionRevision": 1,
+      "payloadUtf8": "{\"authority\":\"COMPATIBILITY_ONLY_NOT_CLINICAL_APPROVAL\",\"definitionRevision\":1,\"nameEn\":\"Rehabilitation\",\"nameFr\":\"Réadaptation\",\"packageCode\":\"REHABILITATION\",\"packageId\":\"M17-P08\",\"recordFormat\":\"LEGACY_NARRATIVE\",\"schema\":\"medicuria.m17.legacy-definition.v1\",\"stageIds\":[\"M17-P08-S01\",\"M17-P08-S02\",\"M17-P08-S03\"]}",
+      "sha256": "8b05f34ae63e2570d27643a9e180888de709af25f79aec714cd0db981a824a94"
+    }
+  ]
+}

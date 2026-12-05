@@ -85,7 +85,7 @@ test("all existing coded alias families preserve query context and refuse foreig
 test("every governed setting retains its canonical or supplemental page without a code label",async()=>{
  const {programmePageReference,programmeDisplayText}=await import("../apps/web/lib/programmes/pages.ts");
  const settings=JSON.parse(read("apps/web/lib/m29/facility-settings.json"));
- assert.equal(settings.length,182);
+ assert.equal(settings.length,184); // Main added hospital city and custom seal settings.
  for(const setting of settings){
   const canonical=screens.find(s=>s.id===setting.screenId);
   for(const lang of ["en","fr"]){

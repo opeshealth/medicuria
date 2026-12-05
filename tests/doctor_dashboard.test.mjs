@@ -175,3 +175,12 @@ test("doctor styles use tokens only: no hex colours, shadows, gradients or text 
  const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/DoctorDashboard.tsx"),"utf8");
  assert.doesNotMatch(tsx,/mock|fake|lorem/i);
 });
+
+
+test("v2.2 doctor visual and reading order prioritizes urgent work before shortcuts and statistics",()=>{
+ for(const lang of ["en","fr"]){
+  const html=render(lang);
+  const order=['data-doctor-urgent','class="actions"','data-doctor-panel="patients"','id="doctor-stats"'].map(marker=>html.indexOf(marker));
+  assert.ok(order.every(i=>i>=0),String(order));assert.ok(order.every((i,n)=>n===0||i>order[n-1]),String(order));
+ }
+});

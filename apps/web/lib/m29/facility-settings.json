@@ -3181,6 +3181,57 @@
   "max": 24000
  },
  {
+  "key": "m29.facilityProfile.city",
+  "module": "M29",
+  "labelEn": "City on the seal",
+  "labelFr": "Ville sur le sceau",
+  "type": "text",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Shared value with no other owner module. ISO 4217 currency and ISO 639-1 language codes. No name or currency is assumed until an administrator saves one.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "valuePath": "values.city",
+   "read": "/api/operations/proxy/M29/facility-profile"
+  },
+  "max": 60
+ },
+ {
+  "key": "m29.facilityProfile.sealBase64",
+  "module": "M29",
+  "labelEn": "Hospital's own seal on prints",
+  "labelFr": "Sceau propre de l'hôpital sur les impressions",
+  "type": "image",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Shared value with no other owner module. ISO 4217 currency and ISO 639-1 language codes. No name or currency is assumed until an administrator saves one. With no seal uploaded the default Medicuria seal is drawn; an uploaded seal is a PNG so it keeps a transparent background.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "valuePath": "values.sealBase64",
+   "read": "/api/operations/proxy/M29/facility-profile"
+  },
+  "allowed": [
+   "image/png"
+  ],
+  "max": 88000
+ },
+ {
   "key": "m30.governance.approvalMaxDays",
   "module": "M30",
   "labelEn": "Longest review validity (days)",

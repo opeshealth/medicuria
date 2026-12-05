@@ -111,7 +111,7 @@ test("claims are only returned for a token signed by the pinned issuer key",()=>
 
 test("the shell receives statuses only, never tokens or grants",()=>{
  const load=read("apps/web/lib/app-shell/load-shell-state.ts");
- assert.match(load,/return \{signedIn,identityReady,user:claims\?displayName\(claims\):null,facility,statuses\}/);
+ assert.match(load,/return \{signedIn,identityReady,user:claims\?displayName\(claims\):null,facility,statuses,scopeKey\}/);
  const shell=read("apps/web/components/app-shell/AppShell.tsx");
  assert.ok(!shell.includes("medicuria_permissions"));
  assert.ok(shell.includes("csrfHeader()"));

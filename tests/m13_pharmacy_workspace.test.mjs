@@ -48,7 +48,7 @@ test("record reads and refusal rendering have explicit scope and pending protect
 test("release uncertainty and backend authorisation remain the action authority",()=>{
  assert.match(source,/d\.status==="CONSUME_PENDING"\?<button/);assert.match(source,/disabled=\{busy\|\|d\.status!=="AUTHORIZED"\|\|Boolean\(d\.stopRequested\)\}/);assert.match(source,/Outcome unknown: do not hand over/);assert.doesNotMatch(source,/MEDICURIA_M13_ENABLED\s*=|AUTHORIZATION_REF\s*=/);
 });
-test("pharmacy typography and responsive controls use flat20px styling",()=>{
- assert.match(css,/font-size:20px/);assert.doesNotMatch(css,/font-size:21px/);assert.match(css,/@media\(max-width:720px\)/);assert.match(css,/min-height:48px/);assert.doesNotMatch(css,/box-shadow|gradient|glow|font-size:1[0-9]px/);
+test("pharmacy typography and responsive controls use v2.2 clinical typography",()=>{
+ assert.match(css,/font-size:1rem/);assert.match(css,/font-size:\.875rem/);assert.doesNotMatch(css,/font-size:21px/);assert.match(css,/@media\(max-width:720px\)/);assert.match(css,/min-height:48px/);assert.doesNotMatch(css,/box-shadow|gradient|glow|font-size:1[0-9]px/);
  assert.match(source,/File de dispensation/);assert.match(source,/Continuer vers la remise/);assert.match(source,/Réceptions et retours/);
 });

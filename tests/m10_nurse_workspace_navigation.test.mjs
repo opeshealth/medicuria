@@ -26,7 +26,7 @@ test("nurse layout has readable labels and one responsive work surface",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/nursing/nursing-workspace.module.css"),"utf8");
  assert.ok(source.includes('./nursing-workspace.module.css'));
  assert.doesNotMatch(source,/MEDICURIA · M10|<pre>|label=.*UUID/);
- assert.doesNotMatch(css,/font-size:21px/);assert.match(css,/font-size:20px/);assert.match(css,/@media\(max-width:700px\)/);
+ assert.doesNotMatch(css,/font-size:21px/);assert.match(css,/font-size:1rem/);assert.match(css,/@media\(max-width:700px\)/);
  assert.doesNotMatch(css,/box-shadow|text-shadow|linear-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
 });
 test("nursing context changes invalidate old details and unsaved transitions require a choice",()=>{
@@ -120,7 +120,7 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   await page.getByRole("button",{name:"Back to worklist",exact:true}).click();await page.getByRole("button",{name:"Open care plan",exact:true}).waitFor();
   await page.goBack();await page.getByRole("heading",{name:"Nursing task execution",exact:true}).waitFor();
   await page.getByRole("combobox").selectOption("fr");await page.getByRole("heading",{name:"Exécution des tâches infirmières",exact:true}).waitFor();
-  for(const width of [320,768,1024,1440]){await page.setViewportSize({width,height:1000});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert.ok(overflow<=2,`overflow${width}:${overflow}`);assert.equal(await page.locator(".root").evaluate(element=>getComputedStyle(element).fontSize),"20px");if(width===320||width===1440)await page.screenshot({path:path.join(artifactDirectory,`nurse-tasks-fr-${width}.png`),fullPage:true});}
+  for(const width of [320,768,1024,1440]){await page.setViewportSize({width,height:1000});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert.ok(overflow<=2,`overflow${width}:${overflow}`);assert.equal(await page.locator(".root").evaluate(element=>getComputedStyle(element).fontSize),"16px");if(width===320||width===1440)await page.screenshot({path:path.join(artifactDirectory,`nurse-tasks-fr-${width}.png`),fullPage:true});}
   assert.ok((await page.locator("body").innerText()).includes("Assign\u00e9e"));assert.doesNotMatch(await page.locator("body").innerText(),/ASSIGNED|ROUTINE/);
   assert.doesNotMatch(await page.locator(".eyebrow").innerText(),/M10|S0[1-5]/);
   fixture.deny=403;await page.getByRole("button",{name:"Charger",exact:true}).click();await page.getByRole("alert").waitFor();assert.equal(await page.locator("#nw-task").count(),0);assert.equal((await page.locator("body").innerText()).includes(PATIENT),false);
