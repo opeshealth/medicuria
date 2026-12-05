@@ -109,9 +109,9 @@ test("unavailable modules remain non-navigable after visual cleanup",()=>{
 });
 
 test("navigation styles preserve spacing, selected marker, outline icons and wrapping",()=>{
- assert.match(css,/grid-template-columns:300px minmax\(0,1fr\)/);
+ assert.match(css,/grid-template-columns:248px minmax\(0,1fr\)/);
  assert.match(css,/border-inline-start:3px solid transparent/);
- assert.match(css,/border-inline-start-color:#fff/);
+ assert.match(css,/border-inline-start-color:var\(--surface\)/);
  assert.match(css,/@media\(max-width:1199px\)/);
  assert.match(workspaceCss,/\.ops001-page svg\{fill:none;/);
  assert.match(workspaceCss,/grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,240px\),1fr\)\)/);
