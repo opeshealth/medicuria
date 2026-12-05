@@ -1,3 +1,4 @@
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 /** M05 task-to-task context hand-off (navigation only, no authority).
  * Carries opaque patient / encounter / note UUIDs between the five M05 screens through sessionStorage, never the URL,
  * so no identifier reaches history, logs, analytics or the Referer header. The values are one-use and expire after
@@ -11,7 +12,7 @@ export const TTL_MS=15*60*1000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export type M05Screen="M05-S01"|"M05-S02"|"M05-S03"|"M05-S04"|"M05-S05";
 export type M05Context={patient:string;encounter:string;note?:string};
-export const M05_ROUTE=(screen:M05Screen)=>"/workforce/clinical/"+screen;
+export const M05_ROUTE=(screen:M05Screen)=>screenPath(screen);
 
 /** Pure validation, exported for the contract test. Returns null for anything that is not a fresh, well-formed context. */
 export function parseContext(raw:string|null,now:number,requireFresh=true):M05Context|null{

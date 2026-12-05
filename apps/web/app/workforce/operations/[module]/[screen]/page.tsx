@@ -1,3 +1,4 @@
+import {screenPath} from "../../../../../lib/app-shell/workforce-routes.mjs";
 import {notFound,redirect} from "next/navigation";
 import catalog from "../../../../../lib/operations-screen-catalog.json";
 import mortuary from "../../../../../lib/mortuary-screen-catalog.json";
@@ -12,5 +13,5 @@ export default async function LegacyOperationsScreen({params}:Params){
  const valid=module==="M27"?mortuary.screens.some(x=>x.id===screen):
   catalog.modules.some(x=>x.id===module&&x.screens.some(s=>s.id===screen));
  if(!valid)notFound();
- redirect("/workforce/clinical/"+screen);
+ redirect(screenPath(screen));
 }

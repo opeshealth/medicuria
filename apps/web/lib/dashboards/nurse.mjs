@@ -1,3 +1,4 @@
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 // Nursing role home (G-S04) for the ward nurse, the ward manager / charge nurse and the administering nurse.
 // Every row comes from an existing authorised BFF list route; each read is re-authorised by its service. Nothing is invented:
 // a failed read is never shown as "nothing waiting", and data the platform does not hold yet is reported as not connected.
@@ -13,7 +14,7 @@ export const validId=v=>typeof v==="string"&&U.test(v);
 
 /** Canonical screens the rows open (/workforce/clinical/<SCREEN_ID>). */
 export const SCREENS=Object.freeze({board:"M04-S04",encounters:"M04-S01",capacity:"M04-S04",doses:"M09-S01",tasks:"M10-S01",verify:"M10-S01",handovers:"M10-S04",observations:"M06-S02",capture:"M06-S01",duty:"M37-S01",roster:"M24-S03",allergies:"M07-S01"});
-export const screenRoute=id=>"/workforce/clinical/"+id;
+export const screenRoute=id=>screenPath(id);
 
 /** The list reads. module: the catalog module whose server status gates the read. */
 export const SOURCES=Object.freeze({
