@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M31-S01",
-      "route": "/workforce/clinical/M31-S01",
+      "route": "/workforce/documents/template-catalogue",
       "name": "Template catalogue",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M31-S02",
-      "route": "/workforce/clinical/M31-S02",
+      "route": "/workforce/documents/template-editor",
       "name": "Template editor",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M31-S03",
-      "route": "/workforce/clinical/M31-S03",
+      "route": "/workforce/documents/template-preview-and-approval",
       "name": "Template preview and approval",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M31-S04",
-      "route": "/workforce/clinical/M31-S04",
+      "route": "/workforce/documents/document-workbench",
       "name": "Document workbench",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M31-S05",
-      "route": "/workforce/clinical/M31-S05",
+      "route": "/workforce/documents/document-signature-and-amendment",
       "name": "Document signature and amendment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M31-S06",
-      "route": "/workforce/clinical/M31-S06",
+      "route": "/workforce/documents/document-archive-and-print",
       "name": "Document archive and print",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

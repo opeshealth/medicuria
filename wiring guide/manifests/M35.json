@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M35-S01",
-      "route": "/workforce/clinical/M35-S01",
+      "route": "/workforce/integrations/partner-integration-directory",
       "name": "Partner integration directory",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M35-S02",
-      "route": "/workforce/clinical/M35-S02",
+      "route": "/workforce/integrations/developer-api-catalogue",
       "name": "Developer API catalogue",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M35-S03",
-      "route": "/workforce/clinical/M35-S03",
+      "route": "/workforce/integrations/developer-application-and-credentials",
       "name": "Developer application and credentials",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M35-S04",
-      "route": "/workforce/clinical/M35-S04",
+      "route": "/workforce/integrations/integration-message-monitor",
       "name": "Integration message monitor",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M35-S05",
-      "route": "/workforce/clinical/M35-S05",
+      "route": "/workforce/integrations/mapping-and-contract-validation",
       "name": "Mapping and contract validation",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M35-S06",
-      "route": "/workforce/clinical/M35-S06",
+      "route": "/workforce/integrations/quarantine-and-replay-review",
       "name": "Quarantine and replay review",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
