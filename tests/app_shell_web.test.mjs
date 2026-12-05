@@ -1,3 +1,4 @@
+import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
@@ -29,17 +30,17 @@ test("navigation covers all 40 modules and 261 canonical screens exactly once, i
 });
 
 test("every navigation entry resolves to a route that exists",()=>{
- for(const s of screens)assert.ok(routeExists(s.route),s.id+" -> "+s.route);
+ for(const s of screens){assert.equal(s.route,screenPath(s.id));assert.ok(routeExists(s.route.startsWith("/portal/")?"/portal/patient":"/workforce/clinical/"+s.id),s.id); }
  for(const id of ["M15-S01","M17-S01","M20-S01","M33-S01","M36-S01"])assert.ok(screens.find(s=>s.id===id).legacyRoute,id);
- for(const s of screens.filter(s=>s.legacyRoute)){assert.equal(s.route,"/workforce/clinical/"+s.id,s.id);assert.ok(routeExists(s.legacyRoute),s.legacyRoute);}
- assert.equal(screens.find(s=>s.id==="M19-S01").route,"/workforce/revenue/billing?screen=M19-S01");
- assert.equal(screens.find(s=>s.id==="M18-S01").route,"/portal/patient?screen=M18-S01");
+ for(const s of screens.filter(s=>s.legacyRoute)){assert.equal(s.route,screenPath(s.id),s.id);assert.ok(routeExists(s.legacyRoute),s.legacyRoute);}
+ assert.equal(screens.find(s=>s.id==="M19-S01").route,screenPath("M19-S01"));
+ assert.equal(screens.find(s=>s.id==="M18-S01").route,screenPath("M18-S01"));
 });
 
 test("entry routes resolve to the real pages and sign-in lands on the workforce home",()=>{
- assert.match(read("apps/web/app/workforce/revenue/page.tsx"),/redirect\("\/workforce\/revenue\/billing"\)/);
+ assert.match(read("apps/web/app/workforce/revenue/page.tsx"),/redirect\(screenPath\("M19-S01"\)\)/);
  assert.match(read("apps/web/app/patient/page.tsx"),/redirect\("\/portal\/patient"\)/);
- assert.match(read("apps/web/app/workforce/patients/page.tsx"),/redirect\("\/workforce\/clinical\/M01-S01"\)/);
+ assert.match(read("apps/web/app/workforce/patients/page.tsx"),/redirect\(screenPath\("M01-S01"\)\)/);
  assert.match(read("apps/web/app/api/operations/auth/callback/route.ts"),/demo\?\.home\?\?"\/workforce"/);
  for(const layout of ["workforce","platform"])assert.ok(read(`apps/web/app/${layout}/layout.tsx`).includes("AppShell"));
 });

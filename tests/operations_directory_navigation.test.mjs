@@ -1,3 +1,4 @@
+import {screenPath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -13,15 +14,15 @@ function route(relative){const filename=path.join(root,relative),exports={},redi
  return {exports,redirected,missing,get destination(){return destination;}};
 }
 test("existing directory bookmarks continue in the real workspace and mortuary register",()=>{
- for(const [file,target] of [["operations","/workforce"],["mortuary","/workforce/clinical/M27-S01"]]){const r=route(`apps/web/app/workforce/${file}/page.tsx`);assert.throws(()=>r.exports.default(),error=>error===r.redirected);assert.equal(r.destination,target);}
+ for(const [file,target] of [["operations","/workforce"],["mortuary","/workforce/mortuary/mortuary-register"]]){const r=route(`apps/web/app/workforce/${file}/page.tsx`);assert.throws(()=>r.exports.default(),error=>error===r.redirected);assert.equal(r.destination,target);}
 });
 test("all40 legacy deep links still execute their validated exact canonical redirect",async()=>{
  const r=route("apps/web/app/workforce/operations/[module]/[screen]/page.tsx");const pairs=[...catalog.modules.flatMap(m=>m.screens.map(s=>({module:m.id,screen:s.id}))),...mortuary.screens.map(s=>({module:"M27",screen:s.id}))];assert.equal(pairs.length,40);assert.deepEqual(JSON.parse(JSON.stringify(r.exports.generateStaticParams())),pairs);
- for(const pair of pairs){await assert.rejects(r.exports.default({params:Promise.resolve(pair)}),error=>error===r.redirected);assert.equal(r.destination,"/workforce/clinical/"+pair.screen);}
+ for(const pair of pairs){await assert.rejects(r.exports.default({params:Promise.resolve(pair)}),error=>error===r.redirected);assert.equal(r.destination,screenPath(pair.screen));}
  for(const pair of [{module:"M21",screen:"M22-S01"},{module:"M27",screen:"M27-S99"}])await assert.rejects(r.exports.default({params:Promise.resolve(pair)}),error=>error===r.missing);
 });
-test("all seven functional module aliases still render their existing first workstation",async()=>{
+test("all seven functional module aliases redirect to their existing first workstation",async()=>{
  const r=route("apps/web/app/workforce/operations/[module]/page.tsx");assert.equal(catalog.modules.length,7);
- for(const module of catalog.modules){const props=await r.exports.default({params:Promise.resolve({module:module.id})});assert.equal((await props.props.params).screenId,module.screens[0].id);}
+ for(const module of catalog.modules){await assert.rejects(r.exports.default({params:Promise.resolve({module:module.id})}),error=>error===r.redirected);assert.equal(r.destination,screenPath(module.screens[0].id));}
  await assert.rejects(r.exports.default({params:Promise.resolve({module:"M99"})}),error=>error===r.missing);
 });

@@ -71,8 +71,8 @@ test("overview renders real page scope and preserves suppression/no-data/stale i
  const data={registry:{phase:"ready",count:2,verified:1,provisional:1},analytics:{phase:"ready",tiles:[{...tile,state:"SUPPRESSED",value:"987654321",numerator:"987654321",stale:true},{...tile,metricKey:"none",state:"NO_DATA",value:null,numerator:null}]}};
  const en=overview(data);assert.match(en,/Current authorised page/);assert.match(en,/up to 25 records/);assert.match(en,/Hidden: group too small/);assert.match(en,/No data/);assert.match(en,/Out of date/);assert.doesNotMatch(en,/987654321|11111111/);
  const fr=overview(data,"fr");assert.match(fr,/Page autorisée actuelle/);assert.match(fr,/Indicateur synthétique/);assert.match(fr,/Données anciennes/);
- assert.ok(en.includes('href="/workforce/clinical/M01-S01">Find a patient record</a>'));
- assert.ok(fr.includes('href="/workforce/clinical/M01-S01">Rechercher un dossier patient</a>'));
+ assert.ok(en.includes('href="/workforce/patients/patient-search">Find a patient record</a>'));
+ assert.ok(fr.includes('href="/workforce/patients/patient-search">Rechercher un dossier patient</a>'));
 });
 test("overview denied/unavailable/loading states never render default zero or stale values",()=>{
  for(const phase of ["denied","login","unavailable","loading"]){const html=overview({registry:{phase},analytics:{phase}});assert.doesNotMatch(html,/<dd>0|Synthetic indicator|class="figure"/);assert.match(html,/role="status"/);}
@@ -126,8 +126,8 @@ test("the signed-in workspace presents its tasks and scoped overview before help
  const overview=html.indexOf('id="workspace-overview"');
  const help=html.indexOf('aria-label="Workspace help"');
  assert.ok(tasks>=0&&tasks<overview&&overview<help);
- assert.ok(html.includes('href="/workforce/clinical/G-S11"'));
- assert.ok(html.includes('href="/workforce/clinical/G-S06"'));
+ assert.ok(html.includes('href="/workforce/workspace/help-and-support"'));
+ assert.ok(html.includes('href="/workforce/workspace/personal-settings-and-accessibility"'));
  assert.match(html,/Keep patient information private/);
  const pharmacy=render({M13:"available",M01:"role",M28:"setup"});
  assert.match(pharmacy,/Open the dispensing queue/);
@@ -143,8 +143,8 @@ test("returning staff see their current work area first when the service decides
   assert.equal((primary.match(/class="task"/g)||[]).length,1);
   assert.ok(primary.includes("Access is decided when you open a task"));
   assert.equal(primary.includes('id="workspace-overview"'),area==="M05");
-  assert.ok(html.includes('href="/workforce/clinical/M11-S01"'));
-  assert.ok(html.includes('href="/workforce/clinical/M09-S01"'));
+  assert.ok(html.includes('href="/workforce/laboratory/laboratory-orders"'));
+  assert.ok(html.includes('href="/workforce/medication-administration/medication-administration-record"'));
  }
  const fallback=render(statuses);
  for(const area of ["unknown","M28",undefined]){
@@ -165,7 +165,7 @@ test("cashier start opens the canonical cashier screen rather than invoice revie
  assert.ok(html.includes('href="'+cashier.route+'"'));assert.ok(!html.includes('href="'+invoice.route+'"'));assert.match(html,/Open cashier payments/);
 });
 test("an authorised medication administration nurse has a canonical starting task",()=>{
- const html=render({M09:"available"});assert.match(html,/Review medication administration/);assert.match(html,/href="\/workforce\/clinical\/M09-S01"/);assert.doesNotMatch(html,/No suggested starting tasks/);
+ const html=render({M09:"available"});assert.match(html,/Review medication administration/);assert.match(html,/href="\/workforce\/medication-administration\/medication-administration-record"/);assert.doesNotMatch(html,/No suggested starting tasks/);
 });
 
 for(const [name,id,label] of [["pharmacist","M13","Open the dispensing queue"],["nurse","M10","Review ward nursing tasks"],["laboratory","M11","Review laboratory orders"]])test(name+" confirmed task wins over earlier unconfirmed starts without persona inference",()=>{
@@ -199,7 +199,7 @@ test("omitted curated starts remain keyboard-discoverable without inventing role
  const html=render({M04:"check",M05:"check",M09:"check",M10:"check",M01:"check",M28:"check"});
  const disclosure=html.match(/<details class="moreStarts"[\s\S]*?<\/details>/)?.[0];assert.ok(disclosure);assert.doesNotMatch(disclosure,/<details[^>]* open/);
  assert.match(disclosure,/More starting tasks|Access is decided when you open a task/);
- assert.ok(disclosure.includes('href="/workforce/clinical/M09-S01"'));assert.match(disclosure,/Review medication administration/);
+ assert.ok(disclosure.includes('href="/workforce/medication-administration/medication-administration-record"'));assert.match(disclosure,/Review medication administration/);
  const denied=render({M04:"check",M05:"check",M09:"role",M10:"off",M01:"check"});assert.doesNotMatch(denied,/Review medication administration|Review ward nursing tasks/);
  assert.doesNotMatch(render({M09:"available"}),/<details class="moreStarts"/);
 });

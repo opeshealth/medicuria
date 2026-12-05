@@ -40,7 +40,7 @@ test("the diagnostics home is chosen by the role's work area, only where the ser
  assert.equal(diag.diagnosticsRole("M12",open),"imaging");assert.equal(diag.diagnosticsRole("M15",open),"bloodbank");
  for(const s of [undefined,"role","off","setup","unreachable","signin"])assert.equal(diag.diagnosticsRole("M13",{M13:s}),null,String(s));
  for(const a of [undefined,"","M05","M10","M22","programmes","__proto__","toString"])assert.equal(diag.diagnosticsRole(a,{...open,M05:"available"}),null,String(a));
- const homes=Object.fromEntries(DEMO_ROLES.filter(r=>!r.portal).map(r=>[r.id,new URL(r.home,"https://x.invalid").searchParams.get("area")]));
+ const homes=Object.fromEntries(DEMO_ROLES.filter(r=>!r.portal).map(r=>[r.id,homeArea(r.home)]));
  assert.equal(diag.diagnosticsRole(homes.pharmacist,open),"pharmacy");
  assert.equal(diag.diagnosticsRole(homes["lab-technician"],open),"laboratory");
  assert.equal(diag.diagnosticsRole(homes.radiographer,open),"imaging");

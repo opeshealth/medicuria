@@ -1,3 +1,4 @@
+import {homePath} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {mkdtemp,readFile,writeFile,rm,mkdir} from "node:fs/promises";
@@ -49,7 +50,7 @@ try{
   }
   // Cancelled ordinary navigation must not queue focus, emit intent, change route or discard a draft.
   // The M38 canonical task opens in the workforce shell even for a platform administrator.
-  const home=route.startsWith("/platform")?"/platform":`/workforce?area=${item.id.split("-")[0]}#app-content`;
+  const home=route.startsWith("/platform")?"/platform":homePath(item.id.split("-")[0])+"#app-content";
   const homeLink=page.locator("header").getByRole("link",{name:"Medicuria",exact:true});
   assert.equal(await homeLink.getAttribute("href"),home);
   if(item.role==="platform-admin")assert.equal(await page.locator('header nav a[href="/platform"]').count(),1);
@@ -76,10 +77,10 @@ try{
    await page.evaluate(()=>window.__hold=true);await homeLink.focus();await homeLink.press("Enter");
    await page.evaluate(kind=>{
     if(kind==="back")window.dispatchEvent(new PopStateEvent("popstate"));
-    if(kind==="mismatch")window.__commit("/workforce/clinical/M01-S01");
+    if(kind==="mismatch")window.__commit("/workforce/patients/patient-search");
     if(kind==="external"||kind==="unregistered")window.dispatchEvent(new CustomEvent("medicuria:navigation-intent",{detail:kind==="external"?"https://elsewhere.invalid/workforce":"/workforce/unregistered-record"}));
    },cancellation);
-   if(cancellation==="mismatch")await page.waitForFunction(()=>location.pathname==="/workforce/clinical/M01-S01");
+   if(cancellation==="mismatch")await page.waitForFunction(()=>location.pathname==="/workforce/patients/patient-search");
    await page.evaluate(()=>{window.__commit(window.__queued);window.__hold=false;});
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    assert.equal(await page.evaluate(()=>document.activeElement?.id==="app-content"),false,cancellation+" clears queued focus");
@@ -116,15 +117,15 @@ try{
    assert.deepEqual(await taskHrefs(primary),["M05-S01","M04-S01"].map(id=>screen(id).route));
    assert.deepEqual(await taskHrefs(more.locator("a.task")),["M10-S01","M09-S01","M01-S01","M28-S01"].map(id=>screen(id).route));
    const summary=more.locator("summary");await summary.focus();await summary.press("Enter");
-   await more.locator('a[href="/workforce/clinical/M09-S01"]').waitFor();
+   await more.locator('a[href="/workforce/medication-administration/medication-administration-record"]').waitFor();
    assert.ok((await more.innerText()).includes(language==="fr"?"L’accès est décidé à l’ouverture de la tâche.":"Access is decided when you open a task."));
    assert.equal(await summary.evaluate(e=>getComputedStyle(e).fontSize),"20px");assert.ok(await summary.evaluate(e=>e.getBoundingClientRect().height>=44));
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assertions++;
-   const round=more.locator('a[href="/workforce/clinical/M09-S01"]');await round.focus();await round.press("Enter");
-   await page.waitForFunction(()=>document.activeElement?.id==="app-content");assert.equal(await page.evaluate(()=>location.pathname),"/workforce/clinical/M09-S01");assertions++;
+   const round=more.locator('a[href="/workforce/medication-administration/medication-administration-record"]');await round.focus();await round.press("Enter");
+   await page.waitForFunction(()=>document.activeElement?.id==="app-content");assert.equal(await page.evaluate(()=>location.pathname),"/workforce/medication-administration/medication-administration-record");assertions++;
    await page.evaluate(value=>window.__scenario(value),{language,route:"/workforce",home:true,statuses:{...statuses,M09:"role",M10:"off"}});
-   await page.waitForFunction(()=>!document.querySelector('a[href="/workforce/clinical/M09-S01"]'));
-   assert.equal(await page.locator('[data-shell-home] a[href="/workforce/clinical/M10-S01"]').count(),0);assertions++;
+   await page.waitForFunction(()=>!document.querySelector('a[href="/workforce/medication-administration/medication-administration-record"]'));
+   assert.equal(await page.locator('[data-shell-home] a[href="/workforce/nursing/ward-nursing-worklist"]').count(),0);assertions++;
    await page.evaluate(value=>window.__scenario(value),{language,route:"/workforce",home:true,statuses:{M09:"available"}});
    await page.waitForFunction(()=>!document.querySelector("details.moreStarts"));assertions++;
   }

@@ -100,7 +100,7 @@ test("related workspaces are on the right and preserve every allowed module dest
 });
 
 test("an existing uniquely registered module hub retains its current work area without inventing a screen for ambiguous hubs",()=>{
- const html=render({route:homePath("M40"),statuses:{M40:"available",M05:"role"}});
+ const html=render({route:screenPath("M40-S01"),statuses:{M40:"available",M05:"role"}});
  const rail=sidebar(html);assert.match(rail,/Platform/);assert.match(rail,/<a(?=[^>]*href="\/workforce\/reliability\/service-health-and-capacity")(?=[^>]*aria-current="page")/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);
  const ambiguous=render({route:"/workforce/clinical",statuses:{M04:"available",M05:"available"}});assert.doesNotMatch(ambiguous,/class="taskNav"/);
 });

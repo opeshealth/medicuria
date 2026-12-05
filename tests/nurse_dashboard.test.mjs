@@ -51,8 +51,8 @@ test("nursing roles and work areas choose this home; the ward manager gets the c
  assert.ok(nurse.isChargeView("M04"));assert.equal(nurse.isChargeView("M10"),false);
  assert.ok(nurse.sourcesFor("M04").includes("rosters")&&nurse.sourcesFor("M04").includes("census"));
  assert.ok(!nurse.sourcesFor("M10").includes("rosters"));
- assert.ok(nurse.isNursingArea(new URL(DEMO_ROLES.find(r=>r.id==="nurse").home,"https://x.invalid").searchParams.get("area")));
- assert.ok(nurse.isChargeView(new URL(DEMO_ROLES.find(r=>r.id==="ward-manager").home,"https://x.invalid").searchParams.get("area")));
+ assert.ok(nurse.isNursingArea(homeArea(DEMO_ROLES.find(r=>r.id==="nurse").home)));
+ assert.ok(nurse.isChargeView(homeArea(DEMO_ROLES.find(r=>r.id==="ward-manager").home)));
 });
 
 test("every source is an allow-listed BFF list route gated by a real module, and every link is a canonical screen",()=>{

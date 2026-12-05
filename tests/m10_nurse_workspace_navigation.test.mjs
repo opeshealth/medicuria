@@ -85,7 +85,7 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
  try{
   browser=await chromium.launch({headless:true,...(process.env.MEDICURIA_CHROME_EXECUTABLE?{executablePath:process.env.MEDICURIA_CHROME_EXECUTABLE}:{})});
   const context=await browser.newContext({locale:"en-US",viewport:{width:1440,height:1000}});const page=await context.newPage();const errors=[];page.on("pageerror",error=>errors.push(error.message));
-  await page.goto(origin+"/workforce/clinical/M10-S01");
+  await page.goto(origin+"/workforce/nursing/ward-nursing-worklist");
   await page.getByText("My shifts and attendance",{exact:true}).click();
   await page.getByText(/Clock-out pending/).waitFor();
   await page.getByLabel("Work date").fill("2026-11-28");
@@ -93,7 +93,7 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   await page.getByText("My shifts and attendance",{exact:true}).click();
   await page.getByRole("button",{name:"Open care plan",exact:true}).click();
   await page.getByRole("heading",{name:"Nursing care plan",exact:true}).waitFor();
-  assert.equal(new URL(page.url()).pathname,"/workforce/clinical/M10-S02");
+  assert.equal(new URL(page.url()).pathname,"/workforce/nursing/nursing-care-plan");
   assert.equal(new URL(page.url()).search,"");assert.equal(await page.locator("#nw-pat").inputValue(),PATIENT);assert.equal(await page.locator("#nw-enc").inputValue(),ENCOUNTER);
   await page.locator("#nw-title").fill("Synthetic care draft");
   await page.getByRole("button",{name:"Handover",exact:true}).click();
@@ -124,7 +124,7 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   assert.ok((await page.locator("body").innerText()).includes("Assign\u00e9e"));assert.doesNotMatch(await page.locator("body").innerText(),/ASSIGNED|ROUTINE/);
   assert.doesNotMatch(await page.locator(".eyebrow").innerText(),/M10|S0[1-5]/);
   fixture.deny=403;await page.getByRole("button",{name:"Charger",exact:true}).click();await page.getByRole("alert").waitFor();assert.equal(await page.locator("#nw-task").count(),0);assert.equal((await page.locator("body").innerText()).includes(PATIENT),false);
-  fixture.deny=503;await page.goto(origin+"/workforce/clinical/M10-S01");await page.getByRole("alert").waitFor();assert.equal(await page.locator("#nw-ward").count(),0);
+  fixture.deny=503;await page.goto(origin+"/workforce/nursing/ward-nursing-worklist");await page.getByRole("alert").waitFor();assert.equal(await page.locator("#nw-ward").count(),0);
   assert.deepEqual(errors,[]);await writeFile(path.join(artifactDirectory,"results.json"),JSON.stringify({qualification:"real_react_chrome_synthetic_http_ui_only",clinicalAcceptance:false,passed:true,contextCarry:true,saveRetry:true,malformedAckRetention:true,wrongPatientDenial:true,denialScrubbing:true,widths:[320,768,1024,1440],languages:["en","fr"]},null,2));console.log(JSON.stringify({nurseUiArtifacts:artifactDirectory}));await context.close();
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));await rm(directory,{recursive:true,force:true});}
 });

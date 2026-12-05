@@ -1,3 +1,4 @@
+import {screenIdForHref} from "../apps/web/lib/app-shell/workforce-routes.mjs";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {mkdirSync, readFileSync, writeFileSync} from "node:fs";
@@ -19,7 +20,7 @@ for (const rows of [registry.map(screen => screen.id), routeRegister.map(screen 
   assert.equal(new Set(rows).size, registry.length);
   assert.deepEqual([...rows].sort(), registry.map(screen => screen.id).sort());
 }
-for (const screen of routeRegister) assert.equal(screen.route, "/workforce/clinical/" + screen.screen_id);
+for (const screen of routeRegister) assert.equal(screen.route, destinations.get(screen.screen_id));
 
 const origin = new URL(process.env.MEDICURIA_UI_BASE_URL || "http://127.0.0.1:3000");
 assert.ok(["http:", "https:"].includes(origin.protocol) && !origin.username && !origin.password);
@@ -110,7 +111,7 @@ await context.route("**/*", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/[0-9a-f]{8}-(?:[0-9a-f-]{27,})/gi, "[id]");
     let sourceScreen = null;
-    try { sourceScreen = new URL(request.frame().page().url()).pathname.match(/\/workforce\/clinical\/([A-Z0-9-]+)$/)?.[1] || null; } catch { /* A detached frame has no source scope. */ }
+    try { sourceScreen = screenIdForHref(new URL(request.frame().page().url()).pathname); } catch { /* A detached frame has no source scope. */ }
     blockedMutations.push({method: request.method(), path, sourceScreen});
     return route.abort("blockedbyclient");
   }
