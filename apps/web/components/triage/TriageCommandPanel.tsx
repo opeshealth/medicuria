@@ -1,7 +1,8 @@
 "use client";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
-import {TriageCasePicker} from "../shared-pickers/pickers";
+import {TriageCasePicker,usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
+import {ArrowRightLeft,CheckCheck,ChevronDown,ChevronUp,CircleAlert,CircleCheck,ClipboardCheck,FolderOpen,Inbox,LoaderCircle,Lock,LogIn,Play,RefreshCw,Save,Send,ShieldCheck,UserX,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -18,13 +19,13 @@ type QueueRow={patientId:string;caseId:string;stage:string;arrivedAt:string};
 type ListState="loading"|"ready"|"empty"|"signin"|"denied"|"failed";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
 const dict={
- en:{language:"Language",patient:"Patient identifier for commands",kase:"Case identifier for commands",load:"Load case",reload:"Refresh",
+ en:{language:"Language",patient:"Patient identifier for commands",kase:"Case identifier for commands",load:"Open patient",reload:"Refresh",
   hint:"Explicit patient and case identifiers only; there is no unrestricted patient search. Every command is checked again by the server (stage, role, revision).",
   state:"Case state",stage:"Stage",revision:"Revision",wait:"Wait since arrival",priority:"Recorded priority",due:"Reassessment due",overdue:"Reassessment overdue",none:"Not recorded",
   notSet:"Not governed",seconds:"s",yes:"Yes",no:"No",busy:"Working…",
-  e401:"Hospital sign-in required.",e404:"Your role or scope cannot perform this step, or the case is not visible.",e409:"The case is not in a state that allows this step.",eMaker:"A second clinician must set the priority. The nurse who signed the assessment cannot set it too.",e412:"The case changed since it was loaded. Refresh and review before retrying.",e422:"The server refused the values entered (for example no active acuity policy, or a label outside it).",e503:"The clinical service is not connected or is unavailable. Nothing was recorded.",
+  e401:"Hospital sign-in required.",e404:"Your role or scope cannot perform this step, or the case is not visible.",e409:"The case is not in a state that allows this step.",eMaker:"A second clinician must set the priority. The nurse who signed the assessment cannot set it too.",e412:"The case changed since it was loaded. Refresh and review before retrying.",e422:"The values entered were refused (for example no active acuity policy, or a label outside it).",e503:"The clinical service is not connected or is unavailable. Nothing was recorded.",
   invalid:"Check the entered values.",done:"Recorded.",replay:"Already processed; the original result stands.",
-  needCase:"Load a case first.",
+  needCase:"Open a patient first.",
   s03:{title:"Triage assessment",begin:"Start assessment",symptoms:"Symptoms (clinician free text)",addSymptoms:"Record symptoms",obsHeading:"Observation with unit",obsCode:"Observation name",obsValue:"Value",obsUnit:"Unit",obsTime:"Assessment time (leave empty for now)",addObs:"Record observation",
    scores:"Red flags and approved score inputs: no structured red-flag list or approved score is installed. No score is calculated and none is suggested; record clinical findings as free text.",
    submit:"Submit triage assessment",priorityHeading:"Priority from the facility's approved acuity policy",priorityLabel:"Approved priority label",setPriority:"Record priority",noPolicy:"No acuity policy is active for this facility, so no priority can be recorded. A governance proposal must be reviewed and activated by two different people first.",loadingLabels:"Loading approved labels…"},
@@ -33,7 +34,7 @@ const dict={
   s05:{title:"Queue assignment and handover",lead:"Patients waiting for handover in your care scope. Select a patient to see the handover steps.",listCaption:"Waiting for handover",colStage:"Stage",colArrived:"Arrived",colCase:"Case",open:"Open handover",selected:"Open",close:"Close",refresh:"Refresh list",loading:"Loading the handover list…",empty:"No patients are waiting for handover.",signin:"Hospital sign-in required.",denied:"Your role cannot view handovers.",failed:"The handover list is unavailable. Nothing has changed; try again.",clinician:"Receiving clinician staff reference",destination:"Destination",note:"Handover note",assign:"Assign and request handover",
    receiverHeading:"Receiving clinician",accept:"Accept handover",ack:"Document acknowledgement",finalize:"Finalize handover",hint:"Acceptance and acknowledgement can only be done by the assigned receiving clinician; the requester cannot accept their own handover."},
   x:{noRole:"Your role cannot perform these steps. Ask a colleague who holds this responsibility.",notNow:"No step is available in the current case state.",
-   historyOff:"The case timeline could not be read, so step progress is unknown. Actions are limited by stage and the server rechecks every step.",
+   historyOff:"The case timeline could not be read, so step progress is unknown. Only steps allowed at the current stage are offered.",
    compareCaption:"Before and after this reassessment",field:"Item",before:"Before",after:"Now",previousNone:"Record a reassessment or revise the priority to see the comparison.",
    lastAssessed:"Last assessment signed",lastReassessed:"Last reassessment completed",phase:"Reassessment progress",phaseNone:"No reassessment pending",phaseRequested:"Requested, not started",phaseStarted:"Started, findings not recorded",
    dueAt:"Due",overdueNow:"Overdue",onTime:"Not yet due",
@@ -41,13 +42,13 @@ const dict={
    unaccepted:"Handover requested and not yet accepted by the receiving clinician.",receiver:"Receiving clinician",
    requestGroup:"Request handover",receiveGroup:"Receiving clinician steps",finalGroup:"Complete handover",
    decline:"Decline handover",declineReason:"Reason for declining (required)",absentGroup:"Patient not present when called",absent:"Patient not present",absentReason:"Reason (required)",absentHint:"Returns the case to the waiting queue, paused, with the reason recorded."}},
- fr:{language:"Langue",patient:"Identifiant du patient pour les commandes",kase:"Identifiant du dossier pour les commandes",load:"Charger le dossier",reload:"Actualiser",
+ fr:{language:"Langue",patient:"Identifiant du patient pour les commandes",kase:"Identifiant du dossier pour les commandes",load:"Ouvrir le patient",reload:"Actualiser",
   hint:"Identifiants explicites du patient et du dossier uniquement ; aucune recherche libre de patients. Chaque commande est revérifiée par le serveur (étape, rôle, révision).",
   state:"État du dossier",stage:"Étape",revision:"Révision",wait:"Attente depuis l'arrivée",priority:"Priorité enregistrée",due:"Réévaluation due",overdue:"Réévaluation en retard",none:"Non enregistrée",
   notSet:"Non définie",seconds:"s",yes:"Oui",no:"Non",busy:"En cours…",
-  e401:"Connexion hospitalière requise.",e404:"Votre rôle ou périmètre ne permet pas cette étape, ou le dossier n'est pas visible.",e409:"Le dossier n'est pas dans un état qui permet cette étape.",eMaker:"Un second clinicien doit fixer la priorité. La personne qui a signé l'évaluation ne peut pas aussi la fixer.",e412:"Le dossier a changé depuis son chargement. Actualisez et vérifiez avant de réessayer.",e422:"Le serveur a refusé les valeurs saisies (par exemple aucune politique d'acuité active, ou une étiquette hors politique).",e503:"Le service clinique n'est pas connecté ou est indisponible. Rien n'a été enregistré.",
+  e401:"Connexion hospitalière requise.",e404:"Votre rôle ou périmètre ne permet pas cette étape, ou le dossier n'est pas visible.",e409:"Le dossier n'est pas dans un état qui permet cette étape.",eMaker:"Un second clinicien doit fixer la priorité. La personne qui a signé l'évaluation ne peut pas aussi la fixer.",e412:"Le dossier a changé depuis son chargement. Actualisez et vérifiez avant de réessayer.",e422:"Les valeurs saisies ont été refusées (par exemple aucune politique d'acuité active, ou une étiquette hors politique).",e503:"Le service clinique n'est pas connecté ou est indisponible. Rien n'a été enregistré.",
   invalid:"Vérifiez les valeurs saisies.",done:"Enregistré.",replay:"Déjà traité ; le résultat initial est conservé.",
-  needCase:"Chargez d'abord un dossier.",
+  needCase:"Ouvrez d'abord un patient.",
   s03:{title:"Évaluation de triage",begin:"Commencer l'évaluation",symptoms:"Symptômes (texte libre du clinicien)",addSymptoms:"Enregistrer les symptômes",obsHeading:"Observation avec unité",obsCode:"Nom de l'observation",obsValue:"Valeur",obsUnit:"Unité",obsTime:"Heure de l'évaluation (vide = maintenant)",addObs:"Enregistrer l'observation",
    scores:"Signes d'alerte et entrées de score approuvées : aucune liste structurée de signes d'alerte ni score approuvé n'est installé. Aucun score n'est calculé ni suggéré ; consignez les constats cliniques en texte libre.",
    submit:"Soumettre l'évaluation de triage",priorityHeading:"Priorité issue de la politique d'acuité approuvée de l'établissement",priorityLabel:"Étiquette de priorité approuvée",setPriority:"Enregistrer la priorité",noPolicy:"Aucune politique d'acuité n'est active pour cet établissement ; aucune priorité ne peut donc être enregistrée. Une proposition de gouvernance doit d'abord être revue et activée par deux personnes différentes.",loadingLabels:"Chargement des étiquettes approuvées…"},
@@ -56,7 +57,7 @@ const dict={
   s05:{title:"Affectation et transmission en file",lead:"Patients en attente de transmission dans votre périmètre de soins. Choisissez un patient pour voir les étapes de transmission.",listCaption:"En attente de transmission",colStage:"Étape",colArrived:"Arrivée",colCase:"Dossier",open:"Ouvrir la transmission",selected:"Ouvert",close:"Fermer",refresh:"Actualiser la liste",loading:"Chargement de la liste des transmissions…",empty:"Aucun patient en attente de transmission.",signin:"Connexion hospitalière requise.",denied:"Votre rôle ne permet pas de voir les transmissions.",failed:"La liste des transmissions est indisponible. Rien n'a changé ; réessayez.",clinician:"Référence du clinicien destinataire",destination:"Destination",note:"Note de transmission",assign:"Affecter et demander la transmission",
    receiverHeading:"Clinicien destinataire",accept:"Accepter la transmission",ack:"Documenter l'accusé de réception",finalize:"Finaliser la transmission",hint:"L'acceptation et l'accusé de réception ne peuvent être faits que par le clinicien destinataire affecté ; le demandeur ne peut pas accepter sa propre transmission."},
   x:{noRole:"Votre rôle ne permet pas ces étapes. Demandez à un collègue qui détient cette responsabilité.",notNow:"Aucune étape n'est possible dans l'état actuel du dossier.",
-   historyOff:"La chronologie du dossier n'a pas pu être lue ; la progression des étapes est inconnue. Les actions sont limitées par l'étape et le serveur revérifie chaque étape.",
+   historyOff:"La chronologie du dossier n'a pas pu être lue ; la progression des étapes est inconnue. Seules les étapes permises à l'étape actuelle sont proposées.",
    compareCaption:"Avant et après cette réévaluation",field:"Élément",before:"Avant",after:"Maintenant",previousNone:"Enregistrez une réévaluation ou révisez la priorité pour voir la comparaison.",
    lastAssessed:"Dernière évaluation signée",lastReassessed:"Dernière réévaluation terminée",phase:"Progression de la réévaluation",phaseNone:"Aucune réévaluation en attente",phaseRequested:"Demandée, non commencée",phaseStarted:"Commencée, constats non enregistrés",
    dueAt:"Échéance",overdueNow:"En retard",onTime:"Pas encore due",
@@ -215,26 +216,28 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const overdue=!!info&&(info.overdue||(!!info.reassessmentDueAt&&Date.parse(info.reassessmentDueAt)<Date.now()));
  const prog=events?deriveProgress(events):null;
  const when=(iso:string|null)=>iso?showTime(iso):t.x.pending;
+ const who=usePatientIdentities(queue.map(r=>r.patientId));
+ const ListIcon=listState==="loading"?LoaderCircle:listState==="empty"?Inbox:listState==="signin"?LogIn:listState==="denied"?Lock:CircleAlert;
  const shortRef=(id:string)=>id?t.x.by+" · "+t.x.ref+" "+id.slice(0,8):t.x.by;
  return <section className={styles.root+" "+cx.cmd} lang={lang} aria-label={title} data-m03-command-screen={screen}>
-  <div className={styles.head}><div><h2>{title}</h2>{isS05&&<p className={cx.lead}>{t.s05.lead}</p>}</div>
+  <div className={styles.head}>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {isS05?<div className={cx.listCard}>
-   <div className={cx.listHead}><h3 id="s05-list">{t.s05.listCaption}</h3><button type="button" className={cx.secondary} disabled={listState==="loading"} onClick={()=>void loadQueue()}>{t.s05.refresh}</button></div>
-   {listState!=="ready"?<p className={listState==="loading"||listState==="empty"?cx.note:styles.warning} role="status">{t.s05[listState]}</p>:
-   <ul className={cx.caseList} aria-labelledby="s05-list">{queue.map((r,n)=>{const open=r.caseId===kase;
+   <div className={cx.listHead}><h3 id="s05-list">{t.s05.listCaption}</h3><button type="button" className={cx.secondary} disabled={listState==="loading"} onClick={()=>void loadQueue()}><RefreshCw size={20} aria-hidden="true"/>{t.s05.refresh}</button></div>
+   {listState!=="ready"?<p className={cx.calm} role={listState==="failed"?"alert":"status"}><ListIcon size={20} aria-hidden="true"/>{t.s05[listState]}</p>:
+   <ul className={cx.caseList} aria-labelledby="s05-list">{queue.map(r=>{const open=r.caseId===kase;
     return <li key={r.caseId} className={open?cx.caseRow+" "+cx.caseOpen:cx.caseRow}>
      <button type="button" className={cx.caseButton} aria-expanded={open} aria-controls="s05-steps" onClick={()=>pick(open?null:r)}>
-      <span className={cx.caseMain}><strong>{t.s05.colCase} {n+1}</strong><span>{triageWord(r.stage,lang)}</span></span>
+      <span className={cx.caseMain}><strong>{patientLabel(who[r.patientId],lang)}</strong><span>{triageWord(r.stage,lang)}</span></span>
       <span className={cx.caseMeta}>{t.s05.colArrived} {showTime(r.arrivedAt)}</span>
-      <span className={cx.caseAction}>{open?t.s05.close:t.s05.open}</span></button></li>;})}</ul>}
+      <span className={cx.caseAction}>{open?<ChevronUp size={20} aria-hidden="true"/>:<ChevronDown size={20} aria-hidden="true"/>}{open?t.s05.close:t.s05.open}</span></button></li>;})}</ul>}
   </div>:
   <form className={styles.panel} onSubmit={e=>{e.preventDefault();void load();}} noValidate>
    <div className={styles.grid}>
     
     <TriageCasePicker id={screen+"-case"} lang={lang} value={kase} onChange={r=>{setPatient(r?.patientId??"");setKase(r?.caseId??"");setInfo(null);setEvents(null);setBefore(null);setReceiverRef("");}}/>
    </div>
-   <div className={styles.actions}><button type="submit" disabled={busy}>{info?t.reload:t.load}</button></div>
+   <div className={styles.actions}><button type="submit" disabled={busy}>{info?<RefreshCw size={20} aria-hidden="true"/>:<FolderOpen size={20} aria-hidden="true"/>}{info?t.reload:t.load}</button></div>
   </form>}
   <div aria-live="polite" ref={statusRef} tabIndex={-1}>{busy&&<p className={styles.notice}>{t.busy}</p>}{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {info&&<div className={styles.panel}><h3>{t.state}</h3><dl>
@@ -244,9 +247,9 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
    <dt>{t.due}</dt><dd>{info.reassessmentDueAt?showTime(info.reassessmentDueAt):t.notSet}</dd>
    <dt>{t.overdue}</dt><dd>{overdue?<strong className={cx.pill+" "+cx.overdue}>{t.yes}</strong>:t.no}</dd></dl></div>}
   {info&&screen==="M03-S03"&&<div className={styles.panel}>
-   <div className={styles.actions}><button type="button" disabled={busy||stage!=="CALLED"} onClick={()=>void run([{action:"ASSESSMENT_BEGIN"}])}>{t.s03.begin}</button></div>
+   <div className={styles.actions}><button type="button" disabled={busy||stage!=="CALLED"} onClick={()=>void run([{action:"ASSESSMENT_BEGIN"}])}><Play size={20} aria-hidden="true"/>{t.s03.begin}</button></div>
    <label className={styles.field} htmlFor="s03-sym">{t.s03.symptoms}<textarea id="s03-sym" rows={3} maxLength={2000} value={f.symptoms} onChange={e=>set("symptoms")(e.target.value)}/></label>
-   <div className={styles.actions}><button type="button" disabled={busy||stage!=="ASSESSING"||!need(f.symptoms)} onClick={()=>void run([{action:"ASSESSMENT_NARRATIVE",extra:{text:f.symptoms}}])}>{t.s03.addSymptoms}</button></div>
+   <div className={styles.actions}><button type="button" disabled={busy||stage!=="ASSESSING"||!need(f.symptoms)} onClick={()=>void run([{action:"ASSESSMENT_NARRATIVE",extra:{text:f.symptoms}}])}><Save size={20} aria-hidden="true"/>{t.s03.addSymptoms}</button></div>
    <h3>{t.s03.obsHeading}</h3>
    <div className={styles.grid}>
     <label className={styles.field} htmlFor="s03-oc">{t.s03.obsCode}<input id="s03-oc" value={f.obsCode} maxLength={64} autoComplete="off" onChange={e=>set("obsCode")(e.target.value)}/></label>
@@ -254,12 +257,12 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
     <label className={styles.field} htmlFor="s03-ou">{t.s03.obsUnit}<input id="s03-ou" value={f.obsUnit} maxLength={48} autoComplete="off" onChange={e=>set("obsUnit")(e.target.value)}/></label>
     <label className={styles.field} htmlFor="s03-ot">{t.s03.obsTime}<input id="s03-ot" type="datetime-local" value={f.obsTime} onChange={e=>set("obsTime")(e.target.value)}/></label>
    </div>
-   <div className={styles.actions}><button type="button" disabled={busy||stage!=="ASSESSING"||!need(f.obsCode,f.obsValue,f.obsUnit)} onClick={()=>{const at=isoOrNow(f.obsTime);if(!at){setNotice(t.invalid);return;}void run([{action:"OBSERVATION_RECORD",extra:{observation:{id:crypto.randomUUID(),code:f.obsCode,value:f.obsValue,unit:f.obsUnit,takenAt:at}}}]);}}>{t.s03.addObs}</button></div>
+   <div className={styles.actions}><button type="button" disabled={busy||stage!=="ASSESSING"||!need(f.obsCode,f.obsValue,f.obsUnit)} onClick={()=>{const at=isoOrNow(f.obsTime);if(!at){setNotice(t.invalid);return;}void run([{action:"OBSERVATION_RECORD",extra:{observation:{id:crypto.randomUUID(),code:f.obsCode,value:f.obsValue,unit:f.obsUnit,takenAt:at}}}]);}}><Save size={20} aria-hidden="true"/>{t.s03.addObs}</button></div>
    <p className={styles.footer}>{t.s03.scores}</p>
-   <div className={styles.actions}><button type="button" disabled={busy||stage!=="ASSESSING"} onClick={()=>void run([{action:"ASSESSMENT_ATTEST"}])}>{t.s03.submit}</button></div>
+   <div className={styles.actions}><button type="button" disabled={busy||stage!=="ASSESSING"} onClick={()=>void run([{action:"ASSESSMENT_ATTEST"}])}><ClipboardCheck size={20} aria-hidden="true"/>{t.s03.submit}</button></div>
    <h3>{t.s03.priorityHeading}</h3>
    {labelSelect("s03-pr",f.priority,set("priority"))}
-   <div className={styles.actions}><button type="button" disabled={busy||stage!=="ASSESSED"||!f.priority} onClick={()=>void run([{action:"CLINICIAN_PRIORITY_SET",extra:{text:f.priority}}])}>{t.s03.setPriority}</button></div>
+   <div className={styles.actions}><button type="button" disabled={busy||stage!=="ASSESSED"||!f.priority} onClick={()=>void run([{action:"CLINICIAN_PRIORITY_SET",extra:{text:f.priority}}])}><ShieldCheck size={20} aria-hidden="true"/>{t.s03.setPriority}</button></div>
   </div>}
   {info&&screen==="M03-S04"&&<div className={styles.panel}>
    <div className={cx.statusLine}>
@@ -284,16 +287,16 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
     <p className={styles.footer}>{t.s04.hint}</p>
     {(!prog||prog.reassessment==="NONE")&&<div className={cx.group}>
      <label className={styles.field} htmlFor="s04-reason">{t.s04.reason}<textarea id="s04-reason" rows={2} maxLength={500} value={f.reason} onChange={e=>set("reason")(e.target.value)}/></label>
-     <div className={styles.actions}><button type="button" disabled={busy||!need(f.reason)} onClick={()=>void run([{action:"REASSESSMENT_REQUESTED",extra:{rationale:f.reason}}])}>{t.s04.request}</button></div></div>}
+     <div className={styles.actions}><button type="button" disabled={busy||!need(f.reason)} onClick={()=>void run([{action:"REASSESSMENT_REQUESTED",extra:{rationale:f.reason}}])}><Send size={20} aria-hidden="true"/>{t.s04.request}</button></div></div>}
     {(!prog||prog.reassessment==="REQUESTED")&&<div className={cx.group}><div className={styles.actions}>
-     <button type="button" className={prog?undefined:cx.secondary} disabled={busy} onClick={()=>void run([{action:"REASSESSMENT_STARTED"}])}>{t.s04.start}</button></div></div>}
+     <button type="button" className={prog?undefined:cx.secondary} disabled={busy} onClick={()=>void run([{action:"REASSESSMENT_STARTED"}])}><Play size={20} aria-hidden="true"/>{t.s04.start}</button></div></div>}
     {(!prog||prog.reassessment==="STARTED")&&<div className={cx.group}>
      <label className={styles.field} htmlFor="s04-find">{t.s04.changed}<textarea id="s04-find" rows={3} maxLength={2000} value={f.findings} onChange={e=>set("findings")(e.target.value)}/></label>
-     <div className={styles.actions}><button type="button" disabled={busy||!need(f.findings)} onClick={()=>void run([{action:"REASSESSMENT_DOCUMENTED",extra:{text:f.findings}},{action:"REASSESSMENT_COMPLETED"}])}>{t.s04.record}</button></div></div>}
+     <div className={styles.actions}><button type="button" disabled={busy||!need(f.findings)} onClick={()=>void run([{action:"REASSESSMENT_DOCUMENTED",extra:{text:f.findings}},{action:"REASSESSMENT_COMPLETED"}])}><Save size={20} aria-hidden="true"/>{t.s04.record}</button></div></div>}
     {(stage==="PRIORITIZED"||stage==="ASSIGNED")&&<div className={cx.group}>
      {labelSelect("s04-pr",f.priority,set("priority"))}
      <label className={styles.field} htmlFor="s04-rr">{t.s04.reviseReason}<input id="s04-rr" value={f.reviseReason} maxLength={500} autoComplete="off" onChange={e=>set("reviseReason")(e.target.value)}/></label>
-     <div className={styles.actions}><button type="button" className={cx.secondary} disabled={busy||!f.priority||!need(f.reviseReason)} onClick={()=>void run([{action:"CLINICIAN_PRIORITY_REVISED",extra:{text:f.priority,rationale:f.reviseReason}}])}>{t.s04.revise}</button></div></div>}
+     <div className={styles.actions}><button type="button" className={cx.secondary} disabled={busy||!f.priority||!need(f.reviseReason)} onClick={()=>void run([{action:"CLINICIAN_PRIORITY_REVISED",extra:{text:f.priority,rationale:f.reviseReason}}])}><ShieldCheck size={20} aria-hidden="true"/>{t.s04.revise}</button></div></div>}
    </>}
   </div>}
   {info&&screen==="M03-S05"&&<div className={styles.panel} id="s05-steps">
@@ -319,23 +322,23 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
      if(need(f.destination))steps.push({action:"HANDOVER_DESTINATION",extra:{text:f.destination}});
      steps.push({action:"HANDOVER_REQUEST"});
      if(need(f.note))steps.push({action:"HANDOVER_NOTE",extra:{text:f.note}});
-     setReceiverRef(f.clinician);void run(steps);}}>{t.s05.assign}</button></div></>}</div>}
+     setReceiverRef(f.clinician);void run(steps);}}><ArrowRightLeft size={20} aria-hidden="true"/>{t.s05.assign}</button></div></>}</div>}
    {stage==="ASSIGNED"&&(!prog||(prog.handover.requested&&!prog.handover.acknowledged))&&<div className={cx.group}><h3>{t.x.receiveGroup}</h3>
     {denied.has("receive")?<p className={styles.warning} role="note">{t.x.noRole}</p>:<>
     {(!prog||!prog.handover.accepted)&&<label className={styles.field} htmlFor="s05-decline">{t.x.declineReason}<input id="s05-decline" value={f.declineReason} maxLength={500} autoComplete="off" onChange={e=>set("declineReason")(e.target.value)}/></label>}
     <div className={styles.actions}>
-     {(!prog||!prog.handover.accepted)&&<button type="button" disabled={busy} onClick={()=>void run([{action:"HANDOVER_ACCEPT"}])}>{t.s05.accept}</button>}
-     {(!prog||!prog.handover.accepted)&&<button type="button" className={cx.secondary} disabled={busy||!need(f.declineReason)} onClick={()=>void run([{action:"HANDOVER_REJECT",extra:{rationale:f.declineReason}}])}>{t.x.decline}</button>}
-     {(!prog||prog.handover.accepted)&&<button type="button" className={prog?undefined:cx.secondary} disabled={busy} onClick={()=>void run([{action:"RECEIVER_ACKNOWLEDGEMENT"}])}>{t.s05.ack}</button>}
+     {(!prog||!prog.handover.accepted)&&<button type="button" disabled={busy} onClick={()=>void run([{action:"HANDOVER_ACCEPT"}])}><CircleCheck size={20} aria-hidden="true"/>{t.s05.accept}</button>}
+     {(!prog||!prog.handover.accepted)&&<button type="button" className={cx.secondary} disabled={busy||!need(f.declineReason)} onClick={()=>void run([{action:"HANDOVER_REJECT",extra:{rationale:f.declineReason}}])}><X size={20} aria-hidden="true"/>{t.x.decline}</button>}
+     {(!prog||prog.handover.accepted)&&<button type="button" className={prog?undefined:cx.secondary} disabled={busy} onClick={()=>void run([{action:"RECEIVER_ACKNOWLEDGEMENT"}])}><CheckCheck size={20} aria-hidden="true"/>{t.s05.ack}</button>}
     </div></>}</div>}
    {stage==="ASSIGNED"&&(!prog||prog.handover.acknowledged)&&<div className={cx.group}><h3>{t.x.finalGroup}</h3>
     {denied.has("handover")?<p className={styles.warning} role="note">{t.x.noRole}</p>:<div className={styles.actions}>
-     <button type="button" disabled={busy} onClick={()=>void run([{action:"HANDOVER_FINALIZED"}])}>{t.s05.finalize}</button></div>}</div>}
+     <button type="button" disabled={busy} onClick={()=>void run([{action:"HANDOVER_FINALIZED"}])}><ClipboardCheck size={20} aria-hidden="true"/>{t.s05.finalize}</button></div>}</div>}
    {stage==="CALLED"&&<div className={cx.group}><h3>{t.x.absentGroup}</h3>
     {denied.has("queue")?<p className={styles.warning} role="note">{t.x.noRole}</p>:<>
     <p className={cx.note}>{t.x.absentHint}</p>
     <label className={styles.field} htmlFor="s05-absent">{t.x.absentReason}<input id="s05-absent" value={f.absentReason} maxLength={500} autoComplete="off" onChange={e=>set("absentReason")(e.target.value)}/></label>
-    <div className={styles.actions}><button type="button" className={cx.secondary} disabled={busy||!need(f.absentReason)} onClick={()=>void run([{action:"QUEUE_PATIENT_UNAVAILABLE",extra:{rationale:f.absentReason}}])}>{t.x.absent}</button></div></>}</div>}
+    <div className={styles.actions}><button type="button" className={cx.secondary} disabled={busy||!need(f.absentReason)} onClick={()=>void run([{action:"QUEUE_PATIENT_UNAVAILABLE",extra:{rationale:f.absentReason}}])}><UserX size={20} aria-hidden="true"/>{t.x.absent}</button></div></>}</div>}
    {stage!=="PRIORITIZED"&&stage!=="ASSIGNED"&&stage!=="CALLED"&&<p className={cx.note}>{t.x.notNow}</p>}
   </div>}
  </section>;

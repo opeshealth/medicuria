@@ -17,13 +17,13 @@ const dict={
   refresh:"Refresh",loading:"Loading proxy grants",empty:"No proxy grants in this facility.",
   signIn:"Sign in using your hospital account",forbidden:"You are not permitted to view or change proxy grants.",
   unavailable:"The portal service is unavailable or not configured.",offline:"Offline. Changes are unavailable.",
-  newGrant:"Record proxy grant",subject:"Patient (subject) UUID",proxy:"Proxy portal account UUID",
+  newGrant:"Record proxy grant",subject:"Patient (subject) ID",proxy:"Proxy portal account ID",
   relationship:"Relationship code (configured)",scopes:"Scope codes, comma separated (configured)",
   evidence:"Relationship evidence reference",from:"Effective from",until:"Expires at",submit:"Create draft grant",
   verifyRef:"Independent verification reference",verify:"Verify (independent)",activate:"Activate (independent approver)",
   revoke:"Revoke access",revokeReason:"Revocation reason code",confirmRevoke:"Revoke this proxy grant now? The proxy loses access immediately.",
   select:"Select",status:"Status",expires:"Expires",version:"Version",selected:"Selected grant",none:"Select a grant first.",
-  invalid:"Check UUIDs, codes, evidence references and dates.",failure:"The server rejected this action: ",ok:"The server accepted the action.",
+  invalid:"Check IDs, codes, evidence references and dates.",failure:"The server rejected this action: ",ok:"The server accepted the action.",
   language:"Language",busy:"Processing"
  },
  fr:{
@@ -32,13 +32,13 @@ const dict={
   refresh:"Actualiser",loading:"Chargement des procurations",empty:"Aucune procuration dans cet établissement.",
   signIn:"Connexion avec le compte hospitalier",forbidden:"Vous n'êtes pas autorisé à consulter ou modifier les procurations.",
   unavailable:"Le service du portail est indisponible ou non configuré.",offline:"Hors connexion. Modifications indisponibles.",
-  newGrant:"Enregistrer une procuration",subject:"UUID du patient (sujet)",proxy:"UUID du compte portail du mandataire",
+  newGrant:"Enregistrer une procuration",subject:"Identifiant du patient (sujet)",proxy:"Identifiant du compte portail du mandataire",
   relationship:"Code de relation (configuré)",scopes:"Codes de portée, séparés par des virgules (configurés)",
   evidence:"Référence de la preuve de relation",from:"Début de validité",until:"Expiration",submit:"Créer le brouillon",
   verifyRef:"Référence de vérification indépendante",verify:"Vérifier (indépendant)",activate:"Activer (approbateur indépendant)",
   revoke:"Révoquer l'accès",revokeReason:"Code du motif de révocation",confirmRevoke:"Révoquer cette procuration maintenant ? Le mandataire perd l'accès immédiatement.",
   select:"Sélectionner",status:"État",expires:"Expire",version:"Version",selected:"Procuration sélectionnée",none:"Sélectionnez d'abord une procuration.",
-  invalid:"Vérifiez les UUID, codes, références de preuve et dates.",failure:"Action refusée par le serveur : ",ok:"Action acceptée par le serveur.",
+  invalid:"Vérifiez les identifiants, codes, références de preuve et dates.",failure:"Action refusée par le serveur : ",ok:"Action acceptée par le serveur.",
   language:"Langue",busy:"Traitement"
  }
 } as const;

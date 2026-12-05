@@ -9,8 +9,7 @@ import {homePath as roleHomePath,homeArea,roleHomes} from "../../lib/app-shell/w
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {BarChart3,Bell,Building2,ChevronDown,CircleUserRound,FlaskConical,Home,LayoutGrid,LogOut,Search,Settings,Stethoscope,Truck,Users,Wallet} from "lucide-react";
-import {MODULE_ICONS} from "./module-icons.mjs";
+import {BarChart3,Bell,Building2,ChevronDown,ChevronRight,CircleUserRound,FlaskConical,Home,LayoutGrid,LogOut,Search,Settings,Stethoscope,Truck,Users,Wallet} from "lucide-react";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import styles from "./app-shell.module.css";
 import {Logo} from "../brand/Brand";
@@ -21,8 +20,6 @@ const T={
  fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",nav:"Espaces de travail",tasks:"Tâches de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",myWork:"Mon travail",areas:"Espaces de travail",workspace:"Espace de travail",allAreas:"Tous les espaces de travail",search:"Rechercher un patient (nom, numéro de dossier, téléphone)",online:"En ligne",offline:"Hors ligne",connection:"Connexion",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français",notifications:"Notifications",account:"Menu du compte",preferences:"Préférences",help:"Aide"},
 } as const;
 
-// These workstations already render a complete task navigator. Preserve it once in the workspace.
-const DOMAIN_TASK_NAV_MODULES=new Set(["M02","M07","M08","M09","M10","M15","M16","M19","M20","M24","M26","M28","M30","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
 const AREA_ICONS:Record<string,typeof Home>={"patient-access":Users,clinical:Stethoscope,diagnostics:FlaskConical,support:Truck,revenue:Wallet,workforce:Users,platform:Settings,analytics:BarChart3};
 
 // One transient, non-sensitive path survives workforce/platform layout remounts.
@@ -197,7 +194,10 @@ const router=useRouter();
  const selectedHome=homeArea(new URL(currentHref,"https://medicuria.invalid").pathname);
  const contextualPlatform=platformGroups.map(group=>({...group,modules:group.modules.filter(module=>module.id!=="M28"&&(module.id===selectedHome||module.screens.some(screen=>screen.id===activeScreenId)))})).filter(group=>group.modules.length>0);
  const groups=shell==="platform"?platformGroups:[...catalog.groups.filter(g=>g.id!=="platform"),...platformGroups.map(g=>({...g,id:"analytics",en:"Analytics and reports",fr:"Analyses et rapports",modules:g.modules.filter(m=>m.id==="M28")})),...contextualPlatform];
- const workAreas=groups.map(group=>({...group,modules:group.modules.filter(module=>isNavigableStatus(state.statuses[module.id])).map(module=>({...module,screens:module.screens.filter(screen=>shell!=="workforce"||!screen.route.startsWith("/portal/"))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
+ // Sidebar lists only what this session can open: once the server confirms any module, unconfirmed ("check") ones are hidden.
+ const anyConfirmed=Object.values(state.statuses).some(status=>status==="available");
+ const canOpen=(id:string)=>anyConfirmed?state.statuses[id]==="available":isNavigableStatus(state.statuses[id]);
+ const workAreas=groups.map(group=>({...group,modules:group.modules.filter(module=>canOpen(module.id)).map(module=>({...module,screens:module.screens.filter(screen=>shell!=="workforce"||!screen.route.startsWith("/portal/"))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
  const currentModule=workAreas.flatMap(group=>group.modules).find(module=>module.id===selectedHome||module.screens.some(screen=>screen.id===activeScreenId));
  // Health programmes are reporting/public-health work: one grouped section under "Analytics and reports", not a primary area.
  const inProgrammes=pathname.startsWith("/workforce/programmes");
@@ -219,11 +219,12 @@ const router=useRouter();
  const helpHref=SCREEN_INDEX.get("G-S11")?.route??null;
  const roleMenu=shell==="workforce"&&state.signedIn&&roleArea&&ROLE_MENUS[ROLE_AREAS[roleArea]]?ROLE_MENUS[ROLE_AREAS[roleArea]].groups.flatMap(group=>{
   if(group.ids.includes("G-S04"))return [];
-  const open=group.ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).filter((x):x is {id:string;screen:{route:string;module:string}}=>!!x.screen&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||isNavigableStatus(state.statuses[x.screen.module])));
+  const open=group.ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).filter((x):x is {id:string;screen:{route:string;module:string}}=>!!x.screen&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||canOpen(x.screen.module)));
   if(!open.length)return [];
   const first=open.find(x=>x.screen.module==="SHARED"||state.statuses[x.screen.module]==="available")??open[0];
   const current=open.find(x=>x.id===activeScreenId);
-  return [{key:group.en,label:group[lang],href:(current??first).screen.route,active:!!current}];
+  const shown=current??first;
+  return [{key:group.en,label:group[lang],href:shown.screen.route,active:!!current,icon:MODULE_ICONS[shown.screen.module]??LayoutGrid}];
  }):[];
  const useRoleMenu=roleMenu.length>=3;
  const signOut=async()=>{
@@ -280,9 +281,9 @@ const router=useRouter();
    <aside id="app-sidebar" className={styles.sidebar} data-open={open||undefined} aria-label={t.nav}>
     <div className={styles.sideBrand} aria-hidden="true"><Logo height={34} reversed/></div>
     <nav aria-label={t.nav}>
-     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} aria-current={pathname===homePath||homeArea(pathname)?"page":undefined}><Home size={24} aria-hidden="true"/><span>{useRoleMenu?t.myWork:t.home}</span></Link>
+     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={useRoleMenu?t.myWork:t.home} aria-current={pathname===homePath||homeArea(pathname)?"page":undefined}><Home size={20} aria-hidden="true"/><span>{useRoleMenu?t.myWork:t.home}</span></Link>
      {useRoleMenu&&<div data-role-menu={ROLE_AREAS[roleArea!]}><p className={styles.sideLabel}>{t.workspace}</p>
-      {roleMenu.map(item=><Link key={item.key} className={styles.areaLink} href={item.href} onClick={event=>navigateIntent(event,item.href)} aria-current={item.active?"page":undefined}><span>{item.label}</span></Link>)}</div>}
+      {roleMenu.map(item=><Link key={item.key} className={styles.areaLink} href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link>)}</div>}
      {workAreas.length>0&&<p className={styles.sideLabel}>{useRoleMenu?t.allAreas:t.areas}</p>}
      {workAreas.map(group=>{
       const Icon=AREA_ICONS[group.id]??LayoutGrid;
@@ -291,7 +292,19 @@ const router=useRouter();
       const choices=confirmed.length?confirmed:group.modules;
       const entry=active&&currentModule&&group.modules.some(module=>module.id===currentModule.id)?currentModule:choices.find(module=>group.id==="clinical"&&module.id==="M05")??choices[0];
       const destination=(active?entry.screens.find(screen=>screen.id===activeScreenId):null)?.route??entry.screens[0].route;
-      return <Link key={group.id} className={styles.areaLink} href={destination} onClick={event=>navigateIntent(event,destination)} aria-current={active&&!roleMenu.some(item=>item.active)?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{group[lang]}</span></Link>;
+      const link=<Link key={group.id} className={styles.areaLink} href={destination} onClick={event=>navigateIntent(event,destination)} title={group[lang]} aria-current={active&&!roleMenu.some(item=>item.active)&&!(currentModule&&!DOMAIN_TASK_NAV_MODULES.has(currentModule.id)&&currentModule.screens.length>1)?"page":undefined}><Icon size={20} aria-hidden="true"/><span>{group[lang]}</span></Link>;
+      if(!active)return link;
+      // The sidebar is the only workspace and task navigation: the open area lists its other openable modules and every screen of
+      // the current module, except modules whose page already renders their complete task navigator.
+      const siblings=group.modules.filter(module=>module.id===currentModule?.id||state.statuses[module.id]==="available");
+      const tasks=currentModule&&!DOMAIN_TASK_NAV_MODULES.has(currentModule.id)?currentModule.screens:[];
+      if(siblings.length<2&&tasks.length<2)return link;
+      return <div key={group.id}>{link}<ul className={styles.sideTasks} aria-label={lang==="fr"?"Pages de cet espace":"Pages in this work area"}>
+       {siblings.length>1&&siblings.map(module=>{const ModuleIcon=MODULE_ICONS[module.id]??LayoutGrid;const here=module.id===currentModule?.id;const href=module.screens[0].route;
+        return <li key={module.id}><Link href={href} onClick={event=>navigateIntent(event,href)} title={module[lang]} data-sidebar-module={module.id}><ModuleIcon size={20} aria-hidden="true"/><span>{module[lang]}</span></Link>
+         {here&&tasks.length>1&&<ul>{tasks.map(screen=><li key={screen.id}><Link href={screen.route} onClick={event=>navigateIntent(event,screen.route)} title={screen[lang]} aria-current={screen.id===activeScreenId?"page":undefined}><ChevronRight size={20} aria-hidden="true"/><span>{screen[lang]}</span></Link></li>)}</ul>}</li>;})}
+       {siblings.length<2&&tasks.map(screen=><li key={screen.id}><Link href={screen.route} onClick={event=>navigateIntent(event,screen.route)} title={screen[lang]} aria-current={screen.id===activeScreenId?"page":undefined}><ChevronRight size={20} aria-hidden="true"/><span>{screen[lang]}</span></Link></li>)}
+      </ul></div>;
      })}
      {workAreas.length===0&&<p className={styles.navHint}>{t.noAreas}</p>}
     </nav>
@@ -300,15 +313,9 @@ const router=useRouter();
     {trail.length>0&&<nav className={styles.crumbs} aria-label={t.crumb}>
      <ol><li><Link href={home} onClick={event=>navigateIntent(event,home)}>{t.home}</Link></li>{trail.map((c,i)=><li key={i}>{i===trail.length-1?<span aria-current="page">{c.label}</span>:c.href?<Link href={c.href} onClick={event=>navigateIntent(event,c.href!)}>{c.label}</Link>:<span>{c.label}</span>}</li>)}</ol>
     </nav>}
-    {currentArea&&currentArea.modules.length>1&&<nav className={styles.areaNav} aria-label={lang==="fr"?"Espaces dans "+currentArea.fr:"Workspaces in "+currentArea.en}>
-     <details><summary>{lang==="fr"?"Changer d’espace : ":"Change workspace: "}{currentModule?.[lang]}<ChevronDown size={20} aria-hidden="true"/></summary><ul>{[...currentArea.modules].sort((a,b)=>Number(b.id===currentModule?.id)-Number(a.id===currentModule?.id)||Number(state.statuses[b.id]==="available")-Number(state.statuses[a.id]==="available")).map(module=>{const Icon=MODULE_ICONS[module.id]??LayoutGrid;const destination=(module.id===currentModule?.id?module.screens.find(screen=>screen.id===activeScreenId)?.route:null)??module.screens[0].route;return <li key={module.id}><Link href={destination} onClick={event=>navigateIntent(event,destination)} aria-current={currentModule?.id===module.id?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{module[lang]}</span></Link></li>;})}</ul></details>
-    </nav>}
+    {/* One page frame: breadcrumb, then the screen's own title and content. The sidebar is the only workspace and task navigation. */}
     {shell==="workforce"&&currentArea?.id==="analytics"&&<nav className={styles.areaNav} aria-label={lang==="fr"?"Programmes de santé":"Health programmes"}>
      <ul><li><Link href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} aria-current={inProgrammes?"page":undefined}><LayoutGrid size={22} aria-hidden="true"/><span>{lang==="fr"?"Programmes de santé":"Health programmes"}</span></Link></li></ul>
-    </nav>}
-    {currentModule&&!DOMAIN_TASK_NAV_MODULES.has(currentModule.id)&&<nav className={styles.taskNav} aria-label={t.tasks}>
-     <details open={currentModule.screens.length<=7||undefined}><summary>{t.tasks}: {currentModule.screens.find(screen=>screen.id===activeScreenId)?.[lang]??currentModule[lang]}<ChevronDown size={20} aria-hidden="true"/></summary>
-     <ul>{currentModule.screens.map(s=><li key={s.id}><Link href={s.route} onClick={event=>navigateIntent(event,s.route)} aria-current={activeScreenId===s.id?"page":undefined}>{s[lang]}</Link></li>)}</ul></details>
     </nav>}
     <div id="app-content" tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</div>
    </div>

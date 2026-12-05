@@ -68,14 +68,15 @@ test("denied, missing, disabled and unavailable statuses never create module lin
  assert.match(sidebar(render({statuses:{M05:"check"}})),/Clinical/,"existing check status remains a server-gated navigation entry");
  const html=render({route:"/workforce/clinical-notes/clinical-workspace",statuses:{M05:"available",M06:"role"}});assert.match(sidebar(html),/Clinical/);assert.doesNotMatch(html,/Observations and vitals/);
 });
-test("only the current permitted module exposes all existing contextual task routes",()=>{
+// 2026-12-05: the frame no longer repeats the sidebar. The "Tasks in this work area" strip and the
+// "Change workspace" chooser were removed; the sidebar WORKSPACE section is the only navigation.
+test("the page frame does not repeat sidebar navigation with a task strip or workspace chooser",()=>{
  const module=catalog.groups.flatMap(g=>g.modules).find(m=>m.id==="M05");
- const html=render({route:module.screens[1].route,statuses:{M05:"available",M06:"available"}});
- const tasks=html.match(/<nav class="taskNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];assert.ok(tasks);
- for(const screen of module.screens)assert.ok(tasks.includes(`href="${screen.route}"`));
- assert.match(tasks,new RegExp(`<a(?=[^>]*href="${module.screens[1].route}")(?=[^>]*aria-current="page")`));
- assert.doesNotMatch(tasks,/Observations and vitals/);
- assert.doesNotMatch(render({route:module.screens[1].route,statuses:{M05:"role"}}),/class="taskNav"/);
+ for(const language of ["en","fr"]){
+  const html=render({language,route:module.screens[1].route,statuses:{M05:"available",M06:"available"}});
+  assert.doesNotMatch(html,/class="taskNav"|class="areaNav"[^>]*aria-label="(?:Workspaces|Espaces) in|Tasks in this work area|Tâches de cet espace|Change workspace|Changer d’espace/);
+  assert.match(html,/id="app-content"/);
+ }
 });
 test("French labels, platform scoping, route intent and security controls survive the presentation change",()=>{
  assert.match(render({language:"fr",statuses:{M05:"available"}}),/Espaces de travail/);
@@ -95,13 +96,10 @@ test("all forty module icons match the authoritative UIUX register and exist in 
  assert.equal(count,40);
 });
 
-test("related workspaces are on the right and preserve every allowed module destination",()=>{
+test("no workspace chooser is rendered beside the content (sidebar is the navigation)",()=>{
  const modules=catalog.groups.find(group=>group.id==="clinical").modules;
- const statuses=Object.fromEntries(modules.map(module=>[module.id,"available"]));
- const html=render({route:"/workforce/clinical-notes/clinical-workspace",statuses});
- const right=html.match(/<nav class="areaNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];assert.ok(right);
- for(const module of modules)assert.ok(right.includes('href="'+module.screens[0].route+'"'),module.id);
- assert.match(right,/Change workspace/);assert.doesNotMatch(sidebar(html),/class="areaNav"|Change workspace/);
+ const html=render({route:"/workforce/clinical-notes/clinical-workspace",statuses:Object.fromEntries(modules.map(module=>[module.id,"available"]))});
+ assert.doesNotMatch(html,/Change workspace/);
 });
 
 test("an existing uniquely registered module hub retains its current work area without inventing a screen for ambiguous hubs",()=>{
@@ -110,11 +108,9 @@ test("an existing uniquely registered module hub retains its current work area w
  const ambiguous=render({route:"/workforce/clinical",statuses:{M04:"available",M05:"available"}});assert.doesNotMatch(ambiguous,/class="taskNav"/);
 });
 
-test("large task sets remain complete in a labelled right-side selector",()=>{
+test("large task sets no longer render a duplicate task selector in the frame",()=>{
  const module=catalog.groups.flatMap(group=>group.modules).find(module=>module.id==="M17");
- const html=render({route:module.screens[0].route,statuses:{M17:"available"}});
- const tasks=html.match(/<nav class="taskNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];assert.ok(tasks);assert.match(tasks,/<details><summary>/);
- for(const screen of module.screens)assert.ok(tasks.includes('href="'+screen.route+'"'),screen.id);
+ assert.doesNotMatch(render({route:module.screens[0].route,statuses:{M17:"available"}}),/class="taskNav"/);
 });
 
 test("the former clinical directory opens the working app without removing registered screen routes",()=>{
@@ -123,8 +119,7 @@ test("the former clinical directory opens the working app without removing regis
 });
 test("main workarea and contextual navigation remain readable and responsive without decorative fills",()=>{
  // The controlling v2.2 design uses a 16px body and retains readable navigation and touch targets.
- assert.match(css,/\.shell\{font-size:16px/);assert.match(css,/\.sidebar a\{[^}]*font-size:\.875rem/);assert.match(css,/\.workArea summary\{[^}]*font-size:\.875rem/);assert.match(css,/\.taskNav a\{[^}]*font-size:16px/);
- assert.match(css,/\.taskNav a\{[^}]*min-height:48px/);
+ assert.match(css,/\.shell\{font-size:16px/);assert.match(css,/\.sidebar a\{[^}]*font-size:\.875rem/);assert.match(css,/\.workArea summary\{[^}]*font-size:\.875rem/);assert.match(css,/\.sidebar a\{[^}]*min-height:44px[^}]*font-size:14px;line-height:20px/);
  assert.match(css,/@media\(max-width:1199px\)/);assert.match(css,/minmax\(0,1fr\)/);assert.match(css,/\.sidebar svg\{[^}]*fill:none/);
  assert.doesNotMatch(css,/(?:box|text)-shadow:(?!none\b)|linear-gradient|radial-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
  assert.match(css,/box-shadow:none;transform:none;filter:none;transition:none/);
@@ -157,27 +152,10 @@ test("workarea entry prefers confirmed destinations and retains active task cont
  for(const item of cases){const rail=sidebar(render(item));assert.ok(rail.includes('href="'+item.expected+'"'),item.expected);}
  const rail=sidebar(render({route:"/workforce/pharmacy/clinical-release-review",statuses:{M11:"available",M13:"check"}}));assert.match(rail,/<a(?=[^>]*href="\/workforce\/pharmacy\/clinical-release-review")(?=[^>]*aria-current="page")/);
 });
-test("the chooser retains every check destination after confirmed and active workspaces",()=>{
- const html=render({route:"/workforce/pharmacy/clinical-release-review",statuses:{M11:"available",M12:"check",M13:"check"}});const menu=html.match(/<nav class="areaNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];assert.ok(menu);
- for(const id of ["M11","M12","M13"])assert.ok(menu.includes('href="'+screenPath(id+(id==="M13"?"-S03":"-S01"))+'"'));
- assert.ok(menu.indexOf('href="/workforce/pharmacy/clinical-release-review"')<menu.indexOf('href="/workforce/laboratory/laboratory-orders"'));assert.ok(menu.indexOf('href="/workforce/laboratory/laboratory-orders"')<menu.indexOf('href="/workforce/radiology/imaging-requests"'));
-});
 
-test("the full identity and bed task menus supersede their local subset in either language",()=>{
- const cases=[
-  {id:"M01",file:"registry/RegistryWorkbench.tsx"},
-  {id:"M04",file:"beds/BedBoard.tsx"}
- ];
- for(const {id,file} of cases){
-  const module=catalog.groups.flatMap(group=>group.modules).find(entry=>entry.id===id);
-  const component=readFileSync(path.join(root,"apps/web/components",file),"utf8");
-  assert.match(component,/<nav[^>]*data-workspace-peer-navigation/);
-  for(const language of ["en","fr"]){
-   const html=render({language,route:screenPath(id+"-S04"),statuses:{[id]:"available"}});
-   const tasks=html.match(/<nav class="taskNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-   assert.ok(tasks, id+" "+language);
-   for(const screen of module.screens) assert.ok(tasks.includes('href="'+screen.route+'"'));
-  }
+test("identity and bed workbenches keep their own task menus now that the frame strip is gone",()=>{
+ for(const file of ["registry/RegistryWorkbench.tsx","beds/BedBoard.tsx"]){
+  assert.match(readFileSync(path.join(root,"apps/web/components",file),"utf8"),/<nav[^>]*data-workspace-peer-navigation/);
  }
- assert.ok(css.includes(".content:has(>.taskNav) :global(nav[data-workspace-peer-navigation]){display:none}"));
+ for(const id of ["M01","M04"])assert.doesNotMatch(render({route:screenPath(id+"-S04"),statuses:{[id]:"available"}}),/class="taskNav"/)
 });

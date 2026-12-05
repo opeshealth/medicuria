@@ -10,7 +10,7 @@ test("M20 workbench covers all six canonical screens bilingually with states and
  const canon=JSON.parse(read("registers/canonical-screens.json"));
  assert.deepEqual(canon.screen_register.filter(r=>r.module==="M20").map(r=>r.id).sort(),ids);
  for(const id of ids)assert.ok(ui.includes(id),id);
- for(const s of ["Français","aria-current","aria-live",'role="alert"','role="status"',"window.confirm","aria-invalid","Demande d'autorisation au payeur","Chargement","Non accepté pour la production",'api<Row[]>("GET"','api<Row>("POST"'])
+ for(const s of ["Français","aria-live",'role="alert"',"StateMessage","window.confirm","aria-invalid","Demande d'autorisation au payeur","Chargement","Non accepté pour la production",'api<Row[]>("GET"','api<Row>("POST"'])
   assert.ok(ui.includes(s),s);
  assert.ok(!ui.includes("mockData")&&!ui.includes("localStorage"));
 });

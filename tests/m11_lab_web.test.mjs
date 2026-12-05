@@ -55,7 +55,7 @@ test("M11-S01..S09 render through the one canonical route, bilingual, labelled, 
  assert.ok(page.includes('screen.module==="M11"')&&page.includes("<LabWorkbench screen={screenId as LabScreen}/>"));
  for (const c of canon) assert.ok(ui.includes('"'+c.id+'"'), c.id);
  for (const [en,fr] of [["Laboratory orders","Demandes de laboratoire"],["Specimen receipt and rejection","Réception et rejet d'échantillon"],["Critical result acknowledgement","Accusé de réception des résultats critiques"],["Laboratory report and amendment","Rapport de laboratoire et rectification"]]) assert.ok(ui.includes(en)&&ui.includes(fr), en);
- for (const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}","<th scope=\"col\"","crypto.randomUUID()",'bff<','"lab"','"module_not_authorized"','"cell_not_integrated"']) assert.ok(ui.includes(marker), marker);
+ for (const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}","<WorklistTable","crypto.randomUUID()",'bff<','"lab"','"module_not_authorized"','"cell_not_integrated"']) assert.ok(ui.includes(marker), marker);
  assert.ok(!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
  // no scope, provenance or server-derived member can be sent from the browser
  assert.ok(!/tenantId|facilityId|actorId|[{,]\s*(enteredBy|verifiedBy|interpretation|status)\s*:/.test(ui.slice(ui.indexOf("function Orders"))), "no forged scope or flag members in request bodies");

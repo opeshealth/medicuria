@@ -3,7 +3,9 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import Link from "next/link";
+import {LogIn,RotateCw} from "lucide-react";
+import {PanelAction,StateMessage} from "../dashboards/kit";
+import type {StateKind} from "../dashboards/kit";
 import {createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "./analytics.module.css";
@@ -44,9 +46,7 @@ export function AnFrame({active,title,intro,children}:{active:string;title:Key;i
    <a className={styles.skip} href="#content">{t("skip")}</a>
    <div className={styles.shell}>
     <header className={styles.header}>
-     <div className={styles.headerText}>
-      <p className={styles.eyebrow} data-screen-id={NAV.find(n=>n.key===`nav.${active}`)?.id}>{t("app.subtitle")}</p>
-      <h1 className={styles.title}>{t(title)}</h1>
+     <div className={styles.headerText} data-screen-id={NAV.find(n=>n.key===`nav.${active}`)?.id} data-title={t(title)}>
       <p className={styles.intro}>{t(intro)}</p>
      </div>
      <OutsideShell><div className={styles.langBox}>
@@ -56,13 +56,7 @@ export function AnFrame({active,title,intro,children}:{active:string;title:Key;i
       </select>
      </div></OutsideShell>
     </header>
-    <nav aria-label={t("nav.label")}>
-     <ul className={styles.nav}>
-      {NAV.map(n=><li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={n.key===`nav.${active}`?"page":undefined}>
-       {t(n.key)}</Link></li>)}
-     </ul>
-    </nav>
-    {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
+    {!online&&<StateMessage kind="unavailable" message={t("state.offline")}/>}
     <main id="content" tabIndex={-1}>{children}</main>
    </div>
   </div>
@@ -71,30 +65,25 @@ export function AnFrame({active,title,intro,children}:{active:string;title:Key;i
 
 export function Loading(){
  const {t}=useAn();
- return <div className={styles.state} role="status" aria-live="polite"><h3>{t("state.loading")}</h3></div>;
+ return <StateMessage kind="loading" message={t("state.loading")}/>;
 }
 export function Empty({hint=true,message}:{hint?:boolean;message?:Key}){
  const {t}=useAn();
- return <div className={styles.state} role="status"><h3>{t(message??"state.empty")}</h3>{hint&&<p>{t("state.emptyHint")}</p>}</div>;
+ return hint?<StateMessage kind="empty" title={t(message??"state.empty")} message={t("state.emptyHint")}/>:<StateMessage kind="empty" message={t(message??"state.empty")}/>;
 }
 /** Full-panel failure state for a failed load. */
 export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void}){
  const {t}=useAn();
- const tone=failure.kind==="unauthorized"||failure.kind==="forbidden"?styles.bannerWarn:styles.bannerDanger;
+ const kind:StateKind=failure.kind==="unauthorized"?"login":failure.kind==="forbidden"?"denied":failure.kind==="offline"||failure.kind==="notconfigured"?"unavailable":failure.kind==="notfound"?"empty":"error";
  let title:Key="state.error",hint:Key="state.errorHint";
  if(failure.kind==="unauthorized"){title="state.unauthorized";hint="state.unauthorizedHint";}
  else if(failure.kind==="forbidden"){title="state.forbidden";hint="state.forbiddenHint";}
  else if(failure.kind==="notfound"){title="state.notFound";hint="state.emptyHint";}
  else if(failure.kind==="offline"){title="state.offline";hint="state.errorHint";}
  else if(failure.kind==="notconfigured"){title="state.notConfigured";hint="state.notConfiguredHint";}
- return <div className={`${styles.banner} ${tone}`} role="alert">
-  <strong>{t(title)}</strong><p>{t(hint)}</p>
-  <div className={styles.actions}>
-   {failure.kind==="unauthorized"&&<a className={styles.btn} href={screenPath("G-S01")}>{t("state.signIn")}</a>}
-   {onRetry&&failure.kind!=="unauthorized"&&failure.kind!=="forbidden"&&
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}>{t("common.retry")}</button>}
-  </div>
- </div>;
+ const action=failure.kind==="unauthorized"?<PanelAction href={screenPath("G-S01")} icon={LogIn}>{t("state.signIn")}</PanelAction>
+  :onRetry&&failure.kind!=="forbidden"?<PanelAction onClick={onRetry} icon={RotateCw}>{t("common.retry")}</PanelAction>:undefined;
+ return <StateMessage kind={kind} title={t(title)} message={t(hint)} action={action}/>;
 }
 /** Inline result of a failed action (409/422/403…). Safety codes are listed in plain words. */
 export function ActionError({failure,onReload}:{failure:Failure|null;onReload?:()=>void}){
@@ -104,11 +93,9 @@ export function ActionError({failure,onReload}:{failure:Failure|null;onReload?:(
  const key=errorKey(failure.code);
  const msg=key==="err.generic"?t("err.generic",{code:failure.code}):t(key);
  const stale=failure.code==="stale_version";
- return <div className={`${styles.banner} ${failure.kind==="conflict"||failure.kind==="invalid"?styles.bannerDanger:styles.bannerWarn}`} role="alert">
-  <strong>{msg}</strong>
-  {failure.details.length>0&&<p>{failure.details.map(d=>safetyLabel(lang,d)).join(" · ")}</p>}
-  {stale&&onReload&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onReload}>{t("common.reload")}</button></div>}
- </div>;
+ const kind:StateKind=failure.kind==="forbidden"?"denied":"error";
+ return <div role="alert"><StateMessage kind={kind} title={msg} message={failure.details.map(d=>safetyLabel(lang,d)).join(" · ")}
+  action={stale&&onReload?<PanelAction onClick={onReload} icon={RotateCw}>{t("common.reload")}</PanelAction>:undefined}/></div>;
 }
 export function Notice({children}:{children:ReactNode}){
  return <div className={`${styles.banner} ${styles.bannerOk}`} role="status">{children}</div>;

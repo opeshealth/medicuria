@@ -3,10 +3,26 @@
 Shared building blocks for the role dashboards in `apps/web/components/dashboards/<area>/`.
 Import from `../kit` (`import {Panel,StatTile,...} from "../kit";`).
 
-All colours, borders and radii come from the tokens in `apps/web/app/globals.css`
-(`--navy`, `--text`, `--muted`, `--surface`, `--subtle`, `--border`, `--border-strong`, `--focus`, `--link`,
-`--danger`/`--danger-bg`, `--warning`/`--warning-bg`, `--success`/`--success-bg`, `--info`/`--info-bg`, `--radius`, `--radius-sm`).
-Do not add hex colours, shadows, gradients or typography outside the v2.2 scale: 16px body/clinical values, 14px labels/help/table text, 12px noncritical metadata only.
+**Styling authority:** `docs/authority/MEDICURIA_Master_Styling_v3.0.md`. Every screen follows it through the CSS variables
+in `apps/web/app/globals.css` (`:root`, v3.0 block). Older names (`--navy`, `--muted`, `--border`, `--radius`, `--radius-sm`) stay as aliases.
+No hex colours, shadows (except floating menus/dialogs: `--shadow-floating`), gradients, glow or off-scale sizes in screen code.
+
+## The one scale
+
+| Area | Tokens | Values |
+| --- | --- | --- |
+| Type | `--type-page-title` / `--type-section-title` / `--type-card-title` / `--type-body` / `--type-label` / `--type-helper` / `--type-meta` / `--type-kpi` | 28/36 (24/32 phone) 600, 20/28 600, 16/24 600, 16/24, 14/20 500, 13/20, 12/18, 28/36 600 |
+| Spacing | `--space-0` ... `--space-9` | 0, 4, 8, 12, 16, 24, 32, 40, 48, 64 |
+| Radius | `--radius-control` / `--radius-card` / `--radius-dialog` / `--radius-tag` | 6, 8, 8, 4 |
+| Icons (lucide, stroke 2) | `--icon-sm` / `--icon-table` / `--icon-md` / `--icon-lg` / `--icon-xl` | 16, 18, 20 (default), 24, 32 |
+| Controls | `--control-height` / `-small` / `-touch`, `--tab-height` | 44, 36 (dense desktop only), 48, 44 |
+| Cards | `.card`, `.card-compact`, `--card-padding`, `--card-gap` | white, 1px `--divider`, 8px radius, 16 padding (12 compact), 12 gap |
+| Tables | `--table-head-height` / `--table-row-height` / `--table-row-clinical` | 44, 48, 56 |
+| Width | `--content-form-max` / `--content-reading-max` / `.content-list` | 960, 760, full width |
+| Layers | `--z-sticky` ... `--z-tooltip` | 10, 30, 40, 50, 60, 70, 80, 90 |
+
+Generic classes in `globals.css`: `.card`, `.card-compact`, `.kpi-grid`, `.actions`, `.button`, `.tabs` (underline, 44px), `.page-title`,
+`.section-title`, `.card-title`, `.text-small`, `.text-helper`, `.content-form`, `.content-reading`, `.content-list`, `.icon-sm|md|lg|xl`.
 
 | Component | Use |
 | --- | --- |

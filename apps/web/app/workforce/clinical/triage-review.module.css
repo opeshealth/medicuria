@@ -1,5 +1,6 @@
 /* M03-S03..S05 command panel additions: stepper, comparison, one primary per group. Layered on referrals.module.css. */
-.cmd button{min-height:48px}
+.cmd button{min-height:44px;display:inline-flex;align-items:center;gap:8px;border-radius:6px}
+.cmd button svg{flex-shrink:0}
 .cmd button.secondary{background:var(--surface,#fff);color:var(--navy,#073656);border:1px solid var(--control-border,#64748b);font-weight:650}
 .cmd button.secondary:disabled{background:var(--action-disabled);color:var(--on-action-disabled,#475569)}
 .cmd :is(button,input,select,textarea,[tabindex="-1"]):focus-visible{outline:3px solid var(--focus,#1664D4);outline-offset:2px}
@@ -16,12 +17,12 @@
 .changed{font-weight:750}
 .changed::after{content:" \25CF";color:var(--navy,#073656)}
 .stepper{list-style:none;margin:8px 0 16px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;counter-reset:step}
-.step{border:1px solid var(--border);border-radius:12px;padding:12px;display:grid;gap:4px;min-width:0;counter-increment:step}
+.step{border:1px solid var(--border);border-radius:8px;padding:12px;display:grid;gap:4px;min-width:0;counter-increment:step}
 .step strong::before{content:counter(step) ". "}
 .step span{font-size:.875rem;color:var(--text-muted,#475569)}
 .stepDone{border-color:var(--success,#067647);background:var(--success-bg,#ECFDF3)}
 .stepCurrent{border:2px solid var(--navy,#073656)}
-.alert{border:2px solid var(--warning,#B54708);background:var(--warning-bg,#FFFAEB);color:var(--warning,#B54708);border-radius:12px;padding:12px 16px;font-weight:700;margin:8px 0}
+.alert{border:2px solid var(--warning,#B54708);background:var(--warning-bg,#FFFAEB);color:var(--warning,#B54708);border-radius:8px;padding:12px 16px;font-weight:700;margin:8px 0}
 .note{color:var(--text-muted,#475569);font-size:.875rem;margin:4px 0}
 @media(max-width:767px){
  .stepper{grid-template-columns:1fr}
@@ -33,18 +34,20 @@
 }
 /* M03-S05 handover list: one list of waiting cases; a selected row opens its steps in place. Dashboard-kit card look. */
 .lead{margin:4px 0 0;color:var(--text-muted,#475569);font-size:1rem;line-height:1.5}
-.listCard{background:var(--surface,#fff);border:1px solid var(--border,#cbd5e1);border-radius:12px;padding:clamp(16px,3vw,24px);margin:14px 0}
+.listCard{background:var(--surface,#fff);border:1px solid var(--border,#cbd5e1);border-radius:8px;padding:16px;margin:16px 0}
 .listHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:12px}
 .listHead h3{margin:0;font-size:1.125rem}
 .cmd button.secondary{min-height:44px;padding:10px 16px;border-radius:8px;font-size:1rem;cursor:pointer}
 .caseList{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.caseRow{border:1px solid var(--border,#cbd5e1);border-radius:12px;background:var(--surface,#fff)}
-.caseOpen{border:2px solid var(--navy,#073656)}
-.cmd .caseButton{all:unset;box-sizing:border-box;width:100%;min-height:56px;padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 16px;align-items:center;cursor:pointer;font-size:1rem;color:var(--text,#0f172a);border-radius:12px}
+.caseRow{border:1px solid var(--border,#cbd5e1);border-radius:8px;background:var(--surface,#fff)}
+.caseOpen{border:2px solid var(--action,#073656);background:var(--selected,#E7F0F7)}
+.cmd .caseButton{all:unset;box-sizing:border-box;width:100%;min-height:72px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 16px;align-items:center;cursor:pointer;font-size:1rem;color:var(--text,#0f172a);border-radius:8px}
 .cmd .caseButton:focus-visible{outline:3px solid var(--focus,#1664D4);outline-offset:2px}
 .caseMain{display:flex;flex-wrap:wrap;gap:4px 12px;min-width:0}
 .caseMeta{color:var(--text-muted,#475569);font-size:.9375rem}
-.caseAction{color:var(--navy,#073656);font-weight:700;text-decoration:underline}
+.caseAction{display:inline-flex;align-items:center;gap:8px;color:var(--action,#073656);font-weight:600}
 .cmd [class*="panel"] dd,.cmd [class*="panel"] dt{font-size:1rem}
 @media(max-width:767px){.cmd .caseButton{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.cmd *{transition:none!important}}
+.calm{display:flex;align-items:center;gap:8px;margin:0;color:var(--secondary,#475569);line-height:1.5rem}
+.calm svg{flex-shrink:0}

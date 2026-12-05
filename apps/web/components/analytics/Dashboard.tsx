@@ -1,6 +1,8 @@
 "use client";
 import {AnFrame,Badge,Empty,FailureView,Loading,fmtDay,fmtTime,styles,useAn,useLoad} from "./ui";
 import {Figure,Watermark,metricName} from "./parts";
+import {RefreshCw} from "lucide-react";
+import {PanelAction,StatTile,TileList} from "../dashboards/kit";
 import {call} from "../../lib/analytics/client";
 import {enumLabel} from "../../lib/analytics/i18n";
 
@@ -16,17 +18,17 @@ function Body(){
  if(d.phase==="failed"||!d.data)return <FailureView failure={d.failure!} onRetry={d.reload}/>;
  const {tiles,freshness}=d.data;
  return <>
-  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={d.reload}>{t("common.refresh")}</button></div>
   <section className={styles.panel} aria-labelledby="tiles-h">
-   <h2 id="tiles-h">{t("nav.dashboard")}</h2>
+   <div className={styles.actions} style={{marginTop:0,justifyContent:"space-between"}}>
+    <h2 id="tiles-h">{t("nav.dashboard")}</h2>
+    <PanelAction onClick={d.reload} icon={RefreshCw}>{t("common.refresh")}</PanelAction>
+   </div>
    {tiles.length===0?<Empty message="db.noTiles"/>:
-    <ul className={styles.hub}>
-     {tiles.map(x=><li key={x.metricKey} className={styles.card}>
-      <h3>{metricName(lang,x)}</h3>
-      <Figure row={x}/>
-      <p className={styles.hint}>{t("db.period")}: {fmtDay(x.periodStart)} → {fmtDay(x.periodEnd)} · {t("db.computed")}: {fmtTime(lang,x.computedAt)}</p>
-     </li>)}
-    </ul>}
+    <TileList label={t("nav.dashboard")}>
+     {tiles.map(x=><StatTile key={x.metricKey} label={metricName(lang,x)} value={<Figure row={x}/>}
+      tone={x.stale?"warning":undefined}
+      hint={`${t("db.period")}: ${fmtDay(x.periodStart)} → ${fmtDay(x.periodEnd)} · ${t("db.computed")}: ${fmtTime(lang,x.computedAt)}`}/>)}
+    </TileList>}
   </section>
   <section className={styles.panel} aria-labelledby="fresh-h">
    <h2 id="fresh-h">{t("db.freshness")}</h2>

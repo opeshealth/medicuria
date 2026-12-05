@@ -14,7 +14,7 @@ test("EN and FR dictionaries carry the same keys, including the confirmation and
 });
 test("after success the primary action opens M03-S03 with the case selected and the secondary resets for another arrival",()=>{
  assert.ok(ui.includes('screenPath("M03-S03")+"?"+new URLSearchParams({patient:d.patientId,case:d.caseId})'));
- assert.ok(/<Link className=\{styles\.linkPrimary\} href=\{assessHref\(done\)\}>\{t\.assess\}<\/Link>/.test(ui));
+ assert.ok(/<Link className=\{styles\.linkPrimary\} href=\{assessHref\(done\)\}>(?:<[A-Za-z]+ aria-hidden="true"\/>)?\{t\.assess\}<\/Link>/.test(ui));
  assert.ok(/<button className=\{act\.secondary\} type="button" onClick=\{nextPatient\}>\{t\.another\}<\/button>/.test(ui));
  assert.ok(!/<dd>\{done\.(patientId|caseId)\}<\/dd>/.test(ui),"raw UUIDs are not displayed");
  assert.ok(!/clipboard/.test(ui));

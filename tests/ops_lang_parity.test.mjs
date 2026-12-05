@@ -116,7 +116,7 @@ function triageReviewStrings() {
  assert.ok(dict, "Emergency intake dictionary");
  const languages = dict.split(/\n\s*fr\s*:\s*\{/);
  assert.equal(languages.length, 2, "English and French emergency intake dictionaries");
- for (const key of ["firstLook", "retry", "next", "reconcile", "e503"]) {
+ for (const key of ["retry", "next", "reconcile", "e503"]) {
   const literal = new RegExp(`\\b${key}\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`);
   const [en, fr] = languages.map(block => {
    const match = block.match(literal);

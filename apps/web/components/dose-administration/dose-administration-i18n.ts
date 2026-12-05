@@ -1,9 +1,9 @@
 /** EN/FR text for M09-S01..S05. Pure data so the parity of the two languages is machine-checked by tests/m09_medication_web.test.mjs. No medication, dose, unit, route or reason vocabulary lives here. */
 export type Lang="en"|"fr";
 const en={
- language:"Language",navLabel:"Medication administration screens",patient:"Patient UUID",dose:"Dose ID (from the order)",load:"Load",loading:"Loading...",
- banner:"Medication administration is a gated build and is switched off until the independent reviewer signs it off (Issue #71). Nothing on these screens is pre-filled: every value must be entered and is checked by the server against the current order.",
- footer:"Engineering build, not clinically certified. Doses, units, routes, reasons and witness rules come only from the reviewed policy and the order.",
+ language:"Language",navLabel:"Medication administration screens",patient:"Patient ID",dose:"Dose ID (from the order)",load:"Load",loading:"Loading...",
+ banner:"Medication administration is not yet enabled at your hospital. Nothing on these screens is pre-filled: every value must be entered and is checked by the server against the current order.",
+ footer:"Doses, units, routes, reasons and witness rules come only from the reviewed policy and the order.",
  ok:"The server accepted the action.",denied:"Action refused: ",invalid:"Check the entered values.",
  s01:"Medication administration record",s02:"Bedside dose verification",s03:"Administration recording",s04:"Omitted, refused or held dose",s05:"Administration correction",
  colDose:"Dose ID",colMedication:"Medication",colDoseUnit:"Dose and unit",colRoute:"Route",colScheduled:"Due",colActual:"Actual time",colStatus:"Status",colMarkers:"Markers",open:"Open due dose",noDoses:"No doses are listed for this patient.",
@@ -26,9 +26,9 @@ const en={
 } as const;
 type K=keyof typeof en;
 const fr:Record<K,string>={
- language:"Langue",navLabel:"Écrans d'administration des médicaments",patient:"UUID du patient",dose:"Identifiant de dose (issu de la prescription)",load:"Charger",loading:"Chargement...",
+ language:"Langue",navLabel:"Écrans d'administration des médicaments",patient:"Identifiant du patient",dose:"Identifiant de dose (issu de la prescription)",load:"Charger",loading:"Chargement...",
  banner:"L’administration des médicaments est une version sous réserve, désactivée jusqu'à la validation par le relecteur indépendant (Issue #71). Rien n'est prérempli sur ces écrans : chaque valeur doit être saisie et le serveur la compare à la prescription en cours.",
- footer:"Version d'ingénierie, non certifiée cliniquement. Les doses, unités, voies, motifs et règles de témoin proviennent uniquement de la politique validée et de la prescription.",
+ footer:"Les doses, unités, voies, motifs et règles de témoin proviennent uniquement de la politique validée et de la prescription.",
  ok:"Le serveur a accepté l'action.",denied:"Action refusée : ",invalid:"Vérifiez les valeurs saisies.",
  s01:"Dossier d'administration des médicaments",s02:"Vérification de la dose au lit du patient",s03:"Enregistrement de l'administration",s04:"Dose omise, refusée ou suspendue",s05:"Correction d'une administration",
  colDose:"Identifiant de dose",colMedication:"Médicament",colDoseUnit:"Dose et unité",colRoute:"Voie",colScheduled:"Prévue",colActual:"Heure réelle",colStatus:"État",colMarkers:"Indicateurs",open:"Ouvrir la dose due",noDoses:"Aucune dose listée pour ce patient.",

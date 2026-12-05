@@ -76,16 +76,17 @@ async function assertActive(page, screen, lang) {
   if (UUID.test(page.url())) throw new Error("identifier in URL");
 }
 function taskNav(page, lang) {
-  return page.getByRole("navigation", {name: lang === "fr" ? "Tâches de cet espace" : "Tasks in this work area", exact: true});
+  // 2026-12-05: the sidebar is the only task navigation; its open area lists every screen of the current module.
+  return page.locator("#app-sidebar").getByRole("list", {name: lang === "fr" ? "Pages de cet espace" : "Pages in this work area", exact: true});
 }
 
 async function clickThrough(page, lang) {
   await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
   await shellLang(page, lang);
   await page.locator("#app-sidebar").getByRole("link", {name: group[lang], exact: true}).click();
-  const workspaces = page.getByRole("navigation", {name: (lang === "fr" ? "Espaces dans " : "Workspaces in ") + group[lang], exact: true});
-  await workspaces.locator("summary").click();
-  await workspaces.getByRole("link", {name: M05[lang], exact: true}).click();
+  // The open area lists its openable modules in the sidebar; there is no separate workspace chooser.
+  const workspaces = taskNav(page, lang);
+  if (await workspaces.getByRole("link", {name: M05[lang], exact: true}).count()) await workspaces.getByRole("link", {name: M05[lang], exact: true}).click();
   for (const s of M05.screens) {
     const details = taskNav(page, lang);
     await details.getByRole("link", { name: s[lang], exact: true }).click();

@@ -108,7 +108,7 @@ test("new M01 and M03 read screens map to real services, not disabled generic pl
   assert.equal(routes.screens.find(x=>x.screen_id===id).implementation_status,"api_read_subset_not_clinically_complete");
  }
  assert.ok(source.includes('if(screenId==="M03-S04")return <><TriageReassessmentReview/><TriageCommandPanel screen="M03-S04"/></>;'));
- assert.ok(source.includes('if(screenId==="M03-S05")return <><TriageQueueWorkspace screenId="M03-S05" initialView="PENDING_HANDOVERS" fixedView/><TriageCommandPanel screen="M03-S05"/></>;'));
+ assert.ok(source.includes('if(screenId==="M03-S05")return <TriageCommandPanel screen="M03-S05"/>;'),"M03-S05 is one list of pending handovers in the command panel");
  const patient=readFileSync(new URL("../apps/web/app/workforce/clinical/ClinicalReadWorkspace.tsx",import.meta.url),"utf8");
  assert.ok(patient.includes('"M01-S01":{en:"Exact-identifier patient lookup"'));
  const api=readFileSync(new URL("../apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",import.meta.url),"utf8");

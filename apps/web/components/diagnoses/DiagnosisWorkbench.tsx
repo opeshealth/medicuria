@@ -17,15 +17,15 @@ const SYSTEMS=["ICD-10","ICD-11","SNOMED-CT","LOCAL"] as const;
 const CERTAINTY=["CONFIRMED","PROVISIONAL","SUSPECTED","RULED_OUT"] as const;
 const ROLES=["PRIMARY","SECONDARY","COMPLICATION"] as const;
 const dict={
- en:{title:"Diagnosis and problem list",language:"Language",encounter:"Encounter UUID",patient:"Patient UUID",load:"Load diagnoses",system:"Code system",code:"Code",display:"Display text",
-  certainty:"Certainty",role:"Role",differential:"Differential of (active diagnosis)",none:"None",evidence:"Evidence note UUID (optional)",record:"Record diagnosis",
+ en:{title:"Diagnosis and problem list",language:"Language",encounter:"Encounter ID",patient:"Patient ID",load:"Load diagnoses",system:"Code system",code:"Code",display:"Display text",
+  certainty:"Certainty",role:"Role",differential:"Differential of (active diagnosis)",none:"None",evidence:"Evidence note ID (optional)",record:"Record diagnosis",
   correct:"Correct (supersede) selected",markError:"Mark selected entered-in-error",errReason:"Reason code (e.g. WRONG_PATIENT)",select:"Select",status:"Status",
   lineageTitle:"Full lineage (nothing is overwritten)",empty:"No diagnoses recorded for this encounter.",invalid:"Check the entered values.",denied:"Action refused: ",ok:"The server accepted the action.",
   signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",noSelection:"Select an active diagnosis first.",
   warning:"Diagnoses are entered by a clinician only. The system never suggests, infers or codes a diagnosis. A correction supersedes the earlier entry; it never overwrites it.",
   recordedBy:"Recorded by",supersedes:"Supersedes",notCertified:"Not clinically certified; code meaning is validated by the terminology service, not here."},
- fr:{title:"Diagnostics et liste des problèmes",language:"Langue",encounter:"UUID du séjour",patient:"UUID du patient",load:"Charger les diagnostics",system:"Système de codage",code:"Code",display:"Libellé",
-  certainty:"Certitude",role:"Rôle",differential:"Différentiel de (diagnostic actif)",none:"Aucun",evidence:"UUID de la note justificative (facultatif)",record:"Enregistrer le diagnostic",
+ fr:{title:"Diagnostics et liste des problèmes",language:"Langue",encounter:"Identifiant du séjour",patient:"Identifiant du patient",load:"Charger les diagnostics",system:"Système de codage",code:"Code",display:"Libellé",
+  certainty:"Certitude",role:"Rôle",differential:"Différentiel de (diagnostic actif)",none:"Aucun",evidence:"Identifiant de la note justificative (facultatif)",record:"Enregistrer le diagnostic",
   correct:"Corriger (remplacer) la sélection",markError:"Marquer la sélection saisie par erreur",errReason:"Code du motif (ex. WRONG_PATIENT)",select:"Sélectionner",status:"État",
   lineageTitle:"Historique complet (rien n'est écrasé)",empty:"Aucun diagnostic enregistré pour ce séjour.",invalid:"Vérifiez les valeurs saisies.",denied:"Action refusée : ",ok:"Action acceptée par le serveur.",
   signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",noSelection:"Sélectionnez d'abord un diagnostic actif.",

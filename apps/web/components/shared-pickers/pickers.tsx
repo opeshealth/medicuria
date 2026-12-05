@@ -131,27 +131,63 @@ export function WardPicker({id,value,onChange,lang="en",label}:{id:string;value:
   {note&&<p role="status">{note}</p>}</div>;
 }
 
+/** Name and age of each patient, read one by one from the patient registry. A refused or failed read leaves the patient unnamed. */
+export type PatientIdentity={name:string|null;age:number|null};
+export function usePatientIdentities(patientIds:string[]):Record<string,PatientIdentity>{
+ const [found,setFound]=useState<Record<string,PatientIdentity>>({});
+ const key=[...new Set(patientIds)].sort().join(",");
+ useEffect(()=>{
+  const controller=new AbortController();
+  void (async()=>{
+   for(const patient of key?key.split(","):[]){
+    if(controller.signal.aborted)return;
+    if(!uuid.test(patient))continue;
+    try{
+     const r=await fetch("/api/registry/proxy/read/"+encodeURIComponent(patient),{method:"GET",headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:controller.signal});
+     if(r.status!==200)continue;
+     const v=await r.json() as {patientId?:unknown;legalName?:unknown;estimatedAgeYears?:unknown;dateOfBirth?:unknown};
+     if(v.patientId!==patient||controller.signal.aborted)continue;
+     const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
+     const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?new Date(v.dateOfBirth+"T00:00:00Z"):null;
+     const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
+     setFound(p=>({...p,[patient]:{name,age}}));
+    }catch{/* name stays unknown */}
+   }
+  })();
+  return()=>controller.abort();
+ },[key]);
+ return found;
+}
+/** "Name, 42 yrs" in the chosen language; never shows an identifier. */
+export function patientLabel(who:PatientIdentity|undefined,lang:PickerLocale):string{
+ const name=who?.name??(lang==="fr"?"Nom inconnu":"Name not known");
+ return who?.age!=null?name+", "+who.age+" "+(lang==="fr"?"ans":"yrs"):name;
+}
+
 /** Picks one triage case from the facility queue. Delivers the row so the patient and case travel together. */
+type CaseNote=""|"listSignin"|"caseDenied"|"caseFail"|"caseEmpty";
 export function TriageCasePicker({id,value,onChange,lang="en",label}:{id:string;value:string;onChange:(row:TriageRow|null)=>void;lang?:PickerLocale;label?:string}){
  useFacilityProfile();
  const t=text[lang];
- const [rows,setRows]=useState<TriageRow[]>([]),[note,setNote]=useState(""),[truncated,setTruncated]=useState(false);
+ // The message is kept as a code and translated at render, so it follows a language switch.
+ const [rows,setRows]=useState<TriageRow[]>([]),[note,setNote]=useState<CaseNote>(""),[truncated,setTruncated]=useState(false);
  useEffect(()=>{let live=true;void (async()=>{
   try{
    const r=await fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
    if(!live)return;
-   if(r.status!==200){setNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.caseDenied:t.caseFail);return;}
+   if(r.status!==200){setNote(r.status===401?"listSignin":r.status===403||r.status===404?"caseDenied":"caseFail");return;}
    const v=await r.json() as {items?:TriageRow[];truncated?:boolean};
    if(!live)return;
-   if(!Array.isArray(v.items)){setNote(t.caseFail);return;}
-   setRows(v.items);setTruncated(v.truncated===true);setNote(v.items.length?"":t.caseEmpty);
-  }catch{if(live)setNote(t.caseFail);}
- })();return()=>{live=false;};},[t]);
- return <div style={box} data-triage-case-picker={id}><label htmlFor={id} style={box}>{label??t.triageCase}
+   if(!Array.isArray(v.items)){setNote("caseFail");return;}
+   setRows(v.items);setTruncated(v.truncated===true);setNote(v.items.length?"":"caseEmpty");
+  }catch{if(live)setNote("caseFail");}
+ })();return()=>{live=false;};},[]);
+ const who=usePatientIdentities(rows.map(r=>r.patientId));
+ return <div style={box} data-triage-case-picker={id}><label htmlFor={id} style={box}>{label??t.patient}
   <select id={id} value={value} onChange={e=>onChange(rows.find(r=>r.caseId===e.target.value)??null)}><option value="">{t.none}</option>
-   {rows.map(r=><option key={r.caseId} value={r.caseId}>{stateLabel(r.stage,lang)} · {t.arrived} {when(r.arrivedAt,lang)} · {r.patientId.slice(0,8)} · {r.caseId.slice(0,8)}</option>)}</select></label>
+   {rows.map(r=><option key={r.caseId} value={r.caseId}>{patientLabel(who[r.patientId],lang)} · {stateLabel(r.stage,lang)} · {t.arrived} {when(r.arrivedAt,lang)}</option>)}</select></label>
   {truncated&&<p role="note">{t.caseTrunc}</p>}
-  {note&&<p role="status">{note}</p>}</div>;
+  {note&&<p role="status">{t[note]}</p>}</div>;
 }
 
 type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null};

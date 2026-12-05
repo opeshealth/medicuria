@@ -520,7 +520,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
       {(screen==="M27-S04"||screen==="M27-S05")&&<>
        <h3>{say("Legal release holds","Oppositions légales à la remise")}</h3>
        {holds===null&&unread.holds?unreadList(unread.holds):holds===null?<p className={styles.hint}>
-         {say("Legal hold information unavailable for this role. Release remains subject to independent backend checks.",
+         {say("Legal hold information unavailable for this role. Release is checked again when submitted.",
           "Informations indisponibles pour ce rôle. La remise reste soumise aux contrôles indépendants.")}</p>:
         holds.length===0?<p className={styles.hint}>
          {say("No recorded legal holds in this authorized record.","Aucune opposition légale enregistrée dans ce dossier.")}</p>:
@@ -542,7 +542,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
           {row(holds===null?null:noHold,"No active legal hold","Aucune opposition légale active")}
          </ul>
          <p className={styles.hint}>{say("This list only reflects stored approvals. The server re-checks every condition, identity evidence and the patient register identity when you submit.",
-          "Cette liste reflète seulement les approbations enregistrées. Le serveur revérifie chaque condition, les preuves d'identité et l'identité au registre des patients à la soumission.")}</p>
+          "Cette liste reflète seulement les approbations enregistrées. Chaque condition est vérifiée à nouveau, ainsi que les preuves d'identité et l'identité au registre des patients à la soumission.")}</p>
         </>;
        })()}
        <h3>{say("Independent release approvals","Approbations indépendantes")}</h3>

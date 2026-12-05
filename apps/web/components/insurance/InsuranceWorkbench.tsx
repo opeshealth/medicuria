@@ -3,10 +3,10 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {StructuredRecord} from "../StructuredRecord";
-import {RefusalState} from "../app-shell/RefusalState";
+import {LogIn,RefreshCw} from "lucide-react";
+import {PanelAction,StateMessage} from "../dashboards/kit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
-import Link from "next/link";
 import {api,uuid,hex,ident,parseServices,parseEvidence,type Row} from "../../lib/insurance/client";
 import styles from "./insurance.module.css";
 import {PayerSettings} from "./PayerSettings";
@@ -217,21 +217,19 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
  const adjudications=((detail?.adjudications as Row[]|undefined)??[]);
  const appeals=((detail?.appeals as Row[]|undefined)??[]);
  return <section className={styles.root}>
-  <div className={styles.head}><div><h1 data-module-id="M20" data-screen-id={screen}>{current[lang]}</h1></div>
+  <div className={styles.head} data-module-id="M20" data-screen-id={screen} data-title={current[lang]}>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <p className={styles.warning} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’assurance":"Insurance tasks"}>{screens.map(s=>
-   <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
-  <div className={styles.head}><h2>{t.work}</h2><button type="button" className={styles.secondary} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
-  {state==="loading"&&<p role="status">{t.loading}…</p>}
-  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
-  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
+  <p className={styles.notice} role="note">{t.warning}</p>
+  <div className={styles.head}><h2>{t.work}</h2><PanelAction onClick={()=>{if(!busy)void refresh();}} icon={RefreshCw}>{t.refresh}</PanelAction></div>
+  {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
+  {state==="signin"&&<StateMessage kind="login" message={t.signin} action={<PanelAction href={screenPath("G-S01")} icon={LogIn}>{lang==="fr"?"Se connecter":"Sign in"}</PanelAction>}/>}
+  {state==="forbidden"&&<div role="alert"><StateMessage kind="denied" message={t.forbidden}/></div>}
+  {state==="error"&&<StateMessage kind="error" title={t.unavailable} message={notice?insuranceRefusal(String(notice),lang):t.unavailable}/>}
   {state==="ready"&&<div className={styles.panel}>
    {filters[screen].length>0&&<label className={styles.field}>{t.status}<select value={filter} onChange={e=>setFilter(e.target.value)}>
     <option value="">{t.all}</option>{filters[screen].map(x=><option key={x} value={x}>{name(x)}</option>)}</select></label>}
-   {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+   {!rows.length?<StateMessage kind="empty" message={t.empty}/>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th scope="col">{t.select}</th><th scope="col">{t.status}</th><th scope="col">{t.patient}</th><th scope="col">{t.total}</th><th scope="col">{t.created}</th></tr></thead>
     <tbody>{rows.map(row=><tr key={row.id}>
      <td><button type="button" className={styles.secondary} aria-pressed={selected?.id===row.id} onClick={()=>select(row)}>{row.id.slice(0,8)}</button></td>

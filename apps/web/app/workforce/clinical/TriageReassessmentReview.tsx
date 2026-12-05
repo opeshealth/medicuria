@@ -2,8 +2,7 @@
 import {TriageCasePicker} from "../../../components/shared-pickers/pickers";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
-import {ChevronRight,History,RefreshCcw} from "lucide-react";
+import {ChevronRight,Eraser,History} from "lucide-react";
 import {triageWord} from "../../../components/triage/TriageCommandPanel";
 import "./triage-review.css";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -13,8 +12,8 @@ type RecordEntry={revision:number;operation:string;occurredAt:string;digest:stri
 type Page={patientId:string;caseId:string;facilityId:string;currentCaseRevision:number;history:RecordEntry[];nextAfterRevision:number|null};
 type Phase="idle"|"invalid"|"loading"|"ready"|"login"|"denied"|"unavailable";
 const strings={
- en:{title:"Triage reassessment",subtitle:"Review what was recorded on this triage case, then record the reassessment in the panel below. Each step is checked again by the server.",patient:"Authorized patient UUID",triage:"Triage case UUID",load:"Show case timeline",more:"Load next verified page",clear:"Clear identifiers and records",intro:"Audit events report recorded changes, not medical conclusions. No patient narrative or vital signs are disclosed in this read-only view.",idle:"No case history requested",invalid:"Enter valid patient and case UUIDs",loading:"Loading authorized source history",ready:"Authorized audit metadata received",login:"Verified staff session required",denied:"No case history is available for disclosure",unavailable:"Clinical audit service unavailable; no cached history used",history:"Case timeline",revision:"Revision",operation:"Recorded operation",occurred:"Recorded at (hospital time)",digest:"Record check",empty:"No events returned for this requested revision window",total:"Events on this page",current:"Current source case revision",next:"Next revision cursor",complete:"No further pages currently indicated",back:"Clinical workspaces",changed:"A newer revision may exist; refresh for current source history",source:"Authoritative source",unknown:"No recorded value"},
- fr:{title:"Réévaluation de triage",subtitle:"Consultez ce qui a été enregistré sur ce dossier de triage, puis enregistrez la réévaluation dans le panneau ci-dessous. Chaque étape est revérifiée par le serveur.",patient:"UUID du patient autorisé",triage:"UUID du dossier de triage",load:"Afficher la chronologie du dossier",more:"Charger la page vérifiée suivante",clear:"Effacer les identifiants et dossiers",intro:"Les événements d’audit sont des changements enregistrés, pas des conclusions médicales. Aucun récit ni signe vital n'est divulgué.",idle:"Aucun historique demandé",invalid:"Saisissez des UUID patient et dossier valides",loading:"Chargement de l'historique autorisé",ready:"Métadonnées d’audit autorisées reçues",login:"Connexion du personnel vérifiée nécessaire",denied:"Aucun historique autorisé à divulguer",unavailable:"Service d’audit indisponible; aucun historique local utilisé",history:"Chronologie du dossier",revision:"Révision",operation:"Opération enregistrée",occurred:"Enregistré à (heure de l'hôpital)",digest:"Contrôle de l'enregistrement",empty:"Aucun événement pour cette fenêtre de révisions",total:"Événements sur cette page",current:"Révision courante du dossier",next:"Curseur de la révision suivante",complete:"Aucune autre page indiquée",back:"Espaces cliniques",changed:"Une version plus récente peut exister; actualisez l’historique source",source:"Source faisant autorité",unknown:"Valeur non enregistrée"}
+ en:{load:"Show case timeline",more:"Show earlier events",clear:"Clear",intro:"What was recorded on this triage case. Record the reassessment in the panel below.",idle:"Choose a patient to see the case timeline.",invalid:"Choose a patient first.",loading:"Loading the case timeline…",ready:"Case timeline loaded.",login:"Your session has ended. Sign in again.",denied:"You cannot view this patient's timeline.",unavailable:"The case timeline is unavailable. Try again.",history:"Case timeline",operation:"Event",occurred:"Time",empty:"No events recorded yet.",total:"Events shown",complete:"All events are shown."},
+ fr:{load:"Afficher la chronologie du dossier",more:"Afficher les événements suivants",clear:"Effacer",intro:"Ce qui a été enregistré sur ce dossier de triage. Enregistrez la réévaluation dans le panneau ci-dessous.",idle:"Choisissez un patient pour voir la chronologie du dossier.",invalid:"Choisissez d'abord un patient.",loading:"Chargement de la chronologie…",ready:"Chronologie du dossier chargée.",login:"Votre session a expiré. Reconnectez-vous.",denied:"Vous ne pouvez pas voir la chronologie de ce patient.",unavailable:"La chronologie du dossier est indisponible. Réessayez.",history:"Chronologie du dossier",operation:"Événement",occurred:"Heure",empty:"Aucun événement enregistré.",total:"Événements affichés",complete:"Tous les événements sont affichés."}
 };
 function validPage(v:unknown,patientId:string,caseId:string,previous:number):v is Page{
  if(!v||typeof v!=="object"||Array.isArray(v))return false;
@@ -35,15 +34,14 @@ function validPage(v:unknown,patientId:string,caseId:string,previous:number):v i
  return true;
 }
 export default function TriageReassessmentReview(){
- const [locale,setLocale]=useShellLanguage();
+ const [locale]=useShellLanguage();
  useFacilityProfile();
  const [patientId,setPatientId]=useState(""),[caseId,setCaseId]=useState("");
  const [records,setRecords]=useState<RecordEntry[]>([]),[phase,setPhase]=useState<Phase>("idle");
- const [currentRevision,setCurrentRevision]=useState<number|null>(null),[facilityId,setFacilityId]=useState("");
  const [next,setNext]=useState<number|null>(null);
  const abort=useRef<AbortController|null>(null),t=strings[locale];
  const statusRef=useRef<HTMLDivElement>(null);
- const clear=useCallback(()=>{abort.current?.abort();abort.current=null;setPatientId("");setCaseId("");setPhase("idle");setRecords([]);setNext(null);setCurrentRevision(null);setFacilityId("");},[]);
+ const clear=useCallback(()=>{abort.current?.abort();abort.current=null;setPatientId("");setCaseId("");setPhase("idle");setRecords([]);setNext(null);},[]);
  useEffect(()=>{const onHide=()=>{if(document.visibilityState==="hidden")clear();};document.addEventListener("visibilitychange",onHide);return()=>{abort.current?.abort();document.removeEventListener("visibilitychange",onHide);};},[clear]);
  const read=useCallback(async(cursor=0)=>{
   abort.current?.abort();const controller=new AbortController();abort.current=controller;
@@ -60,29 +58,22 @@ export default function TriageReassessmentReview(){
    if(controller.signal.aborted)return;
    if(!validPage(result,patientId,caseId,cursor)){setRecords([]);setPhase("unavailable");return;}
    const page=result as Page;
-   setFacilityId(page.facilityId);setCurrentRevision(page.currentCaseRevision);
    setRecords(previous=>cursor===0?page.history:[...previous,...page.history]);
    setNext(page.nextAfterRevision);setPhase("ready");requestAnimationFrame(()=>statusRef.current?.focus());
   }catch{if(!controller.signal.aborted){setRecords([]);setPhase("unavailable");}}
  },[patientId,caseId]);
- return <main className="syn-audit" data-real-screen-id="M03-S04" lang={locale}>
-  <a className="syn-audit-skip" href="#audit-content">{locale==="fr"?"Aller à l’historique":"Skip to history"}</a>
-  <WorkspaceHomeLink lang={locale}/>
-  <header className="syn-audit-header"><div><p className="syn-audit-kicker"><History size={16} aria-hidden="true"/> {t.source}</p><h1>{t.title}</h1><p>{t.subtitle}</p></div>
-   <div role="group" aria-label={locale==="fr"?"Langue":"Language"} className="syn-audit-language"><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>EN</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>FR</button></div>
-  </header>
-  <section id="audit-content" className="syn-audit-panel">
-   <h2>{t.history}</h2><p>{t.intro}</p>
+ return <section className="syn-audit" data-real-screen-id="M03-S04" lang={locale} aria-label={t.history}>
+  <div id="audit-content" className="syn-audit-panel">
+   <p>{t.intro}</p>
    <form noValidate onSubmit={e=>{e.preventDefault();setRecords([]);setNext(null);void read(0);}} className="syn-audit-form">
-    
     <TriageCasePicker id="tr-case" lang={locale} value={caseId} onChange={r=>{setPatientId(r?.patientId??"");setCaseId(r?.caseId??"");}}/>
-    <div className="syn-audit-actions"><button type="submit" disabled={phase==="loading"}><RefreshCcw size={16} aria-hidden="true"/>{t.load}</button><button type="button" onClick={clear}>{t.clear}</button></div>
+    <div className="syn-audit-actions"><button type="submit" disabled={phase==="loading"}><History size={20} aria-hidden="true"/>{t.load}</button><button type="button" onClick={clear}><Eraser size={20} aria-hidden="true"/>{t.clear}</button></div>
    </form>
    <div role="status" aria-live="polite" tabIndex={-1} ref={statusRef} className="syn-audit-status" data-audit-status={phase}>{t[phase]}</div>
-   {phase==="ready"&&<><div className="syn-audit-summary"><div><span>{t.current}</span><strong>{currentRevision??t.unknown}</strong></div><div><span>{t.total}</span><strong>{records.length}</strong></div></div>
-    {records.length?<div className="syn-audit-scroll"><table><caption>{t.history}</caption><thead><tr><th scope="col">{t.revision}</th><th scope="col">{t.operation}</th><th scope="col">{t.occurred}</th><th scope="col">{t.digest}</th></tr></thead><tbody>{records.map(e=><tr key={e.revision}><td>{e.revision}</td><td>{triageWord(e.operation,locale)}</td><td><time dateTime={e.occurredAt}>{showTime(e.occurredAt,{seconds:true})}</time></td><td className="syn-audit-digest"><code title={e.digest}>{e.digest.slice(0,12)}</code></td></tr>)}</tbody></table></div>:<p>{t.empty}</p>}
-    {next!==null?<button type="button" className="syn-audit-next" onClick={()=>void read(next)}><ChevronRight size={16} aria-hidden="true"/>{t.more}</button>:<p className="syn-audit-meta">{t.complete}</p>}
+   {phase==="ready"&&<>
+    {records.length?<div className="syn-audit-scroll"><table><caption>{t.history} · {t.total}: {records.length}</caption><thead><tr><th scope="col">{t.occurred}</th><th scope="col">{t.operation}</th></tr></thead><tbody>{records.map(e=><tr key={e.revision}><td><time dateTime={e.occurredAt}>{showTime(e.occurredAt)}</time></td><td>{triageWord(e.operation,locale)}</td></tr>)}</tbody></table></div>:<p>{t.empty}</p>}
+    {next!==null?<button type="button" className="syn-audit-next" onClick={()=>void read(next)}><ChevronRight size={20} aria-hidden="true"/>{t.more}</button>:<p className="syn-audit-meta">{t.complete}</p>}
    </>}
-  </section>
- </main>;
+  </div>
+ </section>;
 }

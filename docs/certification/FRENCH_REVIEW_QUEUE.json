@@ -6807,8 +6807,8 @@
   },
   {
    "key": "dir.mCanonical",
-   "en": "Canonical URLs",
-   "fr": "URL canoniques",
+   "en": "Screen addresses",
+   "fr": "Adresses des écrans",
    "source": [
     "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"
    ],
@@ -10177,17 +10177,6 @@
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
-   "key": "m03.emergencyIntake.firstLook",
-   "en": "Staff can begin the emergency pathway before registration or payment. Use this form to record the arrival.",
-   "fr": "Le personnel peut engager la prise en charge urgente avant l’enregistrement ou le paiement. Ce formulaire sert à consigner l’arrivée.",
-   "source": [
-    "apps/web/components/triage/EmergencyIntakeWorkbench.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
    "reviewed": false
   },
   {

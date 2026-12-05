@@ -28,17 +28,17 @@ const dict={
   occupied:"Occupied",inService:"In service",outOfService:"Out of service",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
   unavailable:"Bed service unavailable.",denied:"Action refused: ",success:"The server accepted the action.",invalid:"Check the entered values.",
   warning:"A bed holds one patient and an encounter holds one bed; the database enforces both. A transfer moves the stay atomically or not at all.",
-  assign:"Place encounter in this bed",encounterId:"Encounter UUID",patientId:"Patient UUID",release:"Release stay",reason:"Release reason",
+  assign:"Place encounter in this bed",encounterId:"Encounter ID",patientId:"Patient ID",release:"Release stay",reason:"Release reason",
   takeOut:"Take out of service",putIn:"Return to service",transfer:"Transfer encounter to this bed",transferReason:"Transfer reason",
-  pick:"Select a bed first.",noWards:"No wards in your facility.",noBeds:"No beds in this ward.",notCertified:"Not clinically certified; synthetic engineering evidence only.",
+  pick:"Select a bed first.",noWards:"No wards in your facility.",noBeds:"No beds in this ward.",notCertified:"Bed information is shown as recorded at your hospital.",
   lookup:"Find current bed of an encounter",found:"Current bed",none:"The encounter has no active bed."},
  fr:{language:"Langue",refresh:"Actualiser",wards:"Services et occupation",beds:"Lits",select:"Choisir le service",bed:"Lit",state:"État",occupant:"Occupant (séjour)",free:"Libre",
   occupied:"Occupé",inService:"En service",outOfService:"Hors service",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Service des lits indisponible.",denied:"Action refusée : ",success:"Action acceptée par le serveur.",invalid:"Vérifiez les valeurs saisies.",
   warning:"Un lit accueille un seul patient et un séjour occupe un seul lit ; la base de données l'impose. Un transfert déplace le séjour entièrement ou pas du tout.",
-  assign:"Placer le séjour dans ce lit",encounterId:"UUID du séjour",patientId:"UUID du patient",release:"Libérer le séjour",reason:"Motif de sortie du lit",
+  assign:"Placer le séjour dans ce lit",encounterId:"Identifiant du séjour",patientId:"Identifiant du patient",release:"Libérer le séjour",reason:"Motif de sortie du lit",
   takeOut:"Mettre hors service",putIn:"Remettre en service",transfer:"Transférer le séjour vers ce lit",transferReason:"Motif du transfert",
-  pick:"Sélectionnez d'abord un lit.",noWards:"Aucun service dans votre établissement.",noBeds:"Aucun lit dans ce service.",notCertified:"Non certifié cliniquement ; preuves d'ingénierie synthétiques uniquement.",
+  pick:"Sélectionnez d'abord un lit.",noWards:"Aucun service dans votre établissement.",noBeds:"Aucun lit dans ce service.",notCertified:"Les informations de lit sont affichées telles qu'enregistrées dans votre établissement.",
   lookup:"Trouver le lit actuel d'un séjour",found:"Lit actuel",none:"Le séjour n'a pas de lit actif."}
 } as const;
 function Field({label,value,onChange,id}:{label:string;value:string;onChange:(v:string)=>void;id:string}){

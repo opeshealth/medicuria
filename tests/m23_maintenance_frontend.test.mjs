@@ -61,7 +61,7 @@ test("the panel is mounted only for the existing M23 screens and no screen route
  assert.ok(!existsSync(new URL("apps/web/app/workforce/maintenance",root)),"no parallel module URL");
 });
 test("the technician field now states it is a workforce member, matching the server-side shift check",()=>{
- assert.ok(read("apps/web/components/OperationsWorkbench.tsx").includes("Assigned technician (workforce member UUID on shift)"));
+ assert.ok(read("apps/web/components/OperationsWorkbench.tsx").includes("Assigned technician (workforce member ID on shift)"));
 });
 test("M23-S03 carries the bilingual maintenance interval form with a second-person decision",()=>{
  const form=read("apps/web/components/maintenance/MaintenancePolicyForm.tsx");

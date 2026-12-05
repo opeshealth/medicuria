@@ -24,18 +24,18 @@ type View="loading"|"ready"|"signin"|"forbidden"|"error";
 type Provision="idle"|"saving"|"done"|"signin"|"denied"|"conflict"|"invalid"|"unavailable";
 const STAGES=["PLANNED","ACTIVE","DISCHARGE_PLANNED","DISCHARGED"] as const;
 const dict={
- en:{title:"Encounter worklist",language:"Language",refresh:"Refresh",loading:"Loading",status:"Status",all:"All loaded rows",filter:"Status filter (loaded rows)",patient:"Patient UUID",encounter:"Encounter UUID",start:"Start time",updated:"Updated",
+ en:{title:"Encounter worklist",language:"Language",refresh:"Refresh",loading:"Loading",status:"Status",all:"All loaded rows",filter:"Status filter (loaded rows)",patient:"Patient ID",encounter:"Encounter ID",start:"Start time",updated:"Updated",
   open:"Open encounter",more:"Load more",empty:"No encounter in your care scope.",signin:"Hospital sign-in required.",forbidden:"Your role cannot view the encounter worklist.",unavailable:"Encounter worklist unavailable.",
   note:"This list holds identifiers, status and times only. Type, department and clinician are not available on this list.",
-  provisionTitle:"New encounter",provision:"Create encounter",needPatient:"Enter a valid patient UUID to provision an encounter.",
+  provisionTitle:"New encounter",provision:"Create encounter",needPatient:"Enter a valid patient ID to provision an encounter.",
   idle:"No encounter provisioned yet.",saving:"Submitting",done:"Encounter provisioned:",denied:"Not found, or your role is not permitted to provision encounters.",conflict:"This encounter already exists. Nothing was changed.",invalid:"Check the entered values.",failed:"The encounter outcome could not be confirmed. Keep the patient selected and retry or review the worklist.",
-  PLANNED:"Planned",ACTIVE:"Active",DISCHARGE_PLANNED:"Discharge planned",DISCHARGED:"Discharged",notCertified:"Not clinically certified; synthetic engineering evidence only."},
- fr:{title:"Liste de travail des consultations",language:"Langue",refresh:"Actualiser",loading:"Chargement",status:"Statut",all:"Toutes les lignes chargées",filter:"Filtre de statut (lignes chargées)",patient:"UUID du patient",encounter:"UUID de la consultation",start:"Heure de début",updated:"Mise à jour",
+  PLANNED:"Planned",ACTIVE:"Active",DISCHARGE_PLANNED:"Discharge planned",DISCHARGED:"Discharged",notCertified:"Encounter details are shown as recorded at your hospital."},
+ fr:{title:"Liste de travail des consultations",language:"Langue",refresh:"Actualiser",loading:"Chargement",status:"Statut",all:"Toutes les lignes chargées",filter:"Filtre de statut (lignes chargées)",patient:"Identifiant du patient",encounter:"Identifiant de la consultation",start:"Heure de début",updated:"Mise à jour",
   open:"Ouvrir la consultation",more:"Charger plus",empty:"Aucune consultation dans votre périmètre de soins.",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas de voir la liste de travail des consultations.",unavailable:"Liste de travail des consultations indisponible.",
   note:"Cette liste contient uniquement des identifiants, le statut et les heures. Le type, le service et le clinicien n'y figurent pas.",
-  provisionTitle:"Nouvelle consultation",provision:"Créer la consultation",needPatient:"Saisissez un UUID de patient valide pour créer une consultation.",
+  provisionTitle:"Nouvelle consultation",provision:"Créer la consultation",needPatient:"Saisissez un Identifiant de patient valide pour créer une consultation.",
   idle:"Aucune consultation provisionnée pour le moment.",saving:"Envoi",done:"Consultation provisionnée :",denied:"Introuvable, ou votre rôle ne permet pas de provisionner des consultations.",conflict:"Cette consultation existe déjà. Rien n'a été modifié.",invalid:"Vérifiez les valeurs saisies.",failed:"Le résultat ne peut pas être confirmé. Conservez le patient sélectionné et réessayez ou consultez la liste.",
-  PLANNED:"Planifiée",ACTIVE:"Active",DISCHARGE_PLANNED:"Sortie planifiée",DISCHARGED:"Sortie",notCertified:"Non certifié cliniquement ; preuves d'ingénierie synthétiques uniquement."}
+  PLANNED:"Planifiée",ACTIVE:"Active",DISCHARGE_PLANNED:"Sortie planifiée",DISCHARGED:"Sortie",notCertified:"Les détails de la consultation sont affichés tels qu'enregistrés dans votre établissement."}
 } as const;
 const time=(v:string|null)=>v?showTime(v):"—";
 

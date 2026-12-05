@@ -4,6 +4,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
+import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,Footprints,Hourglass,Send,Siren,type LucideIcon} from "lucide-react";
 import styles from "./EmergencyIntakeWorkbench.module.css";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
 import act from "../shared-pickers/actions.module.css";
@@ -16,11 +17,11 @@ type Arrival=typeof ARRIVAL[number];type Birth=typeof BIRTH[number];
 type Done={patientId:string;caseId:string;revision:number;replay:boolean;name:string;arrival:Arrival;at:string};
 type FieldError="dob"|"age"|"name";
 type Notice="invalid"|"ok"|"replay"|"e401"|"e404"|"e503"|"reconcile";
+const ARRIVAL_ICON:Record<Arrival,LucideIcon>={WALK_IN:Footprints,APPOINTMENT:CalendarCheck,REFERRAL:Send,TRANSFER:ArrowRightLeft};
+const BIRTH_ICON:Record<Birth,LucideIcon>={UNKNOWN:CalendarX,ESTIMATED_AGE:Hourglass,KNOWN:CalendarDays};
 const emptyArrival=()=>({arrival:"WALK_IN" as Arrival,birth:"UNKNOWN" as Birth,name:"",dob:"",age:"",lang:"en" as Locale});
 const dict={
  en:{title:"Emergency intake",language:"Language",
-  firstLook:"Staff can begin the emergency pathway before registration or payment. Use this form to record the arrival.",
-  lead:"Unknown name or birth date is recorded as unknown. Acuity is set in the triage assessment, not here.",
   arrival:"Arrival mode",arrivalNames:{WALK_IN:"Walk-in",APPOINTMENT:"Appointment",REFERRAL:"Referral",TRANSFER:"Transfer"} as Record<Arrival,string>,
   birth:"Date of birth",birthNames:{UNKNOWN:"Unknown",ESTIMATED_AGE:"Estimated age",KNOWN:"Known"} as Record<Birth,string>,
   name:"Name",nameHint:"Leave empty if unknown",dob:"Date of birth",dobHint:"YYYY-MM-DD",age:"Estimated age (years)",lang2:"Patient's preferred language",
@@ -32,8 +33,6 @@ const dict={
   retry:"Retry the original registration",next:"Register a different patient",reconcile:"Check the previous arrival with the intake team before entering that person again.",
   e401:"Your session has ended. Sign in again.",e404:"You do not have access to emergency intake.",e503:"Registration is unconfirmed. Retry the original request to finish this arrival."},
  fr:{title:"Admission en urgence",language:"Langue",
-  firstLook:"Le personnel peut engager la prise en charge urgente avant l’enregistrement ou le paiement. Ce formulaire sert à consigner l’arrivée.",
-  lead:"Un nom ou une date de naissance inconnus sont enregistrés comme inconnus. L’acuité est fixée lors de l’évaluation de triage, pas ici.",
   arrival:"Mode d'arrivée",arrivalNames:{WALK_IN:"Sans rendez-vous",APPOINTMENT:"Rendez-vous",REFERRAL:"Référence",TRANSFER:"Transfert"} as Record<Arrival,string>,
   birth:"Date de naissance",birthNames:{UNKNOWN:"Inconnue",ESTIMATED_AGE:"Âge estimé",KNOWN:"Connue"} as Record<Birth,string>,
   name:"Nom",nameHint:"Laisser vide si inconnu",dob:"Date de naissance",dobHint:"AAAA-MM-JJ",age:"Âge estimé (années)",lang2:"Langue préférée du patient",
@@ -111,24 +110,23 @@ export function EmergencyIntakeWorkbench(){
  return <main className={styles.root} lang={lang} data-screen-id="M03-S02">
   <div className={styles.head}><h1>{t.title}</h1>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <p className={styles.lead}>{t.firstLook} {t.lead}</p>
   {!done&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}} noValidate aria-busy={busy}>
    <fieldset disabled={locked} style={{border:0,padding:0,margin:0,minWidth:0}}>
     <fieldset className={styles.group}><legend>{t.arrival}</legend><div className={styles.choices}>
-     {ARRIVAL_ORDER.map(x=><label key={x} className={styles.choice}><input type="radio" name="ei-arrival" value={x} checked={f.arrival===x} onChange={()=>set("arrival")(x)}/><span>{t.arrivalNames[x]}</span></label>)}
+     {ARRIVAL_ORDER.map(x=><label key={x} className={styles.choice}><input type="radio" name="ei-arrival" value={x} checked={f.arrival===x} onChange={()=>set("arrival")(x)}/><span>{(()=>{const I=ARRIVAL_ICON[x];return <I aria-hidden="true"/>;})()}{t.arrivalNames[x]}</span></label>)}
     </div></fieldset>
     <div className={styles.grid}>
      <label className={styles.field} htmlFor="ei-name">{t.name} <span className={styles.hint}>{t.nameHint}</span><input id="ei-name" value={f.name} maxLength={200} spellCheck={false} autoComplete="off" aria-invalid={err==="name"} aria-describedby={err==="name"?"ei-name-err":undefined} onChange={e=>set("name")(e.target.value)}/>{err==="name"&&<span id="ei-name-err" className={styles.fieldError}>{errText.name}</span>}</label>
      <label className={styles.field} htmlFor="ei-lang">{t.lang2}<select id="ei-lang" value={f.lang} onChange={e=>set("lang")(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label>
     </div>
-    <fieldset className={styles.group} style={{marginTop:18}}><legend>{t.birth}</legend><div className={`${styles.choices} ${styles.choices3}`}>
-     {BIRTH.map(x=><label key={x} className={styles.choice}><input type="radio" name="ei-birth" value={x} checked={f.birth===x} onChange={()=>set("birth")(x)}/><span>{t.birthNames[x]}</span></label>)}
+    <fieldset className={styles.group} style={{marginTop:18}}><legend>{t.birth}</legend><div className={styles.choices}>
+     {BIRTH.map(x=><label key={x} className={styles.choice}><input type="radio" name="ei-birth" value={x} checked={f.birth===x} onChange={()=>set("birth")(x)}/><span>{(()=>{const I=BIRTH_ICON[x];return <I aria-hidden="true"/>;})()}{t.birthNames[x]}</span></label>)}
     </div></fieldset>
     {f.birth==="KNOWN"&&<div className={styles.grid}><label className={styles.field} htmlFor="ei-dob">{t.dob} <span className={styles.hint}>{t.dobHint}</span><input id="ei-dob" value={f.dob} inputMode="numeric" autoComplete="off" placeholder={t.dobHint} aria-invalid={err==="dob"} aria-describedby={err==="dob"?"ei-dob-err":undefined} onChange={e=>set("dob")(e.target.value)}/>{err==="dob"&&<span id="ei-dob-err" className={styles.fieldError}>{errText.dob}</span>}</label></div>}
     {f.birth==="ESTIMATED_AGE"&&<div className={styles.grid}><label className={styles.field} htmlFor="ei-age">{t.age}<input id="ei-age" value={f.age} inputMode="numeric" autoComplete="off" aria-invalid={err==="age"} aria-describedby={err==="age"?"ei-age-err":undefined} onChange={e=>set("age")(e.target.value)}/>{err==="age"&&<span id="ei-age-err" className={styles.fieldError}>{errText.age}</span>}</label></div>}
    </fieldset>
    <div className={styles.actions}>
-    <button className={styles.primary} type="submit" disabled={busy}>{busy?t.sending:pending?t.retry:t.submit}</button>
+    <button className={styles.primary} type="submit" disabled={busy}><Siren aria-hidden="true"/>{busy?t.sending:pending?t.retry:t.submit}</button>
     {!busy&&pending&&<button className={act.secondary} type="button" onClick={nextPatient}>{t.next}</button>}
    </div>
   </form>}
@@ -143,7 +141,7 @@ export function EmergencyIntakeWorkbench(){
    </dl>
    <p className={styles.hint}>{t.assessHint}</p>
    <div className={styles.actions}>
-    <Link className={styles.linkPrimary} href={assessHref(done)}>{t.assess}</Link>
+    <Link className={styles.linkPrimary} href={assessHref(done)}><ClipboardCheck aria-hidden="true"/>{t.assess}</Link>
     <button className={act.secondary} type="button" onClick={nextPatient}>{t.another}</button>
     <Link className={styles.linkSecondary} href={screenPath("M03-S01")}>{t.toQueue}</Link>
    </div>

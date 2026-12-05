@@ -8,7 +8,7 @@ export const colors = Object.freeze({
   primaryHover: '#104766',
   primaryPressed: '#092C46',
   textPrimary: '#172B4D',
-  textSecondary: '#475569',
+  textSecondary: '#526174', // Master Styling v3.0 muted
   navHover: '#104766',
   navSelected: '#165A7A',
   borderDecorative: '#DEDCD5',

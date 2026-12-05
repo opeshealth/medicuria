@@ -39,7 +39,8 @@ async function check(screen, lang, name, fn) {
 const staffArea = require("./e2e_staff_work_area.cjs");
 const signIn = (page, persona = PERSONA) => staffArea.signIn(page, WEB, persona);
 function taskNav(page, lang) {
-  return page.getByRole("navigation", {name: lang === "fr" ? "Tâches de cet espace" : "Tasks in this work area", exact: true});
+  // 2026-12-05: the sidebar is the only task navigation; its open area lists every screen of the current module.
+  return page.locator("#app-sidebar").getByRole("list", {name: lang === "fr" ? "Pages de cet espace" : "Pages in this work area", exact: true});
 }
 async function setShellLang(page, lang) {
   const label = lang === "fr" ? "FR, afficher cette page en français" : "EN, show this page in English";

@@ -42,7 +42,7 @@ test("the source uses URL/history and immutable route tasks, not path-only guess
  const m18=read("apps/web/components/m18/PatientPortal.tsx");
  const m19=read("apps/web/components/m19/BillingWorkbench.tsx");
  assert.ok(shell.includes("resolveScreenId(catalog,currentHref)"));
- assert.ok(shell.includes("activeScreenId===s.id"));
+ assert.ok(shell.includes("screen.id===activeScreenId"));
  assert.ok(shell.includes("navigation-intent"));
  assert.ok(shell.includes("--nav-top"));
  assert.ok(m18.includes("popstate")&&m18.includes("window.history.pushState"));

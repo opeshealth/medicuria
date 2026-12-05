@@ -1,0 +1,37 @@
+/** M01-S01 reception search helpers. The registry search is a keyed exact match on the full legal name (date of birth optional);
+ * a patient reference opens the record directly. Phone and hospital-number search have no backend route yet. */
+const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+export type QueryKind={kind:"reference";patientId:string}|{kind:"name";legalName:string}|{kind:"phone"}|{kind:"short"}|{kind:"empty"};
+export function classifyQuery(raw:string):QueryKind{
+ const q=raw.trim().replace(/\s+/g," ");
+ if(!q)return {kind:"empty"};
+ if(UUID.test(q))return {kind:"reference",patientId:q.toLowerCase()};
+ if(/^[+\d][\d\s().-]*$/.test(q)&&q.replace(/\D/g,"").length>=6)return {kind:"phone"};
+ if(q.length<3||q.length>200||!/\s/.test(q)||/\d/.test(q))return {kind:"short"};
+ return {kind:"name",legalName:q};
+}
+export function validBirthDate(dob:string):boolean{
+ if(!dob)return true;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(dob))return false;
+ const d=new Date(dob+"T00:00:00Z");
+ return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===dob&&d.getTime()<=Date.now();
+}
+export function searchRequest(legalName:string,dob:string):{legalName:string;dateOfBirth?:string}{
+ return dob?{legalName,dateOfBirth:dob}:{legalName};
+}
+/** Whole years between the birth date and today (UTC). Null when unknown or invalid. */
+export function ageYears(dob:string|null|undefined,now=new Date()):number|null{
+ if(!dob||!/^\d{4}-\d{2}-\d{2}$/.test(dob))return null;
+ const [y,m,d]=dob.split("-").map(Number);
+ let age=now.getUTCFullYear()-y;
+ if(now.getUTCMonth()+1<m||(now.getUTCMonth()+1===m&&now.getUTCDate()<d))age--;
+ return age>=0&&age<150?age:null;
+}
+const SEX={male:["Male","Masculin"],female:["Female","Féminin"],other:["Other","Autre"],unknown:["Unknown","Inconnu"]} as const;
+export function sexLabel(code:string|null|undefined,lang:"en"|"fr"):string{
+ const k=(code??"").toLowerCase() as keyof typeof SEX;
+ return Object.hasOwn(SEX,k)?SEX[k][lang==="fr"?1:0]:"—";
+}
+/** Short record number shown at reception: the first block of the patient reference, upper case. */
+export function recordNumber(patientId:string):string{return patientId.slice(0,8).toUpperCase();}
+export const OPEN_PATIENT_KEY="medicuria.m01.openPatient";

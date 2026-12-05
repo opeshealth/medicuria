@@ -154,8 +154,10 @@ test("server render: no UUIDs, no fake zero while loading, spec order, one prima
  assert.doesNotMatch(html,UUID);
  assert.match(html,/data-triage-home/);
  const i=k=>html.indexOf(k);
- assert.ok(i("data-triage-quick")<i("data-triage-urgent")&&i("data-triage-urgent")<i("data-triage-queue"),"actions, strip, worklist order");
- assert.ok(i("Register emergency arrival")<i("Start triage assessment")&&i("Start triage assessment")<i(">Reassess<")&&i(">Reassess<")<i(">Handovers<"));
+ assert.ok(i("data-triage-quick")<i("data-triage-urgent")&&i("data-triage-urgent")<i("data-triage-queue"),"action, strip, worklist order");
+ assert.match(html,/Register emergency arrival/);
+ assert.doesNotMatch(html,/Start triage assessment|>Reassess<|>Handovers<|Queue by stage/,"sidebar items are not repeated on the page");
+ assert.equal((html.match(/data-triage-quick/g)||[]).length,1,"one primary page action");
  assert.doesNotMatch(html,/Service readiness|data-triage-read-failed/,"no readiness clutter while loading");
  const checked=render({state:{...state,statuses:{M03:"check"}},lang:"en",workArea:"M03"});
  assert.match(checked,/data-triage-quick/,"actions shown for a 'check' session");

@@ -1,9 +1,9 @@
 /** EN/FR text for M07-S01..S05. Pure data (no JSX) so the parity of the two languages is machine-checked by tests/m07_allergies_web.test.mjs. No clinical vocabulary lives here. */
 export type Lang="en"|"fr";
 const en={
- language:"Language",patient:"Patient UUID",allergy:"Allergy entry UUID",load:"Load",loading:"Loading...",reload:"Refresh",
- banner:"Allergy management is a gated build and is switched off until the independent reviewer signs it off (Issue #71). Allergy status is an explicit assessment: not assessed is never the same as no known allergies.",
- footer:"Engineering build, not clinically certified. Terminology meaning is validated by the terminology service, never here. Source attribution is mandatory.",
+ language:"Language",patient:"Patient ID",allergy:"Allergy entry ID",load:"Load",loading:"Loading...",reload:"Refresh",
+ banner:"Allergy management is not yet enabled at your hospital. Allergy status is an explicit assessment: not assessed is never the same as no known allergies.",
+ footer:"Allergy terms come from the hospital terminology list. Always record where the information came from.",
  signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",offline:"You are offline. Nothing was sent.",
  ok:"The server accepted the action.",denied:"Action refused: ",invalid:"Check the entered values.",
  s01:"Allergy summary",s02:"Allergy entry",s03:"Allergy reconciliation",s04:"Allergy detail and history",s05:"Allergy status correction",
@@ -27,7 +27,7 @@ const en={
  historyHeading:"Versions (nothing is overwritten)",reason:"Reason",
  correctionNote:"A correction adds a new version. Entered in error is final and removes the entry from every active list.",currentVersion:"Current version",newVerification:"Proposed verification status",newClinical:"Proposed clinical status",
  errorNoClinical:"An entry entered in error has no clinical status.",
- contextType:"Reconciliation context",contextRef:"Encounter UUID (optional)",declared:"Resulting assessment",declaredReason:"Reason code (required when unknown)",
+ contextType:"Reconciliation context",contextRef:"Encounter ID (optional)",declared:"Resulting assessment",declaredReason:"Reason code (required when unknown)",
  lines:"Existing entries",disposition:"Decision for this entry",incoming:"Incoming entries to add",addIncoming:"Add incoming entry",removeIncoming:"Remove last incoming entry",
  prepare:"Submit for second-person confirmation",makerChecker:"Maker-checker: a different person must confirm. Nothing changes on the allergy list until then.",
  reconciliationsHeading:"Reconciliations",status:"Status",preparedBy:"Prepared by",decidedBy:"Decided by",confirm:"Confirm reconciliation",reject:"Reject",cancel:"Cancel (preparer only)",noReconciliations:"No reconciliations.",
@@ -49,9 +49,9 @@ const en={
 } as const;
 type K=keyof typeof en;
 const fr:Record<K,string>={
- language:"Langue",patient:"UUID du patient",allergy:"UUID de l'entrée d'allergie",load:"Charger",loading:"Chargement...",reload:"Actualiser",
+ language:"Langue",patient:"Identifiant du patient",allergy:"Identifiant de l'entrée d'allergie",load:"Charger",loading:"Chargement...",reload:"Actualiser",
  banner:"La gestion des allergies est une version sous réserve, désactivée jusqu'à la validation par le relecteur indépendant (Issue #71). Le statut allergique est une évaluation explicite : non évalué n'est jamais équivalent à aucune allergie connue.",
- footer:"Version d'ingénierie, non certifiée cliniquement. Le sens des terminologies est validé par le service de terminologie, jamais ici. L'attribution de la source est obligatoire.",
+ footer:"Les termes d'allergie proviennent de la liste de terminologie de l'établissement. Indiquez toujours la source de l'information.",
  signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",offline:"Vous êtes hors ligne. Rien n'a été envoyé.",
  ok:"Le serveur a accepté l'action.",denied:"Action refusée : ",invalid:"Vérifiez les valeurs saisies.",
  s01:"Synthèse des allergies",s02:"Saisie d'une allergie",s03:"Rapprochement des allergies",s04:"Détail et historique d'une allergie",s05:"Correction du statut d'une allergie",
@@ -75,7 +75,7 @@ const fr:Record<K,string>={
  historyHeading:"Versions (rien n'est écrasé)",reason:"Motif",
  correctionNote:"Une correction ajoute une nouvelle version. Saisie par erreur est définitif et retire l'entrée de toutes les listes actives.",currentVersion:"Version actuelle",newVerification:"Statut de vérification proposé",newClinical:"Statut clinique proposé",
  errorNoClinical:"Une entrée saisie par erreur n'a pas de statut clinique.",
- contextType:"Contexte du rapprochement",contextRef:"UUID du séjour (facultatif)",declared:"Évaluation résultante",declaredReason:"Code du motif (obligatoire si inconnu)",
+ contextType:"Contexte du rapprochement",contextRef:"Identifiant du séjour (facultatif)",declared:"Évaluation résultante",declaredReason:"Code du motif (obligatoire si inconnu)",
  lines:"Entrées existantes",disposition:"Décision pour cette entrée",incoming:"Entrées entrantes à ajouter",addIncoming:"Ajouter une entrée entrante",removeIncoming:"Retirer la dernière entrée entrante",
  prepare:"Soumettre à la confirmation d'une seconde personne",makerChecker:"Double contrôle : une autre personne doit confirmer. Rien ne change dans la liste avant.",
  reconciliationsHeading:"Rapprochements",status:"État",preparedBy:"Préparé par",decidedBy:"Décidé par",confirm:"Confirmer le rapprochement",reject:"Rejeter",cancel:"Annuler (préparateur uniquement)",noReconciliations:"Aucun rapprochement.",

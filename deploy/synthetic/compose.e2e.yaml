@@ -301,6 +301,8 @@ services:
       NODE_EXTRA_CA_CERTS: /run/medicuria/ca.pem
       # Login-page demo panel. Only this synthetic overlay sets it; the server also requires the synthetic issuer below.
       MEDICURIA_DEMO_LOGIN: "true"
+      # Triage stations: demo only; each hospital sets its own.
+      MEDICURIA_M03_TRIAGE_STATIONS: "7a3e0c10-0001-4e00-8a00-000000000001|Main triage|Triage principal;7a3e0c10-0002-4e00-8a00-000000000002|Paediatric triage|Triage pédiatrique;7a3e0c10-0003-4e00-8a00-000000000003|Maternity triage|Triage maternité"
       MEDICURIA_PATIENT_SESSION_COOKIE: __Host-synq_demo_patient
       MEDICURIA_PORTAL_OIDC_AUDIENCE: medicuria-synthetic-portal
       MEDICURIA_OPS_OIDC_ISSUER: https://oidc-synthetic.test

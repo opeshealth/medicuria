@@ -17,11 +17,11 @@ test("v2.2 shared geometry and warm clinical tokens remain aligned",()=>{
  for(const [css,ts,value] of [
  ["canvas","canvas","#F7F5F0"],["surface","surface","#FFFFFF"],
  ["navy","navy","#073656"],["text","textPrimary","#172B4D"],
- ["muted","textSecondary","#475569"],["surface-hover","surfaceHover","#F5F7FA"],
+ ["muted","textSecondary","#526174"],["surface-hover","surfaceHover","#F5F7FA"],
  ["surface-pressed","surfacePressed","#E2E8F0"],["success-bg","successBackground","#E8F5EC"],
  ["link","link","#0B4AA2"],["focus","focus","#1664D4"]
  ]){assert.equal(cssToken(css),value,css);assert.equal(tsToken(ts),value,ts)}
- for(const [name,value] of [["radius","12px"],["radius-sm","8px"],["radius-status","4px"]])assert.equal(cssToken(name),value);
+ for(const [name,value] of [["radius","8px"],["radius-sm","6px"],["radius-status","4px"]])assert.equal(cssToken(name),value);
  for(const [name,value] of [["bodyPx",16],["labelPx",14],["desktopTitlePx",28],["mobileTitlePx",24],["minimumTouchPx",44],["bedsideTouchPx",48],["clinicalTablePx",16],["sidebarWidth",248]])assert.match(tokens,new RegExp("\\b"+name+"\\s*:\\s*"+value+"\\b"));
 });
 test("light-theme semantic text pairs retain 4.5:1 contrast",()=>{
@@ -33,7 +33,7 @@ test("shared shell and dashboard styles retain the v2.2 baseline",()=>{
  assert.match(shell,/\.body\{[^}]*grid-template-columns:248px minmax\(0,1fr\)/);
  assert.match(shell,/\.sidebar a\{[^}]*min-height:48px[^}]*font-size:\.875rem/);
  assert.doesNotMatch(shell,/font-size:\s*20px\s*!important/);
- assert.match(kit,/\.panel\{[^}]*padding:24px/);
+ assert.match(kit,/\.panel\{[^}]*padding:(24px|var(--card-padding))/);
  assert.match(kit,/\.panel\{padding:16px\}/);
  assert.match(kit,/\.tileValue\{[^}]*font-size:1\.75rem/);
  assert.match(kit,/\.tileValue\{font-size:1\.5rem/);

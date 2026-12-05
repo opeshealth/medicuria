@@ -14,14 +14,14 @@ const dict={
   refresh:"Refresh list",sync:"Send again",empty:"Every examination is confirmed.",show:"Show on scanner",remove:"Remove from scanner",attempts:"Attempts",noReason:"Waiting",
   denied:"Action refused: ",confirmed:"Confirmed by the worklist server: ",stopped:"Stopped: ",
   ids:"Patient numbers in the PACS",idsNote:"The Medicuria patient number stays the reference. A PACS number is used only after a second person approved it.",
-  patient:"Patient UUID",issuer:"Issuer of the number",number:"Patient number in the PACS",propose:"Propose number",approve:"Approve",retire:"Retire",none:"No numbers recorded.",invalid:"Check the entered values.",ok:"The server accepted the action.",
+  patient:"Patient ID",issuer:"Issuer of the number",number:"Patient number in the PACS",propose:"Propose number",approve:"Approve",retire:"Retire",none:"No numbers recorded.",invalid:"Check the entered values.",ok:"The server accepted the action.",
   status:{PROPOSED:"Proposed",ACTIVE:"Active",RETIRED:"Retired"},
   reasons:{worklist_adapter_not_configured:"No worklist server is configured",worklist_unavailable:"The worklist server did not answer",worklist_credential_refused:"The worklist server refused the credential of this hospital",worklist_credential_unavailable:"The credential of this hospital is missing"}},
  fr:{worklist:"Liste de travail du scanner non confirmée",worklistNote:"La réservation est enregistrée dans Medicuria. Ces examens ne sont pas confirmés sur la liste de travail du scanner. Vérifiez le patient manuellement au scanner en attendant.",
   refresh:"Actualiser la liste",sync:"Renvoyer",empty:"Tous les examens sont confirmés.",show:"À afficher au scanner",remove:"À retirer du scanner",attempts:"Tentatives",noReason:"En attente",
   denied:"Action refusée : ",confirmed:"Confirmés par le serveur de liste de travail : ",stopped:"Arrêt : ",
   ids:"Numéros du patient dans le PACS",idsNote:"Le numéro patient Medicuria reste la référence. Un numéro PACS n'est utilisé qu'après l'approbation d'une deuxième personne.",
-  patient:"UUID du patient",issuer:"Émetteur du numéro",number:"Numéro du patient dans le PACS",propose:"Proposer le numéro",approve:"Approuver",retire:"Retirer",none:"Aucun numéro enregistré.",invalid:"Vérifiez les valeurs saisies.",ok:"Action acceptée par le serveur.",
+  patient:"Identifiant du patient",issuer:"Émetteur du numéro",number:"Numéro du patient dans le PACS",propose:"Proposer le numéro",approve:"Approuver",retire:"Retirer",none:"Aucun numéro enregistré.",invalid:"Vérifiez les valeurs saisies.",ok:"Action acceptée par le serveur.",
   status:{PROPOSED:"Proposé",ACTIVE:"Actif",RETIRED:"Retiré"},
   reasons:{worklist_adapter_not_configured:"Aucun serveur de liste de travail n'est configuré",worklist_unavailable:"Le serveur de liste de travail n'a pas répondu",worklist_credential_refused:"Le serveur de liste de travail a refusé l'identifiant d'accès de cet hôpital",worklist_credential_unavailable:"L'identifiant d'accès de cet hôpital est absent"}}
 } as const;

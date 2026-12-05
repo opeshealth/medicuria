@@ -13,3 +13,10 @@
 /* Interpretation flags are text codes with a marked frame, never colour alone. */
 .flag{display:inline-block;font-weight:700;border:2px solid currentColor;border-radius:4px;padding:0 6px}
 @media(max-width:420px){.root table{min-width:520px}}
+
+/* v3.0 styling: flat 8px cards, 6px controls, 20px icons with an 8px gap, calm one-line note; no shadows or gradients. */
+.root .panel{border-radius:8px;padding:16px;box-shadow:none;background:var(--surface,#fff)}
+.root button{display:inline-flex;align-items:center;gap:8px;border-radius:6px;min-height:44px;padding:8px 16px;white-space:normal}
+.root .links a{border-radius:6px;gap:8px;min-height:44px}
+.root button svg,.root .links svg{width:20px;height:20px}
+.note{display:block;max-width:80ch;margin:0 0 16px;color:var(--muted,#475569)}

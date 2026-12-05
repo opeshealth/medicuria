@@ -17,7 +17,7 @@ type Kind="numeric"|"text"|"categorical";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
 const SOURCES=["MANUAL_ENTRY","PATIENT_REPORTED","DEVICE_VERIFIED"] as const;
 const t={
- en:{title:"Observation capture",patient:"Patient UUID",encounter:"Encounter UUID",load:"Load encounter",clear:"Clear patient context",code:"Observation code",
+ en:{title:"Observation capture",patient:"Patient ID",encounter:"Encounter ID",load:"Load encounter",clear:"Clear patient context",code:"Observation code",
   kind:"Value type",numeric:"Numeric",text:"Text",categorical:"Categorical",value:"Value",unit:"Unit",at:"Measurement time",method:"Method / context",
   source:"Source",MANUAL_ENTRY:"Manual entry",PATIENT_REPORTED:"Patient reported",DEVICE_VERIFIED:"Device verified",detail:"Source detail (optional)",device:"Device identifier",
   submit:"Record observation",idle:"No encounter loaded",loading:"Loading",ready:"Encounter loaded. A second person verifies before the value is relied on.",saving:"Submitting",
@@ -29,7 +29,7 @@ const t={
   meaning:"Interpretation",meaningNone:"Interpretation unavailable: the stored result could not be read. Do not assume the value is normal.",alertNone:"No alert was raised for this value.",alertUnknown:"The alert status could not be read. Do not assume that anyone was alerted.",alertTeam:"No clinician is named on this encounter: the alert is with the on-duty team on the “Observation review” screen.",
   listTitle:"Recorded observations",listCode:"Code to list",listShow:"Show recorded observations",listNeed:"Enter the code to list.",listIdle:"No list requested.",listEmpty:"No observation recorded for this code.",listMore:"More rows exist; the first page is shown. Open “Longitudinal measurements” for the full series.",status:"Status",
   note:"The server decides admission, plausibility and quarantine from reviewed policies. Nothing here is clinical approval.",lang:"Français"},
- fr:{title:"Saisie d’observation",patient:"UUID du patient",encounter:"UUID de la consultation",load:"Charger la consultation",clear:"Effacer le contexte patient",code:"Code d’observation",
+ fr:{title:"Saisie d’observation",patient:"Identifiant du patient",encounter:"Identifiant de la consultation",load:"Charger la consultation",clear:"Effacer le contexte patient",code:"Code d’observation",
   kind:"Type de valeur",numeric:"Numérique",text:"Texte",categorical:"Catégoriel",value:"Valeur",unit:"Unité",at:"Heure de mesure",method:"Méthode / contexte",
   source:"Source",MANUAL_ENTRY:"Saisie manuelle",PATIENT_REPORTED:"Déclarée par le patient",DEVICE_VERIFIED:"Appareil vérifié",detail:"Détail de la source (facultatif)",device:"Identifiant de l’appareil",
   submit:"Enregistrer l’observation",idle:"Aucune consultation chargée",loading:"Chargement",ready:"Consultation chargée. Une seconde personne vérifie avant que la valeur soit utilisée.",saving:"Envoi",

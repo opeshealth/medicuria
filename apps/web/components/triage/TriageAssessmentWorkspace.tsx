@@ -4,7 +4,9 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
-import {Panel,Badge,StateMessage} from "../dashboards/kit";
+import {Badge} from "../dashboards/kit";
+import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
+import {Activity,CircleAlert,CircleCheck,ClipboardList,Info,LoaderCircle,Lock,LogIn,PenLine,Play,RefreshCw,Save,Stethoscope,Users} from "lucide-react";
 import {VITAL_FIELDS,AVPU,buildObservations,readDeepLink} from "../../lib/triage-vitals.mjs";
 import styles from "./TriageAssessmentWorkspace.module.css";
 
@@ -12,7 +14,7 @@ import styles from "./TriageAssessmentWorkspace.module.css";
  * M03-S03 triage assessment for the nurse: pick a case from the care-scope facility queue, start the assessment,
  * record the presenting complaint and vital signs, then sign. Uses only existing triage commands
  * (ASSESSMENT_BEGIN, ASSESSMENT_NARRATIVE, OBSERVATION_RECORD, ASSESSMENT_ATTEST). Priority is set by a second
- * clinician (maker-checker) and is never offered here. The server re-checks stage, role and revision on every step.
+ * clinician (maker-checker) and is never offered here.
  */
 type Locale="en"|"fr";
 type Row={patientId:string;caseId:string;stage:string;revision:number;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean};
@@ -146,66 +148,70 @@ export function TriageAssessmentWorkspace(){
  }
  async function sign(){if(busy)return;setBusy("sign");setNotice(null);try{if(await run([{action:"ASSESSMENT_ATTEST"}]))say("ok",t.signed);}finally{setBusy("");}}
 
- const label=(r:Row)=>t.arrived+" "+showTime(r.arrivedAt)+" · "+(t.stages[r.stage]??r.stage)+(r.safetyHold?" · "+t.hold:"")+(r.manualEscalation?" · "+t.escalated:"");
+ const who=usePatientIdentities((rows??[]).map(r=>r.patientId));
+ const label=(r:Row)=>patientLabel(who[r.patientId],lang as Locale)+" · "+(t.stages[r.stage]??r.stage)+" · "+t.arrived+" "+showTime(r.arrivedAt)+(r.safetyHold?" · "+t.hold:"")+(r.manualEscalation?" · "+t.escalated:"");
  const vital=(key:VitalKey)=>{const f=VITAL_FIELDS.find(x=>x.key===key)!;const id="m03-s03-"+key;const err=errText(t,errors[key]);
   return <div className={styles.field} key={key}>
-   <label htmlFor={id}>{(t as unknown as Record<string,string>)[key]} <span className={styles.unit}>({f.unit})</span></label>
-   <input id={id} inputMode="decimal" autoComplete="off" value={form[key]} onChange={set(key)} aria-invalid={err?true:undefined} aria-describedby={id+"-hint"+(err?" "+id+"-err":"")}/>
+   <label htmlFor={id}>{(t as unknown as Record<string,string>)[key]}</label>
+   <div className={styles.measure}><input id={id} inputMode="decimal" autoComplete="off" value={form[key]} onChange={set(key)} aria-invalid={err?true:undefined} aria-describedby={id+"-hint"+(err?" "+id+"-err":"")}/>
+    <span className={styles.unit} aria-hidden="true">{f.unit}</span></div>
    <span id={id+"-hint"} className={styles.hint}>{t.range}: {fmt(f.min,lang as Locale)}–{fmt(f.max,lang as Locale)} {f.unit}</span>
    {err&&<span id={id+"-err"} className={styles.error}>{err}</span>}
   </div>;};
+ const calm=(Icon:typeof Info,text:string,role:"status"|"alert"="status")=><p className={styles.calm} role={role}><Icon aria-hidden="true"/>{text}</p>;
 
- return <section className={styles.root} lang={lang} aria-labelledby="m03-s03-title" data-m03-assessment="M03-S03">
-  <div className={styles.head}><div><h1 id="m03-s03-title">{t.title}</h1><p className={styles.lead}>{t.lead}</p></div>
-   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
+ return <section className={styles.root} lang={lang} aria-label={t.title} data-m03-assessment="M03-S03">
+  <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
 
-  <Panel title={t.queue} description={t.queueHint} id="m03-s03-queue">
-   {rows===null?<StateMessage kind="loading" message={t.loading}/>:
-    queueState?<StateMessage kind={queueState==="login"?"login":queueState==="denied"?"denied":"error"} message={queueState==="login"?t.signin:queueState==="denied"?t.denied:t.failed}/>:
-    rows.length===0?<StateMessage kind="empty" message={t.empty}/>:
+  <div className={styles.card} id="m03-s03-queue">
+   <div className={styles.cardHead}><h2><Users aria-hidden="true"/>{t.queue}</h2>
+    <button type="button" className={styles.secondary} onClick={()=>void loadQueue()} disabled={!!busy}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
+   {rows===null?calm(LoaderCircle,t.loading):
+    queueState?calm(queueState==="login"?LogIn:queueState==="denied"?Lock:CircleAlert,queueState==="login"?t.signin:queueState==="denied"?t.denied:t.failed,queueState==="error"?"alert":"status"):
+    rows.length===0?calm(CircleCheck,t.empty):
     <div className={styles.field}><label htmlFor="m03-s03-case">{t.pick}</label>
      <select id="m03-s03-case" value={caseId} onChange={e=>{setCaseId(e.target.value);setForm(blank());setErrors({});setNotice(null);}}>
       <option value="">{t.pickNone}</option>{rows.map(r=><option key={r.caseId} value={r.caseId}>{label(r)}</option>)}</select></div>}
-   <div className={styles.actions}><button type="button" className={styles.secondary} onClick={()=>void loadQueue()} disabled={!!busy}>{t.refresh}</button></div>
-  </Panel>
+  </div>
 
-  <div aria-live="polite" ref={noticeRef} tabIndex={-1}>{notice&&<p role={notice.kind==="error"?"alert":"status"} className={notice.kind==="error"?styles.alert:styles.ok}>{notice.text}</p>}</div>
+  <div aria-live="polite" ref={noticeRef} tabIndex={-1}>{notice&&<p role={notice.kind==="error"?"alert":"status"} className={notice.kind==="error"?styles.alert:styles.ok}>{notice.kind==="error"?<CircleAlert aria-hidden="true"/>:<CircleCheck aria-hidden="true"/>}{notice.text}</p>}</div>
 
   {row&&<>
    <div className={styles.badges}><Badge tone="info">{t.stages[row.stage]??row.stage}</Badge>{row.safetyHold&&<Badge tone="urgent">{t.hold}</Badge>}{row.paused&&<Badge tone="warning">{t.paused}</Badge>}</div>
-   {row.stage==="CALLED"&&<div className={styles.panel}><p>{t.stageCalled}</p>
-    <div className={styles.actions}><button type="button" className={styles.primary} disabled={!!busy} onClick={()=>void begin()}>{busy==="begin"?t.saving:t.begin}</button></div></div>}
-   {(row.stage==="ARRIVED"||row.stage==="WAITING")&&<p className={styles.note}>{t.stageOther}</p>}
-   {row.stage==="ASSESSED"&&<p className={styles.note}>{t.stageSigned}</p>}
+   {row.stage==="CALLED"&&<div className={styles.card}><p className={styles.calm}><Info aria-hidden="true"/>{t.stageCalled}</p>
+    <div className={styles.actions}><button type="button" className={styles.primary} disabled={!!busy} onClick={()=>void begin()}><Play aria-hidden="true"/>{busy==="begin"?t.saving:t.begin}</button></div></div>}
+   {(row.stage==="ARRIVED"||row.stage==="WAITING")&&calm(Info,t.stageOther)}
+   {row.stage==="ASSESSED"&&calm(CircleCheck,t.stageSigned)}
    {row.stage==="ASSESSING"&&<>
-    <form className={styles.panel} onSubmit={e=>void save(e)} noValidate>
-     <h2>{t.complaintHeading}</h2>
-     <div className={styles.field}><label htmlFor="m03-s03-complaint">{t.complaint}</label>
-      <textarea id="m03-s03-complaint" rows={3} maxLength={2000} value={form.complaint} onChange={set("complaint")} aria-describedby="m03-s03-complaint-hint"/>
-      <span id="m03-s03-complaint-hint" className={styles.hint}>{t.complaintHint}</span></div>
-     <h2>{t.vitalsHeading}</h2><p className={styles.hint}>{t.vitalsHint}</p>
-     <div className={styles.grid}>
-      <div className={styles.field}><label htmlFor="m03-s03-time">{t.takenAt}</label>
-       <input id="m03-s03-time" type="datetime-local" value={form.takenAt} onChange={set("takenAt")} aria-invalid={errors.takenAt?true:undefined} aria-describedby="m03-s03-time-hint"/>
-       <span id="m03-s03-time-hint" className={styles.hint}>{t.takenAtHint}</span>{errors.takenAt&&<span className={styles.error}>{errText(t,errors.takenAt)}</span>}</div>
-      {vital("systolic")}{vital("diastolic")}{vital("heartRate")}{vital("respRate")}{vital("spo2")}
-      <div className={styles.field}><label htmlFor="m03-s03-oxygen">{t.oxygen}</label>
-       <select id="m03-s03-oxygen" value={form.oxygen} onChange={set("oxygen")} aria-invalid={errors.oxygen?true:undefined}>
-        <option value="">{t.oxygenNone}</option><option value="ROOM_AIR">{t.roomAir}</option><option value="SUPPLEMENTAL_OXYGEN">{t.onOxygen}</option></select>
-       {errors.oxygen&&<span className={styles.error}>{errText(t,errors.oxygen)}</span>}</div>
-      {vital("temperature")}
-      <div className={styles.field}><label htmlFor="m03-s03-avpu">{t.avpu}</label>
-       <select id="m03-s03-avpu" value={form.avpu} onChange={set("avpu")}><option value="">{t.avpuNone}</option>
-        {AVPU.map(a=><option key={a} value={a}>{t[("avpu"+a) as "avpuA"]}</option>)}</select></div>
-      {vital("gcs")}{vital("pain")}{vital("glucose")}{vital("weight")}
+    <form className={styles.root} onSubmit={e=>void save(e)} noValidate>
+     <div className={styles.card}><h2><ClipboardList aria-hidden="true"/>{t.complaintHeading}</h2>
+      <div className={styles.field}><label htmlFor="m03-s03-complaint">{t.complaint}</label>
+       <textarea id="m03-s03-complaint" rows={3} maxLength={2000} value={form.complaint} onChange={set("complaint")} aria-describedby="m03-s03-complaint-hint"/>
+       <span id="m03-s03-complaint-hint" className={styles.hint}>{t.complaintHint}</span></div></div>
+     <div className={styles.card}><h2><Activity aria-hidden="true"/>{t.vitalsHeading}</h2><p className={styles.hint}>{t.vitalsHint}</p>
+      <div className={styles.grid}>
+       <div className={styles.field}><label htmlFor="m03-s03-time">{t.takenAt}</label>
+        <input id="m03-s03-time" type="datetime-local" value={form.takenAt} onChange={set("takenAt")} aria-invalid={errors.takenAt?true:undefined} aria-describedby="m03-s03-time-hint"/>
+        <span id="m03-s03-time-hint" className={styles.hint}>{t.takenAtHint}</span>{errors.takenAt&&<span className={styles.error}>{errText(t,errors.takenAt)}</span>}</div>
+       {vital("systolic")}{vital("diastolic")}{vital("heartRate")}{vital("respRate")}{vital("spo2")}
+       <div className={styles.field}><label htmlFor="m03-s03-oxygen">{t.oxygen}</label>
+        <select id="m03-s03-oxygen" value={form.oxygen} onChange={set("oxygen")} aria-invalid={errors.oxygen?true:undefined}>
+         <option value="">{t.oxygenNone}</option><option value="ROOM_AIR">{t.roomAir}</option><option value="SUPPLEMENTAL_OXYGEN">{t.onOxygen}</option></select>
+        {errors.oxygen&&<span className={styles.error}>{errText(t,errors.oxygen)}</span>}</div>
+       {vital("temperature")}
+       <div className={styles.field}><label htmlFor="m03-s03-avpu">{t.avpu}</label>
+        <select id="m03-s03-avpu" value={form.avpu} onChange={set("avpu")}><option value="">{t.avpuNone}</option>
+         {AVPU.map(a=><option key={a} value={a}>{t[("avpu"+a) as "avpuA"]}</option>)}</select></div>
+       {vital("gcs")}{vital("pain")}{vital("glucose")}{vital("weight")}
+      </div>
+      <div className={styles.actions}><button type="submit" className={styles.primary} disabled={!!busy} aria-busy={busy==="save"||undefined}><Save aria-hidden="true"/>{busy==="save"?t.saving:t.save}</button></div>
      </div>
-     <div className={styles.actions}><button type="submit" className={styles.primary} disabled={!!busy} aria-busy={busy==="save"||undefined}>{busy==="save"?t.saving:t.save}</button></div>
     </form>
-    <div className={styles.panel}><h2>{t.signHeading}</h2><p className={styles.hint}>{t.signHint}</p>
-     <p className={styles.note} role="note">{t.checker}</p>
-     <div className={styles.actions}><button type="button" className={styles.primary} disabled={!!busy||row.safetyHold} onClick={()=>void sign()}>{busy==="sign"?t.signing:t.sign}</button></div></div>
+    <div className={styles.card}><h2><PenLine aria-hidden="true"/>{t.signHeading}</h2><p className={styles.hint}>{t.signHint}</p>
+     <p className={styles.note} role="note"><Stethoscope aria-hidden="true"/>{t.checker}</p>
+     <div className={styles.actions}><button type="button" className={styles.primary} disabled={!!busy||row.safetyHold} onClick={()=>void sign()}><PenLine aria-hidden="true"/>{busy==="sign"?t.signing:t.sign}</button></div></div>
    </>}
-   {row.stage!=="ASSESSING"&&<p className={styles.note} role="note">{t.checker}</p>}
+   {row.stage!=="ASSESSING"&&<p className={styles.note} role="note"><Stethoscope aria-hidden="true"/>{t.checker}</p>}
   </>}
  </section>;
 }

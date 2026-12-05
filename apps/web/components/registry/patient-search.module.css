@@ -1,0 +1,29 @@
+/* M01 patient registration screens. Tokens only (Master Styling v3.0): controls radius 6, cards radius 8, flat surfaces only. */
+.root{display:grid;gap:16px;min-inline-size:0;color:var(--text)}
+.form{display:grid;grid-template-columns:minmax(min(100%,200px),2fr) minmax(min(100%,180px),1fr) auto;gap:12px 16px;align-items:end;
+ background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius-card,8px);padding:16px}
+.field,.dob{display:grid;gap:8px;min-inline-size:0;font-size:var(--type-label);font-weight:var(--weight-label)}
+.field input,.dob input{min-block-size:var(--control-height,44px);padding:10px 12px;border:1px solid var(--control-border);border-radius:var(--radius-control,6px);
+ background:var(--surface);color:var(--text);font-size:var(--type-body);inline-size:100%}
+.field input{min-inline-size:200px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hint{grid-column:1/-1;margin:0;color:var(--muted);font-size:var(--type-helper)}
+.error{grid-column:1/-1;margin:0;color:var(--danger-fg);font-size:var(--type-helper)}
+.primary,.secondary{min-block-size:var(--control-height,44px);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;
+ border-radius:var(--radius-control,6px);font-size:var(--type-body);font-weight:var(--weight-label);cursor:pointer;text-decoration:none;white-space:normal}
+.primary{background:var(--action);color:var(--on-action);border:1px solid var(--action)}
+.primary:hover{background:var(--action-hover);border-color:var(--action-hover)}
+.secondary{background:var(--surface);color:var(--action);border:1px solid var(--control-border)}
+.secondary:hover{background:var(--surface-hover)}
+.primary:disabled,.secondary:disabled{background:var(--disabled-bg);color:var(--disabled-text);border-color:var(--disabled-bg);cursor:not-allowed}
+.primary svg,.secondary svg{inline-size:20px;block-size:20px;flex:none}
+.primary:focus-visible,.secondary:focus-visible,.field input:focus-visible,.dob input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.sub{display:block;color:var(--muted);font-size:var(--type-small)}
+.mono{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.profile{display:grid;gap:12px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px 16px;margin:0}
+.facts div{display:grid;gap:4px;min-inline-size:0}
+.facts dt{color:var(--muted);font-size:var(--type-label)}
+.facts dd{margin:0;font-size:var(--type-body);overflow-wrap:anywhere}
+.list{margin:0;padding-inline-start:20px;display:grid;gap:4px}
+@media (max-width:767px){.form{grid-template-columns:1fr}.field input{min-inline-size:0}}

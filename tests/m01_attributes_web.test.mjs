@@ -40,7 +40,7 @@ test("search body needs a full name and an ISO birth date", () => {
 
 test("screens mount the panels on existing routes, bilingual, labelled, and honest about refusals", () => {
  const panel=read("apps/web/components/registry/PatientAttributes.tsx"),id=read("apps/web/components/registry/PatientIdentityPanel.tsx"),wb=read("apps/web/components/registry/RegistryWorkbench.tsx");
- assert.match(id,/PatientSearchForm/);assert.match(id,/PatientAttributesPanel/);
+ assert.match(id,/<PatientSearch /);assert.match(id,/PatientAttributesPanel/);
  assert.match(wb,/PatientAttributesPanel/);assert.match(wb,/AttributeCodeGovernance/);
  assert.match(panel,/en:\{title/);assert.match(panel,/fr:\{title/);
  assert.match(panel,/Ce n'est pas un dossier vide/,"a refused read is never shown as empty");

@@ -38,36 +38,22 @@
 .sidebar svg{flex:none;fill:none;stroke-width:2}
 .sidebar :is(a,summary):is(:hover,:active,:focus,:focus-visible){box-shadow:none;transform:none;filter:none;transition:none;translate:none;scale:none}
 .sidebar a span{min-width:0;overflow-wrap:anywhere}
+.sidebar a svg{width:var(--icon-md,20px);height:var(--icon-md,20px);flex:none;fill:none}
 .chevron{transition:none}
 .workArea[open] .chevron{rotate:180deg}
 .workArea ul{list-style:none;padding:0 0 8px 24px;margin:0}
 .workArea li+li{margin-top:4px}
 .workArea a[aria-current="true"]{background:var(--nav-selected,#165A7A);border-inline-start-color:var(--surface);font-weight:700}
 .navHint{margin:16px 12px;font-size:16px;line-height:1.6;color:var(--surface)}
-.taskNav{margin:16px clamp(16px,3vw,32px);padding:16px 0;border-block:1px solid var(--border)}
-.taskNav p{margin:0 0 12px;font-size:16px;font-weight:700;color:var(--navy)}
-.taskNav summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;min-height:48px;font-weight:600;color:var(--navy);cursor:pointer;list-style:none}
-.taskNav summary::-webkit-details-marker{display:none}
-.taskNav summary svg{fill:none;flex:none}
-.taskNav ul{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0}
-.taskNav li{min-width:0;max-width:100%}
-.taskNav a{display:flex;align-items:center;min-height:48px;padding:10px 16px;border:0;border-bottom:3px solid transparent;border-radius:0;font-size:16px;line-height:1.5;color:var(--navy);background:var(--surface);text-decoration:none;overflow-wrap:anywhere}
-.taskNav a[aria-current="page"]{border-bottom-color:var(--navy);font-weight:700}
 .content{min-width:0;padding:0}
 .areaLink{margin-top:8px}
 .areaNav{margin:16px clamp(16px,3vw,32px);color:var(--navy);min-width:0}
-.areaNav details{border:1px solid var(--border);border-radius:8px;background:var(--surface)}
-.areaNav summary{display:flex;justify-content:space-between;align-items:center;gap:16px;list-style:none;padding:12px 16px;min-height:48px;cursor:pointer;overflow-wrap:anywhere}
-.areaNav summary::-webkit-details-marker{display:none}
-.areaNav summary svg{fill:none;flex:none}
 .areaNav ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:8px;list-style:none;padding:12px;margin:0;border-top:1px solid var(--border)}
 .areaNav li{min-width:0}
 .areaNav a{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 12px;color:var(--navy);text-decoration:none;border-inline-start:3px solid transparent}
 .areaNav a svg{fill:none;flex:none}
 .areaNav a[aria-current="page"]{background:var(--subtle);font-weight:650;border-inline-start-color:var(--navy)}
 .areaNav a span{min-width:0;overflow-wrap:anywhere}
-/* These local peer links are fully retained by the visible complete task navigator above. */
-.content:has(>.taskNav) :global(nav[data-workspace-peer-navigation]){display:none}
 /* v2.2: shared type hierarchy; no blanket important rule overriding clinical component typography. */
 .shell .content :where(h1,h2,h3,h4,h5,h6) :where(span,strong,em){font-size:inherit}
 .crumbs{padding:8px 16px;font-size:16px;color:var(--muted)}
@@ -176,15 +162,8 @@
  .areaLink{margin-top:2px}
 }
 /* The role home is one clean page: the workspace chooser and task strip stay on the task pages, where they are needed. */
-.content:has(:global([data-shell-home]:is([data-dash],[data-my-work]))) :is(.areaNav,.taskNav){display:none}
+.content:has(:global([data-shell-home]:is([data-dash],[data-my-work]))) .areaNav{display:none}
 .areaNav{margin:12px clamp(16px,2.5vw,32px) 0;max-width:520px}
-.areaNav summary{min-height:44px;padding:8px 14px;font-size:.9375rem;font-weight:600}
-.taskNav{margin:12px clamp(16px,2.5vw,32px) 0;padding:0;border-block:0;border-bottom:1px solid var(--border)}
-.taskNav summary{min-height:40px;padding:4px 0;font-size:.875rem;color:var(--muted)}
-.taskNav ul{gap:0 4px}
-.taskNav a{background:none;padding:10px 14px;font-weight:500;color:var(--muted);margin-bottom:-1px}
-.taskNav a:hover{color:var(--navy);background:var(--surface-hover)}
-.taskNav a[aria-current="page"]{color:var(--link);border-bottom-color:var(--link)}
 /* One row on a desktop: the name alone identifies the user; the words before it stay for screen readers. */
 @media(min-width:1200px){
  .who>span:first-of-type{font-size:0}
@@ -223,3 +202,39 @@
 @media(min-width:768px) and (max-width:1199px){.search{flex-basis:120px}.search kbd,.profileName,.profile>summary svg:last-child{display:none}.online{font-size:0;gap:0;padding:10px}.place strong{font-size:.9375rem}}
 /* Phone: the account menu spans the screen under the bar instead of hanging off the left edge. */
 @media(max-width:767px){.profile{position:static}.profileMenu{inset-inline:8px;top:calc(100% + 4px);width:auto;min-width:0;max-width:none}}
+/* Master Styling v3.0 §5 sidebar: rows 44, icon 20, label 14/20, inset 12, gap 8, section gap 16; flat navy, white labels. */
+.sidebar{overflow-y:auto;overscroll-behavior:contain}
+.sidebar a{min-height:44px;padding:12px;gap:8px;font-size:14px;line-height:20px;border-radius:8px;border-inline-start:0;color:#fff}
+.sidebar a:hover{background:#164A6B}
+.sidebar a[aria-current="page"]{background:#E7F0F7;color:#073656;font-weight:700}
+.sidebar a:focus-visible,.sidebar summary:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.sidebar svg,.sidebar a svg{width:var(--icon-md,20px);height:var(--icon-md,20px);flex:none;fill:none;stroke-width:2}
+.sidebar [data-role-menu] a{padding-inline-start:12px}
+.areaLink{margin-top:0}
+.sideLabel{margin:16px 12px 8px;font-size:12px;line-height:16px}
+@media(max-width:1023px){.sidebar{width:min(320px,calc(100vw - 32px))}}
+/* 1024–1279: 72px icon rail; labels stay as accessible names, each row also carries a title tooltip. */
+@media(min-width:1024px) and (max-width:1279px){
+ .shell{display:grid;grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .body{display:contents}
+ .shell::before{content:"";grid-column:1;grid-row:1/3;background:var(--navy)}
+ .top{grid-column:2;grid-row:1}
+ .content{grid-column:2;grid-row:2}
+ .menu,.backdrop,.sideBrand,.navHint{display:none}
+ .sidebar{display:block;position:sticky;grid-column:1;grid-row:1/3;top:0;width:72px;height:100dvh;padding:8px 10px;z-index:auto}
+ .sidebar a{justify-content:center;padding:12px}
+ .sidebar a span,.sideLabel{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+}
+
+/* Sidebar task list: the open area's openable modules and every screen of the current module (the sidebar is the only navigation). */
+.sideTasks,.sideTasks ul{list-style:none;margin:0;padding:0}
+.sideTasks{padding-inline-start:12px}
+.sideTasks ul{padding-inline-start:12px}
+@media(min-width:1024px) and (max-width:1279px){.sideTasks,.sideTasks ul{padding:0}}
+/* §5 frame: content inset 24 (16 below 1024); page title 28/36 (24/32 below 768); header 64 (56 on a phone). */
+.content>#app-content,.content>.crumbs{padding-inline:24px}
+.content>#app-content{padding-block:24px}
+.shell .content :where(h1){font-size:28px;line-height:36px}
+.top{min-height:64px}
+@media(max-width:1023px){.content>#app-content,.content>.crumbs{padding-inline:16px}.content>#app-content{padding-block:16px}}
+@media(max-width:767px){.shell .content :where(h1){font-size:24px;line-height:32px}.top{min-height:56px}}

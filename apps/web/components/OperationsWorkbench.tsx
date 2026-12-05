@@ -39,7 +39,7 @@ type Field={key:string;label:string;kind?:"number"|"datetime"|"email"|"text";req
 const D=(key:string,label:string,kind:Field["kind"]="text",required=false):Field=>({key,label,kind,required});
 const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
  M21:{recordTypes:["REQUISITION","SUPPLIER"],fields:[
-  D("title","Requisition / supplier name","text",true),D("supplierRef","Qualified supplier UUID"),D("costCentre","Cost centre"),D("urgencyCode","Urgency code"),D("departmentCode","Department code"),D("deliveryNeedCode","Delivery need code"),D("paymentTermsCode","Payment terms code"),
+  D("title","Requisition / supplier name","text",true),D("supplierRef","Qualified supplier ID"),D("costCentre","Cost centre"),D("urgencyCode","Urgency code"),D("departmentCode","Department code"),D("deliveryNeedCode","Delivery need code"),D("paymentTermsCode","Payment terms code"),
   D("amountMinor","Amount (minor currency units)","number"),D("currency","Currency (ISO code)"),
   D("purchaseRef","Purchase order reference"),D("receiptRef","Goods receipt reference"),
   D("invoiceRef","Invoice reference"),D("registrationRef","Supplier registration"),
@@ -53,13 +53,13 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
  M23:{recordTypes:["ASSET","WORK_ORDER","FACILITY_REQUEST"],fields:[
   D("title","Asset / work order","text",true),D("serial","Serial number"),D("manufacturer","Manufacturer"),
   D("model","Equipment model"),D("severity","Work order severity (LOW, MEDIUM, HIGH, CRITICAL)"),D("supplierName","Supplier"),D("installedOn","Installation date (YYYY-MM-DD)"),D("warrantyExpiresOn","Warranty expiry (YYYY-MM-DD)"),D("serviceRef","Service identifier"),D("locationRef","Facility location"),
-  D("safetyClass","Biomedical safety class"),D("assetRef","Asset UUID"),D("technicianRef","Assigned technician (workforce member UUID on shift)"),
+  D("safetyClass","Biomedical safety class"),D("assetRef","Asset ID"),D("technicianRef","Assigned technician (workforce member ID on shift)"),
   D("workOrderRef","Work order reference"),D("inspectionRef","Independent inspection"),D("conditionCode","Condition"),
   D("dueAt","Maintenance due date","datetime"),D("description","Maintenance notes"),
   D("requestCategory","Facility category (code of the hospital list, see Hospital settings)"),
   D("disposalRef","Disposal evidence reference"),D("disposalMethod","Disposal method (code of the hospital list, see Hospital settings)")]},
  M25:{recordTypes:["TRIP","VEHICLE"],fields:[
-  D("title","Transport request / vehicle","text",true),D("vehicleRef","Qualified vehicle UUID"),
+  D("title","Transport request / vehicle","text",true),D("vehicleRef","Qualified vehicle ID"),
   D("driverRef","Driver identifier"),D("originRef","Origin facility/location"),
   D("destinationRef","Destination facility/location"),D("requestPriority","Dispatch priority"),
   D("handoverRef","Approved handover reference"),D("plate","Vehicle registration"),
@@ -75,7 +75,7 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("parentRef","Parent hierarchy node"),D("effectiveAt","Effective date","datetime"),
   D("retiredReason","Retirement reason"),D("description","Change notes")]},
  M31:{recordTypes:["TEMPLATE","DOCUMENT"],fields:[
-  D("title","Template / document title","text",true),D("templateRef","Approved template UUID"),
+  D("title","Template / document title","text",true),D("templateRef","Approved template ID"),
   D("schemaVersion","Template schema version"),D("documentRef","Document reference"),
   D("contentDigest","SHA-256 content digest"),D("storageRef","Immutable object-storage reference"),
   D("signatureRef","Independently verified signature reference"),D("previousRef","Previous signed version"),

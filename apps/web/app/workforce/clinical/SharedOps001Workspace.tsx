@@ -194,9 +194,9 @@ function PatientLookup({locale}:{locale:Locale}){
   <section className="ops001-card">
    <h2>{t(locale,"Exact identifier search","Recherche par identifiant exact")}</h2>
    <p className="ops001-note">{t(locale,"Enter the patient ID only. Never enter names, phone numbers or clinical notes.",
-    "Saisissez uniquement un UUID canonique autorisé. N’entrez ni nom, ni téléphone, ni notes médicales.")}</p>
+    "Saisissez uniquement l’identifiant du patient. N’entrez ni nom, ni téléphone, ni notes médicales.")}</p>
    <form onSubmit={e=>void search(e)} autoComplete="off" className="ops001-form">
-    <label htmlFor="ops001-patient">{t(locale,"Canonical patient UUID","UUID canonique du patient")}</label>
+    <label htmlFor="ops001-patient">{t(locale,"Patient ID","Identifiant du patient")}</label>
     <input id="ops001-patient" value={id} onChange={e=>{ctrl.current?.abort();setId(e.target.value.trim());setPatient(null);setStatus("idle");}}
      type="text" maxLength={36} inputMode="text" autoCapitalize="off" spellCheck={false}
      disabled={scope!=="verified"} placeholder="xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx" aria-describedby="ops001-search-hint"/>

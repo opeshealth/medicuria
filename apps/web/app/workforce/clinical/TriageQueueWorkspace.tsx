@@ -37,7 +37,7 @@ const text={
   unnamedStation:"Unnamed station",noStation:"No station",yes:"Assigned",noneAssigned:"Not assigned",
   hold:"Safety hold: do not call or move this patient until the hold is cleared.",paused:"Paused",escalated:"Manual escalation",
   fStation:"Station",fUrgency:"Urgency",fLook:"First look",fReassess:"Reassessment",fReady:"Ready or held",all:"All",lookNeeded:"Needed",lookNone:"No emergency signs",lookEmergency:"Emergency",due:"Due",overdue:"Overdue",notDue:"Not due",ready_:"Ready",held:"Held or paused",
-  enqueueStation:"Station",pickStation:"Choose a station",results:"patients shown",back:"Workforce",
+  enqueueStation:"Station",noStations:"No triage stations configured — ask your administrator",stationsLoading:"Loading stations…",pickStation:"Choose a station",results:"patients shown",back:"Workforce",
   open:"Open case",confirm:"Confirm",cancel:"Cancel",dialogLook:"Record an emergency first look",dialogEnq:"Add to queue",changed:"This case changed since the list was loaded. The list has been refreshed; review it and try again."},
  fr:{handoverTitle:"Affectation et transmission du triage",handoverSubtitle:"Dossiers en attente de transmission dans votre périmètre de soins. Les commandes de transmission sont dans le panneau ci-dessous.",title:"File de triage",subtitle:"Patients de votre périmètre de soins, dans l'ordre fixé par le service de triage. La liste s'actualise toutes les 30 secondes tant que la page est ouverte.",
   refresh:"Actualiser",loading:"Chargement de la file de triage",ready:"File de triage",login:"Connexion hospitalière requise",denied:"Votre rôle ne permet pas de voir la file de triage",unavailable:"Service de triage indisponible. Aucune copie locale n'est affichée.",noRows:"Aucun patient dans la file",noMatch:"Aucun patient ne correspond à ces filtres",
@@ -47,7 +47,7 @@ const text={
   unnamedStation:"Poste sans nom",noStation:"Aucun poste",yes:"Affecté",noneAssigned:"Non attribué",
   hold:"Blocage de sécurité : ne pas appeler ni déplacer ce patient avant la levée du blocage.",paused:"Suspendu",escalated:"Escalade manuelle",
   fStation:"Poste",fUrgency:"Urgence",fLook:"Premier regard",fReassess:"Réévaluation",fReady:"Prêt ou bloqué",all:"Tous",lookNeeded:"À faire",lookNone:"Aucun signe d'urgence",lookEmergency:"Urgence",due:"Prévue",overdue:"En retard",notDue:"Non prévue",ready_:"Prêt",held:"Bloqué ou suspendu",
-  enqueueStation:"Poste",pickStation:"Choisir un poste",results:"patients affichés",back:"Personnel",
+  enqueueStation:"Poste",noStations:"Aucun poste de triage configuré — contactez votre administrateur",stationsLoading:"Chargement des postes…",pickStation:"Choisir un poste",results:"patients affichés",back:"Personnel",
   open:"Ouvrir le dossier",confirm:"Confirmer",cancel:"Annuler",dialogLook:"Enregistrer un premier regard d'urgence",dialogEnq:"Ajouter à la file",changed:"Ce dossier a changé depuis le chargement. La liste a été actualisée ; vérifiez-la puis réessayez."}
 };
 const fetchOpts={credentials:"same-origin" as const,cache:"no-store" as const,redirect:"error" as const};
@@ -58,7 +58,8 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("loading"),[truncated,setTruncated]=useState(false);
  const [lastOk,setLastOk]=useState<number|null>(null),[failed,setFailed]=useState(false),[online,setOnline]=useState(true),[now,setNow]=useState(()=>Date.now());
  const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null);
- const [note,setNote]=useState(""),[pending,setPending]=useState<null|{row:Row;kind:"lookE"|"enq"}>(null),[reason,setReason]=useState(""),[queueStation,setQueueStation]=useState(""),[otherStation,setOtherStation]=useState("");
+ const [note,setNote]=useState(""),[pending,setPending]=useState<null|{row:Row;kind:"lookE"|"enq"}>(null),[reason,setReason]=useState(""),[queueStation,setQueueStation]=useState("");
+ const [stationList,setStationList]=useState<{id:string;nameEn:string;nameFr:string;active:boolean}[]>([]),[stationsState,setStationsState]=useState<"loading"|"ready"|"none"|"error">("loading");
  const [fStation,setFStation]=useState("all"),[fUrgency,setFUrgency]=useState("all"),[fLook,setFLook]=useState("all"),[fReassess,setFReassess]=useState("all"),[fReady,setFReady]=useState("all");
  const dialogRef=useRef<HTMLDialogElement|null>(null),abort=useRef<AbortController|null>(null),probed=useRef(false),noteRef=useRef<HTMLParagraphElement|null>(null),t=text[locale],c=routine[locale],x2=extra[locale];
  const say=(key:string)=>(c as Record<string,string>)[key]??key;
@@ -131,6 +132,16 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   document.addEventListener("visibilitychange",onVis);window.addEventListener("online",on);window.addEventListener("offline",off);
   return()=>{clearInterval(tick);clearInterval(clock);abort.current?.abort();document.removeEventListener("visibilitychange",onVis);window.removeEventListener("online",on);window.removeEventListener("offline",off);};
  },[load]);
+ useEffect(()=>{
+  const controller=new AbortController();
+  fetch("/api/clinical/triage/stations",{headers:{Accept:"application/json"},...fetchOpts,signal:controller.signal}).then(async r=>{
+   if(r.status!==200){setStationsState("error");return;}
+   const v=await r.json() as {configured?:unknown;stations?:unknown};
+   const list=Array.isArray(v.stations)?(v.stations as {id:string;nameEn:string;nameFr:string;active:boolean}[]).filter(s=>uuid.test(s.id)&&s.active===true&&typeof s.nameEn==="string"&&typeof s.nameFr==="string"):[];
+   setStationList(list);setStationsState(v.configured===true&&list.length?"ready":"none");
+  }).catch(()=>{if(!controller.signal.aborted)setStationsState("error");});
+  return()=>controller.abort();
+ },[]);
  async function send(row:Row,action:string,extraBody:Record<string,string>={}){
   setNote("");
   try{
@@ -144,13 +155,15 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  const why:Record<string,string>=reason.trim()?{rationale:reason.trim()}:{};
  /** Emergency first look and queue entry need extra input; it is asked in a dialog for that row only. */
  useEffect(()=>{const d=dialogRef.current;if(!d)return;if(pending&&!d.open)d.showModal();else if(!pending&&d.open)d.close();},[pending]);
- const ask=(row:Row,kind:"lookE"|"enq")=>{setReason("");setQueueStation("");setOtherStation("");setPending({row,kind});};
+ const ask=(row:Row,kind:"lookE"|"enq")=>{setReason("");setQueueStation("");setPending({row,kind});};
  const confirmPending=()=>{if(!pending)return;const {row,kind}=pending;setPending(null);
   if(kind==="lookE")void send(row,"FIRST_LOOK",{text:"EMERGENCY",...why});else void send(row,"QUEUE_ENQUEUE",{reference:enqueueTo});};
  const caseHref=(r:Row)=>screenPath("M03-S03")+"?"+new URLSearchParams({patient:r.patientId,case:r.caseId}).toString();
- const stations=[...new Set(rows.map(r=>r.station).filter((s):s is string=>!!s))].sort();
- const stationName=(s:string|null)=>s?t.unnamedStation+" "+(stations.indexOf(s)+1):t.noStation;
- const enqueueTo=queueStation==="other"?otherStation:queueStation;
+ const configuredIds=stationList.map(s=>s.id);
+ // Configured stations first, then any station still holding patients but no longer configured.
+ const stations=[...configuredIds,...[...new Set(rows.map(r=>r.station).filter((s):s is string=>!!s))].filter(s=>!configuredIds.includes(s)).sort()];
+ const stationName=(s:string|null)=>{if(!s)return t.noStation;const k=stationList.find(x=>x.id===s);return k?(locale==="fr"?k.nameFr:k.nameEn):t.unnamedStation+" "+(stations.indexOf(s)+1);};
+ const enqueueTo=configuredIds.includes(queueStation)?queueStation:"";
  const priorityOf=(r:Row)=>{const a=ann[r.caseId];if(!a)return null;return a.priority?((locale==="fr"?a.priority.labelFr:a.priority.labelEn)??a.priority.code):x2.unassessed;};
  const urgencies=[...new Set(Object.values(ann).map(a=>a.priority?.code??"__none"))];
  const lookState=(r:Row)=>r.firstLook===null?"needed":r.firstLook==="EMERGENCY"?"emergency":"none";
@@ -228,8 +241,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
     {pending&&<form method="dialog" onSubmit={e=>{e.preventDefault();confirmPending();}}>
      <h2 id="triage-row-dialog">{pending.kind==="lookE"?t.dialogLook:t.dialogEnq} · {t.position} {position(pending.row)}</h2>
      {pending.kind==="lookE"&&<label className={q.field}>{c.reason}<input type="text" required maxLength={500} autoComplete="off" value={reason} onChange={e=>setReason(e.target.value)}/></label>}
-     {pending.kind==="enq"&&<><label className={q.field}>{t.enqueueStation}<select required value={queueStation} onChange={e=>setQueueStation(e.target.value)}><option value="">{t.pickStation}</option>{stations.map(s=><option key={s} value={s}>{stationName(s)}</option>)}<option value="other">{c.station}</option></select></label>
-     {queueStation==="other"&&<label className={q.field}>{c.station}<input type="text" maxLength={36} autoComplete="off" spellCheck={false} aria-invalid={!!otherStation&&!uuid.test(otherStation)} value={otherStation} onChange={e=>setOtherStation(e.target.value.trim().toLowerCase())}/></label>}</>}
+     {pending.kind==="enq"&&(stationsState==="ready"?<label className={q.field}>{t.enqueueStation}<select required value={queueStation} onChange={e=>setQueueStation(e.target.value)}><option value="">{t.pickStation}</option>{stationList.map(s=><option key={s.id} value={s.id}>{stationName(s.id)}</option>)}</select></label>:<p className={q.stationsEmpty} role="status">{stationsState==="loading"?t.stationsLoading:t.noStations}</p>)}
      <div className={q.actions}><button type="submit" className={q.primary} disabled={pending.kind==="lookE"?!reason.trim():!uuid.test(enqueueTo)}>{t.confirm}</button><button type="button" className={act.secondary} onClick={()=>setPending(null)}>{t.cancel}</button></div>
     </form>}
    </dialog>}

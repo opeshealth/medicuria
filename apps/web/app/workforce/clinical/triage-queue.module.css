@@ -12,7 +12,7 @@
 .offline{border:2px solid #b91c1c;background:#fef2f2;color:#7f1d1d;border-radius:8px;padding:10px 14px;margin:8px 0;font-weight:700}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}
 .filters label,.field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
-.filters select,.field select,.field input{min-height:48px;font:inherit;padding:8px 10px;border:1px solid var(--control-border,#64748b);border-radius:12px;background:#fff}
+.filters select,.field select,.field input{min-height:44px;font:inherit;padding:8px 10px;border:1px solid var(--control-border,#64748b);border-radius:6px;background:#fff}
 .note{outline:none;font-weight:650;min-height:1.5em}
 .note:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
 .hold{display:block;border-left:6px solid #b91c1c;background:#fef2f2;color:#7f1d1d;font-weight:750;padding:6px 10px;margin:0 0 6px;border-radius:4px}
@@ -41,3 +41,6 @@
 .actions button{white-space:normal;word-break:normal;overflow-wrap:normal;hyphens:manual}
 .table td:nth-child(2){white-space:nowrap}
 .sub{display:block;font-size:14px;color:var(--muted,#475569);white-space:nowrap}
+
+/* Shown in the add-to-queue dialog when no triage station is configured for the facility. */
+.stationsEmpty{margin:0;padding:12px;border:1px solid var(--color-border, #d0d7de);border-radius:6px;font-size:14px;line-height:1.4}

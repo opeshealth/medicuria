@@ -19,30 +19,30 @@ type Phase="idle"|"loading"|"ready"|"saving"|"done"|"login"|"denied"|"held"|"ref
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
 type Row={id:string;code:string;value:string;unit:string;measuredAt:string;status:string;replaces:string|null};
 const t={
- en:{lang:"Français",patient:"Patient identifier (UUID)",encounter:"Encounter identifier (UUID)",load:"Load encounter",clear:"Clear action context",
+ en:{lang:"Français",patient:"Patient identifier",encounter:"Encounter identifier",load:"Load encounter",clear:"Clear action context",
   idle:"No encounter loaded",loading:"Loading",ready:"Encounter loaded",saving:"Submitting",done:"Recorded at revision",
   login:"Staff authentication required",denied:"Not found, or your role is not permitted",
   held:"Not applied: the record changed, the state does not allow this step, or you may not act on your own entry. Reload before retrying.",
   refused:"The server refused this request. Nothing was changed.",unavailable:"Clinical source is not connected or returned an invalid record. Nothing was changed.",
   invalid:"Enter valid identifiers and complete every required field",partial:"Part of the correction was recorded. It stays unverified. Step:",
-  obs:"Observation UUID",inspect:"Inspect observation",code:"Code",value:"Recorded value",unit:"Unit",at:"Measurement time",status:"Status",replaces:"Replaces",
+  obs:"Observation ID",inspect:"Inspect observation",code:"Code",value:"Recorded value",unit:"Unit",at:"Measurement time",status:"Status",replaces:"Replaces",
   vTitle:"Observation verification",vNote:"A second person verifies or rejects a pending observation; the author cannot. Corrections keep the original value. Nothing here is clinical approval.",
   verify:"Verify observation",reject:"Reject observation",recheck:"Request recheck",reason:"Reason (required to reject or request a recheck)",
   cTitle:"Observation correction",cNote:"A correction is a new observation that points to the original, which is kept. It needs independent verification before it is relied on.",
-  original:"Original observation UUID",corrected:"Corrected value",submit:"Submit correction",correctionReason:"Reason for the correction",
-  verifyCorrection:"Verify correction",correctionId:"Correction observation UUID",invTitle:"Invalidate an observation",invalidate:"Invalidate observation",invReason:"Reason for invalidation"},
- fr:{lang:"English",patient:"Identifiant du patient (UUID)",encounter:"Identifiant de la consultation (UUID)",load:"Charger la consultation",clear:"Effacer le contexte de l’action",
+  original:"Original observation ID",corrected:"Corrected value",submit:"Submit correction",correctionReason:"Reason for the correction",
+  verifyCorrection:"Verify correction",correctionId:"Correction observation ID",invTitle:"Invalidate an observation",invalidate:"Invalidate observation",invReason:"Reason for invalidation"},
+ fr:{lang:"English",patient:"Identifiant du patient",encounter:"Identifiant de la consultation",load:"Charger la consultation",clear:"Effacer le contexte de l’action",
   idle:"Aucune consultation chargée",loading:"Chargement",ready:"Consultation chargée",saving:"Envoi",done:"Enregistré à la révision",
   login:"Authentification du personnel requise",denied:"Introuvable, ou votre rôle n’est pas autorisé",
   held:"Non appliqué : le dossier a changé, l’état n’autorise pas cette étape, ou vous ne pouvez pas agir sur votre propre saisie. Rechargez avant de réessayer.",
   refused:"Le serveur a refusé cette demande. Rien n’a été modifié.",unavailable:"Source clinique non connectée ou dossier invalide. Rien n’a été modifié.",
   invalid:"Saisir des identifiants valides et tous les champs requis",partial:"Une partie de la correction est enregistrée. Elle reste non vérifiée. Étape :",
-  obs:"UUID de l’observation",inspect:"Consulter l’observation",code:"Code",value:"Valeur enregistrée",unit:"Unité",at:"Heure de mesure",status:"Statut",replaces:"Remplace",
+  obs:"Identifiant de l’observation",inspect:"Consulter l’observation",code:"Code",value:"Valeur enregistrée",unit:"Unité",at:"Heure de mesure",status:"Statut",replaces:"Remplace",
   vTitle:"Vérification d’observation",vNote:"Une seconde personne vérifie ou rejette une observation en attente ; l’auteur ne le peut pas. Les corrections conservent la valeur d’origine. Aucune approbation clinique ici.",
   verify:"Vérifier l’observation",reject:"Rejeter l’observation",recheck:"Demander un contrôle",reason:"Motif (obligatoire pour rejeter ou demander un contrôle)",
   cTitle:"Correction d’observation",cNote:"Une correction est une nouvelle observation qui renvoie à l’originale, conservée. Elle exige une vérification indépendante avant d’être utilisée.",
-  original:"UUID de l’observation d’origine",corrected:"Valeur corrigée",submit:"Soumettre la correction",correctionReason:"Motif de la correction",
-  verifyCorrection:"Vérifier la correction",correctionId:"UUID de l’observation corrigée",invTitle:"Invalider une observation",invalidate:"Invalider l’observation",invReason:"Motif de l’invalidation"}
+  original:"Identifiant de l’observation d’origine",corrected:"Valeur corrigée",submit:"Soumettre la correction",correctionReason:"Motif de la correction",
+  verifyCorrection:"Vérifier la correction",correctionId:"Identifiant de l’observation corrigée",invTitle:"Invalider une observation",invalidate:"Invalider l’observation",invReason:"Motif de l’invalidation"}
 };
 function phaseFor(status:number):Phase{return status===401?"login":status===403||status===404?"denied":status===409?"held":status===422?"refused":"unavailable";}
 type Step={operation:string;inputs:Record<string,string>};

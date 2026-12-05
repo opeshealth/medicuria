@@ -1,88 +1,81 @@
 "use client";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {OutsideShell} from "../app-shell/ShellControls";
-import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
+import {PencilLine,Users,RefreshCw} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
-import {filterRows,STATUSES,canRequestCorrection,duplicatePanelMode,duplicateFlag,DUPLICATE_CANDIDATE_ROUTE_CONNECTED,type DuplicateFlag,type Row,type StatusFilter} from "../../lib/registry/patient-filter";
-import {PatientAttributesPanel,PatientSearchForm,type AttributeLeaveGuard} from "./PatientAttributes";
-import styles from "../../app/workforce/referrals/referrals.module.css";
-import act from "../shared-pickers/actions.module.css";
-type Detail=Row&{mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;language:string;history:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
-type Page={items:Row[];nextCursor?:string};
+import {canRequestCorrection,duplicatePanelMode,duplicateFlag,DUPLICATE_CANDIDATE_ROUTE_CONNECTED,type DuplicateFlag,type Row} from "../../lib/registry/patient-filter";
+import {ageYears,sexLabel,recordNumber,OPEN_PATIENT_KEY} from "../../lib/registry/patient-search";
+import {PatientAttributesPanel,type AttributeLeaveGuard} from "./PatientAttributes";
+import {PatientSearch} from "./PatientSearch";
+import {Panel,Badge,StateMessage,type StateProps,type Tone} from "../dashboards/kit";
+import s from "./patient-search.module.css";
+type Detail=Row&{mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;language:string;administrativeSex?:string|null;history:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
 const dict={
- en:{title:"Facility patient list (registry BFF)",q:"Identifier prefix",status:"Identity status",refresh:"Refresh",open:"Open selected patient",empty:"No patients match.",
-  signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",unavailable:"Registry service unavailable.",
-  scope:"This list filter covers only the loaded, facility-authorized page and identifier prefixes. Use the name and birth-date search for a server-side match.",
-  profile:"Identity profile",fix:"Request demographic correction",merged:"Merged into",lineage:"Superseded demographic states",none:"No superseded states.",
-  dup:"Duplicate flag",dupOff:"The duplicate-candidate lookup is not connected to this screen. No match is implied; use “Duplicate identity review” for evidence-based review.",dupUnknown:"Open a patient to read the duplicate flag.",dupNone:"No indexed duplicate leads. Absence of a lead is not proof of uniqueness.",dupLeads:"possible duplicate lead(s) in the keyed name and birth-date index. A lead is never a confirmed duplicate; review it in “Duplicate identity review”.",dupUnavailable:"Duplicate flag unavailable (reviewer role required or service unavailable). This is not a negative result.",review:"Review duplicates (M01-S05)",more:"Load more"},
- fr:{title:"Liste des patients de l'établissement (BFF du registre)",q:"Préfixe d'identifiant",status:"État d'identité",refresh:"Actualiser",open:"Ouvrir le patient sélectionné",empty:"Aucun patient correspondant.",
-  signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",unavailable:"Service du registre indisponible.",
-  scope:"Ce filtre ne porte que sur la page chargée, autorisée pour l'établissement, et sur des préfixes d'identifiant. Utilisez la recherche par nom et date de naissance pour une correspondance côté serveur.",
-  profile:"Profil d'identité",fix:"Demander une correction démographique",merged:"Fusionné dans",lineage:"États démographiques remplacés",none:"Aucun état remplacé.",
-  dup:"Indicateur de doublon",dupOff:"La recherche de doublons n'est pas reliée à cet écran. Aucune correspondance n'est supposée ; utilisez « Examen des doublons d'identité » pour l'examen fondé sur des preuves.",dupUnknown:"Ouvrez un patient pour lire l'indicateur de doublon.",dupNone:"Aucune piste de doublon indexée. L'absence de piste ne prouve pas l'unicité.",dupLeads:"piste(s) de doublon possible(s) dans l'index à clé nom et date de naissance. Une piste n'est jamais un doublon confirmé ; examinez-la dans « Examen des doublons d'identité ».",dupUnavailable:"Indicateur de doublon indisponible (rôle de réviseur requis ou service indisponible). Ce n'est pas un résultat négatif.",review:"Examiner les doublons (M01-S05)",more:"Charger la suite"}
+ en:{find:"Find the patient",profile:"Identity profile",name:"Name",sex:"Sex",dob:"Date of birth",age:"Age",years:"years",estimated:"estimated",record:"Record no.",status:"Identity",language:"Preferred language",merged:"Merged into record",
+  lineage:"Earlier versions of these details",none:"No earlier versions.",fix:"Request a correction",change:"Change patient",loading:"Opening the patient record…",
+  login:"Sign in to open patient records.",denied:"This record is not available to your role.",unavailable:"The patient registry is not responding. Try again in a moment.",
+  dup:"Possible duplicates",dupUnknown:"Open a patient to check for possible duplicates.",dupNone:"No possible duplicate found. This does not prove the patient is registered only once.",dupLeads:"possible duplicate record(s) found with the same name and date of birth. Review before merging anything.",dupUnavailable:"Duplicate check not available for your role, or the service is not responding. This does not mean there are no duplicates.",review:"Review duplicates",dupOff:"The duplicate check is not available on this screen."},
+ fr:{find:"Trouver le patient",profile:"Profil d'identité",name:"Nom",sex:"Sexe",dob:"Date de naissance",age:"Âge",years:"ans",estimated:"estimé",record:"N° de dossier",status:"Identité",language:"Langue préférée",merged:"Fusionné dans le dossier",
+  lineage:"Versions antérieures de ces données",none:"Aucune version antérieure.",fix:"Demander une correction",change:"Changer de patient",loading:"Ouverture du dossier patient…",
+  login:"Connectez-vous pour ouvrir les dossiers patients.",denied:"Ce dossier n'est pas accessible à votre rôle.",unavailable:"Le registre des patients ne répond pas. Réessayez dans un instant.",
+  dup:"Doublons possibles",dupUnknown:"Ouvrez un patient pour vérifier les doublons possibles.",dupNone:"Aucun doublon possible trouvé. Cela ne prouve pas que le patient n'est enregistré qu'une fois.",dupLeads:"dossier(s) en doublon possible avec le même nom et la même date de naissance. Examinez-les avant toute fusion.",dupUnavailable:"Vérification des doublons indisponible pour votre rôle, ou service sans réponse. Cela ne signifie pas qu'il n'y a pas de doublon.",review:"Examiner les doublons",dupOff:"La vérification des doublons n'est pas disponible sur cet écran."}
 } as const;
+const tone=(status:string):Tone|undefined=>status==="VERIFIED"?"good":status==="PROVISIONAL"?"warning":status==="MERGED"?"info":undefined;
+
+/** M01-S01 reception search and M01-S03 identity profile. Read only; scope always comes from the server session. */
 export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
- const [lang,setLang]=useShellLanguage();const t=dict[lang];
- const [rows,setRows]=useState<Row[]>([]),[next,setNext]=useState<string|undefined>();
- const [q,setQ]=useState(""),[st,setSt]=useState<StatusFilter>("ALL");
- const [sel,setSel]=useState<Detail|null>(null),[picked,setPicked]=useState("");
+ const [lang]=useShellLanguage();const t=dict[lang];
+ const [sel,setSel]=useState<Detail|null>(null),[state,setState]=useState<StateProps|null>(null);
  const attributeGuard=useRef<AttributeLeaveGuard>(proceed=>proceed()),openGeneration=useRef(0);
  const registerAttributeGuard=useCallback((guard:AttributeLeaveGuard)=>{attributeGuard.current=guard;},[]);
  useEffect(()=>()=>{openGeneration.current++;},[]);
  const [dupFlag,setDupFlag]=useState<DuplicateFlag>({state:"unknown"});
- const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
- const load=useCallback(async(after?:string)=>{
-  const r=await bff<Page>("registry","GET","page",{query:after?{limit:25,after}:{limit:25}});
-  if(r.ok){setRows(p=>after?[...p,...r.data.items]:r.data.items);setNext(r.data.nextCursor);setState("ready");}
-  else{setRows([]);if([401,403,404].includes(r.status)){openGeneration.current++;setSel(null);setPicked("");}setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
- },[]);
- useEffect(()=>{void load();},[load]);
- const shown=filterRows(rows,q,st);
- const open=async(id=picked)=>{
+ const open=useCallback(async(id:string)=>{
   if(!id)return;
-  const epoch=++openGeneration.current;setSel(null);setDupFlag({state:"unknown"});
+  const epoch=++openGeneration.current;setSel(null);setDupFlag({state:"unknown"});setState({kind:"loading",message:t.loading});
   const r=await bff<Detail>("registry","GET","read/"+id);
   if(epoch!==openGeneration.current)return;
-  if(!r.ok){if([401,403,404].includes(r.status)){setPicked("");setState(r.status===401?"signin":r.status===403?"forbidden":"error");}return;}
-  if(r.data?.patientId!==id){setState("error");return;}
-  setSel(r.data);
-  if(r.ok&&screen==="M01-S03"&&DUPLICATE_CANDIDATE_ROUTE_CONNECTED&&r.data.identityStatus!=="MERGED"){
+  if(!r.ok){setState(r.status===401?{kind:"login",message:t.login}:r.status===403||r.status===404?{kind:"denied",message:t.denied}:{kind:"unavailable",message:t.unavailable});return;}
+  if(r.data?.patientId!==id){setState({kind:"unavailable",message:t.unavailable});return;}
+  setSel(r.data);setState(null);
+  if(screen==="M01-S03"&&DUPLICATE_CANDIDATE_ROUTE_CONNECTED&&r.data.identityStatus!=="MERGED"){
    const c=await bff<{items:unknown}>("registry","GET","candidates/"+id);
    if(epoch!==openGeneration.current)return;
    setDupFlag(c.ok?duplicateFlag(c.data.items):{state:"unavailable"});
   }
- };
- return <section className={styles.root} lang={lang} aria-label={t.title} data-m01-panel={screen}>
-  <div className={styles.head}><h2>{t.title}</h2>
-   <OutsideShell><label className={styles.lang}>Language / Langue<select value={lang} onChange={e=>setLang(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  {screen==="M01-S01"&&<PatientSearchForm lang={lang} onPick={id=>setPicked(id)}/>}
-  <p className={styles.muted}>{t.scope}</p>
-  <div className={styles.grid}>
-   <label className={styles.field} htmlFor="pi-q">{t.q}<input id="pi-q" value={q} spellCheck={false} autoComplete="off" onChange={e=>setQ(e.target.value)}/></label>
-   <label className={styles.field} htmlFor="pi-st">{t.status}<select id="pi-st" value={st} onChange={e=>setSt(e.target.value as StatusFilter)}>{STATUSES.map(s=><option key={s} value={s}>{stateLabel(s,lang)}</option>)}</select></label></div>
-  <div className={styles.actions}><button className={act.secondary} type="button" onClick={()=>void load()}>{t.refresh}</button></div>
-  {state==="loading"&&<p role="status">Loading / Chargement</p>}
-  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
-  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<div role="alert"><RefusalState kind="unreachable"/></div>}
-  {state==="ready"&&(!shown.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-   <thead><tr><th>ID</th><th>{t.status}</th><th>#</th></tr></thead>
-   <tbody>{shown.map(p=><tr key={p.patientId}><td><button className={act.secondary} type="button" aria-pressed={picked===p.patientId} onClick={()=>setPicked(p.patientId)}>{p.patientId.slice(0,8)}</button></td><td>{stateLabel(p.identityStatus,lang)}</td><td>{p.revision}</td></tr>)}</tbody></table></div>)}
-  {next&&<div className={styles.actions}><button className={act.secondary} type="button" onClick={()=>void load(next)}>{t.more}</button></div>}
-  <div className={styles.actions}><button type="button" disabled={!picked} onClick={()=>attributeGuard.current(()=>void open())}>{t.open}</button></div>
-  {screen==="M01-S03"&&sel&&<div className={styles.details} aria-live="polite"><h3>{t.profile}</h3>
-   <dl><div><dt>ID</dt><dd><code>{sel.patientId}</code></dd></div><div><dt>{t.status}</dt><dd>{stateLabel(sel.identityStatus,lang)}</dd></div>
-    <div><dt>#</dt><dd>{sel.revision}</dd></div>{sel.mergedInto&&<div><dt>{t.merged}</dt><dd><code>{sel.mergedInto}</code></dd></div>}</dl>
-   <h4>{t.lineage}</h4>{!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>r{h.supersededRevision} · {stateLabel(h.changeKind,lang)} · {h.reasonCode}</li>)}</ul>}
-   {canRequestCorrection(sel.identityStatus,sel.mergedInto)&&<Link href={screenPath("M01-S04")}>{t.fix}</Link>}
-   <PatientAttributesPanel key={sel.patientId} onGuardReady={registerAttributeGuard} patientId={sel.patientId} lang={lang} editable={canRequestCorrection(sel.identityStatus,sel.mergedInto)}/></div>}
-  {screen==="M01-S01"&&sel&&<p role="status"><Link href={screenPath("M01-S03")}>{sel.patientId.slice(0,8)} · {stateLabel(sel.identityStatus,lang)}</Link></p>}
-  {screen==="M01-S03"&&<div className={styles.panel}><h3>{t.dup}</h3>{duplicatePanelMode(DUPLICATE_CANDIDATE_ROUTE_CONNECTED)==="not_connected"?<p className={styles.muted} role="note">{t.dupOff}</p>:
-   <div aria-live="polite">{dupFlag.state==="unknown"?<p className={styles.muted}>{t.dupUnknown}</p>:dupFlag.state==="unavailable"?<p role="alert">{t.dupUnavailable}</p>:dupFlag.state==="none"?<p className={styles.muted}>{t.dupNone}</p>:
-    <p role="status"><strong>{dupFlag.count}</strong> {t.dupLeads} <Link href={screenPath("M01-S05")}>{t.review}</Link></p>}</div>}</div>}
+ },[screen,t]);
+ useEffect(()=>{
+  if(screen!=="M01-S03")return;
+  let id="";try{id=sessionStorage.getItem(OPEN_PATIENT_KEY)??"";sessionStorage.removeItem(OPEN_PATIENT_KEY);}catch{}
+  if(/^[a-f0-9-]{36}$/i.test(id))void open(id);
+ },[screen,open]);
+ if(screen==="M01-S01")return <section data-m01-panel={screen} lang={lang}><PatientSearch lang={lang}/></section>;
+ const age=sel?ageYears(sel.dateOfBirth)??sel.estimatedAgeYears:null;
+ const change=()=>attributeGuard.current(()=>{openGeneration.current++;setSel(null);setState(null);setDupFlag({state:"unknown"});});
+ return <section className={s.root} lang={lang} data-m01-panel={screen}>
+  {!sel&&!state&&<Panel title={t.find} headingLevel={2}><PatientSearch lang={lang} showRegister={false} onPick={p=>attributeGuard.current(()=>void open(p.patientId))}/></Panel>}
+  {state&&<StateMessage {...state} action={state.kind!=="loading"?<button type="button" className={s.secondary} onClick={change}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button>:undefined}/>}
+  {sel&&<Panel title={sel.legalName??t.profile} headingLevel={2} action={<button type="button" className={s.secondary} onClick={change}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button>}>
+   <div className={s.profile} aria-live="polite">
+    <dl className={s.facts}>
+     <div><dt>{t.record}</dt><dd className={s.mono}>{recordNumber(sel.patientId)}</dd></div>
+     <div><dt>{t.status}</dt><dd><Badge tone={tone(sel.identityStatus)}>{stateLabel(sel.identityStatus,lang)}</Badge></dd></div>
+     <div><dt>{t.sex}</dt><dd>{sexLabel(sel.administrativeSex,lang)}</dd></div>
+     <div><dt>{t.dob}</dt><dd>{sel.dateOfBirth??"—"}</dd></div>
+     <div><dt>{t.age}</dt><dd>{age===null||age===undefined?"—":age+" "+t.years+(sel.dateOfBirth?"":" ("+t.estimated+")")}</dd></div>
+     <div><dt>{t.language}</dt><dd>{sel.language||"—"}</dd></div>
+     {sel.mergedInto&&<div><dt>{t.merged}</dt><dd className={s.mono}>{recordNumber(sel.mergedInto)}</dd></div>}
+    </dl>
+    {canRequestCorrection(sel.identityStatus,sel.mergedInto)&&<div className={s.actions}><Link className={s.secondary} href={screenPath("M01-S04")}><PencilLine size={20} aria-hidden="true"/>{t.fix}</Link></div>}
+   </div>
+  </Panel>}
+  {sel&&<Panel title={t.lineage} headingLevel={3}>{!sel.history.length?<p className={s.hint}>{t.none}</p>:<ul className={s.list}>{sel.history.map(h=><li key={h.supersededRevision}>{stateLabel(h.changeKind,lang)} · {stateLabel(h.reasonCode,lang)} · {h.supersededAt.slice(0,10)}</li>)}</ul>}</Panel>}
+  {sel&&<PatientAttributesPanel key={sel.patientId} onGuardReady={registerAttributeGuard} patientId={sel.patientId} lang={lang} editable={canRequestCorrection(sel.identityStatus,sel.mergedInto)}/>}
+  {sel&&<Panel title={t.dup} headingLevel={3} icon={Users}>{duplicatePanelMode(DUPLICATE_CANDIDATE_ROUTE_CONNECTED)==="not_connected"?<p className={s.hint} role="note">{t.dupOff}</p>:
+   <div aria-live="polite">{dupFlag.state==="unknown"?<p className={s.hint}>{t.dupUnknown}</p>:dupFlag.state==="unavailable"?<p role="alert">{t.dupUnavailable}</p>:dupFlag.state==="none"?<p className={s.hint}>{t.dupNone}</p>:
+    <div className={s.actions}><p role="status"><strong>{dupFlag.count}</strong> {t.dupLeads}</p><Link className={s.secondary} href={screenPath("M01-S05")}><Users size={20} aria-hidden="true"/>{t.review}</Link></div>}</div>}</Panel>}
  </section>;
 }
