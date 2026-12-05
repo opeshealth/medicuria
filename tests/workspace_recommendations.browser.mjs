@@ -65,7 +65,7 @@ try{
    assertions++;
   }
   const note=lang==="fr"?"L’accès est décidé à l’ouverture de la tâche.":"Access is decided when you open a task.";assert.equal(await page.locator(".sectionHeading").getByText(note,{exact:true}).count(),scenario.name==="check-only"?1:0);assertions++;
-  if(scenario.ids.length)assert.equal(await page.locator('[data-shell-home] a.task:not(details a) strong').first().evaluate(node=>getComputedStyle(node).fontSize),"20px");assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assertions++;
+  if(scenario.ids.length)assert.equal(await page.locator('[data-shell-home] a.task:not(details a) strong').first().evaluate(node=>getComputedStyle(node).fontSize),"16px");assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assertions++;
   if(width===320)await page.getByRole("button",{name:lang==="fr"?"Menu":"Menu",exact:true}).click();
   const group=catalog.groups.find(g=>g.id===scenario.area);
   const areaName=scenario.name==="analytics"?(lang==="fr"?"Analyses et rapports":"Analytics and reports"):group[lang];

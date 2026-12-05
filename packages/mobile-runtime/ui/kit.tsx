@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { colors as theme } from '../../ux-core/src/tokens';
+import { colors as theme } from '../../ux-core/src/tokens.ts';
 
 /** Native UI consumes the same approved light semantic tokens as the web application. */
 export const colors = Object.freeze({ navy: theme.navy, canvas: theme.canvas, surface: theme.surface, text: theme.textPrimary, muted: theme.textSecondary, border: theme.borderDecorative, control: theme.borderControl, blue: theme.focus, subtle: theme.surfaceSubtle, warn: theme.warningForeground, warnBg: theme.warningBackground });

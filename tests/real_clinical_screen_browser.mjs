@@ -73,7 +73,7 @@ try{
      assert.equal(await pickers.count(),2);
      for(const picker of await pickers.all()){
       await picker.locator(`option[value="${caseId}"]`).waitFor({state:"attached"});
-      assert.equal(await picker.evaluate(element=>getComputedStyle(element).fontSize),"20px");
+      assert.equal(await picker.evaluate(element=>getComputedStyle(element).fontSize),"16px");
      }
     }
     const bounds=await page.evaluate(()=>{

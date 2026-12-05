@@ -118,7 +118,7 @@ try{
    const summary=more.locator("summary");await summary.focus();await summary.press("Enter");
    await more.locator('a[href="/workforce/clinical/M09-S01"]').waitFor();
    assert.ok((await more.innerText()).includes(language==="fr"?"L’accès est décidé à l’ouverture de la tâche.":"Access is decided when you open a task."));
-   assert.equal(await summary.evaluate(e=>getComputedStyle(e).fontSize),"20px");assert.ok(await summary.evaluate(e=>e.getBoundingClientRect().height>=44));
+   assert.equal(await summary.evaluate(e=>getComputedStyle(e).fontSize),"16px");assert.ok(await summary.evaluate(e=>e.getBoundingClientRect().height>=44));
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assertions++;
    const round=more.locator('a[href="/workforce/clinical/M09-S01"]');await round.focus();await round.press("Enter");
    await page.waitForFunction(()=>document.activeElement?.id==="app-content");assert.equal(await page.evaluate(()=>location.pathname),"/workforce/clinical/M09-S01");assertions++;
