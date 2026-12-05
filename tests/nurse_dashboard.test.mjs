@@ -176,3 +176,15 @@ test("styles: tokens only, no shadows or gradients, UI/UX v1.1 section 6 type si
  const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
  assert.doesNotMatch(tsx,/#[0-9a-f]{6}\b/i);assert.doesNotMatch(tsx,/style=\{/,"no inline styles");
 });
+
+
+test("v2.2 nurse shortcuts are bilingual, follow attention states and omit unconfirmed work areas",()=>{
+ for(const lang of ["en","fr"]){
+  const html=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state({M04:"available",M06:"role",M09:"check",M10:"available"}),lang,workArea:"M10"}));
+  const shortcuts=html.match(/<nav class="quickTasks"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(shortcuts);assert.match(shortcuts,/M04-S04/);assert.match(shortcuts,/M10-S01/);assert.match(shortcuts,/M10-S04/);
+  assert.doesNotMatch(shortcuts,/M06-S01|M09-S01/);
+  assert.ok(html.indexOf('data-nurse-urgent')<html.indexOf('class="quickTasks"'));
+  assert.ok(html.indexOf('class="quickTasks"')<html.indexOf('id="nurse-board"'));
+ }
+});
