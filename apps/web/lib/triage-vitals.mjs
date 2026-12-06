@@ -35,6 +35,7 @@ export function readDeepLink(search){
 const NUM=/^\d{1,3}(?:[.,]\d{1,2})?$/;
 
 /** Returns {errors:{key:code}, observations:[...]} . Error codes: range, integer, number, pair, oxygen, flow, time, arrival, empty. */
+/** @param {Record<string,string>} form @param {Date} [now] @param {() => string} [makeId] @param {string|null} [arrivedAt] */
 export function buildObservations(form,now=new Date(),makeId=()=>crypto.randomUUID(),arrivedAt=null){
  const errors={};const obs=[];
  let takenAt;

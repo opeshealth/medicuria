@@ -31,6 +31,11 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
    const js=ts.transpileModule(readFileSync(brandFile,"utf8"),{fileName:brandFile,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
    new Function("require","module","exports",js)(createRequire(brandFile),brand,brand.exports);return brand.exports;
   }
+  if(name==="./ShellControls"){
+   const controlsFile=path.join(root,"apps/web/components/app-shell/ShellControls.tsx"),controls={exports:{}},controlsRequire=createRequire(controlsFile);
+   const js=ts.transpileModule(readFileSync(controlsFile,"utf8"),{fileName:controlsFile,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+   new Function("require","module","exports",js)(n=>n.endsWith(".css")?{__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})}:controlsRequire(n),controls,controls.exports);return controls.exports;
+  }
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
   return from(name);
  },module,module.exports);

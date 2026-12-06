@@ -57,7 +57,7 @@ test("every source is an allow-listed BFF read and every panel opens a canonical
   "/api/pharmacy/proxy/":(r,q)=>ph.policy("GET",r)&&ph.scopedQuery("GET",q)!==null,
   "/api/m15/proxy/":(r,q)=>m15.policy("GET",r)&&m15.scopedQuery("GET",q)!==null,
   "/api/operations/proxy/":(r,q)=>/^M22\/stores\/reports\/(?:reorder|expiry)$/.test(r)&&ops.includes("reports/(?:reorder|expiry|returns-review|classification-review)")
-   &&ops.includes("const storesLimited=/^M22\\/stores\\/(?:reports\\/(?:reorder|expiry|returns-review)|adjustments)$/;")&&[...q.keys()].every(k=>k==="limit")&&Number(q.get("limit"))<=100,
+   &&ops.includes("const storesLimited=/^M22\\/stores\\/(?:reports\\/(?:reorder|expiry|returns-review)|adjustments|stock-counts)$/;")&&[...q.keys()].every(k=>k==="limit")&&Number(q.get("limit"))<=100,
  };
  for(const [role,sources] of Object.entries(diag.SOURCES)){
   assert.equal(new Set(sources.map(s=>s.id)).size,sources.length,role);

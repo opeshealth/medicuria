@@ -6048,8 +6048,8 @@
   },
   {
    "key": "wb.created",
-   "en": "Record created. Audit and outbox transaction recorded.",
-   "fr": "Enregistrement créé. Transaction d'audit et d'outbox enregistrée.",
+   "en": "Record created and written to the audit trail.",
+   "fr": "Enregistrement créé et inscrit à la piste d'audit.",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],

@@ -12,8 +12,6 @@ import {call,type Failure,type Result} from "../../lib/programmes/client";
 import {PAGES,errorText,word,type Lang,type Slug} from "../../lib/programmes/pages";
 import {cellText,codeLabel} from "../../lib/programmes/codes";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
-import {cellText,codeLabel} from "../../lib/programmes/codes";
-import {usePatientNames} from "../../lib/app-shell/patient-names";
 
 /** One icon per programme page, shared by the page navigators of every programme. */
 const PAGE_ICONS:Record<string,LucideIcon>={connection:PlugZap,policy:ShieldCheck,mapping:ArrowLeftRight,outbox:Send,exceptions:TriangleAlert,inbox:InboxIcon,reconciliation:Scale,identity:IdCard,

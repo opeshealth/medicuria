@@ -226,7 +226,7 @@ test("v2.4 role quick actions: R06 ward nurse and R07 supervisor, each to an exi
  for(const k of [...nurse.quickActionKeys(false),...nurse.quickActionKeys(true)].filter(k=>k!=="board"))for(const lang of ["en","fr"])assert.ok(nurse.NURSE_TEXT[lang][k],k+" "+lang);
  assert.equal(nurse.NURSE_TEXT.en.qVitals,"Record vitals");assert.equal(nurse.NURSE_TEXT.fr.qVitals,"Saisir les constantes");
  const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
- assert.match(tsx,/\.filter\(task=>state\.statuses\[task\.screen\.split\("-"\)\[0\]\]==="available"\)/,"the existing module gate stays");
+ assert.match(tsx,/\.filter\(task=>state\.statuses\[task\.screen\.split\("-"\)\[0\]\]==="available"&&/,"the existing module gate stays");
 });
 
 test("tabs and side lists the role may not read are left out; failed reads stay; one line when all are refused",()=>{
