@@ -14,14 +14,26 @@ DO $$ BEGIN
   END IF;
 END $$;
 
--- M04: demo rooms become wards, demo beds become in-service beds of those wards.
+-- Ward and bed ids must be canonical (RFC 4122 version 5, variant 8-b) UUIDs: the browser routes (bed assignment, transfer destination) refuse any other shape,
+-- and a bare md5(...)::uuid has random version and variant digits. Same input, same id on every run.
+CREATE FUNCTION pg_temp.demo_uuid(seed text) RETURNS uuid LANGUAGE sql IMMUTABLE AS
+$f$ SELECT (substr(h,1,12)||'5'||substr(h,14,3)||'a'||substr(h,18,3)||substr(h,21,12))::uuid FROM (SELECT md5(seed) AS h) x $f$;
+-- M04: demo rooms become wards, demo beds become in-service beds of those wards. A ward or bed that already exists (found by its code) keeps its id, so a
+-- re-run on a database seeded before the canonical-id fix adds nothing and breaks nothing.
 INSERT INTO ward_units(tenant_id,facility_id,ward_id,ward_code,ward_name,status,created_at)
-SELECT :'tenant'::uuid,:'facility'::uuid,md5('SYNTHETIC-DEMO:'||(r->>'id'))::uuid,
+SELECT :'tenant'::uuid,:'facility'::uuid,
+       coalesce((SELECT w.ward_id FROM ward_units w WHERE w.tenant_id=:'tenant'::uuid AND w.facility_id=:'facility'::uuid AND w.ward_code='W-'||right(r->>'id',2)),
+                pg_temp.demo_uuid('SYNTHETIC-DEMO:'||(r->>'id'))),
        'W-'||right(r->>'id',2),left(r->>'label',120),'ACTIVE',now()
 FROM demo,jsonb_array_elements(d->'baseline'->'records'->'rooms') r
 ON CONFLICT DO NOTHING;
 INSERT INTO ward_beds(tenant_id,facility_id,bed_id,ward_id,bed_code,status,created_at)
-SELECT :'tenant'::uuid,:'facility'::uuid,md5('SYNTHETIC-DEMO:'||(b->>'id'))::uuid,md5('SYNTHETIC-DEMO:'||(b->>'room_id'))::uuid,
+SELECT :'tenant'::uuid,:'facility'::uuid,
+       coalesce((SELECT x.bed_id FROM ward_beds x JOIN ward_units w ON w.tenant_id=x.tenant_id AND w.facility_id=x.facility_id AND w.ward_id=x.ward_id
+                  WHERE x.tenant_id=:'tenant'::uuid AND x.facility_id=:'facility'::uuid AND w.ward_code='W-'||right(b->>'room_id',2) AND x.bed_code='B-'||right(b->>'id',3)),
+                pg_temp.demo_uuid('SYNTHETIC-DEMO:'||(b->>'id'))),
+       coalesce((SELECT w.ward_id FROM ward_units w WHERE w.tenant_id=:'tenant'::uuid AND w.facility_id=:'facility'::uuid AND w.ward_code='W-'||right(b->>'room_id',2)),
+                pg_temp.demo_uuid('SYNTHETIC-DEMO:'||(b->>'room_id'))),
        'B-'||right(b->>'id',3),CASE WHEN b->>'operational_status'='active' THEN 'IN_SERVICE' ELSE 'OUT_OF_SERVICE' END,now()
 FROM demo,jsonb_array_elements(d->'baseline'->'records'->'beds') b
 ON CONFLICT DO NOTHING;

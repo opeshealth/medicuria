@@ -5,7 +5,8 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {ArrowRightLeft,BedDouble,Check,ClipboardCheck,ClipboardPlus,LogIn,Play,RefreshCw,Send,ShieldCheck,Stethoscope,X,type LucideIcon} from "lucide-react";
+import {ArrowRightLeft,BedDouble,Check,ClipboardCheck,ClipboardPlus,LogIn,Play,RefreshCw,Send,ShieldCheck,Stethoscope,UserCheck,X,type LucideIcon} from "lucide-react";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
 import {BedPicker,EncounterPicker,PatientPicker,WardPicker} from "../shared-pickers/pickers";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
@@ -138,9 +139,10 @@ export function EncounterStatePanel({embedded=false,...options}:EmbeddedEncounte
 
 export function AdmissionWorkbench(){
  const [lang,setLang]=useShellLanguage(),t=dict[lang],e=useEncounter();
- const [reason,setReason]=useState(""),[bed,setBed]=useState(""),[ward,setWard]=useState("");
- e.guard.current=()=>!(reason||bed||ward)||window.confirm(lang==="fr"?"Changer de consultation effacera les champs de ce formulaire. Enregistrez d’abord les modifications nécessaires. Continuer ?":"Changing encounter will clear this form. Save any changes you need first. Continue?");
- useEffect(()=>{setReason("");setBed("");setWard("");},[e.scopeKey]);
+ const [reason,setReason]=useState(""),[bed,setBed]=useState(""),[ward,setWard]=useState(""),[clinician,setClinician]=useState("");
+ const staff=useStaffDirectory();
+ e.guard.current=()=>!(reason||bed||ward||clinician)||window.confirm(lang==="fr"?"Changer de consultation effacera les champs de ce formulaire. Enregistrez d’abord les modifications nécessaires. Continuer ?":"Changing encounter will clear this form. Save any changes you need first. Continue?");
+ useEffect(()=>{setReason("");setBed("");setWard("");setClinician("");},[e.scopeKey]);
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
  return <main className={styles.root} lang={lang} data-real-screen-id="M04-S03">
   <div className={styles.head}><div><p className={workspace.context}><Stethoscope size={24} aria-hidden="true"/>{lang==="fr"?"Consultation":"Encounter care"}</p><h1>{t.title}</h1></div>
@@ -157,6 +159,13 @@ export function AdmissionWorkbench(){
     <Action secondary icon={Check} id="ad-approve" label={t.approve} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.approve_admission",{})}/>
     <Action secondary icon={BedDouble} id="ad-propose" label={t.propose} reason={active||(bed?"":t.needBed)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.propose_bed",{bedId:bed})}/>
    </div>
+  </div>
+  <div className={styles.panel}><h2>{lang==="fr"?"Clinicien responsable":"Responsible clinician"}</h2>
+   <p role="note">{lang==="fr"?"Un plan de sortie ne peut être soumis qu’après l’affectation d’un clinicien responsable.":"A discharge plan can only be submitted after a responsible clinician is assigned."}</p>
+   <fieldset disabled={e.busy||staff.phase!=="ready"} className="form-section" data-columns={2}><legend className="visually-hidden">{lang==="fr"?"Clinicien responsable":"Responsible clinician"}</legend>
+    <Field lang={lang} label={lang==="fr"?"Clinicien":"Clinician"} wide hint={staff.phase==="failed"?(lang==="fr"?"L’annuaire du personnel est indisponible.":"The staff directory is unavailable."):undefined}><select id="ad-clinician" value={clinician} onChange={v=>setClinician(v.target.value)}><option value="">{lang==="fr"?"Choisir un collègue":"Choose a colleague"}</option>{staff.entries.filter(x=>x.userRef).map(x=><option key={x.userRef} value={x.userRef!}>{x.displayName+" - "+x.role}</option>)}</select></Field>
+   </fieldset>
+   <div className={styles.actions}><Action icon={UserCheck} id="ad-assign" label={lang==="fr"?"Affecter le clinicien responsable":"Assign responsible clinician"} reason={active||(clinician?"":(lang==="fr"?"Choisissez un clinicien.":"Choose a clinician."))} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.assign_clinician",{clinicianId:clinician})}/></div>
   </div>
   <p className={styles.footer}>{t.notCertified}</p>
  </main>;

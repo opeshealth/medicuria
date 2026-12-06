@@ -15,6 +15,7 @@ const printable=(v,max=1000)=>typeof v==="string"&&v.trim().length>0&&v.length<=
 const OPERATIONS=new Map([
  ["encounter.request_admission",{keys:["reason"],valid:i=>printable(i.reason),capabilities:[]}],
  ["encounter.approve_admission",{keys:[],valid:()=>true,capabilities:["encounter.admission.approve"]}],
+ ["encounter.assign_clinician",{keys:["clinicianId"],valid:i=>canonical(i.clinicianId),capabilities:["encounter.assign"]}],
  ["encounter.propose_bed",{keys:["bedId"],valid:i=>canonical(i.bedId),capabilities:[]}],
  ["encounter.request_transfer",{keys:["destinationId"],valid:i=>canonical(i.destinationId),capabilities:[]}],
  ["encounter.accept_transfer",{keys:[],valid:()=>true,capabilities:["encounter.transfer.accept"]}],
