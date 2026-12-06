@@ -20,7 +20,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  public static final String PATH="/api/v1/triage/facility-queue";
  private static final Set<String> VIEWS=Set.of("FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Clinical-Evidence","X-Forwarded-User");
- private static final int MAX_PATIENTS=200,MAX_CASES_PER_PATIENT=50,MAX_ITEMS=200;
+ private static final int MAX_PATIENTS=2000,MAX_CASES_PER_PATIENT=50,MAX_ITEMS=200,PARALLEL=8;
  /** Case ids per patient for the given patients (only patients with a case), each read under its own patient scope. */
  @FunctionalInterface public interface CaseIds { Map<UUID,List<UUID>> of(UUID tenant,UUID facility,Collection<UUID> patients,int limit); }
  private final BearerAdmission bearer;private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;private final CaseIds cases;private final TriageAuthenticatedReadGateway reader;private final Clock clock;
@@ -79,16 +79,35 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    // A facility-wide scope can hold thousands of patients, most with no triage case. The case-id lookup (RLS-scoped to
    // this one patient, ids only, nothing disclosed) runs first; evidence is resolved only for patients who have a case,
    // and the patient cap counts those patients, so patients beyond the first MAX_PATIENTS ids are no longer hidden.
+   List<Map.Entry<UUID,List<UUID>>> work=new ArrayList<>();
    for(var entry:cases.of(actor.tenantId(),actor.facilityId(),patients,MAX_CASES_PER_PATIENT+1).entrySet()){
-    UUID patient=entry.getKey();List<UUID> ids=entry.getValue();
-    if(ids==null||ids.isEmpty())continue;
+    if(entry.getValue()==null||entry.getValue().isEmpty())continue;
     if(visited++==MAX_PATIENTS){truncated=true;break;}
-    var proof=evidence.resolve(actor,patient,"triage:read",now);
-    if(proof==null||proof.isEmpty())continue;
-    if(ids.size()>MAX_CASES_PER_PATIENT){truncated=true;ids=ids.subList(0,MAX_CASES_PER_PATIENT);}
-    try{for(var s:reader.read(actor,proof.get(),patient,ids,kind,now,station,after).summaries())items.add(new Item(patient,s));}
-    catch(SecurityException denied){/* this patient stays undisclosed; the others are unaffected */}
+    work.add(entry);
    }
+   // Each patient is independent (own evidence, own RLS-scoped transaction), so they are read concurrently, a few at a time.
+   // Any failure other than a per-patient denial still fails the whole request closed, as before.
+   boolean[] cut={false};
+   try(var pool=java.util.concurrent.Executors.newFixedThreadPool(Math.min(PARALLEL,Math.max(1,work.size())))){
+    List<java.util.concurrent.Future<List<Item>>> futures=new ArrayList<>();
+    for(var entry:work){
+     final UUID patient=entry.getKey();List<UUID> all=entry.getValue();
+     if(all.size()>MAX_CASES_PER_PATIENT)cut[0]=true;
+     final List<UUID> ids=all.size()>MAX_CASES_PER_PATIENT?all.subList(0,MAX_CASES_PER_PATIENT):all;
+     futures.add(pool.submit(()->{
+      var proof=evidence.resolve(actor,patient,"triage:read",now);
+      if(proof==null||proof.isEmpty())return List.<Item>of();
+      try{List<Item> out=new ArrayList<>();for(var s:reader.read(actor,proof.get(),patient,ids,kind,now,station,after).summaries())out.add(new Item(patient,s));return out;}
+      catch(SecurityException denied){return List.<Item>of();/* this patient stays undisclosed; the others are unaffected */}
+     }));
+    }
+    for(var f:futures){
+     try{items.addAll(f.get(30,java.util.concurrent.TimeUnit.SECONDS));}
+     catch(java.util.concurrent.ExecutionException e){if(e.getCause() instanceof RuntimeException r)throw r;throw new IllegalStateException("triage_unavailable",e);}
+     catch(InterruptedException|java.util.concurrent.TimeoutException e){if(e instanceof InterruptedException)Thread.currentThread().interrupt();throw new IllegalStateException("triage_unavailable",e);}
+    }
+   }
+   if(cut[0])truncated=true;
    items.sort(Comparator.comparing((Item i)->i.summary().arrivedAt()).thenComparing(i->i.summary().id()));
    if(items.size()>MAX_ITEMS){truncated=true;items=items.subList(0,MAX_ITEMS);}
    ClinicalResponse.send(x,200,"{\"items\":["+String.join(",",items.stream().map(TriageFacilityQueueHttpHandler::render).toList())+"],\"truncated\":"+truncated+"}",rid);
