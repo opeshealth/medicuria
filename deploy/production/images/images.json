@@ -66,7 +66,7 @@
       "name": "nutrition-core",
       "valuesPath": "services.nutrition-core",
       "dockerfile": "services/nutrition-core/Dockerfile",
-      "context": "services/nutrition-core"
+      "context": "services"
     },
     {
       "name": "offline-sync-core",
@@ -108,7 +108,7 @@
       "name": "referrals-core",
       "valuesPath": "services.referrals-core",
       "dockerfile": "services/referrals-core/Dockerfile",
-      "context": "services/referrals-core"
+      "context": "services"
     },
     {
       "name": "reliability-core",

@@ -50,6 +50,14 @@ class ProductionImageListTest(unittest.TestCase):
             first_lines = (ROOT / item["dockerfile"]).read_text(encoding="utf-8").splitlines()[:5]
             self.assertFalse(any("TEST-ONLY" in line for line in first_lines), item["name"])
 
+    def test_build_context_matches_what_each_dockerfile_declares(self):
+        for item in self.images:
+            first = (ROOT / item["dockerfile"]).read_text(encoding="utf-8").splitlines()[0]
+            if "Build context is services/" in first:
+                self.assertEqual("services", item["context"], item["name"])
+            elif "Build context is this directory" in first:
+                self.assertEqual(str(Path(item["dockerfile"]).parent).replace("\\", "/"), item["context"], item["name"])
+
     def test_every_base_image_is_pinned_by_digest(self):
         for item in self.images:
             for line in (ROOT / item["dockerfile"]).read_text(encoding="utf-8").splitlines():
