@@ -53,7 +53,7 @@ export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=nu
   if(passthroughStatuses.includes(r.status))return {status:r.status};
   if(!acceptStatuses.includes(r.status)||!r.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return {status:503};
   const length=r.headers.get("content-length");
-  if(length!==null&&(!/^\d{1,5}$/.test(length)||Number(length)>maxBytes))return {status:503};
+  if(length!==null&&(!/^\d{1,7}$/.test(length)||Number(length)>maxBytes))return {status:503};
   if(!r.body)return {status:503};
   const reader=r.body.getReader();
   const chunks=[];let size=0;
@@ -328,10 +328,10 @@ export async function readFacilityTriageQueue(request,options={}){
  const scope=await admission(request,{...options,capability:"triage:read",additionalCapabilities:["patient:view"]});// Reading the list is triage:read (the doctor sees the waiting board); operating it is triage:queue on each command.
  if(scope.error)return scope.error;
  const query=new URLSearchParams({view,...(station?{stationOrClinician:station.toLowerCase()}:{}),...(after?{after}:{})});
- const result=await safeFetch(scope.origin,"/api/v1/triage/facility-queue?"+query.toString(),scope.staff.bearer,scope.fetcher,{maxBytes:131072});
+ const result=await safeFetch(scope.origin,"/api/v1/triage/facility-queue?"+query.toString(),scope.staff.bearer,scope.fetcher,{maxBytes:1048576});
  if(result.status!==200)return reject(result.status===401?401:result.status===404?404:503,"triage_unavailable");
  const b=result.body;
- if(Object.keys(b).sort().join(",")!=="items,truncated"||!Array.isArray(b.items)||b.items.length>200||typeof b.truncated!=="boolean")return reject(503,"invalid_source_record");
+ if(Object.keys(b).sort().join(",")!=="items,truncated"||!Array.isArray(b.items)||b.items.length>1000||typeof b.truncated!=="boolean")return reject(503,"invalid_source_record");
  for(const row of b.items){
   if(!row||Object.keys(row).filter(k=>k!=="priorityCode"&&k!=="consultationPoint").sort().join(",")!==QUEUE_ITEM_KEYS||!validUuid(row.patientId))return reject(503,"invalid_source_record");
   const {patientId:_patient,emergency,firstLook,paymentState,paymentCheckedAt,priorityCode,consultationPoint,...summary}=row;

@@ -5,7 +5,7 @@
 # persona|audience|scope|extra permissions      audience: clinical, or the service name in medicuria-synthetic-<name>
 #                                              scope "care": a clinical grant without patients takes the clinician's patient list
 # Doctor: orders tests and imaging, prescribes, records allergies, signs notes, checks vital signs, authorizes discharge.
-clinician|clinical||lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read
+clinician|clinical||lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read,adt:outcome:propose
 # Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording.
 wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments.
@@ -13,8 +13,9 @@ registrar|clinical||patient:identity-verify,patient:merge-request,triage:intake
 registrar|scheduling||m02:read,m02:read_patient,m02:book,m02:confirm,m02:arrive,m02:cancel,m02:no_show,m02:fulfil,m02:remind,m02:waitlist,m02:waitlist_accept,m02:offer
 # Accountant / Billing: issues invoices, takes payments, prints receipts, asks for refunds. Approvals stay with the billing approver.
 billing|operations||m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:coverage_request
-# Ward manager: approves admissions, assigns the responsible clinician, accepts transfers, assigns beds.
-wardmanager|clinical|care|encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,encounter.admission.approve,bed:assign,observation:alert_read
+# Ward manager: approves admissions, assigns the responsible clinician, accepts transfers, assigns beds, records admission consent
+# evidence, and confirms (never proposes) the stay outcome the doctor proposed.
+wardmanager|clinical|care|encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,encounter.admission.approve,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_plan:read,medication:read
 # Doctor: reads the approved formulary (read only) so the prescribing medicine list can be filled.
 clinician|content||m30:formulary_read
 # Radiographer and radiologist: read the day appointment list to book and match examinations (read only).
@@ -25,3 +26,18 @@ imagingreporter|scheduling||m02:read,m02:read_patient
 billing|insurance||m20:read,m20:coverage,m20:eligibility,m20:auth_request,m20:auth_record,m20:claim_prepare,m20:claim_validate,m20:claim_submit,m20:appeal,m20:cancel
 clinician|specialty||m17:read,m17:enrol,m17:assess,m17:advance,m17:followup,m17:close,m17:cancel,m17:link
 orgeditor|analytics||m28:read_operations,m28:report_read,m28:report_run
+# Doctor: drafts, sends, withdraws and cancels referrals. Authorizing a referral and receiving it stay with their separate personas.
+clinician|referrals||m16:read,m16:create,m16:send,m16:withdraw,m16:cancel
+# HR manager decides what the HR officer drafts (staff changes, account links, credentials, contracts, attendance) and drafts none of it.
+# Whoever drafts or approves a contract or pay account has to see it (m24:comp_read, read only); the roster planner has to pick staff by name.
+hrmanager|hr||m24:staff_approve,m24:contract_approve,m24:attendance_review,m24:comp_read
+hrofficer|hr||m24:comp_read
+hrapprover|hr||m24:comp_read
+rosterplanner|hr||m24:staff_read
+# Auditor: reads manifests and holds and asks for exports and retention reviews. Reviewing them stays with the audit reviewer.
+auditor|audit||m34:manifest_read,m34:hold_read,m34:export_request,m34:retention_request
+# IT administrator: declares incidents, plans recovery and asks for backups and restores. Verification and approvals stay with the reliability approver.
+itadmin|reliability||m40:incident_manage,m40:recovery_plan,m40:posture_evaluate,m40:backup_create,m40:restore_request
+# Nurse and ward manager: their own notification inbox (listed in their sidebar).
+wardnurse|operations||m37:inbox
+wardmanager|operations||m37:inbox

@@ -44,6 +44,9 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
  /** The patient's identity documents for the read ({@link PatientAttributeService#identityDocuments}); null when the attribute store is not wired. */
  public interface IdentityDocuments { List<Map<String,Object>> read(TrustedAccessContext a,UUID patient,Instant now); }
  private final IdentityDocuments documents;
+ private volatile PatientLookupAutoIndex autoIndex;
+ /** Keeps name search current: told of every admitted request, after it has been answered. Null leaves indexing to the manual route. */
+ public PatientRegistryHttpHandler autoIndexing(PatientLookupAutoIndex index){this.autoIndex=index;return this;}
  /** Without a proof signer every identity-proof request is refused. */
  public PatientRegistryHttpHandler(BearerAdmission bearer,ScopedConnections connections,Posture posture,Clock clock,byte[] serverFingerprintKey){
   this(bearer,connections,posture,clock,serverFingerprintKey,null,PatientIdentityProofService.NO_IDENTIFIERS);
@@ -290,6 +293,9 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
     int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);
    }catch(IllegalArgumentException|java.time.DateTimeException|ArithmeticException e){
     send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
+   }finally{
+    var index=autoIndex;
+    if(index!=null)index.request(a,isWrite);
    }
   }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
  }

@@ -111,8 +111,12 @@ public final class SyntheticTestCompositionRoot {
    @Override public org.medicuria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver envelope(){return keys;}
    @Override public byte[] hmacKey(){return lookupKey.clone();}};
   java.util.function.Function<TrustedAccessContext,org.medicuria.registration.PatientAttributeService> identifierStore=a->new org.medicuria.registration.PatientAttributeService(()->scoped.forActor(a).open(),attributeKeys,30);
-  var patientAttributes=new org.medicuria.registration.PatientAttributeHttpHandler(bearer,identifierStore,null,clock);
-  var registry=new org.medicuria.registration.PatientRegistryHttpHandler(bearer,a->()->scoped.forActor(a).open(),roster,clock,cfg.dataKey(),org.medicuria.registration.IdentityProofSigner.fromEnvironment(env::apply),org.medicuria.registration.PatientIdentityProofService.attributes(identifierStore),(a,p,t)->identifierStore.apply(a).identityDocuments(a,p,t));
+  // Name search index: written only under the separate indexing role (R030). Without that role's password nothing is indexed.
+  var indexRunners=lookupIndexRunners(cfg,env,lookupKey);
+  var autoIndex=indexRunners==null?null:new org.medicuria.registration.PatientLookupAutoIndex(indexRunners);
+  if(autoIndex==null)System.out.println("MEDICURIA_TEST_LOOKUP_INDEXER_DB_PASSWORD is not configured: patients are not indexed for name search.");
+  var patientAttributes=new org.medicuria.registration.PatientAttributeHttpHandler(bearer,identifierStore,indexRunners,clock).autoIndexing(autoIndex);
+  var registry=new org.medicuria.registration.PatientRegistryHttpHandler(bearer,a->()->scoped.forActor(a).open(),roster,clock,cfg.dataKey(),org.medicuria.registration.IdentityProofSigner.fromEnvironment(env::apply),org.medicuria.registration.PatientIdentityProofService.attributes(identifierStore),(a,p,t)->identifierStore.apply(a).identityDocuments(a,p,t)).autoIndexing(autoIndex);
   var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock);
   // M07-M12 are the production handlers behind the production gates, wired as ProductionCompositionRoot wires them (M11 is not mounted there yet).
   // Governed inputs stay absent: M08 keeps its refusing services, M09 its orders-only ports, M10 has no shift feed, M12 its refusing scheduling and PACS ports.
@@ -246,6 +250,16 @@ public final class SyntheticTestCompositionRoot {
     ids=java.util.Set.copyOf(ids);cache.put(key,new Held(now,ids));return ids;
    }catch(SQLException e){throw new IllegalStateException("patient_directory_unavailable");}
   });
+ }
+ /** Connections of medicuria_lookup_indexer to the same database, bound to the scope being indexed. Null when its password is not given. */
+ static org.medicuria.registration.PatientAttributeHttpHandler.IndexRunners lookupIndexRunners(SyntheticDeploymentConfig cfg,Function<String,String> env,byte[] key){
+  String password=env.apply("MEDICURIA_TEST_LOOKUP_INDEXER_DB_PASSWORD");
+  if(password==null||password.isBlank())return null;
+  return actor->new org.medicuria.registration.PatientLookupIndexRunner(()->{
+   Connection c=DriverManager.getConnection(cfg.jdbcUrl(),"medicuria_lookup_indexer",password.strip());
+   try{c.setAutoCommit(false);org.medicuria.facility.ScopedDbTransaction.bind(c,actor);return c;}
+   catch(SQLException|RuntimeException e){try{c.close();}catch(SQLException ignored){/* the original failure is the one to report */}throw e;}
+  },key);
  }
  static DataSource driverManager(SyntheticDeploymentConfig cfg){
   // Without a login timeout a connection attempt made while the database leader changes can wait for ever.

@@ -55,7 +55,9 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   try{parsed=JSON.parse(body);if(parsed===null||typeof parsed!=="object"||Array.isArray(parsed))throw Error();}
   catch{return fail("invalid_json",400);}
   if(!keyMatchesCommand(key,parsed))return fail("idempotency_key_mismatch",400);
-  headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";
+  // The service accepts an Idempotency-Key only when it equals the body commandId; actions without one (approve, retire, sync) must not carry the header.
+  if((parsed as Record<string,unknown>).commandId!==undefined)headers["Idempotency-Key"]=key;
+  headers["Content-Type"]="application/json";
  }
  try{
   const res=await fetch(endpoint,{method,headers,body,cache:"no-store",

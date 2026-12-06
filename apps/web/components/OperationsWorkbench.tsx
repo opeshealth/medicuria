@@ -216,6 +216,14 @@ function readForm(values:Record<string,string>,fields:Field[],t:TFn){
  }
  return typed;
 }
+/** What the service needs before an M29 draft can be reviewed and published. */
+function m29Missing(recordType:string,v:Record<string,string|number>,lang:Lang){
+ const fr=lang==="fr";
+ if(!v.changeImpact)return fr?"saisissez le résumé d’impact révisé":"enter the reviewed impact summary";
+ if(recordType==="SERVICE")return v.serviceCode?"":fr?"saisissez le code du catalogue des services":"enter the service catalogue code";
+ if(!v.schemaVersion)return fr?"saisissez la version du schéma de configuration":"enter the configuration schema version";
+ return v.locationRef||v.serviceCode?"":fr?"saisissez un identifiant de lieu ou un code de service":"enter a location identifier or a service catalogue code";
+}
 function friendly(error:unknown,t:TFn,lang:Lang){
  if(error instanceof Error)return error.message===RESP_INVALID?t("common.responseInvalid"):(m22RefusalMessage(error.message,lang)||error.message.replaceAll("_"," "));
  return t("common.requestFailed");
@@ -373,6 +381,9 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   if(commandPending.current||!sameSession())return;
   let parsed:Record<string,string|number>|null=null;
   try{parsed=readForm(newValues,fields,t);}catch(error){if(!retryOriginal){setNotice(t("wb.notCompleted",{detail:friendly(error,t,lang)}));return;}}
+  // A draft cannot be edited later, so refuse one that review or publication would reject for ever.
+  const missing=moduleId==="M29"&&parsed&&!createAttempt.current?m29Missing(recordType,parsed,lang):"";
+  if(missing){setNotice(t("wb.notCompleted",{detail:missing}));return;}
   const fingerprint=parsed?JSON.stringify({moduleId,recordType,fields:parsed}):null;
   if(!retryOriginal&&createAttempt.current&&createAttempt.current.fingerprint!==fingerprint){setNotice(t("wb.createRetryOriginal",{retry:t("wb.retrySubmittedCreate")}));return;}
   if(!createAttempt.current&&parsed){const known=items.find(item=>ITEM_UUID.test(item.cell)&&ITEM_UUID.test(item.facility));createAttempt.current={moduleId,uncertain:false,fingerprint:fingerprint!,body:{recordType,fields:parsed,commandId:crypto.randomUUID()},...(known?{scope:{cell:known.cell,facility:known.facility}}:{})};}

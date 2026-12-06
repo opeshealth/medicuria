@@ -14,6 +14,7 @@ import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
 import {ConsultationQueue} from "../../triage/ConsultationQueue";
 import styles from "./doctor.module.css";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
+import {isEncounterNavigation,setEncounterContext,type EncounterContext} from "../../encounters/encounter-context";
 
 type Lang="en"|"fr";
 type T=Record<string,string>;
@@ -24,10 +25,10 @@ const stayText=(t:T,stay:Stay|null)=>stay?fill(stay.unit==="h"?t.h:t.d,stay.valu
 /** Waiting time from an instant, for result and note rows. */
 const waited=(t:T,iso:string|null,now:Date)=>{if(!iso)return "—";const ms=now.getTime()-Date.parse(iso);if(!(ms>=0))return "—";const h=Math.floor(ms/3600000);return h<24?fill(t.h,h):fill(t.d,Math.floor(h/24));};
 
-function ScreenLink({screen,children,className}:{screen:string;children:ReactNode;className?:string}){
+function ScreenLink({screen,children,className,context}:{screen:string;children:ReactNode;className?:string;context?:EncounterContext}){
  const href=routes.get(screen);
  if(!href)return <>{children}</>;
- return <Link className={className} href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{children}</Link>;
+ return <Link className={className} href={href} onClick={e=>{if(context&&isEncounterNavigation(e))setEncounterContext(context);workspaceNavigationIntent(e,href);}}>{children}</Link>;
 }
 
 /** Panel state for one or more reads: loading until any answers; ready when any read has rows. */
@@ -44,11 +45,11 @@ function stateOf(phase:Loaded,t:T):StateProps|undefined{
  return {kind:phase,message:t[phase]};
 }
 
-function PatientCell({id,data,t,screen}:{id:string|null;data:DoctorData;t:T;screen:string}){
+function PatientCell({id,data,t,screen,encounter}:{id:string|null;data:DoctorData;t:T;screen:string;encounter?:string}){
  if(!id)return <span className={styles.muted}>{t.nameUnavailable}</span>;
  const n=data.names[id],name=typeof n==="object"?n.name:null;
  return <span className={styles.patient}>
-  <ScreenLink screen={screen} className={styles.patientName}>{name??(n===undefined&&data.namesConnected?t.loading:t.nameUnavailable)}</ScreenLink>
+  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined}>{name??(n===undefined&&data.namesConnected?t.loading:t.nameUnavailable)}</ScreenLink>
   <span className={styles.ref}>{t.ref} {shortRef(id)}</span>
   {typeof n==="object"&&n.provisional&&<Badge tone="warning">{t.provisional}</Badge>}
  </span>;
@@ -130,7 +131,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
   patients:<ListPanel key="patients" id="patients" span={span("patients")} title={t.patients} hint={t.patientsHint} icon={BedDouble} screen="M04-S01" t={t} phase={ph("encounters")} rows={patients}
    rowKey={p=>p.encounterId} rowTone={p=>(d.alerts??[]).some(a=>a.patientId===p.patientId&&a.kind==="CRITICAL"&&!a.acknowledged)?"urgent":undefined}
    columns={[
-    {key:"patient",label:t.patient,render:p=><PatientCell id={p.patientId} data={data} t={t} screen="M04-S02"/>},
+    {key:"patient",label:t.patient,render:p=><PatientCell id={p.patientId} encounter={p.encounterId} data={data} t={t} screen="M04-S02"/>},
     {key:"location",label:t.location,render:p=>p.location==="bed"?<span>{p.ward}{p.bed?" · "+t.bed+" "+p.bed:""}</span>:p.location==="none"?<span className={styles.muted}>{t.outpatient}</span>:<span className={styles.muted}>{p.location==="pending"?t.loading:t.notConnected}</span>},
     {key:"stay",label:t.stay,numeric:true,render:p=>stayText(t,p.stay)},
     {key:"status",label:t.status,render:p=><Badge tone={p.stage==="DISCHARGE_PLANNED"?"info":undefined}>{codeLabel(p.stage,lang)}</Badge>},

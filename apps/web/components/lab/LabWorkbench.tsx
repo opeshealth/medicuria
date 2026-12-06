@@ -17,6 +17,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import workspace from "./lab-workspace.module.css";
+import {LabSettings} from "./LabSettings";
 import {handoffLabTask,takeLabTask,clearLabTask,type LabContext} from "./lab-workflow";
 import {ArrowLeft,ArrowRight,BellRing,Check,CheckCheck,FilePen,FileCheck2,MousePointerClick,PackageCheck,PackageX,Pencil,PhoneCall,RefreshCw,RotateCw,Send,ShieldCheck,TestTube,Undo2,X} from "lucide-react";
 const I={size:20,"aria-hidden":true} as const;
@@ -33,7 +34,7 @@ type Row=Record<string,unknown>;
 const dict={
  en:{language:"Language",warning:"Results are shown as entered until your hospital configures reference ranges and critical limits.",
   names:{"M11-S01":"Laboratory orders","M11-S02":"Laboratory request","M11-S03":"Specimen collection","M11-S04":"Specimen receipt and rejection","M11-S05":"Laboratory bench worklist","M11-S06":"Result entry","M11-S07":"Result verification and release","M11-S08":"Critical result acknowledgement","M11-S09":"Laboratory report and amendment"} as Record<Screen,string>,
-  order:"Laboratory order",patient:"Patient",encounter:"Encounter",load:"Load",status:"Status",priority:"Priority",tests:"Tests",panelRequired:"Required analytes",panelPending:"Awaiting verification",panelMissing:"Reviewed panel unavailable",testsHint:"Tests requested",activeTests:"Active test catalogue",none:"None configured. Ordering is refused until a reviewed test catalogue exists.",
+  order:"Laboratory order",patient:"Patient",encounter:"Encounter",load:"Load",status:"Status",priority:"Priority",tests:"Tests",panelRequired:"Required analytes",panelPending:"Awaiting verification",panelMissing:"Reviewed panel unavailable",testsHint:"Tests requested",activeTests:"Active test catalogue",none:"No test is set up yet, so ordering is not possible. One authorised person proposes tests under Laboratory settings (Laboratory orders page) and a different person activates them.",
   indication:"Indication (optional)",constraints:"Collection constraints (optional)",submit:"Submit laboratory request",openRequest:"Open laboratory request",accept:"Accept order",cancel:"Cancel order",cancelReason:"Reason code",
   specimen:"Specimen",accession:"Accession",type:"Type",identifiers:"Patient identifiers verified (at least two)",readback:"Label accession read back",container:"Container code",collectedAt:"Collection time",
   collect:"Confirm collection",labelNote:"Label printing stays unavailable until barcode printer validation. The accession above is the label content.",condition:"Specimen condition acceptable",receive:"Record receipt",reject:"Reject specimen",rejectReason:"Rejection reason (governed set)",
@@ -47,7 +48,7 @@ const dict={
   invalid:"Check the entered values.",denied:"Action refused: ",ok:"The server accepted the action.",signin:"Hospital sign-in required.",forbidden:"Your role cannot access this.",dark:"This function is not yet enabled at your hospital.",noCell:"The laboratory service is not connected yet.",offline:"Offline: actions are unavailable."},
  fr:{language:"Langue",warning:"Les résultats sont affichés tels que saisis tant que votre établissement n’a pas configuré les intervalles de référence et les limites critiques.",
   names:{"M11-S01":"Demandes de laboratoire","M11-S02":"Demande de laboratoire","M11-S03":"Prélèvement d'échantillon","M11-S04":"Réception et rejet d'échantillon","M11-S05":"Liste de travail de paillasse","M11-S06":"Saisie des résultats","M11-S07":"Vérification et validation des résultats","M11-S08":"Accusé de réception des résultats critiques","M11-S09":"Rapport de laboratoire et rectification"} as Record<Screen,string>,
-  order:"Demande de laboratoire",patient:"Patient",encounter:"Consultation",load:"Charger",status:"État",priority:"Priorité",tests:"Examens",panelRequired:"Analytes requis",panelPending:"En attente de vérification",panelMissing:"Panel approuvé indisponible",testsHint:"Examens demandés",activeTests:"Catalogue d'examens actif",none:"Aucun configuré. La demande est refusée tant qu'un catalogue revu n'existe pas.",
+  order:"Demande de laboratoire",patient:"Patient",encounter:"Consultation",load:"Charger",status:"État",priority:"Priorité",tests:"Examens",panelRequired:"Analytes requis",panelPending:"En attente de vérification",panelMissing:"Panel approuvé indisponible",testsHint:"Examens demandés",activeTests:"Catalogue d'examens actif",none:"Aucun examen n'est encore configuré, la demande est donc impossible. Une personne autorisée propose les examens dans les paramètres du laboratoire (page des demandes) et une autre les active.",
   indication:"Indication (facultatif)",constraints:"Contraintes de prélèvement (facultatif)",submit:"Soumettre la demande de laboratoire",openRequest:"Ouvrir une demande de laboratoire",accept:"Accepter la demande",cancel:"Annuler la demande",cancelReason:"Code du motif",
   specimen:"Échantillon",accession:"Numéro d'accession",type:"Type",identifiers:"Identifiants patient vérifiés (au moins deux)",readback:"Numéro d'accession relu sur l'étiquette",container:"Code du contenant",collectedAt:"Heure du prélèvement",
   collect:"Confirmer le prélèvement",labelNote:"L'impression de l'étiquette reste indisponible jusqu'à la validation de l'imprimante de codes-barres. Le numéro d'accession ci-dessus est le contenu de l'étiquette.",condition:"État de l'échantillon acceptable",receive:"Enregistrer la réception",reject:"Rejeter l'échantillon",rejectReason:"Motif de rejet (ensemble gouverné)",
@@ -135,7 +136,7 @@ export function LabWorkbench({screen}:{screen:Screen}){
   {blocked==="forbidden"&&<div role="alert"><StateMessage kind="denied" message={t.forbidden}/></div>}
   {!blocked&&reads.failure&&isOutage(reads.failure)&&<div role="alert"><RefusalState status={reads.failure.status} code={reads.failure.code}/></div>}
   <ListReadContext.Provider value={reads}><fieldset disabled={busy} aria-busy={busy}>
-  {!blocked&&num==="S01"&&<Orders t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
+  {!blocked&&num==="S01"&&<><Orders t={t} get={get} post={post} busy={busy} setNotice={setNotice}/><LabSettings lang={lang} get={get} post={post} busy={busy}/></>}
   {!blocked&&num==="S02"&&<Request t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
   {!blocked&&num==="S03"&&<Collection t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
   {!blocked&&num==="S04"&&<Receipt t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}

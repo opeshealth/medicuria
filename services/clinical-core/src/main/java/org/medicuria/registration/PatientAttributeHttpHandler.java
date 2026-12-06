@@ -30,6 +30,9 @@ public final class PatientAttributeHttpHandler implements HttpHandler {
  public PatientAttributeHttpHandler(BearerAdmission bearer,Function<TrustedAccessContext,PatientAttributeService> services,IndexRunners runners,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.services=Objects.requireNonNull(services);this.runners=runners;this.clock=Objects.requireNonNull(clock);
  }
+ private volatile PatientLookupAutoIndex autoIndex;
+ /** A search asks for the facility's first catch-up pass, so patients registered before indexing was configured become findable. */
+ public PatientAttributeHttpHandler autoIndexing(PatientLookupAutoIndex index){this.autoIndex=index;return this;}
  private static String json(Object o){
   if(o==null)return "null";
   if(o instanceof Map<?,?> m){StringBuilder b=new StringBuilder("{");boolean f=true;for(var e:m.entrySet()){if(!f)b.append(',');f=false;b.append(json(String.valueOf(e.getKey()))).append(':').append(json(e.getValue()));}return b.append('}').toString();}
@@ -90,6 +93,7 @@ public final class PatientAttributeHttpHandler implements HttpHandler {
     }
     var svc=services.apply(a);
     if(m.group(1)!=null){
+     var index=autoIndex;if(index!=null)index.request(a,false);
      allow(b,"legalName","dateOfBirth");String dob=text(b,"dateOfBirth");
      var items=svc.search(a,text(b,"legalName"),dob==null?null:LocalDate.parse(dob),now);
      ClinicalResponse.send(x,200,json(Map.of("items",items)),rid);return;

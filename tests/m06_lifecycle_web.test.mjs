@@ -161,3 +161,16 @@ test("M06-S03 and M06-S05 mount the lifecycle panels on the existing canonical r
  const route=readFileSync("apps/web/app/api/clinical/longitudinal/[patientId]/[encounterId]/observation-lifecycle/route.ts","utf8");
  assert.ok(route.includes("export async function POST")&&!route.includes("export async function GET"));
 });
+
+test("with encounter disclosure required, a lifecycle command asks for an observation.read decision and goes through when allowed",async()=>{
+ const calls=[];
+ const fetcher=upstream(calls,(u,init)=>{
+  if(!u.endsWith("/api/v1/security/encounter-disclosure"))return good();
+  const body=JSON.parse(init.body);
+  return json({actorId:actor,tenantId:tenant,facilityId:facility,patientId:patient,encounterId:encounter,resource:body.resource,decision:"ALLOW",revision:1,expiresAt:Date.now()+30000});
+ });
+ const request=mk(url,{body:cmd("observation.verify",{observationId:obsId}),caps:["patient:view","observation.write","observation.verify"]});
+ const response=await writeLifecycleCommand(request,patient,encounter,{env:{...env,MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE:"1"},fetcher});
+ assert.equal(response.status,200);
+ assert.equal(JSON.parse(calls.find(c=>c.url.endsWith("/encounter-disclosure")).init.body).resource,"observation.read");
+});

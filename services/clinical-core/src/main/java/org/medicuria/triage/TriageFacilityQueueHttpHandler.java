@@ -20,7 +20,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  public static final String PATH="/api/v1/triage/facility-queue";
  private static final Set<String> VIEWS=Set.of("FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE","AWAITING_PRIORITY","AWAITING_ASSIGNMENT","CONSULTATION_WAITING");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Clinical-Evidence","X-Forwarded-User");
- private static final int MAX_PATIENTS=2000,MAX_CASES_PER_PATIENT=50,MAX_ITEMS=200,PARALLEL=8;
+ private static final int MAX_PATIENTS=2000,MAX_CASES_PER_PATIENT=50,MAX_ITEMS=1000,PARALLEL=8;
  /** Case ids per patient for the given patients (only patients with a case), each read under its own patient scope. */
  @FunctionalInterface public interface CaseIds { Map<UUID,List<UUID>> of(UUID tenant,UUID facility,Collection<UUID> patients,int limit,boolean onlyOpen); }
  private final BearerAdmission bearer;private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;private final CaseIds cases;private final TriageAuthenticatedReadGateway reader;private final Clock clock;

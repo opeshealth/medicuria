@@ -73,6 +73,7 @@ test("the M12 proxy checks the gate FIRST, then is authenticated, CSRF protected
  for (const required of ["moduleAuthorized(process.env)","REFUSAL","NOT_INTEGRATED","opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","keyMatchesCommand","Cache-Control",'redirect:"error"',"MEDICURIA_CLINICAL_API_ORIGIN","65536",'parsed.protocol!=="https:"',"lib/imaging/proxy-policy","readBoundedBody"]) assert.ok(proxy.includes(required), required);
  assert.ok(proxy.indexOf("moduleAuthorized(process.env)")<proxy.indexOf("opsConfig()"),"the gate precedes configuration, identity and body handling");
  assert.ok(proxy.indexOf("moduleAuthorized(process.env)")<proxy.indexOf("context.params"),"the gate precedes routing");
+ assert.ok(proxy.includes('commandId!==undefined)headers["Idempotency-Key"]=key'),"actions without a body commandId (approve, retire, sync) are sent upstream without the header the service would refuse");
  assert.ok(!proxy.includes("localStorage")&&!proxy.includes("PASSWORD")&&!proxy.includes("pacs.example"));
  // no scope, vendor or credential material in the BFF or the client
  for (const f of [proxy,read(root+"lib/imaging/client.ts"),read(root+"lib/imaging/proxy-policy.ts")]) assert.ok(!/orthanc|dcm4che|dicomweb|wado|stow|clientSecret|apiKey/i.test(f),"no vendor or credential code");

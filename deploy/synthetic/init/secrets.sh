@@ -486,9 +486,13 @@ fi
 printf 'WARD=%s\n' "$WARD" > "$OUT/db/e2e_ids.env"
 
 # Non-privileged helper roles the migrations grant to. They get a random password nobody receives.
-for role in medicuria_lookup_indexer medicuria_nutrition_dispatcher medicuria_schedule_dispatcher; do
+for role in medicuria_nutrition_dispatcher medicuria_schedule_dispatcher; do
   printf '%s %s\n' "$role" "$(hex)"
 done > "$OUT/db/helper_roles"
+# clinical-core indexes patients for name search under this role alone (R030), so it receives the password.
+INDEXER_PW=$(hex)
+printf 'medicuria_lookup_indexer %s\n' "$INDEXER_PW" >> "$OUT/db/helper_roles"
+printf "export MEDICURIA_TEST_LOOKUP_INDEXER_DB_PASSWORD='%s'\n" "$INDEXER_PW" >> "$OUT/clinical-core/service.env"
 # The bed projection and the laboratory alert relay sign in as the dispatcher, so clinical-core starts both by itself.
 OUTBOX_PW=$(hex)
 printf 'medicuria_outbox_dispatcher %s\n' "$OUTBOX_PW" >> "$OUT/db/helper_roles"
