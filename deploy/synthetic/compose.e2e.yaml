@@ -209,6 +209,9 @@ services:
     environment:
       MEDICURIA_M13_ENABLED: "true"
       MEDICURIA_M13_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      # MEDICURIA_M13_M08_* (release authority: the pharmacist's token exchanged for M08) arrives in service.env from init/secrets.sh.
+    depends_on:
+      tls-edge: { condition: service_healthy }
 
   specialty-core:
     logging: *logs

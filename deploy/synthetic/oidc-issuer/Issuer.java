@@ -39,6 +39,11 @@ public final class Issuer {
   private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
   private record Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements) {}
   private record ServiceClient(String id, String secret, String aud, String cell, String facility, List<String> perms, String sub) {}
+  /**
+   * A service that exchanges the token of the person it is serving for a token of one other service (RFC 8693), the production design of M13 asking M08. It names the
+   * only audience its subject token may carry and the only audience it may ask for. The claims of the new token still come from the persona file.
+   */
+  private record ExchangeClient(String id, String secret, String subjectAudience, String targetAudience) {}
   private record Grant(Persona p, String challenge, String redirect, String client) {}
   /** A public native client: no secret, one exact redirect, and only the listed service audiences. */
   private record MobileClient(String id, String redirect, List<String> audiences) {}
@@ -49,6 +54,7 @@ public final class Issuer {
   private static PrivateKey key;
   private static Map<String, Persona> personas;
   private static Map<String, MobileClient> mobileClients = Map.of();
+  private static Map<String, ExchangeClient> exchangeClients = Map.of();
   private static boolean knownRedirect(String client, String redirect) {
     if (clientId.equals(client)) return redirectUri.equals(redirect);
     MobileClient m = client == null ? null : mobileClients.get(client);
@@ -106,17 +112,19 @@ public final class Issuer {
         + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
   }
   private static String jti() { return UUID.randomUUID().toString().replace("-", ""); }
-  private static String platform(String aud, String sub, String cell, String facility, List<String> perms) throws Exception {
+  private static String platform(String aud, String sub, String cell, String facility, List<String> perms) throws Exception { return platform(aud, sub, cell, facility, perms, null); }
+  /** tenant, when given, is the issuer's mapping of this cell to clinical-core's tenant; M13 needs it to exchange the token for M08. */
+  private static String platform(String aud, String sub, String cell, String facility, List<String> perms, String tenant) throws Exception {
     long now = Instant.now().getEpochSecond();
     List<String> ps = new ArrayList<>();
     for (String v : perms) ps.add(q(v));
-    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":[" + q(aud) + "],\"sub\":" + q(sub) + ",\"medicuria_cell\":" + q(cell) + ",\"medicuria_facility\":" + q(facility)
+    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":[" + q(aud) + "],\"sub\":" + q(sub) + ",\"medicuria_cell\":" + q(cell) + ",\"medicuria_facility\":" + q(facility) + (tenant == null ? "" : ",\"tenant_id\":" + q(tenant))
         + ",\"medicuria_permissions\":[" + String.join(",", ps) + "],\"medicuria_grant_expires\":" + (now + 600) + ",\"medicuria_grant_revision\":1,\"jti\":" + q(jti())
         + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
   }
   /** A token for exactly one service, in that service's own claim contract. The claims come from the issuer's persona file, never from the request. */
   private static String mint(Persona p, String aud) throws Exception {
-    if (!aud.equals(clinicalAudience)) return platform(aud, p.sub, p.cell, p.facility, p.entitlements.get(aud));
+    if (!aud.equals(clinicalAudience)) return platform(aud, p.sub, p.cell, p.facility, p.entitlements.get(aud), p.tenant);
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"at+jwt\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(aud) + ",\"sub\":" + q(p.sub) + ",\"tenant_id\":" + q(p.tenant) + ",\"facility_id\":" + q(p.facility)
         + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"mfa\":true,\"synthetic\":true}");
@@ -224,7 +232,33 @@ public final class Issuer {
     for (Persona p : personas.values()) if (p.sub.equals(sub)) return p;
     return null;
   }
+  /** The persona behind a service token this issuer minted for exactly the given audience (the subject token of a service-to-service exchange), or null. */
+  private static Persona servicePersona(String token, String audience) throws Exception {
+    String[] part = token == null ? new String[0] : token.split("\\.");
+    if (part.length != 3) return null;
+    Signature v = Signature.getInstance("SHA256withRSA");
+    v.initVerify(publicKey);
+    v.update((part[0] + "." + part[1]).getBytes(StandardCharsets.US_ASCII));
+    if (!v.verify(Base64.getUrlDecoder().decode(part[2]))) return null;
+    String body = new String(Base64.getUrlDecoder().decode(part[1]), StandardCharsets.UTF_8);
+    if (!issuer.equals(claim(body, "iss")) || number(body, "exp") <= Instant.now().getEpochSecond()) return null;
+    if (!body.contains("\"aud\":[" + q(audience) + "]")) return null;
+    String sub = claim(body, "sub");
+    for (Persona p : personas.values()) if (p.sub.equals(sub)) return p;
+    return null;
+  }
   private static void exchange(HttpExchange x, Map<String, String> f) throws Exception {
+    ExchangeClient service = f.get("client_id") == null ? null : exchangeClients.get(f.get("client_id"));
+    if (service != null) {
+      if (!same(f.get("client_secret"), service.secret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
+      if (!"urn:ietf:params:oauth:token-type:access_token".equals(f.get("subject_token_type"))) { json(x, 400, "{\"error\":\"invalid_request\"}"); return; }
+      Persona who = servicePersona(f.get("subject_token"), service.subjectAudience);
+      if (who == null) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
+      String target = f.get("audience");
+      if (!service.targetAudience.equals(target) || !who.entitlements.containsKey(target)) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
+      json(x, 200, "{\"access_token\":" + q(mint(who, target)) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      return;
+    }
     MobileClient mobile = f.get("client_id") == null ? null : mobileClients.get(f.get("client_id"));
     if (mobile == null && (!same(f.get("client_id"), clientId) || !same(f.get("client_secret"), clientSecret))) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
     if (mobile != null && !mobile.audiences.contains(f.get("audience"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
@@ -295,6 +329,13 @@ public final class Issuer {
       if (c.length == 3) mc.put(c[0], new MobileClient(c[0], c[1], List.of(c[2].split(","))));
     }
     mobileClients = Map.copyOf(mc);
+    // Optional: id|secret|subject audience|target audience. Absent on a stack that never exchanged service to service.
+    Map<String, ExchangeClient> ex = new LinkedHashMap<>();
+    if (Files.exists(Path.of(dir + "exchange_clients"))) for (String line : Files.readAllLines(Path.of(dir + "exchange_clients"), StandardCharsets.UTF_8)) {
+      String[] c = line.split("\\|", -1);
+      if (c.length == 4 && !c[0].isBlank()) ex.put(c[0], new ExchangeClient(c[0], c[1], c[2], c[3]));
+    }
+    exchangeClients = Map.copyOf(ex);
     key = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(Path.of(dir + "signing.pk8"))));
     char[] pass = read(dir + "tls.pass").toCharArray();
     KeyStore ks = KeyStore.getInstance("PKCS12");

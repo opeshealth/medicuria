@@ -17,6 +17,8 @@ export const DEMO_ROLES=Object.freeze([
  role("radiologist","imagingreporter",home("M12"),"Radiologist","Radiologue"),
  role("receptionist","registrar",home("M01"),"Receptionist","Réceptionniste"),
  role("ward-manager","wardmanager",home("M04"),"Ward manager","Responsable de service"),
+ role("admission-approver","admissionapprover",home("M04"),"Admission approver","Approbateur des admissions"),
+ role("ward-clerk","wardclerk",home("M04"),"Ward clerk","Secrétaire de service"),
  role("accountant","billing",home("M19"),"Accountant / Billing","Comptable / Facturation"),
  role("cashier","cashier",home("M19"),"Cashier","Caissier(ère)"),
  role("billing-approver","billingapprover",home("M19"),"Billing approver","Approbateur de facturation"),

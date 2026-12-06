@@ -23,7 +23,7 @@ const TEXT={
 const FEATURED=["doctor","nurse","pharmacist","lab-technician","accountant","it-admin"];
 const ICONS:Record<string,LucideIcon>={
  doctor:Stethoscope,nurse:ClipboardCheck,patient:UserRound,pharmacist:Pill,"lab-technician":FlaskConical,
- radiographer:ScanLine,radiologist:FileScan,"facility-admin":Building2,"facility-approver":ShieldCheck,receptionist:Users,"ward-manager":BedDouble,accountant:Wallet,"hr-manager":BriefcaseBusiness,
+ radiographer:ScanLine,radiologist:FileScan,"facility-admin":Building2,"facility-approver":ShieldCheck,receptionist:Users,"ward-manager":BedDouble,"ward-clerk":BedDouble,"admission-approver":BadgeCheck,accountant:Wallet,"hr-manager":BriefcaseBusiness,
  procurement:ShoppingCart,stores:Boxes,facilities:Wrench,driver:Ambulance,dietitian:Utensils,
  mortuary:Archive,"it-admin":Settings,auditor:History,
  "programmes-coverage":HeartHandshake,"programmes-finance":HandCoins,

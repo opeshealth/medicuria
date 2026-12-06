@@ -177,6 +177,12 @@ AUDIT_RELAY_SECRET=$(hex); ANALYTICS_FEED_SECRET=$(hex); M13_FEED_SECRET=$(hex)
   printf 'medicuria-synthetic-analytics-feed|%s|medicuria-synthetic-analytics|%s|%s|m28:ingest\n' "$ANALYTICS_FEED_SECRET" "$CELL" "$FACILITY"
   printf 'medicuria-synthetic-m13-feed|%s|medicuria-synthetic-pharmacy|%s|%s|pharmacy.feed\n' "$M13_FEED_SECRET" "$CELL" "$FACILITY"
 } > "$OUT/issuer/service_clients"
+# M13 asks M08 whether a dispense release is authorized as the pharmacist (RFC 8693), as in production: the pharmacy token of the signed-in person is
+# exchanged for a clinical-core token of the SAME person, so M08 checks that person's own medication:release:* capabilities in its roster. This client may
+# exchange only a pharmacy-audience token and only for the clinical audience. The release gate itself (MEDICURIA_M13_ENABLED and its written authorization) is unchanged.
+M13_EXCHANGE_SECRET=$(hex)
+printf 'medicuria-synthetic-m13-release|%s|medicuria-synthetic-pharmacy|medicuria-synthetic-clinical\n' "$M13_EXCHANGE_SECRET" > "$OUT/issuer/exchange_clients"
+printf "export MEDICURIA_M13_M08_BASE_URL='https://clinical-api-synthetic.test:8443' MEDICURIA_M13_M08_AUDIENCE='medicuria-synthetic-clinical' MEDICURIA_M13_TOKEN_EXCHANGE_ENDPOINT='%s/token' MEDICURIA_M13_TOKEN_EXCHANGE_CLIENT_ID='medicuria-synthetic-m13-release' MEDICURIA_M13_TOKEN_EXCHANGE_CLIENT_SECRET='%s'\n" "$ISSUER" "$M13_EXCHANGE_SECRET" >> "$OUT/pharmacy-core/service.env"
 # M20 reads and settles against the M19 ledger as a service principal; its m19 grants are the workforce_grants row seed.sh writes.
 BILLINGSVC=$(uuid); BILLING_CLIENT_SECRET=$(hex)
 printf 'medicuria-synthetic-m20-ledger|%s|medicuria-synthetic-operations|%s|%s|m19:read,m19:payer|%s\n' "$BILLING_CLIENT_SECRET" "$CELL" "$FACILITY" "$BILLINGSVC" >> "$OUT/issuer/service_clients"

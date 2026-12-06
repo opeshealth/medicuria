@@ -4,8 +4,8 @@
 # authorize and witness, nursing review, admission request and approval, billing approvals, configuration approvals).
 # persona|audience|scope|extra permissions      audience: clinical, or the service name in medicuria-synthetic-<name>
 #                                              scope "care": a clinical grant without patients takes the clinician's patient list
-# Doctor: orders tests and imaging, prescribes, records allergies, signs notes, checks vital signs, authorizes discharge.
-clinician|clinical||lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read
+# Doctor: names the responsible clinician (encounter.assign: assigning is not a check), orders tests and imaging, prescribes, records allergies, signs notes, checks vital signs, authorizes discharge.
+clinician|clinical||encounter.assign,lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read
 # Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording.
 wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments.
@@ -14,10 +14,12 @@ registrar|scheduling||m02:read,m02:read_patient,m02:book,m02:confirm,m02:arrive,
 # Accountant / Billing: issues invoices, takes payments, prints receipts, asks for refunds. Approvals stay with the billing approver.
 billing|operations||m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:coverage_request
 # Ward manager: approves admissions, assigns the responsible clinician, accepts transfers, assigns beds, records admission consent
-# evidence, and confirms (never proposes) the stay outcome the doctor proposed.
-wardmanager|clinical|care|encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,encounter.admission.approve,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_plan:read,medication:read
+# evidence, and confirms (never proposes) the stay outcome the doctor proposed. Reads the patient identity (patient:read, patient:view) the encounter screens need. Admission approval (which needs encounter.write) stays with the separate admission approver.
+wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,encounter.admission.approve,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_plan:read,medication:read
 # Doctor: reads the approved formulary and the terminology lists (read only) so the medicine, unit, route and frequency pick lists can be filled.
 clinician|content||m30:formulary_read,m30:terminology_read
+# Pharmacist: reads the approved formulary (read only) so queues show medicine names, not entry identifiers.
+pharmacist|content||m30:formulary_read
 # Radiographer and radiologist: read the day appointment list to book and match examinations (read only).
 imagingtech|scheduling||m02:read,m02:read_patient
 imagingreporter|scheduling||m02:read,m02:read_patient

@@ -89,6 +89,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [patient,setPatient]=useState("");const [encounter,setEncounter]=useState("");const [order,setOrder]=useState("");
  const [rows,setRows]=useState<Row[]|null>(null);const [detail,setDetail]=useState<Detail|null>(null);const [recons,setRecons]=useState<Recon[]>([]);
  const [lines,setLines]=useState<Line[]>([blankLine()]);const [editor,setEditor]=useState<Editor>(blankEditor);const [created,setCreated]=useState<{orderId:string;version:number}|null>(null);
+ const [doseTimes,setDoseTimes]=useState<string[]>([""]);
  const [override,setOverride]=useState("");const [action,setAction]=useState("HOLD");const [reasonCode,setReasonCode]=useState("");const [effectiveAt,setEffectiveAt]=useState("");const [rejectReason,setRejectReason]=useState("");
  // A command id survives a lost response, so a retry replays instead of acting twice (architecture T02).
  const pending=useRef<Record<string,string>>({});
@@ -251,6 +252,18 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     {detail.highAlert&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>void run(async()=>{if(await send("check-"+detail.orderId+detail.version,"check/"+detail.orderId,{ifVersion:detail.version})){setStatus(t("saved"));await loadDetail(detail.orderId);}})}><UserCheck aria-hidden="true"/>{t("independentCheck")}</button>}
    </div></section>}</>}
 
+  {screen==="M08-S04"&&detail&&<section className={styles.panel} aria-labelledby="md-iss"><h2 id="md-iss">{t("issueDoses")}</h2>
+   {detail.status!=="AUTHORIZED"?<p role="status">{t("issueOnlyAuthorized")}</p>:<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+     const times=doseTimes.map(x=>x?new Date(x):null);
+     if(times.some(x=>!x||Number.isNaN(x.getTime()))||new Set(times.map(x=>x!.getTime())).size!==times.length){setError(t("needTimes"));return;}
+     void run(async()=>{if(await send("doses-"+detail.orderId+detail.version+doseTimes.join(","),"doses/"+detail.orderId,{ifVersion:detail.version,scheduledTimes:times.map(x=>x!.toISOString())})){setDoseTimes([""]);setStatus(t("dosesIssued"));await loadDetail(detail.orderId);}});}}>
+    <p className={styles.muted}>{t("issueHint")}</p>
+    <FormSection legend={t("issueDoses")} columns={2}>{doseTimes.map((v,i)=><KitField key={i} label={t("doseTime")+" "+(i+1)} lang={lang} required>
+      <span style={{display:"flex",gap:"0.5rem",alignItems:"center"}}><input id={"md-dose-"+i} type="datetime-local" value={v} onChange={e=>setDoseTimes(ts=>ts.map((x,n)=>n===i?e.target.value:x))}/>
+       {doseTimes.length>1&&<button className={actions.secondary} type="button" aria-label={t("removeTime")} title={t("removeTime")} onClick={()=>setDoseTimes(ts=>ts.filter((_,n)=>n!==i))}><X aria-hidden="true"/></button>}</span></KitField>)}</FormSection>
+    <div className={styles.actions}>
+     {doseTimes.length<100&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>setDoseTimes(ts=>[...ts,""])}><Plus aria-hidden="true"/>{t("addTime")}</button>}
+     <button className="button" type="submit" disabled={busy}><Send aria-hidden="true"/>{t("issueSubmit")}</button></div></form>}</section>}
   {screen==="M08-S05"&&<>{orderPicker}{detail&&<><section className={styles.panel} aria-labelledby="md-det"><h2 id="md-det">{t("signed")}</h2>{orderSummary}<div className={styles.actions}><Link href={here("M08-S06")} onClick={go({order:detail.orderId})} data-m08-target="M08-S06" className="button"><FilePen className="icon-md" aria-hidden="true"/>{t("requestChange")}</Link></div></section>
    <section className={styles.panel}><h2>{t("fulfilment")}</h2>{detail.fulfilment.length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment)}</section>
    <section className={styles.panel}><h2>{t("administrations")}</h2><p role="status">{t("administrationsNA")}</p></section>

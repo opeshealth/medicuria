@@ -297,7 +297,8 @@ services:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: operations-core } }
 
   # M13 is a gated module (Issue #71): started only with this profile, and every route answers 503 module_not_authorized unless the flag and written reference are set.
-  # MEDICURIA_M13_M08_BASE_URL is deliberately absent, so release stays on the refusing authority.
+  # The release authority (M13 asks M08, with the pharmacist's token exchanged at the synthetic issuer) is configured by MEDICURIA_M13_M08_* in service.env
+  # (init/secrets.sh or deploy/synthetic/enable-m13-release.sh on an existing stack). Without those settings release stays on the refusing authority.
   pharmacy-core:
     <<: *spring
     profiles: [m13-pharmacy]

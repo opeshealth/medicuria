@@ -30,6 +30,8 @@ export const VERBS=Object.freeze({
  check:{method:"POST",subject:"order",cap:"medication:order:check",path:id=>P+"/orders/"+id+"/independent-checks"},
  authorize:{method:"POST",subject:"order",cap:"medication:authorize",path:id=>P+"/orders/"+id+"/authorize"},
  reassess:{method:"POST",subject:"order",cap:"medication:assess",path:id=>P+"/orders/"+id+"/reassess"},
+ // M08 -> M09 hand-over: the times a dose is due, supplied by the person issuing them (no schedule is worked out here). Service permission medication:dose:issue.
+ doses:{method:"POST",subject:"order",cap:"medication:dose:issue",path:id=>P+"/orders/"+id+"/doses"},
  transition:{method:"POST",subject:"order",cap:"medication:lifecycle",path:id=>P+"/orders/"+id+"/transition"},
  contentReview:{method:"POST",subject:"none",cap:"medication:lifecycle",path:()=>P+"/content-review"},
  prepare:{method:"POST",subject:"patient",cap:"medication:reconcile",path:id=>P+"/patients/"+id+"/reconciliations"},
@@ -84,6 +86,12 @@ export function parseBody(verb,v){
   case "revise":{const b=closed(v,[...ORDER_REQ,"ifVersion"],ORDER_OPT);return b&&order(b)&&count(b.ifVersion)?Object.freeze(clean(b)):null;}
   case "assess":case "check":{const b=closed(v,["commandId","ifVersion"]);return b&&cmd(b.commandId)&&count(b.ifVersion)?Object.freeze(b):null;}
   case "authorize":{const b=closed(v,["commandId","ifVersion","basisRevision"],["overrideReasonCode"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&count(b.basisRevision)&&opt(b,"overrideReasonCode",reason)?Object.freeze(clean(b)):null;}
+  case "doses":{
+   const b=closed(v,["commandId","ifVersion","scheduledTimes"]);
+   if(!b||!cmd(b.commandId)||!count(b.ifVersion)||!Array.isArray(b.scheduledTimes)||b.scheduledTimes.length<1||b.scheduledTimes.length>100)return null;
+   if(!b.scheduledTimes.every(x=>typeof x==="string"&&INSTANT.test(x)&&!Number.isNaN(Date.parse(x)))||new Set(b.scheduledTimes.map(x=>Date.parse(x))).size!==b.scheduledTimes.length)return null;
+   return Object.freeze(b);
+  }
   case "reassess":case "contentReview":{const b=closed(v,["commandId"]);return b&&cmd(b.commandId)?Object.freeze(b):null;}
   case "transition":{const b=closed(v,["commandId","ifVersion","action","reasonCode","effectiveAt"]);return b&&cmd(b.commandId)&&count(b.ifVersion)&&ACTIONS.includes(b.action)&&reason(b.reasonCode)&&typeof b.effectiveAt==="string"&&INSTANT.test(b.effectiveAt)?Object.freeze(b):null;}
   case "prepare":{

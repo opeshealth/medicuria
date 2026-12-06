@@ -14,7 +14,7 @@ const WEB="https://staff.examplehospital.cm",CELL="https://clinical.examplehospi
 const base={MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),MEDICURIA_TRUSTED_CELL_ORIGIN:CELL+"/",MEDICURIA_WEB_PUBLIC_ORIGIN:WEB,MEDICURIA_M08_ENABLED:"true",MEDICURIA_M08_AUTHORIZATION_REF:REF};
 const qty={value:"1.5",unitSystem:"urn:synthetic:units",unitCode:"U1"},coding={system:"urn:synthetic:routes",code:"R1"};
 const draft={commandId:cmd,patientId:patient,encounterId:patient,formularyEntryId:order,formularyVersion:1,priority:"routine",dose:qty,route:coding,frequency:coding,asNeeded:false,indicationText:"Synthetic indication"};
-const bodies={draft,revise:{...draft,ifVersion:1},assess:{commandId:cmd,ifVersion:1},check:{commandId:cmd,ifVersion:1},authorize:{commandId:cmd,ifVersion:1,basisRevision:2},reassess:{commandId:cmd},transition:{commandId:cmd,ifVersion:1,action:"HOLD",reasonCode:"SYNTH_REASON",effectiveAt:"2026-11-09T10:00:00Z"},
+const bodies={draft,revise:{...draft,ifVersion:1},assess:{commandId:cmd,ifVersion:1},check:{commandId:cmd,ifVersion:1},authorize:{commandId:cmd,ifVersion:1,basisRevision:2},reassess:{commandId:cmd},doses:{commandId:cmd,ifVersion:1,scheduledTimes:["2026-12-06T08:00:00.000Z","2026-12-06T16:00:00.000Z"]},transition:{commandId:cmd,ifVersion:1,action:"HOLD",reasonCode:"SYNTH_REASON",effectiveAt:"2026-11-09T10:00:00Z"},
  prepare:{commandId:cmd,encounterId:patient,lines:[{sourceType:"REPORTED",discrepancy:false,disposition:"CONTINUE",reportedText:"Synthetic item"}]},decide:{commandId:cmd,decision:"CONFIRM"}};
 const subject=s=>s==="none"?null:order;
 const stamp=Date.now();
@@ -57,6 +57,9 @@ test("closed bodies accept the valid shape and refuse extras and bad values",()=
  assert.equal(parseBody("decide",{commandId:cmd,decision:"REJECT"}),null,"a rejection needs a reason");
  assert.equal(parseBody("prepare",{...bodies.prepare,lines:[]}),null);
  assert.equal(parseBody("prepare",{...bodies.prepare,lines:[{sourceType:"REPORTED",discrepancy:true,disposition:"CONTINUE",reportedText:"x"}]}),null,"a discrepancy needs a note");
+ assert.equal(parseBody("doses",{...bodies.doses,scheduledTimes:[]}),null,"at least one time");
+ assert.equal(parseBody("doses",{...bodies.doses,scheduledTimes:["2026-12-06T08:00:00Z","2026-12-06T08:00:00.000Z"]}),null,"duplicate time");
+ assert.equal(parseBody("doses",{...bodies.doses,scheduledTimes:["tomorrow"]}),null,"not an instant");
  assert.equal(parseBody("unknown",{}),null);
 });
 test("post checks run in order, and no upstream call happens on refusal",async()=>{

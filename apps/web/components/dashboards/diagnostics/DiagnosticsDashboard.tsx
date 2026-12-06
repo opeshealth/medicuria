@@ -49,6 +49,22 @@ export function useDiagnosticsReads(role:DiagnosticsRole,sessionKey:string,close
 }
 
 const show=(v:unknown)=>v===null||v===undefined||v===""?"—":String(v);
+/** Names for the formulary entry identifiers that pharmacy rows carry. One read of the approved formulary under the pharmacist's own sign-in;
+ * if it cannot be read the identifier is not shown to staff, the row says the name is unavailable instead. */
+function useMedicineNames():(id:unknown)=>string{
+ const [names,setNames]=useState<Record<string,string>|null>(null);
+ useEffect(()=>{
+  const c=new AbortController();
+  void (async()=>{try{
+   const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:c.signal});
+   const v=r.ok?await r.json() as {items?:{id:string;productCode?:string;productDisplayEn?:string}[]}:null;
+   if(c.signal.aborted)return;
+   setNames(v&&Array.isArray(v.items)?Object.fromEntries(v.items.map(e=>[e.id,e.productDisplayEn??e.productCode??""])):{});
+  }catch{if(!c.signal.aborted)setNames({});}})();
+  return()=>c.abort();
+ },[]);
+ return id=>{const k=show(id);if(k==="—")return k;const n=names?.[k];if(n)return n;return /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(k)?(names===null?"…":"Medicine name unavailable"):k;};
+}
 function when(lang:Lang,v:unknown,dateOnly=false){
  if(v===null||v===undefined||v==="")return "—";
  const s=String(v),day=/^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -133,7 +149,7 @@ function UrgentStrip({role,reads,t,now}:{role:DiagnosticsRole;reads:Reads;t:T;no
 
 // ---------------- pharmacist ----------------
 function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
- const p=t.pharmacy,c=p.cols,v=pharmacyView(reads,now),g=TARGETS.pharmacy;
+ const p=t.pharmacy,c=p.cols,v=pharmacyView(reads,now),g=TARGETS.pharmacy,medicine=useMedicineNames();
  const qPhase=combinedPhase(reads,["queue"]);
  const stage=(s:string)=>(p.stage as Record<string,string>)[s]??s;
  const stockTile=(label:string,list:Row[],src:string,screen:string,tone:Tone)=>{const ph=combinedPhase(reads,[src]);
@@ -152,7 +168,7 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
       rowTone={r=>priorityRank(r.priority)<=1?"urgent":undefined} columns={[
       {key:"priority",label:c.priority,render:r=><Priority value={r.priority} t={t}/>},
       {key:"patient",label:c.patient,render:r=>show(r.patientLabel)},
-      {key:"product",label:c.product,render:r=>show(r.productCode)},
+      {key:"product",label:c.product,render:r=>medicine(r.productCode)},
       {key:"qty",label:c.qty,numeric:true,render:r=>show(r.quantity)+(r.unit?" "+r.unit:"")},
       {key:"stage",label:c.stage,render:r=><Badge tone={r.stage==="denied"?"urgent":r.stage==="handover"?"good":r.stage==="release"?"warning":"info"}>{stage(r.stage)}</Badge>}]}/>
     </Panel>},
@@ -188,7 +204,7 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
       {key:"days",label:c.days,numeric:true,render:r=>show(r.daysToExpiry)}]}/></div>}
      {v.expired.length>0&&<div className={styles.sub}><Rows t={t} screen={g.stock} phase="ready" caption={p.expiredTable} rows={v.expired}
       rowKey={r=>show(r.batchId)+"|"+show(r.locationCode)} rowTone={()=>"urgent"} columns={[
-      {key:"product",label:c.product,render:r=>show(r.productCode)},
+      {key:"product",label:c.product,render:r=>medicine(r.productCode)},
       {key:"batch",label:c.batch,render:r=>show(r.batchNo)},
       {key:"expiry",label:c.expiry,render:r=>when(lang,r.expiryDate,true)},
       {key:"onHand",label:c.onHand,numeric:true,render:r=>show(r.onHand)}]}/></div>}
