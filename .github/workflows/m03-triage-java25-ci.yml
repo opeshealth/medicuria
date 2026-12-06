@@ -6,6 +6,8 @@ on:
       - 'services/clinical-core/src/main/java/org/medicuria/security/**'
       - 'services/clinical-core/src/test/java/org/medicuria/triage/**'
       - 'contracts/openapi/medicuria-m03-triage-restricted-v1.yaml'
+      - 'services/clinical-core/pom.xml'
+      - 'tools/check_m03_triage_java25.sh'
       - '.github/workflows/m03-triage-java25-ci.yml'
       - 'tools/run_m03_triage_java25.py'
   push:
@@ -15,7 +17,10 @@ on:
       - 'services/clinical-core/src/main/java/org/medicuria/security/**'
       - 'services/clinical-core/src/test/java/org/medicuria/triage/**'
       - 'contracts/openapi/medicuria-m03-triage-restricted-v1.yaml'
+      - 'services/clinical-core/pom.xml'
+      - 'tools/check_m03_triage_java25.sh'
       - '.github/workflows/m03-triage-java25-ci.yml'
+      - 'tools/run_m03_triage_java25.py'
 permissions:
   contents: read
 concurrency:
@@ -31,18 +36,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Compile ACTUAL M03 Java sources and all existing triage synthetic integration tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p /tmp/medicuria-m03-classes
-          find services/clinical-core/src/main/java services/clinical-core/src/test/java/org/medicuria/triage -type f -name '*.java' | sort > /tmp/medicuria-m03-sources.list
-          # No hard-coded source count: require sources, including the triage test tree, to be present.
-          test -s /tmp/medicuria-m03-sources.list
-          grep -q 'src/test/java/org/medicuria/triage/' /tmp/medicuria-m03-sources.list
-          javac --release 25 -encoding UTF-8 -d /tmp/medicuria-m03-classes @/tmp/medicuria-m03-sources.list
-      - name: Run all existing M03 Java standalone and individually parameterized batch integration tests
-        run: python tools/run_m03_triage_java25.py
+      - name: Compile actual M03 sources and run discovered standalone and batch regressions
+        run: bash tools/check_m03_triage_java25.sh --all
       - name: M03 evidence boundary
         run: |
           echo 'Java25 synthetic triage domain/HTTP boundary tests; not real hospital OIDC, actual PostgreSQL restricted-role integration, or clinical acceptance'

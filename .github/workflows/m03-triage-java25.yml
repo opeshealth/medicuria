@@ -6,6 +6,7 @@ on:
       - 'services/clinical-core/src/test/java/org/medicuria/triage/**'
       - 'services/clinical-core/src/main/java/org/medicuria/security/**'
       - 'services/clinical-core/src/main/java/org/medicuria/http/**'
+      - 'services/clinical-core/pom.xml'
       - 'tools/check_m03_triage_java25.sh'
       - '.github/workflows/m03-triage-java25.yml'
   push:
@@ -15,6 +16,7 @@ on:
       - 'services/clinical-core/src/test/java/org/medicuria/triage/**'
       - 'services/clinical-core/src/main/java/org/medicuria/security/**'
       - 'services/clinical-core/src/main/java/org/medicuria/http/**'
+      - 'services/clinical-core/pom.xml'
       - 'tools/check_m03_triage_java25.sh'
       - '.github/workflows/m03-triage-java25.yml'
   workflow_dispatch:
