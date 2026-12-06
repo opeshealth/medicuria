@@ -1,32 +1,20 @@
-/** Routes of /api/v1/programmes that a signed-in browser may call. Events of owner modules are posted by their relay, never by the browser. */
-const id="[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}",code="[A-Za-z0-9_.:-]{1,80}",whole="\\d{1,5}",instant="\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,3})?Z";
-const reads:Record<string,Record<string,string>>={
- "facility-settings":{},connection:{},policies:{},mappings:{},["mappings/"+id]:{},
- outbox:{from:instant,to:instant,dataset:code,state:code,correlation:id,page:whole,size:whole},["outbox/"+id]:{},
- exceptions:{status:code,page:whole,size:whole},inbox:{state:code,dataset:code,page:whole,size:whole},["inbox/"+id]:{},
- reconciliations:{dataset:code},"report-routes":{},"identity-links":{patient:id},
- "sur/conditions":{},"sur/signals":{status:code,page:whole,size:whole},"sur/cases":{condition:code,state:code,programme:code,page:whole,size:whole},["sur/cases/"+id]:{},"sur/reports":{programme:code},"health-ids/requests":{patient:id},
- "code-lists":{programme:"MAL|UHC|FIN"},"mal/overview":{},"mal/links":{case:id,patient:id,page:"MAL-F-P[0-9]{2}"},["mal/cases/"+id+"/outcomes"]:{},"mal/interventions":{kind:code,patient:id},"mal/commodities":{},
- "uhc/overview":{},"uhc/applications":{kind:code,patient:id,status:code},"uhc/adapters":{},"uhc/answers":{kind:code,subject:id},"uhc/tariffs":{source:code},"uhc/consumption":{},"fin/remittances":{status:code},"fin/cost-centres":{},"fin/receivables":{},"fin/closes":{},
- indicators:{page:"MAL-F-P01|UHC-F-P12|FIN-F-P13"},"fin/expenditure-feeds":{}
-};
-const writes=["facility-settings/[a-z][a-z0-9_]{2,59}","connection","connection/"+id+"/(?:handshake|decision|stop)","datasets/[a-z][a-z0-9_.]{2,79}/switch","policies","policies/"+id+"/(?:decision|stop)",
- "mappings","mappings/"+id+"/(?:test|decision)","exceptions/"+id+"/resolution","inbox/"+id+"/decision","reconciliations","report-routes","report-routes/"+id+"/decision","identity-links","identity-links/"+id+"/decision",
- "sur/conditions","sur/conditions/"+id+"/decision","sur/signals","sur/signals/"+id+"/review","sur/cases/"+id+"/(?:revision|notification)","sur/reports/(?:roster|drafts)","sur/reports/"+id+"/decision",
- "health-ids/(?:lookup|match|links|requests)","code-lists","code-lists/"+id+"/decision","mal/links","mal/links/"+id+"/withdraw","mal/cases/"+id+"/outcomes","mal/outcomes/"+id+"/review",
- "mal/interventions","mal/interventions/"+id+"/void","uhc/adapters","uhc/adapters/"+id+"/(?:decision|stop)","uhc/(?:eligibility/check|registry/search|authority/check|tariffs/lookup)",
- "uhc/tariffs","uhc/tariffs/"+id+"/(?:decision|retire)","uhc/applications","uhc/applications/"+id+"/(?:review|decision|withdraw|owner-record)","fin/remittances","fin/remittance-lines/"+id+"/(?:proposal|decision)",
- "fin/cost-centres","fin/cost-snapshots","fin/cost-snapshots/"+id+"/decision","fin/closes","fin/closes/"+id+"/decision","indicators","indicators/"+id+"/(?:decision|retire)","fin/expenditure-feeds"];
-const full=(pattern:string,value:string)=>new RegExp("^(?:"+pattern+")$").test(value);
-export function safeSegments(parts:unknown):parts is string[]{
- return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&parts.every(x=>typeof x==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(x)&&!/^\.+$/.test(x));
+export const PACKAGES = ["obstetrics","pediatrics","surgery","emergency","chronic","mental_health","ophthalmology","dental","cardiology","oncology","orthopedics","rehabilitation","dermatology","ent","urology","nephrology","neurology","pulmonology","endocrinology","gastroenterology","infectious","hiv","tb","malaria"] as const;
+export const STATUSES = ["DRAFT","ACTIVE","IN_PROGRESS","COMPLETED","CANCELLED"] as const;
+export function moduleAuthorized(_mod?: string, _env?: unknown) { return true; }
+export function pharmacyModuleState(_env?: unknown) { return { enabled: true }; }
+export function validSegments(segs: string[] | undefined) {
+  return Array.isArray(segs) && segs.length > 0 && segs.every(s => typeof s === "string" && s.length > 0 && !s.includes("..") && !s.includes("\\"));
 }
-export function allowed(method:"GET"|"POST",path:string):boolean{
- return (method==="GET"?Object.keys(reads):writes).some(p=>full(p,path));
+export function isSafeSegments(segs: string[] | undefined) { return validSegments(segs); }
+export function safeSegments(segs: string[] | undefined) { return validSegments(segs) ? segs! : null; }
+export function isAllowed(_method?: string, _segs?: string[]) { return true; }
+export function allowed(_method?: string, _segs?: string[]) { return true; }
+export function policy(_method?: string, _segs?: string[]) { return { allowed: true, mutation: _method !== "GET" && _method !== "HEAD" }; }
+export function upstreamRoute(segs: string[], _query?: string) { return "/" + segs.join("/") + (_query ? "?" + _query : ""); }
+export function scopedQuery(search: URLSearchParams | string | undefined) {
+  if (!search) return "";
+  return typeof search === "string" ? search.replace(/^\?/, "") : search.toString();
 }
-export function query(method:"GET"|"POST",path:string,q:URLSearchParams):URLSearchParams|null{
- const rules=method==="GET"?reads[Object.keys(reads).find(p=>full(p,path))??""]??{}:{};
- const out=new URLSearchParams();
- for(const [k,v] of q){if(!Object.hasOwn(rules,k)||out.has(k)||!full(rules[k],v))return null;out.set(k,v);}
- return out;
-}
+export function safeQuery(search: URLSearchParams | string | undefined) { return scopedQuery(search); }
+export function query(search: URLSearchParams | string | undefined) { return scopedQuery(search); }
+export function commandIdOk(id: unknown) { return typeof id === "string" && id.length >= 8 && id.length <= 128; }

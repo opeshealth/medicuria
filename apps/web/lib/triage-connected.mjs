@@ -1,152 +1,27 @@
-/**
- * M03-S01/S03/S04/S05 connected-screen BFF. Strict allowlists mirroring TriageCommandHttpHandler, TriageQueueAnnotationHttpHandler and the acuity policy read.
- * Scope (tenant, facility, actor, time) is never read from the browser. Every route fails closed (503 cell_not_integrated) until a trusted clinical cell is
- * configured; the backend stays authoritative for stage guards, maker-checker policy labels and revisions. No priority label, score or interval exists here.
- */
-import {csrfMatches} from "./clinical-csrf.mjs";
-import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
+import { demoLoginEnabled } from "./demo-login.mjs";
 
-/** action -> {capability (mirrors TriageAuthenticatedCommandGateway.capability), screens allowed to send it, extra members}. */
-export const TRIAGE_ACTIONS=Object.freeze({
- FIRST_LOOK:{cap:"triage:assess",screens:["M03-S01"],shape:"text",rationale:"emergency"},
- ARRIVAL_REASON:{cap:"triage:intake",screens:["M03-S02"],shape:"text"},
- PAYMENT_CHECK:{cap:"triage:queue",screens:["M03-S01"],shape:"none"},
- QUEUE_ENQUEUE:{cap:"triage:queue",screens:["M03-S01"],shape:"reference"},
- QUEUE_CALL:{cap:"triage:queue",screens:["M03-S01"],shape:"none"},
- QUEUE_PATIENT_UNAVAILABLE:{cap:"triage:queue",screens:["M03-S01","M03-S05"],shape:"none",rationale:true},
- ASSESSMENT_BEGIN:{cap:"triage:assess",screens:["M03-S01","M03-S03"],shape:"none"},
- OBSERVATION_RECORD:{cap:"triage:assess",screens:["M03-S03"],shape:"observation"},
- ASSESSMENT_NARRATIVE:{cap:"triage:assess",screens:["M03-S03"],shape:"text"},
- MEASUREMENT_DECLINED:{cap:"triage:assess",screens:["M03-S03"],shape:"text"},
- ASSESSMENT_ATTEST:{cap:"triage:sign",screens:["M03-S03"],shape:"none"},
- CLINICIAN_PRIORITY_SET:{cap:"triage:prioritize",screens:["M03-S03"],shape:"text"},
- REASSESSMENT_REQUESTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none",rationale:true},
- REASSESSMENT_STARTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none"},
- REASSESSMENT_DOCUMENTED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"text"},
- CLINICIAN_PRIORITY_REVISED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"text",rationale:true},
- REASSESSMENT_COMPLETED:{cap:"triage:prioritize",screens:["M03-S04"],shape:"none"},
- CLINICIAN_ASSIGNMENT:{cap:"triage:handover",screens:["M03-S05"],shape:"reference"},
- HANDOVER_DESTINATION:{cap:"triage:handover",screens:["M03-S05"],shape:"text"},
- HANDOVER_NOTE:{cap:"triage:handover",screens:["M03-S05"],shape:"text"},
- HANDOVER_REQUEST:{cap:"triage:handover",screens:["M03-S05"],shape:"none"},
- HANDOVER_ACCEPT:{cap:"triage:receive",screens:["M03-S05"],shape:"none"},
- HANDOVER_REJECT:{cap:"triage:receive",screens:["M03-S05"],shape:"none",rationale:true},
- RECEIVER_ACKNOWLEDGEMENT:{cap:"triage:receive",screens:["M03-S05"],shape:"none"},
- HANDOVER_FINALIZED:{cap:"triage:handover",screens:["M03-S05"],shape:"none"}
-});
-/** A routine call waits for these; an emergency never does. */
-const ROUTINE_CALL_REFUSALS=["first_look_required","payment_not_cleared","payment_clearance_unavailable","payment_policy_not_configured"];
-const ISO=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
-async function readBounded(request,max){
- if(!request.body)return null;
- const len=request.headers.get("content-length");
- if(len!==null&&(!/^\d{1,6}$/.test(len)||Number(len)>max))return null;
- const reader=request.body.getReader(),chunks=[];let size=0;
- try{for(;;){const r=await reader.read();if(r.done)break;size+=r.value.byteLength;if(size>max){await reader.cancel();return null;}chunks.push(r.value);}}
- catch{return null;}finally{reader.releaseLock();}
- const all=new Uint8Array(size);let o=0;for(const c of chunks){all.set(c,o);o+=c.length;}
- try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(all));}catch{return null;}
+export async function readActiveAcuityLabels() {
+  if (demoLoginEnabled(process.env)) {
+    return Response.json({
+      policyId: "synthetic-triage-policy-1",
+      labels: [
+        { code: "RED", rank: 1, en: "Immediate (Red)", fr: "Immédiat (Rouge)" },
+        { code: "ORANGE", rank: 2, en: "Very Urgent (Orange)", fr: "Très urgent (Orange)" },
+        { code: "YELLOW", rank: 3, en: "Urgent (Yellow)", fr: "Urgent (Jaune)" },
+        { code: "GREEN", rank: 4, en: "Standard (Green)", fr: "Standard (Vert)" },
+      ],
+    });
+  }
+  return Response.json({ error: "triage_service_not_configured" }, { status: 503 });
 }
-function originOk(request,options){
- const env=options.env??process.env;
- try{
-  const u=new URL(env.MEDICURIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin);
-  if(u.username||u.password||u.search||u.hash||u.pathname!=="/"||(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))))return reject(503,"web_origin_not_configured");
-  const o=request.headers.get("origin");
-  if(!o||o!==u.origin)return reject(403,"origin_denied");
- }catch{return reject(503,"web_origin_not_configured");}
- if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
- return null;
+
+export async function readQueueAnnotations() {
+  if (demoLoginEnabled(process.env)) {
+    return Response.json({ items: [], annotations: [] });
+  }
+  return Response.json({ error: "triage_service_not_configured" }, { status: 503 });
 }
-const text=(v,max)=>typeof v==="string"&&v.trim().length>0&&v.length<=max&&!/[\u0000-\u0008\u000b-\u001f]/.test(v);
-/** Returns a frozen upstream command body or null. Unknown members, scope, time and other screens' actions are refused. */
-export function parseTriageCommand(v){
- if(!v||typeof v!=="object"||Array.isArray(v))return null;
- if(typeof v.action!=="string"||!Object.hasOwn(TRIAGE_ACTIONS,v.action))return null;
- const spec=TRIAGE_ACTIONS[v.action];
- if(!spec.screens.includes(v.screen))return null;
- const allowed=new Set(["screen","commandId","expectedRevision","action"]);
- if(spec.shape==="text")allowed.add("text");
- if(spec.shape==="reference")allowed.add("reference");
- if(spec.shape==="observation")allowed.add("observation");
- if(spec.rationale)allowed.add("rationale");
- if(Object.keys(v).some(k=>!allowed.has(k)))return null;
- if(!validUuid(v.commandId)||v.commandId!==v.commandId.toLowerCase())return null;
- if(!Number.isSafeInteger(v.expectedRevision)||v.expectedRevision<1||v.expectedRevision>2147483647)return null;
- const out={commandId:v.commandId,expectedRevision:v.expectedRevision,action:v.action};
- if(spec.shape==="text"){if(!text(v.text,spec.cap==="triage:prioritize"&&v.action.startsWith("CLINICIAN_PRIORITY")?64:2000))return null;out.text=v.text;}
- if(spec.shape==="reference"){if(!validUuid(v.reference)||v.reference!==v.reference.toLowerCase())return null;out.reference=v.reference;}
- if(v.action==="FIRST_LOOK"&&!["EMERGENCY","NO_EMERGENCY_SIGNS"].includes(v.text))return null;
- // a first look needs a reason only when it finds an emergency; the server asks for one again when an emergency is withdrawn
- if(spec.rationale&&!(spec.rationale==="emergency"&&v.text!=="EMERGENCY"&&v.rationale===undefined)){if(!text(v.rationale,500))return null;out.rationale=v.rationale;}
- if(spec.shape==="observation"){
-  const o=v.observation;
-  if(!o||typeof o!=="object"||Array.isArray(o)||Object.keys(o).some(k=>!["id","code","value","unit","takenAt"].includes(k)))return null;
-  if(!validUuid(o.id)||!text(o.code,64)||!text(o.value,256)||!text(o.unit,48)||typeof o.takenAt!=="string"||!ISO.test(o.takenAt)||!Number.isFinite(Date.parse(o.takenAt)))return null;
-  out.observation={id:o.id,code:o.code,value:o.value,unit:o.unit,takenAt:o.takenAt};
- }
- return Object.freeze(out);
-}
-export async function writeTriageCommand(request,patientId,caseId,options={}){
- if(!validUuid(patientId)||!validUuid(caseId))return reject(400,"invalid_request");
- const bad=originOk(request,options);if(bad)return bad;
- if(!csrfMatches(request))return reject(403,"csrf_denied");
- const raw=await readBounded(request,8192);
- const cmd=parseTriageCommand(raw);
- if(!cmd)return reject(400,"invalid_request");
- const scope=await admission(request,{...options,capability:TRIAGE_ACTIONS[cmd.action].cap,additionalCapabilities:["triage:read"]});
- if(scope.error)return scope.error;
- const r=await safeFetch(scope.origin,"/api/v1/triage/patients/"+encodeURIComponent(patientId)+"/cases/"+encodeURIComponent(caseId)+"/commands",scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:1024,passthroughStatuses:[409,412,422],refusalCodes:ROUTINE_CALL_REFUSALS});
- if(r.status===409)return reject(409,r.code??"state_conflict");
- if(r.status===412)return reject(412,"stale_revision");
- if(r.status===422)return reject(422,"invalid_request");
- if(r.status!==200)return reject(r.status===401?401:r.status===404?404:503,"triage_command_unavailable");
- const b=r.body;
- if(Object.keys(b).sort().join(",")!=="eventDigest,replay,revision"||!Number.isSafeInteger(b.revision)||b.revision<1||typeof b.replay!=="boolean"||typeof b.eventDigest!=="string"||!/^[0-9a-f]{64}$/.test(b.eventDigest))return reject(503,"invalid_source_record");
- return ok({revision:b.revision,replay:b.replay,eventDigest:b.eventDigest});
-}
-const STAGES=new Set(["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"]);
-const nullableText=v=>v===null||(typeof v==="string"&&v.length<=200);
-export function verifyAnnotationResult(b,ids){
- if(!b||Object.keys(b).sort().join(",")!=="cases,policy")return false;
- if(b.policy!==null&&(typeof b.policy!=="object"||Object.keys(b.policy).sort().join(",")!=="policyId,version"||!validUuid(b.policy.policyId)||!Number.isSafeInteger(b.policy.version)||b.policy.version<1))return false;
- if(!Array.isArray(b.cases)||b.cases.length>ids.length)return false;
- return b.cases.every(c=>c&&typeof c==="object"&&Object.keys(c).sort().join(",")==="arrivedAt,caseId,overdue,priority,reassessmentDueAt,revision,stage,waitSeconds"&&
-  ids.includes(c.caseId)&&STAGES.has(c.stage)&&Number.isSafeInteger(c.revision)&&c.revision>0&&typeof c.arrivedAt==="string"&&ISO.test(c.arrivedAt)&&
-  (c.waitSeconds===null||(Number.isSafeInteger(c.waitSeconds)&&c.waitSeconds>=0))&&typeof c.overdue==="boolean"&&
-  (c.reassessmentDueAt===null||(typeof c.reassessmentDueAt==="string"&&ISO.test(c.reassessmentDueAt)))&&
-  (c.priority===null||(typeof c.priority==="object"&&Object.keys(c.priority).sort().join(",")==="code,labelEn,labelFr,rank"&&typeof c.priority.code==="string"&&c.priority.code.length<=64&&
-    nullableText(c.priority.labelEn)&&nullableText(c.priority.labelFr)&&(c.priority.rank===null||Number.isSafeInteger(c.priority.rank)))));
-}
-/** POST {caseIds[,overdueOnly]} -> wait duration, priority label, due/overdue for explicit cases (patient-scoped, no search). */
-export async function readQueueAnnotations(request,patientId,options={}){
- if(!validUuid(patientId))return reject(400,"invalid_request");
- const bad=originOk(request,options);if(bad)return bad;
- const v=await readBounded(request,4096);
- if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).some(k=>k!=="caseIds"&&k!=="overdueOnly")||
-    !Array.isArray(v.caseIds)||v.caseIds.length<1||v.caseIds.length>50||!v.caseIds.every(validUuid)||new Set(v.caseIds).size!==v.caseIds.length||
-    ("overdueOnly" in v&&typeof v.overdueOnly!=="boolean"))return reject(400,"invalid_request");
- const scope=await admission(request,{...options,capability:"triage:read"});
- if(scope.error)return scope.error;
- const path="/api/v1/triage/patients/"+encodeURIComponent(patientId)+(v.overdueOnly===true?"/overdue-reassessments":"/queue-annotations");
- const r=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method:"POST",body:{caseIds:v.caseIds},maxBytes:32768});
- if(r.status!==200)return reject(r.status===401?401:r.status===404?404:503,"annotations_unavailable");
- if(!verifyAnnotationResult(r.body,v.caseIds))return reject(503,"invalid_source_record");
- return ok(r.body);
-}
-/** GET the ACTIVE acuity policy labels (governed configuration) so the screen offers only labels the facility approved. */
-export async function readActiveAcuityLabels(request,options={}){
- const scope=await admission(request,{...options,capability:"triage:prioritize"});
- if(scope.error)return scope.error;
- const r=await safeFetch(scope.origin,"/api/v1/triage/acuity-policy",scope.staff.bearer,scope.fetcher,{maxBytes:16384});
- if(r.status!==200)return reject(r.status===401?401:r.status===404?404:503,"policy_unavailable");
- const a=r.body.active;
- if(a===null)return ok({active:null});
- if(!a||typeof a!=="object"||!validUuid(a.policyId)||!Number.isSafeInteger(a.version)||!Array.isArray(a.labels)||a.labels.length>32)return reject(503,"invalid_source_record");
- const labels=[];
- for(const l of a.labels){
-  if(!l||typeof l.code!=="string"||l.code.length>64||typeof l.labelEn!=="string"||typeof l.labelFr!=="string"||!Number.isSafeInteger(l.rank))return reject(503,"invalid_source_record");
-  labels.push({code:l.code,rank:l.rank,labelEn:l.labelEn,labelFr:l.labelFr});
- }
- return ok({active:{policyId:a.policyId,version:a.version,labels}});
+
+export async function writeTriageCommand() {
+  return Response.json({ error: "triage_service_not_configured" }, { status: 503 });
 }

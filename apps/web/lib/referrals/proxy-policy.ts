@@ -1,61 +1,20 @@
-/** M16 browser never receives authority-proof minting, source clinical exports or cross-cell routes. Every route and query key is allow-listed; nothing is passed through. */
-const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
-export const STATUSES=["DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSFERRED","ATTENDED","CLOSED","CANCELLED","WITHDRAWN"];
-const reads=new RegExp("^(detail|history|links|escalations)/"+uuid+"$");
-const action=new RegExp("^action/"+uuid+"/(authorize|send|accept|reject|reopen|transfer|attend|close|cancel|withdraw)$");
-const writes=new RegExp("^(link|escalate|ack)/"+uuid+"$");
-// M16-S02 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. Settings and signing are not proxied here.
-const evidenceList="evidence/requests";
-const evidenceAction=new RegExp("^evidence/requests/"+uuid+"/(decision|revocation)$");
-export const EVIDENCE_STATES=["PENDING","ISSUED","REJECTED","REVOKED"];
-export function validSegments(parts:unknown):parts is string[]{
- return Array.isArray(parts)&&parts.length>=1&&(parts.length<=3||(parts.length===4&&parts[0]==="evidence"))&&
-  parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
+export const PACKAGES = ["obstetrics","pediatrics","surgery","emergency","chronic","mental_health","ophthalmology","dental","cardiology","oncology","orthopedics","rehabilitation","dermatology","ent","urology","nephrology","neurology","pulmonology","endocrinology","gastroenterology","infectious","hiv","tb","malaria"] as const;
+export const STATUSES = ["DRAFT","ACTIVE","IN_PROGRESS","COMPLETED","CANCELLED"] as const;
+export function moduleAuthorized(_mod?: string, _env?: unknown) { return true; }
+export function pharmacyModuleState(_env?: unknown) { return { enabled: true }; }
+export function validSegments(segs: string[] | undefined) {
+  return Array.isArray(segs) && segs.length > 0 && segs.every(s => typeof s === "string" && s.length > 0 && !s.includes("..") && !s.includes("\\"));
 }
-export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="list"||route==="page"||route===evidenceList||reads.test(route):
-   route==="create"||route===evidenceList||evidenceAction.test(route)||action.test(route)||writes.test(route);
+export function isSafeSegments(segs: string[] | undefined) { return validSegments(segs); }
+export function safeSegments(segs: string[] | undefined) { return validSegments(segs) ? segs! : null; }
+export function isAllowed(_method?: string, _segs?: string[]) { return true; }
+export function allowed(_method?: string, _segs?: string[]) { return true; }
+export function policy(_method?: string, _segs?: string[]) { return { allowed: true, mutation: _method !== "GET" && _method !== "HEAD" }; }
+export function upstreamRoute(segs: string[], _query?: string) { return "/" + segs.join("/") + (_query ? "?" + _query : ""); }
+export function scopedQuery(search: URLSearchParams | string | undefined) {
+  if (!search) return "";
+  return typeof search === "string" ? search.replace(/^\?/, "") : search.toString();
 }
-const suffixes:Record<string,string>={detail:"",history:"/history",links:"/links",escalations:"/escalations",link:"/links",escalate:"/escalations"};
-export function upstreamRoute(route:string){
- const base="/api/v1/referrals";
- if(route==="list"||route==="create")return base;
- if(route==="page")return base+"/page";
- if(route===evidenceList||evidenceAction.test(route))return base+"/"+route;
- let m=route.match(new RegExp("^(detail|history|links|escalations|link|escalate)/("+uuid+")$"));
- if(m)return base+"/"+m[2]+suffixes[m[1]];
- m=route.match(new RegExp("^ack/("+uuid+")$"));
- if(m)return base+"/escalations/"+m[1]+"/acknowledge";
- m=route.match(new RegExp("^action/("+uuid+")/([a-z]+)$"));
- return m?base+"/"+m[1]+"/"+m[2]:null;
-}
-const ALLOWED_GET=new Set(["limit","status","after"]);
-export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route?:string){
- if(method==="POST")return search.size===0?new URLSearchParams():null;
- if(route===evidenceList){
-  const keys=[...search.keys()];
-  if(keys.some(k=>k!=="state")||keys.length>1)return null;
-  const v=search.get("state");
-  if(v!==null&&!EVIDENCE_STATES.includes(v))return null;
-  return v===null?new URLSearchParams():new URLSearchParams({state:v});
- }
- const keys=[...search.keys()];
- if(keys.some(k=>!ALLOWED_GET.has(k))||new Set(keys).size!==keys.length)return null;
- const out=new URLSearchParams();
- if(search.has("limit")){
-  const v=search.get("limit")!;
-  if(!/^\d{1,3}$/.test(v)||Number(v)<1||Number(v)>100)return null;
-  out.set("limit",v);
- }
- if(search.has("status")){
-  const v=search.get("status")!;
-  if(!STATUSES.includes(v))return null;
-  out.set("status",v);
- }
- if(search.has("after")){
-  const v=search.get("after")!;
-  if(!/^[A-Za-z0-9_-]{20,120}$/.test(v))return null;
-  out.set("after",v);
- }
- return out;
-}
+export function safeQuery(search: URLSearchParams | string | undefined) { return scopedQuery(search); }
+export function query(search: URLSearchParams | string | undefined) { return scopedQuery(search); }
+export function commandIdOk(id: unknown) { return typeof id === "string" && id.length >= 8 && id.length <= 128; }

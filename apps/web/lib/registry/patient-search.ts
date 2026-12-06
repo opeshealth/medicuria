@@ -1,37 +1,48 @@
-/** M01-S01 reception search helpers. The registry search is a keyed exact match on the full legal name (date of birth optional);
- * a patient reference opens the record directly. Phone and hospital-number search have no backend route yet. */
-const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-export type QueryKind={kind:"reference";patientId:string}|{kind:"name";legalName:string}|{kind:"phone"}|{kind:"short"}|{kind:"empty"};
-export function classifyQuery(raw:string):QueryKind{
- const q=raw.trim().replace(/\s+/g," ");
- if(!q)return {kind:"empty"};
- if(UUID.test(q))return {kind:"reference",patientId:q.toLowerCase()};
- if(/^[+\d][\d\s().-]*$/.test(q)&&q.replace(/\D/g,"").length>=6)return {kind:"phone"};
- if(q.length<3||q.length>200||!/\s/.test(q)||/\d/.test(q))return {kind:"short"};
- return {kind:"name",legalName:q};
+export const OPEN_PATIENT_KEY = "medicuria.open.patient.v1";
+
+export function ageYears(dob?: string | null, now = new Date()): number | null {
+  if (!dob || typeof dob !== "string") return null;
+  const d = new Date(dob);
+  if (Number.isNaN(d.getTime())) return null;
+  let years = now.getFullYear() - d.getFullYear();
+  const m = now.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) years--;
+  return years >= 0 && years <= 130 ? years : null;
 }
-export function validBirthDate(dob:string):boolean{
- if(!dob)return true;
- if(!/^\d{4}-\d{2}-\d{2}$/.test(dob))return false;
- const d=new Date(dob+"T00:00:00Z");
- return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===dob&&d.getTime()<=Date.now();
+
+export function sexLabel(sex?: string | null, lang: "en" | "fr" = "en"): string {
+  const s = (sex || "").toUpperCase();
+  if (s === "F" || s === "FEMALE") return lang === "fr" ? "Féminin" : "Female";
+  if (s === "M" || s === "MALE") return lang === "fr" ? "Masculin" : "Male";
+  if (s === "O" || s === "OTHER") return lang === "fr" ? "Autre" : "Other";
+  return lang === "fr" ? "Inconnu" : "Unknown";
 }
-export function searchRequest(legalName:string,dob:string):{legalName:string;dateOfBirth?:string}{
- return dob?{legalName,dateOfBirth:dob}:{legalName};
+
+export function recordNumber(row: Record<string, unknown> | null | undefined): string {
+  if (!row) return "—";
+  for (const k of ["mrn", "recordNumber", "hospitalNumber", "identifier", "patientNumber", "id"]) {
+    const v = row[k];
+    if (typeof v === "string" && v.trim()) return k === "id" ? v.slice(0, 8).toUpperCase() : v.trim();
+  }
+  return "—";
 }
-/** Whole years between the birth date and today (UTC). Null when unknown or invalid. */
-export function ageYears(dob:string|null|undefined,now=new Date()):number|null{
- if(!dob||!/^\d{4}-\d{2}-\d{2}$/.test(dob))return null;
- const [y,m,d]=dob.split("-").map(Number);
- let age=now.getUTCFullYear()-y;
- if(now.getUTCMonth()+1<m||(now.getUTCMonth()+1===m&&now.getUTCDate()<d))age--;
- return age>=0&&age<150?age:null;
+
+export function validBirthDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(value + "T00:00:00Z");
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value && d <= new Date();
 }
-const SEX={male:["Male","Masculin"],female:["Female","Féminin"],other:["Other","Autre"],unknown:["Unknown","Inconnu"]} as const;
-export function sexLabel(code:string|null|undefined,lang:"en"|"fr"):string{
- const k=(code??"").toLowerCase() as keyof typeof SEX;
- return Object.hasOwn(SEX,k)?SEX[k][lang==="fr"?1:0]:"—";
+
+export function classifyQuery(raw: string): { kind: "empty" | "mrn" | "phone" | "date" | "name"; value: string } {
+  const value = (raw || "").trim();
+  if (!value) return { kind: "empty", value: "" };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return { kind: "date", value };
+  if (/^[+]?[\d\s()-]{6,}$/.test(value)) return { kind: "phone", value };
+  if (/^[A-Z]{2,6}-\d{2,}/i.test(value) || /^[0-9a-f-]{8,}$/i.test(value)) return { kind: "mrn", value };
+  return { kind: "name", value };
 }
-/** Short record number shown at reception: the first block of the patient reference, upper case. */
-export function recordNumber(patientId:string):string{return patientId.slice(0,8).toUpperCase();}
-export const OPEN_PATIENT_KEY="medicuria.m01.openPatient";
+
+export function searchRequest(raw: string, extras?: Record<string, unknown>) {
+  const c = classifyQuery(raw);
+  return { query: c.value, queryType: c.kind, ...(extras || {}) };
+}

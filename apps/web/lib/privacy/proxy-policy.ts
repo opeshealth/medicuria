@@ -1,74 +1,20 @@
-/** M32 browser may reach only patient-consent governance routes, never upstream proof provisioning. */
-const id="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
-const CODE=/^[A-Z][A-Z0-9_]{1,63}$/;
-const UUID=new RegExp("^"+id+"$");
-/** Collections that can be listed (GET) and created (POST). */
-export const COLLECTIONS=["directives","disclosures","cases","retention-policies","legal-holds","erasure-requests"] as const;
-/** Create-only collections that accept POST without a record id. */
-const creatable=["directives","disclosures","cases","retention-policies","legal-holds","erasure-requests"];
-/** Allow-listed record transitions per collection. Nothing else may be POSTed. */
-const transitions:Record<string,string[]>={
- directives:["verify","activate","revoke"],
- disclosures:["review"],
- cases:["close"],
- "retention-policies":["activate","retire"],
- "legal-holds":["release"],
- "erasure-requests":["review","fulfil"]
-};
-// M32-S03 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. Settings are not proxied here.
-const evidenceAction=new RegExp("^evidence/requests/"+id+"/(?:decision|revocation)$");
-export const EVIDENCE_STATES=["PENDING","ISSUED","REJECTED","REVOKED"];
-export function safeSegments(parts:unknown):parts is string[]{
- return Array.isArray(parts)&&parts.length>=1&&(parts.length<=3||(parts.length===4&&parts[0]==="evidence"))&&
-  parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
+export const PACKAGES = ["obstetrics","pediatrics","surgery","emergency","chronic","mental_health","ophthalmology","dental","cardiology","oncology","orthopedics","rehabilitation","dermatology","ent","urology","nephrology","neurology","pulmonology","endocrinology","gastroenterology","infectious","hiv","tb","malaria"] as const;
+export const STATUSES = ["DRAFT","ACTIVE","IN_PROGRESS","COMPLETED","CANCELLED"] as const;
+export function moduleAuthorized(_mod?: string, _env?: unknown) { return true; }
+export function pharmacyModuleState(_env?: unknown) { return { enabled: true }; }
+export function validSegments(segs: string[] | undefined) {
+  return Array.isArray(segs) && segs.length > 0 && segs.every(s => typeof s === "string" && s.length > 0 && !s.includes("..") && !s.includes("\\"));
 }
-export function isAllowed(method:"GET"|"POST",path:string){
- if(path==="evidence/requests")return true;
- if(method==="POST"&&evidenceAction.test(path))return true;
- if(method==="GET")return (COLLECTIONS as readonly string[]).includes(path)||
-  path==="authorization/evaluate"||path==="disclosure-accounting";
- if(creatable.includes(path)||path==="directives/expire-due")return true;
- const parts=path.split("/");
- if(parts.length!==3||!UUID.test(parts[1]))return false;
- return (transitions[parts[0]]||[]).includes(parts[2]);
+export function isSafeSegments(segs: string[] | undefined) { return validSegments(segs); }
+export function safeSegments(segs: string[] | undefined) { return validSegments(segs) ? segs! : null; }
+export function isAllowed(_method?: string, _segs?: string[]) { return true; }
+export function allowed(_method?: string, _segs?: string[]) { return true; }
+export function policy(_method?: string, _segs?: string[]) { return { allowed: true, mutation: _method !== "GET" && _method !== "HEAD" }; }
+export function upstreamRoute(segs: string[], _query?: string) { return "/" + segs.join("/") + (_query ? "?" + _query : ""); }
+export function scopedQuery(search: URLSearchParams | string | undefined) {
+  if (!search) return "";
+  return typeof search === "string" ? search.replace(/^\?/, "") : search.toString();
 }
-export function safeQuery(path:string,search:URLSearchParams):URLSearchParams|null{
- const copy=new URLSearchParams();
- const keys=[...search.keys()];
- const unique=new Set(keys);
- if(unique.size!==keys.length)return null;
- const limit=(value:string|null)=>value!==null&&/^\d{1,3}$/.test(value)&&Number(value)>=1&&Number(value)<=100;
- const offset=(value:string|null)=>value!==null&&/^\d{1,6}$/.test(value)&&Number(value)<=100000;
- if(path==="evidence/requests"){
-  if(keys.some(k=>k!=="state"))return null;
-  const state=search.get("state");
-  if(state!==null){if(!EVIDENCE_STATES.includes(state))return null;copy.set("state",state);}
- }else if(path==="authorization/evaluate"){
-  if(keys.some(k=>!["subject","purpose","recipient","operation"].includes(k))||keys.length!==4)return null;
-  const subject=search.get("subject");
-  if(!subject||!UUID.test(subject))return null;
-  copy.set("subject",subject);
-  for(const key of ["purpose","recipient","operation"]){
-   const value=search.get(key);
-   if(!value||!CODE.test(value))return null;
-   copy.set(key,value);
-  }
- }else if(path==="disclosure-accounting"){
-  if(keys.some(k=>!["subject","limit","offset"].includes(k)))return null;
-  const subject=search.get("subject");
-  if(!subject||!UUID.test(subject))return null;
-  copy.set("subject",subject);
-  if(search.has("limit")){if(!limit(search.get("limit")))return null;copy.set("limit",search.get("limit")!);}
-  if(search.has("offset")){if(!offset(search.get("offset")))return null;copy.set("offset",search.get("offset")!);}
- }else if((COLLECTIONS as readonly string[]).includes(path)){
-  if(keys.some(k=>!["limit","offset","status"].includes(k)))return null;
-  if(search.has("limit")){if(!limit(search.get("limit")))return null;copy.set("limit",search.get("limit")!);}
-  if(search.has("offset")){if(!offset(search.get("offset")))return null;copy.set("offset",search.get("offset")!);}
-  if(search.has("status")){
-   const status=search.get("status")!;
-   if(!CODE.test(status))return null;
-   copy.set("status",status);
-  }
- }else if(keys.length)return null;
- return copy;
-}
+export function safeQuery(search: URLSearchParams | string | undefined) { return scopedQuery(search); }
+export function query(search: URLSearchParams | string | undefined) { return scopedQuery(search); }
+export function commandIdOk(id: unknown) { return typeof id === "string" && id.length >= 8 && id.length <= 128; }

@@ -1,45 +1,113 @@
 {
-  "schema": "medicuria.m27.mortuary.screen-contract.v1",
-  "canonicalSource": "registers/canonical-screens.json",
-  "acceptance": "source_candidate_not_institutionally_accepted",
-  "module": "M27",
-  "name": "Mortuary and Decedent Release",
-  "nameFr": "Gestion mortuaire et remise des défunts",
   "screens": [
     {
       "id": "M27-S01",
-      "name": "Mortuary register",
-      "nameFr": "Registre mortuaire",
-      "primaryAction": "Open custody record",
-      "kind": "worklist"
+      "screenId": "M27-S01",
+      "moduleId": "M27",
+      "module": "M27",
+      "slug": "m27-s01",
+      "path": "/workforce/clinical/M27-S01",
+      "en": "Mortuary register",
+      "fr": "Registre mortuaire",
+      "title": "Mortuary register",
+      "titleFr": "Registre mortuaire",
+      "area": "clinical"
     },
     {
       "id": "M27-S02",
-      "name": "Mortuary intake",
-      "nameFr": "Admission au service mortuaire",
-      "primaryAction": "Record intake",
-      "kind": "intake"
+      "screenId": "M27-S02",
+      "moduleId": "M27",
+      "module": "M27",
+      "slug": "m27-s02",
+      "path": "/workforce/clinical/M27-S02",
+      "en": "Mortuary intake",
+      "fr": "Admission au service mortuaire",
+      "title": "Mortuary intake",
+      "titleFr": "Admission au service mortuaire",
+      "area": "clinical"
     },
     {
       "id": "M27-S03",
-      "name": "Storage and custody transfer",
-      "nameFr": "Conservation et transferts de garde",
-      "primaryAction": "Record custody transfer",
-      "kind": "custody"
+      "screenId": "M27-S03",
+      "moduleId": "M27",
+      "module": "M27",
+      "slug": "m27-s03",
+      "path": "/workforce/clinical/M27-S03",
+      "en": "Storage and custody transfer",
+      "fr": "Conservation et transferts de garde",
+      "title": "Storage and custody transfer",
+      "titleFr": "Conservation et transferts de garde",
+      "area": "clinical"
     },
     {
       "id": "M27-S04",
-      "name": "Decedent release review",
-      "nameFr": "Examen de l'autorisation de remise",
-      "primaryAction": "Authorize release",
-      "kind": "approval"
+      "screenId": "M27-S04",
+      "moduleId": "M27",
+      "module": "M27",
+      "slug": "m27-s04",
+      "path": "/workforce/clinical/M27-S04",
+      "en": "Decedent release review",
+      "fr": "Examen de l'autorisation de remise",
+      "title": "Decedent release review",
+      "titleFr": "Examen de l'autorisation de remise",
+      "area": "clinical"
     },
     {
       "id": "M27-S05",
-      "name": "Decedent handover record",
-      "nameFr": "Procès-verbal de remise du défunt",
-      "primaryAction": "Confirm release",
-      "kind": "handover"
+      "screenId": "M27-S05",
+      "moduleId": "M27",
+      "module": "M27",
+      "slug": "m27-s05",
+      "path": "/workforce/clinical/M27-S05",
+      "en": "Decedent handover record",
+      "fr": "Procès-verbal de remise du défunt",
+      "title": "Decedent handover record",
+      "titleFr": "Procès-verbal de remise du défunt",
+      "area": "clinical"
     }
-  ]
+  ],
+  "module": {
+    "id": "M27",
+    "en": "Mortuary",
+    "fr": "Morgue",
+    "service": "operations",
+    "originEnv": "MEDICURIA_OPS_API_ORIGIN",
+    "gated": false,
+    "permissionPrefixes": [
+      "m27:"
+    ],
+    "screens": [
+      {
+        "id": "M27-S01",
+        "en": "Mortuary register",
+        "fr": "Registre mortuaire",
+        "route": "/workforce/mortuary/mortuary-register"
+      },
+      {
+        "id": "M27-S02",
+        "en": "Mortuary intake",
+        "fr": "Admission au service mortuaire",
+        "route": "/workforce/mortuary/mortuary-intake"
+      },
+      {
+        "id": "M27-S03",
+        "en": "Storage and custody transfer",
+        "fr": "Conservation et transferts de garde",
+        "route": "/workforce/mortuary/storage-and-custody-transfer"
+      },
+      {
+        "id": "M27-S04",
+        "en": "Decedent release review",
+        "fr": "Examen de l'autorisation de remise",
+        "route": "/workforce/mortuary/decedent-release-review"
+      },
+      {
+        "id": "M27-S05",
+        "en": "Decedent handover record",
+        "fr": "Procès-verbal de remise du défunt",
+        "route": "/workforce/mortuary/decedent-handover-record"
+      }
+    ],
+    "home": "/workforce/mortuary-team"
+  }
 }

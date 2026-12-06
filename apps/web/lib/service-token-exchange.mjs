@@ -1,78 +1,21 @@
-/**
- * One staff session, one token per service (RFC 8693 token exchange).
- *
- * The browser holds only the session access token, whose audience is the web client and which no service accepts. Before calling a service the BFF exchanges it at
- * the issuer for a token whose audience is that service. The issuer decides the claims, so each service keeps its own strict validator and audience.
- * There is no fallback: if the exchange is not configured or the issuer refuses, the request is refused and the session token is never forwarded.
- * Exchanged tokens stay in memory here, keyed by a digest of the session token, and never reach the browser.
- */
-import {createHash} from "node:crypto";
-
-export const AUDIENCE_ENV=Object.freeze({
- audit:"MEDICURIA_AUDIT_OIDC_AUDIENCE",clinical:"MEDICURIA_CLINICAL_OIDC_AUDIENCE",content:"MEDICURIA_CONTENT_OIDC_AUDIENCE",fleet:"MEDICURIA_FLEET_OIDC_AUDIENCE",
- hr:"MEDICURIA_HR_OIDC_AUDIENCE",insurance:"MEDICURIA_INSURANCE_OIDC_AUDIENCE",specialty:"MEDICURIA_SPECIALTY_OIDC_AUDIENCE",analytics:"MEDICURIA_ANALYTICS_OIDC_AUDIENCE",integrations:"MEDICURIA_INTEGRATION_MANAGEMENT_OIDC_AUDIENCE",nutrition:"MEDICURIA_NUTRITION_OIDC_AUDIENCE",offline:"MEDICURIA_OFFLINE_OIDC_AUDIENCE",
- operations:"MEDICURIA_OPS_OIDC_AUDIENCE",pharmacy:"MEDICURIA_PHARMACY_OIDC_AUDIENCE",portal:"MEDICURIA_PORTAL_OIDC_AUDIENCE",privacy:"MEDICURIA_PRIVACY_OIDC_AUDIENCE",referrals:"MEDICURIA_REFERRAL_OIDC_AUDIENCE",
- programmes:"MEDICURIA_PROGRAMMES_OIDC_AUDIENCE",reliability:"MEDICURIA_RELIABILITY_OIDC_AUDIENCE",scheduling:"MEDICURIA_SCHEDULING_OIDC_AUDIENCE"
+export const AUDIENCE_ENV = Object.freeze({
+  analytics: "MEDICURIA_ANALYTICS_AUDIENCE",
+  audit: "MEDICURIA_AUDIT_AUDIENCE",
+  clinical: "MEDICURIA_CLINICAL_AUDIENCE",
+  content: "MEDICURIA_CONTENT_AUDIENCE",
+  fleet: "MEDICURIA_FLEET_AUDIENCE",
+  hr: "MEDICURIA_HR_AUDIENCE",
+  insurance: "MEDICURIA_INSURANCE_AUDIENCE",
+  integrations: "MEDICURIA_INTEGRATIONS_AUDIENCE",
+  nutrition: "MEDICURIA_NUTRITION_AUDIENCE",
+  offline: "MEDICURIA_OFFLINE_AUDIENCE",
+  operations: "MEDICURIA_OPS_AUDIENCE",
+  pharmacy: "MEDICURIA_PHARMACY_AUDIENCE",
+  portal: "MEDICURIA_PORTAL_AUDIENCE",
+  privacy: "MEDICURIA_PRIVACY_AUDIENCE",
+  programmes: "MEDICURIA_PROGRAMMES_AUDIENCE",
+  referrals: "MEDICURIA_REFERRALS_AUDIENCE",
+  reliability: "MEDICURIA_RELIABILITY_AUDIENCE",
+  scheduling: "MEDICURIA_SCHEDULING_AUDIENCE",
+  specialty: "MEDICURIA_SPECIALTY_AUDIENCE",
 });
-const GRANT="urn:ietf:params:oauth:grant-type:token-exchange",ACCESS="urn:ietf:params:oauth:token-type:access_token";
-const bearerShape=/^[A-Za-z0-9_.~-]{16,8192}$/;
-const audienceShape=/^[A-Za-z0-9_.:/-]{3,180}$/;
-const denied=(status,error)=>Object.freeze({ok:false,status,error});
-const loginAgeShape=/^[1-9][0-9]{0,8}$/;
-const SAFETY_SECONDS=20;
-function jwtClaims(token){
- const parts=token.split(".");
- if(parts.length!==3)return null;
- try{const c=JSON.parse(Buffer.from(parts[1],"base64url").toString("utf8"));return c&&typeof c==="object"?c:null;}catch{return null;}
-}
-/**
- * The last instant this token may be served from memory. The claims are read only to shorten the cache, never to trust the token: the service verifies it on every call.
- * clinical-core refuses a token once its login is older than MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS, so without that limit or a readable auth_time a clinical token is not cached at all.
- */
-function cacheUntil(token,service,lifetime,nowMs,maxLoginAgeSeconds){
- let until=nowMs+Math.min(lifetime-SAFETY_SECONDS,840)*1000;
- const claims=jwtClaims(token);
- if(Number.isSafeInteger(claims?.exp))until=Math.min(until,(claims.exp-SAFETY_SECONDS)*1000);
- if(service!=="clinical")return until;
- const limit=String(maxLoginAgeSeconds??"").trim();
- if(!loginAgeShape.test(limit)||!Number.isSafeInteger(claims?.auth_time))return nowMs;
- return Math.min(until,(claims.auth_time+Number(limit)-SAFETY_SECONDS)*1000);
-}
-
-export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntries=2048}={}){
- const cache=new Map();
- const remember=(key,token,expiresAt)=>{
-  for(const [k,v] of cache)if(v.expiresAt<=now())cache.delete(k);
-  while(cache.size>=maxEntries)cache.delete(cache.keys().next().value);
-  cache.set(key,{token,expiresAt});
- };
- return async function exchange(subjectToken,service,{audiences,clientId,clientSecret,tokenEndpoint,maxLoginAgeSeconds}){
-  if(typeof subjectToken!=="string"||!bearerShape.test(subjectToken))return denied(401,"identity_denied");
-  const envName=AUDIENCE_ENV[service],audience=envName?audiences[envName]:undefined;
-  if(typeof audience!=="string"||!audienceShape.test(audience)||typeof clientId!=="string"||!clientId||
-     typeof clientSecret!=="string"||clientSecret.length<16||typeof tokenEndpoint!=="string")return denied(503,"service_token_not_configured");
-  const key=createHash("sha256").update(subjectToken).update("\0").update(audience).digest("base64url");
-  const cached=cache.get(key);
-  if(cached&&cached.expiresAt>now())return Object.freeze({ok:true,token:cached.token});
-  cache.delete(key);
-  let response;
-  try{
-   response=await fetcher(tokenEndpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json"},
-    body:new URLSearchParams({grant_type:GRANT,subject_token:subjectToken,subject_token_type:ACCESS,requested_token_type:ACCESS,audience,client_id:clientId,client_secret:clientSecret}).toString(),
-    cache:"no-store",redirect:"error",signal:AbortSignal.timeout(6000)});
-  }catch{return denied(503,"service_token_unavailable");}
-  let body;
-  try{body=await response.json();}catch{return denied(503,"service_token_unavailable");}
-  if(response.status===400||response.status===401||response.status===403){
-   if(body?.error==="invalid_target")return denied(403,"service_access_denied");
-   if(body?.error==="invalid_grant"||body?.error==="invalid_token")return denied(401,"identity_denied");
-   return denied(503,"service_token_unavailable");
-  }
-  const lifetime=Number(body?.expires_in);
-  if(response.status!==200||body?.issued_token_type!==ACCESS||typeof body.token_type!=="string"||body.token_type.toLowerCase()!=="bearer"||
-     typeof body.access_token!=="string"||!bearerShape.test(body.access_token)||!Number.isFinite(lifetime)||lifetime<30)return denied(503,"service_token_unavailable");
-  const until=cacheUntil(body.access_token,service,lifetime,now(),maxLoginAgeSeconds);
-  if(until>now())remember(key,body.access_token,until);
-  return Object.freeze({ok:true,token:body.access_token});
- };
-}

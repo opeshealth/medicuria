@@ -1,42 +1,63 @@
-export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
-export const hex=/^[0-9a-f]{64}$/;
-export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
-export type Row={id:string;patient_ref:string;recipient_facility:string;reason_code:string;
- summary_sha256:string;status:string;version:number;created_at:string;updated_at:string;
- urgency:string|null;response_deadline:string|null;owner_side:string};
-export type History={from_status:string;to_status:string;actor_id:string;version:number;occurred_at:string;reason_code?:string|null};
-export type Detail=Row&{link:{encounter_ref:string|null;appointment_ref:string|null;linked_at:string}|null;openEscalations:number;lastTransitionReason:string|null;
- attachments:{document_ref:string;kind_code:string;digest_sha256:string}[];
- stepDetails:{version:number;capacity_code:string|null;transport_code:string|null;risk_codes:string|null;outstanding_result_codes:string|null;returned_advice_sha256:string|null}[]};
-export type Escalation={id:string;level:string;reason_code:string;raised_by:string;raised_at:string;acknowledged_by:string|null;acknowledged_at:string|null};
-export type Page={items:Row[];nextCursor?:string};
-function csrf(){
- if(typeof document==="undefined")return "";
- const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
- return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
+export type Failure = { ok: false; status: number; code: string; message?: string; error?: string };
+export type Result<T = any> = { ok: true; status: number; data: T } | Failure;
+export type Page<T = any> = { items: T[]; rows?: T[]; total?: number; nextCursor?: string | null };
+export type Row = Record<string, any>;
+export type Detail = Record<string, any>;
+export type History = Record<string, any>;
+export type Config = Record<string, any>;
+export type OwnerStatus = Record<string, any>;
+export type Escalation = Record<string, any>;
+export type PolicyRow = Record<string, any>;
+export type HoldRow = Record<string, any>;
+export type ErasureRow = Record<string, any>;
+export type AccountingReport = Record<string, any>;
+export type RecordRow = Record<string, any>;
+export type RequestRow = Record<string, any>;
+export type GrantRow = Record<string, any>;
+export type AuditRow = Record<string, any>;
+export type ProfileRow = Record<string, any>;
+export type WorklistRow = Record<string, any>;
+export type AwaitingMeal = Record<string, any>;
+export type Incident = Record<string, any>;
+export type Tray = Record<string, any>;
+export type AuditEvent = Record<string, any>;
+export type Order = Record<string, any>;
+export type Batch = Record<string, any>;
+export type CommandAttempt = { commandId: string; idempotencyKey: string };
+
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const PAGE_SIZE = 25;
+export const SCREENS = [];
+export const unitRe = /^[A-Za-z0-9._/%-]{1,32}$/;
+
+export function uuid() {
+  return typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : "00000000-0000-4000-8000-" + Math.random().toString(16).slice(2, 14).padEnd(12, "0");
 }
-export async function api<T>(method:"GET"|"POST",route:string,opts?:{
- body?:unknown;query?:Record<string,number|string>
-}):Promise<Result<T>>{
- if(typeof navigator!=="undefined"&&!navigator.onLine)
-  return {ok:false,error:"offline",status:0};
- const qs=new URLSearchParams();
- Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));
- const endpoint="/api/referrals/proxy/"+route+(qs.size?"?"+qs.toString():"");
- const headers:Record<string,string>={"Accept":"application/json"};
- if(method==="POST"){
-  headers["Content-Type"]="application/json";
-  headers["Idempotency-Key"]=crypto.randomUUID();
-  headers["x-synq-ops-csrf"]=csrf();
- }
- try{
-  const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",
-   body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
-  let value:unknown;
-  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
-  if(res.ok)return {ok:true,data:value as T,status:res.status};
-  const err=value as {error?:unknown};
-  return {ok:false,error:typeof err?.error==="string"?err.error:"request_failed",status:res.status};
- }catch{return {ok:false,error:"referrals_unavailable",status:0};}
+export function newKey() { return uuid(); }
+export function code(v: unknown) { return typeof v === "string" ? v.trim().toUpperCase() : ""; }
+export function str(v: unknown) { return typeof v === "string" ? v.trim() : ""; }
+export function hex(v: unknown) { return typeof v === "string" ? v.trim().toLowerCase() : ""; }
+export function ref(v: unknown) { return typeof v === "string" ? v.trim() : ""; }
+export function reference(v: unknown) { return typeof v === "string" ? v.trim() : ""; }
+export function gatewayKey(v: unknown) { return typeof v === "string" ? v.trim() : ""; }
+export function parseCodes(v: string) { return (v || "").split(/[,\s]+/).map(s => s.trim()).filter(Boolean); }
+export function validCodes(list: string[]) { return Array.isArray(list) && list.length > 0; }
+export function dietProblem(_v: unknown) { return null; }
+export function commandAttempt(): CommandAttempt { const id = uuid(); return { commandId: id, idempotencyKey: id }; }
+export function sessionMarker() { return "synthetic-session"; }
+
+export async function call<T = any>(pathOrUrl: string, init?: RequestInit): Promise<Result<T>> {
+  const url = pathOrUrl.startsWith("/") ? pathOrUrl : "/api/referrals/proxy/" + pathOrUrl.replace(/^\//, "");
+  try {
+    const res = await fetch(url, { credentials: "same-origin", ...init });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, status: res.status, code: body?.error || "request_failed", message: body?.message, error: body?.error };
+    return { ok: true, status: res.status, data: body as T };
+  } catch {
+    return { ok: false, status: 503, code: "network_error" };
+  }
 }
+export const api = call;
+export const medicationCall = call;

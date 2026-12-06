@@ -3,23 +3,12 @@
   "version": "0.63.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build"
+    "dev": "next dev -H 0.0.0.0 -p 3000",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 3000",
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@medicuria/ux-core": "0.63.0",
-    "jsqr": "1.4.0",
-    "qrcode-generator": "2.0.4",
-    "next": "16.4.5",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "lucide-react": "0.468.0",
-    "pg": "8.23.1"
-  },
-  "devDependencies": {
-    "typescript": "5.8.3",
-    "@types/node": "22.0.0",
-    "@types/react": "19.3.0",
-    "@types/react-dom": "19.0.0"
+    "@medicuria/ux-core": "*"
   }
 }

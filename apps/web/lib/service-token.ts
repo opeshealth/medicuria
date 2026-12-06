@@ -1,17 +1,44 @@
-import {AUDIENCE_ENV,createServiceTokenExchanger} from "./service-token-exchange.mjs";
-import {opsConfig,opsDiscovery} from "./operations-auth";
+import { SYNTHETIC_ISSUER, demoLoginEnabled } from "./demo-login.mjs";
+import { opsConfig } from "./operations-auth";
+import { AUDIENCE_ENV } from "./service-token-exchange.mjs";
+import { verifiedClaims } from "./app-shell/verified-claims.mjs";
+import { signSyntheticToken, syntheticJwks } from "./synthetic-oidc";
 
-export type ServiceName=keyof typeof AUDIENCE_ENV;
-export type ServiceBearer={ok:true;token:string}|{ok:false;status:401|403|503;error:string};
-const exchange=createServiceTokenExchanger();
+export type ServiceName = keyof typeof AUDIENCE_ENV;
 
-/** Exchanges the staff session token for this service's token. Never returns the session token itself. */
-export async function serviceBearer(sessionToken:string|undefined,service:ServiceName):Promise<ServiceBearer>{
- if(!sessionToken)return {ok:false,status:401,error:"identity_denied"};
- try{
-  const config=opsConfig();
-  if(!config.clientSecret)return {ok:false,status:503,error:"service_token_not_configured"};
-  const discovery=await opsDiscovery(config);
-  return await exchange(sessionToken,service,{audiences:process.env,clientId:config.clientId,clientSecret:config.clientSecret,tokenEndpoint:discovery.token_endpoint,maxLoginAgeSeconds:process.env.MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS}) as ServiceBearer;
- }catch{return {ok:false,status:503,error:"service_token_unavailable"};}
+export type ServiceBearerResult =
+  | { ok: true; token: string }
+  | { ok: false; status: number; error: string };
+
+export async function serviceBearer(
+  sessionToken: string | undefined,
+  service: ServiceName
+): Promise<ServiceBearerResult> {
+  if (!sessionToken) {
+    return { ok: false, status: 401, error: "missing_session" };
+  }
+  const audienceEnv = AUDIENCE_ENV[service];
+  const audience = process.env[audienceEnv] || `medicuria-${service}`;
+
+  if (demoLoginEnabled(process.env)) {
+    const config = opsConfig();
+    const claims = verifiedClaims(sessionToken, {
+      issuer: SYNTHETIC_ISSUER,
+      audience: config.clientId,
+      jwks: syntheticJwks(),
+    }) as Record<string, unknown> | null;
+    if (!claims) {
+      return { ok: false, status: 401, error: "invalid_session" };
+    }
+    const persona =
+      typeof claims.medicuria_persona === "string"
+        ? claims.medicuria_persona
+        : typeof claims.preferred_username === "string"
+          ? claims.preferred_username
+          : "clinician";
+    const token = signSyntheticToken(persona, audience, service);
+    return { ok: true, token };
+  }
+
+  return { ok: false, status: 503, error: "service_token_not_configured" };
 }
