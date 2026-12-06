@@ -14,6 +14,8 @@ public interface TriagePersistencePort {
  }
  interface Unit {
   TriageCase loadLocked(Scope scope);
+  /** Read-only load for projections: a shared lock, so concurrent readers do not queue behind each other. Defaults to the exclusive load. */
+  default TriageCase loadShared(Scope scope){return loadLocked(scope);}
   Receipt receipt(Scope scope,UUID commandId);
   void create(TriageCase c);
   void update(TriageCase before,TriageCase after);

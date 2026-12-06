@@ -96,9 +96,12 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
    bound=sc;
   }
   private TriageEnvelopeCrypto.Envelope encrypt(TriageCase c){return TriageEnvelopeCrypto.seal(new TriageEnvelopeCrypto.Scope(c.tenant(),c.facility(),c.patient(),c.id(),c.revision()),keys.activeId(),keys.activeKey(),TriageSnapshotCodec.encode(c));}
-  @Override public TriageCase loadLocked(TriagePersistencePort.Scope sc){
+  @Override public TriageCase loadLocked(TriagePersistencePort.Scope sc){return load(sc,"FOR UPDATE");}
+  /** Projections only: FOR SHARE still keeps writers out while the snapshot and ledger are verified, but readers no longer block readers. */
+  @Override public TriageCase loadShared(TriagePersistencePort.Scope sc){return load(sc,"FOR SHARE");}
+  private TriageCase load(TriagePersistencePort.Scope sc,String lock){
    bind(sc);
-   String sql="SELECT revision,encryption_key_id,encrypted_snapshot,state_digest FROM medicuria_triage_secure_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? FOR UPDATE";
+   String sql="SELECT revision,encryption_key_id,encrypted_snapshot,state_digest FROM medicuria_triage_secure_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? "+lock;
    try(var ps=db.prepareStatement(sql)){
     ps.setQueryTimeout(10);scope(ps,sc,1);
     try(var result=ps.executeQuery()){

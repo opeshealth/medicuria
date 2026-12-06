@@ -17,7 +17,7 @@ public final class TriageAuthenticatedReadGateway {
   if(identity==null||patient==null||view==null||trustedNow==null||caseIds==null||caseIds.isEmpty()||caseIds.size()>50||caseIds.stream().anyMatch(Objects::isNull)||new HashSet<>(caseIds).size()!=caseIds.size())throw new SecurityException("triage projection unavailable");
   TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);
   return port.transaction(tx->{
-   List<TriageCase> rows=new ArrayList<>();for(var caseId:caseIds){var c=tx.loadLocked(new TriagePersistencePort.Scope(identity.tenantId(),identity.facilityId(),patient,caseId));if(c!=null){if(!TriageAudit.verify(c))throw new SecurityException("triage audit unavailable");rows.add(c);}}
+   List<TriageCase> rows=new ArrayList<>();for(var caseId:caseIds){var c=tx.loadShared(new TriagePersistencePort.Scope(identity.tenantId(),identity.facilityId(),patient,caseId));if(c!=null){if(!TriageAudit.verify(c))throw new SecurityException("triage audit unavailable");rows.add(c);}}
    if(view==View.CASE_SUMMARY||view==View.CASE_HISTORY){if(caseIds.size()!=1||rows.size()!=1)throw new SecurityException("triage resource unavailable");var c=rows.get(0);return view==View.CASE_SUMMARY?new Response(List.of(reader.caseSummary(identity,proof,c,trustedNow)),List.of()):new Response(List.of(),reader.caseHistory(identity,proof,c,trustedNow));}
    List<TriageReadService.Summary> summaries=switch(view){
     case FACILITY_QUEUE->reader.facilityQueue(identity,proof,rows,trustedNow);
@@ -40,7 +40,7 @@ public final class TriageAuthenticatedReadGateway {
   TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);
   return port.transaction(tx->{
    List<TriageCase> rows=new ArrayList<>();
-   for(var caseId:caseIds){var c=tx.loadLocked(new TriagePersistencePort.Scope(identity.tenantId(),identity.facilityId(),patient,caseId));if(c!=null){if(!TriageAudit.verify(c))throw new SecurityException("triage audit unavailable");rows.add(c);}}
+   for(var caseId:caseIds){var c=tx.loadShared(new TriagePersistencePort.Scope(identity.tenantId(),identity.facilityId(),patient,caseId));if(c!=null){if(!TriageAudit.verify(c))throw new SecurityException("triage audit unavailable");rows.add(c);}}
    return reader.annotations(identity,proof,rows,trustedNow,policyOrNull,overdueOnly);
   });
  }
