@@ -5,7 +5,9 @@
       "name": "medicuria-demo",
       "runtimeExecutable": "node",
       "runtimeArgs": ["tools/preview_relay.mjs"],
-      "port": 3999
+      "env": {"PORT": "3998"},
+      "port": 3998,
+      "autoPort": false
     }
   ]
 }
