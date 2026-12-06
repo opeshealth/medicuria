@@ -180,6 +180,23 @@ class CandidatePackagingTest(unittest.TestCase):
         with self.assertRaises(assemble.Rejected):
             self.package(self.base / "invalid-ui")
 
+    def test_font_licence_and_source_records_ship_with_the_fonts_only(self):
+        fonts = self.ui / "assets/fonts/inter"
+        fonts.mkdir(parents=True)
+        (fonts / "LICENSE.txt").write_text("synthetic licence text")
+        (fonts / "source.json").write_text("{}")
+        (fonts / "Inter.woff2").write_bytes(b"synthetic font bytes")
+        self.package(self.base / "with-fonts")
+        shipped = {path.name for path in (self.base / "with-fonts/payload/apps/deployment-manager/dist/assets/fonts/inter").iterdir()}
+        self.assertEqual({"LICENSE.txt", "source.json", "Inter.woff2"}, shipped)
+        (self.ui / "assets/secrets.json").write_text("{}")
+        with self.assertRaises(assemble.Rejected):
+            self.package(self.base / "stray-json")
+        (self.ui / "assets/secrets.json").unlink()
+        (fonts / "notes.txt").write_text("not a licence record")
+        with self.assertRaises(assemble.Rejected):
+            self.package(self.base / "stray-txt")
+
     def test_output_inside_release_input_is_refused(self):
         with self.assertRaises(assemble.Rejected):
             self.package(self.root / "deploy/provisioning/candidate")

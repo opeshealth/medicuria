@@ -170,7 +170,10 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
                 raise Rejected("UI symlinks are forbidden")
             if path.is_dir():
                 continue
-            if path.suffix not in allowed_ui_extensions:
+            relative_ui = path.relative_to(ui_dist).as_posix()
+            # Font licence and provenance records ship with the fonts they describe, nowhere else.
+            font_record = relative_ui.startswith("assets/fonts/") and path.suffix in {".txt", ".json"} and path.name in {"LICENSE.txt", "source.json"}
+            if path.suffix not in allowed_ui_extensions and not font_record:
                 raise Rejected("unexpected management UI release file")
             copy_file(path, payload / "apps/deployment-manager/dist" / path.relative_to(ui_dist))
         source_directories = [
