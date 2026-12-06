@@ -18,3 +18,4 @@ apps/web/next-env.d.ts
 
 # Marks a synthetic stack whose data must be kept (see deploy/synthetic/up.sh)
 deploy/synthetic/.pilot-keep
+deploy/synthetic/import/csv/
