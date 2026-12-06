@@ -159,6 +159,8 @@ const en = {
  "fm.save": "Save draft", "fm.submit": "Submit for approval", "fm.withdraw": "Withdraw", "fm.approve": "Approve (clinical)", "fm.reject": "Reject", "fm.select": "Select an entry.",
  "fm.history": "History", "fm.product": "Product", "fm.supersedes": "Supersedes", "fm.authoredBy": "Authored by", "fm.approvedBy": "Decided by", "fm.rejectReason": "Reason for rejection",
  // S02 hospital stock list
+ "im.tab": "Imaging examinations", "im.title": "Imaging examinations offered", "im.intro": "Tick the imaging examinations this hospital performs, from the Cameroon 2026 imaging reference (provider listings and Ministry of Public Health documents). This is a reference list only: booking, prices and billing codes are set elsewhere and nothing is activated for clinical use.",
+ "im.selectedCount": "{n} examinations offered", "im.search": "Search examination (English or French)", "im.modality": "Modality", "im.clarify": "Source needs clarification",
  "sl.tab": "Hospital stock list", "sl.tabEntries": "Formulary entries",
  "sl.summary": "Hospital stock list", "sl.intro": "Choose which medicines this hospital holds from the official Cameroon 2026 reference (DPML authorised products and the national essential medicines list). Tick them below or upload your own list. A stock list is not clinical content and nothing here is activated for clinical use.",
  "sl.selectedCount": "{n} medicines selected", "sl.draftedCount": "{n} already in the formulary as entries",
@@ -354,6 +356,8 @@ const fr: Record<Key, string> = {
  "fm.formulation": "Formulation", "fm.route": "Voie (MAJUSCULES)", "fm.use": "Usage autorisé", "fm.restrictions": "Restrictions (une par ligne)", "fm.create": "Créer le brouillon",
  "fm.save": "Enregistrer le brouillon", "fm.submit": "Soumettre pour approbation", "fm.withdraw": "Retirer", "fm.approve": "Approuver (clinique)", "fm.reject": "Refuser", "fm.select": "Sélectionnez une entrée.",
  "fm.history": "Historique", "fm.product": "Produit", "fm.supersedes": "Remplace", "fm.authoredBy": "Rédigée par", "fm.approvedBy": "Décidée par", "fm.rejectReason": "Motif du refus",
+ "im.tab": "Examens d’imagerie", "im.title": "Examens d’imagerie proposés", "im.intro": "Cochez les examens d’imagerie réalisés par cet hôpital, à partir de la référence d’imagerie du Cameroun 2026 (offres des prestataires et documents du ministère de la Santé publique). Il s’agit d’une liste de référence : la prise de rendez-vous, les tarifs et les codes de facturation sont définis ailleurs et rien n’est activé pour l’usage clinique.",
+ "im.selectedCount": "{n} examens proposés", "im.search": "Rechercher un examen (anglais ou français)", "im.modality": "Modalité", "im.clarify": "Source à préciser",
  "sl.tab": "Liste des produits de l’hôpital", "sl.tabEntries": "Entrées du formulaire",
  "sl.summary": "Liste des produits de l’hôpital", "sl.intro": "Choisissez les médicaments détenus par cet hôpital dans la référence officielle du Cameroun 2026 (produits autorisés par la DPML et liste nationale des médicaments essentiels). Cochez-les ci-dessous ou téléversez votre propre liste. Une liste de produits n’est pas un contenu clinique et rien ici n’est activé pour l’usage clinique.",
  "sl.selectedCount": "{n} médicaments sélectionnés", "sl.draftedCount": "{n} déjà inscrits au formulaire",

@@ -235,4 +235,54 @@ public class StockListService {
    default:return "TO_CONFIRM";
   }
  }
+
+ // ---------------------------------------------------------------- imaging examinations the facility offers
+ public record ImagingSelection(List<String> add,List<String> remove){}
+ public Map<String,Object> imaging(Actor a,String q,String modality,String selected,int page,int size){
+  a.require(Perm.STOCK_MANAGE);
+  if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
+  if(q!=null&&q.length()>100)throw new Violation("invalid_query");
+  if(modality!=null&&modality.length()>120)throw new Violation("invalid_modality");
+  if(selected!=null&&!selected.matches("true|false"))throw new Violation("invalid_selected");
+  return db.scoped(a,()->{
+   Map<String,String> sel=new HashMap<>();
+   for(Map<String,Object> s:db.rows("SELECT ref_code,status FROM medicuria_content.facility_imaging_selections"))sel.put((String)s.get("refCode"),(String)s.get("status"));
+   String[] terms=q==null?new String[0]:StockMatcher.fold(q).split(" ");
+   List<Map<String,Object>> hits=new ArrayList<>();
+   for(Map<String,Object> x:db.rows("SELECT ref_code,exam_en,exam_fr,modality,entry_kind,needs_clarification,source_count,review_note FROM medicuria_content.national_imaging_reference "+
+     "WHERE active_for_clinical_use=false ORDER BY modality,exam_en")){
+    if(modality!=null&&!modality.equals(x.get("modality")))continue;
+    boolean on="SELECTED".equals(sel.get(x.get("refCode")));
+    if(selected!=null&&Boolean.parseBoolean(selected)!=on)continue;
+    String text=StockMatcher.fold(x.get("examEn")+" "+n(x.get("examFr"))+" "+x.get("modality"));boolean all=true;
+    for(String t:terms)if(!t.isBlank()&&!text.contains(t)){all=false;break;}
+    if(!all)continue;
+    x.put("selected",on);hits.add(x);
+   }
+   Map<String,Object> p=db.pageOf(new ArrayList<>(hits.subList(Math.min(hits.size(),page*size),Math.min(hits.size(),page*size+size))),page,size,hits.size());
+   p.put("selectedCount",sel.values().stream().filter("SELECTED"::equals).count());
+   p.put("modalities",db.rows("SELECT DISTINCT modality FROM medicuria_content.national_imaging_reference ORDER BY 1").stream().map(r->r.get("modality")).toList());
+   return p;
+  });
+ }
+ public Reply selectImaging(Actor a,UUID cmd,ImagingSelection r){
+  a.require(Perm.STOCK_MANAGE);
+  return db.command(a,cmd,"IMAGING_SELECT",r,()->{
+   List<String> add=r.add()==null?List.of():r.add(),remove=r.remove()==null?List.of():r.remove();
+   if(add.size()+remove.size()==0||add.size()+remove.size()>500)throw new Violation("invalid_selection");
+   int added=0,removed=0;
+   for(String c:add){
+    if(c==null||db.rows("SELECT 1 FROM medicuria_content.national_imaging_reference WHERE ref_code=?",c).isEmpty())throw new Violation("unknown_reference");
+    added+=db.jdbc.update("INSERT INTO medicuria_content.facility_imaging_selections(cell_id,facility_id,ref_code,status,selected_by,version) VALUES (?,?,?,'SELECTED',?,1) "+
+     "ON CONFLICT (cell_id,facility_id,ref_code) DO UPDATE SET status='SELECTED',selected_by=EXCLUDED.selected_by,version=medicuria_content.facility_imaging_selections.version+1,"+
+     "updated_at=clock_timestamp() WHERE medicuria_content.facility_imaging_selections.status<>'SELECTED'",a.cell(),a.facility(),c,a.id());
+   }
+   for(String c:remove){
+    if(c==null)throw new Violation("unknown_reference");
+    removed+=db.jdbc.update("UPDATE medicuria_content.facility_imaging_selections SET status='REMOVED',version=version+1,updated_at=clock_timestamp() WHERE ref_code=? AND status='SELECTED'",c);
+   }
+   db.audit(a,cmd,"IMAGINGLIST",a.facility(),"SELECT",null,"UPDATED",1,m("added",added,"removed",removed));
+   return new Reply(200,m("added",added,"removed",removed));
+  });
+ }
 }

@@ -93,6 +93,16 @@ public class Api {
   return out(stock.prepareDrafts(actor(j),key(k),req(b)));
  }
 
+ @GetMapping("/stock-list/imaging")
+ public ResponseEntity<Map<String,Object>> imagingReference(@RequestParam(required=false)String q,@RequestParam(required=false)String modality,
+   @RequestParam(required=false)String selected,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){
+  return ok(stock.imaging(actor(j),q,modality,selected,page,size));
+ }
+ @PostMapping("/stock-list/imaging-selections")
+ public ResponseEntity<Object> imagingSelect(@RequestHeader(value=K,required=false)String k,@RequestBody StockListService.ImagingSelection b,@AuthenticationPrincipal Jwt j){
+  return out(stock.selectImaging(actor(j),key(k),req(b)));
+ }
+
  // ---------------------------------------------------------------- M30-S02 formulary
  @GetMapping("/formulary")
  public ResponseEntity<Map<String,Object>> formularies(@RequestParam(required=false)String status,@RequestParam(required=false)String q,@RequestParam(defaultValue="0")int page,
