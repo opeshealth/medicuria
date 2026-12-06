@@ -84,8 +84,11 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
   return "{\"items\":["+String.join(",",items.stream().map(TriageFacilityQueueHttpHandler::render).toList())+"],\"truncated\":"+truncated+"}";
  }
 
- /** A result is kept for a few seconds per user and query, and dropped at once when any triage case is written. Concurrent identical requests share one read. */
- private static final long KEEP_NANOS=5_000_000_000L;
+ /** A result is kept for a few seconds per user and query and dropped when a triage case is written (after a one-second settle, so a burst of writes cannot force a re-read per request).
+  * Identical concurrent requests share one read, and at most RECOMPUTE reads run at once. When all are busy a request that already has an earlier result for the same user and query
+  * is answered with it (at most STALE_NANOS old) instead of queuing; one with none waits its turn. Each user keeps their own key, so nobody is ever shown another user's board. */
+ private static final long KEEP_NANOS=5_000_000_000L,SETTLE_NANOS=1_000_000_000L,STALE_NANOS=30_000_000_000L,WAIT_NANOS=25_000_000_000L;
+ private static final java.util.concurrent.Semaphore RECOMPUTE=new java.util.concurrent.Semaphore(3);
  private record Kept(String body,long gen,long at){}
  private final java.util.concurrent.ConcurrentHashMap<String,Kept> kept=new java.util.concurrent.ConcurrentHashMap<>();
  private final java.util.concurrent.ConcurrentHashMap<String,Object> locks=new java.util.concurrent.ConcurrentHashMap<>();
@@ -96,14 +99,27 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
   synchronized(lock){
    k=kept.get(key);
    if(fresh(k))return k.body();
-   long gen=TriageJdbcPersistence.writes();
-   String body=compute.get();
-   if(kept.size()>2000){kept.clear();locks.clear();}
-   kept.put(key,new Kept(body,gen,System.nanoTime()));
-   return body;
+   boolean held=false;
+   try{
+    held=RECOMPUTE.tryAcquire(k==null?WAIT_NANOS:2_000_000_000L,java.util.concurrent.TimeUnit.NANOSECONDS);
+    if(!held){
+     if(k!=null&&System.nanoTime()-k.at()<STALE_NANOS)return k.body();
+     throw new IllegalStateException("triage_busy");
+    }
+    long gen=TriageJdbcPersistence.writes();
+    String body=compute.get();
+    if(kept.size()>2000){kept.clear();locks.clear();}
+    kept.put(key,new Kept(body,gen,System.nanoTime()));
+    return body;
+   }catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException("triage_unavailable",e);}
+   finally{if(held)RECOMPUTE.release();}
   }
  }
- private static boolean fresh(Kept k){return k!=null&&k.gen()==TriageJdbcPersistence.writes()&&System.nanoTime()-k.at()<KEEP_NANOS;}
+ private static boolean fresh(Kept k){
+  if(k==null)return false;
+  long age=System.nanoTime()-k.at();
+  return age<KEEP_NANOS&&(k.gen()==TriageJdbcPersistence.writes()||age<SETTLE_NANOS);
+ }
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{

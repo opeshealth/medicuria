@@ -117,6 +117,26 @@ Nothing here may be marked authorized until the reviewer has signed. The product
 13. **Supervised start.** A named engineer on site. Paper stays the record of care at first. Keep a written problem list.
 14. **Migrate history (optional, later).** The 200 GB legacy import has not started. Health IDs come from OHN.
 
+## 6. Load and volume findings (2026-12-06)
+
+Measured on the demo stack (one host, 8 cores, synthetic data) with `deploy/synthetic/load/dashboards-load.mjs` (reads) and `deploy/synthetic/load/writes-load.mjs` (writes). These show where it breaks. They do not certify a hospital.
+
+| What | Result |
+|---|---|
+| Front-desk-to-doctor writes alone (register, record arrival, open visit, lab order), 200 patients, 20 in parallel | 0 errors, about 570 patients a minute. Each step p50 0.4–0.6 s, p95 under 1.4 s. A realistic peak is about 10 a minute |
+| Same writes together with 60 dashboard users for 60 s, 100 patients, 10 in parallel | 0 errors after the fix below. Writes p50 0.8–1.5 s, p95 2.5–3.5 s. Dashboard reads p50 0.4–1 s, p95 1.8–3.8 s |
+| Triage queue under that combined load | 0 errors. p50 10–12 s, p95 about 15 s. One cold read of 837 open patients takes 3.7–5.3 s |
+
+Fixes made: the triage queue was reading every open patient one by one for every user. It now uses an open-patient index (V451/R451), a 5 s per-user result cache, at most 3 board reads at a time, and a one-second settle after writes. When all read slots are busy a user who already has a result is shown it (at most 30 s old). Before the cap, the same test returned 503 on about 40 % of queue calls and on registry, lab and bed calls too, because the board reads starved the database pool.
+
+Still open:
+
+- The board cost grows with the number of open patients (about 4.5 ms of database work each, six round trips). At several hundred open cases it is acceptable. At thousands it is not. The next step is a stored summary per case, kept up to date on write, so the board needs no per-patient read. That changes how access is proven for the board and needs clinical-governance review.
+- In production each patient also needs a consent check against the database (`ConsentBackedEvidenceSource`), which the demo does not do. The demo numbers are therefore optimistic for the board.
+- The result cache and the read cap are per process. With several clinical-core instances each keeps its own.
+- The load tools create real synthetic patients (names start "Zzload"). A triage case closes only after assessment, priority, assignment and hand-over, so these cannot be cleared through the product. Run the tools on a disposable database copy, not the demo.
+- Medication ordering (draft, check, authorize, dispense) and billing write paths are not load tested.
+
 ## What I did not check
 
 I did not run any part of the stack. I did not read all 14 module acceptance files in detail, the M14 and M15 inputs in particular. I did not confirm the live certificate expiry or the demo tariff values. I did not check whether the web tier blocks `demo-start` outside the synthetic profile. I found no chart value for the notification gateway keys and no payer submission adapter, which may mean they do not exist or that I missed them.
