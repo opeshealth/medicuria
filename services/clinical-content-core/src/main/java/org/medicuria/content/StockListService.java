@@ -37,7 +37,7 @@ public class StockListService {
    synchronized(this){
     if(reference==null){
      List<Map<String,Object>> rows=db.scoped(a,()->db.rows("SELECT ref_code,release_label,source_kind,inn_fr,inn_en,brand_presentation,strength,form,amm_number,holder,"+
-      "facility_tiers,therapeutic_class,authorization_end,source_url FROM medicuria_content.national_drug_reference WHERE active_for_clinical_use=false ORDER BY source_kind DESC,inn_fr,ref_code"));
+      "facility_tiers,therapeutic_class,authorization_end,source_url,category_key,category_en,category_fr,category_basis FROM medicuria_content.national_drug_reference WHERE active_for_clinical_use=false ORDER BY source_kind DESC,inn_fr,ref_code"));
      LocalDate today=LocalDate.now();
      List<StockMatcher.Ref> refs=new ArrayList<>();
      for(Map<String,Object> x:rows){
@@ -66,12 +66,14 @@ public class StockListService {
  }
 
  /** Browse/search the national list with this facility's selection state. */
- public Map<String,Object> browse(Actor a,String q,String kind,String tier,String selected,int page,int size){
+ public Map<String,Object> browse(Actor a,String q,String kind,String tier,String selected,int page,int size){return browse(a,q,kind,tier,selected,null,page,size);}
+ public Map<String,Object> browse(Actor a,String q,String kind,String tier,String selected,String category,int page,int size){
   a.require(Perm.STOCK_MANAGE);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   if(q!=null&&q.length()>100)throw new Violation("invalid_query");
   if(kind!=null&&!kind.matches("LNME|AMM"))throw new Violation("invalid_kind");
   if(tier!=null&&!tier.matches("[A-Z_]{2,20}"))throw new Violation("invalid_tier");
+  if(category!=null&&!category.matches("[A-Za-z0-9._-]{1,60}"))throw new Violation("invalid_category");
   if(selected!=null&&!selected.matches("true|false"))throw new Violation("invalid_selected");
   List<Map<String,Object>> ref=reference(a);
   return db.scoped(a,()->{
@@ -80,6 +82,7 @@ public class StockListService {
    List<Map<String,Object>> hits=new ArrayList<>();
    for(Map<String,Object> x:ref){
     if(kind!=null&&!kind.equals(x.get("sourceKind")))continue;
+    if(category!=null&&!category.equals(x.get("categoryKey")))continue;
     if(tier!=null&&!(x.get("facilityTiers") instanceof List<?> l&&l.contains(tier)))continue;
     Map<String,Object> s=sel.get(x.get("refCode"));boolean on=s!=null&&"SELECTED".equals(s.get("status"));
     if(selected!=null&&Boolean.parseBoolean(selected)!=on)continue;
@@ -98,6 +101,7 @@ public class StockListService {
    Map<String,Object> p=db.pageOf(items,page,size,hits.size());
    long count=sel.values().stream().filter(s->"SELECTED".equals(s.get("status"))).count();
    p.put("selectedCount",count);
+   p.put("categories",db.rows("SELECT category_key AS key,min(category_en) AS en,min(category_fr) AS fr FROM medicuria_content.national_drug_reference WHERE category_key IS NOT NULL GROUP BY 1 ORDER BY 1"));
    p.put("draftedCount",sel.values().stream().filter(s->"SELECTED".equals(s.get("status"))&&s.get("formularyEntryId")!=null).count());
    return p;
   });
@@ -309,11 +313,13 @@ public class StockListService {
  }
 
  // ---------------------------------------------------------------- laboratory tests the facility offers
- public Map<String,Object> lab(Actor a,String q,String discipline,String selected,int page,int size){
+ public Map<String,Object> lab(Actor a,String q,String discipline,String selected,int page,int size){return lab(a,q,discipline,selected,null,page,size);}
+ public Map<String,Object> lab(Actor a,String q,String discipline,String selected,String category,int page,int size){
   a.require(Perm.STOCK_MANAGE);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   if(q!=null&&q.length()>100)throw new Violation("invalid_query");
   if(discipline!=null&&discipline.length()>200)throw new Violation("invalid_discipline");
+  if(category!=null&&!category.matches("[A-Za-z0-9._-]{1,80}"))throw new Violation("invalid_category");
   if(selected!=null&&!selected.matches("true|false"))throw new Violation("invalid_selected");
   return db.scoped(a,()->{
    Map<String,String> sel=new HashMap<>();
@@ -321,12 +327,14 @@ public class StockListService {
    String[] terms=q==null?new String[0]:StockMatcher.fold(q).split(" ");
    String disc=discipline==null?null:StockMatcher.fold(discipline);
    List<Map<String,Object>> hits=new ArrayList<>();
-   for(Map<String,Object> x:db.rows("SELECT ref_code,test_fr,test_en,discipline_fr,section_fr,specimen_fr,lab_levels,source_kinds,referral_note,needs_clarification,source_count,review_note "+
-     "FROM medicuria_content.national_lab_reference WHERE active_for_clinical_use=false ORDER BY lower(discipline_fr),lower(section_fr) NULLS FIRST,lower(test_fr)")){
+   for(Map<String,Object> x:db.rows("SELECT ref_code,test_fr,test_en,discipline_fr,section_fr,specimen_fr,lab_levels,source_kinds,referral_note,needs_clarification,source_count,review_note,"+
+     "category_key,category_en,category_fr,subcategory_key,subcategory_en,subcategory_fr "+
+     "FROM medicuria_content.national_lab_reference WHERE active_for_clinical_use=false ORDER BY category_key NULLS LAST,subcategory_key,lower(discipline_fr),lower(section_fr) NULLS FIRST,lower(test_fr)")){
+    if(category!=null&&!category.equals(x.get("categoryKey"))&&!category.equals(x.get("subcategoryKey")))continue;
     if(disc!=null&&!disc.equals(StockMatcher.fold(n(x.get("disciplineFr")))))continue;
     boolean on="SELECTED".equals(sel.get(x.get("refCode")));
     if(selected!=null&&Boolean.parseBoolean(selected)!=on)continue;
-    String text=StockMatcher.fold(x.get("testFr")+" "+n(x.get("testEn"))+" "+n(x.get("sectionFr"))+" "+n(x.get("disciplineFr"))+" "+n(x.get("specimenFr")));boolean all=true;
+    String text=StockMatcher.fold(x.get("testFr")+" "+n(x.get("testEn"))+" "+n(x.get("subcategoryEn"))+" "+n(x.get("subcategoryFr"))+" "+n(x.get("sectionFr"))+" "+n(x.get("disciplineFr"))+" "+n(x.get("specimenFr")));boolean all=true;
     for(String t:terms)if(!t.isBlank()&&!text.contains(t)){all=false;break;}
     if(!all)continue;
     x.put("labLevels",arr(x.get("labLevels")));x.put("sourceKinds",arr(x.get("sourceKinds")));
@@ -334,6 +342,9 @@ public class StockListService {
    }
    Map<String,Object> p=db.pageOf(new ArrayList<>(hits.subList(Math.min(hits.size(),page*size),Math.min(hits.size(),page*size+size))),page,size,hits.size());
    p.put("selectedCount",sel.values().stream().filter("SELECTED"::equals).count());
+   p.put("categories",db.rows("SELECT category_key AS key,min(category_en) AS en,min(category_fr) AS fr,"+
+     "json_agg(DISTINCT jsonb_build_object('key',subcategory_key,'en',subcategory_en,'fr',subcategory_fr))::text AS subcategories "+
+     "FROM medicuria_content.national_lab_reference WHERE category_key IS NOT NULL GROUP BY 1 ORDER BY 1"));
    p.put("disciplines",db.rows("SELECT min(discipline_fr) d FROM medicuria_content.national_lab_reference WHERE discipline_fr IS NOT NULL GROUP BY lower(discipline_fr) ORDER BY 1").stream().map(r->r.get("d")).toList());
    return p;
   });
@@ -361,8 +372,8 @@ public class StockListService {
  /** The laboratory tests this facility offers, for ordering screens. Read-only facility configuration, no patient data. */
  public List<Map<String,Object>> offeredLab(Actor a){
   if(!a.grants().contains(Perm.CATALOGUE_READ))a.require(Perm.STOCK_MANAGE);
-  return db.scoped(a,()->db.rows("SELECT r.ref_code,r.test_fr,r.test_en,r.discipline_fr,r.section_fr,r.specimen_fr FROM medicuria_content.facility_lab_selections s "+
-    "JOIN medicuria_content.national_lab_reference r ON r.ref_code=s.ref_code WHERE s.status='SELECTED' ORDER BY lower(r.discipline_fr),lower(r.test_fr)"));
+  return db.scoped(a,()->db.rows("SELECT r.ref_code,r.test_fr,r.test_en,r.discipline_fr,r.section_fr,r.specimen_fr,r.category_en,r.category_fr,r.subcategory_en,r.subcategory_fr FROM medicuria_content.facility_lab_selections s "+
+    "JOIN medicuria_content.national_lab_reference r ON r.ref_code=s.ref_code WHERE s.status='SELECTED' ORDER BY r.category_key,r.subcategory_key,lower(r.test_fr)"));
  }
  private static List<String> arr(Object o){
   if(o instanceof List<?> l)return l.stream().map(String::valueOf).toList();

@@ -12,8 +12,9 @@ import {ActionButton,ActionError,Badge,Empty,FailureView,Field,Loading,Notice,Pa
 
 type Ref={refCode:string;sourceKind:"LNME"|"AMM";innFr:string;innEn:string|null;brandPresentation:string|null;strength:string|null;form:string|null;
  ammNumber:string|null;holder:string|null;facilityTiers:string[];therapeuticClass:string|null;authorizationEnd:string|null;authorizationExpired:boolean;
- selected?:boolean;formularyEntryId?:string|null;score?:number};
-type RefPage=Page<Ref>&{selectedCount:number;draftedCount:number};
+ selected?:boolean;formularyEntryId?:string|null;score?:number;categoryKey?:string|null;categoryEn?:string|null;categoryFr?:string|null;categoryBasis?:"LNME"|"INGREDIENT_CANDIDATE"|null};
+type Category={key:string;en:string;fr:string};
+type RefPage=Page<Ref>&{selectedCount:number;draftedCount:number;categories?:Category[]};
 type MatchLine={line:number;outcome:"CONFIDENT"|"AMBIGUOUS"|"NONE";candidates:Ref[]};
 const TIERS=["HG_HC_HREF_CHR","HR","HD","CMA","CSI"];
 const CHUNK=120;
@@ -29,14 +30,15 @@ function RefMeta({r}:{r:Ref}){
   {r.sourceKind==="AMM"&&<>{lang==="en"&&r.innEn?r.innEn:r.innFr}{r.ammNumber?` · AMM ${r.ammNumber}`:""}{r.holder?` · ${r.holder}`:""}</>}
   {r.sourceKind==="LNME"&&r.facilityTiers.length>0&&<>{t("sl.tiers")}: {r.facilityTiers.join(", ")}</>}
   {r.authorizationExpired&&<> <Badge tone="warn">{t("sl.expired")}</Badge></>}
+  {r.categoryKey&&<> · {r.categoryBasis==="INGREDIENT_CANDIDATE"?t("sl.possibleCategory",{c:(lang==="fr"?r.categoryFr:r.categoryEn)??""}):(lang==="fr"?r.categoryFr:r.categoryEn)}</>}
  </span>;
 }
 
 export function StockList(){
  const {t,lang}=useContent();
- const [q,setQ]=useState("");const [kind,setKind]=useState("");const [tier,setTier]=useState("");const [only,setOnly]=useState("");const [page,setPage]=useState(0);
+ const [q,setQ]=useState("");const [kind,setKind]=useState("");const [tier,setTier]=useState("");const [category,setCategory]=useState("");const [only,setOnly]=useState("");const [page,setPage]=useState(0);
  const [busy,setBusy]=useState(false);const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);
- const list=useLoad<RefPage>(s=>call("GET","stock-list/reference",{signal:s,query:{q:q.trim()||undefined,kind:kind||undefined,tier:tier||undefined,selected:only||undefined,page,size:25}}),[q,kind,tier,only,page]);
+ const list=useLoad<RefPage>(s=>call("GET","stock-list/reference",{signal:s,query:{q:q.trim()||undefined,kind:kind||undefined,tier:tier||undefined,category:category||undefined,selected:only||undefined,page,size:25}}),[q,kind,tier,category,only,page]);
  // upload review state
  const [lines,setLines]=useState<StockLine[]|null>(null);const [results,setResults]=useState<MatchLine[]|null>(null);
  const [picks,setPicks]=useState<Record<number,string|null>>({});const [fileErr,setFileErr]=useState<string|null>(null);
@@ -109,6 +111,8 @@ export function StockList(){
      <Field id="sl-q" label={t("sl.search")}><input id="sl-q" type="search" className={styles.input} value={q} maxLength={100} onChange={e=>{setQ(e.target.value);setPage(0);}}/></Field>
      <Field id="sl-k" label={t("sl.kind")}><select id="sl-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}>
       <option value="">{t("common.any")}</option><option value="LNME">{t("sl.kindLnme")}</option><option value="AMM">{t("sl.kindAmm")}</option></select></Field>
+     <Field id="sl-c" label={t("sl.category")}><select id="sl-c" className={styles.input} value={category} onChange={e=>{setCategory(e.target.value);setPage(0);}}>
+      <option value="">{t("common.any")}</option>{(list.data?.categories??[]).map(c=><option key={c.key} value={c.key}>{lang==="fr"?c.fr:c.en}</option>)}</select></Field>
      <Field id="sl-t" label={t("sl.tiers")}><select id="sl-t" className={styles.input} value={tier} onChange={e=>{setTier(e.target.value);setPage(0);}}>
       <option value="">{t("common.any")}</option>{TIERS.map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
      <Field id="sl-o" label={t("sl.show")}><select id="sl-o" className={styles.input} value={only} onChange={e=>{setOnly(e.target.value);setPage(0);}}>

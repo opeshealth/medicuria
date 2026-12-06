@@ -24,7 +24,7 @@ export function isSafeSegments(parts: unknown): parts is string[] {
  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 4 &&
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["systemId", "versionId", "q", "status", "includeInactive", "page", "size", "key", "subjectKey", "subjectType", "subjectId", "kind", "tier", "selected", "modality", "discipline"]);
+const QUERY_KEYS = new Set(["systemId", "versionId", "q", "status", "includeInactive", "page", "size", "key", "subjectKey", "subjectType", "subjectId", "kind", "tier", "selected", "modality", "discipline", "category"]);
 export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {

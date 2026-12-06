@@ -79,8 +79,8 @@ public class Api {
  // ---------------------------------------------------------------- M30-S02 hospital stock list (national reference)
  @GetMapping("/stock-list/reference")
  public ResponseEntity<Map<String,Object>> stockReference(@RequestParam(required=false)String q,@RequestParam(required=false)String kind,@RequestParam(required=false)String tier,
-   @RequestParam(required=false)String selected,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){
-  return ok(stock.browse(actor(j),q,kind,tier,selected,page,size));
+   @RequestParam(required=false)String selected,@RequestParam(required=false)String category,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){
+  return ok(stock.browse(actor(j),q,kind,tier,selected,category,page,size));
  }
  @PostMapping("/stock-list/match")
  public ResponseEntity<Map<String,Object>> stockMatch(@RequestBody StockListService.MatchRequest b,@AuthenticationPrincipal Jwt j){return ok(stock.match(actor(j),req(b)));}
@@ -107,8 +107,8 @@ public class Api {
 
  @GetMapping("/stock-list/lab")
  public ResponseEntity<Map<String,Object>> labReference(@RequestParam(required=false)String q,@RequestParam(required=false)String discipline,
-   @RequestParam(required=false)String selected,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){
-  return ok(stock.lab(actor(j),q,discipline,selected,page,size));
+   @RequestParam(required=false)String selected,@RequestParam(required=false)String category,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){
+  return ok(stock.lab(actor(j),q,discipline,selected,category,page,size));
  }
  @GetMapping("/stock-list/lab/offered")
  public ResponseEntity<Map<String,Object>> labOffered(@AuthenticationPrincipal Jwt j){return ok(Map.of("items",stock.offeredLab(actor(j))));}

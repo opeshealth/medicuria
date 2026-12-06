@@ -7,14 +7,17 @@ import {call,newKey} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {ActionError,Badge,Empty,FailureView,Field,Loading,Pager,styles,useContent,useLoad} from "./ui";
 
-type Test={refCode:string;testFr:string;testEn:string|null;disciplineFr:string|null;sectionFr:string|null;specimenFr:string|null;labLevels:string[];sourceKinds:string[];referralNote:string|null;needsClarification:boolean;reviewNote:string|null;selected:boolean};
-type TestPage=Page<Test>&{selectedCount:number;disciplines:string[]};
+type Test={refCode:string;testFr:string;testEn:string|null;disciplineFr:string|null;sectionFr:string|null;specimenFr:string|null;labLevels:string[];sourceKinds:string[];referralNote:string|null;needsClarification:boolean;reviewNote:string|null;selected:boolean;
+ categoryKey:string|null;categoryEn:string|null;categoryFr:string|null;subcategoryKey:string|null;subcategoryEn:string|null;subcategoryFr:string|null};
+type Sub={key:string;en:string;fr:string};type Category={key:string;en:string;fr:string;subcategories:string};
+type TestPage=Page<Test>&{selectedCount:number;disciplines:string[];categories?:Category[]};
+const subs=(c:Category):Sub[]=>{try{return (JSON.parse(c.subcategories) as Sub[]).filter(s=>s.key).sort((a,b)=>a.key.localeCompare(b.key));}catch{return [];}};
 
 export function LabList(){
  const {t,lang}=useContent();
- const [q,setQ]=useState("");const [discipline,setDiscipline]=useState("");const [only,setOnly]=useState("");const [page,setPage]=useState(0);
+ const [q,setQ]=useState("");const [category,setCategory]=useState("");const [only,setOnly]=useState("");const [page,setPage]=useState(0);
  const [busy,setBusy]=useState(false);const [failure,setFailure]=useState<Failure|null>(null);
- const list=useLoad<TestPage>(s=>call("GET","stock-list/lab",{signal:s,query:{q:q.trim()||undefined,discipline:discipline||undefined,selected:only||undefined,page,size:25}}),[q,discipline,only,page]);
+ const list=useLoad<TestPage>(s=>call("GET","stock-list/lab",{signal:s,query:{q:q.trim()||undefined,category:category||undefined,selected:only||undefined,page,size:25}}),[q,category,only,page]);
  async function toggle(x:Test){
   if(busy)return;setBusy(true);setFailure(null);
   const r=await call("POST","stock-list/lab-selections",{key:newKey(),body:x.selected?{add:[],remove:[x.refCode]}:{add:[x.refCode],remove:[]}});
@@ -26,8 +29,9 @@ export function LabList(){
   {list.data&&<p><strong>{t("lb.selectedCount",{n:list.data.selectedCount})}</strong></p>}
   <div className={styles.filters}>
    <Field id="lb-q" label={t("lb.search")}><input id="lb-q" type="search" className={styles.input} value={q} maxLength={100} onChange={e=>{setQ(e.target.value);setPage(0);}}/></Field>
-   <Field id="lb-m" label={t("lb.discipline")}><select id="lb-m" className={styles.input} value={discipline} onChange={e=>{setDiscipline(e.target.value);setPage(0);}}>
-    <option value="">{t("common.any")}</option>{(list.data?.disciplines??[]).map(m=><option key={m} value={m}>{m}</option>)}</select></Field>
+   <Field id="lb-m" label={t("lb.category")}><select id="lb-m" className={styles.input} value={category} onChange={e=>{setCategory(e.target.value);setPage(0);}}>
+    <option value="">{t("common.any")}</option>{(list.data?.categories??[]).map(c=><optgroup key={c.key} label={lang==="fr"?c.fr:c.en}>
+     <option value={c.key}>{t("lb.allIn",{c:lang==="fr"?c.fr:c.en})}</option>{subs(c).map(x=><option key={x.key} value={x.key}>{lang==="fr"?x.fr:x.en}</option>)}</optgroup>)}</select></Field>
    <Field id="lb-o" label={t("sl.show")}><select id="lb-o" className={styles.input} value={only} onChange={e=>{setOnly(e.target.value);setPage(0);}}>
     <option value="">{t("sl.showAll")}</option><option value="true">{t("sl.showSelected")}</option><option value="false">{t("sl.showNotSelected")}</option></select></Field>
   </div>
@@ -41,7 +45,7 @@ export function LabList(){
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.refCode}>
      <button type="button" className={styles.row} role="checkbox" aria-checked={x.selected} disabled={busy} onClick={()=>void toggle(x)}>
       <span>{x.selected?<CheckSquare aria-hidden="true"/>:<Square aria-hidden="true"/>} <strong>{lang==="en"&&x.testEn?x.testEn:x.testFr}</strong>{x.sectionFr&&<> — {x.sectionFr}</>}</span>
-      <span className={styles.hint}>{x.disciplineFr&&<Badge tone="info">{x.disciplineFr}</Badge>}{x.labLevels.length>0&&<> {t("lb.levels",{l:x.labLevels.join(", ")})}</>}
+      <span className={styles.hint}>{x.categoryKey?<Badge tone="info">{lang==="fr"?x.categoryFr:x.categoryEn}</Badge>:x.disciplineFr&&<Badge tone="info">{x.disciplineFr}</Badge>}{x.subcategoryKey&&<> {lang==="fr"?x.subcategoryFr:x.subcategoryEn}</>}{x.labLevels.length>0&&<> {t("lb.levels",{l:x.labLevels.join(", ")})}</>}
        {x.specimenFr&&<> · {x.specimenFr}</>}{x.referralNote&&<> · <Badge tone="warn">{t("lb.referral")}</Badge></>}{x.needsClarification&&<> <Badge tone="warn">{t("lb.clarify")}</Badge></>}
        {x.reviewNote&&<> · {x.reviewNote}</>}</span>
      </button></li>)}</ul>
