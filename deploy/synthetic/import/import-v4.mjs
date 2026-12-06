@@ -94,6 +94,12 @@ async function journey(t){
   ...(t.status==="reassessment_due"&&PRIORITY_LABEL?.[t.priority]?[[DOCTOR,"REASSESSMENT_REQUESTED",{rationale:"SYNTHETIC-DEMO: reassessment due in the demo dataset"}]]:[]),
  ];
  for(const [actor,action,extra,tag] of plan){
+  // Routine visits: the registration is paid at the cashier (M19) before the payment check and the call, as the dataset says.
+  if(action==="PAYMENT_CHECK"&&BILLING){
+   const paid=await BILLING.payRegistration(caseId,patient);
+   steps.push(...paid.steps.map(s=>({step:"M19:"+s.step,status:s.status,code:s.code})));
+   if(!paid.ok)return {patient,steps,stopped:"M19:"+paid.steps.at(-1).step};
+  }
   r=await call("POST",base+"/commands",actor,{commandId:sid(caseId,action,tag??""),expectedRevision:rev,action,...extra});
   log(tag?action+":"+tag:action,r);
   if(r.status!==200&&r.status!==201)return {patient,steps,stopped:action};
@@ -102,6 +108,8 @@ async function journey(t){
  return {patient,steps,stopped:null,fixtureMeasuredAt:v?.measured_at??null};
 }
 
+const BILLING=process.env.BILLING==="1"?await import("./billing-v4.mjs"):null;
+if(BILLING)await BILLING.configure();
 for(const t of triage){
  const prev=receipt.cases[t.id];
  if(prev&&prev.stopped===null){tally.done++;continue;}
