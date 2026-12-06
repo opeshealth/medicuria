@@ -76,3 +76,4 @@
 .syn-long-warning,.syn-long-locked{display:flex;align-items:flex-start;gap:8px;background:none;border:0;border-radius:0;padding:0;margin:0 0 16px;color:var(--muted,#475569);font-size:1rem;max-width:80ch}
 .syn-long-locked{margin:16px 0 0}
 .syn-long-status{background:none;border:0;padding:0;font-weight:400;color:inherit}
+.syn-long-fieldset{border:0;padding:0;margin:0;min-width:0;display:contents}

@@ -1,8 +1,8 @@
 "use client";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {Activity,ArrowRight,Clock,Info,ListOrdered,Lock,MessagesSquare,RefreshCw,RotateCcw,ShieldAlert,Siren,TriangleAlert,WifiOff} from "lucide-react";
-import {Badge,DistributionBar,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type StateProps} from "../kit/index";
+import {Activity,ArrowRight,CheckCircle2,Clock,Info,ListOrdered,Lock,MessagesSquare,PauseCircle,RefreshCw,RotateCcw,Search,ShieldAlert,Siren,TriangleAlert,WifiOff} from "lucide-react";
+import {Badge,DistributionBar,Panel,PanelAction,StatTile,StateMessage,TabList,TileList,WorklistTable,type StateProps,type TabItem} from "../kit/index";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
@@ -17,6 +17,7 @@ export {isTriageArea} from "../../../lib/dashboards/triage.mjs";
 type Lang="en"|"fr";
 type T=Record<string,string>;
 type Loaded=Partial<Record<SourceKey,Read>>;
+type QueueFilter="all"|"urgent"|"waiting"|"assessing";
 
 /** One bounded GET on the existing BFF; offline and network failures read as unavailable, never as empty. */
 async function readQueue(url:string,signal:AbortSignal):Promise<Read>{
@@ -151,6 +152,26 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
  const side=new Set(sideKeys.filter(p=>p.phase!=="denied").map(p=>p.key));
  const failed=failedReads(loaded);
  const allLocked=SOURCE_KEYS.every(k=>loaded[k]?.phase==="denied");
+ const [queueFilter,setQueueFilter]=useState<QueueFilter>("all");
+ const [queueQuery,setQueueQuery]=useState("");
+ const isUrgentRow=(r:QueueRow)=>Boolean(r.safetyHold||r.manualEscalation||r.emergency||readinessKey(r)==="emergencyNoPayment");
+ const isWaitingRow=(r:QueueRow)=>r.stage==="ARRIVED"||r.stage==="WAITING"||r.stage==="CALLED";
+ const isAssessingRow=(r:QueueRow)=>r.stage==="ASSESSING"||r.stage==="ASSESSED"||r.stage==="PRIORITIZED"||r.stage==="ASSIGNED";
+ const queueTabs:TabItem<QueueFilter>[]=[
+  {key:"all",label:lang==="fr"?"Tous":"All",count:queue.length},
+  {key:"urgent",label:lang==="fr"?"Urgents":"Urgent",count:queue.filter(isUrgentRow).length,urgent:true},
+  {key:"waiting",label:lang==="fr"?"En attente":"Waiting",count:queue.filter(isWaitingRow).length},
+  {key:"assessing",label:lang==="fr"?"Évaluation":"Assessing",count:queue.filter(isAssessingRow).length}
+ ];
+ const searchTerm=queueQuery.trim().toLowerCase();
+ const filteredQueue=queue.filter(r=>{
+  if(queueFilter==="urgent"&&!isUrgentRow(r))return false;
+  if(queueFilter==="waiting"&&!isWaitingRow(r))return false;
+  if(queueFilter==="assessing"&&!isAssessingRow(r))return false;
+  if(!searchTerm)return true;
+  const hay=[names[r.patientId]??"",queueLabel(queue.indexOf(r),lang),r.stage,t["stage_"+r.stage]??"",r.consultationPoint??"",r.priorityCode??""].join(" ").toLowerCase();
+  return hay.includes(searchTerm);
+ });
 
  const strip=<section className={styles.strip} aria-labelledby="triage-urgent" data-triage-urgent data-hot={view.hot||undefined}>
   <h2 id="triage-urgent"><TriangleAlert aria-hidden="true"/>{t.urgent}</h2>
@@ -207,9 +228,16 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
    <div className={styles.main} data-triage-queue>
     {loaded.queue?.phase==="denied"?<p className={styles.note} role="status"><Lock aria-hidden="true"/>{t.deniedAll}</p>
     :<Panel id="triage-queue" title={t.queue} icon={ListOrdered} span={8} action={<OpenAll screen={SCREENS.queue} t={t}/>}>
-     <WorklistTable<QueueRow> clinical caption={t.queueCaption} rows={queue.slice(0,QUEUE_ROWS)} rowKey={r=>r.caseId}
+     {queue.length>0&&<div className={styles.queueToolbar}>
+      <TabList tabs={queueTabs} active={queueFilter} onChange={setQueueFilter} label={lang==="fr"?"Filtrer la file de triage":"Filter triage queue"} idPrefix="triage-queue"/>
+      <label className={styles.queueSearch}>
+       <Search aria-hidden="true"/>
+       <input type="search" value={queueQuery} onChange={e=>setQueueQuery(e.target.value)} placeholder={lang==="fr"?"Rechercher patient ou étape…":"Search patient or stage…"} aria-label={lang==="fr"?"Rechercher dans la file de triage":"Search triage queue"} autoComplete="off"/>
+      </label>
+     </div>}
+     <WorklistTable<QueueRow> clinical caption={t.queueCaption} rows={filteredQueue.slice(0,QUEUE_ROWS)} rowKey={r=>r.caseId}
       rowTone={queueRowTone}
-      state={hasRows(loaded.queue)&&queue.length?undefined:stateOf(loaded.queue?.phase,t)}
+      state={hasRows(loaded.queue)&&queue.length?(filteredQueue.length?undefined:{kind:"empty",message:lang==="fr"?"Aucun patient ne correspond à ce filtre.":"No patients match the active filter."}):stateOf(loaded.queue?.phase,t)}
       columns={[
        {key:"pos",label:t.patient,render:r=><span className={styles.cellStack}><strong>{names[r.patientId]??t.nameUnknown}</strong><span className={styles.ref}>{queueLabel(queue.indexOf(r),lang)}</span></span>},
        {key:"arrival",label:t.arrival,render:r=><time dateTime={r.arrivedAt}>{clockOnly(r.arrivedAt)}</time>},
@@ -219,7 +247,7 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
        {key:"go",label:t.open,render:r=><Go href={caseRoute(r.caseId,r.patientId)}>{t.open}</Go>},
       ]}/>
      {hasRows(loaded.queue)&&loaded.queue!.more&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.truncated}</p>}
-     {queue.length>QUEUE_ROWS&&<p className={styles.muted}>{t.shownOf.replace("{n}",String(QUEUE_ROWS)).replace("{t}",String(queue.length))}</p>}
+     {filteredQueue.length>QUEUE_ROWS&&<p className={styles.muted}>{t.shownOf.replace("{n}",String(QUEUE_ROWS)).replace("{t}",String(filteredQueue.length))}</p>}
      {queue.length>0&&<p className={styles.note}><Info aria-hidden="true"/>{t.identityNote}</p>}
     </Panel>}
    </div>
@@ -237,13 +265,15 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
  </section>;
 }
 
-/** One status per row, most serious first: hold, escalation, pause, then first look and payment. */
+/** One status per row, most serious first: hold, escalation, pause, then first look and payment. Always icon + text. */
 function StatusPill({r,t}:{r:QueueRow;t:T}){
- if(r.safetyHold)return <Badge tone="urgent">{t.hold}</Badge>;
- if(r.manualEscalation)return <Badge tone="urgent">{t.escalated}</Badge>;
- if(r.paused)return <Badge tone="warning">{t.paused}</Badge>;
+ if(r.safetyHold)return <Badge tone="urgent"><span className={styles.pillInner}><ShieldAlert aria-hidden="true"/>{t.hold}</span></Badge>;
+ if(r.manualEscalation)return <Badge tone="urgent"><span className={styles.pillInner}><Siren aria-hidden="true"/>{t.escalated}</span></Badge>;
+ if(r.paused)return <Badge tone="warning"><span className={styles.pillInner}><PauseCircle aria-hidden="true"/>{t.paused}</span></Badge>;
  const k=readinessKey(r);
- return <Badge tone={k==="emergencyNoPayment"?"urgent":k==="firstLookNeeded"||k==="paymentUnchecked"?"warning":"info"}>{t[k]??k}</Badge>;
+ const tone=k==="emergencyNoPayment"?"urgent":k==="firstLookNeeded"||k==="paymentUnchecked"?"warning":"info";
+ const Icon=tone==="urgent"?Siren:tone==="warning"?TriangleAlert:CheckCircle2;
+ return <Badge tone={tone}><span className={styles.pillInner}><Icon aria-hidden="true"/>{t[k]??k}</span></Badge>;
 }
 
 function SmallList({read,caption,screen,t,lang,now,pos,names}:{read:Read|undefined;caption:string;screen:string;t:T;lang:Lang;now:Date;pos:Map<string,number>;names:Record<string,string|null>}){

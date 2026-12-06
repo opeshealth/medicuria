@@ -296,3 +296,18 @@ html body dialog:modal :is(h2,h3){font-size:1.25rem;line-height:1.4;margin-top:0
 /* Pickers and queue links: a select never stretches to the height of its neighbour; links styled as buttons carry no underline. */
 [data-encounter-picker] select,[data-patient-picker] select{align-self:start;height:auto;min-height:44px}
 [data-consultation-queue] a{text-decoration:none}
+
+/* Phase 2 clinical ergonomics: tabular numerals for vitals, doses, wait times, bed counts, and financial columns. */
+:where(table,td,th,time,.kpi-grid,[data-dashboard-card] strong,[data-stat-value]){font-variant-numeric:tabular-nums}
+:where(td,th){vertical-align:middle}
+
+/* Phase 2 hospital print discipline: strip navigation chrome and interactive controls when printing clinical screens. */
+@media print{
+  [data-shell-header],[data-shell-sidebar],.sidebar,.topbar,.mobile-bottom,.mobile-more-panel,.skip-link,
+  [data-workspace-peer-navigation],.form-actions,button[type="button"],button[type="submit"]{display:none!important}
+  body{background:#FFFFFF!important;color:#000000!important;font-size:11pt}
+  .shell{display:block!important;min-height:auto!important;padding:0!important}
+  .main{padding:0!important;max-width:none!important}
+  :where(.card,.panel,table){break-inside:avoid;border-color:#94A3B8!important;box-shadow:none!important}
+}
+

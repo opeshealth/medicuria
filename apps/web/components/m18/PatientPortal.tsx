@@ -10,9 +10,10 @@ import {pdict,type Locale} from "../../lib/m18/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/m18/portal-time.mjs";
 import styles from "./patient-portal.module.css";
 import actions from "../shared-pickers/actions.module.css";
+import {ConfirmDialog} from "../dashboards/kit";
 import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {humanize,statusWord,toCode} from "../../lib/m18/words";
-import {ArrowRight,Ban,CalendarClock,CalendarDays,Check,CheckCheck,CreditCard,Eye,FileText,Home as HomeIcon,MailOpen,MessagesSquare,RefreshCw,Save,Search,Send,Settings,Wallet} from "lucide-react";
+import {ArrowRight,Ban,CalendarClock,CalendarDays,Check,CheckCheck,ChevronDown,CreditCard,Eye,FileText,Home as HomeIcon,MailOpen,MessagesSquare,RefreshCw,Save,Search,Send,Settings,UserCheck,Wallet} from "lucide-react";
 
 type T=(typeof pdict)[Locale];
 type Phase="loading"|"ready"|"signin"|"forbidden"|"unavailable"|"external"|"error";
@@ -63,7 +64,7 @@ function StateView({phase,code,t,onRetry}:{phase:Phase;code:string;t:T;onRetry:(
 function csv(v:string){return v.split(",").map(s=>s.trim()).filter(Boolean);}
 
 type Ctx={t:T;lang:Locale;zone:string|null;subject:string;busy:boolean;offline:boolean;
- act:(route:string,body:object,query?:Record<string,string|undefined>)=>Promise<boolean>;go:(s:Screen)=>void;confirmLeave:()=>boolean;registerDraft:(token:symbol,get:(()=>boolean)|null)=>void;scopeLost:(status:number)=>void};
+ act:(route:string,body:object,query?:Record<string,string|undefined>)=>Promise<boolean>;go:(s:Screen)=>void;guardLeave:(action:()=>void)=>void;registerDraft:(token:symbol,get:(()=>boolean)|null)=>void;scopeLost:(status:number)=>void};
 type Errors=Record<string,string>;
 
 /** One list of configured codes for a form. A failed read is said as a failure; only a successful empty read says nothing is configured. */
@@ -212,6 +213,7 @@ type Appt={id:string;status:string;serviceCode:string;startsAt:string|null;windo
 function S04({c}:{c:Ctx}){
  const {t,lang}=c;const list=useLoad<Appt[]>("appointments",c.subject);
  const [sel,setSel]=useState("");const [reason,setReason]=useState("");const [reasonError,setReasonError]=useState("");usePortalDraft(c,!!reason);
+ const [pendingCancel,setPendingCancel]=useState<{id:string;version:number;code:string}|null>(null);
  const detail=useLoad<Appt>("appointments/"+(sel||"none"),c.subject,{},!!sel&&UUID.test(sel));
  const reloadAll=()=>{void list.reload();void detail.reload();};
  const d=detail.data;
@@ -221,7 +223,7 @@ function S04({c}:{c:Ctx}){
    <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&list.data&&(list.data.length===0?<p role="status">{t.empty}</p>:
     <ul>{list.data.map(a=><li key={a.id}>{humanize(a.serviceCode)} · <strong>{statusWord(a.status,lang)}</strong>{when(a)?" · "+when(a):""}{" "}
-     <button type="button" aria-pressed={sel===a.id} onClick={()=>{if(a.id!==sel&&c.confirmLeave()){setReason("");setReasonError("");setSel(a.id);}}}><Eye aria-hidden="true"/>{t.select}</button></li>)}</ul>)}
+     <button type="button" aria-pressed={sel===a.id} onClick={()=>{if(a.id!==sel)c.guardLeave(()=>{setReason("");setReasonError("");setSel(a.id);});}}><Eye aria-hidden="true"/>{t.select}</button></li>)}</ul>)}
   </div>
   {sel&&<div className={styles.panel}>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
@@ -239,14 +241,29 @@ function S04({c}:{c:Ctx}){
     {["REQUESTED","CONFIRMED"].includes(d.status)&&<>
      <Field label={t.cancelReason} lang={lang} hint={t.cancelHint} error={reasonError}><input value={reason} maxLength={64} autoComplete="off" onChange={e=>{setReason(e.target.value);setReasonError("");}}/></Field>
      <button type="button" className={styles.danger} disabled={c.busy||c.offline}
-      onClick={async()=>{
+      onClick={()=>{
        const code=toCode(reason);
        if(!CODE.test(code)){setReasonError(t.needWords);return;}
-       if(typeof window!=="undefined"&&!window.confirm(t.confirmCancel))return;
-       if(await c.act("appointments/"+d.id+"/cancel",{expectedVersion:d.version,reason:code},{subject:c.subject||undefined})){setReason("");reloadAll();}
+       setPendingCancel({id:d.id,version:d.version,code});
       }}><Ban aria-hidden="true"/>{t.cancel}</button></>}
    </>}
   </div>}
+  <ConfirmDialog
+   open={Boolean(pendingCancel)}
+   lang={lang}
+   tone="danger"
+   busy={c.busy}
+   title={t.cancel}
+   message={t.confirmCancel}
+   confirmLabel={t.cancel}
+   onCancel={()=>setPendingCancel(null)}
+   onConfirm={()=>{
+    const item=pendingCancel;
+    setPendingCancel(null);
+    if(!item)return;
+    void (async()=>{if(await c.act("appointments/"+item.id+"/cancel",{expectedVersion:item.version,reason:item.code},{subject:c.subject||undefined})){setReason("");reloadAll();}})();
+   }}
+  />
  </div>;
 }
 
@@ -263,7 +280,7 @@ function S05({c}:{c:Ctx}){
    <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&list.data&&(list.data.length===0?<p role="status">{t.empty}</p>:
     <ul>{list.data.map(x=><li key={x.id}>{x.subjectLine} · {humanize(x.teamCode)} · {x.unread} {t.unread}{" "}
-     <button type="button" aria-pressed={sel===x.id} onClick={()=>{if(x.id!==sel&&c.confirmLeave()){setText("");setSel(x.id);}}}><MailOpen aria-hidden="true"/>{t.openThread}</button></li>)}</ul>)}
+     <button type="button" aria-pressed={sel===x.id} onClick={()=>{if(x.id!==sel)c.guardLeave(()=>{setText("");setSel(x.id);});}}><MailOpen aria-hidden="true"/>{t.openThread}</button></li>)}</ul>)}
   </div>
   {sel&&<div className={styles.panel}>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
@@ -391,31 +408,46 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
  const t=pdict[lang];
  const forms=useRef(new Map<symbol,()=>boolean>()),pending=useRef(false),alive=useRef(true),commandEpoch=useRef(0),locale=useRef(lang),screenRef=useRef<Screen>(initial),acceptedURL=useRef<string|null>(null);locale.current=lang;
  const registerDraft=useCallback((token:symbol,get:(()=>boolean)|null)=>{if(get)forms.current.set(token,get);else forms.current.delete(token);},[]);
- const confirmLeave=useCallback(()=>!pending.current&&(!Array.from(forms.current.values()).some(get=>get())||window.confirm(LEAVE[locale.current])),[]);
+ const [pendingLeave,setPendingLeave]=useState<{run:()=>void}|null>(null);
+ const hasDraft=useCallback(()=>Array.from(forms.current.values()).some(get=>get()),[]);
+ const guardLeave=useCallback((action:()=>void)=>{
+  if(pending.current)return;
+  if(!hasDraft()){action();return;}
+  setPendingLeave({run:action});
+ },[hasDraft]);
  useEffect(()=>{alive.current=true;acceptedURL.current=window.location.pathname+window.location.search+window.location.hash;return()=>{alive.current=false;forms.current.clear();};},[]);
- useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(pending.current||Array.from(forms.current.values()).some(get=>get())){event.preventDefault();event.returnValue="";}};
- const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(!confirmLeave()){event.preventDefault();event.stopImmediatePropagation();}};
- window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};},[confirmLeave]);
+ useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(pending.current||hasDraft()){event.preventDefault();event.returnValue="";}};
+ const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(pending.current||hasDraft()){event.preventDefault();event.stopImmediatePropagation();if(!pending.current)setPendingLeave({run:()=>{forms.current.clear();window.location.assign(anchor.href);}});}};
+ window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};},[hasDraft]);
  const [screen,setScreen]=useState<Screen>(initial);screenRef.current=screen;
- useEffect(()=>{if(initial!==screenRef.current&&confirmLeave())setScreen(initial);},[initial,confirmLeave]);
+ useEffect(()=>{if(initial!==screenRef.current)guardLeave(()=>setScreen(initial));},[initial,guardLeave]);
  // Only a non-sensitive task ID is encoded in the URL. Patient/proxy scope is never a URL value.
  useEffect(()=>{
   const sync=()=>{
-   const part=patientTabForHref(window.location.pathname+window.location.search+window.location.hash)??initial;
+   const targetUrl=window.location.pathname+window.location.search+window.location.hash;
+   const part=patientTabForHref(targetUrl)??initial;
    const next=SCREENS.includes(part as Screen)?part as Screen:"S01";
-   if(next!==screenRef.current&&!confirmLeave()){if(acceptedURL.current)window.history.pushState(null,"",acceptedURL.current);return;}
-   commandEpoch.current++;setScreen(next);acceptedURL.current=window.location.pathname+window.location.search+window.location.hash;
+   const commit=()=>{forms.current.clear();commandEpoch.current++;setScreen(next);acceptedURL.current=targetUrl;};
+   if(next!==screenRef.current&&(pending.current||hasDraft())){
+    if(acceptedURL.current)window.history.pushState(null,"",acceptedURL.current);
+    if(!pending.current)setPendingLeave({run:()=>{window.history.pushState(null,"",targetUrl);commit();}});
+    return;
+   }
+   commit();
   };
   window.addEventListener("popstate",sync);
   return()=>window.removeEventListener("popstate",sync);
- },[confirmLeave,initial]);
+ },[hasDraft,initial]);
  const navigate=useCallback((next:Screen)=>{
-  if(next===screenRef.current||!confirmLeave())return;forms.current.clear();commandEpoch.current++;setScreen(next);
-  const u=new URL(window.location.href);
-  u.pathname=screenPath("M18-"+next);u.searchParams.delete("screen");
-  window.history.pushState(null,"",u.pathname+u.search+u.hash);acceptedURL.current=u.pathname+u.search+u.hash;
-  window.dispatchEvent(new Event("medicuria:navigation-change"));
- },[confirmLeave]);
+  if(next===screenRef.current)return;
+  guardLeave(()=>{
+   forms.current.clear();commandEpoch.current++;setScreen(next);
+   const u=new URL(window.location.href);
+   u.pathname=screenPath("M18-"+next);u.searchParams.delete("screen");
+   window.history.pushState(null,"",u.pathname+u.search+u.hash);acceptedURL.current=u.pathname+u.search+u.hash;
+   window.dispatchEvent(new Event("medicuria:navigation-change"));
+  });
+ },[guardLeave]);
  const [draft,setDraft]=useState("");const [subject,setSubject]=useState("");
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState<ReactNode>("");
  const [offline,setOffline]=useState(false);
@@ -436,15 +468,16 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
    setMessage(t.ok);return true;
   }finally{pending.current=false;if(alive.current)setBusy(false);}
  },[t,scopeLost]);
- const applySubject=()=>{
-  const v=draft.trim();
+ const applySubject=(nextValue=draft)=>{
+  const v=nextValue.trim();
   if(v&&!UUID.test(v)){setMessage(t.invalid);return;}
-  if(v===subject||!confirmLeave())return;forms.current.clear();commandEpoch.current++;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);setSubject(v);setMessage("");
+  if(v===subject)return;
+  guardLeave(()=>{forms.current.clear();commandEpoch.current++;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);setSubject(v);setDraft(v);setMessage("");});
  };
  // Sign-out expires the patient cookie on the server side of this site, then leaves the portal. Unsent work is asked about first.
  const [leaving,setLeaving]=useState(false);
- const signOut=async()=>{
-  if(leaving||!confirmLeave())return;
+ const executeSignOut=async()=>{
+  if(leaving)return;
   setLeaving(true);setMessage("");
   let done=false;
   try{
@@ -457,10 +490,11 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   forms.current.clear();
   window.location.assign("/login");
  };
+ const signOut=()=>{if(!leaving)guardLeave(()=>{void executeSignOut();});};
  const contextTicket=commandEpoch.current;
  const scopeFailure=useCallback((status:number)=>{if(alive.current&&contextTicket===commandEpoch.current)scopeLost(status);},[contextTicket,scopeLost]);
  const zoneRead=useLoad<unknown>("time-zone","");const zone=portalZone(zoneRead.data);
- const c:Ctx={t,lang,zone,subject,busy,offline,act,go:navigate,confirmLeave,registerDraft,scopeLost:scopeFailure};
+ const c:Ctx={t,lang,zone,subject,busy,offline,act,go:navigate,guardLeave,registerDraft,scopeLost:scopeFailure};
  const body=screen==="S01"?<S01 c={c}/>:screen==="S02"?<S02 c={c}/>:screen==="S03"?<S03 c={c}/>:
   screen==="S04"?<S04 c={c}/>:screen==="S05"?<S05 c={c}/>:screen==="S06"?<S06 c={c}/>:
   screen==="S08"?<S08 c={c}/>:<S09 c={c}/>;
@@ -471,20 +505,37 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
     <label className={styles.lang}><span>{t.language}</span>
      <select value={lang} onChange={e=>changeLocale(e.target.value as Locale)}>
       <option value="en">English</option><option value="fr">Français</option></select></label>
-    <button type="button" className={styles.signOut} data-action="patient-sign-out" disabled={busy||leaving} onClick={()=>{void signOut();}}>{t.signOut}</button>
+    <button type="button" className={styles.signOut} data-action="patient-sign-out" disabled={busy||leaving} onClick={signOut}>{t.signOut}</button>
    </div>
   </div>
   <nav aria-label={t.title}><ul className={styles.nav}>{SCREENS.map(s=>{const Icon=NAV_ICON[s];return <li key={s}>
    <button type="button" aria-current={s===screen?"page":undefined} disabled={busy} onClick={()=>navigate(s)}><Icon aria-hidden="true"/><span>{t.nav[s]}</span></button></li>;})}</ul></nav>
   <div className={styles.title}><h1>{t.nav[screen]}</h1></div>
   <form className={styles.subject} onSubmit={e=>{e.preventDefault();applySubject();}}>
-   <p role="status" className={subject?styles.safety:undefined}>{t.actingFor}: <strong>{subject||t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
-   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}><Field label={t.actingLabel} lang={lang}><input value={draft} spellCheck={false} autoComplete="off" onChange={e=>setDraft(e.target.value)}/></Field>
-   <button type="submit"><Check aria-hidden="true"/>{t.apply}</button></fieldset>
-   <p className={styles.hint}>{t.subjectHint}</p>
+   <div className={styles.subjectRow}>
+    <p role="status" className={subject?styles.safety:undefined}><UserCheck aria-hidden="true"/> {t.actingFor}: <strong>{subject?subject.slice(0,8)+"…":t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
+    {subject&&<button type="button" className={actions.secondary} disabled={busy} onClick={()=>applySubject("")}>{lang==="fr"?"Revenir à mon dossier":"Return to my own records"}</button>}
+   </div>
+   <details className={styles.proxyDetails} open={Boolean(subject)}>
+    <summary className={styles.proxySummary}><ChevronDown aria-hidden="true"/>{lang==="fr"?"Changer de dossier représenté (procuration)":"Switch represented patient (proxy access)"}</summary>
+    <fieldset disabled={busy} className={styles.proxyFieldset}><Field label={t.actingLabel} lang={lang}><input value={draft} spellCheck={false} autoComplete="off" onChange={e=>setDraft(e.target.value)}/></Field>
+    <button type="submit"><Check aria-hidden="true"/>{t.apply}</button></fieldset>
+    <p className={styles.hint}>{t.subjectHint}</p>
+   </details>
   </form>
   {offline&&<p role="alert">{t.offline}</p>}
   {message&&<p role="status" aria-live="polite">{message}</p>}
   {scopeLoss!==null?<StateView phase={scopeLoss===401?"signin":"forbidden"} code="" t={t} onRetry={()=>{if(pending.current)return;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);}}/>:<ScopeLossContext.Provider value={scopeFailure}><fieldset disabled={busy} className={styles.body}><div key={screen+subject+epoch}>{body}</div></fieldset></ScopeLossContext.Provider>}
+  <ConfirmDialog
+   open={Boolean(pendingLeave)}
+   lang={lang}
+   tone="danger"
+   title={lang==="fr"?"Modifications non envoyées":"Unsent changes"}
+   message={LEAVE[lang]}
+   confirmLabel={lang==="fr"?"Abandonner et quitter":"Discard and leave"}
+   cancelLabel={lang==="fr"?"Continuer la saisie":"Keep editing"}
+   onCancel={()=>setPendingLeave(null)}
+   onConfirm={()=>{const next=pendingLeave;setPendingLeave(null);next?.run();}}
+  />
  </section>;
 }

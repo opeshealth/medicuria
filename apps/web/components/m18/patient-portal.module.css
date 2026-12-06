@@ -41,8 +41,16 @@
 
 /* Page title and the "whose records" card. */
 .title{margin-top:28px}
-.subject{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;padding:16px 20px;background:var(--surface,#fff);border:1px solid var(--border,#dedcd5);border-radius:var(--radius,12px)}
-.subject>p{grid-column:1/-1;margin:0}
+.subject{display:grid;gap:12px;padding:16px 20px;background:var(--surface,#fff);border:1px solid var(--border,#dedcd5);border-radius:var(--radius,12px)}
+.subject>p{margin:0}
+.subjectRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.subjectRow>p{margin:0;flex:1 1 260px}
+.proxyDetails{border-top:1px solid var(--border,#dedcd5);padding-top:10px}
+.proxySummary{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:.9375rem;font-weight:600;color:var(--link,#0b4aa2);cursor:pointer;list-style:none}
+.proxySummary::-webkit-details-marker{display:none}
+.proxySummary:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px;border-radius:6px}
+.proxyFieldset{border:0;padding:12px 0 0;margin:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
+@media(max-width:767px){.proxyFieldset{grid-template-columns:minmax(0,1fr)}}
 .hint{margin:0;font-size:.875rem;line-height:1.43;color:var(--muted,#475569)}
 
 /* Messages of the page itself: offline is an alert, the outcome of an action is a status. */

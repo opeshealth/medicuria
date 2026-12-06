@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import Link from "next/link";
-import {AlertTriangle,ArrowRight,CircleCheck,CloudOff,LayoutGrid,LoaderCircle,Lock,LogIn,RefreshCw} from "lucide-react";
+import {AlertTriangle,ArrowRight,CircleCheck,CloudOff,LayoutGrid,LoaderCircle,Lock,LogIn,RefreshCw,Search} from "lucide-react";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import catalog from "../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
@@ -90,6 +90,7 @@ export function RoleAlerts({data,lang}:{data:RoleDashboardData;lang:Lang}){
 }
 /** Assigned work lists: after quick actions, before secondary statistics. */
 export function RoleWorklists({data,lang}:{data:RoleDashboardData;lang:Lang}){
+ const [filter,setFilter]=useState("");
  if(data.diagnostics)return null;
  const t=DASHBOARD_TEXT[lang],all=data.cards.filter(c=>!isAlert(c));
  // A list the role may not read is left out.
@@ -100,9 +101,22 @@ export function RoleWorklists({data,lang}:{data:RoleDashboardData;lang:Lang}){
  // Presentation only: when every shown list was read and is empty, one quiet line says so; the tiles and their links stay.
  const shown=cards.filter(c=>c.module!=="probe"||["ready","empty"].includes(data.loaded[c.id]?.phase??""));
  const calm=own&&shown.length>0&&shown.every(c=>data.loaded[c.id]?.phase==="empty");
+ const q=filter.trim().toLowerCase();
+ const visibleCards=q?cards.filter(c=>c[lang].toLowerCase().includes(q)||c.module.toLowerCase().includes(q)):cards;
  return <section className={styles.dashboard} aria-labelledby="role-dashboard" data-role-dashboard data-calm-lists={calm||undefined}>
-  <div className={styles.sectionHeading}><h2 id="role-dashboard">{t.title}</h2>{own?(calm?<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.listsCalm}</p>:<p className={styles.description}>{t.firstPage}</p>):<p role="status" className={styles.dashState}>{t.none}</p>}</div>
-  <RoleDashboardCards cards={cards} lang={lang} loaded={data.loaded}/>
+  <div className={styles.sectionHeading}>
+   <div><h2 id="role-dashboard">{t.title}</h2>{own?(calm?<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.listsCalm}</p>:<p className={styles.description}>{t.firstPage}</p>):<p role="status" className={styles.dashState}>{t.none}</p>}</div>
+   {cards.length>=4&&<label className={styles.dashFilter}>
+    <Search aria-hidden="true"/>
+    <input type="search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder={lang==="fr"?"Filtrer les listes…":"Filter worklists…"} aria-label={lang==="fr"?"Filtrer les listes de travail":"Filter worklists"} autoComplete="off"/>
+   </label>}
+  </div>
+  {q&&visibleCards.length===0
+   ?<div className={styles.dashEmptyFilter} role="status">
+     <span>{lang==="fr"?"Aucune liste ne correspond à votre recherche.":"No worklists match your filter."}</span>
+     <button type="button" onClick={()=>setFilter("")}>{lang==="fr"?"Effacer le filtre":"Clear filter"}</button>
+    </div>
+   :<RoleDashboardCards cards={visibleCards} lang={lang} loaded={data.loaded}/>}
  </section>;
 }
 /** Both parts together (used where the home has no task column). */

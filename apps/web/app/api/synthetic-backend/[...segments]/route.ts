@@ -40,14 +40,15 @@ function respond(service: string, subpath: string, _req: NextRequest) {
   // Beds / Ward Occupancy / Census / Board / Encounters
   if (subpath.includes("occupancy") || subpath.includes("census")) {
     return {
+      asOf: now().toISOString(),
       totalBeds: 48,
       occupiedBeds: 34,
       availableBeds: 12,
       cleaningBeds: 2,
       wards: [
-        { id: "ward-med-a", wardId: "ward-med-a", name: "Internal Medicine A", code: "MED-A", totalBeds: 20, occupiedBeds: 16, availableBeds: 3, cleaningBeds: 1 },
-        { id: "ward-peds", wardId: "ward-peds", name: "Pediatrics Ward", code: "PEDS", totalBeds: 14, occupiedBeds: 9, availableBeds: 5, cleaningBeds: 0 },
-        { id: "ward-mat", wardId: "ward-mat", name: "Maternity & OB", code: "MAT", totalBeds: 14, occupiedBeds: 9, availableBeds: 4, cleaningBeds: 1 },
+        { id: "ward-med-a", wardId: "ward-med-a", ward: "MED-A", name: "Internal Medicine A", code: "MED-A", bedsInService: 19, bedsOutOfService: 1, occupied: 16, free: 3, totalBeds: 20, occupiedBeds: 16, availableBeds: 3, cleaningBeds: 1 },
+        { id: "ward-peds", wardId: "ward-peds", ward: "PEDS", name: "Pediatrics Ward", code: "PEDS", bedsInService: 14, bedsOutOfService: 0, occupied: 9, free: 5, totalBeds: 14, occupiedBeds: 9, availableBeds: 5, cleaningBeds: 0 },
+        { id: "ward-mat", wardId: "ward-mat", ward: "MAT", name: "Maternity & OB", code: "MAT", bedsInService: 13, bedsOutOfService: 1, occupied: 9, free: 4, totalBeds: 14, occupiedBeds: 9, availableBeds: 4, cleaningBeds: 1 },
       ],
     };
   }
@@ -57,24 +58,36 @@ function respond(service: string, subpath: string, _req: NextRequest) {
   if (subpath.includes("encounter-worklist") || subpath.includes("encounters")) {
     return {
       items: [
-        { id: "22222222-2222-4222-8222-222222222201", encounterId: "22222222-2222-4222-8222-222222222201", patientId: PATIENTS[0].id, patientName: PATIENTS[0].fullName, mrn: PATIENTS[0].mrn, wardId: "ward-med-a", wardName: "Internal Medicine A", bedCode: "A-04", status: "IN_PROGRESS", admittedAt: minsAgo(320) },
+        { id: "22222222-2222-4222-8222-222222222201", encounterId: "22222222-2222-4222-8222-222222222201", patientId: PATIENTS[0].id, patientName: PATIENTS[0].fullName, mrn: PATIENTS[0].mrn, wardId: "ward-med-a", wardName: "Internal Medicine A", bedCode: "A-01", status: "IN_PROGRESS", admittedAt: minsAgo(320) },
         { id: "22222222-2222-4222-8222-222222222202", encounterId: "22222222-2222-4222-8222-222222222202", patientId: PATIENTS[1].id, patientName: PATIENTS[1].fullName, mrn: PATIENTS[1].mrn, wardId: "ward-mat", wardName: "Maternity & OB", bedCode: "M-02", status: "IN_PROGRESS", admittedAt: minsAgo(145) },
-        { id: "22222222-2222-4222-8222-222222222203", encounterId: "22222222-2222-4222-8222-222222222203", patientId: PATIENTS[2].id, patientName: PATIENTS[2].fullName, mrn: PATIENTS[2].mrn, wardId: "ward-med-a", wardName: "Internal Medicine A", bedCode: "A-09", status: "IN_PROGRESS", admittedAt: minsAgo(600) },
+        { id: "22222222-2222-4222-8222-222222222203", encounterId: "22222222-2222-4222-8222-222222222203", patientId: PATIENTS[2].id, patientName: PATIENTS[2].fullName, mrn: PATIENTS[2].mrn, wardId: "ward-med-a", wardName: "Internal Medicine A", bedCode: "A-03", status: "IN_PROGRESS", admittedAt: minsAgo(600) },
       ],
       total: 3,
     };
   }
   if (subpath.includes("board/")) {
-    return {
-      wardId: "ward-med-a",
-      wardName: "Internal Medicine A",
-      beds: [
-        { id: "bed-a01", code: "A-01", status: "OCCUPIED", patientId: PATIENTS[0].id, patientName: PATIENTS[0].fullName, encounterId: "22222222-2222-4222-8222-222222222201" },
-        { id: "bed-a02", code: "A-02", status: "AVAILABLE" },
-        { id: "bed-a03", code: "A-03", status: "OCCUPIED", patientId: PATIENTS[2].id, patientName: PATIENTS[2].fullName, encounterId: "22222222-2222-4222-8222-222222222203" },
-        { id: "bed-a04", code: "A-04", status: "CLEANING" },
-      ],
-    };
+    const isPeds = subpath.includes("ward-peds");
+    const isMat = subpath.includes("ward-mat");
+    const wardId = isPeds ? "ward-peds" : isMat ? "ward-mat" : "ward-med-a";
+    const wardName = isPeds ? "Pediatrics Ward" : isMat ? "Maternity & OB" : "Internal Medicine A";
+    const beds = isPeds
+      ? [
+          { id: "bed-p01", bedId: "bed-p01", bed: "P-01", code: "P-01", status: "IN_SERVICE", revision: 2, assignmentId: "asg-p01", patientId: PATIENTS[3].id, patientName: PATIENTS[3].fullName, encounterId: "22222222-2222-4222-8222-222222222204", assignedAt: minsAgo(210) },
+          { id: "bed-p02", bedId: "bed-p02", bed: "P-02", code: "P-02", status: "IN_SERVICE", revision: 1, assignmentId: null, patientId: null, encounterId: null, assignedAt: null },
+        ]
+      : isMat
+        ? [
+            { id: "bed-m02", bedId: "bed-m02", bed: "M-02", code: "M-02", status: "IN_SERVICE", revision: 3, assignmentId: "asg-m02", patientId: PATIENTS[1].id, patientName: PATIENTS[1].fullName, encounterId: "22222222-2222-4222-8222-222222222202", assignedAt: minsAgo(145) },
+            { id: "bed-m03", bedId: "bed-m03", bed: "M-03", code: "M-03", status: "IN_SERVICE", revision: 1, assignmentId: null, patientId: null, encounterId: null, assignedAt: null },
+            { id: "bed-m04", bedId: "bed-m04", bed: "M-04", code: "M-04", status: "OUT_OF_SERVICE", revision: 4, assignmentId: null, patientId: null, encounterId: null, assignedAt: null },
+          ]
+        : [
+            { id: "bed-a01", bedId: "bed-a01", bed: "A-01", code: "A-01", status: "IN_SERVICE", revision: 5, assignmentId: "asg-a01", patientId: PATIENTS[0].id, patientName: PATIENTS[0].fullName, encounterId: "22222222-2222-4222-8222-222222222201", assignedAt: minsAgo(320) },
+            { id: "bed-a02", bedId: "bed-a02", bed: "A-02", code: "A-02", status: "IN_SERVICE", revision: 1, assignmentId: null, patientId: null, encounterId: null, assignedAt: null },
+            { id: "bed-a03", bedId: "bed-a03", bed: "A-03", code: "A-03", status: "IN_SERVICE", revision: 3, assignmentId: "asg-a03", patientId: PATIENTS[2].id, patientName: PATIENTS[2].fullName, encounterId: "22222222-2222-4222-8222-222222222203", assignedAt: minsAgo(600) },
+            { id: "bed-a04", bedId: "bed-a04", bed: "A-04", code: "A-04", status: "OUT_OF_SERVICE", revision: 2, assignmentId: null, patientId: null, encounterId: null, assignedAt: null },
+          ];
+    return { wardId, wardName, beds };
   }
 
   // Lab critical & worklist
@@ -190,6 +203,65 @@ function respond(service: string, subpath: string, _req: NextRequest) {
         { code: "ED_WAIT_MEDIAN", label: "Median Triage Wait", value: 14, unit: "min" },
       ],
     };
+  }
+
+  // Patient Portal (M18) preview responses matching PatientPortal.tsx contracts
+  if (service === "portal" || subpath.startsWith("portal")) {
+    if (subpath.includes("time-zone")) {
+      return { timeZone: "Africa/Dakar", configured: true };
+    }
+    if (subpath.includes("home")) {
+      return {
+        subject: PATIENTS[1].id,
+        sections: {
+          MANAGE_APPOINTMENTS: { allowed: true, count: 2 },
+          VIEW_RECORD: { allowed: true, count: 2 },
+          SEND_MESSAGES: { allowed: true, count: 1 },
+          MANAGE_PREFERENCES: { allowed: true, count: 0 },
+        },
+      };
+    }
+    if (subpath.includes("record")) {
+      return {
+        items: [
+          { releaseId: "rel-1", resourceRef: "Complete Blood Count — Hemoglobin 12.4 g/dL", releasedAt: minsAgo(180) },
+          { releaseId: "rel-2", resourceRef: "Antenatal Outpatient Visit Summary", releasedAt: minsAgo(4320) },
+        ],
+      };
+    }
+    if (subpath.includes("appointments/services")) {
+      return ["ANTENATAL_CLINIC", "GENERAL_MEDICINE", "PEDIATRICS_OPD"];
+    }
+    if (subpath.includes("appointments")) {
+      return [
+        { id: "44444444-4444-4444-8444-444444444401", status: "CONFIRMED", serviceCode: "ANTENATAL_CLINIC", startsAt: minsFromNow(1440), version: 2, locationRef: "Outpatient Wing B · Room 12", checkinEligible: true },
+        { id: "44444444-4444-4444-8444-444444444402", status: "REQUESTED", serviceCode: "GENERAL_MEDICINE", startsAt: null, windowStart: minsFromNow(4320), windowEnd: minsFromNow(4500), version: 1, checkinEligible: false },
+      ];
+    }
+    if (subpath.includes("threads/teams")) {
+      return ["MATERNITY_CARE", "OUTPATIENT_NURSING", "PHARMACY_DESK"];
+    }
+    if (subpath.includes("threads")) {
+      return [
+        { id: "55555555-5555-4555-8555-555555555501", teamCode: "MATERNITY_CARE", subjectLine: "Antenatal laboratory follow-up", status: "OPEN", version: 1, unread: 1, lastMessageAt: minsAgo(90) },
+      ];
+    }
+    if (subpath.includes("bills")) {
+      return {
+        invoices: [
+          { ref: "INV-2026-0881", amount: "15000", currency: "XOF", status: "ISSUED" },
+        ],
+      };
+    }
+    if (subpath.includes("preferences")) {
+      return {
+        subject: PATIENTS[1].id,
+        preferences: { languageCode: "en", channels: ["SMS", "EMAIL"], privacyFlags: ["NO_MARKETING"], version: 1 },
+      };
+    }
+    if (subpath.includes("corrections")) {
+      return [];
+    }
   }
 
   // Patient search / lookup

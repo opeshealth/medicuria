@@ -8,7 +8,7 @@ import {useCallback,useEffect,useState} from "react";
 import {Ban,Eye,FilePlus,Play,RefreshCw,ShieldCheck} from "lucide-react";
 import {call,code,uuid,type GrantRow} from "../../lib/m18/client";
 import styles from "./m18.module.css";
-import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {ConfirmDialog,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -65,6 +65,7 @@ export function ProxyAccessWorkbench(){
  const [phase,setPhase]=useState<Phase>("loading");
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState(false);
+ const [confirmRevokeOpen,setConfirmRevokeOpen]=useState(false);
  const set=(k:Exclude<keyof Form,"scopes">)=>(v:string)=>setForm(f=>({...f,[k]:v}));
  // undefined: still reading; null: the read failed. A failed read is never shown as an empty list.
  const [accounts,setAccounts]=useState<Account[]|null|undefined>(undefined);
@@ -106,9 +107,13 @@ export function ProxyAccessWorkbench(){
    void run(path,{expectedVersion:selected.version,evidenceRef:form.verifyRef.trim()});
   }else if(action==="revoke"){
    if(!code.test(form.reason)){fail(t.invalid);return;}
-   if(typeof window!=="undefined"&&!window.confirm(t.confirmRevoke))return;
-   void run(path,{expectedVersion:selected.version,reason:form.reason});
+   setConfirmRevokeOpen(true);
   }else void run(path,{expectedVersion:selected.version});
+ };
+ const executeRevoke=()=>{
+  setConfirmRevokeOpen(false);
+  if(!selected)return;
+  void run("proxy-grants/"+selected.id+"/revoke",{expectedVersion:selected.version,reason:form.reason});
  };
  const offline=typeof navigator!=="undefined"&&navigator.onLine===false;
  const ids=[...rows.map(r=>r.subject_ref),...(accounts??[]).map(a=>a.subject_ref),selected?.subject_ref??""].filter(Boolean);
@@ -181,5 +186,16 @@ export function ProxyAccessWorkbench(){
     </>}
    </div>
   </>}
+  <ConfirmDialog
+   open={confirmRevokeOpen&&Boolean(selected)}
+   lang={lang}
+   tone="danger"
+   busy={busy}
+   title={t.revoke}
+   message={t.confirmRevoke}
+   confirmLabel={t.revoke}
+   onCancel={()=>setConfirmRevokeOpen(false)}
+   onConfirm={executeRevoke}
+  />
  </section>;
 }

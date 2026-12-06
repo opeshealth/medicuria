@@ -9,6 +9,7 @@ import {TransferCommandsPanel} from "../encounters/EncounterCommands";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
+import {ConfirmDialog,PatientBanner,TabList,type TabItem} from "../dashboards/kit";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import Link from "next/link";
@@ -34,7 +35,9 @@ const dict={
   assign:"Place encounter in this bed",release:"Release stay",reason:"Release reason",
   takeOut:"Take out of service",putIn:"Return to service",transfer:"Transfer encounter to this bed",transferReason:"Transfer reason",
   pick:"Select a bed first.",noWards:"No wards in your facility.",noBeds:"No beds in this ward.",notCertified:"Bed information is shown as recorded at your hospital.",
-  lookup:"Show current bed",found:"Current bed",none:"The encounter has no active bed."},
+  lookup:"Show current bed",found:"Current bed",none:"The encounter has no active bed.",
+  all:"All",filterLabel:"Filter beds by status",searchBeds:"Search bed or occupant",noMatchingBeds:"No beds match the active filter.",
+  confirmReleaseTitle:"Confirm bed release",confirmReleaseAction:"Release bed"},
  fr:{language:"Langue",refresh:"Actualiser",wards:"Services et occupation",beds:"Lits",select:"Choisir le service",bed:"Lit",state:"État",occupant:"Occupant",since:"Depuis",patient:"Patient",chosen:"Lit sélectionné",noBed:"Aucun lit sélectionné. Choisissez un lit dans le tableau ci-dessus.",needStay:"Choisissez le patient et le séjour.",needFree:"Sélectionnez un lit libre et en service.",needOccupied:"Sélectionnez un lit occupé.",needTarget:"Sélectionnez un lit de destination libre.",serviceTitle:"État de service du lit",free:"Libre",
   occupied:"Occupé",inService:"En service",outOfService:"Hors service",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Service des lits indisponible.",denied:"Action refusée : ",success:"Action acceptée par le serveur.",invalid:"Vérifiez les valeurs saisies.",
@@ -42,8 +45,11 @@ const dict={
   assign:"Placer le séjour dans ce lit",release:"Libérer le séjour",reason:"Motif de sortie du lit",
   takeOut:"Mettre hors service",putIn:"Remettre en service",transfer:"Transférer le séjour vers ce lit",transferReason:"Motif du transfert",
   pick:"Sélectionnez d'abord un lit.",noWards:"Aucun service dans votre établissement.",noBeds:"Aucun lit dans ce service.",notCertified:"Les informations de lit sont affichées telles qu'enregistrées dans votre établissement.",
-  lookup:"Afficher le lit actuel",found:"Lit actuel",none:"Le séjour n'a pas de lit actif."}
+  lookup:"Afficher le lit actuel",found:"Lit actuel",none:"Le séjour n'a pas de lit actif.",
+  all:"Tous",filterLabel:"Filtrer les lits par état",searchBeds:"Rechercher un lit ou un occupant",noMatchingBeds:"Aucun lit ne correspond au filtre actif.",
+  confirmReleaseTitle:"Confirmer la libération du lit",confirmReleaseAction:"Libérer le lit"}
 } as const;
+type BedFilter="all"|"free"|"occupied"|"out";
 export function BedBoard({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
@@ -52,6 +58,9 @@ export function BedBoard({screen}:{screen:Screen}){
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [source,setSource]=useState<{asOf?:string;bedProjection?:BedProjection;readAt:number}|null>(null),[tick,setTick]=useState(()=>Date.now());
  const [f,setF]=useState({encounter:"",patient:"",releaseReason:"DISCHARGED" as typeof RELEASE[number],transferReason:"BED_CHANGE" as "BED_CHANGE"|"TRANSFERRED"});
+ const [bedFilter,setBedFilter]=useState<BedFilter>("all");
+ const [bedQuery,setBedQuery]=useState("");
+ const [confirmRelease,setConfirmRelease]=useState(false);
  const current=screens.find(x=>x.id===screen)!;
  const loadBeds=useCallback(async(id:string)=>{
   const r=await bff<{beds:Bed[]}>("beds","GET","board/"+id);
@@ -91,7 +100,12 @@ export function BedBoard({screen}:{screen:Screen}){
  const assign=()=>{if(assignWhy){setNotice(assignWhy);return;}
   void run("assign/"+bed!.bedId,{commandId:crypto.randomUUID(),encounterId:f.encounter.toLowerCase(),patientId:f.patient.toLowerCase()});};
  const release=()=>{if(!bed||!bed.assignmentId){setNotice(t.needOccupied);return;}
-  void run("release/"+bed.assignmentId,{commandId:crypto.randomUUID(),reason:f.releaseReason});};
+  setConfirmRelease(true);};
+ const executeRelease=()=>{
+  setConfirmRelease(false);
+  if(!bed||!bed.assignmentId)return;
+  void run("release/"+bed.assignmentId,{commandId:crypto.randomUUID(),reason:f.releaseReason});
+ };
  const service=(inService:boolean)=>{if(!bed){setNotice(t.pick);return;}void run("service/"+bed.bedId,{expectedRevision:bed.revision,inService});};
  const transfer=()=>{if(transferWhy){setNotice(transferWhy);return;}
   void run("transfer/"+f.encounter.toLowerCase(),{commandId:crypto.randomUUID(),toBedId:bed!.bedId,reason:f.transferReason});};
@@ -100,7 +114,31 @@ export function BedBoard({screen}:{screen:Screen}){
   const r=await bff<{ward:string;bed:string}>("beds","GET","placement/"+f.encounter.toLowerCase());
   setNotice(r.ok?t.found+": "+r.data.ward+" / "+r.data.bed:r.status===404?t.none:t.denied+serverMessage(r.error,lang));
  };
- const chosenBed=<p role="status">{bed?t.chosen+": "+bed.bed+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>;
+ const activeWard=wards.find(w=>w.wardId===ward);
+ const bedKind=(b:Bed):Exclude<BedFilter,"all">=>b.status==="OUT_OF_SERVICE"?"out":b.assignmentId?"occupied":"free";
+ const bedTabs:TabItem<BedFilter>[]=[
+  {key:"all",label:t.all,count:beds.length},
+  {key:"free",label:t.free,count:beds.filter(b=>bedKind(b)==="free").length},
+  {key:"occupied",label:t.occupied,count:beds.filter(b=>bedKind(b)==="occupied").length},
+  {key:"out",label:t.outOfService,count:beds.filter(b=>bedKind(b)==="out").length,urgent:true}
+ ];
+ const q=bedQuery.trim().toLowerCase();
+ const visibleBeds=beds.filter(b=>{
+  if(bedFilter!=="all"&&bedKind(b)!==bedFilter)return false;
+  if(!q)return true;
+  return b.bed.toLowerCase().includes(q)||occupantOf(b).toLowerCase().includes(q);
+ });
+ const chosenBed=<>
+  <p role="status">{bed?t.chosen+": "+bed.bed+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):""):t.noBed}</p>
+  {bed?.patientId&&<PatientBanner
+   name={occupantOf(bed)}
+   identifier={bed.patientId.slice(0,8)}
+   location={`${activeWard?activeWard.ward+" · ":""}${t.bed} ${bed.bed}`}
+   demographics={bed.assignedAt?`${t.since}: ${showTime(bed.assignedAt)}`:undefined}
+   allergy={{status:"unknown"}}
+   lang={lang}
+  />}
+ </>;
  const stayPickers=(prefix:string)=><>
   <PatientPicker id={prefix+"-pat"} lang={lang} value={f.patient} onChange={v=>setF(s=>({...s,patient:v,encounter:""}))}/>
   <EncounterPicker id={prefix+"-enc"} lang={lang} patient={f.patient} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
@@ -109,7 +147,7 @@ export function BedBoard({screen}:{screen:Screen}){
   <div className={styles.head}><div><h1>{current[lang]}</h1></div>
    <OutsideShell><label className={styles.lang} htmlFor="bb-lang">{t.language}<select id="bb-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
-  <nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Gestion des lits":"Bed management"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined} style={{gap:"var(--space-2)"}}>{s.id==="M04-S04"?<BedDouble className="icon-md" aria-hidden="true"/>:<ArrowRightLeft className="icon-md" aria-hidden="true"/>}{s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Gestion des lits":"Bed management"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s.id==="M04-S04"?<BedDouble className="icon-md" aria-hidden="true"/>:<ArrowRightLeft className="icon-md" aria-hidden="true"/>}{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.wards}</h2><button className={act.secondary+" button"} type="button" disabled={busy} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<p role="status">{lang==="fr"?"Chargement…":"Loading…"}</p>}
@@ -125,10 +163,18 @@ export function BedBoard({screen}:{screen:Screen}){
     <tbody>{wards.map(w=><tr key={w.wardId}><td><button className={act.secondary+" button"} type="button" aria-pressed={ward===w.wardId} onClick={()=>void chooseWard(w.wardId)}><Building2 aria-hidden="true"/>{w.ward} — {w.name}</button></td>
      <td>{w.bedsInService}</td><td>{w.occupied}</td><td>{w.free}</td><td>{w.bedsOutOfService}</td></tr>)}</tbody></table></div>}
   </div>}
-  {ward&&<div className={styles.panel}><h2>{t.beds}</h2>
-   {!beds.length?<p role="status">{t.noBeds}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+  {ward&&<div className={styles.panel}><h2>{t.beds}{activeWard?` — ${activeWard.name}`:""}</h2>
+   {beds.length>0&&<>
+    <TabList tabs={bedTabs} active={bedFilter} onChange={setBedFilter} label={t.filterLabel} idPrefix="bed-status"/>
+    <div className={styles.actions}>
+     <Field label={t.searchBeds} lang={lang}>
+      <input id="bb-search" type="search" value={bedQuery} onChange={e=>setBedQuery(e.target.value)} placeholder={t.searchBeds} autoComplete="off"/>
+     </Field>
+    </div>
+   </>}
+   {!beds.length?<p role="status">{t.noBeds}</p>:!visibleBeds.length?<p role="status">{t.noMatchingBeds}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.bed}</th><th>{t.state}</th><th>{t.occupant}</th><th>{t.since}</th></tr></thead>
-    <tbody>{beds.map(b=><tr key={b.bedId}><td><button className={act.secondary+" button"} type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>setBed(b)}><BedSingle aria-hidden="true"/>{b.bed}</button></td>
+    <tbody>{visibleBeds.map(b=><tr key={b.bedId}><td><button className={act.secondary+" button"} type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>setBed(b)}><BedSingle aria-hidden="true"/>{b.bed}</button></td>
      <td>{stateOf(b)}</td><td>{occupantOf(b)}</td><td>{b.assignedAt?showTime(b.assignedAt):"—"}</td></tr>)}</tbody></table></div>}
   </div>}
   {screen==="M04-S04"&&<div className={styles.panel}>
@@ -165,6 +211,19 @@ export function BedBoard({screen}:{screen:Screen}){
   {screen==="M04-S04"&&<CensusPanel lang={lang}/>}
   {screen==="M04-S05"&&<TransferCommandsPanel lang={lang}/>}
   {screen==="M04-S05"&&<DispositionPanel lang={lang}/>}
+  <ConfirmDialog
+   open={confirmRelease&&Boolean(bed?.assignmentId)}
+   lang={lang}
+   tone="danger"
+   busy={busy}
+   title={t.confirmReleaseTitle}
+   message={bed?(lang==="fr"
+    ?`Libérer le lit ${bed.bed} (${occupantOf(bed)}) avec le motif « ${stateLabel(f.releaseReason,lang)} » ?`
+    :`Release bed ${bed.bed} (${occupantOf(bed)}) with reason "${stateLabel(f.releaseReason,lang)}"?`):""}
+   confirmLabel={t.confirmReleaseAction}
+   onCancel={()=>setConfirmRelease(false)}
+   onConfirm={executeRelease}
+  />
   <p className={styles.footer}>{t.notCertified}</p>
  </section>;
 }

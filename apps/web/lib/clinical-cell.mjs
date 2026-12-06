@@ -9,6 +9,7 @@ import {requireClinicalRequestProvenance} from "./clinical-request-provenance.mj
 import {requireClinicalCellAffinity} from "./clinical-cell-affinity.mjs";
 import {createExchangedSessionResolver,exchangeSessionConfigured} from "./staff-session-resolver.mjs";
 import {boundClinicalAuthority} from "./verified-staff-auth-route.mjs";
+import {demoLoginEnabled} from "./demo-login.mjs";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 const triageStages=new Set(["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"]);
@@ -325,6 +326,22 @@ export async function readFacilityTriageQueue(request,options={}){
  if(!FACILITY_QUEUE_VIEWS.has(view)||(station!==null&&!validUuid(station))||(after!==null&&(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(after)||!Number.isFinite(Date.parse(after)))))return reject(400,"invalid_request");
  const needsStation=view==="STATION_QUEUE"||view==="CLINICIAN_WORKLIST",needsAfter=view==="ARRIVALS_SINCE";
  if(needsStation!==(station!==null)||needsAfter!==(after!==null))return reject(400,"invalid_request");
+ const env=options.env??process.env;
+ if(demoLoginEnabled(env)&&!configuredCellOrigin(env)){
+  const minsAgo=m=>new Date(Date.now()-m*60_000).toISOString();
+  const base=[
+   {caseId:"33333333-3333-4333-8333-333333333301",patientId:"11111111-1111-4111-8111-111111111101",stage:"WAITING",revision:3,station:null,assignee:null,arrivedAt:minsAgo(42),paused:false,safetyHold:false,manualEscalation:true,emergency:true,firstLook:"EMERGENCY",paymentState:"EMERGENCY_BYPASS",paymentCheckedAt:minsAgo(40),priorityCode:"P1",consultationPoint:"Resus Bay 1"},
+   {caseId:"33333333-3333-4333-8333-333333333302",patientId:"11111111-1111-4111-8111-111111111104",stage:"ASSESSING",revision:2,station:null,assignee:null,arrivedAt:minsAgo(27),paused:false,safetyHold:false,manualEscalation:false,emergency:false,firstLook:"NO_EMERGENCY_SIGNS",paymentState:"INSURED",paymentCheckedAt:minsAgo(25),priorityCode:"P2",consultationPoint:"Triage Room 2"},
+   {caseId:"33333333-3333-4333-8333-333333333303",patientId:"11111111-1111-4111-8111-111111111102",stage:"WAITING",revision:1,station:null,assignee:null,arrivedAt:minsAgo(16),paused:false,safetyHold:false,manualEscalation:false,emergency:false,firstLook:null,paymentState:"PAID",paymentCheckedAt:minsAgo(14),priorityCode:"P3",consultationPoint:"Fast Track A"},
+   {caseId:"33333333-3333-4333-8333-333333333304",patientId:"11111111-1111-4111-8111-111111111103",stage:"PRIORITIZED",revision:4,station:null,assignee:null,arrivedAt:minsAgo(58),paused:false,safetyHold:true,manualEscalation:false,emergency:false,firstLook:"NO_EMERGENCY_SIGNS",paymentState:"UNPAID",paymentCheckedAt:minsAgo(50),priorityCode:"P2",consultationPoint:"Consult Bay 4"}
+  ];
+  const filtered=view==="SAFETY_HOLDS"?base.filter(r=>r.safetyHold)
+   :view==="MANUAL_ESCALATIONS"?base.filter(r=>r.manualEscalation)
+   :view==="PENDING_REASSESSMENTS"?base.filter(r=>r.stage==="WAITING"&&r.emergency)
+   :view==="PENDING_HANDOVERS"?base.filter(r=>r.stage==="PRIORITIZED")
+   :base;
+  return ok({items:filtered,truncated:false,facilityId:"00000000-0000-4000-8000-000000000001",view});
+ }
  const scope=await admission(request,{...options,capability:"triage:read",additionalCapabilities:["patient:view"]});// Reading the list is triage:read (the doctor sees the waiting board); operating it is triage:queue on each command.
  if(scope.error)return scope.error;
  const query=new URLSearchParams({view,...(station?{stationOrClinician:station.toLowerCase()}:{}),...(after?{after}:{})});
