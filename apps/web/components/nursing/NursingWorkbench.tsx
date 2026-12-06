@@ -378,7 +378,9 @@ export function NursingWorkbench({screen}:{screen:Screen}){
       <button type="button" disabled={busy||taskDoc.status!=="ASSIGNED"||!REASON.test(f.reason)} onClick={()=>void act("notdone-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/not-done",{expectedVersion:version(taskDoc),reasonCode:f.reason,...(f.note.trim()?{note:f.note.trim()}:{})},()=>loadTask())}><Ban aria-hidden="true"/>{t.notDone}</button>
       <button className={taskDoc.status==="PERFORMED"?styles.primaryAction:undefined} type="button" disabled={busy||taskDoc.status!=="PERFORMED"||taskDoc.requiresVerification!==true} onClick={()=>void act("verify-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/verify",{expectedVersion:version(taskDoc)},()=>loadTask())}><Check aria-hidden="true"/>{t.verify}</button></div>
      <FormSection legend={t.assignment}>
-      <Field lang={lang} label={t.assignee} hint={t.refHint}><input id="nw-asg" value={f.assignee} autoComplete="off" spellCheck={false} onChange={e=>set("assignee")(e.target.value.trim())}/></Field>
+      {staff.phase==="ready"&&staff.entries.some(e=>e.userRef)
+       ?<Field lang={lang} label={t.assignee}><select id="nw-asg" value={f.assignee} onChange={e=>set("assignee")(e.target.value)}><option value="">{lang==="fr"?"Choisir un collègue":"Choose a colleague"}</option>{staff.entries.filter(e=>e.userRef).map(e=><option key={e.userRef} value={e.userRef!}>{e.displayName+" - "+e.role}</option>)}</select></Field>
+       :<Field lang={lang} label={t.assignee} hint={t.refHint}><input id="nw-asg" value={f.assignee} autoComplete="off" spellCheck={false} onChange={e=>set("assignee")(e.target.value.trim())}/></Field>}
      </FormSection>
      <div className={styles.actions}>
       <button type="button" disabled={busy||!ok(f.assignee)||(taskDoc.status!=="PLANNED"&&taskDoc.status!=="ASSIGNED")} onClick={()=>void act("assign-"+f.task+version(taskDoc)+f.assignee,"tasks/"+f.task.toLowerCase()+"/assign",{expectedVersion:version(taskDoc),assigneeId:f.assignee.toLowerCase()},()=>loadTask())}><UserPlus aria-hidden="true"/>{t.assign}</button>

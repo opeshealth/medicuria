@@ -126,6 +126,8 @@ public final class ProductionConfig {
  }
 
  /** Hospital-supplied V046 registry codes per signing operation, in the form {@code note.sign=CODE_A|CODE_B;note.cosign=CODE_C}. Empty means nobody can sign. */
+ /** The same parser, for a composition root that reads MEDICURIA_NOTE_SIGNING_CODES itself. */
+ public static Map<String,Set<String>> parseNoteSigningCodes(String raw){return signing(raw);}
  private static Map<String,Set<String>> signing(String raw){
   if(raw==null)return Map.of();
   Map<String,Set<String>> out=new HashMap<>();

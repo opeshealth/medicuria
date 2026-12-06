@@ -90,6 +90,8 @@ services:
       MEDICURIA_M08_CONTENT_CLIENT_ID: medicuria-synthetic-m08-content
       MEDICURIA_M08_CONTENT_CLIENT_SECRET_FILE: /run/medicuria/m08_content_client_secret
       MEDICURIA_M08_CONTENT_PACKAGE_KEY: SYNTHETIC-M08-RULES
+      # Note signing: SYNTHETIC privilege codes (the hospital's clinical owners replace them). Granted by seed-demo-signing-authority.mjs.
+      MEDICURIA_NOTE_SIGNING_CODES: "note.sign=SYN_NOTE_SIGN;note.sign_amendment=SYN_NOTE_SIGN;note.cosign=SYN_NOTE_COSIGN"
       # M12 links imaging requests to M02 appointments, and M10 reads the M24 published roster: both from a token directory kept fresh by clinical-peer-tokens.
       MEDICURIA_M12_SCHEDULING_ORIGIN: https://scheduling-api-synthetic.test:8443
       MEDICURIA_M12_SCHEDULING_ISSUER: https://oidc-synthetic.test

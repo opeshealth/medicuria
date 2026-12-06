@@ -95,4 +95,16 @@ for f in /authority/*.sql; do
   dir_for "$db" >/dev/null || exit 1
   if ! $PSQL -d "$db" -f "$f" >/tmp/out 2>&1; then echo "FAIL authority $(basename "$f"): $(grep -m1 ERROR /tmp/out)"; rc=1; fi
 done
+
+# M19 charge capture: the read-only login (created from helper_roles above) and the grants operations-core ships for it. Clinical and pharmacy databases only.
+if grep -q '^medicuria_m19_capture_reader ' /run/medicuria/helper_roles; then
+  for pair in clinical_synthetic_test:clinical pharmacy_synthetic_test:pharmacy; do
+    db=${pair%%:*}; f=/services/operations-core/db/source-authority/${pair##*:}__m19_capture.sql
+    [ -f "$f" ] || continue
+    if ! $PSQL -d "$db" -c "GRANT CONNECT ON DATABASE $db TO medicuria_m19_capture_reader" -f "$f" >/tmp/out 2>&1; then echo "FAIL m19 capture grants $db: $(grep -m1 ERROR /tmp/out)"; rc=1; fi
+  done
+  bad=$(psql -d postgres -Atc "SELECT count(*) FROM pg_roles WHERE rolname='medicuria_m19_capture_reader' AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit OR NOT rolcanlogin)")
+  if [ "$bad" != 0 ]; then echo "FAIL m19 capture login not restricted"; rc=1; fi
+  echo "m19 capture: grants applied, login restricted=$([ "$bad" = 0 ] && echo yes || echo no)"
+fi
 exit $rc

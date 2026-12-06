@@ -45,6 +45,11 @@ wardmanager|operations||m37:inbox
 # personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
 medconfigmaker|clinical||triage:policy_propose,triage:policy_read
 medconfigchecker|clinical||triage:policy_review,triage:policy_read
+# Credentialing: the officer who verifies a licence also grants the signing privileges that rest on it. The clerk who enters the licence never verifies or grants
+# (the service refuses a verifier who entered the credential), so the two halves stay with two people.
+credentialverifier|clinical||authority:grant
+# Second doctor for co-signature and review: the second physician can write, sign and co-sign notes and see the practitioner list. The author never co-signs their own note.
+prescriber|clinical|care|note.read,note.write,note.sign,note.cosign,authority:read
 # Doctor: reads the facility practitioner list (names only, read only) so a note reviewer or co-signer is chosen by name, not by typing a staff identifier.
 # Procurement officer: also places the order and receives the goods. Approving, matching, qualifying a supplier and closing stay with the purchase approver.
 procurement|operations||m21:order,m21:receive,m37:inbox
@@ -60,3 +65,5 @@ mortuary|operations||m27:intake,m37:inbox
 imagingtech|operations||m37:inbox
 imagingreporter|operations||m37:inbox
 registrar|operations||m37:inbox
+# Pharmacist: also reserves stock for the order it dispenses (a small pharmacy has one person doing what the technician and the pharmacist split). Substitution approval, stock approval and configuration review stay with their separate personas.
+pharmacist|pharmacy||pharmacy.reserve

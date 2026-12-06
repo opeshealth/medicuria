@@ -523,6 +523,14 @@ pw_for() { awk -v db="$1" '$1==db {print $3}' "$OUT/db/role_passwords"; }
 AUDIT_READER_PW=$(hex); FEED_READER_PW=$(hex); M13_READER_PW=$(hex)
 { printf 'medicuria_audit_relay_reader %s\n' "$AUDIT_READER_PW"; printf 'medicuria_analytics_feed_reader %s\n' "$FEED_READER_PW"; printf 'medicuria_m13_feed_reader %s\n' "$M13_READER_PW"; } >> "$OUT/db/helper_roles"
 
+# M19 automatic charge capture: a read-only login (NOSUPERUSER NOBYPASSRLS, created by db-init with the other helper logins) that reads billable services from the
+# clinical and pharmacy databases through the grants in services/operations-core/db/source-authority. Random per stack; only operations-core receives it.
+# MEDICURIA_M19_CAPTURE_FROM is the moment this stack was created: nothing earlier is billed. The database addresses and login name are in compose.yaml.
+M19_CAPTURE_PW=$(hex)
+printf 'medicuria_m19_capture_reader %s\n' "$M19_CAPTURE_PW" >> "$OUT/db/helper_roles"
+printf "export MEDICURIA_M19_CAPTURE_CELL='%s' MEDICURIA_M19_CAPTURE_TENANT='%s' MEDICURIA_M19_CAPTURE_FACILITY='%s' MEDICURIA_M19_CAPTURE_FROM='%s' MEDICURIA_M19_CAPTURE_DB_PASSWORD='%s'\n" \
+  "$CELL" "$TENANT" "$FACILITY" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$M19_CAPTURE_PW" >> "$OUT/operations-core/service.env"
+
 # audit-relay: Ed25519 evidence key generated per stack (never committed), one reader connection per registered source.
 mkdir -p "$OUT/audit-relay"
 openssl genpkey -algorithm ed25519 -out "$OUT/audit-relay/signing.pk8"

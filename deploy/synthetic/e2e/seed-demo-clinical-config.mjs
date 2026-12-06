@@ -71,6 +71,8 @@ const products = [
   {code: "SYNTH_PARACETAMOL", en: "SYNTHETIC Paracetamol", fr: "SYNTHETIC Paracétamol", formulation: "SYNTHETIC 500 mg tablet"},
   {code: "SYNTH_AMOXICILLIN", en: "SYNTHETIC Amoxicillin", fr: "SYNTHETIC Amoxicilline", formulation: "SYNTHETIC 500 mg capsule"},
 ];
+// M08 sends M13 the formulary entry id (upper case) as the product of every order, so stock and product controls are registered under that id.
+const orderProductCode = new Map();
 async function formulary() {
   const author = await signIn("contentauthor"), clinical = await signIn("contentclinicalreviewer"), policy = await signIn("contentpolicyreviewer");
   let versionId;
@@ -93,6 +95,7 @@ async function formulary() {
       let entry = must(await author.get("/api/content/proxy/formulary?size=100&q=" + p.code), "list").items.find(x => x.entryKey === entryKey && ["DRAFT", "SUBMITTED", "APPROVED"].includes(x.status));
       entry ??= must(await author.post("/api/content/proxy/formulary", {entryKey, productVersionId: versionId, productCode: p.code, formulation: p.formulation, route: "ORAL",
         permittedUse: "SYNTHETIC demo use only - not clinically approved", restrictions: ["NOT_HIGH_ALERT"]}), "create");
+      orderProductCode.set(p.code, entry.id.toUpperCase());
       if (entry.status === "DRAFT") entry = must(await author.post(`/api/content/proxy/formulary/${entry.id}/submit`, {expectedVersion: entry.version}), "submit");
       if (entry.status === "SUBMITTED") entry = must(await clinical.post(`/api/content/proxy/formulary/${entry.id}/decision`, {expectedVersion: entry.version, approve: true, note: SOURCE}), "approve");
       const active = must(await policy.get("/api/content/proxy/activations?size=100&key=" + entryKey), "activations").items.find(x => x.subjectKey === entryKey && x.status === "ACTIVE");
@@ -187,11 +190,14 @@ const pharmacyItems = [
   ["RECIPIENT_CHECKS", "DEFAULT", {codes: ["SYNTHETIC_NAME_CHECKED", "SYNTHETIC_BIRTH_DATE_CHECKED"]}],
   ["PREPARATION_CHECKS", "DEFAULT", {codes: ["SYNTHETIC_PRODUCT_CHECKED", "SYNTHETIC_LABEL_CHECKED"]}],
   ["RELEASE_TIMING", "DEFAULT", {unconfirmedExceptionSeconds: 3600, escalationSeconds: 7200}],
-  ...products.map(p => ["PRODUCT_CONTROL", p.code, {controlled: false, witnessRequired: false, maxDispenseQuantity: "100", unit: "UNIT"}]),
 ];
+const productControl = body => ({controlled: false, witnessRequired: false, maxDispenseQuantity: "100", unit: "UNIT", ...body});
 async function pharmacy() {
   const maker = await signIn("pharmtech"), checker = await signIn("pharmacychecker"), base = "/api/pharmacy/proxy/";
-  for (const [kind, key, body] of pharmacyItems) {
+  // A product with no formulary entry yet cannot be ordered, so it needs no stock; the step says so instead of registering a code no order carries.
+  const stocked = products.filter(p => orderProductCode.has(p.code)).map(p => ({...p, code: orderProductCode.get(p.code), label: p.en}));
+  const items = [...pharmacyItems, ...stocked.map(p => ["PRODUCT_CONTROL", p.code, productControl()])];
+  for (const [kind, key, body] of items) {
     await step(`pharmacy ${kind} ${key}`, async () => {
       const same = must(await maker.get(base + "config/" + kind), "list").filter(x => x.configKey === key);
       if (same.some(x => x.status === "ACTIVE")) return "already in force";
@@ -201,9 +207,9 @@ async function pharmacy() {
       return "approved";
     });
   }
-  for (const p of products) {
-    await step(`pharmacy stock ${p.code}`, async () => {
-      const batchNo = "SYNTHETIC-" + p.code.slice(6, 10) + "-1";
+  for (const p of stocked) {
+    await step(`pharmacy stock ${p.label}`, async () => {
+      const batchNo = "SYNTHETIC-" + p.label.slice(10, 14).toUpperCase() + "-1";
       const rows = must(await maker.get(base + "stock"), "stock");
       let row = rows.find(x => x.productCode === p.code && x.batchNo === batchNo);
       if (row && Number(row.onHand) > 0) return "already in stock";

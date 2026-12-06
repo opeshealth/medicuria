@@ -287,6 +287,12 @@ services:
       MEDICURIA_OPS_EVIDENCE_ISSUER_USERNAME: medicuria_operations_evidence_issuer
       # M37 escalation sweep: unanswered messages are escalated without a person pressing a button. Default on; false turns it off.
       MEDICURIA_OPS_M37_SWEEP_ENABLED: "true"
+      # M19 automatic charge capture (ChargeCaptureWorker). Read-only login medicuria_m19_capture_reader (db-init creates it; grants from
+      # services/operations-core/db/source-authority). Cell, tenant, facility, start time and password arrive in service.env, so a stack
+      # whose secrets pre-date this setting must receive them first (they are all required once the first address is set).
+      MEDICURIA_M19_CAPTURE_CLINICAL_JDBC_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test
+      MEDICURIA_M19_CAPTURE_PHARMACY_JDBC_URL: jdbc:postgresql://postgres:5432/pharmacy_synthetic_test
+      MEDICURIA_M19_CAPTURE_DB_USERNAME: medicuria_m19_capture_reader
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: operations-core } }
 

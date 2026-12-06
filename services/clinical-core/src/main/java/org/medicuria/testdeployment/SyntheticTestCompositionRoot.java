@@ -87,7 +87,8 @@ public final class SyntheticTestCompositionRoot {
   clock=Clock.tick(clock,java.time.Duration.ofNanos(1000));
   SyntheticDeploymentConfig.requireSyntheticIssuer(cfg.issuer());
   verifyDatabase(ds);
-  var roster=withPatientDirectory(SyntheticRoster.load(cfg.rosterFile()),ds);
+  final DirectoryCache directoryCache=new DirectoryCache();
+  var roster=withPatientDirectory(SyntheticRoster.load(cfg.rosterFile()),ds,directoryCache);
   var verifier=new SyntheticTestIdentityVerifier(cfg,clock,clock.instant().plus(java.time.Duration.ofDays(31)));
   BearerAdmission bearer=SyntheticRoster.admission(verifier,roster,cfg);
   var evidence=roster.evidence(clock);
@@ -103,7 +104,11 @@ public final class SyntheticTestCompositionRoot {
   routes.put("/api/v1/clinical/synthetic",marked(new SyntheticSupportHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock)));
   routes.put("/api/v1/clinical/adt",marked(new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway,patients)));
   // M01 registry shares the /patients prefix with the longitudinal handler; dispatch on the handler's own route test, as ProductionRouter does.
-  HttpHandler longitudinal=LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock);
+  // M05 note signing as production wires it: the registry gate (professional_authority_grants, filled through the authority-grants API by the credential
+  // personas) plus the accepted privilege codes per operation from MEDICURIA_NOTE_SIGNING_CODES. Without that setting every signature is refused, as in production.
+  Map<String,Set<String>> noteSigningCodes=org.medicuria.production.ProductionConfig.parseNoteSigningCodes(optionalSetting(env,"MEDICURIA_NOTE_SIGNING_CODES"));
+  NoteSigningPolicy signing=noteSigningCodes.isEmpty()?NoteSigningPolicy.denyAll():new NoteSigningPolicy(ProfessionalAuthorityJdbc.scopedRegistryGate(ds),noteSigningCodes);
+  HttpHandler longitudinal=LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock,signing);
   // M01 identifier store (TEST-ONLY keys): the synthetic data key seals the envelopes and an HMAC key derived from it makes the identifier tokens, so a clerk's
   // MRN check and the attribute screens answer here as in production instead of identifier_check_unavailable. 30 name searches per minute per user.
   final byte[] lookupKey=syntheticLookupKey(cfg.dataKey());
@@ -153,7 +158,7 @@ public final class SyntheticTestCompositionRoot {
   routes.put("/api/v1/clinical/lab/",marked(laboratory));
   routes.put("/api/v1/medication/",marked(medication));
   routes.put("/api/v1/imaging/",marked(imaging));
-  routes.put("/api/v1/clinical/patients",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(EncounterProvisioningHttpHandler.handles(p))provisioning.handle(x);else if(org.medicuria.registration.PatientAttributeHttpHandler.handles(p))patientAttributes.handle(x);else if(org.medicuria.registration.PatientRegistryHttpHandler.handles(p))registry.handle(x);else longitudinal.handle(x);}));
+  routes.put("/api/v1/clinical/patients",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(EncounterProvisioningHttpHandler.handles(p))provisioning.handle(x);else if(org.medicuria.registration.PatientAttributeHttpHandler.handles(p))patientAttributes.handle(x);else if(org.medicuria.registration.PatientRegistryHttpHandler.handles(p))registerAndRefresh(x,registry,directoryCache);else longitudinal.handle(x);}));
   // The staff read boundary and M03 run on the production handlers. Disclosure is decided by the M32 port only.
   var staffCell=marked(new org.medicuria.production.StaffCellHttpHandler(bearer,ds,consent,clock));
   routes.put("/api/v1/security",staffCell);routes.put("/api/v1/facility",staffCell);routes.put("/api/v1/patients",staffCell);
@@ -178,7 +183,7 @@ public final class SyntheticTestCompositionRoot {
   var triageAnnotations=new org.medicuria.triage.TriageQueueAnnotationHttpHandler(bearer,triageEvidence,reader,acuity::active,clock);
   var acuityHandler=new org.medicuria.triage.TriageAcuityPolicyHttpHandler(bearer,acuity,clock);
   routes.put("/api/v1/triage",marked(x->{java.net.URI u=x.getRequestURI();String p=u.getRawPath();
-   if(org.medicuria.triage.EmergencyIntakeHttpHandler.PATH.equals(p))emergency.handle(x);
+   if(org.medicuria.triage.EmergencyIntakeHttpHandler.PATH.equals(p))registerAndRefresh(x,emergency,directoryCache);
    else if(org.medicuria.triage.TriageAcuityPolicyHttpHandler.handles(p))acuityHandler.handle(x);
    else if(org.medicuria.triage.ConsultationHttpHandler.handles(p))consultationHandler.handle(x);
    else if(org.medicuria.triage.TriageIntakeHttpHandler.route(u)!=null)triageIntake.handle(x);
@@ -194,12 +199,21 @@ public final class SyntheticTestCompositionRoot {
   var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock),projection);
   // M05 diagnoses: the production handler on the same scoped connections, dispatched on its own route test as ProductionRouter does.
   var diagnoses=new DiagnosisHttpHandler(bearer,scoped::forActor,clock);
+  // M05 practitioner register, credentials and authority grants: the production handlers on the same scoped connections, so the staff pickers (note reviewer,
+  // consultation point staff, referral) answer and the credential personas can fill the register that note signing reads. Native document signatures
+  // need MEDICURIA_M05_ATTESTATION_KEY_FILE and _KEY_ID; without them that one route refuses, as in production.
+  List<String> attestationWarnings=new ArrayList<>();
+  Map<String,String> attestationEnv=new HashMap<>();
+  for(String k:List.of("MEDICURIA_M05_ATTESTATION_KEY_FILE","MEDICURIA_M05_ATTESTATION_KEY_ID")){String v=optionalSetting(env,k);if(v!=null)attestationEnv.put(k,v);}
+  var practitioners=new PractitionerRegistryHttpHandler(bearer,scoped::forActor,clock,SigningAttestation.configured(attestationEnv,peerCell,attestationWarnings));
+  var attachments=new AttachmentAuthorityHttpHandler(bearer,scoped::forActor,clock);
   // M06 alert worklist and facility alert settings: the production handler on the same scoped connections, as ProductionCompositionRoot wires it.
   // Policy and quarantine governance need sealing keys this test stack does not hold: no governance service is given, so those routes fail closed (503).
   var observationGovernance=new org.medicuria.observation.ObservationGovernanceHttpHandler(bearer,a->null,clock,null,a->new org.medicuria.observation.ObservationAlertJdbc(scoped.forActor(a)));
-  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.observation.ObservationGovernanceHttpHandler.handles(p))observationGovernance.handle(x);else if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else beds.handle(x);}));
+  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.observation.ObservationGovernanceHttpHandler.handles(p))observationGovernance.handle(x);else if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(PractitionerRegistryHttpHandler.handles(p))practitioners.handle(x);else if(AttachmentAuthorityHttpHandler.handles(p))attachments.handle(x);else if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else beds.handle(x);}));
   // The dispatcher role is separate from the runtime role. Without its settings events stay pending in the outbox, and the banner says so.
-  org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null,laboratoryProgrammes=null;List<String> lines=new ArrayList<>(banner(cfg));
+  org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null,laboratoryProgrammes=null;List<String> lines=new ArrayList<>(banner(cfg));lines.addAll(attestationWarnings);
+  if(noteSigningCodes.isEmpty())lines.add("MEDICURIA_NOTE_SIGNING_CODES is not configured: every clinical note signature is refused.");
   String outboxUrl=env.apply("MEDICURIA_OUTBOX_DB_URL");
   if(outboxUrl!=null&&!outboxUrl.isBlank()){
    String outboxUser=env.apply("MEDICURIA_OUTBOX_DB_USER"),outboxPassword=env.apply("MEDICURIA_OUTBOX_DB_PASSWORD");
@@ -222,6 +236,12 @@ public final class SyntheticTestCompositionRoot {
   return new Assembly(Collections.unmodifiableMap(routes),List.copyOf(lines),outbox,laboratoryAlerts,laboratoryProgrammes);
  }
 
+ /** A command that can add a patient to the registry: afterwards the kept registry read is dropped, so the patient is in the caller's scope for the very next request. */
+ private static void registerAndRefresh(HttpExchange x,HttpHandler handler,DirectoryCache cache)throws IOException{
+  boolean writes=!"GET".equals(x.getRequestMethod())&&!"HEAD".equals(x.getRequestMethod())&&!"OPTIONS".equals(x.getRequestMethod());
+  try{handler.handle(x);}finally{if(writes)cache.invalidate();}
+ }
+ private static String optionalSetting(Function<String,String> env,String key){String v=env.apply(key);return v==null||v.isBlank()?null:v.strip();}
  private static UUID uuidOrNull(String v){try{return v==null||v.isBlank()?null:UUID.fromString(v.strip());}catch(IllegalArgumentException e){return null;}}
  /** The settings of one connection, copied from the environment function into the map the production readers take. */
  private static Map<String,String> prefixed(Function<String,String> env,String prefix,String... keys){
@@ -258,12 +278,19 @@ public final class SyntheticTestCompositionRoot {
  }
 
  /** patientScope=facility-registered: the registry is read under the caller's own tenant and facility scope, and kept for five seconds. */
- static SyntheticRoster withPatientDirectory(SyntheticRoster roster,DataSource ds){
-  if(!roster.facilityScope())return roster;
+ static SyntheticRoster withPatientDirectory(SyntheticRoster roster,DataSource ds){return withPatientDirectory(roster,ds,new DirectoryCache());}
+ /** The kept registry reads. {@link #invalidate()} is called when a registration or arrival-creating command is handled, so a patient registered a moment ago is in scope at once. */
+ static final class DirectoryCache{
   record Held(long at,java.util.Set<java.util.UUID> ids){}
-  Map<String,Held> cache=new java.util.concurrent.ConcurrentHashMap<>();
+  final Map<String,Held> held=new java.util.concurrent.ConcurrentHashMap<>();
+  final java.util.concurrent.atomic.AtomicLong generation=new java.util.concurrent.atomic.AtomicLong();
+  void invalidate(){generation.incrementAndGet();held.clear();}
+ }
+ static SyntheticRoster withPatientDirectory(SyntheticRoster roster,DataSource ds,DirectoryCache dir){
+  if(!roster.facilityScope())return roster;
+  Map<String,DirectoryCache.Held> cache=dir.held;
   return roster.withDirectory((tenant,facility,actor)->{
-   String key=tenant+"|"+facility;Held held=cache.get(key);long now=System.nanoTime();
+   String key=tenant+"|"+facility;DirectoryCache.Held held=cache.get(key);long now=System.nanoTime();long gen=dir.generation.get();
    if(held!=null&&now-held.at()<5_000_000_000L)return held.ids();
    try(Connection c=ds.getConnection()){
     c.setAutoCommit(false);
@@ -274,7 +301,10 @@ public final class SyntheticTestCompositionRoot {
      try(var r=p.executeQuery()){while(r.next())ids.add(r.getObject(1,java.util.UUID.class));}
     }
     c.rollback();
-    ids=java.util.Set.copyOf(ids);cache.put(key,new Held(now,ids));return ids;
+    ids=java.util.Set.copyOf(ids);
+    // A read that started before an invalidation may predate the new patient: use it once, never keep it.
+    if(dir.generation.get()==gen)cache.put(key,new DirectoryCache.Held(now,ids));
+    return ids;
    }catch(SQLException e){throw new IllegalStateException("patient_directory_unavailable");}
   });
  }

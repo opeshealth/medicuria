@@ -35,8 +35,12 @@ export async function signIn(persona) {
   if (code.status !== 303) throw new Error(`sign-in ${persona}: issuer ${code.status} ${code.text.slice(0, 120)}`);
   const back = await raw(code.headers.location, {headers: {cookie: cookie()}}); keep(back);
   if (!jar.has("__Host-synq_ops_access")) throw new Error(`sign-in ${persona}: no session (${back.status} ${back.headers.location || ""})`);
+  // The staff account id is the token subject. Read only here, in this SYNTHETIC seeding helper, to name people in the practitioner register.
+  let actorId = null;
+  try { actorId = JSON.parse(Buffer.from(jar.get("__Host-synq_ops_access").split(".")[1], "base64url").toString("utf8")).sub ?? null; } catch { actorId = null; }
   const session = {
     persona,
+    actorId,
     async call(method, path, body, extraHeaders = {}) {
       const headers = {cookie: cookie(), accept: "application/json", ...extraHeaders};
       let payload;
