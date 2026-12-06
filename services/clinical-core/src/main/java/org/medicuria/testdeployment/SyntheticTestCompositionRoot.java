@@ -119,17 +119,36 @@ public final class SyntheticTestCompositionRoot {
   var registry=new org.medicuria.registration.PatientRegistryHttpHandler(bearer,a->()->scoped.forActor(a).open(),roster,clock,cfg.dataKey(),org.medicuria.registration.IdentityProofSigner.fromEnvironment(env::apply),org.medicuria.registration.PatientIdentityProofService.attributes(identifierStore),(a,p,t)->identifierStore.apply(a).identityDocuments(a,p,t)).autoIndexing(autoIndex);
   var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock);
   // M07-M12 are the production handlers behind the production gates, wired as ProductionCompositionRoot wires them (M11 is not mounted there yet).
-  // Governed inputs stay absent: M08 keeps its refusing services, M09 its orders-only ports, M10 has no shift feed, M12 its refusing scheduling and PACS ports.
+  // Governed inputs come from the same settings as production; a connection without its settings keeps the refusing stand-in. M12 keeps its refusing PACS port.
   final Clock moduleClock=clock;
   var allergies=new org.medicuria.allergy.AllergyHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.safety.ModuleGate("M07",env::apply));
   var medicationGate=new org.medicuria.safety.ModuleGate("M08",env::apply);
-  var medication=new org.medicuria.medication.MedicationHttpHandler(bearer,a->()->scoped.forActor(a).open(),org.medicuria.medication.MedicationHttpHandler.refusing(medicationGate),medicationGate,moduleClock);
-  var doses=new org.medicuria.doseadministration.DoseAdministrationHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.safety.ModuleGate("M09",env::apply),org.medicuria.doseadministration.DoseAdministrationPorts.ordersOnly(new org.medicuria.doseadministration.MedicationDoseOrderAdapter(medicationGate)));
-  var nursing=new org.medicuria.nursing.NursingHttpHandler(bearer,a->()->scoped.forActor(a).open(),org.medicuria.nursing.ShiftAuthority.UNAVAILABLE,new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
+  // Service-to-service reads are wired as ProductionCompositionRoot wires them, from the same MEDICURIA_* settings. Each stays on its refusing stand-in
+  // unless its complete configuration is present, so a stack without the settings behaves exactly as before.
+  final UUID peerCell=uuidOrNull(env.apply("MEDICURIA_TEST_CELL_ID")),peerTenant=uuidOrNull(env.apply("MEDICURIA_TEST_TENANT_ID"));
+  final boolean peers=peerCell!=null&&peerTenant!=null;
+  Optional<org.medicuria.medication.M30Content> medicationContent=peers
+    ?org.medicuria.medication.M30Content.configured(prefixed(env,org.medicuria.medication.M30Content.PREFIX,"ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE","PACKAGE_KEY"),peerCell,peerTenant,moduleClock)
+    :Optional.empty();
+  var medication=new org.medicuria.medication.MedicationHttpHandler(bearer,a->()->scoped.forActor(a).open(),
+    medicationContent.map(org.medicuria.medication.M30MedicationContent::new).map(m->org.medicuria.medication.MedicationHttpHandler.over(medicationGate,m,m)).orElseGet(()->org.medicuria.medication.MedicationHttpHandler.refusing(medicationGate)),medicationGate,moduleClock);
+  var doseOrders=new org.medicuria.doseadministration.MedicationDoseOrderAdapter(medicationGate);
+  var doses=new org.medicuria.doseadministration.DoseAdministrationHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.safety.ModuleGate("M09",env::apply),
+    peers?org.medicuria.doseadministration.DoseAdministrationPorts.configured(doseOrders,medicationContent,prefixed(env,"MEDICURIA_M09_DEVICES_","ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE","PRODUCT_OBSERVATION_CODE","MAX_SCAN_AGE_SECONDS"),peerCell,peerTenant,moduleClock)
+      :org.medicuria.doseadministration.DoseAdministrationPorts.ordersOnly(doseOrders));
+  // M10 reads the published M24 roster as a service principal; without MEDICURIA_M10_ROSTER_* every shift-bound command answers shift_authority_unavailable.
+  org.medicuria.nursing.NursingHttpHandler.ScopedShifts nursingShifts=peers
+    ?org.medicuria.nursing.M24PublishedRoster.configured(prefixed(env,"MEDICURIA_M10_ROSTER_","ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_DIR"),peerCell,peerTenant,moduleClock)
+    :caller->org.medicuria.nursing.ShiftAuthority.UNAVAILABLE;
+  var nursing=new org.medicuria.nursing.NursingHttpHandler(bearer,a->()->scoped.forActor(a).open(),nursingShifts,new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
   var laboratory=new org.medicuria.laboratory.LabHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.laboratory.LabModuleGate(env::apply));
   var imagingGate=org.medicuria.imaging.ImagingModuleGate.fromEnvironment(env::apply);
+  // M12 appointment reader (MEDICURIA_M12_SCHEDULING_*): the refusing reader unless the complete configuration is present. No PACS viewer exists in this stack, so that port keeps refusing.
+  org.medicuria.imaging.ImagingPorts.SchedulingReadContract imagingAppointments=peers
+    ?org.medicuria.imaging.M02AppointmentReader.configured(env,peerCell,peerTenant,moduleClock)
+    :new org.medicuria.imaging.ImagingPorts.RefusingSchedulingReadContract();
   var imaging=new org.medicuria.imaging.ImagingHttpHandler(bearer,a->()->scoped.forActor(a).open(),
-    connections->new org.medicuria.imaging.ImagingJdbc(connections,imagingGate,new org.medicuria.imaging.ImagingPorts.RefusingSchedulingReadContract(),new org.medicuria.imaging.ImagingPorts.RefusingPacsViewerPort()),imagingGate,moduleClock);
+    connections->new org.medicuria.imaging.ImagingJdbc(connections,imagingGate,imagingAppointments,new org.medicuria.imaging.ImagingPorts.RefusingPacsViewerPort()),imagingGate,moduleClock);
   routes.put("/api/v1/clinical/nursing/",marked(nursing));
   routes.put("/api/v1/clinical/lab/",marked(laboratory));
   routes.put("/api/v1/medication/",marked(medication));
@@ -201,6 +220,14 @@ public final class SyntheticTestCompositionRoot {
   }else lines.add("MEDICURIA_OUTBOX_DB_URL is not configured: clinical outbox events stay pending.");
   projection.worker(outbox);
   return new Assembly(Collections.unmodifiableMap(routes),List.copyOf(lines),outbox,laboratoryAlerts,laboratoryProgrammes);
+ }
+
+ private static UUID uuidOrNull(String v){try{return v==null||v.isBlank()?null:UUID.fromString(v.strip());}catch(IllegalArgumentException e){return null;}}
+ /** The settings of one connection, copied from the environment function into the map the production readers take. */
+ private static Map<String,String> prefixed(Function<String,String> env,String prefix,String... keys){
+  Map<String,String> m=new HashMap<>();
+  for(String k:keys){String v=env.apply(prefix+k);if(v!=null&&!v.isBlank())m.put(prefix+k,v);}
+  return m;
  }
 
  private static HttpHandler marked(HttpHandler delegate){

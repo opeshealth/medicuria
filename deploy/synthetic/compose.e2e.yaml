@@ -81,6 +81,24 @@ services:
       MEDICURIA_M06_ALERTS_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
       MEDICURIA_M06_ALERTS_CLIENT_ID: medicuria-synthetic-m06-alerts
       MEDICURIA_M06_ALERTS_CLIENT_SECRET_FILE: /run/medicuria/m06_alerts_client_secret
+      # M08 reads the active, reviewed M30 formulary and rule package as a service principal (the issuer client is made by init/clinical-peers.sh; the actor id
+      # arrives in service.env). The governed M08 settings and the M30 package of this key come from e2e/seed-demo-clinical-config.mjs.
+      MEDICURIA_M08_CONTENT_ORIGIN: https://content-api-synthetic.test:8443
+      MEDICURIA_M08_CONTENT_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M08_CONTENT_AUDIENCE: medicuria-synthetic-content
+      MEDICURIA_M08_CONTENT_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M08_CONTENT_CLIENT_ID: medicuria-synthetic-m08-content
+      MEDICURIA_M08_CONTENT_CLIENT_SECRET_FILE: /run/medicuria/m08_content_client_secret
+      MEDICURIA_M08_CONTENT_PACKAGE_KEY: SYNTHETIC-M08-RULES
+      # M12 links imaging requests to M02 appointments, and M10 reads the M24 published roster: both from a token directory kept fresh by clinical-peer-tokens.
+      MEDICURIA_M12_SCHEDULING_ORIGIN: https://scheduling-api-synthetic.test:8443
+      MEDICURIA_M12_SCHEDULING_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M12_SCHEDULING_AUDIENCE: medicuria-synthetic-scheduling
+      MEDICURIA_M12_SCHEDULING_TOKEN_DIR: /run/medicuria-peers/m12-scheduling
+      MEDICURIA_M10_ROSTER_ORIGIN: https://hr-api-synthetic.test:8443
+      MEDICURIA_M10_ROSTER_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M10_ROSTER_AUDIENCE: medicuria-synthetic-hr
+      MEDICURIA_M10_ROSTER_TOKEN_DIR: /run/medicuria-peers/m10-roster
       MEDICURIA_M07_ENABLED: "true"
       MEDICURIA_M07_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
       MEDICURIA_M08_ENABLED: "true"
@@ -93,6 +111,28 @@ services:
       MEDICURIA_M11_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
       MEDICURIA_M12_ENABLED: "true"
       MEDICURIA_M12_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+    volumes:
+      - { type: volume, source: clinical-peer-tokens, target: /run/medicuria-peers, read_only: true }
+
+  # SYNTHETIC: renews the M02 (appointments) and M24 (shift roster) service tokens clinical-core reads from /run/medicuria-peers. Writes only into its own volume.
+  clinical-peer-tokens:
+    logging: *logs
+    image: medicuria-synthetic/web
+    restart: "unless-stopped"
+    user: "0:0"
+    networks: [backend]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    entrypoint: ["node", "/app/deploy/synthetic/e2e/peer-tokens.mjs"]
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/medicuria/ca.pem
+    volumes:
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: clinical-peer-tokens } }
+      - { type: volume, source: clinical-peer-tokens, target: /out }
+      - ./e2e:/app/deploy/synthetic/e2e:ro
+    depends_on:
+      oidc-issuer: { condition: service_healthy }
 
   # M20 reaches the M19 ledger through the TLS edge as its own service principal (grants m19:read, m19:payer), never with the staff token.
   insurance-core:
@@ -417,3 +457,4 @@ services:
 
 volumes:
   m37-roster-token: {}
+  clinical-peer-tokens: {}

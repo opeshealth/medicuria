@@ -1,0 +1,128 @@
+// SYNTHETIC DEMO ONLY. Loads the small governed configuration the daily staff workflows need, through the app's own BFF routes, each item proposed
+// by a maker persona and approved by a different checker persona: M07 allergy terminology bindings, M10 nursing task policies, and the M02 facility
+// time zone, one clinic resource and bookable appointment slots (published by the scheduler). No database writes (read-only SELECT only, to know what is in force).
+// Every value says SYNTHETIC and none is clinically approved: the hospital's own clinical owners must replace them. Re-runnable.
+// Run: node deploy/synthetic/e2e/seed-demo-staff-config.mjs
+import {execFileSync} from "node:child_process";
+import {randomUUID} from "node:crypto";
+import {signIn} from "./demo-session.mjs";
+
+const SOURCE = "SYNTHETIC demo value - not clinically approved";
+let failed = 0;
+const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`); return r.data; };
+async function step(name, fn) { try { console.log(`${name}: ${await fn()}`); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); } }
+const sql = (db, q) => execFileSync("docker", ["exec", "-u", "postgres", "medicuria-synthetic-pg-b-1", "psql", "-h", "/var/run/postgresql", "-d", db, "-At", "-c", q],
+  {encoding: "utf8", env: {...process.env, MSYS_NO_PATHCONV: "1"}}).trim();
+
+// ---- M07 allergy terminology bindings (maker medconfigmaker, checker medconfigchecker)
+async function allergy() {
+  await step("M07 allergy terminology bindings", async () => {
+    const kind = "M07_TERMINOLOGY_BINDINGS";
+    if (sql("clinical_synthetic_test", `SELECT count(*) FROM safety_governed_config WHERE config_kind='${kind}' AND status='ACTIVE'`) !== "0") return "already in force";
+    const maker = await signIn("medconfigmaker"), checker = await signIn("medconfigchecker");
+    let version = Number(sql("clinical_synthetic_test", `SELECT coalesce(max(config_version),0) FROM safety_governed_config WHERE config_kind='${kind}' AND status='DRAFT'`));
+    if (!version) version = must(await maker.post("/api/allergies/config/" + kind, {commandId: randomUUID(), evidenceRef: "SYNTHETIC-DEMO-ALLERGY-TERMS",
+      payload: {substanceSystems: ["urn:medicuria:synthetic:allergy-substances"], manifestationSystems: ["urn:medicuria:synthetic:allergy-reactions"], allowUncodedSubstance: true}}), "propose").version;
+    must(await checker.post(`/api/allergies/config/${kind}/${version}/approve`, {commandId: randomUUID()}), "approve");
+    return `version ${version} approved (uncoded substance text accepted)`;
+  });
+}
+
+// ---- M10 nursing task policies (maker nurseplanner, a different checker nursechecker)
+const CATEGORY_SYSTEM = "urn:medicuria:synthetic:nursing-task-category";
+const nursingPolicies = [
+  {categoryCode: "OBSERVATION_ROUND", graceSeconds: 1800, critical: false, requiresVerification: false},
+  {categoryCode: "MEDICATION_SUPPORT", graceSeconds: 900, critical: true, escalateAfterSeconds: 1800, requiresVerification: true},
+  {categoryCode: "WOUND_CARE", graceSeconds: 3600, critical: false, requiresVerification: false},
+  {categoryCode: "MOBILISATION", graceSeconds: 3600, critical: false, requiresVerification: false},
+  {categoryCode: "HYGIENE_AND_COMFORT", graceSeconds: 7200, critical: false, requiresVerification: false},
+];
+async function nursing() {
+  const maker = await signIn("nurseplanner"), checker = await signIn("nursechecker");
+  for (const p of nursingPolicies) {
+    await step(`M10 nursing policy ${p.categoryCode}`, async () => {
+      const list = must(await maker.get("/api/nursing/proxy/policies"), "list").policies;
+      const same = list.filter(x => x.categorySystem === CATEGORY_SYSTEM && x.categoryCode === p.categoryCode);
+      if (same.some(x => x.status === "ACTIVE")) return "already in force";
+      let id = same.find(x => x.status === "PROPOSED")?.policyId;
+      if (!id) id = must(await maker.post("/api/nursing/proxy/policies", {commandId: randomUUID(), categorySystem: CATEGORY_SYSTEM, sourceRef: SOURCE, ...p}), "propose").policyId;
+      must(await checker.post(`/api/nursing/proxy/policies/${id}/review`, {decision: "ACTIVATE"}), "activate");
+      return "activated";
+    });
+  }
+}
+
+// ---- M02 scheduling: facility zone, one clinic resource, weekly slots on working days (scheduler publishes; roster is not required for a clinic room)
+async function scheduling() {
+  const s = await signIn("scheduler"), base = "/api/scheduling/proxy/";
+  await step("M02 facility time zone", async () => {
+    const f = must(await s.get(base + "facility/settings"), "read");
+    if (f.configured) return `already ${f.timeZone}`;
+    must(await s.post(base + "facility/settings", {timeZone: "Africa/Douala"}), "set");
+    return "set to Africa/Douala (SYNTHETIC: the hospital confirms its own zone)";
+  });
+  let resource;
+  await step("M02 clinic resource", async () => {
+    const list = must(await s.get(base + "resources"), "list");
+    resource = list.find(x => x.resource_code === "SYNTHETIC_GENERAL_CLINIC");
+    if (resource) return "already present";
+    const made = must(await s.post(base + "resources", {resourceCode: "SYNTHETIC_GENERAL_CLINIC", resourceType: "CLINIC", rosterRequired: false}), "create");
+    resource = {id: made.id}; return "created";
+  });
+  if (!resource) return;
+  await step("M02 appointment slots", async () => {
+    const from = new Date(Date.now() + 86400000), until = new Date(Date.now() + 28 * 86400000);
+    const day = d => d.toISOString().slice(0, 10);
+    let created = 0, skipped = 0;
+    for (const start of ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "14:00", "14:30", "15:00", "15:30"]) {
+      const r = must(await s.post(base + "recurrence-rules", {resourceId: resource.id, localStart: start, durationMinutes: 30, daysOfWeek: [1, 2, 3, 4, 5, 6],
+        validFrom: day(from), validUntil: day(until)}), "recurrence " + start);
+      created += Number(r.slotsCreated ?? 0); skipped += Number(r.slotsSkipped ?? 0);
+    }
+    return `published (${created} new, ${skipped} skipped or already present)`;
+  });
+}
+
+// ---- M19 receipt and invoice print templates (maker cashier holds m19:config, a different checker billingapprover holds m19:config_approve)
+const printTemplates = [["P11", "en", "Payment receipt"], ["P11", "fr", "Reçu de paiement"], ["P10", "en", "Hospital invoice"], ["P10", "fr", "Facture hospitalière"]];
+async function printing() {
+  const maker = await signIn("cashier"), checker = await signIn("billingapprover"), base = "/api/m19/proxy/print/templates";
+  for (const [docCode, locale] of printTemplates) {
+    await step(`M19 print template ${docCode} ${locale}`, async () => {
+      const list = must(await maker.get(base), "list");
+      const same = list.filter(x => (x.docCode ?? x.doc_code) === docCode && x.locale === locale);
+      if (same.some(x => x.status === "ACTIVE")) return "already in force";
+      let id = same.find(x => x.status === "DRAFT")?.templateId ?? same.find(x => x.status === "DRAFT")?.template_id;
+      id ??= must(await maker.post(base, {docCode, locale, issuerName: "SYNTHETIC DEMO - Padre Pio Hospital", issuerTaxId: null, issuerAddress: null, seriesLabel: "SYN",
+        footerText: "SYNTHETIC DEMO document", legalNoticeText: "SYNTHETIC DEMO: not a fiscal document. The hospital must supply its own legal text and tax number."}), "create").templateId;
+      must(await checker.post(`${base}/${id}/approve`, {}), "approve");
+      return "approved";
+    });
+  }
+}
+
+// ---- M03 triage acuity policy (maker medconfigmaker holds triage:policy_propose, a different checker medconfigchecker holds triage:policy_review).
+// SYNTHETIC labels only: they stand in until the hospital's clinical owners approve their own. Rank 1 is the most urgent (it bypasses the payment wait).
+const acuityLabels = [
+  ["SYN_P1", 1, "SYNTHETIC Immediate", "SYNTHETIC Immédiat"], ["SYN_P2", 2, "SYNTHETIC Urgent", "SYNTHETIC Urgent"],
+  ["SYN_P3", 3, "SYNTHETIC Standard", "SYNTHETIC Standard"], ["SYN_P4", 4, "SYNTHETIC Non-urgent", "SYNTHETIC Non urgent"],
+].map(([code, rank, labelEn, labelFr]) => ({code, rank, labelEn, labelFr}));
+async function triage() {
+  await step("M03 triage acuity policy", async () => {
+    const maker = await signIn("medconfigmaker"), checker = await signIn("medconfigchecker"), route = "/api/clinical/triage/acuity-policy";
+    const now = await maker.get(route);
+    if (now.status === 404) return "SKIPPED: the acuity policy route or the maker's triage:policy_propose grant is not deployed yet (rebuild web, regenerate pilot roles)";
+    if (!now.ok) throw new Error(`read: HTTP ${now.status}`);
+    if (now.data.active) return `already in force (version ${now.data.active.version})`;
+    const proposed = (now.data.versions ?? []).find(v => v.status === "PROPOSED")?.policyId
+      ?? must(await maker.post(route, {commandId: randomUUID(), sourceRef: SOURCE, labels: acuityLabels}), "propose").policyId;
+    must(await checker.post(`${route}/${proposed}/activate`, {note: SOURCE}), "activate");
+    return "activated (4 SYNTHETIC labels)";
+  });
+}
+
+for (const [name, run] of [["allergy", allergy], ["nursing", nursing], ["scheduling", scheduling], ["printing", printing], ["triage", triage]]) {
+  try { await run(); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); }
+}
+console.log(failed ? `${failed} step(s) failed` : "staff configuration in force");
+process.exitCode = failed ? 1 : 0;

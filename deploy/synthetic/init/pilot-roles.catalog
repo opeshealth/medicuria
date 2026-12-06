@@ -41,3 +41,7 @@ itadmin|reliability||m40:incident_manage,m40:recovery_plan,m40:posture_evaluate,
 # Nurse and ward manager: their own notification inbox (listed in their sidebar).
 wardnurse|operations||m37:inbox
 wardmanager|operations||m37:inbox
+# Triage acuity policy (M03-S03) is clinical content approved by a second person. The two halves go to the two existing clinical configuration
+# personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
+medconfigmaker|clinical||triage:policy_propose,triage:policy_read
+medconfigchecker|clinical||triage:policy_review,triage:policy_read

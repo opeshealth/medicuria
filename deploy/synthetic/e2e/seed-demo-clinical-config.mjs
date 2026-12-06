@@ -103,6 +103,81 @@ async function formulary() {
   }
 }
 
+// ---- M08 medication reference: the terminology, the rule package and the two governed M08 settings that prescribing needs.
+// SYNTHETIC placeholders only. The three code systems are the ones the demo's M09 dose policy already names (init/seed-dose-policy.sh). The one rule is an
+// information note on high-alert medicines (severity INFO: it never blocks anything). A hospital replaces all of it with its own reviewed content.
+const RULES_KEY = "SYNTHETIC-M08-RULES";
+const referenceSystems = [
+  {uri: "urn:synthetic-demo:units", name: "SYNTHETIC demo units", codes: [["MG", "SYNTHETIC milligram", "SYNTHETIC milligramme"], ["G", "SYNTHETIC gram", "SYNTHETIC gramme"], ["ML", "SYNTHETIC millilitre", "SYNTHETIC millilitre"], ["UNIT", "SYNTHETIC unit", "SYNTHETIC unité"], ["DAY", "SYNTHETIC day", "SYNTHETIC jour"], ["KG", "SYNTHETIC kilogram", "SYNTHETIC kilogramme"]]},
+  {uri: "urn:synthetic-demo:routes", name: "SYNTHETIC demo routes", codes: [["ORAL", "SYNTHETIC oral", "SYNTHETIC orale"], ["IV", "SYNTHETIC intravenous", "SYNTHETIC intraveineuse"], ["IM", "SYNTHETIC intramuscular", "SYNTHETIC intramusculaire"]]},
+  {uri: "urn:synthetic-demo:frequencies", name: "SYNTHETIC demo frequencies", codes: [["ONCE_DAILY", "SYNTHETIC once daily", "SYNTHETIC une fois par jour"], ["TWICE_DAILY", "SYNTHETIC twice daily", "SYNTHETIC deux fois par jour"], ["THREE_TIMES_DAILY", "SYNTHETIC three times daily", "SYNTHETIC trois fois par jour"], ["EVERY_8_HOURS", "SYNTHETIC every 8 hours", "SYNTHETIC toutes les 8 heures"]]},
+];
+async function medicationReference() {
+  const author = await signIn("contentauthor"), clinical = await signIn("contentclinicalreviewer"), policy = await signIn("contentpolicyreviewer");
+  for (const sys of referenceSystems) {
+    await step(`medication terminology ${sys.uri}`, async () => {
+      let system = must(await author.get("/api/content/proxy/code-systems?size=100"), "list").items.find(x => x.systemUri === sys.uri);
+      system ??= must(await author.post("/api/content/proxy/code-systems", {systemUri: sys.uri, name: sys.name, licensingClass: "INTERNAL"}), "create");
+      const versions = must(await author.get(`/api/content/proxy/code-systems/${system.id}/versions`), "versions");
+      if ((versions.items ?? versions).some(x => x.status === "PUBLISHED")) return "already published";
+      const concepts = sys.codes.map(([code, en, fr]) => ({code, status: "ACTIVE", displayEn: en, displayFr: fr}));
+      const canonical = [...concepts].sort((a, b) => a.code < b.code ? -1 : 1).map(c => `${c.code}|${c.status}|${c.displayEn}|${c.displayFr}|`).join("\n");
+      must(await author.post(`/api/content/proxy/code-systems/${system.id}/imports`, {versionLabel: "SYNTHETIC-1", declaredChecksum: createHash("sha256").update(canonical, "utf8").digest("hex"),
+        effectiveFrom: new Date(Date.now() - 60000).toISOString(), provenance: SOURCE, concepts}), "import");
+      return "published";
+    });
+  }
+  const codeRefs = [];
+  const add = (kind, system, ...codes) => { for (const code of codes) codeRefs.push({kind, system, code}); };
+  const [units, routes, frequencies] = referenceSystems.map(x => x.uri);
+  add("DOSE_UNIT", units, "MG", "G", "ML", "UNIT"); add("ROUTE", routes, "ORAL", "IV", "IM"); add("FREQUENCY", frequencies, "ONCE_DAILY", "TWICE_DAILY", "THREE_TIMES_DAILY", "EVERY_8_HOURS");
+  add("DURATION_UNIT", units, "DAY"); add("DISPENSE_UNIT", units, "UNIT", "ML", "MG"); add("WEIGHT_UNIT", units, "KG");
+  const definition = {schemaVersion: 1, codeRefs, rules: [{id: "SYNTH-HIGH-ALERT-NOTE", when: {all: [{field: "order.high_alert", op: "eq", value: true}]},
+    advise: {code: "SYNTHETIC_HIGH_ALERT_NOTE", severity: "INFO", text: {en: "SYNTHETIC note: this is a high-alert medicine. Not clinically approved.", fr: "SYNTHETIC note : ce médicament est à haute surveillance. Non approuvé cliniquement."}}}]};
+  const goldenCases = [
+    {name: "high alert", facts: {order: {high_alert: true}}, expected: {FIRED: ["SYNTH-HIGH-ALERT-NOTE"], INDETERMINATE: []}},
+    {name: "not high alert", facts: {order: {high_alert: false}}, expected: {FIRED: [], INDETERMINATE: []}},
+  ];
+  await step("medication rule package " + RULES_KEY, async () => {
+    const list = must(await author.get("/api/content/proxy/packages?size=100&key=" + RULES_KEY), "packages").items.filter(x => x.packageKey === RULES_KEY);
+    let pkg = list.find(x => x.status === "APPROVED") ?? list.find(x => ["DRAFT", "VALIDATED", "IN_REVIEW"].includes(x.status));
+    pkg ??= must(await author.post("/api/content/proxy/packages", {packageKey: RULES_KEY, definition, sourceAttribution: SOURCE, dependsOn: referenceSystems.map(x => ({type: "CODE_SYSTEM", key: x.uri})),
+      effectiveFrom: new Date(Date.now() - 60000).toISOString(), effectiveTo: null, goldenCases}), "create");
+    if (pkg.status === "DRAFT") {
+      pkg = must(await author.post(`/api/content/proxy/packages/${pkg.id}/validate`, {expectedVersion: pkg.version}), "validate");
+      if (pkg.status !== "VALIDATED") throw new Error("validation failed: " + JSON.stringify(pkg.report).slice(0, 300));
+    }
+    if (pkg.status === "VALIDATED") pkg = must(await author.post(`/api/content/proxy/packages/${pkg.id}/submit`, {expectedVersion: pkg.version}), "submit");
+    if (pkg.status === "IN_REVIEW") {
+      for (const [who, role] of [[clinical, "CLINICAL"], [policy, "POLICY"]]) {
+        pkg = must(await who.post(`/api/content/proxy/packages/${pkg.id}/review`, {expectedVersion: pkg.version, role, approve: true, reason: SOURCE, validForDays: 365}), "review " + role);
+        if (pkg.status === "APPROVED") break;
+      }
+    }
+    if (pkg.status !== "APPROVED") throw new Error("package is " + pkg.status);
+    const active = must(await policy.get("/api/content/proxy/activations?size=100&key=" + RULES_KEY), "activations").items.find(x => x.subjectKey === RULES_KEY && x.status === "ACTIVE");
+    if (active?.subjectId === pkg.id) return "already approved and active";
+    must(await policy.post("/api/content/proxy/activations", {subjectType: "RULE_PACKAGE", subjectId: pkg.id, expectedActiveId: active?.id ?? null}), "activate");
+    return "approved and activated";
+  });
+  // The two governed M08 settings: proposed by the configuration maker, approved by a different person. No database writes.
+  const maker = await signIn("medconfigmaker"), checker = await signIn("medconfigchecker");
+  const governed = [
+    ["M08_RULE_PACKAGE", "rules", {requiredInputIds: ["m07.allergy_status"], rules: [{m30PackageKey: RULES_KEY}], overrideReasonCodes: ["SYNTHETIC_DEMO_OVERRIDE"]}, "SYNTHETIC-DEMO-NOT-A-CLINICAL-POLICY-0002"],
+    ["M08_RELEASE_POLICY", "policy", {ticketTtlSeconds: 3600}, "SYNTHETIC-DEMO-NOT-A-CLINICAL-POLICY-0003"],
+  ];
+  for (const [kind, subject, payload, evidenceRef] of governed) {
+    await step("M08 governed setting " + kind, async () => {
+      const rows = must(await maker.get("/api/medication/proxy/configList"), "list").items.filter(x => x.kind === kind);
+      if (rows.some(x => x.status === "ACTIVE")) return "already in force";
+      let version = rows.find(x => x.status === "DRAFT")?.version;
+      version ??= must(await maker.post("/api/medication/proxy/configPropose", {kind, payload, evidenceRef}), "propose").version;
+      must(await checker.post(`/api/medication/proxy/configApprove/${subject}-${version}`, {}), "approve");
+      return "approved";
+    });
+  }
+}
+
 // ---- M13 pharmacy configuration and opening stock
 const pharmacyItems = [
   ["MOVEMENT_REASONS", "RECEIPT", {codes: ["SYNTHETIC_OPENING_STOCK"]}],
@@ -141,7 +216,7 @@ async function pharmacy() {
   }
 }
 
-for (const [name, run] of [["laboratory", laboratory], ["imaging", imaging], ["formulary", formulary], ["pharmacy", pharmacy]]) {
+for (const [name, run] of [["laboratory", laboratory], ["imaging", imaging], ["formulary", formulary], ["medication reference", medicationReference], ["pharmacy", pharmacy]]) {
   try { await run(); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); }
 }
 console.log(failed ? `${failed} step(s) failed` : "demo configuration in force");

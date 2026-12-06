@@ -1,6 +1,7 @@
 -- SYNTHETIC-DEMO ONLY. Maps the owner's fictional demo baseline (PR #432) into operations_synthetic_test. Never run against real data.
 -- Run by init/seed.sh as the admin role with: -v cell -v facility -v storekeeper -v assetofficer; it reads /demo/medicuria-demo.json itself (too large for a command-line variable).
 -- Records start in each module's first status, created by the maker persona, so the separate checker persona can act on them in the browser.
+-- Record ids are RFC 4122 shaped (version 4, variant 8): the web proxy and workbench only open records whose id has valid version and variant digits.
 -- Idempotent: ids derive from the DEMO id; ON CONFLICT DO NOTHING. Every record is titled and described SYNTHETIC-DEMO.
 DO $$ BEGIN
   IF coalesce(current_setting('medicuria.synthetic_only', true),'') <> 'yes' THEN
@@ -18,7 +19,7 @@ END $$;
 CREATE TEMP TABLE demo_items(id uuid,module_id text,record_type text,status text,actor uuid,fields jsonb);
 -- M22: the demo's non-medication stores events become general-store stock items (no medication class is ever used).
 INSERT INTO demo_items
-SELECT md5('SYNTHETIC-DEMO:M22:'||(r->>'id'))::uuid,'M22','STOCK_ITEM','QUARANTINED',:'storekeeper'::uuid,
+SELECT overlay(overlay(md5('SYNTHETIC-DEMO:M22:'||(r->>'id')) placing '4' from 13) placing '8' from 17)::uuid,'M22','STOCK_ITEM','QUARANTINED',:'storekeeper'::uuid,
        jsonb_build_object('title',left('SYNTHETIC-DEMO '||(r->>'display'),120),'sku','DEMO-'||right(r->>'id',4),'unit','EA',
          'description','SYNTHETIC-DEMO record '||(r->>'id')||' ('||(r->>'record_type')||')',
          'stockClass',CASE r->>'record_type' WHEN 'Linen issue' THEN 'LINEN' WHEN 'Cleaning checklist' THEN 'HOUSEKEEPING' ELSE 'GENERAL_SUPPLIES' END,
@@ -28,7 +29,7 @@ FROM demo,jsonb_array_elements(d->'scenario_records') r
 WHERE r->>'record_type' IN ('Linen issue','Cleaning checklist') AND upper(r->>'display') !~ '(MED|PHARM|DRUG)';
 -- M23: the demo's beds become registered assets awaiting commissioning.
 INSERT INTO demo_items
-SELECT md5('SYNTHETIC-DEMO:M23:'||(b->>'id'))::uuid,'M23','ASSET','REGISTERED',:'assetofficer'::uuid,
+SELECT overlay(overlay(md5('SYNTHETIC-DEMO:M23:'||(b->>'id')) placing '4' from 13) placing '8' from 17)::uuid,'M23','ASSET','REGISTERED',:'assetofficer'::uuid,
        jsonb_build_object('title',left('SYNTHETIC-DEMO '||(rm->>'label')||' '||(b->>'label'),120),
          'description','SYNTHETIC-DEMO record '||(b->>'id'))
 FROM demo,jsonb_array_elements(d->'baseline'->'records'->'beds') b

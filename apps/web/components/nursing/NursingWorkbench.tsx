@@ -7,6 +7,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState,refusalTitle} from "../app-shell/RefusalState";
 import {isOutage,UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {MyWorkday} from "../hr/MyWorkday";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
@@ -252,6 +253,8 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const stayTasks=useList(view==="M10-S04"&&ok(f.encounter)?"encounters/"+f.encounter.toLowerCase()+"/tasks":null,"tasks",tick,fail,"limit=100");
  const stayHandovers=useList(view==="M10-S04"&&ok(f.encounter)?"encounters/"+f.encounter.toLowerCase()+"/handovers":null,"handovers",tick,fail);
  const received=useList(view==="M10-S04"?"my-handovers":null,"handovers",tick,fail);
+ // Names of staff for the receiving-nurse list. A failed lookup falls back to the typed reference; it is never shown as "nobody".
+ const staff=useStaffDirectory();
  const who=usePatientIdentities([f.patient,...[...tasks,...(toVerify.rows??[]),...(reviewQueue.rows??[]),...(received.rows??[])].map(r=>str(r.patientId))].filter(id=>UUID.test(id)));
  const patientName=(id:unknown)=>patientLabel(who[str(id)],lang);
  const when=(value:unknown)=>str(value)?showTime(str(value)):"—";
@@ -396,7 +399,9 @@ export function NursingWorkbench({screen}:{screen:Screen}){
     <RequiredNote lang={lang}/>
     <FormSection legend={t.patient} columns={2}>
      {stayPicker}
-     <Field lang={lang} label={t.receiver} required hint={t.refHint}><input id="nw-rcv" value={f.receiver} autoComplete="off" spellCheck={false} onChange={e=>set("receiver")(e.target.value.trim())}/></Field>
+     {staff.phase==="ready"&&staff.entries.some(e=>e.userRef)
+      ?<Field lang={lang} label={t.receiver} required><select id="nw-rcv" value={f.receiver} onChange={e=>set("receiver")(e.target.value)}><option value="">{lang==="fr"?"Choisir un collègue":"Choose a colleague"}</option>{staff.entries.filter(e=>e.userRef).map(e=><option key={e.userRef} value={e.userRef!}>{e.displayName+" - "+e.role}</option>)}</select></Field>
+      :<Field lang={lang} label={t.receiver} required hint={t.refHint}><input id="nw-rcv" value={f.receiver} autoComplete="off" spellCheck={false} onChange={e=>set("receiver")(e.target.value.trim())}/></Field>}
     </FormSection>
     <FormSection legend="SBAR" columns={2}>
      {(["situation","background","assessment","recommendation"] as const).map(key=><Field key={key} lang={lang} label={t[key]} required><textarea id={"nw-"+key} rows={4} maxLength={1000} value={f[key]} onChange={e=>set(key)(e.target.value)}/></Field>)}

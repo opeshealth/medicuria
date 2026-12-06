@@ -36,7 +36,7 @@ if [ "${1:-}" != "--nobuild" ]; then
 fi
 "${DC[@]}" "${PROFILES[@]}" up -d --no-build "${CORE[@]}" 2>&1 | tail -12
 # SYNTHETIC: keeps operations-core's M02 roster token fresh (web image, no build of its own; no health endpoint, so not in readiness).
-"${DC[@]}" up -d --no-build m37-roster-token 2>&1 | tail -2
+"${DC[@]}" up -d --no-build m37-roster-token clinical-peer-tokens 2>&1 | tail -2
 ok=1
 bash ./readiness.sh --wait "$TIMEOUT" "${CORE[@]}" | tee /tmp/e2e-readiness.txt
 if [ "${PIPESTATUS[0]}" != 0 ]; then

@@ -679,6 +679,8 @@ chown -R 999:999 "$OUT/db" "$OUT/seed"
 chown -R 1000:1000 "$OUT/web" "$OUT/tls-edge" "$OUT/m37-seed"
 # m37-roster-token runs as uid 0 with every capability dropped, so it can only read files it owns.
 chown -R 0:0 "$OUT/m37-roster-token"
+# clinical-core reads M30, M02 and M24 as service principals (M08 content, M12 appointments, M10 shift roster). Runs after the chown above: it sets its own owners.
+sh /init/clinical-peers.sh "$OUT"
 # Every staff account may read the hospital's display profile (name, print identity, language, date display): the operations audience with no
 # permission, which operations-core serves on the display route only. Portal accounts are skipped. Runs before the pilot roles, which keep it.
 sh /init/staff-display-access.sh "$OUT"
