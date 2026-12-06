@@ -29,6 +29,10 @@ test('unknown save replays identical bytes and key; changed payload and session 
   assert.equal((await api('POST','enrol',{body:{changed:true},attempt})).error,'command_attempt_mismatch');
   globalThis.document.cookie='__Host-synq_ops_csrf=synthetic-session-b';
   assert.equal((await api('POST','enrol',{body,attempt})).error,'session_changed');assert.equal(calls.length,2);
+  globalThis.document.cookie='medicuria_ops_csrf=current-session; __Host-synq_ops_csrf=previous-session';
+  const current=commandAttempt('enrol',body);
+  assert.equal((await api('POST','enrol',{body,attempt:current})).status,201);
+  assert.equal(calls.at(-1).headers['x-csrf-token'],'current-session');
   let finish;globalThis.fetch=()=>new Promise(resolve=>{finish=resolve;});
   const read=api('GET','config');globalThis.document.cookie='__Host-synq_ops_csrf=synthetic-session-c';finish(Response.json({sensitive:'must not render'}));
   assert.equal((await read).error,'session_changed');

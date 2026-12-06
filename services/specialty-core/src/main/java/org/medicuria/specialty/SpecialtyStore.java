@@ -2,11 +2,15 @@ package org.medicuria.specialty;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.ColumnMapRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -382,18 +386,25 @@ public class SpecialtyStore{
  }
 
  // ---------------------------------------------------------------- reads
+ // A SQL DATE carries the local calendar day. Leave timestamp columns on the normal instant mapping.
+ private static final ColumnMapRowMapper CALENDAR_ROWS=new ColumnMapRowMapper(){
+  @Override protected Object getColumnValue(ResultSet rs,int column)throws SQLException{
+   if(rs.getMetaData().getColumnType(column)==Types.DATE)return rs.getObject(column,LocalDate.class);
+   return super.getColumnValue(rs,column);
+  }
+ };
  public List<Map<String,Object>> worklist(Actor a,int limit,String status,String packageCode,Boolean followupDue){
   a.require("m17:read");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   if(status!=null&&!STATUSES.contains(status))throw new Problem("invalid_status");
   if(packageCode!=null)pkg(packageCode);
-  return scoped(a,()->jdbc.queryForList(
+  return scoped(a,()->jdbc.query(
    "SELECT e.id,e.patient_ref,e.package_code,e.status,e.version,e.responsible_clinician,e.episode_start,e.created_at,"+
    "(SELECT min(f.due_on) FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED') AS next_followup_due,"+
    "(SELECT count(*) FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date) AS followups_due "+
    "FROM medicuria_specialty.episodes e WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=?) AND (?::text IS NULL OR e.package_code=?) "+
    "AND (?::boolean IS NOT TRUE OR EXISTS(SELECT 1 FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date)) "+
-   "ORDER BY e.created_at DESC,e.id LIMIT ?",a.cell(),a.facility(),status,status,packageCode,packageCode,followupDue,limit));
+   "ORDER BY e.created_at DESC,e.id LIMIT ?",CALENDAR_ROWS,a.cell(),a.facility(),status,status,packageCode,packageCode,followupDue,limit));
  }
  /**
   * Current standing of a record the owner attested when it was saved. The highest source revision decides: a withdrawal,
@@ -409,13 +420,13 @@ public class SpecialtyStore{
  public Map<String,Object> detail(Actor a,UUID id){
   a.require("m17:read");
   return scoped(a,()->{
-   var rows=jdbc.queryForList("SELECT id,patient_ref,package_code,pathway_id,referral_ref,CASE WHEN referral_ref IS NOT NULL THEN "+ownerStatus("referral_proof","'M16'","'REFERRAL'","e.referral_ref")+" END AS referral_owner_status,responsible_clinician,team_note,episode_start,status,version,"+
+   var rows=jdbc.query("SELECT id,patient_ref,package_code,pathway_id,referral_ref,CASE WHEN referral_ref IS NOT NULL THEN "+ownerStatus("referral_proof","'M16'","'REFERRAL'","e.referral_ref")+" END AS referral_owner_status,responsible_clinician,team_note,episode_start,status,version,"+
     "enrolled_by,assessed_at,treatment_started_at,closed_by,closed_at,closure_reason_code,transfer_facility,outcome::text AS outcome,created_at,updated_at "+
-    "FROM medicuria_specialty.episodes e WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
+    "FROM medicuria_specialty.episodes e WHERE cell_id=? AND facility_id=? AND id=?",CALENDAR_ROWS,a.cell(),a.facility(),id);
    if(rows.isEmpty())throw new Problem("not_found");
    Map<String,Object> out=new LinkedHashMap<>(rows.get(0));
    out.put("assessments",jdbc.queryForList("SELECT id,kind_code,content::text AS content,content_sha256,supersedes_id,recorded_by,recorded_at FROM medicuria_specialty.assessments WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY recorded_at,id",a.cell(),a.facility(),id));
-   out.put("followups",jdbc.queryForList("SELECT id,due_on,purpose_code,status,resolved_at FROM medicuria_specialty.followups WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY due_on,id",a.cell(),a.facility(),id));
+   out.put("followups",jdbc.query("SELECT id,due_on,purpose_code,status,resolved_at FROM medicuria_specialty.followups WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY due_on,id",CALENDAR_ROWS,a.cell(),a.facility(),id));
    out.put("orderLinks",jdbc.queryForList("SELECT s.*,(s.owner_status='CONFIRMED') AS owner_verified FROM (SELECT l.id,l.link_kind,l.owner_module,l.external_ref,l.linked_at,"+
     ownerStatus("l.owner_proof","l.owner_module","l.link_kind","l.external_ref")+" AS owner_status FROM medicuria_specialty.order_links l "+
     "JOIN medicuria_specialty.episodes e ON e.cell_id=l.cell_id AND e.facility_id=l.facility_id AND e.id=l.episode_id "+

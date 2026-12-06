@@ -75,9 +75,12 @@ class SpecialtyJwtHttpIntegrationTest{
   }
  }
  String token(KeyPair key,String issuer,String audience,UUID subject,List<String> permissions,long grant,long exp)throws Exception{
+  return token(key,issuer,audience,subject,permissions,grant,exp,FAC);
+ }
+ String token(KeyPair key,String issuer,String audience,UUID subject,List<String> permissions,long grant,long exp,UUID facility)throws Exception{
   var claims=new JWTClaimsSet.Builder().issuer(issuer).audience(audience).subject(subject.toString())
    .issueTime(java.util.Date.from(Instant.now().minusSeconds(5))).expirationTime(java.util.Date.from(Instant.now().plusSeconds(exp)))
-   .claim("medicuria_cell",CELL.toString()).claim("medicuria_facility",FAC.toString()).claim("medicuria_permissions",permissions)
+   .claim("medicuria_cell",CELL.toString()).claim("medicuria_facility",facility.toString()).claim("medicuria_permissions",permissions)
    .claim("medicuria_grant_expires",Instant.now().getEpochSecond()+grant);
   var jwt=new SignedJWT(new JWSHeader(JWSAlgorithm.RS256),claims.build());
   jwt.sign(new RSASSASigner(key.getPrivate()));
@@ -90,6 +93,40 @@ class SpecialtyJwtHttpIntegrationTest{
   if(body==null)b.method(method,HttpRequest.BodyPublishers.noBody());
   else b.header("Content-Type","application/json").header("Idempotency-Key",UUID.randomUUID().toString()).method(method,HttpRequest.BodyPublishers.ofString(body));
   return client.send(b.build(),HttpResponse.BodyHandlers.ofString());
+ }
+ @Test void worklistAndEpisodeDetailUseCalendarDatesAndKeepEventInstants()throws Exception{
+  UUID episode=UUID.randomUUID(),control=UUID.randomUUID(),patient=UUID.randomUUID(),pathway=UUID.randomUUID();
+  admin.update("INSERT INTO medicuria_specialty.pathways(id,cell_id,facility_id,package_code,pathway_code,pathway_version,label_en,label_fr,protocol_ref,proposed_by) VALUES(?,?,?,'REHABILITATION','TEST_CALENDAR',1,'Test','Test','SYNTHETIC',?)",pathway,CELL,FAC,MAKER);
+  String insert="INSERT INTO medicuria_specialty.episodes(id,cell_id,facility_id,patient_ref,package_code,pathway_id,responsible_clinician,episode_start,enrolled_by,created_at) VALUES(?,?,?,?,'REHABILITATION',?,?,DATE '2026-05-29',?,TIMESTAMPTZ '2026-05-29 10:30:00+00')";
+  for(UUID episodeId:List.of(episode,control))admin.update(insert,episodeId,CELL,FAC,patient,pathway,CHECKER,MAKER);
+  String writer=good(MAKER,"m17:assess","m17:advance","m17:followup");
+  String target="/api/v1/specialty/episodes/"+episode;
+  assertEquals(201,call("POST",target+"/assessments",writer,"{\"kindCode\":\"BASELINE\",\"content\":{\"note\":\"Synthetic baseline\"}}").statusCode());
+  assertEquals(200,call("POST",target+"/start-treatment",writer,"{\"expectedVersion\":2}").statusCode());
+  assertEquals(201,call("POST",target+"/followups",writer,"{\"dueOn\":\"2026-06-01\",\"purposeCode\":\"REVIEW\"}").statusCode());
+  String reader=good(CHECKER,"m17:read");
+  var mapper=JsonMapper.builder().build();
+  var list=call("GET","/api/v1/specialty/episodes?package=REHABILITATION",reader,null);
+  assertEquals(200,list.statusCode());
+  var rows=mapper.readTree(list.body());
+  assertEquals(2,rows.size());
+  for(var row:rows){
+   assertEquals("2026-05-29",row.get("episode_start").asString());
+   if(episode.toString().equals(row.get("id").asString()))assertEquals("2026-06-01",row.get("next_followup_due").asString());
+   else assertTrue(row.get("next_followup_due").isNull());
+   assertEquals(Instant.parse("2026-05-29T10:30:00Z"),Instant.parse(row.get("created_at").asString()));
+  }
+  var detail=call("GET","/api/v1/specialty/episodes/"+episode,reader,null);
+  assertEquals(200,detail.statusCode());
+  var chart=mapper.readTree(detail.body());
+  assertEquals("2026-05-29",chart.get("episode_start").asString());
+  assertEquals("2026-06-01",chart.at("/followups/0/due_on").asString());
+  assertEquals(Instant.parse("2026-05-29T10:30:00Z"),Instant.parse(chart.get("created_at").asString()));
+  String otherFacility=token(KEYS,ISSUER,AUDIENCE,CHECKER,List.of("m17:read"),600,600,UUID.randomUUID());
+  var unrelated=call("GET","/api/v1/specialty/episodes?package=REHABILITATION",otherFacility,null);
+  assertEquals(200,unrelated.statusCode());
+  assertTrue(mapper.readTree(unrelated.body()).isEmpty());
+  assertEquals(404,call("GET",target,otherFacility,null).statusCode());
  }
  @Test void specialtyLinkEndpointRequiresTheOwningServiceForPatientAndEpisode()throws Exception{
   UUID episode=UUID.randomUUID(),patient=UUID.randomUUID(),pathway=UUID.randomUUID(),ref=UUID.randomUUID();
