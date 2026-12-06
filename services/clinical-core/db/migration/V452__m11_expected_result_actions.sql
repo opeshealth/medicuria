@@ -1,4 +1,5 @@
 -- Follow-up belongs to an ordered item even before collection. The first owner is its ordering clinician.
+BEGIN;
 CREATE TABLE lab_expected_result_actions (
  tenant_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -62,3 +63,7 @@ CREATE TRIGGER lab_expected_result_guard BEFORE INSERT OR UPDATE OR DELETE ON la
 ALTER TABLE lab_expected_result_actions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lab_expected_result_actions FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON lab_expected_result_actions FROM PUBLIC;
+-- New clinical writes must also honor the current M39 cell placement during fleet cutover.
+CREATE TRIGGER m39_cell_write_fence BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON lab_expected_result_actions
+ FOR EACH STATEMENT EXECUTE FUNCTION public.m39_require_cell_write_placement();
+COMMIT;

@@ -93,6 +93,8 @@ final class LabExpectedResultPgIntegrationTest {
   assertEquals("conflict",refusal(() -> act(receiver,i,chase)));
  }
  @Test void patientFacilityCapabilityAndActorChecksApplyToReadsWritesAndReplays() throws Exception {
+  assertEquals(1L,count("SELECT count(*) FROM pg_trigger WHERE tgrelid='lab_expected_result_actions'::regclass "
+   +"AND tgname='m39_cell_write_fence' AND tgfoid='m39_require_cell_write_placement()'::regprocedure AND tgenabled='O'"));
   UUID i=item(order("SYN-A"),"SYN-A"), cmd=id();
   var offer=req(OFFER,0,receiver.actorId());
   svc(sender).change(sender,cmd,i,offer,now);
