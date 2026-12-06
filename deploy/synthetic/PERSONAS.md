@@ -26,10 +26,10 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M08 | `medconfigmaker` | M08 M09 configuration maker | existing | see init/secrets.sh |
 | M08 | `medconfigchecker` | M08 M09 configuration checker | existing | see init/secrets.sh |
 | M09 | `marnurse` | M09 administering nurse | existing | see init/secrets.sh |
-| M10 | `wardnurse` | ward nurse (demo Nurse card: ward board, medicines, observations, own tasks and handovers; no verification or planning grants) | existing | see init/secrets.sh |
 | M09 | `marwitness` | M09 dose witness | existing | see init/secrets.sh |
 | M10 | `nurseplanner` | M10 nurse planner | existing | see init/secrets.sh |
 | M10 | `nursechecker` | M10 nursing checker | existing | see init/secrets.sh |
+| M10 | `wardnurse` | ward nurse | existing | see init/secrets.sh |
 | M11 | `labordering` | M11 ordering clinician | existing | see init/secrets.sh |
 | M11 | `labtech` | M11 laboratory technician | existing | see init/secrets.sh |
 | M11 | `labverifier` | M11 result verifier | existing | see init/secrets.sh |
@@ -68,6 +68,7 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M18 | `portalsupport` | M18 portal support officer | portal | m18:read, m18:account_invite, m18:account_manage, m18:proxy_create, m18:appointment_decide, m18:correction_open, m18:message_reply, m18:access_evaluate, m18:release_request, m18:release_withdraw |
 | M18 | `portalverifier` | M18 identity and release verifier | portal | m18:read, m18:account_verify, m18:account_activate, m18:proxy_verify, m18:proxy_activate, m18:proxy_revoke, m18:release_approve, m18:correction_resolve |
 | M18 | `portaladmin` | M18 portal configuration admin | portal | m18:read, m18:config_manage |
+| M18 | `portalactivator` | M18 account activator (third person) | portal | m18:read, m18:account_activate |
 | M19 | `cashier` | M19 cashier | operations | m19:read, m19:capture, m19:cashier, m19:invoice, m19:issue, m19:print, m19:post, m19:refund_request, m19:cancel_invoice, m19:payer, m19:dispute, m19:coverage_request |
 | M19 | `billingsupervisor` | M19 billing supervisor | operations | m19:read, m19:shift_approve, m19:discount_approve, m19:refund_approve, m19:reverse_charge, m19:dispute_resolve, m19:coverage_approve, m19:payment_verify |
 | M19 | `billingconfigmaker` | M19 configuration maker | operations | m19:read, m19:config |

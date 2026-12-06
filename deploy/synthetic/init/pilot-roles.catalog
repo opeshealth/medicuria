@@ -93,3 +93,8 @@ dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_
 identityadmin|clinical||patient:identity-verify
 # Lab technician: amends an already verified result or report (owner decision 2026-12-06). The amendment is a NEW entry that a different person must verify (lab:verify stays with the result verifier), and the original stays until then.
 labtech|clinical||lab:amend
+# Portal staff sign in through the workforce session and exchange it for the portal audience. m37:inbox is only the smallest workforce grant that opens a session (own inbox).
+# Account activation needs three different people: portalsupport invites, portalverifier verifies, portalactivator activates (the database refuses the same person twice).
+portalsupport|operations||m37:inbox
+portalverifier|operations||m37:inbox
+portalactivator|operations||m37:inbox
