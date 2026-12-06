@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-06T20:23:35+00:00",
-  "mainShaInspected": "b411a8e563268d207b4853f32b526f358e4dbe6f",
+  "generatedAtUtc": "2026-12-06T20:34:41+00:00",
+  "mainShaInspected": "1f95688151c395f301de4738baf9558e2437bda6",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 3
+    "openPrs": 4
   },
   "activeWork": {
     "claude": {
@@ -247,6 +247,14 @@
       "title": "Restore the routine triage journey regression with independent staff",
       "head": "736b0f851ad5d654c148abd1b327eede623b9652",
       "branch": "test/triage-independent-clinician-journey",
+      "base": "main",
+      "draft": true
+    },
+    {
+      "number": 539,
+      "title": "Track missing laboratory reports across accepted clinical handoffs",
+      "head": "1556daf6c113e4b66cc6195be9a1e68163310c13",
+      "branch": "repair/expected-result-obligations",
       "base": "main",
       "draft": true
     }
