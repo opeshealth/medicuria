@@ -16,16 +16,16 @@ type Detail={patientId:string;identityStatus:string;legalName:string|null;dateOf
 export type FoundPatient={patientId:string;identityStatus:string;name:string|null;dob:string|null;age:number|null;sex:string|null};
 const MAX_ROWS=20;
 const dict={
- en:{query:"Name, record number or phone",queryHint:"Enter the full name as registered, for example Marie Ngono. You can also paste a patient reference.",dob:"Date of birth (optional)",search:"Search",clear:"Clear",
+ en:{query:"Name, record number or phone",queryHint:"Enter the full name as registered, for example Marie Ngono, with the date of birth. You can also paste a patient reference.",dob:"Date of birth",search:"Search",clear:"Clear",
   results:"Patients found",name:"Name",sex:"Sex",age:"Age / date of birth",record:"Record no.",identity:"Identity",open:"Open",years:"y",unknownName:"Name not available",
   idle:"Search for the patient before registering a new one.",loading:"Searching…",empty:"No patient matches this name and date of birth. Check the spelling, or register a new patient.",
-  short:"Enter the patient's first and last name (at least two words, no digits).",phone:"Search by phone number is not available yet. Search by full name instead.",badDob:"Enter a valid date of birth that is not in the future.",
+  short:"Enter the patient's first and last name (at least two words, no digits).",phone:"Search by phone number is not available yet. Search by full name instead.",needDob:"Enter the date of birth. Name search needs both the name and the date of birth.",badDob:"Enter a valid date of birth that is not in the future.",
   notConfigured:"Name search is not switched on for this hospital yet. Ask your system administrator.",login:"Sign in to search patients.",denied:"Your role cannot search patients.",limited:"Too many searches in a short time. Wait a minute and try again.",unavailable:"The patient registry is not responding. Try again in a moment.",
-  newPatient:"Register new patient",more:"More than 20 patients matched; only the first 20 are shown. Add the date of birth to narrow the search."},
- fr:{query:"Nom, numéro de dossier ou téléphone",queryHint:"Saisissez le nom complet tel qu'enregistré, par exemple Marie Ngono. Vous pouvez aussi coller une référence patient.",dob:"Date de naissance (facultatif)",search:"Rechercher",clear:"Effacer",
+  newPatient:"Register new patient",more:"More than 20 patients matched; only the first 20 are shown. Check the name spelling to narrow the search."},
+ fr:{query:"Nom, numéro de dossier ou téléphone",queryHint:"Saisissez le nom complet tel qu'enregistré, par exemple Marie Ngono, avec la date de naissance. Vous pouvez aussi coller une référence patient.",dob:"Date de naissance",search:"Rechercher",clear:"Effacer",
   results:"Patients trouvés",name:"Nom",sex:"Sexe",age:"Âge / date de naissance",record:"N° de dossier",identity:"Identité",open:"Ouvrir",years:"ans",unknownName:"Nom non disponible",
   idle:"Recherchez le patient avant d'enregistrer un nouveau patient.",loading:"Recherche…",empty:"Aucun patient ne correspond à ce nom et à cette date de naissance. Vérifiez l'orthographe ou enregistrez un nouveau patient.",
-  short:"Saisissez le prénom et le nom du patient (au moins deux mots, sans chiffres).",phone:"La recherche par téléphone n'est pas encore disponible. Recherchez par nom complet.",badDob:"Saisissez une date de naissance valide, non future.",
+  short:"Saisissez le prénom et le nom du patient (au moins deux mots, sans chiffres).",phone:"La recherche par téléphone n'est pas encore disponible. Recherchez par nom complet.",needDob:"Saisissez la date de naissance. La recherche exige le nom et la date de naissance.",badDob:"Saisissez une date de naissance valide, non future.",
   notConfigured:"La recherche par nom n'est pas encore activée pour cet hôpital. Contactez l'administrateur.",login:"Connectez-vous pour rechercher des patients.",denied:"Votre rôle ne permet pas de rechercher des patients.",limited:"Trop de recherches en peu de temps. Patientez une minute puis réessayez.",unavailable:"Le registre des patients ne répond pas. Réessayez dans un instant.",
   newPatient:"Enregistrer un nouveau patient",more:"Plus de 20 patients correspondent ; seuls les 20 premiers sont affichés. Ajoutez la date de naissance pour affiner."}
 } as const;
@@ -50,6 +50,7 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
   const q=classifyQuery(query);
   if(q.kind==="empty"||q.kind==="short"){setInputError(t.short);return;}
   if(q.kind==="phone"){setRows(null);setState({kind:"unavailable",message:t.phone});return;}
+  if(q.kind==="name"&&!dob){setInputError(t.needDob);return;}
   if(!validBirthDate(dob)){setInputError(t.badDob);return;}
   const epoch=++generation.current;setBusy(true);setRows(null);setTruncated(false);setState({kind:"loading",message:t.loading});
   try{
