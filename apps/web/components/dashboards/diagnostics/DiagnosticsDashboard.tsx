@@ -57,13 +57,13 @@ function useMedicineNames():(id:unknown)=>string{
   const c=new AbortController();
   void (async()=>{try{
    const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:c.signal});
-   const v=r.ok?await r.json() as {items?:{id:string;productCode?:string;productDisplayEn?:string}[]}:null;
+   const v=r.ok?await r.json() as {items?:{id:string;productCode?:string;productDisplayEn?:string;formulation?:string}[]}:null;
    if(c.signal.aborted)return;
-   setNames(v&&Array.isArray(v.items)?Object.fromEntries(v.items.map(e=>[e.id,e.productDisplayEn??e.productCode??""])):{});
+   setNames(v&&Array.isArray(v.items)?Object.fromEntries(v.items.map(e=>[e.id.toLowerCase(),(e.productDisplayEn??e.productCode??"")+(e.formulation?" · "+e.formulation:"")])):{});
   }catch{if(!c.signal.aborted)setNames({});}})();
   return()=>c.abort();
  },[]);
- return id=>{const k=show(id);if(k==="—")return k;const n=names?.[k];if(n)return n;return /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(k)?(names===null?"…":"Medicine name unavailable"):k;};
+ return id=>{const k=show(id);if(k==="—")return k;const n=names?.[k.toLowerCase()];if(n)return n;return /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(k)?(names===null?"…":"Medicine name unavailable"):k;};
 }
 function when(lang:Lang,v:unknown,dateOnly=false){
  if(v===null||v===undefined||v==="")return "—";
