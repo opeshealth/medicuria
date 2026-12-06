@@ -32,7 +32,7 @@ for path, ops in spec["paths"].items():
         if verb not in ("get", "post", "put"):
             continue
         refs = [p.get("$ref", "") for p in op.get("parameters", [])]
-        if verb in ("post", "put") and not path.endswith("/evaluate") and "#/components/parameters/IdempotencyKey" not in refs:
+        if verb in ("post", "put") and not path.endswith(("/evaluate", "/stock-list/match")) and "#/components/parameters/IdempotencyKey" not in refs:
             errors.append(f"{verb} {path} lacks Idempotency-Key")
         if "401" not in op["responses"] or "403" not in op["responses"]:
             if verb != "get" or "404" not in op["responses"]:

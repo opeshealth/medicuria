@@ -76,7 +76,7 @@ public final class StockMatcher {
    List<Candidate> c=hits.stream().map(x->new Candidate(x.ref().code(),100)).limit(MAX_CANDIDATES).toList();
    return new Result(hits.size()==1?"CONFIDENT":"AMBIGUOUS",c);
   }
-  String name=fold(line.name());
+  String name=synonyms(fold(line.name()));
   if(name.length()<3)return new Result("NONE",List.of());
   Set<String> ls=strengths(line.name()+" "+(line.strength()==null?"":line.strength()));
   String lf=formClass(line.form()==null||line.form().isBlank()?line.name():line.form());
@@ -109,6 +109,22 @@ public final class StockMatcher {
   if(sn.length()>=4&&sn.equals(si))return 50;           // rosuvastatin / rosuvastatine, acide X / X acid
   if(sn.length()>=5&&si.startsWith(sn+" "))return 30;
   return 0;
+ }
+ /** Common names used on hospital lists, rewritten to the national (LNME/AMM) wording. Whole words on folded text only. */
+ private static final String[][] SYNONYMS={
+  {"co trimoxazole","sulfamethoxazole trimetoprime"},{"cotrimoxazole","sulfamethoxazole trimetoprime"},{"cotrimoxazol","sulfamethoxazole trimetoprime"},
+  {"oral rehydration salts","sel de rehydratation orale"},{"oral rehydration salt","sel de rehydratation orale"},{"sels de rehydratation orale","sel de rehydratation orale"},
+  {"ors","sel de rehydratation orale"},{"sro","sel de rehydratation orale"},
+  {"acetaminophene","paracetamol"},{"acetaminophen","paracetamol"},
+  {"aspirine","acide acetylsalicylique"},{"aspirin","acide acetylsalicylique"},
+  {"co amoxiclav","amoxicilline acide clavulanique"},{"amoxicillin clavulanate","amoxicilline acide clavulanique"},
+  {"albuterol","salbutamol"},{"frusemide","furosemide"},{"lignocaine","lidocaine"},
+  {"ferrous sulfate","sels ferreux"},{"ferrous sulphate","sels ferreux"},{"sulfate ferreux","sels ferreux"},
+  {"fer acide folique","sels ferreux acide folique"},{"iron folic acid","sels ferreux acide folique"}};
+ static String synonyms(String folded){
+  String p=" "+folded+" ";
+  for(String[] s:SYNONYMS)p=p.replace(" "+s[0]+" "," "+s[1]+" ");
+  return p.strip();
  }
  /** French/English spelling bridge: drop "acide/acid", trailing e, sort words. */
  static String stem(String s){

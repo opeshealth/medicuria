@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+import {LAB_REFERENCE_SYSTEM,OfferedLabPicker} from "./OfferedLabPicker";
 import type {ReactNode} from "react";
 import {Archive,Check,Send,X} from "lucide-react";
 import {Field,FormActions,FormError,FormSection,RequiredNote,StateMessage,WorklistTable} from "../dashboards/kit";
@@ -62,6 +63,7 @@ export function LabSettings({lang,get,post,busy}:{lang:Locale;get:<X,>(route:str
     <RequiredNote lang={lang}/>
     <FormSection legend={t.kinds[kind]} columns={2}>
      <Field lang={lang} label={t.kind}><select id="m11set-kind" value={kind} onChange={e=>{setKind(e.target.value as LabSettingKind);setF({});setError("");}}>{LAB_SETTING_KINDS.map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></Field>
+     {kind==="TEST"&&<OfferedLabPicker lang={lang} value={f.terminologySystem===LAB_REFERENCE_SYSTEM?f.terminologyCode??"":""} onPick={(x,display)=>setF(v=>({...v,testCode:x.refCode,display,terminologySystem:LAB_REFERENCE_SYSTEM,terminologyCode:x.refCode,sourceRef:"Cameroon national laboratory reference CM-2026-12-06 ("+x.refCode+")"}))}/>}
      {[...FIELDS[kind],"sourceRef"].map(k=><Field key={k} lang={lang} label={t.labels[k]} required={k!=="lowerBound"&&k!=="upperBound"}><input id={"m11set-"+k} type={k==="timerSeconds"?"number":"text"} value={f[k]??""} autoComplete="off" spellCheck={false} onChange={e=>setF(x=>({...x,[k]:e.target.value}))}/></Field>)}
     </FormSection>
     <FormError message={error}/>

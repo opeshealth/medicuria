@@ -307,4 +307,65 @@ public class StockListService {
    return out;
   });
  }
+
+ // ---------------------------------------------------------------- laboratory tests the facility offers
+ public Map<String,Object> lab(Actor a,String q,String discipline,String selected,int page,int size){
+  a.require(Perm.STOCK_MANAGE);
+  if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
+  if(q!=null&&q.length()>100)throw new Violation("invalid_query");
+  if(discipline!=null&&discipline.length()>200)throw new Violation("invalid_discipline");
+  if(selected!=null&&!selected.matches("true|false"))throw new Violation("invalid_selected");
+  return db.scoped(a,()->{
+   Map<String,String> sel=new HashMap<>();
+   for(Map<String,Object> s:db.rows("SELECT ref_code,status FROM medicuria_content.facility_lab_selections"))sel.put((String)s.get("refCode"),(String)s.get("status"));
+   String[] terms=q==null?new String[0]:StockMatcher.fold(q).split(" ");
+   String disc=discipline==null?null:StockMatcher.fold(discipline);
+   List<Map<String,Object>> hits=new ArrayList<>();
+   for(Map<String,Object> x:db.rows("SELECT ref_code,test_fr,test_en,discipline_fr,section_fr,specimen_fr,lab_levels,source_kinds,referral_note,needs_clarification,source_count,review_note "+
+     "FROM medicuria_content.national_lab_reference WHERE active_for_clinical_use=false ORDER BY lower(discipline_fr),lower(section_fr) NULLS FIRST,lower(test_fr)")){
+    if(disc!=null&&!disc.equals(StockMatcher.fold(n(x.get("disciplineFr")))))continue;
+    boolean on="SELECTED".equals(sel.get(x.get("refCode")));
+    if(selected!=null&&Boolean.parseBoolean(selected)!=on)continue;
+    String text=StockMatcher.fold(x.get("testFr")+" "+n(x.get("testEn"))+" "+n(x.get("sectionFr"))+" "+n(x.get("disciplineFr"))+" "+n(x.get("specimenFr")));boolean all=true;
+    for(String t:terms)if(!t.isBlank()&&!text.contains(t)){all=false;break;}
+    if(!all)continue;
+    x.put("labLevels",arr(x.get("labLevels")));x.put("sourceKinds",arr(x.get("sourceKinds")));
+    x.put("selected",on);hits.add(x);
+   }
+   Map<String,Object> p=db.pageOf(new ArrayList<>(hits.subList(Math.min(hits.size(),page*size),Math.min(hits.size(),page*size+size))),page,size,hits.size());
+   p.put("selectedCount",sel.values().stream().filter("SELECTED"::equals).count());
+   p.put("disciplines",db.rows("SELECT min(discipline_fr) d FROM medicuria_content.national_lab_reference WHERE discipline_fr IS NOT NULL GROUP BY lower(discipline_fr) ORDER BY 1").stream().map(r->r.get("d")).toList());
+   return p;
+  });
+ }
+ public Reply selectLab(Actor a,UUID cmd,ImagingSelection r){
+  a.require(Perm.STOCK_MANAGE);
+  return db.command(a,cmd,"LAB_SELECT",r,()->{
+   List<String> add=r.add()==null?List.of():r.add(),remove=r.remove()==null?List.of():r.remove();
+   if(add.size()+remove.size()==0||add.size()+remove.size()>500)throw new Violation("invalid_selection");
+   int added=0,removed=0;
+   for(String c:add){
+    if(c==null||db.rows("SELECT 1 FROM medicuria_content.national_lab_reference WHERE ref_code=?",c).isEmpty())throw new Violation("unknown_reference");
+    added+=db.jdbc.update("INSERT INTO medicuria_content.facility_lab_selections(cell_id,facility_id,ref_code,status,selected_by,version) VALUES (?,?,?,'SELECTED',?,1) "+
+     "ON CONFLICT (cell_id,facility_id,ref_code) DO UPDATE SET status='SELECTED',selected_by=EXCLUDED.selected_by,version=medicuria_content.facility_lab_selections.version+1,"+
+     "updated_at=clock_timestamp() WHERE medicuria_content.facility_lab_selections.status<>'SELECTED'",a.cell(),a.facility(),c,a.id());
+   }
+   for(String c:remove){
+    if(c==null)throw new Violation("unknown_reference");
+    removed+=db.jdbc.update("UPDATE medicuria_content.facility_lab_selections SET status='REMOVED',version=version+1,updated_at=clock_timestamp() WHERE ref_code=? AND status='SELECTED'",c);
+   }
+   db.audit(a,cmd,"LABLIST",a.facility(),"SELECT",null,"UPDATED",1,m("added",added,"removed",removed));
+   return new Reply(200,m("added",added,"removed",removed));
+  });
+ }
+ /** The laboratory tests this facility offers, for ordering screens. Read-only facility configuration, no patient data. */
+ public List<Map<String,Object>> offeredLab(Actor a){
+  if(!a.grants().contains(Perm.CATALOGUE_READ))a.require(Perm.STOCK_MANAGE);
+  return db.scoped(a,()->db.rows("SELECT r.ref_code,r.test_fr,r.test_en,r.discipline_fr,r.section_fr,r.specimen_fr FROM medicuria_content.facility_lab_selections s "+
+    "JOIN medicuria_content.national_lab_reference r ON r.ref_code=s.ref_code WHERE s.status='SELECTED' ORDER BY lower(r.discipline_fr),lower(r.test_fr)"));
+ }
+ private static List<String> arr(Object o){
+  if(o instanceof List<?> l)return l.stream().map(String::valueOf).toList();
+  return List.of();
+ }
 }

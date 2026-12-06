@@ -105,6 +105,18 @@ public class Api {
   return out(stock.selectImaging(actor(j),key(k),req(b)));
  }
 
+ @GetMapping("/stock-list/lab")
+ public ResponseEntity<Map<String,Object>> labReference(@RequestParam(required=false)String q,@RequestParam(required=false)String discipline,
+   @RequestParam(required=false)String selected,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){
+  return ok(stock.lab(actor(j),q,discipline,selected,page,size));
+ }
+ @GetMapping("/stock-list/lab/offered")
+ public ResponseEntity<Map<String,Object>> labOffered(@AuthenticationPrincipal Jwt j){return ok(Map.of("items",stock.offeredLab(actor(j))));}
+ @PostMapping("/stock-list/lab-selections")
+ public ResponseEntity<Object> labSelect(@RequestHeader(value=K,required=false)String k,@RequestBody StockListService.ImagingSelection b,@AuthenticationPrincipal Jwt j){
+  return out(stock.selectLab(actor(j),key(k),req(b)));
+ }
+
  // ---------------------------------------------------------------- M30-S02 formulary
  @GetMapping("/formulary")
  public ResponseEntity<Map<String,Object>> formularies(@RequestParam(required=false)String status,@RequestParam(required=false)String q,@RequestParam(defaultValue="0")int page,

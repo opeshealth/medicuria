@@ -1,5 +1,5 @@
 "use client";
-import {Check,ListChecks,Pencil,Pill,ScanLine,RefreshCw,Save,Send,Undo2,X} from "lucide-react";
+import {Check,ListChecks,Pencil,Pill,FlaskConical,ScanLine,RefreshCw,Save,Send,Undo2,X} from "lucide-react";
 import {useRef,useState} from "react";
 import {call,newKey} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
@@ -7,6 +7,7 @@ import {enumLabel} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,staffRef,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
 import {ConceptPicker} from "./pickers";
 import {StockList} from "./StockList";
+import {LabList} from "./LabList";
 import {ImagingList} from "./ImagingList";
 
 type Entry={id:string;entryKey:string;versionNo:number;productVersionId:string;productCode:string;productDisplayEn?:string;formulation:string;route:string;permittedUse:string;
@@ -126,17 +127,17 @@ function Inner(){
 }
 function Tabs(){
  const {t}=useContent();
- const [tab,setTab]=useState<"entries"|"stock"|"imaging">("entries");
+ const [tab,setTab]=useState<"entries"|"stock"|"imaging"|"lab">("entries");
  // a facility administrator may hold only the stock-list grant: open on the tab they can use
  const probe=useLoad<Page<Entry>>(s=>call("GET","formulary",{signal:s,query:{page:0,size:1}}),[]);
  const entriesDenied=probe.phase==="failed"&&probe.failure?.kind==="forbidden";
  const current=entriesDenied&&tab==="entries"?"stock":tab;
  return <>
   <div className={styles.actions} role="tablist" aria-label={t("fm.title")}>
-   {(["entries","stock","imaging"] as const).map(k=><button key={k} type="button" role="tab" aria-selected={current===k}
-    className={`${styles.btn} ${current===k?"":styles.btnSecondary}`} onClick={()=>setTab(k)}>{k==="entries"?<Pill aria-hidden="true"/>:k==="stock"?<ListChecks aria-hidden="true"/>:<ScanLine aria-hidden="true"/>}{t(k==="entries"?"sl.tabEntries":k==="stock"?"sl.tab":"im.tab")}</button>)}
+   {(["entries","stock","imaging","lab"] as const).map(k=><button key={k} type="button" role="tab" aria-selected={current===k}
+    className={`${styles.btn} ${current===k?"":styles.btnSecondary}`} onClick={()=>setTab(k)}>{k==="entries"?<Pill aria-hidden="true"/>:k==="stock"?<ListChecks aria-hidden="true"/>:k==="imaging"?<ScanLine aria-hidden="true"/>:<FlaskConical aria-hidden="true"/>}{t(k==="entries"?"sl.tabEntries":k==="stock"?"sl.tab":k==="imaging"?"im.tab":"lb.tab")}</button>)}
   </div>
-  <div role="tabpanel" style={{marginTop:12}}>{current==="stock"?<StockList/>:current==="imaging"?<ImagingList/>:<Inner/>}</div>
+  <div role="tabpanel" style={{marginTop:12}}>{current==="stock"?<StockList/>:current==="imaging"?<ImagingList/>:current==="lab"?<LabList/>:<Inner/>}</div>
  </>;
 }
 export function Formulary(){return <ContentFrame active="formulary" title="fm.title" intro="fm.intro"><Tabs/></ContentFrame>;}

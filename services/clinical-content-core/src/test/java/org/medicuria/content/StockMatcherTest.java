@@ -10,6 +10,8 @@ class StockMatcherTest {
   new StockMatcher.Ref("LNME-para120","LNME","Paracétamol","paracetamol",null,"120mg/5ml","Sirop","",false),
   new StockMatcher.Ref("LNME-amox500","LNME","Amoxicilline","amoxicillin",null,"500mg","Gélule","",false),
   new StockMatcher.Ref("AMM-flip","AMM","Rosuvastatine",null,"(Fliptor 20) Comprimés de rosuvastatine 20 mg, 20mg, Comprimé, Boite de 30",null,null,"26162605",false),
+  new StockMatcher.Ref("LNME-ctx","LNME","Sulfamethoxazole + Trimetoprime",null,null,"400mg/80mg","Comprimé","",false),
+  new StockMatcher.Ref("AMM-ors","AMM","SEL DE REHYDRATATION ORALE",null,"(SRO) Sel de réhydratation orale, Poudre, sachet",null,null,"222",false),
   new StockMatcher.Ref("AMM-amoxA","AMM","Amoxicilline",null,"(Amoxil) Amoxicilline 500 mg, 500mg, Gélule, Boite de 12",null,null,"111",false)));
 
  @Test void englishNameStrengthAndFormIsConfident(){
@@ -40,5 +42,12 @@ class StockMatcherTest {
  }
  @Test void gramsAreMilligrams(){
   assertEquals(StockMatcher.strengths("1 g"),StockMatcher.strengths("1000mg"));
+ }
+ @Test void commonSynonymsReachTheNationalName(){
+  assertEquals("LNME-ctx",m.match(new StockMatcher.Line("Cotrimoxazole","400mg/80mg","tablet",null)).candidates().getFirst().code());
+  assertEquals("AMM-ors",m.match(new StockMatcher.Line("ORS sachet",null,null,null)).candidates().getFirst().code());
+  assertEquals("LNME-para500",m.match(new StockMatcher.Line("Acetaminophen","500mg","tab",null)).candidates().getFirst().code());
+  assertEquals("sel de rehydratation orale zinc",StockMatcher.synonyms("sro zinc"));
+  assertEquals("sorbitol",StockMatcher.synonyms("sorbitol"),"only whole words are rewritten");
  }
 }
