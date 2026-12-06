@@ -14,18 +14,29 @@ async function step(name, fn) { try { console.log(`${name}: ${await fn()}`); } c
 const sql = (db, q) => execFileSync("docker", ["exec", "-u", "postgres", "medicuria-synthetic-pg-b-1", "psql", "-h", "/var/run/postgresql", "-d", db, "-At", "-c", q],
   {encoding: "utf8", env: {...process.env, MSYS_NO_PATHCONV: "1"}}).trim();
 
-// ---- M07 allergy terminology bindings (maker medconfigmaker, checker medconfigchecker)
+// ---- M07 governed safety configuration (maker medconfigmaker, a different checker medconfigchecker): allergy terminology bindings, and the registry of
+// the safety inputs the services themselves write (without it no allergy, medication order or dose can be recorded: the write is refused as unconfigured).
+// The registry only lists inputs that exist in the code; it carries no clinical threshold and no freshness limit (those stay with the clinical owners).
+const governed = [
+  ["M07 allergy terminology bindings", "M07_TERMINOLOGY_BINDINGS", "SYNTHETIC-DEMO-ALLERGY-TERMS",
+    {substanceSystems: ["urn:medicuria:synthetic:allergy-substances"], manifestationSystems: ["urn:medicuria:synthetic:allergy-reactions"], allowUncodedSubstance: true}],
+  ["Safety input registry", "SAFETY_INPUT_REGISTRY", "SYNTHETIC-DEMO-SAFETY-INPUTS", {inputs: [
+    {inputId: "m07.allergy_status", sourceModule: "M07", sourceField: "allergy_list.state", affectsDecisions: ["prescribing_check", "dose_administration_check"], freshnessRuleRef: null, asyncAllowed: false},
+    {inputId: "medication.active_orders", sourceModule: "M08", sourceField: "medication_order.status", affectsDecisions: ["prescribing_check", "dose_administration_check"], freshnessRuleRef: null, asyncAllowed: false},
+    {inputId: "medication.reconciled_history", sourceModule: "M08", sourceField: "medication_reconciliation.status", affectsDecisions: ["prescribing_check"], freshnessRuleRef: null, asyncAllowed: false},
+    {inputId: "m09.dose_event", sourceModule: "M09", sourceField: "medication_dose.outcome", affectsDecisions: ["dose_administration_check"], freshnessRuleRef: null, asyncAllowed: false}]}],
+];
 async function allergy() {
-  await step("M07 allergy terminology bindings", async () => {
-    const kind = "M07_TERMINOLOGY_BINDINGS";
-    if (sql("clinical_synthetic_test", `SELECT count(*) FROM safety_governed_config WHERE config_kind='${kind}' AND status='ACTIVE'`) !== "0") return "already in force";
-    const maker = await signIn("medconfigmaker"), checker = await signIn("medconfigchecker");
-    let version = Number(sql("clinical_synthetic_test", `SELECT coalesce(max(config_version),0) FROM safety_governed_config WHERE config_kind='${kind}' AND status='DRAFT'`));
-    if (!version) version = must(await maker.post("/api/allergies/config/" + kind, {commandId: randomUUID(), evidenceRef: "SYNTHETIC-DEMO-ALLERGY-TERMS",
-      payload: {substanceSystems: ["urn:medicuria:synthetic:allergy-substances"], manifestationSystems: ["urn:medicuria:synthetic:allergy-reactions"], allowUncodedSubstance: true}}), "propose").version;
-    must(await checker.post(`/api/allergies/config/${kind}/${version}/approve`, {commandId: randomUUID()}), "approve");
-    return `version ${version} approved (uncoded substance text accepted)`;
-  });
+  for (const [name, kind, evidenceRef, payload] of governed) {
+    await step(name, async () => {
+      if (sql("clinical_synthetic_test", `SELECT count(*) FROM safety_governed_config WHERE config_kind='${kind}' AND status='ACTIVE'`) !== "0") return "already in force";
+      const maker = await signIn("medconfigmaker"), checker = await signIn("medconfigchecker");
+      let version = Number(sql("clinical_synthetic_test", `SELECT coalesce(max(config_version),0) FROM safety_governed_config WHERE config_kind='${kind}' AND status='DRAFT'`));
+      if (!version) version = must(await maker.post("/api/allergies/config/" + kind, {commandId: randomUUID(), evidenceRef, payload}), "propose").version;
+      must(await checker.post(`/api/allergies/config/${kind}/${version}/approve`, {commandId: randomUUID()}), "approve");
+      return `version ${version} approved`;
+    });
+  }
 }
 
 // ---- M10 nursing task policies (maker nurseplanner, a different checker nursechecker)

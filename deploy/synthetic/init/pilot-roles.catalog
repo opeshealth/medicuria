@@ -5,7 +5,7 @@
 # persona|audience|scope|extra permissions      audience: clinical, or the service name in medicuria-synthetic-<name>
 #                                              scope "care": a clinical grant without patients takes the clinician's patient list
 # Doctor: orders tests and imaging, prescribes, records allergies, signs notes, checks vital signs, authorizes discharge.
-clinician|clinical||lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read,adt:outcome:propose
+clinician|clinical||lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read,adt:outcome:propose,authority:read
 # Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording.
 wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments.
@@ -16,8 +16,8 @@ billing|operations||m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:ref
 # Ward manager: approves admissions, assigns the responsible clinician, accepts transfers, assigns beds, records admission consent
 # evidence, and confirms (never proposes) the stay outcome the doctor proposed.
 wardmanager|clinical|care|encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,encounter.admission.approve,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_plan:read,medication:read
-# Doctor: reads the approved formulary (read only) so the prescribing medicine list can be filled.
-clinician|content||m30:formulary_read
+# Doctor: reads the approved formulary and the terminology lists (read only) so the medicine, unit, route and frequency pick lists can be filled.
+clinician|content||m30:formulary_read,m30:terminology_read
 # Radiographer and radiologist: read the day appointment list to book and match examinations (read only).
 imagingtech|scheduling||m02:read,m02:read_patient
 imagingreporter|scheduling||m02:read,m02:read_patient
@@ -45,3 +45,23 @@ wardmanager|operations||m37:inbox
 # personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
 medconfigmaker|clinical||triage:policy_propose,triage:policy_read
 medconfigchecker|clinical||triage:policy_review,triage:policy_read
+# Doctor: reads the facility practitioner list (names only, read only) so a note reviewer or co-signer is chosen by name, not by typing a staff identifier.
+# Procurement officer: also places the order and receives the goods. Approving, matching, qualifying a supplier and closing stay with the purchase approver.
+procurement|operations||m21:order,m21:receive
+# Storekeeper: creates stock items and requests, reserves and takes returns. Releasing from quarantine, approving requests and adjustments stay with the stores approver.
+storekeeper|operations||m22:create,m22:reserve,m22:return
+# Facilities technician: registers assets and raises work orders and requests, and returns an asset to service. Commissioning, activating and retiring stay with the asset approver.
+facilities|operations||m23:create,m23:return
+# Transport desk: raises, assigns and dispatches trips and records the handover. There is no maker and checker on a trip.
+driver|operations||m25:create,m25:assign,m25:dispatch,m25:handover
+# Mortuary attendant: receives the deceased into the mortuary (the receiving staff member must be a different person; the service refuses without issued authority evidence).
+mortuary|operations||m27:intake
+# Own notification inbox (read only, addressed to the signed-in person).
+imagingtech|operations||m37:inbox
+imagingreporter|operations||m37:inbox
+registrar|operations||m37:inbox
+procurement|operations||m37:inbox
+storekeeper|operations||m37:inbox
+facilities|operations||m37:inbox
+driver|operations||m37:inbox
+mortuary|operations||m37:inbox

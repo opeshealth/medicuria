@@ -134,3 +134,11 @@ test("M08-S04 settings: governed rule package and ticket policy go through close
  assert.ok(read("apps/web/components/medication/MedicationWorkbench.tsx").includes("<MedicationSettings"));
  for(const s of ["Medication content settings","Paramètres du contenu médicamenteux","configPropose","configApprove/","configRetire/"])assert.ok(ui.includes(s),s);
 });
+
+test("the prescription editor picks unit, route and frequency from the published terminology lists instead of typing system and code",()=>{
+ const editor=read("apps/web/components/medication/MedicationWorkbench.tsx"),picker=read("apps/web/components/medication/TerminologyPicker.tsx");
+ assert.equal((editor.match(/<TerminologyPicker /g)??[]).length,6);
+ assert.doesNotMatch(editor,/id="e-(us|uc|rs|rc|fs|fc|dus|duc|qs|qc|ws|wu)"/);
+ assert.match(picker,/\/api\/content\/proxy\/code-systems/);assert.match(picker,/\/api\/content\/proxy\/concepts/);
+ assert.match(picker,/displayFr/);   // EN/FR label
+});

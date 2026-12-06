@@ -13,6 +13,7 @@ import styles from "../../app/workforce/referrals/referrals.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {MedicationSettings} from "./MedicationSettings";
 import {FormularyPicker} from "./FormularyPicker";
+import {TerminologyPicker} from "./TerminologyPicker";
 import {CheckField,Field as KitField,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
@@ -221,17 +222,17 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
      <Select id="e-pr" lang={lang} required label={t("priority")} value={editor.priority} options={["routine","urgent","asap","stat"]} show={v=>stateLabel(v,lang)} onChange={set("priority")}/></FormSection>
     <FormSection legend={t("doseLegend")} columns={2} note={t("codedHint")}>
      <Field id="e-d" lang={lang} required numeric wide label={t("dose")} value={editor.dose} onChange={set("dose")}/>
-     <Field id="e-us" lang={lang} required label={t("unitSystem")} value={editor.unitSystem} onChange={set("unitSystem")}/><Field id="e-uc" lang={lang} required label={t("unitCode")} value={editor.unitCode} onChange={set("unitCode")}/>
-     <Field id="e-rs" lang={lang} required label={t("routeSystem")} value={editor.routeSystem} onChange={set("routeSystem")}/><Field id="e-rc" lang={lang} required label={t("routeCode")} value={editor.routeCode} onChange={set("routeCode")}/>
-     <Field id="e-fs" lang={lang} required label={t("freqSystem")} value={editor.freqSystem} onChange={set("freqSystem")}/><Field id="e-fc" lang={lang} required label={t("freqCode")} value={editor.freqCode} onChange={set("freqCode")}/>
+     <TerminologyPicker id="e-u" lang={lang} required systemLabel={t("unitSystem")} codeLabel={t("unitCode")} system={editor.unitSystem} code={editor.unitCode} onChange={(sys,c)=>setEditor(x=>({...x,unitSystem:sys,unitCode:c}))}/>
+     <TerminologyPicker id="e-r" lang={lang} required systemLabel={t("routeSystem")} codeLabel={t("routeCode")} system={editor.routeSystem} code={editor.routeCode} onChange={(sys,c)=>setEditor(x=>({...x,routeSystem:sys,routeCode:c}))}/>
+     <TerminologyPicker id="e-f2" lang={lang} required systemLabel={t("freqSystem")} codeLabel={t("freqCode")} system={editor.freqSystem} code={editor.freqCode} onChange={(sys,c)=>setEditor(x=>({...x,freqSystem:sys,freqCode:c}))}/>
      <CheckField id="e-an" lang={lang} label={t("asNeeded")} checked={editor.asNeeded} onChange={v=>setEditor(x=>({...x,asNeeded:v}))}/></FormSection>
     <FormSection legend={t("supplyLegend")} columns={2} note={t("tripleHint")}>
-     <Field id="e-du" lang={lang} numeric wide label={t("duration")} value={editor.duration} onChange={set("duration")}/><Field id="e-dus" lang={lang} label={t("durationSystem")} value={editor.durationSystem} onChange={set("durationSystem")}/><Field id="e-duc" lang={lang} label={t("durationUnit")} value={editor.durationUnit} onChange={set("durationUnit")}/>
-     <Field id="e-q" lang={lang} numeric wide label={t("dispenseQty")} value={editor.dispense} onChange={set("dispense")}/><Field id="e-qs" lang={lang} label={t("dispenseSystem")} value={editor.dispenseSystem} onChange={set("dispenseSystem")}/><Field id="e-qc" lang={lang} label={t("dispenseUnit")} value={editor.dispenseUnit} onChange={set("dispenseUnit")}/></FormSection>
+     <Field id="e-du" lang={lang} numeric wide label={t("duration")} value={editor.duration} onChange={set("duration")}/><TerminologyPicker id="e-du2" lang={lang} systemLabel={t("durationSystem")} codeLabel={t("durationUnit")} system={editor.durationSystem} code={editor.durationUnit} onChange={(sys,c)=>setEditor(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
+     <Field id="e-q" lang={lang} numeric wide label={t("dispenseQty")} value={editor.dispense} onChange={set("dispense")}/><TerminologyPicker id="e-q2" lang={lang} systemLabel={t("dispenseSystem")} codeLabel={t("dispenseUnit")} system={editor.dispenseSystem} code={editor.dispenseUnit} onChange={(sys,c)=>setEditor(x=>({...x,dispenseSystem:sys,dispenseUnit:c}))}/></FormSection>
     <FormSection legend={t("indicationLegend")} columns={2} note={t("indicationHint")}>
      <Field id="e-i" lang={lang} wide label={t("indication")} value={editor.indication} onChange={set("indication")}/><Field id="e-dx" lang={lang} wide label={t("diagnosis")} value={editor.diagnosis} onChange={set("diagnosis")}/></FormSection>
     <FormSection legend={t("weight")} columns={2} note={t("tripleHint")}>
-     <Field id="e-w" lang={lang} numeric wide label={t("weight")} value={editor.weight} onChange={set("weight")}/><Field id="e-ws" lang={lang} label={t("weightSystem")} value={editor.weightSystem} onChange={set("weightSystem")}/><Field id="e-wu" lang={lang} label={t("weightUnit")} value={editor.weightUnit} onChange={set("weightUnit")}/></FormSection>
+     <Field id="e-w" lang={lang} numeric wide label={t("weight")} value={editor.weight} onChange={set("weight")}/><TerminologyPicker id="e-w2" lang={lang} systemLabel={t("weightSystem")} codeLabel={t("weightUnit")} system={editor.weightSystem} code={editor.weightUnit} onChange={(sys,c)=>setEditor(x=>({...x,weightSystem:sys,weightUnit:c}))}/></FormSection>
     <FormActions primary={t("saveDraft")} primaryClassName={created?actions.secondary:"button"} icon={<Save aria-hidden="true"/>} busy={busy} secondary={
      <button className={created?"button":actions.secondary} type="button" disabled={busy||!created||dirty} onClick={()=>void run(async()=>{const z=await send<{outcome:string}>("assess","assess/"+created!.orderId,{ifVersion:created!.version});if(z){setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));handOff({order:created!.orderId});router.push(here("M08-S04"));}})}><ShieldCheck aria-hidden="true"/>{t("requestAssessment")}</button>}/>
    </form></section>}
@@ -240,7 +241,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   {screen==="M08-S04"&&<>{orderPicker}{detail&&<section className={styles.panel} aria-labelledby="md-rv"><h2 id="md-rv">{t("s04")}</h2>{orderSummary}
    {!latest?<p role="status">{t("noAssessment")}</p>:<>
     <h3>{t("freshness")}</h3><p>{t("outcome")}: {label(lang,"oc",latest.outcome)} ({t("safetyRevision")} {latest.safetyRevision})</p>
-    {latest.inputVersions.every(i=>!i.missing&&!i.stale)?<p>{t("inputComplete")}</p>:<ul>{latest.inputVersions.filter(i=>i.missing||i.stale).map(i=><li key={i.inputId} style={wrap}>{i.inputId}: {i.missing?t("missing"):t("stale")}</li>)}</ul>}
+    {latest.inputVersions.every(i=>!i.missing&&!i.stale)?<p>{t("inputComplete")}</p>:<ul>{latest.inputVersions.filter(i=>i.missing||i.stale).map(i=><li key={i.inputId} style={wrap}>{label(lang,"in",i.inputId)}: {i.missing?t("missing"):t("stale")}</li>)}</ul>}
     <h3>{t("findings")}</h3>{latest.findings.length===0?<p>{t("none")}</p>:<ul>{latest.findings.map((f,i)=><li key={i} style={wrap}>{f.code} ({f.severity}) {f.detailRef}</li>)}</ul>}
     <p>{t("ruleVersion")}: {latest.rulePackageVersion}<br/><span style={wrap}>{t("ruleHash")}: {latest.rulePackageHash}</span></p></>}
    <p>{t("reviewedRevision")}: {detail.currentRevision}</p>
