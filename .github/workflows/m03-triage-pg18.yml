@@ -65,8 +65,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
-      - name: M03-S02 emergency intake BFF and screen wiring (static, fail-closed)
-        run: node --test tests/m03_emergency_intake_web.test.mjs tests/m03_connected_screens_web.test.mjs
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -87,6 +85,27 @@ jobs:
           for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
             docker exec -i medicuria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
+      - name: Verify ranked consultation queues at high census
+        working-directory: services/clinical-core
+        env:
+          MEDICURIA_CC_PG_TEST: '1'
+          MEDICURIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          MEDICURIA_CC_TEST_DB_USER: medicuria_clinical_runtime
+          MEDICURIA_CC_TEST_DB_PASSWORD: cc-ci-only
+          MEDICURIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          MEDICURIA_CC_TEST_ADMIN_USER: postgres
+          MEDICURIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
+        run: |
+          set -euo pipefail
+          pg=(docker exec -i medicuria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1)
+          if [[ "$("${pg[@]}" -Atc "SELECT to_regclass('consultation_queue_entries') IS NULL")" == t ]]; then
+            "${pg[@]}" -q < db/migration/V421__m03_consultation_points_and_queue.sql
+          fi
+          if [[ "$("${pg[@]}" -Atc "SELECT has_table_privilege('medicuria_clinical_runtime','consultation_queue_entries','SELECT')")" == f ]]; then
+            "${pg[@]}" -q < db/runtime-authority/R421__m03_consultation_points_runtime_scope.sql
+          fi
+          mvn -B -ntp test -Dtest=ConsultationQueueOrderingPgIntegrationTest
+          python3 ../../tools/assert_surefire_ran.py target/surefire-reports ConsultationQueueOrderingPgIntegrationTest
       - name: M03 triage PostgreSQL integration tests (restricted role)
         working-directory: services/clinical-core
         env:
@@ -100,6 +119,8 @@ jobs:
         run: mvn -B -ntp test -Dtest=TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,EmergencyIntakePgIntegrationTest,EmergencyIntakeHttpPgIntegrationTest,TriageSyntheticFlowPgIntegrationTest,TriageArrivalGatePgIntegrationTest,TriageEvidenceGatePgIntegrationTest,TriageCoordinatorGateMandatoryTest
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/m03-triage.txt --allow tools/pg_skip_allowlist.txt
+      - name: M03-S02 emergency intake BFF and screen wiring (static, fail-closed)
+        run: node --test tests/m03_emergency_intake_web.test.mjs tests/m03_connected_screens_web.test.mjs
       - name: Print exact test evidence
         if: always()
         run: grep -h 'Tests run' services/clinical-core/target/surefire-reports/*.txt || true

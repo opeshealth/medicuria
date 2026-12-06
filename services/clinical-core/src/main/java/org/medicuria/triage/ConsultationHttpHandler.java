@@ -177,10 +177,11 @@ public final class ConsultationHttpHandler implements HttpHandler {
    if(!assigned.contains(only))need(a,"triage:queue",MANAGE);
    wanted=List.of(only);
   }
-  var entries=db.live(wanted);
+  var queue=db.liveQueue(wanted,a.permittedPatientIds());
+  var entries=queue.candidates();
   var allowed=new HashMap<UUID,Boolean>();
   var visible=new ArrayList<>(entries.stream().filter(e->allowed.computeIfAbsent(e.patient(),p->covered(a,p,"triage:read",now))).toList());
-  int hidden=entries.size()-visible.size();
+  long hidden=queue.outsideScope()+entries.size()-visible.size();
   var policy=visible.stream().anyMatch(e->e.priorityCode()!=null)?acuity.active(a).orElse(null):null;
   Function<ConsultationJdbc.Entry,Optional<TriageAcuityPolicy.Label>> label=e->policy==null||e.priorityCode()==null?Optional.empty():policy.label(e.priorityCode());
   // Emergency first, then the hospital's acuity rank (1 = most urgent, unranked last), then the longest wait.
