@@ -57,8 +57,14 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
-      - run: npm ci --no-audit --no-fund
-      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright-core@1.48.2
+      - name: Install the web harness dependencies at the repository lockfile versions
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/consultation-browser"
+          mkdir -p "$dir"
+          mapfile -t packages < <(node -e 'const lock=require("./package-lock.json").packages; for(const name of ["next","react","react-dom","lucide-react","typescript"]) console.log(name+"@"+lock["node_modules/"+name].version)')
+          npm install --prefix "$dir" --no-save --package-lock=false --no-audit --no-fund "${packages[@]}" playwright-core@1.48.2
+          ln -s "$dir/node_modules" node_modules
       - name: Call, record no answer, reload and recall in English and French
         env:
           CHROME_PATH: /usr/bin/google-chrome
