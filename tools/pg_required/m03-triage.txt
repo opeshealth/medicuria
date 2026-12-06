@@ -7,3 +7,4 @@ TriageSyntheticFlowPgIntegrationTest
 TriageAcuityPolicyPgIntegrationTest
 EmergencyIntakePgIntegrationTest
 EmergencyIntakeHttpPgIntegrationTest
+ConsultationQueueOrderingPgIntegrationTest
