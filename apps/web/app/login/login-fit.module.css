@@ -1,6 +1,6 @@
 /* Sign-in page that fits one screen: a navy brand panel beside the account panel, no page scroll on a desktop or tablet.
    Sizes follow the window height, so the page fills a small laptop and a large monitor alike. Phones and very short windows scroll. */
-.fit.fit{height:100dvh;min-height:0;max-width:none;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-template-rows:auto minmax(0,1fr);gap:clamp(10px,2vh,20px) 0;padding:clamp(12px,3vh,40px) clamp(16px,6vw,120px);overflow:hidden;align-items:stretch;font-size:1rem}
+.fit.fit{height:100dvh;min-height:0;max-width:none;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-template-rows:minmax(0,1fr);gap:0;padding:clamp(12px,3vh,40px) clamp(16px,6vw,120px);overflow:hidden;align-items:stretch;font-size:1rem}
 .fit.fit:not([data-demo]){grid-template-columns:minmax(0,640px);grid-template-rows:minmax(0,1fr);justify-content:center}
 .fit.fit p{font-size:inherit;margin:0 0 clamp(8px,1.6vh,16px)}
 .fit.fit h1{font-size:1.75rem;line-height:1.286;margin:clamp(10px,2.4vh,24px) 0 clamp(8px,1.6vh,16px)}
@@ -23,8 +23,8 @@
 .fit .picker{position:relative;margin:0;padding:0;border:0}
 .fit .picker>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:10px 14px;border:1px solid #8A9BAB;border-radius:8px;background:#FFFFFF;color:#0A2540;font-weight:500;cursor:pointer;list-style:none}
 .fit .picker>summary::-webkit-details-marker{display:none}
-.fit .picker[open]>summary{border-color:#0B5FA5}
-.fit .picker[open]>ul{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;max-height:min(38vh,360px);overflow:auto;margin:0;padding:6px;list-style:none;background:#FFFFFF;border:1px solid #0B5FA5;border-radius:8px}
+.fit.fit .picker[open]>summary{border-color:#0B5FA5;margin-bottom:0}
+.fit .picker[open]>ul{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;max-height:min(32vh,360px);overflow:auto;margin:0;padding:6px;list-style:none;background:#FFFFFF;border:1px solid #0B5FA5;border-radius:8px}
 .fit .picker button[data-demo-role]{width:100%;min-height:44px;padding:8px 10px;gap:10px;border:0;border-radius:8px;background:transparent;font-size:inherit;text-align:start}
 .fit .picker button[data-demo-role]:hover:not(:disabled){background:#F3F7F9}
 .fit .picker button[data-demo-role] svg{width:20px;height:20px}
