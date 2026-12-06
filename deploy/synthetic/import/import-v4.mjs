@@ -88,7 +88,7 @@ async function journey(t){
   [NURSE,"QUEUE_CALL",{}],
   [NURSE,"ASSESSMENT_BEGIN",{}],
   [NURSE,"ASSESSMENT_NARRATIVE",{text:"Presenting complaint: "+(t.chief_complaint.replace(/^SYNTHETIC:\s*/,"")||"not stated")+" (SYNTHETIC-DEMO)"}],
-  ...(v?VITALS.filter(([k])=>v[k]!==""&&v[k]!=null).map(([k,code,unit])=>[NURSE,"OBSERVATION_RECORD",{observation:{id:sid(caseId,"obs",code),code,value:String(v[k]),unit,takenAt:new Date(Date.now()-2000).toISOString()}},code]):[]),  // server refuses times before arrival; fixture time stays in the receipt
+  ...(v?VITALS.filter(([k])=>v[k]!==""&&v[k]!=null).map(([k,code,unit])=>[NURSE,"OBSERVATION_RECORD",{observation:{id:sid(caseId,"obs",code),code,value:String(v[k]),unit,takenAt:new Date().toISOString()}},code]):[]),  // server refuses times before arrival; fixture time stays in the receipt
   [NURSE,"ASSESSMENT_ATTEST",{}],
   ...(PRIORITY_LABEL?.[t.priority]?[[DOCTOR,"CLINICIAN_PRIORITY_SET",{text:PRIORITY_LABEL[t.priority]}]]:[]),
   ...(t.status==="reassessment_due"&&PRIORITY_LABEL?.[t.priority]?[[DOCTOR,"REASSESSMENT_REQUESTED",{rationale:"SYNTHETIC-DEMO: reassessment due in the demo dataset"}]]:[]),
