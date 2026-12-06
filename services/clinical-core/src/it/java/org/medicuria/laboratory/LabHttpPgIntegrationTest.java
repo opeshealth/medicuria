@@ -20,6 +20,7 @@ final class LabHttpPgIntegrationTest {
  private static final String FLAG = "MEDICURIA_CC_PG_TEST";
  private final LabFixture fx = new LabFixture();
  private final UUID maker = UUID.randomUUID(), checker = UUID.randomUUID(), clinician = UUID.randomUUID(), tech = UUID.randomUUID(), verifier = UUID.randomUUID(), reader = UUID.randomUUID(), elsewhere = UUID.randomUUID();
+ private final UUID receivingClinician = UUID.randomUUID();
  private HttpServer server;
  private final HttpClient client = HttpClient.newHttpClient();
  private URI base;
@@ -29,7 +30,7 @@ final class LabHttpPgIntegrationTest {
   Assumptions.assumeTrue(LabFixture.enabled(), FLAG);
   fx.seed();
   fx.qualifyVerifier(fx.fac, verifier);
-  Map<String, UUID> actors = Map.of(tok("MAKER"), maker, tok("CHECKER"), checker, tok("CLIN"), clinician, tok("TECH"), tech, tok("VER"), verifier, tok("READ"), reader, tok("ELSE"), elsewhere);
+  Map<String, UUID> actors = Map.of(tok("MAKER"), maker, tok("CHECKER"), checker, tok("CLIN"), clinician, tok("TECH"), tech, tok("VER"), verifier, tok("READ"), reader, tok("ELSE"), elsewhere, tok("RECEIVER"), receivingClinician);
   Instant now = Instant.now();
   var session = new TrustedSessionAdmission(t -> {
    UUID a = actors.get(t);
@@ -44,7 +45,7 @@ final class LabHttpPgIntegrationTest {
  private Set<String> caps(UUID a) {
   if (a.equals(maker)) return Set.of("lab:config_propose", "lab:read");
   if (a.equals(checker)) return Set.of("lab:config_review", "lab:read");
-  if (a.equals(clinician)) return Set.of("lab:order", "lab:read", "lab:critical_ack");
+  if (a.equals(clinician) || a.equals(receivingClinician)) return Set.of("lab:order", "lab:read", "lab:critical_ack");
   if (a.equals(tech)) return Set.of("lab:specimen", "lab:result_enter", "lab:read");
   if (a.equals(verifier)) return Set.of("lab:verify", "lab:release", "lab:read");
   return Set.of("lab:read");
@@ -65,6 +66,29 @@ final class LabHttpPgIntegrationTest {
   var r = call("POST", path, token, "{" + cmd() + (members.isEmpty() ? "" : "," + members) + "}");
   assertEquals(expected, r.statusCode(), path + " -> " + r.body());
   return r.body();
+ }
+
+ @Test void expectedResultCommandsAndOverdueQueueOverAuthenticatedHttp() throws Exception {
+  start();
+  try {
+   fx.configure(maker,checker,"TEST",LabFixture.test("SYN-TRACE","SYN-SAMPLE"));
+   UUID patient=fx.patient();
+   String order=field(post("/orders",tok("CLIN"),"\"patientId\":\""+patient+"\",\"encounterId\":\""+UUID.randomUUID()+"\",\"priority\":\"ROUTINE\",\"tests\":[\"SYN-TRACE\"]",201),"id");
+   String initial=call("GET","/expected-results",tok("CLIN"),null).body();
+   assertTrue(initial.contains(order) && initial.contains("POLICY_REQUIRED"),initial);
+   String item=field(initial,"itemId"), path="/expected-results/"+item;
+   post(path+"/plan",tok("CLIN"),"\"revision\":0,\"dueAt\":\""+Instant.now()+"\",\"policyRef\":\"TEST-POLICY-V2\"",201);
+   post(path+"/offer",tok("CLIN"),"\"revision\":1,\"recipientId\":\""+receivingClinician+"\"",201);
+   assertEquals(403,call("GET","/expected-results/overdue",tok("READ"),null).statusCode());
+   assertEquals(401,call("GET","/expected-results",null,null).statusCode());
+   assertTrue(call("GET","/expected-results/overdue",tok("RECEIVER"),null).body().contains(item));
+   post(path+"/accept",tok("RECEIVER"),"\"revision\":2",201);
+   post(path+"/chase",tok("RECEIVER"),"\"revision\":3,\"outcome\":\"CONTACTED_LAB\"",201);
+   assertTrue(call("GET","/expected-results/overdue",tok("RECEIVER"),null).body().contains("CONTACTED_LAB"));
+   assertEquals("{\"items\":[]}",call("GET","/expected-results",tok("CLIN"),null).body());
+   assertEquals("{\"items\":[]}",call("GET","/expected-results/overdue/after/"+item,tok("RECEIVER"),null).body());
+   post(path+"/decline",tok("RECEIVER"),"\"revision\":4",403);
+  } finally { server.stop(0); }
  }
 
  @Test void fullLaboratoryFlowOverHttpOnRealPostgres() throws Exception {

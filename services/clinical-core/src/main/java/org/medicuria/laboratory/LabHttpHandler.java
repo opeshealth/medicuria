@@ -82,6 +82,19 @@ public final class LabHttpHandler implements HttpHandler {
   routes.add(new Route("POST", Pattern.compile("^" + BASE + path + "$"), req, optional, op));
  }
 
+ private static Out expectedWork(Ctx x, boolean overdue, UUID after) {
+  var items = new LabExpectedResultService(x.k()).worklist(x.a(), x.now(), overdue, after);
+  return new Out(200, Map.of("items", items));
+ }
+ private static Out expectedChange(Ctx x, LabExpectedResultService.Action action) {
+  var b = x.body();
+  Integer revision = optInt(b, "revision");
+  if (revision == null) throw new IllegalArgumentException("revision");
+  var change = new LabExpectedResultService.Change(action, revision, optUuid(b,"recipientId"),
+   b.containsKey("dueAt") ? instant(b,"dueAt") : null, optText(b,"policyRef"), optText(b,"outcome"));
+  return created(res(new LabExpectedResultService(x.k()).change(x.a(), command(b), x.id(1), change, x.now())));
+ }
+
  private void define() {
   // ---- governed configuration (ships empty)
   get("/config/([A-Z_]{4,30})", x -> new Out(200, Map.of("versions", new LabConfigService(x.k()).list(x.a(), x.m().group(1)))));
@@ -111,6 +124,17 @@ public final class LabHttpHandler implements HttpHandler {
   get("/orders/(" + U + ")", x -> new Out(200, new LabOrderService(x.k()).orderDetail(x.a(), x.id(1))));
   post("/orders/(" + U + ")/accept", s(), s(), x -> created(res(new LabOrderService(x.k()).accept(x.a(), command(x.body()), x.id(1), x.now()))));
   post("/orders/(" + U + ")/cancel", s("reasonCode"), s(), x -> created(res(new LabOrderService(x.k()).cancel(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), x.now()))));
+
+  // Clinical follow-up is owned by an individual. Each GET returns up to 100 rows ordered by itemId.
+  get("/expected-results", x -> expectedWork(x, false, null));
+  get("/expected-results/after/(" + U + ")", x -> expectedWork(x, false, x.id(1)));
+  get("/expected-results/overdue", x -> expectedWork(x, true, null));
+  get("/expected-results/overdue/after/(" + U + ")", x -> expectedWork(x, true, x.id(1)));
+  post("/expected-results/(" + U + ")/plan", s("revision","dueAt","policyRef"), s(), x -> expectedChange(x, LabExpectedResultService.Action.PLAN));
+  post("/expected-results/(" + U + ")/offer", s("revision","recipientId"), s(), x -> expectedChange(x, LabExpectedResultService.Action.OFFER));
+  post("/expected-results/(" + U + ")/accept", s("revision"), s(), x -> expectedChange(x, LabExpectedResultService.Action.ACCEPT));
+  post("/expected-results/(" + U + ")/decline", s("revision"), s(), x -> expectedChange(x, LabExpectedResultService.Action.DECLINE));
+  post("/expected-results/(" + U + ")/chase", s("revision","outcome"), s(), x -> expectedChange(x, LabExpectedResultService.Action.CHASE));
 
   // ---- slice 2: collection, receipt, rejection
   post("/specimens/(" + U + ")/collect", s("identifiersVerified", "labelReadback", "containerCode", "collectedAt"), s(), x -> {

@@ -29,6 +29,15 @@ META = {
     ("GET", "/orders/{id}"): ("getLabOrder", "Order with tests and specimens", "lab:read", []),
     ("POST", "/orders/{id}/accept"): ("acceptLabOrder", "Laboratory accepts the order; specimen ids and accession numbers are issued", "lab:specimen", ["lab.order.accepted", "lab.specimen.created"]),
     ("POST", "/orders/{id}/cancel"): ("cancelLabOrder", "Cancel an order before any specimen is collected", "lab:order", ["lab.order.cancelled"]),
+    ("GET", "/expected-results"): ("listExpectedResults", "Assigned and offered open test items, at most 100 per page in itemId order; includes POLICY_REQUIRED items", "lab:order", []),
+    ("GET", "/expected-results/after/{id}"): ("pageExpectedResults", "Continue after the last returned itemId", "lab:order", []),
+    ("GET", "/expected-results/overdue"): ("listOverdueResults", "Overdue assigned and offered items with an explicit due time; at most 100 in itemId order", "lab:order", []),
+    ("GET", "/expected-results/overdue/after/{id}"): ("pageOverdueResults", "Continue the overdue list after the last returned itemId", "lab:order", []),
+    ("POST", "/expected-results/{id}/plan"): ("planExpectedResult", "Accountable clinician attests a locally authorized due time and versioned policy reference once per item", "lab:order", []),
+    ("POST", "/expected-results/{id}/offer"): ("offerExpectedResult", "Offer or redirect work to a named clinician; current owner retains responsibility", "lab:order", []),
+    ("POST", "/expected-results/{id}/accept"): ("acceptExpectedResult", "Named, authorized clinician accepts the offered item", "lab:order", []),
+    ("POST", "/expected-results/{id}/decline"): ("declineExpectedResult", "Named clinician declines the offer; original owner retains responsibility", "lab:order", []),
+    ("POST", "/expected-results/{id}/chase"): ("chaseExpectedResult", "Current owner records a follow-up attempt. The item remains outstanding until report release or order cancellation", "lab:order", []),
     ("POST", "/specimens/{id}/collect"): ("collectSpecimen", "Positive identification: two distinct verified identifiers and the label accession read back", "lab:specimen", ["lab.specimen.collected"]),
     ("POST", "/specimens/{id}/receive"): ("receiveSpecimen", "Receipt at the bench: label read back, condition acceptable", "lab:specimen", ["lab.specimen.received"]),
     ("POST", "/specimens/{id}/reject"): ("rejectSpecimen", "Reject at receipt with a governed reason; the recollection specimen is created", "lab:specimen", ["lab.specimen.rejected", "lab.specimen.created", "lab.order.recollect_required"]),
@@ -49,12 +58,12 @@ META = {
     ("GET", "/orders/{id}/reports"): ("listLabReports", "Report lineage of an order", "lab:read", []),
     ("POST", "/reports/{id}/amendments"): ("amendLabReport", "New report version that amends the latest one; original preserved; recipients re-notified", "lab:amend", ["lab.report.amended"]),
 }
-INTEGER = {"timerSeconds", "m31DocumentVersion"}
+INTEGER = {"revision", "timerSeconds", "m31DocumentVersion"}
 BOOLEAN = {"conditionAcceptable", "readBackConfirmed"}
 ARRAY = {"tests", "identifiersVerified"}
-DATETIME = {"collectedAt", "observedAt"}
-UUIDS = {"commandId", "patientId", "encounterId", "m31DocumentId"}
-ENUM = {"decision": None, "valueKind": ["QUANTITY", "TEXT", "NOT_PERFORMED"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
+DATETIME = {"dueAt", "collectedAt", "observedAt"}
+UUIDS = {"recipientId", "commandId", "patientId", "encounterId", "m31DocumentId"}
+ENUM = {"outcome": ["CONTACTED_LAB", "NO_RESPONSE", "ESCALATED"], "decision": None, "valueKind": ["QUANTITY", "TEXT", "NOT_PERFORMED"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
 
 
 def strings(expr: str):
@@ -168,6 +177,8 @@ def prop(name: str):
                 "description": "Required only for TEST proposals. Every listed analyte must be verified for release under the ordered revision."}
     if name in ARRAY:
         return {"type": "array", "items": {"type": "string"}, "maxItems": 50}
+    if name == "policyRef":
+        return {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9:/_.-]{5,159}$"}
     if name in DATETIME:
         return {"type": "string", "format": "date-time"}
     if name in UUIDS:
