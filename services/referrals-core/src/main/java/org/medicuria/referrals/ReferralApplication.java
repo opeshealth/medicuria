@@ -92,7 +92,7 @@ public class ReferralApplication{
     case "invalid_transition","stale_version","evidence_unavailable","idempotency_collision",
          "proof_wrong_scope","evidence_request_already_decided","evidence_not_issued","evidence_claim_changed",
          "setting_proposal_open","setting_already_decided"->409;
-    case "db_role_denied","consent_unavailable","consent_not_configured","evidence_issuer_not_configured",
+    case "command_outcome_unavailable","db_role_denied","consent_unavailable","consent_not_configured","evidence_issuer_not_configured",
          "evidence_signing_not_configured","evidence_settings_not_approved"->503;
     default->422;
    };

@@ -3,6 +3,7 @@ const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9
 export const STATUSES=["DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSFERRED","ATTENDED","CLOSED","CANCELLED","WITHDRAWN"];
 const reads=new RegExp("^(detail|history|links|escalations)/"+uuid+"$");
 const action=new RegExp("^action/"+uuid+"/(authorize|send|accept|reject|reopen|transfer|attend|close|cancel|withdraw)$");
+const reconciliation=new RegExp("^reconcile/"+uuid+"$");
 const writes=new RegExp("^(link|escalate|ack)/"+uuid+"$");
 // M16-S02 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. Settings and signing are not proxied here.
 const evidenceList="evidence/requests";
@@ -14,12 +15,13 @@ export function validSegments(parts:unknown):parts is string[]{
 }
 export function policy(method:"GET"|"POST",route:string){
  return method==="GET"?route==="list"||route==="page"||route===evidenceList||reads.test(route):
-   route==="create"||route===evidenceList||evidenceAction.test(route)||action.test(route)||writes.test(route);
+   route==="create"||reconciliation.test(route)||route===evidenceList||evidenceAction.test(route)||action.test(route)||writes.test(route);
 }
 const suffixes:Record<string,string>={detail:"",history:"/history",links:"/links",escalations:"/escalations",link:"/links",escalate:"/escalations"};
 export function upstreamRoute(route:string){
  const base="/api/v1/referrals";
  if(route==="list"||route==="create")return base;
+ if(reconciliation.test(route))return base+"/commands/"+route.slice("reconcile/".length)+"/reconcile";
  if(route==="page")return base+"/page";
  if(route===evidenceList||evidenceAction.test(route))return base+"/"+route;
  let m=route.match(new RegExp("^(detail|history|links|escalations|link|escalate)/("+uuid+")$"));

@@ -222,6 +222,22 @@ public class ReferralStore{
     "ORDER BY version DESC LIMIT ?",a.cell(),a.facility(),referral,limit);
   });
  }
+ /** A concurrent submit and reconciliation contend on the same existing primary key.
+  * The losing submit can never create a referral after the UI learns it was retired. */
+ public Map<String,String> reconcileCommand(Actor a,UUID key){
+  a.require("m16:read");
+  String retiredHash=sha("m16/retired-command/v1");
+  return scoped(a,()->{
+   jdbc.update("INSERT INTO medicuria_referral.commands(cell_id,facility_id,actor_id,command_id,request_hash,response,http_status) "+
+    "VALUES(?,?,?,?,?,'{}'::jsonb,409) ON CONFLICT DO NOTHING",a.cell(),a.facility(),a.id(),key,retiredHash);
+   var previous=jdbc.queryForMap("SELECT request_hash,http_status FROM medicuria_referral.commands "+
+    "WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=? FOR UPDATE",a.cell(),a.facility(),a.id(),key);
+   if(retiredHash.equals(previous.get("request_hash")))return Map.of("outcome","retired");
+   if(!(previous.get("http_status") instanceof Number status)||status.intValue()<200||status.intValue()>=300)
+    throw new Problem("command_outcome_unavailable");
+   return Map.of("outcome","recorded");
+  });
+ }
  public Reply create(Actor a,UUID key,Request req){
   a.require("m16:create");
   if(req==null||req.patientRef()==null||req.recipientFacility()==null||

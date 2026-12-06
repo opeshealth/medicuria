@@ -1,7 +1,7 @@
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
 export const hex=/^[0-9a-f]{64}$/;
-export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
+export type Result<T>={ok:true;data:T;status:number;commandScope?:string}|{ok:false;error:string;status:number};
 export type Row={id:string;patient_ref:string;recipient_facility:string;reason_code:string;
  summary_sha256:string;status:string;version:number;created_at:string;updated_at:string;
  urgency:string|null;response_deadline:string|null;owner_side:string};
@@ -17,9 +17,9 @@ function csrf(){
  return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
 }
 export async function api<T>(method:"GET"|"POST",route:string,opts?:{
- body?:unknown;query?:Record<string,number|string>
+ body?:unknown;query?:Record<string,number|string>;command?:{key:string;scope:string}
 }):Promise<Result<T>>{
- if(typeof navigator!=="undefined"&&!navigator.onLine)
+ if(typeof navigator!=="undefined"&&navigator.onLine===false)
   return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();
  Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));
@@ -27,7 +27,10 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{
  const headers:Record<string,string>={"Accept":"application/json"};
  if(method==="POST"){
   headers["Content-Type"]="application/json";
-  headers["Idempotency-Key"]=crypto.randomUUID();
+  if(!opts?.command||!uuid.test(opts.command.key)||!hex.test(opts.command.scope))
+   return {ok:false,error:"referral_intent_required",status:422};
+  headers["Idempotency-Key"]=opts.command.key;
+  headers["X-Referral-Scope"]=opts.command.scope;
   headers["x-synq-ops-csrf"]=csrf();
  }
  try{
@@ -35,7 +38,7 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{
    body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
   let value:unknown;
   try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
-  if(res.ok)return {ok:true,data:value as T,status:res.status};
+  if(res.ok)return {ok:true,data:value as T,status:res.status,commandScope:res.headers.get("X-Referral-Scope")??undefined};
   const err=value as {error?:unknown};
   return {ok:false,error:typeof err?.error==="string"?err.error:"request_failed",status:res.status};
  }catch{return {ok:false,error:"referrals_unavailable",status:0};}

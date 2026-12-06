@@ -1,11 +1,14 @@
 openapi: 3.1.0
 info:
   title: Medicuria M16 referrals API
-  version: 1.0.0
+  version: 1.1.0
   description: >
     Authenticated hospital-cell scoped management contracts. All authority evidence
     is independently issued. No institutional clinical or legal certification is
-    claimed by this engineering contract.
+    claimed by this engineering contract. The browser sends the X-Referral-Scope
+    precondition from its latest authorized worklist with referral writes. The
+    service refuses mismatches against the verified cell, facility and actor.
+    Non-browser clients can continue using the existing idempotency contract.
 servers:
   - url: https://referrals.example.invalid
 security:
@@ -107,9 +110,36 @@ paths:
       responses:
         '200':
           description: Authorized scoped page with optional nextCursor
+          headers:
+            X-Referral-Scope:
+              description: Opaque workspace binding for a browser command. Carries no authorization.
+              schema: {type: string, pattern: '^[a-f0-9]{64}$'}
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '422': {description: Invalid limit or cursor}
+  /api/v1/referrals/commands/{commandId}/reconcile:
+    post:
+      operationId: reconcileReferralCommand
+      description: Return a committed outcome or atomically retire the caller's unused key. A late command using a retired key is refused.
+      parameters:
+        - {name: commandId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, description: Must match commandId, schema: {type: string, format: uuid}}
+        - {name: X-Referral-Scope, in: header, required: false, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
+      responses:
+        '200':
+          description: Original action recorded, or unused key retired without performing it
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [outcome]
+                properties:
+                  outcome: {type: string, enum: [recorded, retired]}
+        '401': {description: Authentication required}
+        '403': {description: Access or current scope refused}
+        '422': {description: Invalid command identity}
+        '503': {description: Outcome remains uncertain}
   /api/v1/referrals/{id}:
     get:
       operationId: getScopedReferral
