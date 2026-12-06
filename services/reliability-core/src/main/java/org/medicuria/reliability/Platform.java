@@ -84,7 +84,7 @@ public class Platform {
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;
     case "stale_version","idempotency_collision","duplicate_record","invalid_transition","backup_not_verified","wal_gap","restore_target_mismatch","objects_unreconciled","effects_unreconciled","fencing_not_confirmed","validation_incomplete","not_verified","integrity_violation","target_out_of_range","already_exists","exercise_mismatch","backup_tampered","restore_target_not_empty","restore_schema_mismatch","restore_checksum_mismatch"->HttpStatus.CONFLICT;
-    case "backup_key_unavailable","backup_credentials_unavailable","backup_storage_unavailable","restore_target_unavailable","restore_role_not_restricted","backup_reader_not_restricted","restore_failed"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "backup_key_unavailable","backup_credentials_unavailable","backup_storage_unavailable","backup_destination_unavailable","restore_target_unavailable","restore_role_not_restricted","backup_reader_not_restricted","restore_failed"->HttpStatus.SERVICE_UNAVAILABLE;
     case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","approver_must_be_independent","verifier_must_be_independent","reopener_must_be_independent"->HttpStatus.FORBIDDEN;

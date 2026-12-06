@@ -372,12 +372,14 @@ services:
       MEDICURIA_RELIABILITY_OIDC_AUDIENCE: medicuria-synthetic-reliability
       # SYNTHETIC M40 logical backups: the targets (every service data schema), the archive volume and the secret directory holding the
       # backup logins and the synthetic facility key (secrets.sh). Each target restores only into its own empty restore database (db-init.sh).
-      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/etc/medicuria/backup/targets.yml
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/etc/medicuria/backup/targets.yml,file:/etc/medicuria/backup/server-health.yml
       MEDICURIA_RELIABILITY_BACKUP_ARCHIVE_DIR: /var/lib/medicuria/backups
       MEDICURIA_RELIABILITY_BACKUP_SECRETS_DIR: /run/medicuria/backup
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: reliability-core } }
       - { type: volume, source: backup-archive, target: /var/lib/medicuria/backups }
+      # IT-chosen backup copy destination on the host (server-health.yml). Network share and offsite are mounted here when the hospital has them.
+      - { type: bind, source: "${MEDICURIA_BACKUP_HOST_DIR:-C:/MedicuriaBackups}", target: /mnt/backup-host-disk }
       - { type: bind, source: ./backup, target: /etc/medicuria/backup, read_only: true }
       # Restores build each target schema from its own migrations, never from the archive.
       - { type: bind, source: ../../services, target: /services, read_only: true }

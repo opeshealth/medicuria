@@ -33,6 +33,10 @@ public class AutoBackup {
  private final Map<String,Instant> failed=new ConcurrentHashMap<>();
  @org.springframework.beans.factory.annotation.Autowired
  public AutoBackup(Db db,LogicalBackupService backups,BackupConfig cfg,BackupAlerts.Sink alerts){this.db=db;this.backups=backups;this.cfg=cfg;this.alerts=alerts;}
+ private BackupDestinations destinations;
+ static final UUID COPIER=id("medicuria:m40:automatic-copy");
+ /** Copies to the facility's chosen backup destinations after each pass; absent in tests that do not wire it. */
+ @org.springframework.beans.factory.annotation.Autowired(required=false) void destinations(BackupDestinations d){this.destinations=d;}
  public AutoBackup(Db db,LogicalBackupService backups,BackupConfig cfg){this(db,backups,cfg,(f,c,t,r)->false);}
  private static UUID id(String s){return UUID.nameUUIDFromBytes(s.getBytes(StandardCharsets.UTF_8));}
 
@@ -82,6 +86,7 @@ public class AutoBackup {
      log.warn("automatic backup of {} failed, next attempt in {} minutes: {}",target,RETRY.toMinutes(),e.getMessage());
     }
    }
+   if(destinations!=null)destinations.autoCopy(new Actor(COPIER,s.cell(),s.facility(),Set.of(Perm.BACKUP_DESTINATION_MANAGE,Perm.BACKUP_READ)));
   }
   return taken;
  }

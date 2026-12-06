@@ -1,0 +1,111 @@
+package org.medicuria.reliability;
+
+import static org.medicuria.reliability.Db.m;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import org.medicuria.reliability.domain.Domain.Actor;
+import org.medicuria.reliability.domain.Domain.Perm;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Service;
+
+/**
+ * The IT administrator's live view of the server: processor load, memory, disk, uptime (read from the kernel the service runs on), every
+ * configured service health address probed now, the database, and errors in the last 24 hours. The probe list is deployment configuration
+ * ({@code medicuria.reliability.server-health.probes}: name, url); a service answers "up" when its address replies below HTTP 500 within the
+ * timeout (401 counts: the service is running and refusing an anonymous caller). Nothing here changes anything; a figure that cannot be read
+ * is returned as null, never guessed.
+ */
+@Service
+public class ServerHealth {
+ public record Probe(String name,String url){}
+ static final Duration TIMEOUT=Duration.ofSeconds(3);
+ final Db db;final BackupConfig cfg;final List<Probe> probes;final HttpClient http;final Instant started=Instant.now();
+
+ @org.springframework.beans.factory.annotation.Autowired
+ public ServerHealth(Db db,BackupConfig cfg,Environment env){
+  this(db,cfg,Binder.get(env).bind("medicuria.reliability.server-health.probes",Bindable.listOf(Probe.class)).orElse(List.of()));
+ }
+ public ServerHealth(Db db,BackupConfig cfg,List<Probe> probes){
+  for(Probe p:probes){
+   if(p.name()==null||!p.name().matches("[a-z][a-z0-9-]{1,59}")||p.url()==null)throw new IllegalStateException("server_health_probe_invalid");
+   URI u=URI.create(p.url());
+   if(!Set.of("http","https").contains(u.getScheme())||u.getHost()==null)throw new IllegalStateException("server_health_probe_invalid");
+  }
+  this.db=db;this.cfg=cfg;this.probes=List.copyOf(probes);
+  this.http=HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build();
+ }
+
+ public Map<String,Object> view(Actor a){
+  a.require(Perm.SERVER_HEALTH_READ);
+  List<CompletableFuture<Map<String,Object>>> checks=probes.stream().map(this::probe).toList();
+  Map<String,Object> host=host();
+  Map<String,Object> data=db.scoped(a,()->{
+   Map<String,Object> d=m();
+   Map<String,Object> pg=db.rows("SELECT current_setting('server_version') AS version,pg_database_size(current_database()) AS size_bytes,"+
+     "(SELECT count(*) FROM pg_stat_activity) AS connections,current_setting('max_connections')::int AS max_connections,"+
+     "extract(epoch FROM now()-pg_postmaster_start_time())::bigint AS uptime_seconds").getFirst();
+   pg.put("reachable",true);d.put("database",pg);
+   Map<String,Object> e=db.rows("SELECT "+
+    "(SELECT count(*) FROM medicuria_reliability.telemetry_events WHERE level='ERROR' AND occurred_at>now()-interval '24 hours') AS telemetry_errors,"+
+    "(SELECT count(*) FROM medicuria_reliability.telemetry_events WHERE level='WARN' AND occurred_at>now()-interval '24 hours') AS telemetry_warnings,"+
+    "(SELECT count(*) FROM medicuria_reliability.incidents WHERE status<>'RESOLVED') AS open_incidents,"+
+    "(SELECT count(*) FROM medicuria_reliability.backups WHERE status='VERIFICATION_FAILED' AND finished_at>now()-interval '24 hours') AS failed_backups,"+
+    "(SELECT count(*) FROM medicuria_reliability.backup_copies WHERE outcome='FAILED' AND copied_at>now()-interval '24 hours') AS failed_copies").getFirst();
+   e.put("recent",db.rows("SELECT occurred_at,level,event_type,message FROM medicuria_reliability.telemetry_events WHERE level IN ('ERROR','WARN') "+
+    "AND occurred_at>now()-interval '24 hours' ORDER BY occurred_at DESC LIMIT 10"));
+   d.put("errors",e);
+   return d;
+  });
+  List<Map<String,Object>> services=checks.stream().map(CompletableFuture::join).toList();
+  Map<String,Object> out=m("serverTime",db.clock.instant().toString(),"host",host,"services",services,
+   "servicesUp",services.stream().filter(s->Boolean.TRUE.equals(s.get("up"))).count(),"servicesTotal",services.size());
+  out.putAll(data);
+  return out;
+ }
+
+ CompletableFuture<Map<String,Object>> probe(Probe p){
+  long t0=System.nanoTime();
+  HttpRequest r=HttpRequest.newBuilder(URI.create(p.url())).timeout(TIMEOUT).GET().build();
+  return http.sendAsync(r,HttpResponse.BodyHandlers.discarding())
+   .thenApply(res->m("name",p.name(),"up",res.statusCode()<500,"httpStatus",res.statusCode(),"responseMs",(System.nanoTime()-t0)/1_000_000))
+   .exceptionally(x->m("name",p.name(),"up",false,"httpStatus",null,"responseMs",null,"error",x.getCause()==null?"unreachable":x.getCause().getClass().getSimpleName()));
+ }
+
+ /** Kernel figures; on a container host these are the host (or Docker virtual machine) the containers share. */
+ Map<String,Object> host(){
+  Map<String,Object> h=m("processors",Runtime.getRuntime().availableProcessors());
+  String load=read("/proc/loadavg");
+  if(load!=null){String[] p=load.trim().split("\\s+");h.put("load1",num(p[0]));h.put("load5",num(p[1]));h.put("load15",num(p[2]));}
+  String up=read("/proc/uptime");
+  h.put("uptimeSeconds",up==null?null:(long)Double.parseDouble(up.trim().split("\\s+")[0]));
+  String mem=read("/proc/meminfo");
+  if(mem!=null){
+   Map<String,Long> kb=new HashMap<>();
+   for(String line:mem.split("\n")){String[] p=line.split(":\\s+");if(p.length==2)kb.put(p[0],Long.parseLong(p[1].replace(" kB","").trim()));}
+   Long total=kb.get("MemTotal"),avail=kb.get("MemAvailable");
+   h.put("memoryTotalBytes",total==null?null:total*1024);h.put("memoryAvailableBytes",avail==null?null:avail*1024);
+  }
+  h.put("serviceUptimeSeconds",Duration.between(started,Instant.now()).toSeconds());
+  List<Map<String,Object>> disks=new ArrayList<>();
+  if(cfg.archiveDir!=null&&Files.isDirectory(cfg.archiveDir))try{
+   FileStore fs=Files.getFileStore(cfg.archiveDir);
+   disks.add(m("name","backups","totalBytes",fs.getTotalSpace(),"freeBytes",fs.getUsableSpace()));
+  }catch(IOException e){disks.add(m("name","backups","totalBytes",null,"freeBytes",null));}
+  h.put("disks",disks);
+  return h;
+ }
+ static Double num(String s){try{return Double.parseDouble(s);}catch(NumberFormatException e){return null;}}
+ static String read(String f){try{return Files.readString(Path.of(f),StandardCharsets.US_ASCII);}catch(IOException|RuntimeException e){return null;}}
+}

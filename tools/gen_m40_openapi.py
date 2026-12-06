@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/reliability-core/src/main/java/org/medicuria/reliability"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("ObservabilityService", "IncidentService", "BackupService", "RecoveryService", "PolicyService", "PostureService", "FacilitySettings", "LogicalBackupService")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("ObservabilityService", "IncidentService", "BackupService", "RecoveryService", "PolicyService", "PostureService", "FacilitySettings", "LogicalBackupService", "FailoverService", "ServerHealth", "BackupDestinations")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="(m40:[a-z_]+)"', perm_src))
@@ -65,7 +65,7 @@ perm_by_method = {}
 for sname, body in services.items():
     for m in re.finditer(r"public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\(([^)]*)\)\{\s*a\.require\(Perm\.([A-Z_]+)\);", body):
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
-FIELD_TO_SERVICE = {"obs": "ObservabilityService", "incidents": "IncidentService", "backups": "BackupService", "recoveries": "RecoveryService", "policies": "PolicyService", "posture": "PostureService", "settings": "FacilitySettings", "logical": "LogicalBackupService"}
+FIELD_TO_SERVICE = {"obs": "ObservabilityService", "incidents": "IncidentService", "backups": "BackupService", "recoveries": "RecoveryService", "policies": "PolicyService", "posture": "PostureService", "settings": "FacilitySettings", "logical": "LogicalBackupService", "failover": "FailoverService", "serverHealth": "ServerHealth", "destinations": "BackupDestinations"}
 
 paths = {}
 op_ids = set()

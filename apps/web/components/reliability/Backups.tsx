@@ -6,6 +6,7 @@ import {call,newKey} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
 import {BackupRuns} from "./BackupRuns";
+import {Destinations} from "./Destinations";
 
 type Bk={id:string;kind:string;snapshotId:string;walStart:number;walEnd:number;sizeBytes:number;digest:string;keyRef:string;retentionUntil:string;status:string;version:number;expired:boolean;finishedAt:string;objectRefs:string[];
  verification?:{checkKey:string;result:string;evidenceRef:string;observedDigest:string|null}[]};
@@ -15,6 +16,7 @@ type Cont={continuous:boolean;coveredUpTo:number;gapStart:number|null;gapEnd:num
 
 function Body(){
  const {t,lang}=useRl();
+ const [runs,setRuns]=useState(0);
  const [kind,setKind]=useState("");const [status,setStatus]=useState("");const [page,setPage]=useState(0);const [sel,setSel]=useState("");
  const [res,setRes]=useState<Record<string,string>>(Object.fromEntries(CHECKS.map(c=>[c,"PASS"])));
  const [evid,setEvid]=useState<Record<string,string>>({});const [observed,setObserved]=useState("");
@@ -83,7 +85,8 @@ function Body(){
     {msg&&<Notice>{msg}</Notice>}
    </>}
   </section>
-  <BackupRuns selected={b?{id:b.id,status:b.status}:null} onChanged={()=>{list.reload();detail.reload();fulls.reload();}}/>
+  <BackupRuns selected={b?{id:b.id,status:b.status}:null} onChanged={()=>{list.reload();detail.reload();fulls.reload();setRuns(n=>n+1);}}/>
+  <Destinations refreshKey={runs}/>
   <section className={styles.panel} aria-labelledby="w-h" aria-live="polite">
    <h2 id="w-h">{t("bk.walCheck")}</h2>
    <div className={styles.formGrid}>

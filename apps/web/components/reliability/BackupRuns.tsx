@@ -1,5 +1,5 @@
 "use client";
-import {ArchiveRestore,Check,DatabaseBackup,Play,ShieldCheck} from "lucide-react";
+import {ArchiveRestore,Check,DatabaseBackup,Layers,Play,ShieldCheck} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,Loading,Notice,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call,newKey} from "../../lib/reliability/client";
@@ -23,6 +23,13 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
   setBusy(false);
   if(r.ok){setMsg(ok(r.data));sched.reload();rrs.reload();onChanged();}else setFail(r);
  };
+ // One encrypted backup per configured database, one after another; each is its own audited command on the server.
+ const backupAll=async(targets:string[])=>{
+  setBusy(true);setFail(null);setMsg(null);let done=0;let last:Failure|null=null;
+  for(const tg of targets){const r=await call("POST","backup-runs",{body:{target:tg,keyRef},key:newKey()});if(r.ok)done++;else last=r;}
+  setBusy(false);setMsg(t("bd.backupAll",{n:done,t:targets.length}));if(last)setFail(last);
+  sched.reload();onChanged();
+ };
  const createWhy=!target||!REF.test(keyRef)?t("disabled.input"):null;
  const verifyWhy=!selected?t("disabled.select"):selected.status!=="RECORDED"?t("disabled.status",{status:enumLabel(lang,"bk",selected.status)}):readiness.trim().length<3?t("disabled.input"):null;
  const requestWhy=!selected?t("disabled.select"):selected.status!=="VERIFIED"?t("disabled.status",{status:enumLabel(lang,"bk",selected.status)}):reason.trim().length<5?t("disabled.input"):null;
@@ -35,7 +42,9 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
     <Field id="br-t" label={t("bk.targetDb")}><select id="br-t" className={styles.input} value={target} onChange={e=>setTarget(e.target.value)}><option value="">{t("common.none")}</option>{sched.data.targets.map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
     <Field id="br-k" label={t("bk.keyRef")}><input id="br-k" className={`${styles.input} ${styles.mono}`} maxLength={81} value={keyRef} onChange={e=>setKeyRef(e.target.value.trim())}/></Field>
    </div>
-   <div className={styles.actions}><ActionButton label={t("bk.createAction")} icon={DatabaseBackup} busy={busy} reason={createWhy} onClick={()=>void run("POST","backup-runs",{target,keyRef},()=>t("bk.created"))}/></div>
+   <div className={styles.actions}><ActionButton label={t("bk.createAction")} icon={DatabaseBackup} busy={busy} reason={createWhy} onClick={()=>void run("POST","backup-runs",{target,keyRef},()=>t("bk.created"))}/>
+    <ActionButton label={t("bd.backupNow")} icon={Layers} tone="secondary" busy={busy} reason={!REF.test(keyRef)?t("disabled.input"):null} onClick={()=>void backupAll(sched.data!.targets)}/></div>
+   <p className={styles.hint}>{t("bd.keyHint")}</p>
   </>}
   <div className={styles.formGrid}>
    <Field id="br-r" label={t("bk.readiness")}><input id="br-r" className={styles.input} maxLength={160} value={readiness} onChange={e=>setReadiness(e.target.value)}/></Field>

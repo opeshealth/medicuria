@@ -24,7 +24,9 @@ public class Api {
  private final PostureService posture;
  private final FacilitySettings settings;
  private final LogicalBackupService logical;
- public Api(Clock clock,ObservabilityService obs,IncidentService incidents,BackupService backups,RecoveryService recoveries,PolicyService policies,PostureService posture,FacilitySettings settings,LogicalBackupService logical){this.logical=logical;this.settings=settings;this.posture=posture;this.clock=clock;this.obs=obs;this.incidents=incidents;this.backups=backups;this.recoveries=recoveries;this.policies=policies;}
+ private final ServerHealth serverHealth;
+ private final BackupDestinations destinations;
+ public Api(Clock clock,ObservabilityService obs,IncidentService incidents,BackupService backups,RecoveryService recoveries,PolicyService policies,PostureService posture,FacilitySettings settings,LogicalBackupService logical,ServerHealth serverHealth,BackupDestinations destinations){this.serverHealth=serverHealth;this.destinations=destinations;this.logical=logical;this.settings=settings;this.posture=posture;this.clock=clock;this.obs=obs;this.incidents=incidents;this.backups=backups;this.recoveries=recoveries;this.policies=policies;}
  // ---- facility settings
  @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
  @PostMapping("/facility-settings/{settingKey}") public ResponseEntity<Object> settingsChange(@PathVariable String settingKey,@RequestHeader(value=K,required=false)String k,@RequestBody FacilitySettings.Change b,@AuthenticationPrincipal Jwt j){return out(settings.change(actor(j),key(k),settingKey,req(b)));}
@@ -76,6 +78,11 @@ public class Api {
  // ---- logical backup runs and two-person restore
  @PostMapping("/backup-runs") public ResponseEntity<Object> backupRun(@RequestHeader(value=K,required=false)String k,@RequestBody LogicalBackupService.CreateRequest b,@AuthenticationPrincipal Jwt j){return out(logical.create(actor(j),key(k),req(b)));}
  @PostMapping("/backups/{id}/artifact-verification") public ResponseEntity<Object> backupArtifactVerify(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody LogicalBackupService.ArtifactVerification b,@AuthenticationPrincipal Jwt j){return out(logical.verifyArtifact(actor(j),key(k),id,req(b)));}
+ // ---- IT administrator: server health and backup destinations
+ @GetMapping("/server-health") public ResponseEntity<Map<String,Object>> serverHealth(@AuthenticationPrincipal Jwt j){return ok(serverHealth.view(actor(j)));}
+ @GetMapping("/backup-destinations") public ResponseEntity<Map<String,Object>> destinationList(@AuthenticationPrincipal Jwt j){return ok(destinations.list(actor(j)));}
+ @PostMapping("/backup-destinations/{key}/choice") public ResponseEntity<Object> destinationChoose(@PathVariable String key,@RequestHeader(value=K,required=false)String k,@RequestBody BackupDestinations.Choice b,@AuthenticationPrincipal Jwt j){return out(destinations.choose(actor(j),key(k),key,req(b)));}
+ @PostMapping("/backup-copies") public ResponseEntity<Object> backupCopy(@RequestHeader(value=K,required=false)String k,@RequestBody BackupDestinations.CopyRequest b,@AuthenticationPrincipal Jwt j){return out(destinations.copyNow(actor(j),key(k),req(b)));}
  @GetMapping("/backup-schedule") public ResponseEntity<Map<String,Object>> backupSchedule(@AuthenticationPrincipal Jwt j){return ok(logical.schedule(actor(j)));}
  @PostMapping("/backups/{id}/restore-requests") public ResponseEntity<Object> restoreRequest(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody LogicalBackupService.RestoreRequest b,@AuthenticationPrincipal Jwt j){return out(logical.requestRestore(actor(j),key(k),id,req(b)));}
  @GetMapping("/restore-requests") public ResponseEntity<Map<String,Object>> restoreRequestList(@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(logical.restoreRequests(actor(j),page,size));}

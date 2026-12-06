@@ -1,0 +1,33 @@
+# SYNTHETIC/LOCAL STACK. M40 IT administrator view: the service health addresses reliability-core probes, and the places backup archives are
+# copied to. Loaded through SPRING_CONFIG_ADDITIONAL_LOCATION (compose.yaml). A probe counts the service up when it answers below HTTP 500.
+# Destinations: a folder that is not mounted shows as not connected and nothing is copied there (fail closed). To connect the network
+# share or offsite folder, mount it into reliability-core at the path below (compose.yaml) and turn it on in the Backups screen.
+medicuria:
+  reliability:
+    server-health:
+      probes:
+        - { name: web, url: "http://web:3000/" }
+        - { name: clinical-core, url: "http://clinical-core:8480/api/v1/clinical/synthetic/mode" }
+        - { name: analytics-core, url: "http://analytics-core:8098/synthetic-liveness-probe" }
+        - { name: audit-core, url: "http://audit-core:8097/synthetic-liveness-probe" }
+        - { name: cell-lifecycle-core, url: "http://cell-lifecycle-core:8100/synthetic-liveness-probe" }
+        - { name: clinical-content-core, url: "http://clinical-content-core:8096/synthetic-liveness-probe" }
+        - { name: hr-payroll-core, url: "http://hr-payroll-core:8103/synthetic-liveness-probe" }
+        - { name: insurance-core, url: "http://insurance-core:8120/synthetic-liveness-probe" }
+        - { name: integration-management-core, url: "http://integration-management-core:8135/synthetic-liveness-probe" }
+        - { name: nutrition-core, url: "http://nutrition-core:8095/synthetic-liveness-probe" }
+        - { name: offline-sync-core, url: "http://offline-sync-core:8099/synthetic-liveness-probe" }
+        - { name: operations-core, url: "http://operations-core:8094/synthetic-liveness-probe" }
+        - { name: pharmacy-core, url: "http://pharmacy-core:8104/synthetic-liveness-probe" }
+        - { name: portal-core, url: "http://portal-core:8118/synthetic-liveness-probe" }
+        - { name: privacy-core, url: "http://privacy-core:8132/synthetic-liveness-probe" }
+        - { name: programmes-core, url: "http://programmes-core:8137/synthetic-liveness-probe" }
+        - { name: referrals-core, url: "http://referrals-core:8116/synthetic-liveness-probe" }
+        - { name: reliability-core, url: "http://reliability-core:8101/synthetic-liveness-probe" }
+        - { name: scheduling-core, url: "http://scheduling-core:8102/synthetic-liveness-probe" }
+        - { name: specialty-core, url: "http://specialty-core:8117/synthetic-liveness-probe" }
+    backup:
+      destinations:
+        - { key: host-disk, kind: LOCAL_DISK, label: 'Server folder C:\MedicuriaBackups', path: /mnt/backup-host-disk }
+        - { key: network-share, kind: NETWORK_SHARE, label: "Hospital network share", path: /mnt/backup-network-share }
+        - { key: offsite, kind: OFFSITE, label: "Offsite copy", path: /mnt/backup-offsite }

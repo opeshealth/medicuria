@@ -76,6 +76,23 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Change'
+  /failover:
+    get:
+      operationId: failoverStatus
+      summary: Failover status
+      description: Requires `m40:health_read`.
+      x-permission: m40:health_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /backup-policies:
     get:
       operationId: policyList
@@ -976,6 +993,103 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ArtifactVerification'
+  /server-health:
+    get:
+      operationId: serverHealth
+      summary: Server health
+      description: Requires `m40:server_health_read`.
+      x-permission: m40:server_health_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /backup-destinations:
+    get:
+      operationId: destinationList
+      summary: Destination list
+      description: Requires `m40:backup_read`.
+      x-permission: m40:backup_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /backup-destinations/{key}/choice:
+    post:
+      operationId: destinationChoose
+      summary: Destination choose
+      description: Requires `m40:backup_destination_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      x-permission: m40:backup_destination_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Choice'
+  /backup-copies:
+    post:
+      operationId: backupCopy
+      summary: Backup copy
+      description: Requires `m40:backup_destination_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m40:backup_destination_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyRequest'
   /backup-schedule:
     get:
       operationId: backupSchedule
@@ -1883,9 +1997,42 @@ components:
       properties:
         expectedVersion:
           type: integer
+    Probe:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+    Destination:
+      type: object
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+        label:
+          type: string
+        path:
+          type: string
+    Choice:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+    CopyRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        destination:
+          type: string
 x-permissions:
   vocabulary:
   - m40:backup_create
+  - m40:backup_destination_manage
   - m40:backup_read
   - m40:backup_record
   - m40:backup_verify
@@ -1903,6 +2050,7 @@ x-permissions:
   - m40:reopen_approve
   - m40:restore_approve
   - m40:restore_request
+  - m40:server_health_read
   - m40:service_manage
   - m40:signal_report
   - m40:telemetry_ingest
