@@ -3,6 +3,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,NotePicker,PatientPicker} from "../shared-pickers/pickers";
 import {takePatientHandoff} from "../encounters/patient-handoff";
+import {StartVisit} from "./StartVisit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
@@ -56,6 +57,8 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},
  const [edits,setEdits]=useState<Record<string,string>>({}),[dx,setDx]=useState<DxState>({state:"idle",rows:[]});
  const dxRequest=useRef(0);
  const consumedHandoff=useRef<{screen:NoteScreen;value:ReturnType<typeof takeContext>}|null>(null);
+ const [noVisits,setNoVisits]=useState(false),[visitsEpoch,setVisitsEpoch]=useState(0);
+ const onVisitsLoaded=useCallback((rows:unknown[],listed?:boolean)=>setNoVisits(listed===true&&rows.length===0),[]);
  const [autoLoad,setAutoLoad]=useState(false),[loadedFor,setLoadedFor]=useState<{patient:string;encounter:string;note:string;screen:NoteScreen}|null>(null);
  const [title,setTitle]=useState(""),[body,setBody]=useState(""),[reviewer,setReviewer]=useState(""),[reason,setReason]=useState("");
  const [amendId,setAmendId]=useState(""),[amendBody,setAmendBody]=useState("");
@@ -234,7 +237,8 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},
   <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>
    <fieldset disabled={busy} className="syn-note-context">
    <PatientPicker id="note-patient" lang={lang} value={patient} onChange={id=>changeContext({patient:id,encounter:"",note:""})}/>
-   <EncounterPicker id="note-encounter" lang={lang} patient={patient} value={encounter} onChange={id=>changeContext({patient,encounter:id,note:""})}/>
+   <EncounterPicker key={patient+":"+visitsEpoch} id="note-encounter" lang={lang} patient={patient} value={encounter} onChange={id=>changeContext({patient,encounter:id,note:""})} onLoaded={onVisitsLoaded}/>
+   {noVisits&&!encounter&&<StartVisit patient={patient} lang={lang} onStarted={id=>{setVisitsEpoch(n=>n+1);changeContext({patient,encounter:id,note:""});}}/>}
    <NotePicker id="note-id" lang={lang} patient={patient} encounter={encounter} value={noteId} onChange={id=>changeContext({patient,encounter,note:id})}/>
    <div className="syn-note-actions">
    <button type="submit" disabled={busy}><RefreshCcw className="icon-md" aria-hidden="true"/>{x.load}</button>

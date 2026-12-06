@@ -89,7 +89,7 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
 }
 
 /** Picks one encounter of the chosen patient from the worklist index. */
-export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoaded}:{id:string;patient:string;value:string;onChange:(encounterId:string)=>void;lang?:PickerLocale;label?:string;onLoaded?:(rows:EncounterRow[])=>void}){
+export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoaded}:{id:string;patient:string;value:string;onChange:(encounterId:string)=>void;lang?:PickerLocale;label?:string;onLoaded?:(rows:EncounterRow[],listed?:boolean)=>void}){
  useFacilityProfile();
  const t=text[lang];
  const [result,setResult]=useState<{patient:string;rows:EncounterRow[];note:string;ready:boolean}>({patient:"",rows:[],note:"",ready:false});
@@ -97,7 +97,7 @@ export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoa
  useEffect(()=>{
   let live=true;
   setResult({patient,rows:[],note:patient?"":t.encPick,ready:false});
-  if(!patient){onLoaded?.([]);return()=>{live=false;};}
+  if(!patient){onLoaded?.([],false);return()=>{live=false;};}
   void (async()=>{
    const r=await bff<{items:EncounterRow[]}>("beds","GET","encounter-worklist-patient/"+patient);
    if(!live)return;
@@ -107,10 +107,10 @@ export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoa
     const accepted=valid?items:[];
     setResult({patient,rows:accepted,note:valid?(accepted.length?"":t.encEmpty):t.encFail,ready:valid});
     if(valid&&accepted.length===1&&!valueRef.current)onChange(accepted[0].encounterId);
-    onLoaded?.(accepted);
+    onLoaded?.(accepted,valid);
    }else{
     setResult({patient,rows:[],note:r.status===401?t.listSignin:r.status===403||r.status===404?t.encDenied:t.encFail,ready:false});
-    onLoaded?.([]);
+    onLoaded?.([],false);
    }
   })();
   return()=>{live=false;};
