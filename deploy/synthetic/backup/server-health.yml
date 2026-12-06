@@ -5,8 +5,7 @@
 medicuria:
   reliability:
     server-health:
-      probes:
-        - { name: web, url: "http://web:3000/" }
+      probes:  # web is left out: it listens only on its own loopback, so other containers cannot probe it
         - { name: clinical-core, url: "http://clinical-core:8480/api/v1/clinical/synthetic/mode" }
         - { name: analytics-core, url: "http://analytics-core:8098/synthetic-liveness-probe" }
         - { name: audit-core, url: "http://audit-core:8097/synthetic-liveness-probe" }
