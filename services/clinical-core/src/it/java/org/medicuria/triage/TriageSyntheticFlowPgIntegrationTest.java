@@ -89,7 +89,11 @@ final class TriageSyntheticFlowPgIntegrationTest {
   var lists=new TriageWorklistHttpHandler(bearer,ev,reader,clock);
   var notes=new TriageQueueAnnotationHttpHandler(bearer,ev,reader,store()::active,clock);
   server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
+  var staffCell=new org.medicuria.production.StaffCellHttpHandler(bearer,runtimeSource(),org.medicuria.production.ConsentEvidencePort.UNCONFIGURED,clock);
+  var policies=new TriageAcuityPolicyHttpHandler(bearer,store(),clock);
   server.createContext("/",x->{String p=x.getRequestURI().getRawPath();
+   if(org.medicuria.production.StaffCellHttpHandler.handles(p)){staffCell.handle(x);return;}
+   if(p.equals("/api/v1/triage/acuity-policy")){policies.handle(x);return;}
    if(p.equals(EmergencyIntakeHttpHandler.PATH))intake.handle(x);else if(p.endsWith("/commands"))cmds.handle(x);
    else if(p.contains("/views/"))lists.handle(x);else notes.handle(x);});
   server.start();base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
@@ -111,6 +115,43 @@ final class TriageSyntheticFlowPgIntegrationTest {
    new TriageAcuityPolicyJdbc.LabelInput("SYN-A",1,"Synthetic A","Synthetique A",INTERVAL_SECONDS),
    new TriageAcuityPolicyJdbc.LabelInput("SYN-B",2,"Synthetic B","Synthetique B",null))),Instant.now());
   s.activate(checker,p.id(),"synthetic test activation by a second person",Instant.now());
+ }
+
+ /** Spawn the real Node clinical adapters; the address translation reaches this worker's Java HTTP socket. */
+ private String bridge(String phase,String... ids)throws Exception{
+  List<String> args=new ArrayList<>(List.of("node","../../tests/m03_triage_bff_pg.mjs",phase,base.toString(),
+      tenant.toString(),fac.toString(),nurse.toString(),receiver.toString(),station.toString(),tok("NURSE"),tok("RECEIVER")));
+  args.addAll(List.of(ids));
+  var child=new ProcessBuilder(args).redirectErrorStream(true).start();
+  try{
+   assertTrue(child.waitFor(90,TimeUnit.SECONDS),"Node triage bridge timed out in "+phase);
+   String output=new String(child.getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+   assertEquals(0,child.exitValue(),output);return output.strip();
+  }finally{if(child.isAlive())child.destroyForcibly();}
+ }
+
+ @Test void webBridgeIntakeReplayAndReceivingHandoverShareOneCommittedCase()throws Exception{
+  ready();start();activateSyntheticPolicy();
+  // The synthetic identity provider grants each distinct actor only its own fixture privileges.
+  for(String key:List.of("NURSE","RECEIVER")){
+   people.compute(tok(key),(t,a)->{
+    var caps=new HashSet<>(a.capabilities());caps.addAll(Set.of("patient:read","patient:view"));
+    return who(a.facilityId(),a.actorId(),caps,Set.of());
+   });
+  }
+  String receipt=bridge("intake");
+  UUID patient=UUID.fromString(field(receipt,"patientId")),kase=UUID.fromString(field(receipt,"caseId"));
+  assertEquals(1,count("SELECT count(*) FROM m03_emergency_intakes WHERE patient_id=? AND case_id=?",patient,kase));
+  assertEquals(1,count("SELECT count(*) FROM patient_master_index WHERE tenant_id=? AND patient_id=?",tenant,patient));
+  assertEquals(1,count("SELECT count(*) FROM medicuria_triage_secure_cases_quarantine WHERE case_id=?",kase));
+  // Assignment to the patient's scope is external to emergency registration.
+  for(String key:List.of("NURSE","RECEIVER"))
+   people.compute(tok(key),(t,a)->who(a.facilityId(),a.actorId(),a.capabilities(),Set.of(patient)));
+  String accepted=bridge("handover",patient.toString(),kase.toString());
+  assertEquals(kase.toString(),field(accepted,"caseId"));
+  long revisions=Long.parseLong(field(accepted,"revision"));
+  assertEquals(revisions,count("SELECT count(*) FROM medicuria_triage_secure_events_quarantine WHERE case_id=?",kase));
+  assertTrue(count("SELECT count(*) FROM medicuria_triage_secure_outbox_quarantine WHERE case_id=?",kase)>=revisions);
  }
 
  @Test void syntheticTriageFlowRunsEndToEndOnTheRestrictedRoleWithNegativeAndConcurrencyCases()throws Exception{
