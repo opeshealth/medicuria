@@ -39,13 +39,17 @@ class StockListPgIntegrationTest {
   admin.execute("DROP SCHEMA IF EXISTS medicuria_content CASCADE");
   try(Connection c=ads.getConnection();Statement s=c.createStatement()){
    for(String f:List.of("V001__m30_clinical_content.sql","V002__m30_retirement.sql","V005__m30_national_drug_reference.sql",
-     "V006__m30_national_imaging_reference.sql","V007__m30_national_lab_reference.sql","V008__m30_reference_categories.sql"))s.execute(Files.readString(Path.of("db","migration",f)));
+     "V006__m30_national_imaging_reference.sql","V007__m30_national_lab_reference.sql","V008__m30_reference_categories.sql","V009__m30_operations_reference_and_loinc.sql"))s.execute(Files.readString(Path.of("db","migration",f)));
    s.execute("INSERT INTO medicuria_content.national_drug_reference(ref_code,release_label,source_kind,inn_fr,strength,form,source_record_id) VALUES "+
      "('LNME-SYN1','SYN-1','LNME','Paracétamol','500 mg','Comprimé','S1'),('LNME-SYN2','SYN-1','LNME','Amoxicilline','250 mg/5 ml','Poudre pour suspension buvable','S2')");
    s.execute("INSERT INTO medicuria_content.national_imaging_reference(ref_code,release_label,exam_en,exam_fr,modality,entry_kind,source_count,source_record_ids) VALUES "+
      "('IMG-SYN1','SYN-1','Abdominal ultrasound','Échographie abdominale','Ultrasound','exam',1,'{S1}')");
    s.execute("INSERT INTO medicuria_content.national_lab_reference(ref_code,release_label,test_fr,test_en,discipline_fr,source_kinds,source_count,source_record_ids) VALUES "+
      "('LAB-SYN1','SYN-1','Créatinine','Creatinine','Biochimie','{SYN}',1,'{S1}'),('LAB-SYN2','SYN-1','N.F.S.','Complete blood count (CBC)','Hématologie','{SYN}',1,'{S2}')");
+   s.execute("INSERT INTO medicuria_content.national_operations_reference(ref_code,release_label,ref_kind,label_en,label_fr,category) VALUES "+
+     "('OPS-SYN1','SYN-1','SERVICE','Cardiology','Cardiologie','Appointment service'),('OPS-SYN2','SYN-1','FEE_LABEL','GP consultation','Consultation de médecine générale','Consultations')");
+   s.execute("INSERT INTO medicuria_content.national_lab_loinc_candidate(candidate_id,lab_ref_code,loinc_code,loinc_version,loinc_display_en,mapping_status) VALUES "+
+     "('LC-SYN1','LAB-SYN1','0000-0','SYN','Synthetic creatinine candidate','candidate_for_local_review')");
   }
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);
   runtime=new JdbcTemplate(rds);
@@ -83,6 +87,21 @@ class StockListPgIntegrationTest {
   assertEquals(1L,((Number)svc.browse(manager,null,null,null,null,"MC-1",0,25).get("total")).longValue());
   assertEquals("invalid_category",code(()->svc.lab(manager,null,null,null,"bad key!",0,25)));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_content.national_drug_reference SET category_basis='GUESS' WHERE ref_code='LNME-SYN2'"));
+ }
+ @Test void operationsSelectionsAreKindScopedAndFacilityScoped(){
+  ok(svc.selectOperations(manager,k(),new StockListService.ImagingSelection(List.of("OPS-SYN1","OPS-SYN2"),null)));
+  assertEquals(List.of("OPS-SYN1"),svc.offeredOperations(orderer,"SERVICE").stream().map(x->x.get("refCode")).toList());
+  assertEquals(List.of("OPS-SYN2"),svc.offeredOperations(orderer,"FEE_LABEL").stream().map(x->x.get("refCode")).toList());
+  assertTrue(svc.offeredOperations(otherManager,"SERVICE").isEmpty());
+  assertEquals("invalid_kind",code(()->svc.offeredOperations(orderer,"PRICE")));
+  assertEquals(1L,((Number)svc.operations(manager,"SERVICE","cardio",null,null,0,25).get("total")).longValue());
+  assertThrows(DataAccessException.class,()->admin.execute("DELETE FROM medicuria_content.facility_operations_selections"));
+  assertThrows(DataAccessException.class,()->admin.execute("DELETE FROM medicuria_content.national_lab_loinc_candidate"));
+ }
+ @Test void labRowsCarryLoincCandidatesForReviewOnly(){
+  @SuppressWarnings("unchecked") List<Map<String,Object>> items=(List<Map<String,Object>>)svc.lab(manager,"creat",null,null,0,25).get("items");
+  @SuppressWarnings("unchecked") List<Map<String,Object>> c=(List<Map<String,Object>>)items.get(0).get("loincCandidates");
+  assertEquals("0000-0",c.get(0).get("loincCode"));assertEquals("candidate_for_local_review",c.get(0).get("mappingStatus"));
  }
  @Test void imagingOfferedCarriesDicomModality(){
   ok(svc.selectImaging(manager,k(),new StockListService.ImagingSelection(List.of("IMG-SYN1"),null)));

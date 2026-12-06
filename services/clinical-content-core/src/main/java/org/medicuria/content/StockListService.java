@@ -326,6 +326,9 @@ public class StockListService {
    for(Map<String,Object> s:db.rows("SELECT ref_code,status FROM medicuria_content.facility_lab_selections"))sel.put((String)s.get("refCode"),(String)s.get("status"));
    String[] terms=q==null?new String[0]:StockMatcher.fold(q).split(" ");
    String disc=discipline==null?null:StockMatcher.fold(discipline);
+   Map<String,List<Map<String,Object>>> loinc=new HashMap<>();
+   for(Map<String,Object> c:db.rows("SELECT lab_ref_code,loinc_code,loinc_version,loinc_display_en,mapping_scope,example_units,mapping_status,loinc_url FROM medicuria_content.national_lab_loinc_candidate ORDER BY loinc_code"))
+    loinc.computeIfAbsent((String)c.remove("labRefCode"),k->new ArrayList<>()).add(c);
    List<Map<String,Object>> hits=new ArrayList<>();
    for(Map<String,Object> x:db.rows("SELECT ref_code,test_fr,test_en,discipline_fr,section_fr,specimen_fr,lab_levels,source_kinds,referral_note,needs_clarification,source_count,review_note,"+
      "category_key,category_en,category_fr,subcategory_key,subcategory_en,subcategory_fr "+
@@ -337,7 +340,8 @@ public class StockListService {
     String text=StockMatcher.fold(x.get("testFr")+" "+n(x.get("testEn"))+" "+n(x.get("subcategoryEn"))+" "+n(x.get("subcategoryFr"))+" "+n(x.get("sectionFr"))+" "+n(x.get("disciplineFr"))+" "+n(x.get("specimenFr")));boolean all=true;
     for(String t:terms)if(!t.isBlank()&&!text.contains(t)){all=false;break;}
     if(!all)continue;
-    x.put("labLevels",arr(x.get("labLevels")));x.put("sourceKinds",arr(x.get("sourceKinds")));
+    x.put("labLevels",arr(x.get("labLevels")));
+    x.put("loincCandidates",loinc.getOrDefault((String)x.get("refCode"),List.of()));x.put("sourceKinds",arr(x.get("sourceKinds")));
     x.put("selected",on);hits.add(x);
    }
    Map<String,Object> p=db.pageOf(new ArrayList<>(hits.subList(Math.min(hits.size(),page*size),Math.min(hits.size(),page*size+size))),page,size,hits.size());
@@ -378,5 +382,63 @@ public class StockListService {
  private static List<String> arr(Object o){
   if(o instanceof List<?> l)return l.stream().map(String::valueOf).toList();
   return List.of();
+ }
+
+ // ---------------------------------------------------------------- hospital operations references (fees, services, staff titles)
+ private static final String OPS_KINDS="FEE_LABEL|SERVICE|STAFF_TITLE|HISTORICAL_KEY";
+ public Map<String,Object> operations(Actor a,String kind,String q,String category,String selected,int page,int size){
+  a.require(Perm.STOCK_MANAGE);
+  if(kind==null||!kind.matches(OPS_KINDS))throw new Violation("invalid_kind");
+  if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
+  if(q!=null&&q.length()>100)throw new Violation("invalid_query");
+  if(category!=null&&category.length()>200)throw new Violation("invalid_category");
+  if(selected!=null&&!selected.matches("true|false"))throw new Violation("invalid_selected");
+  return db.scoped(a,()->{
+   Map<String,String> sel=new HashMap<>();
+   for(Map<String,Object> s:db.rows("SELECT ref_code,status FROM medicuria_content.facility_operations_selections"))sel.put((String)s.get("refCode"),(String)s.get("status"));
+   String[] terms=q==null?new String[0]:StockMatcher.fold(q).split(" ");
+   List<Map<String,Object>> hits=new ArrayList<>();long kindSelected=0;
+   for(Map<String,Object> x:db.rows("SELECT ref_code,ref_kind,label_en,label_fr,category,source_label,organisation,detail,review_note,source_url FROM medicuria_content.national_operations_reference "+
+     "WHERE ref_kind=? AND active_for_clinical_use=false ORDER BY category NULLS LAST,label_en",kind)){
+    boolean on="SELECTED".equals(sel.get(x.get("refCode")));if(on)kindSelected++;
+    if(category!=null&&!category.equals(x.get("category")))continue;
+    if(selected!=null&&Boolean.parseBoolean(selected)!=on)continue;
+    String text=StockMatcher.fold(x.get("labelEn")+" "+n(x.get("labelFr"))+" "+n(x.get("sourceLabel"))+" "+n(x.get("category"))+" "+n(x.get("organisation")));boolean all=true;
+    for(String t:terms)if(!t.isBlank()&&!text.contains(t)){all=false;break;}
+    if(!all)continue;
+    x.put("selected",on);hits.add(x);
+   }
+   Map<String,Object> p=db.pageOf(new ArrayList<>(hits.subList(Math.min(hits.size(),page*size),Math.min(hits.size(),page*size+size))),page,size,hits.size());
+   p.put("selectedCount",kindSelected);
+   p.put("categories",db.rows("SELECT DISTINCT category FROM medicuria_content.national_operations_reference WHERE ref_kind=? AND category IS NOT NULL ORDER BY 1",kind).stream().map(r->r.get("category")).toList());
+   return p;
+  });
+ }
+ public Reply selectOperations(Actor a,UUID cmd,ImagingSelection r){
+  a.require(Perm.STOCK_MANAGE);
+  return db.command(a,cmd,"OPERATIONS_SELECT",r,()->{
+   List<String> add=r.add()==null?List.of():r.add(),remove=r.remove()==null?List.of():r.remove();
+   if(add.size()+remove.size()==0||add.size()+remove.size()>500)throw new Violation("invalid_selection");
+   int added=0,removed=0;
+   for(String c:add){
+    if(c==null||db.rows("SELECT 1 FROM medicuria_content.national_operations_reference WHERE ref_code=?",c).isEmpty())throw new Violation("unknown_reference");
+    added+=db.jdbc.update("INSERT INTO medicuria_content.facility_operations_selections(cell_id,facility_id,ref_code,status,selected_by,version) VALUES (?,?,?,'SELECTED',?,1) "+
+     "ON CONFLICT (cell_id,facility_id,ref_code) DO UPDATE SET status='SELECTED',selected_by=EXCLUDED.selected_by,version=medicuria_content.facility_operations_selections.version+1,"+
+     "updated_at=clock_timestamp() WHERE medicuria_content.facility_operations_selections.status<>'SELECTED'",a.cell(),a.facility(),c,a.id());
+   }
+   for(String c:remove){
+    if(c==null)throw new Violation("unknown_reference");
+    removed+=db.jdbc.update("UPDATE medicuria_content.facility_operations_selections SET status='REMOVED',version=version+1,updated_at=clock_timestamp() WHERE ref_code=? AND status='SELECTED'",c);
+   }
+   db.audit(a,cmd,"OPERATIONSLIST",a.facility(),"SELECT",null,"UPDATED",1,m("added",added,"removed",removed));
+   return new Reply(200,m("added",added,"removed",removed));
+  });
+ }
+ /** What this facility uses of one operations kind (services, fee labels, staff titles), for other screens. No patient data. */
+ public List<Map<String,Object>> offeredOperations(Actor a,String kind){
+  if(!a.grants().contains(Perm.CATALOGUE_READ))a.require(Perm.STOCK_MANAGE);
+  if(kind==null||!kind.matches(OPS_KINDS))throw new Violation("invalid_kind");
+  return db.scoped(a,()->db.rows("SELECT r.ref_code,r.ref_kind,r.label_en,r.label_fr,r.category FROM medicuria_content.facility_operations_selections s "+
+    "JOIN medicuria_content.national_operations_reference r ON r.ref_code=s.ref_code WHERE s.status='SELECTED' AND r.ref_kind=? ORDER BY r.category NULLS LAST,r.label_en",kind));
  }
 }

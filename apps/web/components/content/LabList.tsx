@@ -8,7 +8,8 @@ import type {Failure,Page} from "../../lib/content/client";
 import {ActionError,Badge,Empty,FailureView,Field,Loading,Pager,styles,useContent,useLoad} from "./ui";
 
 type Test={refCode:string;testFr:string;testEn:string|null;disciplineFr:string|null;sectionFr:string|null;specimenFr:string|null;labLevels:string[];sourceKinds:string[];referralNote:string|null;needsClarification:boolean;reviewNote:string|null;selected:boolean;
- categoryKey:string|null;categoryEn:string|null;categoryFr:string|null;subcategoryKey:string|null;subcategoryEn:string|null;subcategoryFr:string|null};
+ categoryKey:string|null;categoryEn:string|null;categoryFr:string|null;subcategoryKey:string|null;subcategoryEn:string|null;subcategoryFr:string|null;
+ loincCandidates?:{loincCode:string;loincDisplayEn:string;mappingScope:string|null;exampleUnits:string|null;loincUrl:string|null}[]};
 type Sub={key:string;en:string;fr:string};type Category={key:string;en:string;fr:string;subcategories:string};
 type TestPage=Page<Test>&{selectedCount:number;disciplines:string[];categories?:Category[]};
 const subs=(c:Category):Sub[]=>{try{return (JSON.parse(c.subcategories) as Sub[]).filter(s=>s.key).sort((a,b)=>a.key.localeCompare(b.key));}catch{return [];}};
@@ -48,8 +49,10 @@ export function LabList(){
       <span className={styles.hint}>{x.categoryKey?<Badge tone="info">{lang==="fr"?x.categoryFr:x.categoryEn}</Badge>:x.disciplineFr&&<Badge tone="info">{x.disciplineFr}</Badge>}{x.subcategoryKey&&<> {lang==="fr"?x.subcategoryFr:x.subcategoryEn}</>}{x.labLevels.length>0&&<> {t("lb.levels",{l:x.labLevels.join(", ")})}</>}
        {x.specimenFr&&<> · {x.specimenFr}</>}{x.referralNote&&<> · <Badge tone="warn">{t("lb.referral")}</Badge></>}{x.needsClarification&&<> <Badge tone="warn">{t("lb.clarify")}</Badge></>}
        {x.reviewNote&&<> · {x.reviewNote}</>}</span>
+      {(x.loincCandidates?.length??0)>0&&<span className={styles.hint}>{t("lb.loinc")}: {x.loincCandidates!.map(c=>`${c.loincCode} ${c.loincDisplayEn}${c.exampleUnits?` (${c.exampleUnits})`:""}`).join("; ")}</span>}
      </button></li>)}</ul>
     <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
   </div>
+   <p className={styles.hint}>{t("lb.loincNotice")}</p>
  </section>;
 }
