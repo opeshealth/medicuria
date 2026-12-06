@@ -276,6 +276,8 @@ public class StaffService {
    if(((Number)c.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"DRAFT".equals(c.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(c.get("createdBy")))throw new Violation("approver_must_be_independent");
+   // Nobody decides on their own contract or pay account.
+   if(!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=? AND user_ref=?",c.get("staffId"),a.id()).isEmpty())throw new Violation("approver_must_be_independent");
    if(!d.approve()){
     db.jdbc.update("UPDATE medicuria_hr.contracts SET status='REJECTED',version=version+1 WHERE id=?",id);
     db.audit(a,cmd,"CONTRACT",id,"REJECT","DRAFT","REJECTED",d.expectedVersion()+1,m());
@@ -321,6 +323,8 @@ public class StaffService {
    if(((Number)c.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"REQUESTED".equals(c.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(c.get("requestedBy")))throw new Violation("approver_must_be_independent");
+   // Nobody decides on their own contract or pay account.
+   if(!db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=? AND user_ref=?",c.get("staffId"),a.id()).isEmpty())throw new Violation("approver_must_be_independent");
    if(!d.approve()&&(d.note()==null||d.note().isBlank()||d.note().length()>300))throw new Violation("reason_required");
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_hr.payment_account_changes SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),d.note()==null?null:d.note().strip(),id);

@@ -10,8 +10,9 @@ test("pilot roles name known personas, one audience each, with well-formed permi
  const secrets=readFileSync(new URL("../deploy/synthetic/init/secrets.sh",import.meta.url),"utf8");
  assert.ok(rows.length>=5);
  for(const r of rows){
-  assert.ok(secrets.includes("\n"+r.key+"|SYNTHETIC "),r.key+" is a persona in secrets.sh");
-  assert.match(r.audience,/^(clinical|scheduling|operations|content)$/);
+  const minted=readFileSync(new URL("../deploy/synthetic/init/personas.catalog",import.meta.url),"utf8");
+  assert.ok(secrets.includes("\n"+r.key+"|SYNTHETIC ")||minted.includes("|"+r.key+"|SYNTHETIC "),r.key+" is a persona in secrets.sh or personas.catalog");
+  assert.match(r.audience,/^(clinical|scheduling|operations|content|insurance|specialty|analytics)$/);
   assert.match(r.scope,/^(care)?$/);
   for(const p of r.perms)assert.match(p,/^[a-z][a-z0-9._:-]{1,63}$/,r.key+" "+p);
  }
@@ -20,10 +21,10 @@ test("pilot roles name known personas, one audience each, with well-formed permi
 
 test("nobody who enters something also holds the permission that checks it",()=>{
  const never={
-  clinician:["lab:verify","lab:release","lab:result_enter","imaging:verify","imaging:report","medication:authorize","medication:order:check","medication:witness","encounter.admission.approve","patient:merge-decide"],
+  clinician:["lab:verify","lab:release","lab:result_enter","imaging:verify","imaging:report","medication:authorize","medication:order:check","medication:witness","encounter.admission.approve","patient:merge-decide","m17:configure","m17:approve_config"],
   wardnurse:["medication:witness","medication:authorize","nursing_plan:review","nursing_task:verify","nursing_policy:review","observation.verify","lab:verify","lab:result_enter","medication:prescribe"],
   registrar:["patient:merge-decide","m02:slot_publish","m02:facility_settings","m02:override_request"],
-  billing:["m19:config","m19:config_approve","m19:discount_approve","m19:refund_approve","m19:dispute_resolve","m19:shift_approve","m19:cancel_invoice","m19:coverage_approve","m19:payment_verify"],
+  billing:["m19:config","m19:config_approve","m19:discount_approve","m19:refund_approve","m19:dispute_resolve","m19:shift_approve","m19:cancel_invoice","m19:coverage_approve","m19:payment_verify","m20:adjudicate","m20:adjudicate_confirm","m20:payer_activate","m20:settle"],
   wardmanager:["encounter.write","encounter.discharge.authorize","note.sign","medication:prescribe"]
  };
  for(const [key,perms] of Object.entries(never))for(const p of perms)assert.ok(!held(key).has(p),key+" must not hold "+p);

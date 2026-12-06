@@ -9,7 +9,7 @@ clinician|clinical||lab:order,imaging:read,imaging:request,imaging:cancel,medica
 # Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording.
 wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments.
-registrar|clinical||patient:identity-verify,patient:merge-request
+registrar|clinical||patient:identity-verify,patient:merge-request,triage:intake
 registrar|scheduling||m02:read,m02:read_patient,m02:book,m02:confirm,m02:arrive,m02:cancel,m02:no_show,m02:fulfil,m02:remind,m02:waitlist,m02:waitlist_accept,m02:offer
 # Accountant / Billing: issues invoices, takes payments, prints receipts, asks for refunds. Approvals stay with the billing approver.
 billing|operations||m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:coverage_request
@@ -20,3 +20,8 @@ clinician|content||m30:formulary_read
 # Radiographer and radiologist: read the day appointment list to book and match examinations (read only).
 imagingtech|scheduling||m02:read,m02:read_patient
 imagingreporter|scheduling||m02:read,m02:read_patient
+# Insurance claims, specialty care and analytics have no login card of their own. Only the maker and read halves are given; approving,
+# adjudicating and configuring stay with their separate checkers.
+billing|insurance||m20:read,m20:coverage,m20:eligibility,m20:auth_request,m20:auth_record,m20:claim_prepare,m20:claim_validate,m20:claim_submit,m20:appeal,m20:cancel
+clinician|specialty||m17:read,m17:enrol,m17:assess,m17:advance,m17:followup,m17:close,m17:cancel,m17:link
+orgeditor|analytics||m28:read_operations,m28:report_read,m28:report_run

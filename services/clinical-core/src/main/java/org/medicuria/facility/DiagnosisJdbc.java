@@ -58,6 +58,7 @@ public final class DiagnosisJdbc {
    return s.executeUpdate();
   }
  }
+ private static void notFuture(Entry e,Instant now){if(e.onsetOn()!=null&&e.onsetOn().isAfter(now.atZone(java.time.ZoneOffset.UTC).toLocalDate()))throw new Refused("invalid_diagnosis");}
  private static void validate(Entry e){
   if(e==null||!SYSTEMS.contains(e.codeSystem())||e.code()==null||!CODE.matcher(e.code()).matches()||e.display()==null||e.display().isBlank()||e.display().length()>200
      ||!CERTAINTY.contains(e.certainty())||!ROLES.contains(e.role()))throw new Refused("invalid_diagnosis");
@@ -99,7 +100,7 @@ public final class DiagnosisJdbc {
  }
 
  public Result record(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,Entry e,Instant now){
-  need(a,"diagnosis:record");validate(e);
+  need(a,"diagnosis:record");validate(e);notFuture(e,now);
   return tx(c->{
    UUID done=replay(c,command,encounter,patient,e);if(done!=null)return new Result(done,true);
    checkPatient(c,patient);
@@ -111,7 +112,7 @@ public final class DiagnosisJdbc {
 
  /** Correction: the old diagnosis is closed as SUPERSEDED and a new row (pointing back at it) becomes the live one, atomically. */
  public Result supersede(TrustedAccessContext a,UUID command,UUID oldId,Entry e,Instant now){
-  need(a,"diagnosis:correct");validate(e);
+  need(a,"diagnosis:correct");validate(e);notFuture(e,now);
   return tx(c->{
    UUID encounter,patient;String status;
    try(PreparedStatement s=c.prepareStatement("SELECT encounter_id,patient_id,status FROM encounter_diagnoses WHERE diagnosis_id=?")){
