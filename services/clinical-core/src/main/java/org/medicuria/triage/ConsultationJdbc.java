@@ -166,18 +166,22 @@ public final class ConsultationJdbc {
    return out;
   });
  }
- public Entry find(UUID entryId){
-  return tx(c->SafetySql.one(c,ENTRY+"WHERE e.entry_id=?",ConsultationJdbc::entry,entryId).orElseThrow(()->new Refused("not_found")));
+ private static Entry find(Connection c,UUID entryId)throws SQLException{
+  return SafetySql.one(c,ENTRY+"WHERE e.entry_id=?",ConsultationJdbc::entry,entryId).orElseThrow(()->new Refused("not_found"));
  }
- /** CALL, START, COMPLETE or REMOVE (with a reason) of one live entry. */
+ public Entry find(UUID entryId){
+  return tx(c->find(c,entryId));
+ }
+ /** A missed call returns the same ticket to waiting. Its last call time and append-only attempt history are retained. */
  public Entry act(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,Instant now){
-  tx(c->{
+  return tx(c->{
    var row=SafetySql.one(c,"SELECT state,revision,patient_id FROM consultation_queue_entries WHERE entry_id=? FOR NO KEY UPDATE",
     r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class)},entryId).orElseThrow(()->new Refused("not_found"));
    String state=(String)row[0];
    if((int)row[1]!=expected)throw new Refused("stale_revision");
    String next=switch(action){
     case "CALL"->state.equals("WAITING")||state.equals("CALLED")?"CALLED":null;
+    case "NO_ANSWER"->state.equals("CALLED")?"WAITING":null;
     case "START"->state.equals("WAITING")||state.equals("CALLED")?"IN_CONSULTATION":null;
     case "COMPLETE"->state.equals("IN_CONSULTATION")?"COMPLETED":null;
     case "REMOVE"->state.equals("COMPLETED")||state.equals("REMOVED")?null:"REMOVED";
@@ -188,11 +192,10 @@ public final class ConsultationJdbc {
    Timestamp at=Timestamp.from(now);
    SafetySql.exec(c,"UPDATE consultation_queue_entries SET state=?,revision=revision+1,called_at=CASE WHEN ? THEN ?::timestamptz ELSE called_at END,started_at=CASE WHEN ? THEN ?::timestamptz ELSE started_at END,"
      +"ended_at=CASE WHEN ? THEN ?::timestamptz ELSE ended_at END,end_reason=?,updated_by=?,updated_at=? WHERE entry_id=?",
-    next,next.equals("CALLED"),at,next.equals("IN_CONSULTATION"),at,ends,at,reason,a.actorId(),now,entryId);
+    next,next.equals("CALLED"),at,next.equals("IN_CONSULTATION"),at,ends,at,action.equals("NO_ANSWER")?null:reason,a.actorId(),now,entryId);
    audit(c,a,entryId,(UUID)row[2],"queue."+action.toLowerCase(Locale.ROOT),reason,now);
-   return null;
+   return find(c,entryId);
   });
-  return find(entryId);
  }
  /**
   * Follows a triage command: a destination that is an active point code puts the patient in that point's queue (and takes the same case off another

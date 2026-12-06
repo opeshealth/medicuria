@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import catalog from "../../lib/app-shell/catalog.json";
 import {setPatientHandoff} from "../encounters/patient-handoff";
-import {Check,CircleAlert,CircleCheck,ClipboardList,Clock,CreditCard,Siren,FileText,HeartPulse,PhoneCall,Play,RefreshCw,Stethoscope,UserRound,UserX,X} from "lucide-react";
+import {Check,CircleAlert,CircleCheck,ClipboardList,Clock,CreditCard,Siren,FileText,HeartPulse,PhoneCall,PhoneMissed,Play,RefreshCw,Stethoscope,UserRound,UserX,X} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -13,21 +13,21 @@ import q from "./ConsultationQueue.module.css";
 
 /** The signed-in clinician's consultation queue (points they are assigned to). Server order is kept: emergency, acuity, longest wait. */
 type Entry={entryId:string;patientId:string;pointId:string;pointNameEn:string;pointNameFr:string;source:"SCAN"|"TRIAGE"|"REGISTRATION";state:"WAITING"|"CALLED"|"IN_CONSULTATION";revision:number;
- priorityCode:string|null;priorityLabelEn:string|null;priorityLabelFr:string|null;emergency:boolean;paymentState:string|null;queuedAt:string};
+ priorityCode:string|null;priorityLabelEn:string|null;priorityLabelFr:string|null;emergency:boolean;paymentState:string|null;queuedAt:string;calledAt:string|null};
 type Data={entries:Entry[];assignedPoints:number;hidden:number;truncated:boolean};
 const TEXT={
  en:{title:"My consultation queue",refresh:"Refresh",updated:"Updated",loading:"Loading the queue…",failed:"The consultation queue could not be loaded. This does not mean nobody is waiting.",stale:"The last refresh failed; this list may be out of date.",
   noPoint:"You are not assigned to a consultation point. Ask the administrator.",empty:"No patient is waiting at your consultation points.",hidden:"Patients waiting outside your care scope, not shown",truncated:"The list was shortened by the service.",
   emergency:"Emergency",unranked:"Priority not set",unpaid:"Payment not cleared",waiting:"min waiting",SCAN:"Checked in by QR",TRIAGE:"Sent by triage",REGISTRATION:"From registration",
-  WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",call:"Call",start:"Start consultation",complete:"Finish",remove:"Remove",reason:"Reason for removing",confirm:"Confirm removal",cancel:"Cancel",
-  refused:"Not recorded. The list was refreshed; check it and try again.",
+  WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",call:"Call",recall:"Call again",noAnswer:"No answer — return to waiting",start:"Start consultation",complete:"Finish",remove:"Remove",reason:"Reason for removing",confirm:"Confirm removal",cancel:"Cancel",
+  refused:"The action could not be confirmed. Check the refreshed queue before trying again.",
   record:"Patient record",noteOpen:"Consultation note",vitalsOpen:"Vital signs",
   view:"View triage",hide:"Hide triage",viewFailed:"The triage record could not be loaded. This does not mean nothing was recorded.",complaint:"Reason for visit",narrative:"Assessment",addenda:"Addenda",vitals:"Observations",noVitals:"No observation recorded.",unsigned:"The assessment is not signed yet.",other:"Other observation"},
  fr:{title:"Ma file de consultation",refresh:"Actualiser",updated:"Mis à jour à",loading:"Chargement de la file…",failed:"La file de consultation n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",stale:"La dernière actualisation a échoué ; cette liste peut être périmée.",
   noPoint:"Vous n'êtes affecté à aucun point de consultation. Contactez l'administrateur.",empty:"Aucun patient n'attend à vos points de consultation.",hidden:"Patients en attente hors de votre périmètre de soins, non affichés",truncated:"La liste a été raccourcie par le service.",
   emergency:"Urgence",unranked:"Priorité non définie",unpaid:"Paiement non validé",waiting:"min d'attente",SCAN:"Arrivée par code QR",TRIAGE:"Orienté par le triage",REGISTRATION:"Depuis l'accueil",
-  WAITING:"En attente",CALLED:"Appelé",IN_CONSULTATION:"En consultation",call:"Appeler",start:"Commencer la consultation",complete:"Terminer",remove:"Retirer",reason:"Motif du retrait",confirm:"Confirmer le retrait",cancel:"Annuler",
-  refused:"Non enregistré. La liste a été actualisée ; vérifiez-la puis réessayez.",
+  WAITING:"En attente",CALLED:"Appelé",IN_CONSULTATION:"En consultation",call:"Appeler",recall:"Rappeler",noAnswer:"Sans réponse — remettre en attente",start:"Commencer la consultation",complete:"Terminer",remove:"Retirer",reason:"Motif du retrait",confirm:"Confirmer le retrait",cancel:"Annuler",
+  refused:"L’action n’a pas pu être confirmée. Vérifiez la file actualisée avant de réessayer.",
   record:"Dossier du patient",noteOpen:"Note de consultation",vitalsOpen:"Signes vitaux",
   view:"Voir le triage",hide:"Masquer le triage",viewFailed:"Le dossier de triage n'a pas pu être chargé. Cela ne signifie pas que rien n'a été saisi.",complaint:"Motif de la visite",narrative:"Évaluation",addenda:"Addenda",vitals:"Observations",noVitals:"Aucune observation saisie.",unsigned:"L'évaluation n'est pas encore signée.",other:"Autre observation"}
 } as const;
@@ -81,7 +81,7 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
  useEffect(()=>{void load();},[load]);
  useAutoRefresh(load,state!=="hidden",15_000);
  const who=usePatientIdentities((data?.entries??[]).map(e=>e.patientId));
- async function act(entry:Entry,action:"CALL"|"START"|"COMPLETE"|"REMOVE",why?:string){
+ async function act(entry:Entry,action:"CALL"|"NO_ANSWER"|"START"|"COMPLETE"|"REMOVE",why?:string){
   if(sending.current)return;
   sending.current=true;setBusy(true);setRefused(false);
   try{
@@ -122,7 +122,8 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
        <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||!reason.trim()}><Check aria-hidden="true"/>{t.confirm}</button>
         <button type="button" className={styles.secondary} onClick={()=>setRemoving("")}><X aria-hidden="true"/>{t.cancel}</button></div></form>:
       <div className={styles.actions}>
-       {e.state==="WAITING"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"CALL")}><PhoneCall aria-hidden="true"/>{t.call}</button>}
+       {e.state==="WAITING"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"CALL")}><PhoneCall aria-hidden="true"/>{e.calledAt?t.recall:t.call}</button>}
+       {e.state==="CALLED"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void act(e,"NO_ANSWER")}><PhoneMissed aria-hidden="true"/>{t.noAnswer}</button>}
        {e.state!=="IN_CONSULTATION"&&<button type="button" className={e.state==="CALLED"?styles.primary:styles.secondary} disabled={busy} onClick={()=>void act(e,"START")}><Play aria-hidden="true"/>{t.start}</button>}
        {e.state==="IN_CONSULTATION"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"COMPLETE")}><Check aria-hidden="true"/>{t.complete}</button>}
        <button type="button" className={styles.secondary} disabled={busy} onClick={()=>{setRemoving(e.entryId);setReason("");}}><UserX aria-hidden="true"/>{t.remove}</button>

@@ -106,3 +106,25 @@ jobs:
       - name: Evidence boundary
         if: always()
         run: echo 'Synthetic fixtures on a disposable database. No hospital role provisioning, KMS custody, clinical priority policy or clinical acceptance is implied.'
+      - name: Consultation missed call, recall and direct start (HTTP and restricted PostgreSQL)
+        if: ${{ !cancelled() }}
+        working-directory: services/clinical-core
+        env:
+          MEDICURIA_CC_PG_TEST: '1'
+          MEDICURIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          MEDICURIA_CC_TEST_DB_USER: medicuria_clinical_runtime
+          MEDICURIA_CC_TEST_DB_PASSWORD: cc-ci-only
+          MEDICURIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          MEDICURIA_CC_TEST_ADMIN_USER: postgres
+          MEDICURIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
+        run: |
+          set -euo pipefail
+          sql=(docker exec -i medicuria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -Atq)
+          if [[ "$("${sql[@]}" -c "SELECT to_regclass('public.consultation_queue_entries') IS NULL")" == t ]]; then
+            "${sql[@]}" < db/migration/V421__m03_consultation_points_and_queue.sql
+          fi
+          if [[ "$("${sql[@]}" -c "SELECT has_table_privilege('medicuria_clinical_runtime','consultation_audit','INSERT')")" == f ]]; then
+            "${sql[@]}" < db/runtime-authority/R421__m03_consultation_points_runtime_scope.sql
+          fi
+          mvn -B -ntp test -Dtest=ConsultationMissedCallPgIntegrationTest
+          python3 ../../tools/assert_surefire_ran.py target/surefire-reports ConsultationMissedCallPgIntegrationTest
