@@ -4,13 +4,13 @@ const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  "code-systems", `code-systems/${uuid}/versions`, "concepts", `code-system-versions/${uuid}/roots`,
  `code-system-versions/${uuid}/concepts/[A-Za-z0-9._-]{1,64}`, "mappings",
- "formulary", `formulary/${uuid}`, "packages", `packages/${uuid}`,
+ "formulary", `formulary/${uuid}`, "stock-list/reference", "packages", `packages/${uuid}`,
  "activations/active", "activations", "activations/impact",
  "governance/modules", "governance/settings", "governance/submissions", `governance/submissions/${uuid}`, "governance/competencies"
 ].map(re);
 const POST_ROUTES = [
  "code-systems", `code-systems/${uuid}/imports`, "mappings", `mappings/${uuid}/decision`,
- "formulary", `formulary/${uuid}/(?:update|submit|withdraw|decision)`,
+ "formulary", `formulary/${uuid}/(?:update|submit|withdraw|decision)`, "stock-list/(?:match|selections|formulary-drafts)",
  "packages", `packages/${uuid}/(?:validate|submit|review|evaluate|retire)`, `approvals/${uuid}/revoke`,
  "activations", "activations/expiry-sweep", `activations/${uuid}/rollback`,
  "governance/settings", "governance/submissions", `governance/submissions/${uuid}/decision`, `governance/decisions/${uuid}/revoke`, "governance/competencies", `governance/competencies/${uuid}/revoke`
@@ -24,7 +24,7 @@ export function isSafeSegments(parts: unknown): parts is string[] {
  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 4 &&
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["systemId", "versionId", "q", "status", "includeInactive", "page", "size", "key", "subjectKey", "subjectType", "subjectId"]);
+const QUERY_KEYS = new Set(["systemId", "versionId", "q", "status", "includeInactive", "page", "size", "key", "subjectKey", "subjectType", "subjectId", "kind", "tier", "selected"]);
 export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {

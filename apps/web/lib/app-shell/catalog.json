@@ -1886,6 +1886,7 @@
       "m30:review",
       "m30:formulary_edit",
       "m30:formulary_approve",
+      "m30:stocklist",
       "m30:approval",
       "m30:rollback",
       "m30:competency",

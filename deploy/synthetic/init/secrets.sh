@@ -372,6 +372,8 @@ done
 # Consultation points (M03): the M29 organisation administrator also manages them in clinical-core. No patient capability or scope.
 ORGEDITOR=$(grep '^orgeditor|' "$OUT/issuer/personas.txt" | cut -d'|' -f3)
 if [ -n "$ORGEDITOR" ]; then sed -i "/^orgeditor|/ s|\$|;medicuria-synthetic-clinical=|" "$OUT/issuer/personas.txt"; fi
+# The facility administrator keeps the hospital stock list (national medicine reference picker, M30-S02).
+if [ -n "$ORGEDITOR" ]; then sed -i "/^orgeditor|/ s|\$|;medicuria-synthetic-content=m30:stocklist_manage|" "$OUT/issuer/personas.txt"; fi
 # Public native clients of the two Expo apps: id|exact redirect|service audiences. They hold no secret, so the audience list is their only privilege boundary.
 cat > "$OUT/issuer/mobile_clients" <<MOBILE
 medicuria-synthetic-staff-mobile|org.medicuria.staff://oauth/callback|medicuria-synthetic-offline

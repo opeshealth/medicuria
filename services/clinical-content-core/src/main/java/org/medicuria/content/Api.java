@@ -19,6 +19,7 @@ public class Api {
  private final PackageService packages;
  private final ActivationService activations;
  private final GovernanceService governance;
+ @org.springframework.beans.factory.annotation.Autowired private StockListService stock;
 
  public Api(Clock clock,TerminologyService terms,FormularyService formulary,PackageService packages,ActivationService activations,GovernanceService governance){
   this.clock=clock;this.terms=terms;this.formulary=formulary;this.packages=packages;this.activations=activations;this.governance=governance;
@@ -73,6 +74,23 @@ public class Api {
  @PostMapping("/mappings/{id}/decision")
  public ResponseEntity<Object> decideMapping(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TerminologyService.MappingDecision b,@AuthenticationPrincipal Jwt j){
   return out(terms.decide(actor(j),key(k),id,req(b)));
+ }
+
+ // ---------------------------------------------------------------- M30-S02 hospital stock list (national reference)
+ @GetMapping("/stock-list/reference")
+ public ResponseEntity<Map<String,Object>> stockReference(@RequestParam(required=false)String q,@RequestParam(required=false)String kind,@RequestParam(required=false)String tier,
+   @RequestParam(required=false)String selected,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){
+  return ok(stock.browse(actor(j),q,kind,tier,selected,page,size));
+ }
+ @PostMapping("/stock-list/match")
+ public ResponseEntity<Map<String,Object>> stockMatch(@RequestBody StockListService.MatchRequest b,@AuthenticationPrincipal Jwt j){return ok(stock.match(actor(j),req(b)));}
+ @PostMapping("/stock-list/selections")
+ public ResponseEntity<Object> stockSelect(@RequestHeader(value=K,required=false)String k,@RequestBody StockListService.SelectionRequest b,@AuthenticationPrincipal Jwt j){
+  return out(stock.select(actor(j),key(k),req(b)));
+ }
+ @PostMapping("/stock-list/formulary-drafts")
+ public ResponseEntity<Object> stockDrafts(@RequestHeader(value=K,required=false)String k,@RequestBody StockListService.DraftRequest b,@AuthenticationPrincipal Jwt j){
+  return out(stock.prepareDrafts(actor(j),key(k),req(b)));
  }
 
  // ---------------------------------------------------------------- M30-S02 formulary
