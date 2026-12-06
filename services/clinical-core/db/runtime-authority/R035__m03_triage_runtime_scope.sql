@@ -56,7 +56,7 @@ CREATE POLICY m03_outbox_dispatcher_publish ON medicuria_triage_secure_outbox_qu
  USING (published_at IS NULL) WITH CHECK (published_at IS NOT NULL);
 
 GRANT SELECT,INSERT ON medicuria_triage_secure_cases_quarantine TO medicuria_clinical_runtime;
-GRANT UPDATE (revision,encryption_key_id,encrypted_snapshot,state_digest,updated_at) ON medicuria_triage_secure_cases_quarantine TO medicuria_clinical_runtime;
+GRANT UPDATE (revision,encryption_key_id,encrypted_snapshot,state_digest,updated_at,open_work) ON medicuria_triage_secure_cases_quarantine TO medicuria_clinical_runtime;
 GRANT SELECT,INSERT ON medicuria_triage_secure_events_quarantine, medicuria_triage_secure_receipts_quarantine, medicuria_triage_secure_outbox_quarantine TO medicuria_clinical_runtime;
 GRANT SELECT ON medicuria_triage_secure_outbox_quarantine TO medicuria_outbox_dispatcher;
 GRANT UPDATE (published_at) ON medicuria_triage_secure_outbox_quarantine TO medicuria_outbox_dispatcher;
