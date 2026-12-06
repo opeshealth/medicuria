@@ -39,39 +39,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    ",\"assignee\":"+nullable(s.assignee())+",\"arrivedAt\":"+quote(s.arrivedAt().toString())+",\"paused\":"+s.paused()+",\"safetyHold\":"+s.safetyHold()+",\"manualEscalation\":"+s.manuallyEscalated()+
    ",\"emergency\":"+s.emergency()+",\"firstLook\":"+text(s.firstLook())+",\"paymentState\":"+text(s.paymentState())+",\"paymentCheckedAt\":"+text(s.paymentCheckedAt()==null?null:s.paymentCheckedAt().toString())+",\"priorityCode\":"+text(s.priorityCode())+",\"consultationPoint\":"+text(s.consultationPoint())+"}";
  }
- @Override public void handle(HttpExchange x)throws IOException{
-  UUID rid=UUID.randomUUID();
-  try{
-   var uri=x.getRequestURI();
-   if(!PATH.equals(uri.getRawPath())||uri.getRawFragment()!=null){fail(x,404,"not_found",rid);return;}
-   if(!"GET".equals(x.getRequestMethod())){fail(x,405,"method_not_allowed",rid);return;}
-   var h=x.getRequestHeaders();
-   for(String n:FORBIDDEN)if(h.containsKey(n)){fail(x,400,"invalid_request",rid);return;}
-   String view=null;UUID station=null;Instant after=null;
-   String q=uri.getRawQuery();
-   if(q==null){fail(x,400,"invalid_request",rid);return;}
-   Set<String> seen=new HashSet<>();
-   for(String part:q.split("&",-1)){
-    int e=part.indexOf('=');
-    if(e<1||!seen.add(part.substring(0,e))){fail(x,400,"invalid_request",rid);return;}
-    String k=part.substring(0,e),v=part.substring(e+1);
-    switch(k){
-     case "view"->view=v;
-     case "stationOrClinician"->station=TriageCommandHttpHandler.uuid(v);
-     case "after"->after=Instant.parse(v);
-     default->throw new IllegalArgumentException("query");
-    }
-   }
-   if(view==null||!VIEWS.contains(view)){fail(x,400,"invalid_request",rid);return;}
-   var kind=TriageAuthenticatedReadGateway.View.valueOf(view);
-   boolean needsStation=kind==TriageAuthenticatedReadGateway.View.STATION_QUEUE||kind==TriageAuthenticatedReadGateway.View.CLINICIAN_WORKLIST,needsAfter=kind==TriageAuthenticatedReadGateway.View.ARRIVALS_SINCE;
-   if(needsStation!=(station!=null)||needsAfter!=(after!=null)){fail(x,400,"invalid_request",rid);return;}
-   Instant now=clock.instant();
-   var id=bearer.admit(h,now);
-   if(id.isEmpty()){fail(x,401,"authentication_required",rid);return;}
-   TrustedAccessContext actor=id.get();
-   // Reading the waiting list needs triage:read; queue commands keep triage:queue.
-   if(!actor.capabilities().contains("triage:read")){fail(x,404,"not_found",rid);return;}
+ private String build(TrustedAccessContext actor,TriageAuthenticatedReadGateway.View kind,UUID station,Instant after,Instant now){
    var patients=new TreeSet<>(actor.permittedPatientIds());
    boolean truncated=false;
    List<Item> items=new ArrayList<>();
@@ -113,7 +81,65 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    if(cut[0])truncated=true;
    items.sort(Comparator.comparing((Item i)->i.summary().arrivedAt()).thenComparing(i->i.summary().id()));
    if(items.size()>MAX_ITEMS){truncated=true;items=items.subList(0,MAX_ITEMS);}
-   ClinicalResponse.send(x,200,"{\"items\":["+String.join(",",items.stream().map(TriageFacilityQueueHttpHandler::render).toList())+"],\"truncated\":"+truncated+"}",rid);
+  return "{\"items\":["+String.join(",",items.stream().map(TriageFacilityQueueHttpHandler::render).toList())+"],\"truncated\":"+truncated+"}";
+ }
+
+ /** A result is kept for a few seconds per user and query, and dropped at once when any triage case is written. Concurrent identical requests share one read. */
+ private static final long KEEP_NANOS=5_000_000_000L;
+ private record Kept(String body,long gen,long at){}
+ private final java.util.concurrent.ConcurrentHashMap<String,Kept> kept=new java.util.concurrent.ConcurrentHashMap<>();
+ private final java.util.concurrent.ConcurrentHashMap<String,Object> locks=new java.util.concurrent.ConcurrentHashMap<>();
+ private String cached(String key,java.util.function.Supplier<String> compute){
+  Kept k=kept.get(key);
+  if(fresh(k))return k.body();
+  Object lock=locks.computeIfAbsent(key,z->new Object());
+  synchronized(lock){
+   k=kept.get(key);
+   if(fresh(k))return k.body();
+   long gen=TriageJdbcPersistence.writes();
+   String body=compute.get();
+   if(kept.size()>2000){kept.clear();locks.clear();}
+   kept.put(key,new Kept(body,gen,System.nanoTime()));
+   return body;
+  }
+ }
+ private static boolean fresh(Kept k){return k!=null&&k.gen()==TriageJdbcPersistence.writes()&&System.nanoTime()-k.at()<KEEP_NANOS;}
+ @Override public void handle(HttpExchange x)throws IOException{
+  UUID rid=UUID.randomUUID();
+  try{
+   var uri=x.getRequestURI();
+   if(!PATH.equals(uri.getRawPath())||uri.getRawFragment()!=null){fail(x,404,"not_found",rid);return;}
+   if(!"GET".equals(x.getRequestMethod())){fail(x,405,"method_not_allowed",rid);return;}
+   var h=x.getRequestHeaders();
+   for(String n:FORBIDDEN)if(h.containsKey(n)){fail(x,400,"invalid_request",rid);return;}
+   String view=null;UUID station=null;Instant after=null;
+   String q=uri.getRawQuery();
+   if(q==null){fail(x,400,"invalid_request",rid);return;}
+   Set<String> seen=new HashSet<>();
+   for(String part:q.split("&",-1)){
+    int e=part.indexOf('=');
+    if(e<1||!seen.add(part.substring(0,e))){fail(x,400,"invalid_request",rid);return;}
+    String k=part.substring(0,e),v=part.substring(e+1);
+    switch(k){
+     case "view"->view=v;
+     case "stationOrClinician"->station=TriageCommandHttpHandler.uuid(v);
+     case "after"->after=Instant.parse(v);
+     default->throw new IllegalArgumentException("query");
+    }
+   }
+   if(view==null||!VIEWS.contains(view)){fail(x,400,"invalid_request",rid);return;}
+   var kind=TriageAuthenticatedReadGateway.View.valueOf(view);
+   boolean needsStation=kind==TriageAuthenticatedReadGateway.View.STATION_QUEUE||kind==TriageAuthenticatedReadGateway.View.CLINICIAN_WORKLIST,needsAfter=kind==TriageAuthenticatedReadGateway.View.ARRIVALS_SINCE;
+   if(needsStation!=(station!=null)||needsAfter!=(after!=null)){fail(x,400,"invalid_request",rid);return;}
+   Instant now=clock.instant();
+   var id=bearer.admit(h,now);
+   if(id.isEmpty()){fail(x,401,"authentication_required",rid);return;}
+   TrustedAccessContext actor=id.get();
+   // Reading the waiting list needs triage:read; queue commands keep triage:queue.
+   if(!actor.capabilities().contains("triage:read")){fail(x,404,"not_found",rid);return;}
+   final UUID fStation0=station;final Instant fAfter0=after;
+   String key=actor.tenantId()+"|"+actor.facilityId()+"|"+actor.actorId()+"|"+q;
+   ClinicalResponse.send(x,200,cached(key,()->build(actor,kind,fStation0,fAfter0,now)),rid);
   }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){fail(x,400,"invalid_request",rid);}
    catch(RuntimeException e){fail(x,503,"service_unavailable",rid);}
  }

@@ -254,6 +254,12 @@ public final class SyntheticTestCompositionRoot {
   return x->{x.getResponseHeaders().set(HEADER,"true");x.getResponseHeaders().set("X-Medicuria-Deployment-Mode","synthetic-test-only");delegate.handle(x);};
  }
 
+ /** Request threads: 32 by default (as production), 4..256 from MEDICURIA_HTTP_THREADS. Eight threads queued every other request behind a slow list read. */
+ static int requestThreads(String raw){
+  int n=32;
+  try{if(raw!=null&&!raw.isBlank())n=Math.max(4,Math.min(256,Integer.parseInt(raw.trim())));}catch(NumberFormatException ignored){/* default */}
+  return n;
+ }
  /** Starts the isolated test server. Refuses (throws) before binding a port if any gate fails. */
  public static HttpServer start(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock)throws IOException{return start(cfg,ds,clock,System::getenv);}
  /** As {@link #start(SyntheticDeploymentConfig,DataSource,Clock)}, reading the M07-M12 gate flags from {@code env}. */
@@ -269,7 +275,7 @@ public final class SyntheticTestCompositionRoot {
   for(String line:a.banner()){System.err.println(line);System.getLogger("org.medicuria.testdeployment").log(System.Logger.Level.WARNING,line);}
   HttpServer server=HttpServer.create(new InetSocketAddress(cfg.bindHost(),cfg.port()),0);
   a.routes().forEach(server::createContext);
-  server.setExecutor(Executors.newFixedThreadPool(8));
+  server.setExecutor(Executors.newFixedThreadPool(requestThreads(System.getenv("MEDICURIA_HTTP_THREADS"))));
   if(a.outbox()!=null)a.outbox().start(java.time.Duration.ofSeconds(5));
   if(a.laboratoryAlerts()!=null)a.laboratoryAlerts().start(java.time.Duration.ofSeconds(5));
   if(a.laboratoryProgrammes()!=null)a.laboratoryProgrammes().start(java.time.Duration.ofSeconds(5));
