@@ -16,6 +16,7 @@ import {RequestFence} from "../../lib/specialty/request-fence";
 import {refusalText,statusLabel} from "../../lib/specialty/labels";
 import {useSpecialtyCommand} from "./useSpecialtyCommand";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
+import {PatientBanner,useConfirmDialog} from "../dashboards/kit";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {packageName} from "../../lib/specialty/package-screens";
@@ -87,6 +88,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){return <SpecialtyWo
 function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
+ const {ask,dialog}=useConfirmDialog(lang);
  const [rows,setRows]=useState<Row[]>([]);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const command=useSpecialtyCommand(),{busy,pending}=command;const [notice,setNotice]=useState("");
@@ -171,17 +173,19 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   if(!uuid.test(f.ext)||!/^M[0-9]{2}$/.test(f.owner)||f.owner==="M17"){setNotice(t.invalid);return;}
   void run("link/"+detail.id,{linkKind:f.linkKind,ownerModule:f.owner,externalRef:f.ext});
  };
- const close=()=>{
+ const close=async()=>{
   if(!need()||!detail)return;
   if(!code.test(f.reasonCode)||f.outcome.trim().length<1||(f.transfer&&!uuid.test(f.transfer))){setNotice(t.invalid);return;}
-  if(!window.confirm(t.confirmClose))return;
+  const ok=await ask({title:t.close,message:t.confirmClose,confirmLabel:t.close,tone:"danger"});
+  if(!ok)return;
   void run("close/"+detail.id,{expectedVersion:detail.version,closureReasonCode:f.reasonCode,
    transferFacility:f.transfer||null,outcome:{text:f.outcome.trim()}});
  };
- const cancel=()=>{
+ const cancel=async()=>{
   if(!need()||!detail)return;
   if(!code.test(f.reasonCode)){setNotice(t.invalid);return;}
-  if(!window.confirm(t.confirmCancel))return;
+  const ok=await ask({title:t.cancel,message:t.confirmCancel,confirmLabel:t.cancel,tone:"danger"});
+  if(!ok)return;
   void run("cancel/"+detail.id,{expectedVersion:detail.version,reasonCode:f.reasonCode});
  };
  const approvedPaths=(cfg?.pathways??[]).filter(p=>p.status==="APPROVED"&&p.package_code===f.packageCode);
@@ -245,7 +249,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pkg}</th><th>{t.protocol}</th><th>{t.status}</th><th/></tr></thead>
     <tbody>{(cfg?.packages??[]).map(p=><tr key={p.id}><td>{packageName(p.package_code,lang)}</td><td>{p.protocol_ref}</td><td>{statusLabel(p.status,lang)}</td><td>
      {p.status!=="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
-     {p.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(t.suspend+"?"))void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});}}><Pause aria-hidden="true"/>{t.suspend}</button>}
+     {p.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>{void ask({title:t.suspend,message:`${t.suspend} ${packageName(p.package_code,lang)}?`,confirmLabel:t.suspend,tone:"danger"}).then(ok=>{if(ok)void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});});}}><Pause aria-hidden="true"/>{t.suspend}</button>}
     </td></tr>)}</tbody></table></div>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!PACKAGES.includes(f.cfgPackage)||f.protocol.trim().length<3){setNotice(t.invalid);return;}void run("cfg-package",{packageCode:f.cfgPackage,protocolRef:f.protocol.trim()},()=>setF(s=>({...s,cfgPackage:"",protocol:""})));}}>
     <FormSection legend={t.proposePkg} columns={2}>
@@ -257,7 +261,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th/></tr></thead>
     <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{p.pathway_code} v{p.pathway_version}</td><td>{packageName(p.package_code,lang)}</td><td>{statusLabel(p.status,lang)}</td><td>
      {p.status==="PROPOSED"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
-     {p.status==="APPROVED"&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(t.retire+"?"))void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});}}><Archive aria-hidden="true"/>{t.retire}</button>}
+     {p.status==="APPROVED"&&<button type="button" disabled={busy} onClick={()=>{void ask({title:t.retire,message:`${t.retire} ${p.pathway_code} v${p.pathway_version}?`,confirmLabel:t.retire,tone:"danger"}).then(ok=>{if(ok)void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});});}}><Archive aria-hidden="true"/>{t.retire}</button>}
     </td></tr>)}</tbody></table></div>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!PACKAGES.includes(f.pathPackage)||!code.test(f.pathCode)||f.labelEn.trim().length<3||f.labelFr.trim().length<3||f.pathProtocol.trim().length<3||!(Number(f.pathVersion)>=1)){setNotice(t.invalid);return;}
     void run("cfg-pathway",{packageCode:f.pathPackage,pathwayCode:f.pathCode,pathwayVersion:Number(f.pathVersion),labelEn:f.labelEn.trim(),labelFr:f.labelFr.trim(),protocolRef:f.pathProtocol.trim()},()=>setF(s=>({...s,pathCode:"",pathVersion:"1",labelEn:"",labelFr:"",pathProtocol:""})));}}>
@@ -279,6 +283,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   {state==="ready"&&(screen==="M17-S03"||screen==="M17-S04")&&<div className={styles.panel}>
    {selector}
    {!selected&&<p role="status">{t.noSelection}</p>}
+   {detail&&<PatientBanner name={patientName(detail.patient_ref)} identifier={detail.patient_ref.slice(0,8)} demographics={`${packageName(detail.package_code,lang)} · ${statusLabel(detail.status,lang)} · v${detail.version}`} allergy={{status:"unknown"}} lang={lang}/>}
    {detail&&<dl><div><dt>{t.pkg}</dt><dd>{packageName(detail.package_code,lang)}</dd></div><div><dt>{t.status}</dt><dd>{statusLabel(detail.status,lang)}</dd></div>
     <div><dt>{t.version}</dt><dd>{detail.version}</dd></div><div><dt>{t.patient}</dt><dd>{patientName(detail.patient_ref)}</dd></div>
     {detail.referral_ref&&<div><dt>{lang==="fr"?"Référence":"Referral"}</dt><dd>{detail.referral_ref.slice(0,8)}{ownerNote(detail.referral_owner_status)}</dd></div>}
@@ -318,7 +323,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
    </>}
    {detail&&screen==="M17-S04"&&<>
     <h2>{t.closeTitle}</h2>
-    {["TREATMENT_FOLLOWUP","REGISTERED"].includes(detail.status)?<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();close();}}>
+    {["TREATMENT_FOLLOWUP","REGISTERED"].includes(detail.status)?<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void close();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.closeTitle} columns={2}>
       <Field label={t.closureReason} lang={lang} required hint={cfg?.closureReasons.some(r=>r.active)?undefined:say("No closure reason is configured yet.","Aucun motif de clôture n'est encore configuré.")}><select value={f.reasonCode} onChange={e=>set("reasonCode")(e.target.value)}>
@@ -326,7 +331,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <Text lang={lang} label={t.transfer} value={f.transfer} onChange={set("transfer")} hint={idHint}/>
       <Field label={t.outcomeText} lang={lang} required={detail.status==="TREATMENT_FOLLOWUP"} wide><textarea rows={5} value={f.outcome} onChange={e=>set("outcome")(e.target.value)}/></Field></FormSection>
      {detail.status==="TREATMENT_FOLLOWUP"?<FormActions primary={t.close} icon={<Check aria-hidden="true"/>} busy={busy}/>
-      :<div className={styles.actions}><button type="button" className={actions.secondary} disabled={busy} onClick={cancel}><Ban aria-hidden="true"/>{t.cancel}</button></div>}
+      :<div className={styles.actions}><button type="button" className={actions.secondary} disabled={busy} onClick={()=>void cancel()}><Ban aria-hidden="true"/>{t.cancel}</button></div>}
     </form>:<p role="status">{statusLabel(detail.status,lang)}</p>}
    </>}
   </div>}
@@ -334,5 +339,6 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Résultat non confirmé. Vérifiez la même demande avant toute nouvelle action.":"Outcome not confirmed. Resolve the same request before another action."}</p><button type="button" disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(t.denied+refusalText(r.error,lang));})}><RotateCw aria-hidden="true"/>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   <p className={styles.footer}>{t.footer}</p>
+  {dialog}
  </section>;
 }

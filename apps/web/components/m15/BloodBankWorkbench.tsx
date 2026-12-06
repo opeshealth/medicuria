@@ -12,7 +12,7 @@ import {Activity,Boxes,Check,CheckCheck,ClipboardCheck,Droplet,Eye,FlaskConical,
 import {api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus} from "../../lib/m15/client";
 import styles from "./blood-bank.module.css";
 import {BloodPolicySettings} from "./BloodPolicySettings";
-import {Field as KitField,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,useConfirmDialog} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import actions from "../shared-pickers/actions.module.css";
@@ -110,6 +110,7 @@ function parseResults(text:string){
 export function BloodBankWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=d[lang];
+ const {ask,dialog}=useConfirmDialog(lang);
  const [form,setForm]=useState<Form>(initial);
  const [units,setUnits]=useState<Unit[]>([]);
  const [policy,setPolicy]=useState<PolicyStatus|null>(null);
@@ -175,9 +176,12 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
    setForm(initial);setNotice(t.success);await refresh(r.data.unitId);
   }finally{setBusy(false);}
  };
- const act=(action:string,fields:Record<string,unknown>={},confirmText?:string)=>{
+ const act=async(action:string,fields:Record<string,unknown>={},confirmText?:string)=>{
   if(!selected){setNotice(t.noSelection);return;}
-  if(confirmText&&!window.confirm(confirmText))return;
+  if(confirmText){
+   const ok=await ask({title:current[lang],message:confirmText,tone:"danger"});
+   if(!ok)return;
+  }
   void post("action/"+selected.unitId,{action,expectedVersion:selected.version,commandId:crypto.randomUUID(),...fields},selected.unitId);
  };
  const invalid=()=>setNotice(t.invalid);
@@ -223,6 +227,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
   </div>}
   {state==="ready"&&sel&&<div className={styles.panel}>
    <h2>{sel.unitRef} - {stateLabel(sel.state,lang)} (v{sel.version})</h2>
+   {res?.patientRef&&<PatientBanner name={patientName(res.patientRef)} identifier={res.patientRef.slice(0,8)} location={`${sel.unitRef} · ${sel.productCode} (${sel.groupCode})`} demographics={`${t.reservation}: ${stateLabel(res.status,lang)} · ${t.checks}: ${res.bedsideChecksPassed}/2${res.reactionOpen?" · "+t.reactionOpen:""}`} allergy={{status:"unknown"}} lang={lang}/>}
    {res&&<p className={styles.muted}>{patientName(res.patientRef)} · {t.reservation}: {stateLabel(res.status,lang)}; {t.checks}: {res.bedsideChecksPassed}/2{res.reactionOpen?" - "+t.reactionOpen:""}</p>}
    {screen==="M15-S01"&&<>
     {["RECEIVED","QUARANTINED","AVAILABLE","RETURNED"].includes(sel.state)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.reason)){invalid();return;}act("DISCARD",{reasonCode:form.reason},t.confirmDiscard);}}>
@@ -313,5 +318,6 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
   {stop&&<p className={styles.stop} role="alert">{t.mismatch}</p>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   <p className={styles.footer}>{t.footer}</p>
+  {dialog}
  </section>;
 }

@@ -6,12 +6,14 @@ import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel,safetyLabel} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,staffRef,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
 import {SubjectPicker} from "./pickers";
+import {useConfirmDialog} from "../dashboards/kit";
 
 type Act={id:string;subjectType:string;subjectKey:string;subjectId:string;status:string;activatedBy:string;activatedAt:string;previousId:string|null;endReason:string|null;impact:any;version:number};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function Inner(){
  const {t,lang}=useContent();
+ const {ask,dialog}=useConfirmDialog(lang);
  const [type,setType]=useState("RULE_PACKAGE");const [subject,setSubject]=useState("");
  const [impact,setImpact]=useState<any>(null);
  const [histKey,setHistKey]=useState("");const [page,setPage]=useState(0);
@@ -65,7 +67,7 @@ function Inner(){
    <section className={styles.panel} aria-label={t("ac.active")}>
     <h2>{t("ac.active")}</h2>
     <div className={styles.actions}><ActionButton icon={TimerReset} label={t("ac.sweep")} tone="secondary" busy={busy}
-     onClick={()=>{if(window.confirm(t("ac.sweepConfirm")))void run(()=>call<{count:number}>("POST","activations/expiry-sweep",{body:{}}),d=>setDone(t("ac.sweepDone",{count:String(d.count)})));}}/></div>
+     onClick={()=>{void ask({title:t("ac.sweep"),message:t("ac.sweepConfirm"),confirmLabel:t("ac.sweep"),tone:"danger"}).then(ok=>{if(ok)void run(()=>call<{count:number}>("POST","activations/expiry-sweep",{body:{}}),d=>setDone(t("ac.sweepDone",{count:String(d.count)})));});}}/></div>
     {active.phase==="loading"&&!active.data&&<Loading/>}
     {active.phase==="failed"&&active.failure&&<FailureView failure={active.failure} onRetry={active.reload}/>}
     {active.data&&rows.length===0&&active.phase!=="failed"&&<Empty message="ac.none" hint={false}/>}
@@ -88,7 +90,7 @@ function Inner(){
    <h2>{t("ac.history")}</h2>
    <Field id="ah-k" label={t("pk.key")}><input id="ah-k" className={styles.input} value={histKey} maxLength={300} onChange={e=>{setHistKey(e.target.value);setPage(0);}}/></Field>
    <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={hist.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
-   <div aria-busy={hist.phase==="loading"} style={{marginTop:12}}>
+   <div aria-busy={hist.phase==="loading"} className="mt-3">
     {hist.phase==="loading"&&!hist.data&&<Loading/>}
     {hist.phase==="failed"&&hist.failure&&<FailureView failure={hist.failure} onRetry={hist.reload}/>}
     {hist.data&&hist.data.items.length===0&&hist.phase!=="failed"&&<Empty/>}
@@ -99,6 +101,7 @@ function Inner(){
      <Pager page={hist.data.page} size={hist.data.size} total={hist.data.total} onPage={setPage}/></>}
    </div>
   </section>
+  {dialog}
  </div>;
 }
 export function Activation(){return <ContentFrame active="activation" title="ac.title" intro="ac.intro"><Inner/></ContentFrame>;}

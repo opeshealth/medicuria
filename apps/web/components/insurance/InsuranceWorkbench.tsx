@@ -3,7 +3,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {FolderOpen,LogIn,RefreshCw} from "lucide-react";
-import {PanelAction,StateMessage} from "../dashboards/kit";
+import {PanelAction,PatientBanner,StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -99,6 +99,7 @@ const pending:Record<Screen,string[]>={"M20-S01":[],"M20-S02":["DRAFT"],"M20-S03
 export function InsuranceWorkbench({screen}:{screen:Screen}){
  const profile=useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
+ const {ask,dialog}=useConfirmDialog(lang);
  const name=(code:unknown)=>insuranceCodeLabel(code,lang);
  // Amounts arrive as whole numbers in the smallest unit of the currency. The number of decimal places is not sent, so none is assumed.
  const money=(value:unknown,currency:unknown)=>value===null||value===undefined||!/^-?\d+$/.test(String(value))?"—":formatMinor(String(value),0,typeof currency==="string"?currency:"",lang);
@@ -141,7 +142,10 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
  const payerName=(id:unknown)=>String(payers.rows.find(p=>p.id===id)?.name??(lang==="fr"?"Payeur non lu":"Payer not read"));
  const run:Run=async(path,body,confirmText)=>{
   if(busy)return {saved:false,refusal:null};
-  if(confirmText&&typeof window!=="undefined"&&!window.confirm(confirmText))return {saved:false,refusal:null};
+  if(confirmText){
+   const ok=await ask({title:current[lang],message:confirmText,tone:"danger"});
+   if(!ok)return {saved:false,refusal:null};
+  }
   setBusy(true);setNotice("");setBad(false);setFindings([]);
   try{
    const response=await api<Row>("POST",path,{body});
@@ -193,6 +197,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
    </table></div>}
    {selected&&<details className={styles.details} open key={selected.id}>
     <summary>{t.detail}</summary>
+    {Boolean(selected.patient_ref)&&<PatientBanner name={patientName(selected.patient_ref)} identifier={String(selected.patient_ref).slice(0,8)} demographics={`${payerName(selected.payer_id)} · ${name(selected.status)}`} allergy={{status:"unknown"}} lang={lang}/>}
     {detailFailed&&<p role="alert">{insuranceRefusal(detailFailed,lang)}</p>}
     <InsuranceRecord x={x} record={full??selected}/>
    </details>}
@@ -220,5 +225,6 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
    {screen==="M20-S06"&&selected&&status==="APPEALED"&&<AppealDecisionForm key={selected.id} x={x} claim={selected} appeals={appeals}/>}
   </div>}
   <p className={styles.footer}>{t.notCertified}</p>
+  {dialog}
  </section>;
 }

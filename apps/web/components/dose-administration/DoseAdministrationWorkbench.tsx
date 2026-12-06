@@ -7,7 +7,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {Field,FormActions,FormSection,PatientBanner,RequiredNote,useConfirmDialog} from "../dashboards/kit";
 import {PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {UnreadList} from "../app-shell/ListRead";
@@ -56,6 +56,7 @@ function Form({onSubmit,lang,children}:{onSubmit:()=>void;lang:Lang;children:Rea
 export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationScreen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=useCallback((k:Key)=>dict[lang][k],[lang]);
+ const {ask,dialog}=useConfirmDialog(lang);
  const [f,setF]=useState<Form>(EMPTY);const up=(k:keyof Form)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[refusal,setRefusal]=useState("");
  const [mar,setMar]=useState<Mar|null>(null),[hist,setHist]=useState<Hist|null>(null),[witnessInfo,setWitnessInfo]=useState<boolean|null>(null);
@@ -109,10 +110,28 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const ident=()=>({doseId:f.dose.toLowerCase(),patientId:f.patient.toLowerCase()});
  const confirmChecks=()=>{const v=num(f.orderVersion);if(!v)return invalid();void send("check",f.dose,{...ident(),orderVersion:v,identityMethod:f.identityMethod.trim(),scanRef:f.scanRef.trim(),scanUnavailableReason:f.scanReason,...given()},undefined,d=>{setF(x=>({...x,checkId:String(d.checkId),safetyRev:String(d.safetyRevision)}));setWitnessInfo(d.witnessRequired===true);});};
  const attest=()=>void send("witness",f.dose,{...ident(),purpose:f.purpose,checkId:f.purpose==="ADMINISTRATION"?f.checkId.trim():""},undefined,d=>setF(x=>({...x,attestationId:String(d.attestationId)})));
- const record=()=>{const v=num(f.orderVersion),r=num(f.safetyRev);if(!v||!r||!f.entryMode)return invalid();void send("administer",f.dose,{...ident(),orderVersion:v,safetyRevision:r,checkId:f.checkId.trim(),...given(),site:codedOf(f.siteSystem,f.siteCode),occurredAt:instant(f.occurredAt),entryMode:f.entryMode,lateReasonCode:f.lateReason.trim(),downtimeRef:f.downtimeRef.trim(),witnessAttestationId:f.attestationId.trim()});};
- const recordOutcome=()=>{const v=num(f.orderVersion);if(!v||!f.outcome)return invalid();void send("outcome",f.dose,{...ident(),orderVersion:v,outcome:f.outcome,reasonCode:f.reasonCode.trim(),occurredAt:instant(f.occurredAt),escalationRef:f.escalationRef.trim(),reviewAt:instant(f.reviewAt)});};
+ const record=async()=>{
+  const v=num(f.orderVersion),r=num(f.safetyRev);if(!v||!r||!f.entryMode)return invalid();
+  const medLabel=selected?.medicationDisplay??f.medCode??short(f.dose);
+  const ok=await ask({title:t("record"),message:`${name(f.patient)} · ${medLabel} · ${f.doseValue} ${f.unitCode} (${f.routeCode})`,confirmLabel:t("record"),tone:"primary"});
+  if(!ok)return;
+  void send("administer",f.dose,{...ident(),orderVersion:v,safetyRevision:r,checkId:f.checkId.trim(),...given(),site:codedOf(f.siteSystem,f.siteCode),occurredAt:instant(f.occurredAt),entryMode:f.entryMode,lateReasonCode:f.lateReason.trim(),downtimeRef:f.downtimeRef.trim(),witnessAttestationId:f.attestationId.trim()});
+ };
+ const recordOutcome=async()=>{
+  const v=num(f.orderVersion);if(!v||!f.outcome)return invalid();
+  const medLabel=selected?.medicationDisplay??short(f.dose);
+  const ok=await ask({title:t("recordOutcome"),message:`${name(f.patient)} · ${medLabel} — ${t(("outcome_"+f.outcome) as Key)}`,confirmLabel:t("recordOutcome"),tone:"danger"});
+  if(!ok)return;
+  void send("outcome",f.dose,{...ident(),orderVersion:v,outcome:f.outcome,reasonCode:f.reasonCode.trim(),occurredAt:instant(f.occurredAt),escalationRef:f.escalationRef.trim(),reviewAt:instant(f.reviewAt)});
+ };
  // The correction sequence is the one in the history on screen (If-Match): the server refuses if someone corrected the record since. Only an amendment carries values.
- const correct=()=>{if(!hist||String(hist.record.doseId??"").toLowerCase()!==f.dose.toLowerCase()||!f.kind)return invalid();const seen=Number(hist.corrections.at(-1)?.correctionSeq??0);void send("correct",f.dose,{kind:f.kind,reasonCode:f.reasonCode.trim(),...(f.kind==="AMEND"?{doseValue:f.doseValue.trim(),unit:codedOf(f.unitSystem,f.unitCode),route:codedOf(f.routeSystem,f.routeCode),site:codedOf(f.siteSystem,f.siteCode),occurredAt:instant(f.occurredAt)}:{}),witnessAttestationId:f.attestationId.trim()},seen,()=>void loadHistory());};
+ const correct=async()=>{
+  if(!hist||String(hist.record.doseId??"").toLowerCase()!==f.dose.toLowerCase()||!f.kind)return invalid();
+  const seen=Number(hist.corrections.at(-1)?.correctionSeq??0);
+  const ok=await ask({title:t("submitCorrection"),message:`${name(f.patient)} · ${t(("kind_"+f.kind) as Key)} — ${f.reasonCode.trim()||short(f.dose)}`,confirmLabel:t("submitCorrection"),tone:"danger"});
+  if(!ok)return;
+  void send("correct",f.dose,{kind:f.kind,reasonCode:f.reasonCode.trim(),...(f.kind==="AMEND"?{doseValue:f.doseValue.trim(),unit:codedOf(f.unitSystem,f.unitCode),route:codedOf(f.routeSystem,f.routeCode),site:codedOf(f.siteSystem,f.siteCode),occurredAt:instant(f.occurredAt)}:{}),witnessAttestationId:f.attestationId.trim()},seen,()=>void loadHistory());
+ };
  const statusText=(s:string)=>(dict[lang] as Record<string,string>)["st_"+s]??s;
  const txt=(id:string,k:Key,field:keyof Form,extra?:{required?:boolean;type?:string;numeric?:boolean})=><Text id={id} text={t(k)} value={f[field]} set={up(field)} lang={lang} {...extra}/>;
  const when=(v:unknown)=>typeof v==="string"&&v?showTime(v):"-";
@@ -140,10 +159,11 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
   <h1>{t(heading.key)}</h1>
   <div className={styles.actions}><OutsideShell><label className={styles.field} htmlFor="m09-lang">{t("language")}<select id="m09-lang" value={lang} onChange={e=>changeLang(e.target.value as Lang)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=><a key={s.id} href={screenPath(s.id)} onClick={carry} aria-current={s.id===screen?"page":undefined} style={{gap:"var(--space-2)"}}><NavIcon id={s.id}/>{t(s.key)}</a>)}</nav>
+  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=><a key={s.id} href={screenPath(s.id)} onClick={carry} aria-current={s.id===screen?"page":undefined} className="gap-2"><NavIcon id={s.id}/>{t(s.key)}</a>)}</nav>
   <p role="note" className={styles.muted}>{t("banner")}</p>
   <div aria-live="polite" role="status">{busy?t("loading"):notice}</div>
   {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}<div role="alert">{error}</div>
+  {f.patient&&uuid.test(f.patient)&&<PatientBanner name={name(f.patient)} identifier={short(f.patient)} demographics={mar?(mar.safety.complete?t("safetyComplete"):t("safetyIncomplete"))+" · "+t("safetyRevision")+" "+mar.safety.revision:undefined} location={selected?doseLabel(selected):undefined} allergy={{status:"unknown"}} lang={lang}/>}
   {screen==="M09-S01"&&<>
    <section className={styles.panel} aria-labelledby="m09-due"><h2 id="m09-due">{t("dueHeading")}</h2>
     <div className={styles.actions}><button className={actions.secondary} type="button" disabled={reading} onClick={()=>void loadWork()}><RefreshCw aria-hidden="true"/>{t("load")}</button></div>
@@ -175,17 +195,17 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
     <FormActions primary={t("attest")} icon={<UserCheck aria-hidden="true"/>} busy={busy} disabled={!f.purpose||!f.dose}/></Form>
    {f.attestationId&&<p role="status">{t("attestationId")}: {f.attestationId}</p>}
   </section>}
-  {screen==="M09-S03"&&<section className={styles.panel}><Form lang={lang} onSubmit={record}>{picker}
+  {screen==="M09-S03"&&<section className={styles.panel}><Form lang={lang} onSubmit={()=>void record()}>{picker}
     <FormSection legend={t("checkLegend")} columns={2}>{txt("m09-chk","checkId","checkId")}{txt("m09-sr","safetyRev","safetyRev",{required:true,numeric:true})}</FormSection>
     {givenFields}
     <FormSection legend={t("whenLegend")} columns={2} note={t("actorNote")}>{siteFields}{txt("m09-at","occurredAt","occurredAt",{required:true,type:"datetime-local"})}
      <Choice id="m09-mode" text={t("entryMode")} value={f.entryMode} set={v=>setF(x=>({...x,entryMode:v,lateReason:"",downtimeRef:""}))} options={["REALTIME","LATE","DOWNTIME"]} render={v=>t(("mode_"+v) as Key)} empty={t("select")} lang={lang} required/>
      {(f.entryMode==="LATE"||f.entryMode==="DOWNTIME")&&txt("m09-lr","lateReason","lateReason",{required:true})}{f.entryMode==="DOWNTIME"&&txt("m09-dt","downtimeRef","downtimeRef",{required:true})}{txt("m09-att","attestationId","attestationId")}</FormSection>
     <FormActions primary={t("record")} icon={<Save aria-hidden="true"/>} busy={busy}/></Form></section>}
-  {screen==="M09-S04"&&<section className={styles.panel}><Form lang={lang} onSubmit={recordOutcome}>{picker}
+  {screen==="M09-S04"&&<section className={styles.panel}><Form lang={lang} onSubmit={()=>void recordOutcome()}>{picker}
     <FormSection legend={t("s04")} columns={2}><Choice id="m09-out" text={t("outcome")} value={f.outcome} set={up("outcome")} options={["OMITTED","REFUSED","HELD"]} render={v=>t(("outcome_"+v) as Key)} empty={t("select")} lang={lang} required/>{txt("m09-rc2","reasonCode","reasonCode",{required:true})}{txt("m09-at","outcomeAt","occurredAt",{required:true,type:"datetime-local"})}{txt("m09-esc","escalationRef","escalationRef")}{txt("m09-rev","reviewAt","reviewAt",{type:"datetime-local"})}</FormSection>
     <FormActions primary={t("recordOutcome")} icon={<Save aria-hidden="true"/>} busy={busy}/></Form></section>}
-  {screen==="M09-S05"&&<section className={styles.panel}><Form lang={lang} onSubmit={correct}>{picker}
+  {screen==="M09-S05"&&<section className={styles.panel}><Form lang={lang} onSubmit={()=>void correct()}>{picker}
     <div className={styles.actions}><button className={actions.secondary} type="button" disabled={busy||!f.dose} onClick={()=>void loadHistory()}><RefreshCw aria-hidden="true"/>{t("load")}</button></div>
     {hist&&<div className={styles.details}><h2>{t("original")}</h2><dl>
       {field("colStatus",statusText(String(hist.record.outcome??"")))}{field("colMedication",String(hist.record.medicationDisplay??hist.record.medicationCode??""))}
@@ -198,5 +218,6 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
      {txt("m09-att","attestationId","attestationId")}</FormSection>
     <FormActions primary={t("submitCorrection")} icon={<Send aria-hidden="true"/>} busy={busy} disabled={!hist}/></Form></section>}
   <p className={styles.muted}>{t("footer")}</p>
+  {dialog}
  </main>;
 }

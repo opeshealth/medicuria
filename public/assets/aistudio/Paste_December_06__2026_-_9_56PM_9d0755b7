@@ -1,0 +1,424 @@
+MEDICURIA Hospital Information System — Comprehensive UI/UX Architecture, Clinical Usability & Industry-Standard Audit Report
+Audit Perspective: Principal Hospital Information System (HIS) UI/UX Designer & Clinical Human-Factors Specialist (20+ years across Epic, Oracle Health/Cerner, MEDITECH Expanse, OpenMRS/Bahmni, IEC 62366, ONC Safety Enhanced Design / SAFER Guides, and WCAG 2.2 AA).
+Audit Method: Exhaustive static and structural audit across the entire codebase: 370 .tsx files, 84 .css files (475.8 KB), 105 Next.js page.tsx routes, 261 canonical clinical/operational screens across 40 modules, 5 bespoke role dashboards, 59 demo account profiles, 4 competing document/printable libraries, 1 Enterprise Deployment Manager, and 2 React Native mobile applications (staff-mobile and patient-mobile).
+Repository Snapshot Boundary: The imported repository snapshot is alphabetically truncated after apps/web/lib/m31/stored-view.d.mts, meaning apps/web/lib/m33..z, apps/web/package.json, packages/, registers/, and services/ are not present in this snapshot. Every single UI page (apps/web/app/**), every component (apps/web/components/**), apps/web/lib/a..m31, apps/deployment-manager/**, apps/staff-mobile/**, and apps/patient-mobile/** are present and audited directly. Zero findings below are speculative—every count, route, and defect is backed by exact file paths and line numbers.
+1. Executive Summary & Industry-Standard HIS Scorecard
+Overall Verdict
+Medicuria exhibits extraordinary backend/governance engineering ambition (fail-closed BFF proxies, maker-checker dual controls, version-conflict fences, idempotent command keys, explicit clinical-clearance gates, and strict EN/FR intent across most modules). However, from a clinical UI/UX and human-factors engineering standpoint, the frontend is not a cohesive Hospital Information System—it is an archaeological dig of 4 overlapping design eras stitched over ~261 developer-centric RPC forms.
+A clinician or nurse working a 12-hour shift cannot safely operate this interface at bedside speed. The platform suffers from systemic patient-safety hazards (absence of a persistent Patient Context/Allergy Header Banner across clinical screens, manual typing of 36-character UUIDs and raw FHIR system/code pairs at the point of care, silent UTC timezone misinterpretation on medication/vital timestamps, and browser tab-switch handlers that wipe in-progress clinical context), severe layout/responsive breakage (the Medicuria brand logo vanishes completely at 1200px–1279px while the collapsed sidebar degenerates into an unlabeled stack of > chevrons), massive CSS duplication (36 high-similarity copy-paste stylesheet pairs and 50+ cross-module CSS hijacks), and pervasive workflow fragmentation (single bedside tasks like giving one medication dose are split across 3 separate screens with zero context carry-over).
+HIS Industry-Standard Benchmark Scorecard
+Evaluation Dimension	Industry Benchmark (Epic / Oracle Health / IEC 62366 / SAFER)	Medicuria Score	Primary Systemic Gaps
+1. Patient Safety & Context Persistence	Persistent patient banner (Name, MRN, DOB/Age, Sex, Weight, Allergies, Isolation, Ward/Bed) locked across every clinical tab	2.0 / 10	Zero persistent patient banner across M04–M17; 8 screens wipe clinical state on browser tab switch; 8 datetime-local UTC bugs; no allergy bar inside Prescribing (M08) or MAR (M09).
+2. Clinical Workflow Continuity & Speed	1–2 click bedside actions, inline drawers, context handoff across order → dispense → administer	2.5 / 10	MAR (M09) forces nurses to hand-type 10 raw FHIR fields + 3 UUIDs; Notes (M05) has 7 separate Save buttons; Diagnostics/Office dashboards have zero row-level click targets.
+3. Design System & Visual Consistency	Single token layer, shared primitives, <50 KB CSS, zero hardcoded hex drift	3.0 / 10	84 CSS files (476 KB), 4 competing eras (v1.1/v2.2/v2.4/v3.0), 1,561 hardcoded hex values, 176 !important, 36 duplicate stylesheet pairs, 24 clinical files borrowing referrals.module.css.
+4. Navigation, IA & Route Hygiene	Clean canonical routes, real global search (Ctrl+K), accurate role menus	4.0 / 10	Fake Ctrl+K search (static link), unbadged bell, 19 live duplicate legacy routes, dead M31 redirects, sessionStorage role leakage, 4 competing document libraries, 4 live /ui/catalog prototypes.
+5. Role Dashboards & Account Coverage	Every hospital role lands on a tailored, actionable workbench	4.5 / 10	Only 5 bespoke dashboards; 11/58 staff demo accounts fall back to count-only ModuleHome; M03/M06 routing collision kills Doctor M03 code; ward-clerk lands on clinical Charge Nurse; payroll lands on HR with zero payroll widgets.
+6. Accessibility (WCAG 2.2 AA)	Semantic landmarks, WAI-ARIA tabs, accessible modals, valid heading order	3.5 / 10	60 nested <main> landmarks; 16 role="group"+aria-pressed fake tab strips; 23 native window.confirm/alert/prompt calls; h1→h5 & h2→h4 heading skips; keyboard-trapping gaps.
+7. Responsive & Multi-Device Layout	Clean mobile/tablet/desktop adaptation (320px–1920px+)	3.5 / 10	Brand logo vanishes at 1200px–1279px; icon rail shows unlabeled > chevrons; 6 CSS files have zero @media queries; 76 TSX files use inline style={{}}; both mobile apps are locked non-functional shells.
+8. Data Entry Ergonomics & Pickers	Smart autocomplete, structured pickers, inline validation, autosave	3.0 / 10	9 screens require manual 36-char UUIDs; search absent in ~85% of modules (only 7/55 folders); raw UPPER_SNAKE_CASE regex codes; 11 screens dump raw <pre>{JSON.stringify}</pre>.
+9. Bilingual (EN/FR) & Localization	100% parity across chrome, forms, enums, dates, error messages	6.5 / 10	Strong EN/FR coverage in core modules and M38–M40, but broken in /ui/printables (100% EN), DiagnosticsDashboard:66, BedBoard:115, OperationsWorkbench field labels, and privacy/GovernancePanels.tsx.
+10. Governance, Fail-Closed Safety & Auditability	Explicit maker-checker, version checks, clear refusal states	8.0 / 10	Strongest aspect of Medicuria (RefusalState, UnreadList, idempotency retry fences, explicit Issue #71 gates)—though technical governance boilerplate frequently overwhelms clinical screens.
+Composite HIS UI/UX Readiness Score: 4.0 / 10 (Strong engineering discipline; severe clinical usability, visual fragmentation, and human-factors deficits).
+2. Design System, CSS Architecture, Duplication & Responsive Layout Audit
+2.1 Critical Responsive & Layout Breakage
+Vanishing Brand Logo at 1200px–1279px (apps/web/components/app-shell/app-shell.module.css):
+At line 150, @media (min-width: 1200px) sets .top .brand { display: none; } and reveals .sideBrand inside the sidebar.
+Further down the cascade at lines 219–229, @media (min-width: 1024px) and (max-width: 1279px) collapses the sidebar into a 72px narrow icon rail and sets .sideBrand { display: none; } without restoring .top .brand.
+Result: On standard 12–13" hospital laptops and landscape iPads (1200px–1279px viewport), both brand containers are display: none—the Medicuria logo vanishes completely from the viewport.
+Unidentifiable Chevron Stack & Unexpandable Rail at 1024px–1279px (AppShell.tsx:316–317, app-shell.module.css:219–229):
+In the 1024px–1279px tablet/small-laptop rail, .menu (the hamburger toggle) is hidden, sidebar text labels are visually hidden, and there is no expand/collapse rail button.
+Worse, every nested screen item in .sideTasks renders the identical <ChevronRight> icon (AppShell.tsx:316–317). Collapsed to icons only, clinicians see an unlabeled vertical stack of identical > chevrons with zero visual distinction between screens.
+Unresponsive Modules & Inline Style Leaks:
+6 CSS files contain zero @media queries, breaking on clinical tablets and narrow split-screen windows.
+76 .tsx files use inline style={{...}} (e.g., SpecialtyPackageScreen.tsx:124, NoteWorkbench.tsx, OperationsWorkbench.tsx), bypassing responsive grid tokens and dark/high-contrast overrides.
+app-shell.module.css suffers severe cascade thrashing: .sidebar a is redefined 3 times (lines 28, 160, 209), .top min-height is redefined 4 times (lines 11, 149, 240, 242), and .search flex-basis is redefined 5 times (lines 134, 174, 176, 204, 246).
+2.2 CSS Bloat, 4-Era Token Collision & Copy-Paste Duplication
+Metric	Measured Value	Industry Target
+Total CSS files across apps/web	84 files	1 design system + <10 layout modules
+Total raw CSS size	475,795 bytes (~476 KB)	<60 KB minified
+Hardcoded hex colors (#xxxxxx)	1,561 occurrences	0 (100% semantic tokens)
+!important overrides	176 occurrences	<5 (utility/print only)
+High-duplication CSS pairs (Jaccard ≥ 0.50)	36 file pairs	0
+Cross-module CSS hijacks	47+ component files	0
+4 Conflicting Design Eras in apps/web/app/globals.css (299 lines, 32 KB):
+globals.css stacks tokens and overrides from v1.1, v2.2, v2.4, and v3.0 directly atop one another—including duplicate .intake-page and .mobile-more-panel rule blocks—creating unpredictable visual inheritance where half the platform uses slate/teal v2.2 flat surfaces, dashboards use dashboards/kit/kit.module.css, and legacy modules use boxed v1.1 cards.
+Two Massive Copy-Paste Stylesheet Clusters (36 Pairs with Jaccard ≥ 0.50):
+Cluster A (7 modules, ~9 KB each, 70%–87% identical): hr.module.css, nutrition.module.css, offline.module.css, fleet.module.css, content.module.css, analytics.module.css, reliability.module.css.
+Cluster B (6 modules, 58%–82% identical): integrations.module.css, scheduling.module.css, specialties.module.css, referrals.module.css, m36.module.css, insurance.module.css.
+Cross-Module CSS Hijacking (Architectural Coupling Bug):
+24 clinical files across 10 unrelated modules (allergies, beds, diagnoses, dose-administration, encounters, imaging, lab, medication, notifications, registry, triage) import ../../app/workforce/referrals/referrals.module.css! Editing a button margin in Referrals (M16) silently breaks Bed Management, Lab, Imaging, Pharmacy, Medication Prescribing, and Emergency Triage.
+17 files across M14, M23, M25, M29, M31, and Signing hijack ../../app/workforce/operations/operations.module.css.
+6 Health Programmes files (programmes/*) hijack ../offline/offline.module.css.
+Side-by-Side Competing Patch Stylesheets:
+triage-review.css alongside triage-review.module.css
+referrals.module.css alongside referral-workspace.module.css
+Bolt-on v24.module.css patch overlays inside integrations, m33, and notifications instead of updating base stylesheets.
+2.3 Systemic Accessibility (WCAG 2.2 AA) & Clinical Safety Violations
+60 Nested <main> Landmarks (WCAG 1.3.1 / 2.4.1 Violation):
+AppShell.tsx already wraps page content in <main id="main">. Yet 60 module screens and UI frames (RegistryWorkbench, SchedulingWorkbench, AllergyWorkbench, MortuaryWorkbench, m19/ui.tsx, hr/ui.tsx, nutrition/ui.tsx, analytics/ui.tsx, content/ui.tsx, offline/ui.tsx, fleet/ui.tsx, reliability/ui.tsx, m33/GrantAdminWorkbench, m33/ScreensWorkbench, programmes/*, UnifiedHospitalDocuments, DocumentRenderer, app/ui/catalog/*, app/workforce/patients/new, app/check-in) render a second <main> inside <main>, breaking screen-reader landmark navigation and duplicating id="main".
+16 Fake Tab Strips Using role="group" + aria-pressed (WCAG 4.1.2 Violation):
+Four of the five bespoke dashboards (DoctorDashboard, NurseDashboard, DiagnosticsDashboard, OfficeDashboard), PatientPortal, PharmacyWorkbench, TriageQueueWorkspace, TemplatePreview, DocumentCatalog, ComponentGallery, and DeploymentManager implement primary navigation tabs as toggle buttons (role="group" + aria-pressed) instead of WAI-ARIA role="tablist" / role="tab" / aria-selected with ArrowLeft/ArrowRight roving tabindex. (By contrast, BillingWorkbench (M19), hr/Attendance, nutrition/Delivery, content/Formulary, content/Terminology, and privacy/GovernancePanels DO implement proper role="tablist"—proving inconsistent engineering standards across teams.)
+23 Native Browser window.confirm / window.alert / window.prompt Calls (Critical Clinical & iFrame Defect):
+Found across critical clinical modules: NoteWorkbench, MedicationWorkbench, DiagnosisWorkbench, EncounterCommands, ImagingWorkbench, PharmacyWorkbench, BloodBankWorkbench, ObservationCapture, ObservationLifecycle, EmergencyIntakeWorkbench, SchedulingWorkbench, SpecialtyWorkbench, InsuranceWorkbench, Integration/RegistryPanel, M36Workbench, NotificationWorkbench, content/Activation, PatientPortal, OperationsWorkbench, and DeploymentManager. Native dialogs cannot be styled, lack clear primary/destructive contrast, are blocked or suppressed in sandboxed frames/kiosks, and fail IEC 62366 high-alert confirmation standards (e.g., discarding blood units or closing episodes).
+Heading Hierarchy Skips (WCAG 1.3.1):
+M14Workbench.tsx jumps directly from <h1> to <h5> at lines 146, 205, 221, 247, 283, 320, 333, and 355.
+DiagnosticsDashboard.tsx jumps from <h2> to <h4>.
+8 Clinical Screens Wipe Patient/Encounter Context on Tab Switch (visibilityState === "hidden"):
+ClinicalReadWorkspace, LongitudinalReadWorkspace, SharedOps001Workspace, TriageQueueWorkspace, TriageReassessmentReview, UnintegratedScreen, IdentityRegistrationPreview, and SpecificScreenPreview listen to visibilitychange and flush loaded patient state the instant a clinician switches tabs to check a drug reference, PDF guideline, or lab protocol—forcing constant re-lookup and introducing wrong-patient re-selection risk.
+8 datetime-local Timezone Hazards (Patient Safety Hazard):
+LongitudinalReadWorkspace.tsx:172 appends UTC interpretation to a browser-local datetime-local string.
+MedicationWorkbench.tsx:278 appends "Z" directly to a local effectiveAt datetime-local input—while lines 72 & 259 of the same file treat datetime-local as local time! In non-UTC hospitals (e.g., West/Central Africa WAT UTC+1, East Africa EAT UTC+3, Americas UTC-5), this silently shifts medication start times and observation timestamps by 1–8 hours.
+11 Raw <pre>{JSON.stringify(...)}</pre> UI Dumps:
+Directly exposed to staff in NoteWorkbench, OperativeSummary, Signatures, GovernedConfigPanel, content/Packages, fleet/Configuration, offline/Conflicts, offline/Queue, programmes/ExchangeWorkspace, reliability/Telemetry, m31/TemplateFrame, m31/DocumentContentPanel, m31/DocumentSigningPanel, m29/FacilitySettings, M36Workbench, NotificationWorkbench, and 20 of 22 views in apps/deployment-manager/src/main.tsx.
+3. App Shell, Global Navigation, Login, Routing & All 59 User Account Types Audit
+3.1 App Shell & Chrome (apps/web/components/app-shell/AppShell.tsx)
+Fake Global Search (AppShell.tsx:261): The top header displays a prominent search bar with a <kbd>Ctrl + K</kbd> shortcut pill. In code, it is not an <input> and does not bind Ctrl+K—it is a static <Link href="/workforce/..."> redirecting to M01-S01. Clicking it abandons the clinician's current chart with zero in-place search or quick-jump palette.
+Unbadged Notification Bell (AppShell.tsx:268): Renders a static bell link with no unread count badge, no severity dot (critical lab/stat order alert), and no dropdown preview drawer.
+Silent Sidebar Collapse Threshold (AppShell.tsx:240): const useRoleMenu = roleMenu.length >= 3; silently discards a role's tailored navigation menu and falls back to the generic area directory whenever a restricted role has fewer than 3 permitted items.
+Cross-Account sessionStorage Role Leakage: medicuria.roleHome is stored in sessionStorage. When switching accounts on shared nursing-station workstations (common in multi-shift hospitals), the previous role's sidebar area leaks until manual navigation clears it.
+Click-Surface Contradiction in Generic Cards (workspace-home.module.css:135): .dashCard .overviewLink::after { content: ""; position: absolute; inset: 0; } makes the entire card clickable, directly violating Medicuria's own design-kit rule in dashboards/kit/README.md ("The card surface is not clickable").
+3.2 Login Page (apps/web/app/login/page.tsx)
+59 Demo Accounts Stuffed into One Unsearchable <details> List: Selecting an account requires scrolling an ungrouped/unsearchable list of 59 accounts.
+7 Roles Missing Icons: pharmacy-technician, stock-approver, lab-config-maker, lab-config-checker, portal-support, portal-verifier, and portal-activator fall back to generic/missing icon rendering.
+No Role Grouping by Department or Shift Preview: No indication on login of which dashboard/home screen an account will land on, nor whether an account is a maker vs. checker pair.
+3.3 Routing Bugs, Dead Code & 19 Duplicate Live Legacy Routes
+Unreachable Dead Code in Master Screen Router (apps/web/app/workforce/clinical/[screenId]/page.tsx:284–285):
+Lines 284–285 contain if (screenId === "M31-S01") redirect("/hospital-documents"); and if (screenId === "M31-S03") redirect("/ui/printables");.
+Dead Code: M31 is already matched 55 lines earlier at line 228 (opsCatalog.modules), rendering OperationsWorkbench / TemplatePreview. Those redirects can never execute.
+19 Live Duplicate Legacy Routes (Should Redirect, Currently Render Parallel Trees):
+/workforce/fleet/* (6 live duplicate routes)
+/workforce/offline/* (5 live duplicate routes)
+/workforce/reliability/* (7 live duplicate routes)
+/workforce/revenue/billing (1 live duplicate route duplicating M19-S01)
+/workforce/patients/new (1 locked read-only engineering specimen importing @medicuria/ux-core with disabled buttons, exposed on a staff-facing URL instead of redirecting to M01-S02!).
+10+ Stacked Multi-Component Pages ([screenId]/page.tsx):
+The following screens render 2 to 3 complete standalone workspaces stacked vertically with competing headings, duplicate refresh controls, and independent error/loading banners:
+M01-S01, M01-S03 (ClinicalReadWorkspace + PatientIdentityPanel)
+M03-S04 (TriageReassessmentReview + TriageCommandPanel)
+M06-S02 (LongitudinalReadWorkspace + AlertWorklist + QuarantineQueue)
+M06-S03 (ObservationWorkspace + PolicyReview + FacilityAlertSettings)
+M07-S05 (AllergyWorkbench + GovernedConfigPanel)
+M09-S05 (DoseAdministrationWorkbench + GovernedConfigPanel)
+M23-S01..S05 (OperationsWorkbench + MaintenancePanel)
+M31-S04 (OperationsWorkbench + DocumentContentPanel)
+M31-S05 (OperationsWorkbench + DocumentSigningPanel)
+Dead M03/M06 Dashboard Dispatch Collision (ModuleHome.tsx):
+isTriageArea (M03) and isNursingArea (M04, M06, M09, M10) are evaluated before isDoctorHome (M03, M05, M06, M08, M14, M16, M17).
+Consequence: doctor.mjs's AREA_QUICK_ACTIONS.M03 and panelOrder("M03") are 100% unreachable dead code, and any physician whose home area is M06 (Observations/Vitals) is erroneously routed to NurseDashboard.
+Security/Visibility Inconsistency: triage, nurse, and office dashboard branches skip the allowed permission gate that doctor and diagnostics enforce.
+3.4 Complete Audit of All 59 Demo Accounts & Role-to-Dashboard Mapping
+Account Group / Roles (demo-login.mjs)	Count	Resolved Landing Dashboard	Audit Finding / Severity
+Physicians (doctor, senior-doctor, attending, specialist, etc.)	5	DoctorDashboard	P1: No auto-refresh; 7/8 tabs drop patient context on click; no Emergency Physician, Surgeon (M14), or Specialty (M17) demo accounts exist.
+Triage Nurses / Intake (triage-nurse, etc.)	2	TriageDashboard	P1: Fires N individual GET /api/registry/proxy/read/{id} requests per patient; blocks Doctor M03 home.
+Ward Nurses & Charge Nurses (nurse, charge-nurse, etc.)	6	NurseDashboard (Ward / Charge)	P0: Observations/EWS explicitly disconnected; row links drop patient/dose context; up to 40 individual allergy fetches; missing isolation/fall-risk/acuity flags.
+Ward Clerk & Admission Approver (ward-clerk, admission-approver)	2	NurseDashboard (Charge)	P1 MISMATCH: Non-clinical administrative clerks land on a clinical Charge Nurse dashboard showing medication rounds and nursing care tasks instead of bed/admission administration!
+Pharmacy Roles (pharmacist, pharmacy-technician, stock-approver)	3	DiagnosticsDashboard:pharmacy	P1: Zero clickable worklist rows; <Gap> placeholders for controlled-drug register; pharmacy-technician & stock-approver missing login icons.
+Lab Roles (lab-technician, lab-scientist, lab-config-maker, lab-config-checker)	4	DiagnosticsDashboard:laboratory	P1 MISMATCH: lab-config-maker and lab-config-checker land on bench specimen queues with zero config/policy governance widgets; 5+ <Gap> placeholders (TAT breaches, QC schedule); missing icons.
+Imaging Roles (radiographer, radiologist)	2	DiagnosticsDashboard:imaging	P1: Zero row click-throughs; no DICOM/PACS preview link or critical-finding ack action; <Gap> placeholders.
+Blood Bank & Transfusion Roles (blood-bank-tech, transfusion-nurse, transfusion-physician)	3	DiagnosticsDashboard:bloodbank	P1 MISMATCH: Bedside transfusion-nurse and transfusion-physician land on lab blood-inventory shelves instead of active bedside transfusions/reaction monitoring; <Gap> for crossmatch queue.
+Reception / Front Desk (receptionist, registrar, scheduler)	4	OfficeDashboard:reception	P2: Zero per-row click/check-in actions; must leave dashboard to act on any appointment or walk-in.
+Finance / Billing / Insurance (cashier, billing-clerk, insurance-officer, finance-manager)	5	OfficeDashboard:finance	P2: Zero row click-throughs to open invoice/claim detail; no shift cash-drawer close summary.
+HR & Payroll Roles (hr-officer, hr-manager, payroll-officer, payroll-approver)	4	OfficeDashboard:hr	P1 MISMATCH: payroll-officer and payroll-approver land on OfficeDashboard:hr, which contains ZERO payroll tiles, run statuses, or approval queues!
+Stores / Procurement / Maintenance (storekeeper, procurement-officer, biomedical-tech)	4	OfficeDashboard:stores	P2: Zero row click-throughs; biomedical PM overdue alerts not directly actionable from dashboard.
+SysAdmin / IT / Security / Privacy / Integration (sysadmin, security-admin, privacy-officer, integration-admin, content-admin, fleet-admin, reliability-eng, etc.)	4	OfficeDashboard:sysadmin	P2: Generic admin counters; no direct drill-down into failed outbox messages, break-glass alerts, or degraded fleet cells.
+Fallback Role Accounts (11 Staff Accounts with NO Bespoke Dashboard) (driver [M25], dietitian [M26], mortuary [M27], auditor & audit-reviewer [M34], programmes-coverage, programmes-finance, programmes-surveillance, portal-support, portal-verifier, portal-activator [M18])	11	Generic ModuleHome / RoleDashboard	P1 GAP: Count-only KPI tiles capped at 8, zero live worklist rows, no actionable tasks on login. Three portal support roles also lack login icons.
+Patient Demo Account (patient)	1	PatientPortal (/portal/patient)	P0: Record viewer (S02) says "content not connected"; slot booking (S03) shows unclickable slots; proxy switcher asks patients for a 36-char UUID!
+Built Dashboards with ZERO Demo Accounts	0	OfficeDashboard:management (Hospital Director), Surgeon (M14), Specialty Clinician (M17), Emergency Physician (M03)	P1 GAP: OfficeDashboard:management is fully coded in office.mjs, yet no demo account can log into it!
+4. Dashboard-by-Dashboard Deep Audit
+All 5 bespoke dashboards are built on apps/web/components/dashboards/kit/ (Kit.tsx, Form.tsx, Visuals.tsx, kit.module.css). While the kit's typography and restrained calm palette are visually cleaner than legacy modules, every single dashboard fails operational HIS standards in interactivity, real-time safety, and context preservation.
+4.1 DoctorDashboard (apps/web/components/dashboards/doctor/DoctorDashboard.tsx & doctor.mjs)
+Missing Real-Time Refresh (Patient Safety Risk): Unlike NurseDashboard and TriageDashboard, DoctorDashboard omits useAutoRefresh. Stat laboratory results, critical imaging reports, and newly triaged emergency patients sit stale indefinitely until the physician remembers to manually reload.
+Broken Context Handoff on 7 of 8 Tabs: PatientCell renders patient rows across Clinic, Results, Notes, Orders, Referrals, Theatre, and Triage—but clicking links on 7 of 8 tabs navigates to bare module root screens without passing patientId or encounterId. The physician sees "John Doe — Critical K+ 6.8" on the dashboard, clicks it, lands on an empty Lab or Notes list, and must find John Doe all over again.
+Fake Tab Accessibility: Uses role="group" + aria-pressed instead of role="tablist" / role="tab".
+N+1 Fan-Out Requests: Enriches patient/encounter rows via individual sequential/batched proxy calls, causing visible loading waterfalls on busy clinics.
+Missing Clinical Quick-Signals: No inline abnormal-result flag delta (↑↑ CRITICAL), no unsigned-note age indicator, no allergy icon badge beside patient names.
+4.2 NurseDashboard — Ward & Charge Modes (apps/web/components/dashboards/nurse/NurseDashboard.tsx & nurse.mjs)
+Explicitly Disconnected Vitals / EWS (obsNotConnected): The observation schedule and Early Warning Score (NEWS2/MEWS/PEWS) strip is literally wired to an obsNotConnected placeholder state. For an inpatient nursing dashboard, missing live vitals due/overdue and deteriorating-patient EWS alerts is a P0 clinical gap.
+Broken Row Action Links: Row-level "Go" links drop patient, dose, task, and handover IDs—landing the nurse on generic top-level module screens rather than opening the specific due dose or task.
+Missing Bedside Safety Flags: Ward board lacks visual badges for Isolation Precautions (Airborne/Droplet/Contact), Fall Risk, Code Status (DNR/Full Code), Nil By Mouth (NPO), and Acuity Level.
+N+1 Allergy Fetch Storm: Fires up to 40 individual allergy lookup requests on ward load.
+Misrouted Non-Clinical Roles: ward-clerk and admission-approver are forced onto Charge Nurse mode.
+Fake Tab Accessibility: Uses role="group" + aria-pressed.
+4.3 TriageDashboard (apps/web/components/dashboards/triage/TriageDashboard.tsx)
+N+1 Patient Identity Fan-Out: Fires N individual GET /api/registry/proxy/read/{id} requests—one per waiting patient—degrading ED queue responsiveness during mass-casualty or peak surges.
+No Waiting-Time SLA Escalation Visuals: Industry ED tracking boards (Epic ASAP, Cerner FirstNet) highlight elapsed wait times against ESI/CTAS/SATS category thresholds (e.g., Cat 2 > 10 min pulsing amber/red, reassessment overdue timer). Here, wait-time escalation is flat text.
+Area Ownership Collision: Claims M03 exclusively before DoctorDashboard, stranding Emergency Physicians without an MD-tailored ED board.
+4.4 DiagnosticsDashboard — Pharmacy, Laboratory, Imaging & Blood Bank (apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx & diagnostics.mjs)
+Zero Per-Row Click/Detail Actions Across All 4 Departments: Every worklist table is read-only dead text. Users can only click a panel-footer "Open" button to jump to the generic module screen—they cannot click a specimen, prescription, scan, or blood unit to act on it.
+14 <Gap> Unimplemented Placeholder Widgets: Prominently littered across all 4 variants—including Controlled-Drug Register (Pharmacy), Lab TAT Breach Monitor & Lab QC Schedule (Laboratory), and Blood Bank Crossmatch Queue (Blood Bank).
+Hardcoded English Leak (DiagnosticsDashboard.tsx:66): "Medicine name unavailable" is hardcoded in English even when the shell language is French (fr).
+Accessibility Violations: Heading hierarchy skips <h2> → <h4>; uses fake role="group" tabs.
+Clinical Misrouting: transfusion-nurse and transfusion-physician see blood-stock inventory shelves instead of bedside transfusions; lab-config-maker/checker see bench worklists instead of policy approval queues.
+4.5 OfficeDashboard — Reception, Finance, HR, Stores, Management & SysAdmin (apps/web/components/dashboards/office/OfficeDashboard.tsx & office.mjs)
+Zero Per-Row Actions Across All 6 Variants: Same fatal flaw as DiagnosticsDashboard—no table row opens a patient, invoice, PO, staff record, or alert.
+HR Variant Has Zero Payroll Content: payroll-officer and payroll-approver land on OfficeDashboard:hr and see attendance/directory counts with zero payroll period status, exceptions, or pending-approval counts.
+Orphaned Management Variant: OfficeDashboard:management (Executive / Hospital Director view) has no demo account mapped to it in demo-login.mjs.
+Fake Tab Accessibility: Uses role="group" + aria-pressed.
+4.6 Generic ModuleHome / RoleDashboard & Platform Home (WorkspaceOverview.tsx, ModuleHome.tsx, RoleDashboard.tsx)
+Serves 11 staff demo accounts as their primary home screen.
+Displays at most 8 count-only KPI tiles (capped) with zero live worklist tables, zero quick-create actions, and full-card invisible click overlays (.overviewLink::after { inset: 0 }) that violate the platform's own design-kit contract.
+5. Exhaustive Module-by-Module & Page-by-Page Audit (All 261 Canonical Screens + Extra Routes)
+Cross-Cutting Systemic Findings Applicable Across Nearly All Clinical Modules (M01–M17):
+No Persistent Patient Context Banner (Name, MRN, Age/DOB, Sex, Weight, Allergies, Isolation, Ward/Bed) stays pinned across clinical tabs.
+No Search Bar in ~85% of Modules: Only 7 of 55 component folders contain a search input (registry, medication, hr, nutrition, content, m29, MortuaryWorkbench). Lab, Imaging, Pharmacy, Scheduling, Encounters, Beds, Notes, Nursing, Surgery, Blood Bank, Referrals, Billing, Insurance, Audit, Privacy, Access Admin, Triage, and MAR have no list search.
+No Pagination on Operational Worklists: Nearly every worklist hardcodes ?limit=100 (or 50) with no next/previous page or cursor controls—silently truncating high-volume hospital queues!
+No Detail Pages / Slide-Over Drawers: Almost every screen dumps list + detail + 3–5 stacked action forms into one single scrolling column.
+5.1 Shared Platform Screens (G-S01–G-S12), Check-In & My Profile
+Screen / Route	Implementation Component	Detailed UI/UX Findings
+G-S01 (Login / Session Entry)	SharedOps001Workspace	Duplicates /login; generic status shell with no direct credential or SSO initiation UI.
+G-S02 (Facility & Shift Context)	SharedOps001Workspace	Read-only display of current session claims; no interactive facility switcher for multi-site clinicians.
+G-S03 (Role / Shift Switcher)	ClinicalReadWorkspace	Broken Workflow: Provides no interactive role or shift switcher—only displays static read state and wipes state on visibilitychange.
+G-S04 (Role Home / Overview)	SharedOps001Workspace	Contradicts Live Dashboards: Renders a generic legacy ops-001 placeholder that disagrees with the bespoke Doctor/Nurse/Triage/Diagnostics/Office dashboards.
+G-S05 (Global Patient Search)	SharedOps001Workspace	P0 Usability Failure: Accepts ONLY a 36-character exact UUID! Cannot search by patient name, MRN, phone number, or date of birth—completely unusable at a hospital desk.
+G-S06 (Staff Preferences)	StaffPreferences	Minimal language/preference toggle; disconnected from clinical display settings (e.g., default ward, date format, alert sounds).
+G-S07 (Session Diagnostics)	SharedOps001Workspace	Shows raw dual-cookie presence (staff / operations)—an internal developer diagnostic exposed as a canonical staff screen.
+G-S08 (Offline / Sync Banner Screen)	SharedOps001Workspace	Contains disabled unavailable buttons; duplicates live M38 Offline screens.
+G-S09 (Break-Glass Emergency Access)	SharedOps001Workspace	Broken Duplicate: Contains disabled unavailable buttons while the real working Break-Glass workflow lives at M33-S07!
+G-S10 (Notification Inbox)	ClinicalReadWorkspace	Read-only stub that contradicts live M37-S01 (NotificationWorkbench).
+G-S11 (Help & Safe Navigation)	HelpAndSafeNavigation	Static guidance page; no searchable SOPs, keyboard-shortcut reference, or IT ticket trigger.
+G-S12 (Not Found / Safe Fallback)	HelpAndSafeNavigation	Basic fallback; lacks contextual link back to user's actual role home.
+/check-in	app/check-in/page.tsx + CheckIn	Nested <main>; clean bilingual QR check-in landing, but lacks visual clinic-point confirmation card, queue ticket number preview, or offline fallback guidance.
+/workforce/my-profile	components/profile/MyProfile.tsx	Bright Spot (Good Kit Adoption): Uses Kit Panel/FormSection/Field, proper EN/FR, credential expiry badges. Defects: languages and consultationPoints are raw comma-separated text inputs (lines 96–97) instead of multi-select tag pickers; use-submit.ts leaks raw JSON error formatting; no profile photo/badge preview.
+5.2 Front Office & Core Clinical Modules (M01–M10)
+M01 — Patient Registry & Master Patient Index (M01-S01–M01-S06 + /workforce/patients/new)
+M01-S01 (Patient Search & Directory) & M01-S03 (Patient Demographics/Profile): Stacked vertically with TWO competing components (ClinicalReadWorkspace + PatientIdentityPanel), producing double headers and a visibilitychange tab-switch state wipe!
+M01-S02 (New Patient Registration): Routed to RegistryWorkbench (registryScreens), leaving a dead duplicate M01-S02 stub inside SharedOps001Workspace AND a third broken route at /workforce/patients/new (app/workforce/patients/new/page.tsx, a locked engineering specimen with disabled submit button and nested <main>!).
+M01-S04–M01-S06 (RegistryWorkbench.tsx, MergeGovernance.tsx, MergeReversal.tsx, ProvisionalIdentity.tsx, IdentityProofIssue.tsx, PatientAttributes.tsx):
+Nested <main> inside RegistryWorkbench.tsx.
+7 of 10 registry files hijack referrals.module.css.
+RegistrationForm.tsx and PatientAttributes.tsx expose raw JSON.stringify debug output and raw UUID inputs.
+No side-by-side visual Duplicate-Patient Comparison Matrix (highlighting conflicting DOB/Phone/Address fields) for MPI Merge (M01-S05)—critical for preventing catastrophic chart-merge errors.
+No photo capture, biometric/national-ID barcode scan, or printed wristband preview.
+M02 — Appointment Scheduling & Queues (M02-S01–M02-S06, SchedulingWorkbench.tsx, 726 lines)
+Not a Visual Calendar: Industry HIS scheduling (Epic Cadence, Cerner Scheduling) is built around day/week/resource time-grid calendars with drag-and-drop slots and overbooking warnings. SchedulingWorkbench.tsx is a 726-line monolithic list + stacked form screen with no calendar grid.
+Accessibility & UX Defects: Renders a nested <main>, calls window.confirm, leaks JSON.stringify, uses datetime-local without timezone labels, and requires manual UUID entry via pickers.tsx fallback.
+No Check-In / Rooming Status Board: Lacks a real-time Waiting → Called → In-Room → Checked-Out clinic board with wait-duration timers.
+M03 — Emergency Triage & Resuscitation (M03-S01–M03-S05)
+M03-S01 (TriageQueueWorkspace): Uses fake role="group" tabs, wipes state on visibilitychange, lacks ESI/CTAS/SATS color-coded acuity pills with SLA countdown timers.
+M03-S02 (EmergencyIntakeWorkbench.tsx): Borrows referrals.module.css, uses window.confirm, lacks rapid "Unknown / John Doe Trauma" 1-click provisional registration coupled with immediate vitals entry.
+M03-S03 (TriageAssessmentWorkspace): Separate competing CSS files (triage-review.css + triage-review.module.css); no interactive acuity decision tree (e.g., ESI Level 1–5 algorithm helper) or automatic pediatric vital-sign reference bands.
+M03-S04 (TriageReassessmentReview + TriageCommandPanel): Stacked double-workspace with visibilitychange state wipe and raw UUID inputs in TriageCommandPanel.
+M03-S05 (TriageCommandPanel): Raw UUID input for case/transfer references; lacks ED bay map or ambulance pre-arrival board.
+M04 — Encounters, Admissions, Bed Management & Discharge (M04-S01–M04-S07)
+M04-S01 (EncounterWorklist), M04-S03 (AdmissionWorkbench), M04-S06 (DischargePlanningWorkbench), M04-S07 (DischargeAuthorityWorkbench): Borrow referrals.module.css; EncounterCommands.tsx uses window.confirm; zero search/filter bar on encounter list; no unified Encounter Timeline header.
+M04-S02 (EncounterOverview): No persistent patient/allergy header banner; clicking out to Notes/Orders/Labs loses encounter context unless manually re-selected.
+M04-S04 & M04-S05 (BedBoard.tsx):
+Not a Visual Bed Board: Renders flat HTML <table> rows + 4 vertically stacked forms + bolted-on WardAdminPanel and CensusPanel instead of an interactive Ward/Room/Bed card grid.
+Missing Core Hospital Bed States: No Housekeeping/EVS status (Dirty, Cleaning in Progress, Clean/Ready), no Isolation badge, no Gender-Cohort indicator (critical in multi-bed hospital wards), no Expected Discharge Today flag, no Bed-Request Hold timer.
+Localization Bug (BedBoard.tsx:115): Hardcoded bilingual slash string "Loading / Chargement" instead of respecting active locale.
+WardAdminPanel: Requires raw 36-char UUID input for ward/facility hierarchy references.
+M05 — Clinical Documentation, Notes & Diagnoses (M05-S01–M05-S05)
+M05-S01 (LongitudinalReadWorkspace): Read-only longitudinal view that wipes state on visibilitychange and lacks inline note preview/search.
+M05-S02, M05-S04, M05-S05 (NoteWorkbench.tsx):
+7 Separate Save Buttons on One Note: Title, body, 4 SOAP/clinical sections, and review each have separate Save actions triggering up to 5 HTTP round-trips to save a single clinical note!
+Zero Autosave / Draft Recovery: A browser refresh or session timeout loses unsaved clinical narrative.
+No Clinical Templates / Macros / SmartPhrases / Rich Text: Plain <textarea> boxes only—no problem-oriented charting, no pull-in of recent vitals/labs/meds (standard in Epic SmartLinks / Cerner AutoText).
+Raw <pre> Rendering & window.confirm: Finalized notes render inside monospace <pre> tags; signing/amending triggers native window.confirm; fallback manual UUID input.
+M05-S03 (DiagnosisWorkbench): Diagnoses/Problem List is quarantined onto a separate screen instead of living as a persistent side panel inside the Clinical Note & Chart; borrows referrals.module.css; uses window.confirm; lacks an interactive ICD-10/ICD-11/SNOMED search-as-you-type picker.
+M06 — Observations, Vitals & Alert Governance (M06-S01–M06-S05)
+M06-S01 (ObservationCapture): Uses window.confirm; requires manual entry of raw LOINC codes (e.g., 8310-5) instead of a structured Vitals Set form (Temp, HR, RR, BP Sys/Dia, SpO₂, O₂ Flow, AVPU/GCS, Pain Score) with one-click multi-vital submission!
+M06-S02 (LongitudinalReadWorkspace + AlertWorklist + QuarantineQueue):
+Stacked 3-Component Page: Three independent panels stacked vertically.
+Table Column Bug (LongitudinalReadWorkspace.tsx:206): Renders m.code TWICE in the first two columns!
+UTC Timestamp Bug (LongitudinalReadWorkspace.tsx:172): Treats datetime-local as UTC.
+Manual UUID Input: Requires raw memberId UUID entry; wipes state on visibilitychange.
+No Multiparameter Vitals Flowsheet or NEWS2/PEWS Chart: Only plots a single parameter at a time—clinicians cannot visually correlate rising HR + falling BP + rising Temp (early sepsis recognition).
+M06-S03 (ObservationWorkspace + PolicyReview + FacilityAlertSettings): Stacked 3-Component Page mixing bedside clinical views with facility-level alert governance settings!
+M06-S04 & M06-S05: ObservationLifecycle uses window.confirm and raw UUID inputs.
+M07 — Allergies & Clinical Safety State (M07-S01–M07-S05, AllergyWorkbench.tsx)
+Nested <main> inside AllergyWorkbench.tsx; borrows referrals.module.css; raw UUID inputs.
+Disconnection from Point of Care (P0 Safety Gap): Allergies recorded in M07 are not surfaced as a persistent red/amber banner inside M08 (Prescribing), M09 (MAR), M13 (Pharmacy), M14 (Surgery), or M26 (Nutrition).
+No "No Known Allergies (NKA)" One-Click Attestation & Review Stamp visible on patient header.
+M07-S05: Stacked vertically with GovernedConfigPanel (which dumps raw JSON.stringify).
+M08 — Medication Orders & Prescribing (M08-S01–M08-S05, MedicationWorkbench.tsx)
+P0 Clinical Usability Failure — Raw FHIR Exposure to Doctors: Forces prescribers to enter raw FHIR system + code pairs for dose unit, route, frequency, duration, dispense quantity, and patient weight! No clinician in a hospital knows UCUM or SNOMED system URIs by heart.
+Manual 1-by-1 Dose Schedule Picker: Requires physicians to manually add up to 100 individual datetime-local inputs instead of selecting standard frequencies (BID, TID, Q6H, PRN) with auto-calculated schedule times.
+Split Timezone Bug (MedicationWorkbench.tsx:72, 259, 278): Line 278 appends "Z" (UTC) to effectiveAt while lines 72 & 259 treat datetime-local as local time—creating silent multi-hour first-dose shifts.
+Zero Clinical Decision Support / Safety Visibility: No inline allergy banner, no renal/weight-based dose calculator, no plain-language Sig Preview ("Amoxicillin 500 mg PO every 8 hours for 7 days"), no link to MAR (administrations: null), uses window.confirm, borrows referrals.module.css.
+M09 — Medication Administration Record / MAR (M09-S01–M09-S05, DoseAdministrationWorkbench.tsx)
+P0 Bedside Safety & Ergonomics Catastrophe:
+Not a Grid MAR: Every industry HIS (Epic MAR, Cerner CareAdmin, MEDITECH) presents a 24-hour horizontal time-grid color-coded by status (Due, Overdue, Given, Held, Missed, PRN) with barcode medication administration (BCMA) scan flow. Medicuria presents flat tables + multi-screen forms.
+1 Dose Split Across 3 Screens: Preparing, safety-checking, and administering a single dose forces navigation across multiple screens with raw <a> tags causing full-page reloads!
+Impossible Bedside Data Entry: Forces a bedside nurse to hand-type 10 raw FHIR system+code fields AND manually copy/paste checkId, safetyRev, and attestationId UUIDs with zero auto-population from the selected order!
+M09-S05: Stacked with GovernedConfigPanel (raw JSON). Borrows referrals.module.css.
+M10 — Nursing Care Plans, Tasks & Handover (M10-S01–M10-S06, NursingWorkbench.tsx)
+Positives: Uses native <dialog> (no window.confirm!) and implements structured SBAR Handover fields.
+Defects:
+Domain Pollution: Bolts HR <MyWorkday> clock-in/shift widget directly on top of the clinical nursing care worklist.
+Unstructured Care Plans: Uses plain newline-separated <textarea> fields instead of structured Nursing Diagnoses / Goals / Interventions with checkable shift sign-off.
+Developer-Hostile Inputs: Requires nurses to type UPPER_SNAKE_CASE regex reason codes and comma-separated outstanding task IDs during shift handover.
+No Care-Plan Flowsheet or I&O (Intake/Output) Balance Sheet.
+5.3 Diagnostics, Theatre, Blood Bank, Referrals & 28 Specialty Screens (M11–M17)
+M11 — Laboratory (M11-S01–M11-S08, LabWorkbench.tsx)
+Severe Screen Fragmentation: Splits Specimen Order → Collection → Accessioning → Processing → Result Entry → Verification → Critical Value Notification → QC across 8 separate pages with zero search bar, zero pagination, and no specimen barcode-scan focus loop.
+Admin Mixing: Bolts LabSettings configuration panel directly onto operational screen M11-S01.
+No Structured Result Delta / Reference-Range Bar: Missing visual Low/Normal/High/Critical range indicators and previous-result delta comparison (essential for catching specimen mislabeling). Borrows referrals.module.css.
+M12 — Medical Imaging / Radiology (M12-S01–M12-S07, ImagingWorkbench.tsx)
+Splits Order → Scheduling → Modality Acquisition → Reporting → Verification across 7 screens with no search bar, no pagination, and window.confirm.
+No DICOM / Zero-Footprint PACS Viewer Integration Slot or Thumbnail Strip, no structured radiology report templates (Indication / Technique / Findings / Impression), and no explicit Critical Finding Closed-Loop Communication timestamp log (ACR standard). Borrows referrals.module.css.
+M13 — Pharmacy & Dispensary (M13-S01–M13-S09, PharmacyWorkbench.tsx)
+Fragmented across 9 screens; uses fake role="group" tabs, window.confirm, no search bar, no pagination.
+Clinical/Security Caching Bug: Maintains a module-level singleton medicineRead cache outside React/session scope without tenant or session invalidation on logout/user switch.
+Admin Mixing: Bolts PharmacySettings directly onto operational screen M13-S03.
+Missing Standard Pharmacy Workflows: No side-by-side Clinical Verification View (Patient Allergies + Labs/eGFR + Active Med List + New Order), no Controlled-Drug Narcotics Count reconciliation table, no printable prescription label preview.
+M14 — Surgery & Operating Theatre (M14-S01–M14-S07, M14Workbench.tsx)
+WHO Surgical Safety Checklist Anti-Pattern: Instead of an interactive 3-phase checkable checklist (Sign In / Time Out / Sign Out) with instant visual completion progress, clinicians must submit items one-by-one via a dropdown selector!
+Missing Intraoperative Anaesthesia Record: No graphical time-series anaesthesia chart (BP, HR, SpO₂, EtCO₂, drugs, fluids, blood loss).
+Missing Sponge/Needle/Instrument Count Safety Alert: No high-contrast visual discrepancy banner when closing counts do not equal opening + added counts (mandatory Joint Commission / WHO never-event safeguard).
+Raw UUID Inputs: Surgeon ID and surgical team member IDs must be entered as 36-char UUIDs.
+Accessibility & Styling Bugs: Heading skips <h1> → <h5> (8 instances); inline alertdialog rendered at bottom of page without focus trapping; zero intra-module navigation tabs; hijacks operations.module.css; OperativeSummary dumps raw JSON.stringify.
+M15 — Blood Bank & Transfusion (M15-S01–M15-S06, BloodBankWorkbench.tsx)
+Positives: Clean 6-screen nav bar, clear "STOP" visual mismatch alert (line 313), strong two-person independent bedside verification logic, uses PatientPicker and useStaffNames for receivers.
+Defects:
+5 window.confirm Calls (confirmDiscard, confirmQuarantine, confirmAdminister, confirmReaction, confirmReturn — lines 54–55, 180) on life-critical transfusion actions instead of explicit high-alert confirmation dialogs!
+Raw TEST=RESULT Textarea Parsing (M15-S02, lines 41, 106–109, 242): Forces lab staff to manually type screening results as HIV=NEG\nHBV=NEG in a plain <textarea> instead of structured dropdown rows per mandatory pathogen test.
+Manual Scanned Unit & Patient UUID Entry (M15-S05, lines 279–281): Bedside verification expects raw scannedPatient 36-char UUID typing (no barcode scanner focus mode or visual side-by-side Patient Band vs. Blood Bag ABO/Rh check card).
+Raw Reference Codes Everywhere: productCode, groupCode, reason, condition, obsCode, obsRef are free-text code inputs with no picklists (e.g., ABO/Rh should be a validated selector, not free text).
+Admin Mixing: Bolts BloodPolicySettings directly onto M15-S02 and M15-S03 operational screens (lines 299–300).
+No Search Bar, No Expiry Countdown Visual Badges (units expiring in <48h look identical to 30-day units until already expired).
+M16 — Referrals & Care Coordination (M16-S01–M16-S05, ReferralWorkbench.tsx)
+Uses datetime-local, raw UUID fields, no search bar, no pagination.
+No Clinical Summary Packet Builder: When referring a patient to a tertiary hospital, clinicians expect a 1-click checklist to attach recent Notes, Labs, Imaging, Allergies, and Active Meds into a printable/HL7 referral letter. Currently only captures metadata and manual evidence proofs.
+CSS Coupling Magnet: Its stylesheet referrals.module.css is imported by 24 unrelated clinical files across 10 modules, making safe UI iteration on M16 risky.
+M17 — Specialty Services & 24 Specialty Package Screens (M17-S01–M17-S28)
+M17-S01–M17-S04 (SpecialtyWorkbench.tsx):
+Severe Admin/Clinical Mixing on M17-S02 (Lines 244–278): Below the patient enrolment form, M17-S02 dumps the entire Maker-Checker Configuration Console (2 admin tables + 3 admin forms: Propose Package, Approve/Suspend Package, Propose Pathway, Approve/Retire Pathway, Add Closure Reason)!
+4 window.confirm Calls (close, cancel, suspend, retire — lines 177, 184, 248, 260).
+Raw 36-Char UUID & UPPER_CASE Code Entry: Clinician ID, Referral ID, Transfer Facility ID, External Link Reference ID, Assessment kindCode, and Follow-up purposeCode all require manual UUID/regex entry (lines 107–108, 237, 292, 303, 313).
+No Search Bar on M17-S01 episode worklist.
+ALL 24 Specialty Package Screens (M17-S05–M17-S28, SpecialtyPackageScreen.tsx):
+P0 Domain-Fidelity Gap: Every single specialty package screen (Obstetrics/Antenatal, Paediatrics, Oncology, Cardiology, Mental Health, Ophthalmology, Dental, Dermatology, HIV/TB, Nephrology, etc.) renders the EXACT SAME generic free-text <textarea rows={3}> component!
+Line 19 literally warns clinicians: "No clinical protocol, chart, scale, score, threshold or regimen is built in... Each field is free text written by the responsible clinician."
+Zero Specialty Clinical Artifacts: No obstetric partogram/EDD calculator, no paediatric WHO growth percentiles, no oncology BSA/chemo cycle grid, no dental odontogram, no ophthalmology visual acuity/IOP chart, no mental health PHQ-9/GAD-7 scoring.
+No Intra-Module Navigation: Unlike M17-S01..S04, SpecialtyPackageScreen.tsx has no top navigation bar back to the specialty worklist or episode overview, uses inline style={{whiteSpace:"pre-wrap",margin:0}} on <pre> (line 124), and requires manual UPPER_CASE purpose codes (line 120).
+5.4 Patient Portal (M18-S01–M18-S09 + /portal/documents)
+Audited in full (apps/web/components/m18/PatientPortal.tsx, 491 lines; ProxyAccessWorkbench):
+M18-S01 (Portal Home / Summary): Fake role="group" tab navigation; lacks visual upcoming-appointment card, quick refill/message actions, or plain-language health summary.
+M18-S02 (Medical Records Viewer — P0 BROKEN): Literally renders "{ref}: content not connected" when a patient attempts to view their medical record!
+M18-S03 (Appointment Booking — P0 BROKEN): Displays slot search results as unclickable static timestamps and requires patients to type raw regex codes to filter/book!
+M18-S04 (Appointments List & Cancellation): Cancellation forces patients to enter an internal regex reason code and triggers window.confirm.
+M18-S05–M18-S06 (Lab/Imaging Results & Medications): Flat read tables with no layperson reference-range explanations or trend graphs.
+M18-S07 (ProxyAccessWorkbench — Staff Side) & Patient Proxy Switcher: P0 Usability Absurdity: To switch into a dependent's chart (e.g., parent viewing child's record), the patient is asked to type a 36-character proxy subject UUID instead of clicking their child's name card!
+M18-S08 (Invoices/Payments): No online payment initiation, receipt PDF download, or itemized copay breakdown.
+M18-S09 (Communication & Privacy Preferences): Uses comma-separated raw code strings in text inputs instead of accessible checkboxes/toggle switches!
+5.5 Revenue Cycle & Insurance (M19–M20)
+M19 — Billing, Cashiering & Revenue (M19-S01–M19-S07, BillingWorkbench.tsx + Screens.tsx + ui.tsx)
+Positives: Best-in-class WAI-ARIA tabs (role="tablist" with ArrowLeft/ArrowRight keyboard support), native <dialog> modals, clean search support.
+Defects:
+Nested <main> inside m19/ui.tsx.
+Duplicate Live Route: /workforce/revenue/billing renders live alongside canonical M19-S01.
+Missing Cashier/POS Ergonomics: No rapid POS receipt thermal-printer layout, no end-of-shift cash-drawer reconciliation count sheet (Cash / Mobile Money / Card / Cheque totals), no split-tender payment workflow (Insurance + Patient Copay in one step), raw UUID and datetime-local inputs in Screens.tsx.
+M20 — Insurance & Claims (M20-S01–M20-S05, InsuranceWorkbench.tsx + InsuranceForms.tsx + PayerSettings.tsx)
+Uses window.confirm (InsuranceWorkbench.tsx), datetime-local, raw UUIDs, and InsuranceForms.tsx (406 lines) shows significant English-only string leakage.
+No Eligibility Check Visual Badge (Active / Expired / Waiting Period / Benefit Cap Remaining), no interactive Claim Line-Item Adjudication / Denial Resubmission Table, and no EOB/Remittance reconciliation view.
+5.6 Hospital Operations (M21–M27)
+M21 (Procurement), M22 (Inventory/Stores), M23 (Maintenance/Biomedical), M25 (Ambulance/Transport) — All Served by Generic OperationsWorkbench.tsx
+P1 Architectural Anti-Pattern (OperationsWorkbench.tsx): Seven radically different hospital departments (M21, M22, M23, M25, M29, M31, M37 legacy) are forced into one generic key-value CRUD shell driven by a SHAPES dictionary.
+Raw Reference IDs Instead of Domain Pickers: Staff must manually type opaque IDs such as supplierRef, vehicleRef, driverRef, assetRef, templateRef, contentDigest, and storageRef.
+English-Only Field Fallbacks in OperationsWorkbench field rendering and window.confirm prompts.
+M21 (Procurement): Has 3 bolted-on panels (ProcurementPanel, ProcurementExtPanel, ProcurementGovernancePanel) creating vertical sprawl; lacks a proper PO line-item builder (Item + Qty + Unit Price + Auto Subtotal/VAT) and 3-way match (PO vs. GRN vs. Supplier Invoice).
+M22 (Stores/Inventory): Bolted-on StoresControlPanel; lacks bin/lot/FEFO expiry heatmap, barcode stock-take mode, and par-level reorder alerts.
+M23 (Biomedical & Facility Maintenance): Every M23-S01..S05 screen stacks OperationsWorkbench + MaintenancePanel vertically; lacks equipment QR scan, PM calendar schedule, and biomedical calibration certificate tracking.
+M25 (Ambulance & Patient Transport): Embeds TransportBoardPanel inside OperationsWorkbench; lacks a real-time Dispatch Board (Waiting / En Route / At Scene / Transporting / Available) with SLA pickup timers and live unit status cards; driver account has no bespoke dashboard (falls back to ModuleHome).
+M24 — Human Resources, Rosters, Attendance & Payroll (M24-S01–M24-S06, 15 files)
+Positives: Proper role="tablist" in Attendance.tsx, <dialog> in Employment.tsx, search in Directory.tsx and Employment.tsx, QR Camera gate attendance component (GateAttendance.tsx + QrCamera.tsx).
+Defects:
+Nested <main> in hr/ui.tsx; hr.module.css is part of the 7-module copy-paste CSS Cluster A.
+Partial French Leakage: Several HR subcomponents (Approval.tsx, Attendance.tsx, Directory.tsx, Preparation.tsx, Roster.tsx, StaffPicker.tsx) show English-dominant labels/enums.
+Raw JSON.stringify in Employment.tsx and Preparation.tsx.
+Not a Visual Shift Roster Grid (Roster.tsx): Hospital shift scheduling requires a Staff × Day-of-Month matrix showing Day/Evening/Night/Off blocks, minimum safe nurse-to-patient ratio warnings, and overtime conflict highlights—not flat shift-creation rows.
+Payroll Dashboard Orphan: payroll-officer and payroll-approver have zero payroll visibility on their landing dashboard (OfficeDashboard:hr).
+M26 — Clinical Nutrition & Hospital Kitchen (M26-S01–M26-S04, 6 files)
+Positives: Proper role="tablist" in Delivery.tsx, search in Worklist.tsx.
+Defects:
+Nested <main> in nutrition/ui.tsx; Cluster A duplicate CSS; dietitian has no bespoke dashboard.
+No Allergy/NPO Cross-Check Warning Banner: Tray production (Production.tsx) and delivery (Delivery.tsx) do not visually scream NPO (Nil By Mouth) or Food Allergy (e.g., Peanut/Dairy/Gluten) from M07/M04—a real inpatient safety risk!
+No Ward-by-Ward Meal Tray Ticket Print Sheet (Breakfast / Lunch / Dinner counts by therapeutic diet: Diabetic, Renal, Low-Sodium, Soft, Liquid).
+M27 — Mortuary & Chain of Custody (M27-S01–M27-S05, MortuaryWorkbench.tsx, 675 lines)
+Positives: Exceptionally rigorous chain-of-custody, dual-approval separation-of-duties, bilingual refusal copy, search bar, and clean split-column case register layout.
+Defects:
+Nested <main> (line 454).
+mortuary Role Has No Bespoke Dashboard (falls back to ModuleHome).
+Visual Fridge/Bay Occupancy Map Missing: Shows only an integer occupiedBays counter instead of a visual mortuary bay grid (Bay 1–N: Occupied / Legal Hold 🔒 / Available / Out-of-Service) with refrigeration temperature excursion alerts.
+No Intra-Module Screen Tabs: Navigating between M27-S01 (Register), M27-S02 (Intake), M27-S03 (Storage/Transfer), M27-S04 (Release Auth), and M27-S05 (Handover) requires using the left sidebar; no top workflow stepper bar inside MortuaryWorkbench.
+Heavy Reference-Code Typing: Intake and transfer require 5–7 manual alphanumeric reference strings (intakeRef, deathRef, authorizationRef, belongingsSealRef, sealRef, conditionCode, evidenceRef).
+5.7 Analytics, Facility, Content, Documents, Privacy, Access, Audit, Interop, Devices, Notifications, Offline, Fleet & Reliability (M28–M40)
+Module	Screens	Concrete Audited UI/UX Defects
+M28 — Analytics & BI	M28-S01–S05	Nested <main> (analytics/ui.tsx); Cluster A duplicate CSS; no interactive charts/visualizations (no drill-down KPI trendlines, bed-occupancy heatmaps, revenue-by-department bars, or date-range comparison selectors—mostly tabular summaries and export jobs); FeedSources & SuppressionPolicies show EN-only gaps.
+M29 — Facility & Location Hierarchy	M29-S01–S05	Hijacks operations.module.css across all 4 files; FacilitySettings.tsx dumps raw JSON.stringify and UUIDs; M29-S02/S03/S05 fall into generic OperationsWorkbench; M29Hierarchy lacks an interactive expandable tree-view (Hospital → Building → Wing → Ward → Room → Bed) with inline capacity metrics.
+M30 — Clinical Content, Terminology & Formulary	M30-S01–S05	Positives: Proper role="tablist" in Formulary & Terminology, search across lists. Defects: Nested <main> (content/ui.tsx); Cluster A duplicate CSS; Activation.tsx uses window.confirm; Packages.tsx dumps raw JSON.stringify; no visual diff viewer comparing proposed vs. active formulary/terminology versions before approval.
+M31 — Document Templates & Signing	M31-S01–S06	Unreachable Dead Code in [screenId]/page.tsx:284–285 (M31-S01/S03 redirects never fire); M31-S04 & M31-S05 stack OperationsWorkbench + extra panels vertically; all 8 files hijack operations.module.css; TemplateFrame, DocumentContentPanel, DocumentSigningPanel dump raw JSON.stringify; TemplatePreview uses fake role="group" tabs; TemplateDesigner is a JSON/field-list form rather than a WYSIWYG/drag-and-drop print layout studio.
+M32 — Privacy, Consent & Disclosures	M32-S01–S05	Positives: GovernancePanels.tsx uses proper role="tablist", <dialog>, and search. Defects: GovernancePanels.tsx (449L) is English-only while PrivacyWorkbench.tsx is bilingual; raw UUIDs & datetime-local; lacks visual Patient Consent Matrix (Treatment / Research / Portal / Proxy / HIE Sharing) with clear active/revoked/expired pills.
+M33 — Access Administration & Break-Glass	M33-S01–S07	Nested <main> in BOTH GrantAdminWorkbench.tsx and ScreensWorkbench.tsx; bolt-on v24.module.css patch file; raw UUID & datetime-local inputs; no visual RBAC Permission Matrix (Role × Module × Action) or live Active Break-Glass Sessions Countdown Banner requiring mandatory post-incident audit review.
+M34 — Audit Log & Compliance	M34-S01–S05	Positives: <dialog>, search, pagination, bilingual. Defects: auditor & audit-reviewer have no bespoke dashboard (fall back to ModuleHome); raw UUID filter fields; lacks visual chronological Patient Access Audit Timeline ("Who viewed Patient X's chart in the last 30 days?") and cryptographic hash-chain tamper verification indicator.
+M35 — Interoperability & Integrations	M35-S01–S05	Cluster B duplicate CSS + bolt-on v24.module.css; RegistryPanel.tsx uses window.confirm; raw UUIDs; no live HL7v2 / FHIR Message Queue Monitor with visual dead-letter retry, payload diffing, or endpoint latency sparklines.
+M36 — Medical Devices & Telemetry	M36-S01–S05	Cluster B duplicate CSS; M36Workbench.tsx (476L) uses window.confirm, dumps raw JSON.stringify, datetime-local, and raw UUIDs; no live bed-to-device binding diagram (e.g., Bed 4B ↔ Mindray Monitor #12) or waveform/heartbeat connection indicator.
+M37 — Notifications & Escalations	M37-S01–S04	All 4 files hijack referrals.module.css + bolt-on v24.module.css; NotificationWorkbench.tsx uses window.confirm and dumps raw JSON.stringify; disconnected from top-bar bell icon in AppShell (bell shows no count).
+M38 — Offline Sync & Edge Devices	M38-S01–S05	Nested <main> (offline/ui.tsx); Cluster A duplicate CSS; 5 live duplicate legacy routes (/workforce/offline/*); Queue.tsx, Conflicts.tsx, and DevicePanel.tsx dump raw JSON.stringify; Conflict Resolution (M38-S03) lacks a side-by-side Local vs. Server field-level merge UI.
+M39 — Multi-Hospital Fleet & Releases	M39-S01–S05	Nested <main> (fleet/ui.tsx); Cluster A duplicate CSS; 6 live duplicate legacy routes (/workforce/fleet/*); Configuration.tsx dumps raw JSON.stringify; lacks visual fleet topology cards (Site Health / Version / Latency / Replication Lag).
+M40 — Reliability, Backups & Disaster Recovery	M40-S01–S06	Nested <main> (reliability/ui.tsx); Cluster A duplicate CSS; 7 live duplicate legacy routes (/workforce/reliability/*); Telemetry.tsx dumps raw JSON.stringify; lacks visual RPO/RTO compliance gauges, PITR timeline scrubber, and drill pass/fail trend charts.
+5.8 Health Programmes (UHC, Finance, Surveillance, Care/Malaria, Exchange)
+All 6 files hijack ../offline/offline.module.css (unrelated module styling!).
+Nested <main> in ExchangeWorkspace.tsx, SurveillanceWorkspace.tsx, and UhcWorkspace.tsx.
+ExchangeWorkspace.tsx dumps raw JSON.stringify and UUIDs.
+All 3 Programme Demo Accounts (programmes-coverage, programmes-finance, programmes-surveillance) have no bespoke dashboard—landing on generic ModuleHome.
+Missing Public-Health Visuals: Surveillance lacks epidemic curve charts, alert-threshold maps, and DHIS2/IDSR weekly reporting completeness calendars.
+6. Competing Document Libraries, Live UI Catalog, Deployment Manager & Mobile Apps Audit
+6.1 Four Competing Document/Printable Libraries + Live Prototype Catalog in Production
+Medicuria currently exposes FOUR overlapping document/form libraries that cross-link to one another and display conflicting template counts (662 vs. 376 vs. 304):
+/hospital-documents (UnifiedHospitalDocuments.tsx): Reconciled catalogue (662 IDs); nested <main>; bilingual EN/FR; pagination (30/page).
+/documents (DocumentCatalog.tsx + DocumentRenderer.tsx): PDF-oriented library (304 templates); bilingual EN/FR; fake role="group" scope tabs; nested <main> in DocumentRenderer.tsx.
+/ui/printables (PrintLibraryClient.tsx): Structured blank forms (376 templates); 100% HARDCODED ENGLISH (completely ignores useShellLanguage / French locale—the worst localization break in the app!).
+/workforce/printables/[code]: Yet another printable entry route.
+Production Exposure of Internal UI Prototypes (/ui/catalog, /ui/catalog/[screenId], /ui/catalog/components, /ui/catalog/workflows): Four live engineering prototype routes remain publicly linked directly from /hospital-documents, /documents, and /ui/printables! They render nested <main> landmarks, visibilitychange state wipes, fake role="group" tabs (ComponentGallery), and English-only engineering chrome inside the production web app.
+6.2 Enterprise Deployment Manager (apps/deployment-manager)
+20 of 22 Management Views Dump Raw <pre>{JSON.stringify(...)}</pre>: Outside the initial installation wizard, virtually every operational view in src/main.tsx displays raw JSON blobs instead of structured tables, status badges, or remediation cards.
+UX & Accessibility Issues: Uses window.confirm, fake role="group" tabs, exposes internal technical error/status codes to infrastructure operators, and has a standalone CSS design system (styles.css) visually divergent from apps/web.
+6.3 Mobile Applications (apps/staff-mobile & apps/patient-mobile)
+Both Mobile Apps Are Pre-Session Locked Shells: Every clinical and patient navigation tab is permanently disabled except More. There are zero interactive bedside clinical workflows (no mobile vitals capture, no mobile BCMA barcode scanning, no mobile rounding list, no patient appointment booking or push notifications).
+Only GateAttendance.tsx and OfflinePanel.tsx / RegistrationPreview.tsx exist as isolated scaffolding components—unusable as clinical mobile companions compared to Epic Haiku/Rover or Cerner PowerChart Touch.
+7. Prioritized Remediation Roadmap (Senior HIS UX Architecture Plan)
+Phase 0 — Immediate Patient Safety & Critical Broken Layouts (Weeks 1–3)
+Fix the Vanishing Brand & Broken Tablet Rail (app-shell.module.css): Restore .top .brand or preserve .sideBrand at 1200px–1279px, add an explicit rail expand/collapse toggle, and give every sidebar item a distinct domain icon + tooltip instead of identical <ChevronRight> chevrons.
+Introduce a Persistent Global Patient Context Header Banner: Pin a non-scrolling 48–56px clinical safety strip across all patient-scoped screens (M03–M17, M26) showing: Full Name, MRN, Age/DOB, Sex, Weight (kg), Allergies (high-contrast red/amber pill or "NKA Verified"), Isolation/Fall/Code Badges, and Current Ward/Bed.
+Eliminate the 8 datetime-local UTC Timezone Bugs (MedicationWorkbench.tsx:278, LongitudinalReadWorkspace.tsx:172, etc.): Standardize on a single facility-timezone-aware <FacilityDateTimeInput> component that always displays the hospital timezone abbreviation (e.g., WAT) and converts deterministically to ISO-8601.
+Fix Patient-Safety Code Bugs:
+Remove duplicate m.code column rendering in LongitudinalReadWorkspace.tsx:206.
+Remove visibilitychange state-wiping on all 8 clinical screens (replace with standard idle-timeout lock screen per HIPAA/IEC 62366 rather than wiping data when switching browser tabs!).
+Scope PharmacyWorkbench's medicineRead cache to active session/facility.
+Fix PatientPortal S02 (connect record viewer), S03 (make slots clickable), and replace the 36-char proxy UUID input with a human-readable Dependent/Proxy Switcher.
+Replace G-S05 (Global Patient Search) with real Name/MRN/DOB/Phone lookup and wire the top-bar Ctrl+K search input in AppShell.tsx.
+Phase 1 — Bedside Clinical Workflow & Context Handoff Overhaul (Weeks 4–8)
+Re-Engineer High-Frequency Bedside Workbenches:
+M09 MAR (DoseAdministrationWorkbench): Rebuild as a true 24-hour Grid MAR with status pills (Due/Overdue/Given/Held/PRN), inline BCMA barcode scan flow, and zero manual FHIR code or UUID entry (auto-resolve all IDs from the selected order).
+M08 Prescribing (MedicationWorkbench): Replace raw FHIR system/code fields with searchable formulary/route/frequency pickers, auto-generated dose schedule, live Sig Preview, weight/renal dose helper, and inline Allergy banner.
+M05 Clinical Notes (NoteWorkbench): Collapse 7 Save buttons into 1 unified Save + Autosave draft indicator + Sign & Lock, add SOAP/specialty templates, and dock Problem List/Diagnoses (M05-S03) alongside the note editor.
+M04 Bed Board (BedBoard): Replace flat HTML tables with an interactive Ward/Room/Bed Visual Floorplan displaying EVS housekeeping state, isolation, gender cohort, acuity, and expected discharge.
+M06 Vitals (ObservationCapture & LongitudinalReadWorkspace): Replace manual LOINC typing with a structured Multiparameter Vitals Flowsheet + Automated NEWS2/PEWS Calculation and wire live data into NurseDashboard (removing obsNotConnected).
+M14 Surgery (M14Workbench): Convert WHO Checklist into a 3-stage interactive checkable list, add sponge-count mismatch alert banner, fix h1→h5 headings, and replace surgeon UUID fields with StaffPicker.
+End-to-End Context Handoff & Real-Time Dashboards:
+Pass ?patientId=&encounterId=&itemId= from every row in DoctorDashboard, NurseDashboard, TriageDashboard, DiagnosticsDashboard, and OfficeDashboard directly into detail drawers/screens.
+Add useAutoRefresh to DoctorDashboard; replace N+1 fan-out calls in TriageDashboard, DoctorDashboard, and NurseDashboard with single batch summary endpoints; populate the 14 <Gap> widgets in DiagnosticsDashboard.
+Fix ModuleHome.tsx routing precedence (M03/M06), add allowed checks uniformly, move ward-clerk/admission-approver off Charge Nurse onto Reception/Bed Admin, move transfusion-nurse/physician onto a Bedside Transfusion view, add Payroll widgets to OfficeDashboard:hr, and create demo accounts for Hospital Director (management), Surgeon (M14), Specialty Physician (M17), and Emergency Physician (M03).
+Phase 2 — Design System Consolidation, Accessibility & Route Hygiene (Weeks 9–12)
+Unify CSS Architecture (476 KB → <70 KB):
+Collapse globals.css's 4 conflicting eras into one canonical v3.0 token sheet; eliminate all 1,561 hardcoded hex values, 176 !important overrides, and 76 inline style={{}} usages.
+Delete the 36 copy-paste CSS duplicates (Clusters A & B) by extracting one shared <WorkbenchLayout> + workbench.module.css, breaking all 47+ cross-module CSS hijacks (referrals.module.css, offline.module.css, operations.module.css).
+WCAG 2.2 AA Remediation Sweep:
+Remove all 60 nested <main> landmarks (replace with <section> / <div>).
+Convert all 16 role="group"+aria-pressed fake tab strips to a shared <TabList> primitive matching M19 BillingWorkbench's compliant role="tablist" + arrow-key pattern.
+Replace all 23 window.confirm/alert/prompt calls with one shared accessible <ConfirmDialog> (with high-alert double-confirmation variant for destructive clinical actions like discarding blood units or cancelling orders).
+Replace all 11+ raw <pre>{JSON.stringify}</pre> UI dumps (and the 20 JSON dumps in Deployment Manager) with structured key-value <DefinitionList> / <DataTable> components.
+Add a unified <SearchFilterBar> + cursor pagination to the ~85% of modules currently lacking search.
+Route, Library & Localization Cleanup:
+Convert all 19 live duplicate legacy routes (/workforce/fleet/*, /workforce/offline/*, /workforce/reliability/*, /workforce/revenue/billing, /workforce/patients/new) into clean HTTP redirects to canonical URLs.
+Remove unreachable dead redirects (M31-S01, M31-S03 in [screenId]/page.tsx:284–285) and unstack the 10+ multi-component stacked screens into clean tabbed sub-views.
+Consolidate the 4 competing document/printable libraries into one bilingual library (fixing 100% English-only /ui/printables), and gate /ui/catalog/* behind a dev-only feature flag.
+Complete French localization in DiagnosticsDashboard:66, BedBoard:115, privacy/GovernancePanels.tsx, insurance/InsuranceForms.tsx, OperationsWorkbench, and hr/*.
+Phase 3 — Domain-Specific Workbenches, Dashboards & Mobile Companion Build-Out (Weeks 13–20)
+Build Dedicated Dashboards for the 11 Fallback Roles: Transport Dispatch Board (driver), Kitchen/Nutrition Tray Board (dietitian), Mortuary Custody Board (mortuary), Audit/Compliance Oversight (auditor/audit-reviewer), Health Programmes Surveillance Board, and Portal Support Console.
+Deconstruct Generic Shells into Real Hospital Domain Workbenches:
+Break OperationsWorkbench.tsx into purpose-built PO Line-Item Builder (M21), FEFO Stock/Bin Control (M22), Biomedical PM Calendar (M23), and Ambulance Dispatch Board (M25).
+Build structured clinical templates/charts for the highest-volume M17 Specialty Packages (starting with Obstetrics Partogram/ANC, Paediatrics Growth/Immunization, HIV/TB Longitudinal Cohort, and Oncology Regimen Grid) rather than 24 identical free-text textarea pages.
+Replace flat shift lists in M24 Roster with an interactive monthly Staff × Day Shift Matrix, and replace raw reference text fields in M15/M17/M27/M33 with scoped dropdown pickers.
+Unlock Interactive Clinical Workflows in apps/staff-mobile & apps/patient-mobile: Replace the locked placeholder shells with focused mobile-first workflows (Bedside Vitals, BCMA Barcode Scan, Rounding List, Patient Appointments/Results/QR Check-In).

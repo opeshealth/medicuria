@@ -5,7 +5,7 @@ import {stateWord} from "../reliability/state-words";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useState} from "react";
 import {api,uuid,code,type Row} from "../../lib/integrations/client";
-import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
+import {Field,FormActions,FormError,FormSection,RequiredNote,useConfirmDialog} from "../dashboards/kit";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {messageName,refusal} from "./labels";
 import actions from "../shared-pickers/actions.module.css";
@@ -48,6 +48,7 @@ const text={
 type Lists={types:Any[];sched:Any[];att:Any[];dead:Any[]};
 export function RegistryPanel({lang}:{lang:Locale}){
  const t=text[lang];
+ const {ask,dialog}=useConfirmDialog(lang);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [lists,setLists]=useState<Lists>({types:[],sched:[],att:[],dead:[]});
  const [notice,setNotice]=useState("");const [busy,setBusy]=useState(false);
@@ -99,9 +100,15 @@ export function RegistryPanel({lang}:{lang:Locale}){
   if(deadlineBad){setTried("delivery");setNotice(t.invalid);return;}
   withReplay("deliveries/schedule",{deadlineSeconds:seconds});
  };
- const runDue=()=>{if(window.confirm(t.confirmRun))void run("deliveries/run-due",{limit:10});};
- const resolve=(x:Any,resolution:"DISCARDED"|"REPLAY_RECOMMENDED")=>{
-  if(resolution==="DISCARDED"&&!window.confirm(t.confirmDiscard))return;
+ const runDue=async()=>{
+  const ok=await ask({title:t.runDue,message:t.confirmRun,confirmLabel:t.runDue,tone:"primary"});
+  if(ok)void run("deliveries/run-due",{limit:10});
+ };
+ const resolve=async(x:Any,resolution:"DISCARDED"|"REPLAY_RECOMMENDED")=>{
+  if(resolution==="DISCARDED"){
+   const ok=await ask({title:t.discard,message:t.confirmDiscard,confirmLabel:t.discard,tone:"danger"});
+   if(!ok)return;
+  }
   void run("dead_letters/"+x.id+"/resolve",{expectedVersion:x.version,resolution});
  };
  const messageOf=(id:unknown)=>{const m=picks.messages?.find(x=>x.id===id);return m?messageName(m):t.unnamed;};
@@ -124,7 +131,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
       {x.status==="DRAFT"&&<button type="button" className={v24.primary} disabled={busy}
        onClick={()=>void run("event_types/"+x.id+"/activate",{expectedVersion:x.version})}><Power aria-hidden="true"/>{t.activate}</button>}
       {x.status==="ACTIVE"&&<button type="button" className={v24.secondary} disabled={busy}
-       onClick={()=>{if(window.confirm(t.retire+"?"))void run("event_types/"+x.id+"/retire",{expectedVersion:x.version});}}><Archive aria-hidden="true"/>{t.retire}</button>}
+       onClick={()=>{void ask({title:t.retire,message:`${t.retire} ${x.event_type}?`,confirmLabel:t.retire,tone:"danger"}).then(ok=>{if(ok)void run("event_types/"+x.id+"/retire",{expectedVersion:x.version});});}}><Archive aria-hidden="true"/>{t.retire}</button>}
      </td></tr>)}</tbody></table></div>}
    {picks.failure&&<UnreadList failure={picks.failure} reading={false}/>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();registerType();}}>
@@ -151,7 +158,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
     </FormSection>
     <FormActions primary={t.schedule} primaryClassName={v24.primary} icon={<CalendarClock aria-hidden="true"/>} busy={busy} secondary={<>
      <button type="button" className={actions.secondary+" "+v24.secondary} disabled={busy} onClick={()=>withReplay("deliveries/dispatch")}><Send aria-hidden="true"/>{t.dispatch}</button>
-     <button type="button" className={actions.secondary+" "+v24.secondary} disabled={busy} onClick={runDue}><Play aria-hidden="true"/>{t.runDue}</button></>}/>
+     <button type="button" className={actions.secondary+" "+v24.secondary} disabled={busy} onClick={()=>void runDue()}><Play aria-hidden="true"/>{t.runDue}</button></>}/>
    </form>
    <h3>{t.schedules}</h3>
    {!lists.sched.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
@@ -167,10 +174,11 @@ export function RegistryPanel({lang}:{lang:Locale}){
     <thead><tr><th>{t.ref}</th><th>{t.status}</th><th>{t.tries}</th><th>{t.select}</th></tr></thead>
     <tbody>{lists.dead.map(x=><tr key={x.id}><td>{messageOf(x.message_id)}</td>
      <td>{stateWord(lang,x.status)}{x.resolution?" / "+stateWord(lang,x.resolution):""}</td><td>{x.attempt_count}</td><td>
-      {x.status==="OPEN"&&<div className={v24.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>resolve(x,"REPLAY_RECOMMENDED")}><RotateCcw aria-hidden="true"/>{t.recommend}</button>
-       <button type="button" className={v24.secondary} disabled={busy} onClick={()=>resolve(x,"DISCARDED")}><Trash2 aria-hidden="true"/>{t.discard}</button></div>}
+      {x.status==="OPEN"&&<div className={v24.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void resolve(x,"REPLAY_RECOMMENDED")}><RotateCcw aria-hidden="true"/>{t.recommend}</button>
+       <button type="button" className={v24.secondary} disabled={busy} onClick={()=>void resolve(x,"DISCARDED")}><Trash2 aria-hidden="true"/>{t.discard}</button></div>}
      </td></tr>)}</tbody></table></div>}
    {notice.startsWith(t.done)?<p className={styles.notice} role="status" aria-live="polite">{notice}</p>:<FormError message={notice}/>}
   </>}
+  {dialog}
  </section>;
 }

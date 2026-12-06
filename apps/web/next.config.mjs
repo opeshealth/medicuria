@@ -37,7 +37,11 @@ const nextConfig = {
     // 3. All 261 canonical human-readable screen routes -> their implementing App Router route
     for (const s of screens) {
       if (!s.route || !s.id) continue;
-      const dest = s.legacyRoute || `/workforce/clinical/${s.id}`;
+      const useLegacy = typeof s.legacyRoute === 'string' && (
+        s.legacyRoute.startsWith('/portal/patient?') ||
+        s.legacyRoute.startsWith('/workforce/revenue/billing?')
+      );
+      const dest = useLegacy ? s.legacyRoute : `/workforce/clinical/${s.id}`;
       if (s.route !== dest) {
         rules.push({ source: s.route, destination: dest });
       }

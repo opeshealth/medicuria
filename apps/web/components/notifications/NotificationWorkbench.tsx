@@ -14,7 +14,7 @@ import {DeliveryLimits,ProviderShare} from "./ProviderShare";
 import {RoleRoutes} from "./RoleRoutes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./v24.module.css";
-import {CheckField,Field as KitField,FormSection} from "../dashboards/kit";
+import {CheckField,Field as KitField,FormSection,useConfirmDialog} from "../dashboards/kit";
 export type Screen="M37-S01"|"M37-S02"|"M37-S03"|"M37-S04";
 type Locale="en"|"fr";
 type Job={item_id:string;channel:string;state:string;template_ref:string|null;delivery_attempts:number;max_attempts:number;next_attempt_at:string|null;
@@ -84,6 +84,7 @@ function Field({id,label,value,onChange,lang,numeric}:{id:string;label:string;va
 export function NotificationWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
+ const {ask,dialog}=useConfirmDialog(lang);
  const failuresView=screen==="M37-S04",personal=screen==="M37-S01"||screen==="M37-S02";const [inbox,setInbox]=useState(false);
  const [rows,setRows]=useState<Job[]>([]),[state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [filter,setFilter]=useState(""),[sel,setSel]=useState<Job|null>(null),[attempts,setAttempts]=useState<Attempt[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]);
@@ -123,12 +124,12 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
    setNotice(after?after(r.data):t.ok);if(screen!=="M37-S03")await load();if(sel)await pick(sel);
   }finally{setBusy(false);}
  };
- const ask=(msg:string)=>typeof window==="undefined"||window.confirm(msg);
- const scheduleIt=()=>{
+ const scheduleIt=async()=>{
   if(!sel){setNotice(t.noSelection);return;}
   const d=new Date(when);const now=Date.now();
   if(!when||Number.isNaN(d.getTime())||d.getTime()<=now||d.getTime()>now+SCHEDULE_MAX_DAYS*86400000){setNotice(t.scheduleInvalid);return;}
-  if(!ask(t.scheduleConfirm+showTime(d)+"?"))return;
+  const ok=await ask({title:t.schedule,message:t.scheduleConfirm+showTime(d)+"?",confirmLabel:t.schedule,tone:"primary"});
+  if(!ok)return;
   void run("POST","connectors/M37/"+sel.item_id+"/schedule",{at:d.toISOString()}).then(()=>setWhen(""));
  };
  const ack=()=>{if(!sel){setNotice(t.noSelection);return;}void run("POST","connectors/M37/"+sel.item_id+"/acknowledge");};
@@ -155,10 +156,11 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
    setNotice(t.ok);await loadSettings();
   }finally{setBusy(false);}
  };
- const redrive=()=>{
+ const redrive=async()=>{
   if(!sel){setNotice(t.noSelection);return;}
   const why=reason.trim();if(why.length<8||why.length>200){setNotice(t.invalid);return;}
-  if(!ask(t.confirmRedrive))return;
+  const ok=await ask({title:t.redrive,message:t.confirmRedrive,confirmLabel:t.redrive,tone:"danger"});
+  if(!ok)return;
   void run("POST","connectors/M37/"+sel.item_id+"/redrive",{reason:why}).then(()=>setReason(""));
  };
  const label=(s:string)=>stateWord(lang,s);
@@ -195,15 +197,15 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
    {(screen==="M37-S02"||screen==="M37-S04")&&<div className={styles.actions}><button type="button" className={v24.primary} disabled={busy||!["DELIVERED","ESCALATED"].includes(sel.state)} onClick={ack}><Check className="icon-md" aria-hidden="true"/>{t.ack}</button></div>}
    {screen==="M37-S02"&&sel.state==="QUEUED"&&<div className={styles.grid}>
     <label className={styles.field} htmlFor="sch-at">{t.scheduleAt}<input id="sch-at" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/></label>
-    <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy||!when} onClick={scheduleIt}><CalendarClock className="icon-md" aria-hidden="true"/>{t.schedule}</button></div></div>}
+    <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy||!when} onClick={()=>void scheduleIt()}><CalendarClock className="icon-md" aria-hidden="true"/>{t.schedule}</button></div></div>}
   </div>}
   {screen==="M37-S04"&&<div className={styles.panel}><div className={styles.actions}>
-    <button type="button" className={v24.primary} disabled={busy} onClick={()=>{if(ask(t.confirmSweep))void run<{escalated:number}>("POST","connectors/M37/escalations/sweep",{},d=>t.escalated+": "+d.escalated);}}><BellRing className="icon-md" aria-hidden="true"/>{t.sweepEsc}</button>
-    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{if(ask(t.confirmSweep))void run<{retried:number}>("POST","connectors/M37/unconfirmed/sweep",{},d=>t.retried+": "+d.retried);}}><AlarmClock className="icon-md" aria-hidden="true"/>{t.sweepUnc}</button>
-    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{if(ask(t.confirmDispatch))void run("POST","connectors/M37/dispatch",{});}}><Send className="icon-md" aria-hidden="true"/>{t.dispatch}</button></div>
+    <button type="button" className={v24.primary} disabled={busy} onClick={()=>{void ask({title:t.sweepEsc,message:t.confirmSweep,confirmLabel:t.sweepEsc,tone:"primary"}).then(ok=>{if(ok)void run<{escalated:number}>("POST","connectors/M37/escalations/sweep",{},d=>t.escalated+": "+d.escalated);});}}><BellRing className="icon-md" aria-hidden="true"/>{t.sweepEsc}</button>
+    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{void ask({title:t.sweepUnc,message:t.confirmSweep,confirmLabel:t.sweepUnc,tone:"primary"}).then(ok=>{if(ok)void run<{retried:number}>("POST","connectors/M37/unconfirmed/sweep",{},d=>t.retried+": "+d.retried);});}}><AlarmClock className="icon-md" aria-hidden="true"/>{t.sweepUnc}</button>
+    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{void ask({title:t.dispatch,message:t.confirmDispatch,confirmLabel:t.dispatch,tone:"primary"}).then(ok=>{if(ok)void run("POST","connectors/M37/dispatch",{});});}}><Send className="icon-md" aria-hidden="true"/>{t.dispatch}</button></div>
     {sel?.state==="DEAD_LETTERED"&&<div className={styles.grid}>
      <label className={styles.field} htmlFor="rd-why">{t.reason}<input id="rd-why" value={reason} maxLength={200} spellCheck={false} autoComplete="off" onChange={e=>setReason(e.target.value)}/></label>
-     <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={redrive}><RotateCcw className="icon-md" aria-hidden="true"/>{t.redrive}</button></div></div>}</div>}
+     <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void redrive()}><RotateCcw className="icon-md" aria-hidden="true"/>{t.redrive}</button></div></div>}</div>}
   {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/><RoleRoutes api={api} lang={lang}/><ReceiptKeys lang={lang}/></>}
   {screen==="M37-S03"&&cfg&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void saveSettings();}}>
    <FormSection legend={t.settingsTitle} columns={2} note={t.settingsNote}>
@@ -232,6 +234,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
    </FormSection>
   </div>}
   <p className={styles.footer}>{t.notCertified}</p>
+  {dialog}
  </section>;
 }
 

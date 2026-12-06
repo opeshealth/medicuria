@@ -8,6 +8,7 @@ import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,Footp
 import styles from "./EmergencyIntakeWorkbench.module.css";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
 import act from "../shared-pickers/actions.module.css";
+import {useConfirmDialog} from "../dashboards/kit";
 type Locale="en"|"fr";
 /** Same closed set as TriageIntakeService.ARRIVAL_CHANNELS; the server refuses anything else; add modes there first. */
 const ARRIVAL=["WALK_IN","APPOINTMENT","REFERRAL","TRANSFER"] as const;
@@ -49,6 +50,7 @@ const dict={
 const ERRORS=new Set<Notice>(["invalid","e401","e404","e503","reconcile"]);
 export function EmergencyIntakeWorkbench(){
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
+ const {ask,dialog}=useConfirmDialog(lang);
  const [f,setF]=useState(emptyArrival);
  const [pending,setPending]=useState<{body:string;csrf:string}|null>(null);
  const sending=useRef(false);
@@ -115,9 +117,12 @@ export function EmergencyIntakeWorkbench(){
    setConcernState(res.status===200?"ok":"fail");
   }catch{setConcernState("fail");}
  };
- const nextPatient=()=>{
+ const nextPatient=async()=>{
   if(sending.current)return;
-  if(pending&&!window.confirm(t.reconcile))return;
+  if(pending){
+   const ok=await ask({title:t.next,message:t.reconcile,confirmLabel:t.next,tone:"danger"});
+   if(!ok)return;
+  }
   setPending(null);setDone(null);setNotice(null);setTouched(false);setF(emptyArrival());setConcern("");setConcernState("");concernId.current=null;
  };
  /** M03-S03 hand-off: the assessment screen selects the case from these two query parameters. */
@@ -128,7 +133,7 @@ export function EmergencyIntakeWorkbench(){
   <div className={styles.head}><h1>{t.title}</h1>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {!done&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}} noValidate aria-busy={busy}>
-   <fieldset disabled={locked} style={{border:0,padding:0,margin:0,minWidth:0}}>
+   <fieldset disabled={locked} className="border-0 p-0 m-0 min-w-0">
     <fieldset className={styles.group}><legend>{t.arrival}</legend><div className={styles.choices}>
      {ARRIVAL_ORDER.map(x=><label key={x} className={styles.choice}><input type="radio" name="ei-arrival" value={x} checked={f.arrival===x} onChange={()=>set("arrival")(x)}/><span>{(()=>{const I=ARRIVAL_ICON[x];return <I aria-hidden="true"/>;})()}{t.arrivalNames[x]}</span></label>)}
     </div></fieldset>
@@ -136,7 +141,7 @@ export function EmergencyIntakeWorkbench(){
      <label className={styles.field} htmlFor="ei-name">{t.name} <span className={styles.hint}>{t.nameHint}</span><input id="ei-name" value={f.name} maxLength={200} spellCheck={false} autoComplete="off" aria-invalid={err==="name"} aria-describedby={err==="name"?"ei-name-err":undefined} onChange={e=>set("name")(e.target.value)}/>{err==="name"&&<span id="ei-name-err" className={styles.fieldError}>{errText.name}</span>}</label>
      <label className={styles.field} htmlFor="ei-lang">{t.lang2}<select id="ei-lang" value={f.lang} onChange={e=>set("lang")(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label>
     </div>
-    <fieldset className={styles.group} style={{marginTop:18}}><legend>{t.birth}</legend><div className={styles.choices}>
+    <fieldset className={`${styles.group} mt-4`}><legend>{t.birth}</legend><div className={styles.choices}>
      {BIRTH.map(x=><label key={x} className={styles.choice}><input type="radio" name="ei-birth" value={x} checked={f.birth===x} onChange={()=>set("birth")(x)}/><span>{(()=>{const I=BIRTH_ICON[x];return <I aria-hidden="true"/>;})()}{t.birthNames[x]}</span></label>)}
     </div></fieldset>
     {f.birth==="KNOWN"&&<div className={styles.grid}><label className={styles.field} htmlFor="ei-dob">{t.dob} <span className={styles.hint}>{t.dobHint}</span><input id="ei-dob" value={f.dob} inputMode="numeric" autoComplete="off" placeholder={t.dobHint} aria-invalid={err==="dob"} aria-describedby={err==="dob"?"ei-dob-err":undefined} onChange={e=>set("dob")(e.target.value)}/>{err==="dob"&&<span id="ei-dob-err" className={styles.fieldError}>{errText.dob}</span>}</label></div>}
@@ -144,7 +149,7 @@ export function EmergencyIntakeWorkbench(){
    </fieldset>
    <div className={styles.actions}>
     <button className={styles.primary} type="submit" disabled={busy}><Siren aria-hidden="true"/>{busy?t.sending:pending?t.retry:t.submit}</button>
-    {!busy&&pending&&<button className={act.secondary} type="button" onClick={nextPatient}><UserPlus aria-hidden="true"/>{t.next}</button>}
+    {!busy&&pending&&<button className={act.secondary} type="button" onClick={()=>void nextPatient()}><UserPlus aria-hidden="true"/>{t.next}</button>}
    </div>
   </form>}
   <div aria-live="polite">{notice&&!done&&<p ref={errorRef} tabIndex={-1} className={`${styles.notice} ${isError?styles.error:""}`} role="status">{t[notice]}</p>}</div>
@@ -163,9 +168,10 @@ export function EmergencyIntakeWorkbench(){
    <p className={styles.hint}>{t.assessHint}</p>
    <div className={styles.actions}>
     <Link className={styles.linkPrimary} href={assessHref(done)}><ClipboardCheck aria-hidden="true"/>{t.assess}</Link>
-    <button className={act.secondary} type="button" onClick={nextPatient}>{t.another}</button>
+    <button className={act.secondary} type="button" onClick={()=>void nextPatient()}>{t.another}</button>
     <Link className={styles.linkSecondary} href={screenPath("M03-S01")}><List aria-hidden="true"/>{t.toQueue}</Link>
    </div>
   </section>}
+  {dialog}
  </main>;
 }

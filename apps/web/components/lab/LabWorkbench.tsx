@@ -3,7 +3,7 @@ import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
-import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage,WorklistTable,type Column} from "../dashboards/kit";
+import {CheckField,Field,FormActions,FormError,FormSection,PatientBanner,RequiredNote,StateMessage,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {isOutage,ListReadContext,UnreadList,useListReads} from "../app-shell/ListRead";
@@ -156,6 +156,8 @@ type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:
 const codes=(v:string)=>v.split(/\s+/).map(x=>x.trim()).filter(Boolean);
 
 function Orders({t,get,post,busy,setNotice}:Props){
+ const lang=langOf(t);
+ const {ask,dialog}=useConfirmDialog(lang);
  const [names,setNames]=useState<Record<string,string>>({});
  useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>{if(r&&Array.isArray(r.versions))setNames(Object.fromEntries(r.versions.filter(v=>v.status==="ACTIVE").map(v=>[s(v.testCode),s(v.display)||s(v.testCode)])));});},[get]);
  const label=(codes:unknown)=>((codes??[]) as string[]).map(c=>names[c]??c).join(", ")||"—";
@@ -185,7 +187,9 @@ function Orders({t,get,post,busy,setNotice}:Props){
    <label className={styles.field} htmlFor="lo-status">{t.status}<select id="lo-status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">—</option>{["REQUESTED","ACCEPTED","COLLECTED","RECEIVED","PROCESSED","VERIFIED","RECOLLECT_REQUIRED","CANCELLED"].map(x=><option key={x} value={x}>{stateLabel(x,langOf(t))}</option>)}</select></label></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}><RefreshCw {...I}/>{t.load}</button><TaskLink screen="M11-S02">{t.openRequest}</TaskLink></div></div>
   <Table head={[t.patient,t.tests,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>void open(i)} empty={t.empty} rows={!read?undefined:rows.map(r=>[patientName(r.patientId),label(r.testCodes),stateLabel(r.priority,langOf(t)),stateLabel(r.status,langOf(t))])}/>
-  {detail&&<div className={styles.panel}><h2>{t.names["M11-S02"]}</h2><p>{t.patient}: {patientName(detail.patientId)} · {t.priority}: {stateLabel(detail.priority,langOf(t))} · {t.status}: {stateLabel(detail.status,langOf(t))}</p><p>{t.tests}: {label(detail.tests)}</p>{s(detail.indication)&&<p>{t.indication}: {s(detail.indication)}</p>}{s(detail.collectionConstraints)&&<p>{t.constraints}: {s(detail.collectionConstraints)}</p>}
+  {detail&&<div className={styles.panel}><h2>{t.names["M11-S02"]}</h2>
+   <PatientBanner name={patientName(detail.patientId)} identifier={s(detail.patientId).slice(0,8)} demographics={`${label(detail.tests)} · ${stateLabel(detail.priority,lang)}`} location={stateLabel(detail.status,lang)} allergy={{status:"unknown"}} lang={lang}/>
+   <p>{t.patient}: {patientName(detail.patientId)} · {t.priority}: {stateLabel(detail.priority,langOf(t))} · {t.status}: {stateLabel(detail.status,langOf(t))}</p><p>{t.tests}: {label(detail.tests)}</p>{s(detail.indication)&&<p>{t.indication}: {s(detail.indication)}</p>}{s(detail.collectionConstraints)&&<p>{t.constraints}: {s(detail.collectionConstraints)}</p>}
    <Table head={[t.accession,t.type,t.status]} empty={t.empty} rows={((detail.specimens??[]) as Row[]).map(x=>[s(x.accessionNo),s(x.specimenTypeCode),stateLabel(x.status,langOf(t))])}/>
    <div className={workspace.links}>
     {["ACCEPTED","RECOLLECT_REQUIRED"].includes(s(detail.status))&&<TaskLink screen="M11-S03" context={{order:id}}>{t.names["M11-S03"]}</TaskLink>}
@@ -195,9 +199,10 @@ function Orders({t,get,post,busy,setNotice}:Props){
     {detail.status==="VERIFIED"&&<TaskLink screen="M11-S09" context={{order:id}}>{t.names["M11-S09"]}</TaskLink>}
    </div>
    <div className={styles.actions}><button className={workspace.primaryAction} type="button" disabled={busy||detail.status!=="REQUESTED"} onClick={()=>void post("orders/"+id+"/accept",{}).then(ok=>{if(ok)void load(id);})}><Check {...I}/>{t.accept}</button></div>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!reason.test(cancel)){setNotice(t.invalid);return;}void post("orders/"+id+"/cancel",{reasonCode:cancel}).then(ok=>{if(ok)void load(id);});}}>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!reason.test(cancel)){setNotice(t.invalid);return;}void ask({title:t.cancel,message:`${patientName(detail.patientId)} · ${label(detail.tests)} (${cancel})`,confirmLabel:t.cancel,tone:"danger"}).then(ok=>{if(ok)void post("orders/"+id+"/cancel",{reasonCode:cancel}).then(saved=>{if(saved)void load(id);});});}}>
     <Input id="lo-cr" label={t.cancelReason} hint={t.codeHint} value={cancel} maxLength={64} onChange={v=>setCancel(asCode(v))}/>
     <FormActions primary={t.cancel} primaryClassName={actions.secondary} icon={<X {...I}/>} disabled={busy||!reason.test(cancel)}/></form></div>}
+  {dialog}
  </>;
 }
 function Request({t,get,post,busy}:Props){
@@ -282,6 +287,7 @@ function Collection({t,get,post,busy}:Props){
  return <><TaskReturn t={t} order={orderId}/><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();submit();}}>
   <RequiredNote lang={lang}/>
   <FormSection legend={t.order}><OrderPicker id="lc-ord" t={t} get={get} statuses={TO_COLLECT} value={orderId} onChange={pick}/></FormSection>
+  {order&&<PatientBanner name={patientName(order.patientId)} identifier={s(order.patientId).slice(0,8)} demographics={testNames(order.tests)} location={stateLabel(order.status,lang)} allergy={{status:"unknown"}} lang={lang}/>}
   <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),x.replacesSpecimenId?t.recollectOf+(rejectedReason(x)?" ("+t.rejectedBecause+": "+rejectedReason(x)+")":""):stateLabel(x.status,lang)])}/>
   <FormSection legend={t.identifiers+" *"} columns={2}>
    {(["NAME","BIRTH_DATE","HOSPITAL_NUMBER","NATIONAL_ID"] as const).map(code=><CheckField key={code} lang={lang} label={t[`ID_${code}`]} checked={ids.includes(code)} onChange={on=>setIds(x=>on?[...x,code]:x.filter(y=>y!==code))}/>)}
@@ -298,7 +304,9 @@ function Collection({t,get,post,busy}:Props){
 }
 function Receipt({t,get,post,busy,setNotice}:Props){
  const lang=langOf(t);
+ const {ask,dialog}=useConfirmDialog(lang);
  const {orderId,setOrderId,order,load}=useOrder(get,"M11-S04");
+ const patientName=usePatientNames([s(order?.patientId)]);
  const [spec,setSpec]=useState("");const [rb,setRb]=useState("");const [ok,setOk]=useState(false);const [why,setWhy]=useState("");const [note,setNote]=useState("");
  const [reasons,setReasons]=useState<Row[]>([]),[reasonsRead,setReasonsRead]=useState(false);
  useEffect(()=>{void get<{versions:Row[]}>("config/REJECTION_REASON").then(r=>{setReasons(r?r.versions.filter(v=>v.status==="ACTIVE"):[]);setReasonsRead(!!r);});},[get]);
@@ -309,6 +317,7 @@ function Receipt({t,get,post,busy,setNotice}:Props){
  return <><TaskReturn t={t} order={orderId}/><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!chosen||!ok)return;void post("specimens/"+spec+"/receive",{labelReadback:rb,conditionAcceptable:true}).then(d=>{if(d){reset();void load();}});}}>
   <RequiredNote lang={lang}/>
   <FormSection legend={t.order}><OrderPicker id="lp-ord" t={t} get={get} statuses={TO_COLLECT} value={orderId} onChange={pick}/></FormSection>
+  {order&&<PatientBanner name={patientName(order.patientId)} identifier={s(order.patientId).slice(0,8)} location={stateLabel(order.status,lang)} allergy={{status:"unknown"}} lang={lang}/>}
   <Table head={[t.accession,t.type,t.collected,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),when(x.collectedAt),stateLabel(x.status,lang)])}/>
   <FormSection legend={t.receive}>
    <Input id="lp-rb" label={t.readback} required maxLength={13} value={rb} onChange={v=>setRb(v.toUpperCase())}/>
@@ -319,9 +328,9 @@ function Receipt({t,get,post,busy,setNotice}:Props){
    <Select id="lp-why" label={t.rejectReason} value={why} disabled={!reasons.length} onChange={setWhy}><option value="">—</option>{reasons.map(r=><option key={s(r.configId)} value={s(r.reasonCode)}>{s(r.display)}</option>)}</Select>
    <Input id="lp-note" label={t.note} maxLength={300} value={note} onChange={setNote}/>
    {reasonsRead&&!reasons.length&&<StateMessage kind="empty" message={t.noReasons}/>}
-   <div className="form-actions"><button className={actions.secondary} type="button" disabled={busy||!chosen||!why} onClick={()=>{if(!reason.test(why)){setNotice(t.invalid);return;}void post("specimens/"+spec+"/reject",{reasonCode:why,...(note.trim()?{note:note.trim()}:{})}).then(d=>{if(d){reset();void load();}});}}><PackageX {...I}/>{t.reject}</button></div>
+   <div className="form-actions"><button className={actions.secondary} type="button" disabled={busy||!chosen||!why} onClick={()=>{if(!reason.test(why)){setNotice(t.invalid);return;}void ask({title:t.reject,message:`${patientName(order?.patientId)} · ${why}`,confirmLabel:t.reject,tone:"danger"}).then(confirmed=>{if(confirmed)void post("specimens/"+spec+"/reject",{reasonCode:why,...(note.trim()?{note:note.trim()}:{})}).then(d=>{if(d){reset();void load();}});});}}><PackageX {...I}/>{t.reject}</button></div>
   </FormSection>
- </form>{order&&<div className={workspace.links}><TaskLink screen="M11-S05" context={{order:orderId}}>{t.names["M11-S05"]}</TaskLink><TaskLink screen="M11-S03" context={{order:orderId}}>{t.names["M11-S03"]}</TaskLink></div>}</>;
+ </form>{order&&<div className={workspace.links}><TaskLink screen="M11-S05" context={{order:orderId}}>{t.names["M11-S05"]}</TaskLink><TaskLink screen="M11-S03" context={{order:orderId}}>{t.names["M11-S03"]}</TaskLink></div>}{dialog}</>;
 }
 function Worklist({t,get}:{t:T;get:Props["get"]}){
  const testNames=useTestNames(get);
@@ -366,10 +375,12 @@ function Entry({t,get,post,busy,setNotice}:Props){
  const body=()=>({testCode:f.test.trim(),analyteCode:f.analyte.trim(),valueKind:f.kind,value:f.value.trim(),observedAt:new Date(f.at).toISOString(),...(f.kind==="QUANTITY"?{unit:f.unit.trim()}:{}),...(f.method.trim()?{methodCode:f.method.trim()}:{})});
  const valid=()=>order&&s(order.orderId)===orderId.toLowerCase()&&((order.specimens??[]) as Row[]).some(row=>s(row.specimenId)===spec)&&uuid.test(spec)&&f.test.trim()&&analytes.includes(f.analyte.trim())&&f.value.trim()&&!Number.isNaN(Date.parse(f.at))&&(f.kind!=="QUANTITY"||f.unit.trim());
  const lang=langOf(t);
+ const patientName=usePatientNames([s(order?.patientId)]);
  const received=((order?.specimens??[]) as Row[]).filter(row=>row.status==="RECEIVED");
  const pickOrder=(value:string)=>{handedContext.current=null;sequence.current++;setOrderId(value);setOrder(null);setResults([]);setSel(-1);setSpec("");setF(x=>({...x,test:"",analyte:"",value:"",unit:""}));if(value)void load(value);};
  const send=(path:string)=>{if(!valid()){setNotice(t.invalid);return;}void post(path,body()).then(ok=>{if(ok){set("value")("");void load();}});};
  return <><TaskReturn t={t} order={orderId}/>
+  {order&&<PatientBanner name={patientName(order.patientId)} identifier={s(order.patientId).slice(0,8)} location={stateLabel(order.status,lang)} allergy={{status:"unknown"}} lang={lang}/>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();send("specimens/"+spec+"/results");}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.specimen} columns={2}>
@@ -420,8 +431,8 @@ function Verification({t,get,post,busy,setNotice}:Props){
  const pick=(value:string)=>{handedContext.current=null;sequence.current++;setOrderId(value);setOrder(null);setResults([]);setSel(-1);setNote("");setM31({id:"",version:"",digest:""});if(value)void load(value);};
  const patientName=usePatientNames([s(order?.patientId)]);
  return <><TaskReturn t={t} order={orderId}/>
-  <div className="form-stack"><FormSection legend={t.order}><OrderPicker id="lv-ord" t={t} get={get} statuses="PROCESSED,VERIFIED,RECEIVED" value={orderId} onChange={pick}/>
-   {order&&<p>{t.patient}: <strong>{patientName(order.patientId)}</strong></p>}</FormSection></div>
+  <div className="form-stack"><FormSection legend={t.order}><OrderPicker id="lv-ord" t={t} get={get} statuses="PROCESSED,VERIFIED,RECEIVED" value={orderId} onChange={pick}/></FormSection></div>
+  {order&&<PatientBanner name={patientName(order.patientId)} identifier={s(order.patientId).slice(0,8)} location={stateLabel(order.status,lang)} allergy={{status:"unknown"}} lang={lang}/>}
   <ResultsTable t={t} read={!!order} results={results} order={order} sel={sel} setSel={setSel}/>
   {order&&<Table head={[t.test,"v",t.panelRequired,t.panelPending]} empty={t.panelMissing}
    rows={panels.map(p=>[s(p.testCode),s(p.version),Array.isArray(p.requiredAnalytes)?p.requiredAnalytes.join(", "):t.panelMissing,

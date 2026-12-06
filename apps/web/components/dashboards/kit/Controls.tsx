@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useId,useRef,type KeyboardEvent,type ReactNode} from "react";
+import {useCallback,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
 import {AlertTriangle,CheckCircle2,ShieldAlert,User,X} from "lucide-react";
 import styles from "./kit.module.css";
 
@@ -259,4 +259,55 @@ export function PatientBanner({
    {action && <div className={styles.patientAction}>{action}</div>}
   </aside>
  );
+}
+
+export type ConfirmRequest = {
+ title?: string;
+ message: string;
+ confirmLabel?: string;
+ cancelLabel?: string;
+ tone?: "primary" | "danger";
+};
+
+/**
+ * Promise-based confirmation hook backed by the accessible native <ConfirmDialog> modal.
+ * Drop-in async replacement for browser window.confirm() calls that is safe inside iframes and WCAG compliant.
+ */
+export function useConfirmDialog(lang: "en" | "fr" = "en") {
+ const [req, setReq] = useState<(ConfirmRequest & { resolve: (ok: boolean) => void }) | null>(null);
+ const ask = useCallback((input: string | ConfirmRequest): Promise<boolean> => {
+  const opts: ConfirmRequest = typeof input === "string" ? { message: input, tone: "danger" } : input;
+  return new Promise((resolve) => {
+   setReq((prev) => {
+    prev?.resolve(false);
+    return { ...opts, resolve };
+   });
+  });
+ }, []);
+ const finish = useCallback((ok: boolean) => {
+  setReq((prev) => {
+   prev?.resolve(ok);
+   return null;
+  });
+ }, []);
+ useEffect(() => () => {
+  setReq((prev) => {
+   prev?.resolve(false);
+   return null;
+  });
+ }, []);
+ const dialog = (
+  <ConfirmDialog
+   open={Boolean(req)}
+   lang={lang}
+   tone={req?.tone ?? "danger"}
+   title={req?.title ?? (lang === "fr" ? "Confirmer l’action" : "Confirm action")}
+   message={req?.message ?? ""}
+   confirmLabel={req?.confirmLabel}
+   cancelLabel={req?.cancelLabel}
+   onConfirm={() => finish(true)}
+   onCancel={() => finish(false)}
+  />
+ );
+ return { ask, dialog };
 }

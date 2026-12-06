@@ -3,7 +3,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList} from "../app-shell/ListRead";
-import {Field as KitField,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {Field as KitField,FormActions,FormSection,RequiredNote,useConfirmDialog} from "../dashboards/kit";
 import actionStyles from "../shared-pickers/actions.module.css";
 import {stateWord} from "../reliability/state-words";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -138,12 +138,16 @@ function DataTable({head,rows,render,selectedId,onSelect,idKey,nameKey,t}:{head:
    {onSelect&&<td><button type="button" className={actionStyles.secondary} aria-pressed={selectedId===r[idKey]} aria-label={nameKey?t.select+" "+str(r[nameKey]):undefined} onClick={()=>onSelect(r)}><Eye aria-hidden="true"/>{t.select}</button></td>}
    {render(r).map((c,i)=><td key={i}>{c}</td>)}</tr>)}</tbody></table></div>;
 }
-function useRunner(t:Dict,after:()=>Promise<void>|void){
+function useRunner(t:Dict,lang:Locale,after:()=>Promise<void>|void){
+ const {ask,dialog}=useConfirmDialog(lang);
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState("");
  const run=async(route:string,body:Record<string,unknown>,confirmText?:string)=>{
   if(busy)return false;
-  if(confirmText&&typeof window!=="undefined"&&!window.confirm(confirmText))return false;
+  if(confirmText){
+   const ok=await ask({title:t.confirmTitle,message:confirmText,tone:"danger"});
+   if(!ok)return false;
+  }
   setBusy(true);setNotice("");
   try{
    const r=await api<Row>("POST",route,{body});
@@ -151,7 +155,7 @@ function useRunner(t:Dict,after:()=>Promise<void>|void){
    await after();setNotice(t.done);return true;
   }finally{setBusy(false);}
  };
- return {busy,notice,setNotice,run};
+ return {busy,notice,setNotice,run,dialog};
 }
 
 function Fleet({t,lang}:{t:Dict;lang:Locale}){
@@ -161,7 +165,7 @@ function Fleet({t,lang}:{t:Dict;lang:Locale}){
  const [sel,setSel]=useState<Row|null>(null);
  const [reason,setReason]=useState("");
  const [loc,setLoc]=useState("");
- const r=useRunner(t,async()=>{await dev.reload();});
+ const r=useRunner(t,lang,async()=>{await dev.reload();});
  useEffect(()=>{setSel(p=>dev.rows.find(x=>x.device_id===p?.device_id)??null);},[dev.rows]);
  const act=(action:string,confirm?:string)=>{
   if(!sel)return;
@@ -199,6 +203,7 @@ function Fleet({t,lang}:{t:Dict;lang:Locale}){
     <DataTable t={t} idKey="gateway_id" rows={gws.rows}
      head={[t.gateway,t.location,t.state,t.connectivity,t.queue,t.reported]}
      render={x=>[str(x.gateway_ref),str(x.location_ref),stateWord(lang,x.status_code),stateWord(lang,x.connectivity),str(x.queue_depth),when(x.reported_at,lang)]}/></Gate></div>
+  {r.dialog}
  </>;
 }
 
@@ -210,7 +215,7 @@ function Enrolment({t,lang}:{t:Dict;lang:Locale}){
  const [fw,setFw]=useState("");const [cred,setCred]=useState("");
  const [devId,setDevId]=useState("");const [src,setSrc]=useState("");const [obs,setObs]=useState("");const [unit,setUnit]=useState("");
  const maps=useList(devId&&uuid.test(devId)?"devices/"+devId+"/mappings":"policy");
- const r=useRunner(t,async()=>{await Promise.all([models.reload(),devs.reload(),maps.reload()]);});
+ const r=useRunner(t,lang,async()=>{await Promise.all([models.reload(),devs.reload(),maps.reload()]);});
  const approved=models.rows.filter(m=>m.decision==="APPROVED");
  return <>
   <div className={styles.panel}><h2>{t.models}</h2><p className={styles.muted}>{t.pendingHint}</p>
@@ -267,6 +272,7 @@ function Enrolment({t,lang}:{t:Dict;lang:Locale}){
     <FormActions primary={t.proposeMapping} icon={<Send aria-hidden="true"/>} busy={r.busy}/></form>}
   </div>
   {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}
+  {r.dialog}
  </>;
 }
 
@@ -275,7 +281,7 @@ function Associations({t,lang}:{t:Dict;lang:Locale}){
  const as=useList("associations",{limit:100});
  const all=useList("devices",{limit:100});
  const [devId,setDevId]=useState("");const [patient,setPatient]=useState("");const [loc,setLoc]=useState("");const [start,setStart]=useState("");
- const r=useRunner(t,async()=>{await Promise.all([devs.reload(),as.reload()]);});
+ const r=useRunner(t,lang,async()=>{await Promise.all([devs.reload(),as.reload()]);});
  return <>
   <div className={styles.panel}><h2>{t.assocNew}</h2><p className={styles.warning}>{t.assocNote}</p>
    <Gate state={devs.state} err={devs.err} t={t}>
@@ -303,6 +309,7 @@ function Associations({t,lang}:{t:Dict;lang:Locale}){
        {a.state==="ACTIVE"&&<button type="button" className={styles.danger} disabled={r.busy}
         onClick={()=>void r.run("associations/"+a.association_id+"/actions",{action:"END"},t.confirmEnd)}><Unlink aria-hidden="true"/>{t.end}</button>}</span>]}/></Gate>
    {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}</div>
+  {r.dialog}
  </>;
 }
 
@@ -313,7 +320,7 @@ function Review({t,lang}:{t:Dict;lang:Locale}){
  const [sel,setSel]=useState<Row|null>(null);
  const [assocId,setAssocId]=useState("");const [note,setNote]=useState("");
  const as=useList("associations",{limit:100,...(sel?{deviceId:String(sel.device_id)}:{})});
- const r=useRunner(t,async()=>{setSel(null);await rd.reload();});
+ const r=useRunner(t,lang,async()=>{setSel(null);await rd.reload();});
  const pick=(x:Row)=>{setSel(x);setAssocId("");};
  const releasable=sel&&["NO_ASSOCIATION","CLOCK_POLICY_MISSING","CLOCK_SKEW_EXCEEDED"].includes(String(sel.quarantine_reason));
  const covering=sel?as.rows.filter(a=>["ACTIVE","ENDED"].includes(String(a.state))&&a.verified_by):[];
@@ -341,19 +348,20 @@ function Review({t,lang}:{t:Dict;lang:Locale}){
      if(!ref.test(note)){r.setNotice(t.invalid);return;}
      void r.run("readings/"+sel.reading_id+"/review",{decision:"REJECT",associationId:null,noteCode:note},t.confirmReject);}}><X aria-hidden="true"/>{t.rejectReading}</button>
    </div></div>}
-  {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}</div>;
+  {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}{r.dialog}</div>;
 }
 
 const diagState:Record<string,keyof Dict>={REQUESTED:"stREQUESTED",PICKED_UP:"stPICKED_UP",OBSERVED:"stOBSERVED",FAILED:"stFAILED",TIMED_OUT:"stTIMED_OUT"};
 const diagError:Record<string,keyof Dict>={gateway_key_required:"errKey",diagnostic_already_open:"errOpen",capability_denied:"errRole",workforce_grant_not_current:"errRole"};
 /** Operator request and its outcome. Mounted per gateway (key=gateway_id), so a pending command never crosses gateways. */
 function DiagnosticRuns({gatewayId,t,lang,onClosed}:{gatewayId:string;t:Dict;lang:Locale;onClosed:()=>void}){
+ const {ask,dialog}=useConfirmDialog(lang);
  const runs=useList("gateways/"+gatewayId+"/diagnostics",{limit:20});
  const keys=useList("gateways/"+gatewayId+"/keys");
  const [busy,setBusy]=useState(false);const [notice,setNotice]=useState("");
  const [pending,setPending]=useState<string|null>(null);
  const [pk,setPk]=useState("");
- const k=useRunner(t,keys.reload);
+ const k=useRunner(t,lang,keys.reload);
  const {reload}=runs;
  const open=runs.rows.some(x=>x.state==="REQUESTED"||x.state==="PICKED_UP");
  useEffect(()=>{
@@ -363,7 +371,11 @@ function DiagnosticRuns({gatewayId,t,lang,onClosed}:{gatewayId:string;t:Dict;lan
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[open,reload]);
  const request=async()=>{
-  if(busy||(!pending&&!window.confirm(t.confirmDiagnostic)))return;
+  if(busy)return;
+  if(!pending){
+   const ok=await ask({title:t.runDiagnostic,message:t.confirmDiagnostic,confirmLabel:t.runDiagnostic,tone:"primary"});
+   if(!ok)return;
+  }
   const commandId=pending??crypto.randomUUID();
   setBusy(true);setNotice("");setPending(commandId);
   try{
@@ -403,6 +415,7 @@ function DiagnosticRuns({gatewayId,t,lang,onClosed}:{gatewayId:string;t:Dict;lan
      <FormSection legend={t.proposeKey}><Field lang={lang} label={t.publicKey} value={pk} onChange={setPk} required/></FormSection>
      <FormActions primary={t.proposeKey} icon={<Send aria-hidden="true"/>} busy={k.busy}/></form></Gate>
    {k.notice&&<p className={styles.notice} role="status" aria-live="polite">{k.notice}</p>}</div>
+  {k.dialog}{dialog}
  </>;
 }
 
@@ -413,7 +426,7 @@ function Diagnostics({t,lang}:{t:Dict;lang:Locale}){
  const reps=useList(sel?"gateways/"+sel.gateway_id+"/reports":"policy",sel?{limit:20}:undefined);
  const [gref,setGref]=useState("");const [gloc,setGloc]=useState("");
  const [skew,setSkew]=useState("");const [stale,setStale]=useState("");
- const r=useRunner(t,async()=>{await Promise.all([gws.reload(),pol.reload()]);});
+ const r=useRunner(t,lang,async()=>{await Promise.all([gws.reload(),pol.reload()]);});
  return <>
   <div className={styles.panel}><h2>{t.gateways}</h2>
    <Gate state={gws.state} err={gws.err} t={t}>
@@ -452,6 +465,7 @@ function Diagnostics({t,lang}:{t:Dict;lang:Locale}){
       <Field lang={lang} label={t.stale} type="number" value={stale} onChange={setStale} required/></FormSection>
      <FormActions primary={t.proposePolicy} icon={<Send aria-hidden="true"/>} busy={r.busy}/></form></Gate>
    {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}</div>
+  {r.dialog}
  </>;
 }
 

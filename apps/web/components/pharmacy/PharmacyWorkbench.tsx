@@ -16,6 +16,7 @@ import styles from "./pharmacy.module.css";
 import {PharmacySettings} from "./PharmacySettings";
 import {LabelSheet,ManifestSheet,PRINT_TEXT} from "./PharmacyPrints";
 import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
+import {PatientBanner,useConfirmDialog} from "../dashboards/kit";
 import actions from "../shared-pickers/actions.module.css";
 import {ArrowLeftRight,ArrowRight,Check,CheckCheck,ClipboardCheck,FilePlus,HandHelping,KeyRound,Lock,LockOpen,MousePointerClick,Package,PackageCheck,PackagePlus,Printer,RefreshCw,RotateCw,Search,Send,ShieldCheck,Tag,TriangleAlert,Undo2,X} from "lucide-react";
 const I={size:20,"aria-hidden":true} as const;
@@ -249,18 +250,26 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
  </main>;
 }
 function Queue({t,get,busy}:Props){
+ const lang=langOfT(t);
  const [rows,setRows]=useState<Row[]|null>(null);
+ const [query,setQuery]=useState("");
  const load=useCallback(async()=>{setRows(await get<Row[]>("queue"));},[get]);
  useEffect(()=>{void load();},[load]);
  useAutoRefresh(load,!busy);
  const patientName=usePatientNames(rows?.map(r=>s(r.patientRef))??[]);const med=useMedicineNames(t);
- return <><p className={styles.intro}>{t.queueIntro}</p><div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void load()}><RefreshCw {...I}/>{t.refresh}</button><Link href={screenPath("M13-S06")}><Package {...I}/>{t.stockLink}</Link><Link href={screenPath("M13-S07")}><ArrowLeftRight {...I}/>{t.movementsLink}</Link></div><Table head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,""]} empty={t.empty} rows={rows?.map(r=>[orderName(r,patientName),med(r.productCode),s(r.quantity)+" "+s(r.unit),stateLabel(r.priority,langOf(t)),r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.none,<Link key="o" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)}><ArrowRight {...I}/>{t.open}</Link>])}/></>;
+ const q=query.trim().toLowerCase();
+ const visible=rows?.filter(r=>!q||[orderName(r,patientName),med(r.productCode),s(r.productCode),stateLabel(r.priority,lang),r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.none].join(" ").toLowerCase().includes(q));
+ return <><p className={styles.intro}>{t.queueIntro}</p>
+  <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void load()}><RefreshCw {...I}/>{t.refresh}</button><Link href={screenPath("M13-S06")}><Package {...I}/>{t.stockLink}</Link><Link href={screenPath("M13-S07")}><ArrowLeftRight {...I}/>{t.movementsLink}</Link></div>
+  {rows&&rows.length>0&&<div className={styles.panel}><Field lang={lang} label={lang==="fr"?"Filtrer la file":"Filter queue"}><input id="pq-search" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={lang==="fr"?"Patient, médicament, priorité…":"Patient, medicine, priority…"}/></Field></div>}
+  <Table head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,""]} empty={t.empty} rows={visible?.map(r=>[orderName(r,patientName),med(r.productCode),s(r.quantity)+" "+s(r.unit),stateLabel(r.priority,langOf(t)),r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.none,<Link key="o" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)}><ArrowRight {...I}/>{t.open}</Link>])}/></>;
 }
 /** The name on the pharmacy order; orders fed before names were sent carry the reference, resolved as before. */
 const orderName=(row:Row,fallback:(id:unknown)=>string)=>{const label=s(row.patientLabel);return label&&!uuid.test(label)?label:fallback(row.patientRef);};
 const emptyOrderDraft=(order="")=>({order,product:"",quantity:"",unit:"",location:"",substitution:"",subProduct:"",subReason:"",subId:"",dispense:"",checks:""});
 function Workbench({t,get,post,busy,setNotice}:Props){
  const lang=langOfT(t);
+ const {ask,dialog}=useConfirmDialog(lang);
  const [f,setF]=useState(()=>emptyOrderDraft()),[errors,setErrors]=useState<Err>({});
  const [rows,setRows]=useState<Row[]|null>(null),[subs,setSubs]=useState<Row[]|null>(null);
  const orderRead=useRef(0),activeOrder=useRef("");
@@ -304,7 +313,14 @@ function Workbench({t,get,post,busy,setNotice}:Props){
   if(!check(found)||!uuid.test(f.order))return;
   void post("dispenses",{orderRef:f.order.toLowerCase(),productCode:f.product.trim(),quantity:f.quantity,unit:f.unit.trim(),locationCode:f.location.trim(),substitutionId:f.substitution?f.substitution.toLowerCase():null}).then(done);
  };
- const act=(path:string,body:Record<string,unknown>={})=>{if(!uuid.test(f.dispense)){check({dispense:t.fieldRequired});return;}void post("dispenses/"+f.dispense.toLowerCase()+"/"+path,body).then(done);};
+ const act=async(path:string,body:Record<string,unknown>={})=>{
+  if(!uuid.test(f.dispense)){check({dispense:t.fieldRequired});return;}
+  if(path==="reservation-release"){
+   const ok=await ask({title:t.releaseReservation,message:lang==="fr"?"Libérer la réservation de stock pour cette dispensation ?":"Release the stock reservation for this dispense?",confirmLabel:t.releaseReservation,tone:"danger"});
+   if(!ok)return;
+  }
+  void post("dispenses/"+f.dispense.toLowerCase()+"/"+path,body).then(done);
+ };
  const propose=()=>{
   const found=missing(["order","subProduct","subReason"]);if(f.subReason.trim()&&f.subReason.trim().length<3)found.subReason=t.fieldRequired;
   if(!check(found)||!uuid.test(f.order))return;
@@ -315,6 +331,7 @@ function Workbench({t,get,post,busy,setNotice}:Props){
  const subOptions=(status:string)=>!f.order?[]:subs?.filter(r=>r.status===status).map(r=>({value:s(r.substitutionId),label:s(r.substituteProductCode)+" · "+s(r.reason)}))??null;
  const picked=f.checks.split(/\s+/).filter(Boolean);
  return <>
+  {selected&&<PatientBanner name={orderName(selected,patientName)} identifier={s(selected.patientRef).slice(0,8)} demographics={med(selected.productCode)+" · "+s(selected.quantity)+" "+s(selected.unit)} location={stateLabel(selected.priority,lang)+" · "+(selected.latestDispenseStatus?label(t,selected.latestDispenseStatus):t.none)} allergy={{status:"unknown"}} lang={lang}/>}
   <form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();reserve();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.orderSection} columns={2}>
@@ -347,8 +364,9 @@ function Workbench({t,get,post,busy,setNotice}:Props){
     {!checks?<UnreadList/>:!checks.length?<p role="status">{t.noChecks}</p>:checks.map(c=><CheckField key={c} lang={lang} label={codeText(t,c)} checked={picked.includes(c)} onChange={on=>set("checks")((on?[...picked,c]:picked.filter(x=>x!==c)).join(" "))}/>)}
    </FormSection>
    <FormActions primary={t.requestRelease} icon={<Send {...I}/>} primaryClassName={styles.primaryAction} disabled={busy}
-    secondary={<><button type="button" className={actions.secondary} disabled={busy} onClick={()=>act("preparation",{checks:picked})}><ClipboardCheck {...I}/>{t.prepare}</button><button type="button" className={actions.secondary} disabled={busy} onClick={()=>act("reservation-release")}><Undo2 {...I}/>{t.releaseReservation}</button></>}/>
+    secondary={<><button type="button" className={actions.secondary} disabled={busy} onClick={()=>void act("preparation",{checks:picked})}><ClipboardCheck {...I}/>{t.prepare}</button><button type="button" className={actions.secondary} disabled={busy} onClick={()=>void act("reservation-release")}><Undo2 {...I}/>{t.releaseReservation}</button></>}/>
   </form>
+  {dialog}
  </>;
 }
 function useDispense(get:Props["get"]){
@@ -370,6 +388,7 @@ function Release({t,get,post,busy,setNotice}:Props){
   <form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();void load();void reload();}}>
    <Pick t={t} id="pr-id" label={t.dispense} value={id} onChange={setId} options={options}/>
    <div className={styles.actions}><button type="submit" className={actions.secondary} disabled={busy}><RefreshCw {...I}/>{t.load}</button></div></form>
+  {d&&<PatientBanner name={patientName(d.patientRef)} identifier={s(d.patientRef).slice(0,8)} demographics={med(d.productCode)+" · "+s(d.quantity)+" "+s(d.unit)} location={label(t,d.status)} allergy={{status:"unknown"}} lang={langOfT(t)}/>}
   {d&&<div className={styles.panel}>
    <dl><dt>{t.dispense}</dt><dd>{t.ref} {s(d.dispenseId).slice(0,8)}</dd><dt>{t.patient}</dt><dd>{patientName(d.patientRef)}</dd><dt>{t.product}</dt><dd>{med(d.productCode)} · {s(d.quantity)} {s(d.unit)}</dd><dt>{t.batch}</dt><dd>{s(d.batchNo)||"—"} · {t.expiry} {s(d.expiryDate)||"—"}</dd><dt>{t.orderVersion}</dt><dd>{s(d.orderVersion)}</dd><dt>{t.safety}</dt><dd>{live?s(live.safetyRevision):t.none}</dd><dt>{t.ticketExpiry}</dt><dd>{live&&live.expiresAt?showTime(String(live.expiresAt)):t.none}</dd><dt>{t.decision}</dt><dd>{decision?label(t,decision.outcome):label(t,d.status)}</dd>{Boolean(decision?.denialCode)&&<><dt>{t.denial}</dt><dd>{codeText(t,decision?.denialCode)}</dd></>}</dl>
    <div className={styles.actions}><Link href={screenPath("M13-S01")}>{t.backToQueue}</Link>{["AUTHORIZED","HANDED_OVER"].includes(s(d.status))&&<Link href={screenPath("M13-S04")} onClick={()=>stashDispense(id)}><ArrowRight {...I}/>{t.handoverLink}</Link>}<Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}><TriangleAlert {...I}/>{t.exceptionsLink}</Link></div>
@@ -382,6 +401,7 @@ function Release({t,get,post,busy,setNotice}:Props){
 }
 function HandoverScreen({t,get,post,busy,setNotice}:Props){
  const lang=langOfT(t);
+ const {ask,dialog}=useConfirmDialog(lang);
  const {id,setId,d,load}=useDispense(get);
  const [options,reload]=useDispenseOptions(t,get);
  const codes=useCodes(get,"RECIPIENT_CHECKS","DEFAULT");
@@ -393,7 +413,7 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
  const decision=((d?.decision as Row[]|undefined)??[])[0];
  const witnessRequired=Boolean(d?.witnessRequired);
  const refresh=()=>{void load();void reload();};
- const confirm=()=>{
+ const confirm=async()=>{
   const found:Err={};
   if(!f.recipient.trim())found.recipient=t.fieldRequired;
   if(!f.check.trim())found.check=t.fieldRequired;
@@ -403,11 +423,21 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
   if(!ack)found.ack=t.fieldRequired;
   setErrors(found);
   if(!uuid.test(id)||Object.keys(found).length){setNotice(t.invalid);return;}
+  const ok=await ask({title:t.handover,message:`${patientName(d?.patientRef)} · ${med(d?.productCode)} · ${f.quantity} ${s(d?.unit)}`,confirmLabel:t.handover,tone:"primary"});
+  if(!ok)return;
   void post("dispenses/"+id+"/handover",{recipientRef:f.recipient.trim(),recipientCheckCode:f.check.trim(),quantity:f.quantity,instructionsAcknowledged:ack,witnessId:f.witness?f.witness.toLowerCase():null,occurredAt:new Date(f.occurred).toISOString()}).then(refresh);
  };
+ const switchDispense=async(value:string)=>{
+  if(f.recipient||f.check||f.quantity||f.witness||ack){
+   const ok=await ask({title:t.dispense,message:t.discard,tone:"danger"});
+   if(!ok)return;
+  }
+  setId(value);
+ };
  return <>
-  <div className={"form-stack "+styles.panel}><Pick t={t} id="ph-id" label={t.dispense} value={id} options={options} onChange={value=>{if(!(f.recipient||f.check||f.quantity||f.witness||ack)||window.confirm(t.discard))setId(value);}}/><div className={styles.actions}><button type="button" className={actions.secondary} disabled={busy} onClick={refresh}><RefreshCw {...I}/>{t.load}</button></div></div>
-  {d&&<form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();confirm();}}>
+  <div className={"form-stack "+styles.panel}><Pick t={t} id="ph-id" label={t.dispense} value={id} options={options} onChange={value=>void switchDispense(value)}/><div className={styles.actions}><button type="button" className={actions.secondary} disabled={busy} onClick={refresh}><RefreshCw {...I}/>{t.load}</button></div></div>
+  {d&&<PatientBanner name={patientName(d.patientRef)} identifier={s(d.patientRef).slice(0,8)} demographics={med(d.productCode)+" · "+s(d.quantity)+" "+s(d.unit)+" · "+t.batch+" "+(s(d.batchNo)||"—")} location={label(t,d.status)} allergy={{status:"unknown"}} lang={lang}/>}
+  {d&&<form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();void confirm();}}>
    <div className={styles.actions}><Link href={screenPath("M13-S01")}>{t.backToQueue}</Link><Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}><TriangleAlert {...I}/>{t.exceptionsLink}</Link></div>
    <p>{patientName(d.patientRef)} · {med(d.productCode)} · {s(d.quantity)} {s(d.unit)} · {t.batch} {s(d.batchNo)||"—"}</p>
    <p>{t.durable}: {decision?.outcome==="AUTHORIZED"?t.states.AUTHORIZED:t.none} · {t.status}: {label(t,d.status)}</p>
@@ -426,6 +456,7 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
      <button type="button" className={actions.secondary} disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/handover-confirmation",{}).then(refresh)}><RotateCw {...I}/>{t.retry}</button>
      {["AUTHORIZED","HANDED_OVER","RECONCILED"].includes(s(d.status))&&<button type="button" className={actions.secondary} disabled={busy} onClick={()=>setLabelOpen(true)}><Tag {...I}/>{PRINT_TEXT[lang].printLabel}</button>}</>}/></form>}
   {d&&labelOpen&&["AUTHORIZED","HANDED_OVER","RECONCILED"].includes(s(d.status))&&<LabelSheet d={d} lang={lang} patient={patientName(d.patientRef)} medicine={med(d.productCode)} onClose={()=>setLabelOpen(false)}/>}
+  {dialog}
  </>;
 }
 function Exceptions({t,get,post,busy,setNotice}:Props){
@@ -460,14 +491,28 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
 /** A batch whose expiry date has passed while it still holds stock (date-only compare, local day). */
 const isExpired=(r:Row)=>{const e=s(r.expiryDate);const d=new Date();const today=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return /^\d{4}-\d{2}-\d{2}$/.test(e)&&e<today&&Number(s(r.onHand)||s(r.available)||0)>0;};
 function Stock({t,get,post,busy,setNotice}:Props){
+ const {ask,dialog}=useConfirmDialog(langOfT(t));
  const [rows,setRows]=useState<Row[]|null>(null);const [sel,setSel]=useState(-1);const [batch,setBatch]=useState<Row|null>(null);const [reasonText,setReason]=useState(""),[error,setError]=useState("");const med=useMedicineNames(t);
  const load=useCallback(async()=>{batchRead.current++;setRows(await get<Row[]>("stock"));setSel(-1);setBatch(null);},[get]);
  useEffect(()=>{void load();},[load]);
  const batchRead=useRef(0);useEffect(()=>()=>{batchRead.current++;},[]);
- const open=async(i:number)=>{if(reasonText.trim()&&!window.confirm(t.discard))return;const ticket=++batchRead.current;setBatch(null);setReason("");setError("");setSel(i);const d=await get<Row>("batches/"+s(rows?.[i]?.batchId));if(ticket===batchRead.current&&d)setBatch(d);};
+ const open=async(i:number)=>{
+  if(reasonText.trim()){
+   const ok=await ask({title:t.openBatch,message:t.discard,tone:"danger"});
+   if(!ok)return;
+  }
+  const ticket=++batchRead.current;setBatch(null);setReason("");setError("");setSel(i);const d=await get<Row>("batches/"+s(rows?.[i]?.batchId));if(ticket===batchRead.current&&d)setBatch(d);
+ };
  const id=sel>=0?s(rows?.[sel]?.batchId):"";
  const done=(ok:boolean)=>{if(ok){setReason("");void load();}};
- const hold=(path:string)=>{if(reasonText.trim().length<3){setError(t.fieldRequired);setNotice(t.invalid);return;}setError("");void post("batches/"+id+"/"+path,{reason:reasonText.trim()}).then(done);};
+ const hold=async(path:string)=>{
+  if(reasonText.trim().length<3){setError(t.fieldRequired);setNotice(t.invalid);return;}
+  setError("");
+  const title=path==="recall"?t.recall:t.quarantine;
+  const ok=await ask({title,message:`${s(batch?.batchNo)} · ${med(batch?.productCode)} — ${reasonText.trim()}`,confirmLabel:title,tone:"danger"});
+  if(!ok)return;
+  void post("batches/"+id+"/"+path,{reason:reasonText.trim()}).then(done);
+ };
  const expired=rows?.filter(isExpired).length??0;
  const [filter,setFilter]=useState<"all"|"expired"|"held"|"empty">("all"),[listOpen,setListOpen]=useState(false);
  const isHeld=(r:Row)=>["QUARANTINED","RECALLED"].includes(s(r.status).toUpperCase());
@@ -487,13 +532,14 @@ function Stock({t,get,post,busy,setNotice}:Props){
    rows={rows?view.map(i=>{const r=rows[i];return [med(r.productCode),s(r.batchNo),s(r.locationCode)||"—",s(r.available)||"0",s(r.reserved)||"0",<span key="e">{s(r.expiryDate)}{expiryNote(r)&&<><br/><span className={isExpired(r)?styles.chipBad:styles.chipNote}>{expiryNote(r)}</span></>}</span>,<span key="s" className={isExpired(r)||isHeld(r)?styles.chipBad:styles.chipNote}>{isExpired(r)?t.expiredState:stateLabel(r.status,langOf(t))}</span>];}):undefined}/>
   {batch&&<div className={styles.panel}><h2>{s(batch.batchNo)}</h2>
    <dl><dt>{t.product}</dt><dd>{med(batch.productCode)}</dd><dt>{t.expiry}</dt><dd>{s(batch.expiryDate)}</dd><dt>{t.unit}</dt><dd>{s(batch.unit)}</dd><dt>{t.status}</dt><dd>{stateLabel(batch.status,langOf(t))}</dd>{Boolean(batch.statusReason)&&<><dt>{t.statusReason}</dt><dd>{s(batch.statusReason)}</dd></>}</dl>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();hold("quarantine");}}>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void hold("quarantine");}}>
     <Input t={t} id="ps-r" label={t.reason} required error={error} value={reasonText} onChange={v=>{setError("");setReason(v);}}/>
     <FormActions primary={t.quarantine} icon={<Lock {...I}/>} primaryClassName={styles.primaryAction} disabled={busy}
      secondary={<><button type="button" className={actions.secondary} disabled={busy} onClick={()=>void post("batches/"+id+"/quarantine-release",{}).then(done)}><LockOpen {...I}/>{t.quarantineRelease}</button>
-      <button type="button" className={actions.secondary} disabled={busy} onClick={()=>hold("recall")}><TriangleAlert {...I}/>{t.recall}</button></>}/></form>
+      <button type="button" className={actions.secondary} disabled={busy} onClick={()=>void hold("recall")}><TriangleAlert {...I}/>{t.recall}</button></>}/></form>
    <h3>{t.ledger}</h3>
    <Table head={[t.movementType,t.location,t.onHand,t.reserved,t.when]} empty={t.empty} rows={((batch.ledger as Row[])??[]).map(r=>[stateLabel(r.entryType,langOf(t)),s(r.locationCode)||"—",s(r.onHandDelta),s(r.reservedDelta),r.createdAt?showTime(String(r.createdAt)):"—"])}/></div>}
+  {dialog}
  </>;
 }
 function Movements({t,get,post,busy,setNotice}:Props){
