@@ -1,7 +1,7 @@
 export type Lang="en"|"fr";
 export type Phase="loading"|"ready"|"empty"|"denied"|"login"|"off"|"unavailable";
 export type SourceKey="queue"|"reassess"|"holds"|"handovers";
-export type QueueRow={caseId:string;patientId:string;stage:string;arrivedAt:string;emergency:boolean;firstLook:"EMERGENCY"|"NO_EMERGENCY_SIGNS"|null;paymentState:string|null;paymentCheckedAt:string|null;safetyHold:boolean;paused:boolean;manualEscalation:boolean;assigned:boolean;stationSet:boolean};
+export type QueueRow={caseId:string;patientId:string;stage:string;arrivedAt:string;emergency:boolean;firstLook:"EMERGENCY"|"NO_EMERGENCY_SIGNS"|null;paymentState:string|null;paymentCheckedAt:string|null;safetyHold:boolean;paused:boolean;manualEscalation:boolean;assigned:boolean;stationSet:boolean;priorityCode:string|null;consultationPoint:string|null};
 export type Read={phase:Phase;rows?:QueueRow[];more?:boolean};
 export type Figure={key:string;screen:string;count?:number;more?:boolean;phase?:Phase};
 export type RefreshState={lastOk:number|null;misses:number};
@@ -38,3 +38,11 @@ export function serviceLines(loaded:Partial<Record<SourceKey,Read>>|undefined):{
 export function caseRoute(caseId:string,patientId:string):string;
 export function failedReads(loaded:Partial<Record<SourceKey,Read>>|undefined):SourceKey[];
 export const TRIAGE_TEXT:{en:Record<string,string>;fr:Record<string,string>};
+export type AcuityLabel={code:string;rank:number;en:string;fr:string};
+export type EdSegment={key:string;label:string;value:number;tone:"info"|"warning"};
+export type EdRow=QueueRow&{priorityName:string|null};
+export type EdBoard={total:number;more:boolean;segments:EdSegment[];longestWaitMinutes:number|null;unnamed:boolean;next:EdRow[]};
+export const ED_ROWS:number;
+export function queueRowTone(row:QueueRow):"urgent"|"warning"|undefined;
+export function parseAcuityLabels(body:unknown):AcuityLabel[]|null;
+export function edBoard(read:Read|undefined,opts?:{labels?:AcuityLabel[]|null;lang?:Lang;now?:Date;unrankedLabel?:string}):EdBoard|null;

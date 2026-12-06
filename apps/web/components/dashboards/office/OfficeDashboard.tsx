@@ -8,8 +8,8 @@ import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-inten
 import {showTime as hospitalTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {ACTION_LIMIT,OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemState,officeActions,officeRoleFor,plannedSources,readSource,visible,
- type Lang,type Loaded,type OfficeCell,type OfficeCtx,type OfficeDashboard as Board,type OfficePanel,type OfficeTile,type OfficeUrgent,type SourceState} from "../../../lib/dashboards/office.mjs";
-import {Badge,DashboardGrid,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
+ type Lang,type Loaded,type OfficeCell,type OfficeCtx,type OfficeDashboard as Board,type OfficeVisual,type OfficePanel,type OfficeTile,type OfficeUrgent,type SourceState} from "../../../lib/dashboards/office.mjs";
+import {Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
 
@@ -140,6 +140,19 @@ export function OfficeDashboard({state,workArea,lang}:{state:ShellState;workArea
  return <OfficeDashboardView board={board} statuses={state.statuses} workArea={workArea} loaded={loaded} at={at} lang={lang} connected={sources.length>0} refresh={refresh}/>;
 }
 
+/** One overview visual: a ring or a stacked bar built from the figures the board already read. Unknown figures show as unavailable, never zero. */
+function VisualView({visual,loaded,ctx}:{visual:OfficeVisual;loaded:Loaded;ctx:OfficeCtx}){
+ const t=OFFICE_TEXT[ctx.lang],s=itemState(visual,loaded),title=visual.title[ctx.lang];
+ const state=s.phase!=="ready"?{kind:STATE_KIND[s.phase],message:t[s.phase]}:undefined;
+ const built=s.phase==="ready"?derive(visual.build,s.data,ctx) as ReturnType<OfficeVisual["build"]>:null;
+ const down=state??(built?undefined:{kind:"unavailable" as StateKind,message:t.unavailable});
+ return <Panel title={title} span={visual.span??6} headingLevel={3}>
+  {built&&"segments" in built?<DistributionBar quiet label={title} segments={built.segments} state={down} empty={visual.empty?.[ctx.lang]??t.empty}/>
+   :built&&"value" in built?<RadialGauge quiet label={title} value={built.value} centerText={built.centerText} caption={built.caption}/>
+   :<StateMessage {...(down??{kind:"unavailable" as StateKind,message:t.unavailable})}/>}
+ </Panel>;
+}
+
 /** Presentation only: everything shown comes from the loaded source states. */
 export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,connected,refresh}:{board:Board;statuses:ShellState["statuses"];workArea?:string;loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void}){
  useFacilityProfile();
@@ -149,6 +162,7 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
  const actions=officeActions(board,statuses,workArea).filter(a=>{const to=route(a.screen);return !!to&&!sidebar.includes(to);}).slice(0,ACTION_LIMIT);
  const tiles=board.tiles.filter(x=>visible(x,board,statuses));
  const panels=board.panels.filter(x=>visible(x,board,statuses));
+ const visuals=(board.visuals??[]).filter(x=>visible(x,board,statuses));
  const lead=board.id==="management"||board.id==="sysadmin";
  const sideIds=SIDE_PANELS[board.id]??[];
  const main=panels.filter(p=>!sideIds.includes(p.id)),aside=panels.filter(p=>sideIds.includes(p.id));
@@ -173,6 +187,7 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
    {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}><ul>{actions.map(a=>{const href=route(a.screen)!;
     return <li key={a.screen}><Link href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{a[lang]}<ArrowRight aria-hidden="true"/></Link></li>;})}</ul></nav>}
    {lead&&figures("lead")}
+   {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h3 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h3><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}
    {(main.length>0||hasSide)&&<div className={styles.board}><DashboardGrid>
     {main.length>0&&<div className={styles.queue} data-span={hasSide?8:12} data-office-queue data-tabbed={main.length>1||undefined}>
      {main.length>1&&<div className={styles.tabs} role="group" aria-label={t.lists}>{main.map(p=>{const n=tabCount(p,loaded,ctx);

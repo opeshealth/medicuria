@@ -14,9 +14,10 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import styles from "./pharmacy.module.css";
 import {PharmacySettings} from "./PharmacySettings";
+import {LabelSheet,ManifestSheet,PRINT_TEXT} from "./PharmacyPrints";
 import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import actions from "../shared-pickers/actions.module.css";
-import {ArrowLeftRight,ArrowRight,Check,CheckCheck,ClipboardCheck,FilePlus,HandHelping,KeyRound,Lock,LockOpen,MousePointerClick,Package,PackageCheck,PackagePlus,RefreshCw,RotateCw,Search,Send,ShieldCheck,TriangleAlert,Undo2,X} from "lucide-react";
+import {ArrowLeftRight,ArrowRight,Check,CheckCheck,ClipboardCheck,FilePlus,HandHelping,KeyRound,Lock,LockOpen,MousePointerClick,Package,PackageCheck,PackagePlus,Printer,RefreshCw,RotateCw,Search,Send,ShieldCheck,Tag,TriangleAlert,Undo2,X} from "lucide-react";
 const I={size:20,"aria-hidden":true} as const;
 /**
  * M13 pharmacy screens S01-S07 (GATED BUILD, Issue #71: DO NOT ENABLE until the independent sign-off). Every action goes through /api/pharmacy/proxy, which answers
@@ -387,7 +388,8 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
  const patientName=usePatientNames([d?s(d.patientRef):""]);const med=useMedicineNames(t);
  const [f,setF]=useState({recipient:"",check:"",quantity:"",witness:"",occurred:localNow()});const [ack,setAck]=useState(false),[errors,setErrors]=useState<Err>({});
  const set=(k:keyof typeof f)=>(v:string)=>{setErrors(x=>({...x,[k]:""}));setF(x=>({...x,[k]:v}));};
- useEffect(()=>{setF({recipient:"",check:"",quantity:"",witness:"",occurred:localNow()});setAck(false);setErrors({});},[id]);
+ const [labelOpen,setLabelOpen]=useState(false);
+ useEffect(()=>{setF({recipient:"",check:"",quantity:"",witness:"",occurred:localNow()});setAck(false);setErrors({});setLabelOpen(false);},[id]);
  const decision=((d?.decision as Row[]|undefined)??[])[0];
  const witnessRequired=Boolean(d?.witnessRequired);
  const refresh=()=>{void load();void reload();};
@@ -421,7 +423,9 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
    <CheckField id="ph-a" lang={lang} label={t.instructions} required error={errors.ack} checked={ack} onChange={setAck}/>
    <FormActions primary={t.handover} icon={<HandHelping {...I}/>} primaryClassName={styles.primaryAction} disabled={busy||d.status!=="AUTHORIZED"||Boolean(d.stopRequested)}
     secondary={<><button type="button" className={actions.secondary} disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/reconciliation",{}).then(refresh)}><CheckCheck {...I}/>{t.reconcile}</button>
-     <button type="button" className={actions.secondary} disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/handover-confirmation",{}).then(refresh)}><RotateCw {...I}/>{t.retry}</button></>}/></form>}
+     <button type="button" className={actions.secondary} disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/handover-confirmation",{}).then(refresh)}><RotateCw {...I}/>{t.retry}</button>
+     {["AUTHORIZED","HANDED_OVER","RECONCILED"].includes(s(d.status))&&<button type="button" className={actions.secondary} disabled={busy} onClick={()=>setLabelOpen(true)}><Tag {...I}/>{PRINT_TEXT[lang].printLabel}</button>}</>}/></form>}
+  {d&&labelOpen&&["AUTHORIZED","HANDED_OVER","RECONCILED"].includes(s(d.status))&&<LabelSheet d={d} lang={lang} patient={patientName(d.patientRef)} medicine={med(d.productCode)} onClose={()=>setLabelOpen(false)}/>}
  </>;
 }
 function Exceptions({t,get,post,busy,setNotice}:Props){
@@ -465,7 +469,7 @@ function Stock({t,get,post,busy,setNotice}:Props){
  const done=(ok:boolean)=>{if(ok){setReason("");void load();}};
  const hold=(path:string)=>{if(reasonText.trim().length<3){setError(t.fieldRequired);setNotice(t.invalid);return;}setError("");void post("batches/"+id+"/"+path,{reason:reasonText.trim()}).then(done);};
  const expired=rows?.filter(isExpired).length??0;
- const [filter,setFilter]=useState<"all"|"expired"|"held"|"empty">("all");
+ const [filter,setFilter]=useState<"all"|"expired"|"held"|"empty">("all"),[listOpen,setListOpen]=useState(false);
  const isHeld=(r:Row)=>["QUARANTINED","RECALLED"].includes(s(r.status).toUpperCase());
  const isEmpty=(r:Row)=>!(Number(s(r.available)||0)>0);
  const counts={all:rows?.length??0,expired,held:rows?.filter(isHeld).length??0,empty:rows?.filter(isEmpty).length??0};
@@ -477,6 +481,8 @@ function Stock({t,get,post,busy,setNotice}:Props){
   {expired>0&&<p role="alert" className={styles.warning}>{expired} · {t.expiredNote}</p>}
   {rows&&rows.length>0&&<div className={styles.chips} role="group" aria-label={t.stockFilter}>{([["all",t.stockAll,Package],["expired",t.stockExpired,TriangleAlert],["held",t.stockHeld,Lock],["empty",t.stockEmpty,PackageCheck]] as const).map(([k,text,Icon])=><button key={k} type="button" className={styles.chip} aria-pressed={filter===k} onClick={()=>setFilter(k)}><Icon {...I}/>{text}<span className={styles.chipCount}>{counts[k]}</span></button>)}</div>}
   {rows&&rows.length>0&&<p className={styles.intro} role="status">{t.stockShowing} {view.length} {t.stockOf} {rows.length}</p>}
+  {rows&&rows.length>0&&<div className={styles.actions}><button type="button" className={actions.secondary} disabled={busy} onClick={()=>setListOpen(true)}><Printer {...I}/>{PRINT_TEXT[langOfT(t)].printList}</button></div>}
+  {rows&&listOpen&&<ManifestSheet all={rows} view={view.map(i=>rows[i])} lang={langOfT(t)} filterText={{all:t.stockAll,expired:t.stockExpired,held:t.stockHeld,empty:t.stockEmpty}[filter]} med={med} expiryNote={expiryNote} statusText={r=>isExpired(r)?t.expiredState:stateLabel(r.status,langOf(t))} onClose={()=>setListOpen(false)}/>}
   <Table head={[t.product,t.batch,t.location,t.available,t.reserved,t.expiry,t.status]} idKey={t.openBatch} selected={view.indexOf(sel)} pick={i=>void open(view[i])} empty={t.empty}
    rows={rows?view.map(i=>{const r=rows[i];return [med(r.productCode),s(r.batchNo),s(r.locationCode)||"—",s(r.available)||"0",s(r.reserved)||"0",<span key="e">{s(r.expiryDate)}{expiryNote(r)&&<><br/><span className={isExpired(r)?styles.chipBad:styles.chipNote}>{expiryNote(r)}</span></>}</span>,<span key="s" className={isExpired(r)||isHeld(r)?styles.chipBad:styles.chipNote}>{isExpired(r)?t.expiredState:stateLabel(r.status,langOf(t))}</span>];}):undefined}/>
   {batch&&<div className={styles.panel}><h2>{s(batch.batchNo)}</h2>

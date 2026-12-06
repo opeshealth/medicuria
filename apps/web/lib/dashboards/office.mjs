@@ -408,6 +408,26 @@ const SYSADMIN={
  ],
 };
 
+// Overview visuals: a ring, or a stacked bar, built only from figures a board already reads. A figure that is not known is "unavailable", never zero.
+MANAGEMENT.visuals=[
+ {id:"occupancy",from:["census"],kind:"gauge",span:4,title:L("Bed occupancy","Occupation des lits"),
+  build:(d,ctx)=>{const f=at(d,"census").facility;const p=f?n(f.occupancyPercent):null;if(p===null)return null;
+   return {value:p,centerText:new Intl.NumberFormat(ctx.lang,{maximumFractionDigits:1}).format(p)+" %",caption:L(f.occupied+" of "+f.bedsInService+" beds in service occupied",f.occupied+" lits occupés sur "+f.bedsInService+" en service")[ctx.lang]};}},
+ {id:"flow",from:["flow"],kind:"distribution",span:8,title:L("Patient movements, last 24 hours","Mouvements de patients, dernières 24 heures"),empty:L("No admission, discharge or transfer in the last 24 hours.","Aucune admission, sortie ou transfert dans les dernières 24 heures."),
+  build:(d,ctx)=>{const f=at(d,"flow").facility;if(!f)return null;
+   return {segments:[{key:"in",label:L("Admitted","Admis")[ctx.lang],value:n(f.admissions)??0,tone:"info"},{key:"out",label:L("Discharged","Sortis")[ctx.lang],value:n(f.discharged)??0,tone:"good"},
+    {key:"tr",label:L("Transferred out","Transférés")[ctx.lang],value:n(f.transfersOut)??0,tone:"warning"},{key:"dc",label:L("Deaths","Décès")[ctx.lang],value:n(f.deceased)??0,tone:"urgent"}]};}},
+];
+FINANCE.visuals=[
+ {id:"claims",from:["claims"],kind:"distribution",span:6,title:L("Claims by status","Demandes par statut"),empty:L("No claim has been prepared yet.","Aucune demande n’a encore été préparée."),
+  build:(d,ctx)=>{const m=new Map();for(const r of items(d,"claims"))m.set(r.status,(m.get(r.status)??0)+1);
+   const tone=s=>["REJECTED","DENIED"].includes(s)?"urgent":["SUBMITTED","APPEALED","DRAFT"].includes(s)?"warning":["PAID","SETTLED","ACCEPTED"].includes(s)?"good":"info";
+   return {segments:[...m.entries()].map(([s,c])=>({key:String(s),label:statusText(s,ctx.lang),value:c,tone:tone(s)}))};}},
+ {id:"invoices",from:["invoices"],kind:"distribution",span:6,title:L("Open invoices: disputed or not","Factures ouvertes : contestées ou non"),empty:L("No open invoice.","Aucune facture ouverte."),
+  build:(d,ctx)=>{const l=items(d,"invoices");const disputed=l.filter(r=>r.disputeOpen).length;
+   return {segments:[{key:"ok",label:L("Not disputed","Non contestées")[ctx.lang],value:l.length-disputed,tone:"info"},{key:"dp",label:L("Disputed","Contestées")[ctx.lang],value:disputed,tone:"warning"}]};}},
+];
+
 export const OFFICE_DASHBOARDS=Object.freeze({reception:RECEPTION,finance:FINANCE,hr:HR,stores:STORES,management:MANAGEMENT,sysadmin:SYSADMIN});
 
 const navigable=s=>s==="available"||s==="check";

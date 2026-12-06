@@ -57,6 +57,16 @@
 .rowLink svg{width:20px;height:20px;fill:none}
 .nowrap{white-space:nowrap}
 
+/* Emergency department board: priority bar and longest wait beside the next patients; stacked below 1200px. Flat, tokens only. */
+.ed{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
+@media(min-width:1200px){.ed{grid-template-columns:minmax(260px,1fr) minmax(0,2fr)}}
+.edSummary{display:grid;gap:var(--space-4);min-width:0}
+.edFact{display:flex;gap:12px;align-items:flex-start;margin:0;font-size:.9375rem;line-height:1.43}
+.edFact svg{width:20px;height:20px;flex-shrink:0;fill:none;margin-top:2px}
+.edFact strong{font-variant-numeric:tabular-nums;color:var(--navy)}
+.edNext{display:grid;gap:var(--space-2);min-width:0}
+.edNext>h3{margin:0;font-size:.875rem;line-height:1.43;font-weight:600;color:var(--muted)}
+
 @media(forced-colors:active){.note,.warn,.primary,.refresh,.strip[data-hot]{border-color:CanvasText}}
 @media(max-width:767px){.side section{padding:16px}}
 @media(max-width:600px){

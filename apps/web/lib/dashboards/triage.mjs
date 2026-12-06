@@ -37,6 +37,7 @@ export const STAGES=Object.freeze(["ARRIVED","WAITING","CALLED","ASSESSING","ASS
 const PAYMENT=new Set(["EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","POLICY_NOT_CONFIGURED"]);
 const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const time=v=>typeof v==="string"&&Number.isFinite(Date.parse(v))?v:null;
+const short=(v,max)=>typeof v==="string"&&v.trim().length>0&&v.length<=max?v.trim():null;
 
 /** body -> rows in server order, or null when the body is not the BFF shape. Identifiers stay internal (keys and joins only). */
 export function parseQueue(b){
@@ -48,7 +49,8 @@ export function parseQueue(b){
    emergency:x.emergency===true,firstLook:x.firstLook==="EMERGENCY"||x.firstLook==="NO_EMERGENCY_SIGNS"?x.firstLook:null,
    paymentState:PAYMENT.has(x.paymentState)?x.paymentState:null,paymentCheckedAt:time(x.paymentCheckedAt),
    safetyHold:x.safetyHold===true,paused:x.paused===true,manualEscalation:x.manualEscalation===true,
-   assigned:validId(x.assignee),stationSet:validId(x.station)});
+   assigned:validId(x.assignee),stationSet:validId(x.station),
+   priorityCode:short(x.priorityCode,64),consultationPoint:short(x.consultationPoint,128)});
  }
  return rows;
 }
@@ -92,6 +94,57 @@ export function stageCounts(read){
  if(!hasRows(read))return null;
  const m=new Map();for(const r of read.rows)m.set(r.stage,(m.get(r.stage)??0)+1);
  return STAGES.filter(s=>m.has(s)).map(stage=>({stage,count:m.get(stage),more:!!read.more}));
+}
+
+/** Row colour shared by the triage queue and the board: an emergency not yet called is urgent, a safety hold is a warning. */
+export const queueRowTone=r=>r.emergency&&BEFORE_CALL.has(r.stage)?"urgent":r.safetyHold?"warning":undefined;
+
+/**
+ * Hospital priority labels from /api/clinical/triage/acuity-labels, in the policy's own rank order.
+ * [] = no active policy (codes are shown as they are); null = the body is not the expected shape.
+ */
+export function parseAcuityLabels(b){
+ if(!isObj(b))return null;
+ if(b.active===null)return [];
+ if(!isObj(b.active)||!Array.isArray(b.active.labels)||b.active.labels.length>32)return null;
+ const out=[];
+ for(const l of b.active.labels){
+  const code=short(l?.code,64);
+  if(!isObj(l)||!code||!Number.isSafeInteger(l.rank))return null;
+  out.push({code,rank:l.rank,en:short(l.labelEn,120)??code,fr:short(l.labelFr,120)??short(l.labelEn,120)??code});
+ }
+ return out.sort((a,b)=>a.rank-b.rank);
+}
+
+/** Patients who have left triage (handed over or closed) are not on the board. */
+const LEFT_TRIAGE=new Set(["HANDED_OVER","CLOSED"]);
+export const ED_ROWS=8;
+/**
+ * Read-only emergency department board, from the one facility-queue read only. Never re-sorts the server's order, never invents a
+ * priority, a target time or a colour; priority names come from the hospital's own policy (or the code as sent). null unless the read succeeded.
+ *  - segments: one per policy label (zero included), then any code the policy does not list, then "no priority yet".
+ *  - longestWaitMinutes: longest time since arrival among patients not yet called; null when nobody is waiting for a call.
+ *  - next: the first ED_ROWS patients on the board, in server order, with their priority name and consultation point.
+ *  - unnamed: some priority is shown by its code because no label was available.
+ * When the service truncated the queue the counts are lower bounds (more=true).
+ */
+export function edBoard(read,{labels=null,lang="en",now=new Date(),unrankedLabel="—"}={}){
+ if(!hasRows(read))return null;
+ const rows=(read.rows??[]).filter(r=>!LEFT_TRIAGE.has(r.stage));
+ const known=Array.isArray(labels)?labels:[];
+ const nameOf=code=>{const l=known.find(x=>x.code===code);return l?(lang==="fr"?l.fr:l.en):null;};
+ const counts=new Map();let none=0;
+ for(const r of rows){if(r.priorityCode)counts.set(r.priorityCode,(counts.get(r.priorityCode)??0)+1);else none++;}
+ const extra=[...counts.keys()].filter(c=>!known.some(l=>l.code===c)).sort();
+ const segments=[...known.map(l=>l.code),...extra].map(code=>({key:"p:"+code,label:nameOf(code)??code,value:counts.get(code)??0,tone:"info"}));
+ segments.push({key:"none",label:unrankedLabel,value:none,tone:"warning"});
+ const waits=rows.filter(r=>BEFORE_CALL.has(r.stage)).map(r=>waitMinutes(r.arrivedAt,now)).filter(m=>m!==null);
+ return {
+  total:rows.length,more:!!read.more,segments,
+  longestWaitMinutes:waits.length?Math.max(...waits):null,
+  unnamed:extra.length>0,
+  next:rows.slice(0,ED_ROWS).map(r=>({...r,priorityName:r.priorityCode?(nameOf(r.priorityCode)??r.priorityCode):null})),
+ };
 }
 
 /**
@@ -160,6 +213,10 @@ export const TRIAGE_TEXT=Object.freeze({
   identityNote:"Confirm two identifiers (name and date of birth) before any care.",
   truncated:"The service sent only part of the queue. Open the full list to see every patient.",shownOf:"Showing {n} of {t}.",
   stages:"Queue by stage",stagesCaption:"Patients at each stage, from the service",count:"Patients",
+  ed:"Emergency department board",edHint:"Patients now in the triage queue, as the service lists them. Read only.",edPriority:"Patients by priority",edUnranked:"No priority yet",
+  edLongest:"Longest wait for a call",edNobodyWaiting:"Nobody is waiting for a call.",edOnBoard:"Patients on the board: {n}",edOnBoardMore:"Patients on the board: more than {n}",
+  edNext:"Next patients",edNextCaption:"Next patients on the board, in the order set by the service",edPriorityCol:"Priority",edPoint:"Consultation point",edNoPoint:"Not assigned yet",
+  edCodes:"Priority names could not be read; the codes sent by the service are shown.",
   dueReassess:"Due reassessment",dueCaption:"Patients the service lists for reassessment",
   handovers:"Unaccepted handovers",handoverCaption:"Handovers waiting for the receiving team",
   s_queue:"Triage queue",s_reassess:"Reassessment list",s_holds:"Safety holds",s_handovers:"Handovers",
@@ -182,6 +239,10 @@ export const TRIAGE_TEXT=Object.freeze({
   identityNote:"Vérifiez deux identifiants (nom et date de naissance) avant tout soin.",
   truncated:"Le service n’a envoyé qu’une partie de la file. Ouvrez la liste complète pour voir tous les patients.",shownOf:"{n} affichés sur {t}.",
   stages:"File par étape",stagesCaption:"Patients à chaque étape, selon le service",count:"Patients",
+  ed:"Tableau des urgences",edHint:"Patients actuellement dans la file de triage, tels que le service les liste. Lecture seule.",edPriority:"Patients par priorité",edUnranked:"Pas encore de priorité",
+  edLongest:"Attente la plus longue avant l’appel",edNobodyWaiting:"Personne n’attend d’être appelé.",edOnBoard:"Patients sur le tableau : {n}",edOnBoardMore:"Patients sur le tableau : plus de {n}",
+  edNext:"Prochains patients",edNextCaption:"Prochains patients du tableau, dans l’ordre fixé par le service",edPriorityCol:"Priorité",edPoint:"Point de consultation",edNoPoint:"Pas encore affecté",
+  edCodes:"Les noms des priorités n’ont pas pu être lus ; les codes envoyés par le service sont affichés.",
   dueReassess:"Réévaluations prévues",dueCaption:"Patients que le service liste pour réévaluation",
   handovers:"Transmissions non acceptées",handoverCaption:"Transmissions en attente de l’équipe destinataire",
   s_queue:"File de triage",s_reassess:"Liste de réévaluation",s_holds:"Blocages de sécurité",s_handovers:"Transmissions",

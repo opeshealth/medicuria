@@ -1,15 +1,15 @@
 "use client";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {ArrowRight,Info,ListOrdered,Lock,MessagesSquare,RefreshCw,RotateCcw,ShieldAlert,Siren,TriangleAlert,WifiOff} from "lucide-react";
-import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type StateProps} from "../kit/index";
+import {Activity,ArrowRight,Clock,Info,ListOrdered,Lock,MessagesSquare,RefreshCw,RotateCcw,ShieldAlert,Siren,TriangleAlert,WifiOff} from "lucide-react";
+import {Badge,DistributionBar,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type StateProps} from "../kit/index";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
- PANEL_ROWS,QUEUE_ROWS,REFRESH_MS,SCREENS,SOURCES,SOURCE_KEYS,TRIAGE_TEXT,afterRefresh,caseRoute,durationText,failedReads,hasRows,isStale,mayRead,
- queueLabel,quickActions,readPhase,readinessKey,screenRoute,urgentFigures,urgentView,waitMinutes,
- type Phase,type QueueRow,type Read,type RefreshState,type SourceKey,
+ PANEL_ROWS,QUEUE_ROWS,REFRESH_MS,SCREENS,SOURCES,SOURCE_KEYS,TRIAGE_TEXT,afterRefresh,caseRoute,durationText,edBoard,failedReads,hasRows,isStale,mayRead,
+ parseAcuityLabels,queueLabel,queueRowTone,quickActions,readPhase,readinessKey,screenRoute,urgentFigures,urgentView,waitMinutes,
+ type AcuityLabel,type EdRow,type Phase,type QueueRow,type Read,type RefreshState,type SourceKey,
 } from "../../../lib/dashboards/triage.mjs";
 import styles from "./triage.module.css";
 
@@ -77,6 +77,26 @@ export function useTriageHome(state:ShellState,enabled:boolean){
  return {loaded,refresh,online:isOnline,stale:isStale(refresh),reload:()=>setTick(n=>n+1)};
 }
 
+/** The hospital's own priority names, read once per session. Unavailable (including a role that may not read them) stays null: the board then shows the codes. */
+function useAcuityLabels(state:ShellState,enabled:boolean):AcuityLabel[]|null|undefined{
+ const [labels,setLabels]=useState<AcuityLabel[]|null|undefined>(undefined);
+ const session=[state.scopeKey,state.user,state.facility].join("|");
+ useEffect(()=>{
+  setLabels(undefined);
+  if(!enabled)return;
+  const c=new AbortController();
+  void (async()=>{
+   try{
+    const res=await fetch("/api/clinical/triage/acuity-labels",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
+    let body:unknown=null;try{body=await res.json();}catch{body=null;}
+    if(!c.signal.aborted)setLabels(res.status===200?parseAcuityLabels(body):null);
+   }catch{if(!c.signal.aborted)setLabels(null);}
+  })();
+  return ()=>c.abort();
+ },[session,enabled]);
+ return labels;
+}
+
 const stateOf=(phase:Phase|undefined,t:T):StateProps=>{
  const p=phase??"loading";
  if(p==="loading")return {kind:"loading",message:t.loading};
@@ -108,8 +128,11 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
  const intake=quickActions(state.statuses).find(a=>a.key==="qIntake");
  const intakeHref=intake?screenRoute(intake.screen):"";
  const queue=rowsOf(loaded.queue);
+ const labels=useAcuityLabels(state,state.signedIn&&state.identityReady&&mayRead(state.statuses,"queue"));
+ const ed=edBoard(loaded.queue,{labels:labels??null,lang,now,unrankedLabel:t.edUnranked});
+ const edState:StateProps|undefined=ed?undefined:stateOf(loaded.queue?.phase,t);
  const [names,setNames]=useState<Record<string,string|null>>({});
- const nameKey=queue.slice(0,QUEUE_ROWS).map(r=>r.patientId).join(",");
+ const nameKey=[...queue.slice(0,QUEUE_ROWS),...(ed?.next??[])].map(r=>r.patientId).join(",");
  useEffect(()=>{
   const ids=[...new Set(nameKey.split(",").filter(Boolean))].filter(id=>!(id in names));if(!ids.length)return;
   const c=new AbortController();
@@ -155,13 +178,37 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
 
   {strip}
 
+  {loaded.queue?.phase!=="denied"&&<Panel id="triage-ed-board" title={t.ed} description={t.edHint} icon={Activity} span={12}>
+   <div className={styles.ed} data-triage-edboard>
+    <div className={styles.edSummary}>
+     <DistributionBar label={t.edPriority} segments={ed?.segments??[]} empty={t.empty} state={edState}/>
+     {ed&&<p className={styles.edFact}><Info aria-hidden="true"/><span>{(ed.more?t.edOnBoardMore:t.edOnBoard).replace("{n}",String(ed.total))}</span></p>}
+     {ed&&ed.total>0&&<p className={styles.edFact}><Clock aria-hidden="true"/><span>{t.edLongest}: <strong>{ed.longestWaitMinutes===null?t.edNobodyWaiting:durationText(ed.longestWaitMinutes,lang)}</strong></span></p>}
+     {ed&&ed.unnamed&&labels!==undefined&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.edCodes}</p>}
+     {ed?.more&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.truncated}</p>}
+    </div>
+    <div className={styles.edNext}>
+     <h3>{t.edNext}</h3>
+     <WorklistTable<EdRow> clinical caption={t.edNextCaption} rows={ed?.next??[]} rowKey={r=>r.caseId} rowTone={queueRowTone}
+      state={ed?(ed.next.length?undefined:{kind:"empty",message:t.empty}):edState}
+      columns={[
+       {key:"pos",label:t.patient,render:r=><span className={styles.cellStack}><strong>{names[r.patientId]??t.nameUnknown}</strong><span className={styles.ref}>{queueLabel(queue.findIndex(q=>q.caseId===r.caseId),lang)}</span></span>},
+       {key:"priority",label:t.edPriorityCol,render:r=><span className={styles.pill}><Badge tone={r.priorityName?"info":"warning"}>{r.priorityName??t.edUnranked}</Badge></span>},
+       {key:"wait",label:t.wait,numeric:true,render:r=>durationText(waitMinutes(r.arrivedAt,now),lang)},
+       {key:"stage",label:t.stage,render:r=>t["stage_"+r.stage]??r.stage},
+       {key:"point",label:t.edPoint,render:r=>r.consultationPoint??t.edNoPoint},
+       {key:"go",label:t.open,render:r=><Go href={caseRoute(r.caseId,r.patientId)}>{t.open}</Go>},
+      ]}/>
+    </div>
+   </div>
+  </Panel>}
 
   <div className={styles.board}>
    <div className={styles.main} data-triage-queue>
     {loaded.queue?.phase==="denied"?<p className={styles.note} role="status"><Lock aria-hidden="true"/>{t.deniedAll}</p>
     :<Panel id="triage-queue" title={t.queue} icon={ListOrdered} span={8} action={<OpenAll screen={SCREENS.queue} t={t}/>}>
      <WorklistTable<QueueRow> clinical caption={t.queueCaption} rows={queue.slice(0,QUEUE_ROWS)} rowKey={r=>r.caseId}
-      rowTone={r=>r.emergency&&["ARRIVED","WAITING"].includes(r.stage)?"urgent":r.safetyHold?"warning":undefined}
+      rowTone={queueRowTone}
       state={hasRows(loaded.queue)&&queue.length?undefined:stateOf(loaded.queue?.phase,t)}
       columns={[
        {key:"pos",label:t.patient,render:r=><span className={styles.cellStack}><strong>{names[r.patientId]??t.nameUnknown}</strong><span className={styles.ref}>{queueLabel(queue.indexOf(r),lang)}</span></span>},
