@@ -25,6 +25,7 @@ final class LabExpectedResultPgIntegrationTest {
   fx.seed();
   patient=fx.patient();
   sender=clinician(id(),patient); receiver=clinician(id(),patient); peer=clinician(id(),patient);
+  fx.registerPractitioner(receiver.actorId()); fx.registerPractitioner(peer.actorId());
   fx.configure(maker,checker,"TEST",LabFixture.test("SYN-A","SYN-SAMPLE"));
   fx.configure(maker,checker,"TEST",LabFixture.test("SYN-B","SYN-SAMPLE"));
  }
@@ -51,7 +52,7 @@ final class LabExpectedResultPgIntegrationTest {
   UUID sample=UUID.fromString(sp[0]);
   service.collect(tech,id(),sample,new LabOrderService.Collection(List.of("NAME","BIRTH_DATE"),sp[1],"SYN-CONTAINER",now),now);
   service.receive(tech,id(),sample,sp[1],true,now);
-  UUID result=new LabResultService(fx.kernel(tech)).enter(tech,id(),sample,quantity(code,"SYN-A1","4","SYN-U"),now).id();
+  UUID result=new LabResultService(fx.kernel(tech)).enter(tech,id(),sample,new LabResultService.Entry(code,"SYN-A1","QUANTITY","4","SYN-U",null,now),now).id();
   var verifier=fx.ctx(id()); fx.qualifyVerifier(fx.fac,verifier.actorId());
   new LabResultService(fx.kernel(verifier)).verify(verifier,id(),result,"VERIFIED",null,now);
   assertTrue(work(sender,false).stream().anyMatch(r -> r.get("orderId").equals(order.toString())),"verification is not release");
@@ -96,6 +97,7 @@ final class LabExpectedResultPgIntegrationTest {
   assertEquals(1L,count("SELECT count(*) FROM pg_trigger WHERE tgrelid='lab_expected_result_actions'::regclass "
    +"AND tgname='m39_cell_write_fence' AND tgfoid='m39_require_cell_write_placement()'::regprocedure AND tgenabled='O'"));
   UUID i=item(order("SYN-A"),"SYN-A"), cmd=id();
+  assertEquals("invalid_recipient",refusal(() -> act(sender,i,req(OFFER,0,id()))));
   var offer=req(OFFER,0,receiver.actorId());
   svc(sender).change(sender,cmd,i,offer,now);
   var outside=clinician(receiver.actorId(),fx.patient());

@@ -82,8 +82,8 @@ public final class LabHttpHandler implements HttpHandler {
   routes.add(new Route("POST", Pattern.compile("^" + BASE + path + "$"), req, optional, op));
  }
 
- private static Out expectedWork(Ctx x, boolean overdue, UUID after) {
-  var items = new LabExpectedResultService(x.k()).worklist(x.a(), x.now(), overdue, after);
+ private static Out expectedWork(Ctx x, LabExpectedResultService.View view, UUID after) {
+  var items = new LabExpectedResultService(x.k()).worklist(x.a(), x.now(), view, after);
   return new Out(200, Map.of("items", items));
  }
  private static Out expectedChange(Ctx x, LabExpectedResultService.Action action) {
@@ -126,10 +126,14 @@ public final class LabHttpHandler implements HttpHandler {
   post("/orders/(" + U + ")/cancel", s("reasonCode"), s(), x -> created(res(new LabOrderService(x.k()).cancel(x.a(), command(x.body()), x.id(1), text(x.body(), "reasonCode"), x.now()))));
 
   // Clinical follow-up is owned by an individual. Each GET returns up to 100 rows ordered by itemId.
-  get("/expected-results", x -> expectedWork(x, false, null));
-  get("/expected-results/after/(" + U + ")", x -> expectedWork(x, false, x.id(1)));
-  get("/expected-results/overdue", x -> expectedWork(x, true, null));
-  get("/expected-results/overdue/after/(" + U + ")", x -> expectedWork(x, true, x.id(1)));
+  get("/expected-results", x -> expectedWork(x, LabExpectedResultService.View.ALL, null));
+  get("/expected-results/after/(" + U + ")", x -> expectedWork(x, LabExpectedResultService.View.ALL, x.id(1)));
+  get("/expected-results/overdue", x -> expectedWork(x, LabExpectedResultService.View.OVERDUE, null));
+  get("/expected-results/overdue/after/(" + U + ")", x -> expectedWork(x, LabExpectedResultService.View.OVERDUE, x.id(1)));
+  get("/expected-results/assigned", x -> expectedWork(x, LabExpectedResultService.View.ASSIGNED, null));
+  get("/expected-results/assigned/after/(" + U + ")", x -> expectedWork(x, LabExpectedResultService.View.ASSIGNED, x.id(1)));
+  get("/expected-results/offered", x -> expectedWork(x, LabExpectedResultService.View.OFFERED, null));
+  get("/expected-results/offered/after/(" + U + ")", x -> expectedWork(x, LabExpectedResultService.View.OFFERED, x.id(1)));
   post("/expected-results/(" + U + ")/plan", s("revision","dueAt","policyRef"), s(), x -> expectedChange(x, LabExpectedResultService.Action.PLAN));
   post("/expected-results/(" + U + ")/offer", s("revision","recipientId"), s(), x -> expectedChange(x, LabExpectedResultService.Action.OFFER));
   post("/expected-results/(" + U + ")/accept", s("revision"), s(), x -> expectedChange(x, LabExpectedResultService.Action.ACCEPT));

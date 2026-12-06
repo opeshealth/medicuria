@@ -37,7 +37,7 @@ class Parity(unittest.TestCase):
         got = {(m.upper(), p.replace("/api/v1/clinical/lab", "")) for p, m, _ in ops()}
         want = {(m, gen.final_template(p)) for m, p, _, _ in gen.routes()}
         self.assertEqual(got, want)
-        self.assertEqual(len(got), 39)
+        self.assertEqual(len(got), 43)
 
     def test_every_request_member_is_a_closed_json_member_read_by_the_handler(self):
         for path, method, op in ops():

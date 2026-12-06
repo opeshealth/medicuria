@@ -35,7 +35,7 @@ test("the laboratory BFF allows exactly the documented routes", () => {
   if (method==="get") gets++; else posts++;
   assert.equal(lab.upstreamRoute(concrete),path.replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED"));
  }
- assert.equal(gets,15);
+ assert.equal(gets,19);
  assert.equal(posts,24);
  for (const r of ["delete/"+ID,"orders/"+ID+"/purge","orders/not-a-uuid","config/test","config/TEST/extra","results/"+ID+"/verifications/x","../orders","orders//accept","critical/"+ID+"/sweep","specimens/"+ID]) {
   assert.ok(!lab.policy("POST",r)&&!lab.policy("GET",r), r);
@@ -71,4 +71,9 @@ test("M11-S01..S09 render through the one canonical route, bilingual, labelled, 
 test("the shared BFF client knows the lab base and nothing else changed in it", () => {
  const bff=read(root+"lib/clinical-bff.ts");
  assert.ok(bff.includes('base:"registry"|"beds"|"diagnoses"|"lab"'));
+});
+
+test("clinical laboratory order workbench mounts the authorized expected-result queue",()=>{
+ const workbench=read("apps/web/components/lab/LabWorkbench.tsx");
+ assert.ok(workbench.includes('num==="S01"')&&workbench.includes('<ExpectedResultWorklist lang={lang}/>'));
 });

@@ -17,6 +17,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import workspace from "./lab-workspace.module.css";
+import {ExpectedResultWorklist} from "./ExpectedResultWorklist";
 import {LabSettings} from "./LabSettings";
 import {printLabel} from "./specimen-label";
 import {handoffLabTask,takeLabTask,clearLabTask,type LabContext} from "./lab-workflow";
@@ -137,7 +138,7 @@ export function LabWorkbench({screen}:{screen:Screen}){
   {blocked==="forbidden"&&<div role="alert"><StateMessage kind="denied" message={t.forbidden}/></div>}
   {!blocked&&reads.failure&&isOutage(reads.failure)&&<div role="alert"><RefusalState status={reads.failure.status} code={reads.failure.code}/></div>}
   <ListReadContext.Provider value={reads}><fieldset disabled={busy} aria-busy={busy}>
-  {!blocked&&num==="S01"&&<><Orders t={t} get={get} post={post} busy={busy} setNotice={setNotice}/><LabSettings lang={lang} get={get} post={post} busy={busy}/></>}
+  {!blocked&&num==="S01"&&<><Orders t={t} get={get} post={post} busy={busy} setNotice={setNotice}/><ExpectedResultWorklist lang={lang}/><LabSettings lang={lang} get={get} post={post} busy={busy}/></>}
   {!blocked&&num==="S02"&&<Request t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
   {!blocked&&num==="S03"&&<Collection t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
   {!blocked&&num==="S04"&&<Receipt t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}

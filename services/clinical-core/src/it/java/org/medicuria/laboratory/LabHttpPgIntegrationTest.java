@@ -71,6 +71,7 @@ final class LabHttpPgIntegrationTest {
  @Test void expectedResultCommandsAndOverdueQueueOverAuthenticatedHttp() throws Exception {
   start();
   try {
+   fx.registerPractitioner(receivingClinician);
    fx.configure(maker,checker,"TEST",LabFixture.test("SYN-TRACE","SYN-SAMPLE"));
    UUID patient=fx.patient();
    String order=field(post("/orders",tok("CLIN"),"\"patientId\":\""+patient+"\",\"encounterId\":\""+UUID.randomUUID()+"\",\"priority\":\"ROUTINE\",\"tests\":[\"SYN-TRACE\"]",201),"id");
@@ -82,6 +83,8 @@ final class LabHttpPgIntegrationTest {
    assertEquals(403,call("GET","/expected-results/overdue",tok("READ"),null).statusCode());
    assertEquals(401,call("GET","/expected-results",null,null).statusCode());
    assertTrue(call("GET","/expected-results/overdue",tok("RECEIVER"),null).body().contains(item));
+   assertTrue(call("GET","/expected-results/offered",tok("RECEIVER"),null).body().contains("\"relationship\":\"OFFERED\""));
+   assertEquals("{\"items\":[]}",call("GET","/expected-results/assigned",tok("RECEIVER"),null).body());
    post(path+"/accept",tok("RECEIVER"),"\"revision\":2",201);
    post(path+"/chase",tok("RECEIVER"),"\"revision\":3,\"outcome\":\"CONTACTED_LAB\"",201);
    assertTrue(call("GET","/expected-results/overdue",tok("RECEIVER"),null).body().contains("CONTACTED_LAB"));

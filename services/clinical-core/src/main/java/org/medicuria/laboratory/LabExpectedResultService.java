@@ -11,6 +11,7 @@ public final class LabExpectedResultService {
  private final LabKernel k;
  public LabExpectedResultService(LabKernel k) { this.k = Objects.requireNonNull(k); }
 
+ public enum View { ALL, OVERDUE, ASSIGNED, OFFERED }
  public enum Action { PLAN, OFFER, ACCEPT, DECLINE, CHASE }
  public record Change(Action action, int revision, UUID recipient, Instant dueAt, String policyRef, String outcome) {}
 
@@ -32,12 +33,15 @@ public final class LabExpectedResultService {
 
  /** An actor's own assigned and offered work, including historical open items without policy or an invented deadline. */
  public List<Map<String,Object>> worklist(TrustedAccessContext a, Instant now, boolean onlyOverdue, UUID after) {
+  return worklist(a,now,onlyOverdue ? View.OVERDUE : View.ALL,after);
+ }
+ public List<Map<String,Object>> worklist(TrustedAccessContext a, Instant now, View view, UUID after) {
   k.guard(a, "lab:order");
   return k.tx(c -> query(c, """
    SELECT i.item_id,i.order_id,o.patient_id,o.encounter_id,i.test_code,o.ordering_clinician_id,
     COALESCE(s.owner_id,o.ordering_clinician_id),s.offered_to,s.due_at,s.policy_ref,COALESCE(s.revision,0),
     CASE WHEN s.due_at IS NULL THEN 'POLICY_REQUIRED' WHEN s.due_at<=? THEN 'OVERDUE' ELSE 'EXPECTED' END,
-    chase.chase_outcome,chase.recorded_at
+    chase.chase_outcome,chase.recorded_at, CASE WHEN s.offered_to=? THEN 'OFFERED' ELSE 'OWNER' END
    """ + ITEMS + """
    LEFT JOIN LATERAL (
     SELECT h.chase_outcome,h.recorded_at FROM lab_expected_result_actions h
@@ -46,10 +50,11 @@ public final class LabExpectedResultService {
    ) chase ON TRUE
    WHERE
    """ + OPEN + " AND (" + OWNER + "=? OR s.offered_to=?) AND (? OR o.patient_id = ANY(?)) "
-    + "AND (NOT ? OR s.due_at<=?) AND (?::uuid IS NULL OR i.item_id>?) ORDER BY i.item_id LIMIT 100",
+    + "AND (NOT ? OR "+OWNER+"=?) AND (NOT ? OR s.offered_to=?) AND (NOT ? OR s.due_at<=?) AND (?::uuid IS NULL OR i.item_id>?) ORDER BY i.item_id LIMIT 100",
    LabRows.map("itemId","orderId","patientId","encounterId","testCode","orderingClinicianId","ownerId","offeredTo",
-    "dueAt","policyRef","revision","timing","lastChaseOutcome","lastChasedAt"),
-   now,a.actorId(),a.actorId(),facilityWide(a),c.createArrayOf("uuid",a.permittedPatientIds().toArray()),onlyOverdue,now,after,after));
+    "dueAt","policyRef","revision","timing","lastChaseOutcome","lastChasedAt","relationship"),
+   now,a.actorId(),a.actorId(),a.actorId(),facilityWide(a),c.createArrayOf("uuid",a.permittedPatientIds().toArray()),
+   view==View.ASSIGNED,a.actorId(),view==View.OFFERED,a.actorId(),view==View.OVERDUE,now,after,after));
  }
 
  public Result change(TrustedAccessContext a, UUID command, UUID item, Change change, Instant now) {
@@ -81,6 +86,8 @@ public final class LabExpectedResultService {
    boolean responding=change.action()==Action.ACCEPT || change.action()==Action.DECLINE;
    if (!a.actorId().equals(responding?state.offered():state.owner())) throw new Refused("forbidden");
    if (!state.open() || change.revision()!=state.revision()) throw new Refused("conflict");
+   if (offer && one(c,"SELECT 1 FROM practitioner_registry WHERE (tenant_id,facility_id,practitioner_id)=(?,?,?)",
+      r -> true,a.tenantId(),a.facilityId(),change.recipient())==null) throw new Refused("invalid_recipient");
    exec(c,"INSERT INTO lab_expected_result_actions(tenant_id,facility_id,item_id,revision,action,actor_id,recorded_at,offered_to,due_at,policy_ref,chase_outcome) "
     +"VALUES(?,?,?,?,?,?,?,?,?,?,?)",a.tenantId(),a.facilityId(),item,change.revision()+1,change.action().name(),a.actorId(),now,
     change.recipient(),change.dueAt(),change.policyRef(),change.outcome());

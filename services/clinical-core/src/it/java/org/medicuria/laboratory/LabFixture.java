@@ -68,6 +68,11 @@ final class LabFixture {
   catch (SQLException e) { throw new IllegalStateException(e); }
   return p;
  }
+ void registerPractitioner(UUID id) {
+  var registrar = ctx(UUID.randomUUID(),"authority:record");
+  new org.medicuria.facility.PractitionerRegistryJdbc(scoped(registrar)).practitioner(registrar,UUID.randomUUID(),
+    new org.medicuria.facility.PractitionerRegistryJdbc.Practitioner(id,"Synthetic receiving clinician","SYN_CLINICIAN"));
+ }
  void qualifyVerifier(UUID facility, UUID practitioner) throws SQLException {
   try (Connection c = admin()) {
    exec(c, "INSERT INTO professional_authority_grants(tenant_id,facility_id,grant_id,command_id,practitioner_id,privilege_code,evidence_ref,valid_from,granted_by,granted_at) VALUES(?,?,?,?,?,'LAB_RESULT_VERIFIER','SYNTHETIC-EVIDENCE-0001',now() - interval '1 day',?,now())",
