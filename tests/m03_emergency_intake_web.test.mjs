@@ -118,3 +118,11 @@ test("the route file is POST-only and the M03-S02 screen is a bedside intake wit
  const css=read("apps/web/components/triage/EmergencyIntakeWorkbench.module.css");
  assert.ok(/min-height:48px/.test(css)&&/@media\(max-width:700px\)/.test(css),"48px bedside controls and a phone layout");
 });
+
+test("synthetic display and strict opaque-session mode cannot acknowledge an uncommitted emergency arrival",async()=>{
+ for(const mode of [{MEDICURIA_DEMO_LOGIN:"true",MEDICURIA_OPS_OIDC_ISSUER:"https://oidc-synthetic.test",MEDICURIA_TRUSTED_CELL_ORIGIN:undefined},{MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION:"1"}]){
+  let attempts=0;
+  const r=await writeEmergencyIntake(req(good()),{env:{...env,...mode},fetcher:async()=>{attempts++;throw Error("unavailable");}});
+  assert.equal(r.status,503);assert.equal(attempts,0);assert.equal((await r.json()).patientId,undefined);
+ }
+});

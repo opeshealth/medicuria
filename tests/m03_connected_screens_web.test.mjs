@@ -171,3 +171,32 @@ test("M03-S01 queue: auto-loads and refreshes, keeps server order, hides revisio
  const css=read("apps/web/app/workforce/clinical/triage-queue.module.css");
  assert.ok(/@media \(max-width:767px\)\{[^}]*\.table\{display:none\}[^}]*\.cards\{display:grid\}/.test(css)&&css.includes("min-height:48px")&&css.includes("min-height:44px"),"cards and bedside controls on phones");
 });
+
+test("disconnected synthetic display has no governed policy; clinical writes still require the real cell",async()=>{
+ const demo={...env,MEDICURIA_DEMO_LOGIN:"true",MEDICURIA_OPS_OIDC_ISSUER:"https://oidc-synthetic.test",MEDICURIA_TRUSTED_CELL_ORIGIN:undefined};
+ const get=()=>new Request("https://staff.examplehospital.cm/x",{headers:{cookie:STAFF_COOKIE+"="+cookie(ALL)}});
+ let fetched=0;const fetcher=async()=>{fetched++;throw Error("unavailable synthetic transport");};
+ const isolated={env:demo,fetcher};
+ assert.deepEqual(await (await readActiveAcuityLabels(get(),isolated)).json(),{active:null});
+ assert.deepEqual(await (await readQueueAnnotations(req({caseIds:[kase]}),patient,isolated)).json(),{policy:null,cases:[]});
+ assert.equal((await readQueueAnnotations(req({caseIds:[]}),patient,isolated)).status,400);
+ assert.equal((await writeTriageCommand(req(cmd()),patient,kase,isolated)).status,503);
+ assert.equal(fetched,0);
+ for(const change of [{MEDICURIA_RUNTIME_MODE:"production"},{MEDICURIA_RUNTIME_MODE:"staging"},{MEDICURIA_TRUSTED_CELL_ORIGIN:"invalid"},{MEDICURIA_OIDC_ISSUER:"https://real.examplehospital.cm"}]){
+  assert.notEqual((await readActiveAcuityLabels(get(),{env:{...demo,...change},fetcher})).status,200);
+ }
+ const configured={env:{...demo,MEDICURIA_TRUSTED_CELL_ORIGIN:env.MEDICURIA_TRUSTED_CELL_ORIGIN},fetcher};
+ assert.equal((await readActiveAcuityLabels(get(),configured)).status,503);
+ assert.equal((await readQueueAnnotations(req({caseIds:[kase]}),patient,configured)).status,503);
+ assert.ok(fetched>=2,"a configured cell supplied neither a fallback policy nor an empty patient queue");
+});
+
+test("strict opaque mode and a failed facility match reach no triage command",async()=>{
+ const calls=[];
+ const fetcher=async url=>{calls.push(url);return json({facilityId:patient,revision:1});};
+ const denied=await writeTriageCommand(req(cmd()),patient,kase,{env:{...env,MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION:"1"},fetcher});
+ assert.equal(denied.status,503);assert.deepEqual(calls,[]);
+ const mismatch=await writeTriageCommand(req(cmd()),patient,kase,{env,fetcher});
+ assert.notEqual(mismatch.status,200);
+ assert.deepEqual(calls,["https://clinical.examplehospital.cm/api/v1/facility/context"]);
+});

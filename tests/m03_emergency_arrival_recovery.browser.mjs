@@ -58,10 +58,16 @@ try {
     assert.equal(JSON.parse(bodies[0]).birthInformation,"UNKNOWN");
     assert.deepEqual(Object.keys(JSON.parse(bodies[0])).sort(),["arrivalMode","birthInformation","commandId","language"]);
     await page.getByRole("button",{name:lang==="fr"?"Renvoyer la demande initiale":"Retry the original registration"}).click();
-    await page.getByText(receipt.caseId,{exact:true}).waitFor();
+    const assessment=page.getByRole("link",{name:lang==="fr"?"Commencer l’évaluation de triage":"Start triage assessment"});
+    await assessment.waitFor();
+    const href=new URL(await assessment.getAttribute("href"),origin);
+    assert.equal(href.searchParams.get("patient"),receipt.patientId);
+    assert.equal(href.searchParams.get("case"),receipt.caseId);
+    assert.equal(await page.getByText(receipt.caseId,{exact:true}).count(),0);
     assert.equal(bodies.length,2);assert.equal(bodies[0],bodies[1]);assert.equal(commits.size,1);
     assert.equal(await submit.count(),0);
-    await page.getByRole("button",{name:lang==="fr"?"Enregistrer un autre patient":"Register a different patient"}).click();
+    await page.getByRole("button",{name:lang==="fr"?"Enregistrer une autre arrivée":"Register another arrival"}).click();
+    assert.equal(await assessment.count(),0);
     assert.equal(await page.locator("#ei-name").inputValue(),"");
     assert.equal(await page.getByText(receipt.caseId,{exact:true}).count(),0);
     await page.unroute("**/api/clinical/triage/emergency-intake");
@@ -73,8 +79,8 @@ try {
     await submit.click();
     await page.getByRole("status").filter({hasText:lang==="fr"?"reste à confirmer":"unconfirmed"}).waitFor();
     assert.equal(await page.locator("#ei-name").isDisabled(),true);
-    page.once("dialog",dialog=>dialog.dismiss());
     await page.getByRole("button",{name:lang==="fr"?"Enregistrer un autre patient":"Register a different patient"}).click();
+    await page.getByRole("dialog").getByText(lang==="fr"?"Annuler":"Cancel",{exact:true}).click();
     assert.equal(await page.locator("#ei-name").isDisabled(),true);
     await page.evaluate(()=>{document.cookie="__Host-synq_ops_csrf=rotated-test-session; Path=/; Secure; SameSite=Strict";});
     await submit.click();

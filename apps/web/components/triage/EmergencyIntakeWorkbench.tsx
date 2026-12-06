@@ -168,7 +168,7 @@ export function EmergencyIntakeWorkbench(){
    <p className={styles.hint}>{t.assessHint}</p>
    <div className={styles.actions}>
     <Link className={styles.linkPrimary} href={assessHref(done)}><ClipboardCheck aria-hidden="true"/>{t.assess}</Link>
-    <button className={act.secondary} type="button" onClick={()=>void nextPatient()}>{t.another}</button>
+    <button className={act.secondary} type="button" onClick={nextPatient}>{t.another}</button>
     <Link className={styles.linkSecondary} href={screenPath("M03-S01")}><List aria-hidden="true"/>{t.toQueue}</Link>
    </div>
   </section>}
