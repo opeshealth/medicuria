@@ -1,7 +1,7 @@
 name: M17 specialty packages Java25 PostgreSQL18.6 (engineering evidence only; Issue #71 review pending)
 on:
   pull_request:
-    paths: ['services/specialty-core/**','apps/web/components/specialty/**','apps/web/lib/specialty/**','apps/web/app/workforce/specialties/**','apps/web/app/api/specialty/**','tests/m17_specialty_web.test.mjs','.github/workflows/m17-specialty-ci.yml']
+    paths: ['services/specialty-core/**','apps/web/components/specialty/**','apps/web/lib/specialty/**','apps/web/app/workforce/specialties/**','apps/web/app/api/specialty/**','tests/m17_specialty_web.test.mjs','tests/m17_client_safety.test.mjs','tests/m17_registry_native_import.test.mjs','tests/m17_specialty_safety.browser.mjs','.github/workflows/m17-specialty-ci.yml']
 permissions:
   contents: read
 concurrency:
@@ -28,6 +28,28 @@ jobs:
             sleep 1
           done
           docker exec m17-pg psql -U postgres -d m17_ci -Atc 'SHOW server_version'
+      - name: Read specialty calendar dates through signed HTTP in three timezones
+        working-directory: services/specialty-core
+        env:
+          MEDICURIA_M17_PG_TEST: '1'
+          MEDICURIA_M17_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m17_ci
+          MEDICURIA_M17_TEST_ADMIN_USER: postgres
+          MEDICURIA_M17_TEST_ADMIN_PASSWORD: m17-admin-ci
+        run: |
+          set -euo pipefail
+          method=worklistAndEpisodeDetailUseCalendarDatesAndKeepEventInstants
+          for zone in Africa/Douala America/Los_Angeles UTC; do
+            echo "Testing $zone"
+            TZ="$zone" mvn -B -ntp "-Dtest=SpecialtyJwtHttpIntegrationTest#$method" test
+            python3 - <<'PYTEST'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          report = Path("target/surefire-reports/TEST-org.medicuria.specialty.SpecialtyJwtHttpIntegrationTest.xml")
+          case = ElementTree.parse(report).find("./testcase[@name='worklistAndEpisodeDetailUseCalendarDatesAndKeepEventInstants']")
+          if case is None or any(case.find(tag) is not None for tag in ("skipped", "failure", "error")):
+              raise SystemExit("Calendar regression did not execute successfully")
+          PYTEST
+          done
       - name: Unit, FORCE RLS, lifecycle and signed-JWT HTTP tests
         working-directory: services/specialty-core
         env:
@@ -41,6 +63,38 @@ jobs:
       - name: Evidence boundary
         if: always()
         run: echo 'Synthetic data only. No clinical protocol content exists; clinical acceptance and Issue 71 review are withheld.'
+  calendar-worklist:
+    name: Specialty follow-up dates in the worklist and episode detail
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Verify specialty request fencing, retries, installed routes and BFF contracts
+        run: |
+          node --test tests/m17_client_safety.test.mjs tests/m17_registry_native_import.test.mjs
+          node --test --test-name-pattern='M17 BFF' tests/m17_specialty_web.test.mjs
+      - name: Install the browser fixture dependencies from the workspace lockfile
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/m17-calendar-browser"
+          mkdir -p "$work"
+          node - "$work/package.json" <<'NODE'
+          const fs = require('node:fs');
+          const lock = require('./package-lock.json').packages;
+          const names = ['next', 'react', 'react-dom', 'typescript', 'lucide-react'];
+          const dependencies = Object.fromEntries(names.map(name => [name, lock['node_modules/' + name].version]));
+          dependencies['playwright-core'] = '1.48.2';
+          fs.writeFileSync(process.argv[2], JSON.stringify({private: true, dependencies}));
+          NODE
+          npm install --prefix "$work" --ignore-scripts --no-audit --no-fund
+          ln -s "$work/node_modules" node_modules
+      - name: Render the receiving worklist and individual deadline in Chromium
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node tests/m17_specialty_safety.browser.mjs --calendar
   web-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 10
