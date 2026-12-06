@@ -87,6 +87,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    }
    // Each patient is independent (own evidence, own RLS-scoped transaction), so they are read concurrently, a few at a time.
    // Any failure other than a per-patient denial still fails the whole request closed, as before.
+   final UUID fStation=station;final Instant fAfter=after;
    boolean[] cut={false};
    try(var pool=java.util.concurrent.Executors.newFixedThreadPool(Math.min(PARALLEL,Math.max(1,work.size())))){
     List<java.util.concurrent.Future<List<Item>>> futures=new ArrayList<>();
@@ -97,7 +98,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
      futures.add(pool.submit(()->{
       var proof=evidence.resolve(actor,patient,"triage:read",now);
       if(proof==null||proof.isEmpty())return List.<Item>of();
-      try{List<Item> out=new ArrayList<>();for(var s:reader.read(actor,proof.get(),patient,ids,kind,now,station,after).summaries())out.add(new Item(patient,s));return out;}
+      try{List<Item> out=new ArrayList<>();for(var s:reader.read(actor,proof.get(),patient,ids,kind,now,fStation,fAfter).summaries())out.add(new Item(patient,s));return out;}
       catch(SecurityException denied){return List.<Item>of();/* this patient stays undisclosed; the others are unaffected */}
      }));
     }
