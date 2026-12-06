@@ -9,6 +9,7 @@ import type {Failure,Result} from "../../lib/m19/client";
 import {formatMinor} from "../../lib/m19/format";
 import {decimalsFor} from "../../lib/m19/amount";
 import {EncounterPicker,PatientPicker,TriageCasePicker} from "../shared-pickers/pickers";
+import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {printDocumentSrc} from "../../lib/m19/stored-print.mjs";
 import {buildConfigBody,CONFIG_FIELDS} from "../../lib/m19/i18n";
 import {AmountField,Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useAmount,useBilling,useLoad,useOptionLabel,When} from "./ui";
@@ -509,6 +510,7 @@ export function Setup(){
   <section className={styles.panel} aria-labelledby="su-t"><h2 id="su-t">{t("setup.title")}</h2><p className={styles.hint}>{t("setup.note")}</p>
    <Field id="su-k" label={t("setup.kind")}><select id="su-k" className={styles.input} value={kind} onChange={e=>setKind(e.target.value)}>{KINDS.map(k=><option key={k} value={k}>{t("kind."+k)}</option>)}</select></Field>
    <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(!built.ok)return;const body=built.body;void act.run(k=>call("POST",configPath(kind),{key:k,body}),()=>setVals({}));}}>
+    {kind==="charge-codes"&&<OfferedOperationsPicker kind="FEE_LABEL" lang={lang} id="su-offered" onPick={(_x,name,code)=>{setVals(v=>({...v,code,description:name}));act.fresh();}}/>}
     {CONFIG_FIELDS[kind].map(f=>{const v=(vals[f.name]??"").trim();const wrong=!built.ok&&built.field===f.name&&v!=="";
      return <Field key={f.name} id={"su-"+f.name} label={f.label[lang]} hint={!f.optional&&v===""?(f.type==="select"?t("field.choose"):t("field.required")):undefined} error={wrong?(f.type==="instant"?t("setup.instant"):t("setup.wholeNumber")):null}>
      {f.type==="select"?<select id={"su-"+f.name} className={styles.input} value={vals[f.name]??""} onChange={e=>{setVals({...vals,[f.name]:e.target.value});act.fresh();}} required={!f.optional}><option value="">{t("common.select")}</option>{f.options!.map(o=><option key={o} value={o}>{opt(o)}</option>)}</select>

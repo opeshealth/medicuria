@@ -18,6 +18,7 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {api as referralApi,type Page as ReferralPage,type Row as ReferralRow} from "../../lib/referrals/client";
 import {ResourceSelect,SlotSelect,kindName,resourceName,type ResourceList} from "./pickers";
+import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
 type Locale="en"|"fr";
@@ -669,6 +670,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();addResource();}}>
      <h2>{t.addResource}</h2><RequiredNote lang={lang}/>
      <FormSection legend={t.addResource} columns={2} note={t.roster}>
+      <OfferedOperationsPicker kind="SERVICE" lang={lang} id="res-offered" onPick={(_x,_name,code)=>change("resourceCode")(code)}/>
       <Field label={t.resourceCode} lang={lang} required error={errors.resourceCode}><input value={form.resourceCode} autoComplete="off" onChange={e=>change("resourceCode")(e.target.value.toUpperCase())}/></Field>
       <Field label={t.resourceType} lang={lang} required><select value={form.resourceType} onChange={e=>change("resourceType")(e.target.value)}>
        {["CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING"].map(v=><option key={v} value={v}>{kindName(v,lang)}</option>)}</select></Field>

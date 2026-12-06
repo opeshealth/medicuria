@@ -375,7 +375,7 @@ if [ -n "$ORGEDITOR" ]; then sed -i "/^orgeditor|/ s|\$|;medicuria-synthetic-cli
 # The facility administrator keeps the hospital stock list (national medicine reference picker, M30-S02).
 if [ -n "$ORGEDITOR" ]; then sed -i "/^orgeditor|/ s|\$|;medicuria-synthetic-content=m30:stocklist_manage|" "$OUT/issuer/personas.txt"; fi
 # Ordering clinicians read the imaging examinations their hospital offers (M30 catalogue, read-only).
-sed -i "/^imagingorder|/ s|\$|;medicuria-synthetic-content=m30:catalogue_read|; /^clinician|/ s|\$|;medicuria-synthetic-content=m30:catalogue_read|; /^labconfigmaker|/ s|\$|;medicuria-synthetic-content=m30:catalogue_read|" "$OUT/issuer/personas.txt"
+sed -i "/^imagingorder|/ s|\$|;medicuria-synthetic-content=m30:catalogue_read|; /^clinician|/ s|\$|;medicuria-synthetic-content=m30:catalogue_read|; /^labconfigmaker|/ s|\$|;medicuria-synthetic-content=m30:catalogue_read|; /^scheduler|/ s|\$|;medicuria-synthetic-content=m30:catalogue_read|; /^hrmanager|/ s|\$|;medicuria-synthetic-content=m30:catalogue_read|; /^hrofficer|/ s|\$|;medicuria-synthetic-content=m30:catalogue_read|; /^billingconfigmaker|/ s|\$|;medicuria-synthetic-content=m30:catalogue_read|" "$OUT/issuer/personas.txt"
 # Public native clients of the two Expo apps: id|exact redirect|service audiences. They hold no secret, so the audience list is their only privilege boundary.
 cat > "$OUT/issuer/mobile_clients" <<MOBILE
 medicuria-synthetic-staff-mobile|org.medicuria.staff://oauth/callback|medicuria-synthetic-offline

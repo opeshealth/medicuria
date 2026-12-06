@@ -7,6 +7,7 @@ import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
+import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtDay,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
 type Row={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string};
@@ -85,12 +86,14 @@ function Inner(){
    </section>
    <section className={styles.panel} aria-label={t("dir.newDept")}>
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("dir.newDept")} columns={2}>
+     <OfferedOperationsPicker kind="SERVICE" lang={lang} id="nd-offered" onPick={(_x,name,code)=>setNd({code,name})}/>
      <Field id="nd-c" required label={t("dir.code")}><input id="nd-c" className={styles.input} value={nd.code} maxLength={32} onChange={e=>setNd({...nd,code:e.target.value.trim().toUpperCase()})}/></Field>
      <Field id="nd-n" required label={t("dir.name")}><input id="nd-n" className={styles.input} value={nd.name} maxLength={120} onChange={e=>setNd({...nd,name:e.target.value})}/></Field>
     </FormSection>
     <div className={styles.actions}><ActionButton icon={Plus} label={t("dir.addDept")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(nd.code)&&nd.name.trim()?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","departments",{body:{code:nd.code,name:nd.name.trim()}}),()=>{setNd({code:"",name:""});setDone(t("dir.addDept"));})}/></div></form>
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("dir.newPos")} columns={2}>
+     <OfferedOperationsPicker kind="STAFF_TITLE" lang={lang} id="np-offered" onPick={(_x,name,code)=>setNp(v=>({...v,code,title:name.slice(0,120)}))}/>
      <Field id="np-c" required label={t("dir.code")}><input id="np-c" className={styles.input} value={np.code} maxLength={32} onChange={e=>setNp({...np,code:e.target.value.trim().toUpperCase()})}/></Field>
      <Field id="np-t" required label={t("dir.posTitle")}><input id="np-t" className={styles.input} value={np.title} maxLength={120} onChange={e=>setNp({...np,title:e.target.value})}/></Field>
      <Field id="np-d" required label={t("common.department")} wide><select id="np-d" className={styles.input} value={np.dept} onChange={e=>setNp({...np,dept:e.target.value})}>
