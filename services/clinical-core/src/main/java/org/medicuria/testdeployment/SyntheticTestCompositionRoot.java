@@ -244,11 +244,8 @@ public final class SyntheticTestCompositionRoot {
  static DataSource driverManager(SyntheticDeploymentConfig cfg){
   // Without a login timeout a connection attempt made while the database leader changes can wait for ever.
   DriverManager.setLoginTimeout(10);
-  return (DataSource)Proxy.newProxyInstance(DataSource.class.getClassLoader(),new Class<?>[]{DataSource.class},(p,m,a)->{
-   if(m.getName().equals("getConnection")&&(a==null||a.length==0))return DriverManager.getConnection(cfg.jdbcUrl(),cfg.dbUser(),cfg.dbPassword());
-   if(m.getName().equals("toString"))return "SyntheticDriverManagerSource";
-   throw new UnsupportedOperationException(m.getName());
-  });
+  java.util.Properties connect=new java.util.Properties();connect.setProperty("user",cfg.dbUser());connect.setProperty("password",cfg.dbPassword());
+  return org.medicuria.persistence.PooledDataSource.create("clinical-synthetic",cfg.jdbcUrl(),connect,System.getenv());
  }
 
  /** Process entry point. Exits non-zero with a stable refusal code unless every gate passes. */

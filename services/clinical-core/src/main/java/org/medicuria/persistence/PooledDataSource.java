@@ -1,0 +1,37 @@
+package org.medicuria.persistence;
+
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import java.util.Map;
+import java.util.Properties;
+import javax.sql.DataSource;
+
+/**
+ * Pooled PostgreSQL connections for clinical-core. Every request used to open a fresh connection (TCP + authentication through the
+ * failover proxy, tens of milliseconds), which made patient-scoped list reads take seconds once a facility held hundreds of patients.
+ *
+ * Safe to pool because clinical-core sets every scope and limit transaction-locally (set_config(..., true), SET LOCAL): nothing
+ * outlives a transaction. The pool rolls back and resets auto-commit when a connection is returned, and validates connections, so
+ * after a leader change stale connections are replaced instead of reused.
+ */
+public final class PooledDataSource {
+ private PooledDataSource(){}
+ /** MEDICURIA_DB_POOL_SIZE (default 16) bounds the connections this process holds. */
+ public static DataSource create(String name,String url,Properties connect,Map<String,String> env){
+  HikariConfig c=new HikariConfig();
+  c.setPoolName(name);
+  c.setJdbcUrl(url);
+  c.setDataSourceProperties(connect);
+  int size=16;
+  try{String raw=env.get("MEDICURIA_DB_POOL_SIZE");if(raw!=null&&!raw.isBlank())size=Math.max(2,Math.min(200,Integer.parseInt(raw.trim())));}catch(NumberFormatException ignored){}
+  c.setMaximumPoolSize(size);
+  c.setMinimumIdle(Math.min(4,size));
+  c.setConnectionTimeout(10_000);   // same bound as the former DriverManager login timeout
+  c.setValidationTimeout(3_000);
+  c.setIdleTimeout(120_000);
+  c.setMaxLifetime(600_000);         // recycle regularly so a failover never leaves long-lived connections on an old leader
+  c.setKeepaliveTime(60_000);
+  c.setInitializationFailTimeout(-1); // start even while the database leader is changing; requests then fail closed as before
+  return new HikariDataSource(c);
+ }
+}

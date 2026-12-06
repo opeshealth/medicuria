@@ -386,11 +386,8 @@ public final class ProductionCompositionRoot {
   Properties connect=new Properties();
   connect.setProperty("user",db.user());connect.setProperty("password",db.password());
   if(cfg.cellPlacements()!=null)connect.setProperty("options","-c app.m39_cell_id="+cfg.cell()+" -c app.m39_cell_placements="+cfg.cellPlacements());
-  return (DataSource)Proxy.newProxyInstance(DataSource.class.getClassLoader(),new Class<?>[]{DataSource.class},(p,m,a)->{
-   if(m.getName().equals("getConnection")&&(a==null||a.length==0))return DriverManager.getConnection(db.url(),connect);
-   if(m.getName().equals("toString"))return "ProductionDriverManagerSource";
-   throw new UnsupportedOperationException(m.getName());
-  });
+  // Pooled: the epoch options above are fixed per process, so every pooled connection still carries them.
+  return org.medicuria.persistence.PooledDataSource.create("clinical-"+db.user(),db.url(),connect,System.getenv());
  }
 
  /** Process entry point. Exits 78 with a stable refusal code unless every gate passes. */
