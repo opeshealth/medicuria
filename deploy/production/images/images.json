@@ -1,0 +1,144 @@
+{
+  "apiVersion": "deployment.medicuria.io/images-v1",
+  "note": "Every image slot of the production chart and the Dockerfile that builds it. Entries reuse the existing Dockerfiles. clinical-core uses Dockerfile.production because its default Dockerfile starts the test-only synthetic root. The clinical-core image still needs a site key-management adapter in a derived image.",
+  "images": [
+    {
+      "name": "migrator",
+      "valuesPath": "migrator",
+      "dockerfile": "deploy/production/images/migrator/Dockerfile",
+      "context": "."
+    },
+    {
+      "name": "clinical-core",
+      "valuesPath": "clinicalCore",
+      "dockerfile": "services/clinical-core/Dockerfile.production",
+      "context": "services/clinical-core"
+    },
+    {
+      "name": "web",
+      "valuesPath": "web",
+      "dockerfile": "apps/web/Dockerfile",
+      "context": "."
+    },
+    {
+      "name": "analytics-core",
+      "valuesPath": "services.analytics-core",
+      "dockerfile": "services/analytics-core/Dockerfile",
+      "context": "services/analytics-core"
+    },
+    {
+      "name": "audit-core",
+      "valuesPath": "services.audit-core",
+      "dockerfile": "services/audit-core/Dockerfile",
+      "context": "services/audit-core"
+    },
+    {
+      "name": "cell-lifecycle-core",
+      "valuesPath": "services.cell-lifecycle-core",
+      "dockerfile": "services/cell-lifecycle-core/Dockerfile",
+      "context": "services/cell-lifecycle-core"
+    },
+    {
+      "name": "clinical-content-core",
+      "valuesPath": "services.clinical-content-core",
+      "dockerfile": "services/clinical-content-core/Dockerfile",
+      "context": "services/clinical-content-core"
+    },
+    {
+      "name": "hr-payroll-core",
+      "valuesPath": "services.hr-payroll-core",
+      "dockerfile": "services/hr-payroll-core/Dockerfile",
+      "context": "services/hr-payroll-core"
+    },
+    {
+      "name": "insurance-core",
+      "valuesPath": "services.insurance-core",
+      "dockerfile": "services/insurance-core/Dockerfile",
+      "context": "services/insurance-core"
+    },
+    {
+      "name": "integration-management-core",
+      "valuesPath": "services.integration-management-core",
+      "dockerfile": "services/integration-management-core/Dockerfile",
+      "context": "services/integration-management-core"
+    },
+    {
+      "name": "nutrition-core",
+      "valuesPath": "services.nutrition-core",
+      "dockerfile": "services/nutrition-core/Dockerfile",
+      "context": "services/nutrition-core"
+    },
+    {
+      "name": "offline-sync-core",
+      "valuesPath": "services.offline-sync-core",
+      "dockerfile": "services/offline-sync-core/Dockerfile",
+      "context": "services/offline-sync-core"
+    },
+    {
+      "name": "operations-core",
+      "valuesPath": "services.operations-core",
+      "dockerfile": "services/operations-core/Dockerfile",
+      "context": "services/operations-core"
+    },
+    {
+      "name": "pharmacy-core",
+      "valuesPath": "services.pharmacy-core",
+      "dockerfile": "services/pharmacy-core/Dockerfile",
+      "context": "services/pharmacy-core"
+    },
+    {
+      "name": "portal-core",
+      "valuesPath": "services.portal-core",
+      "dockerfile": "services/portal-core/Dockerfile",
+      "context": "services/portal-core"
+    },
+    {
+      "name": "privacy-core",
+      "valuesPath": "services.privacy-core",
+      "dockerfile": "services/privacy-core/Dockerfile",
+      "context": "services/privacy-core"
+    },
+    {
+      "name": "programmes-core",
+      "valuesPath": "services.programmes-core",
+      "dockerfile": "services/programmes-core/Dockerfile",
+      "context": "services/programmes-core"
+    },
+    {
+      "name": "referrals-core",
+      "valuesPath": "services.referrals-core",
+      "dockerfile": "services/referrals-core/Dockerfile",
+      "context": "services/referrals-core"
+    },
+    {
+      "name": "reliability-core",
+      "valuesPath": "services.reliability-core",
+      "dockerfile": "services/reliability-core/Dockerfile",
+      "context": "services/reliability-core"
+    },
+    {
+      "name": "scheduling-core",
+      "valuesPath": "services.scheduling-core",
+      "dockerfile": "services/scheduling-core/Dockerfile",
+      "context": "services/scheduling-core"
+    },
+    {
+      "name": "specialty-core",
+      "valuesPath": "services.specialty-core",
+      "dockerfile": "services/specialty-core/Dockerfile",
+      "context": "services/specialty-core"
+    },
+    {
+      "name": "analytics-feed",
+      "valuesPath": "workers.analytics-feed",
+      "dockerfile": "services/analytics-feed/Dockerfile",
+      "context": "services/analytics-feed"
+    },
+    {
+      "name": "audit-relay",
+      "valuesPath": "workers.audit-relay",
+      "dockerfile": "services/audit-relay/Dockerfile",
+      "context": "services/audit-relay"
+    }
+  ]
+}
