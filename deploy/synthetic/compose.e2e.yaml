@@ -284,6 +284,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     entrypoint: ["sh", "-c", ". /run/medicuria/service.env && exec java $$JAVA_OPTS -jar /app/app.jar feed-relay run"]
+    # A worker with no HTTP port: the image's web probe would always fail.
+    healthcheck: { disable: true }
     environment:
       MEDICURIA_M13_ENABLED: "true"
       MEDICURIA_M13_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
