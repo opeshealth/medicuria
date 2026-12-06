@@ -71,6 +71,11 @@ func run(args []string) error {
 	approver := flags.String("approver", "", "independent approval authority actor")
 	expiresIn := flags.Duration("expires-in", 30*time.Minute, "approval lifetime, maximum one hour")
 	manifest := flags.String("manifest", "", "release manifest path")
+	target := flags.String("target", "", "observation of the machine that would receive a restore, JSON")
+	purpose := flags.String("purpose", "", "restore purpose: VERIFICATION or DISASTER_RECOVERY")
+	pointInTime := flags.String("point-in-time", "", "restore to this RFC 3339 time instead of the latest archived WAL")
+	finding := flags.String("finding", "", "independently reviewed finding about an uncertain step: NOT_APPLIED or APPLIED")
+	sourceOffline := flags.Bool("source-confirmed-offline", false, "confirm the failed source machine is powered off before a disaster recovery restore")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -87,6 +92,18 @@ func run(args []string) error {
 			encoder.SetIndent("", "  ")
 		}
 		return encoder.Encode(value)
+	}
+	if result := recoveryCommand(command, recoveryOptions{Input: *input, Key: *key, Target: *target, Purpose: *purpose, PointInTime: *pointInTime, SourceOffline: *sourceOffline}, time.Now().UTC()); result.Handled {
+		if result.Err != nil {
+			return result.Err
+		}
+		if err := emit(result.Value); err != nil {
+			return err
+		}
+		if result.Blocked {
+			return errBlocked
+		}
+		return nil
 	}
 	switch command {
 	case "version":
@@ -235,7 +252,7 @@ func run(args []string) error {
 		}
 		return emit(value)
 	}
-	allowed := map[string]bool{"init": true, "plan": true, "install": true, "upgrade plan": true, "upgrade execute": true, "status": true, "serve": true, "approval sign": true}
+	allowed := map[string]bool{"init": true, "plan": true, "install": true, "upgrade plan": true, "upgrade execute": true, "status": true, "serve": true, "approval sign": true, "operation resolve": true}
 	if !allowed[command] {
 		return fmt.Errorf("command %q requires an infrastructure adapter or independent recovery authority that is not yet integrated, see SEDM implementation status", command)
 	}
@@ -259,6 +276,15 @@ func run(args []string) error {
 			return err
 		}
 		return emit(map[string]string{"status": "SIGNED_APPROVAL", "operationId": op.ID, "output": *output})
+	case "operation resolve":
+		if *operationID == "" || *finding == "" {
+			return errors.New("operation resolve requires --operation and --finding (NOT_APPLIED or APPLIED) and an independent approval for the operation")
+		}
+		op, err := store.Resolve(*operationID, actor, *finding)
+		if err != nil {
+			return err
+		}
+		return emit(op)
 	case "init":
 		return emit(map[string]string{"stateDirectory": store.Directory, "status": "INITIALIZED"})
 	case "status":
@@ -296,7 +322,7 @@ func run(args []string) error {
 		}
 		op, err := store.Execute(context.Background(), *operationID, actor, absRoot, *authorize, sedm.ProcessRunner{Directory: absRoot})
 		emit(op)
-		if err == nil && op.State == "AWAITING_APPROVAL" {
+		if err == nil && (op.State == "AWAITING_APPROVAL" || op.State == "PAUSED") {
 			return errBlocked
 		}
 		return err

@@ -256,7 +256,14 @@
     "read-only scoped Kubernetes and verified-TLS PostgreSQL metadata observers",
     "signed tar.zst/tar.gz packages with early signature verification, bounded decompression, file hashes and public sidecars",
     "offline-pinned Ansible baseline and secure projected KMS credential mounts",
-    "managed-transit Java SPI adapter tested against isolated OpenBao over mTLS"
+    "managed-transit Java SPI adapter tested against isolated OpenBao over mTLS",
+    "release builder refuses CRLF line endings in scripts and configuration so signed hashes match between Windows checkouts and servers (unit tested)",
+    "backup set verification: signed manifest, encryption and key reference required, per-file checksums, unbroken WAL chain from the base backup with timeline and rollover checks, recovery point age and objective (unit tested; no restore executed)",
+    "restore planning: refuses the source machine, a non-empty target, a non-isolated verification target, a different PostgreSQL major version, too little disk and a point in time outside the archive; plan digest binds independent approval to one target (unit tested; execution adapter not integrated)",
+    "rollback eligibility: never offers a restore of an older snapshot over clinical records written after an upgrade (unit tested)",
+    "certificate audit: expiry, not-yet-valid, weak keys and signatures, private key material in certificate directories (unit tested)",
+    "state engine: exact failed step, retry safety, plain remediation text, PAUSED on stop between steps, RETRYING with audited retries, independently approved resolution of an uncertain mutation (unit tested with injected failures)",
+    "CLI commands backup verify|list, restore plan, rollback plan, security certificates, operation resolve; named unintegrated commands refuse explicitly with the missing component (unit tested)"
   ],
   "remainingInternalImplementation": [
     "full clean-server OS-to-Kubernetes/application bootstrap integration",
