@@ -25,6 +25,8 @@ export function refusalTitle(kind:RefusalKind,lang:"en"|"fr"){return TEXT[kind][
 export function RefusalState({kind,status,code,children}:{kind?:RefusalKind;status?:number;code?:string;children?:ReactNode}){
  const [lang]=useShellLanguage();
  const resolved=kind??refusalKind(status,code);
+ // What a role may not open, or what is switched off, is simply absent: no notice is shown. The server still refuses.
+ if(resolved==="role"||resolved==="off")return null;
  const [title,body]=TEXT[resolved][lang];
  return <div className={styles.refusal} data-refusal={resolved} lang={lang}>
   <h2>{title}</h2><p>{body}</p>{children}

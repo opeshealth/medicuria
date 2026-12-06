@@ -1,4 +1,5 @@
 "use client";
+import {History,Ban,ChevronRight,ClipboardCheck,List,RefreshCw,Save,Send,Syringe,UserCheck} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";

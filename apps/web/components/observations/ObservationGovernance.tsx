@@ -1,4 +1,5 @@
 "use client";
+import {History,Archive,Check,ChevronDown,ClipboardCheck,Languages,RefreshCw,RotateCcw,Save,Send,Trash2,TriangleAlert,X} from "lucide-react";
 import {stateLabel,observationStep} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";

@@ -1,4 +1,5 @@
 "use client";
+import {Eraser,Languages,List,RefreshCw,Save} from "lucide-react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";

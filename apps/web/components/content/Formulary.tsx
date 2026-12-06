@@ -80,7 +80,7 @@ function Inner(){
      </div>
      <div className={styles.actions}>
       <ActionButton icon={Save} label={mode==="new"?t("fm.create"):t("fm.save")} reason={formReason} busy={busy} onClick={()=>void submitForm()}/>
-      {mode==="edit"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=><X aria-hidden="true"/>{setMode("new");setF(blank);}}>{t("common.cancel")}</button>}
+      {mode==="edit"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setMode("new");setF(blank);}}><X aria-hidden="true"/>{t("common.cancel")}</button>}
      </div>
     </form>
     <ActionError failure={failure} onReload={()=>{detail.reload();list.reload();setFailure(null);}}/>

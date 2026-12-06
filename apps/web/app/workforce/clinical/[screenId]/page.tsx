@@ -3,6 +3,7 @@ import {cookies} from "next/headers";
 import {OPS_COOKIE} from "../../../../lib/operations-auth";
 import {STAFF_TICKET_COOKIE} from "../../../../lib/opaque-staff-session.mjs";
 import {notFound,redirect} from "next/navigation";
+import {loadShellState} from "../../../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../../../lib/app-shell/request-language";
 import ClinicalReadWorkspace from "../ClinicalReadWorkspace";
 import type {LiveScreenId} from "../ClinicalReadWorkspace";
@@ -167,6 +168,9 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  const {screenId}=await params;
  const screen=allScreens.find(s=>s.id===screenId);
  if(!screen)notFound();
+ // A screen the signed-in role cannot open (or a switched-off module) is not shown at all: back to the person's own workspace.
+ const access=(await loadShellState()).statuses[screen.module];
+ if(access==="role"||access==="off")redirect("/workforce");
  // Use the already registered canonical 261 URLs. No duplicate application screens.
  if(screen.module==="M02")return <SchedulingWorkbench screen={screenId as SchedulingScreen}/>;
  if(screen.module==="M16")return <ReferralWorkbench screen={screenId as ReferralScreen}/>;

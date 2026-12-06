@@ -1,4 +1,5 @@
 "use client";
+import {Ban,Check,Eraser,Languages,RefreshCw,RotateCcw,Search,Send,X} from "lucide-react";
 import {stateLabel,observationStep} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
