@@ -39,8 +39,29 @@ public final class PatientPorts {
 
  @Configuration(proxyBeanMethods=false)
  public static class Defaults {
+  /** Refuses unless MEDICURIA_PORTAL_PATIENT_SESSION=token. With it, the patient is whoever the sign-in service proved: see {@link #tokenSession}. */
   @Bean @ConditionalOnMissingBean PatientSessionResolver refusingPatientSession(){
+   if("token".equals(System.getenv("MEDICURIA_PORTAL_PATIENT_SESSION"))){
+    java.time.Clock clock=java.time.Clock.systemUTC();
+    return jwt->tokenSession(jwt,clock.instant());
+   }
    return jwt->{throw new Problem("patient_identity_unverified");};
+  }
+  static final String SELF_PERMISSION="patient.self";
+  /** The token is already verified (signature, issuer, portal audience) by the resource server. It must be a patient token: subject is the portal
+   * account id, cell and facility are named, the only permission is patient.self (never a staff grant) and the grant is short-lived (900 s at most).
+   * Whether the account is ACTIVE, and what it may open, stays with PatientStore (account status, proxy grants, consent). */
+  static PatientSession tokenSession(Jwt jwt,Instant now){
+   try{
+    if(jwt==null)throw new Problem("patient_identity_unverified");
+    List<String> grants=jwt.getClaimAsStringList("medicuria_permissions");
+    if(grants==null||grants.size()!=1||!SELF_PERMISSION.equals(grants.get(0)))throw new Problem("patient_identity_unverified");
+    Number until=jwt.getClaim("medicuria_grant_expires");
+    long sec=now.getEpochSecond();
+    if(until==null||until.longValue()<=sec||until.longValue()>sec+900)throw new Problem("patient_identity_unverified");
+    return new PatientSession(UUID.fromString(jwt.getSubject()),UUID.fromString(jwt.getClaimAsString("medicuria_cell")),
+     UUID.fromString(jwt.getClaimAsString("medicuria_facility")));
+   }catch(IllegalArgumentException|NullPointerException e){throw new Problem("patient_identity_unverified");}
   }
   @Bean @ConditionalOnMissingBean ConsentPort refusingConsent(){return (c,f,s,a,sc)->false;}
   @Bean @ConditionalOnMissingBean SlotCatalog unavailableSlots(){
