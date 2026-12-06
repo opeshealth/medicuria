@@ -98,6 +98,8 @@ public class Api {
    @RequestParam(required=false)String selected,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){
   return ok(stock.imaging(actor(j),q,modality,selected,page,size));
  }
+ @GetMapping("/stock-list/imaging/offered")
+ public ResponseEntity<Map<String,Object>> imagingOffered(@AuthenticationPrincipal Jwt j){return ok(Map.of("items",stock.offeredImaging(actor(j))));}
  @PostMapping("/stock-list/imaging-selections")
  public ResponseEntity<Object> imagingSelect(@RequestHeader(value=K,required=false)String k,@RequestBody StockListService.ImagingSelection b,@AuthenticationPrincipal Jwt j){
   return out(stock.selectImaging(actor(j),key(k),req(b)));

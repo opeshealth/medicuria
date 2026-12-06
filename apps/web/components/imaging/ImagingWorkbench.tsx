@@ -1,5 +1,6 @@
 "use client";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {OfferedImagingPicker} from "./OfferedImagingPicker";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,UnreadList,type ReadFailure} from "../app-shell/ListRead";
@@ -359,6 +360,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <FormSection legend={t.procedure} columns={2}>
      <Field label={t.modality} lang={lang} required error={need("request",!!f.modality)}><select id="im-mo" value={f.modality} onChange={e=>set("modality")(e.target.value)}><option value="">{t.select}</option>{modalities.map(m=><option key={m}>{m}</option>)}</select></Field>
      <Field label={t.priority} lang={lang} required><select id="im-pr" value={f.priority} onChange={e=>set("priority")(e.target.value)}>{["ROUTINE","URGENT","ASAP","STAT"].map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
+     <OfferedImagingPicker lang={lang} value={f.procCode} onPick={(e,display)=>setF(previous=>({...previous,procSystem:"LOCAL",procCode:e.refCode,procDisplay:display.slice(0,200),modality:modalities.includes(e.modalityCode)?e.modalityCode:previous.modality}))}/>
      <Field label={t.procSystem} lang={lang} required><select id="im-ps" value={f.procSystem} onChange={e=>set("procSystem")(e.target.value)}>{["LOINC","SNOMED-CT","RADLEX","LOCAL"].map(x=><option key={x}>{x}</option>)}</select></Field>
      <Field label={t.procCode} lang={lang} required error={need("request",!!f.procCode.trim())}><input id="im-pc" value={f.procCode} maxLength={32} autoComplete="off" spellCheck={false} onChange={e=>set("procCode")(e.target.value)}/></Field>
      <Field label={t.procDisplay} lang={lang} required wide error={need("request",!!f.procDisplay.trim())}><input id="im-pd" value={f.procDisplay} maxLength={200} onChange={e=>set("procDisplay")(e.target.value)}/></Field>

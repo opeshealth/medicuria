@@ -32,10 +32,10 @@ public final class Domain {
    ACT_READ="m30:activation_read", ACT_MANAGE="m30:activation_manage", ROLLBACK="m30:rollback", PKG_RETIRE="m30:package_retire",
    EXPIRY_SWEEP="m30:expiry_sweep", GOV_READ="m30:governance_read", GOV_SUBMIT="m30:governance_submit",
    COMPETENCY_VERIFY="m30:competency_verify", GOV_DECIDE="m30:governance_decide", GOV_REVOKE="m30:governance_revoke",
-   STOCK_MANAGE="m30:stocklist_manage";
+   STOCK_MANAGE="m30:stocklist_manage", CATALOGUE_READ="m30:catalogue_read";
   public static final Set<String> ALL=Set.of(TERM_READ,TERM_IMPORT,MAP_PROPOSE,MAP_APPROVE,FORM_READ,FORM_EDIT,FORM_APPROVE,
    PKG_READ,PKG_AUTHOR,PKG_VALIDATE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE,ACT_READ,ACT_MANAGE,ROLLBACK,PKG_RETIRE,EXPIRY_SWEEP,
-   GOV_READ,GOV_SUBMIT,COMPETENCY_VERIFY,GOV_DECIDE,GOV_REVOKE,STOCK_MANAGE);
+   GOV_READ,GOV_SUBMIT,COMPETENCY_VERIFY,GOV_DECIDE,GOV_REVOKE,STOCK_MANAGE,CATALOGUE_READ);
   /** Institutional clinical authority only; content editors and importers must never hold these. */
   public static final Set<String> CLINICAL_ONLY=Set.of(MAP_APPROVE,FORM_APPROVE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE,PKG_RETIRE,
    COMPETENCY_VERIFY,GOV_DECIDE,GOV_REVOKE);

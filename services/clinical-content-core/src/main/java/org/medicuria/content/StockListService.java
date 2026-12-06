@@ -285,4 +285,26 @@ public class StockListService {
    return new Reply(200,m("added",added,"removed",removed));
   });
  }
+
+ /** DICOM modality code suggested for an imaging reference modality; the ordering screen only uses it when an ACTIVE protocol exists. */
+ static String dicomModality(String m){
+  return switch(m==null?"":m){
+   case "Radiography"->"DX"; case "Contrast radiography","Fluoroscopy","Urography (technique unspecified)"->"RF";
+   case "Ultrasound","Doppler ultrasound","Echocardiography","Elastography"->"US"; case "CT","CT angiography"->"CT"; case "MRI"->"MR";
+   case "Mammography"->"MG"; case "Angiography","Interventional radiology"->"XA"; case "Nuclear medicine"->"NM"; case "Dental imaging"->"IO";
+   case "Bone densitometry"->"BMD"; case "Ophthalmic imaging"->"OP"; default->"OT";
+  };
+ }
+ /** The imaging examinations this facility offers, for ordering screens. Read-only facility configuration, no patient data. */
+ public List<Map<String,Object>> offeredImaging(Actor a){
+  if(!a.grants().contains(Perm.CATALOGUE_READ))a.require(Perm.STOCK_MANAGE);
+  return db.scoped(a,()->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   for(Map<String,Object> x:db.rows("SELECT r.ref_code,r.exam_en,r.exam_fr,r.modality FROM medicuria_content.facility_imaging_selections s "+
+     "JOIN medicuria_content.national_imaging_reference r ON r.ref_code=s.ref_code WHERE s.status='SELECTED' ORDER BY r.modality,r.exam_en")){
+    x.put("modalityCode",dicomModality((String)x.get("modality")));out.add(x);
+   }
+   return out;
+  });
+ }
 }
