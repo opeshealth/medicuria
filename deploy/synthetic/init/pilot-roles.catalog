@@ -91,3 +91,5 @@ pharmacychecker|pharmacy||pharmacy.exception.resolve
 dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_decide,m26:delivery_read
 # Identity verifier (M01): the independent second person who verifies an identity the registration clerk registered. The clerk cannot verify their own registration.
 identityadmin|clinical||patient:identity-verify
+# Lab technician: amends an already verified result or report (owner decision 2026-12-06). The amendment is a NEW entry that a different person must verify (lab:verify stays with the result verifier), and the original stays until then.
+labtech|clinical||lab:amend
