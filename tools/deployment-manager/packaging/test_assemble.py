@@ -197,6 +197,71 @@ class CandidatePackagingTest(unittest.TestCase):
         with self.assertRaises(assemble.Rejected):
             self.package(self.base / "stray-txt")
 
+    def make_images(self, mutate=None):
+        (self.root / "deploy/production/images").mkdir(parents=True)
+        (self.root / "deploy/production/images/images.json").write_text("{}")
+        directory = self.base / "images"
+        directory.mkdir()
+        entries = []
+        for name in ("web", "operations-core"):
+            archive = directory / f"{name}.oci.tar"
+            digest = "sha256:" + hashlib.sha256(name.encode()).hexdigest()
+            index = {"schemaVersion": 2, "manifests": [{"mediaType": "application/vnd.oci.image.manifest.v1+json", "digest": digest, "size": 1,
+                                                          "platform": {"architecture": "amd64", "os": "linux"}}]}
+            import io
+            import tarfile
+            data = json.dumps(index).encode()
+            with tarfile.open(archive, "w") as tar:
+                info = tarfile.TarInfo("index.json")
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+            entries.append({"name": name, "valuesPath": name, "dockerfile": "x", "archive": archive.name, "size": archive.stat().st_size,
+                            "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(), "manifestDigest": digest})
+        (directory / "images.lock.json").write_text(json.dumps({"apiVersion": "deployment.medicuria.io/images-lock-v1", "sourceCommit": "0" * 40, "images": entries}))
+        (directory / "values.images.json").write_text("{}")
+        if mutate:
+            mutate(directory, entries)
+        return directory
+
+    def package_with_images(self, output, directory):
+        return assemble.assemble(self.root, self.binary, self.ui, output, "synthetic-test", "0" * 40, True,
+                                 self.go_info, self.ui_info, images=directory)
+
+    def test_verified_image_archives_are_packaged_with_sbom_entries(self):
+        directory = self.make_images()
+        self.package_with_images(self.base / "with-images", directory)
+        shipped = {path.name for path in (self.base / "with-images/payload/offline/images").iterdir()}
+        self.assertEqual({"web.oci.tar", "operations-core.oci.tar", "images.lock.json", "values.images.json"}, shipped)
+        sbom = json.loads((self.base / "with-images/payload/medicuria-software-bill-of-materials.json").read_text())
+        containers = {item["name"] for item in sbom["components"] if item["type"] == "container"}
+        self.assertEqual({"web", "operations-core"}, containers)
+        status = json.loads((self.base / "with-images/payload/RELEASE_STATUS.json").read_text())
+        self.assertEqual(2, status["offlineImageSet"]["imageCount"])
+
+    def test_tampered_extra_or_foreign_images_are_refused(self):
+        def tamper(directory, entries):
+            (directory / "web.oci.tar").write_bytes(b"changed")
+        def extra(directory, entries):
+            (directory / "stray.txt").write_text("not listed")
+        def foreign_commit(directory, entries):
+            lock = json.loads((directory / "images.lock.json").read_text())
+            lock["sourceCommit"] = "1" * 40
+            (directory / "images.lock.json").write_text(json.dumps(lock))
+        def wrong_digest(directory, entries):
+            lock = json.loads((directory / "images.lock.json").read_text())
+            lock["images"][0]["manifestDigest"] = "sha256:" + "f" * 64
+            (directory / "images.lock.json").write_text(json.dumps(lock))
+        def unsafe_name(directory, entries):
+            lock = json.loads((directory / "images.lock.json").read_text())
+            lock["images"][0]["archive"] = "../escape.oci.tar"
+            (directory / "images.lock.json").write_text(json.dumps(lock))
+        for index, mutation in enumerate((tamper, extra, foreign_commit, wrong_digest, unsafe_name)):
+            with self.subTest(mutation=mutation.__name__):
+                self.setUp()
+                directory = self.make_images(mutation)
+                with self.assertRaises(assemble.Rejected):
+                    self.package_with_images(self.base / f"bad-{index}", directory)
+
     def test_output_inside_release_input_is_refused(self):
         with self.assertRaises(assemble.Rejected):
             self.package(self.root / "deploy/provisioning/candidate")
