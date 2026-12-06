@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-06T20:34:41+00:00",
-  "mainShaInspected": "1f95688151c395f301de4738baf9558e2437bda6",
+  "generatedAtUtc": "2026-12-06T20:44:31+00:00",
+  "mainShaInspected": "c0d274d0b0452b60fe5317bad5ac74d31c295500",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -253,7 +253,7 @@
     {
       "number": 539,
       "title": "Track missing laboratory reports across accepted clinical handoffs",
-      "head": "1556daf6c113e4b66cc6195be9a1e68163310c13",
+      "head": "a84d93b89e0ce1daa200d796c962634bb079b0a3",
       "branch": "repair/expected-result-obligations",
       "base": "main",
       "draft": true
