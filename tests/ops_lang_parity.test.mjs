@@ -152,7 +152,13 @@ test("FRENCH_REVIEW_QUEUE.json lists every French string written after the switc
  assert.ok(existsSync(resolve(root, path)), path);
  const queue = JSON.parse(read(path));
  assert.ok(Array.isArray(queue.entries));
- const clinical = new Map([...triageReviewStrings(), ...printStrings()]);
+ // Staff job titles shown in the shell: the French text must really be in the shell source (AppShell or the role-title table).
+ const shellSource = read("apps/web/components/app-shell/AppShell.tsx") + read("apps/web/lib/app-shell/role-titles-fr.mjs");
+ const roleTitles = new Map(queue.entries.filter(e => e.key.startsWith("role.title.")).map(e => {
+  assert.ok(shellSource.includes(e.fr), "role title French not found in the shell source: " + e.key);
+  return [e.key, {en: e.en, fr: e.fr, source: "apps/web/components/app-shell/AppShell.tsx"}];
+ }));
+ const clinical = new Map([...triageReviewStrings(), ...printStrings(), ...roleTitles]);
  const seen = new Set();
  for (const e of queue.entries) {
   assert.ok(!seen.has(e.key), "duplicate " + e.key); seen.add(e.key);

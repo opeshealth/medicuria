@@ -18,8 +18,9 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import workspace from "./lab-workspace.module.css";
 import {LabSettings} from "./LabSettings";
+import {printLabel} from "./specimen-label";
 import {handoffLabTask,takeLabTask,clearLabTask,type LabContext} from "./lab-workflow";
-import {ArrowLeft,ArrowRight,BellRing,Check,CheckCheck,FilePen,FileCheck2,MousePointerClick,PackageCheck,PackageX,Pencil,PhoneCall,RefreshCw,RotateCw,Send,ShieldCheck,TestTube,Undo2,X} from "lucide-react";
+import {ArrowLeft,ArrowRight,BellRing,Check,CheckCheck,FilePen,FileCheck2,MousePointerClick,PackageCheck,PackageX,Pencil,PhoneCall,Printer,RefreshCw,RotateCw,Send,ShieldCheck,TestTube,Undo2,X} from "lucide-react";
 const I={size:20,"aria-hidden":true} as const;
 const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+workspace.root,panel:baseStyles.panel+" "+workspace.panel};
 /**
@@ -37,7 +38,7 @@ const dict={
   order:"Laboratory order",patient:"Patient",encounter:"Encounter",load:"Load",status:"Status",priority:"Priority",tests:"Tests",panelRequired:"Required analytes",panelPending:"Awaiting verification",panelMissing:"Reviewed panel unavailable",testsHint:"Tests requested",activeTests:"Active test catalogue",none:"No test is set up yet, so ordering is not possible. One authorised person proposes tests under Laboratory settings (Laboratory orders page) and a different person activates them.",
   indication:"Indication (optional)",constraints:"Collection constraints (optional)",submit:"Submit laboratory request",openRequest:"Open laboratory request",accept:"Accept order",cancel:"Cancel order",cancelReason:"Reason code",
   specimen:"Specimen",accession:"Accession",type:"Type",identifiers:"Patient identifiers verified (at least two)",readback:"Label accession read back",container:"Container code",collectedAt:"Collection time",
-  collect:"Confirm collection",labelNote:"Label printing stays unavailable until barcode printer validation. The accession above is the label content.",condition:"Specimen condition acceptable",receive:"Record receipt",reject:"Reject specimen",rejectReason:"Rejection reason (governed set)",
+  collect:"Confirm collection",labelNote:"Print the label first, stick it on the tube, then read the accession back from the label. Scanning the barcode is not relied on until the printer is validated on site.",printLabel:"Print label",recollectOf:"Recollection: the earlier specimen was rejected",rejectedBecause:"Reason",labelBlocked:"The browser blocked printing.",collectFirst:"Specimen must be collected before the receipt step.",condition:"Specimen condition acceptable",receive:"Record receipt",reject:"Reject specimen",rejectReason:"Rejection reason (governed set)",
   noReasons:"No rejection reasons configured: rejection is refused.",note:"Note (optional)",worklist:"Received specimens",openEntry:"Open result entry",test:"Test",analyte:"Analyte",kind:"Value kind",value:"Value",unit:"Unit",method:"Method (optional)",observed:"Observed at",enter:"Submit for verification",
   correct:"Correct selected entry",results:"Results",interp:"Interpretation",source:"Source",enteredBy:"Entered by",verifiedBy:"Verified by",verify:"Verify",returnIt:"Return for re-entry",returnNote:"Reason for return",release:"Verify and release report",m31:"Document id (optional)",m31v:"Document version",m31d:"Document content digest",
   ID_NAME:"Full name",ID_BIRTH_DATE:"Date of birth",ID_HOSPITAL_NUMBER:"Hospital number",ID_NATIONAL_ID:"National identity number",codeHint:"A short reason in words; it is recorded in capitals.",pickOrder:"Select an order",pickSpecimen:"Select a specimen",noOrders:"No laboratory order is waiting at this step.",collector:"The signed-in user is recorded as collector.",requester:"The signed-in clinician is recorded as the ordering clinician.",collected:"Collected",received:"Received",refInterval:"Reference interval",enteredAt:"Entered",verifiedAt:"Verified",finding:"Critical finding",ordering:"Ordering clinician",escalated:"Escalated",escalation:"Escalation",released:"Released",reportResults:"Results in report",lineage:"Signed document reference (optional)",
@@ -51,7 +52,7 @@ const dict={
   order:"Demande de laboratoire",patient:"Patient",encounter:"Consultation",load:"Charger",status:"État",priority:"Priorité",tests:"Examens",panelRequired:"Analytes requis",panelPending:"En attente de vérification",panelMissing:"Panel approuvé indisponible",testsHint:"Examens demandés",activeTests:"Catalogue d'examens actif",none:"Aucun examen n'est encore configuré, la demande est donc impossible. Une personne autorisée propose les examens dans les paramètres du laboratoire (page des demandes) et une autre les active.",
   indication:"Indication (facultatif)",constraints:"Contraintes de prélèvement (facultatif)",submit:"Soumettre la demande de laboratoire",openRequest:"Ouvrir une demande de laboratoire",accept:"Accepter la demande",cancel:"Annuler la demande",cancelReason:"Code du motif",
   specimen:"Échantillon",accession:"Numéro d'accession",type:"Type",identifiers:"Identifiants patient vérifiés (au moins deux)",readback:"Numéro d'accession relu sur l'étiquette",container:"Code du contenant",collectedAt:"Heure du prélèvement",
-  collect:"Confirmer le prélèvement",labelNote:"L'impression de l'étiquette reste indisponible jusqu'à la validation de l'imprimante de codes-barres. Le numéro d'accession ci-dessus est le contenu de l'étiquette.",condition:"État de l'échantillon acceptable",receive:"Enregistrer la réception",reject:"Rejeter l'échantillon",rejectReason:"Motif de rejet (ensemble gouverné)",
+  collect:"Confirmer le prélèvement",labelNote:"Imprimez d'abord l'étiquette, collez-la sur le tube, puis relisez le numéro d'accession sur l'étiquette. Le code-barres n'est pas utilisé tant que l'imprimante n'est pas validée sur site.",printLabel:"Imprimer l'étiquette",recollectOf:"Nouveau prélèvement : l'échantillon précédent a été rejeté",rejectedBecause:"Motif",labelBlocked:"Le navigateur a bloqué l'impression.",collectFirst:"L'échantillon doit être prélevé avant l'étape de réception.",condition:"État de l'échantillon acceptable",receive:"Enregistrer la réception",reject:"Rejeter l'échantillon",rejectReason:"Motif de rejet (ensemble gouverné)",
   noReasons:"Aucun motif de rejet configuré : le rejet est refusé.",note:"Note (facultatif)",worklist:"Échantillons reçus",openEntry:"Ouvrir la saisie des résultats",test:"Examen",analyte:"Analyte",kind:"Type de valeur",value:"Valeur",unit:"Unité",method:"Méthode (facultatif)",observed:"Observé le",enter:"Soumettre pour vérification",
   correct:"Corriger la saisie sélectionnée",results:"Résultats",interp:"Interprétation",source:"Source",enteredBy:"Saisi par",verifiedBy:"Vérifié par",verify:"Vérifier",returnIt:"Renvoyer pour nouvelle saisie",returnNote:"Motif du renvoi",release:"Vérifier et valider le rapport",m31:"Identifiant du document (facultatif)",m31v:"Version du document",m31d:"Empreinte du contenu du document",
   ID_NAME:"Nom complet",ID_BIRTH_DATE:"Date de naissance",ID_HOSPITAL_NUMBER:"Numéro d’hôpital",ID_NATIONAL_ID:"Numéro d’identité nationale",codeHint:"Un motif court en quelques mots ; il est enregistré en majuscules.",pickOrder:"Choisir une demande",pickSpecimen:"Choisir un échantillon",noOrders:"Aucune demande de laboratoire n’attend à cette étape.",collector:"L’utilisateur connecté est enregistré comme préleveur.",requester:"Le clinicien connecté est enregistré comme prescripteur.",collected:"Prélevé",received:"Reçu",refInterval:"Intervalle de référence",enteredAt:"Saisi",verifiedAt:"Vérifié",finding:"Résultat critique",ordering:"Prescripteur",escalated:"Escaladé",escalation:"Escalade",released:"Validé",reportResults:"Résultats du rapport",lineage:"Référence du document signé (facultatif)",
@@ -155,6 +156,9 @@ type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:
 const codes=(v:string)=>v.split(/\s+/).map(x=>x.trim()).filter(Boolean);
 
 function Orders({t,get,post,busy,setNotice}:Props){
+ const [names,setNames]=useState<Record<string,string>>({});
+ useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>{if(r&&Array.isArray(r.versions))setNames(Object.fromEntries(r.versions.filter(v=>v.status==="ACTIVE").map(v=>[s(v.testCode),s(v.display)||s(v.testCode)])));});},[get]);
+ const label=(codes:unknown)=>((codes??[]) as string[]).map(c=>names[c]??c).join(", ")||"—";
  const [status,setStatus]=useState("");const [rows,setRows]=useState<Row[]>([]),[read,setRead]=useState(false);const [sel,setSel]=useState(-1);const [detail,setDetail]=useState<Row|null>(null);const [cancel,setCancel]=useState("");
  const sequence=useRef(0),handedContext=useRef<LabContext|null>(null);
  const load=useCallback(async(initial?:string)=>{
@@ -180,8 +184,8 @@ function Orders({t,get,post,busy,setNotice}:Props){
   <div className={styles.panel}><div className={styles.grid}>
    <label className={styles.field} htmlFor="lo-status">{t.status}<select id="lo-status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">—</option>{["REQUESTED","ACCEPTED","COLLECTED","RECEIVED","PROCESSED","VERIFIED","RECOLLECT_REQUIRED","CANCELLED"].map(x=><option key={x} value={x}>{stateLabel(x,langOf(t))}</option>)}</select></label></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}><RefreshCw {...I}/>{t.load}</button><TaskLink screen="M11-S02">{t.openRequest}</TaskLink></div></div>
-  <Table head={[t.patient,t.tests,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>void open(i)} empty={t.empty} rows={!read?undefined:rows.map(r=>[patientName(r.patientId),((r.testCodes??[]) as string[]).join(", ")||"—",stateLabel(r.priority,langOf(t)),stateLabel(r.status,langOf(t))])}/>
-  {detail&&<div className={styles.panel}><h2>{t.names["M11-S02"]}</h2><p>{t.patient}: {patientName(detail.patientId)} · {t.priority}: {stateLabel(detail.priority,langOf(t))} · {t.status}: {stateLabel(detail.status,langOf(t))}</p><p>{t.tests}: {((detail.tests??[]) as string[]).join(", ")}</p>{s(detail.indication)&&<p>{t.indication}: {s(detail.indication)}</p>}{s(detail.collectionConstraints)&&<p>{t.constraints}: {s(detail.collectionConstraints)}</p>}
+  <Table head={[t.patient,t.tests,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>void open(i)} empty={t.empty} rows={!read?undefined:rows.map(r=>[patientName(r.patientId),label(r.testCodes),stateLabel(r.priority,langOf(t)),stateLabel(r.status,langOf(t))])}/>
+  {detail&&<div className={styles.panel}><h2>{t.names["M11-S02"]}</h2><p>{t.patient}: {patientName(detail.patientId)} · {t.priority}: {stateLabel(detail.priority,langOf(t))} · {t.status}: {stateLabel(detail.status,langOf(t))}</p><p>{t.tests}: {label(detail.tests)}</p>{s(detail.indication)&&<p>{t.indication}: {s(detail.indication)}</p>}{s(detail.collectionConstraints)&&<p>{t.constraints}: {s(detail.collectionConstraints)}</p>}
    <Table head={[t.accession,t.type,t.status]} empty={t.empty} rows={((detail.specimens??[]) as Row[]).map(x=>[s(x.accessionNo),s(x.specimenTypeCode),stateLabel(x.status,langOf(t))])}/>
    <div className={workspace.links}>
     {["ACCEPTED","RECOLLECT_REQUIRED"].includes(s(detail.status))&&<TaskLink screen="M11-S03" context={{order:id}}>{t.names["M11-S03"]}</TaskLink>}
@@ -214,7 +218,7 @@ function Request({t,get,post,busy}:Props){
    <EncounterPicker id="lr-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={encounter=>setF(x=>({...x,encounter}))}/>
   </FormSection>
   <FormSection legend={t.testsHint+" *"} columns={2}>
-   {!catalog?<UnreadList/>:catalog.length===0?<StateMessage kind="empty" message={t.none}/>:catalog.map(c=>{const code=s(c.testCode);return <CheckField key={s(c.configId)} lang={lang} label={s(c.display)+" ("+code+") · "+t.panelRequired+": "+(c.requiredAnalytes as string[]).join(", ")} checked={f.tests.includes(code)} onChange={on=>setF(x=>({...x,tests:on?[...x.tests,code]:x.tests.filter(y=>y!==code)}))}/>;})}
+   {!catalog?<UnreadList/>:catalog.length===0?<StateMessage kind="empty" message={t.none}/>:catalog.map(c=>{const code=s(c.testCode);return <CheckField key={s(c.configId)} lang={lang} label={(s(c.display)||code)+(s(c.specimenTypeCode)?" · "+t.type+": "+s(c.specimenTypeCode):"")+" · "+t.panelRequired+": "+(c.requiredAnalytes as string[]).join(", ")} checked={f.tests.includes(code)} onChange={on=>setF(x=>({...x,tests:on?[...x.tests,code]:x.tests.filter(y=>y!==code)}))}/>;})}
   </FormSection>
   <FormSection legend={t.names["M11-S02"]} columns={2}>
    <Select id="lr-pri" label={t.priority} required value={f.priority} onChange={priority=>setF(x=>({...x,priority}))}>{PRIORITIES.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</Select>
@@ -226,7 +230,14 @@ function Request({t,get,post,busy}:Props){
  </form>;
 }
 /** The orders waiting at this step, read on open and kept fresh: staff pick one instead of typing an identifier. */
+/** Test names for order lists: the active catalogue display, the code only when the catalogue could not be read. */
+function useTestNames(get:Props["get"]){
+ const [names,setNames]=useState<Record<string,string>>({});
+ useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>{if(r&&Array.isArray(r.versions))setNames(Object.fromEntries(r.versions.filter(v=>v.status==="ACTIVE").map(v=>[s(v.testCode),s(v.display)||s(v.testCode)])));});},[get]);
+ return (codes:unknown)=>((codes??[]) as string[]).map(c=>names[c]??c).join(", ")||"—";
+}
 function OrderPicker({id,t,get,statuses,value,onChange}:{id:string;t:T;get:Props["get"];statuses:string;value:string;onChange:(order:string)=>void}){
+ const testNames=useTestNames(get);
  const [rows,setRows]=useState<Row[]|null>(null);
  const read=useCallback(async()=>{
   const pages=await Promise.all(statuses.split(",").map(status=>get<{orders:Row[]}>("orders/status/"+status)));
@@ -240,7 +251,7 @@ function OrderPicker({id,t,get,statuses,value,onChange}:{id:string;t:T;get:Props
   <Select id={id} label={t.order} required value={value} onChange={onChange}>
    <option value="">{t.pickOrder}</option>
    {value&&!rows?.some(r=>s(r.orderId)===value)&&<option value={value}>{t.order}</option>}
-   {(rows??[]).map(r=><option key={s(r.orderId)} value={s(r.orderId)}>{[patientName(r.patientId),((r.testCodes??[]) as string[]).join(", "),stateLabel(r.priority,langOf(t)),stateLabel(r.status,langOf(t)),when(r.requestedAt)].filter(Boolean).join(" · ")}</option>)}
+   {(rows??[]).map(r=><option key={s(r.orderId)} value={s(r.orderId)}>{[patientName(r.patientId),testNames(r.testCodes),stateLabel(r.priority,langOf(t)),stateLabel(r.status,langOf(t)),when(r.requestedAt)].filter(Boolean).join(" · ")}</option>)}
   </Select>
   {!rows?<UnreadList/>:!rows.length&&<StateMessage kind="empty" message={t.noOrders}/>}
  </>;
@@ -259,6 +270,9 @@ function Collection({t,get,post,busy}:Props){
  const [spec,setSpec]=useState("");const [ids,setIds]=useState<string[]>([]);const [rb,setRb]=useState("");const [cont,setCont]=useState("");const [at,setAt]=useState(localNow);const [error,setError]=useState("");
  const specimens=((order?.specimens??[]) as Row[]).filter(x=>x.status==="AWAITING_COLLECTION");
  const chosen=specimens.find(x=>s(x.specimenId)===spec);
+ const testNames=useTestNames(get),patientName=usePatientNames([s(order?.patientId)]);
+ const rejectedReason=(x:Row)=>{const earlier=((order?.specimens??[]) as Row[]).find(y=>s(y.specimenId)===s(x.replacesSpecimenId));return earlier?s(earlier.rejectReasonCode).replaceAll("_"," "):"";};
+ const print=(x:Row)=>{if(!printLabel({accession:s(x.accessionNo),patient:patientName(order?.patientId),tests:testNames(order?.tests),type:s(x.specimenTypeCode),lang,recollect:!!x.replacesSpecimenId}))setError(t.labelBlocked);};
  const submit=()=>{
   if(!chosen||ids.length<2||!/^LAB[A-HJ-NP-Z2-9]{10}$/.test(rb)||!cont.trim()||Number.isNaN(Date.parse(at))){setError(t.invalid);return;}
   setError("");
@@ -268,7 +282,7 @@ function Collection({t,get,post,busy}:Props){
  return <><TaskReturn t={t} order={orderId}/><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();submit();}}>
   <RequiredNote lang={lang}/>
   <FormSection legend={t.order}><OrderPicker id="lc-ord" t={t} get={get} statuses={TO_COLLECT} value={orderId} onChange={pick}/></FormSection>
-  <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),stateLabel(x.status,lang)])}/>
+  <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),x.replacesSpecimenId?t.recollectOf+(rejectedReason(x)?" ("+t.rejectedBecause+": "+rejectedReason(x)+")":""):stateLabel(x.status,lang)])}/>
   <FormSection legend={t.identifiers+" *"} columns={2}>
    {(["NAME","BIRTH_DATE","HOSPITAL_NUMBER","NATIONAL_ID"] as const).map(code=><CheckField key={code} lang={lang} label={t[`ID_${code}`]} checked={ids.includes(code)} onChange={on=>setIds(x=>on?[...x,code]:x.filter(y=>y!==code))}/>)}
   </FormSection>
@@ -278,7 +292,8 @@ function Collection({t,get,post,busy}:Props){
    <Input id="lc-at" type="datetime-local" label={t.collectedAt} required value={at} onChange={setAt}/>
   </FormSection>
   <FormError message={error}/>
-  <FormActions primary={t.collect} primaryClassName={workspace.primaryAction} icon={<TestTube {...I}/>} busy={busy} disabled={!chosen}/>
+  <FormActions primary={t.collect} primaryClassName={workspace.primaryAction} icon={<TestTube {...I}/>} busy={busy} disabled={!chosen}
+   secondary={<button className={actions.secondary} type="button" disabled={busy||!chosen} onClick={()=>{if(chosen)print(chosen);}}><Printer {...I}/>{t.printLabel}</button>}/>
  </form>{order&&<div className={workspace.links}><TaskLink screen="M11-S04" context={{order:orderId}}>{t.names["M11-S04"]}</TaskLink></div>}</>;
 }
 function Receipt({t,get,post,busy,setNotice}:Props){
@@ -309,6 +324,7 @@ function Receipt({t,get,post,busy,setNotice}:Props){
  </form>{order&&<div className={workspace.links}><TaskLink screen="M11-S05" context={{order:orderId}}>{t.names["M11-S05"]}</TaskLink><TaskLink screen="M11-S03" context={{order:orderId}}>{t.names["M11-S03"]}</TaskLink></div>}</>;
 }
 function Worklist({t,get}:{t:T;get:Props["get"]}){
+ const testNames=useTestNames(get);
  const [rows,setRows]=useState<Row[]>([]),[read,setRead]=useState(false);const [sel,setSel]=useState(-1);const context=useRef<LabContext|null>(null);const sequence=useRef(0);
  const load=useCallback(async()=>{const request=++sequence.current;setRows([]);setRead(false);setSel(-1);const r=await get<{specimens:Row[]}>("worklist");if(request===sequence.current&&r&&Array.isArray(r.specimens)){setRows(r.specimens);setRead(true);if(context.current)setSel(r.specimens.findIndex(row=>s(row.orderId)===context.current?.order));}},[get]);
  useEffect(()=>{context.current=takeLabTask("M11-S05")??context.current;void load();return()=>{sequence.current++;};},[load]);
@@ -321,7 +337,8 @@ function Worklist({t,get}:{t:T;get:Props["get"]}){
  useAutoRefresh(refreshRows);
  const patientName=usePatientNames(rows.map(r=>s(r.patientId)));
  return <><TaskReturn t={t} order={context.current?.order}/><div className={styles.panel}><h2>{t.worklist}</h2>
-  <Table head={[t.accession,t.patient,t.tests,t.type,t.received,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>{sequence.current++;setSel(i);}} empty={t.empty} rows={!read?undefined:rows.map(r=>[s(r.accessionNo),patientName(r.patientId),((r.testCodes??[]) as string[]).join(", ")||"—",s(r.specimenTypeCode),when(r.receivedAt),stateLabel(r.priority,langOf(t)),stateLabel(r.orderStatus,langOf(t))])}/>
+  {read&&rows.length>0&&<div className={workspace.tally} role="status">{[[t.priority,Object.entries(rows.reduce<Record<string,number>>((a,r)=>{const k=s(r["priority"]);if(k)a[k]=(a[k]??0)+1;return a;},{}))],[t.status,Object.entries(rows.reduce<Record<string,number>>((a,r)=>{const k=s(r["orderStatus"]);if(k)a[k]=(a[k]??0)+1;return a;},{}))]].map(([h,list])=><span key={h as string} className={workspace.tallyGroup}><strong>{h as string}</strong>{(list as [string,number][]).map(([k,n])=><span key={k} className={workspace.tallyChip}>{stateLabel(k,langOf(t))}<b>{n}</b></span>)}</span>)}</div>}
+  <Table head={[t.accession,t.patient,t.tests,t.type,t.received,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>{sequence.current++;setSel(i);}} empty={t.empty} rows={!read?undefined:rows.map(r=>[s(r.accessionNo),patientName(r.patientId),testNames(r.testCodes),s(r.specimenTypeCode),when(r.receivedAt),stateLabel(r.priority,langOf(t)),stateLabel(r.orderStatus,langOf(t))])}/>
   <div className={styles.actions}><button type="button" onClick={()=>void load()}><RefreshCw {...I}/>{t.load}</button>
    {sel>=0?<TaskLink screen="M11-S06" context={{specimen:s(rows[sel].specimenId),order:s(rows[sel].orderId)}}>{t.openEntry}</TaskLink>:<span>{t.openEntry}</span>}</div></div></>;
 }

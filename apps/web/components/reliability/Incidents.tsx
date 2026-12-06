@@ -6,6 +6,7 @@ import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pa
 import {call,newKey,UUID_RE} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
+import {useStaffDirectory} from "../../lib/hr/staff-directory";
 
 type Inc={id:string;number:number;title:string;severity:string;status:string;serviceKey:string|null;impact:string;ownerId:string|null;escalationLevel:number;declaredAt:string;version:number;ackOverdue:boolean;ackSlaMinutes?:number;
  timeline?:{kind:string;text:string;actorId:string;at:string}[]};
@@ -19,6 +20,7 @@ function Body(){
  const [fail,setFail]=useState<Failure|null>(null);const [msg,setMsg]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const list=useLoad<Page<Inc>>(s=>call("GET","incidents",{query:{page,size:10},signal:s}),[page]);
  const detail=useLoad<Inc|null>(s=>sel?call<Inc>("GET",`incidents/${sel}`,{signal:s}):Promise.resolve({ok:true as const,status:200,data:null}),[sel]);
+ const people=useStaffDirectory();
  const board=useLoad<Board>(s=>call<Board>("GET","health-board",{signal:s}),[]);
  const act=async(p:ReturnType<typeof call>,done?:string)=>{
   setBusy(true);setFail(null);setMsg(null);
@@ -59,13 +61,13 @@ function Body(){
    <h2 id="w-h">{t("nav.incidents")}</h2>
    {!sel?<p className={styles.hint}>{t("in.pick")}</p>:detail.phase==="loading"&&!i?<Loading/>:detail.phase==="failed"?<FailureView failure={detail.failure!} onRetry={detail.reload}/>:!i?<Empty/>:<>
     <p><strong>#{i.number} {i.title}</strong> · {i.impact}</p>
-    <p className={styles.hint}>{t("in.sla",{n:i.ackSlaMinutes??0})} · {t("in.level")}: {i.escalationLevel} · {t("in.owner")}: <span className={styles.mono}>{i.ownerId?i.ownerId.slice(0,8):"—"}</span></p>
+    <p className={styles.hint}>{t("in.sla",{n:i.ackSlaMinutes??0})} · {t("in.level")}: {i.escalationLevel} · {t("in.owner")}: <span>{i.ownerId?(people.find(i.ownerId)?.displayName??i.ownerId.slice(0,8)):"—"}</span></p>
     <h3>{t("in.timeline")}</h3>
     <ul className={styles.timeline}>{(i.timeline??[]).map((x,k)=><li key={k}><strong>{stateWord(lang,x.kind)}</strong> {x.text} <span className={styles.hint}>{fmtTime(lang,x.at)}</span></li>)}</ul>
     <div className={styles.formGrid}>
      <Field id="in-n" label={t("in.statusText")} wide><input id="in-n" className={styles.input} maxLength={500} value={text} onChange={e=>setText(e.target.value)}/></Field>
      <Field id="in-k" label={t("in.noteKind")}><select id="in-k" className={styles.input} value={kind} onChange={e=>setKind(e.target.value)}><option value="NOTE">{t("in.noteNote")}</option><option value="ACTION">{t("in.noteAction")}</option></select></Field>
-     <Field id="in-o" label={t("in.assign")}><input id="in-o" className={`${styles.input} ${styles.mono}`} value={owner} onChange={e=>setOwner(e.target.value.trim())}/></Field>
+     <Field id="in-o" label={t("in.assign")}>{people.phase==="failed"?<input id="in-o" className={`${styles.input} ${styles.mono}`} value={owner} onChange={e=>setOwner(e.target.value.trim())}/>:<select id="in-o" className={styles.input} value={owner} onChange={e=>setOwner(e.target.value)}><option value="">{t("common.none")}</option>{people.entries.filter(x=>x.userRef).map(x=><option key={x.userRef!} value={x.userRef!}>{x.displayName}</option>)}</select>}</Field>
      <Field id="in-e" label={t("in.verifyEvidence")} wide><input id="in-e" className={styles.input} maxLength={300} value={ev} onChange={e=>setEv(e.target.value)}/></Field>
     </div>
     <div className={styles.actions}>

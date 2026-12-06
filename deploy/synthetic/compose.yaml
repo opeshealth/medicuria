@@ -215,7 +215,7 @@ services:
       MEDICURIA_HR_DB_USERNAME: medicuria_hr_runtime
       MEDICURIA_HR_OIDC_ISSUER: *issuer
       MEDICURIA_HR_OIDC_AUDIENCE: medicuria-synthetic-hr
-      MEDICURIA_HR_FACILITY_ZONE: UTC
+      MEDICURIA_HR_FACILITY_ZONE: Africa/Douala
       MEDICURIA_HR_MIN_REST_HOURS: ${MEDICURIA_HR_MIN_REST_HOURS:-}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: hr-payroll-core } }

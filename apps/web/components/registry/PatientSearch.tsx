@@ -7,7 +7,7 @@ import {bff} from "../../lib/clinical-bff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {classifyQuery,validBirthDate,searchRequest,ageYears,sexLabel,recordNumber,OPEN_PATIENT_KEY} from "../../lib/registry/patient-search";
-import {Panel,WorklistTable,Badge,StateMessage,type Column,type StateProps,type Tone} from "../dashboards/kit";
+import {Panel,Badge,StateMessage,type StateProps,type Tone} from "../dashboards/kit";
 import s from "./patient-search.module.css";
 
 type Lang="en"|"fr";
@@ -79,14 +79,17 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
   try{sessionStorage.setItem(OPEN_PATIENT_KEY,p.patientId);}catch{}
   router.push(screenPath("M01-S03"));
  };
- const columns:Column<FoundPatient>[]=[
-  {key:"name",label:t.name,render:p=><strong>{p.name??t.unknownName}</strong>},
-  {key:"sex",label:t.sex,render:p=>sexLabel(p.sex,lang)},
-  {key:"age",label:t.age,render:p=>p.age===null&&!p.dob?"—":<>{p.age!==null?p.age+" "+t.years:""}{p.dob?<span className={s.sub}>{p.dob}</span>:null}</>},
-  {key:"record",label:t.record,render:p=><span className={s.mono}>{recordNumber(p.patientId)}</span>},
-  {key:"identity",label:t.identity,render:p=><Badge tone={tone(p.identityStatus)}>{stateLabel(p.identityStatus,lang)}</Badge>},
-  {key:"open",label:t.open,render:p=><button type="button" className={s.secondary} onClick={()=>open(p)}><FolderOpen size={20} aria-hidden="true"/>{t.open}</button>}
- ];
+ const initials=(n:string|null)=>{const w=(n??"").trim().split(/\s+/).filter(Boolean);return w.length?((w[0][0]??"")+(w.length>1?w[w.length-1][0]:"")).toUpperCase():"?";};
+ const card=(p:FoundPatient)=><li key={p.patientId} className={s.card}>
+  <span className={s.avatar} aria-hidden="true">{initials(p.name)}</span>
+  <div className={s.cardBody}>
+   <strong className={s.cardName}>{p.name??t.unknownName}</strong>
+   <span className={s.cardMeta}>{[sexLabel(p.sex,lang),p.age!==null?p.age+" "+t.years:"",p.dob??""].filter(x=>x&&x!=="—").join(" · ")||"—"}</span>
+   <span className={s.cardMeta}>{t.record} <span className={s.mono}>{recordNumber(p.patientId)}</span></span>
+  </div>
+  <Badge tone={tone(p.identityStatus)}>{stateLabel(p.identityStatus,lang)}</Badge>
+  <button type="button" className={s.secondary} onClick={()=>open(p)}><FolderOpen size={20} aria-hidden="true"/>{t.open}</button>
+ </li>;
  const errId="m01-search-error",hintId="m01-search-hint";
  return <div className={s.root} lang={lang} data-m01-search="">
   <form className={s.form} role="search" onSubmit={e=>{e.preventDefault();void run();}}>
@@ -102,7 +105,7 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
    {inputError&&<p id={errId} className={s.error} role="alert">{inputError}</p>}
   </form>
   <Panel title={t.results} headingLevel={3} action={showRegister?<Link className={s.secondary} href={screenPath("M01-S02")}><UserPlus size={20} aria-hidden="true"/>{t.newPatient}</Link>:undefined}>
-   {state?<StateMessage {...state}/>:<WorklistTable caption={t.results} columns={columns} rows={rows??[]} rowKey={p=>p.patientId}/>}
+   {state?<StateMessage {...state}/>:<ul className={s.cards} aria-label={t.results}>{(rows??[]).map(card)}</ul>}
    {truncated&&<p className={s.hint} role="note">{t.more}</p>}
   </Panel>
  </div>;

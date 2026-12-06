@@ -72,30 +72,38 @@ async function scheduling() {
     must(await s.post(base + "facility/settings", {timeZone: "Africa/Douala"}), "set");
     return "set to Africa/Douala (SYNTHETIC: the hospital confirms its own zone)";
   });
-  let resource;
-  await step("M02 clinic resource", async () => {
-    const list = must(await s.get(base + "resources"), "list");
-    resource = list.find(x => x.resource_code === "SYNTHETIC_GENERAL_CLINIC");
-    if (resource) return "already present";
-    const made = must(await s.post(base + "resources", {resourceCode: "SYNTHETIC_GENERAL_CLINIC", resourceType: "CLINIC", rosterRequired: false}), "create");
-    resource = {id: made.id}; return "created";
-  });
-  if (!resource) return;
-  await step("M02 appointment slots", async () => {
-    const from = new Date(Date.now() + 86400000), until = new Date(Date.now() + 28 * 86400000);
-    const day = d => d.toISOString().slice(0, 10);
-    let created = 0, skipped = 0;
-    for (const start of ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "14:00", "14:30", "15:00", "15:30"]) {
-      const r = must(await s.post(base + "recurrence-rules", {resourceId: resource.id, localStart: start, durationMinutes: 30, daysOfWeek: [1, 2, 3, 4, 5, 6],
-        validFrom: day(from), validUntil: day(until)}), "recurrence " + start);
-      created += Number(r.slotsCreated ?? 0); skipped += Number(r.slotsSkipped ?? 0);
-    }
-    return `published (${created} new, ${skipped} skipped or already present)`;
-  });
+  const day = d => d.toISOString().slice(0, 10);
+  const from = new Date(Date.now() + 86400000), until = new Date(Date.now() + 28 * 86400000);
+  // One bookable resource per kind the demo workflows need: the clinic room and the imaging room (M12 booking links an IMAGING appointment).
+  for (const [label, code, type, starts] of [
+    ["clinic", "SYNTHETIC_GENERAL_CLINIC", "CLINIC", ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "14:00", "14:30", "15:00", "15:30"]],
+    ["imaging", "SYNTHETIC_IMAGING_ROOM", "IMAGING", ["08:00", "09:00", "10:00", "11:00", "14:00", "15:00"]],
+  ]) {
+    let resource;
+    await step(`M02 ${label} resource`, async () => {
+      const list = must(await s.get(base + "resources"), "list");
+      resource = list.find(x => x.resource_code === code);
+      if (resource) return "already present";
+      const made = must(await s.post(base + "resources", {resourceCode: code, resourceType: type, rosterRequired: false}), "create");
+      resource = {id: made.id}; return "created";
+    });
+    if (!resource) continue;
+    await step(`M02 ${label} appointment slots`, async () => {
+      let created = 0, skipped = 0;
+      for (const start of starts) {
+        const r = must(await s.post(base + "recurrence-rules", {resourceId: resource.id, localStart: start, durationMinutes: 30, daysOfWeek: [1, 2, 3, 4, 5, 6],
+          validFrom: day(from), validUntil: day(until)}), "recurrence " + start);
+        created += Number(r.slotsCreated ?? 0); skipped += Number(r.slotsSkipped ?? 0);
+      }
+      return `published (${created} new, ${skipped} skipped or already present)`;
+    });
+  }
 }
 
 // ---- M19 receipt and invoice print templates (maker cashier holds m19:config, a different checker billingapprover holds m19:config_approve)
-const printTemplates = [["P11", "en", "Payment receipt"], ["P11", "fr", "Reçu de paiement"], ["P10", "en", "Hospital invoice"], ["P10", "fr", "Facture hospitalière"]];
+const printTemplates = [["P11", "en", "Payment receipt"], ["P11", "fr", "Reçu de paiement"], ["P10", "en", "Hospital invoice"], ["P10", "fr", "Facture hospitalière"],
+  ["DOC-M19-03", "en", "Cashier shift reconciliation"], ["DOC-M19-03", "fr", "Rapprochement de caisse"], ["DOC-M19-06", "en", "Refund and credit note"], ["DOC-M19-06", "fr", "Remboursement et avoir"],
+  ["DOC-M19-09", "en", "Daily cashier report"], ["DOC-M19-09", "fr", "Rapport quotidien de caisse"]];
 async function printing() {
   const maker = await signIn("cashier"), checker = await signIn("billingapprover"), base = "/api/m19/proxy/print/templates";
   for (const [docCode, locale] of printTemplates) {

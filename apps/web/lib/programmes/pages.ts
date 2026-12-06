@@ -84,7 +84,7 @@ const ERR:Record<string,[string,string]>={
  health_id_not_found:["OHN does not know this Health ID or it is not active.","OHN ne connaît pas cet identifiant de santé ou il n'est pas actif."],
  ohn_refused:["OHN refused the request.","OHN a refusé la demande."],
  health_id_already_linked:["This patient already has an OHN Health ID link.","Ce patient a déjà un lien d'identifiant de santé OHN."],
- request_pending:["A Health ID request already waits for this patient.","Une demande d'identifiant de santé attend déjà pour ce patient."],
+ request_pending:["A matching request is already waiting: a Health ID request, an open coverage application for this patient and scheme, or an unapproved period close. Finish or withdraw it first.","Une demande identique attend déjà : demande d'identifiant de santé, demande de couverture ouverte pour ce patient et ce régime, ou clôture de période non approuvée. Terminez-la ou retirez-la d'abord."],
  report_route_required:["No active reporting route covers this unit and period.","Aucun circuit de rapport actif ne couvre cette unité et cette période."],
  ledger_currency_ambiguous:["The billing module does not have exactly one active currency, so its balances cannot be read as one amount. Nothing was recorded.","Le module de facturation n'a pas exactement une devise active, ses soldes ne peuvent donc pas être lus comme un seul montant. Rien n'a été enregistré."],
  code_list_not_approved:["No approved code list exists for this use. Nothing is accepted until two people approve one.","Aucune liste de codes approuvée n'existe pour cet usage. Rien n'est accepté tant que deux personnes n'en ont pas approuvé une."],

@@ -43,6 +43,9 @@ export async function configure(log=console.log){
   ["charge-codes",{code:REG_CODE,description:"Registration (SYNTHETIC-DEMO tariff)",currency:CUR,revenueAccountCode:"SYN-REV-REG"},REG_CODE],
   ["tariff-prices",{chargeCode:REG_CODE,currency:CUR,unitPriceMinor:REG_PRICE,effectiveFrom:new Date(Date.now()-3600_000).toISOString(),basisRef:"SYNTHETIC-DEMO dataset v4 tariff"},null],
   ["tender-types",{code:"CASH",kind:"CASH",requiresGateway:false,ledgerAccountCode:"SYN-CASH"},"CASH"],
+  // Mobile money recorded by the cashier against the operator's transaction reference (no provider gateway is connected in the demo).
+  ["ledger-accounts",{code:"SYN-MOMO",name:"SYNTHETIC-DEMO mobile money clearing",accountType:"ASSET",normalSide:"DEBIT"},"SYN-MOMO"],
+  ["tender-types",{code:"MOBILE_MONEY",kind:"MOBILE_MONEY",requiresGateway:false,ledgerAccountCode:"SYN-MOMO"},"MOBILE_MONEY"],
  ];
  for(const [kind,body,natural] of steps){
   const list=await ops("cashier","GET","/config/"+kind);

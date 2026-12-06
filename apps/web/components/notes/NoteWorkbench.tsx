@@ -2,6 +2,7 @@
 import {stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,NotePicker,PatientPicker} from "../shared-pickers/pickers";
+import {takePatientHandoff} from "../encounters/patient-handoff";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
@@ -13,7 +14,7 @@ import {takeContext,dropContext} from "../../lib/m05/task-context";
 import {useUnsavedNavigation} from "./use-unsaved-navigation";
 import {M05TaskLinks,M05_LEAVE_PROMPT} from "./M05TaskLinks";
 import {noteDraftChanged,reconcileNoteDraft,savedNotePart,type EditorDraft,type SavedNotePart} from "../../lib/m05/note-editor-state";
-import {Ban,ClipboardCheck,FilePlus2,Languages,PenLine,RefreshCcw,Save,Send,Trash2,Undo2,UserRoundCheck,UserRoundPlus,X,type LucideIcon} from "lucide-react";
+import {Ban,ClipboardCheck,FilePlus2,Languages,PenLine,Printer,RefreshCcw,Save,Send,Trash2,Undo2,UserRoundCheck,UserRoundPlus,X,type LucideIcon} from "lucide-react";
 
 export type NoteScreen="M05-S02"|"M05-S04"|"M05-S05";
 type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;sections:Record<string,string>};
@@ -32,17 +33,17 @@ const names={
 const t={
  en:{patient:"Patient",encounter:"Encounter",note:"Clinical note",load:"Load authorized record",clear:"Clear patient context",title:"Title",body:"Note text",status:"Status",author:"Author",
   reviewer:"Reviewer",chooseReviewer:"Select a staff member",staffUnavailable:"The staff list is not available to your role. Enter the reviewer's staff identifier.",staffId:"Reviewer staff identifier",reason:"Reason",saveDraft:"Save draft",saveTitle:"Save title",saveText:"Save text",requestReview:"Request review",ready:"Mark ready to sign",revise:"Return for revision",sign:"Sign note",
-  cosignReq:"Request co-signature",cosign:"Co-sign",amend:"Create linked amendment",amendText:"Amendment text",saveAmend:"Save amendment",signAmend:"Sign amendment",error:"Mark entered in error",
+  print:"Print note",printOnlySigned:"Only a signed or amended note can be printed.",cosignReq:"Request co-signature",cosign:"Co-sign",amend:"Create linked amendment",amendText:"Amendment text",saveAmend:"Save amendment",signAmend:"Sign amendment",error:"Mark entered in error",
   idle:"No record loaded",loading:"Loading",ready_:"Record loaded",saving:"Submitting command",login:"Staff authentication required",denied:"Not found or access denied",
-  unavailable:"The clinical source is unavailable or returned an invalid record. Review the reported command outcome before retrying.",invalid:"Enter valid identifiers",conflict:"The record changed. Reload before retrying.",
+  unavailable:"The clinical source is unavailable or returned an invalid record. Review the reported command outcome before retrying.",invalid:"Enter valid identifiers",conflict:"The step was refused: the note changed, or this step is not allowed in its current state or for you (for example, you cannot co-sign a note you wrote). Reload and check.",
   start:"Start new draft",sections:"Note sections",history:"History",examination:"Examination",assessment:"Assessment",plan:"Plan",saveSection:"Save section",removeSection:"Remove section",unsaved:"Unsaved changes",saveFirst:"Save your note changes before review or signature.",reloadRequired:"The command was accepted. Reload its authorized readback before another command.",encounterLabel:"Encounter",
   diagnoses:"Active diagnoses for this encounter",dxLoading:"Loading diagnoses",dxNone:"No active diagnosis is recorded for this encounter.",dxSignin:"Hospital sign-in is required to read diagnoses. This is not a statement that none exist.",dxDenied:"Diagnoses could not be disclosed to this role. This is not a statement that none exist.",dxUnavailable:"Diagnoses are unavailable. This is not a statement that none exist.",dxCode:"Code",dxDisplay:"Display text",dxCertainty:"Certainty",dxRole:"Role",
   done:"Command accepted at revision",note_:"The server decides who may act. Signing, review and co-signature need a second person where required; nothing here is clinical approval.",lang:"Français"},
  fr:{patient:"Patient",encounter:"Consultation",note:"Note",load:"Charger le dossier autorisé",clear:"Effacer le contexte patient",title:"Titre",body:"Texte de la note",status:"Statut",author:"Auteur",
   reviewer:"Réviseur",chooseReviewer:"Choisir un membre du personnel",staffUnavailable:"La liste du personnel n’est pas accessible à votre rôle. Saisissez l’identifiant du réviseur.",staffId:"Identifiant du réviseur",reason:"Motif",saveDraft:"Enregistrer l’ébauche",saveTitle:"Enregistrer le titre",saveText:"Enregistrer le texte",requestReview:"Demander une révision",ready:"Prête à signer",revise:"Renvoyer pour correction",sign:"Signer la note",
-  cosignReq:"Demander une cosignature",cosign:"Cosigner",amend:"Créer un amendement lié",amendText:"Texte de l’amendement",saveAmend:"Enregistrer l’amendement",signAmend:"Signer l’amendement",error:"Marquer comme erreur",
+  print:"Imprimer la note",printOnlySigned:"Seule une note signée ou amendée peut être imprimée.",cosignReq:"Demander une cosignature",cosign:"Cosigner",amend:"Créer un amendement lié",amendText:"Texte de l’amendement",saveAmend:"Enregistrer l’amendement",signAmend:"Signer l’amendement",error:"Marquer comme erreur",
   idle:"Aucun dossier chargé",loading:"Chargement",ready_:"Dossier chargé",saving:"Envoi de la commande",login:"Authentification du personnel requise",denied:"Introuvable ou accès refusé",
-  unavailable:"La source clinique est indisponible ou le dossier est invalide. Vérifiez le résultat de la commande avant de réessayer.",invalid:"Saisir des identifiants valides",conflict:"Le dossier a changé. Rechargez avant de réessayer.",
+  unavailable:"La source clinique est indisponible ou le dossier est invalide. Vérifiez le résultat de la commande avant de réessayer.",invalid:"Saisir des identifiants valides",conflict:"L’étape a été refusée : la note a changé, ou cette étape n’est pas permise dans son état actuel ou pour vous (par exemple, vous ne pouvez pas cosigner votre propre note). Rechargez et vérifiez.",
   start:"Commencer une ébauche",sections:"Sections de la note",history:"Anamnèse",examination:"Examen",assessment:"Évaluation",plan:"Plan",saveSection:"Enregistrer la section",removeSection:"Retirer la section",unsaved:"Modifications non enregistrées",saveFirst:"Enregistrez les modifications de la note avant la révision ou la signature.",reloadRequired:"La commande a été acceptée. Rechargez son résultat autorisé avant une autre commande.",encounterLabel:"Consultation",
   diagnoses:"Diagnostics actifs de cette consultation",dxLoading:"Chargement des diagnostics",dxNone:"Aucun diagnostic actif n’est enregistré pour cette consultation.",dxSignin:"Connexion hospitalière requise pour lire les diagnostics. Cela ne signifie pas qu’il n’y en a aucun.",dxDenied:"Les diagnostics ne peuvent pas être communiqués à ce rôle. Cela ne signifie pas qu’il n’y en a aucun.",dxUnavailable:"Diagnostics indisponibles. Cela ne signifie pas qu’il n’y en a aucun.",dxCode:"Code",dxDisplay:"Libellé",dxCertainty:"Certitude",dxRole:"Rôle",
   done:"Commande acceptée à la révision",note_:"Le serveur décide qui peut agir. Signature, révision et cosignature exigent une seconde personne le cas échéant ; aucune approbation clinique ici.",lang:"English"}
@@ -50,6 +51,7 @@ const t={
 export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState(""),[noteId,setNoteId]=useState("");
+useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},[]);
  const [note,setNote]=useState<Note|null>(null),[loadedRevision,setLoadedRevision]=useState(0);
  const [edits,setEdits]=useState<Record<string,string>>({}),[dx,setDx]=useState<DxState>({state:"idle",rows:[]});
  const dxRequest=useRef(0);
@@ -266,6 +268,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     {reviewerField}
     {btn(x.requestReview,()=>{void send("note.request_review",{...nid,reviewerId:reviewer});},status==="DRAFT"&&uuid.test(reviewer)&&!editorDirty,Send)}
    </>}
+   {screen!=="M05-S02"&&(status==="SIGNED"||status==="AMENDED")&&<div className="syn-note-actions syn-note-noprint"><button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer className="icon-md" aria-hidden="true"/>{x.print}</button></div>}
    {screen!=="M05-S02"&&<><h2>{x.body}</h2><pre className="syn-note-body">{note.body}</pre>
     {Object.keys(note.sections).length>0&&<><h2>{x.sections}</h2>
      {[...SECTION_KEYS.filter(k=>note.sections[k]!==undefined),...Object.keys(note.sections).filter(k=>!(SECTION_KEYS as readonly string[]).includes(k)).sort()].map(k=><div key={k}>

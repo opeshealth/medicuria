@@ -44,7 +44,7 @@ const en = {
  "enum.trigger.MANUAL": "Manual", "enum.trigger.SCHEDULE": "Scheduled",
  // S01
  "db.title": "Hospital operations dashboard", "db.intro": "Capacity, flow and activity from verified sources. Each tile shows when its source last reported.",
- "db.noTiles": "No operations metrics have been computed yet.", "db.freshness": "Source freshness", "db.watermark": "Last reported", "db.neverReported": "Never reported",
+ "db.noTiles": "No operations metrics have been computed yet. Tiles appear once the analytics administrators have registered and verified the data sources and approved the metric definitions.", "db.freshness": "Source freshness", "db.watermark": "Last reported", "db.neverReported": "Never reported",
  "db.quarantineCol": "Quarantined", "db.stale": "Stale", "db.fresh": "Up to date", "db.quarantined": "{n} events quarantined", "db.period": "Period", "db.computed": "Computed",
  // S02 / S03
  "an.clinicalTitle": "Clinical service analytics", "an.clinicalIntro": "Service-level trends and quality indicators. Groups below the minimum size are hidden, and missing data is never shown as zero.",
@@ -208,7 +208,7 @@ const fr: Record<Key, string> = {
  "enum.source.PENDING": "En attente de vérification", "enum.source.VERIFIED": "Vérifiée", "enum.source.SUSPENDED": "Suspendue",
  "enum.trigger.MANUAL": "Manuel", "enum.trigger.SCHEDULE": "Planifié",
  "db.title": "Tableau de bord des opérations hospitalières", "db.intro": "Capacité, flux et activité issus de sources vérifiées. Chaque tuile indique quand sa source a communiqué pour la dernière fois.",
- "db.noTiles": "Aucun indicateur opérationnel n’a encore été calculé.", "db.freshness": "Fraîcheur des sources", "db.watermark": "Dernière communication", "db.neverReported": "Jamais communiqué",
+ "db.noTiles": "Aucun indicateur opérationnel n’a encore été calculé. Les tuiles apparaissent une fois les sources de données enregistrées et vérifiées et les définitions d’indicateurs approuvées par les administrateurs de l’analytique.", "db.freshness": "Fraîcheur des sources", "db.watermark": "Dernière communication", "db.neverReported": "Jamais communiqué",
  "db.quarantineCol": "En quarantaine", "db.stale": "Périmée", "db.fresh": "À jour", "db.quarantined": "{n} événements en quarantaine", "db.period": "Période", "db.computed": "Calculé",
  "an.clinicalTitle": "Analytique des services cliniques", "an.clinicalIntro": "Tendances par service et indicateurs de qualité. Les groupes sous la taille minimale sont masqués, et les données manquantes ne sont jamais affichées comme zéro.",
  "an.financialTitle": "Analytique financière", "an.financialIntro": "Recettes, facturation et créances issues des enregistrements financiers faisant autorité. Chaque devise est affichée séparément et jamais combinée.",

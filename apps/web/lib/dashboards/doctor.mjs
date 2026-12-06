@@ -179,6 +179,7 @@ export const QUICK_ACTIONS=Object.freeze([
  {id:"order",screen:"M08-S03",module:"M08",fallback:{screen:"M11-S02",module:"M11"}},
  {id:"find",screen:"M01-S01",module:"M01"},
  {id:"handover",screen:"M03-S05",module:"M03",fallback:{screen:"M16-S04",module:"M16"}},
+ {id:"allergy",screen:"M07-S02",module:"M07"},
 ]);
 /** Quick actions that lead the row on one work area's home (v2.4 role quick actions); same gate as the shared ones. */
 export const AREA_QUICK_ACTIONS=Object.freeze({
@@ -233,7 +234,7 @@ export const DOCTOR_TEXT=Object.freeze({
   title:"My work",lists:"Patient lists",subtitle:"Your patients and the work waiting for you, from the services you are authorised to read.",refresh:"Refresh",updated:"Updated {t}",
   urgent:"Needs attention now",act:"Act now",urgentNone:"No urgent exceptions in the lists that could be read.",urgentPartial:"{n} of your lists could not be read, so this strip may be incomplete.",
   labCritical:"Critical lab results to acknowledge",imagingCritical:"Critical imaging findings",obsCritical:"Critical observation alerts",triageEscalated:"Triage escalations and safety holds",referralsUrgent:"Emergency referrals open",medicationStop:"Medication orders with an open stop",
-  actions:"Quick actions",qa_note:"New note",qa_order:"New order",qa_find:"Find patient",qa_handover:"Handover",qa_intake:"Emergency intake",qa_assess:"Start assessment",qa_reassess:"Reassess",qa_surgicalCase:"Open surgical case",qa_readiness:"Review readiness",qa_operation:"Record operation",qa_referral:"Open pending referral",qa_prepareReferral:"Prepare referral",qa_handoverReview:"Review handover",qa_result:"Review result",
+  actions:"Quick actions",qa_note:"New note",qa_order:"New order",qa_find:"Find patient",qa_handover:"Handover",qa_allergy:"Record allergy",qa_intake:"Emergency intake",qa_assess:"Start assessment",qa_reassess:"Reassess",qa_surgicalCase:"Open surgical case",qa_readiness:"Review readiness",qa_operation:"Record operation",qa_referral:"Open pending referral",qa_prepareReferral:"Prepare referral",qa_handoverReview:"Review handover",qa_result:"Review result",
   patients:"My patients",patientsHint:"Active encounters in your care scope. Inpatients first, longest stay first.",
   clinic:"Today's clinic",clinicHint:"Appointments in your facility with a slot today, earliest first.",
   results:"Results to review",resultsHint:"Critical first, then the longest waiting.",
@@ -244,7 +245,7 @@ export const DOCTOR_TEXT=Object.freeze({
   triage:"Triage queue",triageHint:"Patients waiting in the emergency department, escalations first.",
   patient:"Patient",location:"Location",stay:"Stay",flags:"Flags",time:"Time",status:"Status",result:"Result",waiting:"Waiting",kind:"Task",order:"Order",side:"Responsibility",urgency:"Urgency",procedure:"Procedure",room:"Room",arrived:"Arrived",stage:"Stage",clinicResource:"Clinic",
   ref:"Ref.",provisional:"Provisional identity",nameUnavailable:"Name not available",outpatient:"No bed",bed:"Bed",h:"{n} h",d:"{n} d",
-  allergy:"Allergy",allergyHigh:"High-risk allergy",nka:"No known allergies",notAssessed:"Allergies not assessed",allergyUnknown:"Allergies unavailable",alert:"Observation alert",critical:"Critical",
+  allergy:"Allergy",allergyHigh:"High-risk allergy",nka:"No known allergies",allergyOpen:"Open allergies and record one",notAssessed:"Allergies not assessed",allergyUnknown:"Allergies unavailable",alert:"Observation alert",critical:"Critical",
   lab:"Laboratory",imaging:"Imaging",criticalLab:"Critical value",verified:"Verified",escalated:"Escalated",
   SIGN:"Sign",COSIGN:"Co-sign",review:"Review required",stop:"Open stop",reassess:"Reassess",
   REFERRING:"Referring team",RECEIVING:"Receiving team",ready:"Ready",notReady:"Readiness not confirmed",
@@ -258,7 +259,7 @@ export const DOCTOR_TEXT=Object.freeze({
   title:"Mon travail",lists:"Listes de patients",subtitle:"Vos patients et le travail qui vous attend, issus des services que vous êtes autorisé à consulter.",refresh:"Actualiser",updated:"Mis à jour à {t}",
   urgent:"À traiter maintenant",act:"À traiter",urgentNone:"Aucune urgence dans les listes qui ont pu être lues.",urgentPartial:"{n} de vos listes n’ont pas pu être lues ; ce bandeau peut être incomplet.",
   labCritical:"Résultats de laboratoire critiques à acquitter",imagingCritical:"Résultats d’imagerie critiques",obsCritical:"Alertes critiques de constantes",triageEscalated:"Escalades et blocages de sécurité au triage",referralsUrgent:"Orientations urgentes ouvertes",medicationStop:"Prescriptions avec un arrêt en cours",
-  actions:"Actions rapides",qa_note:"Nouvelle note",qa_order:"Nouvelle prescription",qa_find:"Rechercher un patient",qa_handover:"Transmission",qa_intake:"Accueil urgence",qa_assess:"Commencer l’évaluation",qa_reassess:"Réévaluer",qa_surgicalCase:"Ouvrir le cas chirurgical",qa_readiness:"Examiner la préparation",qa_operation:"Enregistrer l’intervention",qa_referral:"Ouvrir une orientation en attente",qa_prepareReferral:"Préparer l’orientation",qa_handoverReview:"Examiner la transmission",qa_result:"Examiner le résultat",
+  actions:"Actions rapides",qa_note:"Nouvelle note",qa_order:"Nouvelle prescription",qa_find:"Rechercher un patient",qa_handover:"Transmission",qa_allergy:"Enregistrer une allergie",qa_intake:"Accueil urgence",qa_assess:"Commencer l’évaluation",qa_reassess:"Réévaluer",qa_surgicalCase:"Ouvrir le cas chirurgical",qa_readiness:"Examiner la préparation",qa_operation:"Enregistrer l’intervention",qa_referral:"Ouvrir une orientation en attente",qa_prepareReferral:"Préparer l’orientation",qa_handoverReview:"Examiner la transmission",qa_result:"Examiner le résultat",
   patients:"Mes patients",patientsHint:"Séjours actifs dans votre périmètre de soins. Patients hospitalisés d’abord, durée de séjour la plus longue d’abord.",
   clinic:"Consultations du jour",clinicHint:"Rendez-vous de votre établissement avec un créneau aujourd’hui, du plus tôt au plus tard.",
   results:"Résultats à examiner",resultsHint:"Critiques d’abord, puis les plus anciens.",
@@ -269,7 +270,7 @@ export const DOCTOR_TEXT=Object.freeze({
   triage:"File de triage",triageHint:"Patients en attente aux urgences, escalades d’abord.",
   patient:"Patient",location:"Emplacement",stay:"Séjour",flags:"Alertes",time:"Heure",status:"Statut",result:"Résultat",waiting:"Attente",kind:"Tâche",order:"Prescription",side:"Responsabilité",urgency:"Urgence",procedure:"Intervention",room:"Salle",arrived:"Arrivée",stage:"Étape",clinicResource:"Consultation",
   ref:"Réf.",provisional:"Identité provisoire",nameUnavailable:"Nom non disponible",outpatient:"Sans lit",bed:"Lit",h:"{n} h",d:"{n} j",
-  allergy:"Allergie",allergyHigh:"Allergie à haut risque",nka:"Aucune allergie connue",notAssessed:"Allergies non évaluées",allergyUnknown:"Allergies indisponibles",alert:"Alerte de constantes",critical:"Critique",
+  allergy:"Allergie",allergyHigh:"Allergie à haut risque",nka:"Aucune allergie connue",allergyOpen:"Ouvrir les allergies et en enregistrer une",notAssessed:"Allergies non évaluées",allergyUnknown:"Allergies indisponibles",alert:"Alerte de constantes",critical:"Critique",
   lab:"Laboratoire",imaging:"Imagerie",criticalLab:"Valeur critique",verified:"Validé",escalated:"Escaladé",
   SIGN:"Signer",COSIGN:"Contre-signer",review:"Revue requise",stop:"Arrêt en cours",reassess:"À réévaluer",
   REFERRING:"Équipe d’origine",RECEIVING:"Équipe d’accueil",ready:"Prêt",notReady:"Préparation non confirmée",

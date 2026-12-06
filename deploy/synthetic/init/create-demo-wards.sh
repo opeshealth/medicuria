@@ -13,8 +13,11 @@ wards() { curl -sk -b "$J" "$H/api/beds/proxy/occupancy"; }
 # Ward privileges (ADMIT, TRANSFER, DISCHARGE) are per ward and are never self-granted: the ward manager grants the ward clerk, and the ward clerk grants the manager.
 ids=$(MSYS_NO_PATHCONV=1 docker run --rm -v medicuria-synthetic_secrets:/s:ro alpine cat /s/probe/ids.env 2>/dev/null)
 CLERK=$(printf '%s
-' "$ids" | sed -n 's/^WARD=//p'); MGR=$(printf '%s
+' "$ids" | sed -n 's/^WARD=//p')
+# probe/ids.env has no ward manager id, so read it from the clinical roster: the grant that holds encounter.transfer.accept is the ward manager's.
+MGR=$(printf '%s
 ' "$ids" | sed -n 's/^WARDMGR=//p')
+[ -n "$MGR" ] || MGR=$(MSYS_NO_PATHCONV=1 docker run --rm -v medicuria-synthetic_secrets:/s:ro alpine cat /s/clinical-core/roster.txt 2>/dev/null | awk -F= '/^grant\.[0-9]+\.actor=/{a=$2} /capabilities=.*encounter\.transfer\.accept/{print a; exit}')
 JC=$(mktemp); trap 'rm -f "$J" "$JC"' EXIT
 curl -sk -c "$JC" -b "$JC" -L -o /dev/null -H "Origin: $H" -d "role=ward-clerk" "$H/api/operations/auth/demo-start"
 csrfc=$(awk '/csrf/{print $7}' "$JC")

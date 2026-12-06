@@ -20,3 +20,6 @@
 .root .links a{border-radius:6px;gap:8px;min-height:44px}
 .root button svg,.root .links svg{width:20px;height:20px}
 .note{display:block;max-width:80ch;margin:0 0 16px;color:var(--muted,#475569)}
+
+/* Worklist tally: counts of the rows read, grouped by priority and status. Flat chips, no colour-only meaning. */
+.tally{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0 0 16px;align-items:center}.tallyGroup{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center}.tallyChip{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:2px 10px;border:1px solid var(--control-border,#64748b);border-radius:6px;background:var(--surface,#fff);font-size:.875rem}.tallyChip b{font-weight:700}

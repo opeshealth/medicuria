@@ -1,6 +1,8 @@
 "use client";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {OfferedImagingPicker} from "./OfferedImagingPicker";
+import {serverMessage as generalMessage,stateLabel} from "../../lib/clinical/server-message";
+import {imagingMessage} from "../../lib/imaging/messages";
+const serverMessage=(code:unknown,lang:string)=>imagingMessage(code,lang)??generalMessage(code,lang);
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,UnreadList,type ReadFailure} from "../app-shell/ListRead";

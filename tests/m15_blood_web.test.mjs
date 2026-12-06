@@ -30,6 +30,7 @@ test("M15 browser BFF is authenticated, CSRF protected and exposes no evidence r
  assert.equal(upstreamRoute("units"),b+"units");assert.equal(upstreamRoute("policy"),b+"policy-status");
  assert.equal(upstreamRoute("receive"),b+"units");assert.equal(upstreamRoute("unit/"+U),b+"units/"+U);
  assert.equal(upstreamRoute("trace/"+U),b+"units/"+U+"/trace");assert.equal(upstreamRoute("action/"+U),b+"units/"+U+"/actions");
+ assert.ok(policy("GET","custody-receivers")&&!policy("POST","custody-receivers"));assert.equal(upstreamRoute("custody-receivers"),b+"custody-receivers");
  assert.equal(upstreamRoute("nope"),null);
  assert.ok(validSegments(["unit",U]));assert.ok(!validSegments(["a","b","c"]));assert.ok(!validSegments(["../x"]));
  const q=s=>scopedQuery("GET",new URLSearchParams(s));

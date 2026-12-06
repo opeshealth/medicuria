@@ -11,7 +11,7 @@ const GET_ROUTES = [
 const POST_ROUTES = [
  `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, "print/templates", `print/templates/${uuid}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices|visit|coverages)`, `coverages/${uuid}/(?:decision|revoke)`, "charges", `charges/${uuid}/(?:discount|post|reverse)`,
  `invoices/${uuid}/(?:issue|cancel|disputes)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/close`, "payments",
- `payments/${uuid}/(?:lookup|refunds|receipt/print|verification)`, `refunds/${uuid}/(?:decision|settle)`
+ `payments/${uuid}/(?:lookup|refunds|receipt/print|verification)`, `print/shifts/${uuid}`, `refunds/${uuid}/(?:decision|settle)`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));

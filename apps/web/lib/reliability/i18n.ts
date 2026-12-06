@@ -52,7 +52,7 @@ const en = {
  // S02
  "in.title": "Incident workspace", "in.intro": "Declare, acknowledge, escalate and mitigate. An incident is resolved only when someone other than its owner verifies the recovery.",
  "in.declare": "Declare incident", "in.titleField": "Title", "in.severity": "Severity", "in.service": "Affected service", "in.impact": "Impact", "in.declareAction": "Declare", "in.list": "Incidents", "in.none": "No incidents.",
- "in.ack": "Acknowledge", "in.assign": "Assign owner (user id)", "in.assignAction": "Assign", "in.note": "Timeline entry", "in.noteKind": "Type", "in.noteNote": "Note", "in.noteAction": "Action taken", "in.escalate": "Escalate", "in.escalateReason": "Escalation reason",
+ "in.ack": "Acknowledge", "in.assign": "Assign owner", "in.assignAction": "Assign", "in.note": "Timeline entry", "in.noteKind": "Type", "in.noteNote": "Note", "in.noteAction": "Action taken", "in.escalate": "Escalate", "in.escalateReason": "Escalation reason",
  "in.mitigating": "Mark mitigating", "in.mitigated": "Mark mitigated", "in.statusText": "Mitigation detail", "in.verify": "Verify recovery and resolve", "in.verifyEvidence": "Verification evidence", "in.timeline": "Timeline",
  "in.overdue": "Acknowledgement overdue", "in.sla": "Acknowledge within {n} minutes", "in.level": "Escalation level", "in.owner": "Owner", "in.pick": "Select an incident.", "in.declared": "Incident declared.", "in.add": "Add entry",
  // S03
@@ -145,7 +145,7 @@ const fr: Record<Key, string> = {
  "hl.saturation": "Saturation", "hl.backlog": "File d’attente", "hl.latency": "Latence p95 (ms)", "hl.errors": "Taux d’erreur (%)", "hl.openIncidents": "Incidents ouverts", "hl.freshness": "Les signaux de plus de {n} s sont ignorés.", "hl.slo": "Disponibilité visée",
  "in.title": "Espace incidents", "in.intro": "Déclarez, prenez en compte, escaladez et atténuez. Un incident n’est résolu que lorsqu’une autre personne que son responsable vérifie la reprise.",
  "in.declare": "Déclarer un incident", "in.titleField": "Titre", "in.severity": "Gravité", "in.service": "Service concerné", "in.impact": "Impact", "in.declareAction": "Déclarer", "in.list": "Incidents", "in.none": "Aucun incident.",
- "in.ack": "Prendre en compte", "in.assign": "Affecter un responsable (id utilisateur)", "in.assignAction": "Affecter", "in.note": "Entrée de chronologie", "in.noteKind": "Type", "in.noteNote": "Note", "in.noteAction": "Action menée", "in.escalate": "Escalader", "in.escalateReason": "Motif d’escalade",
+ "in.ack": "Prendre en compte", "in.assign": "Affecter un responsable", "in.assignAction": "Affecter", "in.note": "Entrée de chronologie", "in.noteKind": "Type", "in.noteNote": "Note", "in.noteAction": "Action menée", "in.escalate": "Escalader", "in.escalateReason": "Motif d’escalade",
  "in.mitigating": "Marquer en atténuation", "in.mitigated": "Marquer atténué", "in.statusText": "Détail de l’atténuation", "in.verify": "Vérifier la reprise et résoudre", "in.verifyEvidence": "Preuve de vérification", "in.timeline": "Chronologie",
  "in.overdue": "Prise en compte en retard", "in.sla": "Prise en compte sous {n} minutes", "in.level": "Niveau d’escalade", "in.owner": "Responsable", "in.pick": "Sélectionnez un incident.", "in.declared": "Incident déclaré.", "in.add": "Ajouter l’entrée",
  "bk.title": "Catalogue et vérification des sauvegardes", "bk.intro": "Une sauvegarde n’est Vérifiée qu’après cinq contrôles indépendants par une autre personne, dont une empreinte recalculée. Une tâche de sauvegarde réussie n’est pas une sauvegarde vérifiée.",

@@ -91,7 +91,7 @@ test("a malformed or oversize upstream answer is refused and upstream refusals n
  }
  const conflict=async(url)=>url.endsWith("/commands")?json({status:409,code:"state_conflict"},409):upstream([])(url,{});
  const r=await writeNoteCommand(req(cmd()),patient,encounter,{env,fetcher:async(url,i)=>url.endsWith("/commands")?json({status:409},409):upstream([])(url,i)});
- assert.equal(r.status,503);assert.ok(conflict);
+ assert.equal(r.status,409);assert.equal((await r.json()).code,"state_conflict");assert.ok(conflict);
 });
 test("screens M05-S02/S04/S05 route to the note workbench on the existing canonical routes",()=>{
  const page=readFileSync("apps/web/app/workforce/clinical/[screenId]/page.tsx","utf8");

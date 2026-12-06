@@ -240,3 +240,25 @@
 .top{min-height:64px}
 @media(max-width:1023px){.content>#app-content,.content>.crumbs{padding-inline:16px}.content>#app-content{padding-block:16px}}
 @media(max-width:767px){.shell .content :where(h1){font-size:24px;line-height:32px}.top{min-height:56px}}
+
+/* Header search: the long hint where the bar has room, a short one where it does not, so the text is never cut mid-word. */
+.searchShort{display:none}
+@media(min-width:768px) and (max-width:1439px){.searchLong{display:none}.searchShort{display:block}.search{flex-basis:200px}}
+
+/* Icons: action blue on light surfaces (globals.css); on the navy menu and the navy menu button they take the label colour so they stay readable. */
+.sidebar svg,.menu svg{color:inherit}
+.sidebar a[aria-current="page"] svg{color:var(--navy)}
+/* Sidebar grouping: a labelled block per list, a quiet rule between blocks, and a guide line beside nested task lists. */
+.sideLabel{padding-top:12px;border-top:1px solid rgba(255,255,255,.16)}
+.sidebar nav>.homeLink+.sideLabel,.sidebar nav>.sideLabel:first-child{border-top:0;padding-top:0}
+.sidebar nav>[data-role-menu]>.sideLabel{margin-top:12px}
+.sideTasks{border-inline-start:1px solid rgba(255,255,255,.22);margin-inline-start:20px;padding-inline-start:4px}
+.sideTasks ul{border-inline-start:1px solid rgba(255,255,255,.16);margin-inline-start:12px;padding-inline-start:4px}
+.sideTasks a{min-height:40px}
+.sideTasks a[aria-current="page"]{font-weight:700}
+/* Phone drawer: reaches the foot of the screen and respects the home-bar inset. */
+@media(max-width:1199px){.sidebar{padding-bottom:max(16px,env(safe-area-inset-bottom));overflow-y:auto}.sidebar[data-open]{border-inline-end:1px solid rgba(255,255,255,.16)}}
+/* Connection chip: the dot pulses never; offline gets a clear warning outline. */
+.online[data-online="false"]{border:1px solid var(--warning)}
+/* Notification entry and sign-out keep the same square control on every width. */
+.iconButton:focus-visible{outline:2px solid var(--focus);outline-offset:2px}

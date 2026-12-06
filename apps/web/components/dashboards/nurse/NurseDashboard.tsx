@@ -246,7 +246,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
    <h2 id="nurse-ward-figures">{t.wardFigures}</h2>
    <TileList label={t.wardFigures}>
     {wardTiles.map(f=><StatTile key={f.key} label={t[f.key]} icon={BedDouble} hint={currentWard.ward+(currentWard.name?" — "+currentWard.name:"")}
-     value={f.of===undefined?f.value:t.ofBeds.replace("{n}",String(f.value)).replace("{t}",String(f.of))} href={screenRoute(SCREENS.board)} linkLabel={t.open}/>)}
+     value={f.of===undefined?f.value:t.ofBeds.replace("{n}",String(f.value)).replace("{t}",String(f.of))} meter={f.of!==undefined&&f.of>0?{now:f.value,max:f.of}:undefined} href={screenRoute(SCREENS.board)} linkLabel={t.open}/>)}
    </TileList>
   </section>}
   {quickTasks.length>0&&<nav className={styles.quickTasks} aria-label={lang==="fr"?"Actions rapides":"Quick actions"}><ul>{quickTasks.map(({key,screen,label,Icon})=><li key={key}><Link href={screenRoute(screen)} onClick={e=>workspaceNavigationIntent(e,screenRoute(screen))}><Icon aria-hidden="true"/>{label}</Link></li>)}</ul></nav>}

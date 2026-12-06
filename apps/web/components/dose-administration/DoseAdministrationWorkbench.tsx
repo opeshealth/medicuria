@@ -116,7 +116,9 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const statusText=(s:string)=>(dict[lang] as Record<string,string>)["st_"+s]??s;
  const txt=(id:string,k:Key,field:keyof Form,extra?:{required?:boolean;type?:string;numeric?:boolean})=><Text id={id} text={t(k)} value={f[field]} set={up(field)} lang={lang} {...extra}/>;
  const when=(v:unknown)=>typeof v==="string"&&v?showTime(v):"-";
- const doseLabel=(d:Dose)=>[d.medicationDisplay??d.medication,d.doseValue&&d.doseValue+" "+(d.unit??""),d.route,d.scheduledAt&&showTime(d.scheduledAt),statusText(d.status)].filter(Boolean).join(" · ");
+ /** The service sends a coded value as "system | code"; staff read the code, never the coding system address. */
+ const codeOf=(v:string|null|undefined)=>v?(v.includes(" | ")?v.slice(v.lastIndexOf(" | ")+3):v):"";
+ const doseLabel=(d:Dose)=>[d.medicationDisplay??d.medication,d.doseValue&&d.doseValue+" "+codeOf(d.unit),codeOf(d.route),d.scheduledAt&&showTime(d.scheduledAt),statusText(d.status)].filter(Boolean).join(" · ");
  const selected=mar?.doses.find(d=>d.doseId===f.dose);
  const picker=<FormSection legend={t("whoWhich")} columns={2}>
   <div className="field-wide"><PatientPicker id="m09-pat" value={f.patient} onChange={choosePatient} lang={lang} label={t("patient")}/></div>
@@ -158,7 +160,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
      <h2>{t("safetyHeading")}</h2><p data-safety-complete={String(mar.safety.complete)}>{mar.safety.complete?t("safetyComplete"):t("safetyIncomplete")} · {t("safetyRevision")} {mar.safety.revision}{mar.safety.missingInputIds.length?" · "+t("missing")+": "+mar.safety.missingInputIds.join(", "):""}{mar.safety.staleInputIds.length?" · "+t("stale")+": "+mar.safety.staleInputIds.join(", "):""}</p>
      {mar.doses.length===0?<p>{t("noDoses")}</p>:<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{t("s01")+": "+name(mar.patientId)}</caption>
       <thead><tr><th scope="col">{t("colMedication")}</th><th scope="col">{t("colDoseUnit")}</th><th scope="col">{t("colRoute")}</th><th scope="col">{t("colScheduled")}</th><th scope="col">{t("colActual")}</th><th scope="col">{t("colStatus")}</th><th scope="col">{t("colMarkers")}</th></tr></thead>
-      <tbody>{mar.doses.map(d=>{const go=()=>handOff({patient:mar.patientId,dose:d.doseId,orderVersion:String(d.orderVersion)});return <tr key={d.doseId}><td>{d.medicationDisplay??d.medication}</td><td>{d.doseValue} {d.unit}</td><td>{d.route}</td><td>{when(d.scheduledAt)}</td><td>{when(d.record?.occurredAt)}</td><td data-dose-status={d.status}>{statusText(d.status)}</td><td>{d.late?t("late"):d.status==="HELD"?t("held"):"-"}{(d.status==="DUE"||d.status==="CHECKED")&&<><br/>{taskLink("M09-S02",t("open"),go)}<br/>{taskLink("M09-S04",t("s04"),go)}</>}{d.record&&<><br/>{taskLink("M09-S05",t("s05"),go)}</>}</td></tr>;})}</tbody></table></div>}
+      <tbody>{mar.doses.map(d=>{const go=()=>handOff({patient:mar.patientId,dose:d.doseId,orderVersion:String(d.orderVersion)});return <tr key={d.doseId}><td>{d.medicationDisplay??codeOf(d.medication)}</td><td>{d.doseValue} {codeOf(d.unit)}</td><td>{codeOf(d.route)}</td><td>{when(d.scheduledAt)}</td><td>{when(d.record?.occurredAt)}</td><td data-dose-status={d.status}>{statusText(d.status)}</td><td>{d.late?t("late"):d.status==="HELD"?t("held"):"-"}{(d.status==="DUE"||d.status==="CHECKED")&&<><br/>{taskLink("M09-S02",t("open"),go)}<br/>{taskLink("M09-S04",t("s04"),go)}</>}{d.record&&<><br/>{taskLink("M09-S05",t("s05"),go)}</>}</td></tr>;})}</tbody></table></div>}
     </>}
    </section></>}
   {screen==="M09-S02"&&<section className={styles.panel}><p className={styles.muted}>{t("checkHint")}</p><p className={styles.muted}>{t("manualHint")}</p>

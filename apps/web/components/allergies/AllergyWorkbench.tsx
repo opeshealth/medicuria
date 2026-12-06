@@ -82,11 +82,11 @@ function EntryFields({prefix,d,set,lang,t,mode}:{prefix:string;d:Draft;set:(next
    {mode==="correct"&&<Select lang={lang} id={prefix+"-clin"} label={t("clinical")} value={errorEntry?"":d.clinical} onChange={up("clinical")} options={CLIN} render={v=>stateLabel(v,lang)} disabled={errorEntry} allowEmpty emptyLabel={t("none")}/>}
   </FormSection>
   <FormSection legend={t("sectionSubstance")} columns={2} note={t("substanceHint")}>
+   <Field lang={lang} id={prefix+"-text"} label={t("uncoded")} value={d.text} onChange={up("text")}/>
    <Field lang={lang} id={prefix+"-sys"} label={t("system")} value={d.system} onChange={up("system")}/>
    <Field lang={lang} id={prefix+"-code"} label={t("code")} value={d.code} onChange={up("code")}/>
    <Field lang={lang} id={prefix+"-cver"} label={t("codeVersion")} value={d.codeVersion} onChange={up("codeVersion")}/>
    <Field lang={lang} id={prefix+"-disp"} label={t("display")} value={d.display} onChange={up("display")}/>
-   <Field lang={lang} id={prefix+"-text"} label={t("uncoded")} value={d.text} onChange={up("text")}/>
   </FormSection>
   <FormSection legend={t("sectionSource")} columns={2}>
    <Field lang={lang} id={prefix+"-onset"} label={t("onset")} value={d.onset} onChange={up("onset")} type="date"/>

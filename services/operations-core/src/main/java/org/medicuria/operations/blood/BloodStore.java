@@ -280,6 +280,14 @@ public final class BloodStore {
    count("blood_screening_policy","valid_from<=clock_timestamp() AND valid_until>clock_timestamp()",a),
    count("blood_compat_policy","valid_from<=clock_timestamp() AND valid_until>clock_timestamp()",a)));
  }
+ /** Staff on shift here who may take custody of an issued unit (m15:custody_receive). Identifiers only; the caller is excluded because the issuer cannot receive. */
+ public List<java.util.Map<String,Object>> custodyReceivers(OperationWorkflow.Actor a){
+  a.require("m15:issue");
+  return scoped(a,()->jdbc.query("SELECT actor_id,shift_until FROM medicuria_operations.workforce_grants WHERE cell_id=? AND facility_id=? AND actor_id<>? AND active "+
+   "AND shift_from<=clock_timestamp() AND shift_until>clock_timestamp() AND valid_until>clock_timestamp() AND 'm15:custody_receive'=ANY(permissions) ORDER BY actor_id LIMIT 200",
+   (rs,i)->{java.util.Map<String,Object> m=new java.util.LinkedHashMap<>();m.put("receiverId",rs.getObject(1,UUID.class));m.put("shiftUntil",rs.getTimestamp(2).toInstant().toString());return m;},
+   a.cell(),a.facility(),a.actor()));
+ }
  private long count(String table,String valid,OperationWorkflow.Actor a){
   Long n=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations."+table+" WHERE cell_id=? AND facility_id=? AND revoked_at IS NULL AND "+valid,
    Long.class,a.cell(),a.facility());

@@ -35,6 +35,8 @@ public final class BloodApi {
   if(request==null||request.expectedVersion()<1)throw new WorkflowViolation("invalid_blood_action");
   return store.decide(admission.requireAuthoritativeGrant(jwt),id,request);
  }
+ @GetMapping("/custody-receivers")
+ public List<java.util.Map<String,Object>> custodyReceivers(@AuthenticationPrincipal Jwt jwt){return store.custodyReceivers(admission.requireAuthoritativeGrant(jwt));}
  @GetMapping("/policy-status")
  public PolicyStatus policy(@AuthenticationPrincipal Jwt jwt){return store.policyStatus(admission.requireAuthoritativeGrant(jwt));}
  @GetMapping("/units/{id}")

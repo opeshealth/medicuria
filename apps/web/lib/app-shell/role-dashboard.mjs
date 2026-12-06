@@ -46,6 +46,7 @@ export const DASHBOARD_CARDS=Object.freeze([
  {id:"reliability-alarms",module:"M40",api:"/api/reliability/proxy/posture-alarms",urgent:true,target:"M40-S01",en:"Backup posture alarms",fr:"Alarmes de sauvegarde"},
  {id:"programmes-inbox",module:"probe",api:"/api/programmes/proxy/inbox?page=0&size=25",target:"/workforce/programmes",en:"Programme feedback inbox",fr:"Retours des programmes"},
  {id:"programmes-coverage",module:"probe",api:"/api/programmes/proxy/uhc/applications?status=SUBMITTED",target:"/workforce/programmes/uhc",en:"Coverage applications to review",fr:"Demandes de couverture à examiner"},
+ {id:"programmes-surveillance",module:"probe",api:"/api/programmes/proxy/sur/signals?status=OPEN&page=0&size=25",target:"/workforce/programmes/sur",en:"Disease signals to review",fr:"Signaux de maladie à examiner"},
  {id:"programmes-remittances",module:"probe",api:"/api/programmes/proxy/fin/remittances",list:"items",target:"/workforce/programmes/fin",en:"Programme remittances",fr:"Versements des programmes"},
  {id:"programmes-exceptions",module:"probe",api:"/api/programmes/proxy/exceptions?page=0&size=25",urgent:true,target:"/workforce/programmes/exchange",en:"Programme exchange exceptions",fr:"Exceptions d’échange des programmes"},
 ]);
@@ -152,6 +153,9 @@ export const ROLE_ACTIONS=Object.freeze({
   A("/workforce/programmes/fin/remittance","Remittance matching and payment allocation","Rapprochement des remises et affectation des paiements","programmes-remittances"),
   A("/workforce/programmes/fin/receivables","Payer receivables and ageing","Créances des payeurs et ancienneté","programmes-remittances"),
   A("/workforce/programmes/fin/report","Facility financing and expenditure reporting","Rapport de financement et de dépenses de l'établissement","programmes-remittances"),
+  A("/workforce/programmes/sur/signals","Review case signals","Examiner les signaux de cas","programmes-surveillance"),
+  A("/workforce/programmes/sur/notification","Notify classified cases","Notifier les cas classés","programmes-surveillance"),
+  A("/workforce/programmes/sur/zero-report","Routine and zero reports","Rapports courants et rapports zéro","programmes-surveillance"),
   A("/workforce/programmes/exchange/exceptions","Exchange errors","Erreurs d'échange","programmes-exceptions"),
  ],
 });

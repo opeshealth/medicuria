@@ -30,8 +30,8 @@ function load(relative){
 }
 const {RoleDashboard,RoleDashboardCards}=load("apps/web/components/app-shell/RoleDashboard.tsx");
 // Each demo staff role and the modules its seeded persona can open (the server derives these statuses from grants).
-const ROLE_MODULES={doctor:["M05","M01","M11","M02"],nurse:["M10","M09","M11"],pharmacist:["M13"],"lab-technician":["M11"],radiographer:["M12"],radiologist:["M12"],"facility-admin":["M29"],"facility-approver":["M29"],receptionist:["M01","M02"],
- "ward-manager":["M04","M10"],accountant:["M19","M20"],"hr-manager":["M24"],procurement:["M21"],stores:["M22"],facilities:["M23"],driver:["M25"],dietitian:["M26"],mortuary:["M27"],"it-admin":["M40"],auditor:["M34"],"programmes-coverage":[],"programmes-finance":[]};
+const ROLE_MODULES={doctor:["M05","M01","M11","M02"],nurse:["M10","M09","M11"],pharmacist:["M13"],"lab-technician":["M11"],radiographer:["M12"],radiologist:["M12"],"facility-admin":["M29"],"facility-approver":["M29"],"evidence-requester":["M29"],"evidence-issuer":["M29"],receptionist:["M01","M02"],"identity-verifier":["M01"],
+ "ward-manager":["M04","M10"],accountant:["M19","M20"],"hr-manager":["M24"],"hr-officer":["M24"],"hr-approver":["M24"],"roster-planner":["M24"],"roster-reviewer":["M24"],"payroll-officer":["M24"],"payroll-approver":["M24"],procurement:["M21"],stores:["M22"],facilities:["M23"],driver:["M25"],dietitian:["M26"],mortuary:["M27"],"blood-bank-technician":["M15"],"blood-bank-reviewer":["M15"],"transfusion-nurse":["M15"],"transfusion-physician":["M15"],"it-admin":["M40"],"reliability-approver":["M40"],auditor:["M34"],"payer-configurer":["M20"],"payer-activator":["M20"],"claims-adjudicator":["M20"],"adjudication-checker":["M20"],"programmes-coverage":[],"programmes-finance":[],"programmes-surveillance":[]};
 const {homeArea,homePath,screenPath}=await import("../apps/web/lib/app-shell/workforce-routes.mjs");
 const area=role=>homeArea(DEMO_ROLES.find(r=>r.id===role).home);
 
@@ -187,7 +187,7 @@ test("generic role homes lead with their v2.4 quick actions, gated like every ot
   assert.ok(list.length>=3,area+" has its spec quick actions");
   for(const a of list){
    assert.ok(a.en&&a.fr&&a.en!==a.fr,area+" "+a.target);
-   if(a.probe){assert.match(a.target,/^\/workforce\/programmes\/(?:uhc|fin|exchange)\/[a-z-]+$/);assert.ok(dash.DASHBOARD_CARDS.some(c=>c.id===a.probe&&c.module==="probe"),a.probe);}
+   if(a.probe){assert.match(a.target,/^\/workforce\/programmes\/(?:uhc|fin|exchange|sur)\/[a-z-]+$/);assert.ok(dash.DASHBOARD_CARDS.some(c=>c.id===a.probe&&c.module==="probe"),a.probe);}
    else assert.ok(screenSet.has(a.target),a.target);
   }
  }

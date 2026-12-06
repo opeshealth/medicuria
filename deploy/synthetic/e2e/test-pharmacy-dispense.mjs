@@ -102,11 +102,14 @@ async function main() {
   if (was !== undefined && !(onHandAfter <= Number(was) - Number(QTY))) fail("stock did not drop", {status: 200, data: {before: was, after: onHandAfter}});
   pass("stock", was !== undefined ? `on hand ${was} -> ${onHandAfter}` : `on hand now ${onHandAfter}`);
 
-  // 7. The accountant sees the charge (automatic charge capture runs on a timer: up to 90 s).
+  // 7. The accountant sees the charge (automatic charge capture runs on a timer: up to 90 s). The cashier lists show the description, quantity and time of a charge,
+  // never the internal dispense id, so the charge is recognised by: created after this run started, quantity = the dispensed quantity, a medicine description.
+  const startedAt = Date.now() - 5 * 60_000;
   const charge = await until("charge visible to the accountant", async () => {
     for (const w of ["uninvoiced", "unpriced"]) {
-      const r = await accountant.get(`/api/m19/proxy/worklists/${w}?limit=100`);
-      const hit = rowsOf(r.data).find(x => JSON.stringify(x).toLowerCase().includes(String(dispenseId).toLowerCase()));
+      const r = await accountant.get(`/api/m19/proxy/worklists/${w}?limit=200`);
+      const hit = rowsOf(r.data).find(x => JSON.stringify(x).toLowerCase().includes(String(dispenseId).toLowerCase()) ||
+        (w === "uninvoiced" && /medicine/i.test(x.description ?? "") && Number(x.quantity) === Number(QTY) && Date.parse(x.createdAt) >= startedAt));
       if (hit) return {worklist: w, hit};
     }
     return null;

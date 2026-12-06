@@ -516,7 +516,7 @@ public class BillingPrintService {
       h.append("<tr><td>").append(esc(r.get("currency"))).append("</td><td>").append(esc(rowMoney(r,"paidMinor"))).append("</td><td>").append(esc(rowMoney(r,"refundedMinor"))).append("</td><td>").append(esc(rowMoney(r,"netMinor"))).append("</td></tr>");
      h.append("</tbody></table></section><section><h2>").append(l.apply("shifts")).append("</h2><table><tbody>");
      for(Map<String,Object> r:rows(s.get("shifts")))
-      h.append("<tr><td>").append(esc(r.get("shift_id"))).append("</td><td>").append(esc(r.get("cashier_id"))).append("</td><td>").append(esc(r.get("status"))).append("</td><td>").append(esc(rowMoney(r,"variance_minor"))).append("</td></tr>");
+      h.append("<tr><td>").append(esc(shortRef(r.get("shift_id")))).append("</td><td>").append(esc(shortRef(r.get("cashier_id")))).append("</td><td>").append(esc(r.get("status"))).append("</td><td>").append(esc(rowMoney(r,"variance_minor"))).append("</td></tr>");
      h.append("</tbody></table>");
      if(Boolean.TRUE.equals(s.get("shiftsTruncated")))h.append("<p>").append(l.apply("truncated")).append("</p>");
      h.append("</section>");
@@ -552,8 +552,13 @@ public class BillingPrintService {
    return money(v,((Number)r.get("minorDigits")).intValue(),String.valueOf(r.get("currency")));
   }
   @SuppressWarnings("unchecked") private static List<Map<String,Object>> rows(Object o){return o==null?List.of():(List<Map<String,Object>>)o;}
+  private static final Set<String> REF_KEYS=Set.of("cashier","closedBy","requestedBy","decidedBy","settledBy","shift","journal");
+  private static final java.util.regex.Pattern UUID_RE=java.util.regex.Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+  static Object shortRef(Object v){String t=String.valueOf(v);return UUID_RE.matcher(t).matches()?t.substring(0,8):v;}
   private static void kv(StringBuilder h,java.util.function.Function<String,String> l,String k,Object v){
-   if(v==null)return;
+   if(v==null||"".equals(v))return;   // a figure that does not apply (change on a mobile money payment) is left out, never printed blank
+   // Staff, till and journal are shown as a short reference, never the full internal identifier: no staff directory is reachable from this service.
+   if(REF_KEYS.contains(k))v=shortRef(v);
    h.append("<p><span>").append(l.apply(k)).append("</span>: <span>").append(esc(v)).append("</span></p>");
   }
  }

@@ -85,6 +85,8 @@ fi
 $PSQL -d postgres -c "CREATE ROLE medicuria_nutrition_delivery NOLOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS" \
   -c "GRANT medicuria_nutrition_delivery TO medicuria_nutrition_relay WITH ADMIN FALSE, INHERIT FALSE, SET TRUE" || rc=1
 if ! $PSQL -d clinical_synthetic_test -c "GRANT CONNECT ON DATABASE clinical_synthetic_test TO medicuria_nutrition_relay" -f /commissioning/m07_nutrition_delivery.sql >/tmp/out 2>&1; then echo "FAIL nutrition delivery: $(grep -m1 ERROR /tmp/out)"; rc=1; fi
+# M04 to M26 patient context (V450): same restricted role and binding, plus the one-time backfill of stays that predate the projection (idempotent).
+if ! $PSQL -d clinical_synthetic_test -f /commissioning/m04_nutrition_context_delivery.sql -f /commissioning/m04_nutrition_context_backfill.sql >/tmp/out 2>&1; then echo "FAIL nutrition context delivery: $(grep -m1 ERROR /tmp/out)"; rc=1; fi
 
 # Worker source grants, printed by the worker images (see gen-authority.sh). Absent when the workers profile is not used.
 for f in /authority/*.sql; do

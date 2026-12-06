@@ -13,14 +13,14 @@ import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {PatientSearch} from "../../../components/registry/PatientSearch";
 import {RecordArrival} from "../../../components/triage/RecordArrival";
-import {Activity,Check,CreditCard,ListPlus,PhoneCall,Play,RefreshCcw,Siren,UserRoundCheck,X} from "lucide-react";
+import {Activity,Check,Clock,CreditCard,ListPlus,PhoneCall,Play,RefreshCcw,Siren,UserRoundCheck,X} from "lucide-react";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 type View="FACILITY_QUEUE"|"PENDING_HANDOVERS";
 /** Revision is kept for the expectedRevision fence on commands; it is never displayed. */
 type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean;emergency:boolean;firstLook:string|null;paymentState:string|null;paymentCheckedAt:string|null};
 type Ann={caseId:string;waitSeconds:number|null;priority:null|{code:string;labelEn:string|null;labelFr:string|null};overdue:boolean;reassessmentDueAt:string|null};
 const REFRESH_MS=30_000,STALE_MS=90_000;
-const extra={en:{priority:"Priority",wait:"Wait",overdue:"overdue",start:"Start assessment",notAnnotated:"Unavailable",started:"Assessment started.",startFailed:"Could not start the assessment. Refresh and review the case.",unassessed:"Not yet assessed"},fr:{priority:"Priorité",wait:"Attente",overdue:"en retard",start:"Commencer l'évaluation",notAnnotated:"Indisponible",started:"Évaluation commencée.",startFailed:"Impossible de commencer l'évaluation. Actualisez et vérifiez le dossier.",unassessed:"Pas encore évalué"}} as const;
+const extra={en:{priority:"Priority",wait:"Wait",overdue:"overdue",start:"Start assessment",notAnnotated:"Unavailable",started:"Assessment started.",startFailed:"Could not start the assessment. Refresh and review the case.",unassessed:"Not yet assessed",sWaiting:"Waiting",sEmergency:"Emergency",sOverdue:"Reassessment overdue",sHeld:"Held or paused",sLongest:"Longest wait"},fr:{priority:"Priorité",wait:"Attente",overdue:"en retard",start:"Commencer l'évaluation",notAnnotated:"Indisponible",started:"Évaluation commencée.",startFailed:"Impossible de commencer l'évaluation. Actualisez et vérifiez le dossier.",unassessed:"Pas encore évalué",sWaiting:"En attente",sEmergency:"Urgence",sOverdue:"Réévaluation en retard",sHeld:"Bloqué ou suspendu",sLongest:"Attente la plus longue"}} as const;
 /** Routine call rules (decision 1): first look, then payment. An emergency skips both and its debt stays with billing. */
 const routine={
  en:{emergency:"Emergency: no payment check",pending:"First look needed",column:"Payment readiness",unchecked:"Payment not checked",checked:"checked",look:"No emergency signs",lookEmergency:"Emergency found",check:"Check payment",call:"Call patient",enqueue:"Add to queue",station:"Other station identifier (from the hospital station list)",reason:"Reason for the emergency",done:"Recorded.",failed:"Not recorded. Refresh and review the case.",
@@ -185,7 +185,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   return true;
  });// server order is kept: no client re-sort
  const position=(r:Row)=>rows.indexOf(r)+1;
- const wait=(a:Ann|undefined)=>a&&a.waitSeconds!==null?Math.floor(a.waitSeconds/60)+" min":x2.notAnnotated;
+ const wait=(a:Ann|undefined)=>a&&a.waitSeconds!==null?<span className={q.chip}><Clock className="icon-md" aria-hidden="true"/>{Math.floor(a.waitSeconds/60)+" min"}</span>:x2.notAnnotated;
  const look=(r:Row)=>r.firstLook===null?c.pending:r.firstLook==="EMERGENCY"?c.lookEmergency:c.look;
  const payment=(r:Row)=>r.emergency?c.emergency:r.firstLook===null?c.pending:r.paymentState===null?c.unchecked:say(r.paymentState)+(r.paymentCheckedAt?" ("+c.checked+" "+showTime(r.paymentCheckedAt)+")":"");
  const due=(a:Ann|undefined)=>!a?x2.notAnnotated:a.reassessmentDueAt?showTime(a.reassessmentDueAt)+(a.overdue?" · "+t.overdue:""):a.overdue?t.overdue:"—";
@@ -239,11 +239,18 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
      {sel(t.fReassess,fReassess,setFReassess,[["due",t.due],["overdue",t.overdue],["none",t.notDue]])}
      {sel(t.fReady,fReady,setFReady,[["ready",t.ready_],["held",t.held]])}
     </div>
+    <dl className={q.summary} aria-label={t.ready}>
+     <div><dt>{x2.sWaiting}</dt><dd>{rows.length}</dd></div>
+     <div data-tone={rows.some(r=>r.emergency||r.firstLook==="EMERGENCY")?"danger":undefined}><dt>{x2.sEmergency}</dt><dd>{rows.filter(r=>r.emergency||r.firstLook==="EMERGENCY").length}</dd></div>
+     <div data-tone={Object.values(ann).some(a=>a.overdue)?"warning":undefined}><dt>{x2.sOverdue}</dt><dd>{Object.values(ann).filter(a=>a.overdue).length}</dd></div>
+     <div data-tone={rows.some(r=>r.safetyHold||r.paused)?"warning":undefined}><dt>{x2.sHeld}</dt><dd>{rows.filter(r=>r.safetyHold||r.paused).length}</dd></div>
+     <div><dt>{x2.sLongest}</dt><dd>{Object.values(ann).some(a=>a.waitSeconds!==null)?Math.floor(Math.max(...Object.values(ann).map(a=>a.waitSeconds??0))/60)+" min":"—"}</dd></div>
+    </dl>
     <p ref={noteRef} tabIndex={-1} role="status" aria-live="polite" className={q.note}>{note}</p>
     <p className="syn-live-status">{visible.length} {t.results} · {t.nameNote}</p>
     <div className={q.table}><div className="syn-live-table-scroll"><table><caption className={q.srOnly}>{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.arrived}</th><th scope="col">{t.firstLook}</th><th scope="col">{c.column}</th><th scope="col">{t.acuity}</th><th scope="col">{extra[locale].wait}</th><th scope="col">{t.reassess}</th><th scope="col">{t.stage}</th><th scope="col">{t.station}</th><th scope="col">{t.assigned}</th>{s1&&<th scope="col">{t.actions}</th>}</tr></thead>
-     <tbody>{visible.length?visible.map(r=><tr key={r.caseId}><th scope="row">{banners(r)}{who(r)}</th><td><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></td><td>{look(r)}</td><td>{payment(r)}</td><td>{priorityOf(r)??x2.notAnnotated}</td><td>{wait(ann[r.caseId])}</td><td>{due(ann[r.caseId])}</td><td>{stateLabel(r.stage,locale)}</td><td>{stationName(r.station)}</td><td>{r.assignee?t.yes:t.noneAssigned}</td>{s1&&<td>{rowActions(r)}</td>}</tr>):<tr><td colSpan={s1?11:10}>{rows.length?t.noMatch:t.noRows}</td></tr>}</tbody></table></div></div>
-    <ul className={q.cards} aria-label={t.ready}>{visible.length?visible.map(r=><li key={r.caseId} className={q.card}>{banners(r)}<h3>{who(r)}</h3><dl>
+     <tbody>{visible.length?visible.map(r=><tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined}><th scope="row">{banners(r)}{who(r)}</th><td><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></td><td>{look(r)}</td><td>{payment(r)}</td><td>{priorityOf(r)??x2.notAnnotated}</td><td>{wait(ann[r.caseId])}</td><td>{due(ann[r.caseId])}</td><td>{stateLabel(r.stage,locale)}</td><td>{stationName(r.station)}</td><td>{r.assignee?t.yes:t.noneAssigned}</td>{s1&&<td>{rowActions(r)}</td>}</tr>):<tr><td colSpan={s1?11:10}>{rows.length?t.noMatch:t.noRows}</td></tr>}</tbody></table></div></div>
+    <ul className={q.cards} aria-label={t.ready}>{visible.length?visible.map(r=><li key={r.caseId} className={q.card} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined}>{banners(r)}<h3>{who(r)}</h3><dl>
      <dt>{t.acuity}</dt><dd>{priorityOf(r)??x2.notAnnotated}</dd><dt>{extra[locale].wait}</dt><dd>{wait(ann[r.caseId])}</dd><dt>{t.arrived}</dt><dd><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></dd>
      <dt>{t.firstLook}</dt><dd>{look(r)}</dd><dt>{c.column}</dt><dd>{payment(r)}</dd><dt>{t.reassess}</dt><dd>{due(ann[r.caseId])}</dd><dt>{t.stage}</dt><dd>{stateLabel(r.stage,locale)}</dd><dt>{t.station}</dt><dd>{stationName(r.station)}</dd><dt>{t.assigned}</dt><dd>{r.assignee?t.yes:t.noneAssigned}</dd></dl>{rowActions(r)}</li>):<li>{rows.length?t.noMatch:t.noRows}</li>}</ul>
    </>}

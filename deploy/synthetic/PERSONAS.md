@@ -147,6 +147,8 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | PROGRAMMES | `coveragechecker` | coverage reviewer | programmes | programmes:coverage:read, programmes:coverage:approve, programmes:inbox:read |
 | PROGRAMMES | `financemaker` | hospital finance officer | programmes | programmes:finance:read, programmes:finance:command, programmes:outbox:read, programmes:inbox:read |
 | PROGRAMMES | `financechecker` | hospital finance approver | programmes | programmes:finance:read, programmes:finance:approve, programmes:outbox:read, programmes:inbox:read |
+| PROGRAMMES | `surveillancemaker` | disease surveillance officer | programmes | programmes:surveillance:read, programmes:surveillance:command, programmes:surveillance:signal, programmes:inbox:read |
+| PROGRAMMES | `surveillancechecker` | disease surveillance reviewer | programmes | programmes:surveillance:read, programmes:surveillance:approve, programmes:inbox:read |
 | M38 | `offlinechecker` | M38 contract and transfer checker | offline | m38:sync_read, m38:contract_approve, m38:transfer_approve, m38:head_publish |
 | M39 | `fleetoperator` | M39 fleet operator | fleet | m39:fleet_read, m39:route_read, m39:cell_operate, m39:route_manage, m39:config_manage, m39:release_manage, m39:rollout_operate, m39:tenant_request, m39:migration_plan, m39:migration_operate, m39:qualify_record, m39:health_report |
 | M39 | `fleetapprover` | M39 fleet approver | fleet | m39:fleet_read, m39:route_read, m39:config_approve, m39:release_approve, m39:tenant_approve, m39:migration_approve, m39:qualify_complete |

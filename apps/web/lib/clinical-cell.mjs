@@ -35,9 +35,9 @@ async function refusalCode(r,allowed){
   const code=JSON.parse(text)?.code;return allowed.includes(code)?code:null;
  }catch{return null;}finally{reader.releaseLock();}
 }
-export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,requireNoStore=process.env.MEDICURIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],refusalCodes=[],noContentType=false}={}){
+export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,timeoutMs=7000,requireNoStore=process.env.MEDICURIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],refusalCodes=[],noContentType=false}={}){
  const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),7000);
+ const timeout=setTimeout(()=>controller.abort(),Math.min(Math.max(Number(timeoutMs)||7000,1000),25000));
  try{
   const headers={Accept:"application/json"};
   if(bearer)headers.Authorization="Bearer "+bearer;
@@ -328,7 +328,7 @@ export async function readFacilityTriageQueue(request,options={}){
  const scope=await admission(request,{...options,capability:"triage:read",additionalCapabilities:["patient:view"]});// Reading the list is triage:read (the doctor sees the waiting board); operating it is triage:queue on each command.
  if(scope.error)return scope.error;
  const query=new URLSearchParams({view,...(station?{stationOrClinician:station.toLowerCase()}:{}),...(after?{after}:{})});
- const result=await safeFetch(scope.origin,"/api/v1/triage/facility-queue?"+query.toString(),scope.staff.bearer,scope.fetcher,{maxBytes:1048576});
+ const result=await safeFetch(scope.origin,"/api/v1/triage/facility-queue?"+query.toString(),scope.staff.bearer,scope.fetcher,{maxBytes:1048576,timeoutMs:25000});
  if(result.status!==200)return reject(result.status===401?401:result.status===404?404:503,"triage_unavailable");
  const b=result.body;
  if(Object.keys(b).sort().join(",")!=="items,truncated"||!Array.isArray(b.items)||b.items.length>1000||typeof b.truncated!=="boolean")return reject(503,"invalid_source_record");

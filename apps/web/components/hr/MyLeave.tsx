@@ -1,0 +1,76 @@
+"use client";
+
+import {useEffect,useRef,useState} from "react";
+import {call,newKey,type Result} from "../../lib/hr/client";
+import {enumLabel, type Lang} from "../../lib/hr/i18n";
+
+type Own = {linked:boolean; leaveTypes?:{id:string;code:string;paid:boolean}[]; balances?:{leaveType:string;paid:boolean;balance:string}[];
+ requests?:{id:string;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string;decisionNote?:string|null}[]};
+
+const copy={
+ en:{title:"My leave",type:"Leave type",from:"First day",to:"Last day",send:"Request leave",sent:"Leave request sent for approval.",
+  none:"You have no leave requests.",balance:"Balance (days)",loading:"Loading your leave…",error:"Your leave could not be loaded.",
+  unlinked:"Your account is not linked to a staff record yet. Ask HR to link it from your profile.",
+  needs:"Choose a leave type and both dates.",
+  codes:{insufficient_leave:"Your balance is too low for these days.",duplicate_record:"You already have a leave request covering these dates.",
+   invalid_leave:"These dates cannot be requested. Check the dates and that they include a working day.",staff_record_not_linked:"Your account is not linked to a staff record yet.",
+   invalid_transition:"Your staff record is not active, so leave cannot be requested."} as Record<string,string>,
+  failed:"The leave request was not sent. Try again."},
+ fr:{title:"Mes congés",type:"Type de congé",from:"Premier jour",to:"Dernier jour",send:"Demander un congé",sent:"Demande de congé envoyée pour approbation.",
+  none:"Vous n’avez aucune demande de congé.",balance:"Solde (jours)",loading:"Chargement de vos congés…",error:"Vos congés n’ont pas pu être chargés.",
+  unlinked:"Votre compte n’est pas encore associé à un dossier du personnel. Demandez aux RH de l’associer depuis votre profil.",
+  needs:"Choisissez un type de congé et les deux dates.",
+  codes:{insufficient_leave:"Votre solde est insuffisant pour ces jours.",duplicate_record:"Une demande de congé couvre déjà ces dates.",
+   invalid_leave:"Ces dates ne peuvent pas être demandées. Vérifiez-les et qu’elles incluent un jour ouvré.",staff_record_not_linked:"Votre compte n’est pas encore associé à un dossier du personnel.",
+   invalid_transition:"Votre dossier du personnel n’est pas actif : un congé ne peut pas être demandé."} as Record<string,string>,
+  failed:"La demande de congé n’a pas été envoyée. Réessayez."}
+};
+
+function Body({lang}:{lang:Lang}){
+ const t=copy[lang];
+ const [result,setResult]=useState<Result<Own>|null>(null);
+ const [attempt,setAttempt]=useState(0);
+ const [form,setForm]=useState({type:"",from:"",to:""});
+ const [busy,setBusy]=useState(false);
+ const [note,setNote]=useState<{ok:boolean;text:string}|null>(null);
+ const key=useRef(newKey());
+ useEffect(()=>{
+  const controller=new AbortController();
+  void call<Own>("GET","me/leave",{signal:controller.signal}).then(r=>{if(!controller.signal.aborted)setResult(r);});
+  return ()=>controller.abort();
+ },[attempt]);
+ const data=result?.ok?result.data:null;
+ const ready=!!form.type&&!!form.from&&!!form.to&&form.to>=form.from;
+ async function send(){
+  if(!ready){setNote({ok:false,text:t.needs});return;}
+  setBusy(true);setNote(null);
+  const r=await call("POST","me/leave-requests",{key:key.current,body:{leaveTypeId:form.type,fromDate:form.from,toDate:form.to}});
+  setBusy(false);
+  if(r.ok){key.current=newKey();setForm({type:"",from:"",to:""});setNote({ok:true,text:t.sent});setAttempt(n=>n+1);}
+  else setNote({ok:false,text:t.codes[r.code]??t.failed});
+ }
+ if(!result)return <p role="status">{t.loading}</p>;
+ if(!result.ok)return <p role="alert">{t.error}</p>;
+ if(!data?.linked)return <p role="status">{t.unlinked}</p>;
+ return <div>
+  {(data.balances??[]).length>0&&<dl>{data.balances!.map(b=><div key={b.leaveType}><dt>{b.leaveType}</dt><dd>{b.paid?b.balance:"—"}</dd></div>)}</dl>}
+  <form onSubmit={e=>{e.preventDefault();void send();}} noValidate>
+   <label>{t.type} <select value={form.type} onChange={e=>{setForm({...form,type:e.target.value});key.current=newKey();}}>
+    <option value="">—</option>{(data.leaveTypes??[]).map(x=><option key={x.id} value={x.id}>{x.code}</option>)}</select></label>{" "}
+   <label>{t.from} <input type="date" value={form.from} onChange={e=>{setForm({...form,from:e.target.value});key.current=newKey();}}/></label>{" "}
+   <label>{t.to} <input type="date" value={form.to} onChange={e=>{setForm({...form,to:e.target.value});key.current=newKey();}}/></label>{" "}
+   <button type="submit" disabled={busy}>{t.send}</button>
+  </form>
+  {note&&<p role={note.ok?"status":"alert"}>{note.text}</p>}
+  {(data.requests??[]).length===0?<p>{t.none}</p>:<ul>{data.requests!.map(x=><li key={x.id}>
+   {x.leaveType} · {x.fromDate} – {x.toDate} · {String(x.days)} · {enumLabel(lang,"leave",x.status)}{x.decisionNote?` · ${x.decisionNote}`:""}</li>)}</ul>}
+ </div>;
+}
+
+export function MyLeave({lang}:{lang:Lang}){
+ const [open,setOpen]=useState(false);
+ return <details onToggle={event=>setOpen(event.currentTarget.open)}>
+  <summary>{copy[lang].title}</summary>
+  {open&&<Body lang={lang}/>}
+ </details>;
+}

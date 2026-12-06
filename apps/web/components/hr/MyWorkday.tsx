@@ -7,6 +7,7 @@ import {showTime} from "../../lib/facility-profile";
 import {enumLabel, type Lang} from "../../lib/hr/i18n";
 import {witness} from "../../lib/hr/gate-witness";
 import {GateAttendance} from "./GateAttendance";
+import {MyLeave} from "./MyLeave";
 
 type Entry = {startsAt:string; endsAt:string|null; status:string};
 type Workday = {date:string; timeZone:string; staffNumber?:string; shifts:Entry[]; attendance:Entry[];
@@ -89,8 +90,11 @@ function Day({lang,date,selectDate,selfScan}:{lang:Lang;date:string;selectDate:(
 export function MyWorkday({lang,selfScan=false}:{lang:Lang;selfScan?:boolean}){
  const [open,setOpen]=useState(false);
  const [date,setDate]=useState("");
- return <details onToggle={event=>setOpen(event.currentTarget.open)}>
+ return <>
+ <details onToggle={event=>setOpen(event.currentTarget.open)}>
   <summary>{copy[lang].title}</summary>
   {open&&<Day key={date} date={date} selectDate={setDate} lang={lang} selfScan={selfScan}/>}
- </details>;
+ </details>
+ <MyLeave lang={lang}/>
+ </>;
 }

@@ -9,13 +9,15 @@ clinician|clinical||encounter.assign,lab:order,imaging:read,imaging:request,imag
 # Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording.
 wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments.
-registrar|clinical||patient:identity-verify,patient:merge-request,triage:intake
+registrar|clinical||patient:identity-verify,patient:merge-request,triage:intake,patient:attribute-code-propose
+# Admission approver: also the record-identity checker. Decides the duplicate merges the receptionist requests and activates the identifier and contact types the receptionist proposes (the service refuses the same person on both halves).
+admissionapprover|clinical||patient:merge-decide,patient:attribute-code-decide,patient:attribute-read,patient:read
 registrar|scheduling||m02:read,m02:read_patient,m02:book,m02:confirm,m02:arrive,m02:cancel,m02:no_show,m02:fulfil,m02:remind,m02:waitlist,m02:waitlist_accept,m02:offer
 # Accountant / Billing: issues invoices, takes payments, prints receipts, asks for refunds. Approvals stay with the billing approver.
 billing|operations||m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:coverage_request
 # Ward manager: approves admissions, assigns the responsible clinician, accepts transfers, assigns beds, records admission consent
-# evidence, and confirms (never proposes) the stay outcome the doctor proposed. Reads the patient identity (patient:read, patient:view) the encounter screens need. Admission approval (which needs encounter.write) stays with the separate admission approver.
-wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,encounter.admission.approve,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_plan:read,medication:read
+# evidence, and confirms (never proposes) the stay outcome the doctor proposed. Reads the patient identity (patient:read, patient:view) the encounter screens need. Admission approval (which needs encounter.write) stays with the separate admission approver. The ward manager also checks the nurses' work: it publishes and reviews care plans (the service refuses the author) and acknowledges handovers addressed to it.
+wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,encounter.admission.approve,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read
 # Doctor: reads the approved formulary and the terminology lists (read only) so the medicine, unit, route and frequency pick lists can be filled.
 clinician|content||m30:formulary_read,m30:terminology_read
 # Pharmacist: reads the approved formulary (read only) so queues show medicine names, not entry identifiers.
@@ -23,6 +25,11 @@ pharmacist|content||m30:formulary_read
 # Radiographer and radiologist: read the day appointment list to book and match examinations (read only).
 imagingtech|scheduling||m02:read,m02:read_patient
 imagingreporter|scheduling||m02:read,m02:read_patient
+# Imaging: the radiographer books the examination onto the imaging room appointment (imaging:schedule; it never holds report or verify). The radiologist and the
+# report verifier open the study in the PACS viewer (imaging:pacs-launch) to read it. Writing a report (imaging:report) and verifying it (imaging:verify) stay on two different people.
+imagingtech|clinical||imaging:schedule
+imagingreporter|clinical||imaging:pacs-launch
+imagingverifier|clinical||imaging:pacs-launch
 # Insurance claims, specialty care and analytics have no login card of their own. Only the maker and read halves are given; approving,
 # adjudicating and configuring stay with their separate checkers.
 billing|insurance||m20:read,m20:coverage,m20:eligibility,m20:auth_request,m20:auth_record,m20:claim_prepare,m20:claim_validate,m20:claim_submit,m20:appeal,m20:cancel
@@ -33,15 +40,22 @@ clinician|referrals||m16:read,m16:create,m16:send,m16:withdraw,m16:cancel
 # HR manager decides what the HR officer drafts (staff changes, account links, credentials, contracts, attendance) and drafts none of it.
 # Whoever drafts or approves a contract or pay account has to see it (m24:comp_read, read only); the roster planner has to pick staff by name.
 hrmanager|hr||m24:staff_approve,m24:contract_approve,m24:attendance_review,m24:comp_read
-hrofficer|hr||m24:comp_read
-hrapprover|hr||m24:comp_read
+# Payroll: the HR officer prepares (pay rules, runs, payment instructions, export, reconciliation); the HR approver approves rules and runs and confirms payments. The service also refuses the same person on both halves of one record.
+hrofficer|hr||m24:comp_read,m24:payroll_read,m24:payroll_prepare,m24:rules_manage,m24:payment_instruct,m24:reconcile,m24:export
+hrapprover|hr||m24:comp_read,m24:payroll_read,m24:payroll_approve,m24:rules_approve,m24:payment_confirm
 rosterplanner|hr||m24:staff_read
 # Auditor: reads manifests and holds and asks for exports and retention reviews. Reviewing them stays with the audit reviewer.
 auditor|audit||m34:manifest_read,m34:hold_read,m34:export_request,m34:retention_request
 # IT administrator: declares incidents, plans recovery and asks for backups and restores. Verification and approvals stay with the reliability approver.
 itadmin|reliability||m40:incident_manage,m40:recovery_plan,m40:posture_evaluate,m40:backup_create,m40:restore_request
+# Access administration (M33). The database authority tables (m33_authorities, admin_authorities) decide each action and forbid self-grant and
+# maker/checker overlap; these permissions only open the M33 pages and name each half. Platform administrator = maker half: reads accounts, onboards
+# accounts, requests privileges and grants, revokes sessions. Access approver (identityreviewer, a different person) = checker half: verifies accounts,
+# approves privileges and grants, keeps the role profiles. Neither persona holds the other's half and neither holds clinical access.
+itadmin|operations||m33:read,m33:account_onboard,m33:privilege_request,m33:grant_request,m33:session_revoke
+identityreviewer|operations||m33:read,m33:account_verify,m33:privilege_approve,m33:grant_approve,m33:role_profile_manage
 # Nurse and ward manager: their own notification inbox (listed in their sidebar).
-wardnurse|operations||m37:inbox
+wardnurse|operations||m37:inbox,m15:read,m15:bedside_verify,m15:custody_receive
 wardmanager|operations||m37:inbox
 # Triage acuity policy (M03-S03) is clinical content approved by a second person. The two halves go to the two existing clinical configuration
 # personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
@@ -63,9 +77,17 @@ facilities|operations||m23:create,m23:return,m37:inbox
 driver|operations||m25:create,m25:assign,m25:dispatch,m25:handover,m37:inbox
 # Mortuary attendant: receives the deceased into the mortuary (the receiving staff member must be a different person; the service refuses without issued authority evidence).
 mortuary|operations||m27:intake,m37:inbox
+# Transfusion nurse: also takes custody of an issued blood unit (the issuer can never receive their own issue). Ward nurses above are the second bedside checker and a receiver.
+transfusionnurse|operations||m15:custody_receive
 # Own notification inbox (read only, addressed to the signed-in person).
 imagingtech|operations||m37:inbox
 imagingreporter|operations||m37:inbox
 registrar|operations||m37:inbox
 # Pharmacist: also reserves stock for the order it dispenses (a small pharmacy has one person doing what the technician and the pharmacist split). Substitution approval, stock approval and configuration review stay with their separate personas.
 pharmacist|pharmacy||pharmacy.reserve
+# Pharmacy checker: also the independent second person who confirms a reconciled stop, handover or stock-discrepancy outcome (the pharmacist proposes it; the service refuses the same person on both halves).
+pharmacychecker|pharmacy||pharmacy.exception.resolve
+# Dietitian (M26): prescribes, amends and cancels diet orders, plans the meal production, decides ward substitutions and sees the deliveries. Approving orders, releasing plans and approving dispatch stay with the nutrition approver.
+dietitian|nutrition||m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_decide,m26:delivery_read
+# Identity verifier (M01): the independent second person who verifies an identity the registration clerk registered. The clerk cannot verify their own registration.
+identityadmin|clinical||patient:identity-verify

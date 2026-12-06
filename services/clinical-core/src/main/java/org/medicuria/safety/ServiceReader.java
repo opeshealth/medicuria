@@ -110,7 +110,7 @@ import org.medicuria.security.TrustedAccessContext;
     if(!"application/json".equalsIgnoreCase(response.headers().firstValue("Content-Type").orElse("").split(";",2)[0].strip()))throw unavailable();
     return new Reply(response.statusCode(),ContentJson.parse(response.body()));
    }catch(InterruptedException e){Thread.currentThread().interrupt();throw unavailable();}
-   catch(IOException|RuntimeException e){throw unavailable();}
+   catch(IOException|RuntimeException e){System.getLogger("service.reader").log(System.Logger.Level.WARNING,"service read refused: "+e.getClass().getSimpleName()+" "+String.valueOf(e.getMessage())+(e.getCause()==null?"":" cause "+e.getCause().getClass().getSimpleName())+(e.getStackTrace().length>1?" at "+e.getStackTrace()[1]:""));throw unavailable();}
   }
  }
 }

@@ -92,6 +92,8 @@ public class Api {
  public ResponseEntity<Map<String,Object>> myWorkday(@RequestParam(required=false) LocalDate date,@AuthenticationPrincipal Jwt j){
   return ok(time.myWorkday(actor(j),date));
  }
+ @GetMapping("/me/leave") public ResponseEntity<Map<String,Object>> myLeave(@AuthenticationPrincipal Jwt j){return ok(time.myLeave(actor(j)));}
+ @PostMapping("/me/leave-requests") public ResponseEntity<Object> myLeaveRequest(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.SelfLeaveIn b,@AuthenticationPrincipal Jwt j){return out(time.requestMyLeave(actor(j),key(k),req(b)));}
  @GetMapping("/shift-templates") public ResponseEntity<List<Map<String,Object>>> templates(@AuthenticationPrincipal Jwt j){return ok(time.templates(actor(j)));}
  @PostMapping("/shift-templates") public ResponseEntity<Object> template(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.TemplateRequest b,@AuthenticationPrincipal Jwt j){return out(time.createTemplate(actor(j),key(k),req(b)));}
  @PostMapping("/coverage") public ResponseEntity<Object> coverage(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.CoverageRequest b,@AuthenticationPrincipal Jwt j){return out(time.setCoverage(actor(j),key(k),req(b)));}

@@ -264,3 +264,35 @@ html body dialog[data-size="review"]:modal{width:min(960px,calc(100vw - 32px))}
 html body dialog:modal::backdrop{background:rgba(7,54,86,.4)}
 html body dialog:modal :is(h2,h3){font-size:1.25rem;line-height:1.4;margin-top:0}
 @media(max-width:600px),(max-height:480px){html body dialog:modal{width:100%;max-width:100%;max-height:100dvh;margin:0;inset:0;border-radius:0;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}}
+
+/* Responsive forms and tables (shared, form/table fixes only). Zero-specificity defaults except where noted. */
+/* Tables without a kit wrapper scroll inside their own block, not the page, up to tablet width. */
+@media(max-width:1023px){
+ .shell :is(.content,main) table:not([class*="table" i] table,[class*="Table"] table){display:block;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+}
+/* Card-like containers never let a child table widen the page. */
+:where(.card,.panel,[class*="card" i],[class*="panel" i]){min-width:0}
+/* Field grids inside forms collapse to one column on phones; spans reset so no implicit columns appear. */
+@media(max-width:600px){
+ .shell .content form :is([class*="grid" i],[class*="fields" i],[class*="columns" i]):not(.form-section[data-columns]){grid-template-columns:minmax(0,1fr)}
+ .shell .content form :is([class*="grid" i],[class*="fields" i],[class*="columns" i])>*{grid-column:auto;min-width:0}
+ .shell .content form :is([class*="grid" i],[class*="fields" i],[class*="columns" i])>.field-wide{grid-column:1/-1}
+ .shell .content form :is([class*="row" i],[class*="inline" i]):not(.form-actions):not([class*="actions" i]){flex-wrap:wrap}
+ .shell .content form :is([class*="row" i],[class*="inline" i])>:where(label,div,input,select,textarea){flex:1 1 100%;min-width:0}
+}
+/* Tablet: two-column field grids keep a readable minimum so labels and inputs are never squeezed. */
+.form-section[data-columns="3"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+/* Sticky action bar: opt in with data-sticky on .form-actions; stays reachable above the phone bottom navigation. */
+.form-actions[data-sticky]{position:sticky;bottom:0;z-index:var(--z-sticky);background:var(--surface);padding-block:12px;margin-top:16px}
+@media(max-width:767px){.form-actions[data-sticky]{bottom:calc(64px + env(safe-area-inset-bottom));padding-inline:16px;margin-inline:-16px}}
+/* Controls inside any form label or field never overflow their column. */
+:where(form) :where(input,select,textarea){max-width:100%}
+:where(form label){min-width:0}
+
+/* Icons take the action blue of the buttons. Icons on a filled (action) surface keep the surface's label colour. */
+:where(svg.lucide){color:var(--action)}
+:where([class*="primary"],[class*="Primary"],.cta,.signin,.triage-workspace__actions button,.triage-workspace__panel button,.triage-workspace__empty button,.syn-live-actions button:first-child,.syn-long-actions button:first-child,.syn-audit-actions button:first-child,.syn-settings-actions button:first-child,.syn-doc-print-button,.syn-doc-print-btn,button[aria-pressed="true"],button:disabled,[aria-disabled="true"]) :where(svg.lucide){color:inherit}
+
+/* Pickers and queue links: a select never stretches to the height of its neighbour; links styled as buttons carry no underline. */
+[data-encounter-picker] select,[data-patient-picker] select{align-self:start;height:auto;min-height:44px}
+[data-consultation-queue] a{text-decoration:none}

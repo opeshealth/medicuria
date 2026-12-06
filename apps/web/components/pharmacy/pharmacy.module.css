@@ -11,3 +11,6 @@
 @media(max-width:1199px){.root{padding:24px}}@media(max-width:767px){.root{padding:16px}.head h1{font-size:1.5rem;line-height:1.333}.panel{padding:16px}.grid,.root dl{grid-template-columns:minmax(0,1fr)}.table th,.table td{padding:10px 12px}}
 /* Action icons: one size and gap for buttons and action links. */
 .root button,.root .actions a,.root .table a{gap:var(--space-2)}.root a svg,.root button svg{width:var(--icon-md);height:var(--icon-md);flex:none}
+
+/* Stock filter chips and expiry notes: counts and day differences come only from the batch rows read; no threshold is assumed. */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px}.root .chips .chip{min-height:44px;padding:8px 14px;border-radius:6px;gap:8px}.root .chips .chip[aria-pressed=true]{background:var(--selected-bg,#e8f0fb);color:var(--selected-fg,#073656);border-color:var(--navy,#073656)}.chipCount{display:inline-block;min-width:24px;height:24px;line-height:22px;text-align:center;border:1px solid currentColor;border-radius:4px;font-size:.875rem;font-weight:600}.chipNote{color:var(--muted,#475569);font-size:.875rem}.chipBad{color:var(--warning,#854d0e);font-size:.875rem;font-weight:700}

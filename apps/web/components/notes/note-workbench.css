@@ -16,3 +16,5 @@
 .syn-note form,.syn-note-context{display:grid;gap:var(--space-4,1rem);min-width:0}.syn-note-context{border:0;padding:0;margin:0}
 .syn-note>section{display:grid;gap:var(--space-4,1rem);min-width:0}
 .syn-note select:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
+
+@media print{.syn-note form,.syn-note [role=status],.syn-note-noprint,.syn-note label,.syn-note .syn-note-actions,.syn-note [data-diagnosis-status]{display:none!important}.syn-note-body{border:0;padding:0}}

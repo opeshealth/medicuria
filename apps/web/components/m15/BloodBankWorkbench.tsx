@@ -14,6 +14,7 @@ import styles from "./blood-bank.module.css";
 import {BloodPolicySettings} from "./BloodPolicySettings";
 import {Field as KitField,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import {staffName,useStaffNames} from "../notes/use-staff-names";
 import actions from "../shared-pickers/actions.module.css";
 import type {ReactElement,ReactNode} from "react";
 const S02_RULES=["STORAGE","SCREENING"] as ("STORAGE"|"SCREENING")[],S03_RULES=["COMPATIBILITY"] as "COMPATIBILITY"[];
@@ -41,7 +42,7 @@ const d={
   submitIntake:"Register unit",addResults:"Record screening results",review:"Submit screening review",reviewStorage:"Approved storage code",
   quarantine:"Quarantine",discard:"Discard unit",reason:"Reason code",
   patient:"Patient ID (verified)",request:"Request reference",reserve:"Reserve compatible unit",release:"Release reservation",
-  receiver:"Receiving staff ID (independent, on shift)",transport:"Transport reference",issue:"Issue unit",condition:"Return condition code",
+  receiver:"Receiving staff member (independent, on shift)",noReceivers:"No other staff member on shift is cleared to receive blood. The blood bank manager must give a ward nurse the custody-receive permission and a shift.",receiversUnread:"The list of staff on shift could not be read.",shiftUntil:"on shift until",transport:"Transport reference",issue:"Issue unit",condition:"Return condition code",
   returnUnit:"Record unit return",returnReview:"Review returned unit",disposition:"Disposition",backToStock:"Return to stock",
   scannedUnit:"Scanned unit identifier",scannedPatient:"Scanned patient ID",check:"Record bedside check",administer:"Confirm checks and start transfusion",
   checks:"Independent bedside checks passed",needTwo:"Two different staff members must each pass the check before administration.",
@@ -65,7 +66,7 @@ const d={
   submitIntake:"Enregistrer l'unité",addResults:"Enregistrer les résultats",review:"Soumettre la revue de dépistage",reviewStorage:"Code de stockage approuvé",
   quarantine:"Mettre en quarantaine",discard:"Éliminer l'unité",reason:"Code du motif",
   patient:"Identifiant du patient (vérifié)",request:"Référence de la demande",reserve:"Réserver l'unité compatible",release:"Libérer la réservation",
-  receiver:"Identifiant du receveur (indépendant, en service)",transport:"Référence de transport",issue:"Délivrer l'unité",condition:"Code de l'état au retour",
+  receiver:"Membre du personnel receveur (indépendant, en service)",noReceivers:"Aucun autre membre du personnel en service n'est habilité à recevoir du sang. Le responsable de la banque de sang doit donner à un infirmier l'habilitation de réception et une période de service.",receiversUnread:"La liste du personnel en service est illisible.",shiftUntil:"en service jusqu'à",transport:"Référence de transport",issue:"Délivrer l'unité",condition:"Code de l'état au retour",
   returnUnit:"Enregistrer le retour",returnReview:"Revoir l'unité retournée",disposition:"Décision",backToStock:"Remettre en stock",
   scannedUnit:"Identifiant d'unité scanné",scannedPatient:"Identifiant patient scanné",check:"Enregistrer le contrôle au chevet",administer:"Confirmer les contrôles et débuter la transfusion",
   checks:"Contrôles indépendants réussis",needTwo:"Deux membres du personnel différents doivent chacun réussir le contrôle avant l'administration.",
@@ -120,6 +121,8 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const [filter,setFilter]=useState(WORK[screen]?"WORK":"");
  const [storage,setStorage]=useState<string[]|null|undefined>(undefined);
  const [detailFor,setDetailFor]=useState("");
+ const [receivers,setReceivers]=useState<{receiverId:string;shiftUntil:string}[]|null|undefined>(undefined);
+ const staffList=useStaffNames();
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[stop,setStop]=useState(false);
  const change=(k:keyof Form)=>(v:string)=>setForm(s=>({...s,[k]:v}));
@@ -133,14 +136,16 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  },[]);
  const refresh=useCallback(async(keepId?:string)=>{
   const states=filter==="WORK"?WORK[screen]??[""]:[filter];
-  const [lists,pol,rows]=await Promise.all([
+  const [lists,pol,rows,rcv]=await Promise.all([
    Promise.all(states.map(st=>api<Unit[]>("GET","units",{query:st?{limit:100,state:st}:{limit:100}}))),
    api<PolicyStatus>("GET","policy"),
-   screen==="M15-S02"||screen==="M15-S04"?api<{kind:string;label:string}[]>("GET","policy-rows"):Promise.resolve(null)]);
+   screen==="M15-S02"||screen==="M15-S04"?api<{kind:string;label:string}[]>("GET","policy-rows"):Promise.resolve(null),
+   screen==="M15-S04"?api<{receiverId:string;shiftUntil:string}[]>("GET","custody-receivers"):Promise.resolve(null)]);
   const failed=lists.find(x=>!x.ok);
   if(!failed){
    const found=lists.flatMap(x=>x.ok?x.data:[]);
    setUnits(found);setPolicy(pol.ok?pol.data:null);
+   setReceivers(rcv===null?undefined:rcv.ok?rcv.data:null);
    setStorage(rows===null?undefined:rows.ok?[...new Set(rows.data.filter(r=>r.kind==="STORAGE").map(r=>r.label))]:null);
    let next=found.find(x=>x.unitId===keepId)??null;
    // A unit that has just moved on to another step stays open so its new state can be read.
@@ -253,7 +258,8 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
    {screen==="M15-S04"&&<>
     {sel.state==="RESERVED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!uuid.test(form.receiver)||!ref.test(form.transport)){invalid();return;}act("ISSUE",{receiverId:form.receiver,transportRef:form.transport});}}>
      <RequiredNote lang={lang}/>
-     <FormSection legend={t.issue} columns={2}>{text(t.receiver,"receiver")}{text(t.transport,"transport")}</FormSection>
+     <FormSection legend={t.issue} columns={2} note={receivers===null?<span role="alert">{t.receiversUnread}</span>:receivers&&receivers.length===0?<span role="alert">{t.noReceivers}</span>:undefined}>
+      {field(t.receiver,<select value={form.receiver} required onChange={e=>change("receiver")(e.target.value)}><option value="">{t.choose}</option>{(receivers??[]).map(r=><option key={r.receiverId} value={r.receiverId}>{staffName(staffList,r.receiverId,lang)} ({t.shiftUntil} {showTime(r.shiftUntil)})</option>)}</select>)}{text(t.transport,"transport")}</FormSection>
      {submit(t.issue,<Send aria-hidden="true"/>)}</form>}
     {sel.state==="ISSUED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.condition)){invalid();return;}act("RETURN",{conditionCode:form.condition},t.confirmReturn);}}>
      <FormSection legend={t.returnUnit}>{text(t.condition,"condition")}</FormSection>

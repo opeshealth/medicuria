@@ -9,11 +9,15 @@ import {randomUUID} from "node:crypto";
 import {signIn} from "./demo-session.mjs";
 
 const SIGN = "SYN_NOTE_SIGN", COSIGN = "SYN_NOTE_COSIGN";
+// The active dose-administration policy (deploy/synthetic/init/seed-dose-policy.sh) names this privilege for the dose check, the witness and the administration.
+const ADMINISTER = "SYNTHETIC_DEMO_ADMINISTER";
 // persona, displayName, professionCode, privileges
 const people = [
   ["clinician", "SYNTHETIC Doctor (consultations)", "PHYSICIAN", [SIGN, COSIGN]],
   ["prescriber", "SYNTHETIC Doctor (second physician)", "PHYSICIAN", [SIGN, COSIGN]],
-  ["wardnurse", "SYNTHETIC Ward nurse", "NURSE", []],
+  ["wardnurse", "SYNTHETIC Ward nurse", "NURSE", [ADMINISTER]],
+  ["marnurse", "SYNTHETIC Administering nurse", "NURSE", [ADMINISTER]],
+  ["marwitness", "SYNTHETIC Dose witness", "NURSE", [ADMINISTER]],
   ["triagenurse", "SYNTHETIC Triage nurse", "NURSE", []],
   ["wardmanager", "SYNTHETIC Ward manager", "NURSE", []],
 ];

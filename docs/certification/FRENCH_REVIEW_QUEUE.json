@@ -52594,6 +52594,402 @@
    "origin": "drafted-2026-12-06",
    "needsClinicalTerminologyReview": true,
    "reviewed": false
+  },
+  {
+   "key": "role.title.general-practitioner",
+   "en": "General practitioner",
+   "fr": "Médecin généraliste",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.specialist-physician",
+   "en": "Specialist physician",
+   "fr": "Médecin spécialiste",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.triage-officer",
+   "en": "Triage officer",
+   "fr": "Agent de triage",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.ward-nurse",
+   "en": "Ward nurse",
+   "fr": "Infirmier de service",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.nursing-supervisor",
+   "en": "Nursing supervisor",
+   "fr": "Superviseur des soins infirmiers",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.receptionist",
+   "en": "Receptionist",
+   "fr": "Réceptionniste",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.appointment-officer",
+   "en": "Appointment officer",
+   "fr": "Agent des rendez-vous",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.pharmacist",
+   "en": "Pharmacist",
+   "fr": "Pharmacien",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.laboratory-technician",
+   "en": "Laboratory technician",
+   "fr": "Technicien de laboratoire",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.radiographer",
+   "en": "Radiographer",
+   "fr": "Technicien en radiologie",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.surgeon",
+   "en": "Surgeon",
+   "fr": "Chirurgien",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.blood-bank-officer",
+   "en": "Blood bank officer",
+   "fr": "Agent de la banque de sang",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.referral-coordinator",
+   "en": "Referral coordinator",
+   "fr": "Coordonnateur des références",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.accountant",
+   "en": "Accountant",
+   "fr": "Comptable",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.insurance-officer",
+   "en": "Insurance officer",
+   "fr": "Agent d’assurance",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.procurement-officer",
+   "en": "Procurement officer",
+   "fr": "Agent des achats",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.storekeeper",
+   "en": "Storekeeper",
+   "fr": "Magasinier",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.biomedical-engineer",
+   "en": "Biomedical engineer",
+   "fr": "Ingénieur biomédical",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.hr-officer",
+   "en": "HR officer",
+   "fr": "Agent des ressources humaines",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.ambulance-dispatcher",
+   "en": "Ambulance dispatcher",
+   "fr": "Régulateur d’ambulances",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.dietitian",
+   "en": "Dietitian",
+   "fr": "Diététicien",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.mortuary-officer",
+   "en": "Mortuary officer",
+   "fr": "Agent de la morgue",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.medical-records-officer",
+   "en": "Medical records officer",
+   "fr": "Agent des dossiers médicaux",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.hospital-director",
+   "en": "Hospital director",
+   "fr": "Directeur de l’hôpital",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.hospital-administrator",
+   "en": "Hospital administrator",
+   "fr": "Administrateur de l’hôpital",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.clinical-content-administrator",
+   "en": "Clinical content administrator",
+   "fr": "Administrateur du contenu clinique",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.privacy-officer",
+   "en": "Privacy officer",
+   "fr": "Responsable de la protection des données",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.auditor",
+   "en": "Auditor",
+   "fr": "Auditeur",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.security-administrator",
+   "en": "Security administrator",
+   "fr": "Administrateur de la sécurité",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.it-integration-officer",
+   "en": "IT/integration officer",
+   "fr": "Agent informatique et intégration",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.infrastructure-administrator",
+   "en": "Infrastructure administrator",
+   "fr": "Administrateur de l’infrastructure",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.platform-administrator",
+   "en": "Platform administrator",
+   "fr": "Administrateur de la plateforme",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.uhc-officer",
+   "en": "UHC officer",
+   "fr": "Agent de la couverture santé universelle",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.communications-officer",
+   "en": "Communications officer",
+   "fr": "Agent de communication",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.medical-device-data-verifier",
+   "en": "Medical device data verifier",
+   "fr": "Vérificateur des données des dispositifs médicaux",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "role.title.staff-member",
+   "en": "Staff member",
+   "fr": "Membre du personnel",
+   "source": [
+    "apps/web/components/app-shell/AppShell.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
   }
  ]
 }

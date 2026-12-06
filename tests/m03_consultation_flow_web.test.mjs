@@ -28,7 +28,8 @@ test("the BFF and the service both accept the two views",()=>{
 
 test("assignment passes on only the recorded priority and is never blocked on it",()=>{
  assert.match(assign,/row\.priorityCode\?\{priorityCode:row\.priorityCode\}/);
- assert.match(assign,/disabled=\{busy\|\|!row\|\|!point\}/);
+ assert.match(assign,/if\(!row\|\|!point\)\{setMissing\(true\);return;\}/);
+ assert.match(assign,/disabled=\{busy\}/);
 });
 
 test("a failed load never reads as an empty queue",()=>{

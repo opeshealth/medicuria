@@ -12,7 +12,7 @@ test("pilot roles name known personas, one audience each, with well-formed permi
  for(const r of rows){
   const minted=readFileSync(new URL("../deploy/synthetic/init/personas.catalog",import.meta.url),"utf8");
   assert.ok(secrets.includes("\n"+r.key+"|SYNTHETIC ")||minted.includes("|"+r.key+"|SYNTHETIC "),r.key+" is a persona in secrets.sh or personas.catalog");
-  assert.match(r.audience,/^(clinical|pharmacy|scheduling|operations|content|insurance|specialty|analytics|referrals|hr|audit|reliability)$/);
+  assert.match(r.audience,/^(clinical|pharmacy|scheduling|operations|content|insurance|specialty|analytics|referrals|hr|audit|reliability|nutrition)$/);
   assert.match(r.scope,/^(care)?$/);
   for(const p of r.perms)assert.match(p,/^[a-z][a-z0-9._:-]{1,63}$/,r.key+" "+p);
  }
@@ -22,7 +22,7 @@ test("pilot roles name known personas, one audience each, with well-formed permi
 test("nobody who enters something also holds the permission that checks it",()=>{
  const never={
   clinician:["lab:verify","lab:release","lab:result_enter","imaging:verify","imaging:report","medication:authorize","medication:order:check","medication:witness","encounter.admission.approve","patient:merge-decide","m17:configure","m17:approve_config","adt:outcome:confirm","adt:outcome:confirm-death","m16:authorize","m16:receiving_review"],
-  wardnurse:["medication:witness","medication:authorize","nursing_plan:review","nursing_task:verify","nursing_policy:review","observation.verify","lab:verify","lab:result_enter","medication:prescribe"],
+  wardnurse:["medication:witness","medication:authorize","nursing_plan:publish","nursing_plan:review","nursing_task:verify","nursing_policy:review","observation.verify","lab:verify","lab:result_enter","medication:prescribe"],
   registrar:["patient:merge-decide","m02:slot_publish","m02:facility_settings","m02:override_request"],
   billing:["m19:config","m19:config_approve","m19:discount_approve","m19:refund_approve","m19:dispute_resolve","m19:shift_approve","m19:cancel_invoice","m19:coverage_approve","m19:payment_verify","m20:adjudicate","m20:adjudicate_confirm","m20:payer_activate","m20:settle"],
   hrmanager:["m24:staff_manage","m24:contract_manage","m24:roster_manage","m24:leave_request","m24:attendance_capture"],
@@ -30,7 +30,7 @@ test("nobody who enters something also holds the permission that checks it",()=>
   hrapprover:["m24:staff_manage","m24:contract_manage"],
   auditor:["m34:export_review","m34:retention_review","m34:hold_rescind"],
   itadmin:["m40:policy_approve","m40:backup_verify","m40:recovery_authorize","m40:incident_verify","m40:reopen_approve","m40:restore_approve"],
-  wardmanager:["adt:outcome:propose","adt:outcome:confirm-death","encounter.write","encounter.discharge.authorize","note.sign","medication:prescribe"]
+  wardmanager:["nursing_plan:write","nursing_handover:submit","adt:outcome:propose","adt:outcome:confirm-death","encounter.write","encounter.discharge.authorize","note.sign","medication:prescribe"]
  };
  for(const [key,perms] of Object.entries(never))for(const p of perms)assert.ok(!held(key).has(p),key+" must not hold "+p);
 });

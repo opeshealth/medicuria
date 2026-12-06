@@ -10,7 +10,7 @@ export function validSegments(parts:unknown):parts is string[]{
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="units"||route==="policy"||route==="policy-proposals"||route==="policy-rows"||reads.test(route):route==="receive"||route==="policy-proposals"||writes.test(route)||decision.test(route);
+ return method==="GET"?route==="units"||route==="policy"||route==="policy-proposals"||route==="policy-rows"||route==="custody-receivers"||reads.test(route):route==="receive"||route==="policy-proposals"||writes.test(route)||decision.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/operations/M15";
@@ -19,6 +19,7 @@ export function upstreamRoute(route:string){
  if(route==="receive")return base+"/units";
  if(route==="policy-proposals")return base+"/policy-proposals";
  if(route==="policy-rows")return base+"/policies";
+ if(route==="custody-receivers")return base+"/custody-receivers";
  const d=route.match(new RegExp("^policy-decision/("+uuid+")$"));
  if(d)return base+"/policy-proposals/"+d[1]+"/decision";
  let m=route.match(new RegExp("^(unit|screening|transfusion|trace)/("+uuid+")$"));

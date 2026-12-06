@@ -26,7 +26,9 @@ public final class NutritionDeliveryMain {
         if (port<1 || port>65535) throw new IllegalArgumentException("invalid_database_port");
         return "jdbc:postgresql://"+host+":"+port+"/"+database;
     }
-    static AllergyDelivery create(Map<String,String> env) throws Exception {
+    /** The allergy feed and the patient context feed share one worker, one login, one writer token and one consent decision. */
+    record Relays(AllergyDelivery allergy, ContextDelivery context) {}
+    static Relays create(Map<String,String> env) throws Exception {
         var scope=new AllergyDelivery.Scope(
             UUID.fromString(required(env,"CELL")), UUID.fromString(required(env,"TENANT")),
             UUID.fromString(required(env,"FACILITY")), UUID.fromString(required(env,"WRITER_ACTOR")),
@@ -47,15 +49,31 @@ public final class NutritionDeliveryMain {
         options.setProperty("connectTimeout","4");
         options.setProperty("socketTimeout","25");
         if (options.getProperty("password").isEmpty()) throw new IllegalArgumentException("missing_database_credential");
-        return new AllergyDelivery(scope,()->DriverManager.getConnection(dbUrl,options),http);
+        AllergyDelivery.Connections connections=()->DriverManager.getConnection(dbUrl,options);
+        return new Relays(new AllergyDelivery(scope,connections,http),new ContextDelivery(scope,connections,http));
     }
-    private static boolean pass(AllergyDelivery relay) throws Exception {
-        relay.capture();
-        for (int i=0;i<100 && relay.deliverOne();i++) { /* each receipt is claimed on its own */ }
-        return relay.caughtUp();
+    private static boolean pass(Relays relays) throws Exception {
+        // The context feed is attempted even when the allergy feed fails, and the other way round; either failure is reported.
+        Exception failure=null;
+        boolean current=true;
+        try {
+            relays.allergy().capture();
+            for (int i=0;i<100 && relays.allergy().deliverOne();i++) { /* each receipt is claimed on its own */ }
+            current&=relays.allergy().caughtUp();
+        } catch (Exception e) { failure=e; }
+        try {
+            relays.context().capture();
+            for (int i=0;i<100 && relays.context().deliverOne();i++) { /* each receipt is claimed on its own */ }
+            current&=relays.context().caughtUp();
+        } catch (Exception e) { if (failure==null) failure=e; }
+        if (failure!=null) throw failure;
+        return current;
+    }
+    private static boolean status(Relays relays) throws Exception {
+        return relays.allergy().caughtUp() & relays.context().caughtUp();
     }
     /** A failed pass is reported and tried again. Only a change of state is printed, never a credential or a patient. */
-    private static void run(AllergyDelivery relay) throws InterruptedException {
+    private static void run(Relays relay) throws InterruptedException {
         String last="";
         while (true) {
             String now;
@@ -72,7 +90,7 @@ public final class NutritionDeliveryMain {
                 throw new IllegalArgumentException("invalid_mode");
             var relay=create(System.getenv());
             if (args[0].equals("run")) run(relay);
-            boolean caughtUp=args[0].equals("once") ? pass(relay) : relay.caughtUp();
+            boolean caughtUp=args[0].equals("once") ? pass(relay) : status(relay);
             System.out.println(caughtUp ? "nutrition_delivery_current" : "nutrition_delivery_pending");
             code=caughtUp ? 0 : 2;
         } catch (Exception e) {

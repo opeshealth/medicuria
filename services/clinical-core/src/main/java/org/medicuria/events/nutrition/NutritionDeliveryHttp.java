@@ -13,7 +13,7 @@ import org.medicuria.safety.SafetyJson;
 import org.medicuria.security.*;
 
 /** Recipient transport. The M26 Spring resource server independently verifies the signature and grants. */
-public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient {
+public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient, ContextDelivery.Recipient {
     private final AllergyDelivery.Scope scope;
     /** Either a stored token file or tokens this service asks from the issuer and renews itself. */
     interface WriterToken { String current() throws IOException; default void discard() {} }
@@ -28,7 +28,7 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient {
             .followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
-    public static AllergyDelivery.Recipient fromConfig(AllergyDelivery.Scope scope, Path token, Map<String,String> env) throws IOException {
+    public static NutritionDeliveryHttp fromConfig(AllergyDelivery.Scope scope, Path token, Map<String,String> env) throws IOException {
         return new NutritionDeliveryHttp(scope,() -> {
             try (InputStream stream=Files.newInputStream(token)) {
                 byte[] bytes=stream.readNBytes(8194);
@@ -37,7 +37,7 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient {
             }
         },consent(scope,env));
     }
-    public static AllergyDelivery.Recipient fromConfig(AllergyDelivery.Scope scope, IssuedServiceToken tokens, Map<String,String> env) throws IOException {
+    public static NutritionDeliveryHttp fromConfig(AllergyDelivery.Scope scope, IssuedServiceToken tokens, Map<String,String> env) throws IOException {
         return new NutritionDeliveryHttp(scope,new WriterToken() {
             @Override public String current() throws IOException { return tokens.forFacility(scope.facility()); }
             @Override public void discard() { tokens.discard(scope.facility()); }
@@ -99,8 +99,15 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient {
     }
 
     public void send(UUID patient,UUID key,long version,Map<String,Object> feed) throws AllergyDelivery.Failure {
+        put(patient,"allergies","sourceVersion",key,version,feed);
+    }
+    /** Patient label, ward, bed and admitted flag from M04. The same writer, consent decision and transport as the allergy feed. */
+    @Override public void sendContext(UUID patient,UUID key,long version,Map<String,Object> context) throws AllergyDelivery.Failure {
+        put(patient,"context","identityVersion",key,version,context);
+    }
+    private void put(UUID patient,String resource,String versionField,UUID key,long version,Map<String,Object> feed) throws AllergyDelivery.Failure {
         String credential=writer(Instant.now());
-        URI endpoint=https(scope.origin(),true).resolve("/api/v1/nutrition/feed/patients/"+patient+"/allergies");
+        URI endpoint=https(scope.origin(),true).resolve("/api/v1/nutrition/feed/patients/"+patient+"/"+resource);
         HttpRequest request=HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(5))
             .header("Authorization","Bearer "+credential).header("Idempotency-Key",key.toString())
             .header("Content-Type","application/json").header("Accept","application/json")
@@ -112,7 +119,7 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient {
             if (response.statusCode()==401 || response.statusCode()==403) throw new AllergyDelivery.Failure(AllergyDelivery.Reason.TARGET_REJECTED);
             Map<String,Object> body=SafetyJson.parseObject(response.body());
             if (response.statusCode()==200 && ("already_applied".equals(body.get("status")) ||
-                ("applied".equals(body.get("status")) && Long.valueOf(version).equals(body.get("sourceVersion"))))) return;
+                ("applied".equals(body.get("status")) && Long.valueOf(version).equals(body.get(versionField))))) return;
             if (response.statusCode()==409 && "stale_source_version".equals(body.get("error")))
                 throw new AllergyDelivery.Failure(AllergyDelivery.Reason.STALE_SOURCE_VERSION);
             throw new AllergyDelivery.Failure(AllergyDelivery.Reason.TARGET_REJECTED);

@@ -456,7 +456,7 @@ export function S06(){
 
 /* ------------------------------------------------------------------ S07 shifts */
 export function S07(){
- const {t}=useBilling();const act=useAction();const rowAct=useAction();const n=useNotes();
+ const {t,lang}=useBilling();const act=useAction();const rowAct=useAction();const n=useNotes();const printAct=useAction();const frame=useRef<HTMLIFrameElement>(null);const [printed,setPrinted]=useState<Row|null>(null);const [printId,setPrintId]=useState<string|null>(null);
  const [cur,setCur]=useState("");const [flt,setFlt]=useState("0");const [dlg,setDlg]=useState<{id:string;currency:string}|null>(null);const [counted,setCounted]=useState("");const [why,setWhy]=useState("");
  const currencies=useLoad<Row[]>(s=>call("GET","config/currencies",{signal:s}),[]);
  const shifts=useLoad<Row[]>(s=>call("GET","shifts",{signal:s}),[act.done,rowAct.done]);
@@ -474,10 +474,15 @@ export function S07(){
    <Listing load={shifts} empty={(shifts.data??[]).length===0}>
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s07.title")}</caption>
      <thead><tr><th scope="col">{t("s07.opened")}</th><th scope="col">{t("s07.cashier")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("s07.expected")}</th><th scope="col" className={styles.num}>{t("s07.variance")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
-     <tbody>{(shifts.data??[]).map(s=><tr key={s.shiftId}><td><When value={s.openedAt}/></td><td>{String(s.cashierId).slice(0,8)}…</td><td><Badge status={s.status}/></td>
+     <tbody>{(shifts.data??[]).map(s=><tr key={s.shiftId}><td><When value={s.openedAt}/></td><td>{(lang==="fr"?"Caissier, réf. ":"Cashier, ref. ")+String(s.cashierId).slice(0,8)}</td><td><Badge status={s.status}/></td>
       <td className={styles.num}><Money minor={s.expectedCashMinor??0} currency={s.currency}/></td><td className={styles.num}>{s.varianceMinor==null?"—":<Money minor={s.varianceMinor} currency={s.currency}/>}</td>
-      <td>{s.status==="OPEN"&&<button type="button" className={styles.btn} onClick={()=>{setCounted("");setWhy("");setDlg({id:s.shiftId,currency:s.currency});}}><Lock aria-hidden="true"/>{t("s07.close")}</button>}</td></tr>)}</tbody></table></div>
-   </Listing><Status a={rowAct}/></section>
+      <td>{s.status==="OPEN"&&<button type="button" className={styles.btn} onClick={()=>{setCounted("");setWhy("");setDlg({id:s.shiftId,currency:s.currency});}}><Lock aria-hidden="true"/>{t("s07.close")}</button>}
+       {s.status==="CLOSED"&&<button type="button" className={styles.btn} onClick={()=>setPrintId(s.shiftId)}><Printer aria-hidden="true"/>{t("s07.print")}</button>}</td></tr>)}</tbody></table></div>
+   </Listing><Status a={rowAct}/><Status a={printAct}/>
+   {printed&&<><p role="status" className={`${styles.notice} ${printed.official?"":styles.noticeWarn}`}><strong>{t("s05.copy",{n:printed.copyNo})}</strong>{printed.duplicate?` · ${t("s05.duplicate")}`:""}</p>
+    <iframe key={String(printed.documentId)} ref={frame} title={t("s07.print")} sandbox="allow-same-origin allow-modals" src={printDocumentSrc(String(printed.documentId))} style={{width:"100%",height:480,border:"1px solid currentColor",background:"#fff"}} onLoad={()=>frame.current?.contentWindow?.print()}/></>}</section>
+  <Confirm open={printId!==null} title={t("s07.print")} body={t("s07.printBody")} confirmLabel={t("s07.print")} busy={printAct.busy} onCancel={()=>setPrintId(null)}
+   onConfirm={()=>void printAct.run(k=>call<Row>("POST","print/shifts/"+printId,{key:k,body:{locale:lang}}),p=>{setPrinted(p);setPrintId(null);})}/>
   <Confirm open={!!dlg} title={t("s07.close")} body={t("s07.closeBody")} confirmLabel={t("s07.close")} busy={rowAct.busy} disabled={cm===null} onCancel={()=>setDlg(null)}
    onConfirm={()=>void rowAct.run(k=>call("POST","shifts/"+dlg!.id+"/close",{key:k,body:{countedCashMinor:cm,varianceReason:why.trim()||undefined}}),()=>setDlg(null))}>
    <AmountField id="s07-cc" label={`${t("s07.counted")} ${cmAmt.currency}`.trim()} value={counted} onChange={setCounted} amount={cmAmt}/>

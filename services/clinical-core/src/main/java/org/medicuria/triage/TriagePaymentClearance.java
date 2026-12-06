@@ -67,7 +67,7 @@ import org.medicuria.security.TrustedAccessContext;
     String ref=m.get("decisionRef") instanceof String r?r:null;
     if(cleared&&ref==null)return Answer.UNAVAILABLE;
     return new Answer(state,cleared&&policy.clearedStates().contains(state),ref);
-   }catch(RuntimeException refused){return Answer.UNAVAILABLE;}
+   }catch(RuntimeException refused){System.getLogger("m03.clearance").log(System.Logger.Level.WARNING,"payment clearance read refused: "+refused.getClass().getSimpleName()+" "+String.valueOf(refused.getMessage()));return Answer.UNAVAILABLE;}
   };
  }
 }

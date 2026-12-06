@@ -14,6 +14,7 @@ import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
 import {ConsultationQueue} from "../../triage/ConsultationQueue";
 import styles from "./doctor.module.css";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
+import {setAllergyContext} from "../../allergies/allergy-context";
 import {isEncounterNavigation,setEncounterContext,type EncounterContext} from "../../encounters/encounter-context";
 
 type Lang="en"|"fr";
@@ -55,15 +56,22 @@ function PatientCell({id,data,t,screen,encounter}:{id:string|null;data:DoctorDat
  </span>;
 }
 
+/** The allergy status of a patient is also the way in to the allergy screens: the doctor who finds an allergy opens the patient's list and records it there. */
+function AllergyLink({patient,t,children}:{patient:string;t:T;children:ReactNode}){
+ const href=routes.get("M07-S01");
+ if(!href)return <>{children}</>;
+ return <Link href={href} title={t.allergyOpen} aria-label={t.allergyOpen} onClick={e=>{setAllergyContext({patient});workspaceNavigationIntent(e,href);}}>{children}</Link>;
+}
+
 function Flags({p,data,t}:{p:MyPatient;data:DoctorData;t:T}){
  const a=data.allergies[p.patientId];
  const alerts=(data.data.alerts??[]).filter(x=>x.patientId===p.patientId&&!x.acknowledged);
  const crit=alerts.some(x=>x.kind==="CRITICAL");
  return <span className={styles.flags}>
-  {data.allergiesConnected?(a===undefined?<span className={styles.muted}>{t.loading}</span>
+  <AllergyLink patient={p.patientId} t={t}>{data.allergiesConnected?(a===undefined?<span className={styles.muted}>{t.loading}</span>
    :typeof a==="object"?(a.state==="present"?<Badge tone={a.high?"urgent":"warning"}>{a.high?t.allergyHigh:t.allergy}{a.count>1?" ×"+a.count:""}</Badge>
     :a.state==="not-assessed"?<Badge tone="warning">{t.notAssessed}</Badge>:<Badge tone="good">{t.nka}</Badge>)
-   :<span className={styles.muted}>{t.allergyUnknown}</span>):<span className={styles.muted}>{t.allergy}: {t.notConnected}</span>}
+   :<span className={styles.muted}>{t.allergyUnknown}</span>):<span className={styles.muted}>{t.allergy}: {t.notConnected}</span>}</AllergyLink>
   {alerts.length>0&&<Badge tone={crit?"urgent":"warning"}>{crit?t.critical+" · ":""}{t.alert}</Badge>}
  </span>;
 }
@@ -88,7 +96,7 @@ function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,rowKey,row
 }
 
 const URGENT_ICON={labCritical:FlaskConical,imagingCritical:Activity,obsCritical:HeartPulse,triageEscalated:Siren,referralsUrgent:Send,medicationStop:Pill} as const;
-const ACTION_ICON={note:FilePen,order:ClipboardList,find:Search,handover:ArrowLeftRight,intake:Siren,assess:Activity,reassess:RefreshCw,surgicalCase:Scissors,readiness:CalendarClock,operation:FilePen,
+const ACTION_ICON={note:FilePen,order:ClipboardList,find:Search,handover:ArrowLeftRight,allergy:TriangleAlert,intake:Siren,assess:Activity,reassess:RefreshCw,surgicalCase:Scissors,readiness:CalendarClock,operation:FilePen,
  referral:Send,prepareReferral:FilePen,handoverReview:ArrowLeftRight,result:FlaskConical} as const;
 
 /**

@@ -5,7 +5,7 @@ import {DEMO_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
 import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
 import {requestLanguage} from "../../lib/app-shell/request-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
-import {BadgeCheck,Banknote,CheckCheck,Eye,FileSignature,HeartPulse,Ambulance,Archive,ArrowRight,BedDouble,Boxes,BriefcaseBusiness,ChevronDown,ClipboardCheck,FlaskConical,HandCoins,HeartHandshake,History,Pill,ScanLine,Settings,Building2,ShieldCheck,FileScan,ShoppingCart,Stethoscope,UserRound,Users,Utensils,Wallet,Wrench,type LucideIcon} from "lucide-react";
+import {Landmark,ShieldPlus,Scale,FileSearch,Activity,BadgeCheck,Banknote,CheckCheck,Eye,FileSignature,HeartPulse,Ambulance,Archive,ArrowRight,BedDouble,Boxes,BriefcaseBusiness,ChevronDown,ClipboardCheck,Droplet,Syringe,Microscope,FlaskConical,HandCoins,HeartHandshake,History,Pill,ScanLine,Settings,Building2,ShieldCheck,FileScan,Stamp,FileCheck,ScrollText,ShoppingCart,Stethoscope,UserRound,Users,Utensils,Wallet,Wrench,type LucideIcon} from "lucide-react";
 import styles from "./login.module.css";
 import fit from "./login-fit.module.css";
 import {Logo,Seal} from "../../components/brand/Brand";
@@ -23,10 +23,12 @@ const TEXT={
 const FEATURED=["doctor","nurse","pharmacist","lab-technician","accountant","it-admin"];
 const ICONS:Record<string,LucideIcon>={
  doctor:Stethoscope,nurse:ClipboardCheck,patient:UserRound,pharmacist:Pill,"lab-technician":FlaskConical,
- radiographer:ScanLine,radiologist:FileScan,"facility-admin":Building2,"facility-approver":ShieldCheck,receptionist:Users,"ward-manager":BedDouble,"ward-clerk":BedDouble,"admission-approver":BadgeCheck,accountant:Wallet,"hr-manager":BriefcaseBusiness,
+ radiographer:ScanLine,radiologist:FileScan,"radiologist-verifier":CheckCheck,"facility-admin":Building2,"facility-approver":ShieldCheck,"evidence-requester":Stamp,"evidence-issuer":FileCheck,receptionist:Users,"identity-verifier":BadgeCheck,"ward-manager":BedDouble,"ward-clerk":BedDouble,"admission-approver":BadgeCheck,accountant:Wallet,"hr-manager":BriefcaseBusiness,"hr-officer":BriefcaseBusiness,"hr-approver":BriefcaseBusiness,"roster-planner":BriefcaseBusiness,"roster-reviewer":BriefcaseBusiness,"payroll-officer":BriefcaseBusiness,"payroll-approver":BriefcaseBusiness,
  procurement:ShoppingCart,stores:Boxes,facilities:Wrench,driver:Ambulance,dietitian:Utensils,
- mortuary:Archive,"it-admin":Settings,auditor:History,
- "programmes-coverage":HeartHandshake,"programmes-finance":HandCoins,
+ "blood-bank-technician":Droplet,"blood-bank-reviewer":Microscope,"transfusion-nurse":Syringe,"transfusion-physician":Activity,
+ mortuary:Archive,"it-admin":Settings,"reliability-approver":ShieldCheck,auditor:History,"audit-reviewer":ScrollText,
+ "payer-configurer":Landmark,"payer-activator":ShieldPlus,"claims-adjudicator":Scale,"adjudication-checker":FileSearch,
+ "programmes-coverage":HeartHandshake,"programmes-finance":HandCoins,"programmes-surveillance":Activity,
  "triage-nurse":HeartPulse,cashier:Banknote,"billing-approver":BadgeCheck,"lab-verifier":CheckCheck,"prescription-authorizer":FileSignature,"dose-witness":Eye
 };
 

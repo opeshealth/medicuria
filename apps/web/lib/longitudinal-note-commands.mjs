@@ -89,7 +89,9 @@ export async function writeNoteCommand(request,patientId,encounterId,options={})
  if(patient.status!==200)return reject(patient.status===401?401:patient.status===404?404:503,"patient_unavailable");
  if(!verifyPatient(patient.body,patientId))return reject(503,"invalid_source_record");
  const path="/api/v1/clinical/patients/"+patientId+"/encounters/"+encounterId+"/commands";
- const r=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:2048});
+ const r=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:2048,passthroughStatuses:[409,422]});
+ // A refused step (stale revision, wrong note state, maker/checker rule) is a conflict the author must see, not an outage.
+ if(r.status===409||r.status===422)return reject(409,"state_conflict");
  if(r.status!==200)return reject(r.status===401?401:r.status===404?404:503,"clinical_command_unavailable");
  const b=r.body;
  if(Object.keys(b).sort().join(",")!=="auditDigest,replay,revision"||!Number.isSafeInteger(b.revision)||b.revision<1||

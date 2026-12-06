@@ -37,7 +37,14 @@ public final class FeedTokens implements Feed.Tokens {
   if(!n.hasNonNull("access_token"))throw new IOException("token_missing");
   long ttl=n.hasNonNull("expires_in")?n.get("expires_in").asLong():0;
   String token=n.get("access_token").asString();
-  held.put(scope,new Held(token,now.plusSeconds(Math.max(0,ttl-60))));
+  Instant renew=now.plusSeconds(Math.max(0,ttl-60));
+  // The service rejects a token whose permission grant has lapsed, which can be earlier than the token itself.
+  try{
+   String[] part=token.split("\\.");
+   long grant=JSON.readTree(Base64.getUrlDecoder().decode(part[1])).path("medicuria_grant_expires").asLong(0);
+   if(grant>0){Instant byGrant=Instant.ofEpochSecond(grant).minusSeconds(60);if(byGrant.isBefore(renew))renew=byGrant;}
+  }catch(RuntimeException ignored){}
+  held.put(scope,new Held(token,renew));
   return token;
  }
  private static String enc(String s){return URLEncoder.encode(s,StandardCharsets.UTF_8);}

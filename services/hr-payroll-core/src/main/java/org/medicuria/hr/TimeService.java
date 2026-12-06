@@ -603,7 +603,37 @@ public class TimeService {
  }
  public Reply requestLeave(Actor a,UUID cmd,LeaveRequestIn r){
   a.require(Perm.LEAVE_REQUEST);
-  return db.command(a,cmd,"LEAVE_REQUEST",r,()->{
+  return db.command(a,cmd,"LEAVE_REQUEST",r,()->insertLeave(a,cmd,r));
+ }
+ /** Own leave: the staff record is resolved from the token subject (staff.user_ref); no staff id is accepted, so nobody can request for another person. */
+ public record SelfLeaveIn(UUID leaveTypeId,LocalDate fromDate,LocalDate toDate){}
+ public Reply requestMyLeave(Actor a,UUID cmd,SelfLeaveIn r){
+  a.require(Perm.SELF_PROFILE);
+  return db.command(a,cmd,"LEAVE_REQUEST_SELF",r,()->{
+   if(r==null)throw new Violation("invalid_leave");
+   List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
+   if(own.isEmpty())throw new Violation("staff_record_not_linked");
+   return insertLeave(a,cmd,new LeaveRequestIn(UUID.fromString(String.valueOf(own.getFirst().get("id"))),r.leaveTypeId(),r.fromDate(),r.toDate()));
+  });
+ }
+ public Map<String,Object> myLeave(Actor a){
+  a.require(Perm.SELF_PROFILE);
+  return db.scoped(a,()->{
+   List<Map<String,Object>> own=db.rows("SELECT id FROM medicuria_hr.self_staff()");
+   if(own.isEmpty())return m("linked",false);
+   Object sid=own.getFirst().get("id");
+   UUID staff=UUID.fromString(String.valueOf(sid));
+   List<Map<String,Object>> bal=new ArrayList<>();
+   for(Map<String,Object> t:db.rows("SELECT * FROM medicuria_hr.leave_types ORDER BY code"))
+    bal.add(m("leaveType",t.get("code"),"paid",t.get("paid"),"balance",balance(staff,t,today()).toPlainString()));
+   return m("linked",true,
+    "leaveTypes",db.rows("SELECT id,code,paid FROM medicuria_hr.leave_types ORDER BY code"),
+    "balances",bal,
+    "requests",db.rows("SELECT l.id,t.code AS leave_type,l.from_date,l.to_date,l.days,l.status,l.decision_note FROM medicuria_hr.leave_requests l JOIN medicuria_hr.leave_types t ON t.id=l.leave_type_id WHERE l.staff_id=? ORDER BY l.from_date DESC LIMIT 50",staff));
+  });
+ }
+ private Reply insertLeave(Actor a,UUID cmd,LeaveRequestIn r){
+  {
    if(r==null||r.staffId()==null||r.leaveTypeId()==null||r.fromDate()==null||r.toDate()==null||r.toDate().isBefore(r.fromDate())||r.toDate().toEpochDay()-r.fromDate().toEpochDay()>365)throw new Violation("invalid_leave");
    List<Map<String,Object>> st=db.rows("SELECT status FROM medicuria_hr.staff WHERE id=? FOR SHARE",r.staffId());
    if(st.isEmpty())throw new Violation("not_found");
@@ -619,7 +649,7 @@ public class TimeService {
     id,a.cell(),a.facility(),r.staffId(),r.leaveTypeId(),Date.valueOf(r.fromDate()),Date.valueOf(r.toDate()),BigDecimal.valueOf(days),a.id());
    db.audit(a,cmd,"LEAVE",id,"REQUEST",null,"SUBMITTED",1,m("days",days));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.leave_requests WHERE id=?",id));
-  });
+  }
  }
  public Reply decideLeave(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.LEAVE_DECIDE);

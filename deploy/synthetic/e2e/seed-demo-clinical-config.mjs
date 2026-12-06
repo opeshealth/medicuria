@@ -63,6 +63,20 @@ async function imaging() {
       return "approved";
     });
   }
+  // The imaging room (an M02 resource of type IMAGING, created by seed-demo-staff-config.mjs) is approved for the demo procedures. M12 books an examination
+  // only onto an approved resource; the key is the M02 resource id. SYNTHETIC: the hospital approves its own rooms and procedures.
+  await step("imaging SCHEDULING_RESOURCE SYNTHETIC_IMAGING_ROOM", async () => {
+    const tech = await signIn("imagingtech");
+    const room = must(await tech.get("/api/scheduling/proxy/resources"), "resources").find(x => x.resource_type === "IMAGING" && x.status === "ACTIVE");
+    if (!room) return "SKIPPED: no active IMAGING resource in scheduling yet (run seed-demo-staff-config.mjs first)";
+    const same = must(await maker.get("/api/imaging/proxy/config/scheduling-resources"), "list").items.filter(x => x.configKey === room.id);
+    if (same.some(x => x.status === "ACTIVE")) return "already in force";
+    let id = same.find(x => x.status === "DRAFT")?.configId;
+    if (!id) id = must(await maker.post("/api/imaging/proxy/config", {commandId: randomUUID(), kind: "SCHEDULING_RESOURCE", key: room.id,
+      content: {DX: {LOCAL: ["SYN-CXR"]}, US: {LOCAL: ["SYN-US"]}}}), "draft").configId;
+    must(await checker.post(`/api/imaging/proxy/config/${id}/approve`, {}), "approve");
+    return "approved";
+  });
 }
 
 // ---- M30 formulary (code system, one published version, entries approved and activated)

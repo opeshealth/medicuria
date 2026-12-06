@@ -5,3 +5,12 @@
 .who{display:grid;gap:4px;min-width:0;flex:1 1 240px;overflow-wrap:anywhere}
 .urgent{color:var(--danger,#991B1B)}
 .remove{display:grid;gap:8px;flex:1 1 240px;min-width:0}
+
+/* Status chips: wait time, state, priority label (as named by the service), payment flag. Flat, no shadow. */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:0 8px;border:1px solid var(--divider,#D9E0E7);border-radius:var(--radius-tag,4px);background:var(--surface-subtle,#F3F5F7);color:var(--text,#16202B);font-size:14px;font-weight:650}
+.chip svg{width:14px;height:14px;flex:none}
+.chip[data-tone="danger"]{background:var(--danger-bg-v3,#FDECEC);border-color:var(--danger-border,#C47B7B);color:var(--danger-fg,#991B1B)}
+.chip[data-tone="warning"]{background:var(--warning-bg-v3,#FFF4D8);border-color:var(--warning-border,#B28A48);color:var(--warning-fg,#854D0E)}
+.chip[data-tone="success"]{background:var(--success-bg-v3,#EAF6ED);border-color:var(--success-border,#72A483);color:var(--success-fg,#166534)}
+.chip[data-tone="info"]{background:var(--info-bg,#EAF2FF);color:var(--info,#174EA6)}

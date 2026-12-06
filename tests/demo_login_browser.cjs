@@ -17,7 +17,7 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const ROLES = { doctor: "clinician", nurse: "wardnurse", patient: "patient", pharmacist: "pharmacist", "lab-technician": "labtech", radiographer: "imagingtech", radiologist: "imagingreporter", receptionist: "registrar",
   "ward-manager": "wardmanager", accountant: "billing", "hr-manager": "hrmanager", procurement: "procurement", stores: "storekeeper", facilities: "facilities", driver: "driver",
-  dietitian: "dietitian", mortuary: "mortuary", "facility-admin": "orgeditor", "facility-approver": "orgreviewer", "it-admin": "itadmin", auditor: "auditor", "programmes-coverage": "coveragemaker", "programmes-finance": "financemaker" };
+  dietitian: "dietitian", mortuary: "mortuary", "facility-admin": "orgeditor", "facility-approver": "orgreviewer", "it-admin": "itadmin", auditor: "auditor", "programmes-coverage": "coveragemaker", "programmes-finance": "financemaker", "programmes-surveillance": "surveillancemaker" };
 const HOME = Object.fromEntries(Object.keys(ROLES).map(r => [r, r === "patient" ? "/portal/patient" : "/workforce"]));
 
 const personaFile = execFileSync("docker", ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml", "exec", "-T", "oidc-issuer", "cat", "/run/medicuria/personas.txt"], { encoding: "utf8" });

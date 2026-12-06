@@ -2,6 +2,7 @@
 import {History,Archive,Check,ChevronDown,ClipboardCheck,Languages,RefreshCw,RotateCcw,Save,Send,Trash2,TriangleAlert,X} from "lucide-react";
 import {stateLabel,observationStep} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
 import "./observation-governance.css";
@@ -12,6 +13,8 @@ import {handoffText,observationReason} from "../../lib/observations/source-reaso
  * The backend enforces capability and maker-checker (a different person decides). Denied roles see a neutral denied state. */
 type Phase="idle"|"loading"|"ready"|"saving"|"login"|"denied"|"conflict"|"refused"|"unavailable"|"invalid";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
+/** Staff never see raw identifiers: a UUID is replaced by a dash. */
+const human=(v:string|null|undefined)=>v&&!uuid.test(v)?v:"—";
 const KINDS=["REFERENCE_RANGE","PLAUSIBILITY","CRITICAL","STALENESS"] as const;
 type Policy={policyId:string;kind:string;code:string;unit:string;version:number;lower:string|null;upper:string|null;maxAgeSeconds:number|null;maxFutureSkewSeconds:number|null;sourceRef:string;status:string;proposedBy:string|null;reviewedBy:string|null};
 type Held={quarantineId:string;patientId:string;encounterId:string|null;operation:string;code:string;unit:string;reason:string;status:string;at:string};
@@ -50,6 +53,7 @@ export function QuarantineQueue(){
  const [phase,setPhase]=useState<Phase>("idle"),[msg,setMsg]=useState("");
  const [codes,setCodes]=useState<Record<string,string>>({});
  const [rel,setRel]=useState<Held[]|null>(null);
+ const who=usePatientIdentities([...items,...(rel??[])].map(i=>i.patientId));
  const loadReleased=useCallback(async()=>{
   setPhase("loading");setMsg("");
   try{
@@ -100,7 +104,7 @@ export function QuarantineQueue(){
   <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void load(null);}}><RefreshCw aria-hidden="true"/>{x.refresh}</button></div>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"&&items.length===0?x.empty:x[phase]}{msg&&<span> {msg}</span>}</div>
   {items.length>0&&<ul className="syn-m06-list">{items.map(i=><li key={i.quarantineId}>
-   <dl><dt>{x.patient}</dt><dd>{i.patientId}</dd><dt>{x.operation}</dt><dd>{observationStep(i.operation,lang)}</dd><dt>{x.code}</dt><dd>{i.code}</dd><dt>{x.unit}</dt><dd>{i.unit}</dd>
+   <dl><dt>{x.patient}</dt><dd>{patientLabel(who[i.patientId],lang)}</dd><dt>{x.operation}</dt><dd>{observationStep(i.operation,lang)}</dd><dt>{x.code}</dt><dd>{i.code}</dd><dt>{x.unit}</dt><dd>{i.unit}</dd>
     <dt>{x.reason}</dt><dd>{i.reason}</dd><dt>{x.at}</dt><dd><time dateTime={i.at}>{i.at}</time></dd></dl>
    <label>{x.resolutionCode}<input value={codes[i.quarantineId]??""} maxLength={64} autoComplete="off" onChange={e=>setCodes(c=>({...c,[i.quarantineId]:e.target.value.toUpperCase()}))}/></label>
    <div className="syn-m06-actions">
@@ -113,7 +117,7 @@ export function QuarantineQueue(){
   <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void loadReleased();}}><RefreshCw aria-hidden="true"/>{x.loadReleased}</button></div>
   {rel!==null&&rel.length===0&&<p>{x.emptyRel}</p>}
   {rel!==null&&rel.length>0&&<ul className="syn-m06-list">{rel.map(i=><li key={i.quarantineId}>
-   <dl><dt>{x.patient}</dt><dd>{i.patientId}</dd><dt>{x.enc}</dt><dd>{i.encounterId??"—"}</dd><dt>{x.operation}</dt><dd>{observationStep(i.operation,lang)}</dd><dt>{x.code}</dt><dd>{i.code}</dd><dt>{x.unit}</dt><dd>{i.unit}</dd>
+   <dl><dt>{x.patient}</dt><dd>{patientLabel(who[i.patientId],lang)}</dd><dt>{x.enc}</dt><dd>{i.encounterId?(lang==="fr"?"Séjour en cours":"Current encounter"):"—"}</dd><dt>{x.operation}</dt><dd>{observationStep(i.operation,lang)}</dd><dt>{x.code}</dt><dd>{i.code}</dd><dt>{x.unit}</dt><dd>{i.unit}</dd>
     <dt>{x.reason}</dt><dd>{i.reason}</dd><dt>{x.at}</dt><dd><time dateTime={i.at}>{i.at}</time></dd></dl>
    <div className="syn-m06-actions"><button type="button" disabled={busy||!i.encounterId} onClick={()=>{void reenter(i);}}><RotateCcw aria-hidden="true"/>{x.reenter}</button></div></li>)}</ul>}
  </section>;
@@ -223,6 +227,7 @@ export function AlertWorklist(){
  const [lang,setLang]=useShellLanguage(),x=t[lang],y=at[lang];
  const [items,setItems]=useState<Alert[]>([]),[cursor,setCursor]=useState<string|null>(null),[phase,setPhase]=useState<Phase>("idle"),[msg,setMsg]=useState("");
  const [act,setAct]=useState<Record<string,string>>({}),[note,setNote]=useState<Record<string,string>>({});
+ const whoA=usePatientIdentities(items.map(i=>i.patientId));
  // One command id per item, verb and version: an unconfirmed request is repeated, never doubled.
  const [commands]=useState(()=>new Map<string,string>());
  const load=useCallback(async(after:string|null)=>{
@@ -260,9 +265,9 @@ export function AlertWorklist(){
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"&&items.length===0&&!msg?y.empty:phase==="unavailable"&&msg?"":x[phase]}{msg&&<span> {msg}</span>}</div>
   {items.length>0&&<ul className="syn-m06-list">{items.map(a=><li key={a.alertId} data-alert-kind={a.kind}>
    <h3>{a.kind==="CRITICAL"?y.CRITICAL+(a.direction==="LOW"?" ("+y.LOW+")":a.direction==="HIGH"?" ("+y.HIGH+")":""):y.INTERPRETATION_UNAVAILABLE}</h3>
-   <dl><dt>{y.patient}</dt><dd>{a.patientId}</dd><dt>{y.encounter}</dt><dd>{a.encounterId}</dd><dt>{y.observation}</dt><dd>{a.observationId}</dd><dt>{y.raised}</dt><dd><time dateTime={a.raisedAt}>{a.raisedAt}</time></dd>
-    {a.reason&&<><dt>{x.reason}</dt><dd>{a.reason}</dd></>}<dt>{y.route}</dt><dd>{a.route==="ON_DUTY_TEAM"?y.ON_DUTY_TEAM:y.RESPONSIBLE_CLINICIAN}{a.recipientId?" "+a.recipientId:""}</dd><dt>{y.told}</dt><dd>{handoffText(a.handoff,lang)}</dd>
-    <dt>{y.acked}</dt><dd>{a.acknowledgedBy?a.acknowledgedBy+" "+(a.acknowledgedAt??""):y.notAcked}</dd><dt>{y.acted}</dt><dd>{a.actionBy?(y[a.actionCode as (typeof ACTIONS)[number]]??a.actionCode)+", "+a.actionBy+" "+(a.actionAt??""):y.notActed}</dd></dl>
+   <dl><dt>{y.patient}</dt><dd>{patientLabel(whoA[a.patientId],lang)}</dd><dt>{y.raised}</dt><dd><time dateTime={a.raisedAt}>{a.raisedAt}</time></dd>
+    {a.reason&&<><dt>{x.reason}</dt><dd>{a.reason}</dd></>}<dt>{y.route}</dt><dd>{a.route==="ON_DUTY_TEAM"?y.ON_DUTY_TEAM:y.RESPONSIBLE_CLINICIAN}{a.recipientId&&!uuid.test(a.recipientId)?" "+a.recipientId:""}</dd><dt>{y.told}</dt><dd>{handoffText(a.handoff,lang)}</dd>
+    <dt>{y.acked}</dt><dd>{a.acknowledgedBy?human(a.acknowledgedBy)+" "+(a.acknowledgedAt??""):y.notAcked}</dd><dt>{y.acted}</dt><dd>{a.actionBy?(y[a.actionCode as (typeof ACTIONS)[number]]??a.actionCode)+", "+human(a.actionBy)+" "+(a.actionAt??""):y.notActed}</dd></dl>
    {!a.actionBy&&<><label>{y.action}<select value={act[a.alertId]??""} disabled={busy} onChange={e=>setAct(p=>({...p,[a.alertId]:e.target.value}))}><option value="">{y.choose}</option>{ACTIONS.map(c=><option key={c} value={c}>{y[c]}</option>)}</select></label>
     <label>{y.note}<input value={note[a.alertId]??""} maxLength={36} autoComplete="off" disabled={busy} onChange={e=>setNote(p=>({...p,[a.alertId]:e.target.value}))}/></label></>}
    <div className="syn-m06-actions">
