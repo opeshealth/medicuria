@@ -61,12 +61,14 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
   * transaction-local patient scope (the RLS policy is unchanged), only the connection setup is shared.
   * Returns only patients that have at least one case, in the iteration order of {@code patients}.
   */
- public LinkedHashMap<UUID,List<UUID>> caseIdsByPatient(UUID tenant,UUID facility,Collection<UUID> patients,int limit){
+ public LinkedHashMap<UUID,List<UUID>> caseIdsByPatient(UUID tenant,UUID facility,Collection<UUID> patients,int limit){return caseIdsByPatient(tenant,facility,patients,limit,false);}
+ /** onlyOpen: only cases that can appear on a facility triage list (V219 open_work). */
+ public LinkedHashMap<UUID,List<UUID>> caseIdsByPatient(UUID tenant,UUID facility,Collection<UUID> patients,int limit,boolean onlyOpen){
   var found=new LinkedHashMap<UUID,List<UUID>>();
   try(Connection c=source.getConnection()){
    c.setAutoCommit(false);
    try(var b=c.prepareStatement("SELECT set_config('app.tenant_id',?,true),set_config('app.facility_id',?,true),set_config('app.patient_id',?,true)");
-       var s=c.prepareStatement("SELECT case_id FROM medicuria_triage_secure_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=? ORDER BY updated_at DESC,case_id LIMIT ?")){
+       var s=c.prepareStatement("SELECT case_id FROM medicuria_triage_secure_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=?"+(onlyOpen?" AND open_work":"")+" ORDER BY updated_at DESC,case_id LIMIT ?")){
     b.setQueryTimeout(5);s.setQueryTimeout(5);
     for(UUID patient:patients){
      try{
@@ -80,6 +82,24 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
     }
    }
    return found;
+  }catch(SQLException e){throw new IllegalStateException("triage_unavailable",e);}
+ }
+ @Override public void settleOpenWork(Collection<TriageCase> finished){
+  try(Connection c=source.getConnection()){
+   c.setAutoCommit(false);
+   try(var b=c.prepareStatement("SELECT set_config('app.tenant_id',?,true),set_config('app.facility_id',?,true),set_config('app.patient_id',?,true)");
+       var u=c.prepareStatement("UPDATE medicuria_triage_secure_cases_quarantine SET open_work=false WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? AND revision=? AND open_work")){
+    b.setQueryTimeout(5);u.setQueryTimeout(5);
+    for(TriageCase t:finished){
+     if(TriageReadService.openWork(t))continue;
+     try{
+      b.setString(1,t.tenant().toString());b.setString(2,t.facility().toString());b.setString(3,t.patient().toString());
+      try(var r=b.executeQuery()){if(!r.next())throw new SecurityException("triage scope unavailable");}
+      scope(u,of(t),1);u.setInt(5,t.revision());u.executeUpdate();
+      c.commit();
+     }catch(SQLException|RuntimeException e){c.rollback();}
+    }
+   }
   }catch(SQLException e){throw new IllegalStateException("triage_unavailable",e);}
  }
  private final class JdbcUnit implements Unit {
@@ -149,15 +169,15 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
   }
   @Override public void create(TriageCase c){
    bind(of(c));
-   String sql="INSERT INTO medicuria_triage_secure_cases_quarantine (tenant_id,facility_id,patient_id,case_id,revision,encryption_key_id,encrypted_snapshot,state_digest,updated_at) VALUES (?,?,?,?,?,?,?,?,?)";
-   try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,of(c),1);ps.setInt(5,c.revision());updated(ps,c,encrypt(c),6);if(ps.executeUpdate()!=1)throw new IllegalStateException("triage intake was not persisted");}
+   String sql="INSERT INTO medicuria_triage_secure_cases_quarantine (tenant_id,facility_id,patient_id,case_id,revision,encryption_key_id,encrypted_snapshot,state_digest,updated_at,open_work) VALUES (?,?,?,?,?,?,?,?,?,?)";
+   try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,of(c),1);ps.setInt(5,c.revision());updated(ps,c,encrypt(c),6);ps.setBoolean(10,TriageReadService.openWork(c));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage intake was not persisted");}
    catch(SQLException e){throw new IllegalStateException("triage creation unavailable",e);}
   }
   @Override public void update(TriageCase before,TriageCase after){
    if(!of(before).equals(of(after))||before.revision()+1!=after.revision())throw new SecurityException("invalid persisted triage transition");
    bind(of(before));
-   String sql="UPDATE medicuria_triage_secure_cases_quarantine SET revision=?,encryption_key_id=?,encrypted_snapshot=?,state_digest=?,updated_at=? WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? AND revision=?";
-   try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);ps.setInt(1,after.revision());updated(ps,after,encrypt(after),2);scope(ps,of(before),6);ps.setInt(10,before.revision());if(ps.executeUpdate()!=1)throw new IllegalStateException("triage optimistic revision conflict");}
+   String sql="UPDATE medicuria_triage_secure_cases_quarantine SET revision=?,encryption_key_id=?,encrypted_snapshot=?,state_digest=?,updated_at=?,open_work=? WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? AND revision=?";
+   try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);ps.setInt(1,after.revision());updated(ps,after,encrypt(after),2);ps.setBoolean(6,TriageReadService.openWork(after));scope(ps,of(before),7);ps.setInt(11,before.revision());if(ps.executeUpdate()!=1)throw new IllegalStateException("triage optimistic revision conflict");}
    catch(SQLException e){throw new IllegalStateException("triage update unavailable",e);}
   }
   @Override public void appendAuditAndOutbox(TriageCase updated,TriageCase.Change event){

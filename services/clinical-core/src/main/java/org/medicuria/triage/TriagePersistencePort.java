@@ -23,6 +23,8 @@ public interface TriagePersistencePort {
   void saveReceipt(Scope scope,Receipt receipt);
  }
  <T> T transaction(Function<Unit,T> work);
+ /** Marks cases a list read found finished as not open (V219), only if unchanged since read. Best effort; default: nothing. */
+ default void settleOpenWork(java.util.Collection<TriageCase> finished){}
  /** Same transaction, but also hands the caller the SAME JDBC connection so another reviewed M01 write set can join it (M03 emergency intake). Implementors without a shared connection refuse. */
  default <T> T transactionWithConnection(java.util.function.BiFunction<java.sql.Connection,Unit,T> work){throw new UnsupportedOperationException("shared-connection transaction unavailable");}
 }

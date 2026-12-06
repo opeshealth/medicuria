@@ -18,6 +18,12 @@ public final class TriageReadService {
     .sorted(Comparator.comparing(Summary::arrivedAt).thenComparing(Summary::id)).toList();
  }
  public Summary caseSummary(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,Instant now){if(!allowed(a,e,c,now))throw new SecurityException("triage resource unavailable");return project(c);}
+ /** Whether a case can appear on any facility triage list (V219 open_work). Must cover every list view that filters on it. */
+ static boolean openWork(TriageCase c){
+  return c.stage()==TriageCase.Stage.ARRIVED||c.stage()==TriageCase.Stage.WAITING||c.stage()==TriageCase.Stage.CALLED||c.stage()==TriageCase.Stage.ASSESSING
+   ||c.safetyHold()||c.escalationReason()!=null||c.metadata().containsKey("reassessmentRequestedAt")
+   ||(c.metadata().containsKey("handoverRequestedAt")&&!c.metadata().containsKey("receiverAcknowledgedAt")&&c.stage()!=TriageCase.Stage.CLOSED);
+ }
  public List<Summary> facilityQueue(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now){return filter(a,e,rows,now,c->c.stage()==TriageCase.Stage.ARRIVED||c.stage()==TriageCase.Stage.WAITING||c.stage()==TriageCase.Stage.CALLED||c.stage()==TriageCase.Stage.ASSESSING);}
  // The triage board lists a patient from arrival until the assessment is signed: first look and queue entry happen on this list.
  public List<Summary> stationQueue(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now,UUID station){if(station==null)throw new IllegalArgumentException("station required");return filter(a,e,rows,now,c->station.equals(c.station())&&(c.stage()==TriageCase.Stage.WAITING||c.stage()==TriageCase.Stage.CALLED));}
