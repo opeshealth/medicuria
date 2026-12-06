@@ -47,21 +47,16 @@ medconfigmaker|clinical||triage:policy_propose,triage:policy_read
 medconfigchecker|clinical||triage:policy_review,triage:policy_read
 # Doctor: reads the facility practitioner list (names only, read only) so a note reviewer or co-signer is chosen by name, not by typing a staff identifier.
 # Procurement officer: also places the order and receives the goods. Approving, matching, qualifying a supplier and closing stay with the purchase approver.
-procurement|operations||m21:order,m21:receive
+procurement|operations||m21:order,m21:receive,m37:inbox
 # Storekeeper: creates stock items and requests, reserves and takes returns. Releasing from quarantine, approving requests and adjustments stay with the stores approver.
-storekeeper|operations||m22:create,m22:reserve,m22:return
+storekeeper|operations||m22:create,m22:reserve,m22:return,m37:inbox
 # Facilities technician: registers assets and raises work orders and requests, and returns an asset to service. Commissioning, activating and retiring stay with the asset approver.
-facilities|operations||m23:create,m23:return
+facilities|operations||m23:create,m23:return,m37:inbox
 # Transport desk: raises, assigns and dispatches trips and records the handover. There is no maker and checker on a trip.
-driver|operations||m25:create,m25:assign,m25:dispatch,m25:handover
+driver|operations||m25:create,m25:assign,m25:dispatch,m25:handover,m37:inbox
 # Mortuary attendant: receives the deceased into the mortuary (the receiving staff member must be a different person; the service refuses without issued authority evidence).
-mortuary|operations||m27:intake
+mortuary|operations||m27:intake,m37:inbox
 # Own notification inbox (read only, addressed to the signed-in person).
 imagingtech|operations||m37:inbox
 imagingreporter|operations||m37:inbox
 registrar|operations||m37:inbox
-procurement|operations||m37:inbox
-storekeeper|operations||m37:inbox
-facilities|operations||m37:inbox
-driver|operations||m37:inbox
-mortuary|operations||m37:inbox
