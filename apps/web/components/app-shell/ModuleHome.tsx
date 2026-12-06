@@ -93,10 +93,10 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
  const allowed=state.identityReady&&state.signedIn;
  // A role with its own home replaces the generic work-list cards. Nursing areas take the nurse home; clinician areas the doctor home (rows from their care scope); office areas the office home.
  // Triage station (spec R05): area M03 gets its own home, never the doctor home it used to fall back to.
- const triage=scope==="workforce"&&isTriageArea(workArea);
- const nurse=scope==="workforce"&&!triage&&isNursingArea(workArea);
+ const triage=scope==="workforce"&&allowed&&isTriageArea(workArea);
+ const nurse=scope==="workforce"&&allowed&&!triage&&isNursingArea(workArea);
  const doctor=scope==="workforce"&&allowed&&!triage&&!nurse&&isDoctorHome(workArea);
- const office=scope==="workforce"&&!triage&&!nurse&&!doctor&&!!officeRoleFor(workArea);
+ const office=scope==="workforce"&&allowed&&!triage&&!nurse&&!doctor&&!!officeRoleFor(workArea);
  const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={workArea} lang={lang}/>:null;
  const roleWork=useRoleDashboard(state,workArea,scope==="workforce"&&allowed&&!roleHome);
  const candidates=allowed?startingTasks.filter(task=>{
@@ -132,7 +132,7 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
  const myWork=scope==="workforce"&&allowed&&!dash&&!roleWork.diagnostics;
  const area=workArea?workAreas.get(workArea):undefined;
  const areaName=area&&isNavigableStatus(state.statuses[area.id])?area[lang]:workArea==="programmes"?t.programmes:undefined;
- return <main className={styles.workspace} lang={lang} data-shell-home={scope} data-dash={dash||undefined} data-my-work={myWork||undefined}>
+ return <div className={styles.workspace} lang={lang} data-shell-home={scope} data-dash={dash||undefined} data-my-work={myWork||undefined}>
   <header className={styles.heading}>
    <h1>{t.title}</h1>
    {myWork&&<h2 className={styles.pageTitle}>{t.myWork}</h2>}
@@ -171,5 +171,5 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
      <h2>{t.privacy}</h2><p>{t.privacyBody}</p>
     </section></>}
    </aside></>}
- </main>;
+ </div>;
 }

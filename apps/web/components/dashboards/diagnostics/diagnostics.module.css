@@ -79,7 +79,7 @@
 .tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0 -4px}
 .tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px}
 .tabs button:hover{color:var(--navy);background:var(--surface-hover)}
-.tabs button[aria-pressed="true"]{color:var(--link);border-bottom-color:var(--link);font-weight:700}
+.tabs button:is([aria-selected="true"],[aria-pressed="true"]){color:var(--link);border-bottom-color:var(--link);font-weight:700}
 .tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .side{display:grid;gap:24px;align-content:start;min-width:0}
 .side section{padding:var(--card-padding)}
@@ -102,5 +102,5 @@
  .tabs button{flex:1 1 45%}
 }
 @media(max-width:767px){.actions a,.headerActions button{min-height:48px}}
-@media(forced-colors:active){.queue,.date,.actions a,.headerActions button{border-color:CanvasText}.tabs button[aria-pressed="true"]{border-bottom-color:Highlight}}
+@media(forced-colors:active){.queue,.date,.actions a,.headerActions button{border-color:CanvasText}.tabs button:is([aria-selected="true"],[aria-pressed="true"]){border-bottom-color:Highlight}}
 @media(max-width:600px){.actions ul{display:grid;grid-template-columns:minmax(0,1fr)}}

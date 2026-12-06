@@ -129,10 +129,9 @@
 .dashCard:is([data-phase="denied"],[data-phase="login"]){background:var(--subtle)}
 .dashCard[data-phase="loading"] .dashState svg{animation:dashSpin 1.2s linear infinite}
 @keyframes dashSpin{to{rotate:360deg}}
-.dashCard .overviewLink{margin-top:auto;gap:8px;align-self:flex-start;min-height:28px}
+.dashCard .overviewLink{margin-top:auto;gap:8px;align-self:flex-start;min-height:44px}
 .dashCard .overviewLink svg{width:18px;height:18px;fill:none}
 .dashCard .overviewLink:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.dashCard .overviewLink::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .dashCard:has(.overviewLink):hover{border-color:var(--navy)}
 
 /* Urgent lists: a slim red banner only when a list returned something; otherwise a quiet block, or one line when every urgent list is empty. */

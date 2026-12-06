@@ -105,14 +105,14 @@ export function BedBoard({screen}:{screen:Screen}){
   <PatientPicker id={prefix+"-pat"} lang={lang} value={f.patient} onChange={v=>setF(s=>({...s,patient:v,encounter:""}))}/>
   <EncounterPicker id={prefix+"-enc"} lang={lang} patient={f.patient} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
  </>;
- return <main className={styles.root} lang={lang} data-screen-id={screen}>
+ return <section className={styles.root} lang={lang} data-screen-id={screen}>
   <div className={styles.head}><div><h1>{current[lang]}</h1></div>
    <OutsideShell><label className={styles.lang} htmlFor="bb-lang">{t.language}<select id="bb-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Gestion des lits":"Bed management"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined} style={{gap:"var(--space-2)"}}>{s.id==="M04-S04"?<BedDouble className="icon-md" aria-hidden="true"/>:<ArrowRightLeft className="icon-md" aria-hidden="true"/>}{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.wards}</h2><button className={act.secondary+" button"} type="button" disabled={busy} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {state==="loading"&&<p role="status">Loading / Chargement</p>}
+  {state==="loading"&&<p role="status">{lang==="fr"?"Chargement…":"Loading…"}</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
@@ -166,5 +166,5 @@ export function BedBoard({screen}:{screen:Screen}){
   {screen==="M04-S05"&&<TransferCommandsPanel lang={lang}/>}
   {screen==="M04-S05"&&<DispositionPanel lang={lang}/>}
   <p className={styles.footer}>{t.notCertified}</p>
- </main>;
+ </section>;
 }

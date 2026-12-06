@@ -46,6 +46,7 @@ function App() {
   const [confirmation, setConfirmation] = useState("");
   const [approval, setApproval] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  const reloadDialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const inventoryRequest = useRef(0);
   const inventoryActive = useRef(false);
@@ -81,6 +82,7 @@ function App() {
     setApproval("");
     setDraftLoaded(false);
     dialog.current?.close();
+    reloadDialog.current?.close();
   }
 
   function handleError(cause: unknown, mutation = false) {
@@ -214,14 +216,19 @@ function App() {
     } finally {setBusy(false);}
   }
 
-  async function reloadDraft() {
-    if (unsavedDraft && !window.confirm(t("discardDraft"))) return;
+  async function executeReloadDraft() {
+    reloadDialog.current?.close();
     setBusy(true); setError(""); setNotice(null);
     try {
       const saved = await api<DeploymentDraft>("/api/draft", csrf);
       const source = saved.configuration || JSON.stringify(exampleDeployment, null, 2);
       setDraftVersion(saved.version); setConfiguration(source); setSavedDraftConfiguration(source); setDraftLoaded(true);
     } catch (cause) {handleError(cause);} finally {setBusy(false);}
+  }
+
+  function reloadDraft() {
+    if (unsavedDraft) {reloadDialog.current?.showModal(); return;}
+    void executeReloadDraft();
   }
 
   async function changeOperation(action: "execute" | "cancel") {
@@ -296,7 +303,7 @@ function App() {
       <dl className="summary-list"><dt>{t("operation")}</dt><dd><code>{selectedOperation.id}</code></dd><dt>{t("state")}</dt><dd><span className="status">{operationState(language, selectedOperation.state)}</span></dd></dl>
       {selectedOperation.error && <div className="alert error"><TriangleAlert aria-hidden="true"/><p>{selectedOperation.error}</p></div>}
       {selectedOperation.steps?.length ? <ol className="checkpoints">{selectedOperation.steps.map(checkpoint => <li key={checkpoint.id}><code>{checkpoint.id}</code><span>{checkpoint.action}</span><span className="status">{checkpoint.state ? operationState(language, checkpoint.state) : t("unknown")}</span>{checkpoint.error && <span>{checkpoint.error}</span>}</li>)}</ol> : null}
-      <DataView value={visiblePayload(selectedOperation)} label={t("operationPayload")}/>
+      <DataView value={visiblePayload(selectedOperation)} label={t("operationPayload")} language={language} rawLabel={t("rawJson")}/>
       <div className="toolbar form-actions">
         <button className="primary" disabled={busy || !executionPermitted} onClick={() => {setConfirmation(""); setApproval(""); dialog.current?.showModal();}}><Check size={20} aria-hidden="true"/>{t(selectedOperation.state === "FAILED" || selectedOperation.state === "PAUSED" ? "resume" : "execute")}</button>
         <button disabled={busy || terminalStates.has(selectedOperation.state)} onClick={() => void changeOperation("cancel")}><X size={20} aria-hidden="true"/>{t("cancel")}</button>
@@ -312,13 +319,13 @@ function App() {
     return <>
       <div className="toolbar">
         <button disabled={busy} onClick={() => void saveDraft()}>{t("saveDraft")}</button>
-        <button disabled={busy} onClick={() => void reloadDraft()}>{t("reloadDraft")}</button>
+        <button disabled={busy} onClick={() => reloadDraft()}>{t("reloadDraft")}</button>
       </div>
       <p className="muted">{t("draftVersion")} {draftLoaded ? draftVersion : t("unknown")}{unsavedDraft ? ` · ${t("draftUnsaved")}` : ""}</p>
       <div className="step-heading"><h2>{t(current)}</h2><span className="status">{step + 1} / {wizardSteps.length}</span></div>
       <p className="muted">{t(editable ? "structuredConfigurationHelp" : current === "welcome" ? "welcomeHelp" : current === "discovery" ? "discoveryHelp" : current === "review" ? "reviewHelp" : current === "execute" ? "executionHelp" : current === "synthetic" ? "syntheticHelp" : current === "summary" ? "handoverHelp" : "productionHelp")}</p>
-      {current === "discovery" && <><button disabled={busy} onClick={() => void discover()}><Search aria-hidden="true" size={20}/>{t("discover")}</button>{discovery && <div className="panel"><DataView value={discovery} label={t("discovery")}/></div>}</>}
-      {current === "preflight" && <><button disabled={busy} onClick={() => void validate()}>{t("validate")}</button><div className="panel">{checks ? <DataView value={checks} label={t("checks")}/> : <p>{t("noChecks")}</p>}</div></>}
+      {current === "discovery" && <><button disabled={busy} onClick={() => void discover()}><Search aria-hidden="true" size={20}/>{t("discover")}</button>{discovery && <div className="panel"><DataView value={discovery} label={t("discovery")} language={language} rawLabel={t("rawJson")}/></div>}</>}
+      {current === "preflight" && <><button disabled={busy} onClick={() => void validate()}>{t("validate")}</button><div className="panel">{checks ? <DataView value={checks} label={t("checks")} language={language} rawLabel={t("rawJson")}/> : <p>{t("noChecks")}</p>}</div></>}
       {(editable || current === "review") && (() => {
         let config: JsonRecord | null=null;
         try {config=parseConfiguration(configuration);} catch {}
@@ -336,8 +343,8 @@ function App() {
       })()}
       {current === "review" && <div className="toolbar form-actions"><button disabled={busy} onClick={() => void validate()}>{t("validate")}</button><button className="primary" disabled={busy} onClick={() => void savePlan()}>{t("plan")}</button></div>}
       {current === "execute" && operationDetails()}
-      {current === "health" && <><button disabled={busy} onClick={() => void refresh()}>{t("refresh")}</button><div className="panel"><DataView value={status?.health || status?.checks || null} label={t("health")} empty={t("noData")}/></div></>}
-      {current === "synthetic" && <div className="panel"><DataView value={status?.syntheticVerification || status?.workflowEvidence || null} label={t("synthetic")} empty={t("noData")}/></div>}
+      {current === "health" && <><button disabled={busy} onClick={() => void refresh()}>{t("refresh")}</button><div className="panel"><DataView value={status?.health || status?.checks || null} label={t("health")} empty={t("noData")} language={language} rawLabel={t("rawJson")}/></div></>}
+      {current === "synthetic" && <div className="panel"><DataView value={status?.syntheticVerification || status?.workflowEvidence || null} label={t("synthetic")} empty={t("noData")} language={language} rawLabel={t("rawJson")}/></div>}
       {current === "acceptance" && acceptancePanel()}
       {current === "summary" && <><button onClick={downloadHandover}><Download size={20} aria-hidden="true"/>{t("download")}</button>{operationDetails()}</>}
       <div className="toolbar form-actions"><button disabled={step === 0 || busy} onClick={() => setStep(previous => previous - 1)}><ArrowLeft size={20} aria-hidden="true"/>{t("previous")}</button><button disabled={step === wizardSteps.length - 1 || busy} onClick={nextWizardStep}>{t("next")}<ArrowRight size={20} aria-hidden="true"/></button></div>
@@ -345,7 +352,7 @@ function App() {
   }
 
   function acceptancePanel() {
-    return <section className="panel"><h2>{t("production")}</h2><p><span className="status"><ShieldCheck size={18} aria-hidden="true"/>{status?.acceptance?.productionAuthorized === true ? t("authorized") : t("restricted")}</span></p><p className="muted">{t("productionHelp")}</p>{status?.acceptance?.blockers?.length ? <><h3>{t("blockers")}</h3><ul>{status.acceptance.blockers.map((blocker, index) => <li key={index}>{blocker}</li>)}</ul></> : null}<DataView value={visiblePayload(status?.acceptance || null)} label={t("acceptance")} empty={t("noData")}/></section>;
+    return <section className="panel"><h2>{t("production")}</h2><p><span className="status"><ShieldCheck size={18} aria-hidden="true"/>{status?.acceptance?.productionAuthorized === true ? t("authorized") : t("restricted")}</span></p><p className="muted">{t("productionHelp")}</p>{status?.acceptance?.blockers?.length ? <><h3>{t("blockers")}</h3><ul>{status.acceptance.blockers.map((blocker, index) => <li key={index}>{blocker}</li>)}</ul></> : null}<DataView value={visiblePayload(status?.acceptance || null)} label={t("acceptance")} empty={t("noData")} language={language} rawLabel={t("rawJson")}/></section>;
   }
 
   function clusterPanel() {
@@ -357,7 +364,7 @@ function App() {
       {!operations.length && <p>{t("noPlan")}</p>}
       {clusterBusy && <p role="status">{t("loading")}</p>}
       {clusterError && <div className="alert" role="alert"><TriangleAlert aria-hidden="true"/><p>{t("clusterUnavailable")} {clusterError}</p></div>}
-      {cluster && <div className="panel"><DataView value={cluster} label={t("clusterObservation")}/></div>}
+      {cluster && <div className="panel"><DataView value={cluster} label={t("clusterObservation")} language={language} rawLabel={t("rawJson")}/></div>}
     </section>;
   }
 
@@ -373,7 +380,7 @@ function App() {
       </div>
       {databaseBusy&&<p role="status">{t("loading")}</p>}
       {databaseError&&<div className="alert" role="alert"><TriangleAlert aria-hidden="true"/><p>{t("databaseObservationUnavailable")} {databaseError}</p></div>}
-      {databaseObservation&&<div className="panel"><DataView value={databaseObservation} label={t("database")}/></div>}
+      {databaseObservation&&<div className="panel"><DataView value={databaseObservation} label={t("database")} language={language} rawLabel={t("rawJson")}/></div>}
     </section>;
   }
 
@@ -391,25 +398,106 @@ function App() {
         {(section==="database" || section==="replication") && databasePanel()}
         {section === "overview" && <>
           {acceptancePanel()}
-          <section className="panel"><h2>{t("operations")}</h2>{!operations.length ? <p>{t("noOperations")}</p> : <div className="operation-list">{operations.map(operation => <article key={operation.id} className="operation-row"><h3>{operation.kind || t("operation")}</h3><p><code>{operation.id}</code></p><p><span className="status">{operation.state}</span></p><button onClick={() => showOperation(operation)}>{t("view")}</button></article>)}</div>}</section>
+          <section className="panel"><h2>{t("operations")}</h2>{!operations.length ? <p>{t("noOperations")}</p> : <div className="operation-list">{operations.map(operation => <article key={operation.id} className="operation-row"><h3>{operation.kind || t("operation")}</h3><p><code>{operation.id}</code></p><p><span className="status">{operationState(language, operation.state)}</span></p><button onClick={() => showOperation(operation)}>{t("view")}</button></article>)}</div>}</section>
           <section className="panel"><dl className="summary-list"><dt>{t("version")}</dt><dd>{status?.version || t("unknown")}</dd><dt>{t("commissioned")}</dt><dd>{status?.commissioned === true ? t("locked") : status?.commissioned === false ? t("unlocked") : t("unknown")}</dd></dl></section>
         </>}
         {section === "installation" && (status?.commissioned ? <div className="alert"><LockKeyhole aria-hidden="true"/><p>{t("commissioningHelp")}</p></div> : <section className="panel"><p>{t("wizardHelp")}</p><label htmlFor="wizard-progress" className="screen-reader">{t("steps")}</label><progress id="wizard-progress" className="progress" value={step + 1} max={wizardSteps.length}/><div className="wizard-layout"><ol className="steps" aria-label={t("steps")}>{wizardSteps.map((item, index) => <li key={`${item}-${index}`} className={step === index ? "current-step" : undefined}><button aria-current={step === index ? "step" : undefined} onClick={() => setStep(index)}>{index + 1}. {t(item)}</button></li>)}</ol><div className="wizard-content">{wizardContent()}</div></div></section>)}
         {section !== "overview" && section !== "installation" && <section className="panel">
           {section === "services" || section === "infrastructure" || section === "nodes" ? <div className="field filter"><label htmlFor="entry-filter">{t("filter")}</label><input id="entry-filter" type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder={t("search")}/></div> : null}
-          {filteredData ? <DataView value={filteredData} label={t(section)}/> : <div className="no-data"><h2>{filter ? t("noMatches") : t("noData")}</h2><p>{t("noDataHelp")}</p></div>}
+          {filteredData ? <DataView value={filteredData} label={t(section)} language={language} rawLabel={t("rawJson")}/> : <div className="no-data"><h2>{filter ? t("noMatches") : t("noData")}</h2><p>{t("noDataHelp")}</p></div>}
           {section === "diagnostics" && <div className="toolbar form-actions"><button onClick={() => void discover()} disabled={busy}>{t("discover")}</button><button onClick={downloadHandover}><Download size={20} aria-hidden="true"/>{t("download")}</button></div>}
         </section>}
         <footer>{sourceTime ? <>{t("source")} <time dateTime={sourceTime}>{new Date(sourceTime).toLocaleString(language === "fr" ? "fr-FR" : "en-GB")}</time></> : t("unknown")}</footer>
       </main>
     </div>}
     <dialog ref={dialog} aria-labelledby="confirm-title" onCancel={() => {setConfirmation(""); setApproval("");}}><h2 id="confirm-title">{t("confirmTitle")}</h2><p>{t("confirmHelp")}</p><p><code>{selectedOperation?.id}</code></p><div className="stack"><div className="field"><label htmlFor="confirmation-id">{t("confirmInput")}</label><input id="confirmation-id" value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off"/></div><div className="field"><label htmlFor="approval-reference">{t("approval")}</label><input id="approval-reference" value={approval} onChange={event => setApproval(event.target.value)} maxLength={256}/></div></div><div className="toolbar form-actions"><button className="primary" disabled={busy || confirmation !== selectedOperation?.id} onClick={() => void changeOperation("execute")}>{t("confirmAction")}</button><button disabled={busy} onClick={() => {dialog.current?.close(); setConfirmation(""); setApproval("");}}>{t("close")}</button></div></dialog>
+    <dialog ref={reloadDialog} aria-labelledby="reload-draft-title"><h2 id="reload-draft-title">{t("confirmReloadTitle")}</h2><p>{t("discardDraft")}</p><div className="toolbar form-actions"><button className="primary" disabled={busy} onClick={() => void executeReloadDraft()}>{t("confirmReloadAction")}</button><button disabled={busy} onClick={() => reloadDialog.current?.close()}>{t("close")}</button></div></dialog>
   </>;
 }
 
-function DataView({value, label, empty}: {value: unknown; label: string; empty?: string}) {
+const ACRONYMS: Record<string, string> = {id:"ID",cpu:"CPU",cpus:"CPUs",ha:"HA",tls:"TLS",dns:"DNS",url:"URL",uri:"URI",wal:"WAL",kms:"KMS",hsm:"HSM",oidc:"OIDC",rls:"RLS",sql:"SQL",api:"API",ip:"IP",ram:"RAM",gb:"GB",mb:"MB",sha256:"SHA-256"};
+
+function humanLabel(key: string): string {
+  const spaced = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim();
+  if (!spaced) return key;
+  return spaced.split(/\s+/).map((word, idx) => {
+    const lower = word.toLowerCase();
+    if (ACRONYMS[lower]) return ACRONYMS[lower];
+    return idx === 0 ? lower.charAt(0).toUpperCase() + lower.slice(1) : lower;
+  }).join(" ");
+}
+
+function statusTone(value: string): "good" | "warning" | "danger" | null {
+  const upper = value.toUpperCase();
+  if (["PASS","PASSED","OK","READY","HEALTHY","COMPLETED","ACTIVE","AUTHORIZED"].includes(upper)) return "good";
+  if (["WARN","WARNING","PLANNED","PAUSED","VALIDATING","AWAITING_APPROVAL","RETRYING","RECOVERING","PENDING","RUNNING"].includes(upper)) return "warning";
+  if (["FAIL","FAILED","ERROR","BLOCKED","DENIED","CRITICAL","REQUIRES_INTERVENTION","CANCELLED","UNAVAILABLE"].includes(upper)) return "danger";
+  return null;
+}
+
+function formatPrimitive(value: unknown, language: Language): React.ReactNode {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "boolean") return translate(language, value ? "yes" : "no");
+  if (typeof value === "number") return value.toLocaleString(language === "fr" ? "fr-FR" : "en-GB");
+  if (typeof value === "string") {
+    const tone = statusTone(value);
+    if (tone) return <span className="data-status" data-tone={tone}>{operationState(language, value)}</span>;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
+      const parsed = Date.parse(value);
+      if (Number.isFinite(parsed)) return new Date(parsed).toLocaleString(language === "fr" ? "fr-FR" : "en-GB");
+    }
+    return value;
+  }
+  return JSON.stringify(value);
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function StructuredValue({value, language, depth = 0}: {value: unknown; language: Language; depth?: number}): React.ReactNode {
+  if (value === null || value === undefined) return <p className="muted">—</p>;
+  if (typeof value !== "object") return <span>{formatPrimitive(value, language)}</span>;
+  if (Array.isArray(value)) {
+    if (!value.length) return <p className="muted">—</p>;
+    if (value.every(isPlainRecord)) {
+      const columns = Array.from(new Set(value.flatMap(row => Object.keys(row)))).slice(0, 8);
+      if (columns.length > 0) {
+        return <div className="data-table-wrap"><table className="data-table">
+          <thead><tr>{columns.map(col => <th key={col} scope="col" data-numeric={value.every(row => typeof row[col] === "number" || row[col] === undefined) ? "true" : undefined}>{humanLabel(col)}</th>)}</tr></thead>
+          <tbody>{value.map((row, idx) => <tr key={idx}>{columns.map(col => {
+            const cell = row[col];
+            const numeric = typeof cell === "number";
+            return <td key={col} data-numeric={numeric ? "true" : undefined}>{isPlainRecord(cell) || Array.isArray(cell) ? <code>{JSON.stringify(cell)}</code> : formatPrimitive(cell, language)}</td>;
+          })}</tr>)}</tbody>
+        </table></div>;
+      }
+    }
+    return <ul className="data-list">{value.map((item, idx) => <li key={idx}>{typeof item === "object" && item !== null ? <code>{JSON.stringify(item)}</code> : formatPrimitive(item, language)}</li>)}</ul>;
+  }
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (!entries.length) return <p className="muted">—</p>;
+  const scalars = entries.filter(([, item]) => item === null || typeof item !== "object");
+  const nested = entries.filter(([, item]) => item !== null && typeof item === "object");
+  return <div className="structured-data">
+    {scalars.length > 0 && <dl className="kv-grid">{scalars.map(([key, item]) => <div key={key} className="kv-item"><dt>{humanLabel(key)}</dt><dd>{formatPrimitive(item, language)}</dd></div>)}</dl>}
+    {nested.map(([key, item]) => <div key={key} className="data-group">
+      <h4 className="data-group-title">{humanLabel(key)}</h4>
+      {depth < 3 ? <StructuredValue value={item} language={language} depth={depth + 1}/> : <pre>{JSON.stringify(item, null, 2)}</pre>}
+    </div>)}
+  </div>;
+}
+
+function DataView({value, label, empty, language, rawLabel}: {value: unknown; label: string; empty?: string; language: Language; rawLabel: string}) {
   if (value === null || value === undefined) return <p>{empty || "—"}</p>;
-  return <div className="data-view" role="region" aria-label={label} tabIndex={0}><pre>{JSON.stringify(visiblePayload(value), null, 2)}</pre></div>;
+  const sanitized = visiblePayload(value);
+  return <div className="data-view" role="region" aria-label={label} tabIndex={0}>
+    <StructuredValue value={sanitized} language={language}/>
+    <details className="raw-json">
+      <summary>{rawLabel}</summary>
+      <pre>{JSON.stringify(sanitized, null, 2)}</pre>
+    </details>
+  </div>;
 }
 
 function filterPayload(value: unknown, query: string): unknown {

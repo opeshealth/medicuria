@@ -1,5 +1,5 @@
 "use client";
-import {useState,type ReactNode} from "react";
+import {useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {Activity,BedDouble,CalendarClock,CalendarDays,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,TriangleAlert,Users,ArrowLeftRight,ArrowRight} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
@@ -16,6 +16,7 @@ import styles from "./doctor.module.css";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {setAllergyContext} from "../../allergies/allergy-context";
 import {isEncounterNavigation,setEncounterContext,type EncounterContext} from "../../encounters/encounter-context";
+import {setPatientHandoff} from "../../encounters/patient-handoff";
 
 type Lang="en"|"fr";
 type T=Record<string,string>;
@@ -26,10 +27,10 @@ const stayText=(t:T,stay:Stay|null)=>stay?fill(stay.unit==="h"?t.h:t.d,stay.valu
 /** Waiting time from an instant, for result and note rows. */
 const waited=(t:T,iso:string|null,now:Date)=>{if(!iso)return "—";const ms=now.getTime()-Date.parse(iso);if(!(ms>=0))return "—";const h=Math.floor(ms/3600000);return h<24?fill(t.h,h):fill(t.d,Math.floor(h/24));};
 
-function ScreenLink({screen,children,className,context}:{screen:string;children:ReactNode;className?:string;context?:EncounterContext}){
+function ScreenLink({screen,children,className,context,patientId}:{screen:string;children:ReactNode;className?:string;context?:EncounterContext;patientId?:string}){
  const href=routes.get(screen);
  if(!href)return <>{children}</>;
- return <Link className={className} href={href} onClick={e=>{if(context&&isEncounterNavigation(e))setEncounterContext(context);workspaceNavigationIntent(e,href);}}>{children}</Link>;
+ return <Link className={className} href={href} onClick={e=>{if(isEncounterNavigation(e)){if(context)setEncounterContext(context);else if(patientId)setPatientHandoff(patientId);}workspaceNavigationIntent(e,href);}}>{children}</Link>;
 }
 
 /** Panel state for one or more reads: loading until any answers; ready when any read has rows. */
@@ -50,7 +51,7 @@ function PatientCell({id,data,t,screen,encounter}:{id:string|null;data:DoctorDat
  if(!id)return <span className={styles.muted}>{t.nameUnavailable}</span>;
  const n=data.names[id],name=typeof n==="object"?n.name:null;
  return <span className={styles.patient}>
-  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined}>{name??(n===undefined&&data.namesConnected?t.loading:t.nameUnavailable)}</ScreenLink>
+  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined} patientId={id}>{name??(n===undefined&&data.namesConnected?t.loading:t.nameUnavailable)}</ScreenLink>
   <span className={styles.ref}>{t.ref} {shortRef(id)}</span>
   {typeof n==="object"&&n.provisional&&<Badge tone="warning">{t.provisional}</Badge>}
  </span>;
@@ -205,6 +206,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
   notes:[ph("notes"),(d.notes??[]).length],orders:[combined([ph("medication"),ph("reassessment")]),orders.length],referrals:[ph("referrals"),referrals.length],theatre:[ph("theatre"),theatre.length],triage:[ph("triage"),triage.length]};
  const tabs=order.filter(p=>!SIDE.includes(p)&&counts[p][0]!=="off");
  const [picked,setPicked]=useState<PanelId|null>(null);
+ const tabRefs=useRef<(HTMLButtonElement|null)[]>([]);
  const tab=picked&&tabs.includes(picked)?picked:tabs[0];
  const today=now.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  const ready=(id:SourceId)=>ph(id)==="ready"||ph(id)==="empty";
@@ -241,9 +243,15 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
 
   <div className={styles.board} data-lead={lead??"patients"}>
    <div className={styles.queue} data-doctor-queue>
-    {tabs.length>1&&<div className={styles.tabs} role="group" aria-label={t.lists}>{tabs.map(p=>{const [phase,n]=counts[p];
-     return <button key={p} type="button" aria-pressed={p===tab} onClick={()=>setPicked(p)}>{t[p]}{phase==="ready"||phase==="empty"?<span> ({n})</span>:null}</button>;})}</div>}
-    {tabs.map(p=><div key={p} hidden={p!==tab}>{panels[p]}</div>)}
+    {tabs.length>1&&<div className={styles.tabs} role="tablist" aria-label={t.lists}>{tabs.map((p,i)=>{const [phase,n]=counts[p];const selected=p===tab;
+     const move=(idx:number)=>{const next=tabs[idx];if(!next)return;setPicked(next);tabRefs.current[idx]?.focus();};
+     return <button key={p} ref={el=>{tabRefs.current[i]=el;}} type="button" role="tab" id={`doctor-tab-${p}`} aria-selected={selected} aria-controls={`doctor-panel-${p}`} tabIndex={selected?0:-1} onClick={()=>setPicked(p)} onKeyDown={e=>{
+      if(e.key==="ArrowRight"){e.preventDefault();move((i+1)%tabs.length);}
+      else if(e.key==="ArrowLeft"){e.preventDefault();move((i-1+tabs.length)%tabs.length);}
+      else if(e.key==="Home"){e.preventDefault();move(0);}
+      else if(e.key==="End"){e.preventDefault();move(tabs.length-1);}
+     }}>{t[p]}{phase==="ready"||phase==="empty"?<span> ({n})</span>:null}</button>;})}</div>}
+    {tabs.map(p=><div key={p} role={tabs.length>1?"tabpanel":undefined} id={tabs.length>1?`doctor-panel-${p}`:undefined} aria-labelledby={tabs.length>1?`doctor-tab-${p}`:undefined} hidden={p!==tab}>{panels[p]}</div>)}
    </div>
    <div className={styles.side}>{SIDE.map(p=>panels[p])}</div>
   </div>

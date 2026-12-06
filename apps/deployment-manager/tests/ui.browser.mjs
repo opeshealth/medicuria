@@ -153,8 +153,8 @@ async function exerciseStructuredWizard(page) {
   await page.getByLabel("Country code",{exact:true}).fill("C");
   await page.getByRole("button",{name:"Next step",exact:true}).click();
   assert.equal(await page.getByLabel("Country code",{exact:true}).evaluate(input=>input.validity.valid),false);
-  page.once("dialog",dialog=>dialog.accept());
   await page.getByRole("button",{name:"Reload saved draft",exact:true}).click();
+  await page.getByRole("dialog").getByRole("button",{name:"Reload saved draft",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#hospital-country").value==="CM");
   assert.equal(await page.getByLabel("Country code",{exact:true}).evaluate(input=>input.validity.valid),true);
   tests++;
@@ -217,8 +217,8 @@ try {
   await page.getByRole("button",{name:"Save configuration draft",exact:true}).click();
   await page.getByRole("status").filter({hasText:"A newer draft exists on the server"}).waitFor();
   assert.ok((await page.getByLabel("Versioned deployment specification (JSON)",{exact:true}).inputValue()).includes("synthetic-local-edit"));
-  page.once("dialog",dialog=>dialog.accept());
   await page.getByRole("button",{name:"Reload saved draft",exact:true}).click();
+  await page.getByRole("dialog").getByRole("button",{name:"Reload saved draft",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector("#deployment-json").value.includes("synthetic-remote-edit"));
   tests++;
   await page.getByRole("button",{name:"Save execution plan",exact:true}).click();

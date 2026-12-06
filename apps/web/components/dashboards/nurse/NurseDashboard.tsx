@@ -165,6 +165,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  const t=NURSE_TEXT[lang] as T;
  const charge=isChargeView(workArea);
  const [tab,setTab]=useState<Tab>("board");
+ const tabRefs=useRef<(HTMLButtonElement|null)[]>([]);
  const home=useNurseHome(state,workArea,state.signedIn&&state.identityReady);
  const sidebar=useSidebarRoutes();
  const {loaded}=home;
@@ -253,8 +254,16 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   <div className={styles.board}>
    <div className={styles.queue} data-nurse-queue>
    {tabParts.allLocked?<p className={styles.note} role="status" data-nurse-lists-locked><Lock aria-hidden="true"/>{t.listsLocked}</p>
-   :<div className={styles.tabs} role="group" aria-label={t.lists}>{shownTabs.map(k=><button key={k} type="button" aria-pressed={k===active} data-late={tabs[k].late||undefined} onClick={()=>setTab(k)}>{tabs[k].label}{tabs[k].count!==null&&<span> ({tabs[k].count})</span>}</button>)}</div>}
-   {tabParts.shown.includes("board")&&<div hidden={active!=="board"}>
+   :<div className={styles.tabs} role="tablist" aria-label={t.lists}>{shownTabs.map((k,i)=>{
+    const selected=k===active;
+    const move=(idx:number)=>{const next=shownTabs[idx];if(!next)return;setTab(next);tabRefs.current[idx]?.focus();};
+    return <button key={k} ref={el=>{tabRefs.current[i]=el;}} type="button" role="tab" id={`nurse-tab-${k}`} aria-selected={selected} aria-controls={`nurse-panel-${k}`} tabIndex={selected?0:-1} data-late={tabs[k].late||undefined} onClick={()=>setTab(k)} onKeyDown={e=>{
+     if(e.key==="ArrowRight"){e.preventDefault();move((i+1)%shownTabs.length);}
+     else if(e.key==="ArrowLeft"){e.preventDefault();move((i-1+shownTabs.length)%shownTabs.length);}
+     else if(e.key==="Home"){e.preventDefault();move(0);}
+     else if(e.key==="End"){e.preventDefault();move(shownTabs.length-1);}
+    }}>{tabs[k].label}{tabs[k].count!==null&&<span> ({tabs[k].count})</span>}</button>;})}</div>}
+   {tabParts.shown.includes("board")&&<div role="tabpanel" id="nurse-panel-board" aria-labelledby="nurse-tab-board" hidden={active!=="board"}>
    <Panel id="nurse-board" title={t.board} icon={BedDouble} span={8} action={<OpenAll screen={SCREENS.board} t={t}/>}
     description={currentWard?`${currentWard.ward}${currentWard.name?" — "+currentWard.name:""}: ${currentWard.occupied} ${t.occupied.toLowerCase()}, ${currentWard.free} ${t.freeBeds.toLowerCase()}`:undefined}>
     {!hasRows(loaded.occupancy)?<StateMessage {...stateOf(loaded.occupancy?.phase,t)}/>
@@ -267,7 +276,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
    </Panel>
    </div>}
 
-   {tabParts.shown.includes("doses")&&<div hidden={active!=="doses"}>
+   {tabParts.shown.includes("doses")&&<div role="tabpanel" id="nurse-panel-doses" aria-labelledby="nurse-tab-doses" hidden={active!=="doses"}>
    <Panel id="nurse-doses" title={t.medRound} icon={Pill} span={4} tone={hasRows(loaded.doses)&&doses.some(d=>d.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.doses} t={t}/>}>
     <WorklistTable<Dose> clinical caption={t.medCaption} rows={doses.slice(0,PANEL_ROWS)} rowKey={d=>d.doseId} rowTone={d=>d.overdue?"urgent":undefined}
      state={hasRows(loaded.doses)&&doses.length?undefined:stateOf(loaded.doses?.phase,t)}
@@ -282,7 +291,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
    </Panel>
    </div>}
 
-   {tabParts.shown.includes("obs")&&<div hidden={active!=="obs"}>
+   {tabParts.shown.includes("obs")&&<div role="tabpanel" id="nurse-panel-obs" aria-labelledby="nurse-tab-obs" hidden={active!=="obs"}>
    <Panel id="nurse-obs" title={t.obs} icon={HeartPulse} span={4} tone={obs.some(a=>a.kind==="CRITICAL")?"urgent":undefined} action={<OpenAll screen={SCREENS.observations} t={t}/>}>
     <WorklistTable<ObservationAlert> clinical caption={t.obsCaption} rows={obs.slice(0,PANEL_ROWS)} rowKey={a=>a.alertId} rowTone={a=>a.kind==="CRITICAL"?"urgent":"warning"}
      state={hasRows(loaded.observations)&&obs.length?undefined:hasRows(loaded.observations)?{kind:"empty",message:t.empty}:stateOf(loaded.observations?.phase,t)}
@@ -297,7 +306,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
    </Panel>
    </div>}
 
-   {tabParts.shown.includes("tasks")&&<div hidden={active!=="tasks"}>
+   {tabParts.shown.includes("tasks")&&<div role="tabpanel" id="nurse-panel-tasks" aria-labelledby="nurse-tab-tasks" hidden={active!=="tasks"}>
    <Panel id="nurse-tasks" title={t.myTasks} icon={ClipboardList} span={4} tone={tasks.some(x=>x.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.tasks} t={t}/>}>
     <WorklistTable<Task> clinical caption={t.tasksCaption} rows={tasks.slice(0,PANEL_ROWS)} rowKey={x=>x.taskId} rowTone={x=>x.overdue?"urgent":undefined}
      state={taskRead&&hasRows(taskRead)&&tasks.length?undefined:stateOf(taskRead?.phase,t)} columns={taskColumns(t,lang,SCREENS.tasks)}/>
@@ -305,7 +314,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
    </Panel>
    </div>}
 
-   {tabParts.shown.includes("verify")&&<div hidden={active!=="verify"}>
+   {tabParts.shown.includes("verify")&&<div role="tabpanel" id="nurse-panel-verify" aria-labelledby="nurse-tab-verify" hidden={active!=="verify"}>
    <Panel id="nurse-verify" title={t.verify} icon={ClipboardCheck} span={4} action={<OpenAll screen={SCREENS.verify} t={t}/>}>
     <WorklistTable<Task> clinical caption={t.verifyCaption} rows={verifyRows.slice(0,PANEL_ROWS)} rowKey={x=>x.taskId}
      state={hasRows(loaded.verify)&&verifyRows.length?undefined:stateOf(loaded.verify?.phase,t)} columns={taskColumns(t,lang,SCREENS.verify)}/>

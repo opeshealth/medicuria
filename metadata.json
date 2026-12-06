@@ -1,0 +1,5 @@
+{
+  "name": "Medicuria Enterprise Deployment Manager",
+  "description": "Local infrastructure and installation management workspace for Medicuria hospital cells.",
+  "requestFramePermissions": []
+}

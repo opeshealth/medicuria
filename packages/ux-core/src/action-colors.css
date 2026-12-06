@@ -1,24 +1,7 @@
-/* Shared by the web app and the deployment manager. Native uses the same tokens in tokens.ts. */
+/* Shared Warm Clinical action tokens for Medicuria UI surfaces. */
 :root {
   --action: #073656;
-  --action-hover: #104766;
-  --action-pressed: #092C46;
-  --on-action: #FFFFFF;
-  --action-disabled: #EDF2F7;
-  --on-action-disabled: #475569;
-}
-
-:where(button, a, input[type="submit"], [role="button"]) {
-  --button-fill: var(--action);
-  --button-label: var(--on-action);
-}
-:where(button, a, input[type="submit"], [role="button"]):hover {
-  --button-fill: var(--action-hover);
-}
-:where(button, a, input[type="submit"], [role="button"]):active {
-  --button-fill: var(--action-pressed);
-}
-:where(button, a, input[type="submit"], [role="button"]):is(:disabled, [aria-disabled="true"]) {
-  --button-fill: var(--action-disabled);
-  --button-label: var(--on-action-disabled);
+  --action-hover: #0D456A;
+  --button-fill: #073656;
+  --button-label: #FFFFFF;
 }

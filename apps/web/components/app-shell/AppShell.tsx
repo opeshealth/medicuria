@@ -9,9 +9,9 @@ import {homePath as roleHomePath,homeArea,roleHomes} from "../../lib/app-shell/w
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {Activity,ArrowRightLeft,BarChart3,Bell,Building2,ChevronDown,ChevronRight,CircleHelp,CircleUserRound,ClipboardList,FlaskConical,Home,LayoutGrid,ListOrdered,LogIn,LogOut,Menu,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Truck,UserPlus,Users,Wallet,X,type LucideIcon} from "lucide-react";
+import {Activity,ArrowRightLeft,BarChart3,Bell,Building2,ChevronDown,ChevronLeft,ChevronRight,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,Home,LayoutGrid,ListOrdered,LogIn,LogOut,Menu,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Truck,UserPlus,Users,Wallet,X,type LucideIcon} from "lucide-react";
 // Role-menu items get an icon from what they do, so items of one module are told apart at a glance.
-const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/regist|arriv|intake/i,UserPlus],[/queue|waiting/i,ListOrdered],[/reassess/i,RefreshCw],[/assess|vital/i,Activity],[/hand ?over|transfer/i,ArrowRightLeft],[/hold|safety|alert/i,ShieldAlert],[/medic|pharm/i,Pill],[/lab|result/i,FlaskConical],[/note|record|chart/i,ClipboardList],[/patient/i,Users]];
+const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/regist|arriv|intake/i,UserPlus],[/queue|waiting|list/i,ListOrdered],[/reassess|sync|refresh/i,RefreshCw],[/assess|vital|monitor|observ/i,Activity],[/hand ?over|transfer|refer/i,ArrowRightLeft],[/hold|safety|alert|allerg|warn/i,ShieldAlert],[/medic|pharm|dispens|dose/i,Pill],[/lab|result|specimen|blood/i,FlaskConical],[/note|record|chart|doc|report/i,FileText],[/schedul|plan|roster|task/i,ClipboardList],[/patient|staff|user/i,Users]];
 const roleItemIcon=(label:string)=>ROLE_ITEM_ICONS.find(([re])=>re.test(label))?.[1];
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import styles from "./app-shell.module.css";
@@ -24,8 +24,8 @@ const DOMAIN_TASK_NAV_MODULES=new Set(["M02","M07","M08","M09","M10","M15","M16"
 
 type Lang="en"|"fr";
 const T={
- en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",nav:"Work areas",tasks:"Tasks in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",user:"Signed in as",facility:"Facility",noFacility:"Facility not in session",myWork:"My work",areas:"Work areas",workspace:"Workspace",allAreas:"All work areas",search:"Find a patient",searchFull:"Search patient (name with date of birth, or record number)",searchShort:"Search patient",online:"Online",offline:"Offline",connection:"Connection",notSigned:"Not signed in",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French",notifications:"Notifications",account:"Account menu",preferences:"Preferences",help:"Help",myProfile:"My profile"},
- fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",nav:"Espaces de travail",tasks:"Tâches de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",myWork:"Mon travail",areas:"Espaces de travail",workspace:"Espace de travail",allAreas:"Tous les espaces de travail",search:"Trouver un patient",searchFull:"Rechercher un patient (nom avec date de naissance, ou numéro de dossier)",searchShort:"Rechercher un patient",online:"En ligne",offline:"Hors ligne",connection:"Connexion",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français",notifications:"Notifications",account:"Menu du compte",preferences:"Préférences",help:"Aide",myProfile:"Mon profil"},
+ en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",expandRail:"Expand navigation",collapseRail:"Collapse navigation",nav:"Work areas",tasks:"Tasks in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",user:"Signed in as",facility:"Facility",noFacility:"Facility not in session",myWork:"My work",areas:"Work areas",workspace:"Workspace",allAreas:"All work areas",search:"Find a patient",searchFull:"Search patient (name with date of birth, or record number)",searchShort:"Search patient",online:"Online",offline:"Offline",connection:"Connection",notSigned:"Not signed in",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French",notifications:"Notifications",account:"Account menu",preferences:"Preferences",help:"Help",myProfile:"My profile"},
+ fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",expandRail:"Déplier la navigation",collapseRail:"Replier la navigation",nav:"Espaces de travail",tasks:"Tâches de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",myWork:"Mon travail",areas:"Espaces de travail",workspace:"Espace de travail",allAreas:"Tous les espaces de travail",search:"Trouver un patient",searchFull:"Rechercher un patient (nom avec date de naissance, ou numéro de dossier)",searchShort:"Rechercher un patient",online:"En ligne",offline:"Hors ligne",connection:"Connexion",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français",notifications:"Notifications",account:"Menu du compte",preferences:"Préférences",help:"Aide",myProfile:"Mon profil"},
 } as const;
 
 const AREA_ICONS:Record<string,typeof Home>={"patient-access":Users,clinical:Stethoscope,diagnostics:FlaskConical,support:Truck,revenue:Wallet,workforce:Users,platform:Settings,analytics:BarChart3};
@@ -43,6 +43,7 @@ const ROLE_MENUS=roleNav.roles as Record<string,{name:string;groups:{en:string;f
 const SCREEN_INDEX=new Map<string,{route:string;module:string}>([...catalog.shared.screens.map(s=>[s.id,{route:s.route,module:"SHARED"}] as const),
  ...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>[s.id,{route:s.route,module:m.id}] as const)))]);
 const ROLE_KEY="medicuria.roleHome";
+const ROLE_SCOPE_KEY="medicuria.roleScope";
 
 type Crumb={label:string;href:string|null};
 function crumbs(id:string|null,lang:Lang):Crumb[]{
@@ -60,6 +61,7 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
  const hospital=useFacilityProfile().values.hospitalName;
  const [lang,change]=useShellLanguage();
  const [open,setOpen]=useState(false);
+ const [railExpanded,setRailExpanded]=useState(false);
  const [currentHref,setCurrentHref]=useState(pathname);
  const [headerHeight,setHeaderHeight]=useState(64);
  const [signOutError,setSignOutError]=useState(false);
@@ -77,12 +79,20 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
   document.addEventListener("focusin",away);
   return()=>{window.removeEventListener("keydown",key);document.removeEventListener("pointerdown",away);document.removeEventListener("focusin",away);};
  },[profileOpen]);
- // The role menu follows the role home this session last opened (a work-area name, never patient data); empty until the browser has read it.
+ // The role menu follows the role home this session last opened, scoped to the active user/facility so switching accounts never leaks the prior role menu.
  const [roleArea,setRoleArea]=useState<string|null>(null);
+ const activeScope=state.signedIn?(state.scopeKey??state.user??""):null;
  useEffect(()=>{
   const here=homeArea(pathname);
-  try{if(here)sessionStorage.setItem(ROLE_KEY,here);setRoleArea(here??sessionStorage.getItem(ROLE_KEY));}catch{setRoleArea(here);}
- },[pathname]);
+  try{
+   if(!activeScope){sessionStorage.removeItem(ROLE_KEY);sessionStorage.removeItem(ROLE_SCOPE_KEY);setRoleArea(null);return;}
+   const prevScope=sessionStorage.getItem(ROLE_SCOPE_KEY);
+   if(prevScope&&prevScope!==activeScope){sessionStorage.removeItem(ROLE_KEY);}
+   sessionStorage.setItem(ROLE_SCOPE_KEY,activeScope);
+   if(here)sessionStorage.setItem(ROLE_KEY,here);
+   setRoleArea(here??sessionStorage.getItem(ROLE_KEY));
+  }catch{setRoleArea(here);}
+ },[pathname,activeScope]);
  useEffect(()=>{const sync=()=>setOnline(navigator.onLine);sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);return()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);};},[]);
 const router=useRouter();
  const refreshed=useRef(false);
@@ -237,10 +247,10 @@ const router=useRouter();
   const shown=current??first;
   return [{key:group.en,label:group[lang],href:shown.screen.route,active:!!current,icon:roleItemIcon(group.en)??MODULE_ICONS[shown.screen.module]??LayoutGrid}];
  }):[];
- const useRoleMenu=roleMenu.length>=3;
+ const useRoleMenu=roleMenu.length>=1;
  const signOut=async()=>{
   setSignOutError(false);
-  try{sessionStorage.removeItem(ROLE_KEY);}catch{/* storage unavailable */}
+  try{sessionStorage.removeItem(ROLE_KEY);sessionStorage.removeItem(ROLE_SCOPE_KEY);}catch{/* storage unavailable */}
   try{
    const res=await fetch("/api/operations/auth/logout",{method:"POST",headers:csrfHeader(),credentials:"same-origin",cache:"no-store"});
    if(res.ok){window.location.href="/";return;}
@@ -252,7 +262,7 @@ const router=useRouter();
   <Link href={workforceHome} onClick={event=>navigateIntent(event,workforceHome)} aria-current={shell==="workforce"?"page":undefined}><Users size={20} aria-hidden="true"/>{t.workforce}</Link>
   <Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}><Settings size={20} aria-hidden="true"/>{t.platform}</Link>
  </nav>;
- return <div className={styles.shell} lang={lang} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
+ return <div className={styles.shell} lang={lang} data-rail-expanded={railExpanded||undefined} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
   <a className={styles.skip} href="#app-content">{t.skip}</a>
   <header ref={headerRef} data-shell-header className={styles.top}>
    {state.signedIn&&<button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={20} aria-hidden="true"/>:<Menu size={20} aria-hidden="true"/>}{open?t.closeMenu:t.menu}</button>}
@@ -290,6 +300,7 @@ const router=useRouter();
    {open&&<div className={styles.backdrop} onClick={()=>{setOpen(false);menuButton.current?.focus();}} aria-hidden="true"/>}
    <aside id="app-sidebar" className={styles.sidebar} data-open={open||undefined} aria-label={t.nav}>
     <div className={styles.sideBrand} aria-hidden="true"><Logo height={34} reversed/></div>
+    {state.signedIn&&<button type="button" className={styles.railToggle} aria-expanded={railExpanded} aria-label={railExpanded?t.collapseRail:t.expandRail} title={railExpanded?t.collapseRail:t.expandRail} onClick={()=>setRailExpanded(v=>!v)}>{railExpanded?<ChevronLeft size={20} aria-hidden="true"/>:<ChevronRight size={20} aria-hidden="true"/>}<span>{railExpanded?t.collapseRail:t.expandRail}</span></button>}
     {state.signedIn&&<nav aria-label={t.nav}>
      <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={useRoleMenu?t.myWork:t.home} aria-current={pathname===homePath||homeArea(pathname)?"page":undefined}><Home size={20} aria-hidden="true"/><span>{useRoleMenu?t.myWork:t.home}</span></Link>
      {useRoleMenu&&<div data-role-menu={ROLE_AREAS[roleArea!]}><p className={styles.sideLabel}>{t.workspace}</p>
@@ -313,8 +324,8 @@ const router=useRouter();
       return <div key={group.id}>{link}<ul className={styles.sideTasks} aria-label={lang==="fr"?"Pages de cet espace":"Pages in this work area"}>
        {siblings.length>1&&siblings.map(module=>{const ModuleIcon=MODULE_ICONS[module.id]??LayoutGrid;const here=module.id===currentModule?.id;const href=module.screens[0].route;
         return <li key={module.id}><Link href={href} onClick={event=>navigateIntent(event,href)} title={module[lang]} data-sidebar-module={module.id}><ModuleIcon size={20} aria-hidden="true"/><span>{module[lang]}</span></Link>
-         {here&&tasks.length>1&&<ul>{tasks.map(screen=><li key={screen.id}><Link href={screen.route} onClick={event=>navigateIntent(event,screen.route)} title={screen[lang]} aria-current={screen.id===activeScreenId?"page":undefined}><ChevronRight size={20} aria-hidden="true"/><span>{screen[lang]}</span></Link></li>)}</ul>}</li>;})}
-       {siblings.length<2&&tasks.map(screen=><li key={screen.id}><Link href={screen.route} onClick={event=>navigateIntent(event,screen.route)} title={screen[lang]} aria-current={screen.id===activeScreenId?"page":undefined}><ChevronRight size={20} aria-hidden="true"/><span>{screen[lang]}</span></Link></li>)}
+         {here&&tasks.length>1&&<ul>{tasks.map(screen=>{const TaskIcon=roleItemIcon(screen.en)??ModuleIcon;return <li key={screen.id}><Link href={screen.route} onClick={event=>navigateIntent(event,screen.route)} title={screen[lang]} aria-current={screen.id===activeScreenId?"page":undefined}><TaskIcon size={20} aria-hidden="true"/><span>{screen[lang]}</span></Link></li>;})}</ul>}</li>;})}
+       {siblings.length<2&&tasks.map(screen=>{const TaskIcon=roleItemIcon(screen.en)??(currentModule?MODULE_ICONS[currentModule.id]:undefined)??FileText;return <li key={screen.id}><Link href={screen.route} onClick={event=>navigateIntent(event,screen.route)} title={screen[lang]} aria-current={screen.id===activeScreenId?"page":undefined}><TaskIcon size={20} aria-hidden="true"/><span>{screen[lang]}</span></Link></li>;})}
       </ul></div>;
      })}
      {programmes&&!workAreas.some(group=>group.id==="analytics")&&<Link className={styles.areaLink} href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} aria-current={inProgrammes?"page":undefined}><LayoutGrid size={20} aria-hidden="true"/><span>{lang==="fr"?"Programmes de santé":"Health programmes"}</span></Link>}

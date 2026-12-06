@@ -143,7 +143,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
   const all=itemsForPhase(config,ph),todo=pendingItems(config,details.checklist,ph);
   const st=details.phaseStatus[ph];
   return <section aria-labelledby={"ph-"+ph}>
-   <h5 id={"ph-"+ph}>{t["phase"+ph]} — {t.phaseStatus}: {t["status"+st]||st}</h5>
+   <h3 id={"ph-"+ph}>{t["phase"+ph]} — {t.phaseStatus}: {t["status"+st]||st}</h3>
    {all.length===0&&<p role="alert">{t.statusNOT_CONFIGURED}</p>}
    <Table empty={t.none} head={[t.item,t.result,t.note,""]} rows={details.checklist.filter(r=>r.phase===ph).map(r=>[label("CHECKLIST_ITEM",r.itemCode),state(r.result),s(r.note),when(r.recordedAt)])}/>
    {todo.length>0&&<form className="form-stack" noValidate onSubmit={form((f,reset)=>act("cases/"+selected+"/checklist",{phase:ph,itemCode:f.get("item"),result:f.get("result"),note:f.get("note")||undefined},reset))}>
@@ -202,7 +202,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
     rows={cases.map(c=>[label("PROCEDURE",c.procedureCode),who(c.patientRef),state(c.laterality),label("ROOM",c.roomCode),when(c.scheduledStart),state(c.priority),state(c.state),t["status"+c.signIn]||c.signIn,
      <button className={actions.secondary} key={c.caseId} type="button" onClick={()=>setSelected(c.caseId)} aria-pressed={selected===c.caseId}><FolderOpen aria-hidden="true"/>{t.openCase}</button>])}/>}
    {caseRow&&details&&<section aria-label={t.case}>
-    <h5>{t.case}: {who(caseRow.patientRef)} · {label("PROCEDURE",caseRow.procedureCode)} · {stateLabel(caseRow.state,locale)} · v{V}</h5>
+    <h2>{t.case}: {who(caseRow.patientRef)} · {label("PROCEDURE",caseRow.procedureCode)} · {stateLabel(caseRow.state,locale)} · v{V}</h2>
     {caseRow.state==="PROPOSED"&&<form className="form-stack" noValidate onSubmit={form((f)=>{
       const a=toInstant(String(f.get("start")||"")),b=toInstant(String(f.get("end")||""));
       if(!a||!b||b<=a){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
@@ -218,7 +218,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       ask(t.cancelTitle,t.cancelBody,()=>act("cases/"+selected+"/cancel",{reason,expectedVersion:V},reset));})}>
      <FormSection legend={t.cancelCase}>{field(t.cancelReason,<input name="reason" type="text" required maxLength={500} autoComplete="off"/>)}</FormSection>
      <div className="form-actions"><button className={actions.secondary} type="submit" disabled={busy}><Ban aria-hidden="true"/>{t.cancelCase}</button></div></form>}
-    <h5>{t.audit}</h5>
+    <h3>{t.audit}</h3>
     <Table empty={t.none} head={[t.action,t.state,t.version,t.by,""]} rows={details.audit.map(a=>[state(a.action),state(a.toState),s(a.version),staff(a.actorId),when(a.occurredAt)])}/>
    </section>}
   </>}
@@ -244,7 +244,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       </FormSection>
       {submit(t.confirmReadiness,<ClipboardCheck aria-hidden="true"/>,disabled||identity.readiness!==true)}</form></>}
     {caseRow.priority==="EMERGENCY"&&["BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<section aria-labelledby="m14-exc">
-     <h5 id="m14-exc">{t.emergency}</h5>
+     <h3 id="m14-exc">{t.emergency}</h3>
      <Table empty={t.none} head={[t.exceptionScope,t.phase,t.reason,t.rationale,t.state,""]} rows={details.exceptions.map(x=>[state(x.scope),state(x.phase),label("EMERGENCY_REASON",x.reasonCode),s(x.rationale),x.approvedBy?t.exceptionApproved:t.exceptionPending,
       x.approvedBy?"":<button className={actions.secondary} key={String(x.exceptionId)} type="button" disabled={busy} onClick={()=>act("cases/"+selected+"/exception-approvals",{exceptionId:String(x.exceptionId)})}><ShieldCheck aria-hidden="true"/>{t.approveException}</button>])}/>
      <form className="form-stack" noValidate onSubmit={form((f,reset)=>act("cases/"+selected+"/exceptions",{scope:f.get("scope"),...(f.get("scope")==="CHECKLIST"?{phase:f.get("phase")}:{}),reasonCode:f.get("reason"),rationale:f.get("why")},()=>{reset();setScope("CONSENT");}))}>
@@ -280,7 +280,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
   {screen==="M14-S05"&&<>
    {worklist(["IN_PROCEDURE","RECOVERY","COMPLETED"])}
    {caseRow&&details&&<>
-    <h5>{t.intraop}</h5>
+    <h2>{t.intraop}</h2>
     <Table empty={t.none} head={[t.entryKind,t.staffId,t.countItem,t.value,t.before,t.after,t.note,""]} rows={details.intraop.map(e=>[state(e.eventKind),staff(e.staffId),label("COUNT_ITEM",e.itemCode),s(e.value),s(e.countBefore),s(e.countAfter),s(e.note),when(e.recordedAt)])}/>
     {caseRow.state==="IN_PROCEDURE"&&<>
      <form className="form-stack" noValidate onSubmit={form((f,reset)=>{
@@ -317,7 +317,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
     {details.outcome&&<OperativeSummary key={selected} caseId={selected}/>}</>}</>}
 
   {screen==="M14-S06"&&incoming.length===0&&receiverOnly&&<p>{t.noIncoming}</p>}
-  {screen==="M14-S06"&&incoming.length>0&&<section aria-labelledby="m14-in"><h5 id="m14-in">{t.incoming}</h5>
+  {screen==="M14-S06"&&incoming.length>0&&<section aria-labelledby="m14-in"><h2 id="m14-in">{t.incoming}</h2>
    {incoming.map(h=>{const key=String(h.requestId);return <form key={key} className="form-stack" noValidate onSubmit={form((f,reset)=>ask(t.acceptTitle,t.acceptBody,()=>act("cases/"+String(h.caseId)+"/handover/acknowledge",
      {requestId:h.requestId,identityConfirmed:identity[key]===true,readBack:f.get("readBack"),expectedVersion:Number(h.version)},reset)))}>
     <p>{who(h.patientRef)} · {label("PROCEDURE",h.procedureCode)} · {state(h.laterality)} · {label("DESTINATION",h.destinationCode)} · {s(h.receiverName)} · {when(h.submittedAt)}</p>
@@ -330,7 +330,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
   {screen==="M14-S06"&&!receiverOnly&&<>
    {worklist(["RECOVERY","COMPLETED"])}
    {caseRow&&details&&<>
-    <h5>{t.recovery}</h5>
+    <h2>{t.recovery}</h2>
     <Table empty={t.none} head={[t.criterion,t.result,t.observation,t.by,""]} rows={details.recovery.map(r=>[label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),staff(r.assessedBy),when(r.assessedAt)])}/>
     {caseRow.state==="RECOVERY"&&<>
      <form className="form-stack" noValidate onSubmit={form((f,reset)=>act("cases/"+selected+"/recovery",{criterionCode:f.get("crit"),met:f.get("met")==="true",observation:f.get("obs")||undefined},reset))}>
@@ -352,7 +352,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
        {details.handoverRequest&&field(t.reassignReason,<input name="reassign" type="text" required minLength={8} maxLength={500} autoComplete="off"/>,undefined,true)}
       </FormSection>
       {submit(details.handoverRequest?t.reassign:t.requestHandover,<Send aria-hidden="true"/>,disabled||!receivers?.length)}</form>}
-     {details.handoverRequest&&<section><h5>{t.awaitingReceipt}</h5><p>{label("DESTINATION",details.handoverRequest.destinationCode)} · {s(details.handoverRequest.receiverName)} · {when(details.handoverRequest.submittedAt)}</p>
+     {details.handoverRequest&&<section><h3>{t.awaitingReceipt}</h3><p>{label("DESTINATION",details.handoverRequest.destinationCode)} · {s(details.handoverRequest.receiverName)} · {when(details.handoverRequest.submittedAt)}</p>
       {details.handoverRequest.receiverOnShift!==true&&<p role="alert">{t.receiverUnavailable}</p>}</section>}</>}
     {details.handoverHistory.length>1&&<Table empty={t.none} head={[t.version,t.receiver,t.destination,t.reassignReason,""]} rows={details.handoverHistory.map(h=>[s(h.revision),s(h.receiverName),label("DESTINATION",h.destinationCode),s(h.reassignReason),when(h.submittedAt)])}/>}
     {details.handover&&<p>{t.handover}: {label("DESTINATION",details.handover.destinationCode)} · {s(details.handover.receiverName)} · {when(details.handover.completedAt)} · {details.handover.acknowledgedBy?staff(details.handover.acknowledgedBy):t.legacyReceipt}</p>}

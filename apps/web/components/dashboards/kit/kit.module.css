@@ -102,3 +102,48 @@
 .priority li a svg{width:var(--icon-md);height:var(--icon-md);fill:none}
 .priority li a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:767px){.priority li a{min-height:48px}}
+
+/* Accessible WAI-ARIA TabList & TabPanel */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--border);padding-bottom:8px;min-width:0}
+.tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font:inherit;font-size:.875rem;line-height:1.43;font-weight:600;cursor:pointer;white-space:nowrap}
+.tab:hover{border-color:var(--navy);background:var(--surface-hover)}
+.tab[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tabCount{display:inline-flex;align-items:center;justify-content:center;min-width:22px;padding:1px 6px;border-radius:4px;font-size:.75rem;line-height:1.33;font-weight:700;font-variant-numeric:tabular-nums;background:var(--surface-subtle);color:var(--navy)}
+.tab[aria-selected="true"] .tabCount{background:rgba(255,255,255,.18);color:var(--surface)}
+.tabCount[data-urgent="true"]{background:var(--danger-bg);color:var(--danger)}
+.tab[aria-selected="true"] .tabCount[data-urgent="true"]{background:var(--danger);color:#fff}
+.tabPanel{min-width:0}
+.tabPanel:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--radius-sm)}
+@media(max-width:767px){.tab{min-height:48px}}
+
+/* Accessible native ConfirmDialog */
+.dialog{width:min(460px,calc(100vw - 32px));padding:24px;border:1px solid var(--border-strong);border-radius:var(--radius-card);background:var(--surface);color:var(--text)}
+.dialog::backdrop{background:rgba(15,23,42,.52)}
+.dialogHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.dialogHead h2{margin:0;font-size:1.125rem;line-height:1.4;font-weight:600;color:var(--navy)}
+.dialogClose{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:1px solid transparent;border-radius:var(--radius-sm);background:none;color:var(--muted);cursor:pointer}
+.dialogClose:hover{background:var(--surface-hover);color:var(--navy)}
+.dialogClose:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.dialogBody{margin:0 0 20px;font-size:1rem;line-height:1.5;color:var(--text)}
+.dialogActions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}
+.dialogCancel,.dialogConfirm{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border-radius:var(--radius-sm);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+.dialogCancel{background:var(--surface);color:var(--navy);border:1px solid var(--border-strong)}
+.dialogCancel:hover{background:var(--surface-hover)}
+.dialogConfirm{background:var(--navy);color:var(--surface);border:1px solid var(--navy)}
+.dialogConfirm[data-tone="danger"]{background:var(--danger);border-color:var(--danger);color:#fff}
+.dialogCancel:focus-visible,.dialogConfirm:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* Persistent clinical PatientBanner */
+.patientBanner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:12px 16px;border:1px solid var(--border-strong);border-radius:var(--radius-card);background:var(--surface);color:var(--text);min-width:0}
+.patientIdentity{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.patientIdentity>svg{color:var(--navy);flex-shrink:0;margin-top:2px}
+.patientName{display:block;font-size:1rem;line-height:1.4;font-weight:700;color:var(--navy)}
+.patientMeta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.875rem;line-height:1.43;color:var(--muted);font-variant-numeric:tabular-nums}
+.allergyAlert{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:var(--radius-sm);font-size:.875rem;line-height:1.43;font-weight:600;border:1px solid var(--border)}
+.allergyAlert[data-status="present"]{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}
+.allergyAlert[data-status="none"]{background:var(--success-bg);border-color:var(--success);color:var(--success)}
+.allergyAlert[data-status="unknown"]{background:var(--warning-bg);border-color:var(--warning);color:var(--warning)}
+.patientAction{display:flex;align-items:center;gap:8px}
+@media(forced-colors:active){.tab[aria-selected="true"]{border:2px solid Highlight}.dialog,.patientBanner,.allergyAlert{border:1px solid CanvasText}}
+

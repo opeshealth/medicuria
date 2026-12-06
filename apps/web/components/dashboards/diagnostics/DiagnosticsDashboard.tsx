@@ -51,7 +51,7 @@ export function useDiagnosticsReads(role:DiagnosticsRole,sessionKey:string,close
 const show=(v:unknown)=>v===null||v===undefined||v===""?"—":String(v);
 /** Names for the formulary entry identifiers that pharmacy rows carry. One read of the approved formulary under the pharmacist's own sign-in;
  * if it cannot be read the identifier is not shown to staff, the row says the name is unavailable instead. */
-function useMedicineNames():(id:unknown)=>string{
+function useMedicineNames(lang:Lang):(id:unknown)=>string{
  const [names,setNames]=useState<Record<string,string>|null>(null);
  useEffect(()=>{
   const c=new AbortController();
@@ -63,7 +63,8 @@ function useMedicineNames():(id:unknown)=>string{
   }catch{if(!c.signal.aborted)setNames({});}})();
   return()=>c.abort();
  },[]);
- return id=>{const k=show(id);if(k==="—")return k;const n=names?.[k.toLowerCase()];if(n)return n;return /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(k)?(names===null?"…":"Medicine name unavailable"):k;};
+ const unavailable=lang==="fr"?"Nom du médicament indisponible":"Medicine name unavailable";
+ return id=>{const k=show(id);if(k==="—")return k;const n=names?.[k.toLowerCase()];if(n)return n;return /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(k)?(names===null?"…":unavailable):k;};
 }
 function when(lang:Lang,v:unknown,dateOnly=false){
  if(v===null||v===undefined||v==="")return "—";
@@ -118,12 +119,21 @@ type Tab={id:string;label:string;phase:string;count?:number;capped?:boolean;node
 /** One card holds the work lists as tabs; every list stays in the page and the unselected ones are hidden. A count shows only after a successful read. */
 function Board({tabs,side,t}:{tabs:Tab[];side:ReactNode;t:T}){
  const [picked,setPicked]=useState<string|null>(null);
+ const tabRefs=useRef<(HTMLButtonElement|null)[]>([]);
  const tab=tabs.some(x=>x.id===picked)?picked:tabs[0]?.id;
+ const moveTab=(idx:number)=>{const next=tabs[idx];if(!next)return;setPicked(next.id);tabRefs.current[idx]?.focus();};
  return <div className={styles.board} data-span={12}>
   <div className={styles.queue} data-diagnostics-queue>
-   <div className={styles.tabs} role="group" aria-label={t.lists}>{tabs.map(x=><button key={x.id} type="button" aria-pressed={x.id===tab} onClick={()=>setPicked(x.id)}>
-    {x.label}{x.count!==undefined&&(x.phase==="ready"||x.phase==="empty")&&<span> ({x.count}{x.capped?"+":""})</span>}</button>)}</div>
-   {tabs.map(x=><div key={x.id} hidden={x.id!==tab}>{x.node}</div>)}
+   <div className={styles.tabs} role="tablist" aria-label={t.lists}>{tabs.map((x,i)=>{
+    const selected=x.id===tab;
+    return <button key={x.id} ref={el=>{tabRefs.current[i]=el;}} type="button" role="tab" id={`diag-tab-${x.id}`} aria-selected={selected} aria-controls={`diag-panel-${x.id}`} tabIndex={selected?0:-1} onClick={()=>setPicked(x.id)} onKeyDown={e=>{
+     if(e.key==="ArrowRight"){e.preventDefault();moveTab((i+1)%tabs.length);}
+     else if(e.key==="ArrowLeft"){e.preventDefault();moveTab((i-1+tabs.length)%tabs.length);}
+     else if(e.key==="Home"){e.preventDefault();moveTab(0);}
+     else if(e.key==="End"){e.preventDefault();moveTab(tabs.length-1);}
+    }}>
+    {x.label}{x.count!==undefined&&(x.phase==="ready"||x.phase==="empty")&&<span> ({x.count}{x.capped?"+":""})</span>}</button>;})}</div>
+   {tabs.map(x=><div key={x.id} role="tabpanel" id={`diag-panel-${x.id}`} aria-labelledby={`diag-tab-${x.id}`} hidden={x.id!==tab}>{x.node}</div>)}
   </div>
   <div className={styles.side}>{side}</div>
  </div>;
@@ -135,7 +145,7 @@ function UrgentStrip({role,reads,t,now}:{role:DiagnosticsRole;reads:Reads;t:T;no
  const loading=SOURCES[role].some(s=>!reads[s.id]);
  // Nothing urgent is one quiet line above the worklist, not a card.
  if(!items.length&&!down)return <div data-span={12} data-calm className={styles.calm}><StateMessage kind={loading?"loading":"empty"} message={loading?t.loading:t.noUrgent}/></div>;
- return <div className={styles.banner} data-span={12} data-alert={items.length>0||undefined}><Panel id="diag-urgent" title={t.urgentTitle} icon={Siren} tone={items.length?"urgent":undefined}>
+ return <div className={styles.banner} data-span={12} data-alert={items.length>0||undefined}><Panel id="diag-urgent" headingLevel={3} title={t.urgentTitle} icon={Siren} tone={items.length?"urgent":undefined}>
   {down>0&&<StateMessage kind="unavailable" message={fill(t.service,{n:down})}/>}
   {items.length>0?<ul className={styles.urgent} data-urgent-strip>{items.map(item=>{const target=href(item.target);
    return <li key={item.id} data-tone={item.tone} data-urgent={item.id}>
@@ -149,7 +159,7 @@ function UrgentStrip({role,reads,t,now}:{role:DiagnosticsRole;reads:Reads;t:T;no
 
 // ---------------- pharmacist ----------------
 function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
- const p=t.pharmacy,c=p.cols,v=pharmacyView(reads,now),g=TARGETS.pharmacy,medicine=useMedicineNames();
+ const p=t.pharmacy,c=p.cols,v=pharmacyView(reads,now),g=TARGETS.pharmacy,medicine=useMedicineNames(lang);
  const qPhase=combinedPhase(reads,["queue"]);
  const stage=(s:string)=>(p.stage as Record<string,string>)[s]??s;
  const stockTile=(label:string,list:Row[],src:string,screen:string,tone:Tone)=>{const ph=combinedPhase(reads,[src]);

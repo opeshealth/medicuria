@@ -281,8 +281,6 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
   if(screenId==="M03-S05")return <TriageCommandPanel screen="M03-S05"/>;
   if(screenId==="G-S11")return <HelpAndSafeNavigation mode="help"/>;
   if(screenId==="G-S12")return <HelpAndSafeNavigation mode="notFound"/>;
-  if(screenId==="M31-S01")redirect("/hospital-documents");
-  if(screenId==="M31-S03")redirect("/ui/printables");
   if(screenId==="M01-S01"||screenId==="M01-S03")return <><ClinicalReadWorkspace screenId={screenId as LiveScreenId}/><PatientIdentityPanel screen={screenId}/></>;
   return <ClinicalReadWorkspace screenId={screenId as LiveScreenId}/>;
  }

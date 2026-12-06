@@ -167,6 +167,7 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
  const sideIds=SIDE_PANELS[board.id]??[];
  const main=panels.filter(p=>!sideIds.includes(p.id)),aside=panels.filter(p=>sideIds.includes(p.id));
  const [picked,setPicked]=useState<string|null>(null);
+ const tabRefs=useRef<(HTMLButtonElement|null)[]>([]);
  const tab=main.some(p=>p.id===picked)?picked:main[0]?.id;
  const hasSide=aside.length>0||(!lead&&tiles.length>0);
  const today=ctx.now.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
@@ -190,9 +191,15 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
    {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h3 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h3><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}
    {(main.length>0||hasSide)&&<div className={styles.board}><DashboardGrid>
     {main.length>0&&<div className={styles.queue} data-span={hasSide?8:12} data-office-queue data-tabbed={main.length>1||undefined}>
-     {main.length>1&&<div className={styles.tabs} role="group" aria-label={t.lists}>{main.map(p=>{const n=tabCount(p,loaded,ctx);
-      return <button key={p.id} type="button" aria-pressed={p.id===tab} onClick={()=>setPicked(p.id)}>{p.title[lang]}{n!==null&&<span> ({n})</span>}</button>;})}</div>}
-     {main.map(p=><div key={p.id} hidden={p.id!==tab}><OfficePanelView panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)}/></div>)}
+     {main.length>1&&<div className={styles.tabs} role="tablist" aria-label={t.lists}>{main.map((p,i)=>{const n=tabCount(p,loaded,ctx);const selected=p.id===tab;
+      const move=(idx:number)=>{const next=main[idx];if(!next)return;setPicked(next.id);tabRefs.current[idx]?.focus();};
+      return <button key={p.id} ref={el=>{tabRefs.current[i]=el;}} type="button" role="tab" id={`office-tab-${p.id}`} aria-selected={selected} aria-controls={`office-panel-tab-${p.id}`} tabIndex={selected?0:-1} onClick={()=>setPicked(p.id)} onKeyDown={e=>{
+       if(e.key==="ArrowRight"){e.preventDefault();move((i+1)%main.length);}
+       else if(e.key==="ArrowLeft"){e.preventDefault();move((i-1+main.length)%main.length);}
+       else if(e.key==="Home"){e.preventDefault();move(0);}
+       else if(e.key==="End"){e.preventDefault();move(main.length-1);}
+      }}>{p.title[lang]}{n!==null&&<span> ({n})</span>}</button>;})}</div>}
+     {main.map(p=><div key={p.id} role={main.length>1?"tabpanel":undefined} id={main.length>1?`office-panel-tab-${p.id}`:undefined} aria-labelledby={main.length>1?`office-tab-${p.id}`:undefined} hidden={p.id!==tab}><OfficePanelView panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)}/></div>)}
     </div>}
     {hasSide&&<div className={styles.side} data-span={main.length>0?4:12}>
      {aside.map(p=><OfficePanelView key={p.id} panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)}/>)}
