@@ -8,7 +8,7 @@ import {useCallback,useEffect,useState} from "react";
 import {Ban,Eye,FilePlus,Play,RefreshCw,ShieldCheck} from "lucide-react";
 import {call,code,uuid,type GrantRow} from "../../lib/m18/client";
 import styles from "./m18.module.css";
-import {ConfirmDialog,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {ConfirmDialog,Field,FormActions,FormSection,RequiredNote,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -91,13 +91,14 @@ export function ProxyAccessWorkbench(){
  };
  const create=()=>{
   const scopes=form.scopes;
-  const a=Date.parse(form.from),b=Date.parse(form.until);
+  const fromIso=facilityInputToIso(form.from),untilIso=facilityInputToIso(form.until);
+  const a=fromIso?Date.parse(fromIso):NaN,b=untilIso?Date.parse(untilIso):NaN;
   if(!uuid.test(form.subject.trim())||!uuid.test(form.proxy.trim())||!code.test(form.relationship)||
    !scopes.length||!scopes.every(s=>code.test(s))||form.evidence.trim().length<3||
-   !Number.isFinite(a)||!Number.isFinite(b)||b<=a){fail(t.invalid);return;}
+   !fromIso||!untilIso||!Number.isFinite(a)||!Number.isFinite(b)||b<=a){fail(t.invalid);return;}
   void run("proxy-grants",{subjectRef:form.subject.trim(),proxyAccountId:form.proxy.trim(),
    relationshipCode:form.relationship,scopes,evidenceRef:form.evidence.trim(),
-   effectiveAt:new Date(a).toISOString(),expiresAt:new Date(b).toISOString()});
+   effectiveAt:fromIso,expiresAt:untilIso});
  };
  const act=(action:"verify"|"activate"|"revoke")=>{
   if(!selected){fail(t.none);return;}
@@ -162,8 +163,8 @@ export function ProxyAccessWorkbench(){
      <Field label={t.relationship} lang={lang} required><select value={form.relationship} onChange={e=>set("relationship")(e.target.value)}><option value="">{t.choose}</option>
       {relationships.map(c=><option key={c.code} value={c.code}>{stateLabel(c.code,lang)}</option>)}</select></Field>
      {input(t.evidence,"evidence")}
-     {input(t.from,"from","datetime-local")}
-     {input(t.until,"until","datetime-local")}
+     {input(`${t.from} (${getFacilityZoneLabel()})`,"from","datetime-local")}
+     {input(`${t.until} (${getFacilityZoneLabel()})`,"until","datetime-local")}
     </FormSection>
     <FormSection legend={t.scopes} columns={2}>
      {scopeCodes.map(c=><div className="field-check" key={c.code}><label><input type="checkbox" checked={form.scopes.includes(c.code)} onChange={e=>toggle(c.code,e.target.checked)}/><span>{stateLabel(c.code,lang)}</span></label></div>)}

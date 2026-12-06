@@ -8,7 +8,7 @@ import workstationCatalog from "../../lib/app-shell/catalog.json";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FolderOpen,Play,RefreshCw,Send,ShieldAlert,ShieldCheck,X} from "lucide-react";
 import type {FormEvent,ReactNode} from "react";
-import {CheckField,Field as KitField,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {CheckField,Field as KitField,FormActions,FormSection,RequiredNote,StaffPicker,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {uuid} from "../../lib/clinical-bff";
@@ -70,6 +70,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  const [incoming,setIncoming]=useState<Row[]>([]);
  const [receivers,setReceivers]=useState<Row[]|null>([]);
  const [patient,setPatient]=useState(""),[externalRef,setExternalRef]=useState("");
+ const [surgeonId,setSurgeonId]=useState(""),[teamStaffId,setTeamStaffId]=useState("");
  const [eventKind,setEventKind]=useState("TEAM_MEMBER"),[scope,setScope]=useState("CONSENT"),[identity,setIdentity]=useState<Record<string,boolean>>({});
  const [receiverOnly,setReceiverOnly]=useState(false);
  const confirmRef=useRef<HTMLButtonElement>(null);
@@ -178,9 +179,9 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
   <div role="status" aria-live="polite">{notice&&<p className={notice.kind==="error"?styles.opsAlert:styles.caption}>{notice.text}</p>}</div>
 
   {screen==="M14-S02"&&<form className="form-stack" noValidate onSubmit={form((f,reset)=>{
-    const input={patientRef:patient||externalRef.trim(),procedureCode:String(f.get("procedureCode")||""),laterality:String(f.get("laterality")||""),surgeonId:String(f.get("surgeonId")||"").trim(),priority:String(f.get("priority")||"")};
+    const input={patientRef:patient||externalRef.trim(),procedureCode:String(f.get("procedureCode")||""),laterality:String(f.get("laterality")||""),surgeonId:surgeonId.trim(),priority:String(f.get("priority")||"")};
     if(!validBookingInput(input)){setNotice({kind:"error",text:errorText("invalid_booking",locale)});return;}
-    act("cases",{...input,resourceNeeds:f.get("resourceNeeds")||undefined},()=>{reset();setPatient("");setExternalRef("");});})}>
+    act("cases",{...input,resourceNeeds:f.get("resourceNeeds")||undefined},()=>{reset();setPatient("");setExternalRef("");setSurgeonId("");});})}>
    <RequiredNote lang={locale}/>
    <FormSection legend={t.patient}>
     <PatientPicker id="m14-patient" lang={locale} value={patient} onChange={setPatient}/>
@@ -190,7 +191,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
    <FormSection legend={t.procedure} columns={2}>
     {field(t.procedure,<select name="procedureCode" required>{choose}{procs.map(c=><option key={c.code} value={c.code}>{configLabel(c,locale)}</option>)}</select>)}
     {field(t.laterality,<select name="laterality" required>{choose}{LATERALITY.map(l=><option key={l} value={l}>{state(l)}</option>)}</select>)}
-    {field(t.surgeon,<input name="surgeonId" type="text" required pattern="[0-9a-fA-F\-]{36}" autoComplete="off"/>,t.staffHint)}
+    <StaffPicker id="m14-surgeon" label={t.surgeon} value={surgeonId} onChange={setSurgeonId} lang={locale} required roleFilter="surgeon" hint={t.staffHint}/>
     {field(t.priority,<select name="priority" required>{choose}{PRIORITY.map(p=><option key={p} value={p}>{state(p)}</option>)}</select>)}
     {field(t.resources,<textarea name="resourceNeeds" maxLength={2000} rows={3}/>,undefined,true)}
    </FormSection>
@@ -204,10 +205,10 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
    {caseRow&&details&&<section aria-label={t.case}>
     <h2>{t.case}: {who(caseRow.patientRef)} · {label("PROCEDURE",caseRow.procedureCode)} · {stateLabel(caseRow.state,locale)} · v{V}</h2>
     {caseRow.state==="PROPOSED"&&<form className="form-stack" noValidate onSubmit={form((f)=>{
-      const a=toInstant(String(f.get("start")||"")),b=toInstant(String(f.get("end")||""));
+      const a=facilityInputToIso(String(f.get("start")||""))||toInstant(String(f.get("start")||"")),b=facilityInputToIso(String(f.get("end")||""))||toInstant(String(f.get("end")||""));
       if(!a||!b||b<=a){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
       act("cases/"+selected+"/schedule",{roomCode:f.get("room"),scheduledStart:a,scheduledEnd:b,expectedVersion:V});})}>
-     <FormSection legend={t.schedule} columns={2}>
+     <FormSection legend={t.schedule} columns={2} note={getFacilityZoneLabel(locale)}>
       {field(t.room,<select name="room" required>{choose}{rooms.map(c=><option key={c.code} value={c.code}>{configLabel(c,locale)}</option>)}</select>,undefined,true)}
       {field(t.start,<input name="start" type="datetime-local" required/>)}
       {field(t.end,<input name="end" type="datetime-local" required/>)}
@@ -226,6 +227,17 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
   {screen==="M14-S03"&&<>
    {worklist(["BOOKED","PRE_OP_VERIFIED"])}
    {caseRow&&details&&<>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:"0.6rem",margin:"0.75rem 0"}}>
+     {(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map((ph,idx)=>{
+      const st=details.phaseStatus[ph];
+      const ok=st==="COMPLETE";
+      return <div key={ph} style={{border:`1px solid ${ok?"#2B7A4B":"#D7D2C8"}`,background:ok?"#ECF6EF":"#F7F5F0",borderRadius:"6px",padding:"0.55rem 0.75rem"}}>
+       <div style={{fontSize:"0.72rem",fontWeight:600,textTransform:"uppercase",color:"#475569"}}>WHO Phase {idx+1}</div>
+       <div style={{fontWeight:600,color:"#073656"}}>{t["phase"+ph]}</div>
+       <div style={{fontSize:"0.8rem",color:ok?"#15803D":"#64748B"}}>{t["status"+st]||st}</div>
+      </div>;
+     })}
+    </div>
     <p>{who(caseRow.patientRef)} · {label("PROCEDURE",caseRow.procedureCode)} · {t.laterality}: {stateLabel(caseRow.laterality,locale)} · {t.state}: {stateLabel(caseRow.state,locale)}</p>
     {caseRow.state==="BOOKED"&&<>
      {checklist("SIGN_IN")}
@@ -279,22 +291,33 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
 
   {screen==="M14-S05"&&<>
    {worklist(["IN_PROCEDURE","RECOVERY","COMPLETED"])}
-   {caseRow&&details&&<>
+   {caseRow&&details&&(()=>{
+    const countRows=details.intraop.filter(e=>e.eventKind==="COUNT");
+    const mismatches=countRows.filter(e=>Number(e.countBefore)!==Number(e.countAfter));
+    return <>
     <h2>{t.intraop}</h2>
+    {mismatches.length>0&&<div role="alert" style={{border:"2px solid #B91C1C",background:"#FEF2F2",color:"#991B1B",borderRadius:"8px",padding:"0.85rem 1rem",marginBottom:"0.85rem"}}>
+     <strong>{locale==="fr"?"ALERTE DE COMPTAGE CHIRURGICAL — ÉCART DÉTECTÉ :":"SURGICAL COUNT RECONCILIATION MISMATCH — CLOSURE BLOCKED:"}</strong>{" "}
+     {mismatches.map(m=>`${label("COUNT_ITEM",m.itemCode)} (${m.countBefore} → ${m.countAfter})`).join(", ")}.{" "}
+     {locale==="fr"?"Vérifiez les compresses, aiguilles et instruments et consignez un nouveau comptage exact avant la clôture.":"Reconcile sponges, needles, and instruments and record a verified closing count before completing the case."}
+    </div>}
+    {countRows.length>0&&mismatches.length===0&&<div role="status" style={{border:"1px solid #2B7A4B",background:"#ECF6EF",color:"#166534",borderRadius:"8px",padding:"0.6rem 0.9rem",marginBottom:"0.85rem",fontSize:"0.88rem"}}>
+     <strong>{locale==="fr"?"Comptage chirurgical concordant :":"Surgical Count Reconciled:"}</strong> {countRows.length} {locale==="fr"?"catégories vérifiées sans écart.":"items verified with zero discrepancy."}
+    </div>}
     <Table empty={t.none} head={[t.entryKind,t.staffId,t.countItem,t.value,t.before,t.after,t.note,""]} rows={details.intraop.map(e=>[state(e.eventKind),staff(e.staffId),label("COUNT_ITEM",e.itemCode),s(e.value),s(e.countBefore),s(e.countAfter),s(e.note),when(e.recordedAt)])}/>
     {caseRow.state==="IN_PROCEDURE"&&<>
      <form className="form-stack" noValidate onSubmit={form((f,reset)=>{
        const k=eventKind;
        const body:Record<string,unknown>={eventKind:k};
-       if(k==="TEAM_MEMBER"){body.staffId=f.get("staff");body.value=f.get("value");}
+       if(k==="TEAM_MEMBER"){body.staffId=teamStaffId.trim();body.value=f.get("value");}
        else if(k==="COUNT"){body.itemCode=f.get("item");body.countBefore=Number(f.get("before"));body.countAfter=Number(f.get("after"));body.note=f.get("note")||undefined;}
        else{body.value=f.get("value");body.note=f.get("note")||undefined;}
-       act("cases/"+selected+"/intraop",body,reset);})}>
+       act("cases/"+selected+"/intraop",body,()=>{reset();setTeamStaffId("");});})}>
       <RequiredNote lang={locale}/>
       <FormSection legend={t.intraop} columns={2}>
        {field(t.entryKind,<select name="kind" value={eventKind} onChange={e=>setEventKind(e.target.value)}><option value="TEAM_MEMBER">{t.team}</option><option value="COUNT">{t.count}</option><option value="SPECIMEN">{t.specimen}</option><option value="EVENT">{t.event}</option></select>,undefined,true)}
        {eventKind==="TEAM_MEMBER"&&<>
-        {field(t.staffId,<input name="staff" type="text" required pattern="[0-9a-fA-F\-]{36}" autoComplete="off"/>,t.staffHint)}
+        <StaffPicker id="m14-team-staff" label={t.staffId} value={teamStaffId} onChange={setTeamStaffId} lang={locale} required hint={t.staffHint}/>
         {field(t.role,<input name="value" type="text" maxLength={500} autoComplete="off"/>)}</>}
        {eventKind==="COUNT"&&<>
         {field(t.countItem,<select name="item" required>{choose}{activeOf(config,"COUNT_ITEM").map(c=><option key={c.code} value={c.code}>{configLabel(c,locale)}</option>)}</select>,undefined,true)}
@@ -306,15 +329,16 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       {submit(t.recordEvent,<Check aria-hidden="true"/>,disabled)}</form>
      {checklist("SIGN_OUT")}
      <form className="form-stack" noValidate onSubmit={form((f,reset)=>{
-       const at=toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
+       const at=facilityInputToIso(String(f.get("at")||""))||toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
        ask(t.outcomeTitle,t.outcomeBody,()=>act("cases/"+selected+"/outcome",{completedAt:at,summary:f.get("summary"),expectedVersion:V},reset));})}>
-      <FormSection legend={t.outcome}>
+      <FormSection legend={t.outcome} note={getFacilityZoneLabel(locale)}>
        {field(t.completedAt,<input name="at" type="datetime-local" required/>)}
        {field(t.summary,<textarea name="summary" required maxLength={2000} rows={4}/>)}
       </FormSection>
-      {submit(t.recordOutcome,<ClipboardCheck aria-hidden="true"/>,disabled)}</form></>}
+      {submit(t.recordOutcome,<ClipboardCheck aria-hidden="true"/>,disabled||mismatches.length>0)}</form></>}
     {details.outcome&&<p>{t.outcome}: {when(details.outcome.completedAt)} — {s(details.outcome.summary)}</p>}
-    {details.outcome&&<OperativeSummary key={selected} caseId={selected}/>}</>}</>}
+    {details.outcome&&<OperativeSummary key={selected} caseId={selected}/>}</>;
+   })()}</>}
 
   {screen==="M14-S06"&&incoming.length===0&&receiverOnly&&<p>{t.noIncoming}</p>}
   {screen==="M14-S06"&&incoming.length>0&&<section aria-labelledby="m14-in"><h2 id="m14-in">{t.incoming}</h2>

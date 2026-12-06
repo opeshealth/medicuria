@@ -5,6 +5,7 @@ import {Badge,Empty,Field,FailureView,Loading,Pager,RlFrame,fmtTime,styles,toneF
 import {call} from "../../lib/reliability/client";
 import type {Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
+import {StructuredInspector} from "../dashboards/kit";
 
 type Ev={id:string;correlationId:string;traceId:string|null;serviceKey:string|null;level:string;eventType:string;message:string;attributes:Record<string,unknown>;redactions:number;occurredAt:string};
 type Acc={id:string;actorId:string;querySummary:Record<string,string>;returned:number;accessedAt:string};
@@ -41,7 +42,7 @@ function Body(){
      <Badge tone={toneFor(x.level)}>{enumLabel(lang,"level",x.level)}</Badge> <strong className={styles.mono}>{x.eventType}</strong> {x.serviceKey&&<span className={styles.hint}>{x.serviceKey}</span>}
      <p>{x.message}</p>
      <p className={styles.hint}><span className={styles.mono}>{x.correlationId}</span>{x.traceId?` · ${t("tl.trace")} ${x.traceId.slice(0,8)}`:""} · {fmtTime(lang,x.occurredAt)}{x.redactions>0?` · ${t("tl.redactions",{n:x.redactions})}`:""}</p>
-     {Object.keys(x.attributes).length>0&&<pre className={styles.pre}>{JSON.stringify(x.attributes,null,1)}</pre>}
+     {Object.keys(x.attributes).length>0&&<StructuredInspector data={x.attributes} lang={lang} title={lang==="fr"?"Attributs de l'événement":"Event attributes"}/>}
     </li>)}</ul>
     <Pager page={page} size={20} total={ev.data.total} onPage={setPage}/>
    </>}

@@ -1,2 +1,6 @@
-import History from "../../../../components/offline/History";
-export default function Page(){ return <History/>; }
+import {redirect} from "next/navigation";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+
+export default function LegacyRedirectPage(){
+ redirect(screenPath("M38-S05"));
+}

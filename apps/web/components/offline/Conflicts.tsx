@@ -6,6 +6,7 @@ import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Of
 import {call,newKey} from "../../lib/offline/client";
 import type {Failure,Page} from "../../lib/offline/client";
 import {enumLabel} from "../../lib/offline/i18n";
+import {StructuredInspector} from "../dashboards/kit";
 
 type Row={id:string;kind:string;status:string;localBaseVersion:number;authoritativeVersion:number;authoritativeEpoch:number;differingFields:string[];resolution:string|null;reasonCode:string|null;
  resolvedBy:string|null;resolvedAt:string|null;resultingVersion:number|null;version:number;createdAt:string;operationType:string;recordType:string;recordKey:string;authorId:string;
@@ -65,7 +66,7 @@ function Body(){
       <h3>{t("cf.local")}</h3>
       <dl className={styles.kv}><dt>{t("common.operation")}</dt><dd className={styles.mono}>{c.operationType}</dd>
        <dt>{t("cf.baseSeen")}</dt><dd>v{c.localBaseVersion}</dd><dt>{t("cf.author")}</dt><dd className={styles.mono}>{c.authorId.slice(0,8)}</dd></dl>
-      <pre className={styles.pre}>{JSON.stringify(c.localPayload??{},null,1)}</pre>
+      <StructuredInspector data={c.localPayload??{}} lang={lang} title={t("cf.local")}/>
      </div>
      <div className={styles.card}>
       <h3>{t("cf.authoritative")}</h3>

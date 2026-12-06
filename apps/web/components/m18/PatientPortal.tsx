@@ -10,10 +10,10 @@ import {pdict,type Locale} from "../../lib/m18/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/m18/portal-time.mjs";
 import styles from "./patient-portal.module.css";
 import actions from "../shared-pickers/actions.module.css";
-import {ConfirmDialog} from "../dashboards/kit";
+import {ConfirmDialog,StructuredInspector,isoToFacilityInput} from "../dashboards/kit";
 import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {humanize,statusWord,toCode} from "../../lib/m18/words";
-import {ArrowRight,Ban,CalendarClock,CalendarDays,Check,CheckCheck,ChevronDown,CreditCard,Eye,FileText,Home as HomeIcon,MailOpen,MessagesSquare,RefreshCw,Save,Search,Send,Settings,UserCheck,Wallet} from "lucide-react";
+import {ArrowRight,Ban,CalendarClock,CalendarDays,Check,CheckCheck,ChevronDown,CreditCard,Eye,FileText,Home as HomeIcon,MailOpen,MessagesSquare,Printer,RefreshCw,Save,Search,Send,Settings,UserCheck,Wallet} from "lucide-react";
 
 type T=(typeof pdict)[Locale];
 type Phase="loading"|"ready"|"signin"|"forbidden"|"unavailable"|"external"|"error";
@@ -112,51 +112,97 @@ function S01({c}:{c:Ctx}){
 }
 
 /* ---------- S02 ---------- */
-type RecordView={items:{releaseId:string;resourceRef:string;releasedAt:string}[]};
+type RecordItem={releaseId:string;resourceRef:string;releasedAt:string;category?:string;title?:string;summary?:string};
+type RecordView={items:RecordItem[]};
+type OpenedRecord={resourceRef:string;releasedAt?:string;category?:string;summary?:string;details?:Record<string,unknown>};
 function S02({c}:{c:Ctx}){
  const {t,lang}=c;const r=useLoad<RecordView>("record",c.subject);
- const [opened,setOpened]=useState("");const [msg,setMsg]=useState("");
- const open=async(ref:string)=>{
+ const [opened,setOpened]=useState<OpenedRecord|null>(null);const [msg,setMsg]=useState("");
+ const open=async(item:RecordItem)=>{
   setMsg("");
-  const x=await pcall<{resourceRef:string}>("GET","record/open",{query:{resource:ref,subject:c.subject||undefined}});
-  if(x.ok)setOpened(ref);else{if([401,403,404].includes(x.status))c.scopeLost(x.status);setMsg(t.failure+x.code.replaceAll("_"," "));}
+  const x=await pcall<Record<string,unknown>>("GET","record/open",{query:{resource:item.resourceRef,subject:c.subject||undefined}});
+  if(x.ok){
+   const payload=x.data&&typeof x.data==="object"?x.data:{};
+   setOpened({
+    resourceRef:item.resourceRef,
+    releasedAt:item.releasedAt,
+    category:typeof payload.category==="string"?payload.category:item.category,
+    summary:typeof payload.summary==="string"?payload.summary:typeof payload.text==="string"?payload.text:item.summary,
+    details:payload,
+   });
+  }else{if([401,403,404].includes(x.status))c.scopeLost(x.status);setMsg(t.failure+x.code.replaceAll("_"," "));}
  };
  return <div className={styles.panel}>
   <p role="note" className={styles.safety}>{t.limits}</p>
   <StateView phase={r.phase} code={r.code} t={t} onRetry={()=>void r.reload()}/>
   {r.phase==="ready"&&r.data&&(r.data.items.length===0?<p role="status">{t.empty}</p>:
-   <ul>{r.data.items.map(i=><li key={i.releaseId}><strong>{i.resourceRef}</strong> · {t.provenance} {portalTime(i.releasedAt,lang,c.zone)}{" "}
-    <button type="button" onClick={()=>void open(i.resourceRef)}><Eye aria-hidden="true"/>{t.open}</button></li>)}</ul>)}
-  {opened&&<p role="status">{opened}: {t.contentNotConnected}</p>}
+   <div className={styles.tableWrap}><table className={styles.table}>
+    <thead><tr><th scope="col">{lang==="fr"?"Document libéré":"Released document"}</th><th scope="col">{t.provenance}</th><th scope="col">{lang==="fr"?"Action":"Action"}</th></tr></thead>
+    <tbody>{r.data.items.map(i=><tr key={i.releaseId}>
+     <td><strong>{i.title||humanize(i.resourceRef)}</strong><div className={styles.hint}>{i.resourceRef}</div></td>
+     <td>{portalTime(i.releasedAt,lang,c.zone)}</td>
+     <td><button type="button" onClick={()=>void open(i)}><Eye aria-hidden="true"/>{t.open}</button></td>
+    </tr>)}</tbody>
+   </table></div>)}
+  {opened&&<section aria-label={lang==="fr"?"Aperçu du document clinique":"Clinical record summary viewer"} style={{marginTop:"18px",padding:"16px",border:"1px solid var(--border,#d8d3c9)",borderRadius:"10px",background:"var(--subtle,#f7f5f0)"}}>
+   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"12px",flexWrap:"wrap",marginBottom:"10px"}}>
+    <div>
+     <h3 style={{margin:0,color:"var(--navy,#073656)"}}>{humanize(opened.resourceRef)}</h3>
+     <p className={styles.hint} style={{margin:"4px 0 0"}}>{t.provenance}: {opened.releasedAt?portalTime(opened.releasedAt,lang,c.zone):"—"}</p>
+    </div>
+    <div style={{display:"flex",gap:"8px",flexWrap:"wrap"}}>
+     <button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer size={15} aria-hidden="true"/>{lang==="fr"?"Imprimer":"Print summary"}</button>
+     <button type="button" className={actions.secondary} onClick={()=>setOpened(null)}>{lang==="fr"?"Fermer":"Close"}</button>
+    </div>
+   </div>
+   {opened.summary?<p style={{whiteSpace:"pre-wrap",margin:"8px 0"}}>{opened.summary}</p>:
+    <p className={styles.hint} role="status">{lang==="fr"?"Reçu de mise à disposition vérifié. Les métadonnées libérées par l'établissement apparaissent ci-dessous.":"Verified clinical release receipt. Released record metadata from the hospital is displayed below."}</p>}
+   <StructuredInspector data={opened.details??{resourceRef:opened.resourceRef,releasedAt:opened.releasedAt}} lang={lang} title={lang==="fr"?"Métadonnées du document":"Released record details"}/>
+  </section>}
   {msg&&<p role="alert">{msg}</p>}
  </div>;
 }
 
-const SLOT_TEXT={en:{start:"Starts",end:"Ends",empty:"No slots were returned for this search.",unsupported:"The scheduling service returned slot details in an unsupported format."},fr:{start:"Début",end:"Fin",empty:"Aucun créneau n’a été renvoyé pour cette recherche.",unsupported:"Le service de planification a renvoyé des créneaux dans un format non pris en charge."}};
+const SLOT_TEXT={
+ en:{start:"Starts",end:"Ends",select:"Select this slot",selected:"Selected",empty:"No slots were returned for this search.",unsupported:"The scheduling service returned slot details in an unsupported format."},
+ fr:{start:"Début",end:"Fin",select:"Choisir ce créneau",selected:"Sélectionné",empty:"Aucun créneau n’a été renvoyé pour cette recherche.",unsupported:"Le service de planification a renvoyé des créneaux dans un format non pris en charge."}
+};
 function slotTime(value:unknown):Date|null{
  if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value))return null;
  const parts=value.slice(0,19).split(/[-T:]/).map(Number),civil=new Date(Date.UTC(parts[0],parts[1]-1,parts[2],parts[3],parts[4],parts[5]));
  if(civil.getUTCFullYear()!==parts[0]||civil.getUTCMonth()!==parts[1]-1||civil.getUTCDate()!==parts[2]||civil.getUTCHours()!==parts[3]||civil.getUTCMinutes()!==parts[4]||civil.getUTCSeconds()!==parts[5])return null;
  const date=new Date(value);return Number.isFinite(date.getTime())?date:null;
 }
-/** M18 has an untyped, fail-closed slot port. Display only the existing M02 time fields; never infer availability or booking. */
-function SlotResults({rows,lang,zone}:{rows:unknown;lang:Locale;zone:string|null}){
+/** M18 has an untyped, fail-closed slot port. Display only the existing M02 time fields; allow selecting a returned slot to fill the requested window. */
+function SlotResults({rows,lang,zone,selectedStart,onSelect}:{rows:unknown;lang:Locale;zone:string|null;selectedStart?:string;onSelect?:(startIso:string,endIso:string)=>void}){
  const labels=SLOT_TEXT[lang];if(!Array.isArray(rows))return <p role="status">{labels.unsupported}</p>;
  if(!rows.length)return <p role="status">{labels.empty}</p>;
  const format=(date:Date)=>portalTime(date,lang,zone);
  const displayZone=zone??"UTC";
- return <ul>{rows.map((row,index)=>{
-  if(!row||typeof row!=="object"||Array.isArray(row))return <li key={index}><p role="status">{labels.unsupported}</p></li>;
-  const start=row.startsAt??row.starts_at,end=row.endsAt??row.ends_at,from=slotTime(start),until=slotTime(end);
-  if(!from||!until||until<=from||row.resourceId!==undefined&&(typeof row.resourceId!=="string"||!UUID.test(row.resourceId)))return <li key={index}><p role="status">{labels.unsupported}</p></li>;
-  return <li key={index}><dl><dt>{labels.start} ({displayZone})</dt><dd><time dateTime={start}>{format(from)}</time></dd><dt>{labels.end} ({displayZone})</dt><dd><time dateTime={end}>{format(until)}</time></dd></dl></li>;
- })}</ul>;
+ return <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:"10px",marginTop:"12px"}}>{rows.map((row,index)=>{
+  if(!row||typeof row!=="object"||Array.isArray(row))return <div key={index} className={styles.panel}><p role="status">{labels.unsupported}</p></div>;
+  const r=row as Record<string,unknown>;
+  const start=r.startsAt??r.starts_at,end=r.endsAt??r.ends_at,from=slotTime(start),until=slotTime(end);
+  if(!from||!until||until<=from||r.resourceId!==undefined&&(typeof r.resourceId!=="string"||!UUID.test(r.resourceId)))return <div key={index} className={styles.panel}><p role="status">{labels.unsupported}</p></div>;
+  const startStr=String(start),endStr=String(end);
+  const isSelected=selectedStart===startStr;
+  return <div key={index} style={{border:isSelected?"2px solid var(--navy,#073656)":"1px solid var(--border,#d8d3c9)",borderRadius:"10px",padding:"12px 14px",background:isSelected?"var(--selected-bg,#e7f0f7)":"var(--surface,#fff)",display:"grid",gap:"8px"}}>
+   <dl style={{margin:0,display:"grid",gap:"4px",fontSize:"14px"}}>
+    <div><dt style={{color:"var(--muted)",fontSize:"12px"}}>{labels.start} ({displayZone})</dt><dd style={{margin:0,fontWeight:650}}><time dateTime={startStr}>{format(from)}</time></dd></div>
+    <div><dt style={{color:"var(--muted)",fontSize:"12px"}}>{labels.end} ({displayZone})</dt><dd style={{margin:0}}><time dateTime={endStr}>{format(until)}</time></dd></div>
+   </dl>
+   {onSelect&&<button type="button" className={isSelected?undefined:actions.secondary} aria-pressed={isSelected} onClick={()=>onSelect(startStr,endStr)}>
+    <Check size={15} aria-hidden="true"/>{isSelected?labels.selected:labels.select}
+   </button>}
+  </div>;
+ })}</div>;
 }
 
 /* ---------- S03 ---------- */
 function S03({c}:{c:Ctx}){
  const {t,lang}=c;
  const [f,setF]=useState({service:"",from:"",to:"",location:"",channel:""});
+ const [selectedSlotIso,setSelectedSlotIso]=useState("");
  const [slots,setSlots]=useState<{phase:Phase;code:string;rows:unknown}|null>(null);
  const [errors,setErrors]=useState<Errors>({});
  const services=useLoad<string[]>("appointments/services",c.subject);
@@ -164,6 +210,15 @@ function S03({c}:{c:Ctx}){
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
  // The window is typed in the hospital's time (facility zone), not the device's.
  const at=(v:string)=>wallToInstant(v,c.zone);
+ const applyPreset=(daysOffset:number,spanDays:number)=>{
+  const start=new Date(Date.now()+daysOffset*86_400_000);
+  start.setHours(8,0,0,0);
+  const end=new Date(start.getTime()+spanDays*86_400_000);
+  end.setHours(17,0,0,0);
+  setF(x=>({...x,from:isoToFacilityInput(start.toISOString()),to:isoToFacilityInput(end.toISOString())}));
+  setSelectedSlotIso("");
+  setErrors({});
+ };
  const valid=()=>{
   const e:Errors={},from=at(f.from),to=at(f.to),location=f.location.trim();
   if(!CODE.test(f.service))e.service=t.needChoice;
@@ -184,15 +239,21 @@ function S03({c}:{c:Ctx}){
  const submit=async()=>{
   if(!valid())return;
   if(await c.act("appointments",{subject:c.subject||null,serviceCode:f.service,locationRef:f.location.trim()||null,
-   windowStart:at(f.from)!.toISOString(),windowEnd:at(f.to)!.toISOString(),contactChannel:f.channel.trim()?toCode(f.channel):null})){saved();setF({service:"",from:"",to:"",location:"",channel:""});setSlots(null);}
+   windowStart:at(f.from)!.toISOString(),windowEnd:at(f.to)!.toISOString(),contactChannel:f.channel.trim()?toCode(f.channel):null})){saved();setF({service:"",from:"",to:"",location:"",channel:""});setSelectedSlotIso("");setSlots(null);}
  };
  return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
   <p role="note" className={styles.safety}>{t.confirmNote}</p>
   <RequiredNote lang={lang}/>
   <FormSection legend={t.visit} columns={2} note={c.zone?t.zoneNote.replace("{zone}",c.zone):t.zoneUnset}>
    <CodeSelect c={c} label={t.service} options={services} value={f.service} onChange={set("service")} error={errors.service} empty={t.noServices}/>
-   <Field label={t.window1} lang={lang} error={errors.from}><input type="datetime-local" required value={f.from} onChange={e=>set("from")(e.target.value)}/></Field>
-   <Field label={t.window2} lang={lang} error={errors.to}><input type="datetime-local" required value={f.to} onChange={e=>set("to")(e.target.value)}/></Field>
+   <div className="field-wide" style={{display:"flex",flexWrap:"wrap",gap:"8px",alignItems:"center"}}>
+    <span className={styles.hint}>{lang==="fr"?"Plages rapides :":"Quick window presets:"}</span>
+    <button type="button" className={actions.secondary} onClick={()=>applyPreset(1,0)}>{lang==="fr"?"Demain":"Tomorrow"}</button>
+    <button type="button" className={actions.secondary} onClick={()=>applyPreset(1,7)}>{lang==="fr"?"7 prochains jours":"Next 7 days"}</button>
+    <button type="button" className={actions.secondary} onClick={()=>applyPreset(1,30)}>{lang==="fr"?"30 prochains jours":"Next 30 days"}</button>
+   </div>
+   <Field label={t.window1} lang={lang} error={errors.from}><input type="datetime-local" required value={f.from} onChange={e=>{setSelectedSlotIso("");set("from")(e.target.value);}}/></Field>
+   <Field label={t.window2} lang={lang} error={errors.to}><input type="datetime-local" required value={f.to} onChange={e=>{setSelectedSlotIso("");set("to")(e.target.value);}}/></Field>
   </FormSection>
   <FormSection legend={t.contact} columns={2}>
    <Field label={t.location} lang={lang} hint={t.locationHint} error={errors.location}><input value={f.location} maxLength={160} autoComplete="off" onChange={e=>set("location")(e.target.value)}/></Field>
@@ -202,7 +263,11 @@ function S03({c}:{c:Ctx}){
    secondary={<button type="button" className={actions.secondary} onClick={()=>void checkSlots()} disabled={c.busy||c.offline}><Search aria-hidden="true"/>{t.slotsCheck}</button>}/>
   {slots&&<section aria-label={t.slotsTitle}><h2>{t.slotsTitle}</h2>
    <StateView phase={slots.phase} code={slots.code} t={t} onRetry={()=>void checkSlots()}/>
-   {slots.phase==="ready"&&<SlotResults rows={slots.rows} lang={lang} zone={c.zone}/>}
+   {slots.phase==="ready"&&<SlotResults rows={slots.rows} lang={lang} zone={c.zone} selectedStart={selectedSlotIso} onSelect={(s,e)=>{
+    setSelectedSlotIso(s);
+    setF(prev=>({...prev,from:isoToFacilityInput(s),to:isoToFacilityInput(e)}));
+    setErrors({});
+   }}/>}
   </section>}
  </form>;
 }
@@ -345,31 +410,73 @@ function S08({c}:{c:Ctx}){
 /* ---------- S09 ---------- */
 type Prefs={subject:string;preferences:{languageCode:string;channels:string[];privacyFlags:string[];version:number}|null};
 type Corr={id:string;targetRef:string;status:string;resolutionCode:string|null};
+const CHANNEL_OPTIONS=[
+ {code:"PORTAL_INBOX",en:"Secure portal inbox",fr:"Messagerie sécurisée du portail"},
+ {code:"SMS",en:"SMS text alerts",fr:"Alertes SMS"},
+ {code:"EMAIL",en:"Email reminders",fr:"Rappels par e-mail"},
+ {code:"VOICE_CALL",en:"Automated voice reminder",fr:"Rappel vocal automatisé"},
+];
+const PRIVACY_OPTIONS=[
+ {code:"HIDE_SENSITIVE_PREVIEW",en:"Hide clinical details in notification previews",fr:"Masquer les détails cliniques dans les aperçus"},
+ {code:"MASK_NOTIFICATION_DETAILS",en:"Mask clinic name in SMS / email alerts",fr:"Masquer le nom du service dans les SMS / e-mails"},
+ {code:"REQUIRE_PROXY_ALERT",en:"Notify me whenever a proxy opens my record",fr:"M'avertir lorsqu'un mandataire consulte mon dossier"},
+ {code:"SHARE_CARE_SUMMARY",en:"Allow care team summary sharing across referrals",fr:"Autoriser le partage du résumé lors des orientations"},
+];
 function S09({c}:{c:Ctx}){
  const {t,lang}=c;const p=useLoad<Prefs>("preferences",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
- const [f,setF]=useState({lang:"",channels:"",privacy:""});const [g,setG]=useState({target:"",statement:""});const [errors,setErrors]=useState<Errors>({});
+ const [prefLang,setPrefLang]=useState("");
+ const [channels,setChannels]=useState<string[]>([]);
+ const [privacyFlags,setPrivacyFlags]=useState<string[]>([]);
+ const [g,setG]=useState({target:"",statement:""});const [errors,setErrors]=useState<Errors>({});
  const baseline=p.data?.preferences;
- const preferenceDirty=!!p.data&&(f.lang!==(baseline?.languageCode??"")||f.channels!==(baseline?.channels.join(", ")??"")||f.privacy!==(baseline?.privacyFlags.join(", ")??""));
+ const sameList=(a:string[],b:string[])=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+ const preferenceDirty=!!p.data&&(prefLang!==(baseline?.languageCode??"")||!sameList(channels,baseline?.channels??[])||!sameList(privacyFlags,baseline?.privacyFlags??[]));
  usePortalDraft(c,preferenceDirty||!!(g.target||g.statement));
- useEffect(()=>{const x=p.data?.preferences;if(x)setF({lang:x.languageCode,channels:x.channels.join(", "),privacy:x.privacyFlags.join(", ")});},[p.data]);
+ useEffect(()=>{
+  const x=p.data?.preferences;
+  if(x){setPrefLang(x.languageCode);setChannels(x.channels);setPrivacyFlags(x.privacyFlags);}
+ },[p.data]);
+ const toggleItem=(list:string[],setter:(next:string[])=>void,item:string,on:boolean)=>{
+  setter(on?(list.includes(item)?list:[...list,item]):list.filter(x=>x!==item));
+ };
  // A stored language outside the two portal languages stays selectable, so saving never changes it silently.
  const stored=baseline?.languageCode;
+ const extraChannels=channels.filter(ch=>!CHANNEL_OPTIONS.some(o=>o.code===ch));
+ const extraPrivacy=privacyFlags.filter(pf=>!PRIVACY_OPTIONS.some(o=>o.code===pf));
  return <div className={styles.grid}>
   <div>
    <StateView phase={p.phase} code={p.code} t={t} onRetry={()=>void p.reload()}/>
    {p.phase==="ready"&&<form className="form-stack" noValidate onSubmit={async e=>{e.preventDefault();
-    const ch=csv(f.channels).map(toCode),pf=csv(f.privacy).map(toCode),bad:Errors={};
-    if(!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(f.lang))bad.lang=t.needChoice;
-    if(ch.length>16||!ch.every(x=>CODE.test(x)))bad.channels=t.needWords;
-    if(pf.length>16||!pf.every(x=>CODE.test(x)))bad.privacy=t.needWords;
+    const bad:Errors={};
+    if(!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(prefLang))bad.lang=t.needChoice;
+    if(channels.length>16||!channels.every(x=>CODE.test(x)))bad.channels=t.needWords;
+    if(privacyFlags.length>16||!privacyFlags.every(x=>CODE.test(x)))bad.privacy=t.needWords;
     setErrors(bad);if(Object.keys(bad).length)return;
-    if(await c.act("preferences",{subject:c.subject||null,expectedVersion:p.data?.preferences?.version||0,languageCode:f.lang,channels:ch,privacyFlags:pf}))void p.reload();}}>
+    if(await c.act("preferences",{subject:c.subject||null,expectedVersion:p.data?.preferences?.version||0,languageCode:prefLang,channels,privacyFlags}))void p.reload();}}>
     <FormSection legend={t.preferences}>
-     <Field label={t.lang} lang={lang} required error={errors.lang}><select value={f.lang} onChange={e=>setF(x=>({...x,lang:e.target.value}))}>
+     <Field label={t.lang} lang={lang} required error={errors.lang}><select value={prefLang} onChange={e=>setPrefLang(e.target.value)}>
       <option value="">{t.choose}</option><option value="en">English</option><option value="fr">Français</option>
       {stored&&stored!=="en"&&stored!=="fr"&&<option value={stored}>{stored}</option>}</select></Field>
-     <Field label={t.channels} lang={lang} hint={t.listHint} error={errors.channels}><input autoComplete="off" value={f.channels} onChange={e=>setF(x=>({...x,channels:e.target.value}))}/></Field>
-     <Field label={t.privacy} lang={lang} hint={t.listHint} error={errors.privacy}><input autoComplete="off" value={f.privacy} onChange={e=>setF(x=>({...x,privacy:e.target.value}))}/></Field>
+     <fieldset style={{border:"1px solid var(--border,#d8d3c9)",borderRadius:"8px",padding:"12px 14px",margin:0,display:"grid",gap:"8px"}}>
+      <legend style={{fontWeight:650,padding:"0 6px"}}>{t.channels}</legend>
+      {[...CHANNEL_OPTIONS,...extraChannels.map(code=>({code,en:humanize(code),fr:humanize(code)}))].map(opt=>(
+       <label key={opt.code} style={{display:"flex",alignItems:"center",gap:"10px",minHeight:"40px",cursor:"pointer"}}>
+        <input type="checkbox" checked={channels.includes(opt.code)} onChange={e=>toggleItem(channels,setChannels,opt.code,e.target.checked)}/>
+        <span>{opt[lang]}</span>
+       </label>
+      ))}
+      {errors.channels&&<p role="alert" style={{margin:0}}>{errors.channels}</p>}
+     </fieldset>
+     <fieldset style={{border:"1px solid var(--border,#d8d3c9)",borderRadius:"8px",padding:"12px 14px",margin:0,display:"grid",gap:"8px"}}>
+      <legend style={{fontWeight:650,padding:"0 6px"}}>{t.privacy}</legend>
+      {[...PRIVACY_OPTIONS,...extraPrivacy.map(code=>({code,en:humanize(code),fr:humanize(code)}))].map(opt=>(
+       <label key={opt.code} style={{display:"flex",alignItems:"center",gap:"10px",minHeight:"40px",cursor:"pointer"}}>
+        <input type="checkbox" checked={privacyFlags.includes(opt.code)} onChange={e=>toggleItem(privacyFlags,setPrivacyFlags,opt.code,e.target.checked)}/>
+        <span>{opt[lang]}</span>
+       </label>
+      ))}
+      {errors.privacy&&<p role="alert" style={{margin:0}}>{errors.privacy}</p>}
+     </fieldset>
     </FormSection>
     <FormActions primary={c.busy?t.busy:t.save} icon={<Save aria-hidden="true"/>} busy={c.busy} disabled={c.offline}/>
    </form>}
@@ -513,12 +620,15 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   <div className={styles.title}><h1>{t.nav[screen]}</h1></div>
   <form className={styles.subject} onSubmit={e=>{e.preventDefault();applySubject();}}>
    <div className={styles.subjectRow}>
-    <p role="status" className={subject?styles.safety:undefined}><UserCheck aria-hidden="true"/> {t.actingFor}: <strong>{subject?subject.slice(0,8)+"…":t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
-    {subject&&<button type="button" className={actions.secondary} disabled={busy} onClick={()=>applySubject("")}>{lang==="fr"?"Revenir à mon dossier":"Return to my own records"}</button>}
+    <p role="status" className={subject?styles.safety:undefined}><UserCheck aria-hidden="true"/> {t.actingFor}: <strong>{subject?`${lang==="fr"?"Dossier représenté":"Represented patient"} (${subject.slice(0,8)}…)`:t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
+    <div style={{display:"flex",gap:"8px",flexWrap:"wrap"}}>
+     <button type="button" className={subject?actions.secondary:undefined} aria-pressed={!subject} disabled={busy} onClick={()=>applySubject("")}>{t.myself}</button>
+     {subject&&<button type="button" aria-pressed={true} disabled={busy} onClick={()=>applySubject(subject)}>{lang==="fr"?"Dossier représenté":"Represented"} · {subject.slice(0,8)}</button>}
+    </div>
    </div>
    <details className={styles.proxyDetails} open={Boolean(subject)}>
     <summary className={styles.proxySummary}><ChevronDown aria-hidden="true"/>{lang==="fr"?"Changer de dossier représenté (procuration)":"Switch represented patient (proxy access)"}</summary>
-    <fieldset disabled={busy} className={styles.proxyFieldset}><Field label={t.actingLabel} lang={lang}><input value={draft} spellCheck={false} autoComplete="off" onChange={e=>setDraft(e.target.value)}/></Field>
+    <fieldset disabled={busy} className={styles.proxyFieldset}><Field label={t.actingLabel} lang={lang}><input value={draft} placeholder={lang==="fr"?"Identifiant de procuration autorisé":"Authorized proxy patient reference"} spellCheck={false} autoComplete="off" onChange={e=>setDraft(e.target.value)}/></Field>
     <button type="submit"><Check aria-hidden="true"/>{t.apply}</button></fieldset>
     <p className={styles.hint}>{t.subjectHint}</p>
    </details>

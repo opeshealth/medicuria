@@ -43,10 +43,12 @@ function App() {
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [step, setStep] = useState(0);
   const [filter, setFilter] = useState("");
+  const [opsFilter, setOpsFilter] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [approval, setApproval] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const reloadDialog = useRef<HTMLDialogElement>(null);
+  const cancelDialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const inventoryRequest = useRef(0);
   const inventoryActive = useRef(false);
@@ -83,6 +85,7 @@ function App() {
     setDraftLoaded(false);
     dialog.current?.close();
     reloadDialog.current?.close();
+    cancelDialog.current?.close();
   }
 
   function handleError(cause: unknown, mutation = false) {
@@ -245,8 +248,8 @@ function App() {
         setNotice("cancellationRequested");
         await refresh();
       }
-      dialog.current?.close(); setConfirmation(""); setApproval("");
-    } catch (cause) {dialog.current?.close(); handleError(cause, true);} finally {setBusy(false);}
+      dialog.current?.close(); cancelDialog.current?.close(); setConfirmation(""); setApproval("");
+    } catch (cause) {dialog.current?.close(); cancelDialog.current?.close(); handleError(cause, true);} finally {setBusy(false);}
   }
 
   function navigate(next: Section) {
@@ -306,7 +309,7 @@ function App() {
       <DataView value={visiblePayload(selectedOperation)} label={t("operationPayload")} language={language} rawLabel={t("rawJson")}/>
       <div className="toolbar form-actions">
         <button className="primary" disabled={busy || !executionPermitted} onClick={() => {setConfirmation(""); setApproval(""); dialog.current?.showModal();}}><Check size={20} aria-hidden="true"/>{t(selectedOperation.state === "FAILED" || selectedOperation.state === "PAUSED" ? "resume" : "execute")}</button>
-        <button disabled={busy || terminalStates.has(selectedOperation.state)} onClick={() => void changeOperation("cancel")}><X size={20} aria-hidden="true"/>{t("cancel")}</button>
+        <button disabled={busy || terminalStates.has(selectedOperation.state)} onClick={() => cancelDialog.current?.showModal()}><X size={20} aria-hidden="true"/>{t("cancel")}</button>
       </div>
       {dirty && <p className="muted">{t("draftChanged")}</p>}
       <p className="muted">{t("executionHelp")}</p>
@@ -396,14 +399,30 @@ function App() {
         {inventoryBusy && <p role="status">{t("inventoryLoading")}</p>}
         {(section==="overview" || section==="nodes" || section==="services") && clusterPanel()}
         {(section==="database" || section==="replication") && databasePanel()}
-        {section === "overview" && <>
-          {acceptancePanel()}
-          <section className="panel"><h2>{t("operations")}</h2>{!operations.length ? <p>{t("noOperations")}</p> : <div className="operation-list">{operations.map(operation => <article key={operation.id} className="operation-row"><h3>{operation.kind || t("operation")}</h3><p><code>{operation.id}</code></p><p><span className="status">{operationState(language, operation.state)}</span></p><button onClick={() => showOperation(operation)}>{t("view")}</button></article>)}</div>}</section>
-          <section className="panel"><dl className="summary-list"><dt>{t("version")}</dt><dd>{status?.version || t("unknown")}</dd><dt>{t("commissioned")}</dt><dd>{status?.commissioned === true ? t("locked") : status?.commissioned === false ? t("unlocked") : t("unknown")}</dd></dl></section>
-        </>}
+        {section === "overview" && (() => {
+          const opsNeedle = opsFilter.trim().toLocaleLowerCase();
+          const visibleOps = opsNeedle ? operations.filter(op => `${op.id} ${op.kind || ""} ${op.state} ${operationState(language, op.state)}`.toLocaleLowerCase().includes(opsNeedle)) : operations;
+          return <>
+            <section className="kpi-strip" aria-label={t("overview")}>
+              <div className="kpi-card"><span className="kpi-label">{t("version")}</span><strong className="kpi-value">{status?.version || t("unknown")}</strong></div>
+              <div className="kpi-card"><span className="kpi-label">{t("commissioned")}</span><strong className="kpi-value">{status?.commissioned === true ? t("locked") : status?.commissioned === false ? t("unlocked") : t("unknown")}</strong></div>
+              <div className="kpi-card"><span className="kpi-label">{t("production")}</span><strong className="kpi-value">{status?.acceptance?.productionAuthorized === true ? t("authorized") : t("restricted")}</strong></div>
+              <div className="kpi-card"><span className="kpi-label">{t("operations")}</span><strong className="kpi-value">{operations.length}</strong></div>
+            </section>
+            {!status?.commissioned && <div className="toolbar"><button className="primary" onClick={() => navigate("installation")}><Wrench size={18} aria-hidden="true"/>{t("openWizard")}</button></div>}
+            {acceptancePanel()}
+            <section className="panel">
+              <div className="page-heading">
+                <h2>{t("operations")}</h2>
+                {operations.length > 0 && <div className="field filter" style={{margin:0}}><label htmlFor="ops-filter" className="screen-reader">{t("filterOperations")}</label><input id="ops-filter" type="search" value={opsFilter} onChange={event => setOpsFilter(event.target.value)} placeholder={t("filterOperations")}/></div>}
+              </div>
+              {!operations.length ? <p>{t("noOperations")}</p> : !visibleOps.length ? <p className="muted">{t("noMatches")}</p> : <div className="operation-list">{visibleOps.map(operation => <article key={operation.id} className="operation-row"><h3>{operation.kind || t("operation")}</h3><p><code>{operation.id}</code></p><p><span className="status">{operationState(language, operation.state)}</span></p><button onClick={() => showOperation(operation)}>{t("view")}</button></article>)}</div>}
+            </section>
+          </>;
+        })()}
         {section === "installation" && (status?.commissioned ? <div className="alert"><LockKeyhole aria-hidden="true"/><p>{t("commissioningHelp")}</p></div> : <section className="panel"><p>{t("wizardHelp")}</p><label htmlFor="wizard-progress" className="screen-reader">{t("steps")}</label><progress id="wizard-progress" className="progress" value={step + 1} max={wizardSteps.length}/><div className="wizard-layout"><ol className="steps" aria-label={t("steps")}>{wizardSteps.map((item, index) => <li key={`${item}-${index}`} className={step === index ? "current-step" : undefined}><button aria-current={step === index ? "step" : undefined} onClick={() => setStep(index)}>{index + 1}. {t(item)}</button></li>)}</ol><div className="wizard-content">{wizardContent()}</div></div></section>)}
         {section !== "overview" && section !== "installation" && <section className="panel">
-          {section === "services" || section === "infrastructure" || section === "nodes" ? <div className="field filter"><label htmlFor="entry-filter">{t("filter")}</label><input id="entry-filter" type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder={t("search")}/></div> : null}
+          {sectionData ? <div className="field filter"><label htmlFor="entry-filter">{t("filterSection")}</label><input id="entry-filter" type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder={t("search")}/></div> : null}
           {filteredData ? <DataView value={filteredData} label={t(section)} language={language} rawLabel={t("rawJson")}/> : <div className="no-data"><h2>{filter ? t("noMatches") : t("noData")}</h2><p>{t("noDataHelp")}</p></div>}
           {section === "diagnostics" && <div className="toolbar form-actions"><button onClick={() => void discover()} disabled={busy}>{t("discover")}</button><button onClick={downloadHandover}><Download size={20} aria-hidden="true"/>{t("download")}</button></div>}
         </section>}
@@ -412,6 +431,7 @@ function App() {
     </div>}
     <dialog ref={dialog} aria-labelledby="confirm-title" onCancel={() => {setConfirmation(""); setApproval("");}}><h2 id="confirm-title">{t("confirmTitle")}</h2><p>{t("confirmHelp")}</p><p><code>{selectedOperation?.id}</code></p><div className="stack"><div className="field"><label htmlFor="confirmation-id">{t("confirmInput")}</label><input id="confirmation-id" value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off"/></div><div className="field"><label htmlFor="approval-reference">{t("approval")}</label><input id="approval-reference" value={approval} onChange={event => setApproval(event.target.value)} maxLength={256}/></div></div><div className="toolbar form-actions"><button className="primary" disabled={busy || confirmation !== selectedOperation?.id} onClick={() => void changeOperation("execute")}>{t("confirmAction")}</button><button disabled={busy} onClick={() => {dialog.current?.close(); setConfirmation(""); setApproval("");}}>{t("close")}</button></div></dialog>
     <dialog ref={reloadDialog} aria-labelledby="reload-draft-title"><h2 id="reload-draft-title">{t("confirmReloadTitle")}</h2><p>{t("discardDraft")}</p><div className="toolbar form-actions"><button className="primary" disabled={busy} onClick={() => void executeReloadDraft()}>{t("confirmReloadAction")}</button><button disabled={busy} onClick={() => reloadDialog.current?.close()}>{t("close")}</button></div></dialog>
+    <dialog ref={cancelDialog} aria-labelledby="cancel-op-title"><h2 id="cancel-op-title">{t("cancelConfirmTitle")}</h2><p>{t("cancelConfirmBody")}</p>{selectedOperation && <p><code>{selectedOperation.id}</code></p>}<div className="toolbar form-actions"><button className="primary" disabled={busy} onClick={() => void changeOperation("cancel")}>{t("cancelConfirmAction")}</button><button disabled={busy} onClick={() => cancelDialog.current?.close()}>{t("close")}</button></div></dialog>
   </>;
 }
 
@@ -455,6 +475,21 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+function summarizeInline(value: unknown, language: Language): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "boolean") return translate(language, value ? "yes" : "no");
+  if (typeof value === "number") return value.toLocaleString(language === "fr" ? "fr-FR" : "en-GB");
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    if (!value.length) return "—";
+    if (value.every(item => item === null || typeof item !== "object")) return value.map(item => summarizeInline(item, language)).join(", ");
+    return `${value.length} ${translate(language, "nestedEntries")}`;
+  }
+  const entries = Object.entries(value as Record<string, unknown>).slice(0, 4);
+  if (!entries.length) return "—";
+  return entries.map(([k, v]) => `${humanLabel(k)}: ${summarizeInline(v, language)}`).join(" · ");
+}
+
 function StructuredValue({value, language, depth = 0}: {value: unknown; language: Language; depth?: number}): React.ReactNode {
   if (value === null || value === undefined) return <p className="muted">—</p>;
   if (typeof value !== "object") return <span>{formatPrimitive(value, language)}</span>;
@@ -468,12 +503,12 @@ function StructuredValue({value, language, depth = 0}: {value: unknown; language
           <tbody>{value.map((row, idx) => <tr key={idx}>{columns.map(col => {
             const cell = row[col];
             const numeric = typeof cell === "number";
-            return <td key={col} data-numeric={numeric ? "true" : undefined}>{isPlainRecord(cell) || Array.isArray(cell) ? <code>{JSON.stringify(cell)}</code> : formatPrimitive(cell, language)}</td>;
+            return <td key={col} data-numeric={numeric ? "true" : undefined}>{isPlainRecord(cell) || Array.isArray(cell) ? <span className="muted">{summarizeInline(cell, language)}</span> : formatPrimitive(cell, language)}</td>;
           })}</tr>)}</tbody>
         </table></div>;
       }
     }
-    return <ul className="data-list">{value.map((item, idx) => <li key={idx}>{typeof item === "object" && item !== null ? <code>{JSON.stringify(item)}</code> : formatPrimitive(item, language)}</li>)}</ul>;
+    return <ul className="data-list">{value.map((item, idx) => <li key={idx}>{typeof item === "object" && item !== null ? <StructuredValue value={item} language={language} depth={depth + 1}/> : formatPrimitive(item, language)}</li>)}</ul>;
   }
   const entries = Object.entries(value as Record<string, unknown>);
   if (!entries.length) return <p className="muted">—</p>;
@@ -483,20 +518,16 @@ function StructuredValue({value, language, depth = 0}: {value: unknown; language
     {scalars.length > 0 && <dl className="kv-grid">{scalars.map(([key, item]) => <div key={key} className="kv-item"><dt>{humanLabel(key)}</dt><dd>{formatPrimitive(item, language)}</dd></div>)}</dl>}
     {nested.map(([key, item]) => <div key={key} className="data-group">
       <h4 className="data-group-title">{humanLabel(key)}</h4>
-      {depth < 3 ? <StructuredValue value={item} language={language} depth={depth + 1}/> : <pre>{JSON.stringify(item, null, 2)}</pre>}
+      {depth < 5 ? <StructuredValue value={item} language={language} depth={depth + 1}/> : <p className="muted">{summarizeInline(item, language)}</p>}
     </div>)}
   </div>;
 }
 
-function DataView({value, label, empty, language, rawLabel}: {value: unknown; label: string; empty?: string; language: Language; rawLabel: string}) {
+function DataView({value, label, empty, language}: {value: unknown; label: string; empty?: string; language: Language; rawLabel?: string}) {
   if (value === null || value === undefined) return <p>{empty || "—"}</p>;
   const sanitized = visiblePayload(value);
   return <div className="data-view" role="region" aria-label={label} tabIndex={0}>
     <StructuredValue value={sanitized} language={language}/>
-    <details className="raw-json">
-      <summary>{rawLabel}</summary>
-      <pre>{JSON.stringify(sanitized, null, 2)}</pre>
-    </details>
   </div>;
 }
 

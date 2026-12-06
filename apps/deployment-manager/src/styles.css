@@ -42,4 +42,7 @@ small{font-size:.875rem}fieldset{min-width:0;margin:1.25rem 0;padding:1rem;borde
 .raw-json{margin-top:.75rem;border-top:1px solid var(--border);padding-top:.5rem}
 .raw-json summary{cursor:pointer;font-size:.875rem;font-weight:600;color:var(--selected-fg);padding:.5rem 0;min-height:44px;display:inline-flex;align-items:center}
 .raw-json pre{margin-top:.5rem;padding:.75rem 1rem;background:var(--canvas);border:1px solid var(--border);border-radius:.5rem;max-height:22rem;overflow:auto}
-
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem;margin:1.25rem 0}
+.kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:.75rem;padding:1rem 1.25rem;display:flex;flex-direction:column;gap:.25rem;min-width:0}
+.kpi-label{font-size:.8125rem;line-height:1.35;font-weight:600;color:var(--secondary)}
+.kpi-value{font-size:1.0625rem;line-height:1.35;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

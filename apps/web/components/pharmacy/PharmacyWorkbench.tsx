@@ -167,7 +167,14 @@ function details(v:unknown):string{
 /** Medicine names for the product references pharmacy rows carry: one read of the approved formulary under the reader's own sign-in, shared by every list on the screen.
  * A plain product code is shown as it is; an unresolved identifier is never shown to staff, the row says the name is unavailable instead. */
 let medicineRead:Promise<Record<string,string>|null>|null=null;
+let pharmacyResetBound=false;
+function ensurePharmacySessionReset(){
+ if(pharmacyResetBound||typeof window==="undefined")return;
+ pharmacyResetBound=true;
+ window.addEventListener("medicuria:session-reset",()=>{medicineRead=null;handoff=null;dispenseHandoff=null;});
+}
 function readMedicines(){
+ ensurePharmacySessionReset();
  if(!medicineRead)medicineRead=(async()=>{try{
   const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
   const v=r.ok?await r.json() as {items?:{id:string;productCode?:string;productDisplayEn?:string;formulation?:string}[]}:null;
@@ -178,7 +185,7 @@ function readMedicines(){
 }
 function useMedicineNames(t:T):((code:unknown)=>string)&{ids:string[]}{
  const [names,setNames]=useState<Record<string,string>|null>(null);
- useEffect(()=>{let live=true;void readMedicines().then(n=>{if(live)setNames(n??{});});return()=>{live=false;};},[]);
+ useEffect(()=>{let live=true;void readMedicines().then(n=>{if(live)setNames(n??{});});const onReset=()=>{if(live)setNames(null);};window.addEventListener("medicuria:session-reset",onReset);return()=>{live=false;window.removeEventListener("medicuria:session-reset",onReset);};},[]);
  return Object.assign((code:unknown)=>{const k=s(code);if(!k)return "—";const n=names?.[k.toLowerCase()];if(n)return n;return uuid.test(k)?(names===null?"…":t.nameUnavailable):k;},{ids:Object.keys(names??{}).filter(k=>uuid.test(k)).map(k=>k.toUpperCase())});
 }
 function useDispenseOptions(t:T,get:Props["get"]){
@@ -198,6 +205,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useShellLanguage();const t=dict[lang] as T;
  const requestScope=useRef(screen),admissionDenied=useRef(false),pending=useRef(false);requestScope.current=screen;
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState<""|"signin"|"forbidden"|"dark"|"nocell">("");
+ const [s03Tab,setS03Tab]=useState<"review"|"settings">("review");
  const {value:reads,track,reset}=useListReads(),[attempt,setAttempt]=useState(0);
  useEffect(()=>{admissionDenied.current=false;setBlocked("");setNotice("");return()=>{admissionDenied.current=true;reset();};},[screen,reset]);
  const explain=useCallback((status:number,error:string,action=false)=>{
@@ -227,7 +235,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
  };
  const num=screen.slice(4);
  const p:Props={t,get,post,busy,setNotice};
- return <main className={styles.root} lang={lang} data-testid={"pharmacy-"+screen}>
+ return <section className={styles.root} lang={lang} data-testid={"pharmacy-"+screen}>
   <div className={styles.head}><div><h1>{t.names[screen]}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
@@ -241,13 +249,19 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   <ListReadContext.Provider value={reads}>{!blocked&&<fieldset key={screen} disabled={busy} className={styles.content}>
   {num==="S01"&&<Queue {...p}/>}
   {num==="S02"&&<Workbench {...p}/>}
-  {num==="S03"&&<><Release {...p}/><PharmacySettings lang={lang} get={get} post={post} busy={busy} setNotice={setNotice}/></>}
+  {num==="S03"&&<>
+   <div role="tablist" aria-label={t.names["M13-S03"]} className={styles.actions} style={{borderBottom:"1px solid var(--border-subtle,#d7d2c8)",paddingBottom:"0.5rem",marginBottom:"0.75rem"}}>
+    <button type="button" role="tab" aria-selected={s03Tab==="review"} className={s03Tab==="review"?styles.primaryAction:actions.secondary} onClick={()=>setS03Tab("review")}>{t.names["M13-S03"]}</button>
+    <button type="button" role="tab" aria-selected={s03Tab==="settings"} className={s03Tab==="settings"?styles.primaryAction:actions.secondary} onClick={()=>setS03Tab("settings")}>{lang==="fr"?"Paramètres de pharmacie":"Pharmacy settings"}</button>
+   </div>
+   {s03Tab==="review"?<Release {...p}/>:<PharmacySettings lang={lang} get={get} post={post} busy={busy} setNotice={setNotice}/>}
+  </>}
   {num==="S04"&&<HandoverScreen {...p}/>}
   {num==="S05"&&<Exceptions {...p}/>}
   {num==="S06"&&<Stock {...p}/>}
   {num==="S07"&&<Movements {...p}/>}
   </fieldset>}</ListReadContext.Provider>
- </main>;
+ </section>;
 }
 function Queue({t,get,busy}:Props){
  const lang=langOfT(t);

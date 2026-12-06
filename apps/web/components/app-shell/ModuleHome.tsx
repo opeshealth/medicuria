@@ -18,6 +18,7 @@ import {isDoctorHome} from "../../lib/dashboards/doctor.mjs";
 import {OfficeDashboard} from "../dashboards/office/OfficeDashboard";
 import {TriageDashboard,isTriageArea} from "../dashboards/triage/TriageDashboard";
 import {officeRoleFor} from "../../lib/dashboards/office.mjs";
+import {FallbackRoleWidgets} from "./FallbackRoleWidgets";
 import styles from "./workspace-home.module.css";
 
 
@@ -91,13 +92,18 @@ function RoleActionLink({action,lang}:{action:RoleAction;lang:Lang}){
 export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";state:ShellState;workArea?:string}){
  const [lang]=useShellLanguage();const t=T[lang];
  const allowed=state.identityReady&&state.signedIn;
- // A role with its own home replaces the generic work-list cards. Nursing areas take the nurse home; clinician areas the doctor home (rows from their care scope); office areas the office home.
- // Triage station (spec R05): area M03 gets its own home, never the doctor home it used to fall back to.
- const triage=scope==="workforce"&&allowed&&isTriageArea(workArea);
- const nurse=scope==="workforce"&&allowed&&!triage&&isNursingArea(workArea);
- const doctor=scope==="workforce"&&allowed&&!triage&&!nurse&&isDoctorHome(workArea);
- const office=scope==="workforce"&&allowed&&!triage&&!nurse&&!doctor&&!!officeRoleFor(workArea);
- const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={workArea} lang={lang}/>:null;
+ const userRole=(state.user??"").toLowerCase();
+ const isPhysicianUser=/doctor|physician|surgeon|specialist|médecin|chirurgien|clinician/.test(userRole);
+ const isClerkOrAdmission=/clerk|secrétaire|admission/.test(userRole);
+ // Role-aware precedence: Emergency/M06 physicians reach DoctorDashboard; triage nurses reach TriageDashboard;
+ // ward clerks & admission approvers reach OfficeDashboard (reception/admission) rather than Charge Nurse.
+ const triage=scope==="workforce"&&allowed&&isTriageArea(workArea)&&!isPhysicianUser;
+ const clerkOffice=scope==="workforce"&&allowed&&workArea==="M04"&&isClerkOrAdmission;
+ const nurse=scope==="workforce"&&allowed&&!triage&&!clerkOffice&&isNursingArea(workArea)&&!(workArea==="M06"&&isPhysicianUser);
+ const doctor=scope==="workforce"&&allowed&&!triage&&!nurse&&!clerkOffice&&isDoctorHome(workArea);
+ const effectiveOfficeArea=clerkOffice?"M01":workArea;
+ const office=scope==="workforce"&&allowed&&!triage&&!nurse&&!doctor&&!!officeRoleFor(effectiveOfficeArea);
+ const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>:null;
  const roleWork=useRoleDashboard(state,workArea,scope==="workforce"&&allowed&&!roleHome);
  const candidates=allowed?startingTasks.filter(task=>{
   const status=state.statuses[task.id.split("-")[0]];
@@ -140,7 +146,7 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
   </header>
   {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h2>{t.setup}</h2><p>{t.setupBody}</p></div></section>
    :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h2>{t.signin}</h2><p>{t.signinBody}</p><a className={styles.signin} href="/login">{t.signInAction}<ArrowRight aria-hidden="true"/></a></div></section>
-   :<>{scope==="workforce"&&(roleHome??<RoleAlerts data={roleWork} lang={lang}/>)}
+   :<>{scope==="workforce"&&(roleHome??<><RoleAlerts data={roleWork} lang={lang}/><FallbackRoleWidgets workArea={workArea} state={state} lang={lang}/></>)}
    {!dash&&<div className={styles.layout} data-overview={showOverview||undefined}>
     <section className={styles.tasks} aria-labelledby="workspace-tasks"><div className={styles.sectionHeading}><h2 id="workspace-tasks">{t.start}</h2>{tasks.length>0&&!confirmed.length&&<p className={styles.description}>{t.check}</p>}</div>
      {showPlatform&&<p className={styles.platformStart}><Link className={styles.signin} href="/platform" onClick={event=>startingTaskIntent(event,"/platform")}><Settings2 aria-hidden="true"/>{t.platformAction}<ArrowRight aria-hidden="true"/></Link></p>}

@@ -27,7 +27,7 @@ export default function CanonicalRouteDirectory({screens,implemented}:{screens:r
  functional:implemented.filter(x=>x.category==="nonclinical-functional").length,
  locked:screens.length-implemented.length};
  const labels:Record<string,Key>={"verified-api-read-subset":"dir.stateRead","nonclinical-functional":"dir.stateFunctional","locked":"dir.stateLocked"};
- return <main className="syn-dir" data-route-directory="261" lang={lang}>
+ return <section className="syn-dir" data-route-directory="261" lang={lang}>
   <header className="syn-dir-head"><p lang="en">Medicuria · Africa medical intelligence synchronized</p><OpsLangSwitch lang={lang} change={change}/><h1><Tx lang={lang} k="dir.title"/></h1><p><Tx lang={lang} k="dir.intro"/></p>
    <div className="syn-dir-quick"><Link href="/workforce">{t("dir.workforce")}</Link><Link href="/hospital-documents">{t("dir.hospitalDocs")}</Link><Link href="/ui/catalog">{t("dir.uiSpecs")}</Link></div>
   </header>
@@ -50,5 +50,5 @@ export default function CanonicalRouteDirectory({screens,implemented}:{screens:r
    })}{visible.length===0&&<tr><td colSpan={5}>{t("dir.noMatch")}</td></tr>}</tbody></table></div>
   </section>
   <footer className="syn-dir-note"><FileText size={18}/><p>{t("dir.footerNote")} <Link href="/ui/catalog/workflows">{t("dir.footerLink")}</Link></p></footer>
- </main>;
+ </section>;
 }

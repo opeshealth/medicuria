@@ -1,2 +1,6 @@
-import Incidents from "../../../../components/reliability/Incidents";
-export default function Page(){ return <Incidents/>; }
+import {redirect} from "next/navigation";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+
+export default function LegacyRedirectPage(){
+ redirect(screenPath("M40-S02"));
+}

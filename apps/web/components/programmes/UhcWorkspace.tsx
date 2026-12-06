@@ -204,6 +204,6 @@ export function UhcWorkspace({slug}:{slug:UhcSlug}){
    <div className={styles.langBox}><label htmlFor="u-lang">{c.w("language")}</label>
     <select id="u-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></header>
   <nav aria-label={c.w("uhcNav")}><ul className={styles.nav}>{UHC_PAGES.map(p=><li key={p.slug}><Link href={"/workforce/programmes/uhc/"+p.slug} aria-current={p.slug===slug?"page":undefined}><PageIcon slug={p.slug}/>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>
-  <main id="content" tabIndex={-1}><Body c={c}/></main>
+  <section id="content" tabIndex={-1}><Body c={c}/></section>
  </div></div>;
 }

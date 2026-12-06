@@ -126,7 +126,7 @@ export function LabWorkbench({screen}:{screen:Screen}){
  };
  useEffect(()=>{const block=(event:MouseEvent)=>{if(commandPending.current&&(event.target as Element)?.closest?.("a[href]")){event.preventDefault();event.stopPropagation();}};const unload=(event:BeforeUnloadEvent)=>{if(commandPending.current){event.preventDefault();event.returnValue="";}};document.addEventListener("click",block,true);window.addEventListener("beforeunload",unload);return()=>{document.removeEventListener("click",block,true);window.removeEventListener("beforeunload",unload);};},[]);
  const num=screen.slice(4);
- return <LangContext.Provider value={lang}><main className={styles.root} lang={lang} data-testid={"lab-"+screen} data-real-screen-id={screen}>
+ return <LangContext.Provider value={lang}><section className={styles.root} lang={lang} data-testid={"lab-"+screen} data-real-screen-id={screen}>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
   <p className={workspace.intro}>{lang==="fr"?"Suivez la demande et son échantillon jusqu’au résultat vérifié. Vérifiez le contexte avant chaque action.":"Follow the request and its specimen through to a verified result. Confirm the context before each action."}</p>
   <p className={workspace.note} role="note">{t.warning}</p>
@@ -148,7 +148,7 @@ export function LabWorkbench({screen}:{screen:Screen}){
   {!blocked&&num==="S09"&&<ReportScreen t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
   </fieldset></ListReadContext.Provider>
   {blocked&&<button type="button" onClick={()=>{setBlocked("");setNotice("");}}><RotateCw {...I}/>{lang==="fr"?"Réessayer la connexion":"Retry connection"}</button>}
- </main></LangContext.Provider>;
+ </section></LangContext.Provider>;
 }
 type T=(typeof dict)["en"]|(typeof dict)["fr"];
 const langOf=(t:unknown):"en"|"fr"=>t===(dict.fr as unknown)?"fr":"en";

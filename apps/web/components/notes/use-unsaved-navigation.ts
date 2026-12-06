@@ -2,6 +2,7 @@
 
 import {useEffect, useRef, type MutableRefObject} from "react";
 import {M05_LEAVE_PROMPT} from "./M05TaskLinks";
+import {confirmAccessible} from "../dashboards/kit";
 
 type EditorNavigation = {
   dirty: boolean;
@@ -23,10 +24,6 @@ export function useUnsavedNavigation({dirty, pending, lang}: EditorNavigation) {
     let approvedUnload = false;
     let reset: number | undefined;
     const navigation = (window as Window & {navigation?: EventTarget}).navigation;
-
-    function mayLeave() {
-      return !pending.current && (!current.current.dirty || window.confirm(M05_LEAVE_PROMPT[current.current.lang]));
-    }
 
     function sameRoute(target: URL) {
       return target.origin === location.origin && target.pathname === location.pathname && target.search === location.search;
@@ -52,16 +49,22 @@ export function useUnsavedNavigation({dirty, pending, lang}: EditorNavigation) {
       if (target.protocol !== "http:" && target.protocol !== "https:") return;
       if (sameRoute(target) && (anchor.getAttribute("href")?.startsWith("#") || target.hash !== location.hash)) return;
 
-      if (!mayLeave()) {
+      if (pending.current) {
         event.preventDefault();
         event.stopImmediatePropagation();
         return;
       }
-      // A confirmed native link can also fire beforeunload during the same activation.
       if (current.current.dirty) {
-        approvedUnload = true;
-        window.clearTimeout(reset);
-        reset = window.setTimeout(() => { approvedUnload = false; }, 0);
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const href = anchor.href;
+        void confirmAccessible(M05_LEAVE_PROMPT[current.current.lang], current.current.lang).then((ok) => {
+          if (!ok) return;
+          approvedUnload = true;
+          window.clearTimeout(reset);
+          reset = window.setTimeout(() => { approvedUnload = false; }, 1000);
+          window.location.assign(href);
+        });
       }
     }
 
@@ -69,7 +72,17 @@ export function useUnsavedNavigation({dirty, pending, lang}: EditorNavigation) {
       if (event.defaultPrevented || !event.cancelable || event.navigationType !== "traverse") return;
       const destination = event.destination;
       if (!destination?.sameDocument || !destination.url || sameRoute(new URL(destination.url))) return;
-      if (!mayLeave()) event.preventDefault();
+      if (pending.current || current.current.dirty) {
+        event.preventDefault();
+        if (current.current.dirty && !pending.current) {
+          const url = destination.url;
+          void confirmAccessible(M05_LEAVE_PROMPT[current.current.lang], current.current.lang).then((ok) => {
+            if (!ok) return;
+            approvedUnload = true;
+            window.location.assign(url);
+          });
+        }
+      }
     }
 
     window.addEventListener("beforeunload", beforeUnload);

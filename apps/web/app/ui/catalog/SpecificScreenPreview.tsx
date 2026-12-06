@@ -132,7 +132,7 @@ function Dashboard({spec,tab}:{spec:SpecificScreenSpec;tab:number}){
 }
 export function SpecificScreenPreview({spec}:{spec:SpecificScreenSpec}){
  const [tab,setTab]=useState(0),[values,setValues]=useState<Record<string,string>>({}),[reason,setReason]=useState(""),[showHelp,setShowHelp]=useState(false),[state,setState]=useState("S00");
- useEffect(()=>{const hidden=()=>{if(document.visibilityState==="hidden"){setValues({});setReason("");}};document.addEventListener("visibilitychange",hidden);return()=>document.removeEventListener("visibilitychange",hidden);},[]);
+ useEffect(()=>{const reset=()=>{setValues({});setReason("");};window.addEventListener("medicuria:session-reset",reset);return()=>window.removeEventListener("medicuria:session-reset",reset);},[]);
  const setField=(id:string,v:string)=>setValues(prev=>({...prev,[id]:v}));
  const clear=()=>{setValues({});setReason("");setTab(0);setState("S00");};
  const body=():ReactNode=>{

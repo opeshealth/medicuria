@@ -1,2 +1,6 @@
-import Conflicts from "../../../../components/offline/Conflicts";
-export default function Page(){ return <Conflicts/>; }
+import {redirect} from "next/navigation";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+
+export default function LegacyRedirectPage(){
+ redirect(screenPath("M38-S03"));
+}

@@ -1,2 +1,6 @@
-import Telemetry from "../../../../components/reliability/Telemetry";
-export default function Page(){ return <Telemetry/>; }
+import {redirect} from "next/navigation";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+
+export default function LegacyRedirectPage(){
+ redirect(screenPath("M40-S06"));
+}

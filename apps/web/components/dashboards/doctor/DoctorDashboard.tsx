@@ -28,9 +28,14 @@ const stayText=(t:T,stay:Stay|null)=>stay?fill(stay.unit==="h"?t.h:t.d,stay.valu
 const waited=(t:T,iso:string|null,now:Date)=>{if(!iso)return "—";const ms=now.getTime()-Date.parse(iso);if(!(ms>=0))return "—";const h=Math.floor(ms/3600000);return h<24?fill(t.h,h):fill(t.d,Math.floor(h/24));};
 
 function ScreenLink({screen,children,className,context,patientId}:{screen:string;children:ReactNode;className?:string;context?:EncounterContext;patientId?:string}){
- const href=routes.get(screen);
- if(!href)return <>{children}</>;
- return <Link className={className} href={href} onClick={e=>{if(isEncounterNavigation(e)){if(context)setEncounterContext(context);else if(patientId)setPatientHandoff(patientId);}workspaceNavigationIntent(e,href);}}>{children}</Link>;
+ const base=routes.get(screen);
+ if(!base)return <>{children}</>;
+ const params=new URLSearchParams();
+ const pid=context?.patient??patientId;
+ if(pid)params.set("patientId",pid);
+ if(context?.encounter)params.set("encounterId",context.encounter);
+ const href=params.size?`${base}?${params.toString()}`:base;
+ return <Link className={className} href={href} onClick={e=>{if(isEncounterNavigation(e)){if(context)setEncounterContext(context);else if(patientId)setPatientHandoff(patientId);}workspaceNavigationIntent(e,base);}}>{children}</Link>;
 }
 
 /** Panel state for one or more reads: loading until any answers; ready when any read has rows. */

@@ -15,7 +15,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {MedicationSettings} from "./MedicationSettings";
 import {FormularyPicker} from "./FormularyPicker";
 import {TerminologyPicker} from "./TerminologyPicker";
-import {CheckField,ConfirmDialog,Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote} from "../dashboards/kit";
+import {CheckField,ConfirmDialog,Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -98,9 +98,9 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [autoOrder,setAutoOrder]=useState("");
  const [savedEditor,setSavedEditor]=useState(()=>JSON.stringify(blankEditor()));
  useEffect(()=>{
-  // Older links carried ?patient= / ?order=: honour them once, then scrub the identifiers from the address bar and history entry.
-  const q=new URLSearchParams(location.search),legacy={patient:q.get("patient")??undefined,order:q.get("order")??undefined};
-  if(q.has("patient")||q.has("order"))history.replaceState(history.state,"",location.pathname);
+  // Older links carried ?patient= / ?patientId= / ?order=: honour them once, then scrub the identifiers from the address bar and history entry.
+  const q=new URLSearchParams(location.search),legacy={patient:q.get("patientId")??q.get("patient")??undefined,order:q.get("order")??undefined};
+  if(q.has("patientId")||q.has("patient")||q.has("order"))history.replaceState(history.state,"",location.pathname);
   const v=takeContext()??((legacy.patient||legacy.order)?legacy:null);
   if(v?.patient){setPatient(v.patient);if(screen==="M08-S02")void loadRecons(v.patient);if(screen==="M08-S03")setEditor(e=>({...e,patient:v.patient??""}));}
   if(v?.order){setOrder(v.order);if(screen==="M08-S04"||screen==="M08-S05"||screen==="M08-S06")setAutoOrder(v.order);}
@@ -227,6 +227,14 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     <FormActions primary={t("prepare")} icon={<Send aria-hidden="true"/>} busy={busy} secondary={<button className={actions.secondary} type="button" disabled={lines.length>=50} onClick={()=>setLines(ls=>[...ls,blankLine()])}><Plus aria-hidden="true"/>{t("addLine")}</button>}/></form></section></>}
 
   {screen==="M08-S03"&&<section className={styles.panel} aria-labelledby="md-ed"><h2 id="md-ed">{t("s03")}</h2>
+   {editor.patient&&uuid.test(editor.patient)&&<PatientBanner name={name(editor.patient)} identifier={short(editor.patient)} demographics={editor.weight?`${t("weight")}: ${editor.weight} ${editor.weightUnit||"kg"}`:undefined} location={editor.priority?stateLabel(editor.priority,lang):undefined} allergy={{status:"unknown"}} lang={lang}/>}
+   {(editor.dose||editor.routeCode||editor.freqCode||editor.duration)&&<div role="status" aria-live="polite" style={{border:"1px solid #073656",background:"#F4F8FB",borderRadius:"8px",padding:"0.75rem 1rem",marginBottom:"1rem"}}>
+    <div style={{fontSize:"0.75rem",textTransform:"uppercase",letterSpacing:"0.04em",fontWeight:600,color:"#073656",marginBottom:"0.25rem"}}>{lang==="fr"?"Aperçu de posologie (Sig)":"Live Prescription Sig Preview"}</div>
+    <div style={{fontSize:"1rem",fontWeight:600,color:"#0f172a",overflowWrap:"anywhere"}}>
+     {[editor.dose&&`${editor.dose} ${editor.unitCode}`.trim(),editor.routeCode&&`${lang==="fr"?"Voie":"Route"}: ${editor.routeCode}`,editor.freqCode&&`${lang==="fr"?"Fréquence":"Freq"}: ${editor.freqCode}`,editor.asNeeded?(lang==="fr"?"si besoin (PRN)":"as needed (PRN)"):null,editor.duration&&`${lang==="fr"?"pendant":"for"} ${editor.duration} ${editor.durationUnit}`.trim(),editor.indication&&`— ${editor.indication}`].filter(Boolean).join(" · ")}
+    </div>
+    {Number(editor.dose)>0&&Number(editor.weight)>0&&<div style={{fontSize:"0.82rem",color:"#334155",marginTop:"0.25rem",fontVariantNumeric:"tabular-nums"}}>{lang==="fr"?"Dose pondérale estimée : ":"Calculated weight-based ratio: "}<strong>{(Number(editor.dose)/Number(editor.weight)).toFixed(2)} {editor.unitCode||"units"}/{editor.weightUnit||"kg"}</strong> {lang==="fr"?"par prise (informatif — la validation serveur fait foi).":"per dose (informational — server rules remain authoritative)."}</div>}
+   </div>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void run(async()=>{const b=orderBody(editor);if(!b)return setError(t("invalid"));const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));}});}}><RequiredNote lang={lang}/>
     <FormSection legend={t("whoLegend")}>
      <PatientPicker id="e-p" label={t("patient")} value={editor.patient} lang={lang} onChange={v=>{setCreated(null);setEditor({...blankEditor(),patient:v});}}/>
@@ -266,10 +274,10 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
 
   {screen==="M08-S04"&&detail&&<section className={styles.panel} aria-labelledby="md-iss"><h2 id="md-iss">{t("issueDoses")}</h2>
    {detail.status!=="AUTHORIZED"?<p role="status">{t("issueOnlyAuthorized")}</p>:<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
-     const times=doseTimes.map(x=>x?new Date(x):null);
-     if(times.some(x=>!x||Number.isNaN(x.getTime()))||new Set(times.map(x=>x!.getTime())).size!==times.length){setError(t("needTimes"));return;}
-     void run(async()=>{if(await send("doses-"+detail.orderId+detail.version+doseTimes.join(","),"doses/"+detail.orderId,{ifVersion:detail.version,scheduledTimes:times.map(x=>x!.toISOString())})){setDoseTimes([""]);setStatus(t("dosesIssued"));await loadDetail(detail.orderId);}});}}>
-    <p className={styles.muted}>{t("issueHint")}</p>
+     const times=doseTimes.map(x=>x?facilityInputToIso(x):null);
+     if(times.some(x=>!x)||new Set(times).size!==times.length){setError(t("needTimes"));return;}
+     void run(async()=>{if(await send("doses-"+detail.orderId+detail.version+doseTimes.join(","),"doses/"+detail.orderId,{ifVersion:detail.version,scheduledTimes:times})){setDoseTimes([""]);setStatus(t("dosesIssued"));await loadDetail(detail.orderId);}});}}>
+    <p className={styles.muted}>{t("issueHint")} · {getFacilityZoneLabel(lang)}</p>
     <FormSection legend={t("issueDoses")} columns={2}>{doseTimes.map((v,i)=><KitField key={i} label={t("doseTime")+" "+(i+1)} lang={lang} required>
       <span style={{display:"flex",gap:"0.5rem",alignItems:"center"}}><input id={"md-dose-"+i} type="datetime-local" value={v} onChange={e=>setDoseTimes(ts=>ts.map((x,n)=>n===i?e.target.value:x))}/>
        {doseTimes.length>1&&<button className={actions.secondary} type="button" aria-label={t("removeTime")} title={t("removeTime")} onClick={()=>setDoseTimes(ts=>ts.filter((_,n)=>n!==i))}><X aria-hidden="true"/></button>}</span></KitField>)}</FormSection>
@@ -285,7 +293,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
    <h3>{t("pendingDispensing")}</h3>{detail.fulfilment.filter(f=>!f.decision).length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment.filter(f=>!f.decision))}
    <h3>{t("releasedDoses")}</h3>{detail.fulfilment.filter(f=>f.decision==="AUTHORIZED_FOR_HANDOVER").length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment.filter(f=>f.decision==="AUTHORIZED_FOR_HANDOVER"))}
    <div className="form-stack"><RequiredNote lang={lang}/><FormSection legend={t("action")} columns={2}><Select id="md-act" lang={lang} required label={t("action")} value={action} options={["HOLD","CANCEL","DISCONTINUE","COMPLETE"]} show={v=>label(lang,"act",v)} onChange={setAction}/><Field id="md-rc" lang={lang} required label={t("reasonCode")} value={reasonCode} onChange={setReasonCode}/><Field id="md-eff" lang={lang} required type="datetime-local" label={t("effectiveAt")} value={effectiveAt} onChange={setEffectiveAt}/></FormSection></div>
-   <div className={styles.actions}><button className="button" type="button" disabled={busy||!reasonPattern.test(reasonCode.trim())||!effectiveAt} onClick={()=>{const when=new Date(effectiveAt);if(Number.isNaN(when.getTime())){setError(t("invalid"));return;}setPendingTransition({orderId:detail.orderId,version:detail.version,action,reasonCode:reasonCode.trim(),effectiveIso:when.toISOString(),medication:detail.fhir.medicationReference.display,patientName:name(detail.patientId)});}}><Send aria-hidden="true"/>{t("submitChange")}</button></div></section>}</>}
+   <div className={styles.actions}><button className="button" type="button" disabled={busy||!reasonPattern.test(reasonCode.trim())||!effectiveAt} onClick={()=>{const iso=facilityInputToIso(effectiveAt);if(!iso){setError(t("invalid"));return;}setPendingTransition({orderId:detail.orderId,version:detail.version,action,reasonCode:reasonCode.trim(),effectiveIso:iso,medication:detail.fhir.medicationReference.display,patientName:name(detail.patientId)});}}><Send aria-hidden="true"/>{t("submitChange")}</button></div></section>}</>}
   <ConfirmDialog
    open={Boolean(pendingTransition)}
    lang={lang==="fr"?"fr":"en"}

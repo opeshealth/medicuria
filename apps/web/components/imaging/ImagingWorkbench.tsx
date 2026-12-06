@@ -12,7 +12,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import type {FormEvent,ReactNode} from "react";
-import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
+import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote,confirmAccessible} from "../dashboards/kit";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {api} from "../../lib/scheduling/client";
@@ -106,12 +106,12 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const dirty=useRef(false);dirty.current=reportKey(f)!==baseline.current;
  const locale=useRef(lang);locale.current=lang;
  const detail=loadedDetail?.requestId===f.request.trim().toLowerCase()?loadedDetail:null;
- const confirmDiscard=useCallback(()=>!pending.current&&(!dirty.current||window.confirm(locale.current==="fr"?"Abandonner le compte rendu non enregistré pour changer de demande ? Annulez pour continuer la saisie.":"Discard the unsaved report to change request? Cancel to keep editing.")),[]);
+ const confirmDiscard=useCallback(async()=>{if(pending.current)return false;if(!dirty.current)return true;return confirmAccessible(locale.current==="fr"?"Abandonner le compte rendu non enregistré pour changer de demande ? Annulez pour continuer la saisie.":"Discard the unsaved report to change request? Cancel to keep editing.",locale.current,{confirmLabel:locale.current==="fr"?"Abandonner":"Discard",tone:"danger"});},[]);
  const resetReport=useCallback(()=>{dirty.current=false;baseline.current=EMPTY_REPORT;setF(previous=>({...previous,...blankReport}));},[]);
  const clearPrivate=useCallback(()=>{scopeEpoch.current++;detailEpoch.current++;slotTicket.current++;reads.current={};selected.current="";dirty.current=false;baseline.current=EMPTY_REPORT;commands.current={};setF(initialForm());setDetail(null);setViewer(null);setRows(null);setQueue(null);setReview(null);setResults(null);setProtocols(null);setPick(null);setDefinitions(null);setSlots(null);setTarget(null);setTried("");},[]);
  useEffect(()=>{live.current=true;return()=>{live.current=false;scopeEpoch.current++;detailEpoch.current++;};},[]);
  const previousScreen=useRef(screen);useEffect(()=>{if(previousScreen.current!==screen){previousScreen.current=screen;clearPrivate();setState("idle");setNotice("");setFailure(null);}},[screen,clearPrivate]);
- useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty.current||pending.current){event.preventDefault();event.returnValue="";}};const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(!confirmDiscard()){event.preventDefault();event.stopImmediatePropagation();}};window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};},[confirmDiscard]);
+ useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty.current||pending.current){event.preventDefault();event.returnValue="";}};const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;if(!dirty.current&&!pending.current)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;event.preventDefault();event.stopImmediatePropagation();void confirmDiscard().then(ok=>{if(ok){dirty.current=false;location.assign(anchor.href);}});};window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};},[confirmDiscard]);
  const set=<K extends keyof FormState>(k:K)=>(v:FormState[K])=>{if(pending.current)return;if(k==="request")detailEpoch.current++;setF(previous=>({...previous,[k]:v}));};
  const fail=useCallback((error:string,status:number)=>{
   if([401,403,404].includes(status)||error==="module_not_authorized"||error==="cell_not_integrated")clearPrivate();
@@ -166,7 +166,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const open=useCallback(async(id:string,refresh=false)=>{
   if(pending.current&&!refresh)return;
   if(!uuid.test(id)){setNotice(t.invalid);return;}const requested=id.toLowerCase(),change=selected.current!==requested;
-  if(change&&!refresh&&!confirmDiscard()){setF(previous=>({...previous,request:selected.current}));return;}
+  if(change&&!refresh&&!(await confirmDiscard())){setF(previous=>({...previous,request:selected.current}));return;}
   if(change){resetReport();scopeEpoch.current++;}selected.current=requested;
   const generation=scopeEpoch.current,ticket=++detailEpoch.current;setF(previous=>({...previous,request:requested}));setDetail(null);setViewer(null);
   const r=await imaging<Detail>("GET","requests/"+requested);
@@ -293,7 +293,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const verifying=detail&&queue?.find(v=>v.requestId===detail.requestId);
  const underReview=detail&&review?.find(r=>r.requestId===detail.requestId);
  const shown=(v:unknown)=>typeof v==="string"?v:JSON.stringify(v);
- return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
+ return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
   <div className={styles.head}><div><h1>{title(t,screen)}</h1></div>
    <OutsideShell><label className={styles.lang} htmlFor="im-lang">{t.language}<select id="im-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
@@ -432,5 +432,5 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     {detail.reports.filter(r=>r.versionId===verifying.versionId).map(reportText)}
     <Field label={t.returnReason} lang={lang} hint={t.codeHint} error={need("return",reason.test(f.reasonCode))}><input id="im-vr" value={f.reasonCode} maxLength={64} autoComplete="off" spellCheck={false} onChange={e=>set("reasonCode")(e.target.value.toUpperCase())}/></Field>
     <FormActions primary={t.s07a} primaryClassName={primary} icon={<ShieldCheck {...I}/>} busy={busy} disabled={!detail.reports.some(r=>r.versionId===verifying.versionId)} secondary={<button type="button" className={secondary} disabled={busy} onClick={()=>returnIt(verifying)}><Undo2 {...I}/>{t.returnReport}</button>}/></form>}</>}
- </fieldset></main>;
+ </fieldset></section>;
 }

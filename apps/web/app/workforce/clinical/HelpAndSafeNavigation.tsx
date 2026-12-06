@@ -20,7 +20,7 @@ export default function HelpAndSafeNavigation({mode}:{mode:"help"|"notFound"}){
  const [lang,setLang]=useShellLanguage(),[search,setSearch]=useState("");
  const topics=helpTopics.filter(x=>[x.title,x.titleFr,x.summary,x.summaryFr,x.id,...x.tags].join(" ").toLowerCase().includes(search.toLowerCase().trim()));
  const help=mode==="help";
- return <main className="syn-live-workspace" lang={lang} data-real-screen-id={help?"G-S11":"G-S12"}>
+ return <section className="syn-live-workspace" lang={lang} data-real-screen-id={help?"G-S11":"G-S12"}>
   <WorkspaceHomeLink lang={lang}/>
   <header className="syn-live-header">
    <h1>{help?lang==="fr"?"Aide et assistance":"Help and support":lang==="fr"?"Fonction introuvable ou retirée":"Feature unavailable or retired"}</h1>
@@ -34,5 +34,5 @@ export default function HelpAndSafeNavigation({mode}:{mode:"help"|"notFound"}){
    <div className="syn-live-index-grid">{topics.map(x=><article key={x.id} className="syn-live-index-item"><h3><Link href={x.href}>{lang==="fr"?x.titleFr:x.title}<ArrowRight className="icon-md" aria-hidden="true"/></Link></h3><p>{lang==="fr"?x.summaryFr:x.summary}</p></article>)}</div>
    <div className="syn-live-locked"><h3>{lang==="fr"?"Assistance":"Authorized support only"}</h3><p>{lang==="fr"?"Cette page ne crée pas de demande d'assistance et n'affiche aucun dossier patient.":"This page does not open a support request or show any patient record."}</p></div>
   </section>
- </main>;
+ </section>;
 }

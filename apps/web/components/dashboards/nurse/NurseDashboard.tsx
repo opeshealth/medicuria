@@ -5,6 +5,7 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import Link from "next/link";
 import {ArrowLeftRight,ArrowRight,BedDouble,BellRing,CalendarDays,ClipboardCheck,ClipboardList,HeartPulse,Info,ListChecks,Lock,MessagesSquare,Pill,RefreshCw,TriangleAlert,Users} from "lucide-react";
 import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps} from "../kit/index";
+import {calculateNews2} from "../kit/clinical-scores";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
@@ -138,9 +139,10 @@ const stateOf=(phase:Phase|undefined,t:T):StateProps=>{
  if(p==="off")return {kind:"unavailable",message:t.off};
  return {kind:"unavailable",message:t.unavailable};
 };
-function Go({screen,children}:{screen:string;children:ReactNode}){
- const href=screenRoute(screen);
- return <Link className={styles.rowLink} href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{children}<ArrowRight aria-hidden="true"/></Link>;
+function Go({screen,patientId,children}:{screen:string;patientId?:string|null;children:ReactNode}){
+ const base=screenRoute(screen);
+ const href=patientId?`${base}?patientId=${encodeURIComponent(patientId)}`:base;
+ return <Link className={styles.rowLink} href={href} onClick={e=>workspaceNavigationIntent(e,base)}>{children}<ArrowRight aria-hidden="true"/></Link>;
 }
 function OpenAll({screen,t}:{screen:string;t:T}){
  const href=screenRoute(screen);
@@ -285,7 +287,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
       {key:"patient",label:t.patient,render:d=><Ref id={d.patientId}/>},
       {key:"med",label:t.medication,render:d=>d.medication||"—"},
       {key:"status",label:t.status,render:d=><Badge tone={d.overdue?"urgent":"info"}>{d.overdue?t.overdue:t.due}</Badge>},
-      {key:"go",label:t.open,render:()=><Go screen={SCREENS.doses}>{t.open}</Go>},
+      {key:"go",label:t.open,render:d=><Go screen={SCREENS.doses} patientId={d.patientId}>{t.open}</Go>},
      ]}/>
     <Shown read={loaded.doses} shown={Math.min(doses.length,PANEL_ROWS)} t={t}/>
    </Panel>
@@ -300,9 +302,9 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
       {key:"patient",label:t.patient,render:a=><Ref id={a.patientId}/>},
       {key:"raised",label:t.raised,render:a=>clock(a.raisedAt)},
       {key:"ack",label:t.status,render:a=>a.acknowledged?t.ack:<strong>{t.notAck}</strong>},
-      {key:"go",label:t.open,render:()=><Go screen={SCREENS.observations}>{t.open}</Go>},
+      {key:"go",label:t.open,render:a=><Go screen={SCREENS.observations} patientId={a.patientId}>{t.open}</Go>},
      ]}/>
-    <p className={styles.note}><Info aria-hidden="true"/><span>{t.obsNotConnected} <Go screen={SCREENS.capture}>{t.recordObs}</Go></span></p>
+    <News2QuickCard lang={lang} recordLabel={t.recordObs}/>
    </Panel>
    </div>}
 
@@ -332,7 +334,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
       {key:"patient",label:t.patient,render:h=><Ref id={h.patientId}/>},
       {key:"sent",label:t.received,render:h=>clock(h.submittedAt)},
       {key:"out",label:t.outstanding,numeric:true,render:h=>h.outstanding},
-      {key:"go",label:t.open,render:()=><Go screen={SCREENS.handovers}>{t.acknowledge}</Go>},
+      {key:"go",label:t.open,render:h=><Go screen={SCREENS.handovers} patientId={h.patientId}>{t.acknowledge}</Go>},
      ]}/>
    </Panel>}
 
@@ -400,8 +402,47 @@ function taskColumns(t:T,lang:Lang,screen:string):Column<Task>[]{
   {key:"patient",label:t.patient,render:x=><Ref id={x.patientId}/>},
   {key:"due",label:t.time,render:x=><span className={styles.cellStack}>{clock(x.dueAt)}<span className={styles.muted}>{dueText(x.dueAt,lang,new Date(),x.overdue)}</span></span>},
   {key:"priority",label:t.priority,render:x=>t["p_"+x.priority]??x.priority},
-  {key:"go",label:t.open,render:()=><Go screen={screen}>{t.open}</Go>},
+  {key:"go",label:t.open,render:x=><Go screen={screen} patientId={x.patientId}>{t.open}</Go>},
  ];
+}
+function News2QuickCard({lang,recordLabel}:{lang:Lang;recordLabel:string}){
+ const [rr,setRr]=useState("16");
+ const [spo2,setSpo2]=useState("97");
+ const [sbp,setSbp]=useState("120");
+ const [hr,setHr]=useState("78");
+ const [temp,setTemp]=useState("36.8");
+ const [o2,setO2]=useState(false);
+ const [avpu,setAvpu]=useState<"A"|"C"|"V"|"P"|"U">("A");
+ const res=calculateNews2({
+  respiratoryRate:Number(rr)||undefined,
+  spo2:Number(spo2)||undefined,
+  onSupplementalOxygen:o2,
+  systolicBp:Number(sbp)||undefined,
+  heartRate:Number(hr)||undefined,
+  temperatureC:Number(temp)||undefined,
+  avpu,
+ });
+ const tone=res.band==="high"?"urgent":res.band==="medium"||res.band==="low-medium"?"warning":"good";
+ const bandLabel=res.band==="high"?(lang==="fr"?"Risque élevé":"High risk"):res.band==="medium"?(lang==="fr"?"Risque moyen":"Medium risk"):res.band==="low-medium"?(lang==="fr"?"Alerte paramètre":"Single extreme"):(lang==="fr"?"Risque faible":"Low risk");
+ return <div style={{marginTop:"0.75rem",padding:"0.75rem",border:"1px solid var(--border,#D8DEE6)",borderRadius:"8px",background:"var(--surface-muted,#F8FAFC)"}}>
+  <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:"0.5rem",marginBottom:"0.5rem"}}>
+   <strong style={{fontSize:"0.875rem"}}>{lang==="fr"?"Calculateur rapide NEWS2 (Score d'alerte précoce)":"Bedside NEWS2 Quick-Score"}</strong>
+   <div style={{display:"flex",alignItems:"center",gap:"0.5rem"}}>
+    <Badge tone={tone}>NEWS2: {res.total} · {bandLabel}</Badge>
+    <Go screen={SCREENS.capture}>{recordLabel}</Go>
+   </div>
+  </div>
+  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(88px,1fr))",gap:"0.5rem",fontSize:"0.8125rem"}}>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"FR /min":"RR /min"}</span><input type="number" value={rr} onChange={e=>setRr(e.target.value)} style={{padding:"4px 6px",border:"1px solid #CBD5E1",borderRadius:"4px",background:"#fff"}}/></label>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>SpO₂ %</span><input type="number" value={spo2} onChange={e=>setSpo2(e.target.value)} style={{padding:"4px 6px",border:"1px solid #CBD5E1",borderRadius:"4px",background:"#fff"}}/></label>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"PAS mmHg":"SBP mmHg"}</span><input type="number" value={sbp} onChange={e=>setSbp(e.target.value)} style={{padding:"4px 6px",border:"1px solid #CBD5E1",borderRadius:"4px",background:"#fff"}}/></label>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"FC bpm":"HR bpm"}</span><input type="number" value={hr} onChange={e=>setHr(e.target.value)} style={{padding:"4px 6px",border:"1px solid #CBD5E1",borderRadius:"4px",background:"#fff"}}/></label>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"Temp °C":"Temp °C"}</span><input type="number" step="0.1" value={temp} onChange={e=>setTemp(e.target.value)} style={{padding:"4px 6px",border:"1px solid #CBD5E1",borderRadius:"4px",background:"#fff"}}/></label>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>AVPU</span><select value={avpu} onChange={e=>setAvpu(e.target.value as "A"|"C"|"V"|"P"|"U")} style={{padding:"4px 6px",border:"1px solid #CBD5E1",borderRadius:"4px",background:"#fff"}}><option value="A">A</option><option value="C">C</option><option value="V">V</option><option value="P">P</option><option value="U">U</option></select></label>
+   <label style={{display:"flex",alignItems:"center",gap:"4px",paddingTop:"16px"}}><input type="checkbox" checked={o2} onChange={e=>setO2(e.target.checked)}/><span>{lang==="fr"?"Sous O₂":"On O₂"}</span></label>
+  </div>
+  <p style={{margin:"0.5rem 0 0",fontSize:"0.8125rem",color:"var(--ink-muted,#475569)"}}>{res.clinicalResponse[lang]}</p>
+ </div>;
 }
 function Adt({loaded,t}:{loaded:Loaded;t:T}){
  const enc=loaded.encounters,thr=loaded.throughput;
@@ -422,7 +463,7 @@ function Adt({loaded,t}:{loaded:Loaded;t:T}){
     {key:"stage",label:t.stage,render:e=><Badge tone={e.stage==="DISCHARGE_PLANNED"?"warning":"info"}>{t["stage_"+e.stage]??e.stage}</Badge>},
     {key:"patient",label:t.patient,render:e=><Ref id={e.patientId}/>},
     {key:"started",label:t.started,render:e=>clock(e.stage==="DISCHARGED"?e.updatedAt:e.startedAt)},
-    {key:"go",label:t.open,render:e=><Go screen={e.stage==="DISCHARGE_PLANNED"?"M04-S06":SCREENS.encounters}>{t.open}</Go>},
+    {key:"go",label:t.open,render:e=><Go screen={e.stage==="DISCHARGE_PLANNED"?"M04-S06":SCREENS.encounters} patientId={e.patientId}>{t.open}</Go>},
    ]}/>
   {hasRows(enc)&&enc!.more&&<p className={styles.muted}>{t.firstPage}</p>}
  </>;

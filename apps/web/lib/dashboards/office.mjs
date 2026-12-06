@@ -207,10 +207,11 @@ const HR={
   {id:"checks",module:"M24",parent:"rosters",max:6,
    each:(body,now)=>(listOf(body)??[]).filter(r=>["DRAFT","SUBMITTED","PUBLISHED"].includes(r.status)&&typeof r.period_end==="string"&&r.period_end>=todayDate(now)).map(r=>({key:r.id,row:r,url:"/api/hr/proxy/rosters/"+encodeURIComponent(r.id)+"/check"}))},
   {id:"overlaps",module:"M24",feature:"M24.attendance",url:()=>"/api/hr/proxy/attendance/overlaps"},
+  {id:"payroll",module:"M24",feature:"M24.pay",url:()=>"/api/hr/proxy/payroll-runs?size=25"},
  ],
  actions:[{screen:"M24-S04",...L("Review attendance and leave","Revoir présences et congés")},{screen:"M24-S03",...L("Open the staff roster","Ouvrir le planning")},{screen:"M24-S02",...L("Open an employment record","Ouvrir un dossier d’emploi")},
-  {screen:"M24-S01",...L("Open staff profile","Ouvrir le profil")}],
- lead:{M24:["M24-S01","M24-S03","M24-S04"]},
+  {screen:"M24-S05",...L("Open payroll runs","Ouvrir les cycles de paie")},{screen:"M24-S01",...L("Open staff profile","Ouvrir le profil")}],
+ lead:{M24:["M24-S01","M24-S03","M24-S05"]},
  urgent:[
   {id:"bank",from:["bank"],target:"M24-S02",text:L("{n} payment account changes need a second person to approve","{n} changements de compte de paiement attendent une seconde approbation"),one:L("1 payment account change needs a second person to approve","1 changement de compte de paiement attend une seconde approbation"),count:d=>count(items(d,"bank"),at(d,"bank"))},
   {id:"gaps",from:["checks"],target:"M24-S03",text:L("{n} unfilled shifts in current rosters","{n} postes non pourvus dans les plannings en cours"),one:L("1 unfilled shift in current rosters","1 poste non pourvu dans les plannings en cours"),count:d=>{const c=at(d,"checks");const v=c.results.reduce((s,x)=>s+(n(x.body?.vacancies)??0),0);return {n:v,more:c.partial};}},
@@ -223,6 +224,7 @@ const HR={
   {id:"gaps",from:["checks"],target:"M24-S03",label:L("Unfilled shifts","Postes non pourvus"),value:d=>{const c=at(d,"checks");const v=c.results.reduce((s,x)=>s+(n(x.body?.vacancies)??0),0);
    return {value:v,more:c.partial,tone:v?"warning":undefined,badge:v?L("Roster gaps","Trous de planning"):undefined,hint:L("Current and upcoming rosters","Plannings en cours et à venir")};}},
   {id:"review",from:["rosters"],target:"M24-S03",label:L("Rosters awaiting review","Plannings à revoir"),value:d=>({value:items(d,"rosters").filter(is("SUBMITTED")).length})},
+  {id:"payroll",from:["payroll"],target:"M24-S05",label:L("Payroll runs awaiting approval","Cycles de paie à approuver"),value:d=>{const v=items(d,"payroll").filter(is("DRAFT","SUBMITTED","PENDING")).length;return {value:v,tone:v?"warning":undefined,badge:v?L("Approve","À approuver"):undefined};}},
  ],
  panels:[
   {id:"leave",from:["leave"],span:6,target:"M24-S04",title:L("Leave requests","Demandes de congé"),empty:L("No leave request is waiting for a decision.","Aucune demande de congé n’attend de décision."),rows:d=>items(d,"leave"),
@@ -240,6 +242,11 @@ const HR={
     {key:"status",label:L("Status","Statut"),cell:(r,ctx)=>({badge:statusText(r.status,ctx.lang),tone:"info"})},
     {key:"open",label:L("Unfilled shifts","Postes non pourvus"),numeric:true,cell:(r,ctx)=>r.failed?L("Not read","Non lu")[ctx.lang]:String(r.vacancies??"")},
     {key:"problems",label:L("Rule problems","Écarts aux règles"),numeric:true,cell:r=>r.problems==null?"":String(r.problems)}]},
+  {id:"payroll",from:["payroll"],span:6,target:"M24-S05",title:L("Payroll runs and approvals","Cycles de paie et approbations"),empty:L("No payroll run is currently open.","Aucun cycle de paie n’est actuellement ouvert."),
+   rows:d=>items(d,"payroll"),
+   columns:[{key:"period",label:L("Pay period","Période de paie"),cell:(r,ctx)=>r.period_label??r.periodLabel??(r.period_start?showDate(ctx,r.period_start)+" – "+showDate(ctx,r.period_end):r.id??"")},
+    {key:"staffCount",label:L("Staff","Effectif"),numeric:true,cell:r=>r.staff_count==null&&r.staffCount==null?"—":String(r.staff_count??r.staffCount)},
+    {key:"status",label:L("Status","Statut"),cell:(r,ctx)=>({badge:statusText(r.status??"DRAFT",ctx.lang),tone:r.status==="APPROVED"?"good":r.status==="SUBMITTED"?"warning":"info"})}]},
  ],
 };
 

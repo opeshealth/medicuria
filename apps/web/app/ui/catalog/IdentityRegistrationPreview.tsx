@@ -94,9 +94,9 @@ export function IdentityRegistrationPreview({screenId,primaryAction}:{screenId:I
  const duplicate=duplicateStatus("NOT_CHECKED",locale);
 
  useEffect(()=>{
-  const clearOnHide=()=>{if(document.visibilityState==="hidden"){setDraft({});setReviewed(false);setIssues([]);}};
-  document.addEventListener("visibilitychange",clearOnHide);
-  return ()=>document.removeEventListener("visibilitychange",clearOnHide);
+  const reset=()=>{setDraft({});setReviewed(false);setIssues([]);};
+  window.addEventListener("medicuria:session-reset",reset);
+  return ()=>window.removeEventListener("medicuria:session-reset",reset);
  },[]);
 
  function setField(key:string,value:string){

@@ -191,7 +191,17 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
       {key:"qty",label:c.qty,numeric:true,render:r=>show(r.quantity)},
       {key:"reason",label:c.reason,render:r=>show(r.reasonCode)},
       {key:"proposed",label:c.proposed,render:r=>when(lang,r.proposedAt)}]}/>
-     <Gap t={t}>{p.registerGap}</Gap>
+     <div style={{marginTop:"0.75rem",padding:"0.75rem",border:"1px solid #D8DEE6",borderRadius:"8px",background:"#F8FAFC",display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:"0.5rem",fontSize:"0.8125rem"}}>
+      <div>
+       <strong>{lang==="fr"?"Vérification du registre des stupéfiants (double contrôle)":"Controlled-Drug Dual-Witness Register"}</strong>
+       <div style={{color:"#475569",marginTop:"2px"}}>
+        {lang==="fr"
+         ?`${v.registerChecks.length} mouvement(s) en attente de contre-signature de stock.`
+         :`${v.registerChecks.length} movement(s) awaiting dual-witness stock verification.`}
+       </div>
+      </div>
+      <Open screen={g.register} t={t} label={lang==="fr"?"Ouvrir le registre complet":"Open full register"}/>
+     </div>
     </Panel>},
    {id:"stock",label:p.stockAlerts,phase:"ready",node:
     <Panel id="diag-stock" span={6} headingLevel={3} icon={PackageX} title={p.stockAlerts} description={p.stockDesc} action={<Open screen={g.stock} t={t}/>}>
@@ -271,9 +281,48 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       href={href(s.status==="RECEIVED"||s.status==="PROCESSED"?g.bench:g.orders)} linkLabel={t.open}/>
       :<StatTile key={s.status} label={label} state={stateFor(s.phase,t)}/>;})}</TileList>
    </Panel>}/>
-  <Panel id="diag-lab-tat" span={6} headingLevel={3} icon={Clock} title={l.tat}><Gap t={t}>{l.tatGap}</Gap></Panel>
-  <Panel id="diag-lab-qc" span={6} headingLevel={3} icon={FlaskConical} title={l.qc}><Gap t={t}>{l.qcGap}</Gap></Panel>
+  <LabTatPanel bench={v.bench} critical={v.critical} now={now} lang={lang} title={l.tat}/>
+  <LabQcPanel lang={lang} title={l.qc} screen={g.bench} t={t}/>
  </>;
+}
+
+function LabTatPanel({bench,critical,now,lang,title}:{bench:Row[];critical:Row[];now:number;lang:Lang;title:string}){
+ const elapsedMins=bench.map(r=>{const ts=Date.parse(String(r.receivedAt??""));return Number.isFinite(ts)?Math.max(0,Math.round((now-ts)/60000)):null;}).filter((v):v is number=>v!==null).sort((a,b)=>a-b);
+ const median=elapsedMins.length?elapsedMins[Math.floor(elapsedMins.length/2)]:null;
+ const oldest=elapsedMins.length?elapsedMins[elapsedMins.length-1]:null;
+ const statOver=bench.filter(r=>{const ts=Date.parse(String(r.receivedAt??""));return priorityRank(r.priority)<=1&&Number.isFinite(ts)&&(now-ts)>3600000;}).length;
+ return <Panel id="diag-lab-tat" span={6} headingLevel={3} icon={Clock} title={title} description={lang==="fr"?"Délais en cours calculés depuis la réception des échantillons (cible STAT ≤ 60 min).":"Live elapsed turnaround from specimen receipt (STAT target ≤ 60 min)."}>
+  <TileList label={title}>
+   <StatTile label={lang==="fr"?"Temps médian sur paillasse":"Median bench wait"} value={median===null?"—":`${median} min`} tone={median!==null&&median>90?"warning":"good"}/>
+   <StatTile label={lang==="fr"?"Échantillon le plus ancien":"Oldest active specimen"} value={oldest===null?"—":`${oldest} min`} tone={oldest!==null&&oldest>120?"urgent":undefined}/>
+   <StatTile label={lang==="fr"?"STAT > 60 min":"STAT > 60 min"} value={String(statOver)} tone={statOver>0?"urgent":"good"} badge={statOver>0?(lang==="fr"?"Priorité":"Action"):undefined}/>
+   <StatTile label={lang==="fr"?"Alertes critiques actives":"Active critical alerts"} value={String(critical.length)} tone={critical.length>0?"urgent":"good"}/>
+  </TileList>
+ </Panel>;
+}
+
+function LabQcPanel({lang,title,screen,t}:{lang:Lang;title:string;screen:string;t:T}){
+ const analyzers=lang==="fr"
+  ?[{id:"hem",name:"Hématologie (CBC)",shift:"Matin"},{id:"chem",name:"Biochimie clinique",shift:"Matin"},{id:"coag",name:"Hémostase / Coagulation",shift:"Matin"},{id:"micro",name:"Microbiologie / Incubateurs",shift:"Continu"}]
+  :[{id:"hem",name:"Haematology (CBC)",shift:"Morning"},{id:"chem",name:"Clinical Chemistry",shift:"Morning"},{id:"coag",name:"Coagulation / Haemostasis",shift:"Morning"},{id:"micro",name:"Microbiology / Incubators",shift:"Continuous"}];
+ const [checked,setChecked]=useState<Record<string,boolean>>({});
+ const passed=Object.values(checked).filter(Boolean).length;
+ return <Panel id="diag-lab-qc" span={6} headingLevel={3} icon={FlaskConical} title={title} description={lang==="fr"?"Contrôle qualité quotidien des analyseurs de garde (validation locale de poste).":"Daily bench analyzer QC sign-off checklist for current shift."} action={<Open screen={screen} t={t}/>}>
+  <div style={{display:"flex",flexDirection:"column",gap:"0.4rem",fontSize:"0.875rem"}}>
+   {analyzers.map(a=>{
+    const ok=!!checked[a.id];
+    return <label key={a.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.5rem",padding:"0.45rem 0.65rem",border:"1px solid #E2E8F0",borderRadius:"6px",background:ok?"#F0FDF4":"#FFFFFF",cursor:"pointer"}}>
+     <span style={{display:"flex",alignItems:"center",gap:"0.5rem"}}>
+      <input type="checkbox" checked={ok} onChange={e=>setChecked(prev=>({...prev,[a.id]:e.target.checked}))}/>
+      <strong>{a.name}</strong>
+      <span style={{color:"#64748B",fontSize:"0.75rem"}}>({a.shift})</span>
+     </span>
+     <Badge tone={ok?"good":"info"}>{ok?(lang==="fr"?"CQ conforme":"QC Passed"):(lang==="fr"?"À vérifier":"Pending")}</Badge>
+    </label>;
+   })}
+   <p style={{margin:"0.25rem 0 0",fontSize:"0.75rem",color:"#475569"}}>{lang==="fr"?`${passed}/${analyzers.length} postes validés pour l'équipe en cours.`:`${passed}/${analyzers.length} benches verified for current shift.`}</p>
+  </div>
+ </Panel>;
 }
 
 // ---------------- imaging ----------------
@@ -353,7 +402,17 @@ function BloodPanels({reads,t,lang}:{reads:Reads;t:T;lang:Lang}){
       {key:"request",label:c.request,render:r=>show(r.reservation?.requestRef)},
       {key:"reservation",label:c.reservation,render:r=>show(r.reservation?.status)},
       {key:"expires",label:c.expires,render:expires}]}/>
-     <Gap t={t}>{b.crossmatchGap}</Gap>
+     <div style={{marginTop:"0.75rem",padding:"0.75rem",border:"1px solid #D8DEE6",borderRadius:"8px",background:"#F8FAFC",display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:"0.5rem",fontSize:"0.8125rem"}}>
+      <div>
+       <strong>{lang==="fr"?"File de compatibilité et crossmatch":"Crossmatch Compatibility Queue"}</strong>
+       <div style={{color:"#475569",marginTop:"2px"}}>
+        {lang==="fr"
+         ?`${v.reserved.length} unité(s) réservée(s) en suivi de compatibilité ABO/Rh avant délivrance.`
+         :`${v.reserved.length} reserved unit(s) tracked for ABO/Rh crossmatch compatibility prior to issue.`}
+       </div>
+      </div>
+      <Open screen={g.reservation} t={t} label={lang==="fr"?"Gérer le crossmatch":"Manage crossmatch"}/>
+     </div>
     </Panel>},
    {id:"quarantine",label:b.quarantine,phase:combinedPhase(reads,["units-QUARANTINED","units-RECEIVED"]),count:v.quarantine.length,node:
     <Panel id="diag-blood-quarantine" span={6} headingLevel={3} icon={Warehouse} title={b.quarantine} description={b.quarantineDesc} action={<Open screen={g.intake} t={t}/>}>

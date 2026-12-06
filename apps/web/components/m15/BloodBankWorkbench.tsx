@@ -8,16 +8,19 @@ import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
-import {Activity,Boxes,Check,CheckCheck,ClipboardCheck,Droplet,Eye,FlaskConical,PackagePlus,Play,RefreshCw,Send,ShieldAlert,Trash2,Undo2,Unlock} from "lucide-react";
+import {Activity,Boxes,Check,CheckCheck,ClipboardCheck,Droplet,Eye,FlaskConical,PackagePlus,Play,Plus,RefreshCw,ScanBarcode,Send,ShieldAlert,Trash2,Undo2,Unlock} from "lucide-react";
 import {api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus} from "../../lib/m15/client";
 import styles from "./blood-bank.module.css";
 import {BloodPolicySettings} from "./BloodPolicySettings";
-import {Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,useConfirmDialog} from "../dashboards/kit";
+import {Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,facilityInputToIso,useConfirmDialog} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import actions from "../shared-pickers/actions.module.css";
 import type {ReactElement,ReactNode} from "react";
 const S02_RULES=["STORAGE","SCREENING"] as ("STORAGE"|"SCREENING")[],S03_RULES=["COMPATIBILITY"] as "COMPATIBILITY"[];
+const ABO_RH_GROUPS=["O+","O-","A+","A-","B+","B-","AB+","AB-"] as const;
+const DEFAULT_SCREEN_TESTS=["HIV_1_2","HBSAG","HCV","SYPHILIS","MALARIA"] as const;
+const SCREEN_RESULTS=["NON_REACTIVE","REACTIVE","INDETERMINATE"] as const;
 import {SCREEN_IDS,type Screen} from "../../lib/m15/screens";
 export type {Screen};
 type Locale="en"|"fr";
@@ -126,6 +129,20 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const staffList=useStaffNames();
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[stop,setStop]=useState(false);
+ const [bbTab,setBbTab]=useState<"work"|"policy">("work");
+ const [screenRows,setScreenRows]=useState<{testCode:string;resultCode:string}[]>([{testCode:"HIV_1_2",resultCode:"NON_REACTIVE"},{testCode:"HBSAG",resultCode:"NON_REACTIVE"},{testCode:"HCV",resultCode:"NON_REACTIVE"}]);
+ const syncScreenRows=(next:{testCode:string;resultCode:string}[])=>{
+  setScreenRows(next);
+  setForm(s=>({...s,results:next.filter(r=>r.testCode.trim()&&r.resultCode.trim()).map(r=>`${r.testCode.trim()}=${r.resultCode.trim()}`).join("\n")}));
+ };
+ const expiryBadge=(expiresAt:string,expired:boolean)=>{
+  if(expired)return {label:t.expired,bg:"#FDECEC",color:"#B91C1C",border:"#C83A3A"};
+  const hrs=(new Date(expiresAt).getTime()-Date.now())/3600000;
+  if(!Number.isFinite(hrs))return null;
+  if(hrs<=72)return {label:lang==="fr"?`Expire < ${Math.max(1,Math.ceil(hrs))}h`:`Expires in ${Math.max(1,Math.ceil(hrs))}h`,bg:"#FDECEC",color:"#B91C1C",border:"#C83A3A"};
+  if(hrs<=168)return {label:lang==="fr"?`Expire dans ${Math.ceil(hrs/24)}j`:`Expires in ${Math.ceil(hrs/24)}d`,bg:"#FFF5E5",color:"#B45309",border:"#C07A16"};
+  return null;
+ };
  const change=(k:keyof Form)=>(v:string)=>setForm(s=>({...s,[k]:v}));
  const current=screens.find(x=>x.id===screen)!;
  const explain=(code:string)=>reasons[code]?reasons[code][lang]:serverMessage(code,lang);
@@ -188,8 +205,10 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const intake=()=>{
   const r=form.results.trim()?parseResults(form.results):[];
   if(!ref.test(form.unitRef)||!ref.test(form.productCode)||!/^[A-Za-z0-9_.:/+-]{1,40}$/.test(form.groupCode)||!ref.test(form.origin)||!form.expires||r===null){invalid();return;}
+  const expIso=facilityInputToIso(form.expires)||new Date(form.expires).toISOString();
+  const colIso=form.collected?(facilityInputToIso(form.collected)||new Date(form.collected).toISOString()):null;
   void post("receive",{unitRef:form.unitRef,productCode:form.productCode,groupCode:form.groupCode,originRef:form.origin,
-   collectedAt:form.collected?new Date(form.collected).toISOString():null,expiresAt:new Date(form.expires).toISOString(),
+   collectedAt:colIso,expiresAt:expIso,
    results:r.length?r:null,commandId:crypto.randomUUID()});
  };
  const sel=selected;
@@ -214,18 +233,26 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&!policy&&<p role="alert">{t.policyUnread}</p>}
   {state==="ready"&&blocked.length>0&&<p className={styles.warning} role="status">{t.notConfigured}{blocked.join(", ")}</p>}
-  {state==="ready"&&<div className={styles.panel}>
+  {state==="ready"&&(screen==="M15-S02"||screen==="M15-S03")&&<div role="tablist" aria-label={current[lang]} style={{display:"flex",gap:"0.5rem",marginBottom:"0.75rem",borderBottom:"1px solid #d7d2c8",paddingBottom:"0.5rem"}}>
+   <button type="button" role="tab" aria-selected={bbTab==="work"} className={bbTab==="work"?styles.primaryAction:actions.secondary} onClick={()=>setBbTab("work")}>{current[lang]}</button>
+   <button type="button" role="tab" aria-selected={bbTab==="policy"} className={bbTab==="policy"?styles.primaryAction:actions.secondary} onClick={()=>setBbTab("policy")}>{lang==="fr"?"Règles & politique transfusionnelle":"Transfusion Policy Settings"}</button>
+  </div>}
+  {state==="ready"&&bbTab==="work"&&<div className={styles.panel}>
    <div className={styles.head}><h2>{t.unit}</h2><button className={actions.secondary} type="button" disabled={busy} onClick={()=>void refresh(sel?.unitId)}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
    <label className={styles.field}>{t.state}<select value={filter} onChange={e=>setFilter(e.target.value)}>
     {WORK[screen]&&<option value="WORK">{t.needsAction}</option>}<option value="">{t.all}</option>{["RECEIVED","QUARANTINED","AVAILABLE","RESERVED","ISSUED","ADMINISTERED","RETURNED","DISCARDED"].map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></label>
    {!units.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.state}</th><th>{t.product}</th><th>{t.group}</th><th>{t.expiry}</th><th>{t.storage}</th></tr></thead>
-    <tbody>{units.map(u=><tr key={u.unitId}>
-     <td><button className={actions.secondary} type="button" aria-pressed={sel?.unitId===u.unitId} onClick={()=>pick(u)}><Eye aria-hidden="true"/>{u.unitRef}</button></td>
-     <td>{stateLabel(u.state,lang)}</td><td>{u.productCode}</td><td>{u.groupCode}</td>
-     <td>{showTime(u.expiresAt,{seconds:true})} {u.expired&&<strong>{t.expired}</strong>}</td><td>{u.storageCode??"-"}</td></tr>)}</tbody></table></div>}
+    <tbody>{units.map(u=>{
+     const badge=expiryBadge(u.expiresAt,u.expired);
+     return <tr key={u.unitId}>
+      <td><button className={actions.secondary} type="button" aria-pressed={sel?.unitId===u.unitId} onClick={()=>pick(u)}><Eye aria-hidden="true"/>{u.unitRef}</button></td>
+      <td>{stateLabel(u.state,lang)}</td><td>{u.productCode}</td><td><strong>{u.groupCode}</strong></td>
+      <td style={{fontVariantNumeric:"tabular-nums"}}>{showTime(u.expiresAt,{seconds:true})}{badge&&<span style={{marginLeft:"0.45rem",display:"inline-block",padding:"0.1rem 0.45rem",fontSize:"0.74rem",fontWeight:600,borderRadius:"4px",background:badge.bg,color:badge.color,border:`1px solid ${badge.border}`}}>{badge.label}</span>}</td>
+      <td>{u.storageCode??"-"}</td></tr>;
+    })}</tbody></table></div>}
   </div>}
-  {state==="ready"&&sel&&<div className={styles.panel}>
+  {state==="ready"&&bbTab==="work"&&sel&&<div className={styles.panel}>
    <h2>{sel.unitRef} - {stateLabel(sel.state,lang)} (v{sel.version})</h2>
    {res?.patientRef&&<PatientBanner name={patientName(res.patientRef)} identifier={res.patientRef.slice(0,8)} location={`${sel.unitRef} · ${sel.productCode} (${sel.groupCode})`} demographics={`${t.reservation}: ${stateLabel(res.status,lang)} · ${t.checks}: ${res.bedsideChecksPassed}/2${res.reactionOpen?" · "+t.reactionOpen:""}`} allergy={{status:"unknown"}} lang={lang}/>}
    {res&&<p className={styles.muted}>{patientName(res.patientRef)} · {t.reservation}: {stateLabel(res.status,lang)}; {t.checks}: {res.bedsideChecksPassed}/2{res.reactionOpen?" - "+t.reactionOpen:""}</p>}
@@ -243,8 +270,24 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
    {screen==="M15-S02"&&sel.state==="RECEIVED"&&<>
     <h3>{t.addResults}</h3>
     {!loaded||unread.screening?<UnreadList failure={unread.screening??null} reading={!loaded}/>:!screening.length?<p role="status">{t.noEvents}</p>:<ul>{screening.map(s=><li key={s.testCode}>{s.testCode} = {s.resultCode}</li>)}</ul>}
-    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();const r=parseResults(form.results);if(!r){invalid();return;}act("RECORD_SCREENING",{results:r});}}>
-     <FormSection legend={t.addResults}>{field(t.results,<textarea rows={4} required value={form.results} onChange={e=>change("results")(e.target.value)}/>)}</FormSection>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();const r=parseResults(form.results||screenRows.map(x=>`${x.testCode}=${x.resultCode}`).join("\n"));if(!r){invalid();return;}act("RECORD_SCREENING",{results:r});}}>
+     <FormSection legend={t.addResults}>
+      <div style={{display:"flex",flexDirection:"column",gap:"0.5rem"}}>
+       {screenRows.map((row,idx)=><div key={idx} style={{display:"grid",gridTemplateColumns:"1fr 1fr auto",gap:"0.5rem",alignItems:"end"}}>
+        <KitField label={lang==="fr"?"Test de dépistage":"Screening Test"} lang={lang}>
+         <input value={row.testCode} list="m15-test-codes" onChange={e=>syncScreenRows(screenRows.map((r,i)=>i===idx?{...r,testCode:e.target.value}:r))}/>
+        </KitField>
+        <KitField label={lang==="fr"?"Résultat":"Result"} lang={lang}>
+         <select value={row.resultCode} onChange={e=>syncScreenRows(screenRows.map((r,i)=>i===idx?{...r,resultCode:e.target.value}:r))}>
+          {SCREEN_RESULTS.map(sr=><option key={sr} value={sr}>{stateLabel(sr,lang)}</option>)}
+         </select>
+        </KitField>
+        {screenRows.length>1&&<button type="button" className={actions.secondary} aria-label={lang==="fr"?"Retirer la ligne":"Remove row"} onClick={()=>syncScreenRows(screenRows.filter((_,i)=>i!==idx))}><Trash2 className="icon-sm" aria-hidden="true"/></button>}
+       </div>)}
+       <datalist id="m15-test-codes">{DEFAULT_SCREEN_TESTS.map(tc=><option key={tc} value={tc}/>)}</datalist>
+       <div><button type="button" className={actions.secondary} onClick={()=>syncScreenRows([...screenRows,{testCode:"",resultCode:"NON_REACTIVE"}])}><Plus className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Ajouter un test":"Add screening test"}</button></div>
+      </div>
+     </FormSection>
      {submit(t.addResults,<FlaskConical aria-hidden="true"/>)}</form>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.storage)){invalid();return;}act("SCREEN_REVIEW",{storageCode:form.storage});}}>
      <FormSection legend={t.review}>{storageField(true)}</FormSection>
@@ -280,7 +323,19 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
      {submit(t.returnReview,<ClipboardCheck aria-hidden="true"/>)}</form>}
    </>}
    {screen==="M15-S05"&&sel.state==="ISSUED"&&<>
-    <p className={styles.muted}>{t.needTwo}</p>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:"0.75rem",padding:"0.85rem 1rem",border:"1px solid #073656",background:"#F4F8FB",borderRadius:"8px",marginBottom:"0.85rem"}}>
+     <div>
+      <div style={{fontSize:"0.74rem",textTransform:"uppercase",fontWeight:600,color:"#073656",display:"flex",alignItems:"center",gap:"0.35rem"}}><ScanBarcode className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Vérification visuelle / code-barres au chevet":"Bedside Dual-Person Visual/Barcode Check"}</div>
+      <div style={{fontSize:"0.95rem",fontWeight:700,marginTop:"0.25rem"}}>{sel.unitRef} · {sel.groupCode} ({sel.productCode})</div>
+      <div style={{fontSize:"0.82rem",color:"#475569"}}>{t.needTwo}</div>
+     </div>
+     <div style={{display:"flex",alignItems:"center",gap:"0.6rem"}}>
+      {[1,2].map(n=>{const done=(res?.bedsideChecksPassed??0)>=n;return <div key={n} style={{flex:1,border:`1px solid ${done?"#2B7A4B":"#CBD5E1"}`,background:done?"#ECF6EF":"#FFFFFF",borderRadius:"6px",padding:"0.5rem 0.65rem",textAlign:"center"}}>
+       <div style={{fontSize:"0.72rem",textTransform:"uppercase",color:"#64748B"}}>{lang==="fr"?`Contrôle #${n}`:`Verifier #${n}`}</div>
+       <strong style={{color:done?"#15803D":"#64748B"}}>{done?(lang==="fr"?"Validé":"Verified"):(lang==="fr"?"En attente":"Pending")}</strong>
+      </div>;})}
+     </div>
+    </div>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.scannedUnit)||!uuid.test(form.scannedPatient)){invalid();return;}act("BEDSIDE_CHECK",{scannedUnitRef:form.scannedUnit,scannedPatientRef:form.scannedPatient});}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.check} columns={2}>{text(t.scannedUnit,"scannedUnit")}{text(t.scannedPatient,"scannedPatient")}</FormSection>
@@ -301,17 +356,26 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
    {screen==="M15-S06"&&<><h3>{t.timeline}</h3>
     {!loaded||unread.events?<UnreadList failure={unread.events??null} reading={!loaded}/>:!events.length?<p role="status">{t.noEvents}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{events.map((x,i)=><tr key={i}><td>{stateLabel(x.kind,lang)}</td><td>{x.observationCode??"-"}</td><td>{x.observationRef??"-"}</td><td>{showTime(x.recordedAt,{seconds:true})}</td></tr>)}</tbody></table></div>}</>}
   </div>}
-  {state==="ready"&&screen==="M15-S02"&&<BloodPolicySettings lang={lang} kinds={S02_RULES}/>}
-  {state==="ready"&&screen==="M15-S03"&&<BloodPolicySettings lang={lang} kinds={S03_RULES}/>}
-  {state==="ready"&&screen==="M15-S02"&&<div className={styles.panel}>
+  {state==="ready"&&bbTab==="policy"&&screen==="M15-S02"&&<BloodPolicySettings lang={lang} kinds={S02_RULES}/>}
+  {state==="ready"&&bbTab==="policy"&&screen==="M15-S03"&&<BloodPolicySettings lang={lang} kinds={S03_RULES}/>}
+  {state==="ready"&&bbTab==="work"&&screen==="M15-S02"&&<div className={styles.panel}>
    <h2>{t.intake}</h2>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();intake();}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.intake} columns={2}>
      {text(t.unitRef,"unitRef")}{text(t.productCode,"productCode")}
-     {text(t.groupCode,"groupCode")}{text(t.origin,"origin")}
+     {field(t.groupCode,<select value={form.groupCode} required onChange={e=>change("groupCode")(e.target.value)}><option value="">{t.choose}</option>{ABO_RH_GROUPS.map(g=><option key={g} value={g}>{g}</option>)}</select>)}
+     {text(t.origin,"origin")}
      {text(t.collected,"collected",false,"datetime-local")}{text(t.expires,"expires",true,"datetime-local")}
-     {field(t.results,<textarea rows={4} value={form.results} onChange={e=>change("results")(e.target.value)}/>,true)}
+     <div className="field-wide" style={{display:"flex",flexDirection:"column",gap:"0.45rem"}}>
+      <div style={{fontSize:"0.84rem",fontWeight:600}}>{lang==="fr"?"Résultats de dépistage initiaux (optionnel)":"Initial Screening Results (optional)"}</div>
+      {screenRows.map((row,idx)=><div key={idx} style={{display:"grid",gridTemplateColumns:"1fr 1fr auto",gap:"0.5rem",alignItems:"end"}}>
+       <KitField label={lang==="fr"?"Test":"Test"} lang={lang}><input value={row.testCode} list="m15-test-codes" onChange={e=>syncScreenRows(screenRows.map((r,i)=>i===idx?{...r,testCode:e.target.value}:r))}/></KitField>
+       <KitField label={lang==="fr"?"Résultat":"Result"} lang={lang}><select value={row.resultCode} onChange={e=>syncScreenRows(screenRows.map((r,i)=>i===idx?{...r,resultCode:e.target.value}:r))}>{SCREEN_RESULTS.map(sr=><option key={sr} value={sr}>{stateLabel(sr,lang)}</option>)}</select></KitField>
+       {screenRows.length>1&&<button type="button" className={actions.secondary} aria-label="Remove" onClick={()=>syncScreenRows(screenRows.filter((_,i)=>i!==idx))}><Trash2 className="icon-sm" aria-hidden="true"/></button>}
+      </div>)}
+      <div><button type="button" className={actions.secondary} onClick={()=>syncScreenRows([...screenRows,{testCode:"",resultCode:"NON_REACTIVE"}])}><Plus className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Ajouter un test":"Add test"}</button></div>
+     </div>
     </FormSection>
     {submit(t.submitIntake,<PackagePlus aria-hidden="true"/>)}</form>
   </div>}

@@ -3,6 +3,7 @@ import {useState} from "react";
 import {useOpsLang} from "../OpsLang";
 import {Check,Eye,FilePlus2} from "lucide-react";
 import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
+import {StructuredInspector} from "../dashboards/kit";
 import {stateLabel} from "../../lib/clinical/server-message";
 
 /**
@@ -73,7 +74,7 @@ export function GovernedConfigPanel({mode}:{mode:Mode}){
   </form>
   {draft&&<div>
    <p>{L.status}: {stateLabel(draft.status,lang)} · {L.proposedBy}: {draft.proposedBy.slice(0,8)} · {L.evidence}: {draft.evidenceRef}</p>
-   <pre style={{maxWidth:"100%",overflowX:"auto"}}>{JSON.stringify(draft.payload,null,2)}</pre>
+   <StructuredInspector data={draft.payload} lang={lang} title={L.payload}/>
    <div className="form-actions"><button type="button" disabled={busy} onClick={()=>void approve()}>{icon(Check)}{L.approve}</button></div>
   </div>}
   {notice&&<p role="status">{notice}</p>}

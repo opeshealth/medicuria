@@ -64,7 +64,7 @@ export function OfFrame({active,title,intro,children}:{active:string;title:Key;i
      </ul>
     </nav>
     {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
-    <main id="content" tabIndex={-1}>{children}</main>
+    <section id="content" tabIndex={-1}>{children}</section>
    </div>
   </div>
  </OfContext.Provider>;

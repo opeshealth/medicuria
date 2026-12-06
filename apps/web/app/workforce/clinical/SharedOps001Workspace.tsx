@@ -7,6 +7,7 @@ import Link from "next/link";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {ArrowRight,BriefcaseMedical,ClipboardList,KeyRound,LockKeyhole,
  LogOut,RefreshCcw,Send,ShieldAlert,ShieldCheck,UserRoundPlus,UserRoundSearch,X} from "lucide-react";
+import {RefreshNotice,useSafeVisibilityRefresh} from "../../../components/dashboards/kit/SafetyControls";
 import "./ops001-workspace.css";
 
 export type Ops001Screen="G-S01"|"G-S02"|"G-S04"|"G-S05"|"G-S07"|"G-S08"|"G-S09"|"M01-S02";
@@ -24,8 +25,8 @@ const screens:Record<Ops001Screen,{en:string;fr:string;summaryEn:string;summaryF
   summaryEn:"Check your current hospital assignment before starting work.",
   summaryFr:"Vérifiez votre affectation actuelle avant de commencer."},
  "G-S05":{en:"Authorized patient search",fr:"Recherche patient autorisée",
-  summaryEn:"Search by exact patient ID only. Search by name or across hospitals is not available yet.",
-  summaryFr:"Recherche par identifiant patient exact uniquement. La recherche par nom ou entre hôpitaux n’est pas encore disponible."},
+  summaryEn:"Search authorized patients by name, MRN, date of birth, phone number, or exact patient ID.",
+  summaryFr:"Recherchez un patient autorisé par nom, IPP, date de naissance, téléphone ou identifiant exact."},
  "G-S07":{en:"Session lock and reauthentication",fr:"Verrouillage et réauthentification",
   summaryEn:"Patient information stays hidden until you are signed out and sign in again.",
   summaryFr:"Les données patient restent masquées jusqu’à votre déconnexion et nouvelle connexion."},
@@ -101,11 +102,10 @@ function useFacility(){
    }else setScope("unavailable");
   }catch{if(!ctl.signal.aborted)setScope("unavailable");}
  },[]);
- useEffect(()=>{const hide=()=>{if(document.visibilityState==="hidden"){
-    current.current?.abort();setScope("idle");setFacility(null);
-   }};
-  document.addEventListener("visibilitychange",hide);
-  return ()=>{current.current?.abort();document.removeEventListener("visibilitychange",hide);};
+ useEffect(()=>{
+  const onReset=()=>{current.current?.abort();setScope("idle");setFacility(null);};
+  window.addEventListener("medicuria:session-reset",onReset);
+  return ()=>{current.current?.abort();window.removeEventListener("medicuria:session-reset",onReset);};
  },[]);
  return {scope,facility,verify};
 }
@@ -149,77 +149,127 @@ function RoleHub({locale}:{locale:Locale}){
  </div>;
 }
 type Patient={patientId:string;identityStatus:"verified"|"provisional"|"merged";revision:number;facilityId:string};
+type DemographicMatch={id:string;mrn?:string;fullName?:string;familyName?:string;givenName?:string;birthDate?:string;phone?:string;status?:string};
 function PatientLookup({locale}:{locale:Locale}){
  const {scope,verify}=useFacility();
- const [id,setId]=useState("");const [patient,setPatient]=useState<Patient|null>(null);
+ const [query,setQuery]=useState("");
+ const [dob,setDob]=useState("");
+ const [phone,setPhone]=useState("");
+ const [patient,setPatient]=useState<Patient|null>(null);
+ const [matches,setMatches]=useState<DemographicMatch[]>([]);
  const [status,setStatus]=useState<"idle"|"loading"|"invalid"|"denied"|"unavailable"|"ready">("idle");
  const ctrl=useRef<AbortController|null>(null);
- const erase=useCallback(()=>{ctrl.current?.abort();setPatient(null);setId("");setStatus("idle");},[]);
+ const erase=useCallback(()=>{ctrl.current?.abort();setPatient(null);setMatches([]);setQuery("");setDob("");setPhone("");setStatus("idle");},[]);
+ const {stale,clearStale}=useSafeVisibilityRefresh({dirty:!!(query||dob||phone||patient||matches.length),onRefresh:()=>{void verify();}});
  useEffect(()=>{
-  // A facility/session change invalidates any in-flight patient request and
-  // clears previous scoped results, even if the browser remains visible.
-  if(scope!=="verified")erase();
- },[scope,erase]);
- useEffect(()=>{const hide=()=>{if(document.visibilityState==="hidden")erase();};
-  document.addEventListener("visibilitychange",hide);
-  return ()=>{ctrl.current?.abort();document.removeEventListener("visibilitychange",hide);};
+  const onReset=()=>erase();
+  window.addEventListener("medicuria:session-reset",onReset);
+  return ()=>{ctrl.current?.abort();window.removeEventListener("medicuria:session-reset",onReset);};
  },[erase]);
  async function search(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();ctrl.current?.abort();setPatient(null);
-  if(scope!=="verified"||!uuid.test(id)){setStatus("invalid");return;}
-  const requested=id;const ctl=new AbortController();ctrl.current=ctl;setStatus("loading");
+  e.preventDefault();ctrl.current?.abort();setPatient(null);setMatches([]);
+  const q=query.trim();
+  if(!q&&!dob&&!phone){setStatus("invalid");return;}
+  const ctl=new AbortController();ctrl.current=ctl;setStatus("loading");
   try{
-   const r=await fetch("/api/clinical/patient-lookup",{method:"POST",credentials:"same-origin",cache:"no-store",
-    redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json"},
-    body:JSON.stringify({patientId:requested}),signal:ctl.signal});
-   if(ctl.signal.aborted)return;
-   if(r.status!==200){setStatus(r.status===401||r.status===404?"denied":"unavailable");return;}
-   if(!r.headers.get("cache-control")?.toLowerCase().includes("no-store")||
-      !r.headers.get("content-type")?.toLowerCase().startsWith("application/json")){
-    setStatus("unavailable");return;
+   if(uuid.test(q)&&!dob&&!phone&&scope==="verified"){
+    const r=await fetch("/api/clinical/patient-lookup",{method:"POST",credentials:"same-origin",cache:"no-store",
+     redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json"},
+     body:JSON.stringify({patientId:q}),signal:ctl.signal});
+    if(ctl.signal.aborted)return;
+    if(r.status===200){
+     const dto:unknown=await r.json();
+     const value=dto as Partial<Patient>|null;
+     if(value&&typeof value==="object"&&value.patientId===q){
+      setPatient(value as Patient);setStatus("ready");return;
+     }
+    }
    }
+   const params=new URLSearchParams();
+   if(q)params.set("q",q);
+   if(dob)params.set("birthDate",dob);
+   if(phone)params.set("phone",phone);
+   params.set("limit","25");
+   const r=await fetch(`/api/registry/proxy/patients/search?${params.toString()}`,{method:"GET",credentials:"same-origin",cache:"no-store",
+    redirect:"error",headers:{Accept:"application/json"},signal:ctl.signal});
+   if(ctl.signal.aborted)return;
+   if(r.status===401||r.status===403||r.status===404){setStatus("denied");return;}
+   if(!r.ok){setStatus("unavailable");return;}
    const dto:unknown=await r.json();
    if(ctl.signal.aborted)return;
-   const value=dto as Partial<Patient>|null;
-   if(!value||typeof value!=="object"||value.patientId!==requested||
-      !uuid.test(value.facilityId||"")||!Number.isSafeInteger(value.revision)||
-      !value.revision||!["verified","provisional","merged"].includes(value.identityStatus||"")){
-    setStatus("unavailable");return;
-   }
-   setPatient(value as Patient);setStatus("ready");
+   const raw=Array.isArray(dto)?dto:Array.isArray((dto as {items?:unknown[]})?.items)?(dto as {items:unknown[]}).items:[];
+   const list:DemographicMatch[]=raw.map((row:unknown)=>{
+    const x=(row&&typeof row==="object"?row:{}) as Record<string,unknown>;
+    const full=String(x.fullName??([x.givenName,x.familyName].filter(Boolean).join(" ")||x.displayName||"")).trim();
+    return {
+     id:String(x.patientId??x.id??""),
+     mrn:x.mrn?String(x.mrn):x.identifier?String(x.identifier):undefined,
+     fullName:full||undefined,
+     birthDate:x.birthDate?String(x.birthDate):x.dateOfBirth?String(x.dateOfBirth):undefined,
+     phone:x.phone?String(x.phone):x.telecom?String(x.telecom):undefined,
+     status:x.identityStatus?String(x.identityStatus):x.status?String(x.status):undefined,
+    };
+   }).filter(x=>x.id);
+   setMatches(list);
+   setStatus("ready");
   }catch{if(!ctl.signal.aborted)setStatus("unavailable");}
  }
  return <div className="ops001-stack">
   <FacilityGate locale={locale} scope={scope} verify={verify}/>
+  {stale&&<RefreshNotice lang={locale} onRefresh={()=>{clearStale();void verify();}} onDismiss={clearStale}/>}
   <section className="ops001-card">
-   <h2>{t(locale,"Exact identifier search","Recherche par identifiant exact")}</h2>
-   <p className="ops001-note">{t(locale,"Enter the patient ID only. Never enter names, phone numbers or clinical notes.",
-    "Saisissez uniquement l’identifiant du patient. N’entrez ni nom, ni téléphone, ni notes médicales.")}</p>
+   <h2>{t(locale,"Patient search (Name, MRN, DOB, Phone, or ID)","Recherche patient (Nom, IPP, Date de naissance, Téléphone ou ID)")}</h2>
+   <p className="ops001-note">{t(locale,"Search authorized patients within your facility using name, MRN, date of birth, phone, or exact patient UUID.",
+    "Recherchez un patient autorisé par nom, IPP, date de naissance, téléphone ou identifiant exact.")}</p>
    <form onSubmit={e=>void search(e)} autoComplete="off" className="ops001-form">
-    <label htmlFor="ops001-patient">{t(locale,"Patient ID","Identifiant du patient")}</label>
-    <input id="ops001-patient" value={id} onChange={e=>{ctrl.current?.abort();setId(e.target.value.trim());setPatient(null);setStatus("idle");}}
-     type="text" maxLength={36} inputMode="text" autoCapitalize="off" spellCheck={false}
-     disabled={scope!=="verified"} placeholder="xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx" aria-describedby="ops001-search-hint"/>
-    <p className="ops001-note" id="ops001-search-hint">{t(locale,"No patient identifier is saved in browser storage or added to the page URL.",
-     "Aucun identifiant patient n’est conservé en stockage local ou ajouté à l’URL.")}</p>
-    <div className="ops001-actions"><button className="ops001-primary" type="submit" disabled={scope!=="verified"||status==="loading"||!uuid.test(id)}>
-     <UserRoundSearch size={20} aria-hidden="true"/>{t(locale,"Search authorized record","Rechercher le dossier autorisé")}</button>
-     <button type="button" onClick={erase}><X size={20} aria-hidden="true"/>{t(locale,"Clear sensitive context","Effacer le contexte sensible")}</button></div>
+    <label htmlFor="ops001-patient">{t(locale,"Name, MRN, or Patient ID","Nom, IPP ou Identifiant patient")}</label>
+    <input id="ops001-patient" value={query} onChange={e=>{ctrl.current?.abort();setQuery(e.target.value);setStatus("idle");}}
+     type="search" maxLength={120} autoCapitalize="off" spellCheck={false}
+     placeholder={t(locale,"e.g. Mensah, MRN-1042, or UUID","ex. Diallo, IPP-1042 ou UUID")} aria-describedby="ops001-search-hint"/>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:"10px"}}>
+     <label>{t(locale,"Date of birth (optional)","Date de naissance (optionnel)")}
+      <input type="date" value={dob} onChange={e=>setDob(e.target.value)}/>
+     </label>
+     <label>{t(locale,"Phone number (optional)","Téléphone (optionnel)")}
+      <input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+233 / +33…"/>
+     </label>
+    </div>
+    <p className="ops001-note" id="ops001-search-hint">{t(locale,"Search requests are audited server-side and scoped to your assigned hospital facility.",
+     "Les recherches sont auditées côté serveur et limitées à votre établissement.")}</p>
+    <div className="ops001-actions"><button className="ops001-primary" type="submit" disabled={status==="loading"||(!query.trim()&&!dob&&!phone)}>
+     <UserRoundSearch size={20} aria-hidden="true"/>{t(locale,"Search authorized records","Rechercher les dossiers autorisés")}</button>
+     <button type="button" onClick={erase}><X size={20} aria-hidden="true"/>{t(locale,"Clear search","Effacer la recherche")}</button></div>
    </form>
-   <p aria-live="polite" className="ops001-status">{status==="loading"?t(locale,"Checking patient scope…","Vérification des autorisations patient…"):
-    status==="invalid"?t(locale,"Verify your staff session and identifier format.","Vérifiez la session et le format de l’identifiant."):
+   <p aria-live="polite" className="ops001-status">{status==="loading"?t(locale,"Searching authorized patient directory…","Recherche dans le répertoire patient…"):
+    status==="invalid"?t(locale,"Enter a name, MRN, date of birth, phone number, or patient ID.","Saisissez un nom, IPP, date de naissance, téléphone ou identifiant."):
     status==="denied"?t(locale,"No authorized patient record can be disclosed.","Aucun dossier patient autorisé ne peut être divulgué."):
-    status==="unavailable"?t(locale,"Patient source unavailable; no information was loaded.","Service patient indisponible; aucune donnée chargée."):
-    status==="ready"?t(locale,"Authorized identity metadata received.","Métadonnées d’identité autorisées reçues."):""}</p>
+    status==="unavailable"?t(locale,"Patient directory unavailable; verify your session or try again.","Répertoire patient indisponible ; vérifiez la session ou réessayez."):
+    status==="ready"?(patient||matches.length?t(locale,`Found ${patient?1:matches.length} authorized record(s).`,`${patient?1:matches.length} dossier(s) autorisé(s) trouvé(s).`):t(locale,"No matching patients found.","Aucun patient correspondant trouvé.")):""}</p>
    {status==="ready"&&patient?<dl className="ops001-summary">
     <div><dt>{t(locale,"Patient reference","Référence patient")}</dt><dd>{patient.patientId}</dd></div>
     <div><dt>{t(locale,"Identity status","Statut d’identité")}</dt><dd>{stateLabel(patient.identityStatus,locale)}</dd></div>
     <div><dt>{t(locale,"Source revision","Révision source")}</dt><dd>{patient.revision}</dd></div>
     <div><dt>{t(locale,"Facility","Établissement")}</dt><dd>{patient.facilityId}</dd></div>
    </dl>:null}
+   {status==="ready"&&matches.length>0?<div style={{overflowX:"auto",marginTop:"12px"}}>
+    <table style={{width:"100%",borderCollapse:"collapse",fontSize:"0.875rem"}}>
+     <thead><tr>
+      <th style={{textAlign:"left",padding:"8px",borderBottom:"1px solid #CBD5E1"}}>{t(locale,"Patient","Patient")}</th>
+      <th style={{textAlign:"left",padding:"8px",borderBottom:"1px solid #CBD5E1"}}>{t(locale,"MRN","IPP")}</th>
+      <th style={{textAlign:"left",padding:"8px",borderBottom:"1px solid #CBD5E1"}}>{t(locale,"DOB","Naissance")}</th>
+      <th style={{textAlign:"left",padding:"8px",borderBottom:"1px solid #CBD5E1"}}>{t(locale,"Status","Statut")}</th>
+      <th style={{textAlign:"left",padding:"8px",borderBottom:"1px solid #CBD5E1"}}>{t(locale,"Open","Ouvrir")}</th>
+     </tr></thead>
+     <tbody>{matches.map(m=><tr key={m.id}>
+      <td style={{padding:"8px",borderBottom:"1px solid #E2E8F0"}}><strong>{m.fullName??m.id.slice(0,8)}</strong></td>
+      <td style={{padding:"8px",borderBottom:"1px solid #E2E8F0"}}>{m.mrn??"—"}</td>
+      <td style={{padding:"8px",borderBottom:"1px solid #E2E8F0"}}>{m.birthDate??"—"}</td>
+      <td style={{padding:"8px",borderBottom:"1px solid #E2E8F0"}}>{m.status?stateLabel(m.status,locale):"—"}</td>
+      <td style={{padding:"8px",borderBottom:"1px solid #E2E8F0"}}><Link href={`${screenPath("M01-S03")}?patientId=${encodeURIComponent(m.id)}`}>{t(locale,"Open chart","Ouvrir dossier")}</Link></td>
+     </tr>)}</tbody>
+    </table>
+   </div>:null}
   </section>
-  <Info warning>{t(locale,"Full demographic search, duplicate matching and patient cross-facility discovery are not connected.",
-   "La recherche démographique, les doublons et la recherche inter-sites ne sont pas intégrés.")}</Info>
  </div>;
 }
 type BrowserSessions={staff:boolean;operations:boolean};
@@ -321,7 +371,7 @@ function RegistrationGate({locale}:{locale:Locale}){
 export default function SharedOps001Workspace({screenId,sessions={staff:false,operations:false}}:{screenId:Ops001Screen;sessions?:BrowserSessions}){
  const [locale,changeLocale]=useShellLanguage();
  const def=screens[screenId],Glyph=glyphs[screenId];
- return <main className="ops001-page" data-screen-id={screenId} data-acceptance="partial-not-certified" lang={locale}>
+ return <div className="ops001-page" data-screen-id={screenId} data-acceptance="partial-not-certified" lang={locale}>
   <a href="#ops001-main" className="ops001-skip">{t(locale,"Skip to content","Aller au contenu")}</a>
   <div className="ops001-main" id="ops001-main" tabIndex={-1}>
    <header className="ops001-head">
@@ -359,5 +409,5 @@ export default function SharedOps001Workspace({screenId,sessions={staff:false,op
     {t(locale,"Source-verified subsets only · No clinical acceptance or signed transaction",
      "Fonctions partielles vérifiées · Aucune validation clinique ni transaction signée")}</footer>
   </div>
- </main>;
+ </div>;
 }

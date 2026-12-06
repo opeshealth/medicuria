@@ -15,7 +15,7 @@ const primaryActionFr:Record<string,string>={
 };
 export function MortuaryDirectory(){
  const {lang,change}=useOpsLang();
- return <main className={styles.root} id="main" lang={lang}>
+ return <section className={styles.root} id="main" lang={lang}>
   <a href="#mortuary-screens" className={styles.skip}><Tx lang={lang} k="mor.skip"/></a>
   <header className={styles.header}>
    <p className={styles.eyebrow}>Medicuria · {lang==="fr"?"Morgue":"Mortuary"}</p>
@@ -36,5 +36,5 @@ export function MortuaryDirectory(){
    </article>)}
   </section>
   <p className={styles.footer}><Tx lang={lang} k="mor.footer"/></p>
- </main>;
+ </section>;
 }

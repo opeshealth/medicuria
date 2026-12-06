@@ -1,2 +1,6 @@
-import Backups from "../../../../components/reliability/Backups";
-export default function Page(){ return <Backups/>; }
+import {redirect} from "next/navigation";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+
+export default function LegacyRedirectPage(){
+ redirect(screenPath("M40-S03"));
+}

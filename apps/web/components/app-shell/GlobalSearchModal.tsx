@@ -1,0 +1,309 @@
+"use client";
+import {useEffect,useId,useMemo,useRef,useState,type KeyboardEvent} from "react";
+import {useRouter} from "next/navigation";
+import {ArrowRight,LayoutGrid,Search,UserRound,X} from "lucide-react";
+import styles from "./app-shell.module.css";
+
+export type SearchableScreen = {
+ id: string;
+ label: string;
+ moduleLabel: string;
+ route: string;
+};
+
+type PatientHit = {
+ id: string;
+ name: string;
+ mrn?: string;
+ dob?: string;
+ phone?: string;
+};
+
+type ResultItem =
+ | { kind: "patient"; key: string; title: string; subtitle: string; href: string }
+ | { kind: "screen"; key: string; title: string; subtitle: string; href: string };
+
+const T = {
+ en: {
+  title: "Quick search",
+  placeholder: "Search patients (name, MRN, DOB, phone) or hospital screens…",
+  patients: "Patients",
+  screens: "Screens & workspaces",
+  empty: "Type at least 2 characters to search patients, or filter authorized screens below.",
+  noMatch: "No matching patients or screens found.",
+  fullSearch: "Open full patient search",
+  close: "Close search",
+  searching: "Searching patients…",
+  hint: "Use ↑ ↓ to navigate, Enter to open, Esc to close",
+ },
+ fr: {
+  title: "Recherche rapide",
+  placeholder: "Rechercher un patient (nom, dossier, date de naissance, tél.) ou un écran…",
+  patients: "Patients",
+  screens: "Écrans et espaces",
+  empty: "Saisissez au moins 2 caractères pour rechercher un patient, ou filtrez vos écrans autorisés.",
+  noMatch: "Aucun patient ni écran correspondant.",
+  fullSearch: "Ouvrir la recherche patient complète",
+  close: "Fermer la recherche",
+  searching: "Recherche de patients…",
+  hint: "Utilisez ↑ ↓ pour naviguer, Entrée pour ouvrir, Échap pour fermer",
+ },
+} as const;
+
+export function GlobalSearchModal({
+ open,
+ onClose,
+ screens,
+ patientSearchHref,
+ canSearchPatients,
+ lang,
+}: {
+ open: boolean;
+ onClose: () => void;
+ screens: readonly SearchableScreen[];
+ patientSearchHref: string | null;
+ canSearchPatients: boolean;
+ lang: "en" | "fr";
+}) {
+ const t = T[lang];
+ const router = useRouter();
+ const dialogRef = useRef<HTMLDialogElement>(null);
+ const inputRef = useRef<HTMLInputElement>(null);
+ const titleId = useId();
+ const [query, setQuery] = useState("");
+ const [patients, setPatients] = useState<PatientHit[]>([]);
+ const [loading, setLoading] = useState(false);
+ const [activeIndex, setActiveIndex] = useState(0);
+
+ useEffect(() => {
+  const el = dialogRef.current;
+  if (!el) return;
+  if (open && !el.open) {
+   el.showModal();
+   setActiveIndex(0);
+   setTimeout(() => inputRef.current?.focus(), 0);
+  } else if (!open && el.open) {
+   el.close();
+  }
+ }, [open]);
+
+ useEffect(() => {
+  if (!open || !canSearchPatients) return;
+  const q = query.trim();
+  if (q.length < 2) {
+   setPatients([]);
+   setLoading(false);
+   return;
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(async () => {
+   setLoading(true);
+   try {
+    const res = await fetch(`/api/registry/proxy/patients/search?q=${encodeURIComponent(q)}&limit=6`, {
+     headers: { Accept: "application/json" },
+     credentials: "same-origin",
+     cache: "no-store",
+     signal: ctrl.signal,
+    });
+    if (!res.ok) {
+     setPatients([]);
+     return;
+    }
+    const body = await res.json();
+    const raw: unknown[] = Array.isArray(body)
+     ? body
+     : Array.isArray(body?.items)
+      ? body.items
+      : Array.isArray(body?.patients)
+       ? body.patients
+       : [];
+    const mapped: PatientHit[] = raw
+     .filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
+     .slice(0, 6)
+     .map((r) => ({
+      id: String(r.patientId ?? r.id ?? ""),
+      name: String(r.legalName ?? r.fullName ?? r.name ?? "Unnamed patient"),
+      mrn: typeof r.mrn === "string" ? r.mrn : typeof r.recordNumber === "string" ? r.recordNumber : undefined,
+      dob: typeof r.dateOfBirth === "string" ? r.dateOfBirth : undefined,
+      phone: typeof r.phone === "string" ? r.phone : undefined,
+     }))
+     .filter((p) => p.id.length > 0);
+    setPatients(mapped);
+   } catch {
+    if (!ctrl.signal.aborted) setPatients([]);
+   } finally {
+    if (!ctrl.signal.aborted) setLoading(false);
+   }
+  }, 180);
+  return () => {
+   clearTimeout(timer);
+   ctrl.abort();
+  };
+ }, [open, query, canSearchPatients]);
+
+ const matchingScreens = useMemo(() => {
+  const q = query.trim().toLowerCase();
+  if (!q) return screens.slice(0, 8);
+  return screens
+   .filter((s) => s.label.toLowerCase().includes(q) || s.moduleLabel.toLowerCase().includes(q))
+   .slice(0, 8);
+ }, [screens, query]);
+
+ const allResults = useMemo<ResultItem[]>(() => {
+  const out: ResultItem[] = [];
+  for (const p of patients) {
+   const meta = [p.mrn && `MRN ${p.mrn}`, p.dob, p.phone].filter(Boolean).join(" · ");
+   out.push({
+    kind: "patient",
+    key: `p-${p.id}`,
+    title: p.name,
+    subtitle: meta || p.id.slice(0, 8).toUpperCase(),
+    href: `/workforce/clinical/M05-S01?patientId=${encodeURIComponent(p.id)}`,
+   });
+  }
+  for (const s of matchingScreens) {
+   out.push({
+    kind: "screen",
+    key: `s-${s.id}`,
+    title: s.label,
+    subtitle: s.moduleLabel,
+    href: s.route,
+   });
+  }
+  return out;
+ }, [patients, matchingScreens]);
+
+ useEffect(() => {
+  setActiveIndex(0);
+ }, [query, patients.length]);
+
+ const go = (href: string) => {
+  onClose();
+  setQuery("");
+  router.push(href);
+ };
+
+ const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+  if (e.key === "ArrowDown") {
+   e.preventDefault();
+   if (allResults.length) setActiveIndex((i) => (i + 1) % allResults.length);
+  } else if (e.key === "ArrowUp") {
+   e.preventDefault();
+   if (allResults.length) setActiveIndex((i) => (i - 1 + allResults.length) % allResults.length);
+  } else if (e.key === "Enter" && allResults[activeIndex]) {
+   e.preventDefault();
+   go(allResults[activeIndex].href);
+  }
+ };
+
+ const patientResults = allResults.filter((r) => r.kind === "patient");
+ const screenResults = allResults.filter((r) => r.kind === "screen");
+
+ return (
+  <dialog
+   ref={dialogRef}
+   className={styles.searchDialog}
+   aria-labelledby={titleId}
+   onCancel={(e) => {
+    e.preventDefault();
+    onClose();
+   }}
+   onClick={(e) => {
+    if (e.target === dialogRef.current) onClose();
+   }}
+  >
+   <div className={styles.searchDialogHeader}>
+    <Search size={20} aria-hidden="true" />
+    <h2 id={titleId} className="visually-hidden">{t.title}</h2>
+    <input
+     ref={inputRef}
+     type="search"
+     value={query}
+     onChange={(e) => setQuery(e.target.value)}
+     onKeyDown={onKeyDown}
+     placeholder={t.placeholder}
+     aria-label={t.placeholder}
+     className={styles.searchDialogInput}
+    />
+    <button type="button" onClick={onClose} className={styles.searchDialogClose} aria-label={t.close}>
+     <X size={20} aria-hidden="true" />
+    </button>
+   </div>
+   <div className={styles.searchDialogBody}>
+    {loading && <p className={styles.searchDialogMeta} role="status">{t.searching}</p>}
+    {patientResults.length > 0 && (
+     <div className={styles.searchGroup}>
+      <p className={styles.searchGroupLabel}>{t.patients}</p>
+      <ul className={styles.searchList} role="listbox" aria-label={t.patients}>
+       {patientResults.map((item) => {
+        const idx = allResults.indexOf(item);
+        return (
+         <li key={item.key}>
+          <button
+           type="button"
+           className={styles.searchItem}
+           data-active={idx === activeIndex ? "true" : undefined}
+           onMouseEnter={() => setActiveIndex(idx)}
+           onClick={() => go(item.href)}
+          >
+           <UserRound size={18} aria-hidden="true" />
+           <span>
+            <strong>{item.title}</strong>
+            <small>{item.subtitle}</small>
+           </span>
+           <ArrowRight size={16} aria-hidden="true" />
+          </button>
+         </li>
+        );
+       })}
+      </ul>
+     </div>
+    )}
+    {screenResults.length > 0 && (
+     <div className={styles.searchGroup}>
+      <p className={styles.searchGroupLabel}>{t.screens}</p>
+      <ul className={styles.searchList} role="listbox" aria-label={t.screens}>
+       {screenResults.map((item) => {
+        const idx = allResults.indexOf(item);
+        return (
+         <li key={item.key}>
+          <button
+           type="button"
+           className={styles.searchItem}
+           data-active={idx === activeIndex ? "true" : undefined}
+           onMouseEnter={() => setActiveIndex(idx)}
+           onClick={() => go(item.href)}
+          >
+           <LayoutGrid size={18} aria-hidden="true" />
+           <span>
+            <strong>{item.title}</strong>
+            <small>{item.subtitle}</small>
+           </span>
+           <ArrowRight size={16} aria-hidden="true" />
+          </button>
+         </li>
+        );
+       })}
+      </ul>
+     </div>
+    )}
+    {!loading && allResults.length === 0 && (
+     <p className={styles.searchDialogMeta}>{query.trim() ? t.noMatch : t.empty}</p>
+    )}
+   </div>
+   <div className={styles.searchDialogFoot}>
+    <span>{t.hint}</span>
+    {patientSearchHref && (
+     <button
+      type="button"
+      className={styles.searchFullBtn}
+      onClick={() => go(query.trim() ? `${patientSearchHref}?q=${encodeURIComponent(query.trim())}` : patientSearchHref)}
+     >
+      <span>{t.fullSearch}</span>
+      <ArrowRight size={15} aria-hidden="true" />
+     </button>
+    )}
+   </div>
+  </dialog>
+ );
+}

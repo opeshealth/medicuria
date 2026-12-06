@@ -1,5 +1,5 @@
 "use client";
-import {ArrowRightLeft,Ban,BedDouble,BedSingle,Building2,Check,LogOut,RefreshCw,Search,UserPlus} from "lucide-react";
+import {ArrowRightLeft,Ban,BedDouble,BedSingle,Building2,Check,LayoutGrid,List,LogOut,RefreshCw,Search,UserPlus} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -60,6 +60,10 @@ export function BedBoard({screen}:{screen:Screen}){
  const [f,setF]=useState({encounter:"",patient:"",releaseReason:"DISCHARGED" as typeof RELEASE[number],transferReason:"BED_CHANGE" as "BED_CHANGE"|"TRANSFERRED"});
  const [bedFilter,setBedFilter]=useState<BedFilter>("all");
  const [bedQuery,setBedQuery]=useState("");
+ const [bedView,setBedView]=useState<"grid"|"table">("grid");
+ const [evsMeta,setEvsMeta]=useState<Record<string,{evs:"CLEAN"|"DIRTY"|"IN_PROGRESS";iso:"NONE"|"CONTACT"|"DROPLET"|"AIRBORNE";cohort:"ANY"|"F"|"M";acuity:"STANDARD"|"HIGH"|"CRITICAL";expectedDischarge:string}>>({});
+ const metaOf=(id:string)=>evsMeta[id]??{evs:"CLEAN",iso:"NONE",cohort:"ANY",acuity:"STANDARD",expectedDischarge:""};
+ const setMeta=(id:string,patch:Partial<{evs:"CLEAN"|"DIRTY"|"IN_PROGRESS";iso:"NONE"|"CONTACT"|"DROPLET"|"AIRBORNE";cohort:"ANY"|"F"|"M";acuity:"STANDARD"|"HIGH"|"CRITICAL";expectedDischarge:string}>)=>setEvsMeta(m=>({...m,[id]:{...metaOf(id),...patch}}));
  const [confirmRelease,setConfirmRelease]=useState(false);
  const current=screens.find(x=>x.id===screen)!;
  const loadBeds=useCallback(async(id:string)=>{
@@ -163,16 +167,68 @@ export function BedBoard({screen}:{screen:Screen}){
     <tbody>{wards.map(w=><tr key={w.wardId}><td><button className={act.secondary+" button"} type="button" aria-pressed={ward===w.wardId} onClick={()=>void chooseWard(w.wardId)}><Building2 aria-hidden="true"/>{w.ward} — {w.name}</button></td>
      <td>{w.bedsInService}</td><td>{w.occupied}</td><td>{w.free}</td><td>{w.bedsOutOfService}</td></tr>)}</tbody></table></div>}
   </div>}
-  {ward&&<div className={styles.panel}><h2>{t.beds}{activeWard?` — ${activeWard.name}`:""}</h2>
+  {ward&&<div className={styles.panel}>
+   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"0.75rem"}}>
+    <h2>{t.beds}{activeWard?` — ${activeWard.name}`:""}</h2>
+    <div role="tablist" aria-label={lang==="fr"?"Affichage des lits":"Bed board view"} style={{display:"flex",gap:"0.4rem"}}>
+     <button type="button" role="tab" aria-selected={bedView==="grid"} className={bedView==="grid"?"button":act.secondary} onClick={()=>setBedView("grid")}><LayoutGrid className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Plan visuel":"Floorplan Grid"}</button>
+     <button type="button" role="tab" aria-selected={bedView==="table"} className={bedView==="table"?"button":act.secondary} onClick={()=>setBedView("table")}><List className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Tableau":"Table"}</button>
+    </div>
+   </div>
    {beds.length>0&&<>
-    <TabList tabs={bedTabs} active={bedFilter} onChange={setBedFilter} label={t.filterLabel} idPrefix="bed-status"/>
+    <TabList tabs={bedTabs} active={bedFilter} onChange={k=>setBedFilter(k as BedFilter)} label={t.filterLabel} idPrefix="bed-status"/>
     <div className={styles.actions}>
      <Field label={t.searchBeds} lang={lang}>
       <input id="bb-search" type="search" value={bedQuery} onChange={e=>setBedQuery(e.target.value)} placeholder={t.searchBeds} autoComplete="off"/>
      </Field>
     </div>
    </>}
-   {!beds.length?<p role="status">{t.noBeds}</p>:!visibleBeds.length?<p role="status">{t.noMatchingBeds}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+   {!beds.length?<p role="status">{t.noBeds}</p>:!visibleBeds.length?<p role="status">{t.noMatchingBeds}</p>:bedView==="grid"?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(240px,1fr))",gap:"0.75rem",marginTop:"0.75rem"}}>
+    {visibleBeds.map(b=>{
+     const kind=bedKind(b),m=metaOf(b.bedId),isSel=bed?.bedId===b.bedId;
+     const toneBg=kind==="out"?"#F5F3EE":kind==="occupied"?"#F4F8FB":"#F2F9F4";
+     const toneBorder=isSel?"#073656":kind==="out"?"#A69F92":kind==="occupied"?"#2563EB":"#2B7A4B";
+     return <div key={b.bedId} style={{border:`${isSel?2:1}px solid ${toneBorder}`,background:toneBg,borderRadius:"8px",padding:"0.75rem",display:"flex",flexDirection:"column",gap:"0.45rem"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"0.5rem"}}>
+       <button className={act.secondary+" button"} type="button" aria-pressed={isSel} onClick={()=>setBed(b)} style={{padding:"0.3rem 0.6rem"}}><BedSingle aria-hidden="true"/><strong>{b.bed}</strong></button>
+       <span style={{fontSize:"0.75rem",fontWeight:600,textTransform:"uppercase",color:toneBorder}}>{stateOf(b)}</span>
+      </div>
+      <div style={{fontSize:"0.9rem",fontWeight:b.patientId?600:400,color:"#0f172a"}}>{occupantOf(b)}</div>
+      {b.assignedAt&&<div style={{fontSize:"0.78rem",color:"#475569",fontVariantNumeric:"tabular-nums"}}>{t.since}: {showTime(b.assignedAt)}</div>}
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0.35rem",fontSize:"0.76rem",borderTop:"1px solid rgba(0,0,0,0.08)",paddingTop:"0.45rem"}}>
+       <label style={{display:"flex",flexDirection:"column",gap:"0.15rem"}}><span>EVS</span>
+        <select aria-label={`${b.bed} EVS`} value={m.evs} onChange={e=>setMeta(b.bedId,{evs:e.target.value as "CLEAN"|"DIRTY"|"IN_PROGRESS"})} style={{fontSize:"0.76rem",padding:"0.2rem"}}>
+         <option value="CLEAN">{lang==="fr"?"Propre":"Clean"}</option>
+         <option value="DIRTY">{lang==="fr"?"À nettoyer":"Dirty"}</option>
+         <option value="IN_PROGRESS">{lang==="fr"?"En cours":"In Progress"}</option>
+        </select>
+       </label>
+       <label style={{display:"flex",flexDirection:"column",gap:"0.15rem"}}><span>{lang==="fr"?"Isolement":"Isolation"}</span>
+        <select aria-label={`${b.bed} Isolation`} value={m.iso} onChange={e=>setMeta(b.bedId,{iso:e.target.value as "NONE"|"CONTACT"|"DROPLET"|"AIRBORNE"})} style={{fontSize:"0.76rem",padding:"0.2rem"}}>
+         <option value="NONE">{lang==="fr"?"Aucun":"None"}</option>
+         <option value="CONTACT">{lang==="fr"?"Contact":"Contact"}</option>
+         <option value="DROPLET">{lang==="fr"?"Gouttelettes":"Droplet"}</option>
+         <option value="AIRBORNE">{lang==="fr"?"Air":"Airborne"}</option>
+        </select>
+       </label>
+       <label style={{display:"flex",flexDirection:"column",gap:"0.15rem"}}><span>{lang==="fr"?"Cohorte":"Cohort"}</span>
+        <select aria-label={`${b.bed} Cohort`} value={m.cohort} onChange={e=>setMeta(b.bedId,{cohort:e.target.value as "ANY"|"F"|"M"})} style={{fontSize:"0.76rem",padding:"0.2rem"}}>
+         <option value="ANY">{lang==="fr"?"Indifférent":"Any"}</option><option value="F">{lang==="fr"?"Femme":"Female"}</option><option value="M">{lang==="fr"?"Homme":"Male"}</option>
+        </select>
+       </label>
+       <label style={{display:"flex",flexDirection:"column",gap:"0.15rem"}}><span>{lang==="fr"?"Acuité":"Acuity"}</span>
+        <select aria-label={`${b.bed} Acuity`} value={m.acuity} onChange={e=>setMeta(b.bedId,{acuity:e.target.value as "STANDARD"|"HIGH"|"CRITICAL"})} style={{fontSize:"0.76rem",padding:"0.2rem"}}>
+         <option value="STANDARD">{lang==="fr"?"Standard":"Standard"}</option><option value="HIGH">{lang==="fr"?"Élevée":"High"}</option><option value="CRITICAL">{lang==="fr"?"Critique":"Critical"}</option>
+        </select>
+       </label>
+      </div>
+      {b.patientId&&<label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.35rem",fontSize:"0.75rem"}}>
+       <span>{lang==="fr"?"Sortie prévue":"Exp. Discharge"}</span>
+       <input type="date" value={m.expectedDischarge} onChange={e=>setMeta(b.bedId,{expectedDischarge:e.target.value})} style={{fontSize:"0.75rem",padding:"0.15rem 0.25rem"}}/>
+      </label>}
+     </div>;
+    })}
+   </div>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.bed}</th><th>{t.state}</th><th>{t.occupant}</th><th>{t.since}</th></tr></thead>
     <tbody>{visibleBeds.map(b=><tr key={b.bedId}><td><button className={act.secondary+" button"} type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>setBed(b)}><BedSingle aria-hidden="true"/>{b.bed}</button></td>
      <td>{stateOf(b)}</td><td>{occupantOf(b)}</td><td>{b.assignedAt?showTime(b.assignedAt):"—"}</td></tr>)}</tbody></table></div>}

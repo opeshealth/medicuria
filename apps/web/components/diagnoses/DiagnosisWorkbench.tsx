@@ -3,6 +3,7 @@ import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,NotePicker,PatientPicker} from "../shared-pickers/pickers";
 import {Field,FormActions,RequiredNote} from "../dashboards/kit/Form";
+import {confirmAccessible} from "../dashboards/kit";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import act from "../shared-pickers/actions.module.css";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -51,10 +52,10 @@ export function DiagnosisWorkbench(){
  const [loadedFor,setLoadedFor]=useState("");
  const currentScope=f.patient.toLowerCase()+"/"+f.encounter.toLowerCase();scope.current=currentScope;
  const dirty=!!(f.code||f.display||f.onset||f.evidence||f.errReason||f.differential||f.system!=="ICD-10"||f.certainty!=="CONFIRMED"||f.role!=="PRIMARY");
- const discard=()=>!dirty||window.confirm(M05_LEAVE_PROMPT[lang]);
+ const discard=()=>!dirty?Promise.resolve(true):confirmAccessible(M05_LEAVE_PROMPT[lang],lang);
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>{if(!inFlight.current)setF(s=>({...s,[k]:v}));};
  const clearPrivate=()=>{dropContext();epoch.current++;retry.current=null;setRows([]);setSel(null);setLoaded(false);setLoadedFor("");setHanded(null);setF(s=>({...s,...emptyFields}));};
- const changeScope=(patient:string,encounter:string)=>{if(inFlight.current||!discard())return;clearPrivate();scope.current=patient.toLowerCase()+"/"+encounter.toLowerCase();setF(s=>({...s,...emptyFields,patient,encounter}));setState("idle");setNotice("");};
+ const changeScope=(patient:string,encounter:string)=>{if(inFlight.current)return;void discard().then(ok=>{if(!ok||inFlight.current)return;clearPrivate();scope.current=patient.toLowerCase()+"/"+encounter.toLowerCase();setF(s=>({...s,...emptyFields,patient,encounter}));setState("idle");setNotice("");});};
  useUnsavedNavigation({dirty,pending:inFlight,lang});
  useEffect(()=>()=>{epoch.current++;},[]);
  const encounterOk=uuid.test(f.encounter);
@@ -119,14 +120,14 @@ export function DiagnosisWorkbench(){
  const codeBad=!/^[A-Za-z0-9][A-Za-z0-9.\-]{0,31}$/.test(f.code.trim()),displayBad=!f.display.trim()||f.display.length>200;
  const named=(id:string|null)=>{const r=rows.find(x=>x.diagnosisId===id);return r?r.code+" · "+r.display:"—";};
  const canAct=!busy&&!!sel&&loadedFor===currentScope;
- return <main className={styles.root} lang={lang} data-screen-id="M05-S03">
+ return <section className={styles.root} lang={lang} data-screen-id="M05-S03">
   <div className={styles.head}><div><h1>{t.title}</h1></div>
    <OutsideShell><label className={styles.lang} htmlFor="dg-lang">{t.language}<select id="dg-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <fieldset disabled={busy} className="form-section" data-columns={2}><legend>{t.context}</legend>
    <PatientPicker id="dg-pat" lang={lang} value={f.patient} onChange={id=>changeScope(id,"")}/>
    <EncounterPicker id="dg-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={id=>changeScope(f.patient,id)}/>
-   <div className="form-actions"><button type="button" className={act.secondary} disabled={busy} onClick={()=>{if(discard()){retry.current=null;setTried(false);setF(s=>({...s,...emptyFields}));void load();}}}><RefreshCcw className="icon-md" aria-hidden="true"/>{t.load}</button></div></fieldset>
+   <div className="form-actions"><button type="button" className={act.secondary} disabled={busy} onClick={()=>{void discard().then(ok=>{if(!ok)return;retry.current=null;setTried(false);setF(s=>({...s,...emptyFields}));void load();});}}><RefreshCcw className="icon-md" aria-hidden="true"/>{t.load}</button></div></fieldset>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
@@ -134,7 +135,7 @@ export function DiagnosisWorkbench(){
   {state==="ready"&&<div className={styles.panel}><h2>{t.lineageTitle}</h2>
    {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.system}</th><th>{t.code}</th><th>{t.display}</th><th>{t.certainty}</th><th>{t.role}</th><th>{t.status}</th><th>{t.onset}</th><th>{t.recordedAt}</th><th>{t.recordedBy}</th></tr></thead>
-    <tbody>{rows.map(r=><tr key={r.diagnosisId}><td><button type="button" className={act.secondary} disabled={busy||r.status!=="ACTIVE"} aria-label={t.select+" "+r.code} aria-pressed={sel?.diagnosisId===r.diagnosisId} onClick={()=>{if(!inFlight.current&&discard()){retry.current=null;setTried(false);setF(s=>({...s,...emptyFields}));setSel(r);}}}><Check className="icon-md" aria-hidden="true"/>{t.select}</button></td>
+    <tbody>{rows.map(r=><tr key={r.diagnosisId}><td><button type="button" className={act.secondary} disabled={busy||r.status!=="ACTIVE"} aria-label={t.select+" "+r.code} aria-pressed={sel?.diagnosisId===r.diagnosisId} onClick={()=>{if(inFlight.current)return;void discard().then(ok=>{if(!ok||inFlight.current)return;retry.current=null;setTried(false);setF(s=>({...s,...emptyFields}));setSel(r);});}}><Check className="icon-md" aria-hidden="true"/>{t.select}</button></td>
      <td>{r.codeSystem}</td><td>{r.code}</td><td>{r.display}{r.differentialOf?<small> ({t.differential}: {named(r.differentialOf)})</small>:null}</td><td>{stateLabel(r.certainty,lang)}</td><td>{stateLabel(r.role,lang)}</td><td>{stateLabel(r.status,lang)}{r.supersedes?" · "+t.supersedes+" "+named(r.supersedes):""}{r.errorReason?" · "+r.errorReason:""}</td><td>{r.onsetOn??"—"}</td><td>{r.recordedAt?showTime(r.recordedAt):"—"}</td><td>{staffName(staff,r.recordedBy,lang)}</td></tr>)}</tbody></table></div>}
   </div>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();record();}}>
@@ -163,5 +164,5 @@ export function DiagnosisWorkbench(){
    dirty={false}
    ctx={loaded&&loadedFor===currentScope&&state==="ready"&&uuid.test(f.patient)&&uuid.test(f.encounter)?{patient:f.patient.toLowerCase(),encounter:f.encounter.toLowerCase(),...(handed?.note&&handed.encounter===f.encounter.toLowerCase()?{note:handed.note}:{})}:null}/>
   <p className={styles.footer}>{t.notCertified}</p>
- </main>;
+ </section>;
 }

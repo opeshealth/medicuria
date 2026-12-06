@@ -24,7 +24,7 @@ function OperationIcon({id}:{id:string}){
 import {OpsLangSwitch,Tx,txt,useOpsLang} from "./OpsLang";
 export function OperationsCatalogue(){
  const {lang,change}=useOpsLang();
- return <main className={styles.root} id="main" lang={lang}>
+ return <section className={styles.root} id="main" lang={lang}>
   <a className={styles.skip} href="#modules"><Tx lang={lang} k="ops.skip"/></a>
   <header className={styles.header}>
    <p className={styles.eyebrow}><Tx lang={lang} k="ops.eyebrow"/></p>
@@ -54,5 +54,5 @@ export function OperationsCatalogue(){
   </section>
   <nav aria-label={txt(lang,"ops.mortuaryNavLabel")} className={styles.screenList}><Link href="/workforce/mortuary"><Tx lang={lang} k="ops.mortuaryLink"/> <Tx lang={lang} k="ops.mortuaryNote"/></Link></nav>
   <footer className={styles.footer}><Tx lang={lang} k="ops.footer"/></footer>
- </main>;
+ </section>;
 }

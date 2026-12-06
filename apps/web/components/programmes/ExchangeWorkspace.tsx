@@ -12,6 +12,7 @@ import {call,type Failure,type Result} from "../../lib/programmes/client";
 import {PAGES,errorText,word,type Lang,type Slug} from "../../lib/programmes/pages";
 import {cellText,codeLabel} from "../../lib/programmes/codes";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {StructuredInspector} from "../dashboards/kit";
 
 /** One icon per programme page, shared by the page navigators of every programme. */
 const PAGE_ICONS:Record<string,LucideIcon>={connection:PlugZap,policy:ShieldCheck,mapping:ArrowLeftRight,outbox:Send,exceptions:TriangleAlert,inbox:InboxIcon,reconciliation:Scale,identity:IdCard,
@@ -254,7 +255,7 @@ function Inbox({c}:{c:Ctx}){
  <Loaded c={c} r={r} reload={reload}>{d=><><Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["ownerModule","Owner","Responsable"],["state","State","État"],["sourceVersion","Version","Version"],["failureCode","Problem","Problème"],["ackState","Acknowledgement","Accusé"],["receivedAt","Received","Reçu"]]}
   action={x=><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(String(x.id))}><Eye aria-hidden="true"/>{c.w("details")}</button>}/><Pager c={c} p={d} set={setPage}/></>}</Loaded>
  {open&&<section className={styles.panel}><h2>{c.w("details")}</h2><Loaded c={c} r={one.r} reload={one.reload}>{m=><>
-  {"payload" in m?<pre className={styles.pre}>{JSON.stringify(m.payload,null,2)}</pre>:<p>{c.w("payloadHidden")}</p>}
+  {"payload" in m?<StructuredInspector data={m.payload} lang={c.lang} title={c.w("details")}/>:<p>{c.w("payloadHidden")}</p>}
   {m.canDecide===true&&<><Text id="i-ref" label={c.w("ownerRecord")} value={ref} set={setRef}/>
    <Decide c={c} path={`inbox/${open}/decision`} version={m.version} after={()=>{reload();one.reload();}} buttons={[{label:c.w("applied"),body:{decision:"APPLIED",ownerRecordRef:ref||null}},{label:c.w("refused"),body:{decision:"REFUSED"},danger:true}]}/></>}</>}</Loaded></section>}</>;
 }
@@ -335,6 +336,6 @@ export function ExchangeWorkspace({slug}:{slug:Slug}){
    <div className={styles.langBox}><label htmlFor="x-lang">{c.w("language")}</label>
     <select id="x-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></header>
   <nav aria-label={c.w("nav")}><ul className={styles.nav}>{PAGES.map(p=><li key={p.slug}><Link href={"/workforce/programmes/exchange/"+p.slug} aria-current={p.slug===slug?"page":undefined}><PageIcon slug={p.slug}/>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>
-  <main id="content" tabIndex={-1}><Body c={c}/></main>
+  <div id="content" tabIndex={-1}><Body c={c}/></div>
  </div></div>;
 }

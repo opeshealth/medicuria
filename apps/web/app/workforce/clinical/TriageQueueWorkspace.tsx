@@ -212,7 +212,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  const stale=phase==="ready"&&(failed||(lastOk!==null&&now-lastOk>STALE_MS));
  const statusText=phase==="ready"?t.ready:t[phase];
  const sel=(label:string,value:string,set:(v:string)=>void,opts:[string,string][])=><label>{label}<select value={value} onChange={e=>set(e.target.value)}><option value="all">{t.all}</option>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>;
- return <main className="syn-live-workspace" data-real-screen-id={screenId} lang={locale}>
+ return <section className="syn-live-workspace" data-real-screen-id={screenId} lang={locale}>
   <WorkspaceHomeLink lang={locale}/>
   <header className="syn-live-header"><h1>{fixedView?t.handoverTitle:t.title}</h1><p>{fixedView?t.handoverSubtitle:t.subtitle}</p><OutsideShell><div className="syn-live-languages"><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></div></OutsideShell></header>
   {s1&&<p><Link href={screenPath("M03-S02")}>{locale==="fr"?"Ouvrir une admission en urgence":"Open emergency intake"}<Siren className="icon-md" aria-hidden="true"/></Link> · <Link href={screenPath("M03-S04")}>{locale==="fr"?"Réévaluer":"Reassess"}<Activity className="icon-md" aria-hidden="true"/></Link></p>}
@@ -263,5 +263,5 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
     </form>}
    </dialog>}
   </section>
- </main>;
+ </section>;
 }

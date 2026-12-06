@@ -451,7 +451,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
   message(new Error(readRefusal.code),language):notice;
  const noticeLines=shownNotice.split("\n");
  const intakeScreen=mortuaryCatalog.screens.find(s=>s.id==="M27-S02");
- return <main className={styles.root} lang={language} aria-labelledby="mortuary-workstation" data-module-id="M27" data-screen-id={screenId}>
+ return <section className={styles.root} lang={language} aria-labelledby="mortuary-workstation" data-module-id="M27" data-screen-id={screenId}>
   <header className={styles.intro}>
    <div>
     <h1 id="mortuary-workstation">{say(name,nameFr)}</h1>
@@ -670,5 +670,5 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    {screen!=="M27-S01"&&<Link href={screenPath("M27-S01")+"#app-content"} onClick={event=>workspaceNavigationIntent(event,screenPath("M27-S01"))}>{say("Back to the mortuary register","Retour au registre mortuaire")}</Link>}
    <Link href="/workforce#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{say("Back to your workspace","Retour à votre espace de travail")}</Link>
   </nav>
- </main>;
+ </section>;
 }

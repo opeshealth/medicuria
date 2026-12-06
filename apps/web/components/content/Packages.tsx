@@ -5,6 +5,7 @@ import {call,newKey,parseJsonObject} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,humanize,severityWord,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
+import {StructuredInspector} from "../dashboards/kit";
 
 type Pkg={id:string;packageKey:string;versionNo:number;status:string;definitionHash:string;sourceAttribution:string;effectiveFrom:string;effectiveTo:string|null;
  previousId:string|null;authorId:string;version:number;updatedAt:string;definition?:any;goldenCases?:any[]};
@@ -97,7 +98,7 @@ function Inner(){
      <div className={styles.actions}><ActionButton icon={ShieldCheck} label={t("pk.validate")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`packages/${p.id}/validate`,{body:{expectedVersion:p.version}}),()=>setDone(t("pk.validate")))}/></div>
      <p className={styles.actionNote}>{t("ap.stepNote")}</p>
      <h3>{t("pk.definition")}</h3>
-     <pre className={`${styles.mono} ${styles.pre}`}>{JSON.stringify(p.definition,null,1)}</pre>
+     <StructuredInspector data={p.definition} lang={lang} title={t("pk.definition")}/>
      <h3>{t("pk.evaluate")}</h3>
      <p className={styles.hint}>{t("pk.advisory")}</p>
      <Field id="ev-f" label={t("pk.facts")} wide><textarea id="ev-f" className={`${styles.input} ${styles.mono}`} rows={5} value={facts} onChange={e=>setFacts(e.target.value)}/></Field>

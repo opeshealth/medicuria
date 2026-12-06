@@ -146,7 +146,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
   }finally{setBusy(false);}
  };
  const label=screens.find(s=>s.id===screen)!;
- return <main className={styles.root}>
+ return <section className={styles.root}>
   <header className={styles.head}>
    <div><h1 data-module-id="M33" data-screen-id={screen}>{t.title}: {label[lang]}</h1></div>
    <label className={styles.lang}>{t.language}
@@ -248,5 +248,5 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
       <tbody>{audit.map(a=><tr key={a.seq}><td>{a.seq}</td><td>{stateWord(lang,a.kind)}</td><td><Who id={a.actor_id} t={t}/></td><td>{showTime(a.occurred_at)}</td>
        <td><small className={v.ref}>{t.hashRef} {a.entry_hash.slice(0,8)}</small></td><td><small className={v.ref}>{t.hashRef} {a.prev_hash.slice(0,8)}</small></td></tr>)}</tbody></table></div>}
    </section></>}
- </main>;
+ </section>;
 }

@@ -5,6 +5,7 @@ import {ArrowRight} from "lucide-react";
 import {handOff,dropContext,M05_ROUTE,type M05Context,type M05Screen} from "../../lib/m05/task-context";
 import {handoffScreenId} from "../../lib/app-shell/workforce-routes.mjs";
 import {handoffToObservationCapture,clearObservationCaptureHandoff,observationSessionBoundary} from "../../lib/m05/observation-handoff";
+import {confirmAccessible} from "../dashboards/kit";
 
 const label:Record<M05Screen,{en:string;fr:string}>={
  "M05-S01":{en:"Back to clinical workspace",fr:"Retour à l’espace clinique"},
@@ -56,7 +57,12 @@ export function M05TaskLinks({from,targets,ctx,lang,dirty=false}:{from:M05Screen
    <Link className="button" href={M05_ROUTE(s)} data-m05-target={s} onClick={e=>{
     if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
     clearObservationCaptureHandoff();
-    if(dirty&&!window.confirm(leave[lang])){e.preventDefault();return;}
+    if(dirty){
+     e.preventDefault();
+     const href=M05_ROUTE(s);
+     void confirmAccessible(leave[lang],lang).then(ok=>{if(ok){send();window.location.assign(href);}});
+     return;
+    }
     send();
    }}><ArrowRight className="icon-md" aria-hidden="true"/>{label[s][lang]}</Link></li>)}</ul>
  </nav>;

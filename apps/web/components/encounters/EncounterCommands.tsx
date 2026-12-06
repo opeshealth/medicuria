@@ -13,6 +13,7 @@ import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import workspace from "./encounter-workspace.module.css";
 const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+workspace.root,panel:baseStyles.panel+" "+workspace.root};
 import {Field} from "../dashboards/kit/Form";
+import {confirmAccessible} from "../dashboards/kit";
 import act from "../shared-pickers/actions.module.css";
 import {takeEncounterContext,setEncounterContext,isEncounterNavigation,type EncounterContext} from "./encounter-context";
 
@@ -53,14 +54,14 @@ function useEncounter(options:EmbeddedEncounter={}){
  const [phase,setPhase]=useState<Phase>("idle"),[detail,setDetail]=useState("");
  const [loadedFor,setLoadedFor]=useState("");const [autoLoad,setAutoLoad]=useState(false);
  const epoch=useRef(0),pending=useRef(false),scope=useRef({patient,encounter});scope.current={patient,encounter};
- const retry=useRef<{key:string;commandId:string}|null>(null),minimumRevision=useRef(0),guard=useRef<()=>boolean>(()=>true);
+ const retry=useRef<{key:string;commandId:string}|null>(null),minimumRevision=useRef(0),guard=useRef<()=>boolean|Promise<boolean>>(()=>true);
  const handed=useRef<ReturnType<typeof takeEncounterContext>>(null);
  const ids=uuid.test(patient)&&uuid.test(encounter),scopeKey=patient+"/"+encounter;
  const suppliedCurrent=options.initialContext===undefined||!!options.initialContext&&options.initialContext.patient===patient&&options.initialContext.encounter===encounter;
  const base="/api/clinical/longitudinal/"+patient.toLowerCase()+"/"+encounter.toLowerCase();
  const failure=(status:number):Phase=>status===401?"signin":status===403||status===404?"denied":status===409?"conflict":status===400?"invalid":"unavailable";
  const clear=()=>{epoch.current++;setRevision(null);setStage("");setLoadedFor("");setDetail("");setPhase("idle");retry.current=null;minimumRevision.current=0;};
- const change=(next:{patient:string;encounter:string})=>{if(pending.current||!guard.current())return;clear();scope.current=next;assignPatient(next.patient);assignEncounter(next.encounter);};
+ const change=(next:{patient:string;encounter:string})=>{if(pending.current)return;void Promise.resolve(guard.current()).then(ok=>{if(!ok||pending.current)return;clear();scope.current=next;assignPatient(next.patient);assignEncounter(next.encounter);});};
  const setPatient=(id:string)=>change({patient:id,encounter:""});
  const setEncounter=(id:string)=>change({patient,encounter:id});
  const scrub=(status:number)=>{clear();scope.current={patient:"",encounter:""};assignPatient("");assignEncounter("");setPhase(failure(status));options.onAccessDenied?.();};
@@ -141,10 +142,10 @@ export function AdmissionWorkbench(){
  const [lang,setLang]=useShellLanguage(),t=dict[lang],e=useEncounter();
  const [reason,setReason]=useState(""),[bed,setBed]=useState(""),[ward,setWard]=useState(""),[clinician,setClinician]=useState("");
  const staff=useStaffDirectory();
- e.guard.current=()=>!(reason||bed||ward||clinician)||window.confirm(lang==="fr"?"Changer de consultation effacera les champs de ce formulaire. Enregistrez d’abord les modifications nécessaires. Continuer ?":"Changing encounter will clear this form. Save any changes you need first. Continue?");
+ e.guard.current=()=>!(reason||bed||ward||clinician)||confirmAccessible(lang==="fr"?"Changer de consultation effacera les champs de ce formulaire. Enregistrez d’abord les modifications nécessaires. Continuer ?":"Changing encounter will clear this form. Save any changes you need first. Continue?",lang);
  useEffect(()=>{setReason("");setBed("");setWard("");setClinician("");},[e.scopeKey]);
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
- return <main className={styles.root} lang={lang} data-real-screen-id="M04-S03">
+ return <section className={styles.root} lang={lang} data-real-screen-id="M04-S03">
   <div className={styles.head}><div><p className={workspace.context}><Stethoscope size={24} aria-hidden="true"/>{lang==="fr"?"Consultation":"Encounter care"}</p><h1>{t.title}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={v=>setLang(v.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.makerChecker}</p>
@@ -168,7 +169,7 @@ export function AdmissionWorkbench(){
    <div className={styles.actions}><Action icon={UserCheck} id="ad-assign" label={lang==="fr"?"Affecter le clinicien responsable":"Assign responsible clinician"} reason={active||(clinician?"":(lang==="fr"?"Choisissez un clinicien.":"Choose a clinician."))} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.assign_clinician",{clinicianId:clinician})}/></div>
   </div>
   <p className={styles.footer}>{t.notCertified}</p>
- </main>;
+ </section>;
 }
 
 function WorkbenchHeader({t,lang,setLang,screen,title}:{t:Dict;lang:Locale;setLang:(v:Locale)=>void;screen:"S06"|"S07";title:string}){
@@ -180,7 +181,7 @@ function WorkbenchHeader({t,lang,setLang,screen,title}:{t:Dict;lang:Locale;setLa
 export function TransferCommandsPanel({lang}:{lang:Locale}){
  const t=dict[lang],e=useEncounter();
  const [ward,setWard]=useState("");
- e.guard.current=()=>!ward||window.confirm(lang==="fr"?"Changer de consultation effacera le service choisi. Continuer ?":"Changing encounter will clear the selected ward. Continue?");
+ e.guard.current=()=>!ward||confirmAccessible(lang==="fr"?"Changer de consultation effacera le service choisi. Continuer ?":"Changing encounter will clear the selected ward. Continue?",lang);
  useEffect(()=>{setWard("");},[e.scopeKey]);
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
  return <section className={styles.panel} lang={lang} aria-label={t.transferTitle}><h2>{t.transferTitle}</h2>
@@ -199,10 +200,10 @@ export function TransferCommandsPanel({lang}:{lang:Locale}){
 export function DischargePlanningWorkbench(){
  const [lang,setLang]=useShellLanguage(),t=dict[lang],e=useEncounter();
  const [plan,setPlan]=useState("");
- e.guard.current=()=>!plan||window.confirm(lang==="fr"?"Changer de consultation effacera le plan saisi. Continuer ?":"Changing encounter will clear the entered plan. Continue?");
+ e.guard.current=()=>!plan||confirmAccessible(lang==="fr"?"Changer de consultation effacera le plan saisi. Continuer ?":"Changing encounter will clear the entered plan. Continue?",lang);
  useEffect(()=>{setPlan("");},[e.scopeKey]);
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
- return <main className={styles.root} lang={lang} data-real-screen-id="M04-S06">
+ return <section className={styles.root} lang={lang} data-real-screen-id="M04-S06">
   <WorkbenchHeader t={t} lang={lang} setLang={setLang} screen="S06" title={t.planTitle}/>
   <p className={styles.warning} role="note">{t.planNote}</p>
   <div className={styles.panel}><Context lang={lang} e={e} t={t} prefix="dp"/></div>
@@ -211,17 +212,17 @@ export function DischargePlanningWorkbench(){
    <div className={styles.actions}><Action icon={Send} id="dp-submit" label={t.submitPlan} reason={active||(plan.trim()?"":t.needPlan)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.submit_discharge_plan",{plan:plan.trim()})}/></div>
   </div>
   <p className={styles.footer}>{t.notCertified}</p>
- </main>;
+ </section>;
 }
 
 /** M04-S07. Needs encounter.discharge.authorize at the service; the authority value is entered by the clinician and never defaulted. */
 export function DischargeAuthorityWorkbench(){
  const [lang,setLang]=useShellLanguage(),t=dict[lang],e=useEncounter();
  const [authority,setAuthority]=useState("");
- e.guard.current=()=>!authority||window.confirm(lang==="fr"?"Changer de consultation effacera la référence saisie. Continuer ?":"Changing encounter will clear the entered reference. Continue?");
+ e.guard.current=()=>!authority||confirmAccessible(lang==="fr"?"Changer de consultation effacera la référence saisie. Continuer ?":"Changing encounter will clear the entered reference. Continue?",lang);
  useEffect(()=>{setAuthority("");},[e.scopeKey]);
  const planned=e.revision===null?t.needLoad:e.stage!=="DISCHARGE_PLANNED"?t.needPlanned2:"";
- return <main className={styles.root} lang={lang} data-real-screen-id="M04-S07">
+ return <section className={styles.root} lang={lang} data-real-screen-id="M04-S07">
   <WorkbenchHeader t={t} lang={lang} setLang={setLang} screen="S07" title={t.authTitle}/>
   <p className={styles.warning} role="note">{t.authNote}</p>
   <div className={styles.panel}><Context lang={lang} e={e} t={t} prefix="da"/></div>
@@ -230,5 +231,5 @@ export function DischargeAuthorityWorkbench(){
    <div className={styles.actions}><Action icon={ShieldCheck} id="da-submit" label={t.authorize} reason={planned||(authority.trim()?"":t.needAuthority)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.authorize_discharge",{authority:authority.trim()})}/></div>
   </div>
   <p className={styles.footer}>{t.notCertified}</p>
- </main>;
+ </section>;
 }

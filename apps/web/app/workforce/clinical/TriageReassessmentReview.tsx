@@ -6,6 +6,7 @@ import {ChevronRight,Eraser,History} from "lucide-react";
 import {triageWord} from "../../../components/triage/TriageCommandPanel";
 import "./triage-review.css";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {RefreshNotice,useSafeVisibilityRefresh} from "../../../components/dashboards/kit/SafetyControls";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 type RecordEntry={revision:number;operation:string;occurredAt:string;digest:string};
@@ -42,7 +43,7 @@ export default function TriageReassessmentReview(){
  const abort=useRef<AbortController|null>(null),t=strings[locale];
  const statusRef=useRef<HTMLDivElement>(null);
  const clear=useCallback(()=>{abort.current?.abort();abort.current=null;setPatientId("");setCaseId("");setPhase("idle");setRecords([]);setNext(null);},[]);
- useEffect(()=>{const onHide=()=>{if(document.visibilityState==="hidden")clear();};document.addEventListener("visibilitychange",onHide);return()=>{abort.current?.abort();document.removeEventListener("visibilitychange",onHide);};},[clear]);
+ useEffect(()=>{window.addEventListener("medicuria:session-reset",clear);return()=>{abort.current?.abort();window.removeEventListener("medicuria:session-reset",clear);};},[clear]);
  const read=useCallback(async(cursor=0)=>{
   abort.current?.abort();const controller=new AbortController();abort.current=controller;
   if(!uuid.test(patientId)||!uuid.test(caseId)||!Number.isInteger(cursor)||cursor<0){setPhase("invalid");return;}
@@ -62,8 +63,10 @@ export default function TriageReassessmentReview(){
    setNext(page.nextAfterRevision);setPhase("ready");requestAnimationFrame(()=>statusRef.current?.focus());
   }catch{if(!controller.signal.aborted){setRecords([]);setPhase("unavailable");}}
  },[patientId,caseId]);
+ const {stale,clearStale}=useSafeVisibilityRefresh({dirty:!!(patientId||caseId||records.length),onRefresh:()=>{if(patientId&&caseId)void read(0);}});
  return <section className="syn-audit" data-real-screen-id="M03-S04" lang={locale} aria-label={t.history}>
   <div id="audit-content" className="syn-audit-panel">
+   {stale&&<RefreshNotice lang={locale} onRefresh={()=>{clearStale();if(patientId&&caseId)void read(0);}} onDismiss={clearStale}/>}
    <p>{t.intro}</p>
    <form noValidate onSubmit={e=>{e.preventDefault();setRecords([]);setNext(null);void read(0);}} className="syn-audit-form">
     <TriageCasePicker id="tr-case" lang={locale} value={caseId} onChange={r=>{setPatientId(r?.patientId??"");setCaseId(r?.caseId??"");}}/>

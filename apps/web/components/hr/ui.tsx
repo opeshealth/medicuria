@@ -69,7 +69,7 @@ export function HrFrame({active,title,intro,children}:{active:string;title:Key;i
      </ul>
     </nav>
     {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
-    <main id="content" tabIndex={-1} data-real-screen-id={current?.id}>{children}</main>
+    <section id="content" tabIndex={-1} data-real-screen-id={current?.id}>{children}</section>
    </div>
   </div>
  </HrContext.Provider>;

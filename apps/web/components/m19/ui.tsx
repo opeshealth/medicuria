@@ -53,7 +53,7 @@ export function Frame({children,header}:{children:ReactNode;header:(lang:Lang,se
   <div className={styles.root}><a className={styles.skip} href="#content">{t("skip")}</a>
    <div className={styles.shell}>{header(lang,change)}
     {!online&&<p role="alert" className={`${styles.notice} ${styles.noticeWarn}`}>{t("state.offline")}</p>}
-    <main id="content" tabIndex={-1}>{children}</main></div></div>
+    <section id="content" tabIndex={-1}>{children}</section></div></div>
  </BillingContext.Provider>;
 }
 

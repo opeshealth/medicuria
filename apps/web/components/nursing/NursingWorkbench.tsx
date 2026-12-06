@@ -293,7 +293,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const stayPicker=<InpatientPicker lang={lang} t={t} disabled={dirty} encounter={f.encounter} patientName={f.patient?patientName(f.patient):""} onPick={pickStay}/>;
  const noSubmit=(e:FormEvent)=>e.preventDefault();
 
- return <main className={styles.root} lang={lang} data-real-screen-id={view}>
+ return <section className={styles.root} lang={lang} data-real-screen-id={view}>
   {head}
   {view==="M10-S01"&&<section className={styles.panel}><MyWorkday lang={lang}/></section>}
   <nav className={styles.nav} aria-label={t.workspace}>
@@ -443,5 +443,5 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    </form>
   </div>}
   </fieldset>
- </main>;
+ </section>;
 }

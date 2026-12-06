@@ -1,2 +1,6 @@
-import Recovery from "../../../../components/reliability/Recovery";
-export default function Page(){ return <Recovery/>; }
+import {redirect} from "next/navigation";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+
+export default function LegacyRedirectPage(){
+ redirect(screenPath("M40-S04"));
+}

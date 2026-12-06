@@ -217,7 +217,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
     <div><dt>{t("assessedBy")}</dt><dd>{who(summary.assessment.recordedBy)}</dd></div><div><dt>{t("assessedAt")}</dt><dd>{showTime(summary.assessment.recordedAt)}</dd></div></>}
   </dl></div></section>;
 
- return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
+ return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
   <div className={styles.head}><div><h1>{t(titleKey)}</h1></div>
    <OutsideShell><label className={styles.lang}>{t("language")}<select value={lang} onChange={e=>changeLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>{const ScreenIcon=SCREEN_ICONS[s.id];return go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},<><ScreenIcon className="icon-md" aria-hidden="true"/>{t(s.key)}</>,{key:s.id,current:s.id===screen});})}</nav>
@@ -318,5 +318,5 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
      void run(()=>postThen("correct/"+allergy.toLowerCase(),{commandId:crypto.randomUUID(),...body},loadHistory,current.version));
     }} className="button"><Check className="icon-md" aria-hidden="true"/>{t("submitCorrection")}</button></div></>}</section>}
   <p className={styles.footer}>{t("footer")}</p>
- </main>;
+ </section>;
 }

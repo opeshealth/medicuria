@@ -9,6 +9,7 @@ import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {observationReason} from "../../lib/observations/source-reasons.mjs";
+import {confirmAccessible} from "../dashboards/kit";
 
 /**
  * M06-S03 Observation verification and M06-S05 Observation correction. Writes only through the strict lifecycle BFF
@@ -56,9 +57,9 @@ function useEncounter(props:ObservationPaneProps={},lang="en"){
  const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState(""),[loadedFor,setLoadedFor]=useState(""),[generation,setGeneration]=useState(0);
  const epoch=useRef(0),pending=useRef(false),activeScope=useRef("");const scope=patient+"/"+encounter;activeScope.current=scope;
  const incoming=props.initialContext,contextMatches=incoming===undefined||!!incoming&&incoming.patient===patient&&incoming.encounter===encounter;
- const guard=useRef<()=>boolean>(()=>true);
+ const guard=useRef<()=>boolean|Promise<boolean>>(()=>true);
  const clear=useCallback(()=>{epoch.current++;setRevision(null);setLoadedFor("");setGeneration(n=>n+1);setMessage("");},[]);
- const changeContext=useCallback((nextPatient:string,nextEncounter:string)=>{if(pending.current||!guard.current())return;clear();activeScope.current=nextPatient+"/"+nextEncounter;setPatientValue(nextPatient);setEncounterValue(nextEncounter);setPhase("idle");},[clear]);
+ const changeContext=useCallback((nextPatient:string,nextEncounter:string)=>{if(pending.current)return;void Promise.resolve(guard.current()).then(ok=>{if(!ok||pending.current)return;clear();activeScope.current=nextPatient+"/"+nextEncounter;setPatientValue(nextPatient);setEncounterValue(nextEncounter);setPhase("idle");});},[clear]);
  const setPatient=(value:string)=>changeContext(value,"");const setEncounter=(value:string)=>changeContext(patient,value);
  const deny=useCallback((status:number)=>{clear();activeScope.current="/";setPatientValue("");setEncounterValue("");setPhase(status===401?"login":"denied");props.onAccessDenied?.();},[clear,props.onAccessDenied]);
  useEffect(()=>()=>{epoch.current++;},[]);
@@ -117,10 +118,15 @@ function useEncounter(props:ObservationPaneProps={},lang="en"){
 
 function useDraftGuard(e:ReturnType<typeof useEncounter>,dirty:boolean,lang:"en"|"fr"){
  const latest=useRef({dirty,busy:false,lang});latest.current={dirty,busy:e.phase==="saving"||e.phase==="loading"||!!e.props.externalBusy,lang};
- const confirmChange=useCallback(()=>{const state=latest.current;return !e.pending.current&&!state.busy&&(!state.dirty||window.confirm(state.lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?"));},[e.pending]);
+ const confirmChange=useCallback(():Promise<boolean>=>{
+  const state=latest.current;
+  if(e.pending.current||state.busy)return Promise.resolve(false);
+  if(!state.dirty)return Promise.resolve(true);
+  return confirmAccessible(state.lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?",state.lang);
+ },[e.pending]);
  e.guard.current=confirmChange;
- useEffect(()=>{e.props.onContextGuard?.(confirmChange);return()=>e.props.onContextGuard?.(null);},[e.props.onContextGuard,confirmChange]);
- useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(latest.current.dirty||latest.current.busy){event.preventDefault();event.returnValue="";}};const navigate=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(!confirmChange()){event.preventDefault();event.stopImmediatePropagation();}};window.addEventListener("beforeunload",unload);document.addEventListener("click",navigate,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",navigate,true);};},[confirmChange]);
+ useEffect(()=>{e.props.onContextGuard?.(()=>!e.pending.current&&!latest.current.busy&&!latest.current.dirty);return()=>e.props.onContextGuard?.(null);},[e.props.onContextGuard,e.pending]);
+ useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(latest.current.dirty||latest.current.busy){event.preventDefault();event.returnValue="";}};const navigate=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(e.pending.current||latest.current.busy){event.preventDefault();event.stopImmediatePropagation();return;}if(latest.current.dirty){event.preventDefault();event.stopImmediatePropagation();const href=anchor.href;void confirmChange().then(ok=>{if(ok)window.location.assign(href);});}};window.addEventListener("beforeunload",unload);document.addEventListener("click",navigate,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",navigate,true);};},[confirmChange,e.pending]);
 }
 function Context({e,x,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lang:"en"|"fr"}){
  const busy=e.phase==="loading"||e.phase==="saving"||!!e.props.externalBusy;
@@ -131,7 +137,7 @@ function Context({e,x,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lan
    <EncounterPicker id="obsl-encounter" lang={lang} patient={e.patient} value={e.encounter} onChange={e.setEncounter}/></>}
    <div className="syn-m06-actions">
     <button type="submit" disabled={busy}><RefreshCw aria-hidden="true"/>{x.load}</button>
-    <button type="button" onClick={()=>{if(e.props.embedded){if(e.guard.current())e.props.onClearContext?.();}else e.changeContext("","");}}><Eraser aria-hidden="true"/>{x.clear}</button>
+    <button type="button" onClick={()=>{if(e.props.embedded){void Promise.resolve(e.guard.current()).then(ok=>{if(ok)e.props.onClearContext?.();});}else e.changeContext("","");}}><Eraser aria-hidden="true"/>{x.clear}</button>
    </div>
   </form>
   <div role="status" aria-live="polite" data-m06-lifecycle-status={e.phase}>{e.phase==="done"?x.done+" "+e.message:e.phase==="ready"?x.ready:x[e.phase]}{e.phase!=="done"&&e.message&&<span> {e.message}</span>}</div>

@@ -12,7 +12,7 @@ import {api,uuid,code,type Row} from "../../lib/scheduling/client";
 import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
 import act from "../shared-pickers/actions.module.css";
-import {Field,FormSection,FormActions,RequiredNote} from "../dashboards/kit";
+import {Field,FormSection,FormActions,RequiredNote,confirmAccessible} from "../dashboards/kit";
 import {EncounterPicker} from "../shared-pickers/pickers";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -248,7 +248,12 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   window.addEventListener("beforeunload",warn);
   return ()=>window.removeEventListener("beforeunload",warn);
  },[dirty]);
- const guard=(e:{preventDefault:()=>void})=>{if(dirty&&!window.confirm(t.leave))e.preventDefault();};
+ const guard=(e:{preventDefault:()=>void;currentTarget?:{getAttribute?:(name:string)=>string|null}})=>{
+  if(!dirty)return;
+  e.preventDefault();
+  const href=e.currentTarget?.getAttribute?.("href");
+  void confirmAccessible(t.leave,lang).then(ok=>{if(ok){setDirty(false);if(href)window.location.assign(href);}});
+ };
  const zone=facility.configured?facility.timeZone:undefined;
  const when=(iso:string)=>{
   try{return new Date(iso).toLocaleString(lang,zone?{timeZone:zone}:undefined);}
@@ -460,7 +465,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   if(!uuid.test(form.offeredSlotId)){setMessage(t.invalid);return;}
   void run("appointments/"+id+"/reschedule",{expectedVersion:version,slotId:form.offeredSlotId});
  };
- return <main className={styles.root+" "+styles.iconed} lang={lang} data-screen-id={screen}>
+ return <section className={styles.root+" "+styles.iconed} lang={lang} data-screen-id={screen}>
   <div className={styles.head}><div>
    <h1>{current[lang]}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang}
@@ -603,8 +608,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <p className={styles.muted}>{t.governance}</p>
     <div className={styles.actions}>
      {rows.findIndex(r=>r.id===selected.id)<rows.length-1&&<button className={act.secondary} type="button" disabled={locked}
-      onClick={()=>{if(dirty&&!window.confirm(t.leave))return;setDirty(false);
-       const next=rows[rows.findIndex(r=>r.id===selected.id)+1];wanted.current=next.id;setSelected(next);}}><ArrowRight aria-hidden="true"/>{t.nextRecord}</button>}
+      onClick={()=>{
+       const goNext=()=>{setDirty(false);const next=rows[rows.findIndex(r=>r.id===selected.id)+1];wanted.current=next.id;setSelected(next);};
+       if(!dirty){goNext();return;}
+       void confirmAccessible(t.leave,lang).then(ok=>{if(ok)goNext();});
+      }}><ArrowRight aria-hidden="true"/>{t.nextRecord}</button>}
      <Link href={screenPath("M02-S01")} onClick={guard}><ArrowLeft aria-hidden="true"/>{t.backCalendar}</Link></div>
    </div>}
    {screen==="M02-S04"&&<>
@@ -721,5 +729,5 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    <ul>{alternatives.slots.map(a=><li key={a.slotId}>{when(a.startsAt)} – {when(a.endsAt)} <button type="button" onClick={()=>{change("slotId")(a.slotId);setAlternatives(null);}}><CalendarCheck aria-hidden="true"/>{t.useSlot}</button></li>)}</ul></div>}
   {message&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
   <p className={styles.footer}>{t.guidance} {t.notCertified}</p>
- </main>;
+ </section>;
 }

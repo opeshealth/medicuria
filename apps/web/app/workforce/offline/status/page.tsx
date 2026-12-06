@@ -1,2 +1,6 @@
-import StatusBoard from "../../../../components/offline/StatusBoard";
-export default function Page(){ return <StatusBoard/>; }
+import {redirect} from "next/navigation";
+import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+
+export default function LegacyRedirectPage(){
+ redirect(screenPath("M38-S01"));
+}

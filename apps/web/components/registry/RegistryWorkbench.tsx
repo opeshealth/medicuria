@@ -112,7 +112,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   void run("verify/"+sel!.patientId,{commandId:crypto.randomUUID(),expectedRevision:sel!.revision,evidenceRef:f.evidence});};
  const propose=()=>{if(!need())return;if(!uuid.test(f.target)||f.target.toLowerCase()===sel!.patientId||!evidence.test(f.evidence)){setNotice(t.invalid);return;}
   void run("merge-request",{commandId:crypto.randomUUID(),sourcePatientId:sel!.patientId,targetPatientId:f.target.toLowerCase(),evidenceRef:f.evidence});};
- return <main className={styles.root} lang={lang} data-screen-id={screen}>
+ return <section className={styles.root} lang={lang} data-screen-id={screen}>
   <div className={styles.head}>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
@@ -155,5 +155,5 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   {screen==="M01-S06"&&<MergeGovernance lang={lang} source={sel?.patientId??""} selected={f.request} onSelect={set("request")}/>}
   {screen==="M01-S06"&&<AttributeCodeGovernance lang={lang}/>}
   {screen==="M01-S06"&&<IdentityProofSettings lang={lang}/>}
- </main>;
+ </section>;
 }

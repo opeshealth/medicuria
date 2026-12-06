@@ -70,7 +70,7 @@ export function NutritionFrame({active,title,intro,children}:{active:string;titl
      </ul>
     </nav>
     {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
-    <main id="content" tabIndex={-1}>{children}</main>
+    <section id="content" tabIndex={-1}>{children}</section>
    </div>
   </div>
  </NutritionContext.Provider>;

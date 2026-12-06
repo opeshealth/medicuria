@@ -18,6 +18,8 @@ import styles from "./app-shell.module.css";
 import {Logo} from "../brand/Brand";
 import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
 import {SidebarRoutes} from "./ShellControls";
+import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
+import {NotificationBell} from "./NotificationBell";
 import {MODULE_ICONS} from "./module-icons.mjs";
 // Modules whose screens carry their own complete page navigator; the sidebar lists the module, not each page.
 const DOMAIN_TASK_NAV_MODULES=new Set(["M02","M07","M08","M09","M10","M15","M16","M19","M20","M24","M26","M28","M30","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
@@ -81,13 +83,17 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
  },[profileOpen]);
  // The role menu follows the role home this session last opened, scoped to the active user/facility so switching accounts never leaks the prior role menu.
  const [roleArea,setRoleArea]=useState<string|null>(null);
+ const [searchOpen,setSearchOpen]=useState(false);
  const activeScope=state.signedIn?(state.scopeKey??state.user??""):null;
  useEffect(()=>{
   const here=homeArea(pathname);
   try{
    if(!activeScope){sessionStorage.removeItem(ROLE_KEY);sessionStorage.removeItem(ROLE_SCOPE_KEY);setRoleArea(null);return;}
    const prevScope=sessionStorage.getItem(ROLE_SCOPE_KEY);
-   if(prevScope&&prevScope!==activeScope){sessionStorage.removeItem(ROLE_KEY);}
+   if(prevScope&&prevScope!==activeScope){
+    sessionStorage.removeItem(ROLE_KEY);
+    window.dispatchEvent(new CustomEvent("medicuria:session-reset"));
+   }
    sessionStorage.setItem(ROLE_SCOPE_KEY,activeScope);
    if(here)sessionStorage.setItem(ROLE_KEY,here);
    setRoleArea(here??sessionStorage.getItem(ROLE_KEY));
@@ -227,14 +233,15 @@ const router=useRouter();
  const home=shell==="workforce"&&state.identityReady&&state.signedIn&&(currentModule||selectedHome==="programmes"||selectedHome==="management")?
   roleHomePath(currentModule?.id??selectedHome)+"#app-content":homePath;
  const workforceHome=shell==="workforce"?home:"/workforce";
- // Patient search opens the existing M01 search screen; shown only when this session may open it.
+ // Global Ctrl+K patient & screen search modal; available for signed-in workforce/platform sessions.
  const searchHref=shell==="workforce"&&state.signedIn&&isNavigableStatus(state.statuses.M01)?catalog.groups.flatMap(g=>g.modules).find(m=>m.id==="M01")?.screens[0]?.route??null:null;
+ const searchableScreens=useMemo<SearchableScreen[]>(()=>workAreas.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>({id:s.id,label:s[lang],moduleLabel:m[lang],route:s.route})))),[workAreas,lang]);
  useEffect(()=>{
-  if(!searchHref)return;
-  const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="k"){e.preventDefault();router.push(searchHref);}};
+  if(!state.signedIn)return;
+  const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="k"){e.preventDefault();setSearchOpen(true);}};
   window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
- },[searchHref,router]);
- // Notification entry: the existing M37 inbox, only when this session may open it. No count: none is supplied by the server here.
+ },[state.signedIn]);
+ // Notification entry: live unread count badge + dropdown preview over the M37 inbox when authorised.
  const notificationsHref=state.signedIn&&isNavigableStatus(state.statuses.M37)?catalog.groups.flatMap(g=>g.modules).find(m=>m.id==="M37")?.screens[0]?.route??null:null;
  const preferencesHref=SCREEN_INDEX.get("G-S06")?.route??null;
  const helpHref=SCREEN_INDEX.get("G-S11")?.route??null;
@@ -250,7 +257,7 @@ const router=useRouter();
  const useRoleMenu=roleMenu.length>=1;
  const signOut=async()=>{
   setSignOutError(false);
-  try{sessionStorage.removeItem(ROLE_KEY);sessionStorage.removeItem(ROLE_SCOPE_KEY);}catch{/* storage unavailable */}
+  try{sessionStorage.removeItem(ROLE_KEY);sessionStorage.removeItem(ROLE_SCOPE_KEY);window.dispatchEvent(new CustomEvent("medicuria:session-reset"));}catch{/* storage unavailable */}
   try{
    const res=await fetch("/api/operations/auth/logout",{method:"POST",headers:csrfHeader(),credentials:"same-origin",cache:"no-store"});
    if(res.ok){window.location.href="/";return;}
@@ -268,14 +275,14 @@ const router=useRouter();
    {state.signedIn&&<button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={20} aria-hidden="true"/>:<Menu size={20} aria-hidden="true"/>}{open?t.closeMenu:t.menu}</button>}
    <Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)} aria-label="Medicuria"><Logo height={30}/></Link>
    {state.signedIn&&<p className={styles.place} data-shell-place><Building2 size={24} aria-hidden="true"/><span>{hospital?<><strong>{hospital}</strong><span>{currentModule?.[lang]??(shell==="platform"?t.platform:t.workforce)}</span></>:<strong>{currentModule?.[lang]??(shell==="platform"?t.platform:t.workforce)}</strong>}</span></p>}
-   {searchHref&&<Link className={styles.search} href={searchHref} onClick={event=>navigateIntent(event,searchHref)} data-shell-search title={t.searchFull} aria-label={t.searchFull}><Search size={20} aria-hidden="true"/><span className={styles.searchLong}>{t.search}</span><span className={styles.searchShort} aria-hidden="true">{t.searchShort}</span><kbd>Ctrl + K</kbd></Link>}
+   {state.signedIn&&<button type="button" className={styles.search} onClick={()=>setSearchOpen(true)} data-shell-search title={t.searchFull} aria-label={t.searchFull} aria-haspopup="dialog"><Search size={20} aria-hidden="true"/><span className={styles.searchLong}>{t.search}</span><span className={styles.searchShort} aria-hidden="true">{t.searchShort}</span><kbd>Ctrl + K</kbd></button>}
    {state.signedIn&&<p className={styles.online} data-online={online} role="status"><span aria-hidden="true"/><span className="visually-hidden">{t.connection}: </span>{online?t.online:t.offline}</p>}
    <div className={state.signedIn?styles.controls+" "+styles.tools:styles.controls}>
     <div role="group" aria-label={t.lang} className={styles.lang}>
      <button type="button" aria-pressed={lang==="en"} aria-label={t.toEn} onClick={()=>change("en")}>EN</button>
      <button type="button" aria-pressed={lang==="fr"} aria-label={t.toFr} onClick={()=>change("fr")}>FR</button>
     </div>
-    {notificationsHref&&<Link className={styles.iconButton} href={notificationsHref} onClick={event=>navigateIntent(event,notificationsHref)} aria-label={t.notifications} title={t.notifications} data-shell-notifications><Bell size={20} aria-hidden="true"/></Link>}
+    {notificationsHref&&<NotificationBell href={notificationsHref} lang={lang} scopeKey={activeScope} onNavigate={href=>setCurrentHref(href)}/>}
     {state.signedIn
      ?<>
       <details ref={profileRef} className={styles.profile} data-shell-profile open={profileOpen} onToggle={event=>setProfileOpen(event.currentTarget.open)}>
@@ -343,5 +350,6 @@ const router=useRouter();
     <SidebarRoutes.Provider value={useRoleMenu?roleMenu.map(item=>item.href):[]}><div id="app-content" tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</div></SidebarRoutes.Provider>
    </div>
   </div>
+  {state.signedIn&&<GlobalSearchModal open={searchOpen} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={Boolean(searchHref)} lang={lang}/>}
  </div>;
 }

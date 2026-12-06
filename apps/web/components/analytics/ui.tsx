@@ -58,7 +58,7 @@ export function AnFrame({active,title,intro,children}:{active:string;title:Key;i
      </div></OutsideShell>
     </header>
     {!online&&<StateMessage kind="unavailable" message={t("state.offline")}/>}
-    <main id="content" tabIndex={-1}>{children}</main>
+    <section id="content" tabIndex={-1}>{children}</section>
    </div>
   </div>
  </AnContext.Provider>;

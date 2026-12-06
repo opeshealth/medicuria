@@ -15,7 +15,8 @@ import {takeContext,dropContext} from "../../lib/m05/task-context";
 import {useUnsavedNavigation} from "./use-unsaved-navigation";
 import {M05TaskLinks,M05_LEAVE_PROMPT} from "./M05TaskLinks";
 import {noteDraftChanged,reconcileNoteDraft,savedNotePart,type EditorDraft,type SavedNotePart} from "../../lib/m05/note-editor-state";
-import {Ban,ClipboardCheck,FilePlus2,Languages,PenLine,Printer,RefreshCcw,Save,Send,Trash2,Undo2,UserRoundCheck,UserRoundPlus,X,type LucideIcon} from "lucide-react";
+import {useConfirmDialog} from "../dashboards/kit";
+import {Ban,ClipboardCheck,FilePlus2,FileText,Languages,PenLine,Printer,RefreshCcw,Save,Send,Trash2,Undo2,UserRoundCheck,UserRoundPlus,X,type LucideIcon} from "lucide-react";
 
 export type NoteScreen="M05-S02"|"M05-S04"|"M05-S05";
 type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;sections:Record<string,string>};
@@ -51,8 +52,9 @@ const t={
 };
 export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
+ const {ask,dialog}=useConfirmDialog(lang);
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState(""),[noteId,setNoteId]=useState("");
-useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},[]);
+ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},[]);
  const [note,setNote]=useState<Note|null>(null),[loadedRevision,setLoadedRevision]=useState(0);
  const [edits,setEdits]=useState<Record<string,string>>({}),[dx,setDx]=useState<DxState>({state:"idle",rows:[]});
  const dxRequest=useRef(0);
@@ -76,14 +78,17 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},
   screen==="M05-S02"&&noteDraftChanged(note,draft)||screen==="M05-S05"&&amendId===noteId&&amendBody!==note.body
  );
  const dirty=editorDirty||loadedCurrent&&(reviewer.length>0||reason.length>0);
- const confirmDiscard=useCallback(()=>!dirty||window.confirm(M05_LEAVE_PROMPT[lang]),[dirty,lang]);
+ const confirmDiscard=useCallback(async():Promise<boolean>=>{
+  if(!dirty)return true;
+  return ask({title:lang==="fr"?"Modifications non enregistrées":"Unsaved changes",message:M05_LEAVE_PROMPT[lang],tone:"danger"});
+ },[ask,dirty,lang]);
  const invalidateRecord=useCallback(()=>{
   recordRequest.current++;dxRequest.current++;recordAbort.current?.abort();recordAbort.current=null;retryCommand.current=null;acceptedReadbackPending.current=false;
   setAutoLoad(false);setNote(null);setLoadedFor(null);setLoadedRevision(0);setTitle("");setBody("");setEdits({});setReviewer("");setReason("");
   setAmendId("");setAmendBody("");setDx({state:"idle",rows:[]});setPhase("idle");setMessage("");
  },[]);
- const changeContext=useCallback((next:{patient:string;encounter:string;note:string})=>{
-  if(commandPending.current||!confirmDiscard())return;
+ const changeContext=useCallback(async(next:{patient:string;encounter:string;note:string})=>{
+  if(commandPending.current||!(await confirmDiscard()))return;
   dropContext();invalidateRecord();activeScope.current={...next,screen};
   setPatient(next.patient);setEncounter(next.encounter);setNoteId(next.note);
  },[confirmDiscard,invalidateRecord,screen]);
@@ -146,13 +151,13 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},
    setLoadedRevision(sj.data.revision);setNote(incoming);setTitle(values.title);setBody(values.body);setEdits(values.sections);setAmendBody(values.amendmentBody);
    retryCommand.current=null;acceptedReadbackPending.current=false;
    setLoadedFor({patient,encounter,note:id,screen});setPhase("ready");
-   if(screen==="M05-S04")void loadDiagnoses();
+   if(screen==="M05-S04"||screen==="M05-S02")void loadDiagnoses();
    return true;
   }catch{if(current()&&!controller.signal.aborted)setPhase("unavailable");return false;}
   finally{if(recordAbort.current===controller)recordAbort.current=null;}
  },[base,ids,patient,encounter,screen,loadDiagnoses,scrubDenied]);
  const load=useCallback(async(id:string=noteId)=>{
-  if(commandPending.current||!confirmDiscard())return;
+  if(commandPending.current||!(await confirmDiscard()))return;
   setPhase("loading");setMessage("");await readNote(id);
  },[noteId,confirmDiscard,readNote]);
  const send=useCallback(async(operation:string,inputs:Record<string,string>,afterId?:string,revision:number=loadedRevision):Promise<boolean>=>{
@@ -193,7 +198,7 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},
   finally{commandPending.current=false;}
  },[base,ids,loadedRevision,loadedCurrent,editorDirty,noteId,note,title,body,edits,amendBody,patient,encounter,screen,readNote,scrubDenied,x.done,x.saveFirst,x.reloadRequired]);
  const startDraft=useCallback(async()=>{
-  if(commandPending.current||!confirmDiscard())return;
+  if(commandPending.current||!(await confirmDiscard()))return;
   if(!ids){setPhase("invalid");return;}
   const request=++recordRequest.current;
   recordAbort.current?.abort();const controller=new AbortController();recordAbort.current=controller;
@@ -217,6 +222,60 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},
   const inputs:Record<string,string>=operation==="note.set_section"?{noteId,section,text}:{noteId,section};
   await send(operation,inputs);
  },[noteId,send]);
+ const applySoapTemplate=(tpl:"progress"|"admission"|"discharge")=>{
+  if(commandPending.current||status!=="DRAFT")return;
+  const templates={
+   progress:{
+    title:lang==="fr"?"Note d’évolution quotidienne":"Daily Progress Note",
+    history:lang==="fr"?"Évolution des symptômes depuis la dernière visite : ":"Interval symptom history since last review: ",
+    examination:lang==="fr"?"Examen physique ciblé et constantes du jour : ":"Focused physical exam and current vitals: ",
+    assessment:lang==="fr"?"Synthèse clinique et évolution des diagnostics actifs : ":"Clinical impression and active problem progression: ",
+    plan:lang==="fr"?"Conduite à tenir, examens, traitements et critères de sortie : ":"Management plan, orders, medications, and discharge goals: "
+   },
+   admission:{
+    title:lang==="fr"?"Observation d’admission (H&P)":"Admission History & Physical",
+    history:lang==="fr"?"Motif d’admission, histoire de la maladie actuelle, antécédents : ":"Chief complaint, HPI, past medical/surgical history, allergies: ",
+    examination:lang==="fr"?"Examen clinique complet par appareils : ":"Complete systems physical examination: ",
+    assessment:lang==="fr"?"Diagnostics différentiels et diagnostic principal retenu : ":"Primary diagnosis and differential considerations: ",
+    plan:lang==="fr"?"Plan d’admission, surveillance, bilan et traitements initiaux : ":"Admission orders, monitoring, diagnostics, and initial therapy: "
+   },
+   discharge:{
+    title:lang==="fr"?"Compte-rendu d’hospitalisation / Sortie":"Discharge Summary",
+    history:lang==="fr"?"Motif d’hospitalisation et évolution clinique : ":"Reason for admission and hospital course summary: ",
+    examination:lang==="fr"?"État clinique à la sortie : ":"Clinical condition and exam at discharge: ",
+    assessment:lang==="fr"?"Diagnostics de sortie confirmés : ":"Final discharge diagnoses: ",
+    plan:lang==="fr"?"Ordonnance de sortie, signes d’alerte et rendez-vous de suivi : ":"Discharge medications, red-flag precautions, and follow-up appointments: "
+   }
+  }[tpl];
+  if(!title.trim())setTitle(templates.title);
+  setEdits(prev=>({
+   ...prev,
+   history:prev.history?.trim()?prev.history:templates.history,
+   examination:prev.examination?.trim()?prev.examination:templates.examination,
+   assessment:prev.assessment?.trim()?prev.assessment:templates.assessment,
+   plan:prev.plan?.trim()?prev.plan:templates.plan
+  }));
+ };
+ const saveAllDraft=useCallback(async()=>{
+  if(!note||status!=="DRAFT"||commandPending.current)return;
+  let rev=loadedRevision;
+  const runStep=async(op:string,inputs:Record<string,string>)=>{
+   const ok=await send(op,inputs,undefined,rev);
+   if(ok)rev+=1;
+   return ok;
+  };
+  if(title!==note.title&&title.trim().length>0){if(!(await runStep("note.title_draft",{noteId,title})))return;}
+  if(body!==note.body&&body.trim().length>0){if(!(await runStep("note.write_draft",{noteId,body})))return;}
+  for(const key of SECTION_KEYS){
+   const stored=note.sections[key]??"";
+   const val=edits[key]??stored;
+   if(val!==stored){
+    const op=val.trim().length>0?"note.set_section":"note.remove_section";
+    const inp:Record<string,string>=op==="note.set_section"?{noteId,section:key,text:val}:{noteId,section:key};
+    if(!(await runStep(op,inp)))return;
+   }
+  }
+ },[body,edits,loadedRevision,note,noteId,send,status,title]);
  useEffect(()=>{if(autoLoad&&ids&&uuid.test(noteId)){setAutoLoad(false);setPhase("loading");void readNote(noteId);}},[autoLoad,ids,noteId,readNote]);
  useUnsavedNavigation({dirty,pending:commandPending,lang});
  const nid={noteId};
@@ -229,28 +288,40 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},
  const reviewerField=staff.state==="unavailable"
   ?<div><label>{x.staffId}<input value={reviewer} maxLength={36} disabled={busy} onChange={e=>reviewerChange(e.target.value)}/></label><p>{x.staffUnavailable}</p></div>
   :<label>{x.reviewer}<select value={reviewer} disabled={busy||staff.state==="loading"} onChange={e=>reviewerChange(e.target.value)}><option value="">{x.chooseReviewer}</option>{staff.people.filter(p=>p.practitionerId.toLowerCase()!==note?.author.toLowerCase()).map(p=><option key={p.practitionerId} value={p.practitionerId.toLowerCase()}>{p.displayName}</option>)}</select></label>;
- return <main className="syn-note" lang={lang} data-real-screen-id={screen}>
+ return <section className="syn-note" lang={lang} data-real-screen-id={screen}>
   <WorkspaceHomeLink lang={lang}/>
   <header><h1>{names[screen][lang]}</h1>
    <OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages className="icon-md" aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.note_}</p>
   <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>
    <fieldset disabled={busy} className="syn-note-context">
-   <PatientPicker id="note-patient" lang={lang} value={patient} onChange={id=>changeContext({patient:id,encounter:"",note:""})}/>
-   <EncounterPicker key={patient+":"+visitsEpoch} id="note-encounter" lang={lang} patient={patient} value={encounter} onChange={id=>changeContext({patient,encounter:id,note:""})} onLoaded={onVisitsLoaded}/>
-   {noVisits&&!encounter&&<StartVisit patient={patient} lang={lang} onStarted={id=>{setVisitsEpoch(n=>n+1);changeContext({patient,encounter:id,note:""});}}/>}
-   <NotePicker id="note-id" lang={lang} patient={patient} encounter={encounter} value={noteId} onChange={id=>changeContext({patient,encounter,note:id})}/>
+   <PatientPicker id="note-patient" lang={lang} value={patient} onChange={id=>{void changeContext({patient:id,encounter:"",note:""});}}/>
+   <EncounterPicker key={patient+":"+visitsEpoch} id="note-encounter" lang={lang} patient={patient} value={encounter} onChange={id=>{void changeContext({patient,encounter:id,note:""});}} onLoaded={onVisitsLoaded}/>
+   {noVisits&&!encounter&&<StartVisit patient={patient} lang={lang} onStarted={id=>{setVisitsEpoch(n=>n+1);void changeContext({patient,encounter:id,note:""});}}/>}
+   <NotePicker id="note-id" lang={lang} patient={patient} encounter={encounter} value={noteId} onChange={id=>{void changeContext({patient,encounter,note:id});}}/>
    <div className="syn-note-actions">
    <button type="submit" disabled={busy}><RefreshCcw className="icon-md" aria-hidden="true"/>{x.load}</button>
    {screen==="M05-S02"&&<button type="button" className={actions.secondary} disabled={busy||!ids} onClick={()=>{void startDraft();}}><FilePlus2 className="icon-md" aria-hidden="true"/>{x.start}</button>}
    </div>
    </fieldset>
-   <div className="syn-note-actions"><button type="button" className={actions.secondary} disabled={phase==="saving"} onClick={()=>changeContext({patient:"",encounter:"",note:""})}><X className="icon-md" aria-hidden="true"/>{x.clear}</button></div>
+   <div className="syn-note-actions"><button type="button" className={actions.secondary} disabled={phase==="saving"} onClick={()=>{void changeContext({patient:"",encounter:"",note:""});}}><X className="icon-md" aria-hidden="true"/>{x.clear}</button></div>
   </form>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"?x.ready_:x[phase]}{message&&<span> {message}</span>}</div>
   {note&&loadedCurrent&&<section aria-label={x.status}>
-   <dl><dt>{x.status}</dt><dd>{stateLabel(status,lang)}</dd><dt>{x.author}</dt><dd>{staffName(staff,note.author,lang)}</dd></dl>
+   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"0.75rem",marginBottom:"0.75rem"}}>
+    <dl style={{margin:0}}><dt>{x.status}</dt><dd>{stateLabel(status,lang)}</dd><dt>{x.author}</dt><dd>{staffName(staff,note.author,lang)}</dd></dl>
+    {screen==="M05-S02"&&status==="DRAFT"&&<div style={{display:"flex",alignItems:"center",gap:"0.5rem",flexWrap:"wrap"}}>
+     <span style={{fontSize:"0.82rem",fontWeight:600,color:editorDirty?"#B45309":"#15803D"}}>{editorDirty?(lang==="fr"?"Modifications en attente":"Unsaved edits"):(lang==="fr"?"Brouillon synchronisé":"Draft saved")}</span>
+     {btn(lang==="fr"?"Tout enregistrer":"Save all draft changes",()=>{void saveAllDraft();},status==="DRAFT"&&editorDirty,Save,true)}
+    </div>}
+   </div>
    {screen==="M05-S02"&&<>
+    {status==="DRAFT"&&<div style={{display:"flex",alignItems:"center",gap:"0.5rem",flexWrap:"wrap",padding:"0.6rem 0.75rem",border:"1px solid #d7d2c8",borderRadius:"8px",background:"#F7F5F0",marginBottom:"0.75rem"}}>
+     <span style={{fontSize:"0.82rem",fontWeight:600,color:"#073656",display:"inline-flex",alignItems:"center",gap:"0.3rem"}}><FileText className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Modèles SOAP :":"SOAP Templates:"}</span>
+     <button type="button" className={actions.secondary} onClick={()=>applySoapTemplate("progress")}>{lang==="fr"?"Évolution":"Progress Note"}</button>
+     <button type="button" className={actions.secondary} onClick={()=>applySoapTemplate("admission")}>{lang==="fr"?"Admission (H&P)":"Admission H&P"}</button>
+     <button type="button" className={actions.secondary} onClick={()=>applySoapTemplate("discharge")}>{lang==="fr"?"Sortie":"Discharge Summary"}</button>
+    </div>}
     <label>{x.title}<input value={title} maxLength={160} onChange={e=>{if(!commandPending.current)setTitle(e.target.value);}} disabled={busy||status!=="DRAFT"}/></label>
     <label>{x.body}<textarea value={body} maxLength={8192} rows={10} onChange={e=>{if(!commandPending.current)setBody(e.target.value);}} disabled={busy||status!=="DRAFT"}/></label>
     <div className="syn-note-actions">
@@ -280,7 +351,7 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},
      </div>)}
     </>}
    </>}
-   {screen==="M05-S04"&&<section aria-label={x.diagnoses}>
+   {(screen==="M05-S04"||screen==="M05-S02")&&<section aria-label={x.diagnoses} style={{marginTop:"1rem",padding:"0.75rem 1rem",border:"1px solid #d7d2c8",borderRadius:"8px",background:"#FFFFFF"}}>
     <h2>{x.diagnoses}</h2>
     <p role="status" aria-live="polite" data-diagnosis-status={dx.state}>{dx.state==="loading"?x.dxLoading:dx.state==="signin"?x.dxSignin:dx.state==="denied"?x.dxDenied:dx.state==="unavailable"?x.dxUnavailable:dx.state==="ok"&&active.length===0?x.dxNone:""}</p>
     {active.length>0&&<div className="syn-note-table"><table>
@@ -300,7 +371,7 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},
      {btn(x.cosign,()=>{void send("note.cosign",nid);},status==="SIGNED",UserRoundCheck)}
     </div>
     <h2>{x.amend}</h2>
-    {btn(x.amend,()=>{if(!confirmDiscard())return;const pending=retryCommand.current;const retry=pending?.operation==="note.start_amendment"&&pending.patient===patient&&pending.encounter===encounter&&pending.note===noteId&&pending.screen===screen;const id=retry?pending.inputs.noteId:crypto.randomUUID();void send("note.start_amendment",{noteId:id,parentId:noteId},id,retry?pending.revision:loadedRevision);},status==="SIGNED"||status==="AMENDED",FilePlus2)}
+    {btn(x.amend,()=>{void (async()=>{if(!(await confirmDiscard()))return;const pending=retryCommand.current;const retry=pending?.operation==="note.start_amendment"&&pending.patient===patient&&pending.encounter===encounter&&pending.note===noteId&&pending.screen===screen;const id=retry?pending.inputs.noteId:crypto.randomUUID();void send("note.start_amendment",{noteId:id,parentId:noteId},id,retry?pending.revision:loadedRevision);})();},status==="SIGNED"||status==="AMENDED",FilePlus2)}
     {status==="DRAFT"&&amendId===noteId&&<>
      <label>{x.amendText}<textarea value={amendBody} maxLength={8192} rows={6} disabled={busy} onChange={e=>{if(!commandPending.current)setAmendBody(e.target.value);}}/></label>
      {btn(x.saveAmend,()=>{void send("note.update_amendment",{...nid,body:amendBody});},amendBody.trim().length>0,Save)}
@@ -313,5 +384,6 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},
   <M05TaskLinks from={screen} lang={lang} dirty={false}
    ctx={!busy&&loadedCurrent&&note&&loadedFor&&loadedFor.note===note.id&&loadedFor.patient===patient&&loadedFor.encounter===encounter&&phase!=="denied"&&phase!=="login"?loadedFor:null}
    targets={["M05-S01","M05-S02","M05-S03","M05-S04","M05-S05"]}/>
- </main>;
+  {dialog}
+ </section>;
 }

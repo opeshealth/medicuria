@@ -214,7 +214,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   PERSON_KEYS.has(k)&&s(x)?<><span className={v.who}>{t.staff}</span><small className={v.ref}>{t.ref} {s(x).slice(0,8)}</small></>:
   HASH_KEYS.has(k)&&s(x)?<small className={v.ref}>{t.hashRef} {s(x).slice(0,8)}</small>:s(x);
  const btn=(l:string,fn:()=>void,Icon:LucideIcon,primary=false)=><button type="button" className={primary?v.primary:v.secondary} disabled={busy} onClick={fn}><Icon aria-hidden="true"/>{l}</button>;
- return <main className={styles.root}>
+ return <section className={styles.root}>
   <header className={styles.head}>
    <div><h1 data-module-id="M33" data-screen-id={screen} data-shared-screen-id={screen==="M33-S07"?"G-S09":undefined}>{t.title}: {label[lang]}</h1></div>
    <label className={styles.lang}>{t.language}
@@ -300,5 +300,5 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
     {table([["seq",t.seq],["kind",t.kind],["actor_id",t.actor],["occurred_at",t.when],["entry_hash",t.entry]],
      audit,undefined,"seq")}</section>}
   </>}
- </main>;
+ </section>;
 }

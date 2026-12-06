@@ -1,11 +1,12 @@
 "use client";
-import {Eraser,Languages,List,RefreshCw,Save} from "lucide-react";
+import {Activity,Eraser,Languages,List,RefreshCw,Save} from "lucide-react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
+import {calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,getFacilityZoneLabel,useConfirmDialog,type AvpuLevel} from "../dashboards/kit";
 import "./observation-governance.css";
 import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/m05/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -45,7 +46,7 @@ const t={
   done:"Observation enregistrée et envoyée en vérification à la révision",login:"Authentification du personnel requise",denied:"Introuvable, ou votre rôle n’est pas autorisé",
   held:"Non enregistrée : la valeur est retenue pour revue par une seconde personne ou le dossier a changé. Rechargez avant de réessayer.",refused:"Le serveur a refusé cette observation. Rien n’a été enregistré.",
   unavailable:"Le dossier clinique n’a pas pu être chargé.",invalid:"Saisir des identifiants valides et tous les champs requis",
-  uncertain:"Le service n’a pas confirmé la dernière étape. Réessayez cet envoi pour vérifier son accusé de réception et continuer.",retry:"Réessayer cet envoi",
+  uncertain:"Le service n’a pas confirmé la dernière étape. Réessayez cet envoi pour vérifier son accusé de réception et continuer.",retry:"Réessayez cet envoi",
   partial:"L’observation a été enregistrée. Une étape suivante a été refusée. Consultez l’observation enregistrée avant de continuer.",
   meaning:"Interprétation",meaningNone:"Interprétation indisponible : le résultat enregistré n’a pas pu être lu. Ne supposez pas que la valeur est normale.",alertNone:"Aucune alerte n’a été émise pour cette valeur.",alertUnknown:"L’état de l’alerte n’a pas pu être lu. Ne supposez pas que quelqu’un a été alerté.",alertTeam:"Aucun clinicien n’est désigné pour cette consultation : l’alerte est confiée à l’équipe de garde sur l’écran « Revue des observations ».",
   listTitle:"Observations enregistrées",listCode:"Code à afficher",listShow:"Afficher les observations enregistrées",listNeed:"Saisissez le code à afficher.",listIdle:"Aucune liste demandée.",listEmpty:"Aucune observation enregistrée pour ce code.",listMore:"D’autres lignes existent ; la première page est affichée. Ouvrez « Mesures longitudinales » pour la série complète.",status:"Statut",
@@ -57,10 +58,14 @@ type Listed={id:string;code:string;value:string;unit:string;measuredAt:string;st
 /** What the stored record and the alert register answered after a capture. null: not asked. A failed read is "UNREADABLE", never "normal" or "alerted". */
 type Outcome={meaning:string;alert:string;route:string};
 type ListPhase="idle"|"loading"|"ready"|"login"|"denied"|"unavailable";
+const BLANK_VITALS={rr:"",spo2:"",onO2:false,sbp:"",dbp:"",hr:"",temp:"",avpu:"A" as AvpuLevel,scale:"NEWS2" as "NEWS2"|"PEWS"};
 export default function ObservationCapture(){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
+ const {ask,dialog}=useConfirmDialog(lang);
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState("");
  const [revision,setRevision]=useState<number|null>(null);
+ const [mode,setMode]=useState<"single"|"vitals">("vitals");
+ const [vitals,setVitals]=useState(BLANK_VITALS);
  const [code,setCode]=useState(""),[kind,setKind]=useState<Kind>("numeric"),[value,setValue]=useState(""),[unit,setUnit]=useState(""),[at,setAt]=useState("");
  const [method,setMethod]=useState(""),[source,setSource]=useState<(typeof SOURCES)[number]>("MANUAL_ENTRY"),[detail,setDetail]=useState(""),[device,setDevice]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState("");
@@ -72,12 +77,24 @@ export default function ObservationCapture(){
  const attempt=useRef<CaptureAttempt|null>(null);
  const scope=patient+"/"+encounter;activeScope.current=scope;
  const [loadedFor,setLoadedFor]=useState("");
- const clearPrivate=useCallback(()=>{epoch.current++;listEpoch.current++;attempt.current=null;setRevision(null);setLoadedFor("");setCode("");setKind("numeric");setValue("");setUnit("");setAt("");setMethod("");setSource("MANUAL_ENTRY");setDetail("");setDevice("");setListCode("");setListed([]);setListPhase("idle");setListMore(false);setMessage("");setOutcome(null);},[]);
- const dirty=!!(code||value||unit||at||method||detail||device||kind!=="numeric"||source!=="MANUAL_ENTRY");
- const changeContext=useCallback((nextPatient:string,nextEncounter:string)=>{if(pending.current||dirty&&!window.confirm(lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?"))return;handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current=nextPatient+"/"+nextEncounter;setPatient(nextPatient);setEncounter(nextEncounter);setPhase("idle");},[clearPrivate,dirty,lang]);
+ const clearPrivate=useCallback(()=>{epoch.current++;listEpoch.current++;attempt.current=null;setRevision(null);setLoadedFor("");setCode("");setKind("numeric");setValue("");setUnit("");setAt("");setMethod("");setSource("MANUAL_ENTRY");setDetail("");setDevice("");setVitals(BLANK_VITALS);setListCode("");setListed([]);setListPhase("idle");setListMore(false);setMessage("");setOutcome(null);},[]);
+ const vitalsDirty=!!(vitals.rr||vitals.spo2||vitals.sbp||vitals.dbp||vitals.hr||vitals.temp);
+ const dirty=!!(code||value||unit||at||method||detail||device||kind!=="numeric"||source!=="MANUAL_ENTRY"||vitalsDirty);
+ const changeContext=useCallback(async(nextPatient:string,nextEncounter:string)=>{
+  if(pending.current)return;
+  if(dirty){
+   const ok=await ask({title:lang==="fr"?"Modifications non enregistrées":"Unsaved changes",message:lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?",tone:"danger"});
+   if(!ok)return;
+  }
+  handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current=nextPatient+"/"+nextEncounter;setPatient(nextPatient);setEncounter(nextEncounter);setPhase("idle");
+ },[ask,clearPrivate,dirty,lang]);
  const deny=useCallback((status:number)=>{handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current="/";setPatient("");setEncounter("");setPhase(status===401?"login":"denied");},[clearPrivate]);
  useEffect(()=>{handoff.current=takeObservationCaptureHandoff()??handoff.current;const seed=handoff.current;if(seed){handoffBoundary.current??=continuityBoundary();setPatient(seed.patient);setEncounter(seed.encounter);setSeedLoad(true);}return()=>{epoch.current++;listEpoch.current++;};},[]);
- useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty||pending.current){event.preventDefault();event.returnValue="";}};const navigate=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(pending.current||dirty&&!window.confirm(lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?")){event.preventDefault();event.stopImmediatePropagation();}};window.addEventListener("beforeunload",unload);document.addEventListener("click",navigate,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",navigate,true);};},[dirty,lang]);
+ useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty||pending.current){event.preventDefault();event.returnValue="";}};window.addEventListener("beforeunload",unload);return()=>{window.removeEventListener("beforeunload",unload);};},[dirty]);
+ const liveScore=useMemo(()=>{
+  const input={respiratoryRate:vitals.rr?Number(vitals.rr):undefined,spo2:vitals.spo2?Number(vitals.spo2):undefined,onSupplementalOxygen:vitals.onO2,systolicBp:vitals.sbp?Number(vitals.sbp):undefined,heartRate:vitals.hr?Number(vitals.hr):undefined,temperatureC:vitals.temp?Number(vitals.temp):undefined,avpu:vitals.avpu};
+  return vitals.scale==="PEWS"?calculatePews(input):calculateNews2(input);
+ },[vitals]);
  const loaded=loadedFor===scope&&revision!==null;
  const ids=uuid.test(patient)&&uuid.test(encounter);
  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
@@ -112,15 +129,51 @@ export default function ObservationCapture(){
   const row=(lineage?.data?.lineage as Listed[]|undefined)?.find(o=>o.id===observationId&&o.code===ofCode),alert=Array.isArray(alerts?.items)?alerts.items[0]??null:undefined;
   setOutcome({meaning:row?.interpretation??"UNREADABLE",alert:alert===undefined?"UNREADABLE":alert===null?"NONE":String(alert.handoff),route:alert?.route??""});
  },[base]);
+ const submitVitalsBatch=useCallback(async()=>{
+  if(pending.current||revision===null||loadedFor!==scope||activeScope.current!==scope)return;
+  const iso=facilityInputToIso(at||facilityNowInput());
+  if(!iso){setPhase("invalid");return;}
+  const entries:[string,string,string][]=[];
+  if(vitals.rr.trim())entries.push(["RESPIRATORY_RATE",vitals.rr.trim(),"/min"]);
+  if(vitals.spo2.trim())entries.push([vitals.onO2?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",vitals.spo2.trim(),"%"]);
+  if(vitals.sbp.trim())entries.push(["BP_SYSTOLIC",vitals.sbp.trim(),"mmHg"]);
+  if(vitals.dbp.trim())entries.push(["BP_DIASTOLIC",vitals.dbp.trim(),"mmHg"]);
+  if(vitals.hr.trim())entries.push(["HEART_RATE",vitals.hr.trim(),"/min"]);
+  if(vitals.temp.trim())entries.push(["BODY_TEMPERATURE",vitals.temp.trim(),"°C"]);
+  if(entries.length===0){setPhase("invalid");return;}
+  pending.current=true;setPhase("saving");setMessage("");setOutcome(null);
+  let rev=revision,recorded=0;
+  try{
+   for(const [obsCode,obsVal,obsUnit] of entries){
+    const observationId=crypto.randomUUID();
+    const steps:Step[]=[
+     {operation:"observation.capture_numeric",inputs:{observationId,code:obsCode,unit:obsUnit,value:obsVal,measuredAt:iso}},
+     {operation:"observation.attach_source",inputs:{observationId,source:detail.trim()?source+":"+detail.trim():source}},
+     {operation:"observation.request_verification",inputs:{observationId}}
+    ];
+    for(const st of steps){
+     const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({...st,commandId:crypto.randomUUID(),expectedRevision:rev})});
+     if([401,403,404].includes(r.status)){deny(r.status);return;}
+     if(r.status!==200){const why=await observationReason(r,lang);setMessage(why);setPhase(recorded>0?"partial":r.status===409?"held":"refused");return;}
+     const j=await r.json();
+     if(!Number.isSafeInteger(j.revision)){setPhase("uncertain");return;}
+     rev=j.revision;setRevision(rev);
+    }
+    recorded++;
+   }
+   setVitals(BLANK_VITALS);setPhase("done");setMessage(`${rev} (${recorded} ${lang==="fr"?"paramètres":"vitals"})`);
+  }catch{setPhase("uncertain");}
+  finally{pending.current=false;}
+ },[at,base,deny,detail,lang,loadedFor,revision,scope,source,vitals]);
  const submit=useCallback(async()=>{
   if(pending.current)return;
   if(!complete||revision===null||loadedFor!==scope||activeScope.current!==scope){setPhase("invalid");return;}
-  const measured=new Date(at);
-  if(!Number.isFinite(measured.getTime())){setPhase("invalid");return;}
+  const measuredIso=facilityInputToIso(at);
+  if(!measuredIso){setPhase("invalid");return;}
   if(!attempt.current){
    const observationId=crypto.randomUUID();
    const op=kind==="numeric"?"observation.capture_numeric":kind==="text"?"observation.capture_text":"observation.capture_categorical";
-   const steps:Step[]=[{operation:op,inputs:{observationId,code:code.trim(),unit:unit.trim(),value:value.trim(),measuredAt:measured.toISOString()}}];
+   const steps:Step[]=[{operation:op,inputs:{observationId,code:code.trim(),unit:unit.trim(),value:value.trim(),measuredAt:measuredIso}}];
    if(source==="DEVICE_VERIFIED")steps.push({operation:"observation.attach_device",inputs:{observationId,device:device.trim()}});
    steps.push({operation:"observation.attach_source",inputs:{observationId,source:detail.trim()?source+":"+detail.trim():source}});
    if(method.trim())steps.push({operation:"observation.record_context",inputs:{observationId,context:method.trim()}});
@@ -178,24 +231,51 @@ export default function ObservationCapture(){
   }catch{if(ticket===listEpoch.current&&activeScope.current===requested)setListPhase("unavailable");}
  },[base,listCode,loaded,scope,deny]);
  const status=phase==="done"?x.done+" "+message:phase==="ready"?x.ready:x[phase];
- return <main className="syn-m06" lang={lang} data-real-screen-id="M06-S01">
+ const bandColor=liveScore.band==="high"?"#B91C1C":liveScore.band==="medium"?"#B45309":liveScore.band==="low-medium"?"#0369A1":"#15803D";
+ return <section className="syn-m06" lang={lang} data-real-screen-id="M06-S01">
   <WorkspaceHomeLink lang={lang}/>
   <header><h1>{x.title}</h1>
    <OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.note}</p>
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>
-   <PatientPicker id="obs-patient" lang={lang} value={patient} onChange={id=>changeContext(id,"")}/>
-   <EncounterPicker id="obs-encounter" lang={lang} patient={patient} value={encounter} onChange={id=>changeContext(patient,id)}/>
+   <PatientPicker id="obs-patient" lang={lang} value={patient} onChange={id=>{void changeContext(id,"");}}/>
+   <EncounterPicker id="obs-encounter" lang={lang} patient={patient} value={encounter} onChange={id=>{void changeContext(patient,id);}}/>
    <div className="syn-m06-actions">
     <button type="submit" disabled={busy}><RefreshCw aria-hidden="true"/>{x.load}</button>
-    <button type="button" onClick={()=>changeContext("","")}><Eraser aria-hidden="true"/>{x.clear}</button>
+    <button type="button" onClick={()=>{void changeContext("","");}}><Eraser aria-hidden="true"/>{x.clear}</button>
    </div>
   </form>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{status}{phase!=="done"&&message&&<span> {message}</span>}</div>
   {outcome&&<div role="alert" data-observation-outcome={outcome.meaning} data-observation-alert={outcome.alert}><p><strong>{x.meaning}:</strong> {outcome.meaning==="UNREADABLE"?x.meaningNone:interpretationText(outcome.meaning,lang)}</p>
    <p>{outcome.alert==="UNREADABLE"?x.alertUnknown:outcome.alert==="NONE"?x.alertNone:handoffText(outcome.alert,lang)}{outcome.route==="ON_DUTY_TEAM"&&<> {x.alertTeam}</>}</p></div>}
-  {loaded&&<form className="syn-m06-capture" noValidate onSubmit={e=>{e.preventDefault();void submit();}} aria-label={x.title}>
+  {loaded&&<div role="tablist" aria-label={lang==="fr"?"Mode de saisie":"Capture mode"} style={{display:"flex",gap:"0.5rem",margin:"0.75rem 0"}}>
+   <button type="button" role="tab" aria-selected={mode==="vitals"} onClick={()=>setMode("vitals")}><Activity aria-hidden="true"/>{lang==="fr"?"Jeu de constantes (NEWS2/PEWS)":"Multiparameter Vitals Set (NEWS2/PEWS)"}</button>
+   <button type="button" role="tab" aria-selected={mode==="single"} onClick={()=>setMode("single")}>{lang==="fr"?"Observation unique":"Single Observation"}</button>
+  </div>}
+  {loaded&&mode==="vitals"&&<form className="syn-m06-capture" noValidate onSubmit={e=>{e.preventDefault();void submitVitalsBatch();}} aria-label={lang==="fr"?"Jeu de constantes":"Multiparameter Vitals Set"}>
+   <div className="syn-m06-wide" style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"0.75rem",padding:"0.75rem 1rem",border:`1px solid ${bandColor}`,borderRadius:"8px",background:"#FFFFFF"}}>
+    <div>
+     <strong style={{color:bandColor,fontVariantNumeric:"tabular-nums"}}>{vitals.scale} {lang==="fr"?"Score":"Score"}: {liveScore.score} — {liveScore.label[lang]}</strong>
+     <div style={{fontSize:"0.84rem",color:"#475569"}}>{liveScore.escalation[lang]}</div>
+    </div>
+    <label style={{display:"inline-flex",alignItems:"center",gap:"0.4rem",fontSize:"0.84rem"}}>
+     <span>{lang==="fr"?"Échelle":"Scale"}</span>
+     <select value={vitals.scale} onChange={e=>setVitals(v=>({...v,scale:e.target.value as "NEWS2"|"PEWS"}))}><option value="NEWS2">NEWS2 ({lang==="fr"?"Adulte":"Adult"})</option><option value="PEWS">PEWS ({lang==="fr"?"Pédiatrique":"Paediatric"})</option></select>
+    </label>
+   </div>
+   <label>{lang==="fr"?"Fréquence respiratoire (/min)":"Respiratory Rate (/min)"}<input type="number" inputMode="decimal" value={vitals.rr} onChange={e=>setVitals(v=>({...v,rr:e.target.value}))} placeholder="12–20"/></label>
+   <label>{lang==="fr"?"SpO2 (%)":"SpO2 (%)"}<input type="number" inputMode="decimal" value={vitals.spo2} onChange={e=>setVitals(v=>({...v,spo2:e.target.value}))} placeholder="96–100"/></label>
+   <label style={{display:"flex",alignItems:"center",gap:"0.45rem"}}><input type="checkbox" checked={vitals.onO2} onChange={e=>setVitals(v=>({...v,onO2:e.target.checked}))}/>{lang==="fr"?"Sous oxygène supplémentaire":"On supplemental O₂"}</label>
+   <label>{lang==="fr"?"PA Systolique (mmHg)":"Systolic BP (mmHg)"}<input type="number" inputMode="decimal" value={vitals.sbp} onChange={e=>setVitals(v=>({...v,sbp:e.target.value}))} placeholder="115"/></label>
+   <label>{lang==="fr"?"PA Diastolique (mmHg)":"Diastolic BP (mmHg)"}<input type="number" inputMode="decimal" value={vitals.dbp} onChange={e=>setVitals(v=>({...v,dbp:e.target.value}))} placeholder="75"/></label>
+   <label>{lang==="fr"?"Pouls / FC (/min)":"Heart Rate (/min)"}<input type="number" inputMode="decimal" value={vitals.hr} onChange={e=>setVitals(v=>({...v,hr:e.target.value}))} placeholder="72"/></label>
+   <label>{lang==="fr"?"Température (°C)":"Temperature (°C)"}<input type="number" step="0.1" inputMode="decimal" value={vitals.temp} onChange={e=>setVitals(v=>({...v,temp:e.target.value}))} placeholder="36.8"/></label>
+   <label>{lang==="fr"?"Conscience (AVPU)":"Consciousness (AVPU)"}<select value={vitals.avpu} onChange={e=>setVitals(v=>({...v,avpu:e.target.value as AvpuLevel}))}><option value="A">A — Alert</option><option value="C">C — New Confusion</option><option value="V">V — Voice</option><option value="P">P — Pain</option><option value="U">U — Unresponsive</option></select></label>
+   <label>{x.at} ({getFacilityZoneLabel(lang)})<input type="datetime-local" value={at} onChange={e=>setAt(e.target.value)}/></label>
+   <button type="submit" disabled={busy||!vitalsDirty}><Save aria-hidden="true"/>{lang==="fr"?"Enregistrer le jeu de constantes":"Record Vitals Set"}</button>
+  </form>}
+  {loaded&&mode==="single"&&<form className="syn-m06-capture" noValidate onSubmit={e=>{e.preventDefault();void submit();}} aria-label={x.title}>
    <fieldset disabled={attempt.current!==null} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}>
    <label>{x.preset}<select value={PRESETS.some(p=>p[0]===code)?code:""} onChange={e=>{const p=PRESETS.find(q=>q[0]===e.target.value);setCode(p?p[0]:"");setUnit(p?p[1]:"");if(p)setKind("numeric");}}>
     <option value="">{x.presetNone}</option>{PRESETS.map(p=><option key={p[0]} value={p[0]}>{lang==="fr"?p[3]:p[2]} ({p[1]})</option>)}</select></label>
@@ -204,7 +284,7 @@ export default function ObservationCapture(){
     <option value="numeric">{x.numeric}</option><option value="text">{x.text}</option><option value="categorical">{x.categorical}</option></select></label>
    <label>{x.value}<input value={value} maxLength={256} inputMode={kind==="numeric"?"decimal":"text"} onChange={e=>setValue(e.target.value)} autoComplete="off"/></label>
    <label>{x.unit}<input value={unit} maxLength={64} onChange={e=>setUnit(e.target.value)} autoComplete="off"/></label>
-   <label>{x.at}<input type="datetime-local" value={at} onChange={e=>setAt(e.target.value)}/></label>
+   <label>{x.at} ({getFacilityZoneLabel(lang)})<input type="datetime-local" value={at} onChange={e=>setAt(e.target.value)}/></label>
    <label>{x.method}<input value={method} maxLength={256} onChange={e=>setMethod(e.target.value)} autoComplete="off"/></label>
    <label>{x.source}<select value={source} onChange={e=>setSource(e.target.value as (typeof SOURCES)[number])}>
     {SOURCES.map(s=><option key={s} value={s}>{x[s]}</option>)}</select></label>
@@ -222,5 +302,6 @@ export default function ObservationCapture(){
     <tbody>{listed.map(o=><tr key={o.id} data-observation-id={o.id}><td>{o.code}</td><td>{o.value}</td><td>{o.unit}</td><td>{o.measuredAt}</td><td>{stateLabel(o.status,lang)}</td><td>{interpretationText(o.interpretation,lang)}</td></tr>)}</tbody></table></div>}
   </section>}
   </fieldset>
- </main>;
+  {dialog}
+ </section>;
 }

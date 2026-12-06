@@ -16,10 +16,11 @@ import {RequestFence} from "../../lib/specialty/request-fence";
 import {refusalText,statusLabel} from "../../lib/specialty/labels";
 import {useSpecialtyCommand} from "./useSpecialtyCommand";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {PatientBanner,useConfirmDialog} from "../dashboards/kit";
+import {PatientBanner,StaffPicker,useConfirmDialog} from "../dashboards/kit";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
-import {packageName} from "../../lib/specialty/package-screens";
+import {SPECIALTY_PACKAGES,packageName} from "../../lib/specialty/package-screens";
+import clinicalStyles from "./specialty-clinical.module.css";
 import actions from "../shared-pickers/actions.module.css";
 type Locale="en"|"fr";
 const SCREEN_ICONS={"M17-S01":ClipboardList,"M17-S02":UserPlus,"M17-S03":Activity,"M17-S04":ClipboardCheck};
@@ -104,6 +105,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  const set=(k:string)=>(v:string)=>setF(s=>({...s,[k]:v}));
  const current=screens.find(x=>x.id===screen)!;
  const patientName=usePatientNames([...rows.map(r=>r.patient_ref),detail?.patient_ref]);
+ const [s02Tab,setS02Tab]=useState<"enrol"|"config">("enrol");
  const [tried,setTried]=useState(false);
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;
  const idHint=say("Identifier of 36 characters, as given by the hospital directory.","Identifiant de 36 caractères, tel qu'indiqué par l'annuaire de l'hôpital.");
@@ -223,62 +225,79 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
      <td><Link href={screenPath("M17-S03")} onClick={e=>{setSelected(r.id);if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)handOffEpisode(r.id);}}>{t.select} {r.id.slice(0,8)}</Link></td>
      <td>{packageName(r.package_code,lang)}</td><td>{statusLabel(r.status,lang)}</td><td>{patientName(r.patient_ref)}</td>
      <td>{r.next_followup_due??"—"}{r.followups_due>0?" ("+r.followups_due+")":""}</td></tr>)}</tbody></table></div>}
+   <h3 style={{marginTop:"22px",marginBottom:"8px"}}>{lang==="fr"?"Programmes cliniques spécialisés":"Clinical specialty packages"}</h3>
+   <div className={clinicalStyles.pkgDirectory}>
+    {SPECIALTY_PACKAGES.map(pkg=>(
+     <Link key={pkg.prefix} href={screenPath(`${pkg.prefix}-S01`)} className={clinicalStyles.pkgCard}>
+      <strong>{pkg[lang]}</strong>
+      <span>{lang==="fr"?"Évaluation · Traitement · Suivi":"Assessment · Treatment · Follow-up"}</span>
+     </Link>
+    ))}
+   </div>
   </div>}
   {state==="ready"&&screen==="M17-S02"&&<div className={styles.panel}>
-   <h2>{t.enrol}</h2>
-   {!activePkgs.length&&<p role="status" className={styles.muted}>{t.noConfig}</p>}
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();enrol();}}>
-    <RequiredNote lang={lang}/>
-    <FormSection legend={t.patient}>
-     <PatientPicker id="m17-patient" value={f.patient} onChange={set("patient")} lang={lang} label={t.patient+" *"}/>
-     <FormError message={missing(!f.patient)}/>
-    </FormSection>
-    <FormSection legend={say("Episode","Épisode")} columns={2}>
-     <Field label={t.pkg} lang={lang} required error={missing(!f.packageCode)}><select value={f.packageCode} onChange={e=>setF(s=>({...s,packageCode:e.target.value,pathwayId:""}))}>
-      <option value="">—</option>{activePkgs.map(p=><option key={p.id} value={p.package_code}>{packageName(p.package_code,lang)}</option>)}</select></Field>
-     <Field label={t.pathway} lang={lang} required error={missing(!f.pathwayId)} hint={f.packageCode&&!approvedPaths.length?say("No approved pathway for this package.","Aucun parcours approuvé pour ce programme."):undefined}><select value={f.pathwayId} onChange={e=>set("pathwayId")(e.target.value)}>
-      <option value="">—</option>{approvedPaths.map(p=><option key={p.id} value={p.id}>{lang==="fr"?p.label_fr:p.label_en} v{p.pathway_version}</option>)}</select></Field>
-     <Text lang={lang} label={t.clinician} value={f.clinician} onChange={set("clinician")} required hint={idHint} error={badId(f.clinician)}/>
-     <Text lang={lang} label={t.start} type="date" value={f.start} onChange={set("start")} required error={missing(!f.start)}/>
-     <Text lang={lang} label={t.referral} value={f.referral} onChange={set("referral")} error={badId(f.referral,true)}/>
-     <Field label={t.team} lang={lang} wide><textarea rows={3} maxLength={240} value={f.team} onChange={e=>set("team")(e.target.value)}/></Field>
-    </FormSection>
-    <FormActions primary={t.enrol} icon={<UserPlus aria-hidden="true"/>} busy={busy}/>
-   </form>
-   <h2>{t.config}</h2>
-   <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pkg}</th><th>{t.protocol}</th><th>{t.status}</th><th/></tr></thead>
-    <tbody>{(cfg?.packages??[]).map(p=><tr key={p.id}><td>{packageName(p.package_code,lang)}</td><td>{p.protocol_ref}</td><td>{statusLabel(p.status,lang)}</td><td>
-     {p.status!=="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
-     {p.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>{void ask({title:t.suspend,message:`${t.suspend} ${packageName(p.package_code,lang)}?`,confirmLabel:t.suspend,tone:"danger"}).then(ok=>{if(ok)void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});});}}><Pause aria-hidden="true"/>{t.suspend}</button>}
-    </td></tr>)}</tbody></table></div>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!PACKAGES.includes(f.cfgPackage)||f.protocol.trim().length<3){setNotice(t.invalid);return;}void run("cfg-package",{packageCode:f.cfgPackage,protocolRef:f.protocol.trim()},()=>setF(s=>({...s,cfgPackage:"",protocol:""})));}}>
-    <FormSection legend={t.proposePkg} columns={2}>
-     <Field label={t.pkg} lang={lang} required><select value={f.cfgPackage} onChange={e=>set("cfgPackage")(e.target.value)}>
-      <option value="">—</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></Field>
-     <Text lang={lang} label={t.protocol} value={f.protocol} onChange={set("protocol")} required/>
-    </FormSection>
-    <FormActions primary={t.proposePkg} icon={<Send aria-hidden="true"/>} busy={busy}/></form>
-   <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th/></tr></thead>
-    <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{p.pathway_code} v{p.pathway_version}</td><td>{packageName(p.package_code,lang)}</td><td>{statusLabel(p.status,lang)}</td><td>
-     {p.status==="PROPOSED"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
-     {p.status==="APPROVED"&&<button type="button" disabled={busy} onClick={()=>{void ask({title:t.retire,message:`${t.retire} ${p.pathway_code} v${p.pathway_version}?`,confirmLabel:t.retire,tone:"danger"}).then(ok=>{if(ok)void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});});}}><Archive aria-hidden="true"/>{t.retire}</button>}
-    </td></tr>)}</tbody></table></div>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!PACKAGES.includes(f.pathPackage)||!code.test(f.pathCode)||f.labelEn.trim().length<3||f.labelFr.trim().length<3||f.pathProtocol.trim().length<3||!(Number(f.pathVersion)>=1)){setNotice(t.invalid);return;}
-    void run("cfg-pathway",{packageCode:f.pathPackage,pathwayCode:f.pathCode,pathwayVersion:Number(f.pathVersion),labelEn:f.labelEn.trim(),labelFr:f.labelFr.trim(),protocolRef:f.pathProtocol.trim()},()=>setF(s=>({...s,pathCode:"",pathVersion:"1",labelEn:"",labelFr:"",pathProtocol:""})));}}>
-    <FormSection legend={t.proposePath} columns={2}>
-     <Field label={t.pkg} lang={lang} required><select value={f.pathPackage} onChange={e=>set("pathPackage")(e.target.value)}>
-      <option value="">—</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></Field>
-     <Text lang={lang} label={t.protocol} value={f.pathProtocol} onChange={set("pathProtocol")} required/>
-     <Text lang={lang} label={t.pathCode} value={f.pathCode} onChange={set("pathCode")} required hint={codeHint}/>
-     <Text lang={lang} label={t.pathVersion} type="number" value={f.pathVersion} onChange={set("pathVersion")} required/>
-     <Text lang={lang} label={t.labelEn} value={f.labelEn} onChange={set("labelEn")} required/><Text lang={lang} label={t.labelFr} value={f.labelFr} onChange={set("labelFr")} required/>
-    </FormSection>
-    <FormActions primary={t.proposePath} icon={<Send aria-hidden="true"/>} busy={busy}/></form>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!code.test(f.newReason)||f.reasonEn.trim().length<3||f.reasonFr.trim().length<3){setNotice(t.invalid);return;}
-    void run("cfg-reason",{code:f.newReason,labelEn:f.reasonEn.trim(),labelFr:f.reasonFr.trim()},()=>setF(s=>({...s,newReason:"",reasonEn:"",reasonFr:""})));}}>
-    <FormSection legend={t.addReason} columns={2}><Text lang={lang} label={t.reasonCode} value={f.newReason} onChange={set("newReason")} required hint={codeHint}/>
-     <Text lang={lang} label={t.labelEn} value={f.reasonEn} onChange={set("reasonEn")} required/><Text lang={lang} label={t.labelFr} value={f.reasonFr} onChange={set("reasonFr")} required/></FormSection>
-    <FormActions primary={t.addReason} icon={<Plus aria-hidden="true"/>} busy={busy}/></form>
+   <div role="tablist" aria-label={lang==="fr"?"Sections d'inscription":"Enrolment sections"} className={clinicalStyles.tabBar}>
+    <button type="button" role="tab" aria-selected={s02Tab==="enrol"} className={clinicalStyles.tabBtn} onClick={()=>setS02Tab("enrol")}>{t.enrol}</button>
+    <button type="button" role="tab" aria-selected={s02Tab==="config"} className={clinicalStyles.tabBtn} onClick={()=>setS02Tab("config")}>{t.config}</button>
+   </div>
+   {s02Tab==="enrol"&&<div role="tabpanel">
+    <h2>{t.enrol}</h2>
+    {!activePkgs.length&&<p role="status" className={styles.muted}>{t.noConfig}</p>}
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();enrol();}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.patient}>
+      <PatientPicker id="m17-patient" value={f.patient} onChange={set("patient")} lang={lang} label={t.patient+" *"}/>
+      <FormError message={missing(!f.patient)}/>
+     </FormSection>
+     <FormSection legend={say("Episode","Épisode")} columns={2}>
+      <Field label={t.pkg} lang={lang} required error={missing(!f.packageCode)}><select value={f.packageCode} onChange={e=>setF(s=>({...s,packageCode:e.target.value,pathwayId:""}))}>
+       <option value="">—</option>{activePkgs.map(p=><option key={p.id} value={p.package_code}>{packageName(p.package_code,lang)}</option>)}</select></Field>
+      <Field label={t.pathway} lang={lang} required error={missing(!f.pathwayId)} hint={f.packageCode&&!approvedPaths.length?say("No approved pathway for this package.","Aucun parcours approuvé pour ce programme."):undefined}><select value={f.pathwayId} onChange={e=>set("pathwayId")(e.target.value)}>
+       <option value="">—</option>{approvedPaths.map(p=><option key={p.id} value={p.id}>{lang==="fr"?p.label_fr:p.label_en} v{p.pathway_version}</option>)}</select></Field>
+      <StaffPicker id="m17-clinician" label={t.clinician} value={f.clinician} onChange={set("clinician")} lang={lang} required error={badId(f.clinician)}/>
+      <Text lang={lang} label={t.start} type="date" value={f.start} onChange={set("start")} required error={missing(!f.start)}/>
+      <Text lang={lang} label={t.referral} value={f.referral} onChange={set("referral")} error={badId(f.referral,true)}/>
+      <Field label={t.team} lang={lang} wide><textarea rows={3} maxLength={240} value={f.team} onChange={e=>set("team")(e.target.value)}/></Field>
+     </FormSection>
+     <FormActions primary={t.enrol} icon={<UserPlus aria-hidden="true"/>} busy={busy}/>
+    </form>
+   </div>}
+   {s02Tab==="config"&&<div role="tabpanel">
+    <h2>{t.config}</h2>
+    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pkg}</th><th>{t.protocol}</th><th>{t.status}</th><th/></tr></thead>
+     <tbody>{(cfg?.packages??[]).map(p=><tr key={p.id}><td>{packageName(p.package_code,lang)}</td><td>{p.protocol_ref}</td><td>{statusLabel(p.status,lang)}</td><td>
+      {p.status!=="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
+      {p.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>{void ask({title:t.suspend,message:`${t.suspend} ${packageName(p.package_code,lang)}?`,confirmLabel:t.suspend,tone:"danger"}).then(ok=>{if(ok)void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});});}}><Pause aria-hidden="true"/>{t.suspend}</button>}
+     </td></tr>)}</tbody></table></div>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.cfgPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.cfgPackage))||f.protocol.trim().length<3){setNotice(t.invalid);return;}void run("cfg-package",{packageCode:f.cfgPackage,protocolRef:f.protocol.trim()},()=>setF(s=>({...s,cfgPackage:"",protocol:""})));}}>
+     <FormSection legend={t.proposePkg} columns={2}>
+      <Field label={t.pkg} lang={lang} required><select value={f.cfgPackage} onChange={e=>set("cfgPackage")(e.target.value)}>
+       <option value="">—</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></Field>
+      <Text lang={lang} label={t.protocol} value={f.protocol} onChange={set("protocol")} required/>
+     </FormSection>
+     <FormActions primary={t.proposePkg} icon={<Send aria-hidden="true"/>} busy={busy}/></form>
+    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th/></tr></thead>
+     <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{p.pathway_code} v{p.pathway_version}</td><td>{packageName(p.package_code,lang)}</td><td>{statusLabel(p.status,lang)}</td><td>
+      {p.status==="PROPOSED"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
+      {p.status==="APPROVED"&&<button type="button" disabled={busy} onClick={()=>{void ask({title:t.retire,message:`${t.retire} ${p.pathway_code} v${p.pathway_version}?`,confirmLabel:t.retire,tone:"danger"}).then(ok=>{if(ok)void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});});}}><Archive aria-hidden="true"/>{t.retire}</button>}
+     </td></tr>)}</tbody></table></div>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.pathPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.pathPackage))||!code.test(f.pathCode)||f.labelEn.trim().length<3||f.labelFr.trim().length<3||f.pathProtocol.trim().length<3||!(Number(f.pathVersion)>=1)){setNotice(t.invalid);return;}
+     void run("cfg-pathway",{packageCode:f.pathPackage,pathwayCode:f.pathCode,pathwayVersion:Number(f.pathVersion),labelEn:f.labelEn.trim(),labelFr:f.labelFr.trim(),protocolRef:f.pathProtocol.trim()},()=>setF(s=>({...s,pathCode:"",pathVersion:"1",labelEn:"",labelFr:"",pathProtocol:""})));}}>
+     <FormSection legend={t.proposePath} columns={2}>
+      <Field label={t.pkg} lang={lang} required><select value={f.pathPackage} onChange={e=>set("pathPackage")(e.target.value)}>
+       <option value="">—</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></Field>
+      <Text lang={lang} label={t.protocol} value={f.pathProtocol} onChange={set("pathProtocol")} required/>
+      <Text lang={lang} label={t.pathCode} value={f.pathCode} onChange={set("pathCode")} required hint={codeHint}/>
+      <Text lang={lang} label={t.pathVersion} type="number" value={f.pathVersion} onChange={set("pathVersion")} required/>
+      <Text lang={lang} label={t.labelEn} value={f.labelEn} onChange={set("labelEn")} required/><Text lang={lang} label={t.labelFr} value={f.labelFr} onChange={set("labelFr")} required/>
+     </FormSection>
+     <FormActions primary={t.proposePath} icon={<Send aria-hidden="true"/>} busy={busy}/></form>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!code.test(f.newReason)||f.reasonEn.trim().length<3||f.reasonFr.trim().length<3){setNotice(t.invalid);return;}
+     void run("cfg-reason",{code:f.newReason,labelEn:f.reasonEn.trim(),labelFr:f.reasonFr.trim()},()=>setF(s=>({...s,newReason:"",reasonEn:"",reasonFr:""})));}}>
+     <FormSection legend={t.addReason} columns={2}><Text lang={lang} label={t.reasonCode} value={f.newReason} onChange={set("newReason")} required hint={codeHint}/>
+      <Text lang={lang} label={t.labelEn} value={f.reasonEn} onChange={set("reasonEn")} required/><Text lang={lang} label={t.labelFr} value={f.reasonFr} onChange={set("reasonFr")} required/></FormSection>
+     <FormActions primary={t.addReason} icon={<Plus aria-hidden="true"/>} busy={busy}/></form>
+   </div>}
   </div>}
   {state==="ready"&&(screen==="M17-S03"||screen==="M17-S04")&&<div className={styles.panel}>
    {selector}

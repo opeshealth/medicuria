@@ -77,12 +77,12 @@ export default function UnintegratedScreen({screen,detail,peers,flowPaths,docume
   }catch{if(!controller.signal.aborted)setStaff("offline");}
  },[]);
  useEffect(()=>{
-  const onHide=()=>{if(document.visibilityState==="hidden"){current.current?.abort();setStaff("not-checked");}};
-  document.addEventListener("visibilitychange",onHide);
-  return()=>{current.current?.abort();document.removeEventListener("visibilitychange",onHide);};
+  const onReset=()=>{current.current?.abort();setStaff("not-checked");};
+  window.addEventListener("medicuria:session-reset",onReset);
+  return()=>{current.current?.abort();window.removeEventListener("medicuria:session-reset",onReset);};
  },[]);
  const scopeMsg=staff==="not-checked"?t.notChecked:staff==="checking"?t.checking:staff==="authenticated"?t.authenticated:staff==="login-required"?t.login:staff==="not-disclosed"?t.denied:t.offline;
- return <main id="main" className="syn-route" lang={locale} data-canonical-route={screen.id} data-domain-state="unintegrated" data-layout={screen.layout}>
+ return <div className="syn-route" lang={locale} data-canonical-route={screen.id} data-domain-state="unintegrated" data-layout={screen.layout}>
   {workingRoute&&<p className="syn-route-working"><Link className="button" href={workingRoute}><ArrowRight size={20} aria-hidden="true"/>{locale==="fr"?"Ouvrir l’écran opérationnel de ce module":"Open the working screen for this module"}</Link></p>}
   <a href="#route-main" className="syn-route-skip">{t.skip}</a>
   <div className="syn-route-shell">
@@ -100,12 +100,12 @@ export default function UnintegratedScreen({screen,detail,peers,flowPaths,docume
     </header>
     <section className="syn-route-alert" aria-label={t.notCertified} role="status"><ShieldAlert size={24} aria-hidden="true"/><div><strong>{t.notCertified}</strong><p>{t.warning}</p></div></section>
     <section className="syn-route-status" aria-label={t.scope}><div><h2>{t.scope}</h2><p aria-live="polite" data-staff-status={staff}>{scopeMsg}</p></div><button type="button" disabled={staff==="checking"} onClick={()=>void checkStaff()}><RefreshCcw size={20} aria-hidden="true"/>{staff==="not-checked"?t.check:t.refresh}</button></section>
-    <div className="syn-route-tabs" role="group" aria-label={t.tab}>
-     <button type="button" aria-pressed={tab==="screen"} onClick={()=>setTab("screen")}><PanelTop size={20} aria-hidden="true"/>{t.structure}</button>
-     <button type="button" aria-pressed={tab==="workflows"} onClick={()=>setTab("workflows")}><Workflow size={20} aria-hidden="true"/>{t.workflow}</button>
-     <button type="button" aria-pressed={tab==="documents"} onClick={()=>setTab("documents")}><FileText size={20} aria-hidden="true"/>{t.documents}</button>
+    <div className="syn-route-tabs" role="tablist" aria-label={t.tab}>
+     <button type="button" role="tab" id="unint-tab-screen" aria-selected={tab==="screen"} aria-controls="unint-panel" tabIndex={tab==="screen"?0:-1} onClick={()=>setTab("screen")}><PanelTop size={20} aria-hidden="true"/>{t.structure}</button>
+     <button type="button" role="tab" id="unint-tab-workflows" aria-selected={tab==="workflows"} aria-controls="unint-panel" tabIndex={tab==="workflows"?0:-1} onClick={()=>setTab("workflows")}><Workflow size={20} aria-hidden="true"/>{t.workflow}</button>
+     <button type="button" role="tab" id="unint-tab-documents" aria-selected={tab==="documents"} aria-controls="unint-panel" tabIndex={tab==="documents"?0:-1} onClick={()=>setTab("documents")}><FileText size={20} aria-hidden="true"/>{t.documents}</button>
     </div>
-    <section className="syn-route-panel" data-active-tab={tab}>
+    <section className="syn-route-panel" role="tabpanel" id="unint-panel" aria-labelledby={`unint-tab-${tab}`} data-active-tab={tab}>
      {tab==="screen"&&<><div className="syn-route-panel-head"><h2>{screenLabel(screen.id,locale)}</h2><span><LockKeyhole size={16} aria-hidden="true"/>{t.readOnly}</span></div><ScreenBody screen={screen} fields={inputFields} locale={locale}/><div className="syn-route-action"><div><strong>{t.action}</strong><p>{specificationLabel(screen.primary_action,locale,screen.module)}</p></div><button type="button" disabled title={t.disabled}><LockKeyhole size={20} aria-hidden="true"/>{specificationLabel(screen.primary_action,locale,screen.module)} · {t.locked}</button></div></>}
      {tab==="workflows"&&<><h2>{t.workflow}</h2>{flowPaths.length?flowPaths.map(f=><article key={f.id} className="syn-route-flow"><h3>{specificationLabel(f.title,locale,screen.module)}</h3><p><strong>{t.exceptions}:</strong> {specificationLabel(f.exceptionPath,locale,screen.module)}</p><nav>{f.path.map(x=><Link key={x} href={screenPath(x)} aria-current={x===screen.id?"page":undefined}><ArrowRight size={20} aria-hidden="true"/>{screenLabel(x,locale)}</Link>)}</nav></article>):<EmptySource message={t.workflow} detail={specificationLabel(detail?.authorityWorkflow||t.noData,locale,screen.module)}/>}<p className="syn-route-small">{t.noPermission}</p></>}
      {tab==="documents"&&<><h2>{t.documents}</h2><p>{t.documentsNotice}</p>{documents.length?<nav className="syn-route-documents">{documents.map(d=><Link key={d.id+"-"+d.href} href={d.href}><FileText size={20} aria-hidden="true"/><span>{specificationLabel(d.title,locale,screen.module)}</span></Link>)}</nav>:<EmptySource message={t.noRelated} detail={t.documentsNotice}/>}<Link className="button" href="/hospital-documents"><FileText size={20} aria-hidden="true"/>{t.documents}</Link></>}
@@ -114,5 +114,5 @@ export default function UnintegratedScreen({screen,detail,peers,flowPaths,docume
     <footer className="syn-route-foot"><BookOpen size={20} aria-hidden="true"/><p>{t.noClaim}. {t.notCertified}.</p><Link className="button" href="/ui/catalog"><BookOpen size={20} aria-hidden="true"/>{locale==="fr"?"Référence des écrans":"Screen reference"}</Link></footer>
    </div>
   </div>
- </main>;
+ </div>;
 }

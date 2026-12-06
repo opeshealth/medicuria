@@ -5,6 +5,7 @@ import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,N
 import {call,newKey} from "../../lib/fleet/client";
 import type {Failure,Page} from "../../lib/fleet/client";
 import {enumLabel} from "../../lib/fleet/i18n";
+import {StructuredInspector} from "../dashboards/kit";
 
 type Cell={id:string;cellKey:string;tenantName:string;state:string};
 type Cfg={id:string;versionNo:number;config:Record<string,unknown>;configHash:string;basedOnVersion:number|null;reason:string;status:string;createdBy:string;version:number};
@@ -71,7 +72,7 @@ function Body(){
       {c.basedOnVersion!==null&&<><dt>{t("cf.basedOn")}</dt><dd>{c.basedOnVersion}</dd></>}
       <dt>{t("common.reason")}</dt><dd>{c.reason}</dd>
      </dl>
-     <pre className={`${styles.pre} ${styles.mono}`} tabIndex={0}>{JSON.stringify(c.config,null,1)}</pre>
+     <StructuredInspector data={c.config} lang={lang} title={t("cf.content")}/>
      <div className={styles.actions}>
       {c.status==="DRAFT"&&<ActionButton label={t("cf.approve")} icon={Check} busy={busy} onClick={()=>setPending({kind:"approve",cfg:c})}/>}
       {c.status==="DRAFT"&&<ActionButton label={t("cf.reject")} icon={X} tone="danger" busy={busy} onClick={()=>setPending({kind:"reject",cfg:c})}/>}

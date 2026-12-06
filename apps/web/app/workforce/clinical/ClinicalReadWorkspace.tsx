@@ -8,6 +8,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
 import "./clinical-read.css";
 import {RefreshCcw,X} from "lucide-react";
+import {RefreshNotice,useSafeVisibilityRefresh} from "../../../components/dashboards/kit/SafetyControls";
 export type LiveScreenId="G-S03"|"G-S10"|"M01-S01"|"M01-S03"|"M03-S03";
 type Status="idle"|"loading"|"ready"|"unauthenticated"|"not-disclosed"|"unavailable"|"invalid";
 type Facility={facilityId:string;revision:number};
@@ -62,12 +63,10 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
   }catch{if(!abort.signal.aborted)setStatus("unavailable");}
  },[caseId,info.mode,lang,patientId]);
  const clear=useCallback(()=>{current.current?.abort();current.current=null;setPatientId("");setCaseId("");setData(null);setCheckedAt("");setStatus("idle");},[]);
+ const {stale,clearStale}=useSafeVisibilityRefresh({dirty:!!(patientId||caseId||data),onRefresh:()=>{if(status==="ready")void run();}});
  useEffect(()=>{
-  const onHide=()=>{if(document.visibilityState==="hidden")clear();};
-  document.addEventListener("visibilitychange",onHide);
-  const blur=()=>{current.current?.abort();setData(null);setCheckedAt("");setStatus("idle");};
-  window.addEventListener("pagehide",blur);
-  return()=>{clear();document.removeEventListener("visibilitychange",onHide);window.removeEventListener("pagehide",blur);};
+  window.addEventListener("medicuria:session-reset",clear);
+  return()=>{current.current?.abort();window.removeEventListener("medicuria:session-reset",clear);};
  },[clear]);
  const detailRows:[string,string|number][]=[];
  if(status==="ready"&&data){
@@ -78,9 +77,10 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
  }
  // M01-S01/S03 are rendered entirely by the registry PatientIdentityPanel (reception search and identity profile).
  if(screenId==="M01-S01"||screenId==="M01-S03")return null;
- return <main className="syn-live-workspace" lang={lang} data-real-screen-id={screenId}>
+ return <div className="syn-live-workspace" lang={lang} data-real-screen-id={screenId}>
   <a className="syn-live-skip" href="#syn-live-content">{lang==="fr"?"Aller au contenu principal":"Skip to main content"}</a>
   <WorkspaceHomeLink lang={lang}/>
+  {stale&&<RefreshNotice lang={lang} onRefresh={()=>{clearStale();void run();}} onDismiss={clearStale}/>}
   <header className="syn-live-header"><h1>{lang==="fr"?info.fr:info.en}</h1><p>{lang==="fr"?info.limitsFr:info.limitsEn}</p><OutsideShell><div className="syn-live-languages"><button type="button" aria-pressed={lang==="en"} onClick={()=>setLang("en")}>English</button><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang("fr")}>Français</button></div></OutsideShell></header>
   <section id="syn-live-content" className="syn-live-panel"><h2>{t.source}</h2><p>{t.noInput}</p>
    {(info.mode==="patient"||info.mode==="triage")&&<form onSubmit={e=>{e.preventDefault();void run();}} className="syn-live-form">
@@ -93,5 +93,5 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
    {status==="ready"&&<section className="syn-live-data" aria-label={t.context}><h3>{t.context}</h3><dl>{detailRows.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{String(value)}</dd></div>)}</dl>{checkedAt&&<p>{lang==="fr"?"Vérifié à : ":"Checked at: "}{checkedAt}</p>}</section>}
    <section className="syn-live-locked"><h3>{t.gate}</h3><p>{t.locked}</p><p>{t.notCertified}</p></section>
   </section>
- </main>;
+ </div>;
 }

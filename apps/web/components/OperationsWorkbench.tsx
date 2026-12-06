@@ -14,6 +14,7 @@ import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
 import {EvidencePanel,EVIDENCE_MODULES} from "./EvidencePanel";
 import {RequiredNote} from "./dashboards/kit/Form";
+import {confirmAccessible} from "./dashboards/kit";
 // ===== import slot M21 begin =====
 import {ProcurementPanel} from "./ProcurementPanel";
 import {ProcurementReportPanel,RequisitionExtPanel,SupplierDocumentsPanel} from "./ProcurementExtPanel";
@@ -421,7 +422,10 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
  function open(item:Item|null){
   if(commandPending.current||!sameSession())return;
   if(item&&currentItem.current&&recordKey(currentItem.current)===recordKey(item))return;
-  if((dirtyRecord()||!!currentItem.current&&!!unresolvedAttempt(currentItem.current))&&!window.confirm(t("wb.recordDiscard")))return;
+  if(dirtyRecord()||!!currentItem.current&&!!unresolvedAttempt(currentItem.current)){
+   void confirmAccessible(t("wb.recordDiscard"),lang).then(ok=>{if(ok&&!commandPending.current&&sameSession())bindItem(item,true);});
+   return;
+  }
   bindItem(item,true);
  }
  function stockField(key:string,value:string){
@@ -442,7 +446,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
  }
  async function restorePending(attempt:RecordAttempt){
   if(commandPending.current||!sameSession()||!attempt.uncertain)return;
-  if(dirtyRecord()&&!window.confirm(t("wb.recordDiscard")))return;
+  if(dirtyRecord()&&!(await confirmAccessible(t("wb.recordDiscard"),lang)))return;
   const boundary=csrf(),module=moduleId;
   reviewFocus.current=null;readEpoch.current++;commandPending.current=true;setBusy(true);setNotice("");
   try{
@@ -647,7 +651,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
  };
  const safetyRequirement=codeLabel(t,flow.safety,"gate.");
  const safetySentence=safetyRequirement.charAt(0).toLocaleUpperCase(lang)+safetyRequirement.slice(1);
- return <OpsLangProvider lang={lang}><main className={styles.opsWorkbench} aria-labelledby="workbench-heading" lang={lang} data-module-id={moduleId} data-screen-id={screenId}>
+ return <OpsLangProvider lang={lang}><section className={styles.opsWorkbench} aria-labelledby="workbench-heading" lang={lang} data-module-id={moduleId} data-screen-id={screenId}>
   <div className={styles.opsHeader}>
    <div>
     <OpsLangSwitch lang={lang} change={changeLang}/>
@@ -822,5 +826,5 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    <Link href="/workforce#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{t("wb.allModules")}</Link>
   </nav>
  {children}
- </main></OpsLangProvider>;
+ </section></OpsLangProvider>;
 }

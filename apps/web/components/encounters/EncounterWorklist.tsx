@@ -76,7 +76,7 @@ export function EncounterWorklist(){
  };
  const rows=filter?items.filter(x=>x.stage===filter):items;
  const message=provision==="idle"?t.idle:provision==="saving"?t.saving:provision==="done"?t.done:provision==="signin"?t.signin:provision==="denied"?t.denied:provision==="conflict"?t.conflict:provision==="invalid"?t.invalid:t.failed;
- return <main className={styles.root} lang={lang} data-real-screen-id="M04-S01">
+ return <section className={styles.root} lang={lang} data-real-screen-id="M04-S01">
   <div className={styles.head}><div><p className={workspace.context}><Stethoscope size={24} aria-hidden="true"/>{lang==="fr"?"Consultations":"Encounter care"}</p><h1>{t.title}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.note}</p>
@@ -105,5 +105,5 @@ export function EncounterWorklist(){
    {next&&<div className={styles.actions}><button className={act.secondary} type="button" onClick={()=>void load(next)}><ChevronDown className={workspace.icon} size={20} aria-hidden="true"/>{t.more}</button></div>}
   </div>
   <p className={styles.footer}>{t.notCertified}</p>
- </main>;
+ </section>;
 }

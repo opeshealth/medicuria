@@ -1,5 +1,5 @@
 "use client";
-import {History,Ban,ChevronRight,ClipboardCheck,List,RefreshCw,Save,Send,Syringe,UserCheck} from "lucide-react";
+import {History,Ban,ChevronRight,ClipboardCheck,LayoutGrid,List,RefreshCw,Save,ScanBarcode,Send,Syringe,UserCheck} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -7,7 +7,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {Field,FormActions,FormSection,PatientBanner,RequiredNote,useConfirmDialog} from "../dashboards/kit";
+import {Field,FormActions,FormSection,PatientBanner,RequiredNote,facilityInputToIso,getFacilityZoneLabel,useConfirmDialog} from "../dashboards/kit";
 import {PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {UnreadList} from "../app-shell/ListRead";
@@ -31,19 +31,20 @@ type Mar={patientId:string;doses:Dose[];safety:{revision:number;complete:boolean
 type Hist={record:Record<string,unknown>;corrections:Record<string,unknown>[]};
 const NAV_ICONS={"M09-S01":List,"M09-S02":ClipboardCheck,"M09-S03":Syringe,"M09-S04":Ban,"M09-S05":History} as const;
 const SCREENS:{id:DoseAdministrationScreen;key:Key}[]=[{id:"M09-S01",key:"s01"},{id:"M09-S02",key:"s02"},{id:"M09-S03",key:"s03"},{id:"M09-S04",key:"s04"},{id:"M09-S05",key:"s05"}];
+const MAR_SLOTS=[{id:"00",label:"00:00–05:59",from:0,to:5},{id:"06",label:"06:00–11:59",from:6,to:11},{id:"12",label:"12:00–17:59",from:12,to:17},{id:"18",label:"18:00–23:59",from:18,to:23}] as const;
 const EMPTY={patient:"",dose:"",orderVersion:"",safetyRev:"",identityMethod:"",scanRef:"",scanReason:"",medSystem:"",medCode:"",doseValue:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",siteSystem:"",siteCode:"",checkId:"",attestationId:"",occurredAt:"",entryMode:"",lateReason:"",downtimeRef:"",outcome:"",reasonCode:"",escalationRef:"",reviewAt:"",kind:"",purpose:""};
 type Form=typeof EMPTY;
 const clean=(o:Record<string,unknown>)=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==""&&v!==undefined&&v!==null));
 const newCommand=()=>crypto.randomUUID().toLowerCase();
-/** A local date-time from the browser control, sent as the UTC instant the contract takes. */
-const instant=(v:string)=>{if(!v)return "";const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toISOString();};
+/** A facility-local date-time from the control, converted to the UTC instant the contract takes. */
+const instant=(v:string)=>{if(!v)return "";return facilityInputToIso(v)||v;};
 const short=(v:unknown)=>String(v??"").slice(0,8);
 const num=(s:string)=>/^[1-9][0-9]*$/.test(s)?Number(s):NaN;
 function codedOf(system:string,code:string){return system.trim()||code.trim()?{system:system.trim(),code:code.trim()}:undefined;}
 
 function NavIcon({id}:{id:DoseAdministrationScreen}){const Icon=NAV_ICONS[id];return <Icon className="icon-md" aria-hidden="true"/>;}
-function Text({id,text,value,set,lang,required,type,numeric}:{id:string;text:string;value:string;set:(v:string)=>void;lang:Lang;required?:boolean;type?:string;numeric?:boolean}){
- return <Field label={text} lang={lang} required={required}><input id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} step={type==="datetime-local"?1:undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>set(e.target.value)}/></Field>;
+function Text({id,text,value,set,lang,required,type,numeric,hint}:{id:string;text:string;value:string;set:(v:string)=>void;lang:Lang;required?:boolean;type?:string;numeric?:boolean;hint?:string}){
+ return <Field label={text} lang={lang} required={required} hint={hint}><input id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} step={type==="datetime-local"?1:undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>set(e.target.value)}/></Field>;
 }
 function Choice({id,text,value,set,options,render,empty,lang,required}:{id:string;text:string;value:string;set:(v:string)=>void;options:readonly string[];render:(v:string)=>string;empty:string;lang:Lang;required?:boolean}){
  return <Field label={text} lang={lang} required={required}><select id={id} value={value} onChange={e=>set(e.target.value)}><option value="">{empty}</option>{options.map(o=><option key={o} value={o}>{render(o)}</option>)}</select></Field>;
@@ -60,11 +61,13 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const [f,setF]=useState<Form>(EMPTY);const up=(k:keyof Form)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[refusal,setRefusal]=useState("");
  const [mar,setMar]=useState<Mar|null>(null),[hist,setHist]=useState<Hist|null>(null),[witnessInfo,setWitnessInfo]=useState<boolean|null>(null);
+ const [marView,setMarView]=useState<"grid"|"table">("grid");
+ const [bcmaWristband,setBcmaWristband]=useState(""),[bcmaMedCode,setBcmaMedCode]=useState("");
  const changeLang=(l:Lang)=>{setLang(l);};
  const [work,setWork]=useState<Worklist|null>(null),[workFail,setWorkFail]=useState<{status:number;code:string}|null>(null),[reading,setReading]=useState(false);
  const [marFail,setMarFail]=useState<{status:number;code:string}|null>(null);
  const name=usePatientNames([...(work?.items??[]).map(d=>d.patientId),mar?.patientId]);
- // A command id survives a lost response, so a retry of the same entry replays instead of recording twice.
+ // A command id survives a lost response, so a retry replays instead of recording twice.
  const pending=useRef<Record<string,string>>({});
  const fail=(code:string)=>{setNotice("");if(isRefusalCode(code)){setRefusal(code);return;}setError(t("denied")+(errorText(lang,code)===code.replaceAll("_"," ")?serverMessage(code,lang):errorText(lang,code)));};
  const invalid=()=>{setNotice("");setError(t("invalid"));};
@@ -101,7 +104,10 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const chooseDose=(doseId:string)=>{const d=mar?.doses.find(x=>x.doseId===doseId);setF(x=>({...EMPTY,patient:x.patient,dose:doseId,orderVersion:d?String(d.orderVersion):""}));setHist(null);setWitnessInfo(null);if(screen==="M09-S05"&&d?.record)void loadHistory(doseId);};
  const carry=()=>handOff({patient:f.patient,dose:f.dose,orderVersion:f.orderVersion,checkId:f.checkId,safetyRev:f.safetyRev});
  useEffect(()=>{
-  const c=takeContext();
+  const q=new URLSearchParams(location.search);
+  const qPatient=q.get("patientId")??q.get("patient")??undefined;
+  if(q.has("patientId")||q.has("patient"))history.replaceState(history.state,"",location.pathname);
+  const c=takeContext()??(qPatient&&uuid.test(qPatient)?{patient:qPatient}:null);
   if(c?.patient){setF(x=>({...x,patient:c.patient??"",dose:c.dose??"",orderVersion:c.orderVersion??"",checkId:c.checkId??"",safetyRev:c.safetyRev??""}));void loadMar(c.patient);}
   if(screen==="M09-S01")void loadWork();
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,12 +139,22 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   void send("correct",f.dose,{kind:f.kind,reasonCode:f.reasonCode.trim(),...(f.kind==="AMEND"?{doseValue:f.doseValue.trim(),unit:codedOf(f.unitSystem,f.unitCode),route:codedOf(f.routeSystem,f.routeCode),site:codedOf(f.siteSystem,f.siteCode),occurredAt:instant(f.occurredAt)}:{}),witnessAttestationId:f.attestationId.trim()},seen,()=>void loadHistory());
  };
  const statusText=(s:string)=>(dict[lang] as Record<string,string>)["st_"+s]??s;
- const txt=(id:string,k:Key,field:keyof Form,extra?:{required?:boolean;type?:string;numeric?:boolean})=><Text id={id} text={t(k)} value={f[field]} set={up(field)} lang={lang} {...extra}/>;
+ const tzHint=getFacilityZoneLabel(lang);
+ const txt=(id:string,k:Key,field:keyof Form,extra?:{required?:boolean;type?:string;numeric?:boolean})=><Text id={id} text={t(k)} value={f[field]} set={up(field)} lang={lang} hint={extra?.type==="datetime-local"?tzHint:undefined} {...extra}/>;
  const when=(v:unknown)=>typeof v==="string"&&v?showTime(v):"-";
  /** The service sends a coded value as "system | code"; staff read the code, never the coding system address. */
  const codeOf=(v:string|null|undefined)=>v?(v.includes(" | ")?v.slice(v.lastIndexOf(" | ")+3):v):"";
  const doseLabel=(d:Dose)=>[d.medicationDisplay??d.medication,d.doseValue&&d.doseValue+" "+codeOf(d.unit),codeOf(d.route),d.scheduledAt&&showTime(d.scheduledAt),statusText(d.status)].filter(Boolean).join(" · ");
  const selected=mar?.doses.find(d=>d.doseId===f.dose);
+ const marByMed=(mar?.doses??[]).reduce<Record<string,Dose[]>>((acc,d)=>{const key=d.medicationDisplay??codeOf(d.medication);(acc[key]??=[]).push(d);return acc;},{});
+ const slotOf=(iso:string|null)=>{if(!iso)return "06";const dt=new Date(iso);const h=Number.isNaN(dt.getTime())?8:dt.getHours();return MAR_SLOTS.find(sl=>h>=sl.from&&h<=sl.to)?.id??"06";};
+ const applyBcmaScan=()=>{
+  const wb=bcmaWristband.trim(),mc=bcmaMedCode.trim();
+  if(!wb&&!mc)return;
+  const parts=selected?.medication?.includes(" | ")?selected.medication.split(" | "):null;
+  setF(x=>({...x,identityMethod:"BARCODE_WRISTBAND",scanRef:[wb,mc].filter(Boolean).join(" / "),...(mc&&!x.medCode?{medCode:mc,medSystem:x.medSystem||parts?.[0]||"LOCAL"}:{})}));
+  setNotice(lang==="fr"?"Scan BCMA appliqué aux contrôles. Vérifiez la correspondance avant de confirmer.":"BCMA barcode scan populated verification fields. Confirm all 5 Rights before submitting.");
+ };
  const picker=<FormSection legend={t("whoWhich")} columns={2}>
   <div className="field-wide"><PatientPicker id="m09-pat" value={f.patient} onChange={choosePatient} lang={lang} label={t("patient")}/></div>
   <Field label={t("dose")} lang={lang} required wide hint={!f.patient?t("pickPatient"):mar&&!mar.doses.length?t("noDoses"):undefined}>
@@ -156,7 +172,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const heading=SCREENS.find(s=>s.id===screen)!;
  const taskLink=(target:DoseAdministrationScreen,text:string,go:()=>void)=><a href={screenPath(target)} onClick={go}><ChevronRight className="icon-sm" aria-hidden="true"/>{text}</a>;
  const field=(label:Key,value:ReactNode)=><div><dt>{t(label)}</dt><dd>{value||"-"}</dd></div>;
- return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
+ return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
   <h1>{t(heading.key)}</h1>
   <div className={styles.actions}><OutsideShell><label className={styles.field} htmlFor="m09-lang">{t("language")}<select id="m09-lang" value={lang} onChange={e=>changeLang(e.target.value as Lang)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=><a key={s.id} href={screenPath(s.id)} onClick={carry} aria-current={s.id===screen?"page":undefined} className="gap-2"><NavIcon id={s.id}/>{t(s.key)}</a>)}</nav>
@@ -177,13 +193,49 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
      <FormActions primary={t("load")} icon={<RefreshCw aria-hidden="true"/>} busy={busy} disabled={!f.patient}/></Form>
     {f.patient&&!mar&&<UnreadList reading={busy} failure={marFail}/>}
     {mar&&<>
-     <h2>{t("safetyHeading")}</h2><p data-safety-complete={String(mar.safety.complete)}>{mar.safety.complete?t("safetyComplete"):t("safetyIncomplete")} · {t("safetyRevision")} {mar.safety.revision}{mar.safety.missingInputIds.length?" · "+t("missing")+": "+mar.safety.missingInputIds.join(", "):""}{mar.safety.staleInputIds.length?" · "+t("stale")+": "+mar.safety.staleInputIds.join(", "):""}</p>
-     {mar.doses.length===0?<p>{t("noDoses")}</p>:<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{t("s01")+": "+name(mar.patientId)}</caption>
+     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"0.75rem"}}>
+      <div>
+       <h2>{t("safetyHeading")}</h2>
+       <p data-safety-complete={String(mar.safety.complete)}>{mar.safety.complete?t("safetyComplete"):t("safetyIncomplete")} · {t("safetyRevision")} {mar.safety.revision}{mar.safety.missingInputIds.length?" · "+t("missing")+": "+mar.safety.missingInputIds.join(", "):""}{mar.safety.staleInputIds.length?" · "+t("stale")+": "+mar.safety.staleInputIds.join(", "):""}</p>
+      </div>
+      <div role="tablist" aria-label={lang==="fr"?"Vue MAR":"MAR layout"} style={{display:"flex",gap:"0.4rem"}}>
+       <button type="button" role="tab" aria-selected={marView==="grid"} className={marView==="grid"?"button":actions.secondary} onClick={()=>setMarView("grid")}><LayoutGrid aria-hidden="true" className="icon-sm"/>{lang==="fr"?"Grille 24 h":"24-Hour Grid"}</button>
+       <button type="button" role="tab" aria-selected={marView==="table"} className={marView==="table"?"button":actions.secondary} onClick={()=>setMarView("table")}><List aria-hidden="true" className="icon-sm"/>{lang==="fr"?"Liste détaillée":"Table list"}</button>
+      </div>
+     </div>
+     {mar.doses.length===0?<p>{t("noDoses")}</p>:marView==="grid"?<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{lang==="fr"?"Feuille d’administration 24 h (MAR)":"24-Hour Medication Administration Record (MAR)"}: {name(mar.patientId)}</caption>
+      <thead><tr><th scope="col">{t("colMedication")}</th>{MAR_SLOTS.map(sl=><th scope="col" key={sl.id}>{sl.label}</th>)}</tr></thead>
+      <tbody>{Object.entries(marByMed).map(([medName,doses])=><tr key={medName}>
+       <td><strong>{medName}</strong><br/><small className={styles.muted}>{doses[0].doseValue} {codeOf(doses[0].unit)} · {codeOf(doses[0].route)}</small></td>
+       {MAR_SLOTS.map(sl=>{
+        const cellDoses=doses.filter(d=>slotOf(d.scheduledAt)===sl.id);
+        return <td key={sl.id} style={{verticalAlign:"top",minWidth:"150px"}}>{cellDoses.length===0?<span className={styles.muted}>—</span>:cellDoses.map(d=>{
+         const go=()=>handOff({patient:mar.patientId,dose:d.doseId,orderVersion:String(d.orderVersion)});
+         const bg=d.late?"#FDECEC":d.status==="ADMINISTERED"?"#ECF6EF":d.status==="HELD"||d.status==="REFUSED"?"#FFF5E5":"#F7F5F0";
+         const bd=d.late?"#C83A3A":d.status==="ADMINISTERED"?"#2B7A4B":d.status==="HELD"||d.status==="REFUSED"?"#C07A16":"#D7D2C8";
+         return <div key={d.doseId} data-dose-status={d.status} style={{border:`1px solid ${bd}`,background:bg,borderRadius:"6px",padding:"0.45rem 0.55rem",marginBottom:"0.35rem",fontSize:"0.84rem"}}>
+          <div style={{fontWeight:600,fontVariantNumeric:"tabular-nums"}}>{when(d.scheduledAt)} · {statusText(d.status)}{d.late?` (${t("late")})`:""}</div>
+          <div style={{display:"flex",gap:"0.5rem",flexWrap:"wrap",marginTop:"0.25rem"}}>
+           {(d.status==="DUE"||d.status==="CHECKED")&&<>{taskLink("M09-S02",t("open"),go)}{taskLink("M09-S04",t("s04"),go)}</>}
+           {d.record&&taskLink("M09-S05",t("s05"),go)}
+          </div>
+         </div>;
+        })}</td>;
+       })}
+      </tr>)}</tbody></table></div>:<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{t("s01")+": "+name(mar.patientId)}</caption>
       <thead><tr><th scope="col">{t("colMedication")}</th><th scope="col">{t("colDoseUnit")}</th><th scope="col">{t("colRoute")}</th><th scope="col">{t("colScheduled")}</th><th scope="col">{t("colActual")}</th><th scope="col">{t("colStatus")}</th><th scope="col">{t("colMarkers")}</th></tr></thead>
       <tbody>{mar.doses.map(d=>{const go=()=>handOff({patient:mar.patientId,dose:d.doseId,orderVersion:String(d.orderVersion)});return <tr key={d.doseId}><td>{d.medicationDisplay??codeOf(d.medication)}</td><td>{d.doseValue} {codeOf(d.unit)}</td><td>{codeOf(d.route)}</td><td>{when(d.scheduledAt)}</td><td>{when(d.record?.occurredAt)}</td><td data-dose-status={d.status}>{statusText(d.status)}</td><td>{d.late?t("late"):d.status==="HELD"?t("held"):"-"}{(d.status==="DUE"||d.status==="CHECKED")&&<><br/>{taskLink("M09-S02",t("open"),go)}<br/>{taskLink("M09-S04",t("s04"),go)}</>}{d.record&&<><br/>{taskLink("M09-S05",t("s05"),go)}</>}</td></tr>;})}</tbody></table></div>}
     </>}
    </section></>}
   {screen==="M09-S02"&&<section className={styles.panel}><p className={styles.muted}>{t("checkHint")}</p><p className={styles.muted}>{t("manualHint")}</p>
+   <div style={{border:"1px solid var(--border-subtle,#d7d2c8)",background:"#F7F5F0",borderRadius:"8px",padding:"0.85rem 1rem",marginBottom:"1rem"}}>
+    <div style={{display:"flex",alignItems:"center",gap:"0.5rem",fontWeight:600,marginBottom:"0.5rem",color:"#073656"}}><ScanBarcode className="icon-md" aria-hidden="true"/>{lang==="fr"?"Vérification par code-barres au chevet (BCMA)":"Bedside Barcode Verification (BCMA)"}</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:"0.75rem",alignItems:"end"}}>
+     <Field label={lang==="fr"?"Code-barres bracelet patient":"Patient wristband barcode"} lang={lang}><input id="m09-bcma-wb" value={bcmaWristband} onChange={e=>setBcmaWristband(e.target.value)} placeholder="WB-..." autoComplete="off"/></Field>
+     <Field label={lang==="fr"?"Code-barres produit / médicament":"Medication unit-dose barcode"} lang={lang}><input id="m09-bcma-med" value={bcmaMedCode} onChange={e=>setBcmaMedCode(e.target.value)} placeholder="NDC / GTIN / Code" autoComplete="off"/></Field>
+     <button type="button" className={actions.secondary} onClick={applyBcmaScan}><ScanBarcode className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Appliquer le scan":"Apply barcode scan"}</button>
+    </div>
+   </div>
    <Form lang={lang} onSubmit={confirmChecks}>{picker}
     <FormSection legend={t("identLegend")} columns={2}>{txt("m09-im","identityMethod","identityMethod",{required:true})}{txt("m09-scan","scanRef","scanRef")}<Choice id="m09-scan-why" text={t("scanReason")} value={f.scanReason} set={up("scanReason")} options={["SCANNER_UNAVAILABLE","WRISTBAND_UNREADABLE","PRODUCT_CODE_UNREADABLE","VERIFICATION_SERVICE_UNAVAILABLE"]} render={v=>t(("scan_"+v) as Key)} empty={t("scanMade")} lang={lang}/></FormSection>
     {givenFields}
@@ -219,5 +271,5 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
     <FormActions primary={t("submitCorrection")} icon={<Send aria-hidden="true"/>} busy={busy} disabled={!hist}/></Form></section>}
   <p className={styles.muted}>{t("footer")}</p>
   {dialog}
- </main>;
+ </section>;
 }

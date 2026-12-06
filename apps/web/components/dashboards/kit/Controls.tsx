@@ -311,3 +311,67 @@ export function useConfirmDialog(lang: "en" | "fr" = "en") {
  );
  return { ask, dialog };
 }
+
+/**
+ * Imperative, WCAG 2.1 AA native <dialog> confirmation helper safe inside sandboxed iframes.
+ * Used by navigation/draft guards where a hook cannot easily render inline JSX.
+ */
+export function confirmAccessible(
+ message: string,
+ lang: "en" | "fr" = "en",
+ options?: { title?: string; confirmLabel?: string; cancelLabel?: string; tone?: "primary" | "danger" },
+): Promise<boolean> {
+ if (typeof document === "undefined") return Promise.resolve(false);
+ return new Promise((resolve) => {
+  const dlg = document.createElement("dialog");
+  dlg.className = styles.dialog;
+  dlg.setAttribute("aria-modal", "true");
+
+  const titleEl = document.createElement("h2");
+  titleEl.className = styles.dialogTitle;
+  titleEl.textContent = options?.title ?? (lang === "fr" ? "Modifications non enregistrées" : "Unsaved changes");
+
+  const bodyEl = document.createElement("p");
+  bodyEl.className = styles.dialogBody;
+  bodyEl.textContent = message;
+
+  const actionsEl = document.createElement("div");
+  actionsEl.className = styles.dialogActions;
+
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className = styles.dialogCancel;
+  cancelBtn.textContent = options?.cancelLabel ?? (lang === "fr" ? "Continuer la saisie" : "Keep editing");
+
+  const confirmBtn = document.createElement("button");
+  confirmBtn.type = "button";
+  confirmBtn.className = (options?.tone ?? "danger") === "danger" ? styles.dialogDanger : styles.dialogPrimary;
+  confirmBtn.textContent = options?.confirmLabel ?? (lang === "fr" ? "Abandonner et continuer" : "Discard and continue");
+
+  let settled = false;
+  const finish = (ok: boolean) => {
+   if (settled) return;
+   settled = true;
+   try { if (dlg.open) dlg.close(); } catch { /* ignore */ }
+   dlg.remove();
+   resolve(ok);
+  };
+
+  cancelBtn.addEventListener("click", () => finish(false));
+  confirmBtn.addEventListener("click", () => finish(true));
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); finish(false); });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) finish(false); });
+
+  actionsEl.append(cancelBtn, confirmBtn);
+  dlg.append(titleEl, bodyEl, actionsEl);
+  document.body.appendChild(dlg);
+  try {
+   if (typeof dlg.showModal === "function") dlg.showModal();
+   else dlg.setAttribute("open", "true");
+  } catch {
+   dlg.setAttribute("open", "true");
+  }
+  cancelBtn.focus();
+ });
+}
+

@@ -5,3 +5,20 @@
 
 /* Preserve the newer approved brand treatment from main. */
 .hero{position:relative;overflow:hidden;background:#0A2540;border-color:#0A2540;color:#FFFFFF}.hero>*{position:relative}.hero h1,.hero p{color:#FFFFFF}.hero .tagline{color:#C3D2E0}.hero .brand{line-height:0}.hero .lang{color:#FFFFFF}.hero .primary{background:#FFFFFF;border-color:#FFFFFF;color:#0A2540}.hero .primary:focus-visible,.hero .lang:focus-visible{outline-color:#FFFFFF}.hero .error{color:#b42318}.hero .watermark{position:absolute;right:-110px;bottom:-130px;opacity:.09;pointer-events:none;max-width:none}@media(forced-colors:active){.hero .watermark{display:none}}
+
+/* Searchable department-grouped role picker */
+.pickerWrap{display:flex;flex-direction:column;gap:16px}
+.pickerSearchRow{display:flex;gap:8px}
+.pickerSearchBox{flex:1;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 12px;border:1px solid var(--control-border,#64748B);border-radius:8px;background:var(--surface,#fff)}
+.pickerSearchBox:focus-within{outline:2px solid var(--focus,#1664d4);outline-offset:1px}
+.pickerSearchBox svg{color:var(--muted,#526174)}
+.pickerSearchBox input{flex:1;min-width:0;min-height:44px;border:0;background:transparent;color:var(--text,#172b4d);font:inherit;outline:none}
+.pickerClear{min-width:36px;min-height:36px;padding:0;border:0;background:none;color:var(--muted,#526174);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.deptFilter{display:flex;flex-wrap:wrap;gap:6px}
+.deptTab{min-height:38px;padding:6px 12px;border:1px solid var(--border,#cbd2d5);border-radius:6px;background:var(--surface,#fff);color:var(--text,#172b4d);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+.deptTab[aria-selected="true"]{background:var(--navy,#073656);border-color:var(--navy,#073656);color:#fff}
+.deptGroup{display:flex;flex-direction:column;gap:10px}
+.deptGroup .subheading{margin:8px 0 0;color:var(--navy,#073656)}
+.deptGroup .subheading small{font-weight:500;color:var(--muted,#526174)}
+.pickerEmpty{margin:8px 0;color:var(--muted,#526174);font-size:.9375rem}
+

@@ -5,6 +5,7 @@ import {Badge,Empty,Field,FailureView,Loading,OfFrame,Pager,fmtTime,styles,toneF
 import {call} from "../../lib/offline/client";
 import type {Page} from "../../lib/offline/client";
 import {enumLabel,safetyLabel} from "../../lib/offline/i18n";
+import {StructuredInspector} from "../dashboards/kit";
 
 type Cmd={id:string;deviceId:string;deviceLabel:string;clientCommandId:string;deviceSeq:number;operationType:string;recordType:string;recordKey:string;baseVersion:number;baseEpoch:number;fields:string[];
  payloadHash:string;createdLocalAt:string;expiresAt:string;receivedAt:string;status:string;outcomeCode:string;appliedVersion:number|null;payload?:Record<string,unknown>};
@@ -59,7 +60,7 @@ function Body(){
      <dt>{t("q.expires")}</dt><dd>{fmtTime(lang,detail.data.expiresAt)}</dd>
      <dt>{t("q.fields")}</dt><dd>{detail.data.fields.length?detail.data.fields.join(", "):"—"}</dd>
      <dt>{t("q.outcome")}</dt><dd>{safetyLabel(lang,detail.data.outcomeCode)}</dd>
-     <dt>{t("q.payload")}</dt><dd><pre className={styles.pre}>{JSON.stringify(detail.data.payload??{},null,1)}</pre></dd>
+     <dt>{t("q.payload")}</dt><dd><StructuredInspector data={detail.data.payload??{}} lang={lang} title={t("q.payload")}/></dd>
     </dl>}
   </section>
  </>;

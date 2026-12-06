@@ -1,12 +1,16 @@
 "use client";
-import {CalendarPlus,Check,Play,RotateCw,Save,X} from "lucide-react";
+import {ArrowLeft,CalendarPlus,Check,Play,RotateCw,Save,X} from "lucide-react";
+import Link from "next/link";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {api,uuid,code,type Row,type Detail,type Config} from "../../lib/specialty/client";
-import {KIND,composeRecord,refusal,type PackageScreen} from "../../lib/specialty/package-screens";
+import {ALL_PACKAGE_SCREENS,KIND,composeRecord,refusal,type PackageScreen} from "../../lib/specialty/package-screens";
 import styles from "../../app/workforce/specialties/specialties.module.css";
+import clinicalStyles from "./specialty-clinical.module.css";
+import {SpecialtyClinicalPanel} from "./SpecialtyClinicalPanel";
 import {RequestFence} from "../../lib/specialty/request-fence";
 import {refusalText,statusLabel} from "../../lib/specialty/labels";
 import {useSpecialtyCommand} from "./useSpecialtyCommand";
@@ -16,23 +20,27 @@ type Locale="en"|"fr";
 const T={
  en:{language:"Language",episode:"Specialty episode",none:"No episode of this package at this facility.",loading:"Loading",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
   dark:"The specialty module is not authorized at this deployment. It stays off until the independent review reference is configured.",unavailable:"Specialty service unavailable.",offline:"This device is offline. Nothing was loaded or sent. Reconnect, then reload this page.",
-  protocol:"No clinical protocol, chart, scale, score, threshold or regimen is built in, and none is configured here. Each field is free text written by the responsible clinician.",
+  protocol:"Structured specialty helpers assist clinician documentation without enforcing built-in diagnostic thresholds. Each saved field remains clinician-authored.",
   no_package:"Refused: this package is not active at this facility. A second person must approve its protocol reference first.",no_episode:"Select an episode first.",closed:"Refused: this episode is closed.",
   treatment_not_started:"Refused: treatment has not started on this episode.",start:"Start treatment and follow-up",
   ASSESSMENT:"Save specialty assessment",TREATMENT:"Submit reviewed specialty record",FOLLOWUP:"Record specialty follow-up",
   noReview:"Independent review is not available yet: this is stored as a clinician-authored record and is not marked as reviewed.",
   empty:"Enter at least one field.",recorded:"Records on this episode",nothing:"Nothing recorded yet.",denied:"Action denied: ",success:"Server accepted the action.",
   due:"Due date",purpose:"Purpose code (upper case)",schedule:"Schedule follow-up",followups:"Scheduled follow-ups",completed:"Mark completed",missed:"Mark missed",invalid:"Check the due date and purpose code.",
+  inserted:"Structured clinical summary inserted into the record form below.",
+  backWorklist:"Specialty worklist",
   footer:"Not clinically accepted. Specialty protocols require independent clinical sign-off."},
  fr:{language:"Langue",episode:"Épisode de spécialité",none:"Aucun épisode de ce programme dans cet établissement.",loading:"Chargement",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   dark:"Le module de spécialité n'est pas autorisé sur ce déploiement. Il reste désactivé jusqu'à la configuration de la référence d'examen indépendant.",unavailable:"Service de spécialité indisponible.",offline:"Cet appareil est hors ligne. Rien n'a été chargé ni envoyé. Reconnectez-vous au réseau, puis rechargez cette page.",
-  protocol:"Aucun protocole, courbe, échelle, score, seuil ou schéma thérapeutique n'est intégré ni configuré ici. Chaque champ est un texte libre rédigé par le clinicien responsable.",
+  protocol:"Les aides structurées de spécialité facilitent la saisie clinique sans imposer de seuil diagnostique automatique. Chaque champ enregistré reste rédigé par le clinicien.",
   no_package:"Refusé : ce programme n'est pas actif dans cet établissement. Une seconde personne doit d'abord approuver sa référence de protocole.",no_episode:"Sélectionnez d'abord un épisode.",closed:"Refusé : cet épisode est clôturé.",
   treatment_not_started:"Refusé : le traitement n'a pas démarré pour cet épisode.",start:"Démarrer le traitement et le suivi",
   ASSESSMENT:"Enregistrer l'évaluation de spécialité",TREATMENT:"Soumettre le dossier de spécialité revu",FOLLOWUP:"Enregistrer le suivi de spécialité",
   noReview:"La revue indépendante n'est pas encore disponible : ce dossier est conservé comme rédigé par le clinicien et n'est pas marqué comme revu.",
   empty:"Renseignez au moins un champ.",recorded:"Dossiers de cet épisode",nothing:"Rien d'enregistré.",denied:"Action refusée : ",success:"Action acceptée par le serveur.",
   due:"Date d'échéance",purpose:"Code d'objet (majuscules)",schedule:"Planifier le suivi",followups:"Suivis planifiés",completed:"Marquer réalisé",missed:"Marquer manqué",invalid:"Vérifiez la date et le code d'objet.",
+  inserted:"Résumé clinique structuré inséré dans le formulaire ci-dessous.",
+  backWorklist:"Liste des spécialités",
   footer:"Non accepté cliniquement. Les protocoles de spécialité exigent une validation clinique indépendante."}
 } as const;
 const text=(s:string)=>{try{const x=JSON.parse(s);return typeof x?.text==="string"?x.text:s;}catch{return s;}};
@@ -85,11 +93,28 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
   if(!detail||!due||!code.test(purpose)){setNotice(t.invalid);return;}
   void post("followup/"+detail.id,{dueOn:due,purposeCode:purpose},()=>{setDue("");setPurpose("");});
  };
+ const siblingStages=ALL_PACKAGE_SCREENS.filter(s=>s.packageCode===screen.packageCode);
+ const insertClinicalSummary=(summary:string,targetIdx=0)=>{
+  const safeIdx=Math.min(targetIdx,Math.max(0,screen.groups.length-1));
+  setValues(prev=>{
+   const existing=(prev[safeIdx]??"").trim();
+   return {...prev,[safeIdx]:existing?`${existing}\n\n${summary}`:summary};
+  });
+  setNotice(t.inserted);
+ };
  const records=(detail?.assessments??[]).filter(a=>a.kind_code===KIND[screen.stage]);
  return <section className={styles.root} data-workstation-state={state}>
   <div className={styles.head}><div><h1 data-screen-id={screen.id}>{screen[lang]}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
+  <nav className={clinicalStyles.stageBar} aria-label={lang==="fr"?"Étapes de spécialité":"Specialty workflow stages"}>
+   <Link href={screenPath("M17-S01")} className={clinicalStyles.stageLink}><ArrowLeft size={15} aria-hidden="true"/>{t.backWorklist}</Link>
+   {siblingStages.map(st=>(
+    <Link key={st.id} href={screenPath(st.id)} className={clinicalStyles.stageLink} aria-current={st.id===screen.id?"page":undefined}>
+     {st.stage==="ASSESSMENT"?(lang==="fr"?"1. Évaluation":"1. Assessment"):st.stage==="TREATMENT"?(lang==="fr"?"2. Traitement":"2. Treatment"):(lang==="fr"?"3. Suivi":"3. Follow-up")}
+    </Link>
+   ))}
+  </nav>
   <p className={styles.warning} role="note">{t.protocol}</p>
   {state==="loading"&&<p role="status">{t.loading}…</p>}
   {state==="signin"&&<p role="alert">{t.signin}</p>}
@@ -104,6 +129,7 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
    {refused&&<p role="alert">{t[refused]}</p>}
    {detail?.status==="ASSESSED"&&screen.stage!=="ASSESSMENT"&&active&&<div className={styles.actions}>
     <button type="button" disabled={busy} onClick={()=>void post("start/"+detail.id,{expectedVersion:detail.version})}><Play aria-hidden="true"/>{t.start}</button></div>}
+   <SpecialtyClinicalPanel packageCode={screen.packageCode} stage={screen.stage} lang={lang} disabled={!!refused} onInsertSummary={insertClinicalSummary}/>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();submit();}}>
     <FormSection legend={screen[lang]} columns={2}>{screen.groups.map((x,i)=><Field key={x.en} label={x[lang]} lang={lang}>
      <textarea rows={3} disabled={!!refused} value={values[i]??""} onChange={e=>setValues(v=>({...v,[i]:e.target.value}))}/></Field>)}</FormSection>

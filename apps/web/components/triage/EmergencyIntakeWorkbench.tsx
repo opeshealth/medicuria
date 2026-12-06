@@ -129,7 +129,7 @@ export function EmergencyIntakeWorkbench(){
  const assessHref=(d:Done)=>screenPath("M03-S03")+"?"+new URLSearchParams({patient:d.patientId,case:d.caseId}).toString();
  const clock=(iso:string)=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit"}).format(new Date(iso));
  const isError=notice!==null&&ERRORS.has(notice);
- return <main className={styles.root} lang={lang} data-screen-id="M03-S02">
+ return <section className={styles.root} lang={lang} data-screen-id="M03-S02">
   <div className={styles.head}><h1>{t.title}</h1>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {!done&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}} noValidate aria-busy={busy}>
@@ -173,5 +173,5 @@ export function EmergencyIntakeWorkbench(){
    </div>
   </section>}
   {dialog}
- </main>;
+ </section>;
 }

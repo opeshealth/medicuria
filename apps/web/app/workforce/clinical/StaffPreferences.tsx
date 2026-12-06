@@ -56,7 +56,7 @@ export default function StaffPreferences(){
   setShellLang(next.language);
  }
  function reset(){const defaults=defaultPreferences();setP(defaults);persist(defaults);}
- return <main className="syn-settings" data-real-screen-id="G-S06" lang={p.language}>
+ return <section className="syn-settings" data-real-screen-id="G-S06" lang={p.language}>
   <nav className="syn-settings-breadcrumb"><Link href="/workforce"><ArrowLeft className="icon-md" aria-hidden="true"/>{t.back}</Link><span>/</span><span>{t.title}</span></nav>
   <header><h1>{t.title}</h1><p>{t.intro}</p></header>
   <form onSubmit={e=>{e.preventDefault();persist(p);}} className="syn-settings-form">
@@ -69,5 +69,5 @@ export default function StaffPreferences(){
   </form>
   <section className="syn-settings-note"><h2>{t.sample}</h2><p>{mounted?formatTime("2026-11-05T14:15:00.000Z",p.language,p.timeFormat):"—"}</p><p>{t.privacy}</p></section>
   {mounted&&<div role="status" aria-live="polite" className="syn-settings-status">{message||t.loaded}</div>}
- </main>;
+ </section>;
 }
