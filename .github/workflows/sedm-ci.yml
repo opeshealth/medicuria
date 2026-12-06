@@ -80,7 +80,7 @@ jobs:
           distribution: temurin
           java-version: '25'
       - name: Install pinned syntax-validation tools
-        run: python -m pip install 'PyYAML==6.0.3' 'ansible-core==2.19.3'
+        run: python -m pip install 'PyYAML==6.0.3' 'ansible-core==2.19.11'
       - name: Verify supplier-pinned Helm and existing chart
         run: |
           set -euo pipefail

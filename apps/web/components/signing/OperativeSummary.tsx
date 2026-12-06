@@ -5,7 +5,8 @@ import styles from "../../app/workforce/operations/operations.module.css";
 import {sha256Hex} from "../../lib/m31/document-print";
 import {attest,operations} from "../../lib/signing/client";
 import type {SignatureRow} from "../../lib/signing/strings";
-import {SignatureTable,SignerKeys,useSigning} from "./Signatures";
+import {SignatureTable,SignerKeys,useSigning,useStaffNames} from "./Signatures";
+import {CheckField,Field,FormActions} from "../dashboards/kit";
 
 type Current={version:number;language:string;text:string;contentDigest:string};
 type Summary={surgeonId:string;mine:boolean;canPrepare:boolean;current:Current|null;signatures:SignatureRow[]};
@@ -17,6 +18,7 @@ export function OperativeSummary({caseId}:{caseId:string}){
  const [read,setRead]=useState(false);
  const [language,setLanguage]=useState<string>(locale);
  const [amendment,setAmendment]=useState("");
+ const who=useStaffNames();
  const path="M14/cases/"+caseId+"/operative-summary";
  const load=useCallback(async()=>{
   setRead(false);setMatches(false);
@@ -47,13 +49,13 @@ export function OperativeSummary({caseId}:{caseId:string}){
    <p style={{overflowWrap:"anywhere"}}>{t.version} {c.version} · {t.digest}: {c.contentDigest}</p>
    {!matches&&<p role="alert">{t.digestWrong}</p>}
    {!signed&&<p>{t.unsigned}</p>}
-   {!taken&&(data.mine?<><p><label><input type="checkbox" checked={read} disabled={busy||!matches} onChange={e=>setRead(e.target.checked)}/> {t.readIt}</label></p>
+   {!taken&&(data.mine?<><CheckField lang={locale} label={t.readIt} checked={read} onChange={v=>setRead(v&&matches&&!busy)}/>
     <button type="button" className={styles.opsPrimary} disabled={busy||!read||!matches} onClick={()=>void sign()}><PenLine aria-hidden="true"/>{busy?t.busy:t.signSummary}</button></>
-    :<p style={{overflowWrap:"anywhere"}}>{t.onlySurgeon}{data.surgeonId}</p>)}</>}
-  {data.canPrepare&&<form onSubmit={e=>{e.preventDefault();void prepare();}}><fieldset disabled={busy}>
-   <label className={styles.opsField}><span>{t.language}</span><select value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label>
-   {c&&<label className={styles.opsField}><span>{t.amendment}</span><textarea required maxLength={2000} rows={3} value={amendment} onChange={e=>setAmendment(e.target.value)}/></label>}
-   <button type="submit" disabled={!!c&&!amendment.trim()}>{c?<FilePen aria-hidden="true"/>:<FilePlus2 aria-hidden="true"/>}{c?t.amend:t.prepare}</button></fieldset></form>}
+    :<p style={{overflowWrap:"anywhere"}}>{t.onlySurgeon}{who(data.surgeonId)}</p>)}</>}
+  {data.canPrepare&&<form className="form-stack" onSubmit={e=>{e.preventDefault();void prepare();}}><fieldset className="form-section" disabled={busy}><legend>{c?t.amend:t.prepare}</legend>
+   <Field label={t.language} lang={locale}><select value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></Field>
+   {c&&<Field label={t.amendment} lang={locale}><textarea required maxLength={2000} rows={3} value={amendment} onChange={e=>setAmendment(e.target.value)}/></Field>}
+   <FormActions primary={c?t.amend:t.prepare} busyLabel={t.busy} busy={busy} disabled={!!c&&!amendment.trim()} icon={c?<FilePen aria-hidden="true"/>:<FilePlus2 aria-hidden="true"/>}/></fieldset></form>}
   <SignatureTable rows={data.signatures} onRevoked={()=>void load()}/>
   <SignerKeys/>
  </section>;

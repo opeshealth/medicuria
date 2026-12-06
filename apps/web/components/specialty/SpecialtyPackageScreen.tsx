@@ -10,6 +10,8 @@ import styles from "../../app/workforce/specialties/specialties.module.css";
 import {RequestFence} from "../../lib/specialty/request-fence";
 import {refusalText,statusLabel} from "../../lib/specialty/labels";
 import {useSpecialtyCommand} from "./useSpecialtyCommand";
+import {Field,FormActions,FormSection} from "../dashboards/kit/Form";
+import {usePatientNames} from "../../lib/app-shell/patient-names";
 type Locale="en"|"fr";
 const T={
  en:{language:"Language",episode:"Specialty episode",none:"No episode of this package at this facility.",loading:"Loading",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
@@ -70,6 +72,7 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
    setNotice(t.success);after?.();await refresh();if(selected)await load(selected);
   }
  };
+ const patientName=usePatientNames(rows.map(r=>r.patient_ref));
  const active=(cfg?.packages??[]).some(p=>p.package_code===screen.packageCode&&p.status==="ACTIVE");
  const refused=refusal(screen.stage,active,detail?.status??null);
  const submit=()=>{
@@ -97,25 +100,25 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
   {state==="ready"&&<fieldset className={styles.panel} disabled={busy||!!pending}>
    {!rows.length&&<p role="status">{t.none}</p>}
    <label className={styles.field}>{t.episode}<select value={selected} onChange={e=>{details.current.cancel();setDetail(null);setValues({});setDue("");setPurpose("");setNotice("");setSelected(e.target.value);}}>
-    <option value="">—</option>{rows.map(r=><option key={r.id} value={r.id}>{r.id.slice(0,8)} · {statusLabel(r.status,lang)}</option>)}</select></label>
+    <option value="">—</option>{rows.map(r=><option key={r.id} value={r.id}>{patientName(r.patient_ref)} · {statusLabel(r.status,lang)}{r.followups_due>0?" · "+t.followups+": "+r.followups_due:""}</option>)}</select></label>
    {refused&&<p role="alert">{t[refused]}</p>}
    {detail?.status==="ASSESSED"&&screen.stage!=="ASSESSMENT"&&active&&<div className={styles.actions}>
     <button type="button" disabled={busy} onClick={()=>void post("start/"+detail.id,{expectedVersion:detail.version})}><Play aria-hidden="true"/>{t.start}</button></div>}
-   <form onSubmit={e=>{e.preventDefault();submit();}}>
-    <div className={styles.grid}>{screen.groups.map((x,i)=><label className={styles.field} key={x.en}>{x[lang]}
-     <textarea rows={3} disabled={!!refused} value={values[i]??""} onChange={e=>setValues(v=>({...v,[i]:e.target.value}))}/></label>)}</div>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();submit();}}>
+    <FormSection legend={screen[lang]} columns={2}>{screen.groups.map((x,i)=><Field key={x.en} label={x[lang]} lang={lang}>
+     <textarea rows={3} disabled={!!refused} value={values[i]??""} onChange={e=>setValues(v=>({...v,[i]:e.target.value}))}/></Field>)}</FormSection>
     {screen.stage==="TREATMENT"&&<p className={styles.muted} role="note">{t.noReview}</p>}
-    <button type="submit" disabled={busy||!!refused}><Save aria-hidden="true"/>{t[screen.stage]}</button>
+    <FormActions primary={t[screen.stage]} icon={<Save aria-hidden="true"/>} busy={busy} disabled={!!refused}/>
    </form>
    {detail&&screen.stage==="FOLLOWUP"&&<>
     <h2>{t.followups}</h2>
     <ul>{detail.followups.map(x=><li key={x.id}>{x.due_on} · {x.purpose_code} · {statusLabel(x.status,lang)}{x.status==="SCHEDULED"&&<>{" "}
      <button type="button" disabled={busy} onClick={()=>void post("resolve/"+x.id,{result:"COMPLETED"})}><Check aria-hidden="true"/>{t.completed}</button>{" "}
      <button type="button" disabled={busy} onClick={()=>void post("resolve/"+x.id,{result:"MISSED"})}><X aria-hidden="true"/>{t.missed}</button></>}</li>)}</ul>
-    {!refused&&<form onSubmit={e=>{e.preventDefault();schedule();}}><div className={styles.grid}>
-     <label className={styles.field}>{t.due}<input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label>
-     <label className={styles.field}>{t.purpose}<input value={purpose} spellCheck={false} autoComplete="off" onChange={e=>setPurpose(e.target.value)}/></label></div>
-     <button type="submit" disabled={busy}><CalendarPlus aria-hidden="true"/>{t.schedule}</button></form>}
+    {!refused&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();schedule();}}><FormSection legend={t.schedule} columns={2}>
+     <Field label={t.due} lang={lang} required><input type="date" value={due} onChange={e=>setDue(e.target.value)}/></Field>
+     <Field label={t.purpose} lang={lang} required><input value={purpose} spellCheck={false} autoComplete="off" onChange={e=>setPurpose(e.target.value)}/></Field></FormSection>
+     <FormActions primary={t.schedule} icon={<CalendarPlus aria-hidden="true"/>} busy={busy}/></form>}
    </>}
    {detail&&<><h2>{t.recorded}</h2>{!records.length?<p role="status">{t.nothing}</p>:
     <ul>{records.map(a=><li key={a.id}><small>{showTime(a.recorded_at,{seconds:true})}</small><pre style={{whiteSpace:"pre-wrap",margin:0}}>{text(a.content)}</pre></li>)}</ul>}</>}

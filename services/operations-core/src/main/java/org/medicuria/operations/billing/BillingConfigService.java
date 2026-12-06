@@ -22,7 +22,8 @@ public class BillingConfigService {
   "charge-codes",new Kind("m19_charge_codes","code",false),
   "tariff-prices",new Kind("m19_tariff_prices","price_id",true),
   "clearance-policies",new Kind("m19_clearance_policies","policy_id",true),
-  "tender-types",new Kind("m19_tender_types","code",false));
+  "tender-types",new Kind("m19_tender_types","code",false),
+  "service-tariffs",new Kind("m19_service_tariffs","mapping_id",true));
  private final BillingCore core;
  public BillingConfigService(BillingCore core){this.core=core;}
 
@@ -49,6 +50,7 @@ public class BillingConfigService {
    case "charge-codes"->Body.of(raw,"code","description","currency","taxCode","revenueAccountCode","codeSystem");
    case "tariff-prices"->Body.of(raw,"chargeCode","currency","unitPriceMinor","effectiveFrom","effectiveUntil","basisRef");
    case "clearance-policies"->Body.of(raw,"routineCheck","acceptInsurance","acceptCredit","acceptExemption","maxCoverageDays","creditCurrency","maxCreditMinor","basisRef");
+   case "service-tariffs"->Body.of(raw,"sourceKind","sourceCode","chargeCode");
    default->Body.of(raw,"code","kind","requiresGateway","ledgerAccountCode");
   };
   String req=BillingCore.fingerprint("config.create:"+kindName,"body",new TreeMap<>(raw));
@@ -94,6 +96,11 @@ public class BillingConfigService {
      core.jdbc.update("INSERT INTO medicuria_operations.m19_clearance_policies(cell_id,facility_id,policy_id,routine_check,accept_insurance,accept_credit,accept_exemption,max_coverage_days,credit_currency,max_credit_minor,basis_ref,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
       a.cell(),a.facility(),id,b.optBool("routineCheck",true),b.optBool("acceptInsurance",true),b.optBool("acceptCredit",true),b.optBool("acceptExemption",true),b.integer("maxCoverageDays",1,366),cur,max,b.text("basisRef",160),a.actor());
     }
+    case "service-tariffs"->{
+     UUID id=UUID.randomUUID();key=id;
+     core.jdbc.update("INSERT INTO medicuria_operations.m19_service_tariffs(cell_id,facility_id,mapping_id,source_kind,source_code,charge_code,created_by) VALUES(?,?,?,?,?,?,?)",
+      a.cell(),a.facility(),id,b.text("sourceKind",16),b.text("sourceCode",80),b.code("chargeCode"),a.actor());
+    }
     default->{
      key=b.code("code");
      core.jdbc.update("INSERT INTO medicuria_operations.m19_tender_types(cell_id,facility_id,code,kind,requires_gateway,ledger_account_code,created_by) VALUES(?,?,?,?,?,?,?)",
@@ -127,6 +134,11 @@ public class BillingConfigService {
     case "tariff-prices"->{
      requireActive(a,"m19_charge_codes","code",row.get("charge_code"),"charge_code_not_active");
      requireActive(a,"m19_currencies","code",row.get("currency"),"currency_not_active");
+    }
+    // the approved mapping of a service replaces its predecessor in the same transaction
+    case "service-tariffs"->{
+     requireActive(a,"m19_charge_codes","code",row.get("charge_code"),"charge_code_not_active");
+     core.jdbc.update("UPDATE medicuria_operations.m19_service_tariffs SET status='RETIRED',retired_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND source_kind=? AND source_code=? AND status='ACTIVE'",a.cell(),a.facility(),row.get("source_kind"),row.get("source_code"));
     }
     default->requireActive(a,"m19_ledger_accounts","code",row.get("ledger_account_code"),"ledger_account_not_active");
    }

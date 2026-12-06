@@ -48,7 +48,7 @@ const en = {
  "fl.activeCells": "Active cells", "fl.noRelease": "No release recorded", "fl.transition": "Change lifecycle state", "fl.to": "New state", "fl.transitionAction": "Apply state change", "fl.transitioned": "State changed.",
  "fl.stale": "Observation older than five minutes: not routable.", "fl.pick": "Select a cell to change its state.",
  // S02
- "pr.title": "Tenant provisioning", "pr.intro": "A declarative, idempotent request that a different person approves. This console never creates infrastructure; it records the executor's result.",
+ "pr.title": "Tenant provisioning", "pr.intro": "A written request, safe to repeat, that a different person approves. This console never creates infrastructure; it records the executor's result.",
  "pr.request": "New provisioning request", "pr.requestKey": "Request key", "pr.tenantKey": "Tenant key", "pr.tenantName": "Hospital name", "pr.capacity": "Capacity units", "pr.services": "Service profile (comma separated)",
  "pr.isolation": "Storage isolation", "pr.residency": "Residency policy", "pr.rollbackNote": "Rollback note", "pr.submit": "Submit request", "pr.list": "Requests", "pr.none": "No requests.",
  "pr.approve": "Approve", "pr.reject": "Reject", "pr.apply": "Record executor result: OK", "pr.applyFail": "Record executor result: failed", "pr.failureCode": "Failure code", "pr.rollback": "Roll back (never served traffic)",
@@ -129,7 +129,7 @@ const fr: Record<Key, string> = {
  "fl.tenants": "Tenants", "fl.cells": "Cellules", "fl.none": "Aucune cellule.", "fl.noTenants": "Aucun tenant.", "fl.filterState": "État du cycle de vie", "fl.epoch": "Époque de placement", "fl.release": "Version", "fl.health": "Santé", "fl.environment": "Environnement",
  "fl.activeCells": "Cellules actives", "fl.noRelease": "Aucune version enregistrée", "fl.transition": "Changer l’état du cycle de vie", "fl.to": "Nouvel état", "fl.transitionAction": "Appliquer le changement d’état", "fl.transitioned": "État modifié.",
  "fl.stale": "Observation de plus de cinq minutes : non routable.", "fl.pick": "Sélectionnez une cellule pour changer son état.",
- "pr.title": "Provisionnement de tenant", "pr.intro": "Une demande déclarative et idempotente qu’une autre personne approuve. Cette console ne crée aucune infrastructure ; elle enregistre le résultat de l’exécuteur.",
+ "pr.title": "Provisionnement de tenant", "pr.intro": "Une demande écrite, qui peut être répétée sans risque, qu’une autre personne approuve. Cette console ne crée aucune infrastructure ; elle enregistre le résultat de l’exécuteur.",
  "pr.request": "Nouvelle demande de provisionnement", "pr.requestKey": "Clé de demande", "pr.tenantKey": "Clé du tenant", "pr.tenantName": "Nom de l’hôpital", "pr.capacity": "Unités de capacité", "pr.services": "Profil de services (séparés par des virgules)",
  "pr.isolation": "Isolation du stockage", "pr.residency": "Politique de résidence", "pr.rollbackNote": "Note de retour arrière", "pr.submit": "Envoyer la demande", "pr.list": "Demandes", "pr.none": "Aucune demande.",
  "pr.approve": "Approuver", "pr.reject": "Refuser", "pr.apply": "Enregistrer le résultat de l’exécuteur : OK", "pr.applyFail": "Enregistrer le résultat de l’exécuteur : échec", "pr.failureCode": "Code d’échec", "pr.rollback": "Annuler (n’a jamais servi de trafic)",

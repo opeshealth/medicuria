@@ -9,11 +9,20 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {MAL_PAGES,SUR_PAGES,word,type MalSlug,type SurSlug} from "../../lib/programmes/pages";
 import {MAL_CARE} from "./CareWorkspace";
+import {cellText} from "../../lib/programmes/codes";
 import {Badge,Decide,Loaded,PageIcon,Pager,Pick,Table,Text,lines,s,useCommand,useData,when,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 
 /** The surveillance pages reuse the exchange page kit. The service decides every rule; the page shows the state and sends one command at a time. */
 const L=(c:Ctx,en:string,fr:string)=>c.lang==="fr"?fr:en;
 const list=(v:unknown)=>Array.isArray(v)?v.map(String):[];
+
+/** Picks an approved condition by name. A list that cannot be read says so; it never looks like "no condition". */
+function ConditionPick({c,id,value,set}:{c:Ctx;id:string;value:string;set:(code:string)=>void}){
+ const {r,reload}=useData<{items:Row[]}>("sur/conditions");
+ return <Loaded c={c} r={r} reload={reload}>{d=><div className={styles.field}><label htmlFor={id}>{c.w("condition")}</label>
+  <select id={id} className={styles.input} value={value} onChange={e=>set(e.target.value)}><option value="">—</option>
+   {d.items.filter(x=>x.status==="ACTIVE").map(x=><option key={String(x.id)} value={String(x.code)}>{s(c.lang==="fr"?x.labelFr:x.labelEn)} ({s(x.code)})</option>)}</select></div>}</Loaded>;
+}
 
 /** Approved conditions are shared by the four pages: a facility starts with none, and nothing is counted until one is approved by two people. */
 function Conditions({c}:{c:Ctx}){
@@ -46,7 +55,8 @@ function Signals({c}:{c:Ctx}){
   <section className={styles.panel}><h2>{c.w("raise")}</h2>
    <PatientPicker id="s-patient" value={patient} onChange={setPatient} lang={c.lang} label={c.w("patient")}/>
    <div className={styles.formGrid}>
-    {([["condition","Condition code","Code de l'affection"],["sourceRef","Source reference","Référence de la source"],["ruleRef","Approved rule (required for diagnosis and laboratory)","Règle approuvée (requise pour diagnostic et laboratoire)"],["evidence","Evidence references, one per line","Références des preuves, une par ligne"]] as const)
+    <ConditionPick c={c} id="s-condition" value={f.condition??""} set={v=>setF(x=>({...x,condition:v}))}/>
+    {([["sourceRef","Source reference","Référence de la source"],["ruleRef","Approved rule (required for diagnosis and laboratory)","Règle approuvée (requise pour diagnostic et laboratoire)"],["evidence","Evidence references, one per line","Références des preuves, une par ligne"]] as const)
      .map(([k,en,fr])=><Text key={k} id={"s-"+k} label={L(c,en,fr)} value={f[k]??""} set={v=>setF({...f,[k]:v})} area={k==="evidence"}/>)}
     <Pick id="s-type" label="Type" value={f.type} set={v=>setF({...f,type:v})} options={["MANUAL","EVENT","DIAGNOSIS","LAB"]}/>
     <Pick id="s-syn" label={L(c,"Synthetic data","Données synthétiques")} value={f.synthetic} set={v=>setF({...f,synthetic:v})} options={["true","false"]}/></div>
@@ -62,7 +72,7 @@ function CaseList({c,notify,programme,readOnly}:{c:Ctx;notify?:boolean;programme
  const {r,reload}=useData<Paged>(q);
  return <>
   <section className={styles.panel}><div className={styles.formGrid}>
-   <Text id="k-cond" label={c.w("condition")} value={condition} set={v=>{setCondition(v);setPage(0);}}/>
+   <ConditionPick c={c} id="k-cond" value={condition} set={v=>{setCondition(v);setPage(0);}}/>
    <Pick id="k-state" label={c.w("state")} value={state} set={v=>{setState(v);setPage(0);}} options={["","under_review","suspected","confirmed","indeterminate","discarded","retracted"]}/></div>
    <Loaded c={c} r={r} reload={reload}>{d=><><Table c={c} rows={d.items} cols={[["episodeRef","Episode","Épisode"],["conditionCode","Condition","Affection"],["state","State","État"],["classification","Classification","Classification"],["firstObservedAt","First observed","Premier constat"],
     ["notifyDueAt","Notify by","Notifier avant"],["notifiedRevision","Notified revision","Révision notifiée"],["notificationState","Delivery","Envoi"]]}
@@ -74,7 +84,7 @@ function CaseDetail({c,id,notify,readOnly,after}:{c:Ctx;id:string;notify?:boolea
  const {r,reload}=useData<Row>("sur/cases/"+id);const done=()=>{reload();after();};
  return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{k=><>
   <h2>{s(k.episodeRef)} <Badge v={k.state}/></h2>
-  <p>{c.w("condition")}: {s(k.conditionCode)} · {s(k.classification)} · {L(c,"Onset","Début")}: {s(k.onsetDate)} · {L(c,"Reporting area","Zone de déclaration")}: {s(k.reportingArea)} · {c.w("revision")} {s(k.revision)}</p>
+  <p>{c.w("condition")}: {s(k.conditionCode)} · {cellText(c.lang,k.classification)} · {L(c,"Onset","Début")}: {s(k.onsetDate)} · {L(c,"Reporting area","Zone de déclaration")}: {s(k.reportingArea)} · {c.w("revision")} {s(k.revision)}</p>
   {readOnly?null:notify?<NotifyForm c={c} k={k} after={done}/>:<ReviseForm c={c} k={k} after={done}/>}
   <h3>{c.w("history")}</h3>
   <Table c={c} rows={(k.history as Row[])??[]} cols={[["recordedAt","Recorded","Enregistré"],["revision","Revision","Révision"],["action","Action","Action"],["state","State","État"],["classification","Classification","Classification"],["reason","Reason","Motif"],["eventId","Event","Événement"],["fallbackRef","Fallback","Voie de secours"]]}/>
@@ -135,7 +145,7 @@ function RosterRow({c,x,after}:{c:Ctx;x:Row;after:()=>void}){
   {x.stale===true&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.w("stale")}</div>}
   <Table c={c} rows={revs} cols={[["revision","Revision","Révision"],["status","Status","Statut"],["completeness","Completeness","Complétude"],["total","Total","Total"],["zeroAttestation","Zero","Zéro"],["gaps","Gaps","Lacunes"],["cells","Counts","Comptes"],["approvalRef","Approval","Approbation"]]}
    action={v=>v.status==="DRAFT"?<SubmitDraft c={c} v={v} after={after}/>:null}/>
-  {!draft&&<div><label className={styles.field}><span><input type="checkbox" checked={zero} onChange={e=>setZero(e.target.checked)}/> {c.w("zero")}</span></label>
+  {!draft&&<div><label className={styles.check}><input type="checkbox" checked={zero} onChange={e=>setZero(e.target.checked)}/>{c.w("zero")}</label>
    <Text id={"z-"+String(x.id)} label={c.w("reason")} value={reason} set={setReason}/>
    <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={cmd.busy||reason.trim().length<5}
     onClick={()=>void cmd.run("sur/reports/drafts",{rosterId:x.id,zeroAttestation:zero?true:null,reason})}><FilePlus2 aria-hidden="true"/>{c.w("draft")}</button></div>{cmd.view}</div>}

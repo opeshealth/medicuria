@@ -2,6 +2,9 @@
 import {useCallback,useEffect,useState} from "react";
 import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import {codeLabel,useT} from "./OpsLang";
+import {Check,Send,X} from "lucide-react";
+import {Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
+import secondary from "./shared-pickers/actions.module.css";
 import styles from "../app/workforce/operations/operations.module.css";
 
 /**
@@ -40,7 +43,7 @@ export function EvidencePanel({call,moduleId,itemId,status,version,steps}:{call:
  const options=[...steps.filter(s=>s.from===status&&s.evidence).map(s=>({action:s.action,evidence:s.evidence as string})),...(DIRECT[moduleId]||[])];
  const [rows,setRows]=useState<Request[]|null>(null);
  const [denied,setDenied]=useState(false),[failure,setFailure]=useState<ReadFailure|null>(null);
- const [notice,setNotice]=useState("");
+ const [notice,setNotice]=useState(""),[problem,setProblem]=useState("");
  const [busy,setBusy]=useState(false);
  const [form,setForm]=useState({choice:"",ref:"",issuer:"",digest:"",from:"",until:""});
  const [reasons,setReasons]=useState<Record<string,string>>({});
@@ -51,23 +54,23 @@ export function EvidencePanel({call,moduleId,itemId,status,version,steps}:{call:
  },[call,path]);
  useEffect(()=>{void load();},[load,version]);
  const run=async(work:()=>Promise<unknown>)=>{
-  setBusy(true);setNotice("");
+  setBusy(true);setNotice("");setProblem("");
   try{await work();setNotice(L.recorded);await load();}
-  catch(e){setNotice(L.failed+(e instanceof Error?e.message.replaceAll("_"," "):""));}
+  catch(e){setProblem(L.failed+(e instanceof Error?e.message.replaceAll("_"," "):""));}
   finally{setBusy(false);}
  };
  const submit=()=>{
   const chosen=options.find(o=>o.action===(form.choice||options[0]?.action));
   const from=iso(form.from),until=iso(form.until);
   if(!chosen||!REF.test(form.ref.trim())||!REF.test(form.issuer.trim())||!/^[0-9a-f]{64}$/.test(form.digest.trim())||!from||!until||Date.parse(until)<=Date.parse(from)||Date.parse(until)<=Date.now()){
-   setNotice(L.invalid);return;
+   setProblem(L.invalid);return;
   }
   void run(()=>call(path,{method:"POST",body:{forAction:chosen.action,expectedVersion:version,evidenceKind:chosen.evidence,externalRef:form.ref.trim(),
    issuerRef:form.issuer.trim(),digestSha256:form.digest.trim(),validFrom:from,validUntil:until,commandId:crypto.randomUUID()}}));
  };
  const decide=(id:string,decision:"ISSUE"|"REJECT")=>{
   const reason=(reasons[id]||"").trim();
-  if(decision==="REJECT"&&!reason){setNotice(L.rejectReason);return;}
+  if(decision==="REJECT"&&!reason){setProblem(L.rejectReason);return;}
   void run(()=>call(path+"/"+id+"/decision",{method:"POST",body:{decision,reason:reason||null,commandId:crypto.randomUUID()}}));
  };
  const set=(k:keyof typeof form)=>(e:{target:{value:string}})=>setForm(f=>({...f,[k]:e.target.value}));
@@ -75,24 +78,30 @@ export function EvidencePanel({call,moduleId,itemId,status,version,steps}:{call:
  return <section aria-label={L.title}>
   <h4>{L.title}</h4>
   <p className={styles.caption}>{L.caveat}</p>
-  {options.length===0?<p>{L.none}</p>:<div className={styles.opsActions}>
-   <label>{L.action}<select value={form.choice||options[0].action} onChange={set("choice")}>
-    {options.map(o=><option key={o.action} value={o.action}>{codeLabel(t,o.action)} · {o.evidence}</option>)}</select></label>
-   <label>{L.ref}<input value={form.ref} maxLength={160} onChange={set("ref")}/></label>
-   <label>{L.issuer}<input value={form.issuer} maxLength={160} onChange={set("issuer")}/></label>
-   <label>{L.digest}<input value={form.digest} maxLength={64} onChange={set("digest")}/></label>
-   <label>{L.from}<input type="datetime-local" value={form.from} onChange={set("from")}/></label>
-   <label>{L.until}<input type="datetime-local" value={form.until} onChange={set("until")}/></label>
-   <button type="button" disabled={busy} onClick={submit}>{L.request}</button>
-  </div>}
+  {options.length===0?<p>{L.none}</p>:<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();submit();}}>
+   <RequiredNote lang={lang}/>
+   <FormSection legend={L.request} columns={2}>
+    <Field label={L.action} lang={lang} required wide><select value={form.choice||options[0].action} onChange={set("choice")}>
+     {options.map(o=><option key={o.action} value={o.action}>{codeLabel(t,o.action)} · {o.evidence.replaceAll("_"," ")}</option>)}</select></Field>
+    <Field label={L.ref} lang={lang} required><input value={form.ref} maxLength={160} onChange={set("ref")}/></Field>
+    <Field label={L.issuer} lang={lang} required><input value={form.issuer} maxLength={160} onChange={set("issuer")}/></Field>
+    <Field label={L.digest} lang={lang} required wide><input value={form.digest} maxLength={64} spellCheck={false} onChange={set("digest")}/></Field>
+    <Field label={L.from} lang={lang} required><input type="datetime-local" value={form.from} onChange={set("from")}/></Field>
+    <Field label={L.until} lang={lang} required><input type="datetime-local" value={form.until} onChange={set("until")}/></Field>
+   </FormSection>
+   <FormActions primary={L.request} icon={<Send aria-hidden="true"/>} busy={busy}/>
+  </form>}
+  <FormError message={problem}/>
   <h5>{L.requests}</h5>
   {rows===null?<UnreadList failure={failure} reading={!failure}/>:rows.length===0?<p>{L.noRequests}</p>:<ul>{rows.map(r=><li key={r.request_id}>
-   <p>{codeLabel(t,r.for_action)} · {r.evidence_kind} · {r.external_ref} · {L.state}: {codeLabel(t,r.state)}</p>
+   <p>{codeLabel(t,r.for_action)} · {r.evidence_kind.replaceAll("_"," ")} · {r.external_ref} · {L.state}: {codeLabel(t,r.state)}</p>
    {r.decision_reason&&<p className={styles.caption}>{r.decision_reason}</p>}
-   {r.state==="PENDING"&&<div className={styles.opsActions}>
-    <label>{L.reason}<input maxLength={500} value={reasons[r.request_id]||""} onChange={e=>{const v=e.target.value;setReasons(x=>({...x,[r.request_id]:v}));}}/></label>
-    <button type="button" disabled={busy} onClick={()=>decide(r.request_id,"ISSUE")}>{L.issue}</button>
-    <button type="button" disabled={busy} onClick={()=>decide(r.request_id,"REJECT")}>{L.reject}</button>
+   {r.state==="PENDING"&&<div className="form-stack">
+    <Field label={L.reason} lang={lang}><input maxLength={500} value={reasons[r.request_id]||""} onChange={e=>{const v=e.target.value;setReasons(x=>({...x,[r.request_id]:v}));}}/></Field>
+    <div className="form-actions">
+     <button type="button" disabled={busy} onClick={()=>decide(r.request_id,"ISSUE")}><Check aria-hidden="true"/>{L.issue}</button>
+     <button type="button" className={secondary.secondary} disabled={busy} onClick={()=>decide(r.request_id,"REJECT")}><X aria-hidden="true"/>{L.reject}</button>
+    </div>
    </div>}
   </li>)}</ul>}
   {notice&&<p role="status">{notice}</p>}

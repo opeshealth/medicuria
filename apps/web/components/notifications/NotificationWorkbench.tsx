@@ -14,6 +14,7 @@ import {DeliveryLimits,ProviderShare} from "./ProviderShare";
 import {RoleRoutes} from "./RoleRoutes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./v24.module.css";
+import {CheckField,Field as KitField,FormSection} from "../dashboards/kit";
 export type Screen="M37-S01"|"M37-S02"|"M37-S03"|"M37-S04";
 type Locale="en"|"fr";
 type Job={item_id:string;channel:string;state:string;template_ref:string|null;delivery_attempts:number;max_attempts:number;next_attempt_at:string|null;
@@ -77,8 +78,8 @@ async function api<T>(method:"GET"|"POST"|"PUT",path:string,body?:unknown,query?
  }catch{return {ok:false,error:"operations_unavailable",status:0};}
 }
 export type NotificationApi=typeof api;
-function Field({id,label,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
- return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+function Field({id,label,value,onChange,lang,numeric}:{id:string;label:string;value:string;onChange:(v:string)=>void;lang:Locale;numeric?:boolean}){
+ return <KitField label={label} lang={lang}><input id={id} value={value} inputMode={numeric?"numeric":undefined} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
 }
 export function NotificationWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
@@ -204,29 +205,31 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
      <label className={styles.field} htmlFor="rd-why">{t.reason}<input id="rd-why" value={reason} maxLength={200} spellCheck={false} autoComplete="off" onChange={e=>setReason(e.target.value)}/></label>
      <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={redrive}><RotateCcw className="icon-md" aria-hidden="true"/>{t.redrive}</button></div></div>}</div>}
   {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/><RoleRoutes api={api} lang={lang}/><ReceiptKeys lang={lang}/></>}
-  {screen==="M37-S03"&&cfg&&<div className={styles.panel}>
-   <h2>{t.settingsTitle}</h2><p className={styles.muted}>{t.settingsNote}</p>
-   <div className={styles.grid}>
-    {([["internal",t.chInternal],["email",t.chEmail],["sms",t.chSms],["push",t.chPush]] as const).map(([k,l])=><label key={k} className={styles.field} htmlFor={"cfg-"+k}><span><input id={"cfg-"+k} type="checkbox" checked={cfg[k]} onChange={e=>setCfg({...cfg,[k]:e.target.checked})}/> {l}</span></label>)}
-    <Field id="cfg-ack" label={t.ackWin} value={String(cfg.ack)} onChange={v=>setCfg({...cfg,ack:Number(v)})}/>
-    <Field id="cfg-rcpt" label={t.rcptWin} value={String(cfg.receipt)} onChange={v=>setCfg({...cfg,receipt:Number(v)})}/></div>
+  {screen==="M37-S03"&&cfg&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void saveSettings();}}>
+   <FormSection legend={t.settingsTitle} columns={2} note={t.settingsNote}>
+    {([["internal",t.chInternal],["email",t.chEmail],["sms",t.chSms],["push",t.chPush]] as const).map(([k,l])=><CheckField key={k} id={"cfg-"+k} lang={lang} label={l} checked={cfg[k]} onChange={v=>setCfg({...cfg,[k]:v})}/>)}
+    <Field lang={lang} numeric id="cfg-ack" label={t.ackWin} value={String(cfg.ack)} onChange={v=>setCfg({...cfg,ack:Number(v)})}/>
+    <Field lang={lang} numeric id="cfg-rcpt" label={t.rcptWin} value={String(cfg.receipt)} onChange={v=>setCfg({...cfg,receipt:Number(v)})}/>
+   </FormSection>
    <p className={styles.muted}>{t.revision}: {cfg.revision}</p>
-   <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void saveSettings()}><Save className="icon-md" aria-hidden="true"/>{t.saveSettings}</button></div>
-  </div>}
-  {screen==="M37-S03"&&<div className={styles.panel}>
-   <div className={styles.grid}>
-    <Field id="tp-ref" label={t.tplRef} value={f.ref} onChange={v=>setF(s=>({...s,ref:v}))}/>
-    <label className={styles.field} htmlFor="tp-loc">{t.tplLocale}<select id="tp-loc" value={f.locale} onChange={e=>setF(s=>({...s,locale:e.target.value}))}><option value="en">English</option><option value="fr">Français</option></select></label>
-    <label className={styles.field} htmlFor="tp-body">{t.tplBody}<textarea id="tp-body" rows={4} value={f.body} maxLength={2000} onChange={e=>setF(s=>({...s,body:e.target.value}))}/></label>
-    <Field id="tp-ver" label={t.tplVersion} value={f.version} onChange={v=>setF(s=>({...s,version:v}))}/></div>
-   <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={register}><FilePlus className="icon-md" aria-hidden="true"/>{t.register}</button><button type="button" className={v24.secondary} disabled={busy} onClick={activate}><Check className="icon-md" aria-hidden="true"/>{t.activate}</button></div>
-   <h2>{t.prefTitle}</h2><div className={styles.grid}>
-    <Field id="pf-rec" label={t.recipient} value={f.recipient} onChange={v=>setF(s=>({...s,recipient:v}))}/>
-    <label className={styles.field} htmlFor="pf-ch">{t.channel}<select id="pf-ch" value={f.channel} onChange={e=>setF(s=>({...s,channel:e.target.value}))}>{CHANNELS.map(c=><option key={c}>{c}</option>)}</select></label>
-    <Field id="pf-scope" label={t.scope} value={f.scope} onChange={v=>setF(s=>({...s,scope:v}))}/>
-    <label className={styles.field} htmlFor="pf-opt"><span><input id="pf-opt" type="checkbox" checked={f.opted} onChange={e=>setF(s=>({...s,opted:e.target.checked}))}/> {t.optedIn}</span></label>
-    <label className={styles.field} htmlFor="pf-res"><span><input id="pf-res" type="checkbox" checked={f.restricted&&f.opted} disabled={!f.opted} onChange={e=>setF(s=>({...s,restricted:e.target.checked}))}/> {t.restricted}</span></label></div>
-   <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={savePref}><Save className="icon-md" aria-hidden="true"/>{t.savePref}</button></div>
+   <div className="form-actions"><button type="submit" className={v24.primary} disabled={busy}><Save className="icon-md" aria-hidden="true"/>{t.saveSettings}</button></div>
+  </form>}
+  {screen==="M37-S03"&&<div className="form-stack">
+   <FormSection legend={lang==="fr"?"Modèle de message":"Message template"} columns={2}>
+    <Field lang={lang} id="tp-ref" label={t.tplRef} value={f.ref} onChange={v=>setF(s=>({...s,ref:v}))}/>
+    <KitField label={t.tplLocale} lang={lang}><select id="tp-loc" value={f.locale} onChange={e=>setF(s=>({...s,locale:e.target.value}))}><option value="en">English</option><option value="fr">Français</option></select></KitField>
+    <KitField label={t.tplBody} lang={lang} wide><textarea id="tp-body" rows={4} value={f.body} maxLength={2000} onChange={e=>setF(s=>({...s,body:e.target.value}))}/></KitField>
+    <Field lang={lang} numeric id="tp-ver" label={t.tplVersion} value={f.version} onChange={v=>setF(s=>({...s,version:v}))}/>
+    <div className="form-actions field-wide"><button type="button" className={v24.primary} disabled={busy} onClick={register}><FilePlus className="icon-md" aria-hidden="true"/>{t.register}</button><button type="button" className={v24.secondary} disabled={busy} onClick={activate}><Check className="icon-md" aria-hidden="true"/>{t.activate}</button></div>
+   </FormSection>
+   <FormSection legend={t.prefTitle} columns={2}>
+    <Field lang={lang} id="pf-rec" label={t.recipient} value={f.recipient} onChange={v=>setF(s=>({...s,recipient:v}))}/>
+    <KitField label={t.channel} lang={lang}><select id="pf-ch" value={f.channel} onChange={e=>setF(s=>({...s,channel:e.target.value}))}>{CHANNELS.map(c=><option key={c} value={c}>{stateWord(lang,c)}</option>)}</select></KitField>
+    <Field lang={lang} id="pf-scope" label={t.scope} value={f.scope} onChange={v=>setF(s=>({...s,scope:v}))}/>
+    <CheckField id="pf-opt" lang={lang} label={t.optedIn} checked={f.opted} onChange={v=>setF(s=>({...s,opted:v}))}/>
+    <div className="field-check"><label htmlFor="pf-res"><input id="pf-res" type="checkbox" checked={f.restricted&&f.opted} disabled={!f.opted} onChange={e=>setF(s=>({...s,restricted:e.target.checked}))}/> <span>{t.restricted}</span></label></div>
+    <div className="form-actions field-wide"><button type="button" className={v24.primary} disabled={busy} onClick={savePref}><Save className="icon-md" aria-hidden="true"/>{t.savePref}</button></div>
+   </FormSection>
   </div>}
   <p className={styles.footer}>{t.notCertified}</p>
  </section>;

@@ -4,6 +4,9 @@ import {useCallback,useEffect,useState} from "react";
 import {Check,Send,Trash2,X} from "lucide-react";
 import {api} from "../../lib/m15/client";
 import styles from "./blood-bank.module.css";
+import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import actions from "../shared-pickers/actions.module.css";
+import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 /**
  * M15 settings (M15-S02 storage and screening rules, M15-S03 compatibility rules). A proposal changes nothing; a DIFFERENT person with m15:policy_approve
  * decides it and only then does operations-core write or revoke the authority row (V210). Nothing is suggested: tests, accepted results, blood groups and
@@ -34,11 +37,12 @@ const iso=(local:string)=>{const d=new Date(local);return Number.isNaN(d.getTime
 export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  const t=text[lang];
  const [kind,setKind]=useState<Kind>(kinds[0]),[f,setF]=useState<Record<string,string>>({}),[note,setNote]=useState("");
- const [proposals,setProposals]=useState<Proposal[]>([]),[live,setLive]=useState<Live[]>([]),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const [proposals,setProposals]=useState<Proposal[]|null>(null),[live,setLive]=useState<Live[]|null>(null),[failed,setFailed]=useState<{p?:ReadFailure;l?:ReadFailure}>({}),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const load=useCallback(async()=>{
   const [p,l]=await Promise.all([api<Proposal[]>("GET","policy-proposals",{query:{limit:100}}),api<Live[]>("GET","policy-rows")]);
-  if(p.ok)setProposals(p.data.filter(x=>kinds.includes(x.kind)));else setNotice(serverMessage(p.error,lang));
-  if(l.ok)setLive(l.data.filter(x=>kinds.includes(x.kind)));
+  setProposals(p.ok?p.data.filter(x=>kinds.includes(x.kind)):null);
+  setLive(l.ok?l.data.filter(x=>kinds.includes(x.kind)):null);
+  setFailed({p:p.ok?undefined:{status:p.status,code:p.error},l:l.ok?undefined:{status:l.status,code:l.error}});
  },[kinds]);
  useEffect(()=>{void load();},[load]);
  const send=async(route:string,body:unknown)=>{if(busy)return;setBusy(true);setNotice("");try{const r=await api("POST",route,{body});setNotice(r.ok?t.ok:serverMessage(r.error,lang));if(r.ok)await load();}finally{setBusy(false);}};
@@ -56,21 +60,25 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  const decide=(p:Proposal,approve:boolean)=>{if(!approve&&note.trim().length<3){setNotice(t.invalid);return;}
   void send("policy-decision/"+p.proposalId,{expectedVersion:p.version,approve,note:approve?null:note.trim()});};
  const set=(k:string)=>(e:{target:{value:string}})=>setF(x=>({...x,[k]:e.target.value}));
- const input=(k:string,type="text")=><label className={styles.field} key={k}>{t[k as keyof typeof t] as string}<input type={type} value={f[k]??""} onChange={set(k)} autoComplete="off" spellCheck={false}/></label>;
+ const input=(k:string,type="text")=><Field key={k} label={t[k as keyof typeof t] as string} lang={lang} required={k!=="crossmatchAcceptedResult"||f.crossmatchRequired==="true"}><input type={type} value={f[k]??""} onChange={set(k)} autoComplete="off" spellCheck={false}/></Field>;
  return <section className={styles.panel} aria-labelledby="m15-settings">
   <h2 id="m15-settings">{t.title}</h2><p>{t.intro}</p>
   <div aria-live="polite">{notice&&<p role="status">{notice}</p>}</div>
-  <form onSubmit={e=>{e.preventDefault();propose();}}><div className={styles.grid}>
-   {kinds.length>1&&<label className={styles.field}>{t.kind}<select value={kind} onChange={e=>{setKind(e.target.value as Kind);}}>{kinds.map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></label>}
-   {FIELDS[kind].map(k=>input(k))}
-   {kind==="COMPATIBILITY"&&<><label className={styles.field}>{t.crossmatchRequired}<select value={f.crossmatchRequired??"false"} onChange={set("crossmatchRequired")}><option value="false">{lang==="fr"?"Non":"No"}</option><option value="true">{lang==="fr"?"Oui":"Yes"}</option></select></label>{input("crossmatchAcceptedResult")}</>}
-   {input("source")}{input("from","datetime-local")}{input("until","datetime-local")}
-  </div><button className={styles.primaryAction} type="submit" disabled={busy}><Send aria-hidden="true"/>{t.propose}</button></form>
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
+   <RequiredNote lang={lang}/>
+   <FormSection legend={t.propose} columns={2}>
+    {kinds.length>1&&<Field label={t.kind} lang={lang} wide><select value={kind} onChange={e=>{setKind(e.target.value as Kind);}}>{kinds.map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></Field>}
+    {FIELDS[kind].map(k=>input(k))}
+    {kind==="COMPATIBILITY"&&<><Field label={t.crossmatchRequired} lang={lang}><select value={f.crossmatchRequired??"false"} onChange={set("crossmatchRequired")}><option value="false">{lang==="fr"?"Non":"No"}</option><option value="true">{lang==="fr"?"Oui":"Yes"}</option></select></Field>{input("crossmatchAcceptedResult")}</>}
+    {input("source")}{input("from","datetime-local")}{input("until","datetime-local")}
+   </FormSection>
+   <FormActions primary={t.propose} icon={<Send aria-hidden="true"/>} primaryClassName={styles.primaryAction} busy={busy}/></form>
   <h3>{t.live}</h3>
-  {live.length===0?<p>{t.none}</p>:<ul>{live.map(r=><li key={r.policyId}>{t.kinds[r.kind]} · {r.label} <button type="button" disabled={busy} onClick={()=>revoke(r)}><Trash2 aria-hidden="true"/>{t.revoke}</button></li>)}</ul>}
+  {live===null?<UnreadList failure={failed.l??null} reading={!failed.l}/>:live.length===0?<p>{t.none}</p>:<ul>{live.map(r=><li key={r.policyId}>{t.kinds[r.kind]} · {r.label} <button className={actions.secondary} type="button" disabled={busy} onClick={()=>revoke(r)}><Trash2 aria-hidden="true"/>{t.revoke}</button></li>)}</ul>}
   <h3>{t.waiting}</h3>
-  <label className={styles.field}>{t.note}<input value={note} onChange={e=>setNote(e.target.value)}/></label>
-  {proposals.length===0?<p>{t.none}</p>:<ul>{proposals.map(p=><li key={p.proposalId}>{t.kinds[p.kind]} · {p.action==="ADD"?t.add:t.remove} · {Object.values(p.body).map(String).join(" · ")} · {p.sourceRef} · {t.states[p.status]??stateLabel(p.status,lang)}
-   {p.status==="PROPOSED"&&<> <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>decide(p,true)}><Check aria-hidden="true"/>{t.approve}</button><button type="button" disabled={busy} onClick={()=>decide(p,false)}><X aria-hidden="true"/>{t.reject}</button></>}</li>)}</ul>}
+  <div className="form-stack"><Field label={t.note} lang={lang}><input value={note} onChange={e=>setNote(e.target.value)}/></Field></div>
+  {proposals===null?<UnreadList failure={failed.p??null} reading={!failed.p}/>:proposals.length===0?<p>{t.none}</p>:<ul>{proposals.map(p=><li key={p.proposalId}>{t.kinds[p.kind]} · {p.action==="ADD"?t.add:t.remove} · {Object.values(p.body).map(String).join(" · ")} · {p.sourceRef} · {t.states[p.status]??stateLabel(p.status,lang)}
+   {p.status==="PROPOSED"&&<> <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>decide(p,true)}><Check aria-hidden="true"/>{t.approve}</button> <button className={actions.secondary} type="button" disabled={busy} onClick={()=>decide(p,false)}><X aria-hidden="true"/>{t.reject}</button></>}</li>)}</ul>}
  </section>;
+
 }

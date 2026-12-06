@@ -66,9 +66,9 @@ function Body(){
   <section className={styles.panel} aria-labelledby="qr-h">
    <h2 id="qr-h">{t("ql.record")}</h2>
    <div className={styles.formGrid}>
-    <Field id="ql-key" label={t("ql.checkKey")}><select id="ql-key" className={styles.input} value={checkKey} onChange={e=>setCheckKey(e.target.value)}>{CHECKS.map(k=><option key={k} value={k}>{enumLabel(lang,"check",k)}</option>)}</select></Field>
-    <Field id="ql-res" label={t("ql.result")}><select id="ql-res" className={styles.input} value={result} onChange={e=>setResult(e.target.value)}><option value="PASS">{enumLabel(lang,"result","PASS")}</option><option value="FAIL">{enumLabel(lang,"result","FAIL")}</option></select></Field>
-    <Field id="ql-ev" label={t("ql.evidence")} wide><input id="ql-ev" className={styles.input} maxLength={160} value={evidence} onChange={e=>setEvidence(e.target.value)}/></Field>
+    <Field required id="ql-key" label={t("ql.checkKey")}><select id="ql-key" className={styles.input} value={checkKey} onChange={e=>setCheckKey(e.target.value)}>{CHECKS.map(k=><option key={k} value={k}>{enumLabel(lang,"check",k)}</option>)}</select></Field>
+    <Field required id="ql-res" label={t("ql.result")}><select id="ql-res" className={styles.input} value={result} onChange={e=>setResult(e.target.value)}><option value="PASS">{enumLabel(lang,"result","PASS")}</option><option value="FAIL">{enumLabel(lang,"result","FAIL")}</option></select></Field>
+    <Field required id="ql-ev" label={t("ql.evidence")} wide><input id="ql-ev" className={styles.input} maxLength={160} value={evidence} onChange={e=>setEvidence(e.target.value)}/></Field>
     <Field id="ql-dt" label={t("ql.detail")} wide><input id="ql-dt" className={styles.input} maxLength={300} value={detail} onChange={e=>setDetail(e.target.value)}/></Field>
    </div>
    <div className={styles.actions}>

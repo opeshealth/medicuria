@@ -66,7 +66,7 @@
 .ops001-note{color:var(--ops-muted);font-size:14px;line-height:1.6}
 .ops001-form{display:grid;gap:10px;max-width:720px;margin-top:18px}
 .ops001-form label{font-weight:700;color:#172B4D;font-size:14px}
-.ops001-form input{height:auto;min-height:48px;width:100%;border:1px solid #64748B;border-radius:8px;
+.ops001-form input{height:auto;min-height:48px;width:100%;border:1px solid var(--control-border);border-radius:8px;
  padding:11px 13px;background:#fff;color:#172B4D;font:inherit;font-size:16px}
 .ops001-form input:disabled{background:#EDF2F7;color:#475569;border-color:#64748B}
 .ops001-form .ops001-note{margin:0}

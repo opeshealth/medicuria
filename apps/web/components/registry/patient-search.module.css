@@ -9,7 +9,7 @@
 .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .hint{grid-column:1/-1;margin:0;color:var(--muted);font-size:var(--type-helper)}
 .error{grid-column:1/-1;margin:0;color:var(--danger-fg);font-size:var(--type-helper)}
-.primary,.secondary{min-block-size:var(--control-height,44px);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;
+.primary,.secondary{min-block-size:var(--control-height,44px);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 16px;
  border-radius:var(--radius-control,6px);font-size:var(--type-body);font-weight:var(--weight-label);cursor:pointer;text-decoration:none;white-space:normal}
 .primary{background:var(--action);color:var(--on-action);border:1px solid var(--action)}
 .primary:hover{background:var(--action-hover);border-color:var(--action-hover)}

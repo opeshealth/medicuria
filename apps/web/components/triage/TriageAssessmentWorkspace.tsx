@@ -6,8 +6,11 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {Badge} from "../dashboards/kit";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
-import {Activity,CircleAlert,CircleCheck,ClipboardList,Info,LoaderCircle,Lock,LogIn,PenLine,Play,RefreshCw,Save,Stethoscope,Users} from "lucide-react";
-import {VITAL_FIELDS,AVPU,buildObservations,readDeepLink} from "../../lib/triage-vitals.mjs";
+import {Activity,CircleAlert,CircleCheck,ClipboardList,HeartPulse,Info,LoaderCircle,Lock,LogIn,PenLine,Play,RefreshCw,Save,Stethoscope,Users} from "lucide-react";
+import {VITAL_FIELDS,AVPU,bodyMassIndex,buildObservations,readDeepLink} from "../../lib/triage-vitals.mjs";
+import {SecondClinicianStep} from "./TriagePriorityPanel";
+import {ConsultationAssignStep} from "./ConsultationAssignStep";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "./TriageAssessmentWorkspace.module.css";
 
 /**
@@ -19,8 +22,8 @@ import styles from "./TriageAssessmentWorkspace.module.css";
 type Locale="en"|"fr";
 type Row={patientId:string;caseId:string;stage:string;revision:number;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean};
 type VitalKey=typeof VITAL_FIELDS[number]["key"];
-type Form={complaint:string;takenAt:string;oxygen:string;avpu:string}&Record<VitalKey,string>;
-const blank=():Form=>({complaint:"",takenAt:"",oxygen:"",avpu:"",systolic:"",diastolic:"",heartRate:"",respRate:"",spo2:"",temperature:"",gcs:"",pain:"",glucose:"",weight:""});
+type Form={complaint:string;redFlags:string;takenAt:string;oxygen:string;avpu:string}&Record<VitalKey,string>;
+const blank=():Form=>({complaint:"",redFlags:"",takenAt:"",oxygen:"",avpu:"",systolic:"",diastolic:"",heartRate:"",respRate:"",spo2:"",temperature:"",gcs:"",pain:"",glucose:"",weight:"",height:"",oxygenFlow:""});
 const SCREEN="M03-S03";
 
 export const ASSESSMENT_TEXT={
@@ -37,7 +40,10 @@ export const ASSESSMENT_TEXT={
   systolic:"Blood pressure, systolic",diastolic:"Blood pressure, diastolic",heartRate:"Heart rate",respRate:"Respiratory rate",spo2:"Oxygen saturation (SpO2)",
   oxygen:"Breathing",oxygenNone:"Select",roomAir:"On room air",onOxygen:"On oxygen",
   temperature:"Temperature",gcs:"Glasgow Coma Scale (GCS)",avpu:"Consciousness (AVPU)",avpuNone:"Not assessed",avpuA:"A: Alert",avpuV:"V: Responds to voice",avpuP:"P: Responds to pain",avpuU:"U: Unresponsive",
-  pain:"Pain score",glucose:"Blood glucose",weight:"Weight",range:"Accepted range",
+  pain:"Pain score (0 none, 10 worst)",glucose:"Blood glucose",weight:"Weight",height:"Height",oxygenFlow:"Oxygen flow rate",range:"Accepted range",
+  redFlags:"Red flags observed",redFlagsHint:"Danger signs you saw or were told about. Up to 500 characters. Saving again replaces the earlier complaint and red flags.",redFlagsPrefix:"Red flags: ",
+  groupCirculation:"Circulation and breathing",groupNeuro:"Temperature, consciousness and pain",groupBody:"Glucose and body measurements",bmi:"Body mass index (calculated, not saved)",bmiNone:"Enter weight and height",
+  errFlow:"A flow rate applies only when the patient is on oxygen.",errArrival:"The time is before the patient arrived.",errComplaint:"Enter the presenting complaint with the red flags (2000 characters in total at most).",
   errRange:"Outside the accepted range. Check the value.",errNumber:"Enter a number.",errInteger:"Enter a whole number.",errPair:"Enter both systolic and diastolic, with diastolic lower than systolic.",
   errOxygen:"Say whether the patient is on room air or on oxygen.",errTime:"Enter a valid time that is not in the future.",errEmpty:"Enter the complaint or at least one vital sign.",
   save:"Save complaint and vital signs",saving:"Saving…",saved:"Saved to the patient's triage record.",
@@ -60,7 +66,10 @@ export const ASSESSMENT_TEXT={
   systolic:"Pression artérielle systolique",diastolic:"Pression artérielle diastolique",heartRate:"Fréquence cardiaque",respRate:"Fréquence respiratoire",spo2:"Saturation en oxygène (SpO2)",
   oxygen:"Respiration",oxygenNone:"Sélectionner",roomAir:"À l'air ambiant",onOxygen:"Sous oxygène",
   temperature:"Température",gcs:"Score de Glasgow (GCS)",avpu:"Conscience (AVPU)",avpuNone:"Non évaluée",avpuA:"A : Alerte",avpuV:"V : Réagit à la voix",avpuP:"P : Réagit à la douleur",avpuU:"U : Aréactif",
-  pain:"Score de douleur",glucose:"Glycémie",weight:"Poids",range:"Plage acceptée",
+  pain:"Score de douleur (0 aucune, 10 maximale)",glucose:"Glycémie",weight:"Poids",height:"Taille",oxygenFlow:"Débit d'oxygène",range:"Plage acceptée",
+  redFlags:"Signes d'alarme observés",redFlagsHint:"Signes de danger observés ou rapportés. 500 caractères maximum. Un nouvel enregistrement remplace le motif et les signes d'alarme précédents.",redFlagsPrefix:"Signes d'alarme : ",
+  groupCirculation:"Circulation et respiration",groupNeuro:"Température, conscience et douleur",groupBody:"Glycémie et mesures corporelles",bmi:"Indice de masse corporelle (calculé, non enregistré)",bmiNone:"Saisissez le poids et la taille",
+  errFlow:"Un débit ne s'applique que si le patient est sous oxygène.",errArrival:"L'heure précède l'arrivée du patient.",errComplaint:"Saisissez le motif de consultation avec les signes d'alarme (2000 caractères au total au maximum).",
   errRange:"Hors de la plage acceptée. Vérifiez la valeur.",errNumber:"Saisissez un nombre.",errInteger:"Saisissez un nombre entier.",errPair:"Saisissez la systolique et la diastolique, la diastolique étant inférieure.",
   errOxygen:"Indiquez si le patient est à l'air ambiant ou sous oxygène.",errTime:"Saisissez une heure valide qui n'est pas dans le futur.",errEmpty:"Saisissez le motif ou au moins un signe vital.",
   save:"Enregistrer le motif et les signes vitaux",saving:"Enregistrement…",saved:"Enregistré dans le dossier de triage du patient.",
@@ -73,7 +82,7 @@ export const ASSESSMENT_TEXT={
 } as const;
 
 type T=typeof ASSESSMENT_TEXT.en|typeof ASSESSMENT_TEXT.fr;
-const errText=(t:T,code?:string)=>!code?null:code==="range"?t.errRange:code==="integer"?t.errInteger:code==="pair"?t.errPair:code==="oxygen"?t.errOxygen:code==="time"?t.errTime:code==="empty"?t.errEmpty:t.errNumber;
+const errText=(t:T,code?:string)=>!code?null:code==="range"?t.errRange:code==="integer"?t.errInteger:code==="pair"?t.errPair:code==="oxygen"?t.errOxygen:code==="time"?t.errTime:code==="flow"?t.errFlow:code==="arrival"?t.errArrival:code==="complaint"?t.errComplaint:code==="empty"?t.errEmpty:t.errNumber;
 const statusText=(t:T,s:number)=>s===401?t.e401:s===403||s===404?t.e404:s===409?t.e409:s===412?t.e412:s===422||s===400?t.e422:t.e503;
 const fmt=(n:number,lang:Locale)=>lang==="fr"?String(n).replace(".",","):String(n);
 const OPEN=["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED"];
@@ -89,6 +98,9 @@ export function TriageAssessmentWorkspace(){
  const [notice,setNotice]=useState<{kind:"ok"|"error";text:string}|null>(null);
  const noticeRef=useRef<HTMLDivElement>(null);
  const ids=useRef(new Map<string,string>());
+ /** An unchanged measurement keeps its id and time across retries, so a retry replays instead of recording it twice. */
+ const measured=useRef(new Map<string,Record<string,string>>());
+ const [signedCount,setSignedCount]=useState(0);
 
  const loadQueue=useCallback(async()=>{
   setQueueState("");
@@ -108,12 +120,13 @@ export function TriageAssessmentWorkspace(){
   if(q&&open?.some(r=>r.caseId===q.caseId&&r.patientId===q.patientId))setCaseId(q.caseId);
  })();},[loadQueue]);
 
+ useAutoRefresh(loadQueue,!busy);
  const row=rows?.find(r=>r.caseId===caseId)??null;
  const set=(k:keyof Form)=>(e:{target:{value:string}})=>setForm(f=>({...f,[k]:e.target.value}));
  const say=(kind:"ok"|"error",text:string)=>{setNotice({kind,text});requestAnimationFrame(()=>noticeRef.current?.focus());};
 
  /** Sends commands in order; each uses the revision returned by the previous one. Identical retries reuse their commandId. */
- async function run(steps:{action:string;extra?:Record<string,unknown>}[]):Promise<boolean>{
+ async function run(steps:{action:string;extra?:Record<string,unknown>;fields?:(keyof Form)[]}[]):Promise<boolean>{
   if(!row)return false;
   let rev=row.revision,sent=0;
   for(const s of steps){
@@ -128,25 +141,31 @@ export function TriageAssessmentWorkspace(){
    }catch{status=503;}
    if(status!==200||!v||typeof v.revision!=="number"){say("error",sent?t.partial+" "+statusText(t,status):statusText(t,status));await loadQueue();return false;}
    ids.current.delete(key);rev=v.revision;sent++;
+   // Clear what is already on the record, so saving again after a later failure does not duplicate it.
+   if(s.fields){const done=s.fields;setForm(f=>({...f,...Object.fromEntries(done.map(k=>[k,""]))}));}
   }
   await loadQueue();return true;
  }
  async function begin(){if(busy)return;setBusy("begin");setNotice(null);try{await run([{action:"ASSESSMENT_BEGIN"}]);}finally{setBusy("");}}
  async function save(e:React.FormEvent){
   e.preventDefault();if(busy)return;setNotice(null);
-  const built=buildObservations(form) as {errors:Record<string,string>;observations:Record<string,string>[]};
-  const complaint=form.complaint.trim();
+  const built=buildObservations(form,new Date(),()=>crypto.randomUUID(),row?.arrivedAt) as {errors:Record<string,string>;observations:Record<string,string>[]};
+  const complaint=form.complaint.trim(),flags=form.redFlags.trim();
+  const narrative=flags?complaint+"\n"+t.redFlagsPrefix+flags:complaint;
   const errs={...built.errors};
   if(errs.form==="empty"&&complaint)delete errs.form;
+  if(flags&&(!complaint||narrative.length>2000))errs.complaint="complaint";
   setErrors(errs);
   if(Object.keys(errs).length){say("error",errs.form?t.errEmpty:t.e422);return;}
   setBusy("save");
   try{
-   const steps=[...(complaint?[{action:"ASSESSMENT_NARRATIVE",extra:{text:complaint}}]:[]),...built.observations.map(o=>({action:"OBSERVATION_RECORD",extra:{observation:o}}))];
-   if(await run(steps)){setForm(blank());setErrors({});say("ok",t.saved);}
+   const stable=built.observations.map(o=>{const key=[row?.caseId,o.code,o.value,form.takenAt].join("|");const kept=measured.current.get(key)??o;measured.current.set(key,kept);return kept;});
+   const fieldsOf=(code:string):(keyof Form)[]=>code==="AVPU"?["avpu"]:code.startsWith("SPO2")?["spo2"]:VITAL_FIELDS.filter(f=>f.code===code).map(f=>f.key as keyof Form);
+   const steps=[...(narrative?[{action:"ASSESSMENT_NARRATIVE",extra:{text:narrative},fields:["complaint","redFlags"] as (keyof Form)[]}]:[]),...stable.map(o=>({action:"OBSERVATION_RECORD",extra:{observation:o},fields:fieldsOf(o.code)}))];
+   if(await run(steps)){measured.current.clear();setForm(blank());setErrors({});say("ok",t.saved);}
   }finally{setBusy("");}
  }
- async function sign(){if(busy)return;setBusy("sign");setNotice(null);try{if(await run([{action:"ASSESSMENT_ATTEST"}]))say("ok",t.signed);}finally{setBusy("");}}
+ async function sign(){if(busy)return;setBusy("sign");setNotice(null);try{if(await run([{action:"ASSESSMENT_ATTEST"}])){setSignedCount(n=>n+1);say("ok",t.signed);}}finally{setBusy("");}}
 
  const who=usePatientIdentities((rows??[]).map(r=>r.patientId));
  const label=(r:Row)=>patientLabel(who[r.patientId],lang as Locale)+" · "+(t.stages[r.stage]??r.stage)+" · "+t.arrived+" "+showTime(r.arrivedAt)+(r.safetyHold?" · "+t.hold:"")+(r.manualEscalation?" · "+t.escalated:"");
@@ -158,6 +177,7 @@ export function TriageAssessmentWorkspace(){
    <span id={id+"-hint"} className={styles.hint}>{t.range}: {fmt(f.min,lang as Locale)}–{fmt(f.max,lang as Locale)} {f.unit}</span>
    {err&&<span id={id+"-err"} className={styles.error}>{err}</span>}
   </div>;};
+ const bmi=bodyMassIndex(form.weight,form.height);
  const calm=(Icon:typeof Info,text:string,role:"status"|"alert"="status")=><p className={styles.calm} role={role}><Icon aria-hidden="true"/>{text}</p>;
 
  return <section className={styles.root} lang={lang} aria-label={t.title} data-m03-assessment="M03-S03">
@@ -187,23 +207,36 @@ export function TriageAssessmentWorkspace(){
      <div className={styles.card}><h2><ClipboardList aria-hidden="true"/>{t.complaintHeading}</h2>
       <div className={styles.field}><label htmlFor="m03-s03-complaint">{t.complaint}</label>
        <textarea id="m03-s03-complaint" rows={3} maxLength={2000} value={form.complaint} onChange={set("complaint")} aria-describedby="m03-s03-complaint-hint"/>
-       <span id="m03-s03-complaint-hint" className={styles.hint}>{t.complaintHint}</span></div></div>
+       <span id="m03-s03-complaint-hint" className={styles.hint}>{t.complaintHint}</span>{errors.complaint&&<span role="alert" className={styles.error}>{errText(t,errors.complaint)}</span>}</div>
+      <div className={styles.field}><label htmlFor="m03-s03-redflags">{t.redFlags}</label>
+       <textarea id="m03-s03-redflags" rows={2} maxLength={500} value={form.redFlags} onChange={set("redFlags")} aria-describedby="m03-s03-redflags-hint"/>
+       <span id="m03-s03-redflags-hint" className={styles.hint}>{t.redFlagsHint}</span></div></div>
      <div className={styles.card}><h2><Activity aria-hidden="true"/>{t.vitalsHeading}</h2><p className={styles.hint}>{t.vitalsHint}</p>
       <div className={styles.grid}>
        <div className={styles.field}><label htmlFor="m03-s03-time">{t.takenAt}</label>
-        <input id="m03-s03-time" type="datetime-local" value={form.takenAt} onChange={set("takenAt")} aria-invalid={errors.takenAt?true:undefined} aria-describedby="m03-s03-time-hint"/>
-        <span id="m03-s03-time-hint" className={styles.hint}>{t.takenAtHint}</span>{errors.takenAt&&<span className={styles.error}>{errText(t,errors.takenAt)}</span>}</div>
+        <input id="m03-s03-time" type="datetime-local" value={form.takenAt} onChange={set("takenAt")} aria-invalid={errors.takenAt?true:undefined} aria-describedby={"m03-s03-time-hint"+(errors.takenAt?" m03-s03-time-err":"")}/>
+        <span id="m03-s03-time-hint" className={styles.hint}>{t.takenAtHint}</span>{errors.takenAt&&<span id="m03-s03-time-err" className={styles.error}>{errText(t,errors.takenAt)}</span>}</div>
+      </div>
+      <fieldset className={styles.group}><legend><HeartPulse aria-hidden="true"/>{t.groupCirculation}</legend><div className={styles.grid}>
        {vital("systolic")}{vital("diastolic")}{vital("heartRate")}{vital("respRate")}{vital("spo2")}
        <div className={styles.field}><label htmlFor="m03-s03-oxygen">{t.oxygen}</label>
-        <select id="m03-s03-oxygen" value={form.oxygen} onChange={set("oxygen")} aria-invalid={errors.oxygen?true:undefined}>
+        <select id="m03-s03-oxygen" value={form.oxygen} onChange={set("oxygen")} aria-invalid={errors.oxygen?true:undefined} aria-describedby={errors.oxygen?"m03-s03-oxygen-err":undefined}>
          <option value="">{t.oxygenNone}</option><option value="ROOM_AIR">{t.roomAir}</option><option value="SUPPLEMENTAL_OXYGEN">{t.onOxygen}</option></select>
-        {errors.oxygen&&<span className={styles.error}>{errText(t,errors.oxygen)}</span>}</div>
+        {errors.oxygen&&<span id="m03-s03-oxygen-err" className={styles.error}>{errText(t,errors.oxygen)}</span>}</div>
+       {(form.oxygen==="SUPPLEMENTAL_OXYGEN"||form.oxygenFlow!=="")&&vital("oxygenFlow")}
+      </div></fieldset>
+      <fieldset className={styles.group}><legend><Activity aria-hidden="true"/>{t.groupNeuro}</legend><div className={styles.grid}>
        {vital("temperature")}
        <div className={styles.field}><label htmlFor="m03-s03-avpu">{t.avpu}</label>
         <select id="m03-s03-avpu" value={form.avpu} onChange={set("avpu")}><option value="">{t.avpuNone}</option>
          {AVPU.map(a=><option key={a} value={a}>{t[("avpu"+a) as "avpuA"]}</option>)}</select></div>
-       {vital("gcs")}{vital("pain")}{vital("glucose")}{vital("weight")}
-      </div>
+       {vital("gcs")}{vital("pain")}
+      </div></fieldset>
+      <fieldset className={styles.group}><legend><ClipboardList aria-hidden="true"/>{t.groupBody}</legend><div className={styles.grid}>
+       {vital("glucose")}{vital("weight")}{vital("height")}
+       <div className={styles.field}><span id="m03-s03-bmi-label">{t.bmi}</span>
+        <output className={styles.derived} aria-labelledby="m03-s03-bmi-label">{bmi===null?t.bmiNone:fmt(bmi,lang as Locale)+" kg/m²"}</output></div>
+      </div></fieldset>
       <div className={styles.actions}><button type="submit" className={styles.primary} disabled={!!busy} aria-busy={busy==="save"||undefined}><Save aria-hidden="true"/>{busy==="save"?t.saving:t.save}</button></div>
      </div>
     </form>
@@ -213,6 +246,8 @@ export function TriageAssessmentWorkspace(){
    </>}
    {row.stage!=="ASSESSING"&&<p className={styles.note} role="note"><Stethoscope aria-hidden="true"/>{t.checker}</p>}
   </>}
+  <SecondClinicianStep lang={lang as Locale} refreshKey={signedCount} onChanged={()=>setSignedCount(n=>n+1)}/>
+  <ConsultationAssignStep lang={lang as Locale} refreshKey={signedCount}/>
  </section>;
 }
 export default TriageAssessmentWorkspace;

@@ -1,5 +1,6 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {AlertTriangle,ArrowRight,CalendarDays,CircleCheck,RefreshCw} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
@@ -10,6 +11,7 @@ import {ACTION_LIMIT,OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemS
  type Lang,type Loaded,type OfficeCell,type OfficeCtx,type OfficeDashboard as Board,type OfficePanel,type OfficeTile,type OfficeUrgent,type SourceState} from "../../../lib/dashboards/office.mjs";
 import {Badge,DashboardGrid,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
+import {useSidebarRoutes} from "../../app-shell/ShellControls";
 
 const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
 /** The registered address of a screen; next.config rewrites it to the canonical /workforce/clinical/<screen> renderer (coded paths are redirected here). */
@@ -26,9 +28,11 @@ export function useOfficeSources(board:Board|null,state:ShellState){
  const sources=board?plannedSources(board,state.statuses):[];
  const key=[state.scopeKey,state.user,state.facility,board?.id,...sources.map(s=>s.id)].join("|");
  const [loaded,setLoaded]=useState<Loaded>({});const [tick,setTick]=useState(0);const [at,setAt]=useState<Date|null>(null);
+ const shown=useRef("");
+ useAutoRefresh(()=>setTick(n=>n+1),sources.length>0);
  useEffect(()=>{
   const controller=new AbortController(),now=new Date();
-  setLoaded(Object.fromEntries(sources.map(s=>[s.id,{phase:"loading"}])));
+  if(shown.current!==key){shown.current=key;setLoaded(Object.fromEntries(sources.map(s=>[s.id,{phase:"loading"}])));}
   const done=(id:string,r:SourceState)=>{if(!controller.signal.aborted){setLoaded(prev=>({...prev,[id]:r}));setAt(new Date());}};
   const reads=new Map<string,Promise<SourceState>>();
   for(const s of sources.filter(s=>!s.parent))reads.set(s.id,readSource(s,undefined,fetch,controller.signal,now));
@@ -139,9 +143,10 @@ export function OfficeDashboard({state,workArea,lang}:{state:ShellState;workArea
 /** Presentation only: everything shown comes from the loaded source states. */
 export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,connected,refresh}:{board:Board;statuses:ShellState["statuses"];workArea?:string;loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void}){
  useFacilityProfile();
+ const sidebar=useSidebarRoutes();
  const ctx:OfficeCtx={lang,now:at??new Date(),digits:loaded.currencies?.phase==="ready"?configuredDigits(loaded.currencies.body):{},when:hospitalWhen};
  const t=OFFICE_TEXT[lang];
- const actions=officeActions(board,statuses,workArea).filter(a=>route(a.screen)).slice(0,ACTION_LIMIT);
+ const actions=officeActions(board,statuses,workArea).filter(a=>{const to=route(a.screen);return !!to&&!sidebar.includes(to);}).slice(0,ACTION_LIMIT);
  const tiles=board.tiles.filter(x=>visible(x,board,statuses));
  const panels=board.panels.filter(x=>visible(x,board,statuses));
  const lead=board.id==="management"||board.id==="sysadmin";

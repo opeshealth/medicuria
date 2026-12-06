@@ -61,7 +61,7 @@ def walk(node):
 walk(spec)
 
 # 4. Permission vocabulary parity -----------------------------------------------------------------
-code_perms = set(re.findall(r'"(m24:[a-z_]+)"', perm))
+code_perms = set(re.findall(r'"((?:m24|staff):[a-z_]+)"', perm))
 doc_perms = set(spec["x-permissions"]["vocabulary"])
 if code_perms != doc_perms:
     errors.append(f"permission mismatch {code_perms ^ doc_perms}")

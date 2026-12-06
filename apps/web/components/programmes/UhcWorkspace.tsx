@@ -11,6 +11,7 @@ import {api as insurance} from "../../lib/insurance/client";
 import {UHC_PAGES,word,type UhcSlug} from "../../lib/programmes/pages";
 import {Badge,Decide,HealthIdPanel,Loaded,PageIcon,Pick,Table,Text,lines,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 import {OwnerScreens,Unavailable} from "./CareWorkspace";
+import {cellText} from "../../lib/programmes/codes";
 import {IndicatorsPanel} from "./IndicatorsPanel";
 
 /** UHC-F-P02: the OHN Health ID link and the M20 coverage of one local patient. Read-only except the Health ID link, which goes through X-F-P08 rules. */
@@ -19,7 +20,7 @@ export function Coverage({c,patient}:{c:Ctx;patient:string}){
  useEffect(()=>{let live=true;setRows(null);setErr(null);
   void insurance<Row[]>("GET","coverages",{query:{patientRef:patient,limit:25}}).then(r=>{if(!live)return;if(r.ok)setRows(r.data);else setErr(r.error);});
   return()=>{live=false;};},[patient]);
- if(err)return <div className={`${styles.banner} ${styles.bannerWarn}`} role="alert">{err}</div>;
+ if(err)return <div className={`${styles.banner} ${styles.bannerWarn}`} role="alert">{c.lang==="fr"?"La couverture n'a pas pu être lue ; cela ne signifie pas qu'il n'y en a aucune.":"Coverage could not be read; this does not mean there is none."} ({err})</div>;
  if(!rows)return <div className={styles.state} role="status"><h3>{c.w("loading")}</h3></div>;
  return <Table c={c} rows={rows} cols={[["payerId","Payer","Payeur"],["policyRef","Policy","Police"],["memberRef","Member","Adhérent"],["coverageFrom","From","Du"],["coverageTo","To","Au"],["status","Status","Statut"]]}/>;
 }
@@ -80,7 +81,7 @@ function AnswerView({c,a}:{c:Ctx;a:Row}){
  const result=(a.result??{}) as Row;
  return <div className={`${styles.banner} ${a.outcome==="UNKNOWN"||a.outcome==="UNCONFIGURED"?styles.bannerWarn:styles.bannerOk}`} role="status" data-binding="false">
   <p><strong>{c.w("outcomeU")}:</strong> <Badge v={a.outcome}/> <span className={styles.mono}>{String(a.resultCode??"")}</span></p>
-  <p className={styles.mono}>{JSON.stringify(result)}</p><p>{c.w("notBinding")}</p></div>;
+  {Object.keys(result).length>0&&<p>{cellText(c.lang,result)}</p>}<p>{c.w("notBinding")}</p></div>;
 }
 function Answers({c,kind,subject}:{c:Ctx;kind:string;subject?:string}){
  const {r,reload}=useData<{items:Row[]}>("uhc/answers?kind="+kind+(subject?"&subject="+subject:""));

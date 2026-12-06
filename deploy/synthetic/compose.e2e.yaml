@@ -285,8 +285,8 @@ services:
     cap_drop: [ALL]
     entrypoint: ["sh", "-c", ". /run/medicuria/service.env && exec java $$JAVA_OPTS -jar /app/app.jar feed-relay run"]
     environment:
-      MEDICURIA_M13_ENABLED: ${MEDICURIA_M13_ENABLED:-}
-      MEDICURIA_M13_AUTHORIZATION_REF: ${MEDICURIA_M13_AUTHORIZATION_REF:-}
+      MEDICURIA_M13_ENABLED: "true"
+      MEDICURIA_M13_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
       MEDICURIA_M13_FEED_RELAY_CONFIG: /run/medicuria/relay.json
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: m13-feed-relay } }

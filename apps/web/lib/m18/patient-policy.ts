@@ -3,7 +3,7 @@
  * MEDICURIA_PATIENT_SESSION_COOKIE. With no such configuration every call fails closed. */
 const id="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const GET_ROUTES=[
- /^home$/,/^record$/,/^record\/open$/,/^appointments$/,/^appointments\/slots$/,
+ /^home$/,/^record$/,/^record\/open$/,/^appointments$/,/^appointments\/slots$/,/^appointments\/services$/,/^threads\/teams$/,
  new RegExp("^appointments/"+id+"$"),/^threads$/,new RegExp("^threads/"+id+"$"),
  /^bills$/,/^preferences$/,/^corrections$/,/^time-zone$/
 ];

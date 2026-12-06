@@ -12,6 +12,10 @@ import {Activity,Boxes,Check,CheckCheck,ClipboardCheck,Droplet,Eye,FlaskConical,
 import {api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus} from "../../lib/m15/client";
 import styles from "./blood-bank.module.css";
 import {BloodPolicySettings} from "./BloodPolicySettings";
+import {Field as KitField,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
+import actions from "../shared-pickers/actions.module.css";
+import type {ReactElement,ReactNode} from "react";
 const S02_RULES=["STORAGE","SCREENING"] as ("STORAGE"|"SCREENING")[],S03_RULES=["COMPATIBILITY"] as "COMPATIBILITY"[];
 import {SCREEN_IDS,type Screen} from "../../lib/m15/screens";
 export type {Screen};
@@ -26,7 +30,7 @@ const screens:{id:Screen;en:string;fr:string}[]=[
 ];
 const NAV_ICON:Record<Screen,typeof Boxes>={"M15-S01":Boxes,"M15-S02":FlaskConical,"M15-S03":Droplet,"M15-S04":Send,"M15-S05":ClipboardCheck,"M15-S06":Activity};
 const d={
- en:{language:"Language",refresh:"Refresh",loading:"Loading",signin:"Hospital sign-in required.",forbidden:"Your role cannot access blood bank records.",
+ en:{language:"Language",needsAction:"Waiting at this step",patientShort:"Patient",choose:"Select…",storageUnread:"Approved storage locations could not be read. Type the approved code; the server checks it.",policyUnread:"The configured rules could not be read.",refresh:"Refresh",loading:"Loading",signin:"Hospital sign-in required.",forbidden:"Your role cannot access blood bank records.",
   unavailable:"Blood bank service unavailable.",empty:"No blood units match this view.",select:"Open blood unit",state:"State",all:"All states",
   unit:"Unit",product:"Product",group:"Group",expiry:"Expires",expired:"EXPIRED",storage:"Storage",version:"Version",
   warning:"Compatibility, screening and storage rules are loaded by an independent transfusion-service authority. Nothing is assumed here: with no approved rule the action is blocked.",
@@ -50,7 +54,7 @@ const d={
   confirmReaction:"Report a transfusion reaction? This escalates immediately.",confirmReturn:"Record this unit as returned?",
   success:"Saved.",denied:"Not done: ",reservation:"Reservation",status:"Status",stale:"This unit changed. Refreshed; review and retry.",
   footer:"Built at the product owner direction on an unknown source (Issue 71). Not approved for clinical use until the independent review and transfusion-service sign-off."},
- fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas d'accéder à la banque de sang.",
+ fr:{language:"Langue",needsAction:"En attente à cette étape",patientShort:"Patient",choose:"Choisir…",storageUnread:"La liste des lieux de stockage approuvés est illisible. Saisissez le code approuvé ; le serveur le vérifie.",policyUnread:"La configuration des règles est illisible.",refresh:"Actualiser",loading:"Chargement",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas d'accéder à la banque de sang.",
   unavailable:"Service de banque de sang indisponible.",empty:"Aucune unité pour cette vue.",select:"Ouvrir l'unité",state:"État",all:"Tous les états",
   unit:"Unité",product:"Produit",group:"Groupe",expiry:"Expire",expired:"EXPIRÉE",storage:"Stockage",version:"Version",
   warning:"Les règles de compatibilité, de dépistage et de stockage sont chargées par une autorité indépendante du service de transfusion. Rien n'est supposé ici : sans règle approuvée, l'action est bloquée.",
@@ -96,9 +100,8 @@ const reasons:Record<string,{en:string;fr:string}>={
 type Form={unitRef:string;productCode:string;groupCode:string;origin:string;collected:string;expires:string;results:string;storage:string;reason:string;
  patient:string;request:string;receiver:string;transport:string;condition:string;disposition:string;scannedUnit:string;scannedPatient:string;obsCode:string;obsRef:string};
 const initial:Form={unitRef:"",productCode:"",groupCode:"",origin:"",collected:"",expires:"",results:"",storage:"",reason:"",patient:"",request:"",receiver:"",transport:"",condition:"",disposition:"AVAILABLE",scannedUnit:"",scannedPatient:"",obsCode:"",obsRef:""};
-function Field({label,value,onChange,type}:{label:string;value:string;onChange:(v:string)=>void;type?:string}){
- return <label className={styles.field}>{label}<input value={value} type={type??"text"} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
-}
+// The unit states each workstation has work in. A screen opens on these so that waiting units are visible at once.
+const WORK:Partial<Record<Screen,string[]>>={"M15-S02":["RECEIVED"],"M15-S03":["AVAILABLE","RESERVED"],"M15-S04":["RESERVED","ISSUED","RETURNED"],"M15-S05":["ISSUED"],"M15-S06":["ADMINISTERED"]};
 function parseResults(text:string){
  const rows=text.split("\n").map(x=>x.trim()).filter(Boolean).map(line=>{const i=line.indexOf("=");return {testCode:line.slice(0,i).trim(),resultCode:line.slice(i+1).trim()};});
  return rows.length>0&&rows.length<=64&&rows.every(r=>ref.test(r.testCode)&&ref.test(r.resultCode))?rows:null;
@@ -114,7 +117,9 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const [events,setEvents]=useState<TxEvent[]>([]);
  const [unread,setUnread]=useState<{screening?:ReadFailure;events?:ReadFailure;trace?:ReadFailure}>({});
  const [trace,setTrace]=useState<Trace[]|null>(null);
- const [filter,setFilter]=useState("");
+ const [filter,setFilter]=useState(WORK[screen]?"WORK":"");
+ const [storage,setStorage]=useState<string[]|null|undefined>(undefined);
+ const [detailFor,setDetailFor]=useState("");
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[stop,setStop]=useState(false);
  const change=(k:keyof Form)=>(v:string)=>setForm(s=>({...s,[k]:v}));
@@ -124,25 +129,33 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
   const [s,e,tr]=await Promise.all([api<Screening[]>("GET","screening/"+id),api<TxEvent[]>("GET","transfusion/"+id),api<Trace[]>("GET","trace/"+id)]);
   setScreening(s.ok?s.data:[]);setEvents(e.ok?e.data:[]);setTrace(tr.ok?tr.data:null);
   const failure=(r:{ok:true}|{ok:false;status:number;error:string}):ReadFailure|undefined=>r.ok?undefined:{status:r.status,code:r.error};
-  setUnread({screening:failure(s),events:failure(e),trace:failure(tr)});
+  setUnread({screening:failure(s),events:failure(e),trace:failure(tr)});setDetailFor(id);
  },[]);
  const refresh=useCallback(async(keepId?:string)=>{
-  const query:Record<string,number|string>={limit:100};
-  if(filter)query.state=filter;
-  const [list,pol]=await Promise.all([api<Unit[]>("GET","units",{query}),api<PolicyStatus>("GET","policy")]);
-  if(list.ok){
-   setUnits(list.data);setPolicy(pol.ok?pol.data:null);
-   const next=list.data.find(x=>x.unitId===keepId);
-   setSelected(next??null);
+  const states=filter==="WORK"?WORK[screen]??[""]:[filter];
+  const [lists,pol,rows]=await Promise.all([
+   Promise.all(states.map(st=>api<Unit[]>("GET","units",{query:st?{limit:100,state:st}:{limit:100}}))),
+   api<PolicyStatus>("GET","policy"),
+   screen==="M15-S02"||screen==="M15-S04"?api<{kind:string;label:string}[]>("GET","policy-rows"):Promise.resolve(null)]);
+  const failed=lists.find(x=>!x.ok);
+  if(!failed){
+   const found=lists.flatMap(x=>x.ok?x.data:[]);
+   setUnits(found);setPolicy(pol.ok?pol.data:null);
+   setStorage(rows===null?undefined:rows.ok?[...new Set(rows.data.filter(r=>r.kind==="STORAGE").map(r=>r.label))]:null);
+   let next=found.find(x=>x.unitId===keepId)??null;
+   // A unit that has just moved on to another step stays open so its new state can be read.
+   if(!next&&keepId){const one=await api<Unit>("GET","unit/"+keepId);if(one.ok)next=one.data;}
+   setSelected(next);
    if(next)void loadDetail(next.unitId);
    setState("ready");
-  }else{
-   setUnits([]);setSelected(null);setNotice(serverMessage(list.error,lang));
-   setState(list.status===401?"signin":list.status===403?"forbidden":"error");
+  }else if(!failed.ok){
+   setUnits([]);setSelected(null);setNotice(serverMessage(failed.error,lang));
+   setState(failed.status===401?"signin":failed.status===403?"forbidden":"error");
   }
- },[filter,loadDetail]);
+ },[filter,screen,loadDetail]);
  useEffect(()=>{void refresh();},[refresh]);
- const pick=(u:Unit)=>{setSelected(u);setStop(false);setScreening([]);setEvents([]);setTrace(null);void loadDetail(u.unitId);};
+ // Entries belong to one unit and one person: they are cleared on a new selection and after every saved step.
+ const pick=(u:Unit)=>{setForm(initial);setNotice("");setSelected(u);setStop(false);setScreening([]);setEvents([]);setTrace(null);setUnread({});setDetailFor("");void loadDetail(u.unitId);};
  const post=async(route:string,body:object,keep?:string)=>{
   if(busy)return;
   setBusy(true);setNotice("");setStop(false);
@@ -154,7 +167,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
     if(r.error==="stale_version")setNotice(t.stale);
     await refresh(keep);return;
    }
-   setNotice(t.success);await refresh(r.data.unitId);
+   setForm(initial);setNotice(t.success);await refresh(r.data.unitId);
   }finally{setBusy(false);}
  };
  const act=(action:string,fields:Record<string,unknown>={},confirmText?:string)=>{
@@ -172,7 +185,15 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  };
  const sel=selected;
  const res=sel?.reservation;
+ const who=usePatientIdentities([...units.map(u=>u.reservation?.patientRef??""),res?.patientRef??""].filter(Boolean));
+ const patientName=(id:string)=>who[id]?.name?patientLabel(who[id],lang):t.patientShort+" "+id.slice(0,8);
+ const loaded=!!sel&&detailFor===sel.unitId;
  const blocked=policy?[policy.storageLocations===0&&t.storageRules,policy.screeningRules===0&&t.screeningRules,policy.compatibilityRules===0&&t.compatRules].filter(Boolean) as string[]:[];
+ const field=(label:string,child:ReactElement<Record<string,unknown>>,wide?:boolean)=><KitField label={label} lang={lang} wide={wide}>{child}</KitField>;
+ const text=(label:string,k:keyof Form,required=true,type="text",wide?:boolean)=>field(label,<input value={form[k]} type={type} required={required} spellCheck={false} autoComplete="off" onChange={e=>change(k)(e.target.value)}/>,wide);
+ const storageField=(required:boolean)=>storage===null?<KitField label={t.reviewStorage} lang={lang} hint={t.storageUnread}><input value={form.storage} required={required} autoComplete="off" onChange={e=>change("storage")(e.target.value)}/></KitField>
+  :field(t.reviewStorage,<select value={form.storage} required={required} onChange={e=>change("storage")(e.target.value)}><option value="">{t.choose}</option>{(storage??[]).map(x=><option key={x} value={x}>{x}</option>)}</select>);
+ const submit=(label:string,icon:ReactNode,secondary?:ReactNode)=><FormActions primary={label} icon={icon} primaryClassName={styles.primaryAction} busy={busy} secondary={secondary}/>;
  return <section className={styles.root} data-workstation-state={state}>
   <div className={styles.head}><div><h1 data-screen-id={screen}>{current[lang]}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
@@ -182,91 +203,106 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
+  {state==="ready"&&!policy&&<p role="alert">{t.policyUnread}</p>}
   {state==="ready"&&blocked.length>0&&<p className={styles.warning} role="status">{t.notConfigured}{blocked.join(", ")}</p>}
   {state==="ready"&&<div className={styles.panel}>
-   <div className={styles.head}><h2>{t.unit}</h2><button type="button" disabled={busy} onClick={()=>void refresh(sel?.unitId)}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
+   <div className={styles.head}><h2>{t.unit}</h2><button className={actions.secondary} type="button" disabled={busy} onClick={()=>void refresh(sel?.unitId)}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
    <label className={styles.field}>{t.state}<select value={filter} onChange={e=>setFilter(e.target.value)}>
-    <option value="">{t.all}</option>{["RECEIVED","QUARANTINED","AVAILABLE","RESERVED","ISSUED","ADMINISTERED","RETURNED","DISCARDED"].map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></label>
+    {WORK[screen]&&<option value="WORK">{t.needsAction}</option>}<option value="">{t.all}</option>{["RECEIVED","QUARANTINED","AVAILABLE","RESERVED","ISSUED","ADMINISTERED","RETURNED","DISCARDED"].map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></label>
    {!units.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.state}</th><th>{t.product}</th><th>{t.group}</th><th>{t.expiry}</th><th>{t.storage}</th></tr></thead>
     <tbody>{units.map(u=><tr key={u.unitId}>
-     <td><button type="button" aria-pressed={sel?.unitId===u.unitId} onClick={()=>pick(u)}><Eye aria-hidden="true"/>{u.unitRef}</button></td>
+     <td><button className={actions.secondary} type="button" aria-pressed={sel?.unitId===u.unitId} onClick={()=>pick(u)}><Eye aria-hidden="true"/>{u.unitRef}</button></td>
      <td>{stateLabel(u.state,lang)}</td><td>{u.productCode}</td><td>{u.groupCode}</td>
      <td>{showTime(u.expiresAt,{seconds:true})} {u.expired&&<strong>{t.expired}</strong>}</td><td>{u.storageCode??"-"}</td></tr>)}</tbody></table></div>}
   </div>}
   {state==="ready"&&sel&&<div className={styles.panel}>
    <h2>{sel.unitRef} - {stateLabel(sel.state,lang)} (v{sel.version})</h2>
-   {res&&<p className={styles.muted}>{t.reservation}: {stateLabel(res.status,lang)}; {t.checks}: {res.bedsideChecksPassed}/2{res.reactionOpen?" - "+t.reactionOpen:""}</p>}
+   {res&&<p className={styles.muted}>{patientName(res.patientRef)} · {t.reservation}: {stateLabel(res.status,lang)}; {t.checks}: {res.bedsideChecksPassed}/2{res.reactionOpen?" - "+t.reactionOpen:""}</p>}
    {screen==="M15-S01"&&<>
-    <div className={styles.actions}>
-     {["RECEIVED","AVAILABLE"].includes(sel.state)&&<button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.reason)){invalid();return;}act("QUARANTINE",{reasonCode:form.reason},t.confirmQuarantine);}}><ShieldAlert aria-hidden="true"/>{t.quarantine}</button>}
-     {["RECEIVED","QUARANTINED","AVAILABLE","RETURNED"].includes(sel.state)&&<button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.reason)){invalid();return;}act("DISCARD",{reasonCode:form.reason},t.confirmDiscard);}}><Trash2 aria-hidden="true"/>{t.discard}</button>}
-    </div>
-    <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
+    {["RECEIVED","QUARANTINED","AVAILABLE","RETURNED"].includes(sel.state)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.reason)){invalid();return;}act("DISCARD",{reasonCode:form.reason},t.confirmDiscard);}}>
+     <FormSection legend={t.reason}>{text(t.reason,"reason")}</FormSection>
+     <div className="form-actions">
+      {["RECEIVED","AVAILABLE"].includes(sel.state)&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>{if(!ref.test(form.reason)){invalid();return;}act("QUARANTINE",{reasonCode:form.reason},t.confirmQuarantine);}}><ShieldAlert aria-hidden="true"/>{t.quarantine}</button>}
+      <button className={actions.secondary} type="submit" disabled={busy}><Trash2 aria-hidden="true"/>{t.discard}</button>
+     </div></form>}
     <details className={styles.details}><summary>{t.trace}</summary>
-     {unread.trace?<UnreadList failure={unread.trace}/>:!trace?<p role="status">{t.forbidden}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{trace.map(x=><tr key={x.version}><td>{x.version}</td><td>{stateLabel(x.action,lang)}</td><td>{x.fromState?stateLabel(x.fromState,lang):"-"} → {stateLabel(x.toState,lang)}</td><td>{showTime(x.occurredAt,{seconds:true})}</td></tr>)}</tbody></table></div>}
+     {!loaded||unread.trace||!trace?<UnreadList failure={unread.trace??null} reading={!loaded}/>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{trace.map(x=><tr key={x.version}><td>{x.version}</td><td>{stateLabel(x.action,lang)}</td><td>{x.fromState?stateLabel(x.fromState,lang):"-"} → {stateLabel(x.toState,lang)}</td><td>{showTime(x.occurredAt,{seconds:true})}</td></tr>)}</tbody></table></div>}
     </details>
    </>}
    {screen==="M15-S02"&&sel.state==="RECEIVED"&&<>
     <h3>{t.addResults}</h3>
-    {unread.screening?<UnreadList failure={unread.screening}/>:!screening.length?<p role="status">{t.noEvents}</p>:<ul>{screening.map(s=><li key={s.testCode}>{s.testCode} = {s.resultCode}</li>)}</ul>}
-    <label className={styles.field}>{t.results}<textarea rows={4} value={form.results} onChange={e=>change("results")(e.target.value)}/></label>
-    <div className={styles.actions}>
-     <button type="button" disabled={busy} onClick={()=>{const r=parseResults(form.results);if(!r){invalid();return;}act("RECORD_SCREENING",{results:r});}}><FlaskConical aria-hidden="true"/>{t.addResults}</button>
-    </div>
-    <Field label={t.reviewStorage} value={form.storage} onChange={change("storage")}/>
-    <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>{if(!ref.test(form.storage)){invalid();return;}act("SCREEN_REVIEW",{storageCode:form.storage});}}><ClipboardCheck aria-hidden="true"/>{t.review}</button>
+    {!loaded||unread.screening?<UnreadList failure={unread.screening??null} reading={!loaded}/>:!screening.length?<p role="status">{t.noEvents}</p>:<ul>{screening.map(s=><li key={s.testCode}>{s.testCode} = {s.resultCode}</li>)}</ul>}
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();const r=parseResults(form.results);if(!r){invalid();return;}act("RECORD_SCREENING",{results:r});}}>
+     <FormSection legend={t.addResults}>{field(t.results,<textarea rows={4} required value={form.results} onChange={e=>change("results")(e.target.value)}/>)}</FormSection>
+     {submit(t.addResults,<FlaskConical aria-hidden="true"/>)}</form>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.storage)){invalid();return;}act("SCREEN_REVIEW",{storageCode:form.storage});}}>
+     <FormSection legend={t.review}>{storageField(true)}</FormSection>
+     {submit(t.review,<ClipboardCheck aria-hidden="true"/>)}</form>
    </>}
    {screen==="M15-S03"&&<>
-    {sel.state==="AVAILABLE"&&<form onSubmit={e=>{e.preventDefault();if(!uuid.test(form.patient)||!ref.test(form.request)){invalid();return;}act("RESERVE",{patientRef:form.patient,requestRef:form.request});}}>
-     <Field label={t.patient} value={form.patient} onChange={change("patient")}/><Field label={t.request} value={form.request} onChange={change("request")}/>
-     <button className={styles.primaryAction} type="submit" disabled={busy}><Check aria-hidden="true"/>{t.reserve}</button></form>}
-    {sel.state==="RESERVED"&&<button type="button" disabled={busy} onClick={()=>act("RELEASE_RESERVATION")}><Unlock aria-hidden="true"/>{t.release}</button>}
+    {sel.state==="AVAILABLE"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!uuid.test(form.patient)||!ref.test(form.request)){invalid();return;}act("RESERVE",{patientRef:form.patient,requestRef:form.request});}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.reserve}>
+      <PatientPicker id="m15-patient" lang={lang} label={t.patient} value={form.patient} onChange={change("patient")}/>
+      {text(t.request,"request")}
+     </FormSection>
+     {submit(t.reserve,<Check aria-hidden="true"/>)}</form>}
+    {sel.state==="RESERVED"&&<div className={styles.actions}><button className={actions.secondary} type="button" disabled={busy} onClick={()=>act("RELEASE_RESERVATION")}><Unlock aria-hidden="true"/>{t.release}</button></div>}
    </>}
    {screen==="M15-S04"&&<>
-    {sel.state==="RESERVED"&&<form onSubmit={e=>{e.preventDefault();if(!uuid.test(form.receiver)||!ref.test(form.transport)){invalid();return;}act("ISSUE",{receiverId:form.receiver,transportRef:form.transport});}}>
-     <Field label={t.receiver} value={form.receiver} onChange={change("receiver")}/><Field label={t.transport} value={form.transport} onChange={change("transport")}/>
-     <button className={styles.primaryAction} type="submit" disabled={busy}><Send aria-hidden="true"/>{t.issue}</button></form>}
-    {sel.state==="ISSUED"&&<form onSubmit={e=>{e.preventDefault();if(!ref.test(form.condition)){invalid();return;}act("RETURN",{conditionCode:form.condition},t.confirmReturn);}}>
-     <Field label={t.condition} value={form.condition} onChange={change("condition")}/><button className={styles.primaryAction} type="submit" disabled={busy}><Undo2 aria-hidden="true"/>{t.returnUnit}</button></form>}
-    {sel.state==="RETURNED"&&<form onSubmit={e=>{e.preventDefault();if(!ref.test(form.reason)||(form.disposition==="AVAILABLE"&&!ref.test(form.storage))){invalid();return;}
+    {sel.state==="RESERVED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!uuid.test(form.receiver)||!ref.test(form.transport)){invalid();return;}act("ISSUE",{receiverId:form.receiver,transportRef:form.transport});}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.issue} columns={2}>{text(t.receiver,"receiver")}{text(t.transport,"transport")}</FormSection>
+     {submit(t.issue,<Send aria-hidden="true"/>)}</form>}
+    {sel.state==="ISSUED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.condition)){invalid();return;}act("RETURN",{conditionCode:form.condition},t.confirmReturn);}}>
+     <FormSection legend={t.returnUnit}>{text(t.condition,"condition")}</FormSection>
+     {submit(t.returnUnit,<Undo2 aria-hidden="true"/>)}</form>}
+    {sel.state==="RETURNED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.reason)||(form.disposition==="AVAILABLE"&&!ref.test(form.storage))){invalid();return;}
       act("RETURN_REVIEW",{reasonCode:form.reason,disposition:form.disposition,storageCode:form.disposition==="AVAILABLE"?form.storage:null},form.disposition==="DISCARD"?t.confirmDiscard:undefined);}}>
-     <label className={styles.field}>{t.disposition}<select value={form.disposition} onChange={e=>change("disposition")(e.target.value)}><option value="AVAILABLE">{t.backToStock}</option><option value="DISCARD">{t.discard}</option></select></label>
-     <Field label={t.reason} value={form.reason} onChange={change("reason")}/><Field label={t.reviewStorage} value={form.storage} onChange={change("storage")}/>
-     <button className={styles.primaryAction} type="submit" disabled={busy}><ClipboardCheck aria-hidden="true"/>{t.returnReview}</button></form>}
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.returnReview} columns={2}>
+      {field(t.disposition,<select value={form.disposition} onChange={e=>change("disposition")(e.target.value)}><option value="AVAILABLE">{t.backToStock}</option><option value="DISCARD">{t.discard}</option></select>)}
+      {text(t.reason,"reason")}
+      {form.disposition==="AVAILABLE"&&storageField(true)}
+     </FormSection>
+     {submit(t.returnReview,<ClipboardCheck aria-hidden="true"/>)}</form>}
    </>}
    {screen==="M15-S05"&&sel.state==="ISSUED"&&<>
     <p className={styles.muted}>{t.needTwo}</p>
-    <form onSubmit={e=>{e.preventDefault();if(!ref.test(form.scannedUnit)||!uuid.test(form.scannedPatient)){invalid();return;}act("BEDSIDE_CHECK",{scannedUnitRef:form.scannedUnit,scannedPatientRef:form.scannedPatient});}}>
-     <Field label={t.scannedUnit} value={form.scannedUnit} onChange={change("scannedUnit")}/><Field label={t.scannedPatient} value={form.scannedPatient} onChange={change("scannedPatient")}/>
-     <button className={styles.primaryAction} type="submit" disabled={busy}><CheckCheck aria-hidden="true"/>{t.check}</button></form>
-    <button type="button" disabled={busy||(res?.bedsideChecksPassed??0)<2} onClick={()=>act("ADMINISTER",{},t.confirmAdminister)}><Play aria-hidden="true"/>{t.administer}</button>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.scannedUnit)||!uuid.test(form.scannedPatient)){invalid();return;}act("BEDSIDE_CHECK",{scannedUnitRef:form.scannedUnit,scannedPatientRef:form.scannedPatient});}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.check} columns={2}>{text(t.scannedUnit,"scannedUnit")}{text(t.scannedPatient,"scannedPatient")}</FormSection>
+     {submit(t.check,<CheckCheck aria-hidden="true"/>)}</form>
+    <div className={styles.actions}><button className={actions.secondary} type="button" disabled={busy||(res?.bedsideChecksPassed??0)<2} onClick={()=>act("ADMINISTER",{},t.confirmAdminister)}><Play aria-hidden="true"/>{t.administer}</button></div>
    </>}
    {screen==="M15-S06"&&sel.state==="ADMINISTERED"&&<>
     {res?.reactionOpen&&<p className={styles.warning} role="alert">{t.reactionOpen}</p>}
-    <form onSubmit={e=>{e.preventDefault();if(!ref.test(form.obsCode)||(form.obsRef&&!ref.test(form.obsRef))){invalid();return;}act("RECORD_OBSERVATION",{observationCode:form.obsCode,observationRef:form.obsRef||null});}}>
-     <Field label={t.obsCode} value={form.obsCode} onChange={change("obsCode")}/><Field label={t.obsRef} value={form.obsRef} onChange={change("obsRef")}/>
-     <div className={styles.actions}>
-      <button className={styles.primaryAction} type="submit" disabled={busy}><Activity aria-hidden="true"/>{t.observe}</button>
-      {!res?.reactionOpen&&<button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.obsCode)){invalid();return;}act("REPORT_REACTION",{observationCode:form.obsCode,observationRef:form.obsRef||null},t.confirmReaction);}}><ShieldAlert aria-hidden="true"/>{t.reaction}</button>}
-      {res?.reactionOpen&&<button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.obsCode)){invalid();return;}act("REVIEW_REACTION",{observationCode:form.obsCode,observationRef:form.obsRef||null});}}><ClipboardCheck aria-hidden="true"/>{t.reviewReaction}</button>}
-      {res?.status==="ADMINISTERED"&&!res.reactionOpen&&<button type="button" disabled={busy} onClick={()=>act("COMPLETE_TRANSFUSION")}><CheckCheck aria-hidden="true"/>{t.complete}</button>}
-     </div></form>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.obsCode)||(form.obsRef&&!ref.test(form.obsRef))){invalid();return;}act("RECORD_OBSERVATION",{observationCode:form.obsCode,observationRef:form.obsRef||null});}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.observe} columns={2}>{text(t.obsCode,"obsCode")}{text(t.obsRef,"obsRef",false)}</FormSection>
+     {submit(t.observe,<Activity aria-hidden="true"/>,<>
+       {!res?.reactionOpen&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>{if(!ref.test(form.obsCode)){invalid();return;}act("REPORT_REACTION",{observationCode:form.obsCode,observationRef:form.obsRef||null},t.confirmReaction);}}><ShieldAlert aria-hidden="true"/>{t.reaction}</button>}
+       {res?.reactionOpen&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>{if(!ref.test(form.obsCode)){invalid();return;}act("REVIEW_REACTION",{observationCode:form.obsCode,observationRef:form.obsRef||null});}}><ClipboardCheck aria-hidden="true"/>{t.reviewReaction}</button>}
+       {res?.status==="ADMINISTERED"&&!res.reactionOpen&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>act("COMPLETE_TRANSFUSION")}><CheckCheck aria-hidden="true"/>{t.complete}</button>}
+     </>)}</form>
    </>}
    {screen==="M15-S06"&&<><h3>{t.timeline}</h3>
-    {unread.events?<UnreadList failure={unread.events}/>:!events.length?<p role="status">{t.noEvents}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{events.map((x,i)=><tr key={i}><td>{stateLabel(x.kind,lang)}</td><td>{x.observationCode??"-"}</td><td>{x.observationRef??"-"}</td><td>{showTime(x.recordedAt,{seconds:true})}</td></tr>)}</tbody></table></div>}</>}
+    {!loaded||unread.events?<UnreadList failure={unread.events??null} reading={!loaded}/>:!events.length?<p role="status">{t.noEvents}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{events.map((x,i)=><tr key={i}><td>{stateLabel(x.kind,lang)}</td><td>{x.observationCode??"-"}</td><td>{x.observationRef??"-"}</td><td>{showTime(x.recordedAt,{seconds:true})}</td></tr>)}</tbody></table></div>}</>}
   </div>}
   {state==="ready"&&screen==="M15-S02"&&<BloodPolicySettings lang={lang} kinds={S02_RULES}/>}
   {state==="ready"&&screen==="M15-S03"&&<BloodPolicySettings lang={lang} kinds={S03_RULES}/>}
   {state==="ready"&&screen==="M15-S02"&&<div className={styles.panel}>
    <h2>{t.intake}</h2>
-   <form onSubmit={e=>{e.preventDefault();intake();}}><div className={styles.grid}>
-    <Field label={t.unitRef} value={form.unitRef} onChange={change("unitRef")}/><Field label={t.productCode} value={form.productCode} onChange={change("productCode")}/>
-    <Field label={t.groupCode} value={form.groupCode} onChange={change("groupCode")}/><Field label={t.origin} value={form.origin} onChange={change("origin")}/>
-    <Field label={t.collected} type="datetime-local" value={form.collected} onChange={change("collected")}/><Field label={t.expires} type="datetime-local" value={form.expires} onChange={change("expires")}/>
-   </div>
-   <label className={styles.field}>{t.results}<textarea rows={4} value={form.results} onChange={e=>change("results")(e.target.value)}/></label>
-   <button className={styles.primaryAction} type="submit" disabled={busy}><PackagePlus aria-hidden="true"/>{t.submitIntake}</button></form>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();intake();}}>
+    <RequiredNote lang={lang}/>
+    <FormSection legend={t.intake} columns={2}>
+     {text(t.unitRef,"unitRef")}{text(t.productCode,"productCode")}
+     {text(t.groupCode,"groupCode")}{text(t.origin,"origin")}
+     {text(t.collected,"collected",false,"datetime-local")}{text(t.expires,"expires",true,"datetime-local")}
+     {field(t.results,<textarea rows={4} value={form.results} onChange={e=>change("results")(e.target.value)}/>,true)}
+    </FormSection>
+    {submit(t.submitIntake,<PackagePlus aria-hidden="true"/>)}</form>
   </div>}
   {stop&&<p className={styles.stop} role="alert">{t.mismatch}</p>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}

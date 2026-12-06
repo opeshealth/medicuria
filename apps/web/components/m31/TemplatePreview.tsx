@@ -4,19 +4,20 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {PrintMark} from "../print-marks/PrintMark";
+import {CheckField,Field} from "../dashboards/kit";
+import {UnreadList} from "../app-shell/ListRead";
 import {PREVIEW_MODES,accessibilityChecks,canApprove,nextAction,previewWidth} from "../../lib/m31/template-designer";
 import type {Item,PreviewMode,Strings,StoredDefinition,TemplateField} from "../../lib/m31/template-designer";
 import {OperationsError,TemplateFrame,TemplateList,call,message,useLocale,useTemplates} from "./TemplateFrame";
 
 export function PreviewField({field,lang,value,onChange,idPrefix}:{field:TemplateField;lang:"en"|"fr";value:string;onChange:(v:string)=>void;idPrefix:string}){
- const id=idPrefix+field.key;
- const label=field.label[lang]+(field.required?" *":"");
- if(field.type==="checkbox")return <label htmlFor={id}><input id={id} type="checkbox" checked={value==="true"} onChange={e=>onChange(String(e.target.checked))}/> {label}</label>;
- if(field.type==="select")return <label htmlFor={id} className={styles.opsField}><span>{label}</span>
-  <select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value=""></option>{(field.options||[]).map(o=><option key={o.value} value={o.value}>{o.label[lang]}</option>)}</select></label>;
- if(field.type==="textarea")return <label htmlFor={id} className={styles.opsField}><span>{label}</span><textarea id={id} rows={3} value={value} onChange={e=>onChange(e.target.value)}/></label>;
- const type=field.type==="datetime"?"datetime-local":field.type;
- return <label htmlFor={id} className={styles.opsField}><span>{label}</span><input id={id} type={type} value={value} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+ const id=idPrefix+field.key,label=field.label[lang],required=!!field.required;
+ if(field.type==="checkbox")return <CheckField id={id} lang={lang} label={label} required={required} checked={value==="true"} onChange={checked=>onChange(String(checked))}/>;
+ return <Field lang={lang} label={label} required={required} wide={field.type==="textarea"}>
+  {field.type==="select"?<select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value=""></option>{(field.options||[]).map(o=><option key={o.value} value={o.value}>{o.label[lang]}</option>)}</select>:
+   field.type==="textarea"?<textarea id={id} rows={3} value={value} onChange={e=>onChange(e.target.value)}/>:
+   <input id={id} type={field.type==="datetime"?"datetime-local":field.type} value={value} autoComplete="off" onChange={e=>onChange(e.target.value)}/>}
+ </Field>;
 }
 /** M31-S03: desktop, mobile and print previews of the saved definition, followed by the approval decisions. */
 export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
@@ -30,13 +31,14 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
  const [sample,setSample]=useState<Record<string,string>>({});
  const [pending,setPending]=useState(false);
  const [busy,setBusy]=useState(false);
+ const [definitionState,setDefinitionState]=useState<"reading"|"ok"|{status:number;code:string}>("ok");
  const confirmRef=useRef<HTMLButtonElement>(null);
  useEffect(()=>{setSelected(old=>old?items.find(i=>i.id===old.id)||null:null);},[items]);
  useEffect(()=>{if(pending)confirmRef.current?.focus();},[pending]);
  const open=async(item:Item)=>{
-  setSelected(item);setStored(null);setSample({});setSeen(new Set(["desktop"]));setMode("desktop");setNotice("");
-  try{setStored(await call<StoredDefinition>("M31/templates/"+item.id+"/definition"));}
-  catch(e){if(!(e instanceof OperationsError&&e.status===404))setNotice(message(e));}
+  setSelected(item);setStored(null);setSample({});setSeen(new Set(["desktop"]));setMode("desktop");setNotice("");setDefinitionState("reading");
+  try{setStored(await call<StoredDefinition>("M31/templates/"+item.id+"/definition"));setDefinitionState("ok");}
+  catch(e){if(e instanceof OperationsError&&e.status===404)setDefinitionState("ok");else{setDefinitionState({status:e instanceof OperationsError?e.status:0,code:message(e)});setNotice(message(e));}}
  };
  const show=(m:PreviewMode)=>{setMode(m);setSeen(old=>new Set([...old,m]));};
  const action=selected?nextAction(selected.status):null;
@@ -55,7 +57,7 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
   <div className={styles.opsColumns}>
    <TemplateList items={items} selected={selected?.id||null} onSelect={open} empty={t.none} title={t.templates}/>
    <section className={styles.opsPanel} aria-label={t.preview}>
-    {!selected?<p>{t.select}</p>:!stored?<p>{t.noDefinition}</p>:<>
+    {!selected?<p>{t.select}</p>:definitionState!=="ok"?<UnreadList failure={definitionState==="reading"?null:definitionState} reading={definitionState==="reading"}/>:!stored?<p>{t.noDefinition}</p>:<>
      <div className={styles.opsActions} role="group" aria-label={t.preview}>
       {PREVIEW_MODES.map(m=><button key={m} type="button" aria-pressed={mode===m} onClick={()=>show(m)}>{m==="desktop"?<Monitor aria-hidden="true"/>:m==="mobile"?<Smartphone aria-hidden="true"/>:<Printer aria-hidden="true"/>}{modeLabel(m)}</button>)}
       <label className={styles.opsField}><span>EN / FR</span><select value={lang} onChange={e=>setLang(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label>

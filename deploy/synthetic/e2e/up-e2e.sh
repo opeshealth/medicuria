@@ -19,7 +19,7 @@ if [ "${MEDICURIA_E2E_BFF_BACKENDS:-}" = 1 ]; then
 fi
 # compose.e2e.yaml switches the Issue #71 gated modules on with SYNTHETIC-CI-NOT-AUTHORIZED and carries SYNTHETIC-DEMO HR and nutrition values (not real
 # policy), so the browser lanes always start these services. The default stack (compose.yaml, up.sh) still keeps every one of them dark.
-CORE+=(hr-payroll-core nutrition-core m07-nutrition-delivery pharmacy-core specialty-core insurance-core portal-core)
+CORE+=(hr-payroll-core nutrition-core m07-nutrition-delivery pharmacy-core specialty-core insurance-core portal-core m13-feed-relay)
 PROFILES+=(--profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
 TIMEOUT=${MEDICURIA_SYNTHETIC_TIMEOUT:-420}
 # A stack that people are using holds data they entered. The file .pilot-keep (made by hand: touch deploy/synthetic/.pilot-keep) stops this
@@ -30,7 +30,7 @@ fi
 "${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1
 if [ "${1:-}" != "--nobuild" ]; then
   for s in "${CORE[@]}"; do
-    { [ "$s" = tls-edge ] || [ "$s" = m07-nutrition-delivery ]; } && continue # they use an image built above
+    { [ "$s" = tls-edge ] || [ "$s" = m07-nutrition-delivery ] || [ "$s" = m13-feed-relay ]; } && continue # they use an image built above
     echo "-- build $s"; "${DC[@]}" "${PROFILES[@]}" build "$s" >"/tmp/e2e-build-$s.log" 2>&1 || { echo "build failed: $s"; tail -20 "/tmp/e2e-build-$s.log" | cut -c1-200; exit 1; }
   done
 fi

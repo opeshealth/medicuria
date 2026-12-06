@@ -1,0 +1,133 @@
+package org.medicuria.operations.billing;
+
+import java.sql.*;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.SmartLifecycle;
+import org.springframework.stereotype.Component;
+
+/**
+ * Reads billable services from the clinical and pharmacy databases with a read-only login (db/source-authority), by keyset with an overlap,
+ * stores each once and prices what the hospital's tariff covers. Off unless MEDICURIA_M19_CAPTURE_* is configured and M19 is authorized.
+ * Nothing before MEDICURIA_M19_CAPTURE_FROM is billed. Logs counts and codes only.
+ */
+@Component
+public class ChargeCaptureWorker implements SmartLifecycle {
+ private static final Logger LOG=LoggerFactory.getLogger(ChargeCaptureWorker.class);
+ private static final String PREFIX="MEDICURIA_M19_CAPTURE_";
+ private static final Duration OVERLAP=Duration.ofMinutes(15);
+ private static final int PAGE=500;
+ record Source(String kind,boolean pharmacy,String sql){}
+ /** Each query returns ref, code, label, patient, encounter, quantity, at. Parameters: two scope ids, then after-time and after-ref. */
+ static final List<Source> SOURCES=List.of(
+  new Source("REGISTRATION",false,"SELECT x.ref,'REGISTRATION','Registration',x.ref,NULL::uuid,1::numeric,x.at FROM (SELECT tenant_id,facility_id,aggregate_id AS ref,created_at AS at FROM clinical_outbox WHERE aggregate_type='patient' AND event_type='patient.registered.provisional') x WHERE x.tenant_id=? AND x.facility_id=?"),
+  new Source("LAB_TEST",false,"SELECT x.ref,x.code,x.code,x.patient,x.encounter,1::numeric,x.at FROM (SELECT i.tenant_id,i.facility_id,i.item_id AS ref,i.test_code AS code,o.patient_id AS patient,o.encounter_id AS encounter,o.requested_at AS at "+
+   "FROM lab_order_items i JOIN lab_orders o ON o.tenant_id=i.tenant_id AND o.facility_id=i.facility_id AND o.order_id=i.order_id WHERE o.status<>'CANCELLED') x WHERE x.tenant_id=? AND x.facility_id=?"),
+  new Source("IMAGING",false,"SELECT x.ref,x.code,x.label,x.patient,x.encounter,1::numeric,x.at FROM (SELECT r.tenant_id,r.facility_id,r.request_id AS ref,r.procedure_code AS code,r.procedure_display AS label,r.patient_id AS patient,r.encounter_id AS encounter,e.created_at AS at "+
+   "FROM clinical_outbox e JOIN imaging_requests r ON r.tenant_id=e.tenant_id AND r.facility_id=e.facility_id AND r.request_id=e.aggregate_id WHERE e.aggregate_type='imaging' AND e.event_type='imaging.requested' AND r.cancelled_at IS NULL) x WHERE x.tenant_id=? AND x.facility_id=?"),
+  new Source("CONSULTATION",false,"SELECT x.ref,x.code,x.label,x.patient,x.encounter,1::numeric,x.at FROM (SELECT q.tenant_id,q.facility_id,q.entry_id AS ref,p.code,p.name_en AS label,q.patient_id AS patient,q.encounter_id AS encounter,q.started_at AS at "+
+   "FROM consultation_queue_entries q JOIN consultation_points p ON p.tenant_id=q.tenant_id AND p.facility_id=q.facility_id AND p.point_id=q.point_id WHERE q.started_at IS NOT NULL AND q.state<>'REMOVED') x WHERE x.tenant_id=? AND x.facility_id=?"),
+  // One item per bed assignment. No per-night rule is applied: the hospital has not configured one.
+  new Source("BED",false,"SELECT x.ref,x.code,x.label,x.patient,x.encounter,1::numeric,x.at FROM (SELECT a.tenant_id,a.facility_id,a.assignment_id AS ref,w.ward_code AS code,w.ward_name AS label,a.patient_id AS patient,a.encounter_id AS encounter,a.assigned_at AS at "+
+   "FROM bed_assignments a JOIN ward_beds b ON b.tenant_id=a.tenant_id AND b.facility_id=a.facility_id AND b.bed_id=a.bed_id JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id) x WHERE x.tenant_id=? AND x.facility_id=?"),
+  new Source("DISPENSE",true,"SELECT x.ref,x.code,x.code,x.patient,NULL::uuid,x.quantity,x.at FROM (SELECT h.cell_id,h.facility_id,h.dispense_id AS ref,d.product_code AS code,d.patient_ref AS patient,h.quantity,h.occurred_at AS at "+
+   "FROM medicuria_pharmacy.handovers h JOIN medicuria_pharmacy.dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id) x WHERE x.cell_id=? AND x.facility_id=?"));
+
+ private final BillingCore core;
+ private final ChargeCaptureService capture;
+ private ScheduledExecutorService exec;
+ private volatile boolean running;
+ public ChargeCaptureWorker(BillingCore core,ChargeCaptureService capture){this.core=core;this.capture=capture;}
+
+ record Settings(UUID cell,UUID tenant,UUID facility,Instant from,String clinicalUrl,String pharmacyUrl,String user,String password){
+  /** Null when capture is not configured. A partly configured capture stops the start instead of billing a guessed scope. */
+  static Settings of(Map<String,String> env){
+   if(env.getOrDefault(PREFIX+"CLINICAL_JDBC_URL","").isBlank())return null;
+   return new Settings(UUID.fromString(need(env,"CELL")),UUID.fromString(need(env,"TENANT")),UUID.fromString(need(env,"FACILITY")),Instant.parse(need(env,"FROM")),
+    need(env,"CLINICAL_JDBC_URL"),env.getOrDefault(PREFIX+"PHARMACY_JDBC_URL",""),need(env,"DB_USERNAME"),need(env,"DB_PASSWORD"));
+  }
+  private static String need(Map<String,String> env,String key){
+   String v=env.getOrDefault(PREFIX+key,"");
+   if(v.isBlank())throw new IllegalStateException("charge_capture_setting_missing:"+PREFIX+key);
+   return v;
+  }
+ }
+
+ @Override public synchronized void start(){
+  if(running)return;
+  Settings s=Settings.of(System.getenv());
+  if(s==null){LOG.warn("m19 automatic charge capture is not configured ({}*): no charge is captured automatically",PREFIX);return;}
+  exec=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"m19-capture");t.setDaemon(true);return t;});
+  exec.scheduleWithFixedDelay(()->runOnce(s),5,10,TimeUnit.SECONDS);
+  running=true;
+ }
+ @Override public synchronized void stop(){running=false;if(exec!=null)exec.shutdown();}
+ @Override public boolean isRunning(){return running;}
+
+ void runOnce(Settings s){
+  if(!org.medicuria.operations.Issue71ModuleGateFilter.authorized("M19",System::getenv))return;
+  // One failing source never holds back the others, and its cursor stays where it was.
+  for(Source source:SOURCES){
+   if(source.pharmacy()&&s.pharmacyUrl().isBlank())continue;
+   try{read(s,source);}catch(SQLException|RuntimeException e){LOG.error("m19 capture of {} failed: {}",source.kind(),e.getClass().getSimpleName());}
+  }
+  try{int charged=capture.price(s.cell(),s.facility(),200);if(charged>0)LOG.info("m19 capture charged={}",charged);}
+  catch(RuntimeException e){LOG.error("m19 capture pricing failed: {}",e.getClass().getSimpleName());}
+  try{names(s);}catch(SQLException|RuntimeException e){LOG.error("m19 capture patient names failed: {}",e.getClass().getSimpleName());}
+ }
+
+ private Connection source(Settings s,boolean pharmacy)throws SQLException{
+  Connection c=DriverManager.getConnection(pharmacy?s.pharmacyUrl():s.clinicalUrl(),s.user(),s.password());
+  try{
+   c.setAutoCommit(false);c.setReadOnly(true);
+   try(PreparedStatement p=c.prepareStatement("SELECT set_config(?,?,true),set_config(?,?,true)")){
+    p.setString(1,pharmacy?"medicuria.cell":"app.tenant_id");p.setString(2,(pharmacy?s.cell():s.tenant()).toString());
+    p.setString(3,pharmacy?"medicuria.facility":"app.facility_id");p.setString(4,s.facility().toString());p.execute();
+   }
+   return c;
+  }catch(SQLException e){c.close();throw e;}
+ }
+
+ private void read(Settings s,Source source)throws SQLException{
+  var actor=ChargeCaptureService.principal(s.cell(),s.facility());
+  List<Timestamp> mark=core.scoped(actor,()->core.jdbc.queryForList("SELECT captured_until FROM medicuria_operations.m19_capture_cursors WHERE cell_id=? AND facility_id=? AND source_kind=?",Timestamp.class,s.cell(),s.facility(),source.kind()));
+  Instant after=mark.isEmpty()?s.from():mark.getFirst().toInstant().minus(OVERLAP);
+  if(after.isBefore(s.from()))after=s.from();
+  UUID afterRef=new UUID(0,0);Instant high=null;
+  try(Connection c=source(s,source.pharmacy());
+      PreparedStatement p=c.prepareStatement(source.sql()+" AND (x.at,x.ref)>(?,?::uuid) ORDER BY x.at,x.ref LIMIT "+PAGE)){
+   while(true){
+    p.setQueryTimeout(30);p.setObject(1,source.pharmacy()?s.cell():s.tenant());p.setObject(2,s.facility());p.setTimestamp(3,Timestamp.from(after));p.setObject(4,afterRef);
+    List<ChargeCaptureService.Item> page=new ArrayList<>();
+    try(ResultSet r=p.executeQuery()){
+     while(r.next())page.add(new ChargeCaptureService.Item(source.kind(),r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getObject(4,UUID.class),r.getObject(5,UUID.class),r.getBigDecimal(6),r.getTimestamp(7).toInstant()));
+    }
+    for(var item:page)capture.record(s.cell(),s.facility(),item);
+    if(page.isEmpty())break;
+    after=page.getLast().occurredAt();afterRef=page.getLast().sourceRef();high=after;
+    if(page.size()<PAGE)break;
+   }
+  }
+  if(high!=null){
+   Timestamp done=Timestamp.from(high);
+   core.scoped(actor,()->core.jdbc.update("INSERT INTO medicuria_operations.m19_capture_cursors AS k(cell_id,facility_id,source_kind,captured_until) VALUES(?,?,?,?) ON CONFLICT(cell_id,facility_id,source_kind) DO UPDATE SET captured_until=GREATEST(k.captured_until,EXCLUDED.captured_until)",
+    s.cell(),s.facility(),source.kind(),done));
+  }
+ }
+
+ private void names(Settings s)throws SQLException{
+  List<UUID> wanted=capture.patientsNeedingNames(s.cell(),s.facility(),200);
+  if(wanted.isEmpty())return;
+  try(Connection c=source(s,false);
+      PreparedStatement p=c.prepareStatement("SELECT patient_id,legal_name FROM patient_registration_demographics WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?) AND legal_name IS NOT NULL")){
+   p.setObject(1,s.tenant());p.setObject(2,s.facility());p.setArray(3,c.createArrayOf("uuid",wanted.toArray()));
+   try(ResultSet r=p.executeQuery()){while(r.next())capture.label(s.cell(),s.facility(),r.getObject(1,UUID.class),r.getString(2));}
+  }
+ }
+}

@@ -11,7 +11,7 @@ test("pilot roles name known personas, one audience each, with well-formed permi
  assert.ok(rows.length>=5);
  for(const r of rows){
   assert.ok(secrets.includes("\n"+r.key+"|SYNTHETIC "),r.key+" is a persona in secrets.sh");
-  assert.match(r.audience,/^(clinical|scheduling|operations)$/);
+  assert.match(r.audience,/^(clinical|scheduling|operations|content)$/);
   assert.match(r.scope,/^(care)?$/);
   for(const p of r.perms)assert.match(p,/^[a-z][a-z0-9._:-]{1,63}$/,r.key+" "+p);
  }

@@ -12,3 +12,7 @@
 
 .syn-note textarea{min-height:120px;resize:vertical}.syn-note button:focus-visible,.syn-note input:focus-visible,.syn-note textarea:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}@media(max-width:767px){.syn-note{padding:1rem}.syn-note button,.syn-note input{min-height:48px}}@media(forced-colors:active){.syn-note button:focus-visible,.syn-note input:focus-visible,.syn-note textarea:focus-visible{outline-color:Highlight}}
 .syn-note button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
+.syn-note select{font:inherit;font-size:1rem;min-height:44px;width:100%;max-width:100%;box-sizing:border-box;padding:.5rem;border:1px solid var(--control-border,#64748b);border-radius:8px}
+.syn-note form,.syn-note-context{display:grid;gap:var(--space-4,1rem);min-width:0}.syn-note-context{border:0;padding:0;margin:0}
+.syn-note>section{display:grid;gap:var(--space-4,1rem);min-width:0}
+.syn-note select:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}

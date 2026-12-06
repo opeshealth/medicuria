@@ -11,6 +11,7 @@ import {STRINGS,allKeys,treeKey,visibleRows} from "../../lib/m29/hierarchy";
 import type {Hierarchy,Locale,TreeNode} from "../../lib/m29/hierarchy";
 import {M29ScreenFrame,type LoadState} from "./M29ScreenFrame";
 import {FacilitySettings} from "./FacilitySettings";
+import {ConsultationPoints} from "../consultation/ConsultationPoints";
 
 /** M29-S01: facility hierarchy as a keyboard-operable tree over the server-built read model. */
 export function M29Hierarchy({name,nameFr}:{name:string;nameFr:string}){
@@ -93,5 +94,6 @@ export function M29Hierarchy({name,nameFr}:{name:string;nameFr:string}){
    </section>
   </div>}
   <FacilitySettings locale={locale}/>
+  <ConsultationPoints locale={locale} departments={(tree?.nodes??[]).filter(n=>n.recordType.includes("DEPARTMENT")&&n.title).map(n=>n.title)}/>
  </M29ScreenFrame>;
 }

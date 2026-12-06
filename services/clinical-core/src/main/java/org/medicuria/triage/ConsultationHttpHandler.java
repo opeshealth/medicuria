@@ -1,0 +1,247 @@
+package org.medicuria.triage;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.*;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+import org.medicuria.http.BearerAdmission;
+import org.medicuria.http.ClinicalResponse;
+import org.medicuria.longitudinal.LongitudinalHttpHandler;
+import org.medicuria.registration.PatientRegistryHttpHandler;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * Consultation points and their queues. Scope and actor come only from the verified bearer.
+ *   GET/POST /api/v1/triage/consultation-points                     list; create (consultation:manage)
+ *   GET      /api/v1/triage/consultation-points/resolve?token=      which point a scanned QR belongs to (grants nothing)
+ *   POST     /api/v1/triage/consultation-points/{id}[/staff|/staff-removal|/qr-token]   (consultation:manage)
+ *   GET      /api/v1/triage/consultation-queue[?pointId=]           waiting patients, most urgent first
+ *   POST     /api/v1/triage/consultation-queue[/{entryId}]          add a patient; call, start, complete or remove an entry
+ * A queued patient is shown only to a caller whose care scope and current evidence cover that patient; the others are counted, never disclosed.
+ */
+public final class ConsultationHttpHandler implements HttpHandler {
+ public static final String MANAGE="consultation:manage",CHECKIN="consultation:checkin";
+ private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/consultation-(?:points(?:/(resolve|staff-candidates)|/("+U+")(?:/(staff|staff-removal|qr-token))?)?|(queue)(?:/("+U+")(/triage)?)?)$");
+ private volatile TriagePersistencePort cases;
+ /** Gives the doctor's read of the triage case behind a queue entry; without it that route answers 503. */
+ public ConsultationHttpHandler reading(TriagePersistencePort triageCases){this.cases=triageCases;return this;}
+ public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
+ private final BearerAdmission bearer;private final Function<TrustedAccessContext,ConsultationJdbc> store;private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;
+ private final TriageCommandCoordinator.PatientGate patients;private final TriageAcuityPolicy.Source acuity;private final Clock clock;
+ public ConsultationHttpHandler(BearerAdmission bearer,Function<TrustedAccessContext,ConsultationJdbc> store,LongitudinalHttpHandler.ClinicalEvidenceSource evidence,
+   TriageCommandCoordinator.PatientGate patients,TriageAcuityPolicy.Source acuity,Clock clock){
+  this.bearer=Objects.requireNonNull(bearer);this.store=Objects.requireNonNull(store);this.evidence=Objects.requireNonNull(evidence);
+  this.patients=Objects.requireNonNull(patients);this.acuity=Objects.requireNonNull(acuity);this.clock=Objects.requireNonNull(clock);
+ }
+ private static boolean any(TrustedAccessContext a,String... caps){for(String c:caps)if(a.capabilities().contains(c))return true;return false;}
+ private static void need(TrustedAccessContext a,String... caps){if(!any(a,caps))throw new ConsultationJdbc.Refused("permission_denied");}
+ private boolean covered(TrustedAccessContext a,UUID patient,String capability,Instant now){
+  if(!a.permittedPatientIds().contains(patient))return false;
+  var proof=evidence.resolve(a,patient,capability,now);
+  return proof!=null&&proof.isPresent();
+ }
+ private static String text(Map<String,Object> b,String k,int min,int max){
+  if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);
+  String v=s.strip();
+  if(v.length()<min||v.length()>max||v.chars().anyMatch(c->Character.isISOControl(c)||c=='<'||c=='>'))throw new IllegalArgumentException(k);
+  return v;
+ }
+ private static String match(Map<String,Object> b,String k,String regex){if(!(b.get(k) instanceof String s)||!s.matches(regex))throw new IllegalArgumentException(k);return s;}
+ private static UUID id(Map<String,Object> b,String k){return UUID.fromString(match(b,k,U));}
+ private static int revision(Map<String,Object> b){if(!(b.get("expectedRevision") instanceof Long n)||n<1||n>Integer.MAX_VALUE)throw new IllegalArgumentException("expectedRevision");return n.intValue();}
+ private static void fields(Map<String,Object> b,Set<String> required,String... optional){
+  var all=new HashSet<>(required);all.addAll(List.of(optional));
+  if(!b.keySet().containsAll(required)||!all.containsAll(b.keySet()))throw new IllegalArgumentException("fields");
+ }
+ static String json(Object o){
+  if(o==null)return "null";
+  if(o instanceof Map<?,?> m){var j=new StringJoiner(",","{","}");m.forEach((k,v)->j.add(TriageReadHttpHandler.quoteJson(String.valueOf(k))+":"+json(v)));return j.toString();}
+  if(o instanceof List<?> l){var j=new StringJoiner(",","[","]");l.forEach(v->j.add(json(v)));return j.toString();}
+  if(o instanceof Number||o instanceof Boolean)return o.toString();
+  return TriageReadHttpHandler.quoteJson(o.toString());
+ }
+ private static Map<String,Object> map(Object... kv){var m=new LinkedHashMap<String,Object>();for(int i=0;i<kv.length;i+=2)m.put((String)kv[i],kv[i+1]);return m;}
+ private static void send(HttpExchange x,int status,Object body,UUID rid)throws IOException{ClinicalResponse.send(x,status,json(body),rid);}
+ private static void refuse(HttpExchange x,int status,String code,UUID rid)throws IOException{ClinicalResponse.send(x,status,ClinicalResponse.problem(status,code),rid);}
+ private static int status(String code){
+  return switch(code){
+   case "permission_denied","forbidden"->403;case "not_found"->404;
+   case "code_in_use","command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict"->409;
+   case "invalid_request","constraint_violation"->422;
+   default->503;
+  };
+ }
+
+ @Override public void handle(HttpExchange x)throws IOException{
+  UUID rid=UUID.randomUUID();
+  try{
+   var uri=x.getRequestURI();
+   var m=uri.getRawPath()==null||uri.getRawFragment()!=null?null:ROUTE.matcher(uri.getRawPath());
+   if(m==null||!m.matches()){refuse(x,404,"not_found",rid);return;}
+   boolean queue=m.group(4)!=null,resolve="resolve".equals(m.group(1)),candidates="staff-candidates".equals(m.group(1)),clinical=m.group(6)!=null;
+   String point=m.group(2),action=m.group(3),entry=m.group(5),method=x.getRequestMethod();
+   boolean read="GET".equals(method);
+   if(read?point!=null||entry!=null&&!clinical:!"POST".equals(method)||resolve||candidates||clinical){refuse(x,405,"method_not_allowed",rid);return;}
+   var h=x.getRequestHeaders();
+   for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Clinical-Evidence","X-Forwarded-User"))
+    if(h.containsKey(n)){refuse(x,400,"invalid_request",rid);return;}
+   if(!read&&!"application/json".equals(String.valueOf(h.getFirst("Content-Type")).trim().toLowerCase(Locale.ROOT))){refuse(x,415,"unsupported_media_type",rid);return;}
+   Instant now=clock.instant();
+   var identity=bearer.admit(h,now);
+   if(identity.isEmpty()){refuse(x,401,"authentication_required",rid);return;}
+   TrustedAccessContext a=identity.get();
+   Map<String,Object> b=Map.of();
+   if(!read){
+    byte[] raw=x.getRequestBody().readNBytes(4097);
+    if(raw.length>4096){refuse(x,413,"invalid_request",rid);return;}
+    try{b=PatientRegistryHttpHandler.parse(raw);}catch(RuntimeException e){refuse(x,400,"invalid_request",rid);return;}
+   }
+   String query=uri.getRawQuery();
+   var db=store.apply(a);
+   try{
+    if(queue){
+     if(clinical){
+      if(query!=null){refuse(x,400,"invalid_request",rid);return;}
+      triage(x,a,db,UUID.fromString(entry),now,rid);return;
+     }
+     if(read){
+      UUID only=null;
+      if(query!=null){if(!query.matches("pointId="+U)){refuse(x,400,"invalid_request",rid);return;}only=UUID.fromString(query.substring(8));}
+      list(x,a,db,only,now,rid);return;
+     }
+     if(query!=null){refuse(x,400,"invalid_request",rid);return;}
+     if(entry==null)add(x,a,db,b,now,rid);else act(x,a,db,UUID.fromString(entry),b,now,rid);
+     return;
+    }
+    if(resolve){
+     need(a,"triage:read",CHECKIN,MANAGE);
+     if(query==null||!query.matches("token=[A-Za-z0-9_-]{43}")){refuse(x,400,"invalid_request",rid);return;}
+     var p=db.byToken(query.substring(6)).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
+     send(x,200,map("pointId",p.pointId(),"code",p.code(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"department",p.department(),"active",p.active()),rid);return;
+    }
+    if(query!=null){refuse(x,400,"invalid_request",rid);return;}
+    if(candidates){
+     // Names to assign to a point: the facility's staff register (M05), names and profession only. No credential or privilege is disclosed.
+     need(a,MANAGE);
+     send(x,200,map("practitioners",db.staffRegister().stream().map(s->map("practitionerId",s.staffId(),"displayName",s.displayName(),"professionCode",s.role())).toList()),rid);return;
+    }
+    if(read){
+     need(a,"triage:read",MANAGE);
+     boolean manage=any(a,MANAGE);
+     send(x,200,map("canManage",manage,"points",db.points().stream().map(p->map("pointId",p.pointId(),"code",p.code(),"nameEn",p.nameEn(),"nameFr",p.nameFr(),"department",p.department(),
+       "active",p.active(),"revision",p.revision(),"mine",mine(a,p),"qrToken",manage?p.qrToken():null,
+       "staff",p.staff().stream().map(s->map("staffId",s.staffId(),"role",s.role(),"displayName",s.displayName())).toList())).toList()),rid);
+     return;
+    }
+    need(a,MANAGE);
+    if(point==null){
+     fields(b,Set.of("commandId","code","nameEn","nameFr","department"));
+     var p=db.create(a,id(b,"commandId"),match(b,"code","[A-Z][A-Z0-9_]{1,39}"),text(b,"nameEn",1,80),text(b,"nameFr",1,80),text(b,"department",0,80),now);
+     send(x,201,map("pointId",p.pointId(),"revision",p.revision()),rid);return;
+    }
+    UUID target=UUID.fromString(point);
+    if(action==null){
+     fields(b,Set.of("expectedRevision","nameEn","nameFr","department","active"));
+     if(!(b.get("active") instanceof Boolean active))throw new IllegalArgumentException("active");
+     send(x,200,map("pointId",target,"revision",db.update(a,target,revision(b),text(b,"nameEn",1,80),text(b,"nameFr",1,80),text(b,"department",0,80),active,now)),rid);
+    }else if(action.equals("qr-token")){
+     fields(b,Set.of("expectedRevision"));
+     var p=db.rotate(a,target,revision(b),now);
+     send(x,200,map("pointId",target,"revision",p.revision(),"qrToken",p.qrToken()),rid);
+    }else if(action.equals("staff")){
+     fields(b,Set.of("staffId","role","displayName"));
+     send(x,200,map("pointId",target,"revision",db.assign(a,target,new ConsultationJdbc.Staff(id(b,"staffId"),match(b,"role","DOCTOR|NURSE|TRIAGE_OFFICER"),text(b,"displayName",1,200)),now)),rid);
+    }else{
+     fields(b,Set.of("staffId","role"));
+     send(x,200,map("pointId",target,"revision",db.unassign(a,target,id(b,"staffId"),match(b,"role","DOCTOR|NURSE|TRIAGE_OFFICER"),now)),rid);
+    }
+   }catch(ConsultationJdbc.Refused r){refuse(x,status(r.code()),r.code(),rid);}
+   catch(IllegalArgumentException e){refuse(x,400,"invalid_request",rid);}
+   catch(SecurityException e){refuse(x,404,"not_found",rid);}
+  }catch(RuntimeException e){refuse(x,503,"service_unavailable",rid);}
+ }
+ private static boolean mine(TrustedAccessContext a,ConsultationJdbc.Point p){return p.staff().stream().anyMatch(s->s.staffId().equals(a.actorId()));}
+
+ private void list(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID only,Instant now,UUID rid)throws IOException{
+  need(a,"triage:read");
+  var points=db.points();
+  var assigned=points.stream().filter(p->mine(a,p)).map(ConsultationJdbc.Point::pointId).toList();
+  List<UUID> wanted=assigned;
+  if(only!=null){
+   if(points.stream().noneMatch(p->p.pointId().equals(only)))throw new ConsultationJdbc.Refused("not_found");
+   if(!assigned.contains(only))need(a,"triage:queue",MANAGE);
+   wanted=List.of(only);
+  }
+  var entries=db.live(wanted);
+  var allowed=new HashMap<UUID,Boolean>();
+  var visible=new ArrayList<>(entries.stream().filter(e->allowed.computeIfAbsent(e.patient(),p->covered(a,p,"triage:read",now))).toList());
+  int hidden=entries.size()-visible.size();
+  var policy=visible.stream().anyMatch(e->e.priorityCode()!=null)?acuity.active(a).orElse(null):null;
+  Function<ConsultationJdbc.Entry,Optional<TriageAcuityPolicy.Label>> label=e->policy==null||e.priorityCode()==null?Optional.empty():policy.label(e.priorityCode());
+  // Emergency first, then the hospital's acuity rank (1 = most urgent, unranked last), then the longest wait.
+  visible.sort(Comparator.comparing((ConsultationJdbc.Entry e)->!e.emergency()).thenComparingInt(e->label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(Integer.MAX_VALUE))
+    .thenComparing(ConsultationJdbc.Entry::queuedAt).thenComparing(ConsultationJdbc.Entry::entryId));
+  boolean truncated=visible.size()>100;
+  var rows=visible.stream().limit(100).map(e->map("entryId",e.entryId(),"patientId",e.patient(),"pointId",e.pointId(),"pointCode",e.pointCode(),"pointNameEn",e.pointNameEn(),"pointNameFr",e.pointNameFr(),
+    "source",e.source(),"state",e.state(),"revision",e.revision(),"triageCaseId",e.triageCaseId(),"encounterId",e.encounterId(),"priorityCode",e.priorityCode(),
+    "priorityRank",label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(null),"priorityLabelEn",label.apply(e).map(TriageAcuityPolicy.Label::labelEn).orElse(null),
+    "priorityLabelFr",label.apply(e).map(TriageAcuityPolicy.Label::labelFr).orElse(null),"emergency",e.emergency(),"paymentState",e.paymentState(),
+    "queuedAt",e.queuedAt(),"calledAt",e.calledAt(),"startedAt",e.startedAt())).toList();
+  send(x,200,map("entries",rows,"assignedPoints",assigned.size(),"hidden",hidden,"truncated",truncated),rid);
+ }
+ /** What triage recorded for a queued patient: complaint, observations and priority. Same patient scope and evidence as the queue, and audited. */
+ private void triage(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID entryId,Instant now,UUID rid)throws IOException{
+  need(a,"triage:read");
+  var port=cases;if(port==null)throw new IllegalStateException("triage cases unavailable");
+  var e=db.find(entryId);
+  if(db.point(e.pointId()).filter(p->mine(a,p)).isEmpty())need(a,"triage:queue");
+  if(!covered(a,e.patient(),"triage:read",now))throw new ConsultationJdbc.Refused("not_found");
+  if(e.triageCaseId()==null)throw new ConsultationJdbc.Refused("not_found");
+  var scope=new TriagePersistencePort.Scope(a.tenantId(),a.facilityId(),e.patient(),e.triageCaseId());
+  TriageCase c=port.transaction(tx->tx.loadShared(scope));
+  if(c==null||!TriageAudit.verify(c))throw new ConsultationJdbc.Refused("not_found");
+  db.viewed(a,entryId,e.patient(),now);
+  var replaced=c.observations().values().stream().map(TriageCase.Observation::replaces).filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+  send(x,200,map("caseId",c.id(),"signed",c.assessedSigned(),"arrivalReason",c.metadata().get("arrivalReason"),"narrative",c.metadata().get("assessmentNarrative"),
+    "addenda",c.metadata().entrySet().stream().filter(m->m.getKey().startsWith("addendum-")).map(Map.Entry::getValue).toList(),"priorityCode",c.clinicianPriority(),
+    "observations",c.observations().values().stream().filter(o->!replaced.contains(o.id())).sorted(Comparator.comparing(TriageCase.Observation::takenAt).thenComparing(TriageCase.Observation::code))
+      .map(o->map("code",o.code(),"value",o.value(),"unit",o.unit(),"takenAt",o.takenAt())).toList()),rid);
+ }
+ private void add(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,Map<String,Object> b,Instant now,UUID rid)throws IOException{
+  fields(b,Set.of("patientId","source"),"pointId","pointToken","triageCaseId","encounterId","priorityCode","emergency");
+  String source=match(b,"source","SCAN|TRIAGE|REGISTRATION");
+  switch(source){
+   case "SCAN"->need(a,"triage:queue",CHECKIN);
+   case "TRIAGE"->need(a,"triage:queue","triage:handover");
+   default->need(a,"triage:queue");
+  }
+  UUID patient=id(b,"patientId");
+  // A check-in identity holds no clinical evidence: its verified patient scope is the limit. Staff need current evidence for the patient.
+  boolean inScope=any(a,CHECKIN)&&source.equals("SCAN")?a.permittedPatientIds().contains(patient):covered(a,patient,"triage:read",now);
+  if(!inScope)throw new ConsultationJdbc.Refused("not_found");
+  patients.requireActive(a,patient);
+  if((b.get("pointId")==null)==(b.get("pointToken")==null))throw new IllegalArgumentException("one of pointId, pointToken");
+  UUID point=b.get("pointId")!=null?id(b,"pointId"):db.byToken(match(b,"pointToken","[A-Za-z0-9_-]{43}")).orElseThrow(()->new ConsultationJdbc.Refused("not_found")).pointId();
+  // Acuity and emergency are never taken from the caller (priorityCode and emergency are accepted and ignored): the eligibility gate reads them from the triage case.
+  var r=db.admit(a,new ConsultationJdbc.NewEntry(patient,point,source,b.get("triageCaseId")==null?null:id(b,"triageCaseId"),b.get("encounterId")==null?null:id(b,"encounterId"),null,false,null),now);
+  // No entry id: held until vital signs and payment allow it (the state says which is missing).
+  send(x,r.entryId()==null?202:r.created()?201:200,map("entryId",r.entryId(),"created",r.created(),"state",r.state()),rid);
+ }
+ private void act(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID entryId,Map<String,Object> b,Instant now,UUID rid)throws IOException{
+  fields(b,Set.of("action","expectedRevision"),"reason");
+  String action=match(b,"action","CALL|START|COMPLETE|REMOVE");
+  need(a,"triage:queue","triage:receive");
+  var current=db.find(entryId);
+  if(!covered(a,current.patient(),"triage:read",now))throw new ConsultationJdbc.Refused("not_found");
+  if(!any(a,"triage:queue")&&db.point(current.pointId()).filter(p->mine(a,p)).isEmpty())throw new ConsultationJdbc.Refused("permission_denied");
+  String reason=b.get("reason")==null?null:text(b,"reason",1,200);
+  if(action.equals("REMOVE")&&reason==null)throw new IllegalArgumentException("reason");
+  var done=db.act(a,entryId,action,revision(b),reason,now);
+  send(x,200,map("entryId",entryId,"state",done.state(),"revision",done.revision()),rid);
+ }
+}

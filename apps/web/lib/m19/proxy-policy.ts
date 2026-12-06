@@ -1,11 +1,11 @@
 // Allow-list for the M19 browser-to-service proxy (pure functions, unit-tested). The M20 ledger routes
 // (/ledger/invoices, /ledger/allocations) and everything else are deliberately NOT reachable from the browser.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
-const kind = "(?:currencies|ledger-accounts|system-accounts|tax-rates|charge-codes|tariff-prices|tender-types|clearance-policies)";
+const kind = "(?:currencies|ledger-accounts|system-accounts|tax-rates|charge-codes|tariff-prices|tender-types|clearance-policies|service-tariffs)";
 const key = "[A-Za-z0-9_.:-]{1,40}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
- `config/${kind}`, "print/templates", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", `payments/${uuid}`,
+ `config/${kind}`, "print/templates", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", `payments/${uuid}`, "worklists/(?:unpaid|uninvoiced|unpriced)",
  `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals"
 ].map(re);
 const POST_ROUTES = [
@@ -22,7 +22,7 @@ export function isSafeSegments(parts: unknown): parts is string[] {
  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 4 &&
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["status", "limit", "invoiceId", "sourceType", "sourceId"]);
+const QUERY_KEYS = new Set(["status", "limit", "offset", "invoiceId", "sourceType", "sourceId"]);
 export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {

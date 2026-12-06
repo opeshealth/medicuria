@@ -9,7 +9,7 @@
 .nav a[aria-current="page"]{border-color:var(--selected-fg);background:var(--selected-bg);font-weight:750}
 .status{min-height:24px;font-weight:650}
 .panel{border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--card-padding);background:var(--surface);margin:18px 0}
-.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(280px,calc((100% - 24px)/2))),1fr));gap:16px;margin:18px 0;align-items:start}
 .field{display:flex;flex-direction:column;gap:8px;min-width:0;font-size:.875rem;font-weight:700}
 .field input,.lang select{padding:10px 12px;border:1px solid var(--control-border);border-radius:8px;min-height:48px;width:100%;background:#fff;color:var(--text);font:inherit;font-size:16px}
 .root button{min-height:44px;border:1px solid var(--button-fill);border-radius:8px;background:var(--button-fill);color:var(--button-label);font-weight:650;font-size:14px;padding:10px 14px;cursor:pointer}

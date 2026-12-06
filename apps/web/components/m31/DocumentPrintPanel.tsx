@@ -5,6 +5,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {STRINGS,fill,isRelease,printKinds,printSrc,reason,uncertainOutcome,validPurpose} from "../../lib/m31/document-print";
 import type {ArchiveDetail,Locale,PrintBody,PrintKind,PrintRelease} from "../../lib/m31/document-print";
+import {Field,FormSection} from "../dashboards/kit";
 
 type Call=<T>(path:string,init?:{method:"POST";body:unknown})=>Promise<T>;
 type Props={call:Call;itemId:string;locale:Locale;onChanged:()=>void;attempts:Map<string,PrintBody>};
@@ -93,14 +94,14 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
   {detail.printRefusal&&<p role="alert">{t.refused}{reason(detail.printRefusal,t)}</p>}
   {uncertain&&pending&&<p><button type="button" className={styles.opsPrimary} disabled={busy} onClick={()=>send(pending)}><RotateCcw aria-hidden="true"/>{busy?t.busy:t.retrySame}</button></p>}
-  {mayPrint&&!uncertain&&<form onSubmit={e=>{e.preventDefault();if(validPurpose(purpose))setConfirming(true);}}>
-   <div className={styles.opsFields}>
-    <label className={styles.opsField}><span>{t.kind}</span>
+  {mayPrint&&!uncertain&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(validPurpose(purpose))setConfirming(true);}}>
+   <FormSection legend={t.action} columns={2}>
+    <Field lang={locale} label={t.kind}>
      <select value={kind} disabled={busy||confirming||kinds.length===1} onChange={e=>setChosen(e.target.value as PrintKind)}>
-      {kinds.map(k=><option key={k} value={k}>{t[k]}</option>)}</select></label>
-    <label className={styles.opsField}><span>{t.purpose}</span>
-     <input name="printPurpose" type="text" required maxLength={2048} autoComplete="off" value={purpose} onChange={e=>setPurpose(e.target.value)} disabled={busy||confirming}/></label>
-   </div>
+      {kinds.map(k=><option key={k} value={k}>{t[k]}</option>)}</select></Field>
+    <Field lang={locale} label={t.purpose}>
+     <input name="printPurpose" type="text" required aria-required="true" maxLength={2048} autoComplete="off" value={purpose} onChange={e=>setPurpose(e.target.value)} disabled={busy||confirming}/></Field>
+   </FormSection>
    {!confirming&&<button type="submit" className={styles.opsPrimary} disabled={busy||!validPurpose(purpose)}><Printer aria-hidden="true"/>{t.action}</button>}
    {confirming&&<div role="alertdialog" aria-labelledby="m31-print-confirm-title" aria-describedby="m31-print-confirm-body">
     <strong id="m31-print-confirm-title">{t.confirmTitle}</strong>
@@ -120,7 +121,7 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
     <table className={styles.opsTable}><thead><tr><th scope="col">{t.sequence}</th><th scope="col">{t.version}</th><th scope="col">{t.kind}</th>
      <th scope="col">{t.purposeHead}</th><th scope="col">{t.by}</th><th scope="col">{t.printedAt}</th></tr></thead>
      <tbody>{detail.prints.map(p=><tr key={p.printId}><td>{p.printSequence}</td><td>{p.documentVersion}</td>
-      <td>{p.printKind?t[p.printKind]+" · "+t.copyNo+" "+p.copyNumber:"—"}</td><td>{p.purpose}</td><td>{p.printedBy}</td><td>{when(p.printedAt)}</td></tr>)}</tbody></table></div>}
+      <td>{p.printKind?t[p.printKind]+" · "+t.copyNo+" "+p.copyNumber:"—"}</td><td>{p.purpose}</td><td>{/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(p.printedBy)?(locale==="fr"?"Membre du personnel":"Staff member"):p.printedBy}</td><td>{when(p.printedAt)}</td></tr>)}</tbody></table></div>}
   <h3>{t.lineage}</h3>
   <div className={styles.opsTableWrap} role="region" aria-label={t.lineage} tabIndex={0}>
    <table className={styles.opsTable}><thead><tr><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col">{t.language}</th>

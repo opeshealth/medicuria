@@ -202,11 +202,11 @@ const HR={
  sources:[
   {id:"leave",module:"M24",url:()=>"/api/hr/proxy/leave-requests?status=SUBMITTED&size=25"},
   {id:"changes",module:"M24",url:()=>"/api/hr/proxy/changes?status=REQUESTED&size=25"},
-  {id:"bank",module:"M24",url:()=>"/api/hr/proxy/payment-account-changes?status=REQUESTED&size=25"},
+  {id:"bank",module:"M24",feature:"M24.pay",url:()=>"/api/hr/proxy/payment-account-changes?status=REQUESTED&size=25"},
   {id:"rosters",module:"M24",url:()=>"/api/hr/proxy/rosters?size=25"},
   {id:"checks",module:"M24",parent:"rosters",max:6,
    each:(body,now)=>(listOf(body)??[]).filter(r=>["DRAFT","SUBMITTED","PUBLISHED"].includes(r.status)&&typeof r.period_end==="string"&&r.period_end>=todayDate(now)).map(r=>({key:r.id,row:r,url:"/api/hr/proxy/rosters/"+encodeURIComponent(r.id)+"/check"}))},
-  {id:"overlaps",module:"M24",url:()=>"/api/hr/proxy/attendance/overlaps"},
+  {id:"overlaps",module:"M24",feature:"M24.attendance",url:()=>"/api/hr/proxy/attendance/overlaps"},
  ],
  actions:[{screen:"M24-S04",...L("Review attendance and leave","Revoir présences et congés")},{screen:"M24-S03",...L("Open the staff roster","Ouvrir le planning")},{screen:"M24-S02",...L("Open an employment record","Ouvrir un dossier d’emploi")},
   {screen:"M24-S01",...L("Open staff profile","Ouvrir le profil")}],
@@ -411,8 +411,9 @@ const SYSADMIN={
 export const OFFICE_DASHBOARDS=Object.freeze({reception:RECEPTION,finance:FINANCE,hr:HR,stores:STORES,management:MANAGEMENT,sysadmin:SYSADMIN});
 
 const navigable=s=>s==="available"||s==="check";
+const permitted=(statuses,source)=>!source.feature||statuses?.[source.feature]!=="role";
 /** Sources this session may request: only modules the server lets it open. */
-export function plannedSources(dashboard,statuses){return dashboard.sources.filter(s=>navigable(statuses?.[s.module]));}
+export function plannedSources(dashboard,statuses){return dashboard.sources.filter(s=>navigable(statuses?.[s.module])&&permitted(statuses,s));}
 /** One compact row: never more than this many quick actions. */
 export const ACTION_LIMIT=5;
 /**
@@ -426,7 +427,7 @@ export function officeActions(dashboard,statuses,workArea){
  return open.map((a,i)=>({a,i,r:rank(a)})).sort((x,y)=>x.r-y.r||x.i-y.i).map(x=>x.a);
 }
 /** Whether an item (urgent/tile/panel) is shown at all: every source module navigable. */
-export function visible(item,dashboard,statuses){return item.from.every(id=>{const s=dashboard.sources.find(x=>x.id===id);return s&&navigable(statuses?.[s.module]);});}
+export function visible(item,dashboard,statuses){return item.from.every(id=>{const s=dashboard.sources.find(x=>x.id===id);return s&&navigable(statuses?.[s.module])&&permitted(statuses,s);});}
 
 /**
  * Combined state of an item's sources. loaded: {sourceId:{phase,body}}. Returns {phase:"loading"|"login"|"denied"|"unavailable"|"ready",data}.

@@ -62,8 +62,8 @@ try{
  const save=()=>page.getByRole("button",{name:"Record diagnosis",exact:true}).click();
  await open();await enter();accept=false;await page.locator("#dg-pat").selectOption(P2);assert.equal(await page.locator("#dg-pat").inputValue(),P);assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
  status=503;await save();await page.getByRole("status").filter({hasText:"synthetic_refusal"}).waitFor();assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
- hold=defer();await save();await page.waitForFunction(()=>document.querySelector("#dg-code").closest("fieldset").disabled);assert.equal(await page.locator("#dg-pat").isDisabled(),true);hold.resolve();hold=null;await page.getByText("The server accepted the action.",{exact:true}).waitFor();assert.deepEqual(commands[0],commands[1]);assert.equal(ledger.size,1);assert.equal(await page.locator("#dg-code").inputValue(),"");assertions++;
- await page.getByRole("button",{name:D.slice(0,8),exact:true}).click();accept=true;await page.locator("#dg-pat").selectOption(P2);assert.equal(await page.getByRole("button",{name:"Correct (supersede) selected",exact:true}).isDisabled(),true);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assertions++;
+ hold=defer();await save();await page.waitForFunction(()=>document.querySelector("#dg-code").matches(":disabled"));assert.equal(await page.locator("#dg-pat").isDisabled(),true);hold.resolve();hold=null;await page.getByText("The server accepted the action.",{exact:true}).waitFor();assert.deepEqual(commands[0],commands[1]);assert.equal(ledger.size,1);assert.equal(await page.locator("#dg-code").inputValue(),"");assertions++;
+ await page.getByRole("button",{name:/^Select /}).click();accept=true;await page.locator("#dg-pat").selectOption(P2);assert.equal(await page.getByRole("button",{name:"Correct (supersede) selected",exact:true}).isDisabled(),true);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assertions++;
  await open();await enter();invalid=true;await save();await page.getByRole("status").filter({hasText:"The service gave no usable answer. Check the record before trying again."}).waitFor();assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
  for(const denied of [401,403,404]){status=denied;await save();await page.getByRole("status").filter({hasText:"synthetic_refusal"}).waitFor();assert.equal(await page.locator("#dg-code").inputValue(),"");assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await page.evaluate(()=>{const e=new Event("beforeunload",{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;}),false,"scope denial clears the unsaved navigation state");assertions++;if(denied!==404){await open();await enter();}}
  await open();readHold=defer();await page.getByRole("button",{name:"Load diagnoses",exact:true}).click();await page.locator("#dg-pat").selectOption(P2);readHold.resolve();readHold=null;await page.waitForTimeout(150);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await page.getByRole("button",{name:"Record diagnosis",exact:true}).isDisabled(),true);assertions++;
@@ -91,7 +91,7 @@ try{
  // The previous French case left through a real native link; a new editor keeps that preference.
  await page.goto(`http://127.0.0.1:${server.address().port}`);await page.locator('main[lang="fr"]').waitFor();
  assert.equal(await page.locator("main select").first().inputValue(),"fr","French persists across native navigation back to the editor");assert.equal(await page.evaluate(()=>localStorage.getItem("synq_lang")),"fr");assertions++;
- await open();await enter(); await installNavigationLinks();accept=false; const language="en";hold=defer();await page.getByRole("button",{name:"Record diagnosis",exact:true}).click();await page.waitForFunction(()=>document.querySelector("#dg-code").closest("fieldset").disabled);
+ await open();await enter(); await installNavigationLinks();accept=false; const language="en";hold=defer();await page.getByRole("button",{name:"Record diagnosis",exact:true}).click();await page.waitForFunction(()=>document.querySelector("#dg-code").matches(":disabled"));
  const pendingDialogs=dialogs;await page.locator("#navigation-spa").focus();await page.keyboard.press("Enter");await page.locator("[data-m05-task-links] a").first().click();assert.equal(new URL(page.url()).pathname,"/");assert.equal(dialogs,pendingDialogs);assert.equal(await page.evaluate(()=>{const event=new Event("beforeunload",{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;}),true);assertions++;
  hold.resolve();hold=null;await page.getByText("The server accepted the action.",{exact:true}).waitFor(); accept=true;
  // Real browser Back and Forward between same-document routes.
@@ -158,7 +158,7 @@ try{
  // A pending command holds its own context even when the browser Back button is used.
  hold = defer();
  await save();
- await page.waitForFunction(() => document.querySelector("#dg-code").closest("fieldset").disabled);
+ await page.waitForFunction(() => document.querySelector("#dg-code").matches(":disabled"));
  const waitingDialogs = dialogs;
  await traverse("back", true);
  assert.equal(new URL(page.url()).pathname, "/history/editor");

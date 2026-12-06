@@ -59,7 +59,7 @@ try{
      }else{
       await page.getByRole("table").getByRole("button").first().click();
       await page.locator("details").first().evaluate(el=>el.open=true);
-      await page.getByText("PRIVATE_MARKER",{exact:true}).waitFor();
+      await page.getByText("Private marker").first().waitFor();
       await page.getByRole("button",{name:locale==="fr"?/expirées/i:/mark expired directives/i}).click();
      }
     }

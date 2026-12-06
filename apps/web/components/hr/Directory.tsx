@@ -1,4 +1,5 @@
 "use client";
+import {FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {FolderOpen,Plus,RefreshCw,UserPlus} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
@@ -65,42 +66,38 @@ function Inner(){
   <div>
    <ActionError failure={failure} onReload={()=>{setFailure(null);list.reload();}}/>
    {done&&<Notice>{done}</Notice>}
+   {org.phase==="failed"&&org.failure&&<FailureView failure={org.failure} onRetry={org.reload}/>}
    <section className={styles.panel} aria-label={t("dir.onboard")}>
-    <h2>{t("dir.onboard")}</h2>
-    <form onSubmit={e=>e.preventDefault()} noValidate>
-     <div className={styles.formGrid}>
-      <Field id="on-n" label={t("dir.number")}><input id="on-n" className={`${styles.input} ${styles.mono}`} value={f.number} maxLength={32} onChange={e=>edit({number:e.target.value.trim().toUpperCase()})}/></Field>
-      <Field id="on-h" label={t("dir.hire")}><input id="on-h" type="date" className={styles.input} value={f.hire} onChange={e=>edit({hire:e.target.value})}/></Field>
-      <Field id="on-g" label={t("dir.given")}><input id="on-g" className={styles.input} value={f.given} maxLength={120} onChange={e=>edit({given:e.target.value})}/></Field>
-      <Field id="on-f" label={t("dir.family")}><input id="on-f" className={styles.input} value={f.family} maxLength={120} onChange={e=>edit({family:e.target.value})}/></Field>
-      <Field id="on-d" label={t("common.department")}><select id="on-d" className={styles.input} value={f.dept} onChange={e=>edit({dept:e.target.value,pos:""})}>
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("dir.onboard")} columns={2}>
+      <Field id="on-n" required label={t("dir.number")}><input id="on-n" className={`${styles.input} ${styles.mono}`} value={f.number} maxLength={32} onChange={e=>edit({number:e.target.value.trim().toUpperCase()})}/></Field>
+      <Field id="on-h" required label={t("dir.hire")}><input id="on-h" type="date" className={styles.input} value={f.hire} onChange={e=>edit({hire:e.target.value})}/></Field>
+      <Field id="on-g" required label={t("dir.given")}><input id="on-g" className={styles.input} value={f.given} maxLength={120} onChange={e=>edit({given:e.target.value})}/></Field>
+      <Field id="on-f" required label={t("dir.family")}><input id="on-f" className={styles.input} value={f.family} maxLength={120} onChange={e=>edit({family:e.target.value})}/></Field>
+      <Field id="on-d" required label={t("common.department")}><select id="on-d" className={styles.input} value={f.dept} onChange={e=>edit({dept:e.target.value,pos:""})}>
        <option value="">—</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
-      <Field id="on-p" label={t("common.position")}><select id="on-p" className={styles.input} value={f.pos} onChange={e=>edit({pos:e.target.value})}>
+      <Field id="on-p" required label={t("common.position")}><select id="on-p" className={styles.input} value={f.pos} onChange={e=>edit({pos:e.target.value})}>
        <option value="">—</option>{positions.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></Field>
       <Field id="on-c" label={t("dir.classification")}><select id="on-c" className={styles.input} value={f.cls} onChange={e=>edit({cls:e.target.value})}>
        {["STANDARD","CONFIDENTIAL"].map(c=><option key={c} value={c}>{enumLabel(lang,"class",c)}</option>)}</select></Field>
-     </div>
+     </FormSection>
      <div className={styles.actions}><ActionButton icon={UserPlus} label={t("dir.create")} reason={onboardReason} busy={busy}
-      onClick={()=>void run(()=>call("POST","staff",{key:key.current,body:{staffNumber:f.number,givenName:f.given.trim(),familyName:f.family.trim(),departmentId:f.dept,positionId:f.pos,hireDate:f.hire,classification:f.cls,userRef:null}}),()=>{key.current=newKey();setF({...f,number:"",given:"",family:""});setDone(t("dir.create"));})}/></div>
-    </form>
+      onClick={()=>void run(()=>call("POST","staff",{key:key.current,body:{staffNumber:f.number,givenName:f.given.trim(),familyName:f.family.trim(),departmentId:f.dept,positionId:f.pos,hireDate:f.hire,classification:f.cls,userRef:null}}),()=>{key.current=newKey();setF({...f,number:"",given:"",family:""});setDone(t("dir.create"));})}/></div></form>
    </section>
    <section className={styles.panel} aria-label={t("dir.newDept")}>
-    <h3>{t("dir.newDept")}</h3>
-    <div className={styles.formGrid}>
-     <Field id="nd-c" label={t("dir.code")}><input id="nd-c" className={styles.input} value={nd.code} maxLength={32} onChange={e=>setNd({...nd,code:e.target.value.trim().toUpperCase()})}/></Field>
-     <Field id="nd-n" label={t("dir.name")}><input id="nd-n" className={styles.input} value={nd.name} maxLength={120} onChange={e=>setNd({...nd,name:e.target.value})}/></Field>
-    </div>
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("dir.newDept")} columns={2}>
+     <Field id="nd-c" required label={t("dir.code")}><input id="nd-c" className={styles.input} value={nd.code} maxLength={32} onChange={e=>setNd({...nd,code:e.target.value.trim().toUpperCase()})}/></Field>
+     <Field id="nd-n" required label={t("dir.name")}><input id="nd-n" className={styles.input} value={nd.name} maxLength={120} onChange={e=>setNd({...nd,name:e.target.value})}/></Field>
+    </FormSection>
     <div className={styles.actions}><ActionButton icon={Plus} label={t("dir.addDept")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(nd.code)&&nd.name.trim()?null:t("disabled.input")}
-     onClick={()=>void run(()=>call("POST","departments",{body:{code:nd.code,name:nd.name.trim()}}),()=>{setNd({code:"",name:""});setDone(t("dir.addDept"));})}/></div>
-    <h3>{t("dir.newPos")}</h3>
-    <div className={styles.formGrid}>
-     <Field id="np-c" label={t("dir.code")}><input id="np-c" className={styles.input} value={np.code} maxLength={32} onChange={e=>setNp({...np,code:e.target.value.trim().toUpperCase()})}/></Field>
-     <Field id="np-t" label={t("dir.posTitle")}><input id="np-t" className={styles.input} value={np.title} maxLength={120} onChange={e=>setNp({...np,title:e.target.value})}/></Field>
-     <Field id="np-d" label={t("common.department")} wide><select id="np-d" className={styles.input} value={np.dept} onChange={e=>setNp({...np,dept:e.target.value})}>
+     onClick={()=>void run(()=>call("POST","departments",{body:{code:nd.code,name:nd.name.trim()}}),()=>{setNd({code:"",name:""});setDone(t("dir.addDept"));})}/></div></form>
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("dir.newPos")} columns={2}>
+     <Field id="np-c" required label={t("dir.code")}><input id="np-c" className={styles.input} value={np.code} maxLength={32} onChange={e=>setNp({...np,code:e.target.value.trim().toUpperCase()})}/></Field>
+     <Field id="np-t" required label={t("dir.posTitle")}><input id="np-t" className={styles.input} value={np.title} maxLength={120} onChange={e=>setNp({...np,title:e.target.value})}/></Field>
+     <Field id="np-d" required label={t("common.department")} wide><select id="np-d" className={styles.input} value={np.dept} onChange={e=>setNp({...np,dept:e.target.value})}>
       <option value="">—</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
-    </div>
+    </FormSection>
     <div className={styles.actions}><ActionButton icon={Plus} label={t("dir.addPos")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(np.code)&&np.title.trim()&&UUID_RE.test(np.dept)?null:t("disabled.input")}
-     onClick={()=>void run(()=>call("POST","positions",{body:{code:np.code,title:np.title.trim(),departmentId:np.dept}}),()=>{setNp({code:"",title:"",dept:""});setDone(t("dir.addPos"));})}/></div>
+     onClick={()=>void run(()=>call("POST","positions",{body:{code:np.code,title:np.title.trim(),departmentId:np.dept}}),()=>{setNp({code:"",title:"",dept:""});setDone(t("dir.addPos"));})}/></div></form>
    </section>
   </div>
  </div>;

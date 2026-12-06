@@ -2,9 +2,11 @@ import {documentPath,printablePath} from "../../lib/app-shell/public-page-routes
 import enhanced from "../../../../registers/hospital-document-template-catalog-v1.json";
 import {DOCUMENT_CATALOG} from "../ui/printables/registry";
 import UnifiedHospitalDocuments from "./UnifiedHospitalDocuments";
+import fieldLibrary from "../../../../registers/hospital-document-field-library.json";
 import type {UnifiedDocumentItem} from "./UnifiedHospitalDocuments";
 
 function buildCombinedItems():UnifiedDocumentItem[]{
+ const groups:Record<string,{title:string}>=fieldLibrary.fieldGroups;
  const byId=new Map<string,UnifiedDocumentItem>();
  for(const t of DOCUMENT_CATALOG){
   byId.set(t.id,{
@@ -22,7 +24,7 @@ function buildCombinedItems():UnifiedDocumentItem[]{
   }else{
    byId.set(t.id,{
     id:t.id,title:t.title,titleFr:"",module:t.module,department:t.module,
-    kind:t.groupKeys[0]||"document",
+    kind:groups[t.groupKeys[0]]?.title??"Document",
     sources:["pdf-sample"],href:link,
     canonical:Boolean(t.canonicalPrintCode),fields:t.groupKeys.length
    });

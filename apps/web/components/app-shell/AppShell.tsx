@@ -16,14 +16,15 @@ const roleItemIcon=(label:string)=>ROLE_ITEM_ICONS.find(([re])=>re.test(label))?
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import styles from "./app-shell.module.css";
 import {Logo} from "../brand/Brand";
+import {SidebarRoutes} from "./ShellControls";
 import {MODULE_ICONS} from "./module-icons.mjs";
 // Modules whose screens carry their own complete page navigator; the sidebar lists the module, not each page.
 const DOMAIN_TASK_NAV_MODULES=new Set(["M02","M07","M08","M09","M10","M15","M16","M19","M20","M24","M26","M28","M30","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
 
 type Lang="en"|"fr";
 const T={
- en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",nav:"Work areas",tasks:"Tasks in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",user:"Signed in as",facility:"Facility",noFacility:"Facility not in session",myWork:"My work",areas:"Work areas",workspace:"Workspace",allAreas:"All work areas",search:"Search patient (name, record number, phone)",online:"Online",offline:"Offline",connection:"Connection",notSigned:"Not signed in",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French",notifications:"Notifications",account:"Account menu",preferences:"Preferences",help:"Help"},
- fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",nav:"Espaces de travail",tasks:"Tâches de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",myWork:"Mon travail",areas:"Espaces de travail",workspace:"Espace de travail",allAreas:"Tous les espaces de travail",search:"Rechercher un patient (nom, numéro de dossier, téléphone)",online:"En ligne",offline:"Hors ligne",connection:"Connexion",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français",notifications:"Notifications",account:"Menu du compte",preferences:"Préférences",help:"Aide"},
+ en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",nav:"Work areas",tasks:"Tasks in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",user:"Signed in as",facility:"Facility",noFacility:"Facility not in session",myWork:"My work",areas:"Work areas",workspace:"Workspace",allAreas:"All work areas",search:"Search patient (name, record number, phone)",online:"Online",offline:"Offline",connection:"Connection",notSigned:"Not signed in",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French",notifications:"Notifications",account:"Account menu",preferences:"Preferences",help:"Help",myProfile:"My profile"},
+ fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",nav:"Espaces de travail",tasks:"Tâches de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",myWork:"Mon travail",areas:"Espaces de travail",workspace:"Espace de travail",allAreas:"Tous les espaces de travail",search:"Rechercher un patient (nom, numéro de dossier, téléphone)",online:"En ligne",offline:"Hors ligne",connection:"Connexion",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français",notifications:"Notifications",account:"Menu du compte",preferences:"Préférences",help:"Aide",myProfile:"Mon profil"},
 } as const;
 
 const AREA_ICONS:Record<string,typeof Home>={"patient-access":Users,clinical:Stethoscope,diagnostics:FlaskConical,support:Truck,revenue:Wallet,workforce:Users,platform:Settings,analytics:BarChart3};
@@ -208,6 +209,7 @@ const router=useRouter();
  // Health programmes are reporting/public-health work: one grouped section under "Analytics and reports", not a primary area.
  const inProgrammes=pathname.startsWith("/workforce/programmes");
  const currentArea=workAreas.find(group=>group.modules.some(module=>module.id===currentModule?.id))??(inProgrammes?workAreas.find(group=>group.id==="analytics"):undefined);
+ const programmes=shell==="workforce"&&state.signedIn&&state.statuses.programmes==="available";
  const homePath=shell==="platform"?"/platform":"/workforce";
  const home=shell==="workforce"&&state.identityReady&&state.signedIn&&(currentModule||selectedHome==="programmes"||selectedHome==="management")?
   roleHomePath(currentModule?.id??selectedHome)+"#app-content":homePath;
@@ -269,10 +271,11 @@ const router=useRouter();
        <summary><CircleUserRound size={20} aria-hidden="true"/><span className="visually-hidden">{t.account}: </span><span className={styles.profileName}>{state.user}</span><ChevronDown size={16} aria-hidden="true"/></summary>
        <div className={styles.profileMenu}>
         <p className={styles.profileWho}><span>{t.user} <strong>{state.user}</strong></span>{hospital?<span>{hospital}</span>:null}</p>
-        {(preferencesHref||helpHref)&&<ul>
+        <ul>
+         {shell==="workforce"&&<li><Link href="/workforce/my-profile" onClick={event=>navigateIntent(event,"/workforce/my-profile")}><CircleUserRound size={20} aria-hidden="true"/>{t.myProfile}</Link></li>}
          {preferencesHref&&<li><Link href={preferencesHref} onClick={event=>navigateIntent(event,preferencesHref)}><Settings size={20} aria-hidden="true"/>{t.preferences}</Link></li>}
          {helpHref&&<li><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)}><CircleHelp size={20} aria-hidden="true"/>{t.help}</Link></li>}
-        </ul>}
+        </ul>
         {spaces}
        </div>
       </details>
@@ -313,7 +316,8 @@ const router=useRouter();
        {siblings.length<2&&tasks.map(screen=><li key={screen.id}><Link href={screen.route} onClick={event=>navigateIntent(event,screen.route)} title={screen[lang]} aria-current={screen.id===activeScreenId?"page":undefined}><ChevronRight size={20} aria-hidden="true"/><span>{screen[lang]}</span></Link></li>)}
       </ul></div>;
      })}
-     {workAreas.length===0&&<p className={styles.navHint}>{t.noAreas}</p>}
+     {programmes&&!workAreas.some(group=>group.id==="analytics")&&<Link className={styles.areaLink} href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} aria-current={inProgrammes?"page":undefined}><LayoutGrid size={20} aria-hidden="true"/><span>{lang==="fr"?"Programmes de santé":"Health programmes"}</span></Link>}
+     {workAreas.length===0&&!programmes&&<p className={styles.navHint}>{t.noAreas}</p>}
     </nav>
    </aside>
    <div className={styles.content}>
@@ -321,10 +325,10 @@ const router=useRouter();
      <ol><li><Link href={home} onClick={event=>navigateIntent(event,home)}>{t.home}</Link></li>{trail.map((c,i)=><li key={i}>{i===trail.length-1?<span aria-current="page">{c.label}</span>:c.href?<Link href={c.href} onClick={event=>navigateIntent(event,c.href!)}>{c.label}</Link>:<span>{c.label}</span>}</li>)}</ol>
     </nav>}
     {/* One page frame: breadcrumb, then the screen's own title and content. The sidebar is the only workspace and task navigation. */}
-    {shell==="workforce"&&currentArea?.id==="analytics"&&<nav className={styles.areaNav} aria-label={lang==="fr"?"Programmes de santé":"Health programmes"}>
+    {shell==="workforce"&&programmes&&currentArea?.id==="analytics"&&<nav className={styles.areaNav} aria-label={lang==="fr"?"Programmes de santé":"Health programmes"}>
      <ul><li><Link href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} aria-current={inProgrammes?"page":undefined}><LayoutGrid size={20} aria-hidden="true"/><span>{lang==="fr"?"Programmes de santé":"Health programmes"}</span></Link></li></ul>
     </nav>}
-    <div id="app-content" tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</div>
+    <SidebarRoutes.Provider value={useRoleMenu?roleMenu.map(item=>item.href):[]}><div id="app-content" tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</div></SidebarRoutes.Provider>
    </div>
   </div>
  </div>;

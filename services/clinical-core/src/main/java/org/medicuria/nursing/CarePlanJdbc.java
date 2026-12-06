@@ -282,6 +282,21 @@ public final class CarePlanJdbc {
   });
  }
 
+ /** Facility queue of plans waiting for a second person: drafts to publish and proposed revisions (M10-S05). Read only; maker-checker stays on the commands. */
+ public List<Map<String,Object>> awaitingDecision(TrustedAccessContext a){
+  NursingDb.need(a,"nursing_plan:read");
+  return NursingDb.tx(connections,c->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT p.plan_id,p.patient_id,p.encounter_id,p.status,p.version,r.content->>'title',r.proposed_at FROM nursing_care_plans p JOIN nursing_care_plan_revisions r ON r.plan_id=p.plan_id AND r.revision_no=p.latest_revision WHERE p.status IN ('DRAFT','REVISED') AND r.status='PROPOSED' ORDER BY r.proposed_at,p.plan_id LIMIT 100")){
+    s.setQueryTimeout(5);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Map<String,Object> m=new LinkedHashMap<>();m.put("planId",r.getString(1));m.put("patientId",r.getString(2));m.put("encounterId",r.getString(3));m.put("status",r.getString(4));m.put("version",r.getLong(5));m.put("title",r.getString(6));m.put("proposedAt",NursingDb.iso(r,7));out.add(m);
+    }}
+   }
+   return out;
+  });
+ }
+
  public List<Map<String,Object>> forEncounter(TrustedAccessContext a,UUID encounter){
   NursingDb.need(a,"nursing_plan:read");
   return NursingDb.tx(connections,c->{

@@ -8,6 +8,7 @@ import {PatientPicker} from "../shared-pickers/pickers";
 import type {MalSlug} from "../../lib/programmes/pages";
 import {Badge,Decide,Loaded,Pick,Table,Text,lines,s,useCommand,useData,when,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 import {IndicatorsPanel} from "./IndicatorsPanel";
+import {cellText} from "../../lib/programmes/codes";
 
 /**
  * Malaria care pages (MAL-F-P01 to P04, P07 to P13) and the kit shared with the coverage and finance pages. Owner modules keep their records; these
@@ -58,7 +59,7 @@ function CasePick({c,value,set,optional}:{c:Ctx;value:string;set:(id:string,pati
  const {r,reload}=useCases();
  return <Loaded c={c} r={r} reload={reload}>{d=><div className={styles.field}><label htmlFor="m-case">{c.w(optional?"caseOptional":"caseRequired")}</label>
   <select id="m-case" className={styles.input} value={value} onChange={e=>{const k=d.items.find(x=>x.id===e.target.value);set(e.target.value,String(k?.patientRef??""));}}>
-   <option value="">{optional?c.w("none"):"—"}</option>{d.items.map(k=><option key={String(k.id)} value={String(k.id)}>{s(k.episodeRef)} · {s(k.conditionCode)} · {s(k.state)}</option>)}</select></div>}</Loaded>;
+   <option value="">{optional?c.w("none"):"—"}</option>{d.items.map(k=><option key={String(k.id)} value={String(k.id)}>{s(k.episodeRef)} · {s(k.conditionCode)} · {cellText(c.lang,k.state)}</option>)}</select></div>}</Loaded>;
 }
 
 const LINK_COLS:[string,string,string][]=[["kind","Kind","Type"],["targetModule","Module","Module"],["targetRef","Record","Enregistrement"],["targetVersion","Version","Version"],["testCode","Test","Test"],["caseId","Case","Cas"],["status","Status","Statut"],["createdAt","Linked","Lié"]];
@@ -144,7 +145,7 @@ function Deliveries({c,kind}:{c:Ctx;kind:"ANTENATAL"|"CAMPAIGN"}){
     <Text id="i-at" label={c.w("deliveredAt")} value={f.at??""} set={v=>setF({...f,at:v})} type="datetime-local"/>
     <Text id="i-policy" label={c.w("policyVersion")} value={f.policy??""} set={v=>setF({...f,policy:v})}/>
     <Text id="i-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <label className={styles.field}><span><input type="checkbox" checked={synthetic} onChange={e=>setSynthetic(e.target.checked)}/> {c.w("synthetic")}</span></label>
+   <label className={styles.check}><input type="checkbox" checked={synthetic} onChange={e=>setSynthetic(e.target.checked)}/>{c.w("synthetic")}</label>
    <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||!f.at||(anc&&!patient)} onClick={()=>void cmd.run("mal/interventions",{kind,patientRef:anc?patient:null,
     obstetricEpisodeRef:anc?f.episode:null,campaignRound:anc?null:f.round,productCode:f.product,quantity:f.qty,unit:f.unit,deliveryStatus:f.status,notDeliveredReason:f.status==="NOT_DELIVERED"?f.why:null,
     deliveredAt:f.at?new Date(f.at).toISOString():null,policyVersion:f.policy,synthetic,reason:f.reason})}><Save aria-hidden="true"/>{c.w("record")}</button></div>{cmd.view}</section></>;

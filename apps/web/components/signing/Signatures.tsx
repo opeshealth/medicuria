@@ -6,7 +6,9 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {KEY_REASONS,SIGNATURE_REASONS,STRINGS,say} from "../../lib/signing/strings";
 import type {SignatureRow,SignerKey} from "../../lib/signing/strings";
-import {Commands,SigningError,operations} from "../../lib/signing/client";
+import {Commands,SigningError,clinical,operations} from "../../lib/signing/client";
+import actions from "../shared-pickers/actions.module.css";
+import {Field} from "../dashboards/kit";
 
 export function useSigning(){
  const [locale]=useShellLanguage();
@@ -27,19 +29,30 @@ export function useSigning(){
  };
  return {locale,t,busy,notice,setNotice,run};
 }
+/** Staff names from the practitioner registry. A refused or failed read leaves the short reference. */
+export function useStaffNames(){
+ const [names,setNames]=useState<Record<string,string>>({});
+ useEffect(()=>{let live=true;void (async()=>{
+  try{const r=await clinical<{practitioners?:{practitionerId:string;displayName:string}[]}>("practitioners/all");
+   if(live)setNames(Object.fromEntries((r.practitioners??[]).map(p=>[p.practitionerId,p.displayName])));}catch{/* short references stay */}
+ })();return()=>{live=false;};},[]);
+ return useCallback((id:string)=>names[id]??id.slice(0,8),[names]);
+}
 const stamp=(v:string|null,_locale:string)=>v?showTime(v):"—";
 /** One-way revocation behind a disclosure, so that it is never a single click. */
 export function Revoke({t,reasons,busy,onRevoke}:{t:Record<string,string>;reasons:readonly string[];busy:boolean;onRevoke:(reason:string)=>void}){
  const [reason,setReason]=useState("");
+ const [locale]=useShellLanguage();
  return <details><summary>{t.revoke}</summary>
-  <label className={styles.opsField}><span>{t.reasonLabel}</span><select value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}><option value="">{t.choose}</option>
-   {reasons.map(r=><option key={r} value={r}>{say(t,r)}</option>)}</select></label>
-  <button type="button" disabled={busy||!reason} onClick={()=>onRevoke(reason)}><Ban aria-hidden="true"/>{t.confirmRevoke}</button></details>;
+  <Field label={t.reasonLabel} lang={locale}><select value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}><option value="">{t.choose}</option>
+   {reasons.map(r=><option key={r} value={r}>{say(t,r)}</option>)}</select></Field>
+  <button type="button" className={actions.secondary} disabled={busy||!reason} onClick={()=>onRevoke(reason)}><Ban aria-hidden="true"/>{t.confirmRevoke}</button></details>;
 }
 /** Verified again by the server at every read; the evidence lets anyone repeat the check elsewhere. */
 /** reasons: the facility's own list from the server; the built-in list only until it arrives. */
 export function SignatureTable({rows,onRevoked,reasons=SIGNATURE_REASONS}:{rows:SignatureRow[];onRevoked:()=>void;reasons?:readonly string[]}){
  const {locale,t,busy,notice,run}=useSigning();
+ const who=useStaffNames();
  const revoke=async(id:string,reasonCode:string)=>{
   if(await run("signature"+id+reasonCode,commandId=>operations("M31/signatures/"+id+"/revocation",{reasonCode,commandId}),t.revoked))onRevoked();
  };
@@ -48,7 +61,7 @@ export function SignatureTable({rows,onRevoked,reasons=SIGNATURE_REASONS}:{rows:
   {rows.length===0?<p>{t.noSignatures}</p>:<div className={styles.opsTableWrap} role="region" aria-label={t.signatures} tabIndex={0}>
    <table className={styles.opsTable}><thead><tr><th scope="col">{t.version}</th><th scope="col">{t.role}</th><th scope="col">{t.status}</th><th scope="col">{t.signer}</th><th scope="col">{t.privilege}</th><th scope="col">{t.signedAt}</th><th scope="col">{t.action}</th></tr></thead>
     <tbody>{rows.map(s=><tr key={s.signatureId}><td>{s.version}</td><td>{say(t,s.role)}</td><td>{say(t,s.status)}{s.revokeReason?" ("+say(t,s.revokeReason)+")":""}</td>
-     <td style={{overflowWrap:"anywhere"}}>{s.signerId}</td><td>{s.privilege}</td><td>{stamp(s.signedAt,locale)}</td>
+     <td style={{overflowWrap:"anywhere"}}>{who(s.signerId)}</td><td>{s.privilege}</td><td>{stamp(s.signedAt,locale)}</td>
      <td><details><summary>{t.evidence}</summary><p>{t.evidenceHelp}</p><dl style={{overflowWrap:"anywhere"}}><dt>{t.payload}</dt><dd><pre style={{whiteSpace:"pre-wrap"}}>{s.payload}</pre></dd>
        <dt>{t.signature}</dt><dd>{s.signature}</dd><dt>{t.publicKey}</dt><dd>{s.publicKey}</dd></dl></details>
       {s.canRevoke&&<Revoke t={t} reasons={reasons} busy={busy} onRevoke={r=>void revoke(s.signatureId,r)}/>}</td></tr>)}</tbody></table></div>}
@@ -59,6 +72,7 @@ export function SignerKeys(){
  const {locale,t,busy,notice,run}=useSigning();
  const [data,setData]=useState<{configured:boolean;canDecide:boolean;revocationReasons?:string[];credentials:SignerKey[]}|null>(null);
  const [days,setDays]=useState("365");
+ const who=useStaffNames();
  const load=useCallback(async()=>{
   try{const d=await operations<{configured:boolean;canDecide:boolean;credentials:SignerKey[]}>("M31/signer-credentials");setData(Array.isArray(d.credentials)?d:null);}catch{setData(null);}
  },[]);
@@ -71,11 +85,11 @@ export function SignerKeys(){
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
   {data.credentials.length===0?<p>{t.noKeys}</p>:<div className={styles.opsTableWrap} role="region" aria-label={t.keys} tabIndex={0}>
    <table className={styles.opsTable}><thead><tr><th scope="col">{t.signer}</th><th scope="col">{t.status}</th><th scope="col">{t.requested}</th><th scope="col">{t.validUntil}</th><th scope="col">{t.action}</th></tr></thead>
-    <tbody>{data.credentials.map(k=><tr key={k.credentialId}><td style={{overflowWrap:"anywhere"}}>{k.mine?t.mine:k.signerId}</td><td>{say(t,k.status)}{k.revokeReason?" ("+say(t,k.revokeReason)+")":""}</td>
+    <tbody>{data.credentials.map(k=><tr key={k.credentialId}><td style={{overflowWrap:"anywhere"}}>{k.mine?t.mine:who(k.signerId)}</td><td>{say(t,k.status)}{k.revokeReason?" ("+say(t,k.revokeReason)+")":""}</td>
      <td>{stamp(k.requestedAt,locale)}</td><td>{stamp(k.validUntil,locale)}</td><td>
-      {data.canDecide&&!k.mine&&k.status==="REQUESTED"&&<><label className={styles.opsField}><span>{t.days}</span><input type="number" min={1} max={365} value={days} onChange={e=>setDays(e.target.value)}/></label>
+      {data.canDecide&&!k.mine&&k.status==="REQUESTED"&&<><Field label={t.days} lang={locale}><input type="number" min={1} max={365} value={days} onChange={e=>setDays(e.target.value)}/></Field>
        <button type="button" disabled={busy||!valid} onClick={()=>void act("a","/"+k.credentialId+"/decision",{approve:true,validDays:+days})}><Check aria-hidden="true"/>{t.activate}</button>
-       <button type="button" disabled={busy} onClick={()=>void act("r","/"+k.credentialId+"/decision",{approve:false})}><X aria-hidden="true"/>{t.reject}</button></>}
+       <button type="button" className={actions.secondary} disabled={busy} onClick={()=>void act("r","/"+k.credentialId+"/decision",{approve:false})}><X aria-hidden="true"/>{t.reject}</button></>}
       {(k.mine||data.canDecide)&&k.status==="ACTIVE"&&<Revoke t={t} reasons={data.revocationReasons??KEY_REASONS} busy={busy} onRevoke={r=>void act("v","/"+k.credentialId+"/revocation",{reasonCode:r})}/>}</td></tr>)}</tbody></table></div>}
   {data.configured&&!data.credentials.some(k=>k.mine&&["REQUESTED","ACTIVE"].includes(k.status))&&<button type="button" disabled={busy} onClick={()=>void act("k","",{})}><KeyRound aria-hidden="true"/>{t.requestKey}</button>}
  </section>;

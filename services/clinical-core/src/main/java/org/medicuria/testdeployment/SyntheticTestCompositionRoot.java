@@ -144,7 +144,11 @@ public final class SyntheticTestCompositionRoot {
   var reader=new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort);
   var clearance=clearance(env,clock);
   org.medicuria.triage.TriageCommandHttpHandler.ClinicalEvidenceSource triageEvidence=evidence::resolve;
-  var triageCommands=new org.medicuria.triage.TriageCommandHttpHandler(bearer,triageEvidence,new org.medicuria.triage.TriageAuthenticatedCommandGateway(coordinator,acuity,clearance),clock);
+  var eligibility=new org.medicuria.triage.ConsultationEligibility(a->()->scoped.forActor(a).open(),triagePort,
+    (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),clearance,acuity,clock);
+  var triageCommands=new org.medicuria.triage.TriageCommandHttpHandler(bearer,triageEvidence,new org.medicuria.triage.TriageAuthenticatedCommandGateway(coordinator,acuity,clearance)
+    .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at)),clock);
+  var consultationHandler=new org.medicuria.triage.ConsultationHttpHandler(bearer,eligibility::store,evidence::resolve,triageGate,acuity,clock).reading(triagePort);
   var triageIntake=new org.medicuria.triage.TriageIntakeHttpHandler(bearer,triageEvidence,coordinator,clock);
   var triageRead=new org.medicuria.triage.TriageReadHttpHandler(bearer,triageEvidence,reader,clock);
   var triageWorklist=new org.medicuria.triage.TriageWorklistHttpHandler(bearer,triageEvidence,reader,clock);
@@ -153,6 +157,7 @@ public final class SyntheticTestCompositionRoot {
   routes.put("/api/v1/triage",marked(x->{java.net.URI u=x.getRequestURI();String p=u.getRawPath();
    if(org.medicuria.triage.EmergencyIntakeHttpHandler.PATH.equals(p))emergency.handle(x);
    else if(org.medicuria.triage.TriageAcuityPolicyHttpHandler.handles(p))acuityHandler.handle(x);
+   else if(org.medicuria.triage.ConsultationHttpHandler.handles(p))consultationHandler.handle(x);
    else if(org.medicuria.triage.TriageIntakeHttpHandler.route(u)!=null)triageIntake.handle(x);
    else if(org.medicuria.triage.TriageCommandHttpHandler.route(u)!=null)triageCommands.handle(x);
    else if(org.medicuria.triage.TriageWorklistHttpHandler.route(u)!=null)triageWorklist.handle(x);
@@ -177,6 +182,7 @@ public final class SyntheticTestCompositionRoot {
    String outboxUser=env.apply("MEDICURIA_OUTBOX_DB_USER"),outboxPassword=env.apply("MEDICURIA_OUTBOX_DB_PASSWORD");
    org.medicuria.events.ClinicalOutboxDispatcher.Connections dispatcher=()->{java.sql.Connection c=DriverManager.getConnection(outboxUrl,outboxUser,outboxPassword);c.setAutoCommit(false);return c;};
    outbox=org.medicuria.facility.BedProjectionOutbox.runner(ds,dispatcher,clock);
+   eligibility.runner(dispatcher).start(java.time.Duration.ofSeconds(5));
    // Same relay as production. It asks the synthetic issuer for its own token.
    Map<String,String> alerts=new HashMap<>();
    for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE")){String v=env.apply(org.medicuria.laboratory.LabNotificationRelay.PREFIX+k);if(v!=null&&!v.isBlank())alerts.put(org.medicuria.laboratory.LabNotificationRelay.PREFIX+k,v);}

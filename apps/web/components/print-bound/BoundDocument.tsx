@@ -10,6 +10,7 @@ import {readFacilityProfile,type Profile} from "../../lib/m29/facility-settings"
 import {STRINGS,at,letterhead,load,present,type BoundCode,type Cell,type Reason} from "../../lib/print-bound/bindings";
 import type {DocumentTemplate} from "../../app/documents/DocumentRenderer";
 import {PrintMark,PrintText,frenchText} from "../print-marks/PrintMark";
+import {blockerText} from "./blockers";
 import "../../app/documents/document-print.css";
 const sealText=(v:unknown)=>typeof v==="string"?v:null;
 type State={k:"loading"}|{k:"ready";records:Record<string,unknown>;readAt:string}|{k:"refused";reason:Reason};
@@ -72,7 +73,7 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
    </section>)}
    {doc?.texts.map((x,i)=><section className="syn-doc-section" key={i} aria-labelledby={"x-"+i}><h2 id={"x-"+i}>{x.heading}</h2><p style={{whiteSpace:"pre-wrap"}}>{x.body}</p></section>)}
    {letterhead(profile,brand,lang).footer&&<p style={{whiteSpace:"pre-wrap"}}>{letterhead(profile,brand,lang).footer}</p>}
-   <section aria-labelledby="gate-h"><h2 id="gate-h" style={{breakAfter:"avoid"}}>{t.gate}</h2><p>{t.blockers}:</p><ul>{gate.blockers.map(b=><li key={b}><code>{b}</code></li>)}</ul></section>
+   <section aria-labelledby="gate-h"><h2 id="gate-h" style={{breakAfter:"avoid"}}>{t.gate}</h2><p>{t.blockers}:</p><ul>{gate.blockers.map(b=><li key={b}>{blockerText(b,lang)}</li>)}</ul></section>
   </main>
  </div>;
 }

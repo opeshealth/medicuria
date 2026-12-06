@@ -91,7 +91,13 @@
      "originEnv": "MEDICURIA_CLINICAL_API_ORIGIN",
      "gated": false,
      "permissionPrefixes": [
-      "m01:"
+      "patient:read",
+      "patient:register",
+      "patient:search",
+      "patient:identity",
+      "patient:merge",
+      "patient:update",
+      "patient:attribute"
      ],
      "screens": [
       {
@@ -356,7 +362,9 @@
      "originEnv": "MEDICURIA_CLINICAL_API_ORIGIN",
      "gated": false,
      "permissionPrefixes": [
-      "m04:"
+      "encounter.",
+      "bed:",
+      "adt:"
      ],
      "screens": [
       {
@@ -412,7 +420,9 @@
      "originEnv": "MEDICURIA_CLINICAL_API_ORIGIN",
      "gated": false,
      "permissionPrefixes": [
-      "m05:"
+      "note.",
+      "diagnosis:",
+      "authority:"
      ],
      "screens": [
       {
@@ -456,7 +466,8 @@
      "originEnv": "MEDICURIA_CLINICAL_API_ORIGIN",
      "gated": false,
      "permissionPrefixes": [
-      "m06:"
+      "observation.",
+      "observation:"
      ],
      "screens": [
       {
@@ -500,7 +511,7 @@
      "originEnv": "MEDICURIA_CLINICAL_API_ORIGIN",
      "gated": true,
      "permissionPrefixes": [
-      "m07:"
+      "allergy:"
      ],
      "screens": [
       {
@@ -544,7 +555,7 @@
      "originEnv": "MEDICURIA_CLINICAL_API_ORIGIN",
      "gated": true,
      "permissionPrefixes": [
-      "m08:"
+      "medication:"
      ],
      "screens": [
       {
@@ -600,7 +611,13 @@
      "originEnv": "MEDICURIA_CLINICAL_API_ORIGIN",
      "gated": true,
      "permissionPrefixes": [
-      "m09:"
+      "medication:administer",
+      "medication:check",
+      "medication:witness",
+      "medication:dose",
+      "medication:correct",
+      "medication:policy",
+      "safety:"
      ],
      "screens": [
       {
@@ -644,7 +661,7 @@
      "originEnv": "MEDICURIA_CLINICAL_API_ORIGIN",
      "gated": true,
      "permissionPrefixes": [
-      "m10:"
+      "nursing_"
      ],
      "screens": [
       {
@@ -734,7 +751,7 @@
      "id": "M17",
      "en": "Specialty clinical packages",
      "fr": "Modules de spécialités",
-     "service": null,
+     "service": "specialty",
      "originEnv": "MEDICURIA_SPECIALTY_API_ORIGIN",
      "gated": true,
      "permissionPrefixes": [
@@ -931,7 +948,7 @@
      "originEnv": "MEDICURIA_CLINICAL_API_ORIGIN",
      "gated": true,
      "permissionPrefixes": [
-      "m11:"
+      "lab:"
      ],
      "screens": [
       {
@@ -999,7 +1016,7 @@
      "originEnv": "MEDICURIA_CLINICAL_API_ORIGIN",
      "gated": true,
      "permissionPrefixes": [
-      "m12:"
+      "imaging:"
      ],
      "screens": [
       {
@@ -1592,7 +1609,7 @@
      "id": "M20",
      "en": "Insurance and claims",
      "fr": "Assurance et remboursements",
-     "service": null,
+     "service": "insurance",
      "originEnv": "MEDICURIA_INSURANCE_API_ORIGIN",
      "gated": true,
      "permissionPrefixes": [
@@ -1705,7 +1722,7 @@
      "id": "M33",
      "en": "Identity and access",
      "fr": "Identités et accès",
-     "service": null,
+     "service": "operations",
      "originEnv": "MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL",
      "gated": false,
      "permissionPrefixes": [
@@ -1775,7 +1792,7 @@
      "id": "M28",
      "en": "Operations and analytics",
      "fr": "Opérations et analyses",
-     "service": null,
+     "service": "analytics",
      "originEnv": "MEDICURIA_ANALYTICS_API_ORIGIN",
      "gated": false,
      "permissionPrefixes": [
@@ -1861,7 +1878,18 @@
      "originEnv": "MEDICURIA_CONTENT_API_ORIGIN",
      "gated": false,
      "permissionPrefixes": [
-      "m30:"
+      "m30:package",
+      "m30:terminology",
+      "m30:mapping",
+      "m30:governance",
+      "m30:activation",
+      "m30:review",
+      "m30:formulary_edit",
+      "m30:formulary_approve",
+      "m30:approval",
+      "m30:rollback",
+      "m30:competency",
+      "m30:expiry"
      ],
      "screens": [
       {

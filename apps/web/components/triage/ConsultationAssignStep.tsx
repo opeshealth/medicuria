@@ -1,0 +1,93 @@
+"use client";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {CircleAlert,CircleCheck,Send} from "lucide-react";
+import {csrfHeader} from "../../lib/clinical-bff";
+import {showTime} from "../../lib/facility-profile";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
+import styles from "./TriageAssessmentWorkspace.module.css";
+
+/**
+ * M03-S03 last step: send a signed assessment to a consultation point. The list is the facility queue views AWAITING_ASSIGNMENT and
+ * AWAITING_PRIORITY (a missing priority never holds a patient back), less the cases already live in a point's queue. Only the priority already recorded on the case is passed on; this form never lets anyone choose one.
+ */
+type Row={patientId:string;caseId:string;stage:string;arrivedAt:string;emergency?:boolean;priorityCode?:string|null};
+type Point={pointId:string;nameEn:string;nameFr:string;active:boolean;staff:{staffId:string;role:string;displayName:string}[]};
+const TEXT={
+ en:{title:"Send to a consultation point",hint:"Signed assessments not yet sent to a consultation point. The patient joins that point's doctor queue once vital signs and payment allow; an emergency joins at once.",patient:"Patient waiting",point:"Consultation point",none:"Select",send:"Send to consultation point",
+  empty:"No signed assessment is waiting for a consultation point.",noPoint:"No active consultation point. Ask the administrator to create one.",failed:"The list of patients or consultation points could not be loaded. This does not mean nobody is waiting.",
+  truncated:"The list was shortened by the service; not every case is shown.",done:"Patient added to the consultation queue.",held:"Not in the queue yet: vital signs or payment are still missing. The patient joins automatically once both are done.",already:"The patient was already in that queue; it has been updated.",refused:"The patient was not added. Refresh and try again.",
+ fr:{title:"Orienter vers un point de consultation",hint:"Évaluations signées pas encore orientées. Le patient rejoint la file du médecin de ce point dès que les signes vitaux et le paiement le permettent ; une urgence la rejoint aussitôt.",patient:"Patient en attente",point:"Point de consultation",none:"Sélectionner",send:"Envoyer au point de consultation",
+  empty:"Aucune évaluation signée n'attend un point de consultation.",noPoint:"Aucun point de consultation actif. Demandez à l'administrateur d'en créer un.",failed:"La liste des patients ou des points de consultation n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",
+  truncated:"La liste a été raccourcie par le service ; tous les dossiers ne sont pas affichés.",done:"Patient ajouté à la file de consultation.",held:"Pas encore dans la file : les signes vitaux ou le paiement manquent. Le patient la rejoindra automatiquement.",already:"Le patient était déjà dans cette file ; elle a été mise à jour.",refused:"Le patient n'a pas été ajouté. Actualisez et réessayez.",
+} as const;
+const get=(url:string)=>fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+const BASE="/api/clinical/triage/consultation";
+
+export function ConsultationAssignStep({lang,refreshKey}:{lang:"en"|"fr";refreshKey:number}){
+ const t=TEXT[lang];
+ const [rows,setRows]=useState<Row[]>([]),[points,setPoints]=useState<Point[]>([]),[state,setState]=useState<"loading"|"ready"|"failed"|"hidden">("loading"),[truncated,setTruncated]=useState(false);
+ const [caseId,setCaseId]=useState(""),[pointId,setPointId]=useState(""),[busy,setBusy]=useState(false);
+ const [notice,setNotice]=useState<""|"done"|"already"|"held"|"refused">("");
+ const sending=useRef(false);
+
+ const load=useCallback(async()=>{
+  try{
+   const [q,u,p]=await Promise.all([get("/api/clinical/triage/facility-queue?view=AWAITING_ASSIGNMENT"),get("/api/clinical/triage/facility-queue?view=AWAITING_PRIORITY"),get(BASE+"/points")]);
+   // A role without access to either read is not offered this step.
+   if([q.status,u.status,p.status].some(s=>s===401||s===403||s===404)){setState("hidden");return;}
+   const v=q.status===200?await q.json() as {items?:Row[];truncated?:boolean}:null;
+   const x=u.status===200?await u.json() as {items?:Row[];truncated?:boolean}:null;
+   const w=p.status===200?await p.json() as {points?:Point[]}:null;
+   if(!v||!Array.isArray(v.items)||!x||!Array.isArray(x.items)||!w||!Array.isArray(w.points)){setState("failed");return;}
+   const active=w.points.filter(y=>y.active);
+   // Cases already waiting at a point are left out. If a point's queue cannot be read its cases stay listed; sending again never duplicates.
+   const queued=new Set<string>();
+   await Promise.all(active.map(async y=>{try{const r=await get(BASE+"/queue?pointId="+y.pointId);if(r.status!==200)return;for(const e of (await r.json() as {entries?:{triageCaseId?:string|null}[]}).entries??[])if(e.triageCaseId)queued.add(e.triageCaseId);}catch{/* stays listed */}}));
+   setRows([...v.items,...x.items].filter(r=>!queued.has(r.caseId)));setTruncated(v.truncated===true||x.truncated===true);setPoints(active);setState("ready");
+  }catch{setState("failed");}
+ },[]);
+ useEffect(()=>{void load();},[load,refreshKey]);
+ useAutoRefresh(load,state!=="hidden");
+ const who=usePatientIdentities(rows.map(r=>r.patientId));
+ const row=rows.find(r=>r.caseId===caseId)??null;
+ const point=points.find(p=>p.pointId===pointId)??null;
+ const doctors=point?.staff.filter(s=>s.role==="DOCTOR").map(s=>s.displayName)??[];
+
+ async function submit(e:React.FormEvent){
+  e.preventDefault();
+  if(!row||!point||sending.current)return;
+  sending.current=true;setBusy(true);setNotice("");
+  try{
+   const r=await fetch(BASE+"/queue",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",
+    body:JSON.stringify({patientId:row.patientId,pointId:point.pointId,source:"TRIAGE",triageCaseId:row.caseId,emergency:row.emergency===true,...(row.priorityCode?{priorityCode:row.priorityCode}:{})})});
+   if(r.status===200||r.status===201||r.status===202){setNotice(r.status===202?"held":r.status===201?"done":"already");setCaseId("");setPointId("");}
+   else setNotice("refused");
+   await load();
+  }catch{setNotice("refused");}
+  finally{sending.current=false;setBusy(false);}
+ }
+
+ if(state==="hidden"||state==="loading")return null;
+ return <form className={styles.card} onSubmit={e=>void submit(e)} noValidate aria-label={t.title}>
+  <h2><Send aria-hidden="true"/>{t.title}</h2><p className={styles.hint}>{t.hint}</p>
+  {state==="failed"?<p className={styles.alert} role="alert"><CircleAlert aria-hidden="true"/>{t.failed}</p>:
+   rows.length===0?<p className={styles.calm} role="status"><CircleCheck aria-hidden="true"/>{t.empty}</p>:
+   points.length===0?<p className={styles.note} role="note"><CircleAlert aria-hidden="true"/>{t.noPoint}</p>:
+   <><div className={styles.grid}>
+     <div className={styles.field}><label htmlFor="m03-s03-waiting">{t.patient}</label>
+      <select id="m03-s03-waiting" value={caseId} onChange={e=>{setCaseId(e.target.value);setNotice("");}}><option value="">{t.none}</option>
+       {rows.map(r=><option key={r.caseId} value={r.caseId}>{(r.emergency?t.emergency+" · ":"")+patientLabel(who[r.patientId],lang)+" · "+t.arrived+" "+showTime(r.arrivedAt)}</option>)}</select></div>
+     <div className={styles.field}><label htmlFor="m03-s03-point">{t.point}</label>
+      <select id="m03-s03-point" value={pointId} onChange={e=>{setPointId(e.target.value);setNotice("");}}><option value="">{t.none}</option>
+       {points.map(p=><option key={p.pointId} value={p.pointId}>{lang==="fr"?p.nameFr:p.nameEn}</option>)}</select>
+      {point&&doctors.length>0&&<span className={styles.hint}>{t.doctors}: {doctors.join(", ")}</span>}</div>
+    </div>
+    {point&&doctors.length===0&&<p className={styles.note} role="note"><CircleAlert aria-hidden="true"/>{t.noDoctor}</p>}
+    {row&&!row.priorityCode&&<p className={styles.hint} role="note">{t.unranked}</p>}
+    {truncated&&<p className={styles.hint} role="note">{t.truncated}</p>}
+    <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||!row||!point}><Send aria-hidden="true"/>{t.send}</button></div></>}
+  <div aria-live="polite">{notice&&<p className={notice==="refused"?styles.alert:styles.ok} role={notice==="refused"?"alert":"status"}>{notice==="refused"?<CircleAlert aria-hidden="true"/>:<CircleCheck aria-hidden="true"/>}{t[notice]}</p>}</div>
+ </form>;
+}
+export default ConsultationAssignStep;

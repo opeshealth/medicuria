@@ -40,10 +40,10 @@ function Body(){
   <section className={styles.panel} aria-labelledby="mf-h">
    <h2 id="mf-h">{t("rl.manifests")}</h2>
    <div className={styles.formGrid}>
-    <Field id="rl-key" label={t("rl.key")}><input id="rl-key" className={styles.input} value={key} onChange={e=>setKey(e.target.value)}/></Field>
-    <Field id="rl-dg" label={t("rl.digest")} wide><input id="rl-dg" className={`${styles.input} ${styles.mono}`} value={digest} onChange={e=>setDigest(e.target.value.trim().toLowerCase())}/></Field>
-    <Field id="rl-mn" label={`${t("rl.schemas")} (min)`}><input id="rl-mn" inputMode="numeric" className={styles.input} value={minS} onChange={e=>setMinS(e.target.value)}/></Field>
-    <Field id="rl-mx" label={`${t("rl.schemas")} (max)`}><input id="rl-mx" inputMode="numeric" className={styles.input} value={maxS} onChange={e=>setMaxS(e.target.value)}/></Field>
+    <Field required id="rl-key" label={t("rl.key")}><input id="rl-key" className={styles.input} value={key} onChange={e=>setKey(e.target.value)}/></Field>
+    <Field required id="rl-dg" label={t("rl.digest")} wide><input id="rl-dg" className={`${styles.input} ${styles.mono}`} value={digest} onChange={e=>setDigest(e.target.value.trim().toLowerCase())}/></Field>
+    <Field required id="rl-mn" label={`${t("rl.schemas")} (min)`}><input id="rl-mn" inputMode="numeric" className={styles.input} value={minS} onChange={e=>setMinS(e.target.value)}/></Field>
+    <Field required id="rl-mx" label={`${t("rl.schemas")} (max)`}><input id="rl-mx" inputMode="numeric" className={styles.input} value={maxS} onChange={e=>setMaxS(e.target.value)}/></Field>
    </div>
    <div className={styles.actions}><ActionButton label={t("rl.create")} icon={Plus} busy={busy} reason={createWhy} onClick={()=>act(call("POST","releases",{body:{releaseKey:key,artifactDigest:digest,minSchema:Number(minS),maxSchema:Number(maxS)},key:newKey()}),t("rl.created"))}/></div>
    {manifests.phase==="loading"&&!manifests.data?<Loading/>:manifests.phase==="failed"||!manifests.data?<FailureView failure={manifests.failure!} onRetry={manifests.reload}/>:
@@ -59,13 +59,14 @@ function Body(){
   </section>
   <section className={styles.panel} aria-labelledby="st-h">
    <h2 id="st-h">{t("rl.start")}</h2>
-   <Field id="rl-man" label={t("rl.manifests")}><select id="rl-man" className={styles.input} value={manifestId} onChange={e=>setManifestId(e.target.value)}>
+   {manifests.phase==="failed"&&<FailureView failure={manifests.failure!} onRetry={manifests.reload}/>}
+   <Field required id="rl-man" label={t("rl.manifests")}><select id="rl-man" className={styles.input} value={manifestId} onChange={e=>setManifestId(e.target.value)}>
     <option value="">{t("rl.pickManifest")}</option>{approved.map(m=><option key={m.id} value={m.id}>{m.releaseKey}</option>)}</select></Field>
    <p className={styles.hint}>{t("rl.cellsHelp")}</p>
-   <div className={styles.cols}>
+   {cells.phase==="failed"?<FailureView failure={cells.failure!} onRetry={cells.reload}/>:cells.phase==="loading"&&!cells.data?<Loading/>:<div className={styles.cols}>
     <fieldset className={styles.fieldset}><legend>{t("rl.canary")}</legend>{(cells.data?.items??[]).map(c=><label key={c.id} className={styles.checkRow}><input type="checkbox" checked={canary.includes(c.id)} onChange={()=>toggle(canary,setCanary,c.id)}/> {c.tenantName} · {c.cellKey} · schema {c.schemaVersion}</label>)}</fieldset>
     <fieldset className={styles.fieldset}><legend>{t("rl.rest")}</legend>{(cells.data?.items??[]).map(c=><label key={c.id} className={styles.checkRow}><input type="checkbox" checked={rest.includes(c.id)} onChange={()=>toggle(rest,setRest,c.id)}/> {c.tenantName} · {c.cellKey}</label>)}</fieldset>
-   </div>
+   </div>}
    <div className={styles.actions}><ActionButton label={t("rl.start")} icon={Play} busy={busy} reason={startWhy} onClick={()=>act(call("POST","rollouts",{body:{manifestId,stages:rest.length?[canary,rest]:[canary]},key:newKey()}),t("rl.started"))}/></div>
    <ActionError failure={fail} onReload={()=>{manifests.reload();rollouts.reload();detail.reload();}}/>
    {msg&&<Notice>{msg}</Notice>}

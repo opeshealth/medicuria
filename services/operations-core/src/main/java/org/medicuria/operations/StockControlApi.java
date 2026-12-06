@@ -57,6 +57,10 @@ public final class StockControlApi {
    @AuthenticationPrincipal Jwt jwt){
   return service.adjustments(admission.requireAuthoritativeGrant(jwt),state,limit);
  }
+ @GetMapping("/stock-counts")
+ public List<Map<String,Object>> openCounts(@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
+  return service.openCounts(admission.requireAuthoritativeGrant(jwt),limit);
+ }
  @PostMapping("/items/{itemId}/transfers") @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> transfer(@PathVariable UUID itemId,@RequestBody StockControlService.TransferRequest r,@AuthenticationPrincipal Jwt jwt){
   return service.transfer(admission.requireAuthoritativeGrant(jwt),itemId,r);

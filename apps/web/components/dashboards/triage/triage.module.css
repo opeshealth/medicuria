@@ -1,13 +1,14 @@
 /* Triage station home. Same v2.4 tokens and patterns as nurse.module.css; tokens from apps/web/app/globals.css only.
    44px controls on tablet and desktop, 48px on phone; flat surfaces; stacks below 1200px with nothing clipped. */
-.home{display:grid;gap:20px;min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
+.home{display:grid;gap:var(--space-5);min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
 
 .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px;min-width:0}
-.head h2{margin:0;font-size:1.75rem;line-height:1.25;font-weight:700;color:var(--navy)}
+.head h2{margin:0;font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);color:var(--navy)}
+@media(max-width:767px){.head h2{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
 .area{margin:2px 0 0;color:var(--muted);font-size:1rem;line-height:1.5}
 .sub{margin:2px 0 0;color:var(--muted);font-size:.875rem;line-height:1.43;max-width:70ch}
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0}
-.refresh{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;font:inherit;font-size:.9375rem;font-weight:600;color:var(--navy);background:var(--surface);border:1px solid var(--border-strong);border-radius:6px;cursor:pointer}
+.refresh{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;font:inherit;font-size:.875rem;font-weight:600;color:var(--navy);background:var(--surface);border:1px solid var(--border-strong);border-radius:6px;cursor:pointer}
 .refresh:hover{background:var(--surface-hover)}
 .refresh svg{width:20px;height:20px;fill:none}
 .refresh:focus-visible,.rowLink:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -24,7 +25,7 @@
 .strip[data-hot]>h2 svg{width:var(--icon-md);height:var(--icon-md);fill:none;flex-shrink:0}
 
 /* The one page action: navy primary, top right of the header. */
-.primary{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:1px solid var(--navy);border-radius:6px;background:var(--navy);color:var(--surface);font-weight:600;font-size:.9375rem;text-decoration:none;white-space:nowrap}
+.primary{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:1px solid var(--navy);border-radius:6px;background:var(--navy);color:var(--surface);font-weight:600;font-size:.875rem;text-decoration:none;white-space:nowrap}
 .primary:hover{background:var(--nav-hover)}
 .primary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .primary svg{width:var(--icon-md,20px);height:var(--icon-md,20px);flex:none;fill:none}
@@ -38,10 +39,10 @@
 .pill{display:inline-flex;white-space:nowrap}
 
 /* Worklist 8/12, side panels 4/12 on wide screens; stacked below. */
-.board{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start;min-width:0}
+.board{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
 @media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}}
 .main{min-width:0}
-.side{display:grid;gap:20px;align-content:start;min-width:0}
+.side{display:grid;gap:var(--space-5);align-content:start;min-width:0}
 .side section{padding:var(--card-padding)}
 .home table td{overflow-wrap:break-word;padding-inline:8px}
 .home table th{white-space:nowrap}

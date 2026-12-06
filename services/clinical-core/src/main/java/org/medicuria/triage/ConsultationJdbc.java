@@ -1,0 +1,219 @@
+package org.medicuria.triage;
+
+import java.security.SecureRandom;
+import java.sql.*;
+import java.time.Instant;
+import java.util.*;
+import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.safety.SafetySql;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * Consultation points, their staff and their patient queues (V421 + R421). The connections are already scoped to the actor's tenant and facility.
+ * Capability and patient-scope checks belong to the caller (ConsultationHttpHandler, the triage command hook, eligibility); this class keeps the data rules.
+ */
+public final class ConsultationJdbc {
+ public static final class Refused extends RuntimeException {
+  public Refused(String code){super(code);}
+  public String code(){return getMessage();}
+ }
+ public record NewEntry(UUID patient,UUID pointId,String source,UUID triageCaseId,UUID encounterId,String priorityCode,boolean emergency,String paymentState){}
+ public record Enqueued(UUID entryId,boolean created,String state){}
+ public record Staff(UUID staffId,String role,String displayName){}
+ public record Point(UUID pointId,String code,String nameEn,String nameFr,String department,boolean active,int revision,String qrToken,List<Staff> staff){}
+ public record Entry(UUID entryId,UUID patient,UUID pointId,String pointCode,String pointNameEn,String pointNameFr,String source,String state,int revision,UUID triageCaseId,UUID encounterId,
+  String priorityCode,boolean emergency,String paymentState,Instant queuedAt,Instant calledAt,Instant startedAt){}
+ public static final Set<String> SOURCES=Set.of("SCAN","TRIAGE","REGISTRATION"),ROLES=Set.of("DOCTOR","NURSE","TRIAGE_OFFICER");
+ private static final String LIVE="('WAITING','CALLED','IN_CONSULTATION')";
+ private static final SecureRandom RANDOM=new SecureRandom();
+ private final BedOccupancyJdbc.Connections connections;
+ public ConsultationJdbc(BedOccupancyJdbc.Connections connections){this.connections=Objects.requireNonNull(connections);}
+
+ private interface Work<T>{T run(Connection c) throws SQLException;}
+ private <T> T tx(Work<T> work){
+  try(Connection c=connections.open()){
+   try{T out=work.run(c);c.commit();return out;}
+   catch(SQLException|RuntimeException e){try{c.rollback();}catch(SQLException ignored){/* the first failure is the one to report */}throw e;}
+  }catch(SQLException e){throw new Refused(SafetySql.map(e));}
+ }
+ private static void audit(Connection c,TrustedAccessContext a,UUID subject,UUID patient,String action,String reason,Instant now) throws SQLException {
+  SafetySql.exec(c,"INSERT INTO consultation_audit (tenant_id,facility_id,audit_id,subject_id,patient_id,action,actor_id,reason,occurred_at) VALUES (?,?,?,?,?,?,?,?,?)",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),subject,patient,action,a.actorId(),reason,now);
+ }
+ private static String token(){byte[] b=new byte[32];RANDOM.nextBytes(b);return Base64.getUrlEncoder().withoutPadding().encodeToString(b);}
+
+ // ---- points
+ public List<Point> points(){
+  return tx(c->{
+   Map<UUID,List<Staff>> staff=new HashMap<>();
+   for(var row:SafetySql.query(c,"SELECT point_id,staff_id,staff_role,display_name FROM consultation_point_staff WHERE removed_at IS NULL ORDER BY staff_role,display_name,staff_id",
+      r->Map.entry(r.getObject(1,UUID.class),new Staff(r.getObject(2,UUID.class),r.getString(3),r.getString(4)))))
+    staff.computeIfAbsent(row.getKey(),k->new ArrayList<>()).add(row.getValue());
+   return SafetySql.query(c,"SELECT point_id,code,name_en,name_fr,department,active,revision,qr_token FROM consultation_points ORDER BY active DESC,name_en,code LIMIT 60",
+    r->new Point(r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getString(4),r.getString(5),r.getBoolean(6),r.getInt(7),r.getString(8),staff.getOrDefault(r.getObject(1,UUID.class),List.of())));
+  });
+ }
+ public Optional<Point> byToken(String qrToken){return points().stream().filter(p->p.qrToken().equals(qrToken)).findFirst();}
+ public Optional<Point> point(UUID id){return points().stream().filter(p->p.pointId().equals(id)).findFirst();}
+ public Point create(TrustedAccessContext a,UUID command,String code,String nameEn,String nameFr,String department,Instant now){
+  UUID id=tx(c->{
+   var prior=SafetySql.one(c,"SELECT point_id,code FROM consultation_points WHERE command_id=?",r->Map.entry(r.getObject(1,UUID.class),r.getString(2)),command);
+   if(prior.isPresent()){if(!prior.get().getValue().equals(code))throw new Refused("command_id_reused");return prior.get().getKey();}
+   if(SafetySql.one(c,"SELECT 1 FROM consultation_points WHERE code=?",r->1,code).isPresent())throw new Refused("code_in_use");
+   UUID created=UUID.randomUUID();
+   SafetySql.exec(c,"INSERT INTO consultation_points (tenant_id,facility_id,point_id,command_id,code,name_en,name_fr,department,qr_token,created_by,created_at,updated_by,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),created,command,code,nameEn,nameFr,department,token(),a.actorId(),now,a.actorId(),now);
+   audit(c,a,created,null,"point.created",null,now);
+   return created;
+  });
+  return point(id).orElseThrow(()->new Refused("not_found"));
+ }
+ private static int lock(Connection c,UUID point) throws SQLException {
+  return SafetySql.one(c,"SELECT revision FROM consultation_points WHERE point_id=? FOR NO KEY UPDATE",r->r.getInt(1),point).orElseThrow(()->new Refused("not_found"));
+ }
+ public int update(TrustedAccessContext a,UUID point,int expected,String nameEn,String nameFr,String department,boolean active,Instant now){
+  return tx(c->{
+   if(lock(c,point)!=expected)throw new Refused("stale_revision");
+   SafetySql.exec(c,"UPDATE consultation_points SET name_en=?,name_fr=?,department=?,active=?,revision=revision+1,updated_by=?,updated_at=? WHERE point_id=?",nameEn,nameFr,department,active,a.actorId(),now,point);
+   audit(c,a,point,null,"point.updated",active?null:"inactive",now);
+   return expected+1;
+  });
+ }
+ public Point rotate(TrustedAccessContext a,UUID point,int expected,Instant now){
+  tx(c->{
+   if(lock(c,point)!=expected)throw new Refused("stale_revision");
+   SafetySql.exec(c,"UPDATE consultation_points SET qr_token=?,revision=revision+1,updated_by=?,updated_at=? WHERE point_id=?",token(),a.actorId(),now,point);
+   audit(c,a,point,null,"point.qr_rotated",null,now);
+   return null;
+  });
+  return point(point).orElseThrow(()->new Refused("not_found"));
+ }
+ public int assign(TrustedAccessContext a,UUID point,Staff s,Instant now){
+  return tx(c->{
+   int revision=lock(c,point);
+   if(SafetySql.one(c,"SELECT 1 FROM consultation_point_staff WHERE point_id=? AND staff_id=? AND staff_role=? AND removed_at IS NULL",r->1,point,s.staffId(),s.role()).isPresent())return revision;
+   SafetySql.exec(c,"INSERT INTO consultation_point_staff (tenant_id,facility_id,assignment_id,point_id,staff_id,staff_role,display_name,assigned_by,assigned_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),UUID.randomUUID(),point,s.staffId(),s.role(),s.displayName(),a.actorId(),now);
+   audit(c,a,point,null,"point.staff_assigned",s.role()+" "+s.staffId(),now);
+   return revision;
+  });
+ }
+ public int unassign(TrustedAccessContext a,UUID point,UUID staff,String role,Instant now){
+  return tx(c->{
+   int revision=lock(c,point);
+   if(SafetySql.exec(c,"UPDATE consultation_point_staff SET removed_by=?,removed_at=? WHERE point_id=? AND staff_id=? AND staff_role=? AND removed_at IS NULL",a.actorId(),now,point,staff,role)>0)
+    audit(c,a,point,null,"point.staff_removed",role+" "+staff,now);
+   return revision;
+  });
+ }
+
+ /** The eligibility gate (ConsultationEligibility): who assigns a patient calls {@code admit}; only an eligible patient is enqueued. */
+ @FunctionalInterface public interface Admission { Enqueued admit(TrustedAccessContext a,NewEntry e,Instant now); }
+ private Admission admission;
+ ConsultationJdbc gated(Admission gate){this.admission=gate;return this;}
+ public Enqueued admit(TrustedAccessContext a,NewEntry e,Instant now){return admission==null?enqueue(a,e,now):admission.admit(a,e,now);}
+ /** Whether this visit already has an entry at this point, live or ended. */
+ boolean queuedForCase(UUID patient,UUID point,UUID triageCase){
+  return tx(c->SafetySql.one(c,"SELECT 1 FROM consultation_queue_entries WHERE patient_id=? AND point_id=? AND triage_case_id=? LIMIT 1",r->1,patient,point,triageCase).isPresent());
+ }
+ /** The facility staff register (M05 practitioner_registry): id, profession code in {@code role}, name. */
+ public List<Staff> staffRegister(){
+  return tx(c->SafetySql.query(c,"SELECT practitioner_id,profession_code,display_name FROM practitioner_registry ORDER BY display_name,practitioner_id LIMIT 300",
+   r->new Staff(r.getObject(1,UUID.class),r.getString(2),r.getString(3))));
+ }
+ public void viewed(TrustedAccessContext a,UUID entryId,UUID patient,Instant now){
+  tx(c->{audit(c,a,entryId,patient,"queue.triage_viewed",null,now);return null;});
+ }
+ // ---- queue
+ /** One live entry per patient per point: a repeat updates what is newly known and never duplicates. Emergency is never cleared by a repeat. */
+ public Enqueued enqueue(TrustedAccessContext a,NewEntry e,Instant now){
+  if(e==null||e.patient()==null||e.pointId()==null||!SOURCES.contains(e.source()))throw new Refused("invalid_request");
+  return tx(c->{
+   boolean active=SafetySql.one(c,"SELECT active FROM consultation_points WHERE point_id=?",r->r.getBoolean(1),e.pointId()).orElseThrow(()->new Refused("not_found"));
+   if(!active)throw new Refused("point_inactive");
+   SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))::text",r->1,"consultation|"+a.tenantId()+"|"+a.facilityId()+"|"+e.patient()+"|"+e.pointId());
+   var live=SafetySql.one(c,"SELECT entry_id,state FROM consultation_queue_entries WHERE patient_id=? AND point_id=? AND state IN "+LIVE+" FOR NO KEY UPDATE",
+    r->Map.entry(r.getObject(1,UUID.class),r.getString(2)),e.patient(),e.pointId());
+   if(live.isPresent()){
+    SafetySql.exec(c,"UPDATE consultation_queue_entries SET triage_case_id=COALESCE(?::uuid,triage_case_id),encounter_id=COALESCE(?::uuid,encounter_id),priority_code=COALESCE(?,priority_code),"
+      +"emergency=emergency OR ?,payment_state=COALESCE(?,payment_state),revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",
+     text(e.triageCaseId()),text(e.encounterId()),e.priorityCode(),e.emergency(),e.paymentState(),a.actorId(),now,live.get().getKey());
+    audit(c,a,live.get().getKey(),e.patient(),"queue.refreshed",e.source(),now);
+    return new Enqueued(live.get().getKey(),false,live.get().getValue());
+   }
+   UUID id=UUID.randomUUID();
+   SafetySql.exec(c,"INSERT INTO consultation_queue_entries (tenant_id,facility_id,entry_id,patient_id,point_id,source,triage_case_id,encounter_id,priority_code,emergency,payment_state,queued_at,created_by,updated_by,updated_at) "
+     +"VALUES (?,?,?,?,?,?,?::uuid,?::uuid,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,e.patient(),e.pointId(),e.source(),text(e.triageCaseId()),text(e.encounterId()),e.priorityCode(),e.emergency(),e.paymentState(),now,a.actorId(),a.actorId(),now);
+   audit(c,a,id,e.patient(),"queue.added",e.source(),now);
+   return new Enqueued(id,true,"WAITING");
+  });
+ }
+ private static String text(UUID u){return u==null?null:u.toString();}
+ private static Instant instant(ResultSet r,int i) throws SQLException {var t=r.getTimestamp(i);return t==null?null:t.toInstant();}
+ private static final String ENTRY="SELECT e.entry_id,e.patient_id,e.point_id,p.code,p.name_en,p.name_fr,e.source,e.state,e.revision,e.triage_case_id,e.encounter_id,e.priority_code,e.emergency,e.payment_state,e.queued_at,e.called_at,e.started_at "
+  +"FROM consultation_queue_entries e JOIN consultation_points p ON p.tenant_id=e.tenant_id AND p.facility_id=e.facility_id AND p.point_id=e.point_id ";
+ private static Entry entry(ResultSet r) throws SQLException {
+  return new Entry(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getString(5),r.getString(6),r.getString(7),r.getString(8),r.getInt(9),
+   r.getObject(10,UUID.class),r.getObject(11,UUID.class),r.getString(12),r.getBoolean(13),r.getString(14),instant(r,15),instant(r,16),instant(r,17));
+ }
+ /** Live entries of the given points, longest wait first. */
+ public List<Entry> live(Collection<UUID> points){
+  if(points.isEmpty())return List.of();
+  return tx(c->{
+   List<Entry> out=new ArrayList<>();
+   for(UUID p:points)out.addAll(SafetySql.query(c,ENTRY+"WHERE e.point_id=? AND e.state IN "+LIVE+" ORDER BY e.emergency DESC,e.queued_at,e.entry_id LIMIT 200",ConsultationJdbc::entry,p));
+   return out;
+  });
+ }
+ public Entry find(UUID entryId){
+  return tx(c->SafetySql.one(c,ENTRY+"WHERE e.entry_id=?",ConsultationJdbc::entry,entryId).orElseThrow(()->new Refused("not_found")));
+ }
+ /** CALL, START, COMPLETE or REMOVE (with a reason) of one live entry. */
+ public Entry act(TrustedAccessContext a,UUID entryId,String action,int expected,String reason,Instant now){
+  tx(c->{
+   var row=SafetySql.one(c,"SELECT state,revision,patient_id FROM consultation_queue_entries WHERE entry_id=? FOR NO KEY UPDATE",
+    r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class)},entryId).orElseThrow(()->new Refused("not_found"));
+   String state=(String)row[0];
+   if((int)row[1]!=expected)throw new Refused("stale_revision");
+   String next=switch(action){
+    case "CALL"->state.equals("WAITING")||state.equals("CALLED")?"CALLED":null;
+    case "START"->state.equals("WAITING")||state.equals("CALLED")?"IN_CONSULTATION":null;
+    case "COMPLETE"->state.equals("IN_CONSULTATION")?"COMPLETED":null;
+    case "REMOVE"->state.equals("COMPLETED")||state.equals("REMOVED")?null:"REMOVED";
+    default->null;
+   };
+   if(next==null)throw new Refused("state_conflict");
+   boolean ends=next.equals("COMPLETED")||next.equals("REMOVED");
+   Timestamp at=Timestamp.from(now);
+   SafetySql.exec(c,"UPDATE consultation_queue_entries SET state=?,revision=revision+1,called_at=CASE WHEN ? THEN ?::timestamptz ELSE called_at END,started_at=CASE WHEN ? THEN ?::timestamptz ELSE started_at END,"
+     +"ended_at=CASE WHEN ? THEN ?::timestamptz ELSE ended_at END,end_reason=?,updated_by=?,updated_at=? WHERE entry_id=?",
+    next,next.equals("CALLED"),at,next.equals("IN_CONSULTATION"),at,ends,at,reason,a.actorId(),now,entryId);
+   audit(c,a,entryId,(UUID)row[2],"queue."+action.toLowerCase(Locale.ROOT),reason,now);
+   return null;
+  });
+  return find(entryId);
+ }
+ /**
+  * Follows a triage command: a destination that is an active point code puts the patient in that point's queue (and takes the same case off another
+  * point where it still waits); a priority decision is copied to the case's live entries. Any other destination text stays free text.
+  */
+ public void followTriage(TrustedAccessContext a,TriageCase after,boolean destinationRecorded,Instant now){
+  String destination=after.metadata().get("handoverDestination");
+  if(destinationRecorded){
+   var target=points().stream().filter(p->p.active()&&p.code().equals(destination)).findFirst();
+   tx(c->{
+    for(var other:SafetySql.query(c,"SELECT entry_id FROM consultation_queue_entries WHERE patient_id=? AND triage_case_id=? AND state IN ('WAITING','CALLED') AND point_id IS DISTINCT FROM ?::uuid FOR NO KEY UPDATE",
+       r->r.getObject(1,UUID.class),after.patient(),after.id(),target.map(p->p.pointId().toString()).orElse(null))){
+     SafetySql.exec(c,"UPDATE consultation_queue_entries SET state='REMOVED',ended_at=?,end_reason='destination changed',revision=revision+1,updated_by=?,updated_at=? WHERE entry_id=?",now,a.actorId(),now,other);
+     audit(c,a,other,after.patient(),"queue.remove","destination changed",now);
+    }
+    return null;
+   });
+   if(target.isPresent())admit(a,new NewEntry(after.patient(),target.get().pointId(),"TRIAGE",after.id(),null,after.clinicianPriority(),TriageQueueService.emergency(after),after.metadata().get("paymentState")),now);
+   return;
+  }
+  tx(c->SafetySql.exec(c,"UPDATE consultation_queue_entries SET priority_code=COALESCE(?,priority_code),emergency=emergency OR ?,revision=revision+1,updated_by=?,updated_at=? WHERE patient_id=? AND triage_case_id=? AND state IN "+LIVE,
+   after.clinicianPriority(),TriageQueueService.emergency(after),a.actorId(),now,after.patient(),after.id()));
+ }
+}

@@ -40,16 +40,16 @@ function Body(){
   <section className={styles.panel} aria-labelledby="pq-h">
    <h2 id="pq-h">{t("pr.request")}</h2>
    <div className={styles.formGrid}>
-    <Field id="pr-rk" label={t("pr.requestKey")}><input id="pr-rk" className={styles.input} value={f.requestKey} onChange={set("requestKey")}/></Field>
-    <Field id="pr-tk" label={t("pr.tenantKey")}><input id="pr-tk" className={styles.input} value={f.tenantKey} onChange={set("tenantKey")}/></Field>
-    <Field id="pr-tn" label={t("pr.tenantName")} wide><input id="pr-tn" className={styles.input} value={f.tenantName} onChange={set("tenantName")}/></Field>
-    <Field id="pr-rg" label={t("common.region")}><input id="pr-rg" className={styles.input} value={f.region} onChange={set("region")}/></Field>
-    <Field id="pr-ti" label={t("common.tier")}><select id="pr-ti" className={styles.input} value={f.tier} onChange={set("tier")}>{["SMALL","STANDARD","LARGE"].map(x=><option key={x} value={x}>{t(`pr.${x}` as Key)}</option>)}</select></Field>
-    <Field id="pr-cp" label={t("pr.capacity")}><input id="pr-cp" inputMode="numeric" className={styles.input} value={f.capacityUnits} onChange={set("capacityUnits")}/></Field>
-    <Field id="pr-sv" label={t("pr.services")} wide><input id="pr-sv" className={styles.input} value={f.services} onChange={set("services")}/></Field>
-    <Field id="pr-is" label={t("pr.isolation")}><select id="pr-is" className={styles.input} value={f.storageIsolation} onChange={set("storageIsolation")}>{["DEDICATED_DATABASE","DEDICATED_CLUSTER"].map(x=><option key={x} value={x}>{t(`pr.${x}` as Key)}</option>)}</select></Field>
-    <Field id="pr-rs" label={t("pr.residency")}><select id="pr-rs" className={styles.input} value={f.residencyPolicy} onChange={set("residencyPolicy")}>{["IN_REGION_ONLY","IN_COUNTRY_ONLY","SAME_CONTINENT"].map(x=><option key={x} value={x}>{t(`pr.${x}` as Key)}</option>)}</select></Field>
-    <Field id="pr-rb" label={t("pr.rollbackNote")} wide><input id="pr-rb" className={styles.input} maxLength={200} value={f.rollbackNote} onChange={set("rollbackNote")}/></Field>
+    <Field required id="pr-rk" label={t("pr.requestKey")}><input id="pr-rk" className={styles.input} value={f.requestKey} onChange={set("requestKey")}/></Field>
+    <Field required id="pr-tk" label={t("pr.tenantKey")}><input id="pr-tk" className={styles.input} value={f.tenantKey} onChange={set("tenantKey")}/></Field>
+    <Field required id="pr-tn" label={t("pr.tenantName")} wide><input id="pr-tn" className={styles.input} value={f.tenantName} onChange={set("tenantName")}/></Field>
+    <Field required id="pr-rg" label={t("common.region")}><input id="pr-rg" className={styles.input} value={f.region} onChange={set("region")}/></Field>
+    <Field required id="pr-ti" label={t("common.tier")}><select id="pr-ti" className={styles.input} value={f.tier} onChange={set("tier")}>{["SMALL","STANDARD","LARGE"].map(x=><option key={x} value={x}>{t(`pr.${x}` as Key)}</option>)}</select></Field>
+    <Field required id="pr-cp" label={t("pr.capacity")}><input id="pr-cp" inputMode="numeric" className={styles.input} value={f.capacityUnits} onChange={set("capacityUnits")}/></Field>
+    <Field required id="pr-sv" label={t("pr.services")} wide><input id="pr-sv" className={styles.input} value={f.services} onChange={set("services")}/></Field>
+    <Field required id="pr-is" label={t("pr.isolation")}><select id="pr-is" className={styles.input} value={f.storageIsolation} onChange={set("storageIsolation")}>{["DEDICATED_DATABASE","DEDICATED_CLUSTER"].map(x=><option key={x} value={x}>{t(`pr.${x}` as Key)}</option>)}</select></Field>
+    <Field required id="pr-rs" label={t("pr.residency")}><select id="pr-rs" className={styles.input} value={f.residencyPolicy} onChange={set("residencyPolicy")}>{["IN_REGION_ONLY","IN_COUNTRY_ONLY","SAME_CONTINENT"].map(x=><option key={x} value={x}>{t(`pr.${x}` as Key)}</option>)}</select></Field>
+    <Field required id="pr-rb" label={t("pr.rollbackNote")} wide><input id="pr-rb" className={styles.input} maxLength={200} value={f.rollbackNote} onChange={set("rollbackNote")}/></Field>
    </div>
    <div className={styles.actions}><ActionButton label={t("pr.submit")} icon={Send} busy={busy} reason={submitWhy} onClick={submit}/></div>
    <ActionError failure={fail} onReload={list.reload}/>

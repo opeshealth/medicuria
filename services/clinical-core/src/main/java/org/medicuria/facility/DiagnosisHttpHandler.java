@@ -15,8 +15,8 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * M05 structured-diagnosis HTTP adapter (opt-in; production OIDC/DB wiring is the integration lead's). Scope comes only from the verified bearer.
  *   GET  /api/v1/clinical/encounters/{id}/diagnoses              full lineage (superseded and erroneous rows included)
- *   POST /api/v1/clinical/encounters/{id}/diagnoses              record     {commandId,patientId,codeSystem,code,display,certainty,role[,differentialOf,evidenceNoteRef]}
- *   POST /api/v1/clinical/diagnoses/{id}/correction              supersede  {commandId,codeSystem,code,display,certainty,role[,differentialOf,evidenceNoteRef]}
+ *   POST /api/v1/clinical/encounters/{id}/diagnoses              record     {commandId,patientId,codeSystem,code,display,certainty,role[,differentialOf,evidenceNoteRef,onsetOn]}
+ *   POST /api/v1/clinical/diagnoses/{id}/correction              supersede  {commandId,codeSystem,code,display,certainty,role[,differentialOf,evidenceNoteRef,onsetOn]}
  *   POST /api/v1/clinical/diagnoses/{id}/error                   {reasonCode}
  * Clinician-entered only: there is no suggestion, inference or coding assistance.
  */
@@ -45,6 +45,11 @@ public final class DiagnosisHttpHandler implements HttpHandler {
  }
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
  private static UUID optUuid(Map<String,Object> b,String k){return b.get(k)==null?null:uuid(b.get(k));}
+ private static java.time.LocalDate optDate(Map<String,Object> b,String k){
+  Object v=b.get(k);if(v==null)return null;
+  if(!(v instanceof String s)||!s.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))throw new IllegalArgumentException(k);
+  try{return java.time.LocalDate.parse(s);}catch(java.time.format.DateTimeParseException e){throw new IllegalArgumentException(k);}
+ }
  private static String text(Map<String,Object> b,String k){if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);return s;}
  private static void allow(Map<String,Object> b,Set<String> required,Set<String> optional){
   if(!b.keySet().containsAll(required))throw new IllegalArgumentException("missing");
@@ -52,9 +57,9 @@ public final class DiagnosisHttpHandler implements HttpHandler {
   if(!all.containsAll(b.keySet()))throw new IllegalArgumentException("fields");
  }
  private static final Set<String> ENTRY=Set.of("codeSystem","code","display","certainty","role");
- private static final Set<String> ENTRY_OPT=Set.of("differentialOf","evidenceNoteRef");
+ private static final Set<String> ENTRY_OPT=Set.of("differentialOf","evidenceNoteRef","onsetOn");
  private static DiagnosisJdbc.Entry entry(Map<String,Object> b){
-  return new DiagnosisJdbc.Entry(text(b,"codeSystem"),text(b,"code"),text(b,"display"),text(b,"certainty"),text(b,"role"),optUuid(b,"differentialOf"),optUuid(b,"evidenceNoteRef"));
+  return new DiagnosisJdbc.Entry(text(b,"codeSystem"),text(b,"code"),text(b,"display"),text(b,"certainty"),text(b,"role"),optUuid(b,"differentialOf"),optUuid(b,"evidenceNoteRef"),optDate(b,"onsetOn"));
  }
  private static int statusFor(String code){
   return switch(code){

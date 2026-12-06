@@ -15,6 +15,9 @@ export const STATUS=Object.freeze({AVAILABLE:"available",OFF:"off",SETUP:"setup"
  */
 export function moduleStatus(module,env,session,exchange){
  if(module.gated&&!moduleAuthorized(module.id,env))return STATUS.OFF;
+ const answer=session.signedIn&&module.service?exchange?.[module.service]:null;
+ // A role without the permission is told apart first, so an unconfigured module is not offered (or opened) by someone who could never use it.
+ if(answer&&(answer.ok?Array.isArray(answer.permissions)&&!holds(answer.permissions,module.permissionPrefixes):answer.status===403))return STATUS.ROLE;
  if(!session.identityReady||!env?.[module.originEnv])return STATUS.SETUP;
  if(!session.signedIn)return STATUS.SIGNIN;
  if(!module.service)return STATUS.CHECK;
@@ -26,7 +29,36 @@ export function moduleStatus(module,env,session,exchange){
   return result.error==="service_token_not_configured"?STATUS.SETUP:STATUS.UNREACHABLE;
  }
  if(!Array.isArray(result.permissions))return STATUS.CHECK;
- return result.permissions.some(p=>module.permissionPrefixes.some(prefix=>p.startsWith(prefix)))?STATUS.AVAILABLE:STATUS.ROLE;
+ return holds(result.permissions,module.permissionPrefixes)?STATUS.AVAILABLE:STATUS.ROLE;
+}
+const holds=(permissions,prefixes)=>permissions.some(p=>prefixes.some(prefix=>p.startsWith(prefix)));
+
+/**
+ * Parts of a module that need more than the module itself (one list, one quick action). Same rule, finer grain:
+ * [service, permission prefixes, any of which is enough].
+ */
+export const FEATURES=Object.freeze({
+ "M21.approve":["operations",["m21:approve"]],
+ "M21.order":["operations",["m21:order"]],
+ "M21.match":["operations",["m21:match"]],
+ "M23.return":["operations",["m23:return"]],
+ "M24.attendance":["hr",["m24:attendance_review"]],
+ "M24.pay":["hr",["m24:comp_read"]],
+ "M26.delivery":["nutrition",["m26:delivery_read"]],
+ "M26.prescribe":["nutrition",["m26:order_prescribe"]],
+ "M27.intake":["operations",["m27:intake"]],
+ "M27.review":["operations",["m27:review","m27:authorize"]],
+ "M34.exports":["audit",["m34:export_request","m34:export_review"]],
+ "M34.holds":["audit",["m34:hold_read"]],
+ "M34.retention":["audit",["m34:retention_request","m34:retention_review"]],
+ programmes:["programmes",["programmes:"]],
+});
+/** "available" only when the service's token carries the permission; anything else is "role" (not offered). */
+export function featureStatuses(exchange){
+ return Object.fromEntries(Object.entries(FEATURES).map(([id,[service,prefixes]])=>{
+  const result=exchange?.[service];
+  return [id,result?.ok&&Array.isArray(result.permissions)&&holds(result.permissions,prefixes)?STATUS.AVAILABLE:STATUS.ROLE];
+ }));
 }
 
 /** True when a code means the screen cannot serve anyone in this state, as opposed to a business rule on one action. */

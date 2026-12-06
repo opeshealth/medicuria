@@ -3,7 +3,8 @@ import {Calculator,RefreshCw,Save} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../offline/offline.module.css";
 import {call as m28,type Result as M28Result} from "../../lib/analytics/client";
-import {Badge,Decide,Loaded,Pick,Table,Text,s,useCommand,useData,type Ctx,type Row} from "./ExchangeWorkspace";
+import {errorText} from "../../lib/programmes/pages";
+import {Decide,Loaded,Pick,Table,Text,s,useCommand,useData,type Ctx,type Row} from "./ExchangeWorkspace";
 const L=(c:Ctx,en:string,fr:string)=>c.lang==="fr"?fr:en;
 
 /**
@@ -38,10 +39,10 @@ function Values({c,page}:{c:Ctx;page:Page}){
  const compute=async(id:string)=>{
   setBusy(true);setMsg(null);
   const x=await m28<Row>("POST",`programme-indicators/${id}/values`,{body:{periodStart:from,periodEnd:to}});
-  setBusy(false);setMsg(x.ok?L(c,"Computed.","Calculé."):x.code);reload();
+  setBusy(false);setMsg(x.ok?L(c,"Computed.","Calculé."):errorText(c.lang,x.code));reload();
  };
  if(!r)return <div className={styles.state} role="status"><h3>{c.w("loading")}</h3></div>;
- if(!r.ok)return <div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">{L(c,"Indicator values cannot be read from analytics","Les valeurs des indicateurs ne peuvent pas être lues dans les analyses")}: {r.code}</div>;
+ if(!r.ok)return <div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">{L(c,"Indicator values cannot be read from analytics","Les valeurs des indicateurs ne peuvent pas être lues dans les analyses")}. {errorText(c.lang,r.code)}</div>;
  if(r.data.state==="NO_APPROVED_DEFINITION")return <div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">
   {L(c,"No indicator definition is approved for this page, so no number is shown.","Aucune définition d'indicateur n'est approuvée pour cette page, aucun chiffre n'est donc affiché.")}</div>;
  return <section className={styles.panel}><h2>{L(c,"Indicators","Indicateurs")}</h2>
@@ -104,6 +105,5 @@ export function ExpenditureFeeds({c}:{c:Ctx}){
   <div className={styles.formGrid}><Text id="ef-reason" label={c.w("reason")} value={reason} set={setReason} area/></div>
   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||reason.trim().length<5} onClick={()=>void cmd.run("fin/expenditure-feeds",{reason})}><RefreshCw aria-hidden="true"/>{L(c,"Read billing balances now","Lire les soldes de facturation")}</button></div>
   {cmd.view}
-  <p className={styles.hint}><Badge v={c.lang==="fr"?"Facturation":"Billing"}/> {s("GET /ledger/trial-balance")}</p>
  </section>;
 }

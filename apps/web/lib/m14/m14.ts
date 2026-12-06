@@ -27,7 +27,7 @@ export const REQUIRES:Record<ScreenId,string[]>={
 };
 export const STRINGS:Record<Locale,Record<string,string>>={
  en:{
-  lang:"Language / Langue",loading:"Loading…",retry:"Retry",refresh:"Refresh",cancel:"Cancel",confirm:"Confirm",busy:"Working…",none:"Nothing recorded yet.",
+  lang:"Language / Langue",loading:"Loading…",patient:"Patient",patientShort:"Patient",staffShort:"Staff",worklist:"Cases for this step",allStates:"All states",action:"Action",by:"By",externalToggle:"Patient not in the hospital list? Enter an external reference",staffHint:"The staff identifier from the workforce roster (36 characters).",retry:"Retry",refresh:"Refresh",cancel:"Cancel",confirm:"Confirm",busy:"Working…",none:"Nothing recorded yet.",
   forbidden:"You do not have permission for this (the required m14 permission is missing).",
   unavailable:"The surgery service is unavailable right now. Nothing was changed. Try again.",signIn:"Sign in required.",
   banner:"Built at the product owner's direction. Source for this module was unknown (Issue #71) and it is awaiting independent review; it is not clinically accepted. Clinical content is facility configuration; nothing is pre-filled.",
@@ -94,7 +94,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   e_invalid_read_back:"Enter your read-back (up to 1000 characters).",
   e_decision_already_made:"A decision was already made."},
  fr:{
-  lang:"Language / Langue",loading:"Chargement…",retry:"Réessayer",refresh:"Actualiser",cancel:"Annuler",confirm:"Confirmer",busy:"En cours…",none:"Rien d'enregistré.",
+  lang:"Language / Langue",loading:"Chargement…",patient:"Patient",patientShort:"Patient",staffShort:"Personnel",worklist:"Dossiers pour cette étape",allStates:"Tous les états",action:"Action",by:"Par",externalToggle:"Patient absent de la liste de l’hôpital ? Saisissez une référence externe",staffHint:"L’identifiant du personnel dans le planning (36 caractères).",retry:"Réessayer",refresh:"Actualiser",cancel:"Annuler",confirm:"Confirmer",busy:"En cours…",none:"Rien d'enregistré.",
   forbidden:"Vous n'avez pas l'autorisation requise (permission m14 manquante).",
   unavailable:"Le service de chirurgie est indisponible. Rien n'a été modifié. Réessayez.",signIn:"Connexion requise.",
   banner:"Construit sur instruction du propriétaire du produit. La source de ce module était inconnue (Issue #71) et il attend une revue indépendante ; il n'est pas accepté cliniquement. Le contenu clinique est une configuration de l'établissement ; rien n'est pré-rempli.",

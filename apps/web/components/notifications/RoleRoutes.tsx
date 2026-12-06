@@ -3,6 +3,7 @@ import {useCallback,useEffect,useState} from "react";
 import {Check,Send} from "lucide-react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./v24.module.css";
+import {Field,FormSection} from "../dashboards/kit";
 import type {NotificationApi} from "./NotificationWorkbench";
 export type RoleRoute={roleKey:string;version:number;resourceIds:string[];escalationRef:string;status:string;proposedBy:string|null;approvedBy:string|null};
 export type RoleRouteBody={roleKey:string;resourceIds:string[];escalationRef:string;reason:string};
@@ -48,9 +49,9 @@ export function RoleRoutes({api,lang}:{api:NotificationApi;lang:"en"|"fr"}){
   try{const r=await api<{version:number}>("POST","connectors/M37/role-routes",body);setNotice(r.ok?t.proposed+r.data.version:refusal(r.error));if(r.ok){setF({role:"",resources:"",escalation:"",reason:""});await load();}}finally{setBusy(false);}};
  const activate=async(x:RoleRoute)=>{if(busy)return;setBusy(true);setNotice("");
   try{const r=await api("POST","connectors/M37/role-routes/activate",{roleKey:x.roleKey,version:x.version});setNotice(r.ok?t.activated:refusal(r.error));if(r.ok)await load();}finally{setBusy(false);}};
- const field=(k:keyof typeof f,label:string,max:number)=><label className={styles.field} htmlFor={"rr-"+k}>{label}<input id={"rr-"+k} value={f[k]} maxLength={max} spellCheck={false} autoComplete="off" onChange={e=>setF(s=>({...s,[k]:e.target.value}))}/></label>;
+ const field=(k:keyof typeof f,label:string,max:number)=><Field label={label} lang={lang} required wide={k==="resources"}><input id={"rr-"+k} value={f[k]} maxLength={max} spellCheck={false} autoComplete="off" onChange={e=>setF(s=>({...s,[k]:e.target.value}))}/></Field>;
  return <div className={styles.panel}><h2>{t.heading}</h2><p>{t.note}</p>
-  <div className={styles.grid}>{field("role",t.role,64)}{field("resources",t.resources,1400)}{field("escalation",t.escalation,80)}{field("reason",t.reason,300)}</div>
+  <div className="form-stack"><FormSection legend={t.propose} columns={2}>{field("role",t.role,64)}{field("resources",t.resources,1400)}{field("escalation",t.escalation,80)}{field("reason",t.reason,300)}</FormSection></div>
   <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void propose()}><Send className="icon-md" aria-hidden="true"/>{t.propose}</button></div>
   <h3>{t.list}</h3>
   {routes==="error"&&<p className={styles.muted}>{t.unavailable}</p>}

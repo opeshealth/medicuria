@@ -73,6 +73,16 @@ export function canonicalRedirect(pathname,search){
  return null;
 }
 
+/** A printed or on-screen form reference. A reference that embeds an internal module or output code is not shown. */
+export function formReference(id){return /(^|-)(M\d{2}|P0\d|P1[0-8])(-|$)/.test(String(id??""))?"":String(id??"");}
+
+/** A settings permission string as plain words. The permission itself is never changed. */
+export function permissionLabel(permission,area,lang="en"){
+ const fr=lang==="fr",value=String(permission??""),name=area==="PROGRAMMES"?(fr?"Programmes de santé":"Health programmes"):moduleLabel(area,lang);
+ const second=/approv|activate|another/i.test(value);
+ return (fr?"Droit de gestion des paramètres : "+name:"Settings permission for "+name)+(second?(fr?" ; une seconde personne approuve":"; a second person approves"):"");
+}
+
 /** Render specification references as names. Only use for static specification metadata, never patient or clinical codes. */
 export function specificationLabel(value,lang="en",area){
  const expanded=String(value??"").replace(/\b((?:M(?:0[1-9]|[1-3]\d|40)(?:-P\d{2})?|G))-S(\d{2})((?:\s*[/–,-]\s*S\d{2})+)\b/g,(_,module,first,rest)=>module+"-S"+first+rest.replace(/S\d{2}/g,id=>module+"-"+id));

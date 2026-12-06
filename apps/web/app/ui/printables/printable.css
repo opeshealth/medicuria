@@ -26,6 +26,8 @@
 .syn-doc-brand>strong{font-weight:800;font-size:21px;letter-spacing:.025em;line-height:1.2;color:#073656}
 .syn-doc-brand>small{font-size:10px;color:#475569}
 .syn-doc-brand>span{font-size:11px;color:#172b4d}
+.syn-doc-logo{max-height:48px;max-width:160px;object-fit:contain;justify-self:start}
+.syn-doc-hospital-footer{font-size:10px;color:#475569;white-space:pre-wrap}
 .syn-doc-head-meta{display:grid;gap:2px;text-align:right;font-size:10px;color:#475569;max-width:52%}
 .syn-doc-head-meta strong{color:#8a3a0a;border:1px solid #a85d12;padding:4px 7px;border-radius:3px;font-size:12px}
 .syn-doc-heading{display:grid;gap:3px;break-after:avoid;break-inside:avoid}

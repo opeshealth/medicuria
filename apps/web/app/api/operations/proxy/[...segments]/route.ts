@@ -98,9 +98,9 @@ extraPost.push(/^M21\/procurement\/policy\/[1-9][0-9]{0,8}\/activate$/,
 // ===== proxy slot M22 begin =====
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
 const storesCode="[A-Za-z0-9_.:-]{1,80}";
-const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry|returns-review|classification-review)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
+const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry|returns-review|classification-review)|adjustments|stock-counts|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
 const storesWrites=new RegExp("^(?:M22/stores/(?:movements/"+uuid+"/custody|returns/"+uuid+"/disposition|items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
-const storesLimited=/^M22\/stores\/(?:reports\/(?:reorder|expiry|returns-review)|adjustments)$/;
+const storesLimited=/^M22\/stores\/(?:reports\/(?:reorder|expiry|returns-review)|adjustments|stock-counts)$/;
 extraGet.push(storesReads);
 extraPost.push(storesWrites);
 extraLimited.push(storesLimited);
@@ -204,6 +204,8 @@ extraQuery.push({test:p=>m31Archive.test(p),keys:["status","offset"],validate:(s
 const m27ReleaseRecord=new RegExp("^M27/cases/"+uuid+"/release-record$");
 const m27Summary=/^M27\/cases\/reports\/summary$/;
 extraGet.push(m27ReleaseRecord,m27Summary);
+// Read-only pick lists for the intake and custody forms (on-shift receivers; decedents with current intake proofs).
+extraGet.push(/^M27\/(?:custody-receivers|intake-candidates)$/);
 
 // ===== proxy slot M27 end =====
 // ===== proxy slot M14 begin =====

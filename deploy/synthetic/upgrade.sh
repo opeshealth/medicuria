@@ -24,4 +24,9 @@ done
 for s in "${SERVICES[@]}"; do
   echo "-- swap $s"; "${DC[@]}" up -d --no-build --no-deps --force-recreate "$s" 2>&1 | tail -2
 done
+# The pharmacy feed relay runs the pharmacy-core image: (re)create it with that service, also on a stack that never started it.
+case " ${SERVICES[*]} " in *" pharmacy-core "*)
+  echo "-- swap m13-feed-relay"; "${DC[@]}" up -d --no-build --no-deps --force-recreate m13-feed-relay 2>&1 | tail -2
+  SERVICES+=(m13-feed-relay);;
+esac
 bash ./readiness.sh --wait "${MEDICURIA_SYNTHETIC_TIMEOUT:-420}" "${SERVICES[@]}"

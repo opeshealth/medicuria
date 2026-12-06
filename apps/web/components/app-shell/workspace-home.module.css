@@ -1,13 +1,13 @@
 /* Generic role home ("My work") and platform home. Tokens from apps/web/app/globals.css only; flat surfaces, 16px body text.
    Page order: title and work area, urgent banner, compact quick actions, work lists (8 of 12 columns) with the overview beside them (4 of 12), then help panels. */
-.workspace{color:var(--text);background:var(--canvas);font-size:1rem;line-height:1.5;padding:32px;width:100%;max-width:1600px;margin-inline:auto;min-width:0;overflow-wrap:anywhere}
+.workspace{color:var(--text);background:var(--canvas);font-size:1rem;line-height:1.5;padding:0;width:100%;max-width:1600px;margin-inline:auto;min-width:0;overflow-wrap:anywhere}
 .workspace *{box-sizing:border-box}
 .workspace h1,.workspace h2,.workspace h3,.workspace p{margin:0}
 .workspace h2{font-size:1.25rem;line-height:1.4;font-weight:600;color:var(--navy)}
 
 /* Page title 28/36 with the work area under it. */
 .heading{margin-bottom:20px;min-width:0}
-.heading h1,.workspace .pageTitle{font-size:1.75rem;line-height:1.286;font-weight:700;color:var(--navy)}
+.heading h1,.workspace .pageTitle{font-size:1.75rem;line-height:1.286;font-weight:600;color:var(--navy)}
 .area{margin-top:2px;font-size:1rem;line-height:1.5;color:var(--muted)}
 /* "My work" is the visible title of the role home; the workspace title stays as the single h1 for the outline. */
 .workspace[data-my-work] .heading h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -26,10 +26,10 @@
 .taskList{list-style:none;margin:0;padding:0}
 .quick .taskGroup,.quick .taskList{display:contents}
 .taskList li{min-width:0}
-.task{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-sm);text-decoration:none;color:var(--navy);min-width:0;max-width:100%}
+.task{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-sm);text-decoration:none;color:var(--navy);min-width:0;max-width:100%}
 .task>svg{width:var(--icon-md);height:var(--icon-md);fill:none;flex-shrink:0}
 .task>span{min-width:0}
-.task strong{display:block;font-size:1rem;line-height:1.4;font-weight:600}
+.task strong{display:block;font-size:.875rem;line-height:1.43;font-weight:600}
 .task .description{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
 .task .arrow{display:none}
 .task:hover{border-color:var(--navy);background:var(--surface-hover)}
@@ -158,13 +158,13 @@
 @media(max-width:420px){.dashGrid{grid-template-columns:minmax(0,1fr)}}
 
 /* Role dashboard home: the dashboard is the page. Compact frame, spec body size, page title kept for the outline only. */
-.workspace[data-dash]{font-size:1rem;padding:24px clamp(16px,2.5vw,32px) 32px}
+.workspace[data-dash]{font-size:1rem}
 .workspace[data-dash] .heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .workspace[data-dash] .aside:empty{display:none}
 
 /* Narrower screens: gutters 24 then 16, title 24/32, everything in one column, full-width actions on phones. */
-@media(max-width:1199px){.workspace{padding:24px}}
-@media(max-width:767px){.workspace,.workspace[data-dash]{padding:16px}.heading h1,.workspace .pageTitle{font-size:1.5rem;line-height:1.333}.dashCount strong,.figure{font-size:1.5rem;line-height:1.333}.dashboard[data-role-dashboard]{padding:16px}}
+
+@media(max-width:767px){.heading h1,.workspace .pageTitle{font-size:1.5rem;line-height:1.333}.dashCount strong,.figure{font-size:1.5rem;line-height:1.333}.dashboard[data-role-dashboard]{padding:16px}}
 @media(max-width:600px){
  .quick,.taskList{display:grid;grid-template-columns:minmax(0,1fr)}
  .task{display:flex;width:100%}
@@ -174,3 +174,4 @@
  .dashboard[data-calm] .overviewHeading{width:100%}
  .dashboard[data-urgent]{padding:12px 16px}
 }
+@media(max-width:767px){.task{min-height:48px}}

@@ -1,0 +1,123 @@
+"use client";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {Check,CircleAlert,CircleCheck,ClipboardList,PhoneCall,Play,RefreshCw,Stethoscope,UserX,X} from "lucide-react";
+import {csrfHeader} from "../../lib/clinical-bff";
+import {showTime} from "../../lib/facility-profile";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
+import styles from "./TriageAssessmentWorkspace.module.css";
+import q from "./ConsultationQueue.module.css";
+
+/** The signed-in clinician's consultation queue (points they are assigned to). Server order is kept: emergency, acuity, longest wait. */
+type Entry={entryId:string;patientId:string;pointId:string;pointNameEn:string;pointNameFr:string;source:"SCAN"|"TRIAGE"|"REGISTRATION";state:"WAITING"|"CALLED"|"IN_CONSULTATION";revision:number;
+ priorityCode:string|null;priorityLabelEn:string|null;priorityLabelFr:string|null;emergency:boolean;paymentState:string|null;queuedAt:string};
+type Data={entries:Entry[];assignedPoints:number;hidden:number;truncated:boolean};
+const TEXT={
+ en:{title:"My consultation queue",refresh:"Refresh",updated:"Updated",loading:"Loading the queue…",failed:"The consultation queue could not be loaded. This does not mean nobody is waiting.",stale:"The last refresh failed; this list may be out of date.",
+  noPoint:"You are not assigned to a consultation point. Ask the administrator.",empty:"No patient is waiting at your consultation points.",hidden:"Patients waiting outside your care scope, not shown",truncated:"The list was shortened by the service.",
+  emergency:"Emergency",unranked:"Priority not set",unpaid:"Payment not cleared",waiting:"min waiting",SCAN:"Checked in by QR",TRIAGE:"Sent by triage",REGISTRATION:"From registration",
+  WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",call:"Call",start:"Start consultation",complete:"Finish",remove:"Remove",reason:"Reason for removing",confirm:"Confirm removal",cancel:"Cancel",
+  refused:"Not recorded. The list was refreshed; check it and try again.",
+  view:"View triage",hide:"Hide triage",viewFailed:"The triage record could not be loaded. This does not mean nothing was recorded.",complaint:"Reason for visit",narrative:"Assessment",addenda:"Addenda",vitals:"Observations",noVitals:"No observation recorded.",unsigned:"The assessment is not signed yet.",other:"Other observation"},
+ fr:{title:"Ma file de consultation",refresh:"Actualiser",updated:"Mis à jour à",loading:"Chargement de la file…",failed:"La file de consultation n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",stale:"La dernière actualisation a échoué ; cette liste peut être périmée.",
+  noPoint:"Vous n'êtes affecté à aucun point de consultation. Contactez l'administrateur.",empty:"Aucun patient n'attend à vos points de consultation.",hidden:"Patients en attente hors de votre périmètre de soins, non affichés",truncated:"La liste a été raccourcie par le service.",
+  emergency:"Urgence",unranked:"Priorité non définie",unpaid:"Paiement non validé",waiting:"min d'attente",SCAN:"Arrivée par code QR",TRIAGE:"Orienté par le triage",REGISTRATION:"Depuis l'accueil",
+  WAITING:"En attente",CALLED:"Appelé",IN_CONSULTATION:"En consultation",call:"Appeler",start:"Commencer la consultation",complete:"Terminer",remove:"Retirer",reason:"Motif du retrait",confirm:"Confirmer le retrait",cancel:"Annuler",
+  refused:"Non enregistré. La liste a été actualisée ; vérifiez-la puis réessayez.",
+  view:"Voir le triage",hide:"Masquer le triage",viewFailed:"Le dossier de triage n'a pas pu être chargé. Cela ne signifie pas que rien n'a été saisi.",complaint:"Motif de la visite",narrative:"Évaluation",addenda:"Addenda",vitals:"Observations",noVitals:"Aucune observation saisie.",unsigned:"L'évaluation n'est pas encore signée.",other:"Autre observation"}
+} as const;
+const CLEARED=["PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED"];
+const BASE="/api/clinical/triage/consultation/queue";
+const VITALS:Record<string,[string,string]>={HEART_RATE:["Heart rate","Fréquence cardiaque"],RESPIRATORY_RATE:["Respiratory rate","Fréquence respiratoire"],SPO2:["Oxygen saturation","Saturation en oxygène"],
+ SPO2_ROOM_AIR:["Oxygen saturation (room air)","Saturation (air ambiant)"],SPO2_ON_OXYGEN:["Oxygen saturation (on oxygen)","Saturation (sous oxygène)"],BODY_TEMPERATURE:["Temperature","Température"],
+ BP_SYSTOLIC:["Systolic blood pressure","Pression systolique"],BP_DIASTOLIC:["Diastolic blood pressure","Pression diastolique"],AVPU:["Consciousness (AVPU)","Conscience (AVPU)"],
+ BODY_WEIGHT:["Weight","Poids"],HEIGHT:["Height","Taille"],PAIN_SCORE:["Pain score","Score de douleur"],BLOOD_GLUCOSE:["Blood glucose","Glycémie"]};
+type Triage={signed:boolean;arrivalReason:string|null;narrative:string|null;addenda:string[];observations:{code:string;value:string|number;unit:string|null;takenAt:string}[]};
+
+function TriageRecord({entryId,lang}:{entryId:string;lang:"en"|"fr"}){
+ const t=TEXT[lang];
+ const [record,setRecord]=useState<Triage|"failed"|null>(null);
+ useEffect(()=>{let live=true;(async()=>{
+  try{
+   const r=await fetch(BASE+"/"+entryId+"/triage",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+   const v=r.status===200?await r.json() as Triage:null;
+   if(live)setRecord(v&&Array.isArray(v.observations)?v:"failed");
+  }catch{if(live)setRecord("failed");}
+ })();return()=>{live=false;};},[entryId]);
+ if(record===null)return <p className={styles.calm} role="status">{t.loading}</p>;
+ if(record==="failed")return <p className={styles.alert} role="alert"><CircleAlert aria-hidden="true"/>{t.viewFailed}</p>;
+ return <div>
+  {!record.signed&&<p className={styles.hint} role="note">{t.unsigned}</p>}
+  {record.arrivalReason&&<p><strong>{t.complaint}:</strong> {record.arrivalReason}</p>}
+  {record.narrative&&<p><strong>{t.narrative}:</strong> {record.narrative}</p>}
+  {record.addenda.length>0&&<p><strong>{t.addenda}:</strong> {record.addenda.join(" · ")}</p>}
+  <p><strong>{t.vitals}</strong></p>
+  {record.observations.length===0?<p className={styles.hint}>{t.noVitals}</p>:
+   <ul>{record.observations.map((o,i)=><li key={i}>{VITALS[o.code]?.[lang==="fr"?1:0]??t.other}: {String(o.value)} {o.unit??""} ({showTime(o.takenAt)})</li>)}</ul>}
+ </div>;
+}
+
+export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
+ const t=TEXT[lang];
+ const [data,setData]=useState<Data|null>(null),[state,setState]=useState<"loading"|"ready"|"failed"|"hidden">("loading"),[stale,setStale]=useState(false);
+ const [at,setAt]=useState<Date|null>(null),[removing,setRemoving]=useState(""),[reason,setReason]=useState(""),[refused,setRefused]=useState(false),[busy,setBusy]=useState(false),[viewing,setViewing]=useState("");
+ const sending=useRef(false);
+ const load=useCallback(async()=>{
+  try{
+   const r=await fetch(BASE,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+   if(r.status===401||r.status===403||r.status===404){setData(null);setState("hidden");return;}
+   const v=r.status===200?await r.json() as Data:null;
+   if(!v||!Array.isArray(v.entries)){setStale(true);setState(s=>s==="ready"?s:"failed");return;}
+   setData(v);setState("ready");setStale(false);setAt(new Date());
+  }catch{setStale(true);setState(s=>s==="ready"?s:"failed");}
+ },[]);
+ useEffect(()=>{void load();},[load]);
+ useAutoRefresh(load,state!=="hidden",15_000);
+ const who=usePatientIdentities((data?.entries??[]).map(e=>e.patientId));
+ async function act(entry:Entry,action:"CALL"|"START"|"COMPLETE"|"REMOVE",why?:string){
+  if(sending.current)return;
+  sending.current=true;setBusy(true);setRefused(false);
+  try{
+   const r=await fetch(BASE+"/"+entry.entryId,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",
+    body:JSON.stringify({action,expectedRevision:entry.revision,...(why?{reason:why}:{})})});
+   if(r.status===200){setRemoving("");setReason("");}else setRefused(true);
+  }catch{setRefused(true);}
+  await load();sending.current=false;setBusy(false);
+ }
+ if(state==="hidden")return null;
+ const now=at?.getTime()??0;
+ return <section className={styles.card} aria-label={t.title} data-consultation-queue>
+  <div className={styles.cardHead}><h2><Stethoscope aria-hidden="true"/>{t.title}</h2>
+   <button type="button" className={styles.secondary} onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
+  {at&&<p className={styles.hint}>{t.updated} {showTime(at.toISOString())}</p>}
+  {state==="loading"&&<p className={styles.calm} role="status">{t.loading}</p>}
+  {state==="failed"&&<p className={styles.alert} role="alert"><CircleAlert aria-hidden="true"/>{t.failed}</p>}
+  {refused&&<p className={styles.alert} role="alert"><CircleAlert aria-hidden="true"/>{t.refused}</p>}
+  {state==="ready"&&data&&<>
+   {stale&&<p className={styles.alert} role="alert"><CircleAlert aria-hidden="true"/>{t.stale}</p>}
+   {data.entries.length===0&&(data.assignedPoints===0?<p className={styles.note} role="note"><CircleAlert aria-hidden="true"/>{t.noPoint}</p>:
+     data.hidden===0&&<p className={styles.calm} role="status"><CircleCheck aria-hidden="true"/>{t.empty}</p>)}
+   {data.hidden>0&&<p className={styles.note} role="note"><CircleAlert aria-hidden="true"/>{t.hidden}: {data.hidden}</p>}
+   {data.truncated&&<p className={styles.hint} role="note">{t.truncated}</p>}
+   <ol className={q.list}>{data.entries.map(e=>{const minutes=Math.max(0,Math.floor((now-Date.parse(e.queuedAt))/60000));
+    return <li key={e.entryId} className={q.item} data-emergency={e.emergency||undefined}>
+     <div className={q.who}><strong>{patientLabel(who[e.patientId],lang)}</strong>
+      <span className={styles.hint}>{lang==="fr"?e.pointNameFr:e.pointNameEn} · {t[e.source]} · {showTime(e.queuedAt)} · {minutes} {t.waiting}</span>
+      <span>{e.emergency&&<strong className={q.urgent}>{t.emergency} · </strong>}{(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)??e.priorityCode??t.unranked} · {t[e.state]}{e.paymentState&&!CLEARED.includes(e.paymentState)?" · "+t.unpaid:""}</span></div>
+     {removing===e.entryId?<form className={q.remove} noValidate onSubmit={ev=>{ev.preventDefault();if(reason.trim())void act(e,"REMOVE",reason.trim());}}>
+       <label className={styles.field}>{t.reason}<input value={reason} maxLength={200} onChange={ev=>setReason(ev.target.value)} autoComplete="off"/></label>
+       <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||!reason.trim()}><Check aria-hidden="true"/>{t.confirm}</button>
+        <button type="button" className={styles.secondary} onClick={()=>setRemoving("")}><X aria-hidden="true"/>{t.cancel}</button></div></form>:
+      <div className={styles.actions}>
+       {e.state==="WAITING"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"CALL")}><PhoneCall aria-hidden="true"/>{t.call}</button>}
+       {e.state!=="IN_CONSULTATION"&&<button type="button" className={e.state==="CALLED"?styles.primary:styles.secondary} disabled={busy} onClick={()=>void act(e,"START")}><Play aria-hidden="true"/>{t.start}</button>}
+       {e.state==="IN_CONSULTATION"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"COMPLETE")}><Check aria-hidden="true"/>{t.complete}</button>}
+       <button type="button" className={styles.secondary} disabled={busy} onClick={()=>{setRemoving(e.entryId);setReason("");}}><UserX aria-hidden="true"/>{t.remove}</button>
+       <button type="button" className={styles.secondary} aria-expanded={viewing===e.entryId} onClick={()=>setViewing(viewing===e.entryId?"":e.entryId)}><ClipboardList aria-hidden="true"/>{viewing===e.entryId?t.hide:t.view}</button>
+      </div>}
+     {viewing===e.entryId&&<TriageRecord entryId={e.entryId} lang={lang}/>}
+    </li>;})}</ol>
+  </>}
+ </section>;
+}
+export default ConsultationQueue;

@@ -5,8 +5,23 @@ type Lang="en"|"fr";
 const REQUIRED={en:"required",fr:"obligatoire"};
 
 /** A titled group of fields: one column until two readable 280px fields fit when columns={2}. */
-export function FormSection({legend,columns=1,children}:{legend:string;columns?:1|2;children:ReactNode}){
- return <fieldset className="form-section" data-columns={columns}><legend>{legend}</legend>{children}</fieldset>;
+export function FormSection({legend,columns=1,note,children}:{legend:string;columns?:1|2;note?:ReactNode;children?:ReactNode}){
+ return <fieldset className="form-section" data-columns={columns}><legend>{legend}</legend>{note&&<p className="form-note">{note}</p>}{children}</fieldset>;
+}
+
+/** Explains the required mark once, at the top of a form. */
+export function RequiredNote({lang}:{lang:Lang}){
+ return <p className="form-note"><span className="form-required" aria-hidden="true">*</span> {lang==="fr"?"Champ obligatoire":"Required field"}</p>;
+}
+
+/** A checkbox with its label beside it and its error below. */
+export function CheckField({label,lang,checked,onChange,required,error,id}:{label:string;lang:Lang;checked:boolean;onChange:(v:boolean)=>void;required?:boolean;error?:string|null;id?:string}){
+ const generatedId=useId(),own=id??generatedId,errorId=error?own+"-error":undefined;
+ return <div className="field-check">
+  <label htmlFor={own} data-required-marker="managed"><input id={own} type="checkbox" checked={checked} required={required} aria-invalid={error?true:undefined} aria-describedby={errorId} onChange={e=>onChange(e.target.checked)}/>
+   <span>{label}{required&&<span className="form-required" aria-hidden="true"> *</span>}{required&&<span className="visually-hidden"> ({REQUIRED[lang]})</span>}</span></label>
+  {error&&<span id={errorId} className="field-error">{error}</span>}
+ </div>;
 }
 
 /**
@@ -36,6 +51,6 @@ export function FormError({message}:{message?:string|null}){
 }
 
 /** Action bar: primary first in reading, keyboard and visual order on every screen. Primary shows a busy state. */
-export function FormActions({primary,busy,busyLabel,disabled,secondary,primaryClassName}:{primary:string;primaryClassName?:string;busy?:boolean;busyLabel?:string;disabled?:boolean;secondary?:ReactNode}){
- return <div className="form-actions"><button type="submit" className={primaryClassName} disabled={disabled||busy} aria-busy={busy||undefined}>{busy?(busyLabel??primary):primary}</button>{secondary}</div>;
+export function FormActions({primary,icon,busy,busyLabel,disabled,secondary,primaryClassName}:{primary:string;icon?:ReactNode;primaryClassName?:string;busy?:boolean;busyLabel?:string;disabled?:boolean;secondary?:ReactNode}){
+ return <div className="form-actions"><button type="submit" className={primaryClassName} disabled={disabled||busy} aria-busy={busy||undefined}>{icon}{busy?(busyLabel??primary):primary}</button>{secondary}</div>;
 }

@@ -5,7 +5,7 @@ import {serviceBearer,type ServiceName} from "../service-token";
 import {AUDIENCE_ENV} from "../service-token-exchange.mjs";
 import {fetchIssuerJwks} from "../verified-oidc-session.mjs";
 import {verifiedClaims,type VerifiedClaims} from "./verified-claims.mjs";
-import {moduleStatus,type ExchangeResult,type ModuleStatus} from "./module-status.mjs";
+import {featureStatuses,moduleStatus,type ExchangeResult,type ModuleStatus} from "./module-status.mjs";
 import catalog from "./catalog.json";
 import {workspaceScopeKey} from "./scope-key.mjs";
 
@@ -29,7 +29,21 @@ const displayName=(claims:VerifiedClaims)=>{
  return "Staff member";
 };
 const modules=catalog.groups.flatMap(group=>group.modules);
-const services=[...new Set(modules.map(m=>m.service).filter((s):s is ServiceName=>!!s))];
+const services=[...new Set([...modules.map(m=>m.service).filter((s):s is ServiceName=>!!s),"programmes" as ServiceName])];
+
+/** The clinical token carries no permissions: clinical-core says which capabilities this bearer holds. Unknown stays unknown. */
+async function clinicalCapabilities(bearer:string):Promise<ExchangeResult>{
+ const origin=process.env.MEDICURIA_CLINICAL_API_ORIGIN;
+ const unknown:ExchangeResult={ok:true,permissions:null};
+ if(!origin)return unknown;
+ try{
+  const res=await fetch(origin.replace(/\/$/,"")+"/api/v1/security/session",{headers:{Accept:"application/json",Authorization:"Bearer "+bearer},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000)});
+  if(res.status===401||res.status===403)return {ok:false,status:res.status};
+  if(!res.ok)return unknown;
+  const body=await res.json() as {capabilities?:unknown};
+  return Array.isArray(body.capabilities)?{ok:true,permissions:body.capabilities.filter((c):c is string=>typeof c==="string")}:unknown;
+ }catch{return unknown;}
+}
 
 async function exchangeResult(token:string,service:ServiceName,issuer:string,jwks:unknown):Promise<{result:ExchangeResult;facility:string|null;scope?:unknown}>{
  const bearer=await Promise.race([
@@ -42,7 +56,8 @@ async function exchangeResult(token:string,service:ServiceName,issuer:string,jwk
  const claims=verifiedClaims(bearer.token,{issuer,audience,jwks});
  // A token without a permissions claim (the clinical contract) leaves access to be decided by the service.
  const granted=claims&&Array.isArray(claims.medicuria_permissions)?claims.medicuria_permissions.filter((p):p is string=>typeof p==="string"):null;
- return {result:{ok:true,permissions:granted},facility:short(claims?.medicuria_facility)||short(claims?.facility_id),scope:claims};
+ const result:ExchangeResult=service==="clinical"&&!granted?await clinicalCapabilities(bearer.token):{ok:true,permissions:granted};
+ return {result,facility:short(claims?.medicuria_facility)||short(claims?.facility_id),scope:claims};
 }
 
 /** Server only. Reads the HttpOnly session and turns real signals into module statuses; no token or grant reaches the browser. */
@@ -66,6 +81,7 @@ export const loadShellState=cache(async():Promise<ShellState>=>{
   services.forEach((service,i)=>{exchanges[service]=answers[i].result;facility=facility||answers[i].facility;});
   scopeKey=workspaceScopeKey(token,answers.map((answer,i)=>({service:services[i],scope:answer.scope??null,result:answer.result})));
  }
- const statuses=Object.fromEntries(modules.map(m=>[m.id,moduleStatus(m,process.env,{signedIn,identityReady},exchanges)]));
+ // Fail closed: a module whose access could not be decided ("check") is not offered in any menu, action or dashboard.
+ const statuses={...Object.fromEntries(modules.map(m=>{const status=moduleStatus(m,process.env,{signedIn,identityReady},exchanges);return [m.id,status==="check"?"unreachable" as const:status];})),...featureStatuses(exchanges)};
  return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey};
 });

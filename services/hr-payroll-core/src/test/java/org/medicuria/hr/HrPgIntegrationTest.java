@@ -1277,4 +1277,47 @@ class HrPgIntegrationTest {
   assertEquals(2L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_type='SETTING' AND action IN('APPROVE','REJECT')",Long.class));
   assertEquals("not_set",settingNamed(fs.view(new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.ROSTER_READ))),"min_rest_hours").get("source"),"another hospital is not affected");
  }
+ @Test void selfProfileReachesOnlyTheSignedInPersonAndCredentialsNeedASecondPerson()throws Exception{
+  ProfileService profile=new ProfileService(db);
+  Actor doctor=a(k(),Perm.SELF_PROFILE),other=a(k(),Perm.SELF_PROFILE);
+  UUID staffId=activeStaff("DOC01","900000");
+  assertEquals(false,profile.myProfile(doctor).get("linked"));
+  assertEquals("permission_denied",code(()->profile.myProfile(reader)));
+  var request=body(ok(profile.requestLink(doctor,k(),new ProfileService.LinkRequest("doc01"))));
+  assertEquals("permission_denied",code(()->profile.decideLink(doctor,k(),id(request),new ProfileService.LinkDecision(1,true,null))));
+  Actor selfApprover=a(doctor.id(),Perm.STAFF_APPROVE);
+  assertEquals("approver_must_be_independent",code(()->profile.decideLink(selfApprover,k(),id(request),new ProfileService.LinkDecision(1,true,null))));
+  ok(profile.decideLink(manager,k(),id(request),new ProfileService.LinkDecision(1,true,null)));
+  var mine=profile.myProfile(doctor);
+  assertEquals("DOC01",((Map<?,?>)mine.get("employment")).get("staffNumber"));
+  assertNotNull(((Map<?,?>)mine.get("pay")).get("contract"));
+  assertEquals(false,profile.myProfile(other).get("linked"),"nobody else sees the record");
+
+  var save=new ProfileService.ProfileRequest(0,null,"+237 600 000 001",null,"doc@synthetic.test",null,"Street 1","Bamenda",null,"CM","Kin","Sibling","600000002",List.of("English","French"),List.of("Room 4"));
+  assertEquals("staff_record_not_linked",code(()->profile.saveMyProfile(other,k(),save)));
+  assertEquals(1L,ver(body(ok(profile.saveMyProfile(doctor,k(),save)))));
+  assertEquals("stale_version",code(()->profile.saveMyProfile(doctor,k(),save)));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM medicuria_hr.audit_events WHERE details::text LIKE '%600000002%'",Integer.class));
+
+  var licence=body(ok(profile.addMyCredential(doctor,k(),new ProfileService.CredentialRequest("LICENCE","Medical licence","L-1","Council",LocalDate.parse("2025-01-01"),LocalDate.parse("2027-01-01"),"File 12"))));
+  assertEquals("PENDING",licence.get("status"));
+  assertEquals("invalid_credential",code(()->profile.addMyCredential(doctor,k(),new ProfileService.CredentialRequest("LICENCE","x",null,null,null,null,null))));
+  assertEquals("approver_must_be_independent",code(()->profile.decideCredential(selfApprover,k(),id(licence),new ProfileService.CredentialDecision(1,true,null))));
+  assertEquals("staff_record_not_linked",code(()->profile.withdrawMyCredential(other,k(),id(licence),new ProfileService.WithdrawRequest(1))));
+  assertEquals(1,((List<?>)profile.pendingReviews(manager).get("credentials")).size());
+  assertEquals("VERIFIED",body(ok(profile.decideCredential(manager,k(),id(licence),new ProfileService.CredentialDecision(1,true,null)))).get("status"));
+  assertEquals("WITHDRAWN",body(ok(profile.withdrawMyCredential(doctor,k(),id(licence),new ProfileService.WithdrawRequest(2)))).get("status"));
+  assertEquals("permission_denied",code(()->profile.staffProfile(doctor,staffId)));
+  assertNull(profile.staffProfile(manager,staffId).get("pay"));
+  var entry=(Map<?,?>)((List<?>)profile.directory(other).get("items")).getFirst();
+  assertEquals(Set.of("id","userRef","displayName","role","department"),entry.keySet());
+
+  // a confidential record stays visible to its owner and hidden from the directory of anyone without the confidential grant
+  admin.update("UPDATE medicuria_hr.staff SET classification='CONFIDENTIAL' WHERE id=?",staffId);
+  assertEquals(true,profile.myProfile(doctor).get("linked"));
+  assertTrue(((List<?>)profile.directory(other).get("items")).isEmpty());
+  // another facility sees nothing
+  Actor elsewhere=new Actor(doctor.id(),cell,UUID.randomUUID(),Set.of(Perm.SELF_PROFILE));
+  assertEquals(false,profile.myProfile(elsewhere).get("linked"));
+ }
 }

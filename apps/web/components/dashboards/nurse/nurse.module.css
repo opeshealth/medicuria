@@ -1,9 +1,10 @@
 /* Nursing home. Tokens from apps/web/app/globals.css only; 16px body text, 48px touch targets for ward tablets, flat surfaces. */
-.home{display:grid;gap:20px;min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
+.home{display:grid;gap:var(--space-5);min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
 
 /* My work: page title, context line, ward choice, date and refresh. */
 .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px;min-width:0}
-.head h2{margin:0;font-size:1.75rem;line-height:1.25;font-weight:700;color:var(--navy)}
+.head h2{margin:0;font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);color:var(--navy)}
+@media(max-width:767px){.head h2{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
 .area{margin:2px 0 0;color:var(--muted);font-size:1rem;line-height:1.5}
 .sub{margin:2px 0 0;color:var(--muted);font-size:.875rem;line-height:1.43;max-width:70ch}
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0}
@@ -11,9 +12,9 @@
 .wardPick label{font-weight:600;color:var(--navy);font-size:.9375rem}
 .wardPick select{min-height:48px;max-width:100%;font:inherit;font-size:1rem;padding:8px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text)}
 .wardPick select:focus-visible,.refresh:focus-visible,.rowLink:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.date{display:inline-flex;align-items:center;gap:10px;min-height:48px;margin:0;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--navy);font-size:.9375rem;font-weight:500;white-space:nowrap}
+.date{display:inline-flex;align-items:center;gap:10px;min-height:48px;margin:0;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-control);color:var(--navy);font-size:.875rem;font-weight:500;white-space:nowrap}
 .date svg{width:20px;height:20px;fill:none;flex-shrink:0}
-.refresh{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:10px 16px;font:inherit;font-size:.9375rem;font-weight:600;color:var(--navy);background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;cursor:pointer}
+.refresh{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:8px 16px;font:inherit;font-size:.875rem;font-weight:600;color:var(--navy);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-control);cursor:pointer}
 .refresh:hover{background:var(--surface-hover)}
 .refresh svg{width:20px;height:20px;fill:none}
 .asOf{color:var(--muted);font-size:.875rem;margin:0}
@@ -27,9 +28,9 @@
 
 /* Quick actions: real existing routes, never inferred grants. The first is the primary action. */
 .quickTasks{min-width:0}
-.quickTasks ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;padding:0;margin:0}
+.quickTasks ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:0}
 .quickTasks li{min-width:0}
-.quickTasks a{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;padding:10px 16px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--navy);font-weight:600;font-size:1rem;line-height:1.4;text-decoration:none;overflow-wrap:break-word;hyphens:manual;text-align:center}
+.quickTasks a{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:8px 16px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font-weight:600;font-size:.875rem;line-height:1.43;text-decoration:none;overflow-wrap:break-word;hyphens:manual;text-align:center}
 .quickTasks a svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none}
 .quickTasks a:hover{background:var(--surface-hover)}
 .quickTasks a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -37,18 +38,18 @@
 .quickTasks li:first-child a:hover{background:var(--nav-hover)}
 
 /* One tabbed card for the ward lists (two thirds), the short lists stacked beside it (one third). */
-.board{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start;min-width:0}
+.board{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
 @media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}}
 .queue{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px var(--card-padding) var(--card-padding);min-width:0}
 .queue section,.queue section[data-tone]{border:0;padding:16px 0 0;border-radius:0}
 .queue section h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0 -4px}
-.tabs button{min-height:48px;padding:10px 14px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.9375rem;font-weight:500;cursor:pointer;margin-bottom:-1px}
+.tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;cursor:pointer;margin-bottom:-1px}
 .tabs button:hover{color:var(--navy);background:var(--surface-hover)}
 .tabs button[aria-pressed="true"]{color:var(--link);border-bottom-color:var(--link);font-weight:700}
 .tabs button[data-late] span{color:var(--danger);font-weight:700}
 .tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
-.side{display:grid;gap:20px;align-content:start;min-width:0}
+.side{display:grid;gap:var(--space-5);align-content:start;min-width:0}
 .side section{padding:var(--card-padding)}
 .home table td{overflow-wrap:break-word}
 .home table td[data-numeric]{white-space:nowrap}
@@ -75,6 +76,6 @@
  .controls,.wardPick{width:100%}
  .wardPick select{flex:1 1 auto;min-width:0}
  .refresh,.date{width:100%;justify-content:center}
- .quickTasks ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .quickTasks ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:359px){.quickTasks ul{grid-template-columns:minmax(0,1fr)}}

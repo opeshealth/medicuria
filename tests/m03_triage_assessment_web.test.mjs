@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {buildObservations,readDeepLink,VITAL_FIELDS} from "../apps/web/lib/triage-vitals.mjs";
+import {buildObservations,bodyMassIndex,readDeepLink,VITAL_FIELDS} from "../apps/web/lib/triage-vitals.mjs";
 import {parseTriageCommand} from "../apps/web/lib/triage-connected.mjs";
 
 const page=readFileSync(new URL("../apps/web/app/workforce/clinical/[screenId]/page.tsx",import.meta.url),"utf8");
@@ -57,4 +57,25 @@ test("deep link ?patient=&case= is read, validated and pre-selects the case",()=
  assert.equal(readDeepLink(`?case=${c}`),null);
  assert.match(src,/readDeepLink\(typeof window==="undefined"\?"":window\.location\.search\)/);
  assert.match(src,/setCaseId\(q\.caseId\)/);
+});
+
+test("height, oxygen flow and BMI: carried as observations; BMI is display arithmetic only",()=>{
+ const now=new Date("2026-12-05T10:00:00Z");
+ const ok=buildObservations({height:"170",weight:"70",spo2:"92",oxygen:"SUPPLEMENTAL_OXYGEN",oxygenFlow:"2"},now);
+ assert.deepEqual(ok.observations.map(o=>o.code).sort(),["BODY_HEIGHT","BODY_WEIGHT","OXYGEN_FLOW_RATE","SPO2_ON_OXYGEN"]);
+ assert.equal(buildObservations({oxygenFlow:"2",oxygen:"ROOM_AIR"},now).errors.oxygenFlow,"flow");
+ assert.equal(bodyMassIndex("70","170"),24.2);
+ assert.equal(bodyMassIndex("70",""),null);
+});
+
+test("a measurement time before arrival is refused, but the arrival minute counts as arrival",()=>{
+ const now=new Date("2026-12-05T10:00:00Z"),arrived="2026-12-05T09:00:30Z";
+ assert.equal(buildObservations({heartRate:"80",takenAt:"2026-12-05T08:00:00Z"},now,undefined,arrived).errors.takenAt,"arrival");
+ assert.equal(buildObservations({heartRate:"80",takenAt:"2026-12-05T09:00:00Z"},now,undefined,arrived).observations[0].takenAt,"2026-12-05T09:00:30.000Z");
+});
+
+test("arrival reason and second-clinician priority pass the strict command parser",()=>{
+ const base={commandId:"00000000-0000-4000-8000-000000000001",expectedRevision:1};
+ assert.ok(parseTriageCommand({...base,screen:"M03-S02",action:"ARRIVAL_REASON",text:"Chest pain"}));
+ assert.ok(parseTriageCommand({...base,screen:"M03-S03",action:"CLINICIAN_PRIORITY_SET",text:"CODE-1"}));
 });

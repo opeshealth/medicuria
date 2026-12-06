@@ -11,6 +11,8 @@ import {BedPicker,EncounterPicker,PatientPicker,WardPicker} from "../shared-pick
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import workspace from "./encounter-workspace.module.css";
 const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+workspace.root,panel:baseStyles.panel+" "+workspace.root};
+import {Field} from "../dashboards/kit/Form";
+import act from "../shared-pickers/actions.module.css";
 import {takeEncounterContext,setEncounterContext,isEncounterNavigation,type EncounterContext} from "./encounter-context";
 
 /** M04-S02 check-in and activation, M04-S03 admission request, approval and bed proposal. Only the existing BFF routes; the server stays authoritative for
@@ -18,27 +20,27 @@ import {takeEncounterContext,setEncounterContext,isEncounterNavigation,type Enco
 type Locale="en"|"fr";
 type Phase="idle"|"loading"|"ready"|"saving"|"done"|"signin"|"denied"|"conflict"|"invalid"|"unavailable";
 const dict={
- en:{language:"Language",patient:"Patient identifier",encounter:"Encounter identifier",load:"Load encounter",stage:"Status",revision:"Revision",idle:"No encounter loaded.",loading:"Loading",ready:"Encounter loaded.",saving:"Submitting",done:"Accepted by the service at revision",
+ en:{language:"Language",patient:"Patient",encounter:"Encounter",load:"Load encounter",stage:"Status",revision:"Revision",idle:"No encounter loaded.",loading:"Loading",ready:"Encounter loaded.",saving:"Submitting",done:"Accepted by the service at revision",
   signin:"Hospital sign-in required.",denied:"Not found, or your role is not permitted.",conflict:"Refused: the encounter is not in the required state, or it changed. Reload before retrying.",invalid:"Check the entered values.",unavailable:"The encounter response could not be confirmed. Keep your entries and reload the authorized record before continuing.",
-  needLoad:"Load the encounter first.",needPlanned:"Available only while the encounter status is PLANNED.",needActive:"Available only while the encounter status is ACTIVE.",
+  needLoad:"Load the encounter first.",needPlanned:"Available only while the encounter is planned.",needActive:"Available only while the encounter is active.",
   stateTitle:"Encounter check-in and activation",checkin:"Check in",activate:"Activate encounter",
-  admissionTitle:"Admission",reason:"Admission reason",needReason:"Enter the admission reason.",request:"Request admission",approve:"Approve admission",bed:"Bed ID",needBed:"Enter a valid bed ID.",propose:"Propose bed",
+  admissionTitle:"Admission",reason:"Admission reason",needReason:"Enter the admission reason.",request:"Request admission",approve:"Approve admission",bed:"Bed",needBed:"Select a ward and a free bed.",propose:"Propose bed",
   makerChecker:"Approval needs its own right and is made by a different person from the requester; the server enforces this.",nav:"Encounter workstations",
   S01:"Encounter worklist",S02:"Encounter overview",S03:"Admission assessment",S04:"Bed board",title:"Admission assessment",S05:"Transfer coordination",S06:"Discharge planning",S07:"Discharge authorization",
   transferTitle:"Transfer request and acceptance",transferNote:"A request records the destination; a different person with the acceptance right accepts it. The encounter state does not show whether a request is already pending, so an impossible step is refused by the service.",destWard:"Destination ward",needWardDest:"Select a destination ward.",requestTransfer:"Request transfer",acceptTransfer:"Accept transfer",cancelTransfer:"Cancel transfer",recordTransfer:"Record accepted transfer",
   planTitle:"Discharge plan",plan:"Discharge plan (entered by the clinician)",needPlan:"Enter the discharge plan.",submitPlan:"Submit discharge plan",planNote:"The plan is recorded exactly as entered. A responsible clinician must be assigned and the patient must not be on leave; the service refuses otherwise.",
-  authTitle:"Discharge authorization",authority:"Authorizing authority reference (entered by the clinician)",needAuthority:"Enter the authority reference.",authorize:"Authorize discharge",needPlanned2:"Available only while the encounter status is DISCHARGE_PLANNED.",authNote:"Discharge authorization needs its own right and moves the encounter to DISCHARGED. No authority value is suggested.",
+  authTitle:"Discharge authorization",authority:"Authorizing authority reference (entered by the clinician)",needAuthority:"Enter the authority reference.",authorize:"Authorize discharge",needPlanned2:"Available only after a discharge plan has been submitted.",authNote:"Discharge authorization needs its own right and marks the encounter as discharged. No authority value is suggested.",
   notCertified:"Encounter details are shown as recorded at your hospital."},
- fr:{language:"Langue",patient:"Identifiant du patient",encounter:"Identifiant de la consultation",load:"Charger la consultation",stage:"Statut",revision:"Révision",idle:"Aucune consultation chargée.",loading:"Chargement",ready:"Consultation chargée.",saving:"Envoi",done:"Acceptée par le service à la révision",
+ fr:{language:"Langue",patient:"Patient",encounter:"Consultation",load:"Charger la consultation",stage:"Statut",revision:"Révision",idle:"Aucune consultation chargée.",loading:"Chargement",ready:"Consultation chargée.",saving:"Envoi",done:"Acceptée par le service à la révision",
   signin:"Connexion hospitalière requise.",denied:"Introuvable, ou votre rôle n'est pas autorisé.",conflict:"Refusé : la consultation n'est pas dans l'état requis, ou elle a changé. Rechargez avant de réessayer.",invalid:"Vérifiez les valeurs saisies.",unavailable:"Le résultat de la consultation ne peut pas être confirmé. Conservez la saisie et rechargez le dossier autorisé avant de poursuivre.",
-  needLoad:"Chargez d'abord la consultation.",needPlanned:"Disponible uniquement lorsque le statut de la consultation est PLANNED.",needActive:"Disponible uniquement lorsque le statut de la consultation est ACTIVE.",
+  needLoad:"Chargez d'abord la consultation.",needPlanned:"Disponible uniquement lorsque la consultation est planifiée.",needActive:"Disponible uniquement lorsque la consultation est active.",
   stateTitle:"Enregistrement et activation de la consultation",checkin:"Enregistrer l'arrivée",activate:"Activer la consultation",
-  admissionTitle:"Admission",reason:"Motif d'admission",needReason:"Saisissez le motif d'admission.",request:"Demander l'admission",approve:"Approuver l'admission",bed:"Identifiant du lit",needBed:"Saisissez un Identifiant de lit valide.",propose:"Proposer le lit",
+  admissionTitle:"Admission",reason:"Motif d'admission",needReason:"Saisissez le motif d'admission.",request:"Demander l'admission",approve:"Approuver l'admission",bed:"Lit",needBed:"Choisissez un service et un lit libre.",propose:"Proposer le lit",
   makerChecker:"L'approbation exige un droit distinct et une personne différente du demandeur ; le serveur l'impose.",nav:"Postes de consultation",
   S01:"Liste de travail des consultations",S02:"Vue générale de la consultation",S03:"Évaluation d'admission",S04:"Tableau des lits",title:"Évaluation d'admission",S05:"Coordination des transferts",S06:"Planification de la sortie",S07:"Autorisation de sortie",
   transferTitle:"Demande et acceptation de transfert",transferNote:"Une demande enregistre la destination ; une autre personne disposant du droit d'acceptation l'accepte. L'état de la consultation n'indique pas si une demande est en cours : une étape impossible est refusée par le service.",destWard:"Service de destination",needWardDest:"Choisissez un service de destination.",requestTransfer:"Demander le transfert",acceptTransfer:"Accepter le transfert",cancelTransfer:"Annuler le transfert",recordTransfer:"Enregistrer le transfert accepté",
   planTitle:"Plan de sortie",plan:"Plan de sortie (saisi par le clinicien)",needPlan:"Saisissez le plan de sortie.",submitPlan:"Soumettre le plan de sortie",planNote:"Le plan est enregistré tel que saisi. Un clinicien responsable doit être affecté et le patient ne doit pas être en permission ; sinon le service refuse.",
-  authTitle:"Autorisation de sortie",authority:"Référence de l'autorité (saisie par le clinicien)",needAuthority:"Saisissez la référence de l'autorité.",authorize:"Autoriser la sortie",needPlanned2:"Disponible uniquement lorsque le statut de la consultation est DISCHARGE_PLANNED.",authNote:"L'autorisation exige un droit distinct et fait passer la consultation à DISCHARGED. Aucune valeur d'autorité n'est proposée.",
+  authTitle:"Autorisation de sortie",authority:"Référence de l'autorité (saisie par le clinicien)",needAuthority:"Saisissez la référence de l'autorité.",authorize:"Autoriser la sortie",needPlanned2:"Disponible uniquement après la soumission d'un plan de sortie.",authNote:"L'autorisation exige un droit distinct et marque la consultation comme sortie. Aucune valeur d'autorité n'est proposée.",
   notCertified:"Les détails de la consultation sont affichés tels qu'enregistrés dans votre établissement."}
 } as const;
 type Dict=(typeof dict)[Locale];
@@ -106,18 +108,18 @@ type Encounter=ReturnType<typeof useEncounter>;
 function Context({e,t,prefix,lang,embedded=false}:{e:Encounter;t:Dict;prefix:string;lang:Locale;embedded?:boolean}){
  const message=e.phase==="done"?t.done+" "+e.detail:t[e.phase];
  return <>
-  {!embedded&&<fieldset disabled={e.busy}><div className={styles.grid}>
+  {!embedded&&<fieldset disabled={e.busy} className="form-section" data-columns={2}><legend>{t.patient} · {t.encounter}</legend>
    <PatientPicker id={prefix+"-patient"} lang={lang} value={e.patient} onChange={e.setPatient}/>
    <EncounterPicker id={prefix+"-encounter"} lang={lang} patient={e.patient} value={e.encounter} onChange={e.setEncounter}/>
-  </div></fieldset>}
-  <div className={styles.actions}><button type="button" disabled={e.busy} onClick={()=>void e.load()}><RefreshCw className={workspace.icon} size={20} aria-hidden="true"/>{t.load}</button></div>
+  </fieldset>}
+  <div className={styles.actions}><button type="button" className={act.secondary} disabled={e.busy} onClick={()=>void e.load()}><RefreshCw className={workspace.icon} size={20} aria-hidden="true"/>{t.load}</button></div>
   <div role="status" aria-live="polite" data-encounter-status={e.phase}>{message}</div>
   {e.revision!==null&&<p>{t.stage}: <strong data-encounter-stage={e.stage}>{stateLabel(e.stage,lang)}</strong> · {t.revision}: {e.revision}</p>}
   {e.revision!==null&&prefix==="es"&&<div className={workspace.links}><Link href={screenPath("M04-S03")} onClick={event=>{if(isEncounterNavigation(event))setEncounterContext({patient:e.patient,encounter:e.encounter});}}><ClipboardPlus size={20} aria-hidden="true"/>{t.S03}</Link></div>}
  </>;
 }
-function Action({icon:Icon,id,label,reason,busy,onClick}:{icon:LucideIcon;id:string;label:string;reason:string;busy:boolean;onClick:()=>void}){
- return <span><button type="button" disabled={busy||Boolean(reason)} aria-describedby={reason?id+"-why":undefined} onClick={onClick}><Icon className={workspace.icon} size={20} aria-hidden="true"/>{label}</button>{reason&&<small id={id+"-why"}> {reason}</small>}</span>;
+function Action({icon:Icon,id,label,reason,busy,secondary=false,onClick}:{icon:LucideIcon;id:string;label:string;reason:string;busy:boolean;secondary?:boolean;onClick:()=>void}){
+ return <span className={workspace.action}><button type="button" className={secondary?act.secondary:undefined} disabled={busy||Boolean(reason)} aria-describedby={reason?id+"-why":undefined} onClick={onClick}><Icon className={workspace.icon} size={20} aria-hidden="true"/>{label}</button>{reason&&<small id={id+"-why"}>{reason}</small>}</span>;
 }
 
 
@@ -129,7 +131,7 @@ export function EncounterStatePanel({embedded=false,...options}:EmbeddedEncounte
   <Context lang={lang} e={e} t={t} prefix="es" embedded={embedded}/>
   <div className={styles.actions}>
    <Action icon={LogIn} id="es-checkin" label={t.checkin} reason={planned} busy={e.busy} onClick={()=>void e.command("encounter-commands","encounter.checkin",{})}/>
-   <Action icon={Play} id="es-activate" label={t.activate} reason={planned} busy={e.busy} onClick={()=>void e.command("encounter-commands","encounter.activate",{})}/>
+   <Action secondary icon={Play} id="es-activate" label={t.activate} reason={planned} busy={e.busy} onClick={()=>void e.command("encounter-commands","encounter.activate",{})}/>
   </div>
  </section>;
 }
@@ -146,14 +148,14 @@ export function AdmissionWorkbench(){
   <p className={styles.warning} role="note">{t.makerChecker}</p>
   <div className={styles.panel}><Context lang={lang} e={e} t={t} prefix="ad"/></div>
   <div className={styles.panel}><h2>{t.admissionTitle}</h2>
-   <div className={styles.grid}>
-    <label className={styles.field} htmlFor="ad-reason">{t.reason}<input id="ad-reason" disabled={e.busy} value={reason} maxLength={1000} autoComplete="off" onChange={v=>setReason(v.target.value)}/></label>
-    <fieldset disabled={e.busy}><WardPicker id="ad-ward" lang={lang} value={ward} onChange={v=>{setWard(v);setBed("");}}/><BedPicker id="ad-bed" lang={lang} ward={ward} value={bed} onChange={setBed}/></fieldset>
-   </div>
+   <fieldset disabled={e.busy} className="form-section" data-columns={2}><legend className="visually-hidden">{t.admissionTitle}</legend>
+    <Field lang={lang} label={t.reason} wide><input id="ad-reason" value={reason} maxLength={1000} autoComplete="off" onChange={v=>setReason(v.target.value)}/></Field>
+    <WardPicker id="ad-ward" lang={lang} value={ward} onChange={v=>{setWard(v);setBed("");}}/><BedPicker id="ad-bed" lang={lang} ward={ward} value={bed} onChange={setBed}/>
+   </fieldset>
    <div className={styles.actions}>
     <Action icon={ClipboardPlus} id="ad-request" label={t.request} reason={active||(reason.trim()?"":t.needReason)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.request_admission",{reason:reason.trim()})}/>
-    <Action icon={Check} id="ad-approve" label={t.approve} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.approve_admission",{})}/>
-    <Action icon={BedDouble} id="ad-propose" label={t.propose} reason={active||(bed?"":t.needBed)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.propose_bed",{bedId:bed})}/>
+    <Action secondary icon={Check} id="ad-approve" label={t.approve} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.approve_admission",{})}/>
+    <Action secondary icon={BedDouble} id="ad-propose" label={t.propose} reason={active||(bed?"":t.needBed)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.propose_bed",{bedId:bed})}/>
    </div>
   </div>
   <p className={styles.footer}>{t.notCertified}</p>
@@ -178,9 +180,9 @@ export function TransferCommandsPanel({lang}:{lang:Locale}){
   <fieldset disabled={e.busy}><WardPicker id="tf-ward" lang={lang} label={t.destWard} value={ward} onChange={setWard}/></fieldset>
   <div className={styles.actions}>
    <Action icon={ArrowRightLeft} id="tf-request" label={t.requestTransfer} reason={active||(ward?"":t.needWardDest)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.request_transfer",{destinationId:ward})}/>
-   <Action icon={Check} id="tf-accept" label={t.acceptTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.accept_transfer",{})}/>
-   <Action icon={X} id="tf-cancel" label={t.cancelTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.cancel_transfer",{})}/>
-   <Action icon={ClipboardCheck} id="tf-record" label={t.recordTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.record_accepted_transfer",{})}/>
+   <Action secondary icon={Check} id="tf-accept" label={t.acceptTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.accept_transfer",{})}/>
+   <Action secondary icon={X} id="tf-cancel" label={t.cancelTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.cancel_transfer",{})}/>
+   <Action secondary icon={ClipboardCheck} id="tf-record" label={t.recordTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.record_accepted_transfer",{})}/>
   </div></section>;
 }
 
@@ -196,7 +198,7 @@ export function DischargePlanningWorkbench(){
   <p className={styles.warning} role="note">{t.planNote}</p>
   <div className={styles.panel}><Context lang={lang} e={e} t={t} prefix="dp"/></div>
   <div className={styles.panel}><h2>{t.planTitle}</h2>
-   <label className={styles.field} htmlFor="dp-plan">{t.plan}<textarea id="dp-plan" rows={6} maxLength={4096} disabled={e.busy} value={plan} onChange={v=>setPlan(v.target.value)}/></label>
+   <Field lang={lang} label={t.plan} required wide><textarea id="dp-plan" rows={6} maxLength={4096} disabled={e.busy} value={plan} onChange={v=>setPlan(v.target.value)}/></Field>
    <div className={styles.actions}><Action icon={Send} id="dp-submit" label={t.submitPlan} reason={active||(plan.trim()?"":t.needPlan)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.submit_discharge_plan",{plan:plan.trim()})}/></div>
   </div>
   <p className={styles.footer}>{t.notCertified}</p>
@@ -215,7 +217,7 @@ export function DischargeAuthorityWorkbench(){
   <p className={styles.warning} role="note">{t.authNote}</p>
   <div className={styles.panel}><Context lang={lang} e={e} t={t} prefix="da"/></div>
   <div className={styles.panel}><h2>{t.authTitle}</h2>
-   <label className={styles.field} htmlFor="da-authority">{t.authority}<input id="da-authority" disabled={e.busy} value={authority} maxLength={256} autoComplete="off" onChange={v=>setAuthority(v.target.value)}/></label>
+   <Field lang={lang} label={t.authority} required wide><input id="da-authority" disabled={e.busy} value={authority} maxLength={256} autoComplete="off" onChange={v=>setAuthority(v.target.value)}/></Field>
    <div className={styles.actions}><Action icon={ShieldCheck} id="da-submit" label={t.authorize} reason={planned||(authority.trim()?"":t.needAuthority)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.authorize_discharge",{authority:authority.trim()})}/></div>
   </div>
   <p className={styles.footer}>{t.notCertified}</p>

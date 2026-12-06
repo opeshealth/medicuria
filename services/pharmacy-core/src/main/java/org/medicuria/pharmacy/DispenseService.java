@@ -408,14 +408,29 @@ public class DispenseService {
  // ------------------------------------------------------------------- reads
  public List<Map<String,Object>> queue(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT o.order_ref,o.patient_ref,o.patient_label,o.order_version,o.product_code,o.quantity,o.unit,o.priority,o.status,"+
+  return db.scoped(a,()->disclosed(a,"QUEUE",db.rows("SELECT o.order_ref,o.patient_ref,o.patient_label,o.order_version,o.product_code,o.quantity,o.unit,o.priority,o.status,"+
    "(SELECT count(*) FROM "+S+"dispenses d WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref) AS dispense_count,"+
    "(SELECT d.status FROM "+S+"dispenses d WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref ORDER BY d.reserved_at DESC LIMIT 1) AS latest_dispense_status "+
-   "FROM "+S+"order_feed o WHERE o.status='ACTIVE' ORDER BY o.updated_at LIMIT 200"));
+   "FROM "+S+"order_feed o WHERE o.status='ACTIVE' ORDER BY o.updated_at LIMIT 200")));
+ }
+ /** Showing patient names is a disclosure: it is audited with the list and the patients shown. Call inside the read transaction. */
+ private List<Map<String,Object>> disclosed(Actor a,String list,List<Map<String,Object>> rows){
+  List<String> named=rows.stream().filter(r->r.get("patient_label")!=null&&!String.valueOf(r.get("patient_label")).equals(String.valueOf(r.get("patient_ref")))).map(r->String.valueOf(r.get("patient_ref"))).distinct().sorted().toList();
+  if(!named.isEmpty())db.audit(a,null,"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,Map.of("list",list,"patients",named));
+  return rows;
  }
  public List<Map<String,Object>> dispensesOf(Actor a,UUID order){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT dispense_id,order_ref,order_version,product_code,batch_id,location_code,quantity,unit,status,stop_requested,witness_required,reserved_by,reserved_at FROM "+S+"dispenses WHERE order_ref=? ORDER BY reserved_at DESC LIMIT 100",order));
+  return db.scoped(a,()->db.rows("SELECT d.dispense_id,d.order_ref,d.order_version,d.product_code,d.batch_id,b.batch_no,b.expiry_date,d.location_code,d.quantity,d.unit,d.status,d.stop_requested,d.witness_required,d.reserved_by,d.reserved_at FROM "+S+"dispenses d JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.order_ref=? ORDER BY d.reserved_at DESC LIMIT 100",order));
+ }
+ /** The dispenses of this facility, unfinished ones first, so release, handover and exception screens pick from a list. */
+ public List<Map<String,Object>> dispenseList(Actor a){
+  a.require(Perm.READ);
+  return db.scoped(a,()->db.rows("SELECT dispense_id,order_ref,patient_ref,product_code,quantity,unit,status,stop_requested,reserved_at FROM "+S+"dispenses ORDER BY (status IN ('RECONCILED','RESERVATION_RELEASED','DENIED')),reserved_at DESC LIMIT 200"));
+ }
+ public List<Map<String,Object>> substitutionsOf(Actor a,UUID order){
+  a.require(Perm.READ);
+  return db.scoped(a,()->db.rows("SELECT substitution_id,order_ref,order_version,original_product_code,substitute_product_code,reason,status,requested_at FROM "+S+"substitution_approvals WHERE order_ref=? ORDER BY requested_at DESC LIMIT 100",order));
  }
  public Map<String,Object> detail(Actor a,UUID id){
   a.require(Perm.READ);

@@ -18,6 +18,7 @@ import org.medicuria.security.TrustedAccessContext;
  * M04 ADT workflow HTTP adapter (opt-in; production OIDC/DB wiring and the encounter gateway are the integration lead's). Scope comes only from the
  * verified bearer; scope-bearing headers/fields are refused. Mount it at /api/v1/clinical/adt.
  *   GET  /api/v1/clinical/adt/census                          GET /adt/throughput/{days}          GET /adt/length-of-stay/{days}
+ *   GET  /adt/outcomes                                         proposals waiting for confirmation (makers and checkers only)
  *   GET  /adt/encounters/{id}/outcome                         POST {commandId,patientId,outcome,reason}
  *   POST /adt/outcomes/{id}/confirm {commandId}               POST /adt/outcomes/{id}/withdraw {}
  *   GET  /adt/encounters/{id}/consent                         POST {commandId,patientId,decision,basis,evidenceRef}
@@ -26,7 +27,7 @@ import org.medicuria.security.TrustedAccessContext;
  */
 public final class AdtWorkflowHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/adt/(?:(census)|(throughput|length-of-stay)/([0-9]{1,2})|(encounters)/("+U+")/(outcome|consent)|(outcomes)/("+U+")/(confirm|withdraw)|(wards)/("+U+")/(staff-grants)|(staff-grants)/("+U+")/(revoke))$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/adt/(?:(census)|(throughput|length-of-stay)/([0-9]{1,2})|(encounters)/("+U+")/(outcome|consent)|(outcomes)(?:/("+U+")/(confirm|withdraw))?|(wards)/("+U+")/(staff-grants)|(staff-grants)/("+U+")/(revoke))$");
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;private final EncounterAdmissionGateway gateway;private final GatedPlacementGuard.PatientGate patients;
  public AdtWorkflowHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock,EncounterAdmissionGateway gateway,GatedPlacementGuard.PatientGate patients){
   this.patients=Objects.requireNonNull(patients,"patient gate required");
@@ -71,10 +72,11 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
    if(m.group(1)!=null)kind="census";
    else if(m.group(2)!=null){kind=m.group(2);days=Integer.parseInt(m.group(3));}
    else if(m.group(4)!=null){kind="encounter-"+m.group(6);id=UUID.fromString(m.group(5));}
+   else if(m.group(7)!=null&&m.group(8)==null)kind="outcome-pending";
    else if(m.group(7)!=null){kind="outcome-"+m.group(9);id=UUID.fromString(m.group(8));}
    else if(m.group(10)!=null){kind="grants";id=UUID.fromString(m.group(11));}
    else{kind="grant-revoke";id=UUID.fromString(m.group(14));}
-   boolean getRoute=kind.equals("census")||kind.equals("throughput")||kind.equals("length-of-stay");
+   boolean getRoute=kind.equals("census")||kind.equals("outcome-pending")||kind.equals("throughput")||kind.equals("length-of-stay");
    boolean both=kind.equals("encounter-outcome")||kind.equals("encounter-consent")||kind.equals("grants");
    boolean read=getRoute||(both&&method.equals("GET"));
    if(!(read?method.equals("GET"):method.equals("POST"))){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
@@ -102,6 +104,7 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
    try{
     switch(kind){
      case "census"->send(x,200,render(svc.census(a,now)),rid);
+     case "outcome-pending"->send(x,200,render(svc.pendingOutcomes(a)),rid);
      case "throughput"->send(x,200,render(svc.throughput(a,now,days)),rid);
      case "length-of-stay"->send(x,200,render(svc.lengthOfStay(a,now,days)),rid);
      case "encounter-outcome"->{

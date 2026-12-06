@@ -1,0 +1,23 @@
+-- Run once by the clinical database owner, after creating the login medicuria_m19_capture_reader (NOSUPERUSER NOBYPASSRLS).
+-- Read-only, only the columns charge capture needs, only the facility the worker sets; names only for the patients it asks for.
+BEGIN;
+GRANT SELECT (tenant_id,facility_id,aggregate_type,aggregate_id,event_type,created_at) ON clinical_outbox TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,order_id,patient_id,encounter_id,status,requested_at) ON lab_orders TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,item_id,order_id,test_code) ON lab_order_items TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,request_id,patient_id,encounter_id,procedure_code,procedure_display,cancelled_at) ON imaging_requests TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,entry_id,patient_id,point_id,encounter_id,state,started_at) ON consultation_queue_entries TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,point_id,code,name_en) ON consultation_points TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,assignment_id,bed_id,encounter_id,patient_id,assigned_at) ON bed_assignments TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,bed_id,ward_id) ON ward_beds TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,ward_id,ward_code,ward_name) ON ward_units TO medicuria_m19_capture_reader;
+GRANT SELECT (tenant_id,facility_id,patient_id,legal_name) ON patient_registration_demographics TO medicuria_m19_capture_reader;
+DO $p$
+DECLARE t text;
+BEGIN
+ FOREACH t IN ARRAY ARRAY['clinical_outbox','lab_orders','lab_order_items','imaging_requests','consultation_queue_entries','consultation_points','bed_assignments','ward_beds','ward_units','patient_registration_demographics'] LOOP
+  EXECUTE format('DROP POLICY IF EXISTS m19_capture_read ON %I',t);
+  EXECUTE format($q$CREATE POLICY m19_capture_read ON %I FOR SELECT TO medicuria_m19_capture_reader
+   USING (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid)$q$,t);
+ END LOOP;
+END $p$;
+COMMIT;

@@ -13,6 +13,7 @@ import {lookup,type Key,type Lang} from "../lib/ops-lang/i18n";
 import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
 import {EvidencePanel,EVIDENCE_MODULES} from "./EvidencePanel";
+import {RequiredNote} from "./dashboards/kit/Form";
 // ===== import slot M21 begin =====
 import {ProcurementPanel} from "./ProcurementPanel";
 import {ProcurementReportPanel,RequisitionExtPanel,SupplierDocumentsPanel} from "./ProcurementExtPanel";
@@ -93,6 +94,15 @@ const SCREENS:Record<string,string>={
  M23:"Biomedical assets and maintenance",M25:"Ambulance and transport operations",
  M29:"Facility and service configuration",M31:"Governed forms, documents and signatures",
  M37:"Notifications, communication and escalation"
+};
+/** Closed lists the service enforces or documents; the stored value is the code. */
+const CHOICES:Record<string,string[]>={
+ "M23.severity":["LOW","MEDIUM","HIGH","CRITICAL"],"M23.safetyClass":["LOW","MEDIUM","HIGH","CRITICAL"],
+ "M25.transferKind":["PATIENT","NON_PATIENT"],"M31.language":["en","fr"],"M37.channel":["internal","email","sms","push"]
+};
+/** Fields that hold the identifier of another record of the same module: chosen by its title from the loaded records. */
+const RECORD_REFS:Record<string,string>={
+ "M21.supplierRef":"SUPPLIER","M23.assetRef":"ASSET","M23.workOrderRef":"WORK_ORDER","M25.vehicleRef":"VEHICLE","M31.templateRef":"TEMPLATE"
 };
 const endpoint="/api/operations/proxy/";
 const RESP_INVALID="Response unavailable or invalid.";
@@ -569,8 +579,38 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   }
   return ()=>{current=false;};
  },[selected?.id,selected?.version,state,moduleId,moduleRoute]);
+ /** A stored identifier is shown as the record's title when it is loaded, otherwise shortened; the full value stays in the tooltip. */
+ const readable=(value:unknown):ReactNode=>{
+  const text=String(value);
+  if(!ITEM_UUID.test(text))return text;
+  const known=items.find(item=>item.id===text);
+  return <span title={text}>{known?String(known.fields.title||codeLabel(t,known.recordType)):text.slice(0,8)}</span>;
+ };
  const printField=(field:Field,value:string,handler:(key:string,v:string)=>void,prefix:string)=>{
   const id=prefix+"-"+moduleId+"-"+field.key;
+  const locked=busy||prefix==="change"&&!!selected&&!!selectedAttempt;
+  const choices=CHOICES[moduleId+"."+field.key];
+  const refType=RECORD_REFS[moduleId+"."+field.key];
+  const records=refType?items.filter(item=>item.recordType===refType):[];
+  // A truncated list must not hide a record, so a full page of results keeps free entry.
+  const options=choices?choices.map(v=>({value:v,label:field.key==="language"?(v==="fr"?"Français":"English"):codeLabel(t,v)}))
+   :records.length&&items.length<50?records.map(item=>({value:item.id,label:String(item.fields.title||item.id.slice(0,8))+" · "+codeLabel(t,item.status)})):null;
+  if(options){
+   return <label className={styles.opsField} htmlFor={id} key={field.key}>
+    <span>{fieldLabel(field)}</span>
+    <select id={id} name={field.key} value={value} disabled={locked} onChange={e=>handler(field.key,e.target.value)}>
+     <option value="">—</option>
+     {!!value&&!options.some(o=>o.value===value)&&<option value={value}>{value}</option>}
+     {options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+   </label>;
+  }
+  if(field.key==="description"){
+   return <label className={styles.opsField+" "+styles.opsWide} htmlFor={id} key={field.key}>
+    <span>{fieldLabel(field)}</span>
+    <textarea id={id} name={field.key} rows={4} maxLength={2048} value={value} disabled={locked} onChange={e=>handler(field.key,e.target.value)}/>
+   </label>;
+  }
   if(field.key==="stockClass"){
    return <label className={styles.opsField} htmlFor={id} key={field.key}>
     <span>{fieldLabel(field)}{prefix==="create"&&recordType==="STOCK_ITEM"?" *":""}</span>
@@ -583,8 +623,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    </label>;
   }
   return <label className={styles.opsField} htmlFor={id} key={field.key}>
-   <span>{fieldLabel(field)}</span>
-   <input id={id} name={field.key} disabled={busy||prefix==="change"&&!!selected&&!!selectedAttempt} type={field.kind==="number"?"number":
+   <span>{fieldLabel(field)}{prefix==="create"&&field.required&&<span aria-hidden="true"> *</span>}</span>
+   <input id={id} name={field.key} required={prefix==="create"&&field.required} disabled={locked} type={field.kind==="number"?"number":
     field.kind==="datetime"?"datetime-local":field.kind==="email"?"email":"text"}
     min={field.kind==="number"?"0":undefined}
     list={moduleId==="M21"&&field.key.endsWith("Code")?"m21-codes-"+field.key:undefined}
@@ -651,6 +691,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
       </select>
      </label>
      <form onSubmit={e=>{e.preventDefault();void createRecord();}}>
+      <RequiredNote lang={lang}/>
       <div className={styles.opsFields}>
        {fields.filter(f=>!(moduleId==="M31"&&recordType==="DOCUMENT"&&f.key==="signatureRef")&&!(f.key==="stockClass"&&recordType!=="STOCK_ITEM"))
          .map(f=>printField(f,newValues[f.key]||"",(k,v)=>setField(k,v),"create"))}
@@ -665,7 +706,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    {selected&&<section className={styles.opsPanel} aria-labelledby="record-detail-heading">
     <div className={styles.opsHeader}>
      <div><h3 id="record-detail-heading" tabIndex={-1}>{String(selected.fields.title||selected.recordType)}</h3>
-      <p className={styles.caption}>{selected.id} · {codeLabel(t,selected.status)} · {t("wb.version")} {selected.version}</p></div>
+      <p className={styles.caption} title={selected.id}>{selected.id.slice(0,8)} · {codeLabel(t,selected.status)} · {t("wb.version")} {selected.version}</p></div>
      <button type="button" disabled={busy} onClick={()=>open(null)}>{t("wb.closeDetail")}</button>
     </div>
     {selectedAttempt&&<p className={styles.caption}>
@@ -682,7 +723,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
        <div key={field}><dt>{(()=>{const label=definition.fields.find(entry=>entry.key===field);return label?fieldLabel(label):t(("wb.stock."+field) as Key);})()}</dt><dd>{value}</dd></div>)}</dl>
      </details>)}
     <dl className={styles.opsDetails}>
-     {Object.entries(selected.fields).map(([key,value])=><div key={key}><dt>{(()=>{const fd=definition.fields.find(f=>f.key===key);return fd?fieldLabel(fd):columnLabel(t,key);})()}</dt><dd>{String(value)}</dd></div>)}
+     {Object.entries(selected.fields).map(([key,value])=><div key={key}><dt>{(()=>{const fd=definition.fields.find(f=>f.key===key);return fd?fieldLabel(fd):columnLabel(t,key);})()}</dt><dd>{readable(value)}</dd></div>)}
     </dl>
     <h4>{t("wb.domainTitle")}</h4>
     {detailsFailure?<UnreadList failure={detailsFailure}/>:!details||details.itemId!==selected.id?<p className={styles.caption}>{t("wb.loadingDetails")}</p>:
@@ -692,7 +733,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
         <thead><tr><th>{t("wb.field")}</th>{details.rows.map((_,i)=><th key={i}>{t("wb.recordN",{n:i+1})}</th>)}</tr></thead>
         <tbody>{Object.keys(details.rows[0]).map(key=><tr key={key}>
          <th scope="row">{columnLabel(t,key)}</th>
-         {details.rows.map((row,i)=><td key={i}>{row[key]===null?"—":String(row[key])}</td>)}
+         {details.rows.map((row,i)=><td key={i}>{row[key]===null?"—":readable(row[key])}</td>)}
         </tr>)}</tbody>
        </table>
       </div>}
@@ -748,9 +789,11 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
         {["lot","bin","quantity","referenceCode"].map(k=><label className={styles.opsField} key={k}>
          <span>{t(("wb.stock."+k) as Key)}</span>
          <input disabled={busy||!!selectedAttempt} type={k==="quantity"?"number":"text"} min={k==="quantity"?"1":undefined}
+          list={k==="lot"||k==="bin"?"m22-stock-"+k:undefined}
           value={stockValues[k]||""} onChange={e=>stockField(k,e.target.value)}
           required maxLength={160}/></label>)}
        </div>
+       {(["lot","bin"] as const).map(k=><datalist id={"m22-stock-"+k} key={k}>{[...new Set(balances.map(b=>b[k]))].map(v=><option key={v} value={v}/>)}</datalist>)}
        <p className={styles.caption}>{t("wb.stockNote")}</p>
        <button disabled={busy||!stockValues.lot||!stockValues.bin||!stockValues.referenceCode||
         !(Number(stockValues.quantity)>0)} type="submit">{t("wb.recordMovement")}</button>

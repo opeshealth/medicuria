@@ -10,7 +10,8 @@ const K="[A-Z_]{4,30}";
 const GET_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
  new RegExp("^queue$"),
- new RegExp("^orders/"+U+"/dispenses$"),
+ new RegExp("^orders/"+U+"/(dispenses|substitutions)$"),
+ new RegExp("^dispenses$"),
  new RegExp("^dispenses/"+U+"$"),
  new RegExp("^dispenses/"+U+"/fhir$"),
  new RegExp("^exceptions$"),

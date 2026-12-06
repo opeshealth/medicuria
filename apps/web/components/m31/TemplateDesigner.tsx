@@ -4,6 +4,8 @@ import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
 
 import {useEffect,useMemo,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
+import {CheckField} from "../dashboards/kit";
+import actions from "../shared-pickers/actions.module.css";
 import {FIELD_TYPES,blankDefinition,blankField,blankSection,linesOf,normalise,optionLines,parseLines,parseOptions,problems} from "../../lib/m31/template-designer";
 import type {Definition,FieldType,Item,Section,StoredDefinition,TemplateField} from "../../lib/m31/template-designer";
 import {DefinitionRequests,editorValueKey,isStoredDefinition,isTemplateItem,languageLinesComplete} from "../../lib/m31/template-editor-state";
@@ -15,6 +17,8 @@ const COPY={
  en:{dirty:"Unsaved template changes",confirm:"Save this draft before continuing, discard these changes, or cancel to keep editing.",discard:"Discard changes",saveContinue:"Save draft and continue",changed:"This template changed on the server. Keep these edits open or select the template again to review the current version.",invalidResponse:"The server returned an invalid template record. Nothing has been confirmed saved.",unconfirmed:"The save outcome could not be confirmed. Keep these edits and retry the same save or review the server version.",languageLines:"Complete every language string as key=value and remove duplicate keys before saving."},
  fr:{dirty:"Modifications du modèle non enregistrées",confirm:"Enregistrez ce brouillon avant de continuer, abandonnez ces modifications ou annulez pour poursuivre la saisie.",discard:"Abandonner les modifications",saveContinue:"Enregistrer le brouillon et continuer",changed:"Ce modèle a changé sur le serveur. Conservez ces modifications ou sélectionnez à nouveau le modèle pour examiner la version actuelle.",invalidResponse:"Le serveur a renvoyé un modèle invalide. Aucun enregistrement n'est confirmé.",unconfirmed:"Le résultat de l'enregistrement n'a pas pu être confirmé. Conservez ces modifications puis réessayez le même enregistrement ou examinez la version du serveur.",languageLines:"Complétez chaque chaîne sous la forme clé=valeur et retirez les clés en double avant l'enregistrement."}
 } as const;
+const FIELD_TYPE_WORDS:Record<string,{en:string;fr:string}>={text:{en:"Short text",fr:"Texte court"},textarea:{en:"Long text",fr:"Texte long"},number:{en:"Number",fr:"Nombre"},
+ date:{en:"Date",fr:"Date"},datetime:{en:"Date and time",fr:"Date et heure"},select:{en:"List of choices",fr:"Liste de choix"},checkbox:{en:"Tick box",fr:"Case à cocher"},signature:{en:"Signature",fr:"Signature"}};
 const optionBuffers=(definition:Definition)=>definition.sections.map(section=>section.fields.map(field=>optionLines(field.options)));
 const stringBuffers=(definition:Definition)=>({en:linesOf(definition.strings?.en),fr:linesOf(definition.strings?.fr)});
 
@@ -201,20 +205,20 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
       {section.fields.map((field,j)=><fieldset key={j} disabled={!editable}>
        <legend>{t.fields} {j+1}</legend><div className={styles.opsFields}>
         {input(t.fieldKey,field.key,value=>updateField(i,j,{key:value}),64)}
-        <label className={styles.opsField}><span>{t.type}</span><select value={field.type} disabled={!editable} onChange={event=>updateField(i,j,{type:event.target.value as FieldType})}>{FIELD_TYPES.map(value=><option key={value}>{value}</option>)}</select></label>
+        <label className={styles.opsField}><span>{t.type}</span><select value={field.type} disabled={!editable} onChange={event=>updateField(i,j,{type:event.target.value as FieldType})}>{FIELD_TYPES.map(value=><option key={value} value={value}>{FIELD_TYPE_WORDS[value]?.[locale]??value}</option>)}</select></label>
         {input(t.labelEn,field.label.en,value=>updateField(i,j,{label:{...field.label,en:value}}))}
         {input(t.labelFr,field.label.fr,value=>updateField(i,j,{label:{...field.label,fr:value}}))}
         {input(t.binding,field.binding||"",value=>updateField(i,j,{binding:value}),128)}
         {input(t.pattern,field.validation?.pattern||"",value=>updateField(i,j,{validation:{...field.validation,pattern:value}}))}
-        <label className={styles.opsField}><span>{t.required}</span><input type="checkbox" checked={!!field.required} disabled={!editable} onChange={event=>updateField(i,j,{required:event.target.checked})}/></label>
+        <CheckField lang={locale} label={t.required} checked={!!field.required} onChange={required=>updateField(i,j,{required})}/>
        </div>
        {field.type==="select"&&<label className={styles.opsField}><span>{t.options}</span><textarea rows={3} value={options[i]?.[j]??optionLines(field.options)} disabled={!editable} onChange={event=>{const value=event.target.value;updateField(i,j,{options:parseOptions(value)});setOptions(previous=>previous.map((rows,index)=>index===i?rows.map((text,position)=>position===j?value:text):rows));}}/></label>}
-       {editable&&section.fields.length>1&&<button type="button" onClick={()=>{updateSection(i,{fields:section.fields.filter((_,position)=>position!==j)});setOptions(previous=>previous.map((rows,index)=>index===i?rows.filter((_,position)=>position!==j):rows));}}><Trash2 aria-hidden="true"/>{t.removeField}</button>}
+       {editable&&section.fields.length>1&&<button type="button" className={actions.secondary} onClick={()=>{updateSection(i,{fields:section.fields.filter((_,position)=>position!==j)});setOptions(previous=>previous.map((rows,index)=>index===i?rows.filter((_,position)=>position!==j):rows));}}><Trash2 aria-hidden="true"/>{t.removeField}</button>}
       </fieldset>)}
-      {editable&&<button type="button" onClick={()=>{updateSection(i,{fields:[...section.fields,blankField(section.fields.length+1)]});setOptions(previous=>previous.map((rows,index)=>index===i?[...rows,""]:rows));}}><Plus aria-hidden="true"/>{t.addField}</button>}{" "}
-      {editable&&definition.sections.length>1&&<button type="button" onClick={()=>{change(previous=>({...previous,sections:previous.sections.filter((_,index)=>index!==i)}));setOptions(previous=>previous.filter((_,index)=>index!==i));}}><Trash2 aria-hidden="true"/>{t.removeSection}</button>}
+      {editable&&<button type="button" className={actions.secondary} onClick={()=>{updateSection(i,{fields:[...section.fields,blankField(section.fields.length+1)]});setOptions(previous=>previous.map((rows,index)=>index===i?[...rows,""]:rows));}}><Plus aria-hidden="true"/>{t.addField}</button>}{" "}
+      {editable&&definition.sections.length>1&&<button type="button" className={actions.secondary} onClick={()=>{change(previous=>({...previous,sections:previous.sections.filter((_,index)=>index!==i)}));setOptions(previous=>previous.filter((_,index)=>index!==i));}}><Trash2 aria-hidden="true"/>{t.removeSection}</button>}
      </fieldset>)}
-     {editable&&<button type="button" onClick={()=>{change(previous=>({...previous,sections:[...previous.sections,blankSection(previous.sections.length+1)]}));setOptions(previous=>[...previous,[""]]);}}><Plus aria-hidden="true"/>{t.addSection}</button>}
+     {editable&&<button type="button" className={actions.secondary} onClick={()=>{change(previous=>({...previous,sections:[...previous.sections,blankSection(previous.sections.length+1)]}));setOptions(previous=>[...previous,[""]]);}}><Plus aria-hidden="true"/>{t.addSection}</button>}
      <h3>{t.strings}</h3><div className={styles.opsFields}>
       {(["en","fr"] as const).map(language=><label className={styles.opsField} key={language}><span>{language==="en"?t.stringsEn:t.stringsFr}</span>
        <textarea rows={3} value={strings[language]} disabled={!editable} onChange={event=>{const value=event.target.value;change(previous=>({...previous,strings:{en:previous.strings?.en||{},fr:previous.strings?.fr||{},[language]:parseLines(value)}}));setStrings(previous=>({...previous,[language]:value}));}}/>

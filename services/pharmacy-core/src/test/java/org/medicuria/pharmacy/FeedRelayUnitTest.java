@@ -70,4 +70,12 @@ class FeedRelayUnitTest {
   assertTrue(sql.contains("medication.release.stop_requested")&&sql.contains("medication.order.changed"));
   for(String denied:new String[]{"GRANT UPDATE","GRANT INSERT","DELETE","medication_display","dose_value","medicuria_clinical_runtime"})assertFalse(sql.contains(denied),denied);
  }
+ @org.junit.jupiter.api.Test void theQueueLabelIsTheRecordedNameAndStaysTheReferenceWithoutOne(){
+  Feed f=FeedRelay.feedOf(UUID.randomUUID(),1,"AUTHORIZED",UUID.randomUUID(),"routine",BigDecimal.ONE,"urn:s","S",UUID.randomUUID());
+  Object reference=f.body().get("patientLabel");
+  FeedRelay.named(f,"  ");
+  org.junit.jupiter.api.Assertions.assertEquals(reference,f.body().get("patientLabel"));
+  FeedRelay.named(f," SYNTHETIC Name ");
+  org.junit.jupiter.api.Assertions.assertEquals("SYNTHETIC Name",f.body().get("patientLabel"));
+ }
 }

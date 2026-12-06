@@ -5,7 +5,7 @@ import java.util.*;
 
 /** Patient-scoped bounded projections from protected aggregate store; NOT a broad facility-wide PHI search. */
 public final class TriageAuthenticatedReadGateway {
- public enum View {CASE_SUMMARY,FACILITY_QUEUE,STATION_QUEUE,PENDING_HANDOVERS,MANUAL_ESCALATIONS,PENDING_REASSESSMENTS,SAFETY_HOLDS,CLINICIAN_WORKLIST,ARRIVALS_SINCE,CASE_HISTORY}
+ public enum View {CASE_SUMMARY,FACILITY_QUEUE,STATION_QUEUE,PENDING_HANDOVERS,MANUAL_ESCALATIONS,PENDING_REASSESSMENTS,SAFETY_HOLDS,CLINICIAN_WORKLIST,ARRIVALS_SINCE,CASE_HISTORY,AWAITING_PRIORITY,AWAITING_ASSIGNMENT,CONSULTATION_WAITING}
  public record Response(List<TriageReadService.Summary> summaries,List<TriageCase.Change> history){
   public Response{summaries=List.copyOf(summaries);history=List.copyOf(history);}
  }
@@ -29,13 +29,16 @@ public final class TriageAuthenticatedReadGateway {
     case SAFETY_HOLDS->reader.safetyHolds(identity,proof,rows,trustedNow);
     case CLINICIAN_WORKLIST->reader.clinicianWorklist(identity,proof,rows,trustedNow,stationOrClinician);
     case ARRIVALS_SINCE->reader.arrivalsSince(identity,proof,rows,trustedNow,after);
+    case AWAITING_PRIORITY->reader.awaitingPriority(identity,proof,rows,trustedNow);
+    case AWAITING_ASSIGNMENT->reader.awaitingAssignment(identity,proof,rows,trustedNow);
+    case CONSULTATION_WAITING->reader.consultationWaiting(identity,proof,rows,trustedNow);
     default->throw new SecurityException("triage query unavailable");
    };
    seen.addAll(rows);
    return new Response(summaries,List.of());
   });
   // The list views filter on open_work (V219): finished cases found here are settled so later list reads skip them.
-  if(view==View.FACILITY_QUEUE||view==View.PENDING_HANDOVERS||view==View.MANUAL_ESCALATIONS||view==View.PENDING_REASSESSMENTS||view==View.SAFETY_HOLDS){
+  if(view==View.FACILITY_QUEUE||view==View.PENDING_HANDOVERS||view==View.MANUAL_ESCALATIONS||view==View.PENDING_REASSESSMENTS||view==View.SAFETY_HOLDS||view==View.AWAITING_PRIORITY||view==View.AWAITING_ASSIGNMENT||view==View.CONSULTATION_WAITING){
    var finished=seen.stream().filter(c->!TriageReadService.openWork(c)).toList();
    if(!finished.isEmpty())try{port.settleOpenWork(finished);}catch(RuntimeException ignored){/* the flag stays TRUE: listed, never hidden */}
   }

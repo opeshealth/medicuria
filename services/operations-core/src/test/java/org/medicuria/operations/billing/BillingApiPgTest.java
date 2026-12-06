@@ -100,7 +100,8 @@ final class BillingApiPgTest {
     .content("{\"accountId\":\""+accountId+"\",\"chargeCode\":\"NOPE\",\"quantity\":1,\"sourceKind\":\"ORDER\",\"sourceRef\":\"r\"}"))
    .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.error").value("charge_code_not_configured"));
   // a gateway tender with no provider is likewise refused (the invoice does not even need to exist for the 404 path)
-  mvc.perform(get(BASE+"/accounts/" + accountId)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("OPEN"));
+  mvc.perform(get(BASE+"/accounts/" + accountId)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("OPEN"))
+   .andExpect(jsonPath("$.accountId").exists()).andExpect(jsonPath("$.patientRef").exists());
   mvc.perform(get(BASE+"/accounts/not-a-uuid")).andExpect(status().isBadRequest());
   // other facility: the same token shape for a different facility sees nothing
   mvc.perform(get(BASE+"/ledger/trial-balance")).andExpect(status().isOk()).andExpect(content().json("[]"));

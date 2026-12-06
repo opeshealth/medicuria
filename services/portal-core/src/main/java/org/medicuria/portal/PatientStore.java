@@ -191,6 +191,17 @@ public class PatientStore {
    return slots.slots(a.cell(),a.facility(),service,from,to);
   });
  }
+ // ---- configured choices for the patient forms: the same access check as the screen that uses them
+ public List<String> services(PatientSession s,UUID requested){return choices(s,requested,SCOPE_APPOINTMENTS,"SERVICE");}
+ public List<String> teams(PatientSession s,UUID requested){return choices(s,requested,SCOPE_MESSAGES,"TEAM");}
+ private List<String> choices(PatientSession s,UUID requested,String scope,String kind){
+  Actor a=actor(s);
+  return store.scoped(a,()->{
+   authorize(s,a,requested,scope,null,false);
+   return jdbc.queryForList("SELECT code FROM medicuria_portal.config_values WHERE cell_id=? AND facility_id=? "+
+    "AND kind=? AND active ORDER BY code LIMIT 200",String.class,a.cell(),a.facility(),kind);
+  });
+ }
  public Reply requestAppointment(PatientSession s,UUID key,Appointment r){
   Actor a=actor(s);
   if(r==null)throw new Problem("invalid_appointment");

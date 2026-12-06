@@ -43,5 +43,6 @@ EN and FR text for every label; focus outlines come from the kit (2px `--focus`)
 `hint`, inline `error`, all wired by `aria-describedby`), `FormError` (server error kept in the form, `role="alert"`) and `FormActions`
 (primary first in DOM and visual order; `busy` disables and sets `aria-busy`). The same classes (`form-section`, `field`, `form-actions`,
 `button-secondary`, `button-danger`) are global in `globals.css` for forms that are not React-composed.
+Also `CheckField` (checkbox row with error), `RequiredNote`, `FormSection note`, `FormActions icon`, and `<form className="form-stack">` to space whole sections at the 960px form width.
 
 StatTile navigation uses a visible, named link after its values. The card surface is not clickable. Native confirmation dialogs use `lib/ui/dialog.ts` to keep Tab within visible controls; focus the safe action after opening.

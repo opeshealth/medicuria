@@ -20,7 +20,8 @@ public class Api {
  private final StaffService staff;
  private final TimeService time;
  private final PayrollService payroll;
- public Api(Clock clock,StaffService staff,TimeService time,PayrollService payroll,FacilitySettings settings){this.settings=settings;this.clock=clock;this.staff=staff;this.time=time;this.payroll=payroll;}
+ private final ProfileService profile;
+ public Api(Clock clock,StaffService staff,TimeService time,PayrollService payroll,FacilitySettings settings,ProfileService profile){this.profile=profile;this.settings=settings;this.clock=clock;this.staff=staff;this.time=time;this.payroll=payroll;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -36,6 +37,18 @@ public class Api {
  /** Second-person decision on a governed setting proposal: APPROVE puts it in force, REJECT closes it. */
  @PostMapping("/facility-settings/{settingKey}/decision") public ResponseEntity<Object> settingsDecide(@PathVariable String settingKey,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody FacilitySettings.Decision b,@AuthenticationPrincipal Jwt j){return out(settings.decide(actor(j),key(k),settingKey,req(b)));}
  private static final String K="Idempotency-Key";
+
+ // ---- staff profile: "me" routes take no staff id, the record comes from the verified subject
+ @GetMapping("/me/profile") public ResponseEntity<Map<String,Object>> myProfile(@AuthenticationPrincipal Jwt j){return ok(profile.myProfile(actor(j)));}
+ @PostMapping("/me/profile") public ResponseEntity<Object> saveMyProfile(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.ProfileRequest b,@AuthenticationPrincipal Jwt j){return out(profile.saveMyProfile(actor(j),key(k),req(b)));}
+ @PostMapping("/me/credentials") public ResponseEntity<Object> addMyCredential(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.CredentialRequest b,@AuthenticationPrincipal Jwt j){return out(profile.addMyCredential(actor(j),key(k),req(b)));}
+ @PostMapping("/me/credentials/{id}/withdraw") public ResponseEntity<Object> withdrawMyCredential(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.WithdrawRequest b,@AuthenticationPrincipal Jwt j){return out(profile.withdrawMyCredential(actor(j),key(k),id,req(b)));}
+ @PostMapping("/me/account-link") public ResponseEntity<Object> requestLink(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.LinkRequest b,@AuthenticationPrincipal Jwt j){return out(profile.requestLink(actor(j),key(k),req(b)));}
+ @GetMapping("/profile-reviews") public ResponseEntity<Map<String,Object>> pendingReviews(@AuthenticationPrincipal Jwt j){return ok(profile.pendingReviews(actor(j)));}
+ @PostMapping("/credentials/{id}/decision") public ResponseEntity<Object> decideCredential(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.CredentialDecision b,@AuthenticationPrincipal Jwt j){return out(profile.decideCredential(actor(j),key(k),id,req(b)));}
+ @PostMapping("/account-links/{id}/decision") public ResponseEntity<Object> decideLink(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody ProfileService.LinkDecision b,@AuthenticationPrincipal Jwt j){return out(profile.decideLink(actor(j),key(k),id,req(b)));}
+ @GetMapping("/staff/{id}/profile") public ResponseEntity<Map<String,Object>> staffProfile(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(profile.staffProfile(actor(j),id));}
+ @GetMapping("/staff-directory") public ResponseEntity<Map<String,Object>> directory(@AuthenticationPrincipal Jwt j){return ok(profile.directory(actor(j)));}
 
  // ---- S01 staff directory / S02 employment record
  @GetMapping("/organisation") public ResponseEntity<Map<String,Object>> organisation(@AuthenticationPrincipal Jwt j){return ok(staff.organisation(actor(j)));}

@@ -29,8 +29,8 @@ export const DASHBOARD_CARDS=Object.freeze([
  {id:"insurance-authorizations",module:"M20",api:"/api/insurance/proxy/authorizations",target:"M20-S01",en:"Prior authorisations",fr:"Accords préalables"},
  {id:"hr-leave",module:"M24",api:"/api/hr/proxy/leave-requests",target:"M24-S01",en:"Leave requests",fr:"Demandes de congé"},
  {id:"hr-changes",module:"M24",api:"/api/hr/proxy/changes",target:"M24-S01",en:"Staff record changes to approve",fr:"Modifications de dossier à approuver"},
- {id:"hr-bank",module:"M24",api:"/api/hr/proxy/payment-account-changes",urgent:true,target:"M24-S01",en:"Payment account changes to approve",fr:"Changements de compte de paiement à approuver"},
- {id:"hr-overlaps",module:"M24",api:"/api/hr/proxy/attendance/overlaps",target:"M24-S01",en:"Attendance overlaps",fr:"Chevauchements de présence"},
+ {id:"hr-bank",feature:"M24.pay",module:"M24",api:"/api/hr/proxy/payment-account-changes",urgent:true,target:"M24-S01",en:"Payment account changes to approve",fr:"Changements de compte de paiement à approuver"},
+ {id:"hr-overlaps",feature:"M24.attendance",module:"M24",api:"/api/hr/proxy/attendance/overlaps",target:"M24-S01",en:"Attendance overlaps",fr:"Chevauchements de présence"},
  {id:"procurement",module:"M21",api:"/api/operations/proxy/M21/items",target:"M21-S01",en:"Procurement records",fr:"Dossiers d’achat"},
  {id:"stores",module:"M22",api:"/api/operations/proxy/M22/items",target:"M22-S01",en:"Stock items",fr:"Articles en stock"},
  {id:"inspections",module:"M23",api:"/api/operations/proxy/M23/maintenance/inspections/pending",urgent:true,target:"M23-S01",en:"Inspections due",fr:"Inspections à réaliser"},
@@ -40,8 +40,8 @@ export const DASHBOARD_CARDS=Object.freeze([
  {id:"mortuary-cases",module:"M27",api:"/api/operations/proxy/M27/cases",target:"M27-S01",en:"Mortuary cases",fr:"Dossiers de la morgue"},
  {id:"org-changes",module:"M29",api:"/api/operations/proxy/M29/items",target:"M29-S01",en:"Facility structure and settings changes",fr:"Modifications de la structure et des paramètres"},
  {id:"notifications",module:"M37",api:"/api/operations/proxy/connectors/M37/queue",target:"M37-S01",en:"Notifications to deliver",fr:"Notifications à transmettre"},
- {id:"audit-exports",module:"M34",api:"/api/audit/proxy/exports",target:"M34-S01",en:"Audit exports to review",fr:"Exports d’audit à examiner"},
- {id:"audit-retention",module:"M34",api:"/api/audit/proxy/retention/reviews",target:"M34-S01",en:"Retention reviews",fr:"Revues de conservation"},
+ {id:"audit-exports",feature:"M34.exports",module:"M34",api:"/api/audit/proxy/exports",target:"M34-S01",en:"Audit exports to review",fr:"Exports d’audit à examiner"},
+ {id:"audit-retention",feature:"M34.retention",module:"M34",api:"/api/audit/proxy/retention/reviews",target:"M34-S01",en:"Retention reviews",fr:"Revues de conservation"},
  {id:"reliability-incidents",module:"M40",api:"/api/reliability/proxy/incidents",urgent:true,target:"M40-S01",en:"Service incidents",fr:"Incidents de service"},
  {id:"reliability-alarms",module:"M40",api:"/api/reliability/proxy/posture-alarms",urgent:true,target:"M40-S01",en:"Backup posture alarms",fr:"Alarmes de sauvegarde"},
  {id:"programmes-inbox",module:"probe",api:"/api/programmes/proxy/inbox?page=0&size=25",target:"/workforce/programmes",en:"Programme feedback inbox",fr:"Retours des programmes"},
@@ -92,11 +92,13 @@ export function zoneOf(body){
 const CLINICAL_AREAS=new Set(["M01","M02","M03","M04","M05","M06","M07","M08","M09","M10","M11","M12","M13","M14","M15","M16","M17"]);
 const FINANCE=new Set(["M19","M20"]);
 const navigable=status=>status==="available"||status==="check";
+/** A part with its own permission is left out when the session does not hold it. */
+const permitted=(statuses,feature)=>!feature||statuses?.[feature]!=="role";
 /** Cards whose module the server lets this session open, the role's own work area first, urgent cards before the rest. */
 export function selectCards(statuses,workArea){
  // Clinical homes never start with finance cards (UIUX v1.1 workforce shell); billing and claims stay on their own homes.
  const clinicalHome=CLINICAL_AREAS.has(workArea);
- const eligible=DASHBOARD_CARDS.filter(card=>(card.module==="probe"?!clinicalHome:navigable(statuses?.[card.module]))&&!(clinicalHome&&FINANCE.has(card.module)));
+ const eligible=DASHBOARD_CARDS.filter(card=>(card.module==="probe"?!clinicalHome:navigable(statuses?.[card.module]))&&!(clinicalHome&&FINANCE.has(card.module))&&permitted(statuses,card.feature));
  // Programme cards belong to the programmes area; elsewhere they follow the role's own modules.
  const mine=card=>card.module===workArea||(card.module==="probe"&&workArea==="programmes");
  const rank=card=>(mine(card)?0:2)+(card.urgent?0:1)+(card.module==="probe"&&!mine(card)?4:0);
@@ -132,16 +134,16 @@ export function cardPhase(status,body,listKey){
  * target: a catalogue screen id (shown when the server lets the session open its module) or a programme page path
  * (shown only after the named probe card read succeeded). Destinations re-authorise every request.
  */
-const A=(target,en,fr,probe)=>Object.freeze(probe?{target,en,fr,probe}:{target,en,fr});
+const A=(target,en,fr,probe,feature)=>Object.freeze({target,en,fr,...(probe?{probe}:{}),...(feature?{feature}:{})});
 export const ROLE_ACTIONS=Object.freeze({
- M21:[A("M21-S02","New requisition","Nouvelle demande"),A("M21-S03","Review approvals","Examiner les approbations"),A("M21-S04","Open purchase orders","Ouvrir les bons de commande"),A("M21-S05","Match goods receipts","Rapprocher les réceptions")],
+ M21:[A("M21-S02","New requisition","Nouvelle demande"),A("M21-S03","Review approvals","Examiner les approbations",null,"M21.approve"),A("M21-S04","Open purchase orders","Ouvrir les bons de commande",null,"M21.order"),A("M21-S05","Match goods receipts","Rapprocher les réceptions",null,"M21.match")],
  M22:[A("M22-S02","Receive goods","Réceptionner les biens"),A("M22-S03","Issue stock","Sortir le stock"),A("M22-S05","Count stock","Compter le stock"),A("M22-S01","Stores inventory","Inventaire du magasin")],
- M23:[A("M23-S03","Open a fault","Ouvrir une panne"),A("M23-S04","Record maintenance","Enregistrer la maintenance"),A("M23-S05","Review return to service","Examiner la remise en service"),A("M23-S01","Asset register","Registre des équipements")],
+ M23:[A("M23-S03","Open a fault","Ouvrir une panne"),A("M23-S04","Record maintenance","Enregistrer la maintenance"),A("M23-S05","Review return to service","Examiner la remise en service",null,"M23.return"),A("M23-S01","Asset register","Registre des équipements")],
  M25:[A("M25-S04","Open assigned trip","Ouvrir le trajet affecté"),A("M25-S03","Review readiness","Examiner la disponibilité"),A("M25-S05","Trip history and exceptions","Historique et exceptions des trajets")],
- M26:[A("M26-S01","Review diet orders","Examiner les régimes"),A("M26-S02","Submit a diet order","Soumettre un régime"),A("M26-S03","Meal production plan","Plan de production des repas"),A("M26-S04","Meal delivery","Livraison des repas")],
- M27:[A("M27-S02","Record intake","Enregistrer l’admission"),A("M27-S03","Record transfer","Enregistrer le transfert"),A("M27-S04","Review release","Examiner la remise"),A("M27-S01","Mortuary register","Registre de la morgue")],
+ M26:[A("M26-S01","Review diet orders","Examiner les régimes"),A("M26-S02","Submit a diet order","Soumettre un régime",null,"M26.prescribe"),A("M26-S03","Meal production plan","Plan de production des repas"),A("M26-S04","Meal delivery","Livraison des repas",null,"M26.delivery")],
+ M27:[A("M27-S02","Record intake","Enregistrer l’admission",null,"M27.intake"),A("M27-S03","Record transfer","Enregistrer le transfert"),A("M27-S04","Review release","Examiner la remise",null,"M27.review"),A("M27-S01","Mortuary register","Registre de la morgue")],
  M29:[A("M29-S04","Review proposed changes","Examiner les modifications"),A("M29-S01","Open facility configuration","Ouvrir la configuration"),A("M29-S03","Open service catalogue","Ouvrir le catalogue des services")],
- M34:[A("M34-S01","Search evidence","Rechercher des preuves"),A("M34-S02","Open an event","Ouvrir un événement"),A("M34-S04","Review exports","Examiner les exports"),A("M34-S05","Retention holds","Conservation et gel")],
+ M34:[A("M34-S01","Search evidence","Rechercher des preuves"),A("M34-S02","Open an event","Ouvrir un événement"),A("M34-S04","Review exports","Examiner les exports",null,"M34.exports"),A("M34-S05","Retention holds","Conservation et gel",null,"M34.holds")],
  M40:[A("M40-S02","Investigate incidents","Examiner les incidents"),A("M40-S03","Review backups","Examiner les sauvegardes"),A("M40-S01","Service health","Santé des services"),A("M39-S04","Open release plan","Ouvrir le plan de version")],
  programmes:[
   A("/workforce/programmes/uhc/eligibility","Service-date coverage check","Vérification de la couverture à la date du service","programmes-coverage"),
@@ -156,7 +158,7 @@ export const ROLE_ACTIONS=Object.freeze({
 /** The role's quick actions this session may open: module status for screens, a successful probe read for programme pages. */
 export function roleActions(statuses,workArea,loaded){
  const list=workArea&&Object.hasOwn(ROLE_ACTIONS,workArea)?ROLE_ACTIONS[workArea]:[];
- return list.filter(action=>action.probe?["ready","empty"].includes(loaded?.[action.probe]?.phase??""):navigable(statuses?.[action.target.split("-")[0]]));
+ return list.filter(action=>action.probe?["ready","empty"].includes(loaded?.[action.probe]?.phase??""):navigable(statuses?.[action.target.split("-")[0]])&&permitted(statuses,action.feature));
 }
 
 export const DASHBOARD_TEXT=Object.freeze({

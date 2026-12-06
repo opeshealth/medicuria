@@ -363,6 +363,9 @@ grep -v '^#' /init/personas.catalog | while IFS='|' read -r module key label aud
   printf '%s|%s|%s|%s|%s|%s|medicuria-synthetic-%s=%s\n' "$key" "$label" "$sub" "$TENANT" "$FACILITY" "$CELL" "$audience" "$perms" >> "$OUT/issuer/personas.txt"
   if [ "$audience" = operations ]; then printf '%s %s\n' "$sub" "$perms" >> "$OUT/seed/ops_roster.txt"; fi
 done
+# Consultation points (M03): the M29 organisation administrator also manages them in clinical-core. No patient capability or scope.
+ORGEDITOR=$(grep '^orgeditor|' "$OUT/issuer/personas.txt" | cut -d'|' -f3)
+if [ -n "$ORGEDITOR" ]; then sed -i "/^orgeditor|/ s|\$|;medicuria-synthetic-clinical=|" "$OUT/issuer/personas.txt"; fi
 # Public native clients of the two Expo apps: id|exact redirect|service audiences. They hold no secret, so the audience list is their only privilege boundary.
 cat > "$OUT/issuer/mobile_clients" <<MOBILE
 medicuria-synthetic-staff-mobile|org.medicuria.staff://oauth/callback|medicuria-synthetic-offline
@@ -410,6 +413,18 @@ grant.6.facilityActive=true
 grant.6.shiftActive=true
 grant.6.revoked=false
 EOF2
+if [ -n "$ORGEDITOR" ]; then
+  cat >> "$OUT/clinical-core/roster.txt" <<EOF2
+grant.90.actor=$ORGEDITOR
+grant.90.tenant=$TENANT
+grant.90.facility=$FACILITY
+grant.90.capabilities=consultation:manage,triage:read,facility:view
+grant.90.patients=
+grant.90.facilityActive=true
+grant.90.shiftActive=true
+grant.90.revoked=false
+EOF2
+fi
 # M07-M12 roster grants, one line per persona: actor|patient scope (P = the synthetic patient, empty = none)|capabilities. No capability grants a clinical rule or governed value.
 n=7
 while IFS='|' read -r who scope caps; do
@@ -443,7 +458,7 @@ $LABTECHBENCH||lab:read,lab:specimen,lab:result_enter,lab:result_submit
 $LABVERIFIER|P|lab:read,lab:facility,lab:verify,lab:release,lab:amend,lab:critical_sweep
 $LABCFGMAKER||lab:read,lab:config_propose
 $LABCFGCHECK||lab:read,lab:config_review
-$IMGORDER|P|imaging:read,imaging:request,imaging:schedule,imaging:cancel
+$IMGORDER|P|imaging:read,imaging:request,imaging:schedule,imaging:cancel,encounter.read,encounter.worklist
 $IMGTECH|P|imaging:read,imaging:acquire,imaging:pacs-launch
 $IMGREPORT|P|imaging:read,imaging:report,imaging:screening-review
 $IMGVERIFY|P|imaging:read,imaging:verify
@@ -564,6 +579,7 @@ printf 'SCHEDULER=%s\nSTORES=%s\nWARD=%s\nPATIENT=%s\n' "$SCHEDULER" "$STORES" "
 printf 'DEMO_PATIENTS=%s\n' "$DEMO_PATIENTS" >> "$OUT/seed/ids.env"
 printf 'BILLING=%s\nSTOREKEEPER=%s\nFACILITIES=%s\nDRIVER=%s\nMORTUARY=%s\nPORTALACCT=%s\n' "$BILLING" "$STOREKEEPER" "$FACILITIES" "$DRIVER" "$MORTUARY" "$PORTALACCT" >> "$OUT/seed/ids.env"
 printf 'LABVERIFIER=%s\nSTORESCLERK=%s\nASSETOFFICER=%s\nNUTRIWRITER=%s\n' "$LABVERIFIER" "$STORESCLERK" "$ASSETOFFICER" "$NUTRIWRITER" >> "$OUT/seed/ids.env"
+printf 'CONSULT_TRIAGE=%s\nCONSULT_CLINICIAN=%s\nCONSULT_WARDNURSE=%s\n' "$TRIAGE" "$CLINICIAN" "$WARDNURSE" >> "$OUT/seed/ids.env"
 # actor|permissions: workforce_grants the seed writes. BFF and M20 tokens are a subset of these.
 cat > "$OUT/seed/ops_grants.txt" <<EOG
 $EVREQ|$EVR
@@ -662,6 +678,8 @@ chown -R 0:0 "$OUT/m37-roster-token"
 # Every staff account may read the hospital's display profile (name, print identity, language, date display): the operations audience with no
 # permission, which operations-core serves on the display route only. Portal accounts are skipped. Runs before the pilot roles, which keep it.
 sh /init/staff-display-access.sh "$OUT"
+# Every staff account maintains its own staff profile (hr-payroll-core "me" routes).
+sh /init/staff-self-profile.sh "$OUT"
 # Pilot roles (init/pilot-roles.catalog): the everyday jobs behind the login cards get what one person does in a small hospital. Off by default,
 # so the narrow test personas the browser lanes rely on stay as they are.
 if [ "${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}" = 1 ]; then sh /init/pilot-roles.sh "$OUT" /init/pilot-roles.catalog; fi

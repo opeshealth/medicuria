@@ -7,6 +7,7 @@ import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {STRINGS} from "../../lib/m31/template-designer";
+import {stateWord} from "../reliability/state-words";
 import type {Item,Locale,Strings} from "../../lib/m31/template-designer";
 
 export class OperationsError extends Error{constructor(code:string,public status:number){super(code);}}
@@ -60,9 +61,10 @@ export function TemplateFrame({screenId,name,nameFr,locale,setLocale,t,state,not
  </section>;
 }
 export function TemplateList({items,selected,onSelect,empty,title}:{items:Item[];selected:string|null;onSelect:(i:Item)=>void;empty:string;title:string}){
+ const [locale]=useShellLanguage();
  return <section className={styles.opsPanel} aria-label={title}><h2>{title}</h2>
   {items.length===0?<p>{empty}</p>:<ul className={styles.opsRecords}>{items.map(i=><li key={i.id}>
    <button type="button" className={styles.opsRecord} aria-pressed={selected===i.id} onClick={()=>onSelect(i)}>
-    <strong>{String(i.fields.title||i.recordType)}</strong><small>{i.status} · v{i.version}</small></button></li>)}</ul>}
+    <strong>{String(i.fields.title||i.recordType)}</strong><small>{stateWord(locale,i.status)} · v{i.version}</small></button></li>)}</ul>}
  </section>;
 }

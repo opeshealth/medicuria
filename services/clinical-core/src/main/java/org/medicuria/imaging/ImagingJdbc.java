@@ -667,7 +667,7 @@ public final class ImagingJdbc {
    case "screening"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE screening_state='PENDING_REVIEW' AND cancelled_at IS NULL ORDER BY created_at,request_id LIMIT 200");
    case "schedule"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED') ORDER BY created_at,request_id LIMIT 200");
    case "acquisition"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state='SCHEDULED' ORDER BY created_at,request_id LIMIT 200");
-   default->rows(c,"SELECT v.version_id,v.request_id,r.accession_number,v.version_no,v.kind,v.author_id,v.submitted_at,v.critical_finding,v.row_version FROM imaging_report_versions v JOIN imaging_requests r ON r.tenant_id=v.tenant_id AND r.facility_id=v.facility_id AND r.request_id=v.request_id WHERE v.status='SUBMITTED' ORDER BY v.submitted_at,v.version_id LIMIT 200");
+   default->rows(c,"SELECT v.version_id,v.request_id,r.accession_number,r.patient_id,r.procedure_display,v.version_no,v.kind,v.author_id,v.submitted_at,v.critical_finding,v.row_version FROM imaging_report_versions v JOIN imaging_requests r ON r.tenant_id=v.tenant_id AND r.facility_id=v.facility_id AND r.request_id=v.request_id WHERE v.status='SUBMITTED' ORDER BY v.submitted_at,v.version_id LIMIT 200");
   });
  }
  public Map<String,Object> detail(TrustedAccessContext a,UUID requestId){

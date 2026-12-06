@@ -10,6 +10,10 @@ import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
 import {RefusalState} from "./app-shell/RefusalState";
 import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import styles from "../app/workforce/mortuary/mortuary.module.css";
+import {ArrowRightLeft,Check,ClipboardPlus,PackageCheck,Printer,RefreshCw,ShieldCheck,UserCheck,type LucideIcon} from "lucide-react";
+import {Field as FormField,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
+import {usePatientNames} from "../lib/app-shell/patient-names";
+import actions from "./shared-pickers/actions.module.css";
 import {PrintMark} from "./print-marks/PrintMark";
 import {OpsLangSwitch,useOpsLang} from "./OpsLang";
 import {hasKey,lookup} from "../lib/ops-lang/i18n";
@@ -32,6 +36,9 @@ type Summary={generatedAt:string;totalCases:number;byState:Record<string,number>
 type ReleaseRecord={printId:string;documentStatus:string;watermark:string;issuable:boolean;blockers:string[];
  signatureStatus:string;caseId:string;state:string;version:number;receivedAt:string;releasedAt:string|null;
  custody:Custody[];approvals:Approval[];activeLegalHolds:number;contentSha256:string;generatedAt:string};
+type Receiver={staffId:string;shiftUntil:string};
+type Candidate={decedentRef:string;currentProofs:number};
+type Pick<T>={rows:T[]|null;failure:ReadFailure|null};
 type Screen="M27-S01"|"M27-S02"|"M27-S03"|"M27-S04"|"M27-S05";
 type Action="IDENTIFY"|"STORE"|"TRANSFER"|"REVIEW_RELEASE"|"AUTHORIZE_RELEASE"|"HANDOVER";
 type FieldKey="evidenceRef"|"storageCode"|"receivingStaffId"|"recipientRef"|"authorityRef"
@@ -45,6 +52,13 @@ const taskLabelsFr:Record<Screen,string>={
  "M27-S04":"Autoriser la remise",
  "M27-S05":"Confirmer la remise"
 };
+// The work waiting on each task screen, by case state. The register shows every case.
+const pendingStates:Record<Screen,string[]|null>={
+ "M27-S01":null,"M27-S02":["RECEIVED"],"M27-S03":["IDENTIFIED","STORED"],
+ "M27-S04":["STORED","RELEASE_REVIEWED"],"M27-S05":["RELEASE_AUTHORIZED"]
+};
+const actionIcons:Record<Action,LucideIcon>={IDENTIFY:UserCheck,STORE:PackageCheck,TRANSFER:ArrowRightLeft,REVIEW_RELEASE:ShieldCheck,AUTHORIZE_RELEASE:Check,HANDOVER:Check};
+const intakeKeys=["decedentRef","receivingStaffId","intakeRef","deathRef","authorizationRef","originatingUnitRef","belongingsSealRef"];
 const apiPrefix="/api/operations/proxy/M27/";
 const emailLessCode=/^[A-Za-z0-9_.:/-]{1,160}$/;
 const uuid=/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/;
@@ -235,7 +249,6 @@ function readableDate(value:string|null){
  const date=new Date(value);
  return showTime(date);
 }
-function personRef(id:string){return id.length>18?id.slice(0,8)+"…"+id.slice(-5):id;}
 export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  screenId:string;name:string;nameFr:string;primaryAction:string
 }){
@@ -259,6 +272,12 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  const [pendingCommand,setPendingCommand]=useState<string|null>(null);
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState("");
+ const [invalid,setInvalid]=useState("");
+ const [showAll,setShowAll]=useState(false);
+ const [receivers,setReceivers]=useState<Pick<Receiver>>({rows:null,failure:null});
+ const [candidates,setCandidates]=useState<Pick<Candidate>>({rows:null,failure:null});
+ const [summaryFailure,setSummaryFailure]=useState<ReadFailure|null>(null);
+ const [recordFailure,setRecordFailure]=useState<ReadFailure|null>(null);
  const selected=records.find(x=>x.caseId===selectedId)||null;
  const available=selected?(applicable[screen][selected.state]||[]):[];
  const say=(en:string,fr:string)=>language==="fr"?fr:en;
@@ -279,12 +298,25 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    }});
   return ()=>{alive=false;};
  },[]);
+ const failureOf=(err:unknown):ReadFailure=>({status:(err as {status?:number}).status,code:(err as Error).message});
+ // Pick lists for the forms, read again after each recorded step. A failed read is shown as failed, never as an empty list.
+ useEffect(()=>{
+  if(state!=="authorized")return;
+  let alive=true;
+  function read<T>(path:string,set:(value:Pick<T>)=>void){
+   request<T[]>(path).then(rows=>{if(!Array.isArray(rows))throw new Error("invalid_server_response");if(alive)set({rows,failure:null});})
+    .catch(err=>{if(alive)set({rows:null,failure:failureOf(err)});});
+  }
+  if(screen==="M27-S02")read<Candidate>("intake-candidates",setCandidates);
+  if(screen==="M27-S02"||screen==="M27-S03"||screen==="M27-S05")read<Receiver>("custody-receivers",setReceivers);
+  return ()=>{alive=false;};
+ },[state,screen,records]);
  useEffect(()=>{
   if(state!=="authorized"||screen!=="M27-S01")return;
   let alive=true;
   request<Summary>("cases/reports/summary")
-   .then(row=>{if(alive)setSummary(row);})
-   .catch(()=>{if(alive)setSummary(null);});
+   .then(row=>{if(alive){setSummary(row);setSummaryFailure(null);}})
+   .catch(err=>{if(alive){setSummary(null);setSummaryFailure(failureOf(err));}});
   return ()=>{alive=false;};
  },[state,screen,records]);
  useEffect(()=>{
@@ -309,17 +341,21 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    request<Audit[]>(`cases/${selectedId}/audit`)
     .then(rows=>{if(active)setAudits(rows);read("audits");})
     .catch(err=>{if(active)setAudits([]);failed("audits")(err);});
-   setRecord(null);
+   setRecord(null);setRecordFailure(null);
    request<ReleaseRecord>(`cases/${selectedId}/release-record`)
     .then(row=>{if(active)setRecord(row);})
-    .catch(()=>{if(active)setRecord(null);});
+    .catch(err=>{if(active){setRecord(null);setRecordFailure(failureOf(err));}});
   }
   return ()=>{active=false;};
  },[selectedId,screen,selected?.version]);
- const filtered=useMemo(()=>records.filter(c=>[c.caseId,c.decedentRef,c.state,
-  c.currentStorage||""].some(s=>s.toLowerCase().includes(query.trim().toLowerCase()))),[records,query]);
- const choose=(id:string)=>{setSelectedId(id);setForm({});setPendingCommand(null);setNotice("");};
- const onChange=(key:string,value:string)=>{setForm(current=>({...current,[key]:value}));setPendingCommand(null);};
+ const nameOf=usePatientNames([...records.map(c=>c.decedentRef),...(candidates.rows??[]).map(c=>c.decedentRef)]);
+ const pending=pendingStates[screen];
+ const needle=query.trim().toLowerCase();
+ const filtered=useMemo(()=>records.filter(c=>(showAll||!pending||pending.includes(c.state)||c.caseId===selectedId)&&
+  [c.caseId,nameOf(c.decedentRef),c.decedentRef,c.state,c.currentStorage||""].some(s=>s.toLowerCase().includes(needle))),
+  [records,needle,showAll,pending,selectedId,nameOf]);
+ const choose=(id:string)=>{setSelectedId(id);setForm({});setPendingCommand(null);setNotice("");setInvalid("");};
+ const onChange=(key:string,value:string)=>{setForm(current=>({...current,[key]:value}));setPendingCommand(null);setInvalid("");};
  async function execute(action:Action|"RECEIVE"){
   if(busy)return;
   const data=form;
@@ -327,6 +363,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    const required=action==="RECEIVE"?
     ["decedentRef","intakeRef","deathRef","originatingUnitRef","authorizationRef",
      "belongingsSealRef","receivingStaffId"]:fields[action].map(f=>f.key);
+   setInvalid("");
    for(const key of required){
     const value=data[key]?.trim();
     if(!value)throw new Error("required_"+key);
@@ -365,18 +402,49 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    setSelectedId(updated.caseId);
    setNotice(say("The authorized transition was recorded. Confirm the new state and custody history.",
     "L'opération autorisée est enregistrée. Vérifiez le nouvel état et la chaîne de garde."));
-  }catch(err){setNotice(say("Action denied or not completed: ","Action refusée ou non achevée : ")+message(err,language));}
+  }catch(err){
+   const code=err instanceof Error?err.message:"";
+   const field=/^(?:required|invalid)_(.+)$/.exec(code)?.[1];
+   if(field&&fieldNames[field]){setInvalid(code);setNotice("");}
+   else setNotice(say("Action denied or not completed: ","Action refusée ou non achevée : ")+message(err,language));
+  }
   finally{setBusy(false);}
  }
- const fieldInput=(key:string,label:string,hint:string,kind:"text"|"uuid"="text")=>(
-  <label className={styles.field} key={key}>
-   <span>{label}</span>
-   <input type="text" maxLength={160} autoComplete="off" inputMode="text"
-    aria-describedby={screenId+"-"+key+"-hint"}
-    value={form[key]||""} onChange={e=>onChange(key,e.target.value)} required
-    placeholder={kind==="uuid"?"xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx":undefined}/>
-   <small id={screenId+"-"+key+"-hint"}>{hint}</small>
-  </label>);
+ const errorFor=(key:string)=>invalid&&invalid.slice(invalid.indexOf("_")+1)===key?message(new Error(invalid),language):null;
+ const staffLabel=(row:Receiver,index:number)=>say("Custody officer ","Agent de garde ")+(index+1)+" · "+row.staffId.slice(0,8)+
+  " · "+say("shift until ","garde jusqu'au ")+readableDate(row.shiftUntil);
+ const picker=(key:string,label:string,hint:string,source:Pick<unknown>,options:{value:string;text:string}[],empty:string)=>
+  <div key={key}>
+   <FormField label={label} lang={language} required hint={hint} error={errorFor(key)}>
+    <select name={key} value={options.some(o=>o.value===form[key])?form[key]:""} disabled={!source.rows} onChange={e=>onChange(key,e.target.value)}>
+     <option value="">{say("Select","Choisir")}</option>
+     {options.map(o=><option key={o.value} value={o.value}>{o.text}</option>)}
+    </select>
+   </FormField>
+   {!source.rows?<UnreadList failure={source.failure} reading={!source.failure}/>:options.length===0&&<p role="status" className={styles.hint}>{empty}</p>}
+  </div>;
+ const fieldInput=(key:string,label:string,hint:string)=>{
+  if(key==="receivingStaffId"||key==="witnessStaffId")return picker(key,label,hint,receivers,
+   (receivers.rows??[]).map((row,i)=>({value:row.staffId,text:staffLabel(row,i)})),
+   say("No other custody officer is on shift.","Aucun autre agent de garde n'est en service."));
+  if(key==="decedentRef")return picker(key,label,hint,candidates,
+   (candidates.rows??[]).map(row=>({value:row.decedentRef,text:nameOf(row.decedentRef)+" · "+row.currentProofs+say(" current intake proofs"," preuves d'admission en cours")})),
+   say("No decedent with current intake evidence is waiting for intake.","Aucun défunt doté de preuves d'admission en cours n'attend son admission."));
+  return <FormField key={key} label={label} lang={language} required hint={hint} error={errorFor(key)}>
+   <input type="text" name={key} maxLength={160} autoComplete="off" value={form[key]||""} onChange={e=>onChange(key,e.target.value)}/>
+  </FormField>;
+ };
+ const intakeText:Record<string,[string,string]>={
+  decedentRef:[say("Decedent","Défunt"),say("Verified registry identity with issued evidence","Identité vérifiée au registre, avec preuves délivrées")],
+  receivingStaffId:[say("Receiving mortuary officer","Agent mortuaire réceptionnaire"),say("On shift and different from you","En service et différent de vous")],
+  intakeRef:[say("Identity intake attestation reference","Attestation d'admission"),say("Registered incoming custody evidence","Preuve enregistrée de prise en garde")],
+  deathRef:[say("Verified death record reference","Référence de l'acte de décès"),say("Death confirmation from independent authority","Constat de décès établi par une autorité indépendante")],
+  authorizationRef:[say("Intake authorization document","Document autorisant l'admission"),say("Independent institutional intake authorization","Autorisation d'admission établie de façon indépendante")],
+  originatingUnitRef:[say("Originating clinical unit","Service d'origine"),say("Verified origin unit code","Code vérifié du service d'origine")],
+  belongingsSealRef:[say("Sealed belongings reference","Référence des effets personnels scellés"),say("Independent sealed-belongings inventory","Inventaire indépendant des effets scellés")]
+ };
+ const intakeFields=(keys:string[])=>keys.map(key=>fieldInput(key,intakeText[key][0],intakeText[key][1]));
+ const invalidText=invalid?message(new Error(invalid),language):null;
  const activeAction=available[0]||null;
  // The first failed read stored its message before the language was known here: show it in the current language.
  const shownNotice=state!=="authorized"&&state!=="loading"&&readRefusal.code&&notice===message(new Error(readRefusal.code))?
@@ -396,7 +464,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    <div className={styles.controls}>
     <OpsLangSwitch lang={language} change={setLanguage}/>
     <button type="button" onClick={()=>load().catch(err=>setNotice(message(err,language)))}
-     disabled={busy} className={styles.quiet}>{say("Refresh","Actualiser")}</button>
+     disabled={busy} className={actions.secondary+" "+styles.quiet}><RefreshCw size={18} aria-hidden="true"/>{say("Refresh","Actualiser")}</button>
    </div>
   </header>
   {notice&&!(state==="forbidden"&&readRefusal.code==="workforce_shift_inactive")&&<p role="alert" className={styles.notice}>{noticeLines[0]}{noticeLines.length>1&&<><br/><small>{noticeLines.slice(1).join(" ")}</small></>}</p>}
@@ -404,7 +472,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    "Vérification des autorisations et chargement…")}</p>}
   {state==="signin"&&<section className={styles.gate}>
    <h2>{say("Verified hospital sign-in required","Connexion hospitalière vérifiée requise")}</h2>
-   <p>{say("Access is blocked until the authorized OIDC session is established.",
+   <p>{say("Access is blocked until you are signed in.",
     "L'accès reste bloqué sans une session institutionnelle valide.")}</p>
    <a className={styles.primaryLink} href="/login?workspace=operations">
     {say("Sign in with hospital identity","Se connecter avec l'identité institutionnelle")}</a>
@@ -420,19 +488,21 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
   {state==="authorized"&&<div className={styles.columns}>
    <section className={styles.panel} aria-label={say("Case register","Registre des dossiers")}>
     <h2>{say("Case register","Registre des dossiers")}</h2>
-    <label className={styles.field}><span>{say("Find case","Rechercher un dossier")}</span>
-     <input value={query} onChange={e=>setQuery(e.target.value)}
-      placeholder={say("Case ID, identifier or state","Identifiant ou état")}
-      maxLength={160}/>
-    </label>
+    <FormField label={say("Find case","Rechercher un dossier")} lang={language}>
+     <input type="search" value={query} onChange={e=>setQuery(e.target.value)} maxLength={160}
+      placeholder={say("Name, reference or state","Nom, référence ou état")}/>
+    </FormField>
+    {pending&&<button type="button" aria-pressed={showAll} className={actions.secondary} onClick={()=>setShowAll(v=>!v)}>
+     {showAll?say("Show waiting work only","Afficher le travail en attente"):say("Show all records","Afficher tous les dossiers")}</button>}
     <p className={styles.hint}>{filtered.length} {say("authorized records","dossiers autorisés")}</p>
-    {filtered.length===0?<p>{say("No authorized records in this facility.",
-     "Aucun dossier autorisé dans cet établissement.")}</p>:
+    {filtered.length===0?<p>{records.length===0?say("No authorized records in this facility.",
+     "Aucun dossier autorisé dans cet établissement."):needle?say("No record matches this search.","Aucun dossier ne correspond à cette recherche."):
+     say("No record is waiting on this screen.","Aucun dossier n'est en attente sur cet écran.")}</p>:
      <ul className={styles.list}>{filtered.map(c=><li key={c.caseId}>
       <button type="button" aria-pressed={selectedId===c.caseId}
        className={styles.caseButton} onClick={()=>choose(c.caseId)}>
-       <strong>{say("Case","Dossier")} {personRef(c.caseId)}</strong>
-       <span>{say("Decedent","Défunt")} {personRef(c.decedentRef)}</span>
+       <strong>{say("Case","Dossier")} {c.caseId.slice(0,8)}</strong>
+       <span>{say("Decedent","Défunt")} {nameOf(c.decedentRef)}</span>
        <span>{codeText(c.state)} · v{c.version}</span>
        <small>{say("Received","Reçu")} {readableDate(c.receivedAt)} · {c.currentStorage||say("Not in storage","Hors stockage")}</small>
        <small>{c.state==="RECEIVED"?say("Identification: pending","Identification : en attente"):say("Identification: recorded","Identification : enregistrée")} · {c.state==="RELEASED"?say("Released","Remis"):c.state==="RELEASE_AUTHORIZED"?say("Release: authorized","Remise : autorisée"):c.state==="RELEASE_REVIEWED"?say("Release: reviewed","Remise : examinée"):say("Not released","Non remis")}</small>
@@ -440,6 +510,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
      </li>)}</ul>}
    </section>
    <div className={styles.mainColumn}>
+    {screen==="M27-S01"&&!summary&&summaryFailure&&<section className={styles.panel}><h2>{say("Register summary","Synthèse du registre")}</h2><UnreadList failure={summaryFailure}/></section>}
     {screen==="M27-S01"&&summary&&<section className={styles.panel} aria-label={say("Register summary","Synthèse du registre")}>
      <h2>{say("Register summary","Synthèse du registre")}</h2>
      <dl className={styles.facts}>
@@ -456,18 +527,14 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
      <h2>{say("Verified intake","Admission avec preuves vérifiées")}</h2>
      <p className={styles.hint}>{say("The death record and identity attestations must already exist in the independent authority source.",
       "L'acte de décès et les preuves d'identité doivent déjà figurer dans le registre compétent.")}</p>
-     <form onSubmit={e=>{e.preventDefault();void execute("RECEIVE");}}>
-      <div className={styles.fields}>
-       {fieldInput("decedentRef",say("Existing decedent identity ID","Identifiant du défunt"),say("Authoritatively verified registry identity","Identité vérifiée au registre"),"uuid")}
-       {fieldInput("intakeRef",say("Identity intake attestation reference","Attestation d'admission"),say("Registered incoming custody evidence","Preuve enregistrée de prise en garde"))}
-       {fieldInput("deathRef",say("Verified death record reference","Référence de l'acte de décès"),say("Death confirmation from independent authority","Constat de décès établi par une autorité indépendante"))}
-       {fieldInput("originatingUnitRef",say("Originating clinical unit","Service d'origine"),say("Verified origin unit code","Code vérifié du service d'origine"))}
-       {fieldInput("authorizationRef",say("Intake authorization document","Document autorisant l'admission"),say("Independent institutional intake authorization","Autorisation d'admission établie de façon indépendante"))}
-       {fieldInput("belongingsSealRef",say("Sealed belongings reference","Référence des effets personnels scellés"),say("Independent sealed-belongings inventory","Inventaire indépendant des effets scellés"))}
-       {fieldInput("receivingStaffId",say("Receiving mortuary officer ID","Identifiant de l'agent réceptionnaire"),say("Active shift, distinct from requesting intake officer","Garde en cours, agent distinct du demandeur de l'admission"),"uuid")}
-      </div>
-      <button className={styles.primary} type="submit" disabled={busy}>
-       {busy?say("Submitting…","Enregistrement…"):say("Record independently verified intake","Enregistrer l'admission vérifiée")}</button>
+     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void execute("RECEIVE");}}>
+      <RequiredNote lang={language}/>
+      <FormSection legend={say("Decedent and receiving staff","Défunt et agent réceptionnaire")} columns={2}>{intakeFields(intakeKeys.slice(0,2))}</FormSection>
+      <FormSection legend={say("Identity and authorizing documents","Identité et documents d'autorisation")} columns={2}>{intakeFields(intakeKeys.slice(2,5))}</FormSection>
+      <FormSection legend={say("Origin and belongings","Provenance et effets personnels")} columns={2}>{intakeFields(intakeKeys.slice(5))}</FormSection>
+      <FormError message={invalidText}/>
+      <FormActions primary={say("Record independently verified intake","Enregistrer l'admission vérifiée")} icon={<ClipboardPlus size={18} aria-hidden="true"/>}
+       primaryClassName={styles.primary} busy={busy} busyLabel={say("Submitting…","Enregistrement…")}/>
      </form>
     </section>}
     {selected?<section className={styles.panel}>
@@ -476,31 +543,38 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
        <span className={styles.state}>{codeText(selected.state)}</span>
       </div>
       <dl className={styles.facts}>
-       <div><dt>{say("Case ID","Référence du dossier")}</dt><dd>{selected.caseId}</dd></div>
-       <div><dt>{say("Decedent identity reference","Référence du défunt")}</dt><dd>{selected.decedentRef}</dd></div>
+       <div><dt>{say("Case reference","Référence du dossier")}</dt><dd>{selected.caseId.slice(0,8)}</dd></div>
+       <div><dt>{say("Decedent","Défunt")}</dt><dd>{nameOf(selected.decedentRef)}</dd></div>
        <div><dt>{say("Originating unit","Service d'origine")}</dt><dd>{selected.originatingUnitRef}</dd></div>
        <div><dt>{say("Sealed belongings","Effets personnels scellés")}</dt><dd>{selected.belongingsSealRef}</dd></div>
-       <div><dt>{say("Receiving officer","Agent réceptionnaire")}</dt><dd>{personRef(selected.intakeReceivingStaff)}</dd></div>
+       <div><dt>{say("Receiving officer","Agent réceptionnaire")}</dt><dd>{selected.intakeReceivingStaff.slice(0,8)}</dd></div>
        <div><dt>{say("Current storage","Emplacement actuel")}</dt><dd>{selected.currentStorage||"—"}</dd></div>
        <div><dt>{say("Version","Version")}</dt><dd>{selected.version}</dd></div>
        <div><dt>{say("Received","Date de réception")}</dt><dd>{readableDate(selected.receivedAt)}</dd></div>
        <div><dt>{say("Released","Date de remise")}</dt><dd>{readableDate(selected.releasedAt)}</dd></div>
       </dl>
-      {screen!=="M27-S01"&&activeAction&&<section className={styles.actionPanel}>
-       <h3>{say(actionTitles[activeAction].en,actionTitles[activeAction].fr)}</h3>
+      <details className={styles.refs}>
+       <summary>{say("Full references for evidence requests","Références complètes pour les demandes de preuve")}</summary>
+       <p>{say("Case","Dossier")}: <code>{selected.caseId}</code></p>
+       <p>{say("Decedent","Défunt")}: <code>{selected.decedentRef}</code></p>
+      </details>
+      {screen!=="M27-S01"&&activeAction&&(()=>{
+       const Icon=actionIcons[activeAction],title=say(actionTitles[activeAction].en,actionTitles[activeAction].fr);
+       return <section className={styles.actionPanel}>
+       <h3>{title}</h3>
        <p className={styles.hint}>{say(descriptions[activeAction].en,descriptions[activeAction].fr)}</p>
-       <form key={selected.caseId+"-"+activeAction} onSubmit={e=>{
+       <form className="form-stack" noValidate key={selected.caseId+"-"+activeAction} onSubmit={e=>{
         e.preventDefault();void execute(activeAction);
        }}>
-        <div className={styles.fields}>
-         {fields[activeAction].map(f=>fieldInput(f.key,say(f.label,f.labelFr),say(f.hint,f.hintFr),
-           f.key==="receivingStaffId"||f.key==="witnessStaffId"?"uuid":"text"))}
-        </div>
-        <button className={styles.primary} type="submit" disabled={busy}>
-         {busy?say("Validating…","Vérification…"):
-          say(actionTitles[activeAction].en,actionTitles[activeAction].fr)}</button>
+        <RequiredNote lang={language}/>
+        <FormSection legend={say("Details to record","Informations à enregistrer")} columns={2}>
+         {fields[activeAction].map(f=>fieldInput(f.key,say(f.label,f.labelFr),say(f.hint,f.hintFr)))}
+        </FormSection>
+        <FormError message={invalidText}/>
+        <FormActions primary={title} icon={<Icon size={18} aria-hidden="true"/>} primaryClassName={styles.primary}
+         busy={busy} busyLabel={say("Validating…","Vérification…")}/>
        </form>
-      </section>}
+      </section>;})()}
       {screen!=="M27-S01"&&!activeAction&&<p role="status" className={styles.hint}>
        {say("No action on this screen is permitted from the current state.",
         "Aucune action n'est autorisée sur cet écran depuis l'état actuel.")}</p>}
@@ -511,11 +585,13 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
         <thead><tr><th>{say("Version","Version")}</th><th>{say("Event","Événement")}</th>
          <th>{say("From","Origine")}</th><th>{say("To","Destination")}</th>
          <th>{say("Seal","Scellé")}</th><th>{say("Condition","État")}</th>
+         <th>{say("Recorded by","Enregistré par")}</th><th>{say("Received or witnessed by","Reçu ou attesté par")}</th>
          <th>{say("Time","Date")}</th></tr></thead>
         <tbody>{custody.map(e=><tr key={e.version}><td>{e.version}</td>
          <td>{codeText(e.eventType)}</td><td>{e.fromStorage||"—"}</td><td>{e.toStorage||"—"}</td>
          <td>{e.sealRef||e.belongingsRef||"—"}</td>
          <td>{e.conditionCode?codeText(e.conditionCode):"—"}</td>
+         <td>{e.actorId.slice(0,8)}</td><td>{(e.receivingStaffId||e.witnessStaffId)?.slice(0,8)||"—"}</td>
          <td>{readableDate(e.occurredAt)}</td></tr>)}</tbody></table></div>}
       {(screen==="M27-S04"||screen==="M27-S05")&&<>
        <h3>{say("Legal release holds","Oppositions légales à la remise")}</h3>
@@ -549,14 +625,15 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
        {unread.approvals?unreadList(unread.approvals):approvals.length===0?<p className={styles.hint}>
         {say("No approved release reviews visible to this role.","Aucune approbation accessible à ce rôle.")}</p>:
         <ul className={styles.eventList}>{approvals.map(x=><li key={x.stage}>
-         {codeText(x.stage)} · {personRef(x.actorId)} · v{x.caseVersion} · {readableDate(x.createdAt)}</li>)}</ul>}
+         {codeText(x.stage)} · {x.actorId.slice(0,8)} · v{x.caseVersion} · {readableDate(x.createdAt)}</li>)}</ul>}
       </>}
       {screen==="M27-S05"&&<>
        <h3>{say("Authorized audit history","Historique d'audit autorisé")}</h3>
-       {unread.audits?unreadList(unread.audits):audits.length===0?<p className={styles.hint}>{say("Audit privilege required to display the log.",
-        "Le journal est réservé aux agents habilités.")}</p>:
+       {unread.audits?unreadList(unread.audits):audits.length===0?<p className={styles.hint}>{say("No audit events are recorded for this case.",
+        "Aucun événement d'audit n'est enregistré pour ce dossier.")}</p>:
         <ul className={styles.eventList}>{audits.map(x=><li key={x.version}>
          v{x.version} · {codeText(x.action)} · {readableDate(x.occurredAt)}</li>)}</ul>}
+       {!record&&recordFailure&&<><h3>{say("Custody and release record (preview)","Registre de garde et de remise (aperçu)")}</h3><UnreadList failure={recordFailure}/></>}
        {record&&<section className={styles.record+" print-marked"} aria-label={say("Custody and release record (sample)","Registre de garde et de remise (exemple)")}>
         <PrintMark id="P17" title="Custody and release record" titleFr="Registre de garde et de remise" locale={language} reference={record.caseId+" v"+record.version}/>
         <p className={styles.watermark} role="note">{say("SAMPLE ONLY - not an issued or signed document","EXEMPLE UNIQUEMENT - document ni émis ni signé")}</p>
@@ -572,7 +649,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
          <div><dt>{say("Prepared","Préparé le")}</dt><dd>{readableDate(record.generatedAt)}</dd></div>
         </dl>
         <p className={styles.hint}>{say("Cannot be issued until: ","Ne peut pas être émis tant que : ")}{record.blockers.map(b=>codeText(b).toLowerCase()).join(", ")}.</p>
-        <button type="button" className={styles.quiet} onClick={()=>window.print()}>{say("Print sample preview","Imprimer l'aperçu (exemple)")}</button>
+        <button type="button" className={actions.secondary+" "+styles.quiet} onClick={()=>window.print()}><Printer size={18} aria-hidden="true"/>{say("Print sample preview","Imprimer l'aperçu (exemple)")}</button>
        </section>}
        {selected.state==="RELEASED"&&<p className={styles.legal}>
         {say("Release recorded with immutable custody and two independent approvals. A legally signed printable certificate remains subject to the approved hospital document/signature integration.",

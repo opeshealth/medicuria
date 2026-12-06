@@ -4,13 +4,14 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
-import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
+import {createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {ChefHat,ChevronLeft,ChevronRight,ClipboardList,FileText,LogIn,RefreshCw,RotateCw,Truck,type LucideIcon} from "lucide-react";
 import styles from "./nutrition.module.css";
 import {dictionaries,errorKey,safetyLabel,translate} from "../../lib/nutrition/i18n";
 import type {Key,Lang} from "../../lib/nutrition/i18n";
-import type {Failure,Result} from "../../lib/nutrition/client";
+import {call} from "../../lib/nutrition/client";
+import type {Failure,Page as ApiPage,Result,WorklistRow} from "../../lib/nutrition/client";
 
 type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean};
 const NutritionContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true});
@@ -175,11 +176,38 @@ export function ActionButton({label,icon:Icon,onClick,reason,tone="primary",busy
  const {online,t}=useNutrition();
  const why=reason??(!online?t("disabled.offline"):null);
  const cls=tone==="danger"?styles.btnDanger:tone==="secondary"?styles.btnSecondary:"";
- const id=`why-${label.replace(/\W+/g,"-")}`;
+ const id=useId();
  return <span>
   <button type="button" className={`${styles.btn} ${cls}`} disabled={!!why||busy} aria-describedby={why?id:undefined} onClick={onClick}><Icon aria-hidden="true"/>{label}</button>
   {why&&<span id={id} className={styles.actionNote} style={{display:"block"}}>{why}</span>}
  </span>;
+}
+/** Patients of the nutrition worklist (first 100 by ward), the only patients a diet order can be written for. */
+export function useWardPatients(q=""){
+ const res=useLoad<ApiPage<WorklistRow>>(signal=>call("GET","worklist",{signal,query:{q:q.trim()||undefined,sort:"ward",dir:"asc",page:0,size:100}}),[q]);
+ const rows=res.data?.items??[];
+ const label=(ref:string)=>{const r=rows.find(x=>x.patientRef===ref);return r?`${r.patientLabel} · ${r.wardCode} ${r.bedCode}`:ref.slice(0,8);};
+ return {...res,rows,label};
+}
+/** Staff have no name source on this module: show a short reference, never the full identifier. */
+export function staffShort(lang:Lang,id:string|null|undefined):string{return id?(lang==="fr"?"Personnel ":"Staff ")+id.slice(0,8):"—";}
+/** Search the worklist and pick a patient. A failed read says so; it is never an empty list. */
+export function PatientSelect({id,label,value,onChange,disabled,any}:{id:string;label:string;value:string;onChange:(ref:string)=>void;disabled?:boolean;any?:boolean}){
+ const {t,lang}=useNutrition();
+ const [q,setQ]=useState("");
+ const p=useWardPatients(q);
+ return <>
+  <Field id={id+"-q"} label={t("wl.search")}><input id={id+"-q"} type="search" className={styles.input} maxLength={80} disabled={disabled} value={q} onChange={e=>setQ(e.target.value)}/></Field>
+  <Field id={id} label={label}>
+   <select id={id} className={styles.input} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>
+    <option value="">{any?t("common.any"):"—"}</option>
+    {value&&!p.rows.some(r=>r.patientRef===value)&&<option value={value}>{p.label(value)}</option>}
+    {p.rows.map(r=><option key={r.patientRef} value={r.patientRef}>{p.label(r.patientRef)}</option>)}
+   </select>
+   {p.phase==="failed"&&<span className={styles.hint} role="alert">{lang==="fr"?"La liste des patients n’a pas pu être lue. Cela ne signifie pas qu’il n’y a aucun patient.":"The patient list could not be read. This does not mean there are no patients."}</span>}
+   {p.data&&p.data.total>p.rows.length&&<span className={styles.hint}>{lang==="fr"?"Liste partielle : cherchez par nom.":"Partial list: search by name."}</span>}
+  </Field>
+ </>;
 }
 export function fmtTime(_lang:Lang,iso:string|null|undefined):string{return iso?showTime(iso):"—";}
 export {styles,dictionaries};

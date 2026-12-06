@@ -28,6 +28,15 @@ const L_K:Record<string,Key>={
 const PROJECTION_K:Record<string,Key>={SCHEDULED:"maint.scheduled",DUE:"maint.due",OVERDUE:"maint.overdue",BLOCKED:"maint.blocked",
  IN_SERVICE:"maint.inService",DONE:"maint.done",CANCELLED:"maint.cancelled"};
 const base="/api/operations/proxy/M23/maintenance/";
+/** Server codes in words; staff never see the raw code. */
+const WORDS:Record<string,{en:string;fr:string}>={
+ CRITICAL:{en:"Critical",fr:"Critique"},HIGH:{en:"High",fr:"Élevée"},MEDIUM:{en:"Medium",fr:"Moyenne"},LOW:{en:"Low",fr:"Faible"},
+ PREVENTIVE:{en:"Preventive",fr:"Préventive"},CALIBRATION:{en:"Calibration",fr:"Étalonnage"},PREVENTIVE_AND_CALIBRATION:{en:"Preventive and calibration",fr:"Préventive et étalonnage"},
+ HEALTHY:{en:"Healthy",fr:"Opérationnel"},STALE:{en:"Stale",fr:"Périmé"},DEGRADED:{en:"Degraded",fr:"Dégradé"},UNKNOWN:{en:"Unknown",fr:"Inconnu"},
+ SAFE_DEFAULT:{en:"Safe default",fr:"Valeur sûre par défaut"},APPROVED_FACILITY_POLICY:{en:"Approved hospital policy",fr:"Politique approuvée de l’hôpital"},
+ source:{en:"Source",fr:"Origine"},asset:{en:"Asset",fr:"Équipement"},unnamed:{en:"Unnamed work order",fr:"Ordre de travail sans titre"},
+};
+export function word(code:unknown,lang:string){const known=WORDS[String(code)];return known?known[lang==="fr"?"fr":"en"]:text(code).replaceAll("_"," ");}
 async function get<T>(path:string):Promise<T>{
  const res=await fetch(base+path,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
  if(res.status===401||res.status===403)throw Object.assign(new Error("denied"),{denied:true});
@@ -60,7 +69,7 @@ function Gate({phase}:{phase:Phase}){
  return null;
 }
 function Calendar(){
- const {t}=useT();const L=useLabels(L_K);const PROJECTION=useLabels(PROJECTION_K);
+ const {lang,t}=useT();const L=useLabels(L_K);const PROJECTION=useLabels(PROJECTION_K);
  // The window is fixed by the client clock only to choose a range; the server bounds it (366 days, 200 rows) and scopes it.
  const [range]=useState(()=>{const now=Date.now();return {from:new Date(now-30*86400000).toISOString(),to:new Date(now+90*86400000).toISOString()};});
  const {phase,data,reload}=useRead<Row[]>("calendar?from="+encodeURIComponent(range.from)+"&to="+encodeURIComponent(range.to)+"&limit=100");
@@ -72,8 +81,8 @@ function Calendar(){
     <table className={styles.opsTable}>
      <thead><tr><th scope="col">{t("maint.due2")}</th><th scope="col">{t("maint.asset")}</th><th scope="col">{t("maint.kind")}</th><th scope="col">{t("maint.state")}</th><th scope="col">{t("maint.escalation")}</th></tr></thead>
      <tbody>{data.map(r=><tr key={text(r.occurrenceId)}>
-      <td>{when(r.dueAt)}</td><td>{text(r.assetTitle)}<br/><small>{text(r.locationRef)} · {text(r.safetyClass)}</small></td>
-      <td>{text(r.kind).replaceAll("_"," ")}</td>
+      <td>{when(r.dueAt)}</td><td>{text(r.assetTitle)}<br/><small>{text(r.locationRef)} · {word(r.safetyClass,lang)}</small></td>
+      <td>{word(r.kind,lang)}</td>
       <td>{PROJECTION[text(r.projection)]||text(r.projection)}</td>
       <td>{Number(r.escalationLevel)>0?"L"+text(r.escalationLevel):"—"}</td>
      </tr>)}</tbody>
@@ -82,13 +91,13 @@ function Calendar(){
  </section>;
 }
 function Health(){
- const {t}=useT();const L=useLabels(L_K);
+ const {lang,t}=useT();const L=useLabels(L_K);
  const {phase,data,reload}=useRead<Row>("planner/health");
  return <section className={styles.opsPanel} aria-labelledby="m23-health-h">
   <div className={styles.opsHeader}><h3 id="m23-health-h">{L.health}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button></div>
   <Gate phase={phase}/>
   {phase==="ready"&&data&&<dl className={styles.opsDetails}>
-   <div><dt>{t("maint.status")}</dt><dd>{text(data.status)}</dd></div>
+   <div><dt>{t("maint.status")}</dt><dd>{word(data.status,lang)}</dd></div>
    <div><dt>{t("maint.lastSuccess")}</dt><dd>{when(data.lastSuccessAt)}</dd></div>
    <div><dt>{t("maint.dueNotYetLinked")}</dt><dd>{text(data.unprocessedDue)}</dd></div>
    <div><dt>{t("maint.overdue")}</dt><dd>{text(data.overdue)}</dd></div>
@@ -98,27 +107,27 @@ function Health(){
  </section>;
 }
 function Policy(){
- const {t}=useT();const L=useLabels(L_K);
+ const {lang,t}=useT();const L=useLabels(L_K);
  const {phase,data}=useRead<Row[]>("policies");
  return <section className={styles.opsPanel} aria-labelledby="m23-policy-h">
   <h3 id="m23-policy-h">{L.policy}</h3>
   <Gate phase={phase}/>
   {phase==="ready"&&data&&<div className={styles.opsTableWrap} role="region" aria-label={L.policy}><table className={styles.opsTable}>
-   <thead><tr><th scope="col">{t("maint.class")}</th><th scope="col">{t("maint.intervalDays")}</th><th scope="col">{t("maint.calibrationDays")}</th><th scope="col">{t("maint.graceH")}</th><th scope="col">Source</th></tr></thead>
-   <tbody>{data.map(r=><tr key={text(r.safetyClass)}><td>{text(r.safetyClass)}</td><td>{text(r.intervalDays)}</td><td>{text(r.calibrationIntervalDays)}</td><td>{text(r.graceHours)}</td><td>{text(r.source).replaceAll("_"," ")}</td></tr>)}</tbody>
+   <thead><tr><th scope="col">{t("maint.class")}</th><th scope="col">{t("maint.intervalDays")}</th><th scope="col">{t("maint.calibrationDays")}</th><th scope="col">{t("maint.graceH")}</th><th scope="col">{word("source",lang)}</th></tr></thead>
+   <tbody>{data.map(r=><tr key={text(r.safetyClass)}><td>{word(r.safetyClass,lang)}</td><td>{text(r.intervalDays)}</td><td>{text(r.calibrationIntervalDays)}</td><td>{text(r.graceHours)}</td><td>{word(r.source,lang)}</td></tr>)}</tbody>
   </table></div>}
  </section>;
 }
 function Queue(){
- const {t}=useT();const L=useLabels(L_K);
+ const {lang,t}=useT();const L=useLabels(L_K);
  const {phase,data,reload}=useRead<Row[]>("inspections/pending?limit=50");
  return <section className={styles.opsPanel} aria-labelledby="m23-queue-h">
   <div className={styles.opsHeader}><h3 id="m23-queue-h">{L.queue}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button></div>
   <Gate phase={phase}/>
   {phase==="ready"&&data&&(data.length===0?<p>{L.noQueue}</p>:
    <div className={styles.opsTableWrap} role="region" aria-label={L.queue}><table className={styles.opsTable}>
-    <thead><tr><th scope="col">{t("maint.workOrder")}</th><th scope="col">{t("maint.due2")}</th><th scope="col">{t("maint.evidence")}</th></tr></thead>
-    <tbody>{data.map(r=><tr key={text(r.workOrderId)}><td>{text(r.workOrderId)}</td><td>{when(r.dueAt)}</td>
+    <thead><tr><th scope="col">{t("maint.workOrder")}</th><th scope="col">{word("asset",lang)}</th><th scope="col">{t("maint.due2")}</th><th scope="col">{t("maint.evidence")}</th></tr></thead>
+    <tbody>{data.map(r=><tr key={text(r.workOrderId)}><td>{r.title?text(r.title):word("unnamed",lang)}</td><td>{text(r.assetTitle)}<br/><small>{text(r.locationRef)}</small></td><td>{when(r.dueAt)}</td>
      <td>{r.evidenceReady===true?t("maint.ready"):t("maint.notReadyCannotBeVerified")}</td></tr>)}</tbody>
    </table></div>)}
  </section>;

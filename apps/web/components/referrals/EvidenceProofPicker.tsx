@@ -1,0 +1,41 @@
+"use client";
+/** M16: staff choose an issued authority proof from the evidence register instead of typing its identifier. The service still checks that the proof is
+ * bound to this patient, facility, referral and step; this list only narrows what is offered. */
+import {useEffect,useState} from "react";
+import {Field} from "../dashboards/kit";
+import {listEvidence,type EvidenceRow} from "../../lib/evidence/client";
+import {showTime} from "../../lib/facility-profile";
+
+type Lang="en"|"fr";
+const T={
+ en:{choose:"Select an issued proof",none:"No issued proof is waiting for this step. Record one under Authority evidence on Referral preparation.",
+  failed:"The evidence register could not be read. This does not mean there is no proof.",manual:"Enter a proof reference by hand",ref:"Proof reference",until:"valid until",issued:"Issued proof"},
+ fr:{choose:"Choisir une preuve émise",none:"Aucune preuve émise pour cette étape. Enregistrez-en une sous Preuves d'autorité, dans Préparation d'une référence.",
+  failed:"Le registre des preuves n'a pas pu être lu. Cela ne signifie pas qu'aucune preuve n'existe.",manual:"Saisir une référence de preuve à la main",ref:"Référence de la preuve",until:"valide jusqu'au",issued:"Preuve émise"}
+} as const;
+export type IssuedProof={proofId:string;patientRef:string;recipientFacility:string;validUntil:string};
+const text=(v:unknown)=>typeof v==="string"?v:"";
+
+export function EvidenceProofPicker({label,lang,kind,referralId,value,onChange,error,required,version,describe}:{label:string;lang:Lang;kind:string;
+ referralId?:string|null;value:string;onChange:(proofId:string,proof:IssuedProof|null)=>void;error?:string|null;required?:boolean;version?:unknown;
+ describe?:(proof:IssuedProof)=>string}){
+ const t=T[lang];
+ const [read,setRead]=useState<{rows:EvidenceRow[];failed:boolean}|null>(null);
+ useEffect(()=>{let live=true;void listEvidence("M16","ISSUED").then(r=>{if(live)setRead(r.ok?{rows:r.value,failed:false}:{rows:[],failed:true});});
+  return ()=>{live=false;};},[kind,referralId,version]);
+ const proofs:IssuedProof[]=(read?.rows??[]).filter(r=>r.state==="ISSUED"&&r.kind===kind&&!!r.proof_id
+  &&(referralId===null?!r.claim.referral_id:r.claim.referral_id===referralId)&&Date.parse(text(r.claim.valid_until))>Date.now())
+  .map(r=>({proofId:r.proof_id!,patientRef:text(r.claim.patient_ref),recipientFacility:text(r.claim.recipient_facility),validUntil:text(r.claim.valid_until)}));
+ const listed=proofs.some(p=>p.proofId===value);
+ return <div>
+  <Field label={label} lang={lang} required={required} error={error} hint={read&&!read.failed&&!proofs.length?t.none:undefined}>
+   <select value={listed?value:""} onChange={e=>onChange(e.target.value,proofs.find(p=>p.proofId===e.target.value)??null)}>
+    <option value="">{t.choose}</option>
+    {proofs.map(p=><option key={p.proofId} value={p.proofId}>{(describe?describe(p):t.issued)+" · "+t.until+" "+showTime(p.validUntil)}</option>)}
+   </select></Field>
+  {read?.failed&&<p role="status">{t.failed}</p>}
+  <details><summary>{t.manual}</summary>
+   <Field label={t.ref} lang={lang}><input value={listed?"":value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value.trim(),null)}/></Field>
+  </details>
+ </div>;
+}

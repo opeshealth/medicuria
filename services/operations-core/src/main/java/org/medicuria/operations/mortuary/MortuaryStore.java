@@ -499,6 +499,31 @@ public final class MortuaryStore {
   actor.require("m27:read");
   return scoped(actor,()->caseView(actor,nonNull(caseId)));
  }
+ /** Staff who can be named as receiving custodian or witness now. Same roster rule as receiverOnShift; the write re-checks it. */
+ public List<CustodyReceiverView> custodyReceivers(OperationWorkflow.Actor actor){
+  actor.require("m27:read");
+  if(Collections.disjoint(actor.permissions(),List.of("m27:intake","m27:store","m27:transfer","m27:handover")))
+   throw new WorkflowViolation("capability_denied");
+  return scoped(actor,()->jdbc.query("SELECT actor_id,shift_until FROM medicuria_operations.workforce_grants "+
+   "WHERE cell_id=? AND facility_id=? AND actor_id<>? AND active "+
+   "AND shift_from<=clock_timestamp() AND shift_until>clock_timestamp() "+
+   "AND valid_until>clock_timestamp() AND 'm27:custody_receive'=ANY(permissions) ORDER BY shift_until DESC,actor_id LIMIT 100",
+   (rs,i)->new CustodyReceiverView(rs.getObject("actor_id",UUID.class),rs.getTimestamp("shift_until").toInstant()),
+   actor.cell(),actor.facility(),actor.actor()));
+ }
+ /** Pending intakes: decedent references holding current independently issued intake proofs and no case. No proof reference is returned. */
+ public List<IntakeCandidateView> intakeCandidates(OperationWorkflow.Actor actor){
+  actor.require("m27:intake");
+  return scoped(actor,()->jdbc.query("SELECT e.decedent_ref,count(DISTINCT e.proof_kind) n "+
+   "FROM medicuria_operations.mortuary_authority_evidence e "+
+   "WHERE e.cell_id=? AND e.facility_id=? AND e.for_action='RECEIVE' AND e.case_id IS NULL AND e.approved_by<>? "+
+   "AND e.revoked_at IS NULL AND e.valid_from<=clock_timestamp() AND e.valid_until>clock_timestamp() "+
+   "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.mortuary_cases c WHERE c.cell_id=e.cell_id "+
+   "AND c.facility_id=e.facility_id AND c.decedent_ref=e.decedent_ref) "+
+   "GROUP BY e.decedent_ref ORDER BY e.decedent_ref LIMIT 100",
+   (rs,i)->new IntakeCandidateView(rs.getObject("decedent_ref",UUID.class),rs.getLong("n")),
+   actor.cell(),actor.facility(),actor.actor()));
+ }
  public List<CustodyView> custodyHistory(OperationWorkflow.Actor actor,UUID id){
   actor.require("m27:read");
   return scoped(actor,()->{

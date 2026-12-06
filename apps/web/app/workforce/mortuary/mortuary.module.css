@@ -9,7 +9,7 @@
 .controls button{min-height:44px}
 .columns{display:grid;grid-template-columns:minmax(245px,.75fr) minmax(0,1.7fr);gap:16px}
 .mainColumn{display:grid;align-content:start;gap:16px;min-width:0}
-.panel,.gate{background:#fff;border:1px solid var(--border);border-radius:12px;padding:24px;min-width:0}
+.panel,.gate{background:#fff;border:1px solid var(--border);border-radius:var(--radius-card,8px);padding:24px;min-width:0}
 .panel h2,.gate h2{font-size:1.25rem;line-height:1.4;margin:0 0 14px}
 .panel h3{font-size:1rem;margin:24px 0 10px}
 .list{padding:0;list-style:none;display:grid;gap:8px;margin:12px 0}
@@ -19,10 +19,6 @@
 .caseButton strong{font-size:1rem;overflow-wrap:anywhere}
 .caseButton span{font-size:1rem;font-weight:650}
 .caseButton small{color:var(--muted)}
-.field{display:flex;flex-direction:column;gap:6px;font-size:1rem;font-weight:650;color:var(--text);min-width:0}
-.field input{font-size:1rem;min-width:0;width:100%;min-height:48px;background:#fff;border:1px solid var(--control-border);color:var(--text);border-radius:8px;padding:10px 12px}
-.field small{font-size:1rem;font-weight:400;color:var(--muted);line-height:1.4}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(280px,calc((100% - 24px)/2))),1fr));gap:16px;margin:14px 0 20px}
 .cardHeading{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px}
 .state{border:1px solid var(--on-action-disabled);color:var(--navy);background:var(--action-disabled);border-radius:4px;padding:4px 8px;font-size:.875rem;font-weight:750}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -49,17 +45,19 @@
 .record{margin-top:22px;border:1px dashed var(--warning);border-radius:8px;padding:14px;background:var(--warning-bg)}
 .watermark{font-weight:800;letter-spacing:.06em;color:var(--warning);margin:0 0 8px;overflow-wrap:anywhere}
 @media(max-width:900px){.columns{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:640px){.fields,.facts{grid-template-columns:minmax(0,1fr)}.controls{width:100%}.controls button{flex:1}.panel{padding:16px}}
+@media(max-width:640px){.facts{grid-template-columns:minmax(0,1fr)}.controls{width:100%}.controls button{flex:1}.panel{padding:16px}}
 @media print{.controls,.list,.links,.actionPanel,.notice,.quiet{display:none}.columns{display:block}.panel{border:0;padding:8px}.root{color:#111}}
 @media(prefers-reduced-motion:reduce){.root *, .root *::before, .root *::after{transition:none!important;animation:none!important}}
 
 .root :is(button,input,select,textarea){font:inherit}
-.root :is(input,select,textarea){font-size:1rem;line-height:1.5}
+.root :is(input,select,textarea){font-size:1rem;line-height:1.5;max-width:100%;min-width:0}
 .root small{font-size:1rem}
 
 /* Preserve clinical and legal values; distinguish labels, metadata and state markers. */
 .root :is(p,a,dd,td){font-size:1rem;line-height:1.5}
-.root :is(label,dt,th,legend){font-size:.875rem;line-height:1.43}
-.root small,.field small,.hint{font-size:.875rem;line-height:1.43}
+.root :is(dt,th){font-size:.875rem;line-height:1.43}
+.root small,.hint{font-size:.875rem;line-height:1.43}
 .state{font-size:.875rem}.tableWrap{min-width:0;overscroll-behavior-inline:contain}.root textarea{min-height:120px}
-@media screen and (max-width:767px){.intro h1{font-size:1.5rem;line-height:1.333}.panel,.gate{padding:16px}.root button,.root input,.root select,.links a{min-height:48px}.fields,.facts{grid-template-columns:minmax(0,1fr)}}
+@media screen and (max-width:767px){.intro h1{font-size:1.5rem;line-height:1.333}.panel,.gate{padding:16px}.root button,.root input,.root select,.links a{min-height:48px}.facts{grid-template-columns:minmax(0,1fr)}}
+.primary,.quiet{gap:8px}
+.refs{margin:12px 0}.refs summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.refs p{overflow-wrap:anywhere}

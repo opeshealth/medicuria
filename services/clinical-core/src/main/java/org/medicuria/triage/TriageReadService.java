@@ -5,9 +5,9 @@ import java.util.*;
 import java.util.function.*;
 /** Security-filtered read projections only; not a cache, HTTP handler or authorized replacement for PostgreSQL RLS. */
 public final class TriageReadService {
- public record Summary(UUID id,TriageCase.Stage stage,UUID station,UUID assignee,int revision,Instant arrivedAt,boolean paused,boolean safetyHold,boolean manuallyEscalated,String firstLook,String paymentState,Instant paymentCheckedAt,boolean emergency){}
+ public record Summary(UUID id,TriageCase.Stage stage,UUID station,UUID assignee,int revision,Instant arrivedAt,boolean paused,boolean safetyHold,boolean manuallyEscalated,String firstLook,String paymentState,Instant paymentCheckedAt,boolean emergency,String priorityCode,String consultationPoint){}
  private Summary project(TriageCase c){return new Summary(c.id(),c.stage(),c.station(),c.assignee(),c.revision(),c.arrivedAt(),c.paused(),c.safetyHold(),c.escalationReason()!=null,
-  c.metadata().get("firstLook"),c.metadata().get("paymentState"),c.metadata().containsKey("paymentCheckedAt")?Instant.parse(c.metadata().get("paymentCheckedAt")):null,TriageQueueService.emergency(c));}
+  c.metadata().get("firstLook"),c.metadata().get("paymentState"),c.metadata().containsKey("paymentCheckedAt")?Instant.parse(c.metadata().get("paymentCheckedAt")):null,TriageQueueService.emergency(c),c.clinicianPriority(),c.metadata().get("handoverDestination"));}
  private boolean allowed(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,Instant now){
   if(c==null)return false;
   return ClinicalAccessPolicy.authorize(a,e,c.tenant(),c.facility(),c.patient(),"triage:read",now)==ClinicalAccessPolicy.Decision.ALLOWED;
@@ -18,13 +18,20 @@ public final class TriageReadService {
     .sorted(Comparator.comparing(Summary::arrivedAt).thenComparing(Summary::id)).toList();
  }
  public Summary caseSummary(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,Instant now){if(!allowed(a,e,c,now))throw new SecurityException("triage resource unavailable");return project(c);}
- /** Whether a case can appear on any facility triage list (V219 open_work). Must cover every list view that filters on it. */
+ /** Whether a case can appear on any facility triage list (V219 open_work). Must cover every list view that filters on it: a case stays open until it is handed over or closed. */
  static boolean openWork(TriageCase c){
   return c.stage()==TriageCase.Stage.ARRIVED||c.stage()==TriageCase.Stage.WAITING||c.stage()==TriageCase.Stage.CALLED||c.stage()==TriageCase.Stage.ASSESSING
+   ||c.stage()==TriageCase.Stage.ASSESSED||c.stage()==TriageCase.Stage.PRIORITIZED||c.stage()==TriageCase.Stage.ASSIGNED
    ||c.safetyHold()||c.escalationReason()!=null||c.metadata().containsKey("reassessmentRequestedAt")
    ||(c.metadata().containsKey("handoverRequestedAt")&&!c.metadata().containsKey("receiverAcknowledgedAt")&&c.stage()!=TriageCase.Stage.CLOSED);
  }
  public List<Summary> facilityQueue(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now){return filter(a,e,rows,now,c->c.stage()==TriageCase.Stage.ARRIVED||c.stage()==TriageCase.Stage.WAITING||c.stage()==TriageCase.Stage.CALLED||c.stage()==TriageCase.Stage.ASSESSING);}
+ /** Signed assessments with no priority yet. */
+ public List<Summary> awaitingPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now){return filter(a,e,rows,now,c->c.stage()==TriageCase.Stage.ASSESSED);}
+ /** Prioritised patients not yet assigned to a clinician. */
+ public List<Summary> awaitingAssignment(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now){return filter(a,e,rows,now,c->c.stage()==TriageCase.Stage.PRIORITIZED);}
+ /** Assigned patients waiting for the receiving clinician, until the handover is finalised. */
+ public List<Summary> consultationWaiting(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now){return filter(a,e,rows,now,c->c.stage()==TriageCase.Stage.ASSIGNED);}
  // The triage board lists a patient from arrival until the assessment is signed: first look and queue entry happen on this list.
  public List<Summary> stationQueue(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now,UUID station){if(station==null)throw new IllegalArgumentException("station required");return filter(a,e,rows,now,c->station.equals(c.station())&&(c.stage()==TriageCase.Stage.WAITING||c.stage()==TriageCase.Stage.CALLED));}
  public List<Summary> pendingHandovers(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now){return filter(a,e,rows,now,c->c.metadata().containsKey("handoverRequestedAt")&&!c.metadata().containsKey("receiverAcknowledgedAt")&&c.stage()!=TriageCase.Stage.CLOSED);}

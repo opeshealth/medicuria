@@ -5,7 +5,7 @@ const POST_ID=new RegExp("^(bed|assign|service|release|transfer|outcome|outcome-
 // ADT workflow (census, throughput, length of stay, outcomes, admission consent): read routes take a bounded day window or a canonical id, never a query.
 const GET_WORKLIST=new RegExp("^encounter-worklist(?:/"+U+")?$","i");
 const GET_WORKLIST_PATIENT=new RegExp("^encounter-worklist-patient/"+U+"$","i");
-const GET_ADT=new RegExp("^(?:census|(?:throughput|length-of-stay)/(?:[1-9]|[1-8][0-9]|90)|(?:outcome|consent)/"+U+")$","i");
+const GET_ADT=new RegExp("^(?:census|outcomes-pending|(?:throughput|length-of-stay)/(?:[1-9]|[1-8][0-9]|90)|(?:outcome|consent)/"+U+")$","i");
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=2&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
@@ -18,6 +18,7 @@ export function upstreamRoute(route:string){
  if(route==="occupancy")return base+"/wards/occupancy";
  if(route==="ward")return base+"/wards";
  if(route==="census")return base+"/adt/census";
+ if(route==="outcomes-pending")return base+"/adt/outcomes";
  if(GET_WORKLIST_PATIENT.test(route))return base+"/encounters/worklist?patient="+route.split("/")[1].toLowerCase();
  if(GET_WORKLIST.test(route)){const after=route.split("/")[1];return base+"/encounters/worklist"+(after?"?after="+after.toLowerCase():"");}
  const w=route.match(/^(throughput|length-of-stay)\/([0-9]{1,2})$/);

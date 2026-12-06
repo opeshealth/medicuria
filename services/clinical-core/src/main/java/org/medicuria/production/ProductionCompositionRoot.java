@@ -256,7 +256,13 @@ public final class ProductionCompositionRoot {
   var coordinator=new TriageCommandCoordinator(triagePort,triageGate);
   var acuity=new TriageAcuityPolicyJdbc(a->()->scoped.open(a));
   var reader=new TriageAuthenticatedReadGateway(triagePort);
-  var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,org.medicuria.triage.TriagePaymentClearance.configured(env,cfg.cell(),cfg.tenant(),clock)),clock);
+  // Consultation points and queues. Every assignment of a patient passes the eligibility gate (vital signs and payment; emergencies never wait).
+  var payment=org.medicuria.triage.TriagePaymentClearance.configured(env,cfg.cell(),cfg.tenant(),clock);
+  var eligibility=new org.medicuria.triage.ConsultationEligibility(a->()->scoped.open(a),triagePort,
+    (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),payment,acuity,clock);
+  var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,payment)
+    .followedBy((a,c,destination,at)->eligibility.store(a).followTriage(a,c,destination,at)),clock);
+  var consultationHandler=new org.medicuria.triage.ConsultationHttpHandler(bearer,eligibility::store,evidence,triageGate,acuity,clock).reading(triagePort);
   var triageIntake=new TriageIntakeHttpHandler(bearer,evidence,coordinator,clock);
   var triageRead=new TriageReadHttpHandler(bearer,evidence,reader,clock);
   var triageWorklist=new TriageWorklistHttpHandler(bearer,evidence,reader,clock);
@@ -323,6 +329,7 @@ public final class ProductionCompositionRoot {
     route("practitioners",u->PractitionerRegistryHttpHandler.handles(u.getRawPath()),practitioners),
     route("observation-governance",u->ObservationGovernanceHttpHandler.handles(u.getRawPath()),observationHandler),
     route("triage-emergency",u->EmergencyIntakeHttpHandler.PATH.equals(u.getRawPath()),emergency),
+    route("triage-consultation",u->org.medicuria.triage.ConsultationHttpHandler.handles(u.getRawPath()),consultationHandler),
     route("triage-acuity",u->TriageAcuityPolicyHttpHandler.handles(u.getRawPath()),acuityHandler),
     route("triage-intake",u->TriageIntakeHttpHandler.route(u)!=null,triageIntake),
     route("triage-commands",u->TriageCommandHttpHandler.route(u)!=null,triageCommands),
@@ -340,6 +347,8 @@ public final class ProductionCompositionRoot {
   if(cfg.outboxDb()!=null){
    DataSource outboxDb=driverManager(cfg,cfg.outboxDb());verifyRestrictedRole(outboxDb,"outbox_database");
    outbox=org.medicuria.facility.BedProjectionOutbox.runner(clinical,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),clock);
+   // Re-checks patients held back from a consultation queue until vital signs and payment allow them in.
+   eligibility.runner(org.medicuria.facility.BedProjectionOutbox.connections(outboxDb)).start(Duration.ofSeconds(5));
    laboratoryAlerts=org.medicuria.laboratory.LabNotificationRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    // Off unless MEDICURIA_M11_PROGRAMMES_* is configured: verified results then stay pending and nothing reaches the programmes service.
    laboratoryProgrammes=org.medicuria.laboratory.LabProgrammeRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);

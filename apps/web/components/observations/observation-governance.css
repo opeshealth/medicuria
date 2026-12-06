@@ -17,3 +17,7 @@
 .syn-m06{min-width:0;font-size:1rem;line-height:1.5;overflow-wrap:anywhere}.syn-m06 textarea{min-height:120px;resize:vertical}.syn-m06-scroll{max-width:100%;overscroll-behavior-inline:contain}.syn-m06 th{font-size:.875rem}.syn-m06 td,.syn-m06 dd{font-size:1rem;line-height:1.5}.syn-m06 dt{font-size:.875rem;line-height:1.43;font-weight:600}
 @media(max-width:767px){.syn-m06{padding:16px}.syn-m06 dl{grid-template-columns:minmax(0,1fr)}.syn-m06 :is(button,input,select){min-height:48px}}
 @media(forced-colors:active){.syn-m06 :is(button,input,select,textarea):focus-visible{outline-color:Highlight}}
+.syn-m06-capture{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;align-items:start;min-width:0}
+.syn-m06-capture label{min-width:0;align-content:start}
+.syn-m06-capture>button,.syn-m06-capture>.syn-m06-wide{grid-column:1/-1;justify-self:start;margin:0}
+@media(max-width:600px){.syn-m06-capture>button{justify-self:stretch}}

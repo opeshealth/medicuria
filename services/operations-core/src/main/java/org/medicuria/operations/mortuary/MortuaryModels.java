@@ -26,6 +26,9 @@ public final class MortuaryModels {
  public record CustodyView(long version,String eventType,String fromStorage,String toStorage,
                            UUID actorId,UUID receivingStaffId,String evidenceRef,Instant occurredAt,
   String sealRef,String conditionCode,UUID witnessStaffId,String belongingsRef){}
+ /** Pick-list rows. A receiver is an on-shift custody officer other than the caller; a candidate has current intake proofs and no case. */
+ public record CustodyReceiverView(UUID staffId,Instant shiftUntil){}
+ public record IntakeCandidateView(UUID decedentRef,long currentProofs){}
  public record ApprovalView(String stage,UUID actorId,long caseVersion,Instant createdAt){}
  public record HoldView(UUID holdId,String authorityRef,String reasonCode,boolean active,
   Instant orderedAt,Instant rescindedAt){}

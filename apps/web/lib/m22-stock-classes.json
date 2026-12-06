@@ -9,7 +9,7 @@
   {"id": "MAINTENANCE_SPARES", "en": "Maintenance spares", "fr": "Pièces de maintenance"}
  ],
  "refusalCodes": {
-  "m22_medication_item_refused": {"en": "Medication and clinical consumables cannot be held in general stores (M22).", "fr": "Les médicaments et consommables cliniques ne peuvent pas être gérés dans les magasins généraux (M22)."},
+  "m22_medication_item_refused": {"en": "Medication and clinical consumables cannot be held in general stores.", "fr": "Les médicaments et consommables cliniques ne peuvent pas être gérés dans les magasins généraux."},
   "m22_stock_class_not_allowed": {"en": "This stock class is not allowed for general stores. Choose a class from the list.", "fr": "Cette classe de stock n'est pas autorisée pour les magasins généraux. Choisissez une classe dans la liste."},
   "m22_stock_class_required": {"en": "A stock class is required for a new stock item.", "fr": "Une classe de stock est obligatoire pour un nouvel article."}
  }

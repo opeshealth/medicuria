@@ -15,7 +15,7 @@
 .syn-long-warning svg{flex:0 0 auto}.syn-long-warning p{font-size:14px;margin:0;color:var(--warning)}
 .syn-long-panel h2{font-size:21px;color:#073656;margin:0 0 15px}
 .syn-long-panel h3{font-size:1rem;color:var(--navy,#073656);margin:0 0 15px}
-.syn-long-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.syn-long-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(280px,calc((100% - 24px)/2))),1fr));gap:16px;margin-bottom:18px}
 .syn-long-form label{display:grid;gap:8px;font-size:14px;font-weight:700;color:#172B4D}
 .syn-long-form input,.syn-long-search input{font:inherit;color:#172B4D;background:#fff;border:1px solid var(--control-border);border-radius:8px;min-height:48px;padding:10px 12px;width:100%;font-size:16px}
 .syn-long-actions{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap}

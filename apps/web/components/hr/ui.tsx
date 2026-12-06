@@ -1,12 +1,13 @@
 "use client";
+import {Field as KitField} from "../dashboards/kit/Form";
 import {BadgeCheck,Calculator,CalendarDays,ChevronLeft,ChevronRight,Clock,IdCard,LogIn,RefreshCw,RotateCw,Users,type LucideIcon} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
-import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
-import type {ReactNode} from "react";
+import {cloneElement,createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
+import type {ReactElement,ReactNode} from "react";
 import styles from "./hr.module.css";
 import {dictionaries,errorKey,safetyLabel,translate} from "../../lib/hr/i18n";
 import type {Key,Lang} from "../../lib/hr/i18n";
@@ -153,10 +154,10 @@ export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:
  return {...state,reload};
 }
 
-export function Field({label,hint,children,wide,id}:{label:string;hint?:string;children:ReactNode;wide?:boolean;id:string}){
- return <div className={`${styles.field} ${wide?styles.wide:""}`}>
-  <label htmlFor={id}>{label}</label>{children}{hint&&<span className={styles.hint} id={id+"-hint"}>{hint}</span>}
- </div>;
+/** The shared kit field (required mark, hint and error wiring) keyed by the control id used across HR. */
+export function Field({label,hint,children,wide,id,required}:{label:string;hint?:string;children:ReactElement<Record<string,unknown>>;wide?:boolean;id:string;required?:boolean}){
+ const {lang}=useHr();
+ return <KitField label={label} lang={lang} hint={hint} wide={wide} required={required}>{cloneElement(children,{id})}</KitField>;
 }
 export function Pager({page,size,total,onPage}:{page:number;size:number;total:number;onPage:(p:number)=>void}){
  const {t}=useHr();

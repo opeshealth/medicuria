@@ -1,6 +1,8 @@
 "use client";
+import {FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {Calculator,CalendarPlus,Check,FileText,Save,Send,SlidersHorizontal,X} from "lucide-react";
 import {useRef,useState} from "react";
+import {StaffPicker} from "./StaffPicker";
 import {call,newKey,parseJsonObject,showMoney,UUID_RE,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
@@ -13,7 +15,7 @@ function Inner(){
  const {t,lang}=useHr();
  const [rf,setRf]=useState({country:"",employer:"",currency:"",from:new Date().toISOString().slice(0,10),source:"",json:EXAMPLE_RULES});
  const [pf,setPf]=useState({employer:"",country:"",currency:"",start:"",end:""});
- const [af,setAf]=useState({corrects:"",period:"",staff:"",kind:"ARREARS",amount:"",reason:""});const [staffQ,setStaffQ]=useState("");
+ const [af,setAf]=useState({corrects:"",period:"",staff:"",kind:"ARREARS",amount:"",reason:""});
  const [sel,setSel]=useState<string|null>(null);const [page,setPage]=useState(0);
  const [rej,setRej]=useState<{kind:"rules"|"adj";id:string;version:number}|null>(null);const [rejNote,setRejNote]=useState("");
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
@@ -24,7 +26,6 @@ function Inner(){
  const posted=useLoad<{items:any[]}>(s=>UUID_RE.test(af.period)?call("GET",`periods/${af.period}/adjustments`,{signal:s}):Promise.resolve({ok:true,status:200,data:{items:[]}}),[af.period,done]);
  const runs=useLoad<Page<any>>(s=>call("GET","runs",{signal:s,query:{page,size:25}}),[page,done]);
  const detail=useLoad<any>(s=>sel?call("GET",`runs/${sel}`,{signal:s}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[sel,done]);
- const hits=useLoad<Page<any>>(s=>staffQ.trim().length>=2?call("GET","staff",{signal:s,query:{q:staffQ.trim(),size:8}}):Promise.resolve({ok:true,status:200,data:{items:[],page:0,size:8,total:0}}),[staffQ]);
  const run0=sel?detail.data:undefined;
  const parsed=parseJsonObject(rf.json);
 
@@ -39,7 +40,7 @@ function Inner(){
  const adjReason=!UUID_RE.test(af.period)||!UUID_RE.test(af.staff)||!validMoney(af.amount)||!af.reason.trim()?t("disabled.input"):null;
  const why=(allowed:string[]):string|null=>!run0?t("disabled.select"):allowed.includes(run0.status)?null:t("disabled.status",{status:enumLabel(lang,"run",run0.status)});
  const problems=failure?.code==="invalid_rule_set"?failure.details:[];
- const runName=(id:string)=>{const r=(finals.data?.items??[]).find((x:any)=>x.id===id);return r?`${fmtDay(r.periodStart)} → ${fmtDay(r.periodEnd)} · ${t("pp.runNo",{n:r.runNo})}`:id;};
+ const runName=(id:string)=>{const r=(finals.data?.items??[]).find((x:any)=>x.id===id);return r?`${fmtDay(r.periodStart)} → ${fmtDay(r.periodEnd)} · ${t("pp.runNo",{n:r.runNo})}`:"—";};
  const target=(periods.data?.items??[]).find((p:any)=>p.id===af.period);
  const correctable=target?(finals.data?.items??[]).filter((r:any)=>["APPROVED","RECONCILED"].includes(r.status)&&r.periodEnd<target.periodStart&&r.employerCode===target.employerCode&&r.countryCode===target.countryCode):[];
  const adjustments=(list:any[])=>list.length===0?<p>{t("common.none")}</p>:<ul className={styles.list}>{list.map((a:any)=><li key={a.id} className={styles.card}>
@@ -66,21 +67,20 @@ function Inner(){
       <ActionButton icon={Check} label={t("common.approve")} busy={busy} reason={x.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"rules",x.status)})} onClick={()=>void run(()=>call("POST",`rule-sets/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>
       <ActionButton icon={X} label={t("common.reject")} tone="secondary" reason={x.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"rules",x.status)})} onClick={()=>{setRej({kind:"rules",id:x.id,version:x.version});setRejNote("");}}/>
      </div></li>)}</ul>}
-    <h3>{t("pp.ruleNew")}</h3>
-    <div className={styles.formGrid}>
-     <Field id="rs-c" label={t("pp.country")} hint={t("pp.codeHint")}><input id="rs-c" className={styles.input} maxLength={2} value={rf.country} onChange={e=>{setRf({...rf,country:e.target.value.trim().toUpperCase()});k1.current=newKey();}}/></Field>
-     <Field id="rs-e" label={t("pp.employer")}><input id="rs-e" className={styles.input} maxLength={32} value={rf.employer} onChange={e=>{setRf({...rf,employer:e.target.value.trim().toUpperCase()});k1.current=newKey();}}/></Field>
-     <Field id="rs-u" label={t("pp.currency")} hint={t("pp.codeHint")}><input id="rs-u" className={styles.input} maxLength={3} value={rf.currency} onChange={e=>{setRf({...rf,currency:e.target.value.trim().toUpperCase()});k1.current=newKey();}}/></Field>
-     <Field id="rs-f" label={t("pp.effective")}><input id="rs-f" type="date" className={styles.input} value={rf.from} onChange={e=>{setRf({...rf,from:e.target.value});k1.current=newKey();}}/></Field>
-     <Field id="rs-s" label={t("pp.source")} wide><input id="rs-s" className={styles.input} maxLength={300} value={rf.source} onChange={e=>{setRf({...rf,source:e.target.value});k1.current=newKey();}}/></Field>
-     <Field id="rs-j" label={t("pp.json")} wide><textarea id="rs-j" className={`${styles.input} ${styles.mono}`} rows={10} value={rf.json} onChange={e=>{setRf({...rf,json:e.target.value});k1.current=newKey();}}/></Field>
-    </div>
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("pp.ruleNew")} columns={2}>
+     <Field id="rs-c" required label={t("pp.country")} hint={t("pp.codeHint")}><input id="rs-c" className={styles.input} maxLength={2} value={rf.country} onChange={e=>{setRf({...rf,country:e.target.value.trim().toUpperCase()});k1.current=newKey();}}/></Field>
+     <Field id="rs-e" required label={t("pp.employer")}><input id="rs-e" className={styles.input} maxLength={32} value={rf.employer} onChange={e=>{setRf({...rf,employer:e.target.value.trim().toUpperCase()});k1.current=newKey();}}/></Field>
+     <Field id="rs-u" required label={t("pp.currency")} hint={t("pp.codeHint")}><input id="rs-u" className={styles.input} maxLength={3} value={rf.currency} onChange={e=>{setRf({...rf,currency:e.target.value.trim().toUpperCase()});k1.current=newKey();}}/></Field>
+     <Field id="rs-f" required label={t("pp.effective")}><input id="rs-f" type="date" className={styles.input} value={rf.from} onChange={e=>{setRf({...rf,from:e.target.value});k1.current=newKey();}}/></Field>
+     <Field id="rs-s" required label={t("pp.source")} wide><input id="rs-s" className={styles.input} maxLength={300} value={rf.source} onChange={e=>{setRf({...rf,source:e.target.value});k1.current=newKey();}}/></Field>
+     <Field id="rs-j" required label={t("pp.json")} wide><textarea id="rs-j" className={`${styles.input} ${styles.mono}`} rows={10} value={rf.json} onChange={e=>{setRf({...rf,json:e.target.value});k1.current=newKey();}}/></Field>
+    </FormSection>
     <div className={styles.actions}>
      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRf({...rf,json:EXAMPLE_RULES})}><FileText aria-hidden="true" className="icon-md"/>{t("pp.template")}</button>
      <ActionButton icon={Save} label={t("pp.ruleCreate")} reason={ruleReason} busy={busy} onClick={()=>void run(()=>call("POST","rule-sets",{key:k1.current,body:{countryCode:rf.country,employerCode:rf.employer,currency:rf.currency,effectiveFrom:rf.from,rules:parsed.value,sourceReference:rf.source.trim()}}),()=>{k1.current=newKey();setDone(t("pp.ruleCreate"));})}/>
-    </div>
+    </div></form>
     {rej&&<div className={styles.formGrid} style={{marginTop:12}}>
-     <Field id="pr-n" label={t("common.reason")} wide><input id="pr-n" className={styles.input} autoFocus maxLength={300} value={rejNote} onChange={e=>setRejNote(e.target.value)}/></Field>
+     <Field id="pr-n" required label={t("common.reason")} wide><input id="pr-n" className={styles.input} autoFocus maxLength={300} value={rejNote} onChange={e=>setRejNote(e.target.value)}/></Field>
      <div className={styles.actions}><ActionButton icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={rejNote.trim()?null:t("err.reason_required")}
       onClick={()=>void run(()=>call("POST",rej.kind==="rules"?`rule-sets/${rej.id}/decision`:`adjustments/${rej.id}/decision`,{body:{expectedVersion:rej.version,approve:false,note:rejNote.trim()}}),()=>{setRej(null);setDone(t("common.reject"));})}/>
       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRej(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
@@ -88,31 +88,32 @@ function Inner(){
 
    <section className={styles.panel} aria-label={t("pp.periods")}>
     <h2>{t("pp.periods")}</h2>
+    {periods.phase==="loading"&&!periods.data&&<Loading/>}
+    {periods.phase==="failed"&&periods.failure&&<FailureView failure={periods.failure} onRetry={periods.reload}/>}
+    {periods.phase==="ready"&&periods.data?.items.length===0&&<Empty hint={false} message="common.noneYet"/>}
+    {finals.phase==="failed"&&finals.failure&&<FailureView failure={finals.failure} onRetry={finals.reload}/>}
     {periods.data&&periods.data.items.length>0&&<ul className={styles.list}>{periods.data.items.map((p:any)=><li key={p.id} className={styles.card}>
      <Badge tone={toneFor(p.status)}>{enumLabel(lang,"period",p.status)}</Badge> <strong>{p.employerCode} · {p.countryCode}</strong> {fmtDay(p.periodStart)} → {fmtDay(p.periodEnd)}
      <div className={styles.actions}><ActionButton icon={Calculator} label={t("pp.calculate")} busy={busy} reason={p.status==="OPEN"?null:t("disabled.status",{status:enumLabel(lang,"period",p.status)})}
       onClick={()=>void run<any>(()=>call("POST",`periods/${p.id}/runs`,{body:{}}),d=>{setSel(d.id);setDone(t("pp.calculate"));})}/>
       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setAf({...af,period:p.id,corrects:""})}><SlidersHorizontal aria-hidden="true" className="icon-md"/>{t("pp.adjust")}</button></div></li>)}</ul>}
-    <h3>{t("pp.periodNew")}</h3>
-    <div className={styles.formGrid}>
-     <Field id="pd-e" label={t("pp.employer")}><input id="pd-e" className={styles.input} maxLength={32} value={pf.employer} onChange={e=>{setPf({...pf,employer:e.target.value.trim().toUpperCase()});k2.current=newKey();}}/></Field>
-     <Field id="pd-c" label={t("pp.country")} hint={t("pp.codeHint")}><input id="pd-c" className={styles.input} maxLength={2} value={pf.country} onChange={e=>{setPf({...pf,country:e.target.value.trim().toUpperCase()});k2.current=newKey();}}/></Field>
-     <Field id="pd-u" label={t("pp.currency")} hint={t("pp.codeHint")}><input id="pd-u" className={styles.input} maxLength={3} value={pf.currency} onChange={e=>{setPf({...pf,currency:e.target.value.trim().toUpperCase()});k2.current=newKey();}}/></Field><span/>
-     <Field id="pd-s" label={t("pp.periodStart")}><input id="pd-s" type="date" className={styles.input} value={pf.start} onChange={e=>{setPf({...pf,start:e.target.value});k2.current=newKey();}}/></Field>
-     <Field id="pd-n" label={t("pp.periodEnd")}><input id="pd-n" type="date" className={styles.input} value={pf.end} onChange={e=>{setPf({...pf,end:e.target.value});k2.current=newKey();}}/></Field>
-    </div>
-    <div className={styles.actions}><ActionButton icon={CalendarPlus} label={t("pp.periodCreate")} reason={periodReason} busy={busy} onClick={()=>void run(()=>call("POST","periods",{key:k2.current,body:{employerCode:pf.employer,countryCode:pf.country,currency:pf.currency,periodStart:pf.start,periodEnd:pf.end}}),()=>{k2.current=newKey();setDone(t("pp.periodCreate"));})}/></div>
-    <h3>{t("pp.adjustNew")}</h3>
-    <div className={styles.formGrid}>
-     <Field id="aj-q" label={t("common.staff")} wide><input id="aj-q" type="search" className={styles.input} value={staffQ} onChange={e=>{setStaffQ(e.target.value);setAf({...af,staff:""});}}/></Field>
-     {hits.data&&hits.data.items.length>0&&<ul className={styles.list} style={{gridColumn:"1/-1"}}>{hits.data.items.map((x:any)=><li key={x.id}><button type="button" className={styles.row} aria-pressed={af.staff===x.id} onClick={()=>setAf({...af,staff:x.id})}>{x.familyName}, {x.givenName} <span className={styles.mono}>{x.staffNumber}</span></button></li>)}</ul>}
-     <Field id="aj-p" label={t("pp.periods")}><select id="aj-p" className={styles.input} value={af.period} onChange={e=>setAf({...af,period:e.target.value,corrects:""})}><option value="">—</option>{(periods.data?.items??[]).map((p:any)=><option key={p.id} value={p.id}>{fmtDay(p.periodStart)} → {fmtDay(p.periodEnd)}</option>)}</select></Field>
-     <Field id="aj-c" label={t("pp.corrects")} wide><select id="aj-c" className={styles.input} value={af.corrects} onChange={e=>{setAf({...af,corrects:e.target.value});k3.current=newKey();}}><option value="">{t("pp.correctsNone")}</option>{correctable.map((r:any)=><option key={r.id} value={r.id}>{runName(r.id)}</option>)}</select><span className={styles.hint}>{t("pp.correctsHelp")}</span></Field>
-     <Field id="aj-k" label={t("pp.adjustKind")}><select id="aj-k" className={styles.input} value={af.kind} onChange={e=>setAf({...af,kind:e.target.value})}>{["ARREARS","BONUS","CORRECTION","ALLOWANCE","BENEFIT","DEDUCTION"].map(x=><option key={x} value={x}>{enumLabel(lang,"adj",x)}</option>)}</select></Field>
-     <Field id="aj-a" label={target?.currency?t("pp.amountIn",{currency:String(target.currency).trim()}):t("pp.amount")} hint={t("pp.amountHint")}><input id="aj-a" inputMode="decimal" aria-describedby="aj-a-hint" className={`${styles.input} ${styles.mono}`} value={af.amount} onChange={e=>{setAf({...af,amount:e.target.value.trim()});k3.current=newKey();}}/></Field>
-     <Field id="aj-r" label={t("common.reason")}><input id="aj-r" className={styles.input} maxLength={300} value={af.reason} onChange={e=>{setAf({...af,reason:e.target.value});k3.current=newKey();}}/></Field>
-    </div>
-    <div className={styles.actions}><ActionButton icon={Send} label={t("pp.adjustRequest")} reason={adjReason} busy={busy} onClick={()=>void run(()=>call("POST","adjustments",{key:k3.current,body:{periodId:af.period,staffId:af.staff,kind:af.kind,amount:af.amount,reason:af.reason.trim(),...(af.corrects?{correctsRunId:af.corrects}:{})}}),()=>{k3.current=newKey();setAf({...af,amount:"",reason:""});setDone(t("pp.adjustRequest"));})}/></div>
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("pp.periodNew")} columns={2}>
+     <Field id="pd-e" required label={t("pp.employer")}><input id="pd-e" className={styles.input} maxLength={32} value={pf.employer} onChange={e=>{setPf({...pf,employer:e.target.value.trim().toUpperCase()});k2.current=newKey();}}/></Field>
+     <Field id="pd-c" required label={t("pp.country")} hint={t("pp.codeHint")}><input id="pd-c" className={styles.input} maxLength={2} value={pf.country} onChange={e=>{setPf({...pf,country:e.target.value.trim().toUpperCase()});k2.current=newKey();}}/></Field>
+     <Field id="pd-u" required label={t("pp.currency")} hint={t("pp.codeHint")}><input id="pd-u" className={styles.input} maxLength={3} value={pf.currency} onChange={e=>{setPf({...pf,currency:e.target.value.trim().toUpperCase()});k2.current=newKey();}}/></Field>
+     <Field id="pd-s" required label={t("pp.periodStart")}><input id="pd-s" type="date" className={styles.input} value={pf.start} onChange={e=>{setPf({...pf,start:e.target.value});k2.current=newKey();}}/></Field>
+     <Field id="pd-n" required label={t("pp.periodEnd")}><input id="pd-n" type="date" className={styles.input} value={pf.end} onChange={e=>{setPf({...pf,end:e.target.value});k2.current=newKey();}}/></Field>
+    </FormSection>
+    <div className={styles.actions}><ActionButton icon={CalendarPlus} label={t("pp.periodCreate")} reason={periodReason} busy={busy} onClick={()=>void run(()=>call("POST","periods",{key:k2.current,body:{employerCode:pf.employer,countryCode:pf.country,currency:pf.currency,periodStart:pf.start,periodEnd:pf.end}}),()=>{k2.current=newKey();setDone(t("pp.periodCreate"));})}/></div></form>
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("pp.adjustNew")} columns={2}>
+     <StaffPicker id="aj-q" label={t("common.staff")} required value={af.staff} onQuery={()=>setAf(x=>({...x,staff:""}))} onPick={x=>{setAf(v=>({...v,staff:x.id}));k3.current=newKey();}}/>
+     <Field id="aj-p" required label={t("pp.periods")}><select id="aj-p" className={styles.input} value={af.period} onChange={e=>setAf({...af,period:e.target.value,corrects:""})}><option value="">—</option>{(periods.data?.items??[]).map((p:any)=><option key={p.id} value={p.id}>{fmtDay(p.periodStart)} → {fmtDay(p.periodEnd)}</option>)}</select></Field>
+     <Field id="aj-c" label={t("pp.corrects")} hint={t("pp.correctsHelp")} wide><select id="aj-c" className={styles.input} value={af.corrects} onChange={e=>{setAf({...af,corrects:e.target.value});k3.current=newKey();}}><option value="">{t("pp.correctsNone")}</option>{correctable.map((r:any)=><option key={r.id} value={r.id}>{runName(r.id)}</option>)}</select></Field>
+     <Field id="aj-k" required label={t("pp.adjustKind")}><select id="aj-k" className={styles.input} value={af.kind} onChange={e=>setAf({...af,kind:e.target.value})}>{["ARREARS","BONUS","CORRECTION","ALLOWANCE","BENEFIT","DEDUCTION"].map(x=><option key={x} value={x}>{enumLabel(lang,"adj",x)}</option>)}</select></Field>
+     <Field id="aj-a" required label={target?.currency?t("pp.amountIn",{currency:String(target.currency).trim()}):t("pp.amount")} hint={t("pp.amountHint")}><input id="aj-a" inputMode="decimal" aria-describedby="aj-a-hint" className={`${styles.input} ${styles.mono}`} value={af.amount} onChange={e=>{setAf({...af,amount:e.target.value.trim()});k3.current=newKey();}}/></Field>
+     <Field id="aj-r" required label={t("common.reason")}><input id="aj-r" className={styles.input} maxLength={300} value={af.reason} onChange={e=>{setAf({...af,reason:e.target.value});k3.current=newKey();}}/></Field>
+    </FormSection>
+    <div className={styles.actions}><ActionButton icon={Send} label={t("pp.adjustRequest")} reason={adjReason} busy={busy} onClick={()=>void run(()=>call("POST","adjustments",{key:k3.current,body:{periodId:af.period,staffId:af.staff,kind:af.kind,amount:af.amount,reason:af.reason.trim(),...(af.corrects?{correctsRunId:af.corrects}:{})}}),()=>{k3.current=newKey();setAf({...af,amount:"",reason:""});setDone(t("pp.adjustRequest"));})}/></div></form>
     {af.period&&posted.phase==="failed"&&posted.failure&&<FailureView failure={posted.failure} onRetry={posted.reload}/>}
     {af.period&&posted.data&&posted.phase!=="failed"&&<><h3>{t("pp.adjustPosted")}</h3>{adjustments(posted.data.items)}</>}
    </section>

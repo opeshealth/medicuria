@@ -34,7 +34,7 @@ test("every network call targets an endpoint the operations proxy already allows
  for (const p of ["assets/"+uuid+"/holds","assets/"+uuid+"/calibrations","holds/"+uuid+"/release","work-orders/"+uuid+"/parts","work-orders/"+uuid+"/costs","work-orders/"+uuid+"/service-references"])
   assert.ok(writes.test("M23/maintenance/"+p),"POST "+p);
  // the component names exactly these route shapes and no others
- for (const frag of ['base+"holds?activeOnly=true&limit=200"','"assets/"+assetId+"/history?limit=20"','"work-orders/"+item.id+"/parts?limit=100"',
+ for (const frag of ['base+"holds?activeOnly=true&limit=100"','"assets/"+assetId+"/history?limit=20"','"work-orders/"+item.id+"/parts?limit=100"',
   '"assets/"+assetId+"/holds"','"holds/"+id+"/release"','"assets/"+assetRef+"/calibrations"','"/costs"'.slice(1,-1)]) assert.ok(src.includes(frag.replace(/^"\/costs"$/,"costs")),frag);
  assert.ok(src.includes('"work-orders/"+item.id+"/costs"')&&src.includes('"work-orders/"+item.id+"/service-references"'));
  assert.ok(src.includes('"M23/items/"+item.id+"/transitions"'));
@@ -62,8 +62,14 @@ test("honesty: absent data is declared, nothing is self-attested, no clinical or
  assert.ok(langText.includes("Aucun")&&langText.includes("Chargement"));
 });
 
+test("date stamps use no hooks (they are called inside lists), and the holds read stays within the proxy limit", () => {
+ const body=src.slice(src.indexOf("export function stamp"),src.indexOf("export function failure"));
+ assert.ok(!/\buse[A-Z]/.test(body),"no hooks in stamp()");
+ for (const m of src.matchAll(/limit=(\d+)/g)) assert.ok(Number(m[1])<=100,"proxy rejects limit "+m[1]);
+});
+
 test("accessibility: labelled controls, live regions for results, table regions named, language-bilingual labels", () => {
- assert.ok(src.includes("htmlFor={id}"));
+ assert.ok(src.includes("<KitField label={label}"),"labels come from the shared form kit");
  assert.ok(src.includes('role="status" aria-live="polite"'));
  assert.ok(src.includes('role="region" aria-label='));
  assert.ok(src.includes('scope="col"'));

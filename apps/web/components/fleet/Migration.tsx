@@ -49,9 +49,10 @@ function Body(){
   </section>
   <section className={styles.panel} aria-labelledby="pl-h">
    <h2 id="pl-h">{t("mg.plan")}{route?`: ${route.routeKey}`:""}</h2>
+   {cells.phase==="failed"&&<FailureView failure={cells.failure!} onRetry={cells.reload}/>}
    <div className={styles.formGrid}>
-    <Field id="mg-src" label={t("mg.source")}><select id="mg-src" className={styles.input} value={src} onChange={e=>setSrc(e.target.value)}><option value="">{t("common.none")}</option>{(cells.data?.items??[]).map(c=><option key={c.id} value={c.id}>{c.cellKey} · {enumLabel(lang,"cell",c.state)}</option>)}</select></Field>
-    <Field id="mg-tgt" label={t("mg.targetCell")}><select id="mg-tgt" className={styles.input} value={tgt} onChange={e=>setTgt(e.target.value)}><option value="">{t("common.none")}</option>{(cells.data?.items??[]).filter(c=>c.state==="QUALIFIED").map(c=><option key={c.id} value={c.id}>{c.cellKey} · {c.region}</option>)}</select></Field>
+    <Field required id="mg-src" label={t("mg.source")}><select id="mg-src" className={styles.input} value={src} onChange={e=>setSrc(e.target.value)}><option value="">{t("common.none")}</option>{(cells.data?.items??[]).map(c=><option key={c.id} value={c.id}>{c.cellKey} · {enumLabel(lang,"cell",c.state)}</option>)}</select></Field>
+    <Field required id="mg-tgt" label={t("mg.targetCell")}><select id="mg-tgt" className={styles.input} value={tgt} onChange={e=>setTgt(e.target.value)}><option value="">{t("common.none")}</option>{(cells.data?.items??[]).filter(c=>c.state==="QUALIFIED").map(c=><option key={c.id} value={c.id}>{c.cellKey} · {c.region}</option>)}</select></Field>
    </div>
    <div className={styles.actions}><ActionButton label={t("mg.planAction")} icon={ClipboardList} busy={busy} reason={planWhy} onClick={()=>act(call("POST","migrations",{body:{sourceCell:src,targetCell:tgt,routeId},key:newKey()}),t("mg.planned"))}/></div>
   </section>

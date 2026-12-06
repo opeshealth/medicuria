@@ -192,14 +192,22 @@ public final class FeedRelay {
  record Feed(Map<String,Object> body,String skip,String refusal){}
 
  private Feed loadOrder(Connection c,Scope s,Row r)throws SQLException{
-  try(PreparedStatement p=c.prepareStatement("SELECT v.status,v.formulary_entry_id,v.priority,v.dispense_quantity_value,v.dispense_unit_system,v.dispense_unit_code,o.patient_id "+
-    "FROM medication_order_versions v JOIN medication_orders o ON o.tenant_id=v.tenant_id AND o.facility_id=v.facility_id AND o.order_id=v.order_id WHERE v.tenant_id=? AND v.facility_id=? AND v.order_id=? AND v.version=?")){
+  try(PreparedStatement p=c.prepareStatement("SELECT v.status,v.formulary_entry_id,v.priority,v.dispense_quantity_value,v.dispense_unit_system,v.dispense_unit_code,o.patient_id,d.legal_name "+
+    "FROM medication_order_versions v JOIN medication_orders o ON o.tenant_id=v.tenant_id AND o.facility_id=v.facility_id AND o.order_id=v.order_id LEFT JOIN patient_registration_demographics d ON d.tenant_id=o.tenant_id AND d.patient_id=o.patient_id WHERE v.tenant_id=? AND v.facility_id=? AND v.order_id=? AND v.version=?")){
    p.setObject(1,s.tenant());p.setObject(2,s.facility());p.setObject(3,r.orderRef());p.setLong(4,r.orderVersion());
    try(ResultSet x=p.executeQuery()){
     if(!x.next())throw new IllegalStateException("source_version_missing"); // written in the same transaction as the event, so this is transient or a wrong scope
-    return feedOf(r.eventId(),r.orderVersion(),x.getString(1),x.getObject(2,UUID.class),x.getString(3),x.getBigDecimal(4),x.getString(5),x.getString(6),x.getObject(7,UUID.class));
+    Feed feed=feedOf(r.eventId(),r.orderVersion(),x.getString(1),x.getObject(2,UUID.class),x.getString(3),x.getBigDecimal(4),x.getString(5),x.getString(6),x.getObject(7,UUID.class));
+    named(feed,x.getString(8));
+    return feed;
    }
   }
+ }
+ /** The pharmacy queue shows who the order is for: the recorded name of the patient of this order, nothing else. Without one the reference stays. */
+ static void named(Feed feed,String legalName){
+  if(feed.body()==null||legalName==null||legalName.isBlank())return;
+  String name=legalName.strip();
+  feed.body().put("patientLabel",name.length()>120?name.substring(0,120):name);
  }
  /** A draft never reaches pharmacy, and an order with no dispense quantity is not a dispensing order. Every other non-active status closes the order at M13, so no new reservation can start. */
  static Feed feedOf(UUID event,long version,String status,UUID formularyEntry,String priority,BigDecimal quantity,String unitSystem,String unitCode,UUID patient){
@@ -210,7 +218,7 @@ public final class FeedRelay {
   if(exact.scale()>4||exact.precision()-exact.scale()>14)return new Feed(null,null,"QUANTITY_NOT_REPRESENTABLE");
   Map<String,Object> b=new LinkedHashMap<>();
   b.put("patientRef",patient);
-  b.put("patientLabel",patient.toString()); // M08 events carry identifiers only; patient display identity is not read by this relay
+  b.put("patientLabel",patient.toString()); // replaced by the recorded name when there is one, see named()
   b.put("orderVersion",version);
   b.put("productCode",formularyEntry.toString().toUpperCase(Locale.ROOT)); // the M30 formulary reference, carried opaquely; M13 stock is registered against the same code
   b.put("quantity",exact.toPlainString());
@@ -283,6 +291,9 @@ public final class FeedRelay {
    "GRANT SELECT (tenant_id,facility_id,event_id,event_type,payload,created_at) ON clinical_outbox TO "+READER_ROLE+";\n"+
    "GRANT SELECT (tenant_id,facility_id,order_id,patient_id) ON medication_orders TO "+READER_ROLE+";\n"+
    "GRANT SELECT (tenant_id,facility_id,order_id,version,status,formulary_entry_id,priority,dispense_quantity_value,dispense_unit_system,dispense_unit_code) ON medication_order_versions TO "+READER_ROLE+";\n"+
+   "GRANT SELECT (tenant_id,facility_id,patient_id,legal_name) ON patient_registration_demographics TO "+READER_ROLE+";\n"+
+   "DROP POLICY IF EXISTS m13_feed_read ON patient_registration_demographics;\n"+
+   "CREATE POLICY m13_feed_read ON patient_registration_demographics FOR SELECT TO "+READER_ROLE+" USING ("+tenantFacility+" AND EXISTS(SELECT 1 FROM medication_orders m WHERE m.tenant_id=patient_registration_demographics.tenant_id AND m.patient_id=patient_registration_demographics.patient_id));\n"+
    "DROP POLICY IF EXISTS m13_feed_read ON clinical_outbox;\n"+
    "CREATE POLICY m13_feed_read ON clinical_outbox FOR SELECT TO "+READER_ROLE+" USING ("+tenantFacility+" AND event_type IN('"+ORDER_EVENT+"','"+STOP_EVENT+"'));\n"+
    "DROP POLICY IF EXISTS m13_feed_read ON medication_orders;\n"+

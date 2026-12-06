@@ -265,6 +265,7 @@ public final class LabOrderService {
  // ---------------------------------------------------------------- read models
  private static final String ORDER_COLS = "order_id,patient_id,encounter_id,ordering_clinician_id,priority,indication,collection_constraints,status,version,requested_at,accepted_at";
  private static final LabKernel.RowMap<Map<String, Object>> ORDER_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt");
+ private static final LabKernel.RowMap<Map<String, Object>> ORDER_LIST_ROW = LabRows.map("orderId", "patientId", "encounterId", "orderingClinicianId", "priority", "indication", "collectionConstraints", "status", "version", "requestedAt", "acceptedAt", "testCodes");
  private static final LabKernel.RowMap<Map<String, Object>> SPECIMEN_ROW = LabRows.map("specimenId", "orderId", "patientId", "accessionNo", "specimenTypeCode", "replacesSpecimenId", "status", "version", "containerCode", "collectedAt", "receivedAt", "rejectedAt", "rejectReasonCode", "identifiersVerified");
  private static final String SPECIMEN_COLS = "specimen_id,order_id,patient_id,accession_no,specimen_type_code,replaces_specimen_id,status,version,container_code,collected_at,received_at,rejected_at,reject_reason_code,identifiers_verified";
 
@@ -272,8 +273,8 @@ public final class LabOrderService {
   k.guard(a, "lab:read");
   if (status != null && !Set.of("REQUESTED", "ACCEPTED", "COLLECTED", "RECEIVED", "PROCESSED", "VERIFIED", "RECOLLECT_REQUIRED", "CANCELLED").contains(status)) throw new Refused("invalid_filter");
   return k.tx(c -> {
-   return query(c, "SELECT " + ORDER_COLS + " FROM lab_orders WHERE (?::text IS NULL OR status = ?) AND (?::uuid IS NULL OR patient_id = ?) "
-     + "AND (? OR patient_id = ANY(?)) ORDER BY requested_at DESC, order_id LIMIT 100", ORDER_ROW,
+   return query(c, "SELECT " + ORDER_COLS + ",ARRAY(SELECT i.test_code FROM lab_order_items i WHERE i.tenant_id=lab_orders.tenant_id AND i.facility_id=lab_orders.facility_id AND i.order_id=lab_orders.order_id ORDER BY i.test_code) FROM lab_orders WHERE (?::text IS NULL OR status = ?) AND (?::uuid IS NULL OR patient_id = ?) "
+     + "AND (? OR patient_id = ANY(?)) ORDER BY requested_at DESC, order_id LIMIT 100", ORDER_LIST_ROW,
      status, status, patientId, patientId, facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
   });
  }
@@ -299,11 +300,12 @@ public final class LabOrderService {
   k.guard(a, "lab:read");
   return k.tx(c -> query(c, "SELECT sp.specimen_id, sp.order_id, sp.accession_no, sp.specimen_type_code, sp.received_at, o.priority, o.status, "
     + "(SELECT count(*) FROM lab_results r WHERE r.specimen_id = sp.specimen_id AND r.status = 'ENTERED'), "
-    + "(SELECT count(*) FROM lab_results r WHERE r.specimen_id = sp.specimen_id AND r.status = 'VERIFIED') "
+    + "(SELECT count(*) FROM lab_results r WHERE r.specimen_id = sp.specimen_id AND r.status = 'VERIFIED'), sp.patient_id, "
+    + "ARRAY(SELECT i.test_code FROM lab_order_items i WHERE i.tenant_id=o.tenant_id AND i.facility_id=o.facility_id AND i.order_id=o.order_id ORDER BY i.test_code) "
     + "FROM lab_specimens sp JOIN lab_orders o ON o.tenant_id=sp.tenant_id AND o.facility_id=sp.facility_id AND o.order_id=sp.order_id AND o.patient_id=sp.patient_id "
     + "WHERE sp.status = 'RECEIVED' AND o.status NOT IN ('VERIFIED','CANCELLED') AND (? OR sp.patient_id = ANY(?)) "
     + "ORDER BY sp.received_at, sp.specimen_id LIMIT 200",
-    LabRows.map("specimenId", "orderId", "accessionNo", "specimenTypeCode", "receivedAt", "priority", "orderStatus", "enteredResults", "verifiedResults"),
+    LabRows.map("specimenId", "orderId", "accessionNo", "specimenTypeCode", "receivedAt", "priority", "orderStatus", "enteredResults", "verifiedResults", "patientId", "testCodes"),
     facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray())));
  }
 }

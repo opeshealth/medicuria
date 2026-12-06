@@ -45,7 +45,7 @@ class IntegrationPgTest{
    s.execute(Files.readString(Path.of("db","migration","V003__m35_replay_status_width.sql")));
    s.execute(Files.readString(Path.of("db","migration","V004__m35_source_event_type_integrity.sql")));
    s.execute(Files.readString(Path.of("db","migration","V005__m35_event_registry_delivery_dead_letters.sql")));
-   s.execute(Files.readString(Path.of("db","migration","V006__m35_delivery_retry_schedule.sql")));s.execute(Files.readString(Path.of("db","migration","V008__m35_facility_settings.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V006__m35_delivery_retry_schedule.sql")));s.execute(Files.readString(Path.of("db","migration","V008__m35_facility_settings.sql")));s.execute(Files.readString(Path.of("db","migration","V400__m35_facility_partner_types.sql")));
   }
   var runtime=ds("medicuria_integration_runtime","m35-ci-only");
   store=storeWith(runtime,List.of());
@@ -101,6 +101,14 @@ class IntegrationPgTest{
   var result=store.partnerAction(actor(APPROVER,"m35:partner_enable"),key(),id,"enable",new Version(2,null));
   assertEquals("ENABLED",body(result).get("status"));
   return id;
+ }
+ @Test void aPartnerTypeAddedByTheHospitalCanBeSaved(){
+  // the shipped types stay in the list: other tests of this facility use them
+  var types=java.util.stream.Stream.of("HOSPITAL","LABORATORY","PAYER","GOVERNMENT","VENDOR","INSURER_POOL")
+   .map(c->java.util.Map.of("code",c,"en",c,"fr",c)).toList();
+  assertEquals(200,store.changeSetting(actor(CREATOR,"m35:configure"),key(),"partner_types",
+   new IntegrationStore.SettingChange(types,0L,"Hospital catalogue")).status());
+  assertEquals(201,store.partner(actor(CREATOR,"m35:partner_create"),key(),new Partner("POOL_ONE","INSURER_POOL")).status());
  }
  @Test void partnerKYBMakerCheckerAndDbImmutableStates(){
   UUID id=id(store.partner(actor(CREATOR,"m35:partner_create"),key(),new Partner("CLINIC_A","HOSPITAL")));

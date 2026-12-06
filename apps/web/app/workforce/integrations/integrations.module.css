@@ -8,7 +8,7 @@
 .nav a[aria-current="page"]{font-weight:750;background:var(--selected-bg);border-color:var(--selected-fg)}
 .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:24px;margin:18px 0}
 .panel h2{font-size:1.25rem;line-height:1.4;margin-top:0}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(280px,calc((100% - 24px)/2))),1fr));gap:16px;margin:16px 0;align-items:start}
 .field{display:flex;flex-direction:column;gap:8px;font-size:.875rem;font-weight:700;min-width:0}
 .field input,.field select,.lang select{background:var(--surface);color:var(--text);border:1px solid var(--control-border);
  border-radius:8px;padding:10px;min-height:48px;width:100%;font:inherit;font-size:16px}

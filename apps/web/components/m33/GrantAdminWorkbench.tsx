@@ -7,6 +7,10 @@ import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,uuid,type RequestRow,type GrantRow,type AuditRow,type ProfileRow} from "../../lib/m33/client";
 import {stateWord} from "../reliability/state-words";
+import {UnreadList} from "../app-shell/ListRead";
+import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import actions from "../shared-pickers/actions.module.css";
+import {StaffField} from "./StaffField";
 import {showTime} from "../../lib/facility-profile";
 import {M33_NAV,NavIcon} from "./ScreensWorkbench";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
@@ -75,6 +79,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
  const [audit,setAudit]=useState<AuditRow[]>([]);
  const [profiles,setProfiles]=useState<ProfileRow[]>([]);
  const [profile,setProfile]=useState("");
+ const [profilesFailure,setProfilesFailure]=useState<{status:number;code:string}|null>(null);
  const [edit,setEdit]=useState<{code:string;expectedVersion:number;category:ProfileRow["category"];nameEn:string;nameFr:string;audiences:string;permissions:string;active:boolean}|null>(null);
  const [f,setF]=useState({actor:"",perms:"",from:"",until:"",valid:""});
  const [deciding,setDeciding]=useState<{id:string;approve:boolean}|null>(null);
@@ -86,7 +91,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
   const reqs=screen==="M33-S03"?[call<{items:RequestRow[]}>("GET","requests")]:[];
   const rest=screen==="M33-S05"?[call<{items:GrantRow[]}>("GET","grants"),call<{items:AuditRow[]}>("GET","audit")]:[];
   // A hospital that has not installed the profiles can still type the permissions.
-  if(screen==="M33-S03"){const p=await call<{items:ProfileRow[]}>("GET","profiles");setProfiles(p.ok?p.data.items:[]);}
+  if(screen==="M33-S03"){const p=await call<{items:ProfileRow[]}>("GET","profiles");setProfiles(p.ok?p.data.items:[]);setProfilesFailure(p.ok?null:{status:p.status,code:p.code});}
   const results=await Promise.all([...reqs,...rest]);
   const bad=results.find(r=>!r.ok);
   if(bad&&!bad.ok){setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");setNotice(bad.code);return;}
@@ -160,43 +165,46 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
   {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" className={v.secondary} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" className={v.secondary} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></p>)}
   {state==="ready"&&screen==="M33-S03"&&<>
    <section className={styles.panel} aria-labelledby="newreq"><h2 id="newreq">{t.newRequest}</h2>
-    <form onSubmit={e=>{e.preventDefault();void submit();}}>
-     <div className={styles.fields}>
-      <label className={styles.field}>{t.actor}<input value={f.actor} onChange={e=>setF({...f,actor:e.target.value})} autoComplete="off" spellCheck={false}/></label>
-      {profiles.some(p=>p.active&&p.usable)&&<label className={styles.field}>{t.profile}
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.newRequest} columns={2}>
+      <StaffField lang={lang} label={t.actor} value={f.actor} onChange={actor=>setF(old=>({...old,actor}))}/>
+      {profiles.some(p=>p.active&&p.usable)&&<Field lang={lang} label={t.profile}>
        <select value={profile} aria-describedby="profile-note" onChange={e=>{const p=profiles.find(x=>x.profile_code===e.target.value);
         setProfile(p?.profile_code??"");setF({...f,perms:p?p.permissions.join(", "):""});}}>
         <option value="">{t.noProfile}</option>
         {(["CLINICAL","OPERATIONS","ADMINISTRATION"] as const).map(c=><optgroup key={c} label={t.categories[c]}>
          {profiles.filter(p=>p.category===c&&p.active&&p.usable).map(p=><option key={p.profile_code} value={p.profile_code}>{lang==="fr"?p.name_fr:p.name_en}</option>)}</optgroup>)}
-       </select></label>}
-      <label className={styles.field}>{t.perms}<input value={f.perms} onChange={e=>setF({...f,perms:e.target.value})} autoComplete="off" spellCheck={false}/></label>
-      <label className={styles.field}>{t.from}<input type="datetime-local" value={f.from} onChange={e=>setF({...f,from:e.target.value})}/></label>
-      <label className={styles.field}>{t.until}<input type="datetime-local" value={f.until} onChange={e=>setF({...f,until:e.target.value})}/></label>
-      <label className={styles.field}>{t.valid}<input type="datetime-local" value={f.valid} onChange={e=>setF({...f,valid:e.target.value})}/></label>
-     </div>
+       </select></Field>}
+      <Field lang={lang} label={t.perms} required wide><input value={f.perms} onChange={e=>setF({...f,perms:e.target.value})} autoComplete="off" spellCheck={false}/></Field>
+      <Field lang={lang} label={t.from} required><input type="datetime-local" value={f.from} onChange={e=>setF({...f,from:e.target.value})}/></Field>
+      <Field lang={lang} label={t.until} required><input type="datetime-local" value={f.until} onChange={e=>setF({...f,until:e.target.value})}/></Field>
+      <Field lang={lang} label={t.valid} required><input type="datetime-local" value={f.valid} onChange={e=>setF({...f,valid:e.target.value})}/></Field>
+     </FormSection>
      {profiles.length>0&&<p id="profile-note" className={styles.notice}>{t.profileNote}{profile&&<> {t.audiences}{profiles.find(p=>p.profile_code===profile)?.audiences.join(", ")}.</>}</p>}
-     <div className={v.actions}><button type="submit" className={v.primary} disabled={busy}><Send aria-hidden="true"/>{t.submit}</button></div>
+     <FormActions primary={t.submit} primaryClassName={v.primary} icon={<Send aria-hidden="true"/>} busy={busy}/>
     </form></section>
    <section className={styles.panel} aria-labelledby="profs"><h2 id="profs">{t.manage}</h2><p className={styles.notice}>{t.manageNote}</p>
     <div className={v.actions}><button type="button" className={v.secondary} disabled={busy} onClick={()=>void send("profiles/standard",{})}><Download aria-hidden="true"/>{t.install}</button>
     <button type="button" className={v.secondary} disabled={busy} onClick={()=>setEdit({code:"",expectedVersion:0,category:"CLINICAL",nameEn:"",nameFr:"",audiences:"",permissions:"",active:true})}><Plus aria-hidden="true"/>{t.newProfile}</button></div>
+    {profilesFailure&&<UnreadList failure={profilesFailure} reading={false}/>}
     {profiles.length>0&&<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th scope="col">{t.profile}</th><th scope="col">{t.category}</th><th scope="col">{t.perms}</th><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col"></th></tr></thead>
      <tbody>{profiles.map(p=><tr key={p.profile_code}><td>{lang==="fr"?p.name_fr:p.name_en}</td><td>{t.categories[p.category]}</td><td>{p.permissions.join(", ")}</td><td>{p.version}</td><td>{p.active&&p.usable?t.inUse:t.off}</td>
       <td><button type="button" className={v.secondary} disabled={busy} onClick={()=>setEdit({code:p.profile_code,expectedVersion:p.version,category:p.category,nameEn:p.name_en,nameFr:p.name_fr,audiences:p.audiences.join(", "),permissions:p.permissions.join(", "),active:p.active})}><Pencil aria-hidden="true"/>{t.editProfile}</button></td></tr>)}</tbody></table></div>}
-    {edit&&<form aria-label={t.saveProfile} onSubmit={e=>{e.preventDefault();void send("profiles",{...edit,audiences:split(edit.audiences),permissions:split(edit.permissions)});}}>
-     <div className={styles.fields}>
-      <label className={styles.field}>{t.code}<input value={edit.code} readOnly={edit.expectedVersion>0} maxLength={48} onChange={e=>setEdit({...edit,code:e.target.value})}/></label>
-      <label className={styles.field}>{t.category}<select value={edit.category} onChange={e=>setEdit({...edit,category:e.target.value as ProfileRow["category"]})}>
-       {(["CLINICAL","OPERATIONS","ADMINISTRATION"] as const).map(c=><option key={c} value={c}>{t.categories[c]}</option>)}</select></label>
-      <label className={styles.field}>{t.nameEn}<input value={edit.nameEn} maxLength={120} onChange={e=>setEdit({...edit,nameEn:e.target.value})}/></label>
-      <label className={styles.field}>{t.nameFr}<input value={edit.nameFr} maxLength={120} onChange={e=>setEdit({...edit,nameFr:e.target.value})}/></label>
-      <label className={styles.field}>{t.services}<input value={edit.audiences} onChange={e=>setEdit({...edit,audiences:e.target.value})}/></label>
-      <label className={styles.field}>{t.perms}<input value={edit.permissions} onChange={e=>setEdit({...edit,permissions:e.target.value})}/></label>
-      <label className={styles.field}>{t.inUse}<input type="checkbox" checked={edit.active} onChange={e=>setEdit({...edit,active:e.target.checked})}/></label>
-     </div>
-     <div className={v.actions}><button type="submit" className={v.primary} disabled={busy}><Save aria-hidden="true"/>{t.saveProfile}</button><button type="button" className={v.secondary} onClick={()=>setEdit(null)}><X aria-hidden="true"/>{t.cancel}</button></div></form>}
+    {edit&&<form className="form-stack" noValidate aria-label={t.saveProfile} onSubmit={e=>{e.preventDefault();void send("profiles",{...edit,audiences:split(edit.audiences),permissions:split(edit.permissions)});}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={edit.expectedVersion>0?t.editProfile:t.newProfile} columns={2}>
+      <Field lang={lang} label={t.code} required><input value={edit.code} readOnly={edit.expectedVersion>0} maxLength={48} onChange={e=>setEdit({...edit,code:e.target.value})}/></Field>
+      <Field lang={lang} label={t.category}><select value={edit.category} onChange={e=>setEdit({...edit,category:e.target.value as ProfileRow["category"]})}>
+       {(["CLINICAL","OPERATIONS","ADMINISTRATION"] as const).map(c=><option key={c} value={c}>{t.categories[c]}</option>)}</select></Field>
+      <Field lang={lang} label={t.nameEn} required><input value={edit.nameEn} maxLength={120} onChange={e=>setEdit({...edit,nameEn:e.target.value})}/></Field>
+      <Field lang={lang} label={t.nameFr} required><input value={edit.nameFr} maxLength={120} onChange={e=>setEdit({...edit,nameFr:e.target.value})}/></Field>
+      <Field lang={lang} label={t.services} wide><input value={edit.audiences} onChange={e=>setEdit({...edit,audiences:e.target.value})}/></Field>
+      <Field lang={lang} label={t.perms} wide><input value={edit.permissions} onChange={e=>setEdit({...edit,permissions:e.target.value})}/></Field>
+      <CheckField lang={lang} label={t.inUse} checked={edit.active} onChange={active=>setEdit({...edit,active})}/>
+     </FormSection>
+     <FormActions primary={t.saveProfile} primaryClassName={v.primary} icon={<Save aria-hidden="true"/>} busy={busy} secondary={<button type="button" className={actions.secondary} onClick={()=>setEdit(null)}><X aria-hidden="true"/>{t.cancel}</button>}/></form>}
    </section>
    <section className={styles.panel} aria-labelledby="reqs"><h2 id="reqs">{t.requests}</h2>
     {requests.length===0?<p>{t.none}</p>:

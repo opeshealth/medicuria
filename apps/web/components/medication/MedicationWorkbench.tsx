@@ -12,6 +12,11 @@ import {dict,errorText,label,type Lang,type Key} from "./medication-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {MedicationSettings} from "./MedicationSettings";
+import {FormularyPicker} from "./FormularyPicker";
+import {CheckField,Field as KitField,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
+import actions from "../shared-pickers/actions.module.css";
+import {usePatientNames} from "../../lib/app-shell/patient-names";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import type {MouseEvent} from "react";
@@ -66,11 +71,12 @@ function lineBody(l:Line):Record<string,unknown>|null{
 }
 const NAV_ICONS:Record<string,typeof List>={"M08-S01":List,"M08-S02":ClipboardList,"M08-S03":FilePen,"M08-S04":ShieldCheck,"M08-S05":FileText,"M08-S06":PauseCircle,"M08-S07":TriangleAlert};
 function NavIcon({id}:{id:string}){const Icon=NAV_ICONS[id];return <Icon className="icon-md" aria-hidden="true"/>;}
-function Field({id,label:text,value,onChange,type}:{id:string;label:string;value:string;onChange:(v:string)=>void;type?:string}){
- return <label className={styles.field} htmlFor={id}>{text}<input id={id} type={type??"text"} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+const short=(v:string|null|undefined)=>v?v.slice(0,8):"-";
+function Field({id,label:text,value,onChange,type,lang,required,numeric,wide}:{id:string;label:string;value:string;onChange:(v:string)=>void;type?:string;lang:Lang;required?:boolean;numeric?:boolean;wide?:boolean}){
+ return <KitField label={text} lang={lang} required={required} wide={wide}><input id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
 }
-function Select({id,label:text,value,options,onChange,show}:{id:string;label:string;value:string;options:string[];onChange:(v:string)=>void;show:(v:string)=>string}){
- return <label className={styles.field} htmlFor={id}>{text}<select id={id} value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o} value={o}>{show(o)}</option>)}</select></label>;
+function Select({id,label:text,value,options,onChange,show,lang,required}:{id:string;label:string;value:string;options:string[];onChange:(v:string)=>void;show:(v:string)=>string;lang:Lang;required?:boolean}){
+ return <KitField label={text} lang={lang} required={required}><select id={id} value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o} value={o}>{show(o)}</option>)}</select></KitField>;
 }
 
 type Review={checked:number;notChecked:number;more:boolean;held:{orderId:string;patientId:string;medication:string;reasonCode:string}[]};
@@ -93,7 +99,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   const q=new URLSearchParams(location.search),legacy={patient:q.get("patient")??undefined,order:q.get("order")??undefined};
   if(q.has("patient")||q.has("order"))history.replaceState(history.state,"",location.pathname);
   const v=takeContext()??((legacy.patient||legacy.order)?legacy:null);
-  if(v?.patient)setPatient(v.patient);
+  if(v?.patient){setPatient(v.patient);if(screen==="M08-S02")void loadRecons(v.patient);if(screen==="M08-S03")setEditor(e=>({...e,patient:v.patient??""}));}
   if(v?.order){setOrder(v.order);if(screen==="M08-S04"||screen==="M08-S05"||screen==="M08-S06")setAutoOrder(v.order);}
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
@@ -106,12 +112,14 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   fail(r.error);return null;
  },[lang]);
  const run=async(work:()=>Promise<unknown>)=>{setBusy(true);setError("");setRefusal("");setStatus(t("loading"));try{await work();}finally{setBusy(false);setStatus(s=>s===t("loading")?"":s);}};
- const loadRows=()=>run(async()=>{const r=await medicationCall<{items:Row[]}>("GET",screen==="M08-S07"?"queue":"worklist");if(r.ok)setRows(r.data.items);else{setRows(null);fail(r.error);}});
+ const loadRows=()=>run(async()=>{setListFail(null);const r=await medicationCall<{items:Row[]}>("GET",screen==="M08-S07"?"queue":"worklist");if(r.ok)setRows(r.data.items);else{setRows(null);setListFail({status:r.status,code:r.error});fail(r.error);}});
  const [review,setReview]=useState<Review|null>(null);
+ const [listFail,setListFail]=useState<{status:number;code:string}|null>(null);const [reconFail,setReconFail]=useState<{status:number;code:string}|null>(null);const [reconRead,setReconRead]=useState(false);
+ const name=usePatientNames([...(rows??[]).map(r=>r.patientId),...(review?.held??[]).map(h=>h.patientId),detail?.patientId]);
  const contentReview=()=>run(async()=>{setReview(null);const r=await send<Review>("content-review","contentReview",{});if(r){setReview(r);const q=await medicationCall<{items:Row[]}>("GET","queue");if(q.ok)setRows(q.data.items);}});
  const loadDetail=async(id=order)=>{if(!uuid.test(id.trim()))return fail("not_found");const r=await medicationCall<Detail>("GET","detail/"+id.trim());if(r.ok)setDetail(r.data);else fail(r.error);};
- const loadRecons=async()=>{if(!uuid.test(patient.trim()))return setError(t("invalid"));const r=await medicationCall<{items:Recon[]}>("GET","reconciliations/"+patient.trim());if(r.ok)setRecons(r.data.items);else fail(r.error);};
- useEffect(()=>{if(screen==="M08-S01"||screen==="M08-S07")void loadRows();/* eslint-disable-next-line react-hooks/exhaustive-deps */},[screen]);
+ const loadRecons=async(id=patient)=>{if(!uuid.test(id.trim()))return setError(t("invalid"));setReconFail(null);const r=await medicationCall<{items:Recon[]}>("GET","reconciliations/"+id.trim());if(r.ok){setRecons(r.data.items);setReconRead(true);}else{setRecons([]);setReconRead(false);setReconFail({status:r.status,code:r.error});fail(r.error);}};
+ useEffect(()=>{if(screen!=="M08-S02"&&screen!=="M08-S03")void loadRows();/* eslint-disable-next-line react-hooks/exhaustive-deps */},[screen]);
  useEffect(()=>{if(autoOrder){const id=autoOrder;setAutoOrder("");void run(()=>loadDetail(id));}/* eslint-disable-next-line react-hooks/exhaustive-deps */},[autoOrder]);
  // Unsaved prescription or reconciliation input: the browser asks before refresh/close, and the M08 links ask before leaving.
  const dirty=(screen==="M08-S03"&&JSON.stringify(editor)!==savedEditor)||(screen==="M08-S02"&&JSON.stringify(lines)!==JSON.stringify([blankLine()]));
@@ -129,10 +137,14 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const latest=detail?.assessments[0]??null;
  const set=(k:keyof Editor)=>(v:string)=>setEditor(e=>({...e,[k]:v}));
  const setLine=(i:number,patch:Partial<Line>)=>setLines(ls=>ls.map((l,n)=>n===i?{...l,...patch}:l));
+/** Another patient: nothing read or entered for the previous one stays on screen. */
+ const choosePatient=(id:string)=>{setPatient(id);setEncounter("");setRecons([]);setReconRead(false);setReconFail(null);setLines([blankLine()]);if(screen==="M08-S02"&&id)void run(()=>loadRecons(id));};
+ const chooseOrder=(id:string)=>{setOrder(id);setDetail(null);setError("");if(id)void run(()=>loadDetail(id));};
  const orderLink=(id:string)=><Link href={here("M08-S05")} onClick={go({order:id})} data-m08-order-link="M08-S05" style={wrap}><ChevronRight className="icon-sm" aria-hidden="true"/>{t("open")}</Link>;
  const doseText=(q?:FhirQty)=>q?q.value+" "+q.code:"";
 
  const orderSummary=detail&&<dl className={styles.grid}>
+  <div><dt>{t("patient")}</dt><dd style={wrap}>{name(detail.patientId)}</dd></div>
   <div><dt>{t("medication")}</dt><dd style={wrap}>{detail.fhir.medicationReference.display}</dd></div>
   <div><dt>{t("dose")}</dt><dd style={wrap}>{doseText(detail.fhir.dosageInstruction[0].doseAndRate[0].doseQuantity)}</dd></div>
   <div><dt>{t("routeCode")}</dt><dd style={wrap}>{detail.fhir.dosageInstruction[0].route.coding[0].code}</dd></div>
@@ -144,12 +156,17 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   <div><dt>{t("safetyRevision")}</dt><dd>{detail.currentRevision}</dd></div>
   <div><dt>{t("assessedRevision")}</dt><dd>{detail.assessedRevision??"-"}</dd></div>
   <div><dt>{t("review")}</dt><dd>{detail.reviewRequired?t("yes"):t("no")}</dd></div>
-  <div><dt>{t("prescriber")}</dt><dd style={wrap}>{detail.prescriberId}</dd></div>
+  <div><dt>{t("prescriber")}</dt><dd style={wrap}>{short(detail.prescriberId)}</dd></div>
   <div><dt>{t("highAlert")}</dt><dd>{detail.highAlert?t("yes"):t("no")}</dd></div>
-  {detail.independentCheck&&<div><dt>{t("checkDone")}</dt><dd style={wrap}>{detail.independentCheck}</dd></div>}
+  {detail.independentCheck&&<div><dt>{t("checkDone")}</dt><dd style={wrap}>{short(detail.independentCheck)}</dd></div>}
  </dl>;
- const fulfilTable=(items:Fulfil[])=><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("ticket")}</th><th>{t("quantity")}</th><th>{t("decision")}</th><th>{t("dispensingStatus")}</th><th>{t("stopReason")}</th></tr></thead><tbody>{items.map(f=><tr key={f.ticketId}><td style={wrap}>{f.dispenseId}</td><td>{f.quantity} {f.unitCode}</td><td>{f.decision?label(lang,"dec",f.decision):"-"}{f.denialCode?" ("+f.denialCode+")":""}</td><td style={wrap}>{f.handedOverAt?<>{t("handedOver")}: <time dateTime={f.handedOverAt}>{showTime(f.handedOverAt)}</time><br/>{f.handedOverQuantity} {f.handedOverUnitCode}</>:t("handoverNotConfirmed")}</td><td>{f.stopReason??"-"}{f.stopReason&&!f.stopResolution?" - "+t("openStop"):""}</td></tr>)}</tbody></table></div>;
- const orderPicker=<div className={styles.panel}><div className={styles.grid}><Field id="md-order" label={t("order")} value={order} onChange={setOrder}/></div><div className={styles.actions}><button className="button" type="button" disabled={busy} onClick={()=>void run(()=>loadDetail())}><RefreshCw aria-hidden="true"/>{busy?t("loading"):t("load")}</button></div></div>;
+ const fulfilTable=(items:Fulfil[])=><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("ticket")}</th><th>{t("quantity")}</th><th>{t("decision")}</th><th>{t("dispensingStatus")}</th><th>{t("stopReason")}</th></tr></thead><tbody>{items.map(f=><tr key={f.ticketId}><td style={wrap}>{short(f.dispenseId)}</td><td>{f.quantity} {f.unitCode}</td><td>{f.decision?label(lang,"dec",f.decision):"-"}{f.denialCode?" ("+f.denialCode+")":""}</td><td style={wrap}>{f.handedOverAt?<>{t("handedOver")}: <time dateTime={f.handedOverAt}>{showTime(f.handedOverAt)}</time><br/>{f.handedOverQuantity} {f.handedOverUnitCode}</>:t("handoverNotConfirmed")}</td><td>{f.stopReason??"-"}{f.stopReason&&!f.stopResolution?" - "+t("openStop"):""}</td></tr>)}</tbody></table></div>;
+ const orderPicker=<div className={styles.panel}><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void run(()=>loadDetail());}}>
+  <FormSection legend={t("order")}><KitField label={t("order")} lang={lang} required><select id="md-order" value={order} onChange={e=>chooseOrder(e.target.value)}>
+    <option value="">{t("selectOne")}</option>{order&&!(rows??[]).some(r=>r.orderId===order)&&<option value={order}>{detail?.orderId===order?detail.fhir.medicationReference.display:short(order)}</option>}
+    {(rows??[]).map(r=><option key={r.orderId} value={r.orderId}>{name(r.patientId)+" · "+r.medication+" · "+label(lang,"st",r.status)}</option>)}</select></KitField>
+   {!rows?<UnreadList reading={busy} failure={refusal?{code:refusal}:listFail}/>:rows.length===0&&<p role="status">{t("noOrders")}</p>}</FormSection>
+  <FormActions primary={t("load")} icon={<RefreshCw aria-hidden="true"/>} busy={busy} busyLabel={t("loading")} disabled={!order}/></form></div>;
 
  return <main className={styles.root} lang={lang} data-screen-id={screen}>
   <div className={styles.head}><div><h1>{t(SCREENS.find(s=>s.id===screen)!.key)}</h1></div></div>
@@ -159,55 +176,65 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   {error&&<p role="alert" className={styles.warning}>{error}</p>}
 
   {(screen==="M08-S01"||screen==="M08-S07")&&<section className={styles.panel} aria-labelledby="md-list"><h2 id="md-list">{t(screen==="M08-S01"?"s01":"s07")}</h2>
-   <div className={styles.actions}><button className="button" type="button" disabled={busy} onClick={()=>void loadRows()}><RefreshCw aria-hidden="true"/>{busy?t("loading"):t("load")}</button></div>
+   <div className={styles.actions}><button className={actions.secondary} type="button" disabled={busy} onClick={()=>void loadRows()}><RefreshCw aria-hidden="true"/>{busy?t("loading"):t("load")}</button></div>
    {screen==="M08-S07"&&<><p className={styles.muted}>{t("contentReviewHint")}</p><div className={styles.actions}><button className="button" type="button" disabled={busy} onClick={()=>void contentReview()}><ClipboardCheck aria-hidden="true"/>{t("contentReview")}</button></div>
     {review&&<div role="status" data-content-review={review.notChecked===0&&!review.more?"complete":"incomplete"}><p>{t("crChecked")}: {review.checked} · {t("crHeld")}: {review.held.length} · {t("crNotChecked")}: {review.notChecked}{review.more?" · "+t("crMore"):""}</p>
-     {review.held.length>0&&<ul>{review.held.map(h=><li key={h.orderId}>{h.medication} · {h.orderId} · {t(("cr_"+h.reasonCode) as Key)}</li>)}</ul>}</div>}</>}
-   {!rows?<UnreadList reading={busy} failure={refusal?{code:refusal}:null}/>:rows.length===0?<p role="status" className={styles.muted}>{t("none")}</p>:<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t(screen==="M08-S07"?"affectedOrder":"medication")}</th><th>{t("status")}</th><th>{t("priority")}</th><th>{t(screen==="M08-S07"?"responsible":"prescriber")}</th><th>{t(screen==="M08-S07"?"changedInputs":"review")}</th><th>{t(screen==="M08-S07"?"reassess":"fulfilment")}</th></tr></thead>
-    <tbody>{rows.map(r=><tr key={r.orderId}><td style={wrap}>{r.medication}<br/>{orderLink(r.orderId)}</td><td>{label(lang,"st",r.status)}</td><td>{stateLabel(r.priority,lang)}</td><td style={wrap}>{r.prescriberId}</td>
+     {review.held.length>0&&<ul>{review.held.map(h=><li key={h.orderId}>{name(h.patientId)} · {h.medication} · {t(("cr_"+h.reasonCode) as Key)}</li>)}</ul>}</div>}</>}
+   {!rows?<UnreadList reading={busy} failure={refusal?{code:refusal}:listFail}/>:rows.length===0?<p role="status" className={styles.muted}>{t("none")}</p>:<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("patient")}</th><th>{t(screen==="M08-S07"?"affectedOrder":"medication")}</th><th>{t("status")}</th><th>{t("priority")}</th><th>{t(screen==="M08-S07"?"responsible":"prescriber")}</th><th>{t(screen==="M08-S07"?"changedInputs":"review")}</th><th>{t(screen==="M08-S07"?"reassess":"fulfilment")}</th></tr></thead>
+    <tbody>{rows.map(r=><tr key={r.orderId}><td style={wrap}>{name(r.patientId)}</td><td style={wrap}>{r.medication}<br/>{orderLink(r.orderId)}</td><td>{label(lang,"st",r.status)}</td><td>{stateLabel(r.priority,lang)}</td><td style={wrap}>{short(r.prescriberId)}</td>
      <td>{screen==="M08-S07"?(r.changedInputs??[]).map(c=><div key={c.safetyRevision} style={wrap}>{c.safetyRevision}: {c.writerModule} {c.inputIds}</div>):(r.reviewRequired?t("yes"):t("no"))}</td>
      <td>{screen==="M08-S07"?<button className="button" type="button" disabled={busy} onClick={()=>void run(async()=>{const z=await send<{outcome:string}>("reassess-"+r.orderId,"reassess/"+r.orderId,{});if(z){setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));const q=await medicationCall<{items:Row[]}>("GET","queue");if(q.ok)setRows(q.data.items);}})}><RotateCcw aria-hidden="true"/>{t("reassess")}</button>:(r.openStop?t("openStop"):"-")}</td></tr>)}</tbody></table></div>}</section>}
 
   {screen==="M08-S02"&&<>
-   <section className={styles.panel}><div className={styles.grid}><Field id="md-p" label={t("patient")} value={patient} onChange={setPatient}/><Field id="md-e" label={t("encounter")} value={encounter} onChange={setEncounter}/></div>
-    <div className={styles.actions}><button className="button" type="button" disabled={busy} onClick={()=>void run(loadRecons)}><RefreshCw aria-hidden="true"/>{busy?t("loading"):t("load")}</button></div></section>
-   {recons.map(r=><section key={r.reconciliationId} className={styles.panel}><h2>{label(lang,"st",r.status)} - {t("preparedBy")} <span style={wrap}>{r.preparedBy}</span></h2>
-    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("source")}</th><th>{t("medication")}</th><th>{t("doseText")}</th><th>{t("lastDose")}</th><th>{t("discrepancy")}</th><th>{t("disposition")}</th></tr></thead><tbody>{r.lines.map(l=><tr key={l.lineNo}><td>{label(lang,"src",l.sourceType)}</td><td style={wrap}>{l.reportedText??l.formularyEntryId}</td><td style={wrap}>{l.doseText??"-"}</td><td>{l.lastDoseAt??"-"}</td><td style={wrap}>{l.discrepancy?l.discrepancyNote:t("no")}</td><td>{label(lang,"dis",l.disposition)}</td></tr>)}</tbody></table></div>
-    {r.status==="SUBMITTED"&&<div className={styles.grid}><Field id={"md-rej-"+r.reconciliationId} label={t("reasonCode")} value={rejectReason} onChange={setRejectReason}/><div className={styles.actions}>
+   <section className={styles.panel}><div className="form-stack"><FormSection legend={t("whoLegend")}>
+     <PatientPicker id="md-p" label={t("patient")} value={patient} onChange={choosePatient} lang={lang}/>
+     <EncounterPicker id="md-e" label={t("encounter")} patient={patient} value={encounter} onChange={setEncounter} lang={lang}/></FormSection></div>
+    <div className={styles.actions}><button className={actions.secondary} type="button" disabled={busy||!patient} onClick={()=>void run(()=>loadRecons())}><RefreshCw aria-hidden="true"/>{busy?t("loading"):t("load")}</button></div>
+    {patient&&!reconRead&&<UnreadList reading={busy} failure={reconFail}/>}{reconRead&&recons.length===0&&<p role="status">{t("noRecons")}</p>}</section>
+   {recons.map(r=><section key={r.reconciliationId} className={styles.panel}><h2>{label(lang,"st",r.status)} - {t("preparedBy")} <span style={wrap}>{short(r.preparedBy)}</span> · {showTime(r.preparedAt)}</h2>
+    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("source")}</th><th>{t("medication")}</th><th>{t("doseText")}</th><th>{t("lastDose")}</th><th>{t("discrepancy")}</th><th>{t("disposition")}</th></tr></thead><tbody>{r.lines.map(l=><tr key={l.lineNo}><td>{label(lang,"src",l.sourceType)}</td><td style={wrap}>{l.reportedText??t("formularyEntry")+" "+short(l.formularyEntryId)}</td><td style={wrap}>{l.doseText??"-"}</td><td>{l.lastDoseAt?showTime(l.lastDoseAt):"-"}</td><td style={wrap}>{l.discrepancy?l.discrepancyNote:t("no")}</td><td>{label(lang,"dis",l.disposition)}</td></tr>)}</tbody></table></div>
+    {r.status==="SUBMITTED"&&<div className="form-stack"><FormSection legend={t("decision")}><Field id={"md-rej-"+r.reconciliationId} label={t("reasonCode")} value={rejectReason} onChange={setRejectReason} lang={lang}/></FormSection><div className={styles.actions}>
      <button className="button" type="button" disabled={busy} onClick={()=>void run(async()=>{if(await send("confirm-"+r.reconciliationId,"decide/"+r.reconciliationId,{decision:"CONFIRM"})){setStatus(t("saved"));await loadRecons();}})}><Check aria-hidden="true"/>{t("confirm")}</button>
-     <button className="button" type="button" disabled={busy||!reasonPattern.test(rejectReason.trim())} onClick={()=>void run(async()=>{if(await send("reject-"+r.reconciliationId,"decide/"+r.reconciliationId,{decision:"REJECT",reasonCode:rejectReason.trim()})){setStatus(t("saved"));await loadRecons();}})}><X aria-hidden="true"/>{t("reject")}</button></div></div>}
+     <button className={actions.secondary} type="button" disabled={busy||!reasonPattern.test(rejectReason.trim())} onClick={()=>void run(async()=>{if(await send("reject-"+r.reconciliationId,"decide/"+r.reconciliationId,{decision:"REJECT",reasonCode:rejectReason.trim()})){setStatus(t("saved"));await loadRecons();}})}><X aria-hidden="true"/>{t("reject")}</button></div></div>}
    </section>)}
    <section className={styles.panel} aria-labelledby="md-lines"><h2 id="md-lines">{t("lines")}</h2>
-    {lines.map((l,i)=><fieldset key={i} className={styles.grid}><legend>{i+1}</legend>
-     <Select id={"l-s"+i} label={t("source")} value={l.sourceType} options={["REPORTED","PRESCRIBED","EXTERNAL"]} show={v=>label(lang,"src",v)} onChange={v=>setLine(i,{sourceType:v})}/>
-     <Field id={"l-r"+i} label={t("reported")} value={l.reportedText} onChange={v=>setLine(i,{reportedText:v})}/>
-     <Field id={"l-f"+i} label={t("formularyEntry")} value={l.formularyEntryId} onChange={v=>setLine(i,{formularyEntryId:v})}/>
-     <Field id={"l-v"+i} label={t("formularyVersion")} value={l.formularyVersion} onChange={v=>setLine(i,{formularyVersion:v})}/>
-     <Field id={"l-d"+i} label={t("doseText")} value={l.doseText} onChange={v=>setLine(i,{doseText:v})}/>
-     <Field id={"l-t"+i} type="datetime-local" label={t("lastDose")} value={l.lastDoseAt} onChange={v=>setLine(i,{lastDoseAt:v})}/>
-     <Field id={"l-src"+i} label={t("sourceRef")} value={l.sourceRef} onChange={v=>setLine(i,{sourceRef:v})}/>
-     <label className={styles.field} htmlFor={"l-x"+i}><span><input id={"l-x"+i} type="checkbox" checked={l.discrepancy} onChange={e=>setLine(i,{discrepancy:e.target.checked})}/> {t("discrepancy")}</span></label>
-     <Field id={"l-n"+i} label={t("discrepancyNote")} value={l.discrepancyNote} onChange={v=>setLine(i,{discrepancyNote:v})}/>
-     <Select id={"l-p"+i} label={t("disposition")} value={l.disposition} options={["UNRESOLVED","CONTINUE","CHANGE","STOP"]} show={v=>label(lang,"dis",v)} onChange={v=>setLine(i,{disposition:v})}/>
-     {lines.length>1&&<button className="button" type="button" onClick={()=>setLines(ls=>ls.filter((_,n)=>n!==i))}><Trash2 aria-hidden="true"/>{t("removeLine")}</button>}</fieldset>)}
-    <div className={styles.actions}><button className="button" type="button" disabled={lines.length>=50} onClick={()=>setLines(ls=>[...ls,blankLine()])}><Plus aria-hidden="true"/>{t("addLine")}</button>
-     <button className="button" type="button" disabled={busy} onClick={()=>void run(async()=>{const body=lines.map(lineBody);if(!uuid.test(patient.trim())||!uuid.test(encounter.trim())||body.some(b=>!b))return setError(t("invalid"));if(await send("prepare","prepare/"+patient.trim(),{encounterId:encounter.trim(),lines:body})){setStatus(t("saved"));setLines([blankLine()]);await loadRecons();}})}><Send aria-hidden="true"/>{t("prepare")}</button></div></section></>}
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void run(async()=>{const body=lines.map(lineBody);if(!uuid.test(patient.trim())||!uuid.test(encounter.trim())||body.some(b=>!b))return setError(t("invalid"));if(await send("prepare","prepare/"+patient.trim(),{encounterId:encounter.trim(),lines:body})){setStatus(t("saved"));setLines([blankLine()]);await loadRecons();}});}}><RequiredNote lang={lang}/>
+    {lines.map((l,i)=><FormSection key={i} legend={t("line")+" "+(i+1)} columns={2} note={t("lineHint")}>
+     <Select id={"l-s"+i} lang={lang} required label={t("source")} value={l.sourceType} options={["REPORTED","PRESCRIBED","EXTERNAL"]} show={v=>label(lang,"src",v)} onChange={v=>setLine(i,{sourceType:v})}/>
+     <Field id={"l-r"+i} lang={lang} label={t("reported")} value={l.reportedText} onChange={v=>setLine(i,{reportedText:v})}/>
+     <FormularyPicker id={"l-f"+i} lang={lang} entry={l.formularyEntryId} version={l.formularyVersion} onChange={(entry,version)=>setLine(i,{formularyEntryId:entry,formularyVersion:version})}/>
+     <Field id={"l-d"+i} lang={lang} label={t("doseText")} value={l.doseText} onChange={v=>setLine(i,{doseText:v})}/>
+     <Field id={"l-t"+i} lang={lang} type="datetime-local" label={t("lastDose")} value={l.lastDoseAt} onChange={v=>setLine(i,{lastDoseAt:v})}/>
+     <Field id={"l-src"+i} lang={lang} label={t("sourceRef")} value={l.sourceRef} onChange={v=>setLine(i,{sourceRef:v})}/>
+     <Select id={"l-p"+i} lang={lang} required label={t("disposition")} value={l.disposition} options={["UNRESOLVED","CONTINUE","CHANGE","STOP"]} show={v=>label(lang,"dis",v)} onChange={v=>setLine(i,{disposition:v})}/>
+     <CheckField id={"l-x"+i} lang={lang} label={t("discrepancy")} checked={l.discrepancy} onChange={v=>setLine(i,{discrepancy:v})}/>
+     <Field id={"l-n"+i} lang={lang} wide required={l.discrepancy} label={t("discrepancyNote")} value={l.discrepancyNote} onChange={v=>setLine(i,{discrepancyNote:v})}/>
+     {lines.length>1&&<div className={styles.actions+" field-wide"}><button className={actions.secondary} type="button" onClick={()=>setLines(ls=>ls.filter((_,n)=>n!==i))}><Trash2 aria-hidden="true"/>{t("removeLine")}</button></div>}</FormSection>)}
+    <FormActions primary={t("prepare")} icon={<Send aria-hidden="true"/>} busy={busy} secondary={<button className={actions.secondary} type="button" disabled={lines.length>=50} onClick={()=>setLines(ls=>[...ls,blankLine()])}><Plus aria-hidden="true"/>{t("addLine")}</button>}/></form></section></>}
 
-  {screen==="M08-S03"&&<section className={styles.panel} aria-labelledby="md-ed"><h2 id="md-ed">{t("s03")}</h2><div className={styles.grid}>
-   <Field id="e-p" label={t("patient")} value={editor.patient} onChange={set("patient")}/><Field id="e-e" label={t("encounter")} value={editor.encounter} onChange={set("encounter")}/>
-   <Field id="e-f" label={t("drug")} value={editor.entry} onChange={set("entry")}/><Field id="e-v" label={t("formularyVersion")} value={editor.entryVersion} onChange={set("entryVersion")}/>
-   <Select id="e-pr" label={t("priority")} value={editor.priority} options={["routine","urgent","asap","stat"]} show={v=>v} onChange={set("priority")}/>
-   <Field id="e-d" label={t("dose")} value={editor.dose} onChange={set("dose")}/><Field id="e-us" label={t("unitSystem")} value={editor.unitSystem} onChange={set("unitSystem")}/><Field id="e-uc" label={t("unitCode")} value={editor.unitCode} onChange={set("unitCode")}/>
-   <Field id="e-rs" label={t("routeSystem")} value={editor.routeSystem} onChange={set("routeSystem")}/><Field id="e-rc" label={t("routeCode")} value={editor.routeCode} onChange={set("routeCode")}/>
-   <Field id="e-fs" label={t("freqSystem")} value={editor.freqSystem} onChange={set("freqSystem")}/><Field id="e-fc" label={t("freqCode")} value={editor.freqCode} onChange={set("freqCode")}/>
-   <label className={styles.field} htmlFor="e-an"><span><input id="e-an" type="checkbox" checked={editor.asNeeded} onChange={e=>setEditor(x=>({...x,asNeeded:e.target.checked}))}/> {t("asNeeded")}</span></label>
-   <Field id="e-du" label={t("duration")} value={editor.duration} onChange={set("duration")}/><Field id="e-dus" label={t("unitSystem")} value={editor.durationSystem} onChange={set("durationSystem")}/><Field id="e-duc" label={t("durationUnit")} value={editor.durationUnit} onChange={set("durationUnit")}/>
-   <Field id="e-q" label={t("dispenseQty")} value={editor.dispense} onChange={set("dispense")}/><Field id="e-qs" label={t("unitSystem")} value={editor.dispenseSystem} onChange={set("dispenseSystem")}/><Field id="e-qc" label={t("unitCode")} value={editor.dispenseUnit} onChange={set("dispenseUnit")}/>
-   <Field id="e-i" label={t("indication")} value={editor.indication} onChange={set("indication")}/><Field id="e-dx" label={t("diagnosis")} value={editor.diagnosis} onChange={set("diagnosis")}/>
-   <Field id="e-w" label={t("weight")} value={editor.weight} onChange={set("weight")}/><Field id="e-ws" label={t("unitSystem")} value={editor.weightSystem} onChange={set("weightSystem")}/><Field id="e-wu" label={t("weightUnit")} value={editor.weightUnit} onChange={set("weightUnit")}/>
-  </div><div className={styles.actions}>
-   <button className="button" type="button" disabled={busy} onClick={()=>void run(async()=>{const b=orderBody(editor);if(!b)return setError(t("invalid"));const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));}})}><Save aria-hidden="true"/>{t("saveDraft")}</button>
-   <button className="button" type="button" disabled={busy||!created} onClick={()=>void run(async()=>{const z=await send<{outcome:string}>("assess","assess/"+created!.orderId,{ifVersion:created!.version});if(z){setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));handOff({order:created!.orderId});router.push(here("M08-S04"));}})}><ShieldCheck aria-hidden="true"/>{t("requestAssessment")}</button></div></section>}
+  {screen==="M08-S03"&&<section className={styles.panel} aria-labelledby="md-ed"><h2 id="md-ed">{t("s03")}</h2>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void run(async()=>{const b=orderBody(editor);if(!b)return setError(t("invalid"));const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));}});}}><RequiredNote lang={lang}/>
+    <FormSection legend={t("whoLegend")}>
+     <PatientPicker id="e-p" label={t("patient")} value={editor.patient} lang={lang} onChange={v=>{setCreated(null);setEditor({...blankEditor(),patient:v});}}/>
+     <EncounterPicker id="e-e" label={t("encounter")} patient={editor.patient} value={editor.encounter} onChange={set("encounter")} lang={lang}/></FormSection>
+    <FormSection legend={t("drug")} columns={2}><FormularyPicker id="e-f" lang={lang} required entry={editor.entry} version={editor.entryVersion} onChange={(entry,version)=>setEditor(x=>({...x,entry,entryVersion:version}))}/>
+     <Select id="e-pr" lang={lang} required label={t("priority")} value={editor.priority} options={["routine","urgent","asap","stat"]} show={v=>stateLabel(v,lang)} onChange={set("priority")}/></FormSection>
+    <FormSection legend={t("doseLegend")} columns={2} note={t("codedHint")}>
+     <Field id="e-d" lang={lang} required numeric wide label={t("dose")} value={editor.dose} onChange={set("dose")}/>
+     <Field id="e-us" lang={lang} required label={t("unitSystem")} value={editor.unitSystem} onChange={set("unitSystem")}/><Field id="e-uc" lang={lang} required label={t("unitCode")} value={editor.unitCode} onChange={set("unitCode")}/>
+     <Field id="e-rs" lang={lang} required label={t("routeSystem")} value={editor.routeSystem} onChange={set("routeSystem")}/><Field id="e-rc" lang={lang} required label={t("routeCode")} value={editor.routeCode} onChange={set("routeCode")}/>
+     <Field id="e-fs" lang={lang} required label={t("freqSystem")} value={editor.freqSystem} onChange={set("freqSystem")}/><Field id="e-fc" lang={lang} required label={t("freqCode")} value={editor.freqCode} onChange={set("freqCode")}/>
+     <CheckField id="e-an" lang={lang} label={t("asNeeded")} checked={editor.asNeeded} onChange={v=>setEditor(x=>({...x,asNeeded:v}))}/></FormSection>
+    <FormSection legend={t("supplyLegend")} columns={2} note={t("tripleHint")}>
+     <Field id="e-du" lang={lang} numeric wide label={t("duration")} value={editor.duration} onChange={set("duration")}/><Field id="e-dus" lang={lang} label={t("durationSystem")} value={editor.durationSystem} onChange={set("durationSystem")}/><Field id="e-duc" lang={lang} label={t("durationUnit")} value={editor.durationUnit} onChange={set("durationUnit")}/>
+     <Field id="e-q" lang={lang} numeric wide label={t("dispenseQty")} value={editor.dispense} onChange={set("dispense")}/><Field id="e-qs" lang={lang} label={t("dispenseSystem")} value={editor.dispenseSystem} onChange={set("dispenseSystem")}/><Field id="e-qc" lang={lang} label={t("dispenseUnit")} value={editor.dispenseUnit} onChange={set("dispenseUnit")}/></FormSection>
+    <FormSection legend={t("indicationLegend")} columns={2} note={t("indicationHint")}>
+     <Field id="e-i" lang={lang} wide label={t("indication")} value={editor.indication} onChange={set("indication")}/><Field id="e-dx" lang={lang} wide label={t("diagnosis")} value={editor.diagnosis} onChange={set("diagnosis")}/></FormSection>
+    <FormSection legend={t("weight")} columns={2} note={t("tripleHint")}>
+     <Field id="e-w" lang={lang} numeric wide label={t("weight")} value={editor.weight} onChange={set("weight")}/><Field id="e-ws" lang={lang} label={t("weightSystem")} value={editor.weightSystem} onChange={set("weightSystem")}/><Field id="e-wu" lang={lang} label={t("weightUnit")} value={editor.weightUnit} onChange={set("weightUnit")}/></FormSection>
+    <FormActions primary={t("saveDraft")} primaryClassName={created?actions.secondary:"button"} icon={<Save aria-hidden="true"/>} busy={busy} secondary={
+     <button className={created?"button":actions.secondary} type="button" disabled={busy||!created||dirty} onClick={()=>void run(async()=>{const z=await send<{outcome:string}>("assess","assess/"+created!.orderId,{ifVersion:created!.version});if(z){setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));handOff({order:created!.orderId});router.push(here("M08-S04"));}})}><ShieldCheck aria-hidden="true"/>{t("requestAssessment")}</button>}/>
+   </form></section>}
 
   {screen==="M08-S04"&&<MedicationSettings lang={lang==="fr"?"fr":"en"}/>}
   {screen==="M08-S04"&&<>{orderPicker}{detail&&<section className={styles.panel} aria-labelledby="md-rv"><h2 id="md-rv">{t("s04")}</h2>{orderSummary}
@@ -217,10 +244,10 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     <h3>{t("findings")}</h3>{latest.findings.length===0?<p>{t("none")}</p>:<ul>{latest.findings.map((f,i)=><li key={i} style={wrap}>{f.code} ({f.severity}) {f.detailRef}</li>)}</ul>}
     <p>{t("ruleVersion")}: {latest.rulePackageVersion}<br/><span style={wrap}>{t("ruleHash")}: {latest.rulePackageHash}</span></p></>}
    <p>{t("reviewedRevision")}: {detail.currentRevision}</p>
-   <div className={styles.grid}><Field id="md-ov" label={t("overrideReason")} value={override} onChange={setOverride}/></div>
+   <div className="form-stack"><FormSection legend={t("overrideReason")}><Field id="md-ov" lang={lang} label={t("overrideReason")} value={override} onChange={setOverride}/></FormSection></div>
    <div className={styles.actions}>
     <button className="button" type="button" disabled={busy||!latest} onClick={()=>void run(async()=>{if(await send("auth-"+detail.orderId+detail.version,"authorize/"+detail.orderId,{ifVersion:detail.version,basisRevision:detail.currentRevision,...(override.trim()?{overrideReasonCode:override.trim()}:{})})){setStatus(t("saved"));await loadDetail(detail.orderId);}})}><Check aria-hidden="true"/>{t("authorize")}</button>
-    {detail.highAlert&&<button className="button" type="button" disabled={busy} onClick={()=>void run(async()=>{if(await send("check-"+detail.orderId+detail.version,"check/"+detail.orderId,{ifVersion:detail.version})){setStatus(t("saved"));await loadDetail(detail.orderId);}})}><UserCheck aria-hidden="true"/>{t("independentCheck")}</button>}
+    {detail.highAlert&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>void run(async()=>{if(await send("check-"+detail.orderId+detail.version,"check/"+detail.orderId,{ifVersion:detail.version})){setStatus(t("saved"));await loadDetail(detail.orderId);}})}><UserCheck aria-hidden="true"/>{t("independentCheck")}</button>}
    </div></section>}</>}
 
   {screen==="M08-S05"&&<>{orderPicker}{detail&&<><section className={styles.panel} aria-labelledby="md-det"><h2 id="md-det">{t("signed")}</h2>{orderSummary}<div className={styles.actions}><Link href={here("M08-S06")} onClick={go({order:detail.orderId})} data-m08-target="M08-S06" className="button"><FilePen className="icon-md" aria-hidden="true"/>{t("requestChange")}</Link></div></section>
@@ -231,7 +258,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   {screen==="M08-S06"&&<>{orderPicker}{detail&&<section className={styles.panel} aria-labelledby="md-hold"><h2 id="md-hold">{t("s06")}</h2>{orderSummary}
    <h3>{t("pendingDispensing")}</h3>{detail.fulfilment.filter(f=>!f.decision).length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment.filter(f=>!f.decision))}
    <h3>{t("releasedDoses")}</h3>{detail.fulfilment.filter(f=>f.decision==="AUTHORIZED_FOR_HANDOVER").length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment.filter(f=>f.decision==="AUTHORIZED_FOR_HANDOVER"))}
-   <div className={styles.grid}><Select id="md-act" label={t("action")} value={action} options={["HOLD","CANCEL","DISCONTINUE","COMPLETE"]} show={v=>label(lang,"act",v)} onChange={setAction}/><Field id="md-rc" label={t("reasonCode")} value={reasonCode} onChange={setReasonCode}/><Field id="md-eff" type="datetime-local" label={t("effectiveAt")} value={effectiveAt} onChange={setEffectiveAt}/></div>
+   <div className="form-stack"><RequiredNote lang={lang}/><FormSection legend={t("action")} columns={2}><Select id="md-act" lang={lang} required label={t("action")} value={action} options={["HOLD","CANCEL","DISCONTINUE","COMPLETE"]} show={v=>label(lang,"act",v)} onChange={setAction}/><Field id="md-rc" lang={lang} required label={t("reasonCode")} value={reasonCode} onChange={setReasonCode}/><Field id="md-eff" lang={lang} required type="datetime-local" label={t("effectiveAt")} value={effectiveAt} onChange={setEffectiveAt}/></FormSection></div>
    <div className={styles.actions}><button className="button" type="button" disabled={busy||!reasonPattern.test(reasonCode.trim())||!effectiveAt} onClick={()=>void run(async()=>{if(await send("tr-"+detail.orderId+detail.version+action,"transition/"+detail.orderId,{ifVersion:detail.version,action,reasonCode:reasonCode.trim(),effectiveAt:new Date(effectiveAt+"Z").toISOString()})){setStatus(t("saved"));await loadDetail(detail.orderId);}})}><Send aria-hidden="true"/>{t("submitChange")}</button></div></section>}</>}
  </main>;
 }

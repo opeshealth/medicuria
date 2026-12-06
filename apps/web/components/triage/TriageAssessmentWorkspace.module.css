@@ -35,3 +35,8 @@
 .ok{display:flex;align-items:flex-start;gap:8px;background:var(--success-bg,#EAF6ED);color:var(--success,#166534);border:1px solid var(--success-border,#72A483);border-radius:8px;padding:12px;margin:0}
 .alert svg,.ok svg{width:20px;height:20px;flex-shrink:0;margin-top:2px}
 @media (max-width:600px){.actions>button{flex:1 1 100%;justify-content:center}}
+.group{border:0;border-top:1px solid var(--divider,#D9E0E7);margin:0;padding:12px 0 0;min-width:0}
+.group legend{display:flex;align-items:center;gap:8px;padding:0 0 12px;font-size:1rem;font-weight:600;float:left;width:100%}
+.group legend+*{clear:left}
+.group legend svg{width:20px;height:20px;flex-shrink:0}
+.derived{display:flex;align-items:center;min-height:44px;font-size:1rem;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

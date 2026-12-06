@@ -236,6 +236,22 @@ public final class AdtWorkflowJdbc {
    return null;
   });
  }
+ /** Proposals still waiting for a second person, oldest first, so that the checker does not need to know an encounter id. Limited to outcome makers and checkers. */
+ public Map<String,Object> pendingOutcomes(TrustedAccessContext a){
+  if(!a.capabilities().contains("adt:outcome:propose"))need(a,"adt:outcome:confirm");
+  return tx(c->{
+   List<Map<String,Object>> items=new ArrayList<>();boolean truncated=false;
+   try(PreparedStatement s=c.prepareStatement("SELECT outcome_id,encounter_id,patient_id,outcome,status,reason,proposed_by,proposed_at FROM encounter_outcomes WHERE status='PROPOSED' ORDER BY proposed_at,outcome_id LIMIT 101")){
+    s.setQueryTimeout(5);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     if(items.size()==100){truncated=true;break;}
+     Map<String,Object> m=new LinkedHashMap<>();m.put("outcomeId",r.getString(1));m.put("encounterId",r.getString(2));m.put("patientId",r.getString(3));m.put("outcome",r.getString(4));m.put("status",r.getString(5));m.put("reason",r.getString(6));
+     m.put("ownProposal",a.actorId().equals(r.getObject(7,UUID.class)));m.put("proposedAt",r.getTimestamp(8).toInstant().toString());items.add(m);
+    }}
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);out.put("truncated",truncated);return out;
+  });
+ }
  public Map<String,Object> outcomeOf(TrustedAccessContext a,UUID encounter){
   need(a,"bed:read");
   return tx(c->{

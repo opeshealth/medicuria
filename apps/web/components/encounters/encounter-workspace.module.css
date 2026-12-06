@@ -5,3 +5,6 @@
 /* v2.2 clinical reading hierarchy; all clinical values stay at 16px or larger. */
 .root label,.root th{font-size:.875rem;line-height:1.43}.root input,.root select,.root textarea,.root td,.root code{font-size:1rem;line-height:1.5}.root textarea{min-height:120px}.root h1{line-height:1.286}.root th,.root td{padding:10px 16px}.tableWrap{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}.table{width:100%;border-collapse:collapse}.root .context{flex-wrap:wrap}.links a{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:767px){.root h1{font-size:1.5rem;line-height:1.333}.root th,.root td{padding:10px 12px}}
+
+/* Each command keeps its disabled reason under its own button, so rows never squeeze. */
+.action{display:grid;gap:4px;align-content:start;justify-items:start;min-width:0;flex:0 1 18rem}.action small{color:var(--muted,#475569)}.root fieldset[class="form-section"]{margin-bottom:var(--space-4,16px)}@media(max-width:700px){.action{flex-basis:100%;justify-items:stretch}}

@@ -1,5 +1,7 @@
 "use client";
+import {FormSection,RequiredNote,CheckField} from "../dashboards/kit/Form";
 import {CalendarDays,CalendarPlus,Check,Clock,MessageSquareWarning,Pencil,Plus,Send,Undo2,Wallet,X} from "lucide-react";
+import {StaffPicker} from "./StaffPicker";
 import {WorkforceAttendance} from "./WorkforceAttendance";
 import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
@@ -12,10 +14,9 @@ type Tab="attendance"|"leave"|"balances";
 function Inner(){
  const {t,lang}=useHr();
  const [tab,setTab]=useState<Tab>("attendance");
- const [status,setStatus]=useState("");const [page,setPage]=useState(0);const [from,setFrom]=useState("");const [to,setTo]=useState("");
+ const [status,setStatus]=useState("CAPTURED");const [page,setPage]=useState(0);const [from,setFrom]=useState("");const [to,setTo]=useState("");
  const [lpage,setLpage]=useState(0);const [lstatus,setLstatus]=useState("SUBMITTED");
  const [cap,setCap]=useState({staff:"",date:new Date().toISOString().slice(0,10),inn:"",out:""});
- const [staffQ,setStaffQ]=useState("");
  const [fix,setFix]=useState<{id:string;version:number;mode:"dispute"|"correct"|"return"}|null>(null);const [fixNote,setFixNote]=useState("");const [fixIn,setFixIn]=useState("");const [fixOut,setFixOut]=useState("");
  const [lv,setLv]=useState({staff:"",type:"",from:"",to:""});
  const [bal,setBal]=useState("");
@@ -28,7 +29,6 @@ function Inner(){
  const overlaps=useLoad<any>(s=>call("GET","attendance/overlaps",{signal:s}),[done]);
  const leaves=useLoad<Page<any>>(s=>call("GET","leave-requests",{signal:s,query:{status:lstatus||undefined,page:lpage,size:25}}),[lstatus,lpage,done]);
  const policy=useLoad<any>(s=>call("GET","leave-policy",{signal:s}),[done]);
- const hits=useLoad<Page<any>>(s=>staffQ.trim().length>=2?call("GET","staff",{signal:s,query:{q:staffQ.trim(),status:"ACTIVE",size:8}}):Promise.resolve({ok:true,status:200,data:{items:[],page:0,size:8,total:0}}),[staffQ]);
  const balances=useLoad<any[]>(s=>UUID_RE.test(bal)?call("GET",`leave-balances/${bal}`,{signal:s}):Promise.resolve({ok:true,status:200,data:[]}),[bal]);
 
  async function run<T>(fn:()=>Promise<Result<T>>,ok?:()=>void){
@@ -79,9 +79,7 @@ function Inner(){
   {done&&<Notice>{done}</Notice>}
 
   <section className={styles.panel} aria-label={t("common.staff")}>
-   <Field id="at-sq" label={t("common.staff")}><input id="at-sq" disabled={busy} type="search" className={styles.input} maxLength={80} value={staffQ} onChange={e=>{if(!capturePending.current)setStaffQ(e.target.value);}}/></Field>
-   {hits.data&&hits.data.items.length>0&&<ul className={styles.list} style={{marginTop:8}}>{hits.data.items.map((x:any)=><li key={x.id}>
-    <button type="button" className={styles.row} disabled={busy} aria-pressed={cap.staff===x.id} onClick={()=>pick(x)}>{x.familyName}, {x.givenName} <span className={styles.mono}>{x.staffNumber}</span></button></li>)}</ul>}
+   <StaffPicker id="at-sq" label={t("common.staff")} status="ACTIVE" value={cap.staff} disabled={busy} onPick={pick}/>
   </section>
 
   {tab==="attendance"&&<div className={styles.cols} role="tabpanel" id="at-panel-attendance" aria-labelledby="at-tab-attendance">
@@ -116,23 +114,23 @@ function Inner(){
       <Pager page={att.data.page} size={att.data.size} total={att.data.total} onPage={setPage}/></>}
     </div>
     {fix&&<div className={styles.formGrid} style={{marginTop:12}}>
-     <Field id="fx-n" label={t("at.noteReq")} wide><input id="fx-n" className={styles.input} autoFocus maxLength={300} value={fixNote} onChange={e=>setFixNote(e.target.value)}/></Field>
-     {fix.mode==="correct"&&<><Field id="fx-i" label={t("at.in")}><input id="fx-i" type="datetime-local" className={styles.input} value={fixIn} onChange={e=>setFixIn(e.target.value)}/></Field>
-      <Field id="fx-o" label={t("at.out")}><input id="fx-o" type="datetime-local" className={styles.input} value={fixOut} onChange={e=>setFixOut(e.target.value)}/></Field></>}
+     <Field id="fx-n" required label={t("at.noteReq")} wide><input id="fx-n" className={styles.input} autoFocus maxLength={300} value={fixNote} onChange={e=>setFixNote(e.target.value)}/></Field>
+     {fix.mode==="correct"&&<><Field id="fx-i" required label={t("at.in")}><input id="fx-i" type="datetime-local" className={styles.input} value={fixIn} onChange={e=>setFixIn(e.target.value)}/></Field>
+      <Field id="fx-o" required label={t("at.out")}><input id="fx-o" type="datetime-local" className={styles.input} value={fixOut} onChange={e=>setFixOut(e.target.value)}/></Field></>}
      <div className={styles.actions}>
       <ActionButton icon={fix.mode==="return"?Undo2:fix.mode==="dispute"?MessageSquareWarning:Pencil} label={fix.mode==="return"?t("at.return"):fix.mode==="dispute"?t("at.dispute"):t("at.correct")} busy={busy} reason={!fixNote.trim()?t("err.reason_required"):fix.mode==="correct"&&(!fixIn||!fixOut||fixOut<=fixIn)?t("disabled.input"):null}
        onClick={()=>void run(()=>fix.mode==="return"?call("POST",`attendance/${fix.id}/decision`,{body:{expectedVersion:fix.version,approve:false,note:fixNote.trim()}}):fix.mode==="dispute"?call("POST",`attendance/${fix.id}/dispute`,{body:{expectedVersion:fix.version,note:fixNote.trim()}}):call("POST",`attendance/${fix.id}/correction`,{body:{expectedVersion:fix.version,clockIn:iso(fixIn),clockOut:iso(fixOut),note:fixNote.trim()}}),()=>{setFix(null);setDone(t("common.updated"));})}/>
       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setFix(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
    </section>
    <section className={styles.panel} aria-label={t("at.capture")}>
-    <h2>{t("at.capture")}</h2>
-    <div className={styles.formGrid}>
-     <Field id="ca-d" label={t("common.date")}><input id="ca-d" disabled={busy} type="date" className={styles.input} value={cap.date} onChange={e=>{if(capturePending.current)return;setCap({...cap,date:e.target.value});k1.current=newKey();}}/></Field><span/>
-     <Field id="ca-i" label={t("at.in")}><input id="ca-i" disabled={busy} type="datetime-local" className={styles.input} value={cap.inn} onChange={e=>{if(capturePending.current)return;setCap({...cap,inn:e.target.value});k1.current=newKey();}}/></Field>
+    {!cap.staff&&<p className={styles.hint}>{t("at.pickStaff")}</p>}
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.capture")} columns={2}>
+     <Field id="ca-d" required label={t("common.date")}><input id="ca-d" disabled={busy} type="date" className={styles.input} value={cap.date} onChange={e=>{if(capturePending.current)return;setCap({...cap,date:e.target.value});k1.current=newKey();}}/></Field>
+     <Field id="ca-i" required label={t("at.in")}><input id="ca-i" disabled={busy} type="datetime-local" className={styles.input} value={cap.inn} onChange={e=>{if(capturePending.current)return;setCap({...cap,inn:e.target.value});k1.current=newKey();}}/></Field>
      <Field id="ca-o" label={t("at.out")}><input id="ca-o" disabled={busy} type="datetime-local" className={styles.input} value={cap.out} onChange={e=>{if(capturePending.current)return;setCap({...cap,out:e.target.value});k1.current=newKey();}}/></Field>
-    </div>
+    </FormSection>
     <div className={styles.actions}><ActionButton icon={Clock} label={t("at.capture")} reason={capReason} busy={busy}
-     onClick={()=>void capture()}/></div>
+     onClick={()=>void capture()}/></div></form>
    </section>
   </div>}
 
@@ -155,47 +153,49 @@ function Inner(){
       <Pager page={leaves.data.page} size={leaves.data.size} total={leaves.data.total} onPage={setLpage}/></>}
     </div>
     {lrej&&<div className={styles.formGrid} style={{marginTop:12}}>
-     <Field id="lr-n" label={t("common.reason")} wide><input id="lr-n" className={styles.input} autoFocus maxLength={300} value={lnote} onChange={e=>setLnote(e.target.value)}/></Field>
+     <Field id="lr-n" required label={t("common.reason")} wide><input id="lr-n" className={styles.input} autoFocus maxLength={300} value={lnote} onChange={e=>setLnote(e.target.value)}/></Field>
      <div className={styles.actions}><ActionButton icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={lnote.trim()?null:t("err.reason_required")}
       onClick={()=>void run(()=>call("POST",`leave-requests/${lrej.id}/decision`,{body:{expectedVersion:lrej.version,approve:false,note:lnote.trim()}}),()=>{setLrej(null);setDone(t("common.reject"));})}/>
       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setLrej(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
    </section>
    <section className={styles.panel} aria-label={t("at.leaveNew")}>
-    <h2>{t("at.leaveNew")}</h2>
-    <div className={styles.formGrid}>
-     <Field id="lv-t" label={t("at.leaveType")} wide><select id="lv-t" className={styles.input} value={lv.type} onChange={e=>{setLv({...lv,type:e.target.value});k2.current=newKey();}}>
+    {!lv.staff&&<p className={styles.hint}>{t("at.pickStaff")}</p>}
+    {policy.phase==="failed"&&policy.failure&&<FailureView failure={policy.failure} onRetry={policy.reload}/>}
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.leaveNew")} columns={2}>
+     <Field id="lv-t" required label={t("at.leaveType")} wide><select id="lv-t" className={styles.input} value={lv.type} onChange={e=>{setLv({...lv,type:e.target.value});k2.current=newKey();}}>
       <option value="">—</option>{(policy.data?.leaveTypes??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field>
-     <Field id="lv-f" label={t("at.leaveFrom")}><input id="lv-f" type="date" className={styles.input} value={lv.from} onChange={e=>{setLv({...lv,from:e.target.value});k2.current=newKey();}}/></Field>
-     <Field id="lv-e" label={t("at.leaveTo")}><input id="lv-e" type="date" className={styles.input} value={lv.to} onChange={e=>{setLv({...lv,to:e.target.value});k2.current=newKey();}}/></Field>
-    </div>
+     <Field id="lv-f" required label={t("at.leaveFrom")}><input id="lv-f" type="date" className={styles.input} value={lv.from} onChange={e=>{setLv({...lv,from:e.target.value});k2.current=newKey();}}/></Field>
+     <Field id="lv-e" required label={t("at.leaveTo")}><input id="lv-e" type="date" className={styles.input} value={lv.to} onChange={e=>{setLv({...lv,to:e.target.value});k2.current=newKey();}}/></Field>
+    </FormSection>
     <div className={styles.actions}><ActionButton icon={Send} label={t("at.leaveRequest")} reason={leaveReason} busy={busy}
-     onClick={()=>void run(()=>call("POST","leave-requests",{key:k2.current,body:{staffId:lv.staff,leaveTypeId:lv.type,fromDate:lv.from,toDate:lv.to}}),()=>{k2.current=newKey();setDone(t("at.leaveRequest"));})}/></div>
+     onClick={()=>void run(()=>call("POST","leave-requests",{key:k2.current,body:{staffId:lv.staff,leaveTypeId:lv.type,fromDate:lv.from,toDate:lv.to}}),()=>{k2.current=newKey();setDone(t("at.leaveRequest"));})}/></div></form>
    </section>
   </div>}
 
   {tab==="balances"&&<div className={styles.cols} role="tabpanel" id="at-panel-balances" aria-labelledby="at-tab-balances">
    <section className={styles.panel} aria-label={t("at.lookup")}>
     <h2>{t("at.lookup")}</h2>
-    {balances.data&&balances.data.length>0?<dl className={styles.kv}>{balances.data.map((b:any)=><div key={b.leaveType} style={{display:"contents"}}><dt>{b.leaveType}{b.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}</dt><dd>{b.balance}</dd></div>)}</dl>:<p>{t("common.none")}</p>}
+    {!bal?<p>{t("at.pickStaff")}</p>:balances.phase==="loading"?<Loading/>:balances.phase==="failed"&&balances.failure?<FailureView failure={balances.failure} onRetry={balances.reload}/>:balances.data&&balances.data.length>0?<dl className={styles.kv}>{balances.data.map((b:any)=><div key={b.leaveType} style={{display:"contents"}}><dt>{b.leaveType}{b.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}</dt><dd>{b.balance}</dd></div>)}</dl>:<p>{t("common.none")}</p>}
     <h3>{t("at.holidays")}</h3>
+    {policy.phase==="failed"&&policy.failure&&<FailureView failure={policy.failure} onRetry={policy.reload}/>}
     <ul className={styles.list}>{(policy.data?.holidays??[]).map((h:any)=><li key={h.holidayDate} className={styles.card}>{fmtDay(h.holidayDate)} · {h.name}</li>)}</ul>
-    <div className={styles.formGrid}>
-     <Field id="hd-d" label={t("common.date")}><input id="hd-d" type="date" className={styles.input} value={hol.date} onChange={e=>setHol({...hol,date:e.target.value})}/></Field>
-     <Field id="hd-n" label={t("at.holidayName")}><input id="hd-n" className={styles.input} maxLength={120} value={hol.name} onChange={e=>setHol({...hol,name:e.target.value})}/></Field>
-    </div>
-    <div className={styles.actions}><ActionButton icon={CalendarPlus} label={t("at.addHoliday")} busy={busy} reason={hol.date&&hol.name.trim()?null:t("disabled.input")} onClick={()=>void run(()=>call("POST","holidays",{body:{date:hol.date,name:hol.name.trim()}}),()=>{setHol({date:"",name:""});setDone(t("at.addHoliday"));})}/></div>
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.addHoliday")} columns={2}>
+     <Field id="hd-d" required label={t("common.date")}><input id="hd-d" type="date" className={styles.input} value={hol.date} onChange={e=>setHol({...hol,date:e.target.value})}/></Field>
+     <Field id="hd-n" required label={t("at.holidayName")}><input id="hd-n" className={styles.input} maxLength={120} value={hol.name} onChange={e=>setHol({...hol,name:e.target.value})}/></Field>
+    </FormSection>
+    <div className={styles.actions}><ActionButton icon={CalendarPlus} label={t("at.addHoliday")} busy={busy} reason={hol.date&&hol.name.trim()?null:t("disabled.input")} onClick={()=>void run(()=>call("POST","holidays",{body:{date:hol.date,name:hol.name.trim()}}),()=>{setHol({date:"",name:""});setDone(t("at.addHoliday"));})}/></div></form>
    </section>
    <section className={styles.panel} aria-label={t("at.types")}>
     <h2>{t("at.types")}</h2>
     <ul className={styles.list}>{(policy.data?.leaveTypes??[]).map((x:any)=><li key={x.id} className={styles.card}><strong>{x.code}</strong> · {t("at.paid")}: {x.paid?t("common.approve"):t("common.none")} · {t("at.accrual")} {x.accrualPerMonth} · {t("at.max")} {x.maxBalance}</li>)}</ul>
-    <div className={styles.formGrid}>
-     <Field id="lt-c" label={t("at.code")}><input id="lt-c" className={styles.input} value={lt.code} maxLength={32} onChange={e=>setLt({...lt,code:e.target.value.trim().toUpperCase()})}/></Field>
-     <label className={styles.check}><input type="checkbox" checked={lt.paid} onChange={e=>setLt({...lt,paid:e.target.checked})}/>{t("at.paid")}</label>
-     <Field id="lt-a" label={t("at.accrual")}><input id="lt-a" inputMode="decimal" className={styles.input} value={lt.accrual} onChange={e=>setLt({...lt,accrual:e.target.value.trim()})}/></Field>
-     <Field id="lt-m" label={t("at.max")}><input id="lt-m" inputMode="decimal" className={styles.input} value={lt.max} onChange={e=>setLt({...lt,max:e.target.value.trim()})}/></Field>
-    </div>
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.addType")} columns={2}>
+     <Field id="lt-c" required label={t("at.code")}><input id="lt-c" className={styles.input} value={lt.code} maxLength={32} onChange={e=>setLt({...lt,code:e.target.value.trim().toUpperCase()})}/></Field>
+     <CheckField label={t("at.paid")} lang={lang} checked={lt.paid} onChange={paid=>setLt({...lt,paid})}/>
+     <Field id="lt-a" required label={t("at.accrual")}><input id="lt-a" inputMode="decimal" className={styles.input} value={lt.accrual} onChange={e=>setLt({...lt,accrual:e.target.value.trim()})}/></Field>
+     <Field id="lt-m" required label={t("at.max")}><input id="lt-m" inputMode="decimal" className={styles.input} value={lt.max} onChange={e=>setLt({...lt,max:e.target.value.trim()})}/></Field>
+    </FormSection>
     <div className={styles.actions}><ActionButton icon={Plus} label={t("at.addType")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(lt.code)&&/^\d{1,4}(\.\d{1,4})?$/.test(lt.accrual)&&/^\d{1,6}(\.\d{1,2})?$/.test(lt.max)?null:t("disabled.input")}
-     onClick={()=>void run(()=>call("POST","leave-types",{body:{code:lt.code,paid:lt.paid,accrualPerMonth:lt.accrual,maxBalance:lt.max}}),()=>{setLt({...lt,code:""});setDone(t("at.addType"));})}/></div>
+     onClick={()=>void run(()=>call("POST","leave-types",{body:{code:lt.code,paid:lt.paid,accrualPerMonth:lt.accrual,maxBalance:lt.max}}),()=>{setLt({...lt,code:""});setDone(t("at.addType"));})}/></div></form>
    </section>
   </div>}
  </>;

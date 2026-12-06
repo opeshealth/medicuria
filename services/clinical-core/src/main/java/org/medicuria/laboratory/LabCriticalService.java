@@ -118,9 +118,10 @@ public final class LabCriticalService {
  public List<Map<String, Object>> list(TrustedAccessContext a, boolean openOnly) {
   k.guard(a, "lab:read");
   return k.tx(c -> query(c, "SELECT n.notification_id,n.result_id,n.order_id,n.patient_id,n.recipient_id,n.interpretation,n.status,n.version,n.created_at,n.due_at,n.escalate_to_role_code,n.escalated_at,n.acknowledged_by,n.acknowledged_at,n.read_back_confirmed,"
-    + "(SELECT count(*) FROM lab_critical_attempts t WHERE t.notification_id = n.notification_id) FROM lab_critical_notifications n "
+    + "(SELECT count(*) FROM lab_critical_attempts t WHERE t.notification_id = n.notification_id), r.test_code, r.analyte_code, coalesce(r.value_numeric::text, r.value_text), r.unit FROM lab_critical_notifications n "
+    + "LEFT JOIN lab_results r ON r.tenant_id = n.tenant_id AND r.facility_id = n.facility_id AND r.result_id = n.result_id "
     + "WHERE (? OR n.patient_id = ANY(?) OR n.recipient_id = ? OR (? AND n.escalated_at IS NOT NULL)) " + (openOnly ? "AND n.status = 'OPEN' " : "") + "ORDER BY n.created_at, n.notification_id LIMIT 200",
-    LabRows.map("notificationId", "resultId", "orderId", "patientId", "recipientId", "interpretation", "status", "version", "createdAt", "dueAt", "escalateToRoleCode", "escalatedAt", "acknowledgedBy", "acknowledgedAt", "readBackConfirmed", "attempts"),
+    LabRows.map("notificationId", "resultId", "orderId", "patientId", "recipientId", "interpretation", "status", "version", "createdAt", "dueAt", "escalateToRoleCode", "escalatedAt", "acknowledgedBy", "acknowledgedAt", "readBackConfirmed", "attempts", "testCode", "analyteCode", "value", "unit"),
     facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()), a.actorId(), a.capabilities().contains("lab:critical_ack")));
  }
 }

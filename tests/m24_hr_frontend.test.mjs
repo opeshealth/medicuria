@@ -186,7 +186,7 @@ test("every control is wired or disabled with a visible reason; no dead links", 
  }
  const ui = read("components/hr/ui.tsx");
  assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\|\|busy\}/.test(ui));
- assert.ok(/role="alert"/.test(ui) && /role="status"/.test(ui) && /htmlFor=\{id\}/.test(ui));
+ assert.ok(/role="alert"/.test(ui) && /role="status"/.test(ui) && /dashboards\/kit\/Form/.test(ui) && /htmlFor=\{id\}/.test(read("components/dashboards/kit/Form.tsx")));
 });
 
 test("S06 shows authorizations and plain variance in EN and FR, with no tolerance or threshold wording and a dynamic key that always resolves", () => {

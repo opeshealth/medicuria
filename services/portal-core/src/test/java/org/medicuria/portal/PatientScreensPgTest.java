@@ -97,6 +97,12 @@ class PatientScreensPgTest {
   var refusing=new PatientApi(ps,d.refusingPatientSession(),store,Clock.systemUTC());
   assertEquals("patient_identity_unverified",code(()->refusing.record(null,null)));
  }
+ @Test void formChoicesAreConfiguredCodesBehindTheSameAccessCheck(){
+  assertEquals(List.of("TEST_SERVICE"),ps.services(sess(patientAcct),null));
+  assertEquals(List.of("TEST_TEAM"),ps.teams(sess(patientAcct),null));
+  assertThrows(Problem.class,()->ps.services(sess(strangerAcct),PATIENT));
+  assertThrows(Problem.class,()->ps.teams(sess(strangerAcct),PATIENT));
+ }
  @Test void appointmentLifecycleAndCheckIn(){
   assertEquals("service_not_configured",code(()->ps.requestAppointment(sess(patientAcct),key(),
    new Appointment(null,"UNKNOWN_SERVICE",null,Instant.now().plusSeconds(60),Instant.now().plusSeconds(3600),null))));

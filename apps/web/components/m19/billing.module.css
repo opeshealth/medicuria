@@ -41,5 +41,13 @@
 
 /* v2.4: 8px corners, 14px minimum small text, one table heading style, lists of money lines wrap instead of overflowing. Print rules above are unchanged. */
 @media screen{.panel{border-radius:8px}.eyebrow{font-size:14px;letter-spacing:.04em;font-weight:700}.table th{font-size:14px;color:var(--muted);font-weight:600}.panel ul{margin:8px 0;padding:0;list-style:none}.panel li{padding:12px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}.panel li .btn{margin:4px 4px 0 0}.panel p{overflow-wrap:anywhere}.notice{border-radius:8px}.notice p{margin:0 0 8px}.notice p:last-child{margin-bottom:0}.receipt{border-radius:8px;max-width:min(420px,100%)}.dialog .row{margin-top:16px}}
+/* Forms: fields top-aligned so hints and errors never shift neighbours; pickers and the action bar take the full row. */
+.grid{align-items:start}
+.grid>:global(.form-actions),.picker{grid-column:1/-1}
+.picker{display:grid;gap:var(--space-2);min-width:0}
+.picker input,.picker select{border:1px solid var(--control-border);border-radius:8px;padding:8px;min-height:44px;font:inherit;background:var(--surface);color:inherit;min-width:0;width:100%}
+.picker button{border:1px solid var(--control-border);border-radius:8px;background:var(--surface);color:var(--navy);min-height:44px;padding:8px 14px;font:inherit;cursor:pointer}
+.picker button:disabled{cursor:not-allowed;color:var(--muted)}
+.picker summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
 /* Icon and label sit on one line; :where keeps existing button display rules in charge. */
 :where(.btn,.tab){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}

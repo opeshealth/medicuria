@@ -63,9 +63,9 @@ export default function OfflineAdmin(){
    <Field id="ad-rt" label={t("ad.recordType")}><input id="ad-rt" className={styles.input} maxLength={64} value={rec} onChange={e=>setRec(e.target.value)}/></Field>
    <Field id="ad-dm" label={t("ad.domain")}><input id="ad-dm" className={styles.input} maxLength={64} value={domain} onChange={e=>setDomain(e.target.value)}/></Field>
    <Field id="ad-ag" label={t("ad.maxAge")} hint={t("ad.ageBounds")}><input id="ad-ag" inputMode="numeric" className={styles.input} value={age} onChange={e=>setAge(e.target.value)}/></Field>
-   <Field id="ad-al" label={t("ad.offlineAllowed")}><input id="ad-al" type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/></Field>
-   <Field id="ad-gt" label={t("ad.safetyGate")}><input id="ad-gt" type="checkbox" checked={gate} onChange={e=>setGate(e.target.checked)}/></Field>
-   <Field id="ad-mg" label={t("ad.mergeable")}><input id="ad-mg" type="checkbox" checked={merge} onChange={e=>setMerge(e.target.checked)}/></Field>
+   <label className={styles.check} htmlFor="ad-al"><input id="ad-al" type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/>{t("ad.offlineAllowed")}</label>
+   <label className={styles.check} htmlFor="ad-gt"><input id="ad-gt" type="checkbox" checked={gate} onChange={e=>setGate(e.target.checked)}/>{t("ad.safetyGate")}</label>
+   <label className={styles.check} htmlFor="ad-mg"><input id="ad-mg" type="checkbox" checked={merge} onChange={e=>setMerge(e.target.checked)}/>{t("ad.mergeable")}</label>
   </div>
   <div className={styles.actions}><ActionButton label={t("ad.createContract")} icon={FilePlus} busy={busy} reason={contractWhy} onClick={create}/></div>
   <h3>{t("ad.heads")}</h3>

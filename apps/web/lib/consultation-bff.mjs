@@ -1,0 +1,83 @@
+/**
+ * BFF for consultation points and queues (M03). A fixed route table in front of clinical-core, which decides the capability, patient
+ * scope and evidence for each call; this layer admits the staff session, checks origin and CSRF on writes and forwards nothing else.
+ */
+import {randomUUID} from "node:crypto";
+import {admission,ok,reject,safeFetch,validUuid} from "./clinical-cell.mjs";
+import {csrfMatches} from "./clinical-csrf.mjs";
+
+const REFUSALS=["code_in_use","command_id_reused","conflict","stale_revision","state_conflict","point_inactive","serialization_conflict","invalid_request","constraint_violation"];
+const privacyHeaders={"Cache-Control":"no-store, private","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
+const TOKEN=/^token=[A-Za-z0-9_-]{43}$/;
+
+function upstream(method,segments,query){
+ const [area,a,b,...rest]=segments;
+ if(rest.length)return null;
+ if(area==="points"){
+  const base="/api/v1/triage/consultation-points";
+  if(method==="GET"){
+   if(a===undefined)return query?null:base;
+   if(b!==undefined)return null;
+   if(a==="resolve")return TOKEN.test(query)?base+"/resolve?"+query:null;
+   return a==="staff-candidates"&&!query?base+"/staff-candidates":null;
+  }
+  if(query)return null;
+  if(a===undefined)return base;
+  if(!validUuid(a))return null;
+  if(b===undefined)return base+"/"+a;
+  return ["staff","staff-removal","qr-token"].includes(b)?base+"/"+a+"/"+b:null;
+ }
+ if(area!=="queue")return null;
+ const base="/api/v1/triage/consultation-queue";
+ if(method==="GET"){
+  if(a===undefined)return !query?base:query.startsWith("pointId=")&&validUuid(query.slice(8))?base+"?"+query:null;
+  return validUuid(a)&&b==="triage"&&!query?base+"/"+a+"/triage":null;
+ }
+ if(query||b!==undefined)return null;
+ if(a===undefined)return base;
+ return validUuid(a)?base+"/"+a:null;
+}
+
+function webOrigin(request,env){
+ try{
+  const u=new URL(env.MEDICURIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin);
+  if(u.username||u.password||u.search||u.hash||u.pathname!=="/"||(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))))return null;
+  return u.origin;
+ }catch{return null;}
+}
+
+async function jsonBody(request){
+ const text=await request.text();
+ if(text.length>4096)return null;
+ try{const v=JSON.parse(text);return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
+}
+
+export async function consultation(request,segments,options={}){
+ const method=request.method;
+ if(method!=="GET"&&method!=="POST")return reject(405,"method_not_allowed");
+ const path=upstream(method,segments,new URL(request.url).search.slice(1));
+ if(!path)return reject(404,"not_found");
+ let body=null;
+ if(method==="POST"){
+  const expected=webOrigin(request,options.env??process.env);
+  if(!expected)return reject(503,"web_origin_not_configured");
+  if(request.headers.get("origin")!==expected)return reject(403,"origin_denied");
+  if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
+  if(!csrfMatches(request))return reject(403,"csrf_denied");
+  body=await jsonBody(request);
+  if(!body)return reject(400,"invalid_request");
+  // A new point needs a command id: the caller's Idempotency-Key makes a retried save the same command.
+  if(path==="/api/v1/triage/consultation-points"&&body.commandId===undefined){
+   const key=request.headers.get("idempotency-key");
+   body={commandId:validUuid(key)?key:randomUUID(),...body};
+  }
+ }
+ const scope=await admission(request,{...options,capability:"facility:view"});
+ if(scope.error)return scope.error;
+ const result=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method,body,maxBytes:99999,acceptStatuses:[200,201,202],passthroughStatuses:[400,409,422],refusalCodes:REFUSALS});
+ if(result.status!==200)return reject(result.status,result.code??(result.status===401?"authentication_required":result.status===404?"not_found":result.status===503?"consultation_unavailable":"invalid_request"));
+ if(method==="GET")return ok(result.body);
+ // The upstream status is rebuilt from its answer: created, held until eligible, or done.
+ const status=path==="/api/v1/triage/consultation-points"||result.body.created===true?201:result.body.entryId===null?202:200;
+ return status===200?ok(result.body):new Response(JSON.stringify(result.body),{status,headers:{...privacyHeaders,"Content-Type":"application/json; charset=utf-8"}});
+}

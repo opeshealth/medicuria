@@ -1,3 +1,3 @@
 # Engineering controller candidate. Review current supplier support/security before site qualification.
 # No optional collections or remote roles are used.
-ansible-core==2.19.3
+ansible-core==2.19.11

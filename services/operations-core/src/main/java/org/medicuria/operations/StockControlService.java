@@ -129,7 +129,7 @@ public final class StockControlService {
   actor.require("m22:read");bounded(limit);
   return store.scoped(actor,()->jdbc.queryForList(
    "SELECT * FROM (SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.fields->>'sku' AS sku,"+
-   "r.reorder_point AS \"reorderPoint\",r.reorder_quantity AS \"reorderQuantity\",r.max_level AS \"maxLevel\","+
+   "r.reorder_point AS \"reorderPoint\",r.reorder_quantity AS \"reorderQuantity\",r.max_level AS \"maxLevel\",r.version AS \"version\","+
    "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b "+
    " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id "+
    "  AND l.item_id=b.item_id AND l.lot_code=b.lot_code "+
@@ -301,6 +301,20 @@ public final class StockControlService {
  }
 
  // ---------------------------------------------------------------- transfer
+ /** Counts still waiting for someone: not yet reviewed, or reviewed with a variance and no adjustment requested. */
+ public List<Map<String,Object>> openCounts(OperationWorkflow.Actor actor,int limit){
+  actor.require("m22:read");bounded(limit);
+  return store.scoped(actor,()->jdbc.queryForList(
+   "SELECT c.count_id::text AS \"countId\",c.item_id::text AS \"itemId\",i.fields->>'title' AS title,c.lot_code AS lot,"+
+   "c.bin_code AS bin,c.expected_on_hand AS \"expectedOnHand\",c.counted_on_hand AS \"countedOnHand\","+
+   "(c.counted_on_hand-c.expected_on_hand) AS variance,c.state,c.requested_at::text AS \"requestedAt\" "+
+   "FROM medicuria_operations.stock_counts c JOIN medicuria_operations.items i "+
+   " ON i.cell_id=c.cell_id AND i.facility_id=c.facility_id AND i.id=c.item_id "+
+   "WHERE c.cell_id=? AND c.facility_id=? AND (c.state='PENDING' OR (c.state='REVIEWED' "+
+   " AND c.counted_on_hand<>c.expected_on_hand AND NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_adjustments a "+
+   " WHERE a.count_id=c.count_id))) ORDER BY c.requested_at,c.count_id LIMIT ?",actor.cell(),actor.facility(),limit));
+ }
+
  public record TransferRequest(String lot,String fromBin,String toBin,long quantity,String referenceCode,UUID commandId){}
  /** Atomic bin-to-bin move of available stock of one lot: two ledger rows, both balances versioned, exactly-once per command. */
  public Map<String,Object> transfer(OperationWorkflow.Actor actor,UUID itemId,TransferRequest req){

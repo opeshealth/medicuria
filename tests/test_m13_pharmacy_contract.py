@@ -31,7 +31,7 @@ class Contract(unittest.TestCase):
         got = {(m, p) for p, ops in SPEC["paths"].items() for m in ops}
         want = {(v, gen.BASE + p) for v, p, _, _ in gen.routes()}
         self.assertEqual(got, want)
-        self.assertEqual(len(got), 35)
+        self.assertEqual(len(got), 37)
 
     def test_mappings_all_parsed(self):
         source = (SVC / "src/main/java/org/medicuria/pharmacy/Api.java").read_text(encoding="utf-8")

@@ -44,6 +44,13 @@ $CL -c "INSERT INTO m07_nutrition_delivery.bindings VALUES('medicuria_nutrition_
 # evidence. The directive itself is created, verified and activated by the browser journey through the real M32 API. Synthetic policy codes only.
 $CL -c "INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status) VALUES('$TENANT','$PATIENT','$FACILITY','PROVISIONAL')"
 $CL -c "INSERT INTO patient_registration_demographics(tenant_id,patient_id,facility_id,legal_name,date_of_birth,birth_information_status,preferred_language,recorded_at) VALUES('$TENANT','$PATIENT','$FACILITY','SYNTHETIC Patient','1990-01-01','KNOWN','en',now())"
+# M05 register rows for the staff a consultation point can be given (M03 staff picker). Synthetic names only.
+for row in "$CONSULT_CLINICIAN|SYNTHETIC clinician|DOCTOR" "$CONSULT_TRIAGE|SYNTHETIC triage nurse|NURSE" "$CONSULT_WARDNURSE|SYNTHETIC ward nurse|NURSE"; do
+  IFS='|' read -r who name profession <<EOR
+$row
+EOR
+  $CL -c "INSERT INTO practitioner_registry(tenant_id,facility_id,practitioner_id,command_id,display_name,profession_code,recorded_by) VALUES('$TENANT','$FACILITY','$who',gen_random_uuid(),'$name','$profession','$APPROVER') ON CONFLICT DO NOTHING"
+done
 PV="psql -d privacy_synthetic_test -v ON_ERROR_STOP=1 -q"
 PROOF=$(cat /proc/sys/kernel/random/uuid)
 $PV -c "INSERT INTO medicuria_privacy.authority_evidence(proof_id,cell_id,facility_id,subject_ref,purpose,recipient,operation,source_ref,issuer,approved_by,valid_from,valid_until,digest_sha256) VALUES('$PROOF','$CELL','$FACILITY','$PATIENT','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E','$APPROVER',now()-interval '1 minute',now()+interval '45 days',repeat('a',64))"

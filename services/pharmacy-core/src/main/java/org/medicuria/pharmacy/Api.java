@@ -52,10 +52,14 @@ public class Api {
  public ResponseEntity<List<Map<String,Object>>> queue(@AuthenticationPrincipal Jwt jwt){return ok(dispense.queue(actor(jwt)));}
  @GetMapping("/orders/{order}/dispenses")
  public ResponseEntity<List<Map<String,Object>>> dispensesOf(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.dispensesOf(actor(jwt),order));}
+ @GetMapping("/orders/{order}/substitutions")
+ public ResponseEntity<List<Map<String,Object>>> substitutionsOf(@PathVariable UUID order,@AuthenticationPrincipal Jwt jwt){return ok(dispense.substitutionsOf(actor(jwt),order));}
  @PostMapping("/orders/{order}/substitutions")
  public ResponseEntity<Object> proposeSubstitution(@PathVariable UUID order,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.NewSubstitution b,@AuthenticationPrincipal Jwt jwt){return out(dispense.proposeSubstitution(actor(jwt),key(k),order,req(b)));}
  @PostMapping("/substitutions/{id}/decision")
  public ResponseEntity<Object> decideSubstitution(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.Decide b,@AuthenticationPrincipal Jwt jwt){return out(dispense.decideSubstitution(actor(jwt),key(k),id,req(b)));}
+ @GetMapping("/dispenses")
+ public ResponseEntity<List<Map<String,Object>>> dispenseList(@AuthenticationPrincipal Jwt jwt){return ok(dispense.dispenseList(actor(jwt)));}
  @PostMapping("/dispenses")
  public ResponseEntity<Object> reserve(@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody DispenseService.Reserve b,@AuthenticationPrincipal Jwt jwt){return out(dispense.reserve(actor(jwt),key(k),req(b)));}
  @GetMapping("/dispenses/{id}")

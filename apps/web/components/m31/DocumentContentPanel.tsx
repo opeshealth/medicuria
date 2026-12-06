@@ -7,6 +7,8 @@ import {STRINGS,reason,renditionSrc,uncertainOutcome} from "../../lib/m31/docume
 import type {ArchiveRow} from "../../lib/m31/document-print";
 import type {Definition} from "../../lib/m31/template-designer";
 import {PreviewField} from "./TemplatePreview";
+import {Field,FormSection} from "../dashboards/kit";
+import {UnreadList} from "../app-shell/ListRead";
 import {OperationsError,call} from "./TemplateFrame";
 
 type Content={itemId:string;itemVersion:number;status:string;definition:Definition;values:Record<string,string>;language:"en"|"fr";
@@ -20,6 +22,7 @@ export function DocumentContentPanel(){
  const [locale]=useShellLanguage();
  const t=STRINGS[locale];
  const [rows,setRows]=useState<ArchiveRow[]>([]);
+ const [listFailure,setListFailure]=useState<{status:number;code:string}|null>(null);
  const [content,setContent]=useState<Content|null>(null);
  const [selected,setSelected]=useState("");
  const [values,setValues]=useState<Record<string,string>>({});
@@ -29,8 +32,8 @@ export function DocumentContentPanel(){
  const attempt=useRef<Attempt|null>(null);
  const epoch=useRef(0);
  const list=useCallback(async()=>{
-  try{setRows((await call<ArchiveRow[]>("M31/documents?limit=100")).filter(r=>r.status!=="DOCUMENT_AMENDED"));}
-  catch{setRows([]);} // the workbench above already reports sign-in, permission and outage states
+  try{setRows((await call<ArchiveRow[]>("M31/documents?limit=100")).filter(r=>r.status!=="DOCUMENT_AMENDED"));setListFailure(null);}
+  catch(e){setRows([]);setListFailure({status:e instanceof OperationsError?e.status:0,code:e instanceof Error?e.message:""});}
  },[]);
  useEffect(()=>{list();},[list]);
  const show=(c:Content)=>{setContent(c);setValues(c.values);setLanguage(c.language);};
@@ -63,16 +66,17 @@ export function DocumentContentPanel(){
     <select value={selected} disabled={busy} onFocus={list} onChange={e=>open(e.target.value)}><option value="">{t.select}</option>
      {rows.map(r=><option key={r.itemId} value={r.itemId}>{r.title} · {t[r.status]||(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(r.status??"").replace(/_/g," ").toLowerCase())}</option>)}</select></label>
   </div>
+  {listFailure&&<UnreadList failure={listFailure} reading={false}/>}
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
-  {content&&<form onSubmit={e=>{e.preventDefault();save();}}>
+  {content&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();save();}}>
    {content.status==="DOCUMENT_SIGNED"&&<p>{t.amendIntro}</p>}
-   <fieldset disabled={busy}>
-    <label className={styles.opsField}><span>{t.language}</span>
+   <fieldset disabled={busy} className="form-stack" style={{border:0,padding:0,minWidth:0}}>
+    <Field lang={locale} label={t.language}>
      <select value={language} disabled={content.status==="DOCUMENT_SIGNED"} onChange={e=>setLanguage(e.target.value as "en"|"fr")}>
-      <option value="en">English</option><option value="fr">Français</option></select></label>
-    {content.definition.sections.map(s=><section key={s.key} aria-label={s.title[language]} lang={language}><h3>{s.title[language]}</h3>
-     <div className={styles.opsFields}>{s.fields.map(f=><PreviewField key={f.key} field={f} lang={language} idPrefix="document-" value={values[f.key]||""}
-      onChange={v=>setValues(old=>({...old,[f.key]:v}))}/>)}</div></section>)}
+      <option value="en">English</option><option value="fr">Français</option></select></Field>
+    {content.definition.sections.map(s=><div key={s.key} lang={language}><FormSection legend={s.title[language]} columns={content.definition.layout?.columns===2?2:1}>
+     {s.fields.map(f=><PreviewField key={f.key} field={f} lang={language} idPrefix="document-" value={values[f.key]||""}
+      onChange={v=>setValues(old=>({...old,[f.key]:v}))}/>)}</FormSection></div>)}
     <button type="submit" className={styles.opsPrimary}><Save aria-hidden="true"/>{busy?t.busy:t.save}</button>
    </fieldset>
   </form>}

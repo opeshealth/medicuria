@@ -5,6 +5,7 @@ import {call,contentChecksum,newKey,parseConceptCsv} from "../../lib/content/cli
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel,safetyLabel} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
+import {ConceptPicker} from "./pickers";
 
 type Sys={id:string;systemUri:string;name:string;licensingClass:string;rejectedImports:number;effectiveVersion:null|{id:string;versionLabel:string;conceptCount:number}};
 type Hit={id:string;code:string;status:string;displayEn:string;displayFr:string|null;parentCode:string|null;versionId:string;versionLabel:string;systemUri:string};
@@ -120,8 +121,7 @@ function Inner(){
       </dl>
       <h3>{t("tm.mapPropose")}</h3>
       <div className={styles.formGrid}>
-       <Field id="mp-v" label={t("tm.mapTarget")}><input id="mp-v" className={`${styles.input} ${styles.mono}`} value={map.targetVersion} onChange={e=>setMap({...map,targetVersion:e.target.value.trim()})}/></Field>
-       <Field id="mp-c" label={t("tm.mapTargetCode")}><input id="mp-c" className={styles.input} value={map.targetCode} onChange={e=>setMap({...map,targetCode:e.target.value.trim()})}/></Field>
+       <ConceptPicker id="mp-v" label={t("tm.mapTargetCode")} versionId={map.targetVersion} code={map.targetCode} onChange={(targetVersion,targetCode)=>setMap({...map,targetVersion,targetCode})}/>
        <Field id="mp-r" label={t("tm.mapRelation")}><select id="mp-r" className={styles.input} value={map.relation} onChange={e=>setMap({...map,relation:e.target.value})}>
         {["EQUIVALENT","NARROWER","BROADER","RELATED"].map(x=><option key={x} value={x}>{enumLabel(lang,"relation",x)}</option>)}</select></Field>
       </div>

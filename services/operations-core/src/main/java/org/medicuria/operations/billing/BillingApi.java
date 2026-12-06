@@ -51,6 +51,12 @@ public final class BillingApi {
  @PostMapping("/charges/{id}/post") public Map<String,Object> post(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.post(cmd(jwt,k),id(id),body==null?Map.of():body);}
  @PostMapping("/charges/{id}/reverse") public Map<String,Object> reverse(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.reverseCharge(cmd(jwt,k),id(id),body);}
 
+ // ---- cashier work lists: complete and paged, with patient names for the patients listed
+ @org.springframework.beans.factory.annotation.Autowired private ChargeCaptureService worklists;
+ @GetMapping("/worklists/unpaid") public Map<String,Object> unpaid(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.unpaid(actor(jwt),offset,limit);}
+ @GetMapping("/worklists/uninvoiced") public Map<String,Object> uninvoiced(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.uninvoiced(actor(jwt),offset,limit);}
+ @GetMapping("/worklists/unpriced") public Map<String,Object> unpriced(@RequestParam(defaultValue="0") int offset,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return worklists.unpriced(actor(jwt),offset,limit);}
+
  // ---- invoices and disputes
  @PostMapping("/accounts/{id}/invoices") public Map<String,Object> draft(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.draftInvoice(cmd(jwt,k),id(id));}
  @GetMapping("/invoices") public List<Map<String,Object>> invoices(@RequestParam(required=false) String status,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return billing.invoices(actor(jwt),status,limit);}

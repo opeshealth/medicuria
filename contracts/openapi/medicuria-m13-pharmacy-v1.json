@@ -523,6 +523,30 @@
    }
   },
   "/api/v1/pharmacy/dispenses": {
+   "get": {
+    "operationId": "dispenseList",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   },
    "post": {
     "operationId": "reserve",
     "parameters": [
@@ -1799,6 +1823,39 @@
    }
   },
   "/api/v1/pharmacy/orders/{order}/substitutions": {
+   "get": {
+    "operationId": "substitutionsOf",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "order",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "identity_denied"
+     },
+     "403": {
+      "description": "permission_denied"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set"
+   },
    "post": {
     "operationId": "proposeSubstitution",
     "parameters": [

@@ -3,11 +3,15 @@ import {screenPath,patientTabForHref} from "../../lib/app-shell/workforce-routes
 
 import {usePortalLocale} from "./use-portal-locale";
 import {setShellLang} from "../../lib/app-shell/lang-sync";
+import {stateLabel} from "../../lib/clinical/server-message";
 import {createContext,useContext,useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {pcall,classify,UUID,CODE,type Failure} from "../../lib/m18/patient-client";
 import {pdict,type Locale} from "../../lib/m18/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/m18/portal-time.mjs";
 import styles from "./patient-portal.module.css";
+import actions from "../shared-pickers/actions.module.css";
+import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
+import {humanize,statusWord,toCode} from "../../lib/m18/words";
 import {ArrowRight,Ban,CalendarClock,CalendarDays,Check,CheckCheck,CreditCard,Eye,FileText,Home as HomeIcon,MailOpen,MessagesSquare,RefreshCw,Save,Search,Send,Settings,Wallet} from "lucide-react";
 
 type T=(typeof pdict)[Locale];
@@ -56,14 +60,25 @@ function StateView({phase,code,t,onRetry}:{phase:Phase;code:string;t:T;onRetry:(
  return <div role="alert" className={styles.notice} data-state={phase}><p>{msg}</p>{code&&<p className={styles.hint}>{t.detail}: {code.replaceAll("_"," ")}</p>}
   <button type="button" onClick={onRetry}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>;
 }
-function Field({label,value,onChange,type="text",required=true}:{label:string;value:string;onChange:(v:string)=>void;type?:string;required?:boolean}){
- return <label className={styles.field}><span>{label}</span>
-  <input value={value} type={type} required={required} onChange={e=>onChange(e.target.value)} spellCheck={false} autoComplete="off"/></label>;
-}
 function csv(v:string){return v.split(",").map(s=>s.trim()).filter(Boolean);}
 
 type Ctx={t:T;lang:Locale;zone:string|null;subject:string;busy:boolean;offline:boolean;
  act:(route:string,body:object,query?:Record<string,string|undefined>)=>Promise<boolean>;go:(s:Screen)=>void;confirmLeave:()=>boolean;registerDraft:(token:symbol,get:(()=>boolean)|null)=>void;scopeLost:(status:number)=>void};
+type Errors=Record<string,string>;
+
+/** One list of configured codes for a form. A failed read is said as a failure; only a successful empty read says nothing is configured. */
+function CodeSelect({c,label,options,value,onChange,error,empty}:{c:Ctx;label:string;options:{phase:Phase;code:string;data:string[]|null;reload:()=>Promise<void>};value:string;onChange:(v:string)=>void;error?:string;empty:string}){
+ const rows=Array.isArray(options.data)?options.data:[];
+ return <div className="field-wide">
+  <Field label={label} lang={c.lang} error={error}>
+   <select value={value} required disabled={options.phase!=="ready"} onChange={e=>onChange(e.target.value)}>
+    <option value="">{c.t.choose}</option>
+    {rows.map(code=><option key={code} value={code}>{humanize(code)}</option>)}
+   </select></Field>
+  <StateView phase={options.phase} code={options.code} t={c.t} onRetry={()=>void options.reload()}/>
+  {options.phase==="ready"&&rows.length===0&&<p role="status">{empty}</p>}
+ </div>;
+}
 
 /* ---------- S01 ---------- */
 type Home={subject:string|null;sections:Record<string,{allowed:boolean;count?:number;reason?:string}>};
@@ -86,8 +101,8 @@ function S01({c}:{c:Ctx}){
     {Object.keys(h.data.sections).length===0?<p role="status">{t.empty}</p>:
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.area}</th><th scope="col">{t.items}</th></tr></thead><tbody>
      {Object.entries(h.data.sections).map(([k,v])=><tr key={k}>
-      <th scope="row">{(t.sections as Record<string,string>)[k]||k}</th>
-      <td>{v.allowed?v.count:<span>{t.notAvailable} ({(v.reason||"").replaceAll("_"," ")})</span>}</td></tr>)}
+      <th scope="row">{(t.sections as Record<string,string>)[k]||humanize(k)}</th>
+      <td>{v.allowed?v.count:<span>{t.notAvailable}{v.reason?" ("+humanize(v.reason)+")":""}</span>}</td></tr>)}
     </tbody></table></div>}
     {next?<button type="button" onClick={()=>c.go(target(next[0]))}><ArrowRight aria-hidden="true"/>{t.nextTask}</button>:<p role="status">{t.noTask}</p>}
    </>}
@@ -142,39 +157,48 @@ function S03({c}:{c:Ctx}){
  const {t,lang}=c;
  const [f,setF]=useState({service:"",from:"",to:"",location:"",channel:""});
  const [slots,setSlots]=useState<{phase:Phase;code:string;rows:unknown}|null>(null);
- const [err,setErr]=useState("");
+ const [errors,setErrors]=useState<Errors>({});
+ const services=useLoad<string[]>("appointments/services",c.subject);
  const saved=usePortalDraft(c,Object.values(f).some(Boolean));
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
  // The window is typed in the hospital's time (facility zone), not the device's.
  const at=(v:string)=>wallToInstant(v,c.zone);
- const valid=()=>CODE.test(f.service)&&!!at(f.from)&&!!at(f.to)&&at(f.to)!.getTime()>at(f.from)!.getTime()&&
-  (!f.channel||CODE.test(f.channel));
+ const valid=()=>{
+  const e:Errors={},from=at(f.from),to=at(f.to),location=f.location.trim();
+  if(!CODE.test(f.service))e.service=t.needChoice;
+  if(!from)e.from=t.needTime;
+  if(!to)e.to=t.needTime;else if(from&&to.getTime()<=from.getTime())e.to=t.laterTime;
+  if(location&&(location.length<3||location.length>160))e.location=t.needReference;
+  if(f.channel.trim()&&!CODE.test(toCode(f.channel)))e.channel=t.needWords;
+  setErrors(e);return Object.keys(e).length===0;
+ };
  const checkSlots=async()=>{
-  if(!valid()){setErr(t.invalid);return;}
-  setErr("");setSlots({phase:"loading",code:"",rows:[]});
+  if(!valid())return;
+  setSlots({phase:"loading",code:"",rows:[]});
   const r=await pcall<unknown>("GET","appointments/slots",{query:{service:f.service,
    from:at(f.from)!.toISOString(),to:at(f.to)!.toISOString(),subject:c.subject||undefined}});
   if(!r.ok&&[401,403,404].includes(r.status))c.scopeLost(r.status);
   setSlots(r.ok?{phase:"ready",code:"",rows:r.data}:{phase:classify(r),code:r.code,rows:[]});
  };
  const submit=async()=>{
-  if(!valid()){setErr(t.invalid);return;}
-  setErr("");
-  if(await c.act("appointments",{subject:c.subject||null,serviceCode:f.service,locationRef:f.location||null,
-   windowStart:at(f.from)!.toISOString(),windowEnd:at(f.to)!.toISOString(),contactChannel:f.channel||null})){saved();setF({service:"",from:"",to:"",location:"",channel:""});setSlots(null);}
+  if(!valid())return;
+  if(await c.act("appointments",{subject:c.subject||null,serviceCode:f.service,locationRef:f.location.trim()||null,
+   windowStart:at(f.from)!.toISOString(),windowEnd:at(f.to)!.toISOString(),contactChannel:f.channel.trim()?toCode(f.channel):null})){saved();setF({service:"",from:"",to:"",location:"",channel:""});setSlots(null);}
  };
- return <form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}}>
+ return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
   <p role="note" className={styles.safety}>{t.confirmNote}</p>
-  <p role="note">{c.zone?t.zoneNote.replace("{zone}",c.zone):t.zoneUnset}</p>
-  <Field label={t.service} value={f.service} onChange={set("service")}/>
-  <Field label={t.window1} value={f.from} onChange={set("from")} type="datetime-local"/>
-  <Field label={t.window2} value={f.to} onChange={set("to")} type="datetime-local"/>
-  <Field label={t.location} value={f.location} onChange={set("location")} required={false}/>
-  <Field label={t.channel} value={f.channel} onChange={set("channel")} required={false}/>
-  {err&&<p role="alert">{err}</p>}
-  <div className={styles.bar}>
-   <button type="button" onClick={()=>void checkSlots()} disabled={c.busy||c.offline}><Search aria-hidden="true"/>{t.slotsCheck}</button>
-   <button type="submit" disabled={c.busy||c.offline}><Send aria-hidden="true"/>{c.busy?t.busy:t.request}</button></div>
+  <RequiredNote lang={lang}/>
+  <FormSection legend={t.visit} columns={2} note={c.zone?t.zoneNote.replace("{zone}",c.zone):t.zoneUnset}>
+   <CodeSelect c={c} label={t.service} options={services} value={f.service} onChange={set("service")} error={errors.service} empty={t.noServices}/>
+   <Field label={t.window1} lang={lang} error={errors.from}><input type="datetime-local" required value={f.from} onChange={e=>set("from")(e.target.value)}/></Field>
+   <Field label={t.window2} lang={lang} error={errors.to}><input type="datetime-local" required value={f.to} onChange={e=>set("to")(e.target.value)}/></Field>
+  </FormSection>
+  <FormSection legend={t.contact} columns={2}>
+   <Field label={t.location} lang={lang} hint={t.locationHint} error={errors.location}><input value={f.location} maxLength={160} autoComplete="off" onChange={e=>set("location")(e.target.value)}/></Field>
+   <Field label={t.channel} lang={lang} hint={t.channelHint} error={errors.channel}><input value={f.channel} maxLength={64} autoComplete="off" onChange={e=>set("channel")(e.target.value)}/></Field>
+  </FormSection>
+  <FormActions primary={c.busy?t.busy:t.request} icon={<Send aria-hidden="true"/>} busy={c.busy} disabled={c.offline}
+   secondary={<button type="button" className={actions.secondary} onClick={()=>void checkSlots()} disabled={c.busy||c.offline}><Search aria-hidden="true"/>{t.slotsCheck}</button>}/>
   {slots&&<section aria-label={t.slotsTitle}><h2>{t.slotsTitle}</h2>
    <StateView phase={slots.phase} code={slots.code} t={t} onRetry={()=>void checkSlots()}/>
    {slots.phase==="ready"&&<SlotResults rows={slots.rows} lang={lang} zone={c.zone}/>}
@@ -183,40 +207,44 @@ function S03({c}:{c:Ctx}){
 }
 
 /* ---------- S04 ---------- */
-type Appt={id:string;status:string;serviceCode:string;startsAt:string|null;version:number;locationRef?:string|null;
+type Appt={id:string;status:string;serviceCode:string;startsAt:string|null;windowStart?:string|null;windowEnd?:string|null;version:number;locationRef?:string|null;
  preparationRef?:string|null;cancellationPolicyRef?:string|null;declineReason?:string|null;checkinEligible?:boolean};
 function S04({c}:{c:Ctx}){
  const {t,lang}=c;const list=useLoad<Appt[]>("appointments",c.subject);
- const [sel,setSel]=useState("");const [reason,setReason]=useState("");usePortalDraft(c,!!reason);
+ const [sel,setSel]=useState("");const [reason,setReason]=useState("");const [reasonError,setReasonError]=useState("");usePortalDraft(c,!!reason);
  const detail=useLoad<Appt>("appointments/"+(sel||"none"),c.subject,{},!!sel&&UUID.test(sel));
  const reloadAll=()=>{void list.reload();void detail.reload();};
  const d=detail.data;
+ const when=(a:Appt)=>a.startsAt?t.starts+" "+portalTime(a.startsAt,lang,c.zone):a.windowStart?t.window1+" "+portalTime(a.windowStart,lang,c.zone):"";
  return <div className={styles.grid}>
   <div className={styles.panel}><h2>{t.appointments}</h2>
    <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&list.data&&(list.data.length===0?<p role="status">{t.empty}</p>:
-    <ul>{list.data.map(a=><li key={a.id}>{a.serviceCode} · <strong>{a.status}</strong>{" "}
-     <button type="button" aria-pressed={sel===a.id} onClick={()=>{if(a.id!==sel&&c.confirmLeave()){setReason("");setSel(a.id);}}}><Eye aria-hidden="true"/>{t.select}</button></li>)}</ul>)}
+    <ul>{list.data.map(a=><li key={a.id}>{humanize(a.serviceCode)} · <strong>{statusWord(a.status,lang)}</strong>{when(a)?" · "+when(a):""}{" "}
+     <button type="button" aria-pressed={sel===a.id} onClick={()=>{if(a.id!==sel&&c.confirmLeave()){setReason("");setReasonError("");setSel(a.id);}}}><Eye aria-hidden="true"/>{t.select}</button></li>)}</ul>)}
   </div>
   {sel&&<div className={styles.panel}>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
    {detail.phase==="ready"&&d&&<>
-    <h2>{d.serviceCode} · {d.status}</h2>
+    <h2>{humanize(d.serviceCode)} · {statusWord(d.status,lang)}</h2>
     <p>{t.starts}: {portalTime(d.startsAt,lang,c.zone)}</p>
-    {d.locationRef&&<p>{d.locationRef}</p>}
+    {!d.startsAt&&d.windowStart&&<p>{t.window1}: {portalTime(d.windowStart,lang,c.zone)}<br/>{t.window2}: {portalTime(d.windowEnd??null,lang,c.zone)}</p>}
+    {d.locationRef&&<p>{t.place}: {d.locationRef}</p>}
     {d.preparationRef&&<p>{t.prepare}: {d.preparationRef}</p>}
     {d.cancellationPolicyRef&&<p>{t.policy}: {d.cancellationPolicyRef}</p>}
-    {d.declineReason&&<p>{d.declineReason.replaceAll("_"," ")}</p>}
+    {d.declineReason&&<p>{humanize(d.declineReason)}</p>}
     <button type="button" disabled={c.busy||c.offline||!d.checkinEligible} onClick={async()=>{
      if(await c.act("appointments/"+d.id+"/check-in",{expectedVersion:d.version},{subject:c.subject||undefined}))reloadAll();}}><Check aria-hidden="true"/>{t.checkin}</button>
     {!d.checkinEligible&&<p role="note">{t.checkinNo}</p>}
-    <Field label={t.cancelReason} value={reason} onChange={setReason} required={false}/>
-    <button type="button" className={styles.danger} disabled={c.busy||c.offline||!["REQUESTED","CONFIRMED"].includes(d.status)}
-     onClick={async()=>{
-      if(!CODE.test(reason))return;
-      if(typeof window!=="undefined"&&!window.confirm(t.confirmCancel))return;
-      if(await c.act("appointments/"+d.id+"/cancel",{expectedVersion:d.version,reason},{subject:c.subject||undefined})){setReason("");reloadAll();}
-     }}><Ban aria-hidden="true"/>{t.cancel}</button>
+    {["REQUESTED","CONFIRMED"].includes(d.status)&&<>
+     <Field label={t.cancelReason} lang={lang} hint={t.cancelHint} error={reasonError}><input value={reason} maxLength={64} autoComplete="off" onChange={e=>{setReason(e.target.value);setReasonError("");}}/></Field>
+     <button type="button" className={styles.danger} disabled={c.busy||c.offline}
+      onClick={async()=>{
+       const code=toCode(reason);
+       if(!CODE.test(code)){setReasonError(t.needWords);return;}
+       if(typeof window!=="undefined"&&!window.confirm(t.confirmCancel))return;
+       if(await c.act("appointments/"+d.id+"/cancel",{expectedVersion:d.version,reason:code},{subject:c.subject||undefined})){setReason("");reloadAll();}
+      }}><Ban aria-hidden="true"/>{t.cancel}</button></>}
    </>}
   </div>}
  </div>;
@@ -234,57 +262,65 @@ function S05({c}:{c:Ctx}){
    <p role="note">{t.responseNote}</p>
    <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&list.data&&(list.data.length===0?<p role="status">{t.empty}</p>:
-    <ul>{list.data.map(x=><li key={x.id}>{x.subjectLine} · {x.teamCode} · {x.unread} {t.unread}{" "}
+    <ul>{list.data.map(x=><li key={x.id}>{x.subjectLine} · {humanize(x.teamCode)} · {x.unread} {t.unread}{" "}
      <button type="button" aria-pressed={sel===x.id} onClick={()=>{if(x.id!==sel&&c.confirmLeave()){setText("");setSel(x.id);}}}><MailOpen aria-hidden="true"/>{t.openThread}</button></li>)}</ul>)}
   </div>
   {sel&&<div className={styles.panel}>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
    {detail.phase==="ready"&&detail.data&&<>
     <h2>{detail.data.subjectLine}</h2>
-    <ol>{detail.data.messages.map(m=><li key={m.id}><strong>{m.senderKind}</strong> {portalTime(m.createdAt,lang,c.zone)}<br/>{m.body}</li>)}</ol>
+    <ol>{detail.data.messages.map(m=><li key={m.id}><strong>{statusWord(m.senderKind,lang)}</strong> {portalTime(m.createdAt,lang,c.zone)}<br/>{m.body}
+     {m.attachmentRefs?.length?<><br/>{t.attached}: {m.attachmentRefs.join(", ")}</>:null}</li>)}</ol>
     <button type="button" disabled={c.busy||c.offline} onClick={async()=>{
      if(await c.act("threads/"+sel+"/read",{},{subject:c.subject||undefined})){void list.reload();void detail.reload();}}}><CheckCheck aria-hidden="true"/>{t.markRead}</button>
-    {detail.data.status==="OPEN"&&<form onSubmit={async e=>{e.preventDefault();
+    {detail.data.status==="OPEN"&&<form className="form-stack" noValidate onSubmit={async e=>{e.preventDefault();
      if(!text.trim())return;
      if(await c.act("threads/"+detail.data!.id+"/messages",{teamCode:detail.data!.teamCode,body:text,attachmentRefs:[]},{subject:c.subject||undefined})){setText("");void list.reload();void detail.reload();}}}>
      <p role="note" className={styles.safety}>{t.emergency}</p>
-     <Field label={t.reply} value={text} onChange={setText}/>
-     <button type="submit" disabled={c.busy||c.offline}><Send aria-hidden="true"/>{t.send}</button></form>}
+     <Field label={t.reply} lang={lang}><textarea required rows={4} maxLength={4000} value={text} onChange={e=>setText(e.target.value)}/></Field>
+     <FormActions primary={t.send} icon={<Send aria-hidden="true"/>} busy={c.busy} disabled={c.offline||!text.trim()}/></form>}
    </>}
   </div>}
  </div>;
 }
 function S06({c}:{c:Ctx}){
- const {t}=c;const [f,setF]=useState({team:"",subject:"",body:"",attach:""});const [err,setErr]=useState("");
+ const {t,lang}=c;const [f,setF]=useState({team:"",subject:"",body:"",attach:""});const [errors,setErrors]=useState<Errors>({});
+ const teams=useLoad<string[]>("threads/teams",c.subject);
  const saved=usePortalDraft(c,Object.values(f).some(Boolean));
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
- return <form className={styles.panel} onSubmit={async e=>{e.preventDefault();
-  const refs=csv(f.attach);
-  if(!CODE.test(f.team)||!f.subject.trim()||f.subject.length>120||!f.body.trim()||f.body.length>4000||refs.length>5||refs.some(r=>r.length<3)){setErr(t.invalid);return;}
-  setErr("");
+ return <form className="form-stack" noValidate onSubmit={async e=>{e.preventDefault();
+  const refs=csv(f.attach),bad:Errors={};
+  if(!CODE.test(f.team))bad.team=t.needChoice;
+  if(!f.subject.trim()||f.subject.length>120)bad.subject=t.needText;
+  if(!f.body.trim()||f.body.length>4000)bad.body=t.needText;
+  if(refs.length>5||refs.some(r=>r.length<3||r.length>160))bad.attach=t.needAttachments;
+  setErrors(bad);if(Object.keys(bad).length)return;
   if(await c.act("threads",{subject:c.subject||null,teamCode:f.team,subjectLine:f.subject,body:f.body,attachmentRefs:refs})){
    saved();setF({team:"",subject:"",body:"",attach:""});c.go("S05");}}}>
   <p role="note" className={styles.safety}>{t.emergency}</p>
-  <Field label={t.team} value={f.team} onChange={set("team")}/>
-  <Field label={t.subject} value={f.subject} onChange={set("subject")}/>
-  <label className={styles.field}><span>{t.body}</span>
-   <textarea value={f.body} required maxLength={4000} rows={6} onChange={e=>set("body")(e.target.value)}/></label>
-  <Field label={t.attachments} value={f.attach} onChange={set("attach")} required={false}/>
-  {err&&<p role="alert">{err}</p>}
-  <button type="submit" disabled={c.busy||c.offline}><Send aria-hidden="true"/>{c.busy?t.busy:t.send}</button>
+  <RequiredNote lang={lang}/>
+  <FormSection legend={t.message}>
+   <CodeSelect c={c} label={t.team} options={teams} value={f.team} onChange={set("team")} error={errors.team} empty={t.noTeams}/>
+   <Field label={t.subject} lang={lang} error={errors.subject}><input required maxLength={120} autoComplete="off" value={f.subject} onChange={e=>set("subject")(e.target.value)}/></Field>
+   <Field label={t.body} lang={lang} error={errors.body}><textarea value={f.body} required maxLength={4000} rows={6} onChange={e=>set("body")(e.target.value)}/></Field>
+   <Field label={t.attachments} lang={lang} error={errors.attach}><input autoComplete="off" value={f.attach} onChange={e=>set("attach")(e.target.value)}/></Field>
+  </FormSection>
+  <FormActions primary={c.busy?t.busy:t.send} icon={<Send aria-hidden="true"/>} busy={c.busy} disabled={c.offline}/>
  </form>;
 }
 
 /* ---------- S08 ---------- */
 type Bills={invoices?:{ref:string;amount?:string;currency?:string;status?:string}[]};
 function S08({c}:{c:Ctx}){
- const {t}=c;const b=useLoad<Bills>("bills",c.subject);const [inv,setInv]=useState("");
+ const {t,lang}=c;const b=useLoad<Bills>("bills",c.subject);const [inv,setInv]=useState("");
+ const describe=(i:NonNullable<Bills["invoices"]>[number])=>[i.ref,[i.amount,i.currency].filter(Boolean).join(" "),i.status?statusWord(i.status,lang):""].filter(Boolean).join(" · ");
  return <div className={styles.panel}>
   <p role="note" className={styles.safety}>{t.billsNote}</p>
   <StateView phase={b.phase} code={b.code} t={t} onRetry={()=>void b.reload()}/>
   {b.phase==="ready"&&b.data&&((b.data.invoices||[]).length===0?<p role="status">{t.empty}</p>:<>
-   <ul>{(b.data.invoices||[]).map(i=><li key={i.ref}>{i.ref} · {i.amount} {i.currency} · {i.status}</li>)}</ul>
-   <Field label={t.invoice} value={inv} onChange={setInv}/>
+   <ul>{(b.data.invoices||[]).map(i=><li key={i.ref}>{describe(i)}</li>)}</ul>
+   <Field label={t.invoice} lang={lang}><select value={inv} onChange={e=>setInv(e.target.value)}><option value="">{t.choose}</option>
+    {(b.data.invoices||[]).map(i=><option key={i.ref} value={i.ref}>{describe(i)}</option>)}</select></Field>
    <button type="button" disabled={c.busy||c.offline||inv.length<3} onClick={()=>void c.act("bills/pay",{},{invoice:inv,subject:c.subject||undefined})}><CreditCard aria-hidden="true"/>{t.startPayment}</button></>)}
  </div>;
 }
@@ -293,39 +329,52 @@ function S08({c}:{c:Ctx}){
 type Prefs={subject:string;preferences:{languageCode:string;channels:string[];privacyFlags:string[];version:number}|null};
 type Corr={id:string;targetRef:string;status:string;resolutionCode:string|null};
 function S09({c}:{c:Ctx}){
- const {t}=c;const p=useLoad<Prefs>("preferences",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
- const [f,setF]=useState({lang:"",channels:"",privacy:""});const [g,setG]=useState({target:"",statement:""});const [err,setErr]=useState("");
+ const {t,lang}=c;const p=useLoad<Prefs>("preferences",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
+ const [f,setF]=useState({lang:"",channels:"",privacy:""});const [g,setG]=useState({target:"",statement:""});const [errors,setErrors]=useState<Errors>({});
  const baseline=p.data?.preferences;
  const preferenceDirty=!!p.data&&(f.lang!==(baseline?.languageCode??"")||f.channels!==(baseline?.channels.join(", ")??"")||f.privacy!==(baseline?.privacyFlags.join(", ")??""));
  usePortalDraft(c,preferenceDirty||!!(g.target||g.statement));
  useEffect(()=>{const x=p.data?.preferences;if(x)setF({lang:x.languageCode,channels:x.channels.join(", "),privacy:x.privacyFlags.join(", ")});},[p.data]);
+ // A stored language outside the two portal languages stays selectable, so saving never changes it silently.
+ const stored=baseline?.languageCode;
  return <div className={styles.grid}>
-  <form className={styles.panel} onSubmit={async e=>{e.preventDefault();
-   const ch=csv(f.channels),pf=csv(f.privacy);
-   if(!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(f.lang)||!ch.every(x=>CODE.test(x))||!pf.every(x=>CODE.test(x))){setErr(t.invalid);return;}
-   setErr("");
-   if(await c.act("preferences",{subject:c.subject||null,expectedVersion:p.data?.preferences?.version||0,languageCode:f.lang,channels:ch,privacyFlags:pf}))void p.reload();}}>
+  <div>
    <StateView phase={p.phase} code={p.code} t={t} onRetry={()=>void p.reload()}/>
-   {p.phase==="ready"&&<>
-    <Field label={t.lang} value={f.lang} onChange={v=>setF(x=>({...x,lang:v}))}/>
-    <Field label={t.channels} value={f.channels} onChange={v=>setF(x=>({...x,channels:v}))} required={false}/>
-    <Field label={t.privacy} value={f.privacy} onChange={v=>setF(x=>({...x,privacy:v}))} required={false}/>
-    {err&&<p role="alert">{err}</p>}
-    <button type="submit" disabled={c.busy||c.offline}><Save aria-hidden="true"/>{c.busy?t.busy:t.save}</button></>}
-  </form>
-  <form className={styles.panel} onSubmit={async e=>{e.preventDefault();
-   if(g.target.trim().length<3||g.statement.trim().length<3){setErr(t.invalid);return;}
-   setErr("");
-   if(await c.act("corrections",{subject:c.subject||null,targetRef:g.target.trim(),statementRef:g.statement.trim()})){setG({target:"",statement:""});void cl.reload();}}}>
-   <h2>{t.correction}</h2><p role="note">{t.correctionNote}</p>
-   <Field label={t.target} value={g.target} onChange={v=>setG(x=>({...x,target:v}))}/>
-   <Field label={t.statement} value={g.statement} onChange={v=>setG(x=>({...x,statement:v}))}/>
-   <button type="submit" disabled={c.busy||c.offline}><Send aria-hidden="true"/>{t.submitCorrection}</button>
-   <h3>{t.corrections}</h3>
+   {p.phase==="ready"&&<form className="form-stack" noValidate onSubmit={async e=>{e.preventDefault();
+    const ch=csv(f.channels).map(toCode),pf=csv(f.privacy).map(toCode),bad:Errors={};
+    if(!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(f.lang))bad.lang=t.needChoice;
+    if(ch.length>16||!ch.every(x=>CODE.test(x)))bad.channels=t.needWords;
+    if(pf.length>16||!pf.every(x=>CODE.test(x)))bad.privacy=t.needWords;
+    setErrors(bad);if(Object.keys(bad).length)return;
+    if(await c.act("preferences",{subject:c.subject||null,expectedVersion:p.data?.preferences?.version||0,languageCode:f.lang,channels:ch,privacyFlags:pf}))void p.reload();}}>
+    <FormSection legend={t.preferences}>
+     <Field label={t.lang} lang={lang} required error={errors.lang}><select value={f.lang} onChange={e=>setF(x=>({...x,lang:e.target.value}))}>
+      <option value="">{t.choose}</option><option value="en">English</option><option value="fr">Français</option>
+      {stored&&stored!=="en"&&stored!=="fr"&&<option value={stored}>{stored}</option>}</select></Field>
+     <Field label={t.channels} lang={lang} hint={t.listHint} error={errors.channels}><input autoComplete="off" value={f.channels} onChange={e=>setF(x=>({...x,channels:e.target.value}))}/></Field>
+     <Field label={t.privacy} lang={lang} hint={t.listHint} error={errors.privacy}><input autoComplete="off" value={f.privacy} onChange={e=>setF(x=>({...x,privacy:e.target.value}))}/></Field>
+    </FormSection>
+    <FormActions primary={c.busy?t.busy:t.save} icon={<Save aria-hidden="true"/>} busy={c.busy} disabled={c.offline}/>
+   </form>}
+  </div>
+  <div>
+   <form className="form-stack" noValidate onSubmit={async e=>{e.preventDefault();
+    const bad:Errors={};
+    if(g.target.trim().length<3||g.target.trim().length>160)bad.target=t.needReference;
+    if(g.statement.trim().length<3||g.statement.trim().length>160)bad.statement=t.needReference;
+    setErrors(bad);if(Object.keys(bad).length)return;
+    if(await c.act("corrections",{subject:c.subject||null,targetRef:g.target.trim(),statementRef:g.statement.trim()})){setG({target:"",statement:""});void cl.reload();}}}>
+    <FormSection legend={t.correction} note={t.correctionNote}>
+     <Field label={t.target} lang={lang} required error={errors.target}><input maxLength={160} autoComplete="off" value={g.target} onChange={e=>setG(x=>({...x,target:e.target.value}))}/></Field>
+     <Field label={t.statement} lang={lang} required error={errors.statement}><input maxLength={160} autoComplete="off" value={g.statement} onChange={e=>setG(x=>({...x,statement:e.target.value}))}/></Field>
+    </FormSection>
+    <FormActions primary={t.submitCorrection} icon={<Send aria-hidden="true"/>} busy={c.busy} disabled={c.offline}/>
+   </form>
+   <h2>{t.corrections}</h2>
    <StateView phase={cl.phase} code={cl.code} t={t} onRetry={()=>void cl.reload()}/>
    {cl.phase==="ready"&&cl.data&&(cl.data.length===0?<p role="status">{t.empty}</p>:
-    <ul>{cl.data.map(x=><li key={x.id}>{x.targetRef} · <strong>{x.status}</strong></li>)}</ul>)}
-  </form>
+    <ul>{cl.data.map(x=><li key={x.id}>{x.targetRef} · <strong>{statusWord(x.status,lang)}</strong>{x.resolutionCode?" · "+humanize(x.resolutionCode):""}</li>)}</ul>)}
+  </div>
  </div>;
 }
 
@@ -430,7 +479,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   <div className={styles.title}><h1>{t.nav[screen]}</h1></div>
   <form className={styles.subject} onSubmit={e=>{e.preventDefault();applySubject();}}>
    <p role="status" className={subject?styles.safety:undefined}>{t.actingFor}: <strong>{subject||t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
-   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}><Field label={t.actingLabel} value={draft} onChange={setDraft} required={false}/>
+   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}><Field label={t.actingLabel} lang={lang}><input value={draft} spellCheck={false} autoComplete="off" onChange={e=>setDraft(e.target.value)}/></Field>
    <button type="submit"><Check aria-hidden="true"/>{t.apply}</button></fieldset>
    <p className={styles.hint}>{t.subjectHint}</p>
   </form>

@@ -5,6 +5,7 @@ import {OPS_COOKIE,opsCallback,opsConfig,opsCookieDefaults,
 import {demoLoginEnabled,demoRole} from "../../../../../lib/demo-login.mjs";
 import {patientCookieName} from "../../../../../lib/m18/patient-policy";
 import {serviceBearer} from "../../../../../lib/service-token";
+import {CHECKIN_RETURN_COOKIE,checkInPath} from "../../../../../lib/check-in/return.mjs";
 
 const FLOW_COOKIES=[OPS_COOKIE.state,OPS_COOKIE.verifier,OPS_COOKIE.demoRole];
 
@@ -37,7 +38,10 @@ export async function GET(request:NextRequest){
   const maxAge=Math.min(Math.floor(Number(result.expires_in)),900);
   // The demo role only chooses the landing page and session kind; grants still come from the issuer for whoever actually signed in.
   const demo=demoLoginEnabled(process.env)?demoRole(request.cookies.get(OPS_COOKIE.demoRole)?.value):null;
+  // A scanned consultation-point check-in resumes after sign-in; only the point token is remembered.
+  const back=checkInPath(request.cookies.get(CHECKIN_RETURN_COOKIE)?.value);
   const clear=(target:NextResponse)=>{
+   target.cookies.set(CHECKIN_RETURN_COOKIE,"",{...opsCookieDefaults,maxAge:0});
    for(const name of FLOW_COOKIES)
     target.cookies.set(name,"",{...opsCookieDefaults,maxAge:0});
    return target;
@@ -46,11 +50,11 @@ export async function GET(request:NextRequest){
    // A patient gets only a portal-audience token and no staff session cookies.
    const cookieName=patientCookieName(),portal=await serviceBearer(result.access_token,"portal");
    if(!cookieName||!portal.ok)return clear(NextResponse.redirect(config.webOrigin+"/login?error=demo",303));
-   const landing=clear(NextResponse.redirect(config.webOrigin+demo.home,303));
+   const landing=clear(NextResponse.redirect(config.webOrigin+(back??demo.home),303));
    landing.cookies.set(cookieName,portal.token,{...opsCookieDefaults,maxAge});
    return landing;
   }
-  const response=clear(NextResponse.redirect(config.webOrigin+(demo?.home??"/workforce"),303));
+  const response=clear(NextResponse.redirect(config.webOrigin+(back??demo?.home??"/workforce"),303));
   response.cookies.set(OPS_COOKIE.token,result.access_token,{
    ...opsCookieDefaults,sameSite:"strict",maxAge
   });

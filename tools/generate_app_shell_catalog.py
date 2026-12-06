@@ -83,22 +83,23 @@ BACKENDS = {
     "M11": ("clinical", CLINICAL, True), "M12": ("clinical", CLINICAL, True),
     "M13": ("pharmacy", "MEDICURIA_PHARMACY_API_ORIGIN", True), "M14": ("operations", OPS, True),
     "M15": ("operations", OPS, True), "M16": ("referrals", "MEDICURIA_REFERRAL_API_ORIGIN", False),
-    "M17": (None, "MEDICURIA_SPECIALTY_API_ORIGIN", True), "M18": ("portal", "MEDICURIA_PORTAL_API_ORIGIN", True),
-    "M19": ("operations", OPS, True), "M20": (None, "MEDICURIA_INSURANCE_API_ORIGIN", True),
+    "M17": ("specialty", "MEDICURIA_SPECIALTY_API_ORIGIN", True), "M18": ("portal", "MEDICURIA_PORTAL_API_ORIGIN", True),
+    "M19": ("operations", OPS, True), "M20": ("insurance", "MEDICURIA_INSURANCE_API_ORIGIN", True),
     "M21": ("operations", OPS, False), "M22": ("operations", OPS, False), "M23": ("operations", OPS, False),
     "M24": ("hr", "MEDICURIA_HR_API_ORIGIN", False), "M25": ("operations", OPS, False),
     "M26": ("nutrition", "MEDICURIA_NUTRITION_API_ORIGIN", False), "M27": ("operations", OPS, False),
-    "M28": (None, "MEDICURIA_ANALYTICS_API_ORIGIN", False), "M29": ("operations", OPS, False),
+    "M28": ("analytics", "MEDICURIA_ANALYTICS_API_ORIGIN", False), "M29": ("operations", OPS, False),
     "M30": ("content", "MEDICURIA_CONTENT_API_ORIGIN", False), "M31": ("operations", OPS, False),
     "M32": ("privacy", "MEDICURIA_PRIVACY_API_ORIGIN", False),
-    "M33": (None, "MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL", False),
+    "M33": ("operations", "MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL", False),
     "M34": ("audit", "MEDICURIA_AUDIT_API_ORIGIN", False),
     "M35": ("integrations", "MEDICURIA_INTEGRATION_MANAGEMENT_API_ORIGIN", False),
     "M36": ("operations", OPS, True), "M37": ("operations", OPS, False),
     "M38": ("offline", "MEDICURIA_OFFLINE_API_ORIGIN", False), "M39": ("fleet", "MEDICURIA_FLEET_API_ORIGIN", False),
     "M40": ("reliability", "MEDICURIA_RELIABILITY_API_ORIGIN", False),
 }
-PERMISSION_PREFIXES = {"M13": ["pharmacy.", "medication:"]}
+# The clinical modules match the capability names clinical-core reports. M30 leaves out formulary_read: prescribers read the formulary without opening content administration.
+PERMISSION_PREFIXES = {"M13": ["pharmacy.", "medication:"], "M01": ["patient:read", "patient:register", "patient:search", "patient:identity", "patient:merge", "patient:update", "patient:attribute"], "M03": ["triage:"], "M04": ["encounter.", "bed:", "adt:"], "M05": ["note.", "diagnosis:", "authority:"], "M06": ["observation.", "observation:"], "M07": ["allergy:"], "M08": ["medication:"], "M09": ["medication:administer", "medication:check", "medication:witness", "medication:dose", "medication:correct", "medication:policy", "safety:"], "M10": ["nursing_"], "M11": ["lab:"], "M12": ["imaging:"], "M30": ["m30:package", "m30:terminology", "m30:mapping", "m30:governance", "m30:activation", "m30:review", "m30:formulary_edit", "m30:formulary_approve", "m30:approval", "m30:rollback", "m30:competency", "m30:expiry"]}
 
 ROUTES = {f"M38-S0{i}": f"/workforce/offline/{p}" for i, p in enumerate(["status", "queue", "conflicts", "transfers", "history"], 1)}
 ROUTES.update({f"M39-S0{i}": f"/workforce/fleet/{p}" for i, p in enumerate(["fleet", "provisioning", "qualification", "releases", "migration"], 1)})

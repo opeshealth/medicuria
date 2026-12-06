@@ -8,9 +8,9 @@
 .nav a[aria-current="page"]{font-weight:750;background:var(--selected-bg);border-color:var(--selected-fg)}
 .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--card-padding);margin:18px 0}
 .panel h2{font-size:1.25rem;line-height:1.4;margin-top:0}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(280px,calc((100% - 16px)/2))),1fr));gap:16px;margin:16px 0;align-items:start}
 .field{display:flex;flex-direction:column;gap:8px;font-size:.875rem;font-weight:700;min-width:0}
-.field input,.field select,.lang select{background:var(--surface);color:var(--text);border:1px solid var(--control-border);
+.field input:not([type="checkbox"],[type="radio"]),.field select,.field textarea,.lang select{background:var(--surface);color:var(--text);border:1px solid var(--control-border);
  border-radius:8px;padding:10px;min-height:48px;width:100%;font:inherit;font-size:16px}
 .root button{border:1px solid var(--button-fill);color:var(--button-label);background:var(--button-fill);padding:10px 14px;min-height:44px;
  border-radius:8px;font-weight:650;font-size:14px;cursor:pointer}
@@ -36,10 +36,13 @@
 .footer{margin-top:30px;font-size:14px;color:var(--muted)}
 .skip{position:absolute;top:-200px;left:12px;padding:10px;background:#fff;z-index:10}
 .skip:focus-visible{top:12px}
+/* A checkbox sits beside its wrapped label, never stretched like a text box. */
+.field>span:has(>input[type="checkbox"]){display:flex;align-items:flex-start;gap:8px;min-height:44px;padding:10px 0;overflow-wrap:anywhere}
 @media(max-width:700px){.grid,.details dl{grid-template-columns:1fr}.nav a{width:100%}
+.field input[type="checkbox"]{flex:none}
 .actions button{width:100%}}
 @media(prefers-reduced-motion:reduce){.root *{animation:none!important;transition:none!important}}
 
 /* v2.2: readable fields and mobile task actions; existing clinical stop and permission states remain distinct. */
-.head h1{color:var(--navy);font-weight:600}.tableWrap{min-width:0;overscroll-behavior-inline:contain}.field input,.field select,.field textarea,.lang select{font-size:1rem;line-height:1.5;min-width:0;max-width:100%}.field textarea{min-height:120px;resize:vertical}.root button,.nav a{max-width:100%;overflow-wrap:anywhere}.table th{font-size:.875rem}.table td{font-size:1rem;line-height:1.5}
+.head h1{color:var(--navy);font-weight:600}.tableWrap{min-width:0;overscroll-behavior-inline:contain}.field input:not([type="checkbox"],[type="radio"]),.field select,.field textarea,.lang select{font-size:1rem;line-height:1.5;min-width:0;max-width:100%}.field textarea{min-height:120px;resize:vertical}.root button,.nav a{max-width:100%;overflow-wrap:anywhere}.table th{font-size:.875rem}.table td{font-size:1rem;line-height:1.5}
 @media(max-width:767px){.root{padding:16px}.head h1{font-size:1.5rem;line-height:1.333}.panel{padding:var(--card-padding)}.root button,.nav a{min-height:48px}.grid{grid-template-columns:minmax(0,1fr)}}

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "medicuria-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/preview_relay.mjs"],
+      "port": 3999
+    }
+  ]
+}

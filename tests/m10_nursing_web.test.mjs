@@ -20,7 +20,7 @@ test("the nursing BFF is disabled unless BOTH the flag and an authorization refe
 });
 
 test("the nursing BFF allows exactly the documented routes and nothing else", () => {
- const gets=["policies","encounters/"+ID+"/care-plans","care-plans/"+ID,"wards/"+ID+"/tasks","encounters/"+ID+"/tasks","my-tasks","tasks-to-verify","tasks/"+ID,"encounters/"+ID+"/handovers","my-handovers","handovers/"+ID];
+ const gets=["policies","care-plans-to-review","encounters/"+ID+"/care-plans","care-plans/"+ID,"wards/"+ID+"/tasks","encounters/"+ID+"/tasks","my-tasks","tasks-to-verify","tasks/"+ID,"encounters/"+ID+"/handovers","my-handovers","handovers/"+ID];
  const posts=["policies","policies/"+ID+"/review","policies/"+ID+"/retire","encounters/"+ID+"/care-plans","care-plans/"+ID+"/draft-revision","care-plans/"+ID+"/publish","care-plans/"+ID+"/revisions","care-plans/"+ID+"/revisions/3/decision","care-plans/"+ID+"/close",
   "encounters/"+ID+"/tasks","tasks/escalation-sweep","tasks/"+ID+"/assign","tasks/"+ID+"/perform","tasks/"+ID+"/not-done","tasks/"+ID+"/verify","tasks/"+ID+"/cancel","encounters/"+ID+"/handovers","handovers/"+ID+"/acknowledge","handovers/"+ID+"/reject","handovers/"+ID+"/withdraw"];
  for (const r of gets) {assert.ok(nx.policy("GET",r),"GET "+r);assert.ok(!nx.policy("POST",r)||posts.includes(r),"not POST "+r);}

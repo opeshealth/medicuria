@@ -18,7 +18,7 @@ import org.medicuria.security.TrustedAccessContext;
  */
 public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  public static final String PATH="/api/v1/triage/facility-queue";
- private static final Set<String> VIEWS=Set.of("FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE");
+ private static final Set<String> VIEWS=Set.of("FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE","AWAITING_PRIORITY","AWAITING_ASSIGNMENT","CONSULTATION_WAITING");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Clinical-Evidence","X-Forwarded-User");
  private static final int MAX_PATIENTS=2000,MAX_CASES_PER_PATIENT=50,MAX_ITEMS=200,PARALLEL=8;
  /** Case ids per patient for the given patients (only patients with a case), each read under its own patient scope. */
@@ -37,7 +37,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
   var s=i.summary();
   return "{\"patientId\":"+quote(i.patient().toString())+",\"caseId\":"+quote(s.id().toString())+",\"stage\":"+quote(s.stage().name())+",\"revision\":"+s.revision()+",\"station\":"+nullable(s.station())+
    ",\"assignee\":"+nullable(s.assignee())+",\"arrivedAt\":"+quote(s.arrivedAt().toString())+",\"paused\":"+s.paused()+",\"safetyHold\":"+s.safetyHold()+",\"manualEscalation\":"+s.manuallyEscalated()+
-   ",\"emergency\":"+s.emergency()+",\"firstLook\":"+text(s.firstLook())+",\"paymentState\":"+text(s.paymentState())+",\"paymentCheckedAt\":"+text(s.paymentCheckedAt()==null?null:s.paymentCheckedAt().toString())+"}";
+   ",\"emergency\":"+s.emergency()+",\"firstLook\":"+text(s.firstLook())+",\"paymentState\":"+text(s.paymentState())+",\"paymentCheckedAt\":"+text(s.paymentCheckedAt()==null?null:s.paymentCheckedAt().toString())+",\"priorityCode\":"+text(s.priorityCode())+",\"consultationPoint\":"+text(s.consultationPoint())+"}";
  }
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
@@ -80,7 +80,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    // this one patient, ids only, nothing disclosed) runs first; evidence is resolved only for patients who have a case,
    // and the patient cap counts those patients, so patients beyond the first MAX_PATIENTS ids are no longer hidden.
    // List views read only cases flagged open (V219); station, clinician and arrival views still read every case.
-   boolean onlyOpen=kind==TriageAuthenticatedReadGateway.View.FACILITY_QUEUE||kind==TriageAuthenticatedReadGateway.View.PENDING_HANDOVERS||kind==TriageAuthenticatedReadGateway.View.MANUAL_ESCALATIONS||kind==TriageAuthenticatedReadGateway.View.PENDING_REASSESSMENTS||kind==TriageAuthenticatedReadGateway.View.SAFETY_HOLDS;
+   boolean onlyOpen=kind==TriageAuthenticatedReadGateway.View.FACILITY_QUEUE||kind==TriageAuthenticatedReadGateway.View.PENDING_HANDOVERS||kind==TriageAuthenticatedReadGateway.View.MANUAL_ESCALATIONS||kind==TriageAuthenticatedReadGateway.View.PENDING_REASSESSMENTS||kind==TriageAuthenticatedReadGateway.View.SAFETY_HOLDS||kind==TriageAuthenticatedReadGateway.View.AWAITING_PRIORITY||kind==TriageAuthenticatedReadGateway.View.AWAITING_ASSIGNMENT||kind==TriageAuthenticatedReadGateway.View.CONSULTATION_WAITING;
    List<Map.Entry<UUID,List<UUID>>> work=new ArrayList<>();
    for(var entry:cases.of(actor.tenantId(),actor.facilityId(),patients,MAX_CASES_PER_PATIENT+1,onlyOpen).entrySet()){
     if(entry.getValue()==null||entry.getValue().isEmpty())continue;

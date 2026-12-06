@@ -1,5 +1,5 @@
 /* Doctor / clinician home. Layout only; panels, tables, tiles and states come from ../kit. Tokens only, no shadows or gradients. */
-.home{display:grid;gap:20px;min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
+.home{display:grid;gap:var(--space-5);min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
 .head{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;min-width:0}
 .head h2{display:flex;align-items:center;gap:12px;margin:0;font-size:1.25rem;line-height:1.4;font-weight:600;color:var(--navy)}
 .head h2 svg{width:24px;height:24px;flex-shrink:0;fill:none}
@@ -48,31 +48,30 @@
 @media(max-width:767px){.quickAction,.button,.more a{min-height:48px}.quickAction{white-space:normal;overflow-wrap:anywhere;min-width:0}}
 @media(max-width:359px){.actions ul{grid-template-columns:minmax(0,1fr)}}
 
-/* My work: page title, date, a slim urgent banner, large actions, one tabbed patient card with results and signatures beside it. */
-.head h2{font-size:1.75rem;line-height:1.25;font-weight:700}
+/* My work: page title, date, a slim urgent banner, quick actions, one tabbed patient card with results and signatures beside it. */
 .area{margin:2px 0 0;color:var(--muted);font-size:1rem;line-height:1.5}
-.date{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--navy);font-size:.9375rem;font-weight:500;white-space:nowrap}
+.date{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--navy);font-size:.875rem;font-weight:500;white-space:nowrap}
 .date svg{width:20px;height:20px;fill:none;flex-shrink:0}
 .urgent>section{background:var(--danger-bg);border-color:var(--danger);padding:var(--card-padding-compact) var(--card-padding)}
 .urgent>section h2{color:var(--danger);font-size:1.0625rem;font-weight:700}
 .urgent>section h2 svg{color:var(--danger)}
-.actions ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
-.quickAction{width:100%;min-height:52px;justify-content:center;gap:12px;font-size:1rem;border-color:var(--border-strong)}
+.quickAction{justify-content:center;border-radius:var(--radius-control);border-color:var(--border-strong)}
 .quickAction svg{width:var(--icon-md);height:var(--icon-md)}
 .actions li:first-child .quickAction{background:var(--navy);border-color:var(--navy);color:var(--surface)}
 .actions li:first-child .quickAction:hover{background:var(--nav-hover)}
-.board{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start;min-width:0}
+.board{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
 @media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}}
 .queue{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px var(--card-padding) var(--card-padding);min-width:0}
 .queue section{border:0;padding:16px 0 0;border-radius:0}
 .tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0 -4px}
-.tabs button{min-height:48px;padding:10px 14px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.9375rem;font-weight:500;cursor:pointer;margin-bottom:-1px}
+.tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;cursor:pointer;margin-bottom:-1px}
 .tabs button:hover{color:var(--navy);background:var(--surface-hover)}
 .tabs button[aria-pressed="true"]{color:var(--link);border-bottom-color:var(--link);font-weight:700}
 .tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
-.side{display:grid;gap:20px;align-content:start;min-width:0}
+.side{display:grid;gap:var(--space-5);align-content:start;min-width:0}
 .side section{padding:var(--card-padding)}
 @media(max-width:600px){.date{width:100%;justify-content:center}}
-.home .head h2{font-size:1.75rem;line-height:1.25;font-weight:700}
+.home .head h2{font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title)}
+@media(max-width:767px){.home .head h2{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
 .home table td[data-numeric]{white-space:nowrap}
 .queue section h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

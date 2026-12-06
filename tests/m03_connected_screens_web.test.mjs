@@ -29,7 +29,7 @@ test("every command action mirrors the Java capability map and carries no clinic
   const line=java.split("\n").find(l=>l.includes('"'+action+'"')&&l.includes("-> \"triage:"));
   assert.ok(line,action);assert.ok(line.includes('-> "'+spec.cap+'"'),action+" capability");
  }
- assert.ok(!Object.keys(TRIAGE_ACTIONS).some(a=>/^(QUEUE_(?!ENQUEUE$|CALL$|PATIENT_UNAVAILABLE$)|SAFETY|ESCALATION|TRIAGE_CLOSED|ARRIVAL)/.test(a)),"only the S01/S03/S04/S05 actions are exposed");
+ assert.ok(!Object.keys(TRIAGE_ACTIONS).some(a=>/^(QUEUE_(?!ENQUEUE$|CALL$|PATIENT_UNAVAILABLE$)|SAFETY|ESCALATION|TRIAGE_CLOSED|ARRIVAL(?!_REASON$))/.test(a)),"only the S01-S05 screen actions are exposed");
 });
 test("parseTriageCommand refuses scope, time, other-screen actions and malformed members",()=>{
  assert.ok(parseTriageCommand(cmd()));

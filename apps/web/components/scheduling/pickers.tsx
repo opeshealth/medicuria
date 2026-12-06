@@ -1,0 +1,56 @@
+"use client";
+/** M02 list pickers: staff choose resources and open slots by name and time, never by typing identifiers. Reads only through the M02 proxy. */
+import {useEffect,useState} from "react";
+import {Field} from "../dashboards/kit";
+import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
+import {api,uuid,type Row} from "../../lib/scheduling/client";
+
+type Lang="en"|"fr";
+const KINDS:Record<string,[string,string]>={CLINIC:["Clinic","Consultation"],ROOM:["Room","Salle"],PROVIDER:["Care provider","Soignant"],EQUIPMENT:["Equipment","Équipement"],IMAGING:["Imaging","Imagerie"]};
+export const kindName=(kind:string|undefined,lang:Lang)=>kind&&Object.hasOwn(KINDS,kind)?KINDS[kind][lang==="fr"?1:0]:"—";
+export const resourceName=(r:Row|undefined,lang:Lang)=>r?.resource_code?r.resource_code+" · "+kindName(r.resource_type,lang):"—";
+export type ResourceList={rows:Row[];ready:boolean;failure:ReadFailure|null};
+
+export function ResourceSelect({label,lang,list,value,onChange,required,error}:{label:string;lang:Lang;list:ResourceList;value:string;onChange:(v:string)=>void;required?:boolean;error?:string|null}){
+ const known=!value||list.rows.some(r=>r.id===value);
+ return <div>
+  <Field label={label} lang={lang} required={required} error={error}
+   hint={list.ready&&!list.rows.length?(lang==="fr"?"Aucune ressource enregistrée.":"No resource is registered yet."):undefined}>
+   <select value={value} onChange={e=>onChange(e.target.value)}>
+    <option value="">{lang==="fr"?"Choisir une ressource":"Select a resource"}</option>
+    {!known&&<option value={value}>{lang==="fr"?"Ressource sélectionnée":"Selected resource"}</option>}
+    {list.rows.map(r=><option key={r.id} value={r.id}>{resourceName(r,lang)}</option>)}
+   </select></Field>
+  {list.failure&&<UnreadList failure={list.failure} reading={false}/>}
+ </div>;
+}
+
+type OpenSlot={slotId:string;startsAt:string;endsAt:string};
+/** Open slots of one resource over the next 31 days, from the availability route (booked and blocked slots are not offered). */
+export function SlotSelect({label,lang,resource,value,onChange,when,required,error,version,exclude=[]}:{label:string;lang:Lang;resource:string;value:string;
+ onChange:(v:string)=>void;when:(iso:string)=>string;required?:boolean;error?:string|null;version?:unknown;exclude?:string[]}){
+ const [read,setRead]=useState<{resource:string;slots:OpenSlot[];failure:ReadFailure|null}|null>(null);
+ useEffect(()=>{
+  let live=true;
+  if(!uuid.test(resource)){setRead(null);return;}
+  const from=new Date(),to=new Date(from.getTime()+31*86400000);
+  void api<{slots:OpenSlot[]}>("GET","resources/"+resource+"/availability",{query:{from:from.toISOString(),to:to.toISOString(),limit:100}}).then(r=>{
+   if(live)setRead(r.ok&&Array.isArray(r.data.slots)?{resource,slots:r.data.slots,failure:null}:{resource,slots:[],failure:{status:r.status,code:r.ok?"invalid_response":r.error}});
+  });
+  return ()=>{live=false;};
+ },[resource,version]);
+ const current=read&&read.resource===resource?read:null;
+ const slots=(current?.slots??[]).filter(s=>!exclude.includes(s.slotId));
+ const known=!value||slots.some(s=>s.slotId===value);
+ const hint=!resource?(lang==="fr"?"Choisissez d'abord la ressource.":"Select the resource first."):
+  current&&!current.failure&&!slots.length?(lang==="fr"?"Aucun créneau ouvert dans les 31 prochains jours.":"No open slot in the next 31 days."):undefined;
+ return <div>
+  <Field label={label} lang={lang} required={required} error={error} hint={hint}>
+   <select value={value} onChange={e=>onChange(e.target.value)}>
+    <option value="">{lang==="fr"?"Choisir un créneau":"Select a slot"}</option>
+    {!known&&<option value={value}>{lang==="fr"?"Créneau sélectionné":"Selected slot"}</option>}
+    {slots.map(s=><option key={s.slotId} value={s.slotId}>{when(s.startsAt)} – {when(s.endsAt)}</option>)}
+   </select></Field>
+  {current?.failure&&<UnreadList failure={current.failure} reading={false}/>}
+ </div>;
+}

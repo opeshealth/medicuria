@@ -6,6 +6,11 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,uuid,SCREENS} from "../../lib/m33/client";
+import {stateWord} from "../reliability/state-words";
+import {showTime} from "../../lib/facility-profile";
+import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import actions from "../shared-pickers/actions.module.css";
+import {StaffField} from "./StaffField";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
 import v from "./v24.module.css";
 
@@ -41,7 +46,7 @@ const T={
   confirmApprove:"Confirm approval. You must not be the requester or the subject.",
   sessions:"Sessions",actor:"Staff member",authenticator:"Authenticator",lastActivity:"Last activity",revoke:"Revoke session",
   revokeTitle:"Revoke this session now",reason:"Reason (5-500 characters)",confirmRevoke:"Revoke now",revoked:"Revoked",active:"Active",
-  sessionsEmpty:"No sessions are registered. The session issuer (P03) must populate the registry; authenticator inventory is not available here.",
+  sessionsEmpty:"No sessions are registered. Sessions appear here once the sign-in service records them; the list of sign-in devices is not available here.",
   bgQueue:"Emergency access review queue",bgRequest:"Request emergency access (named account, 30 minutes)",
   bgPerms:"Permissions (eligible only)",bgReason:"Reason (mandatory, 10+ characters)",bgResource:"Patient or resource reference (optional, opaque)",
   bgAck:"I acknowledge this access is time-boxed, audited, and will be reviewed by the next staffed shift.",
@@ -72,7 +77,7 @@ const T={
   confirmApprove:"Confirmer l'approbation. Vous ne pouvez être ni le demandeur ni le titulaire.",
   sessions:"Sessions",actor:"Membre du personnel",authenticator:"Authentificateur",lastActivity:"Dernière activité",revoke:"Révoquer la session",
   revokeTitle:"Révoquer cette session maintenant",reason:"Motif (5 à 500 caractères)",confirmRevoke:"Révoquer maintenant",revoked:"Révoquée",active:"Active",
-  sessionsEmpty:"Aucune session enregistrée. L'émetteur de sessions (P03) doit alimenter le registre ; l'inventaire des authentificateurs n'est pas disponible ici.",
+  sessionsEmpty:"Aucune session enregistrée. Les sessions apparaissent ici dès que le service de connexion les enregistre ; la liste des moyens de connexion n'est pas disponible ici.",
   bgQueue:"File de revue des accès d'urgence",bgRequest:"Demander un accès d'urgence (compte nominatif, 30 minutes)",
   bgPerms:"Permissions (éligibles uniquement)",bgReason:"Motif (obligatoire, 10 caractères minimum)",bgResource:"Référence patient ou ressource (facultatif, opaque)",
   bgAck:"Je reconnais que cet accès est limité dans le temps, journalisé et sera revu par le prochain quart de travail pourvu.",
@@ -96,6 +101,8 @@ const s=(v:unknown)=>v==null?"":String(v);
 // Display only: people appear as "Staff member" with a short reference; record hashes as a short check reference.
 const PERSON_KEYS=new Set(["subject_id","submitted_by","verified_by","actor_id","actor_ref","by_ref"]);
 const HASH_KEYS=new Set(["entry_hash","prev_hash"]);
+const TIME_KEYS=new Set(["expires_at","valid_from","valid_until","last_activity_at","granted_at","review_deadline","occurred_at"]);
+const STATE_KEYS=new Set(["status","review_status","kind"]);
 const iso=(v:string)=>new Date(v).toISOString();
 const codes=(v:string)=>v.split(",").map(x=>x.trim()).filter(Boolean);
 
@@ -184,11 +191,12 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  };
  const label=M33_NAV.find(x=>x.id===screen)!;
  const toggle=(code:string)=>setPicked(p=>p.includes(code)?p.filter(x=>x!==code):[...p,code]);
- const field=(k:string,l:string,type="text")=><label className={styles.field}>{l}
-  <input type={type} value={f[k]||""} onChange={set(k)} autoComplete="off" spellCheck={false}/></label>;
+ const field=(k:string,l:string,type="text",required=true,wide=false)=><Field lang={lang} label={l} required={required} wide={wide}>
+  <input type={type} value={f[k]||""} onChange={set(k)} autoComplete="off" spellCheck={false}/></Field>;
  const checks=(list:string[],empty:string)=>list.length===0?<p role="note">{empty}</p>:
-  <fieldset className={styles.field}><legend>{screen==="M33-S07"?t.bgPerms:t.roles}</legend>
-   {list.map(c=><label key={c}><input type="checkbox" checked={picked.includes(c)} onChange={()=>toggle(c)}/> {c}</label>)}</fieldset>;
+  <FormSection legend={screen==="M33-S07"?t.bgPerms:t.roles} columns={2}>
+   {list.map(c=><CheckField key={c} lang={lang} label={c} checked={picked.includes(c)} onChange={()=>toggle(c)}/>)}</FormSection>;
+ const subject=<StaffField lang={lang} label={t.subject} value={f.subject||""} onChange={value=>setF(old=>({...old,subject:value}))}/>;
  const dialog=dlg&&<div role="alertdialog" aria-labelledby="dlg" className={styles.confirm}>
   <p id="dlg">{dlg.kind==="verify"?(dlg.approve?t.confirmVerify:t.confirmReject):dlg.kind==="priv"?(dlg.approve?t.confirmApprove:t.confirmReject):
    dlg.kind==="session"?t.revokeTitle:dlg.kind==="bgrevoke"?t.confirmBgRevoke:(dlg.approve?t.accept:t.escalate)}</p>
@@ -201,6 +209,8 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   <div className={styles.tableWrap}><table className={styles.table}><thead><tr>{cols.map(([k,l])=><th key={k} scope="col">{l}</th>)}{act&&<th scope="col"></th>}</tr></thead>
    <tbody>{data.map(r=><tr key={s(r[key])}>{cols.map(([k])=><td key={k}>{cell(k,r[k])}</td>)}{act&&<td><div className={v.actions}>{act(r)}</div></td>}</tr>)}</tbody></table></div>;
  const cell=(k:string,x:unknown)=>Array.isArray(x)?(x as string[]).join(", "):
+  TIME_KEYS.has(k)&&s(x)?showTime(s(x)):
+  STATE_KEYS.has(k)&&/^[A-Z][A-Z_]+$/.test(s(x))?stateWord(lang,x):
   PERSON_KEYS.has(k)&&s(x)?<><span className={v.who}>{t.staff}</span><small className={v.ref}>{t.ref} {s(x).slice(0,8)}</small></>:
   HASH_KEYS.has(k)&&s(x)?<small className={v.ref}>{t.hashRef} {s(x).slice(0,8)}</small>:s(x);
  const btn=(l:string,fn:()=>void,Icon:LucideIcon,primary=false)=><button type="button" className={primary?v.primary:v.secondary} disabled={busy} onClick={fn}><Icon aria-hidden="true"/>{l}</button>;
@@ -225,11 +235,12 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
     {table([["subject_id",t.subject],["organization",t.org],["roles",t.roles],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy],["verified_by",t.verifiedBy]],rows,undefined,"account_id")}</section>}
    {screen==="M33-S02"&&<>
     <section className={styles.panel} aria-labelledby="h2"><h2 id="h2">{t.open}</h2>
-     <form onSubmit={e=>{e.preventDefault();void submitAccount();}}>
-      <div className={styles.fields}>{field("subject",t.subject)}{field("org",t.org)}{field("evidence",t.evidence)}{field("contact",t.contact)}
-       {field("employment",t.employment)}{field("expires",t.expiresAt,"datetime-local")}</div>
+     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitAccount();}}>
+      <RequiredNote lang={lang}/>
+      <FormSection legend={t.open} columns={2}>{field("subject",t.subject)}{field("org",t.org)}{field("evidence",t.evidence)}{field("contact",t.contact)}
+       {field("employment",t.employment)}{field("expires",t.expiresAt,"datetime-local")}</FormSection>
       {checks(roleCatalog,t.rolesNone)}
-      <div className={v.actions}><button type="submit" className={v.primary} disabled={busy}><Send aria-hidden="true"/>{t.submitAccount}</button></div></form></section>
+      <FormActions primary={t.submitAccount} primaryClassName={v.primary} icon={<Send aria-hidden="true"/>} busy={busy}/></form></section>
     <section className={styles.panel} aria-labelledby="h2b"><h2 id="h2b">{t.pending}</h2>
      {table([["subject_id",t.subject],["organization",t.org],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy]],rows,
       r=>r.status==="PENDING_VERIFICATION"?<>{btn(t.verify,()=>setDlg({kind:"verify",id:s(r.account_id),approve:true}),Check,true)}
@@ -238,12 +249,13 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
    {screen==="M33-S04"&&<>
     <section className={styles.panel} aria-labelledby="h4"><h2 id="h4">{t.requestPriv}</h2>
      {options.length===0?<p role="note">{t.noProcedures}</p>:
-     <form onSubmit={e=>{e.preventDefault();void submitPriv();}}>
-      <div className={styles.fields}>{field("subject",t.subject)}
-       <label className={styles.field}>{t.procedure}<select value={f.proc||""} onChange={set("proc")}>
-        <option value=""></option>{options.map(o=><option key={o} value={o}>{o}</option>)}</select></label>
-       {field("cred",t.credential)}{field("evidence",t.evidence)}{field("from",t.validFrom,"datetime-local")}{field("until",t.validUntil,"datetime-local")}</div>
-      <div className={v.actions}><button type="submit" className={v.primary} disabled={busy}><Send aria-hidden="true"/>{t.requestPriv}</button></div></form>}</section>
+     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitPriv();}}>
+      <RequiredNote lang={lang}/>
+      <FormSection legend={t.requestPriv} columns={2}>{subject}
+       <Field lang={lang} label={t.procedure} required><select value={f.proc||""} onChange={set("proc")}>
+        <option value=""></option>{options.map(o=><option key={o} value={o}>{o}</option>)}</select></Field>
+       {field("cred",t.credential)}{field("evidence",t.evidence)}{field("from",t.validFrom,"datetime-local")}{field("until",t.validUntil,"datetime-local")}</FormSection>
+      <FormActions primary={t.requestPriv} primaryClassName={v.primary} icon={<Send aria-hidden="true"/>} busy={busy}/></form>}</section>
     <section className={styles.panel} aria-labelledby="h4b"><h2 id="h4b">{t.privileges}</h2>
      {table([["subject_id",t.subject],["procedure_code",t.procedure],["credential_ref",t.credential],["valid_from",t.validFrom],["valid_until",t.validUntil],["status",t.status],["decision_note",t.note2]],rows,
       r=>r.status==="PENDING"?<>{btn(t.approve,()=>setDlg({kind:"priv",id:s(r.privilege_id),approve:true}),Check,true)}
@@ -258,11 +270,12 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
    {screen==="M33-S07"&&<>
     <section className={styles.panel} aria-labelledby="h7a"><h2 id="h7a">{t.bgRequest}</h2>
      {options.length===0?<p role="note">{t.bgNoEligible}</p>:
-     <form onSubmit={e=>{e.preventDefault();void submitBg();}}>
+     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitBg();}}>
+      <RequiredNote lang={lang}/>
       {checks(options,t.bgNoEligible)}
-      <div className={styles.fields}>{field("reason",t.bgReason)}{field("res",t.bgResource)}</div>
-      <label><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> {t.bgAck}</label>{" "}
-      <div className={v.actions}><button type="submit" className={v.danger} disabled={busy||!ack}><ShieldAlert aria-hidden="true"/>{t.bgActivate}</button></div></form>}</section>
+      <FormSection legend={t.bgRequest}>{field("reason",t.bgReason)}{field("res",t.bgResource,"text",false)}
+       <CheckField lang={lang} label={t.bgAck} required checked={ack} onChange={setAck}/></FormSection>
+      <FormActions primary={t.bgActivate} primaryClassName={v.danger} icon={<ShieldAlert aria-hidden="true"/>} busy={busy} disabled={!ack}/></form>}</section>
     <section className={styles.panel} aria-labelledby="h7b"><h2 id="h7b">{t.bgQueue}</h2>
      {table([["actor_id",t.actor],["permissions",t.bgPerms],["reason",t.bgReason],["granted_at",t.when],["expires_at",t.expires],
       ["review_deadline",t.deadline],["flag",t.status],["review_status",t.reviewStatus]],

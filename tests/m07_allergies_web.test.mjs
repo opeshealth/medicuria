@@ -173,7 +173,7 @@ test("EN and FR cover exactly the same keys, every refusal code has text, and st
 test("the five screens are real, labelled, live-region, bilingual and routed on the canonical route",()=>{
  const src=read("apps/web/components/allergies/AllergyWorkbench.tsx");
  for(const id of ["M07-S01","M07-S02","M07-S03","M07-S04","M07-S05"])assert.ok(src.includes('"'+id+'"'),id);
- for(const token of ['aria-live="polite"','role="status"','role="alert"','role="note"','<nav className={styles.nav} aria-label','htmlFor={id}','data-assessment-state','useShellLanguage()','aria-current','scope="col"',"<caption"])assert.ok(src.includes(token),token);
+ for(const token of ['aria-live="polite"','role="status"','role="alert"','role="note"','<nav className={styles.nav} aria-label','<KitField','<PatientPicker','data-assessment-state','useShellLanguage()','aria-current','scope="col"',"<caption"])assert.ok(src.includes(token),token);
  assert.ok(!src.includes("dangerouslySetInnerHTML")&&!src.includes("localStorage.setItem(\"synq_allergy")&&!src.includes("sessionStorage"));
  assert.ok(!/penicillin|peanut|latex|sulfa|anaphyla/i.test(src+read("apps/web/components/allergies/allergy-i18n.ts")),"no clinical vocabulary");
  assert.ok(src.includes("screenPath(")&&src.includes("allergyCall"));

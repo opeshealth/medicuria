@@ -10,3 +10,12 @@
 /* v2.2 bedside geometry and readable clinical data. */
 .root h1{line-height:1.286}.root h3,.root h4{font-size:1rem;line-height:1.5}.table th{font-size:.875rem;line-height:1.43}.table td{font-size:1rem;line-height:1.5}.table th,.table td{padding:10px 16px}.root dialog{max-width:min(960px,calc(100vw - 32px))}.root dialog:focus-visible{outline:2px solid var(--focus,#1664d4)}
 @media(max-width:1199px){.root{padding:24px}}@media(max-width:767px){.root{padding:16px}.root h1{font-size:1.5rem;line-height:1.333}.panel{padding:16px}.table th,.table td{padding:10px 12px}.grid,.context dl{grid-template-columns:minmax(0,1fr)}}
+
+/* Forms and pickers. */
+.root input[type="checkbox"]{width:20px;height:20px;min-height:0;padding:0;flex:none}
+.picker{border:0;margin:0;padding:0;min-width:0}
+.picker label,.picker select{min-width:0;max-width:100%}
+.check{display:flex;align-items:flex-start;gap:12px;min-height:48px;overflow-wrap:anywhere}
+.cards{list-style:none;margin:0 0 24px;padding:0;display:grid;gap:12px}
+.sbar{display:grid;gap:8px;margin:0}.sbar dt{font-weight:600}.sbar dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:767px){.table{min-width:0}.table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.table,.table tbody,.table tr,.table td{display:block}.table td:first-child{min-width:0}.table tr{border-bottom:2px solid var(--border,#cbd2d5)}.table td{border:0}.table td[data-label]::before{content:attr(data-label);display:block;font-size:.875rem;color:var(--muted,#475569)}}

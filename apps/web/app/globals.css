@@ -217,6 +217,8 @@ button{white-space:normal;overflow-wrap:anywhere;min-width:0}
 :where(img,video,canvas){max-width:100%}
 :where(table){border-collapse:collapse}
 
+/* Primary button pair used by the shared form and workbench styles. */
+:root{--button-fill:var(--action);--button-label:var(--on-action)}
 /* Forms platform-wide (zero specificity: component styles still win). */
 :where(label:not([data-required-marker]):has(+ :is(input,select,textarea):required),label:not([data-required-marker]):has(+ div :is(input,select,textarea):required))::after{content:" *";color:var(--danger);font-weight:700}
 :where(input,select,textarea):user-invalid{border-color:var(--danger)}
@@ -228,7 +230,7 @@ button{white-space:normal;overflow-wrap:anywhere;min-width:0}
 :where(fieldset){min-width:0}
 :where(legend){font-weight:650;color:var(--navy);padding:0 4px}
 /* Shared form layout utilities for new or migrated forms (see components/dashboards/kit/README.md). */
-.form-section{max-width:960px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px 24px;border:1px solid var(--border-strong);border-radius:var(--radius);padding:clamp(16px,2vw,24px);margin:0 0 20px;background:var(--surface);min-width:0}
+.form-section{max-width:960px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px 24px;border:1px solid var(--border-strong);border-radius:var(--radius);padding:clamp(16px,2vw,24px);margin:0 0 20px;background:var(--surface);min-width:0;align-items:start}
 .form-section>legend,.form-section>h2,.form-section>h3{grid-column:1/-1}
 .form-section[data-columns="2"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(280px,calc((100% - 24px)/2))),1fr))}.form-section .field-wide{grid-column:1/-1}
 .field{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -238,6 +240,18 @@ button{white-space:normal;overflow-wrap:anywhere;min-width:0}
 .form-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;padding-top:16px;margin-top:8px;border-top:1px solid var(--border)}
 @media(max-width:600px){.form-actions{flex-direction:column}.form-actions>*{width:100%}}
 .button-secondary{background:var(--surface);color:var(--navy);border:1px solid var(--control-border)}
+/* Whole-form stack, full-width controls, section notes and checkbox rows (components/dashboards/kit/Form.tsx). */
+.form-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);width:100%;max-width:var(--content-form-max);min-width:0}
+.form-stack>*{margin:0}
+.form-section>legend{padding:0 var(--space-1);font-weight:600;color:var(--text);overflow-wrap:anywhere}
+.form-note{grid-column:1/-1;margin:0;color:var(--muted);font-size:.875rem;line-height:1.43;overflow-wrap:anywhere}
+.form-required{color:var(--danger);font-weight:700}
+.field>:where(input:not([type="checkbox"],[type="radio"]),select,textarea){width:100%;min-width:0;font-size:1rem}
+.field>label,.field-hint,.field-error,.field-check label{overflow-wrap:anywhere}
+.field-check{grid-column:1/-1;display:grid;gap:var(--space-1);min-width:0}
+.field-check>label{display:flex;align-items:flex-start;gap:var(--space-2);min-height:44px;padding:10px 0;color:var(--text)}
+.field-check input{flex:none;margin:2px 0 0}
+.form-actions button,.form-actions a{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);white-space:normal}
 .button-danger{background:var(--danger);color:#FFFFFF;border:1px solid var(--danger)}
 
 /* v2.2 shared form defaults: local specialty and clinical controls retain explicit variants. */

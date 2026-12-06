@@ -42,6 +42,11 @@ const stages:{s:string;stage:Stage;en:string;fr:string}[]=[
  {s:"S01",stage:"ASSESSMENT",en:"assessment",fr:"évaluation"},{s:"S02",stage:"TREATMENT",en:"treatment record",fr:"dossier de traitement"},{s:"S03",stage:"FOLLOWUP",en:"follow-up",fr:"suivi"}];
 export const PACKAGE_SCREENS:PackageScreen[]=pkgs.flatMap(p=>stages.map((st,i)=>({
  id:"M17-"+p.p+"-"+st.s,packageCode:p.code,stage:st.stage,groups:p.groups[i],en:p.en+" "+st.en,fr:p.fr+" : "+st.fr})));
+/** Staff name of a package code. A code without package screens is shown as words, never hidden. */
+export function packageName(code:string,lang:"en"|"fr"){
+ const found=pkgs.find(p=>p.code===code);
+ return found?found[lang]:code.charAt(0)+code.slice(1).toLowerCase().replaceAll("_"," ");
+}
 export function packageScreen(id:string){return PACKAGE_SCREENS.find(s=>s.id===id)??null;}
 /** Assessment kind stored by the server per stage: a record type, not a clinical classification. */
 export const KIND:Record<Stage,string>={ASSESSMENT:"SPECIALTY_ASSESSMENT",TREATMENT:"SPECIALTY_TREATMENT_RECORD",FOLLOWUP:"SPECIALTY_FOLLOWUP_RECORD"};

@@ -1,0 +1,25 @@
+import type {Metadata} from "next";
+import {cookies} from "next/headers";
+import {CheckIn} from "../../components/check-in/CheckIn";
+import {Logo} from "../../components/brand/Brand";
+import {requestLanguage} from "../../lib/app-shell/request-language";
+import {patientCookieName} from "../../lib/m18/patient-policy";
+import {pointToken} from "../../lib/check-in/return.mjs";
+import styles from "../../components/check-in/check-in.module.css";
+
+export const dynamic="force-dynamic";
+export const metadata:Metadata={title:"Check-in · Medicuria",robots:{index:false,follow:false},referrer:"no-referrer"};
+
+/** Opened by scanning a consultation point's QR. Public: it holds no patient data and no point data until a signed-in request succeeds. */
+export default async function CheckInPage({searchParams}:{searchParams:Promise<{point?:string|string[];lang?:string|string[]}>}){
+ const params=await searchParams,locale=await requestLanguage(params.lang);
+ const name=patientCookieName();
+ // Cookie presence only chooses the wording; it never authorizes anything.
+ const patient=name!==null&&(await cookies()).has(name);
+ return <main className={styles.page} lang={locale}>
+  <header className={styles.header}><Logo height={30}/>
+   <a href={"/check-in?"+new URLSearchParams({...(pointToken(params.point)?{point:pointToken(params.point)!}:{}),lang:locale==="fr"?"en":"fr"}).toString()} hrefLang={locale==="fr"?"en":"fr"}>{locale==="fr"?"English":"Français"}</a>
+  </header>
+  <CheckIn lang={locale} token={pointToken(params.point)} patientSession={patient}/>
+ </main>;
+}

@@ -1,5 +1,6 @@
 import french from "./print-fr.json";
 import "./print-marks.css";
+import {formReference} from "../../lib/app-shell/workforce-routes.mjs";
 
 type Locale="en"|"fr";
 const MARK={sample:{en:"SAMPLE · NOT VALID",fr:"MODÈLE · NON VALIDE"},preview:{en:"PREVIEW · NOT VALID",fr:"APERÇU · NON VALIDE"}};
@@ -16,5 +17,5 @@ export function PrintText({text,locale}:{text:string;locale:Locale}){
  * Both languages are always present, because a detached page reaches readers of either. */
 export function PrintMark({id,title,titleFr,locale,kind="sample",reference}:{id:string;title:string;titleFr?:string;locale:Locale;kind?:keyof typeof MARK;reference?:string|null}){
  const other:Locale=locale==="fr"?"en":"fr";
- return <div className="print-mark"><div><strong><span>{MARK[kind][locale]}</span> / <span lang={other}>{MARK[kind][other]}</span></strong><span>{id} · {titleFr&&locale==="fr"?titleFr:<PrintText text={title} locale={locale}/>}{reference?" · "+reference:""}</span></div></div>;
+ return <div className="print-mark"><div><strong><span>{MARK[kind][locale]}</span> / <span lang={other}>{MARK[kind][other]}</span></strong><span>{formReference(id)&&formReference(id)+" · "}{titleFr&&locale==="fr"?titleFr:<PrintText text={title} locale={locale}/>}{reference?" · "+reference:""}</span></div></div>;
 }

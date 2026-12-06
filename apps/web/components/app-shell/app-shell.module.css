@@ -47,7 +47,7 @@
 .navHint{margin:16px 12px;font-size:16px;line-height:1.6;color:var(--surface)}
 .content{min-width:0;padding:0}
 .areaLink{margin-top:8px}
-.areaNav{margin:16px clamp(16px,3vw,32px);color:var(--navy);min-width:0}
+.areaNav{color:var(--navy);min-width:0}
 .areaNav ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:8px;list-style:none;padding:12px;margin:0;border-top:1px solid var(--border)}
 .areaNav li{min-width:0}
 .areaNav a{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 12px;color:var(--navy);text-decoration:none;border-inline-start:3px solid transparent}
@@ -57,7 +57,7 @@
 /* v2.2: shared type hierarchy; no blanket important rule overriding clinical component typography. */
 .shell .content :where(h1,h2,h3,h4,h5,h6) :where(span,strong,em){font-size:inherit}
 .crumbs{padding:8px 16px;font-size:16px;color:var(--muted)}
-.crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}
+.crumbs ol{font-size:.875rem;line-height:1.43;display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}
 .crumbs li{overflow-wrap:anywhere}
 .crumbs li+li::before{content:"/";margin-right:4px;color:var(--muted)}
 .crumbs a{color:var(--link)}
@@ -163,7 +163,8 @@
 }
 /* The role home is one clean page: the workspace chooser and task strip stay on the task pages, where they are needed. */
 .content:has(:global([data-shell-home]:is([data-dash],[data-my-work]))) .areaNav{display:none}
-.areaNav{margin:12px clamp(16px,2.5vw,32px) 0;max-width:520px}
+.areaNav{margin:12px 24px 0;max-width:520px}
+@media(max-width:1023px){.areaNav{margin-inline:16px}}
 /* One row on a desktop: the name alone identifies the user; the words before it stay for screen readers. */
 @media(min-width:1200px){
  .who>span:first-of-type{font-size:0}

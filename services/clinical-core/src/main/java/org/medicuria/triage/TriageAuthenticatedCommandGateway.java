@@ -109,8 +109,20 @@ public final class TriageAuthenticatedCommandGateway {
    case "HANDOVER_DESTINATION" -> c->handover.recordDestination(actor,proof,c,command,input.text());
    default -> throw new IllegalArgumentException("unsupported triage operation");
   };
-  return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action);
+  boolean destination=input.action().equals("HANDOVER_DESTINATION");
+  if(follower==null||!destination&&!priorityAction)return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),action);
+  var changed=new TriageCase[1];
+  UnaryOperator<TriageCase> recorded=action;
+  var result=coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->changed[0]=recorded.apply(c));
+  // After the case is committed the consultation queue follows it. A failure here never undoes or hides the recorded decision.
+  if(changed[0]!=null)try{follower.follow(actor,changed[0],destination,command.trustedNow());}
+  catch(RuntimeException e){System.err.println("consultation queue did not follow a triage command: "+e.getClass().getSimpleName());}
+  return result;
  }
+ /** Keeps the consultation queue in step with a committed triage command (ConsultationJdbc.followTriage). */
+ @FunctionalInterface public interface QueueFollower { void follow(TrustedAccessContext actor,TriageCase after,boolean destinationRecorded,java.time.Instant now); }
+ private volatile QueueFollower follower;
+ public TriageAuthenticatedCommandGateway followedBy(QueueFollower queueFollower){this.follower=queueFollower;return this;}
  private static void validateInput(Input input){
   boolean needsRef=switch(input.action()){
    case "QUEUE_ENQUEUE","QUEUE_MOVE_STATION","CLINICIAN_ASSIGNMENT","CLINICIAN_REASSIGNMENT" -> true;

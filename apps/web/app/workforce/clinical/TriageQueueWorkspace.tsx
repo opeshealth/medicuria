@@ -11,6 +11,8 @@ import q from "./triage-queue.module.css";
 import act from "../../../components/shared-pickers/actions.module.css";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {csrfHeader} from "../../../lib/clinical-bff";
+import {PatientSearch} from "../../../components/registry/PatientSearch";
+import {RecordArrival} from "../../../components/triage/RecordArrival";
 import {Activity,Check,CreditCard,ListPlus,PhoneCall,Play,RefreshCcw,Siren,UserRoundCheck,X} from "lucide-react";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 type View="FACILITY_QUEUE"|"PENDING_HANDOVERS";
@@ -60,6 +62,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("loading"),[truncated,setTruncated]=useState(false);
  const [lastOk,setLastOk]=useState<number|null>(null),[failed,setFailed]=useState(false),[online,setOnline]=useState(true),[now,setNow]=useState(()=>Date.now());
  const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null);
+ const [arriving,setArriving]=useState<string|null>(null),[arrivalOpen,setArrivalOpen]=useState(false);
  const [note,setNote]=useState(""),[pending,setPending]=useState<null|{row:Row;kind:"lookE"|"enq"}>(null),[reason,setReason]=useState(""),[queueStation,setQueueStation]=useState("");
  const [stationList,setStationList]=useState<{id:string;nameEn:string;nameFr:string;active:boolean}[]>([]),[stationsState,setStationsState]=useState<"loading"|"ready"|"none"|"error">("loading");
  const [fStation,setFStation]=useState("all"),[fUrgency,setFUrgency]=useState("all"),[fLook,setFLook]=useState("all"),[fReassess,setFReassess]=useState("all"),[fReady,setFReady]=useState("all");
@@ -213,6 +216,11 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   <WorkspaceHomeLink lang={locale}/>
   <header className="syn-live-header"><h1>{fixedView?t.handoverTitle:t.title}</h1><p>{fixedView?t.handoverSubtitle:t.subtitle}</p><OutsideShell><div className="syn-live-languages"><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></div></OutsideShell></header>
   {s1&&<p><Link href={screenPath("M03-S02")}>{locale==="fr"?"Ouvrir une admission en urgence":"Open emergency intake"}<Siren className="icon-md" aria-hidden="true"/></Link> · <Link href={screenPath("M03-S04")}>{locale==="fr"?"Réévaluer":"Reassess"}<Activity className="icon-md" aria-hidden="true"/></Link></p>}
+  {s1&&phase==="ready"&&<details className="syn-live-panel" onToggle={e=>{setArrivalOpen(e.currentTarget.open);if(!e.currentTarget.open)setArriving(null);}}>
+   <summary>{locale==="fr"?"Enregistrer l'arrivée d'un patient enregistré":"Record the arrival of a registered patient"}</summary>
+   {arrivalOpen&&<PatientSearch lang={locale} showRegister={false} onPick={p=>setArriving(p.patientId)}/>}
+   {arriving&&(rows.some(r=>r.patientId===arriving)?<p role="status">{locale==="fr"?"Ce patient est déjà dans la file ci-dessous.":"This patient is already in the queue below."}</p>:<RecordArrival key={arriving} patientId={arriving} lang={locale} onRecorded={()=>void load(true)}/>)}
+  </details>}
   <section className="syn-live-panel" aria-labelledby="triage-queue-list">
    <h2 id="triage-queue-list" className={q.heading}>{fixedView?t.handoverTitle:t.title}</h2>
    <div className={q.bar}>

@@ -54,6 +54,10 @@ public class PatientApi {
    @AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)UUID subject,@RequestParam String service,
    @RequestParam Instant from,@RequestParam Instant to){
   return ok(patient.freeSlots(session(jwt),subject,service,from,to));}
+ @GetMapping("/me/appointments/services") public ResponseEntity<List<String>> services(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.services(session(jwt),subject));}
+ @GetMapping("/me/threads/teams") public ResponseEntity<List<String>> teams(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.teams(session(jwt),subject));}
  @GetMapping("/me/appointments") public ResponseEntity<List<Object>> appointments(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(required=false)UUID subject){return ok(patient.appointments(session(jwt),subject));}
  @GetMapping("/me/appointments/{id}") public ResponseEntity<Map<String,Object>> appointment(

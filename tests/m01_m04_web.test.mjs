@@ -92,7 +92,9 @@ test("browser clients cannot reach other routes or fabricate records", () => {
  assert.ok(registryUi.includes('bff<Page>("registry","GET","page"') && registryUi.includes('"verify/"') && registryUi.includes('"merge-decision/"') && registryUi.includes('"POST","register"'));
  const unknownNeverInvented = registryUi.includes('legalName:f.name.trim()||null') && registryUi.includes('dateOfBirth:f.birth==="KNOWN"?f.dob:null');
  assert.ok(unknownNeverInvented, 'unknown demographics are sent as null, never invented');
- assert.ok(registryUi.includes('disabled={busy||!f.cleared}'), 'registration needs the duplicate-review confirmation');
+ const registrationForm = read(root + "components/registry/RegistrationForm.tsx"); // M01-S02 form on the shared form kit
+ assert.ok(registrationForm.includes('disabled={!v.cleared}') && registrationForm.includes('duplicateReviewCleared:v.cleared'), 'registration needs the duplicate-review confirmation');
+ assert.ok(registrationForm.includes('legalName:v.name.trim()||null') && registrationForm.includes('dateOfBirth:v.birth==="KNOWN"?v.dob:null'), 'registration sends unknown demographics as null');
  const bedUi = read(root + "components/beds/BedBoard.tsx");
  assert.ok(bedUi.includes('"occupancy"') && bedUi.includes('"board/"') && bedUi.includes('"transfer/"'));
 });

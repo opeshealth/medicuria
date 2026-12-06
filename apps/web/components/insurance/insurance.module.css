@@ -51,3 +51,7 @@
 .root button.secondary:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
 .root button.secondary[aria-pressed="true"]{color:var(--selected-fg);background:var(--selected-bg);border-color:var(--selected-fg)}
 .panel,.details{border-radius:8px}.root pre{font-size:14px}.panel h3{font-size:1.125rem;line-height:1.4;margin:24px 0 8px}.panel form{margin-bottom:24px}.field textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}.details summary{padding:10px 0;cursor:pointer;overflow-wrap:anywhere}
+
+/* Repeatable lines (services, documents) wrap by their own width, never squeezed. */
+.line{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:var(--space-3);align-items:end;padding-bottom:var(--space-3);margin-bottom:var(--space-3);border-bottom:1px solid var(--border);min-width:0}
+.line>button{justify-self:start}

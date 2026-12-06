@@ -29,7 +29,7 @@ public class FacilitySettings {
   new Spec("uhc_authority_adapter","Enrolment authority decision lookup (0 off, 1 on)","Consultation des décisions de l'autorité d'adhésion (0 désactivé, 1 activé)",0,0,1),
   new Spec("uhc_eligibility_adapter","Payer eligibility check (0 off, 1 on)","Vérification de l'éligibilité auprès du payeur (0 désactivé, 1 activé)",0,0,1),
   new Spec("uhc_tariff_adapter","Payer package and tariff lookup (0 off, 1 on)","Consultation des forfaits et tarifs du payeur (0 désactivé, 1 activé)",0,0,1),
-  new Spec("commodity_stale_minutes","Minutes after which a commodity balance read from M13 or M22 is shown as stale","Minutes après lesquelles un solde de produit lu dans M13 ou M22 est signalé comme périmé",15,1,1440),
+  new Spec("commodity_stale_minutes","Minutes after which a commodity balance read from pharmacy or general stores is shown as stale","Minutes après lesquelles un solde de produit lu dans la pharmacie ou les magasins généraux est signalé comme périmé",15,1,1440),
   new Spec("ageing_bucket_days","Days in each payer ageing band (four bands; the last is open)","Jours par tranche d'ancienneté des créances des payeurs (quatre tranches ; la dernière est ouverte)",30,7,120),
   new Spec("require_client_certificate","Require a client certificate before a real-data OHN connection is approved (0 off, 1 on)","Exiger un certificat client avant l'approbation d'une connexion OHN en données réelles (0 désactivé, 1 activé)",1,0,1),
   new Spec("certificate_warning_days","Days before the client certificate expires when the warning starts","Jours avant l'expiration du certificat client à partir desquels l'avertissement s'affiche",30,1,365),

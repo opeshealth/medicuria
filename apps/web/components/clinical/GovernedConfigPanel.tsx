@@ -2,6 +2,8 @@
 import {useState} from "react";
 import {useOpsLang} from "../OpsLang";
 import {Check,Eye,FilePlus2} from "lucide-react";
+import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
+import {stateLabel} from "../../lib/clinical/server-message";
 
 /**
  * Maker-checker screen for governed configuration. A maker proposes a DRAFT as hospital-supplied JSON; a different person reads that
@@ -49,22 +51,30 @@ export function GovernedConfigPanel({mode}:{mode:Mode}){
  });
  const read=()=>run(async()=>{setDraft(await call<Draft>(base+"/"+encodeURIComponent(version.trim()),"GET"));});
  const approve=()=>run(async()=>{await call(base+"/"+encodeURIComponent(version.trim())+"/approve","POST",{commandId:crypto.randomUUID()});setDraft(null);setNotice(L.approved);});
- const action={display:"inline-flex",alignItems:"center",gap:"var(--space-2)"} as const;
  const needsKind=mode==="safety"&&!kind.trim();
- return <section aria-labelledby="governed-config-title" lang={lang}>
+ const icon=(Icon:typeof Check)=><Icon className="icon-md" aria-hidden="true"/>;
+ return <section aria-labelledby="governed-config-title" lang={lang} className="content-form">
   <h2 id="governed-config-title">{L.title}</h2>
   <p>{L.warn}</p>
-  {mode==="safety"?<label>{L.safety}<input value={kind} maxLength={40} onChange={e=>setKind(e.target.value.toUpperCase())}/></label>:<p>{L.policy}</p>}
-  <label>{L.payload}<textarea rows={8} value={payload} onChange={e=>setPayload(e.target.value)}/></label>
-  <label>{L.evidence}<input value={evidence} maxLength={128} onChange={e=>setEvidence(e.target.value)}/></label>
-  <button type="button" disabled={busy||needsKind||!payload.trim()||!evidence.trim()} onClick={()=>void propose()} style={action}><FilePlus2 className="icon-md" aria-hidden="true"/>{L.propose}</button>
-  <hr/>
-  <label>{L.version}<input value={version} inputMode="numeric" maxLength={9} onChange={e=>setVersion(e.target.value)}/></label>
-  <button type="button" disabled={busy||needsKind||!version.trim()} onClick={()=>void read()} style={action}><Eye className="icon-md" aria-hidden="true"/>{L.read}</button>
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!(busy||needsKind||!payload.trim()||!evidence.trim()))void propose();}}>
+   <FormSection legend={L.propose}>
+    <RequiredNote lang={lang}/>
+    {mode==="safety"?<Field lang={lang} label={L.safety} required><input value={kind} maxLength={40} onChange={e=>{setKind(e.target.value.toUpperCase());setDraft(null);}}/></Field>:<p className="form-note">{L.policy}</p>}
+    <Field lang={lang} label={L.payload} required wide><textarea rows={8} value={payload} spellCheck={false} onChange={e=>setPayload(e.target.value)}/></Field>
+    <Field lang={lang} label={L.evidence} required><input value={evidence} maxLength={128} onChange={e=>setEvidence(e.target.value)}/></Field>
+    <FormActions primary={L.propose} icon={icon(FilePlus2)} busy={busy} disabled={needsKind||!payload.trim()||!evidence.trim()}/>
+   </FormSection>
+  </form>
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!(busy||needsKind||!version.trim()))void read();}}>
+   <FormSection legend={L.read}>
+    <Field lang={lang} label={L.version} required><input value={version} inputMode="numeric" maxLength={9} onChange={e=>{setVersion(e.target.value);setDraft(null);}}/></Field>
+    <FormActions primary={L.read} icon={icon(Eye)} busy={busy} disabled={needsKind||!version.trim()}/>
+   </FormSection>
+  </form>
   {draft&&<div>
-   <p>{L.status}: {draft.status} · {L.proposedBy}: {draft.proposedBy} · {L.evidence}: {draft.evidenceRef}</p>
+   <p>{L.status}: {stateLabel(draft.status,lang)} · {L.proposedBy}: {draft.proposedBy.slice(0,8)} · {L.evidence}: {draft.evidenceRef}</p>
    <pre style={{maxWidth:"100%",overflowX:"auto"}}>{JSON.stringify(draft.payload,null,2)}</pre>
-   <button type="button" disabled={busy} onClick={()=>void approve()} style={action}><Check className="icon-md" aria-hidden="true"/>{L.approve}</button>
+   <div className="form-actions"><button type="button" disabled={busy} onClick={()=>void approve()}>{icon(Check)}{L.approve}</button></div>
   </div>}
   {notice&&<p role="status">{notice}</p>}
  </section>;

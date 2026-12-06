@@ -1,6 +1,7 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {LIMITS,SOURCES,navigable,parseAllergies,parseName,parsePlacement,patientsToName,pool,readPhase,selectSources,sourceUrl,
  type Allergy,type Data,type PatientName,type Phase,type Placement,type SourceId} from "../../../lib/dashboards/doctor.mjs";
 
@@ -41,15 +42,18 @@ export function useDoctorData(state:ShellState):DoctorData{
  const [updatedAt,setUpdatedAt]=useState<Date|null>(null);
  const [tick,setTick]=useState(0);
  const namesConnected=navigable(state.statuses.M01),allergiesConnected=navigable(state.statuses.M07);
+ const shown=useRef("");
+ useAutoRefresh(()=>setTick(n=>n+1));
  useEffect(()=>{
   const controller=new AbortController(),signal=controller.signal,now=new Date();
-  setPhases(offPhases());setData({});setNames({});setPlacements({});setAllergies({});
+  // A refresh of the same session keeps what is on screen until each new answer arrives; a new session starts empty.
+  if(shown.current!==key){shown.current=key;setPhases(offPhases());setData({});setNames({});setPlacements({});setAllergies({});}
   void (async()=>{
    const results=await Promise.all(sources.map(async source=>{
     const {status,body}=await getJson(sourceUrl(source,now),signal);
     const rows=status>=200&&status<300?source.parse(body):null;
     const phase=readPhase(status,rows);
-    if(!signal.aborted){setPhases(p=>({...p,[source.id]:phase}));if(rows)setData(d=>({...d,[source.id]:rows}));}
+    if(!signal.aborted){setPhases(p=>({...p,[source.id]:phase}));setData(d=>({...d,[source.id]:rows??undefined}));}
     return [source.id,rows] as const;
    }));
    if(signal.aborted)return;

@@ -11,7 +11,9 @@ import {DOCTOR_TEXT,LIMITS,codeLabel,myPatients,panelOrder,quickActions,resultsT
  type MyPatient,type PanelId,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
 import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
+import {ConsultationQueue} from "../../triage/ConsultationQueue";
 import styles from "./doctor.module.css";
+import {useSidebarRoutes} from "../../app-shell/ShellControls";
 
 type Lang="en"|"fr";
 type T=Record<string,string>;
@@ -106,7 +108,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  const anyLoading=Object.values(data.phases).includes("loading");
  const down=Object.values(data.phases).filter(p=>p==="unavailable").length;
  const urgent=urgentItems(d);
- const actions=quickActions(state.statuses,workArea);
+ const sidebar=useSidebarRoutes();
+ const actions=quickActions(state.statuses,workArea).filter(a=>!sidebar.includes(routes.get(a.screen)??""));
  const patients=myPatients(d.encounters,data.placements,now);
  const results=resultsToReview(d);
  const orders=[...(d.reassessment??[]).map(r=>({...r,reassess:true})),...(d.medication??[]).filter(m=>!(d.reassessment??[]).some(r=>r.id===m.id)).map(r=>({...r,reassess:false}))]
@@ -224,6 +227,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}>
      <ul>{actions.map(a=>{const I=ACTION_ICON[a.id];return <li key={a.id}><ScreenLink screen={a.screen} className={styles.quickAction}><I aria-hidden="true"/>{t["qa_"+a.id]}</ScreenLink></li>;})}</ul>
     </nav>}
+
+  <ConsultationQueue lang={lang}/>
 
   <div className={styles.board} data-lead={lead??"patients"}>
    <div className={styles.queue} data-doctor-queue>

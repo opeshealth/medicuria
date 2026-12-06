@@ -3,8 +3,8 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
-import {createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
-import type {ReactNode} from "react";
+import {cloneElement,createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
+import type {ReactElement,ReactNode} from "react";
 import {ArrowRightLeft,ChevronLeft,ChevronRight,ClipboardCheck,LogIn,PackagePlus,Rocket,RotateCw,Server,Settings2} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import styles from "./fleet.module.css";
@@ -151,9 +151,11 @@ export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:
  return {...state,reload};
 }
 
-export function Field({label,hint,children,wide,id}:{label:string;hint?:string;children:ReactNode;wide?:boolean;id:string}){
+export function Field({label,hint,children,wide,id,required}:{label:string;hint?:string;children:ReactElement<Record<string,unknown>>;wide?:boolean;id:string;required?:boolean}){
+ const {lang}=useFl();
  return <div className={`${styles.field} ${wide?styles.wide:""}`}>
-  <label htmlFor={id}>{label}</label>{children}{hint&&<span className={styles.hint} id={id+"-hint"}>{hint}</span>}
+  <label htmlFor={id} data-required-marker="managed">{label}{required&&<><span aria-hidden="true" className={styles.required}> *</span><span className="visually-hidden"> ({lang==="fr"?"obligatoire":"required"})</span></>}</label>
+  {cloneElement(children,{required,"aria-describedby":hint?id+"-hint":undefined})}{hint&&<span className={styles.hint} id={id+"-hint"}>{hint}</span>}
  </div>;
 }
 export function Pager({page,size,total,onPage}:{page:number;size:number;total:number;onPage:(p:number)=>void}){

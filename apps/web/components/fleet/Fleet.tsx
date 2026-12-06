@@ -80,12 +80,12 @@ function Body(){
   <section className={styles.panel} aria-labelledby="tr-h">
    <h2 id="tr-h">{t("fl.transition")}{cell?`: ${cell.cellKey}`:""}</h2>
    {!cell?<p className={styles.hint}>{t("fl.pick")}</p>:<div className={styles.formGrid}>
-    <Field id="fl-to" label={t("fl.to")}>
+    <Field required id="fl-to" label={t("fl.to")}>
      <select id="fl-to" className={styles.input} value={to} onChange={e=>setTo(e.target.value)}>
       <option value="">{t("common.none")}</option>{MANUAL_TARGETS.map(x=><option key={x} value={x}>{enumLabel(lang,"cell",x)}</option>)}
      </select>
     </Field>
-    <Field id="fl-reason" label={t("common.reason")}><input id="fl-reason" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
+    <Field required id="fl-reason" label={t("common.reason")}><input id="fl-reason" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
    </div>}
    <div className={styles.actions}><ActionButton label={t("fl.transitionAction")} icon={ArrowRightLeft} busy={busy} reason={why} onClick={apply}/></div>
    <ActionError failure={fail} onReload={()=>{cells.reload();}}/>

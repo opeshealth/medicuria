@@ -630,9 +630,11 @@ public final class MaintenanceService {
   a.require("m23:return");limit(limit,100);
   String me=a.actor().toString();
   return store.scoped(a,()->jdbc.queryForList("SELECT i.id AS work_order_id,i.version,i.fields->>'assetRef' AS asset_ref,m.due_at,"+
+   "i.fields->>'title' AS title,s.fields->>'title' AS asset_title,s.fields->>'locationRef' AS location_ref,"+
    "EXISTS(SELECT 1 FROM medicuria_operations.external_evidence e WHERE e.cell_id=i.cell_id AND e.facility_id=i.facility_id AND e.item_id=i.id AND e.for_action='VERIFY_WORK' "+
    "AND e.expected_version=i.version AND e.evidence_kind='calibration_safe' AND e.revoked_at IS NULL AND e.valid_from<=clock_timestamp() AND e.valid_until>clock_timestamp() AND e.approver_id<>i.created_by) AS evidence_ready "+
    "FROM medicuria_operations.items i JOIN medicuria_operations.maintenance_orders m ON m.item_id=i.id AND m.cell_id=i.cell_id AND m.facility_id=i.facility_id "+
+   "LEFT JOIN medicuria_operations.items s ON s.cell_id=m.cell_id AND s.facility_id=m.facility_id AND s.id=m.asset_ref "+
    "WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M23' AND i.record_type='WORK_ORDER' AND i.status='WORK_COMPLETE_PENDING_VERIFICATION' "+
    "AND i.created_by::text<>? AND i.last_actor::text<>? AND coalesce(m.technician_ref,'')<>? ORDER BY m.due_at,i.id LIMIT ?",
    a.cell(),a.facility(),me,me,me,limit).stream().map(MaintenanceService::clean).toList());

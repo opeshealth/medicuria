@@ -6,7 +6,7 @@ import {call,newKey,parseCodes,validCodes} from "../../lib/nutrition/client";
 import type {Batch,Failure,Page} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import {Check,CookingPot,Play,Plus,RefreshCw,Repeat,ShieldCheck,X} from "lucide-react";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,useWardPatients} from "./ui";
 
 const MEALS=["BREAKFAST","LUNCH","DINNER","SNACK"];
 const today=()=>new Date().toISOString().slice(0,10);
@@ -31,6 +31,8 @@ function Inner(){
  const list=useLoad<Page<Batch>>(signal=>call("GET","batches",{signal,query:{ward:ward.trim().toUpperCase()||undefined,status:status||undefined,page,size:25}}),[ward,status,page]);
  const detail=useLoad<Batch>(signal=>selected?call("GET",`batches/${selected}`,{signal}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[selected]);
  const b=selected?detail.data:undefined;
+ const patients=useWardPatients();
+ const wards=[...new Set(patients.rows.map(r=>r.wardCode))].sort();
 
  const formWard=form.ward.trim().toUpperCase();
  const createReason=!/^[A-Z0-9_-]{1,32}$/.test(formWard)?t("err.malformed_request"):!form.date||!cutoff?t("err.malformed_request"):null;
@@ -80,7 +82,7 @@ function Inner(){
     <h2>{t("pr.new")}</h2>
     <form onSubmit={e=>{e.preventDefault();void create();}} noValidate>
      <div className={styles.formGrid}>
-      <Field id="pr-ward" label={t("pr.ward")}><input id="pr-ward" className={styles.input} value={form.ward} maxLength={32} onChange={e=>editForm({ward:e.target.value})}/></Field>
+      <Field id="pr-ward" label={t("pr.ward")}><input id="pr-ward" className={styles.input} list="pr-wards" value={form.ward} maxLength={32} onChange={e=>editForm({ward:e.target.value})}/><datalist id="pr-wards">{wards.map(w=><option key={w} value={w}/>)}</datalist></Field>
       <Field id="pr-meal" label={t("pr.meal")}><select id="pr-meal" className={styles.input} value={form.meal} onChange={e=>editForm({meal:e.target.value})}>
        {MEALS.map(m=><option key={m} value={m}>{enumLabel(lang,"meal",m)}</option>)}</select></Field>
       <Field id="pr-date" label={t("pr.date")}><input id="pr-date" type="date" className={styles.input} value={form.date} onChange={e=>editForm({date:e.target.value})}/></Field>
@@ -138,7 +140,7 @@ function Inner(){
      {l.holdReason&&<div className={styles.hint}>{safetyLabel(lang,l.holdReason)}</div>}</li>)}</ul>}
     <h3>{t("pr.exceptions")}</h3>
     {(b.exceptions??[]).length===0?<p>{t("pr.noExceptions")}</p>:<ul className={styles.list}>{b.exceptions.map((x,i)=><li key={i} className={styles.card}>
-     <span className={`${styles.mono}`}>{x.patientRef}</span><div className={styles.badges}>{x.codes.map(c=><Badge key={c} tone="danger">{safetyLabel(lang,c)}</Badge>)}</div></li>)}</ul>}
+     <span>{b.lines?.find(l=>l.patientRef===x.patientRef)?.patientLabel??patients.label(x.patientRef)}</span><div className={styles.badges}>{x.codes.map(c=><Badge key={c} tone="danger">{safetyLabel(lang,c)}</Badge>)}</div></li>)}</ul>}
     <h3>{t("pr.substitutions")}</h3>
     {(b.substitutions??[]).length===0?<p>{t("pr.noSubstitutions")}</p>:<ul className={styles.list}>{b.substitutions!.map(s=><li key={s.id} className={styles.card}>
      <Badge tone={toneFor(s.status)}>{enumLabel(lang,"subst",s.status)}</Badge> <span className={styles.mono}>{s.originalItemCode} → {s.substituteItemCode}</span>

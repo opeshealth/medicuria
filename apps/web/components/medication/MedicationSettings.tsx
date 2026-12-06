@@ -4,6 +4,8 @@ import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import {medicationCall} from "../../lib/medication/client";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import actions from "../shared-pickers/actions.module.css";
 /**
  * M08-S04 medication content settings: the governed rule package and the authorization ticket policy. Each is a versioned proposal with an evidence
  * reference; it is used only after a DIFFERENT person approves it (clinical-core refuses the proposer). No rule, input or reason code is suggested here:
@@ -43,14 +45,16 @@ export function MedicationSettings({lang}:{lang:"en"|"fr"}){
  return <section className={styles.panel} aria-labelledby="m08-settings">
   <h2 id="m08-settings">{t.title}</h2><p>{t.intro}</p>
   <div aria-live="polite">{notice&&<p role="status">{notice}</p>}</div>
-  <form className={styles.grid} onSubmit={e=>{e.preventDefault();propose();}}>
-   <label className={styles.field}>{t.kind}<select value={kind} onChange={e=>setKind(e.target.value as typeof kind)}><option value="M08_RELEASE_POLICY">{t.policy}</option><option value="M08_RULE_PACKAGE">{t.rules}</option></select></label>
-   {kind==="M08_RELEASE_POLICY"?<label className={styles.field}>{t.ttl}<input inputMode="numeric" value={f.ttl??""} onChange={set("ttl")}/></label>:<>
-    <label className={styles.field}>{t.inputs}<input value={f.inputs??""} onChange={set("inputs")}/></label>
-    <label className={styles.field}>{t.ruleJson}<textarea rows={6} value={f.rules??""} onChange={set("rules")} spellCheck={false}/></label>
-    <label className={styles.field}>{t.reasons}<input value={f.reasons??""} onChange={set("reasons")}/></label></>}
-   <label className={styles.field}>{t.evidence}<input value={f.evidence??""} maxLength={256} onChange={set("evidence")}/></label>
-   <div className={styles.actions}><button className="button" type="submit" disabled={busy}><Send aria-hidden="true"/>{t.propose}</button></div>
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}><RequiredNote lang={lang}/>
+   <FormSection legend={t.title}>
+    <Field label={t.kind} lang={lang} required><select value={kind} onChange={e=>setKind(e.target.value as typeof kind)}><option value="M08_RELEASE_POLICY">{t.policy}</option><option value="M08_RULE_PACKAGE">{t.rules}</option></select></Field>
+    {kind==="M08_RELEASE_POLICY"?<Field label={t.ttl} lang={lang} required><input inputMode="numeric" value={f.ttl??""} onChange={set("ttl")}/></Field>:<>
+     <Field label={t.inputs} lang={lang} required><input value={f.inputs??""} onChange={set("inputs")}/></Field>
+     <Field label={t.ruleJson} lang={lang} required><textarea rows={6} value={f.rules??""} onChange={set("rules")} spellCheck={false}/></Field>
+     <Field label={t.reasons} lang={lang}><input value={f.reasons??""} onChange={set("reasons")}/></Field></>}
+    <Field label={t.evidence} lang={lang} required><input value={f.evidence??""} maxLength={256} onChange={set("evidence")}/></Field>
+   </FormSection>
+   <FormActions primary={t.propose} primaryClassName={actions.secondary} icon={<Send aria-hidden="true"/>} busy={busy}/>
   </form>
   {rows.length===0?<p>{t.none}</p>:<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.kind}</th><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col">{t.evidence}</th><th scope="col"></th></tr></thead>
    <tbody>{rows.map(r=><tr key={r.kind+r.version}><td>{r.kind==="M08_RULE_PACKAGE"?t.rules:t.policy}</td><td>{r.version}</td><td>{t.states[r.status]??stateLabel(r.status,lang)}</td><td>{r.evidenceRef}</td>

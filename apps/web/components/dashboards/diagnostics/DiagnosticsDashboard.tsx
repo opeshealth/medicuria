@@ -1,5 +1,6 @@
 "use client";
-import {useEffect,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {AlertTriangle,ArrowRight,CalendarDays,ClipboardCheck,Clock,Droplet,FlaskConical,Microscope,PackageX,Pill,RefreshCw,ScanLine,ShieldAlert,Siren,TestTubes,Warehouse} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
@@ -8,6 +9,7 @@ import {ACTION_LIMIT,DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combin
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
 import {Badge,DashboardGrid,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import styles from "./diagnostics.module.css";
+import {useSidebarRoutes} from "../../app-shell/ShellControls";
 
 type Lang="en"|"fr";
 type T=typeof DIAGNOSTICS_TEXT.en;
@@ -26,18 +28,23 @@ export async function readSource(source:Source,signal:AbortSignal):Promise<Read>
 }
 
 /** All reads of one home; restarts when the session (user, facility) changes or on refresh. */
-export function useDiagnosticsReads(role:DiagnosticsRole,sessionKey:string){
+export function useDiagnosticsReads(role:DiagnosticsRole,sessionKey:string,closed:readonly string[]=[]){
  const [reads,setReads]=useState<Reads>({});const [tick,setTick]=useState(0);const [readAt,setReadAt]=useState<number|null>(null);
+ const shown=useRef("");
+ useAutoRefresh(()=>setTick(n=>n+1));
  useEffect(()=>{
-  const controller=new AbortController();setReads({});setReadAt(null);
-  const sources=SOURCES[role];let left=sources.length;
+  const controller=new AbortController(),session=role+"|"+sessionKey;
+  if(shown.current!==session){shown.current=session;setReads({});setReadAt(null);}
+  // A module this role cannot open is never requested; its reads stay "denied", which shows nothing.
+  setReads(prev=>({...prev,...Object.fromEntries(SOURCES[role].filter(s=>closed.includes(s.module)).map(s=>[s.id,{phase:"denied"} as Read]))}));
+  const sources=SOURCES[role].filter(s=>!closed.includes(s.module));let left=sources.length;
   for(const source of sources)void readSource(source,controller.signal).then(result=>{
    if(controller.signal.aborted)return;
    setReads(prev=>({...prev,[source.id]:result}));
    if(--left===0)setReadAt(Date.now());
   });
   return ()=>controller.abort();
- },[role,sessionKey,tick]);
+ },[role,sessionKey,tick,closed.join(",")]);
  return {reads,readAt,refresh:()=>setTick(n=>n+1)};
 }
 
@@ -131,7 +138,7 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
  const stage=(s:string)=>(p.stage as Record<string,string>)[s]??s;
  const stockTile=(label:string,list:Row[],src:string,screen:string,tone:Tone)=>{const ph=combinedPhase(reads,[src]);
   return ph==="ready"||ph==="empty"?<StatTile label={label} value={countText(t,list.length,!!(reads[src] as Read)?.capped)} tone={list.length?tone:undefined}
-   badge={list.length?(tone==="urgent"?t.attention:t.check):undefined} href={href(screen)} linkLabel={t.open}/>:<StatTile label={label} state={stateFor(ph,t)}/>;};
+   badge={list.length?(tone==="urgent"?t.attention:t.check):undefined} href={href(screen)} linkLabel={t.open}/>:ph==="denied"?null:<StatTile label={label} state={stateFor(ph,t)}/>;};
  const kpi=(label:string,n:number,screen:string,tone?:Tone)=>qPhase==="ready"||qPhase==="empty"
   ?<StatTile label={label} value={countText(t,n,!!(reads.queue as Read)?.capped)} tone={n&&tone?tone:undefined} href={href(screen)} linkLabel={t.open}/>
   :<StatTile label={label} state={stateFor(qPhase,t)}/>;
@@ -346,8 +353,9 @@ function BloodPanels({reads,t,lang}:{reads:Reads;t:T;lang:Lang}){
 export function DiagnosticsView({role,lang,reads,readAt,refresh,now=Date.now()}:{role:DiagnosticsRole;lang:Lang;reads:Reads;readAt:number|null;refresh:()=>void;now?:number}){
  const t=DIAGNOSTICS_TEXT[lang] as T,head=t[role];
  const today=new Date(now).toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ const sidebar=useSidebarRoutes();
  // Quick actions open catalogued screens of this home's own department, which the server already lets the session open; one row of at most ACTION_LIMIT.
- const actions=Object.entries((head.actions??{}) as Record<string,string>).flatMap(([key,label])=>{const target=href(TARGETS[role][key]);return target?[{key,label,target}]:[];}).slice(0,ACTION_LIMIT);
+ const actions=Object.entries((head.actions??{}) as Record<string,string>).flatMap(([key,label])=>{const target=href(TARGETS[role][key]);return target&&!sidebar.includes(target)?[{key,label,target}]:[];}).slice(0,ACTION_LIMIT);
  return <section className={styles.home} aria-labelledby="diag-title" data-diagnostics-home={role}>
   <header className={styles.header}>
    <div><h2 id="diag-title">{t.myWork}</h2><p className={styles.area}>{head.title} · {head.subtitle}</p></div>
@@ -369,7 +377,7 @@ export function DiagnosticsView({role,lang,reads,readAt,refresh,now=Date.now()}:
  </section>;
 }
 
-export function DiagnosticsDashboard({role,lang,sessionKey}:{role:DiagnosticsRole;lang:Lang;sessionKey:string}){
- const {reads,readAt,refresh}=useDiagnosticsReads(role,sessionKey);
+export function DiagnosticsDashboard({role,lang,sessionKey,closed}:{role:DiagnosticsRole;lang:Lang;sessionKey:string;closed?:readonly string[]}){
+ const {reads,readAt,refresh}=useDiagnosticsReads(role,sessionKey,closed);
  return <DiagnosticsView role={role} lang={lang} reads={reads} readAt={readAt} refresh={refresh}/>;
 }

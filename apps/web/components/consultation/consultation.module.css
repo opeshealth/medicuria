@@ -1,0 +1,13 @@
+.panel{min-width:0}
+.list{list-style:none;margin:var(--space-4) 0 0;padding:0;display:grid;gap:var(--space-4)}
+.card{min-width:0;border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--space-4);display:grid;gap:var(--space-3);overflow-wrap:anywhere}
+.card h3,.card h4,.card p{margin:0}
+.head{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;justify-content:space-between}
+.actions{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center}
+.staff{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
+.staff li{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;justify-content:space-between}
+.assign{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:var(--space-3);align-items:end}
+.assign select{width:100%;min-width:0}
+.qr{width:min(100%,220px);height:auto;image-rendering:pixelated}
+.card details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+@media(max-width:600px){.actions>button,.assign>button{width:100%}}

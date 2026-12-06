@@ -68,6 +68,9 @@ public class BillingService implements BillingLedgerPort {
   a.require("m19:read");
   return core.scoped(a,()->{
    Map<String,Object> acc=new LinkedHashMap<>(account(a,accountId,false));
+   // Same field names as the account list: screens read these, not the column names.
+   acc.put("accountId",acc.get("account_id"));acc.put("patientRef",acc.get("patient_ref"));
+   acc.put("encounterRef",acc.get("encounter_ref"));acc.put("visitRef",acc.get("visit_ref"));
    acc.put("charges",charges(a,accountId));
    acc.put("invoices",core.jdbc.queryForList(INVOICE_SQL+"WHERE i.cell_id=? AND i.facility_id=? AND i.account_id=? ORDER BY i.drafted_at",a.cell(),a.facility(),accountId));
    return acc;

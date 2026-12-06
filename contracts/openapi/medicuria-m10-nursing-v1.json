@@ -2068,6 +2068,44 @@
     }
    }
   },
+  "/api/v1/clinical/nursing/care-plans-to-review": {
+   "get": {
+    "operationId": "listCarePlansToReview",
+    "summary": "Draft and revised care plans waiting for a second person (nursing_plan:read)",
+    "x-kind": "plan.reviewQueue",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/nursing/my-handovers": {
    "get": {
     "operationId": "listMyHandovers",

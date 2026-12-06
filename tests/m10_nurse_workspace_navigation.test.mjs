@@ -78,6 +78,7 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   if(url.pathname.endsWith("/care-plans")){send(response,200,{carePlans:[{planId:PLAN,status:"DRAFT",version:1}]});return;}
   if(url.pathname.endsWith("/tasks/"+TASK)){send(response,200,{...row,...(fixture.wrongTask?{patientId:"55555555-5555-4555-8555-555555555555"}:{}),version:1,events:[]});return;}
   if(url.pathname.endsWith("/my-handovers")){send(response,200,{handovers:[]});return;}
+  if(url.pathname.endsWith("/policies")){send(response,200,{policies:[]});return;}
   send(response,404,{error:"not_found"});
  });
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
@@ -94,11 +95,11 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   await page.getByRole("button",{name:"Open care plan",exact:true}).click();
   await page.getByRole("heading",{name:"Nursing care plan",exact:true}).waitFor();
   assert.equal(new URL(page.url()).pathname,"/workforce/nursing/nursing-care-plan");
-  assert.equal(new URL(page.url()).search,"");assert.equal(await page.locator("#nw-pat").inputValue(),PATIENT);assert.equal(await page.locator("#nw-enc").inputValue(),ENCOUNTER);
+  assert.equal(new URL(page.url()).search,"");assert.equal(await page.locator("#nw-pat").getAttribute("data-patient"),PATIENT);assert.equal(await page.locator("#nw-enc").inputValue(),ENCOUNTER);
   await page.locator("#nw-title").fill("Synthetic care draft");
   await page.getByRole("button",{name:"Handover",exact:true}).click();
   await page.getByRole("button",{name:"Keep editing",exact:true}).click();assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft");
-  assert.equal(await page.locator("#nw-pat").isDisabled(),true);
+  assert.equal(await page.locator("#nw-enc").isDisabled(),true);
   fixture.failSave=true;await page.getByRole("button",{name:"Create draft",exact:true}).click();
   await page.getByText(/Action refused: nursing unavailable/).waitFor();assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft");
   fixture.malformed=true;await page.getByRole("button",{name:"Create draft",exact:true}).click();await page.getByText(/Action refused: invalid response/).waitFor();
@@ -113,8 +114,8 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   fixture.wrongTask=true;await page.getByRole("button",{name:"Load",exact:true}).click();await page.getByText("Check the entered values.",{exact:true}).waitFor();
   assert.equal(await page.getByRole("button",{name:"Record task outcome",exact:true}).count(),0,"wrong-patient detail never retains active task controls");
   fixture.wrongTask=false;
-  await page.locator("#nw-task").fill("55555555-5555-4555-8555-555555555555");assert.equal(await page.getByRole("button",{name:"Record task outcome",exact:true}).count(),0,"changing task hides old command controls");
-  await page.locator("#nw-task").fill(TASK);await page.getByRole("button",{name:"Record task outcome",exact:true}).waitFor();
+  await page.locator("#nw-task").selectOption("");assert.equal(await page.getByRole("button",{name:"Record task outcome",exact:true}).count(),0,"changing task hides old command controls");
+  await page.locator("#nw-task").selectOption(TASK);await page.getByRole("button",{name:"Record task outcome",exact:true}).waitFor();
   await page.screenshot({path:path.join(artifactDirectory,"nurse-tasks-en-1440.png"),fullPage:true});
   await page.setViewportSize({width:320,height:1000});await page.screenshot({path:path.join(artifactDirectory,"nurse-tasks-en-320.png"),fullPage:true});
   await page.getByRole("button",{name:"Back to worklist",exact:true}).click();await page.getByRole("button",{name:"Open care plan",exact:true}).waitFor();

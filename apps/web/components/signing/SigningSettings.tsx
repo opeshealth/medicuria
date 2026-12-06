@@ -4,7 +4,9 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {operations} from "../../lib/signing/client";
-import {useSigning} from "./Signatures";
+import {useSigning,useStaffNames} from "./Signatures";
+import actions from "../shared-pickers/actions.module.css";
+import {CheckField,Field,FormActions} from "../dashboards/kit";
 import {KEY_REASONS,SIGNATURE_REASONS} from "../../lib/signing/strings";
 const NL=String.fromCharCode(10);
 
@@ -16,9 +18,9 @@ type Pending={version:number;settings:Settings;mine:boolean;proposedBy:string;pr
 type View={version:number;canEdit:boolean;configured:boolean;settings:Settings;pending:Pending|null;printVersion:number;print:Print;templates:{templateRef:string;title:string}[]};
 /** A list of codes typed with commas; the server checks each code. */
 const codes=(v:string)=>v.split(",").map(x=>x.trim()).filter(Boolean);
-function Codes({label,value,onChange}:{label:string;value:string[];onChange:(v:string[])=>void}){
+function Codes({label,value,onChange,lang}:{label:string;value:string[];onChange:(v:string[])=>void;lang:"en"|"fr"}){
  const [text,setText]=useState(value.join(", "));
- return <label className={styles.opsField}><span>{label}</span><input value={text} autoComplete="off" maxLength={1400} onChange={e=>{setText(e.target.value);onChange(codes(e.target.value));}}/></label>;
+ return <Field label={label} lang={lang}><input value={text} autoComplete="off" maxLength={1400} onChange={e=>{setText(e.target.value);onChange(codes(e.target.value));}}/></Field>;
 }
 /** M31-S05, for the approving officer: who signs which document, countersignatures, provider and print branding of this facility. */
 export function SigningSettings(){
@@ -27,6 +29,7 @@ export function SigningSettings(){
  const [view,setView]=useState<View|null>(null);
  const [draft,setDraft]=useState<Settings|null>(null);
  const [print,setPrint]=useState<Print|null>(null);
+ const who=useStaffNames();
  const load=useCallback(async()=>{
   try{const v=await operations<View>("M31/signing-settings");if(!Array.isArray(v.settings?.documentRules))throw Error();setView(v);setDraft(v.settings);setPrint(v.print);}catch{setView(null);setDraft(null);setPrint(null);}
  },[]);
@@ -53,34 +56,34 @@ export function SigningSettings(){
  return <section className={styles.opsPanel} aria-labelledby="signing-settings" lang={locale}><h2 id="signing-settings">{t.settings}</h2><p>{t.settingsIntro}</p>
   <p>{t.secretStore}: <strong>{view.configured?t.secretSet:t.secretMissing}</strong> · {t.version} {view.version}</p>
   {view.pending&&<section aria-labelledby="pending-settings"><h3 id="pending-settings">{t.pending} ({t.version} {view.pending.version})</h3>
-   <p style={{overflowWrap:"anywhere"}}>{t.proposedBy}: {view.pending.mine?t.mine:view.pending.proposedBy} · {showTime(view.pending.proposedAt)}</p>
+   <p style={{overflowWrap:"anywhere"}}>{t.proposedBy}: {view.pending.mine?t.mine:who(view.pending.proposedBy)} · {showTime(view.pending.proposedAt)}</p>
    <dl>{facts(view.pending.settings).map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
    {view.pending.mine?<p>{t.otherApproves}</p>:<><button type="button" disabled={busy} onClick={()=>void decide(view.pending!.version,true)}><Check aria-hidden="true"/>{t.approveSettings}</button>{" "}
-    <button type="button" disabled={busy} onClick={()=>void decide(view.pending!.version,false)}><X aria-hidden="true"/>{t.reject}</button></>}</section>}
-  <form key={view.version} onSubmit={e=>{e.preventDefault();void save();}}><fieldset disabled={busy}>
-   <p><label><input type="checkbox" checked={draft.nativeProvider} onChange={e=>set({nativeProvider:e.target.checked})}/> {t.allowNative}</label></p>
-   <p><label><input type="checkbox" checked={draft.externalProvider} onChange={e=>set({externalProvider:e.target.checked})}/> {t.allowExternal}</label></p>
-   <label className={styles.opsField}><span>{t.keyDaysMax}</span><input type="number" required min={1} max={365} value={draft.keyDaysMax} onChange={e=>set({keyDaysMax:Number(e.target.value)})}/></label>
-   <Codes label={t.operativeCodes} value={draft.operativePrivileges} onChange={v=>set({operativePrivileges:v})}/>
-   <Codes label={t.keyReasonCodes} value={draft.keyRevocationReasons??[...KEY_REASONS]} onChange={v=>set({keyRevocationReasons:v})}/>
-   <Codes label={t.signatureReasonCodes} value={draft.signatureRevocationReasons??[...SIGNATURE_REASONS]} onChange={v=>set({signatureRevocationReasons:v})}/>
-   <label className={styles.opsField}><span>{t.summaryTitles}</span><textarea rows={3} maxLength={900} value={(draft.dischargeSummaryTitles??["Discharge summary","Résumé de sortie"]).join(NL)}
-    onChange={e=>set({dischargeSummaryTitles:e.target.value.split(NL).map(x=>x.trim()).filter(Boolean)})}/></label>
+    <button type="button" className={actions.secondary} disabled={busy} onClick={()=>void decide(view.pending!.version,false)}><X aria-hidden="true"/>{t.reject}</button></>}</section>}
+  <form className="form-stack" key={view.version} onSubmit={e=>{e.preventDefault();void save();}}><fieldset className="form-section" disabled={busy}><legend>{t.settings}</legend>
+   <CheckField lang={locale} label={t.allowNative} checked={draft.nativeProvider} onChange={v=>set({nativeProvider:v})}/>
+   <CheckField lang={locale} label={t.allowExternal} checked={draft.externalProvider} onChange={v=>set({externalProvider:v})}/>
+   <Field label={t.keyDaysMax} lang={locale}><input type="number" required min={1} max={365} value={draft.keyDaysMax} onChange={e=>set({keyDaysMax:Number(e.target.value)})}/></Field>
+   <Codes lang={locale} label={t.operativeCodes} value={draft.operativePrivileges} onChange={v=>set({operativePrivileges:v})}/>
+   <Codes lang={locale} label={t.keyReasonCodes} value={draft.keyRevocationReasons??[...KEY_REASONS]} onChange={v=>set({keyRevocationReasons:v})}/>
+   <Codes lang={locale} label={t.signatureReasonCodes} value={draft.signatureRevocationReasons??[...SIGNATURE_REASONS]} onChange={v=>set({signatureRevocationReasons:v})}/>
+   <Field label={t.summaryTitles} lang={locale}><textarea rows={3} maxLength={900} value={(draft.dischargeSummaryTitles??["Discharge summary","Résumé de sortie"]).join(NL)}
+    onChange={e=>set({dischargeSummaryTitles:e.target.value.split(NL).map(x=>x.trim()).filter(Boolean)})}/></Field>
    <h3>{t.rules}</h3><p>{t.codesHelp}</p>
-   {draft.documentRules.map((r,i)=><fieldset key={r.templateRef??"all"}><legend>{name(r)}</legend><div className={styles.opsFields}>
-    <Codes label={t.authorCodes} value={r.authorPrivileges} onChange={v=>rule(i,{authorPrivileges:v})}/>
-    <Codes label={t.counterCodes} value={r.countersignPrivileges} onChange={v=>rule(i,{countersignPrivileges:v})}/>
-    <label className={styles.opsField}><span>{t.counterCount}</span><input type="number" required min={0} max={5} value={r.countersignatures} onChange={e=>rule(i,{countersignatures:Number(e.target.value)})}/></label></div>
-    {r.templateRef!==null&&<button type="button" onClick={()=>set({documentRules:draft.documentRules.filter((_,k)=>k!==i)})}><Trash2 aria-hidden="true"/>{t.removeRule}</button>}</fieldset>)}
-   {(unused.length>0||!draft.documentRules.some(r=>r.templateRef===null))&&<label className={styles.opsField}><span>{t.addRule}</span><select value="" onChange={e=>{if(e.target.value)set({documentRules:[...draft.documentRules,
+   {draft.documentRules.map((r,i)=><fieldset className="form-section field-wide" data-columns="2" key={r.templateRef??"all"}><legend>{name(r)}</legend>
+    <Codes lang={locale} label={t.authorCodes} value={r.authorPrivileges} onChange={v=>rule(i,{authorPrivileges:v})}/>
+    <Codes lang={locale} label={t.counterCodes} value={r.countersignPrivileges} onChange={v=>rule(i,{countersignPrivileges:v})}/>
+    <Field label={t.counterCount} lang={locale}><input type="number" required min={0} max={5} value={r.countersignatures} onChange={e=>rule(i,{countersignatures:Number(e.target.value)})}/></Field>
+    {r.templateRef!==null&&<button type="button" className={actions.secondary} onClick={()=>set({documentRules:draft.documentRules.filter((_,k)=>k!==i)})}><Trash2 aria-hidden="true"/>{t.removeRule}</button>}</fieldset>)}
+   {(unused.length>0||!draft.documentRules.some(r=>r.templateRef===null))&&<Field label={t.addRule} lang={locale}><select value="" onChange={e=>{if(e.target.value)set({documentRules:[...draft.documentRules,
      {templateRef:e.target.value==="all"?null:e.target.value,authorPrivileges:[],countersignPrivileges:[],countersignatures:0}]});}}><option value="">{t.select}</option>
-     {!draft.documentRules.some(r=>r.templateRef===null)&&<option value="all">{t.ruleAll}</option>}{unused.map(x=><option key={x.templateRef} value={x.templateRef}>{x.title}</option>)}</select></label>}
-   <button type="submit" className={styles.opsPrimary}><Send aria-hidden="true"/>{busy?t.busy:t.proposeSettings}</button></fieldset></form>
-  <form onSubmit={e=>{e.preventDefault();void savePrint();}}><fieldset disabled={busy}>
-   <h3>{t.branding}</h3><p>{t.brandingHelp}</p>
-   <div className={styles.opsFields}>{BRAND.map(k=><label key={k} className={styles.opsField}><span>{t["b_"+k]}</span><textarea rows={2} maxLength={300} value={print.branding[k]} onChange={e=>setPrint({...print,branding:{...print.branding,[k]:e.target.value}})}/></label>)}</div>
-   <label className={styles.opsField}><span>{t.reopenMinutes}</span><input type="number" required min={1} max={60} value={print.reopenMinutes} onChange={e=>setPrint({...print,reopenMinutes:Number(e.target.value)})}/></label>
-   <button type="submit" className={styles.opsPrimary}><Save aria-hidden="true"/>{busy?t.busy:t.saveSettings}</button></fieldset></form>
+     {!draft.documentRules.some(r=>r.templateRef===null)&&<option value="all">{t.ruleAll}</option>}{unused.map(x=><option key={x.templateRef} value={x.templateRef}>{x.title}</option>)}</select></Field>}
+   <FormActions primary={t.proposeSettings} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/></fieldset></form>
+  <form className="form-stack" onSubmit={e=>{e.preventDefault();void savePrint();}}><fieldset className="form-section" data-columns="2" disabled={busy}>
+   <legend>{t.branding}</legend><p className="form-note field-wide">{t.brandingHelp}</p>
+   {BRAND.map(k=><Field key={k} label={t["b_"+k]} lang={locale}><textarea rows={2} maxLength={300} value={print.branding[k]} onChange={e=>setPrint({...print,branding:{...print.branding,[k]:e.target.value}})}/></Field>)}
+   <Field label={t.reopenMinutes} lang={locale}><input type="number" required min={1} max={60} value={print.reopenMinutes} onChange={e=>setPrint({...print,reopenMinutes:Number(e.target.value)})}/></Field>
+   <FormActions primary={t.saveSettings} busyLabel={t.busy} busy={busy} icon={<Save aria-hidden="true"/>}/></fieldset></form>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
  </section>;
 }

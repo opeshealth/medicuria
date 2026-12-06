@@ -4,7 +4,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,Footprints,Hourglass,List,Send,Siren,UserPlus,type LucideIcon} from "lucide-react";
+import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,Footprints,Hourglass,List,Save,Send,Siren,UserPlus,type LucideIcon} from "lucide-react";
 import styles from "./EmergencyIntakeWorkbench.module.css";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
 import act from "../shared-pickers/actions.module.css";
@@ -29,6 +29,7 @@ const dict={
   invalid:"Check the date of birth or estimated age.",ok:"Emergency arrival registered.",replay:"This arrival was already registered; the original result is shown.",
   resultTitle:"Arrival registered",provisional:"Provisional identity",sumName:"Patient",unknownName:"Name not known",sumArrival:"Arrival mode",sumAt:"Registered at",
   assess:"Start triage assessment",assessHint:"The new case opens in the triage assessment screen.",another:"Register another arrival",toQueue:"Triage queue",
+  concern:"Presenting concern",concernHint:"Why the patient came. Up to 500 characters.",concernSave:"Save presenting concern",concernSaved:"Presenting concern saved on this case.",concernFail:"The presenting concern was not saved. Try again, or record it in the triage assessment.",
   errDob:"Enter a real date as YYYY-MM-DD, not in the future.",errAge:"Enter a whole number of years from 0 to 130.",errName:"Use 200 characters or fewer.",
   retry:"Retry the original registration",next:"Register a different patient",reconcile:"Check the previous arrival with the intake team before entering that person again.",
   e401:"Your session has ended. Sign in again.",e404:"You do not have access to emergency intake.",e503:"Registration is unconfirmed. Retry the original request to finish this arrival."},
@@ -40,6 +41,7 @@ const dict={
   invalid:"Vérifiez la date de naissance ou l’âge estimé.",ok:"Arrivée en urgence enregistrée.",replay:"Cette arrivée était déjà enregistrée ; le résultat initial est affiché.",
   resultTitle:"Arrivée enregistrée",provisional:"Identité provisoire",sumName:"Patient",unknownName:"Nom inconnu",sumArrival:"Mode d’arrivée",sumAt:"Enregistrée à",
   assess:"Commencer l’évaluation de triage",assessHint:"Le nouveau dossier s’ouvre dans l’écran d’évaluation de triage.",another:"Enregistrer une autre arrivée",toQueue:"File de triage",
+  concern:"Motif d’arrivée",concernHint:"Pourquoi le patient est venu. 500 caractères maximum.",concernSave:"Enregistrer le motif d’arrivée",concernSaved:"Motif d’arrivée enregistré sur ce dossier.",concernFail:"Le motif d’arrivée n’a pas été enregistré. Réessayez ou saisissez-le dans l’évaluation de triage.",
   errDob:"Saisissez une date réelle au format AAAA-MM-JJ, non future.",errAge:"Saisissez un nombre entier d’années entre 0 et 130.",errName:"200 caractères au maximum.",
   retry:"Renvoyer la demande initiale",next:"Enregistrer un autre patient",reconcile:"Vérifiez l’arrivée précédente auprès de l’équipe d’accueil avant de réinscrire cette personne.",
   e401:"Votre session a expiré. Reconnectez-vous.",e404:"Vous n’avez pas accès à l’admission en urgence.",e503:"L’enregistrement reste à confirmer. Renvoyez la demande initiale pour terminer l’enregistrement de cette arrivée."}
@@ -52,6 +54,8 @@ export function EmergencyIntakeWorkbench(){
  const sending=useRef(false);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice|null>(null),[done,setDone]=useState<Done|null>(null);
  const [touched,setTouched]=useState(false);
+ const [concern,setConcern]=useState(""),[concernState,setConcernState]=useState<""|"busy"|"ok"|"fail">("");
+ const concernId=useRef<{key:string;id:string}|null>(null);
  const resultRef=useRef<HTMLElement>(null),errorRef=useRef<HTMLParagraphElement>(null);
  useEffect(()=>{if(done)resultRef.current?.focus();else if(notice&&ERRORS.has(notice))errorRef.current?.focus();},[done,notice]);
  const locked=busy||pending!==null||done!==null;
@@ -98,10 +102,23 @@ export function EmergencyIntakeWorkbench(){
   }catch{setNotice("e503");}
   finally{sending.current=false;setBusy(false);}
  };
+ /** Follow-up ARRIVAL_REASON command on the registered case; the registration itself is never repeated. */
+ const saveConcern=async()=>{
+  const text=concern.trim();
+  if(!done||!text||concernState==="busy")return;
+  const key=done.caseId+"|"+text;
+  if(concernId.current?.key!==key)concernId.current={key,id:crypto.randomUUID()};
+  setConcernState("busy");
+  try{
+   const res=await fetch("/api/clinical/triage/commands/"+done.patientId+"/"+done.caseId,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",
+    body:JSON.stringify({screen:"M03-S02",commandId:concernId.current.id,expectedRevision:done.revision,action:"ARRIVAL_REASON",text})});
+   setConcernState(res.status===200?"ok":"fail");
+  }catch{setConcernState("fail");}
+ };
  const nextPatient=()=>{
   if(sending.current)return;
   if(pending&&!window.confirm(t.reconcile))return;
-  setPending(null);setDone(null);setNotice(null);setTouched(false);setF(emptyArrival());
+  setPending(null);setDone(null);setNotice(null);setTouched(false);setF(emptyArrival());setConcern("");setConcernState("");concernId.current=null;
  };
  /** M03-S03 hand-off: the assessment screen selects the case from these two query parameters. */
  const assessHref=(d:Done)=>screenPath("M03-S03")+"?"+new URLSearchParams({patient:d.patientId,case:d.caseId}).toString();
@@ -139,6 +156,10 @@ export function EmergencyIntakeWorkbench(){
     <div><dt>{t.sumArrival}</dt><dd>{t.arrivalNames[done.arrival]}</dd></div>
     <div><dt>{t.sumAt}</dt><dd>{clock(done.at)}</dd></div>
    </dl>
+   <label className={styles.field} htmlFor="ei-concern">{t.concern} <span className={styles.hint}>{t.concernHint}</span>
+    <textarea id="ei-concern" rows={2} maxLength={500} value={concern} disabled={concernState==="busy"||concernState==="ok"} onChange={e=>{setConcern(e.target.value);setConcernState("");}}/></label>
+   {concernState!=="ok"&&<div className={styles.actions}><button className={act.secondary} type="button" disabled={concernState==="busy"||!concern.trim()} onClick={()=>void saveConcern()}><Save aria-hidden="true"/>{t.concernSave}</button></div>}
+   <div aria-live="polite">{concernState==="ok"&&<p className={styles.notice}>{t.concernSaved}</p>}{concernState==="fail"&&<p className={`${styles.notice} ${styles.error}`} role="alert">{t.concernFail}</p>}</div>
    <p className={styles.hint}>{t.assessHint}</p>
    <div className={styles.actions}>
     <Link className={styles.linkPrimary} href={assessHref(done)}><ClipboardCheck aria-hidden="true"/>{t.assess}</Link>

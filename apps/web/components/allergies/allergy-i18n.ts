@@ -1,7 +1,7 @@
 /** EN/FR text for M07-S01..S05. Pure data (no JSX) so the parity of the two languages is machine-checked by tests/m07_allergies_web.test.mjs. No clinical vocabulary lives here. */
 export type Lang="en"|"fr";
 const en={
- language:"Language",patient:"Patient ID",allergy:"Allergy entry ID",load:"Load",loading:"Loading...",reload:"Refresh",
+ language:"Language",patient:"Patient",allergy:"Allergy entry",load:"Load",loading:"Loading...",reload:"Refresh",
  banner:"Allergy management is not yet enabled at your hospital. Allergy status is an explicit assessment: not assessed is never the same as no known allergies.",
  footer:"Allergy terms come from the hospital terminology list. Always record where the information came from.",
  signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",offline:"You are offline. Nothing was sent.",
@@ -27,7 +27,7 @@ const en={
  historyHeading:"Versions (nothing is overwritten)",reason:"Reason",
  correctionNote:"A correction adds a new version. Entered in error is final and removes the entry from every active list.",currentVersion:"Current version",newVerification:"Proposed verification status",newClinical:"Proposed clinical status",
  errorNoClinical:"An entry entered in error has no clinical status.",
- contextType:"Reconciliation context",contextRef:"Encounter ID (optional)",declared:"Resulting assessment",declaredReason:"Reason code (required when unknown)",
+ contextType:"Reconciliation context",contextRef:"Encounter (optional)",declared:"Resulting assessment",declaredReason:"Reason code (required when unknown)",
  lines:"Existing entries",disposition:"Decision for this entry",incoming:"Incoming entries to add",addIncoming:"Add incoming entry",removeIncoming:"Remove last incoming entry",
  prepare:"Submit for second-person confirmation",makerChecker:"Maker-checker: a different person must confirm. Nothing changes on the allergy list until then.",
  reconciliationsHeading:"Reconciliations",status:"Status",preparedBy:"Prepared by",decidedBy:"Decided by",confirm:"Confirm reconciliation",reject:"Reject",cancel:"Cancel (preparer only)",noReconciliations:"No reconciliations.",
@@ -37,6 +37,8 @@ const en={
  rs_SUBMITTED:"Awaiting confirmation",rs_CONFIRMED:"Confirmed",rs_REJECTED:"Rejected",rs_CANCELLED:"Cancelled",
  src_PATIENT:"Patient",src_CAREGIVER:"Caregiver",src_CLINICIAN:"Clinician",src_EXTERNAL_RECORD:"External record",src_TRANSFER_DOCUMENT:"Transfer document",src_SYSTEM_DERIVED:"System (derived from entries)",
  basis_EXPLICIT:"Explicit assessment",basis_RECONCILIATION:"Reconciliation",basis_DERIVED_ENTRY_RECORDED:"Derived: entry recorded",basis_DERIVED_LAST_ENTRY_CLOSED:"Derived: last entry closed",
+ contextHeading:"Patient and context",choose:"Select",allergyHint:"Choose the patient to list their current entries.",fromPrevious:"Entry chosen on the previous screen",selectedEntry:"Selected entry",
+ sectionClassification:"Classification",sectionSubstance:"Substance",sectionSource:"Onset and source",substanceHint:"Give either a terminology system and code, or uncoded text.",reasonHint:"Capital letters, digits and underscores.",onsetShort:"Onset",
  e_module_not_authorized:"This module is switched off. It needs the written authorization of the independent reviewer.",
  e_cell_not_integrated:"No trusted clinical service is connected.",
  e_permission_denied:"Your role cannot do this.",e_maker_checker_violation:"A different person must confirm.",e_not_found:"Not found in your scope.",
@@ -49,7 +51,7 @@ const en={
 } as const;
 type K=keyof typeof en;
 const fr:Record<K,string>={
- language:"Langue",patient:"Identifiant du patient",allergy:"Identifiant de l'entrée d'allergie",load:"Charger",loading:"Chargement...",reload:"Actualiser",
+ language:"Langue",patient:"Patient",allergy:"Entrée d'allergie",load:"Charger",loading:"Chargement...",reload:"Actualiser",
  banner:"La gestion des allergies est une version sous réserve, désactivée jusqu'à la validation par le relecteur indépendant (Issue #71). Le statut allergique est une évaluation explicite : non évalué n'est jamais équivalent à aucune allergie connue.",
  footer:"Les termes d'allergie proviennent de la liste de terminologie de l'établissement. Indiquez toujours la source de l'information.",
  signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",offline:"Vous êtes hors ligne. Rien n'a été envoyé.",
@@ -75,7 +77,7 @@ const fr:Record<K,string>={
  historyHeading:"Versions (rien n'est écrasé)",reason:"Motif",
  correctionNote:"Une correction ajoute une nouvelle version. Saisie par erreur est définitif et retire l'entrée de toutes les listes actives.",currentVersion:"Version actuelle",newVerification:"Statut de vérification proposé",newClinical:"Statut clinique proposé",
  errorNoClinical:"Une entrée saisie par erreur n'a pas de statut clinique.",
- contextType:"Contexte du rapprochement",contextRef:"Identifiant du séjour (facultatif)",declared:"Évaluation résultante",declaredReason:"Code du motif (obligatoire si inconnu)",
+ contextType:"Contexte du rapprochement",contextRef:"Séjour (facultatif)",declared:"Évaluation résultante",declaredReason:"Code du motif (obligatoire si inconnu)",
  lines:"Entrées existantes",disposition:"Décision pour cette entrée",incoming:"Entrées entrantes à ajouter",addIncoming:"Ajouter une entrée entrante",removeIncoming:"Retirer la dernière entrée entrante",
  prepare:"Soumettre à la confirmation d'une seconde personne",makerChecker:"Double contrôle : une autre personne doit confirmer. Rien ne change dans la liste avant.",
  reconciliationsHeading:"Rapprochements",status:"État",preparedBy:"Préparé par",decidedBy:"Décidé par",confirm:"Confirmer le rapprochement",reject:"Rejeter",cancel:"Annuler (préparateur uniquement)",noReconciliations:"Aucun rapprochement.",
@@ -85,6 +87,8 @@ const fr:Record<K,string>={
  rs_SUBMITTED:"En attente de confirmation",rs_CONFIRMED:"Confirmé",rs_REJECTED:"Rejeté",rs_CANCELLED:"Annulé",
  src_PATIENT:"Patient",src_CAREGIVER:"Aidant",src_CLINICIAN:"Clinicien",src_EXTERNAL_RECORD:"Dossier externe",src_TRANSFER_DOCUMENT:"Document de transfert",src_SYSTEM_DERIVED:"Système (déduit des entrées)",
  basis_EXPLICIT:"Évaluation explicite",basis_RECONCILIATION:"Rapprochement",basis_DERIVED_ENTRY_RECORDED:"Déduit : entrée enregistrée",basis_DERIVED_LAST_ENTRY_CLOSED:"Déduit : dernière entrée clôturée",
+ contextHeading:"Patient et contexte",choose:"Choisir",allergyHint:"Choisissez le patient pour lister ses entrées actuelles.",fromPrevious:"Entrée choisie sur l'écran précédent",selectedEntry:"Entrée sélectionnée",
+ sectionClassification:"Classification",sectionSubstance:"Substance",sectionSource:"Début et source",substanceHint:"Indiquez soit un système et un code de terminologie, soit un texte non codé.",reasonHint:"Majuscules, chiffres et traits de soulignement.",onsetShort:"Début",
  e_module_not_authorized:"Ce module est désactivé. Il requiert l'autorisation écrite du relecteur indépendant.",
  e_cell_not_integrated:"Aucun service clinique de confiance n'est connecté.",
  e_permission_denied:"Votre rôle ne permet pas cette action.",e_maker_checker_violation:"Une autre personne doit confirmer.",e_not_found:"Introuvable dans votre périmètre.",

@@ -68,6 +68,36 @@ paths:
         '403': {$ref: '#/components/responses/Denied'}
         '409': {$ref: '#/components/responses/Conflict'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /M27/custody-receivers:
+    get:
+      tags: [Custody and release]
+      operationId: listMortuaryCustodyReceivers
+      summary: On-shift custody receivers other than the caller (also needs m27 intake, store, transfer or handover)
+      x-medicuria-permission: m27:read
+      responses:
+        '200':
+          description: Facility-scoped pick list, at most 100 rows
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/CustodyReceiverView'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /M27/intake-candidates:
+    get:
+      tags: [Custody and release]
+      operationId: listMortuaryIntakeCandidates
+      summary: Decedents with current intake proofs and no case
+      x-medicuria-permission: m27:intake
+      responses:
+        '200':
+          description: Facility-scoped pick list, at most 100 rows
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/IntakeCandidateView'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /M27/cases/{id}:
     parameters:
       - $ref: '#/components/parameters/CaseId'
@@ -373,6 +403,16 @@ components:
         witnessStaffId: {type: [string, 'null'], format: uuid}
         belongingsRef: {type: [string, 'null']}
         occurredAt: {type: string, format: date-time}
+    CustodyReceiverView:
+      type: object
+      properties:
+        staffId: {type: string, format: uuid}
+        shiftUntil: {type: string, format: date-time}
+    IntakeCandidateView:
+      type: object
+      properties:
+        decedentRef: {type: string, format: uuid}
+        currentProofs: {type: integer}
     ApprovalView:
       type: object
       required: [stage, actorId, caseVersion, createdAt]

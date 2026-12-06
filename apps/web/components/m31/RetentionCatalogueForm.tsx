@@ -2,8 +2,11 @@
 import {Archive,Check,Save} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {call,message} from "./TemplateFrame";
+import {OperationsError,call,message} from "./TemplateFrame";
 import {retentionFields} from "../../lib/m31/retention";
+import {UnreadList} from "../app-shell/ListRead";
+import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import actions from "../shared-pickers/actions.module.css";
 /**
  * M31-S06 retention periods. A retention code is an M31 RETENTION_CODE item: draft, approval by a DIFFERENT person, publication into the catalogue,
  * retirement. operations-core enforces the permissions, the independent approval, the optimistic version and the audit; the catalogue table refuses a
@@ -24,7 +27,8 @@ const NEXT:Record<string,"APPROVE"|"PUBLISH"|"RETIRE">={DRAFT:"APPROVE",APPROVED
 export function RetentionCatalogueForm({lang}:{lang:"en"|"fr"}){
  const t=text[lang];
  const [items,setItems]=useState<Item[]>([]),[f,setF]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
- const load=useCallback(async()=>{try{const all=await call<Item[]>("M31/items");setItems(all.filter(i=>i.recordType==="RETENTION_CODE"));}catch(e){setNotice(message(e));}},[]);
+ const [read,setRead]=useState<{status:number;code:string}|"reading"|"ok">("reading");
+ const load=useCallback(async()=>{try{const all=await call<Item[]>("M31/items");setItems(all.filter(i=>i.recordType==="RETENTION_CODE"));setRead("ok");}catch(e){setRead({status:e instanceof OperationsError?e.status:0,code:message(e)});setNotice(message(e));}},[]);
  useEffect(()=>{void load();},[load]);
  const run=async(work:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);setNotice("");try{await work();setNotice(t.ok);await load();}catch(e){setNotice(message(e));}finally{setBusy(false);}};
  const create=()=>{
@@ -40,16 +44,19 @@ export function RetentionCatalogueForm({lang}:{lang:"en"|"fr"}){
  return <section className={styles.opsPanel} aria-labelledby="m31-retention-h">
   <h3 id="m31-retention-h">{t.title}</h3><p>{t.intro}</p>
   <div aria-live="polite">{notice&&<p role="status">{notice}</p>}</div>
-  <form onSubmit={e=>{e.preventDefault();create();}}>
-   <label>{t.label}<input value={f.title??""} maxLength={160} onChange={set("title")}/></label>
-   <label>{t.code}<input value={f.code??""} maxLength={160} onChange={set("code")}/></label>
-   <label>{t.months}<input inputMode="numeric" value={f.months??""} onChange={set("months")}/></label>
-   <label>{t.basis}<input value={f.basis??""} maxLength={160} onChange={set("basis")}/></label>
-   <button type="submit" disabled={busy}><Save aria-hidden="true"/>{t.create}</button>
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();create();}}>
+   <RequiredNote lang={lang}/>
+   <FormSection legend={t.title} columns={2}>
+    <Field lang={lang} label={t.label}><input value={f.title??""} maxLength={160} onChange={set("title")}/></Field>
+    <Field lang={lang} label={t.code} required><input value={f.code??""} maxLength={160} onChange={set("code")}/></Field>
+    <Field lang={lang} label={t.months} required><input inputMode="numeric" value={f.months??""} onChange={set("months")}/></Field>
+    <Field lang={lang} label={t.basis} required><input value={f.basis??""} maxLength={160} onChange={set("basis")}/></Field>
+   </FormSection>
+   <FormActions primary={t.create} primaryClassName={styles.opsPrimary} icon={<Save aria-hidden="true"/>} busy={busy}/>
   </form>
-  {items.length===0?<p>{t.none}</p>:<div className={styles.opsTableWrap}><table className={styles.opsTable}>
+  {read!=="ok"?<UnreadList failure={read==="reading"?null:read} reading={read==="reading"}/>:items.length===0?<p>{t.none}</p>:<div className={styles.opsTableWrap}><table className={styles.opsTable}>
    <thead><tr><th scope="col">{t.code}</th><th scope="col">{t.months}</th><th scope="col">{t.basis}</th><th scope="col">{t.status}</th><th scope="col"></th></tr></thead>
    <tbody>{items.map(i=><tr key={i.id}><td>{String(i.fields.retentionCode??"")}</td><td>{String(i.fields.retentionPeriodMonths??"")}</td><td>{String(i.fields.reviewBasisRef??"")}</td>
-    <td>{t.states[i.status]??(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(i.status??"").replace(/_/g," ").toLowerCase())}</td><td>{NEXT[i.status]&&<button type="button" disabled={busy} onClick={()=>step(i)}>{i.status==="PUBLISHED"?<Archive aria-hidden="true"/>:<Check aria-hidden="true"/>}{label[NEXT[i.status]]}</button>}</td></tr>)}</tbody></table></div>}
+    <td>{t.states[i.status]??(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(i.status??"").replace(/_/g," ").toLowerCase())}</td><td>{NEXT[i.status]&&<button type="button" className={actions.secondary} disabled={busy} onClick={()=>step(i)}>{i.status==="PUBLISHED"?<Archive aria-hidden="true"/>:<Check aria-hidden="true"/>}{label[NEXT[i.status]]}</button>}</td></tr>)}</tbody></table></div>}
  </section>;
 }

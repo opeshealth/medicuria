@@ -55,7 +55,7 @@ export function RoleDashboardCards({cards,lang,loaded}:{cards:DashboardCard[];la
   </li>;})}</ul>;
 }
 
-export type RoleDashboardData={cards:DashboardCard[];loaded:Record<string,Loaded>;refresh:()=>void;diagnostics?:DiagnosticsRole|null;session?:string};/** One read per selected card; restarts when the session context (user, facility, grants) or a refresh changes. */
+export type RoleDashboardData={cards:DashboardCard[];loaded:Record<string,Loaded>;refresh:()=>void;diagnostics?:DiagnosticsRole|null;session?:string;closed?:string[]};/** One read per selected card; restarts when the session context (user, facility, grants) or a refresh changes. */
 export function useRoleDashboard(state:ShellState,workArea:string|undefined,enabled:boolean):RoleDashboardData{
  const diagnostics=enabled?diagnosticsRole(workArea,state.statuses):null;
  const cards=enabled&&!diagnostics?selectCards(state.statuses,workArea):[];
@@ -67,13 +67,14 @@ export function useRoleDashboard(state:ShellState,workArea:string|undefined,enab
   return ()=>controller.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[key,tick]);
- return {cards,loaded,refresh:()=>setTick(n=>n+1),diagnostics,session:[state.scopeKey,state.user,state.facility].join("|")};
+ const closed=Object.entries(state.statuses).filter(([,status])=>status!=="available"&&status!=="check").map(([id])=>id);
+ return {cards,loaded,closed,refresh:()=>setTick(n=>n+1),diagnostics,session:[state.scopeKey,state.user,state.facility].join("|")};
 }
 const isAlert=(c:DashboardCard)=>!!c.urgent;
 /** Urgent actionable exceptions: shown first on the role home, above quick actions (UIUX v1.1 workforce order). */
 export function RoleAlerts({data,lang}:{data:RoleDashboardData;lang:Lang}){
- if(data.diagnostics)return <DiagnosticsDashboard role={data.diagnostics} lang={lang} sessionKey={data.session??""}/>;
- const t=DASHBOARD_TEXT[lang],cards=data.cards.filter(isAlert);
+ if(data.diagnostics)return <DiagnosticsDashboard role={data.diagnostics} lang={lang} sessionKey={data.session??""} closed={data.closed}/>;
+ const t=DASHBOARD_TEXT[lang],cards=data.cards.filter(c=>isAlert(c)&&data.loaded[c.id]?.phase!=="denied");
  const shown=cards.filter(c=>c.module!=="probe"||["ready","empty"].includes(data.loaded[c.id]?.phase??""));
  const down=data.cards.filter(c=>c.module!=="probe"&&data.loaded[c.id]?.phase==="unavailable").length;
  if(!shown.length&&!down)return null;
@@ -91,9 +92,10 @@ export function RoleAlerts({data,lang}:{data:RoleDashboardData;lang:Lang}){
 export function RoleWorklists({data,lang}:{data:RoleDashboardData;lang:Lang}){
  if(data.diagnostics)return null;
  const t=DASHBOARD_TEXT[lang],all=data.cards.filter(c=>!isAlert(c));
- // A list the role may not read is left out when the role has other lists to show; when every list is refused the cards stay, so the page says why it is empty.
+ // A list the role may not read is left out.
  const readable=all.filter(c=>data.loaded[c.id]?.phase!=="denied");
- const cards=readable.length?readable:all;
+ const cards=readable;
+ if(all.length&&!cards.length)return null;
  const own=data.cards.some(c=>c.module!=="probe");
  // Presentation only: when every shown list was read and is empty, one quiet line says so; the tiles and their links stay.
  const shown=cards.filter(c=>c.module!=="probe"||["ready","empty"].includes(data.loaded[c.id]?.phase??""));

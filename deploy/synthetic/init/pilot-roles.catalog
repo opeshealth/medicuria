@@ -7,7 +7,7 @@
 # Doctor: orders tests and imaging, prescribes, records allergies, signs notes, checks vital signs, authorizes discharge.
 clinician|clinical||lab:order,imaging:read,imaging:request,imaging:cancel,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle,allergy:read,allergy:record,allergy:assess,allergy:correct,note.sign,note.cosign,observation.verify,observation.invalidate,encounter.discharge.authorize,triage:read,triage:receive,nursing_plan:read,nursing_handover:read,triage:prioritize,observation:alert_read
 # Nurse: triage, vital signs, nursing tasks and handover, nursing notes, specimen collection, allergy recording.
-wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read
+wardnurse|clinical||triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read
 # Receptionist: registers, verifies identity, asks for a duplicate merge, and books, confirms, arrives and cancels appointments.
 registrar|clinical||patient:identity-verify,patient:merge-request
 registrar|scheduling||m02:read,m02:read_patient,m02:book,m02:confirm,m02:arrive,m02:cancel,m02:no_show,m02:fulfil,m02:remind,m02:waitlist,m02:waitlist_accept,m02:offer
@@ -15,3 +15,8 @@ registrar|scheduling||m02:read,m02:read_patient,m02:book,m02:confirm,m02:arrive,
 billing|operations||m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:coverage_request
 # Ward manager: approves admissions, assigns the responsible clinician, accepts transfers, assigns beds.
 wardmanager|clinical|care|encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,encounter.admission.approve,bed:assign,observation:alert_read
+# Doctor: reads the approved formulary (read only) so the prescribing medicine list can be filled.
+clinician|content||m30:formulary_read
+# Radiographer and radiologist: read the day appointment list to book and match examinations (read only).
+imagingtech|scheduling||m02:read,m02:read_patient
+imagingreporter|scheduling||m02:read,m02:read_patient

@@ -13,8 +13,16 @@ export const VITAL_FIELDS=Object.freeze([
  {key:"gcs",code:"GCS_TOTAL",unit:"/15",min:3,max:15,step:1},
  {key:"pain",code:"PAIN_SCORE",unit:"/10",min:0,max:10,step:1},
  {key:"glucose",code:"BLOOD_GLUCOSE",unit:"mmol/L",min:0.5,max:50,step:0.1},
- {key:"weight",code:"BODY_WEIGHT",unit:"kg",min:0.3,max:400,step:0.1}
+ {key:"weight",code:"BODY_WEIGHT",unit:"kg",min:0.3,max:400,step:0.1},
+ {key:"height",code:"BODY_HEIGHT",unit:"cm",min:20,max:250,step:0.1},
+ {key:"oxygenFlow",code:"OXYGEN_FLOW_RATE",unit:"L/min",min:0.1,max:70,step:0.1}
 ]);
+/** Arithmetic only, for display: kg / m². Null unless both measurements are plausible numbers. Never stored or scored. */
+export function bodyMassIndex(weight,height){
+ const read=(raw,key)=>{const f=VITAL_FIELDS.find(x=>x.key===key),s=String(raw??"").trim();if(!NUM.test(s))return null;const n=Number(s.replace(",","."));return n>=f.min&&n<=f.max?n:null;};
+ const w=read(weight,"weight"),h=read(height,"height");
+ return w===null||h===null?null:Math.round(w/(h/100)**2*10)/10;
+}
 export const AVPU=Object.freeze(["A","V","P","U"]);
 export const OXYGEN=Object.freeze(["ROOM_AIR","SUPPLEMENTAL_OXYGEN"]);
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -26,12 +34,17 @@ export function readDeepLink(search){
 }
 const NUM=/^\d{1,3}(?:[.,]\d{1,2})?$/;
 
-/** Returns {errors:{key:code}, observations:[...]} . Error codes: range, integer, number, pair, oxygen, time, empty. */
-export function buildObservations(form,now=new Date(),makeId=()=>crypto.randomUUID()){
+/** Returns {errors:{key:code}, observations:[...]} . Error codes: range, integer, number, pair, oxygen, flow, time, arrival, empty. */
+export function buildObservations(form,now=new Date(),makeId=()=>crypto.randomUUID(),arrivedAt=null){
  const errors={};const obs=[];
  let takenAt;
  if(!form.takenAt||!String(form.takenAt).trim())takenAt=now.toISOString();
  else{const d=new Date(form.takenAt);if(!Number.isFinite(d.getTime())||d.getTime()>now.getTime()+60000)errors.takenAt="time";else takenAt=d.toISOString();}
+ // The server refuses a measurement taken before arrival. The time input has minute precision, so the arrival minute itself counts as arrival.
+ const arrived=arrivedAt?Date.parse(arrivedAt):NaN;
+ if(takenAt&&Number.isFinite(arrived)&&Date.parse(takenAt)<arrived){
+  if(Date.parse(takenAt)>=Math.floor(arrived/60000)*60000)takenAt=new Date(arrived).toISOString();else errors.takenAt="arrival";
+ }
  const values={};
  for(const f of VITAL_FIELDS){
   const raw=String(form[f.key]??"").trim();
@@ -46,6 +59,7 @@ export function buildObservations(form,now=new Date(),makeId=()=>crypto.randomUU
  if(hasSys!==hasDia)errors[hasSys?"diastolic":"systolic"]="pair";
  else if(values.systolic!==undefined&&values.diastolic!==undefined&&values.diastolic>=values.systolic)errors.diastolic="pair";
  if(String(form.spo2??"").trim()&&!OXYGEN.includes(form.oxygen))errors.oxygen="oxygen";
+ if(String(form.oxygenFlow??"").trim()&&form.oxygen!=="SUPPLEMENTAL_OXYGEN")errors.oxygenFlow="flow";
  if(form.avpu&&!AVPU.includes(form.avpu))errors.avpu="range";
  if(Object.keys(errors).length)return {errors,observations:[]};
  for(const f of VITAL_FIELDS){

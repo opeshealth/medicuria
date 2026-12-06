@@ -1,5 +1,7 @@
 "use client";
+import {FormSection,RequiredNote,CheckField} from "../dashboards/kit/Form";
 import {CalendarCheck,CalendarPlus,ListChecks,Pencil,Plus,Save,Send,ShieldCheck,Trash2,X} from "lucide-react";
+import {StaffPicker} from "./StaffPicker";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
 import {useRef,useState} from "react";
@@ -16,7 +18,6 @@ function Inner(){
  const [sh,setSh]=useState({template:"",staff:"",date:"",ot:false});
  const [tp,setTp]=useState({code:"",start:"07:00",minutes:null as string|null});const suggested=useFacilityNumber("/api/hr/proxy/facility-settings","shift_template_minutes"),minutes=tp.minutes??(suggested===null?"":String(suggested));const [cov,setCov]=useState({dept:"",template:"",min:"1"});
  const [note,setNote]=useState("");const [rejecting,setRejecting]=useState(false);
- const [staffQ,setStaffQ]=useState("");
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const [chk,setChk]=useState<any>(null);
  const key=useRef(newKey());
@@ -24,7 +25,6 @@ function Inner(){
  const tpls=useLoad<any[]>(s=>call("GET","shift-templates",{signal:s}),[done]);
  const list=useLoad<Page<any>>(s=>call("GET","rosters",{signal:s,query:{departmentId:dept||undefined,status:status||undefined,page,size:25}}),[dept,status,page,done]);
  const detail=useLoad<any>(s=>sel?call("GET",`rosters/${sel}`,{signal:s}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[sel,done]);
- const staffHits=useLoad<Page<any>>(s=>staffQ.trim().length>=2?call("GET","staff",{signal:s,query:{q:staffQ.trim(),status:"ACTIVE",size:8}}):Promise.resolve({ok:true,status:200,data:{items:[],page:0,size:8,total:0}}),[staffQ]);
  const r=sel?detail.data:undefined;
 
  async function run<T>(fn:()=>Promise<Result<T>>,ok?:(d:T)=>void){
@@ -58,34 +58,36 @@ function Inner(){
         <span className={styles.hint}>{t("ro.revision",{n:x.revision})}</span></button></li>)}</ul>
       <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
     </div>
-    <h3>{t("ro.new")}</h3>
-    <div className={styles.formGrid}>
-     <Field id="rn-d" label={t("common.department")} wide><select id="rn-d" className={styles.input} value={nr.dept} onChange={e=>{setNr({...nr,dept:e.target.value});key.current=newKey();}}>
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("ro.new")} columns={2}>
+     <Field id="rn-d" required label={t("common.department")} wide><select id="rn-d" className={styles.input} value={nr.dept} onChange={e=>{setNr({...nr,dept:e.target.value});key.current=newKey();}}>
       <option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
-     <Field id="rn-s" label={t("ro.periodStart")}><input id="rn-s" type="date" className={styles.input} value={nr.start} onChange={e=>{setNr({...nr,start:e.target.value});key.current=newKey();}}/></Field>
-     <Field id="rn-e" label={t("ro.periodEnd")}><input id="rn-e" type="date" className={styles.input} value={nr.end} onChange={e=>{setNr({...nr,end:e.target.value});key.current=newKey();}}/></Field>
-    </div>
+     <Field id="rn-s" required label={t("ro.periodStart")}><input id="rn-s" type="date" className={styles.input} value={nr.start} onChange={e=>{setNr({...nr,start:e.target.value});key.current=newKey();}}/></Field>
+     <Field id="rn-e" required label={t("ro.periodEnd")}><input id="rn-e" type="date" className={styles.input} value={nr.end} onChange={e=>{setNr({...nr,end:e.target.value});key.current=newKey();}}/></Field>
+    </FormSection>
     <div className={styles.actions}><ActionButton icon={CalendarPlus} label={t("ro.create")} reason={newReason} busy={busy}
-     onClick={()=>void run<any>(()=>call("POST","rosters",{key:key.current,body:{departmentId:nr.dept,periodStart:nr.start,periodEnd:nr.end}}),d=>{key.current=newKey();setSel(d.id);setDone(t("ro.create"));})}/></div>
+     onClick={()=>void run<any>(()=>call("POST","rosters",{key:key.current,body:{departmentId:nr.dept,periodStart:nr.start,periodEnd:nr.end}}),d=>{key.current=newKey();setSel(d.id);setDone(t("ro.create"));})}/></div></form>
    </section>
    <section className={styles.panel} aria-label={t("ro.templates")}>
     <h2>{t("ro.templates")}</h2>
+    {org.phase==="failed"&&org.failure&&<FailureView failure={org.failure} onRetry={org.reload}/>}
+    {tpls.phase==="loading"&&!tpls.data&&<Loading/>}
+    {tpls.phase==="failed"&&tpls.failure&&<FailureView failure={tpls.failure} onRetry={tpls.reload}/>}
+    {tpls.phase==="ready"&&tpls.data?.length===0&&<Empty hint={false} message="common.noneYet"/>}
     <ul className={styles.list}>{(tpls.data??[]).map((x:any)=><li key={x.id} className={styles.card}><span className={styles.mono}>{x.code}</span> {String(x.startTime).slice(0,5)} · {x.durationMinutes} min</li>)}</ul>
-    <div className={styles.formGrid}>
-     <Field id="tp-c" label={t("ro.templateCode")}><input id="tp-c" className={styles.input} value={tp.code} maxLength={32} onChange={e=>setTp({...tp,code:e.target.value.trim().toUpperCase()})}/></Field>
-     <Field id="tp-s" label={t("ro.start")}><input id="tp-s" className={styles.input} value={tp.start} maxLength={5} onChange={e=>setTp({...tp,start:e.target.value.trim()})}/></Field>
-     <Field id="tp-m" label={t("ro.minutes")}><input id="tp-m" inputMode="numeric" className={styles.input} value={minutes} onChange={e=>setTp({...tp,minutes:e.target.value.trim()})}/></Field>
-    </div>
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("ro.addTemplate")} columns={2}>
+     <Field id="tp-c" required label={t("ro.templateCode")}><input id="tp-c" className={styles.input} value={tp.code} maxLength={32} onChange={e=>setTp({...tp,code:e.target.value.trim().toUpperCase()})}/></Field>
+     <Field id="tp-s" required label={t("ro.start")}><input id="tp-s" type="time" className={styles.input} value={tp.start} onChange={e=>setTp({...tp,start:e.target.value.trim()})}/></Field>
+     <Field id="tp-m" required label={t("ro.minutes")}><input id="tp-m" inputMode="numeric" className={styles.input} value={minutes} onChange={e=>setTp({...tp,minutes:e.target.value.trim()})}/></Field>
+    </FormSection>
     <div className={styles.actions}><ActionButton icon={Plus} label={t("ro.addTemplate")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(tp.code)&&/^\d{2}:\d{2}$/.test(tp.start)&&/^\d{2,3}$/.test(minutes)?null:t("disabled.input")}
-     onClick={()=>void run(()=>call("POST","shift-templates",{body:{code:tp.code,startTime:tp.start,durationMinutes:Number(minutes)}}),()=>{setTp({...tp,code:""});setDone(t("ro.addTemplate"));})}/></div>
-    <h3>{t("ro.coverage")}</h3>
-    <div className={styles.formGrid}>
-     <Field id="cv-d" label={t("common.department")}><select id="cv-d" className={styles.input} value={cov.dept} onChange={e=>setCov({...cov,dept:e.target.value})}><option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
-     <Field id="cv-t" label={t("ro.template")}><select id="cv-t" className={styles.input} value={cov.template} onChange={e=>setCov({...cov,template:e.target.value})}><option value="">—</option>{(tpls.data??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field>
-     <Field id="cv-m" label={t("ro.minStaff")}><input id="cv-m" inputMode="numeric" className={styles.input} value={cov.min} onChange={e=>setCov({...cov,min:e.target.value.trim()})}/></Field>
-    </div>
+     onClick={()=>void run(()=>call("POST","shift-templates",{body:{code:tp.code,startTime:tp.start,durationMinutes:Number(minutes)}}),()=>{setTp({...tp,code:""});setDone(t("ro.addTemplate"));})}/></div></form>
+    <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("ro.coverage")} columns={2}>
+     <Field id="cv-d" required label={t("common.department")}><select id="cv-d" className={styles.input} value={cov.dept} onChange={e=>setCov({...cov,dept:e.target.value})}><option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
+     <Field id="cv-t" required label={t("ro.template")}><select id="cv-t" className={styles.input} value={cov.template} onChange={e=>setCov({...cov,template:e.target.value})}><option value="">—</option>{(tpls.data??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field>
+     <Field id="cv-m" required label={t("ro.minStaff")}><input id="cv-m" inputMode="numeric" className={styles.input} value={cov.min} onChange={e=>setCov({...cov,min:e.target.value.trim()})}/></Field>
+    </FormSection>
     <div className={styles.actions}><ActionButton icon={Save} label={t("ro.setCoverage")} busy={busy} reason={UUID_RE.test(cov.dept)&&UUID_RE.test(cov.template)&&/^\d{1,3}$/.test(cov.min)?null:t("disabled.input")}
-     onClick={()=>void run(()=>call("POST","coverage",{body:{departmentId:cov.dept,templateId:cov.template,minStaff:Number(cov.min)}}),()=>setDone(t("ro.setCoverage")))}/></div>
+     onClick={()=>void run(()=>call("POST","coverage",{body:{departmentId:cov.dept,templateId:cov.template,minStaff:Number(cov.min)}}),()=>setDone(t("ro.setCoverage")))}/></div></form>
    </section>
   </div>
 
@@ -106,7 +108,7 @@ function Inner(){
       <ActionButton icon={Pencil} label={t("ro.revise")} tone="secondary" reason={why(["PUBLISHED"])} busy={busy} onClick={()=>void run<any>(()=>call("POST",`rosters/${r.id}/revise`,{body:{expectedVersion:r.version}}),d=>{setSel(d.id);setDone(t("ro.revise"));})}/>
      </div>
      {rejecting&&<div className={styles.formGrid} style={{marginTop:12}}>
-      <Field id="rr-n" label={t("ro.reviewNote")} wide><input id="rr-n" className={styles.input} autoFocus maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></Field>
+      <Field id="rr-n" required label={t("ro.reviewNote")} wide><input id="rr-n" className={styles.input} autoFocus maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></Field>
       <div className={styles.actions}><ActionButton icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={note.trim()?null:t("err.reason_required")}
        onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:false,note:note.trim()}}),()=>{setRejecting(false);setNote("");setDone(t("common.reject"));})}/>
        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRejecting(false)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
@@ -121,17 +123,14 @@ function Inner(){
        <ActionButton icon={ShieldCheck} label={t("ro.authorize")} tone="secondary" busy={busy} reason={!x.overtime?t("disabled.input"):x.overtimeAuthorizedBy?t("ro.ok"):why(["DRAFT","SUBMITTED"])} onClick={()=>void run(()=>call("POST",`shifts/${x.id}/overtime-authorization`,{body:{}}),()=>setDone(t("ro.authorize")))}/>
        <ActionButton icon={Trash2} label={t("ro.remove")} tone="secondary" busy={busy} reason={why(["DRAFT"])} onClick={()=>void run(()=>call("POST",`shifts/${x.id}/remove`,{body:{}}),()=>setDone(t("ro.remove")))}/>
       </div></li>)}</ul>}
-     <h3>{t("ro.addShift")}</h3>
-     <div className={styles.formGrid}>
-      <Field id="as-t" label={t("ro.template")}><select id="as-t" className={styles.input} value={sh.template} onChange={e=>setSh({...sh,template:e.target.value})}><option value="">—</option>{(tpls.data??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field>
-      <Field id="as-d" label={t("common.date")}><input id="as-d" type="date" className={styles.input} value={sh.date} onChange={e=>setSh({...sh,date:e.target.value})}/></Field>
-      <Field id="as-q" label={t("ro.staffOpt")} wide><input id="as-q" type="search" className={styles.input} value={staffQ} onChange={e=>{setStaffQ(e.target.value);setSh({...sh,staff:""});}}/></Field>
-      {staffHits.data&&staffHits.data.items.length>0&&<ul className={`${styles.list} ${styles.wide}`} style={{gridColumn:"1/-1"}}>{staffHits.data.items.map((x:any)=><li key={x.id}>
-       <button type="button" className={styles.row} aria-pressed={sh.staff===x.id} onClick={()=>setSh({...sh,staff:x.id})}>{x.familyName}, {x.givenName} <span className={styles.mono}>{x.staffNumber}</span></button></li>)}</ul>}
-      <label className={styles.check}><input type="checkbox" checked={sh.ot} onChange={e=>setSh({...sh,ot:e.target.checked})}/>{t("ro.isOvertime")}</label>
-     </div>
+     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("ro.addShift")} columns={2}>
+      <Field id="as-t" required label={t("ro.template")}><select id="as-t" className={styles.input} value={sh.template} onChange={e=>setSh({...sh,template:e.target.value})}><option value="">—</option>{(tpls.data??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field>
+      <Field id="as-d" required label={t("common.date")}><input id="as-d" type="date" className={styles.input} value={sh.date} onChange={e=>setSh({...sh,date:e.target.value})}/></Field>
+      <StaffPicker key={sel} id="as-q" label={t("ro.staffOpt")} status="ACTIVE" value={sh.staff} onQuery={()=>setSh(x=>({...x,staff:""}))} onPick={x=>setSh(v=>({...v,staff:x.id}))}/>
+      <CheckField label={t("ro.isOvertime")} lang={lang} checked={sh.ot} onChange={ot=>setSh({...sh,ot})}/>
+     </FormSection>
      <div className={styles.actions}><ActionButton icon={CalendarPlus} label={t("ro.add")} reason={shiftReason} busy={busy}
-      onClick={()=>void run(()=>call("POST",`rosters/${r.id}/shifts`,{body:{templateId:sh.template,staffId:sh.staff||null,date:sh.date,overtime:sh.ot}}),()=>setDone(t("ro.add")))}/></div>
+      onClick={()=>void run(()=>call("POST",`rosters/${r.id}/shifts`,{body:{templateId:sh.template,staffId:sh.staff||null,date:sh.date,overtime:sh.ot}}),()=>setDone(t("ro.add")))}/></div></form>
     </>}
    </section>
   </div>

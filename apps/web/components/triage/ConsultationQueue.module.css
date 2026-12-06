@@ -1,0 +1,7 @@
+/* Doctor consultation queue: flat rows, wraps from 320px to desktop. */
+.list{list-style:none;margin:0;padding:0;display:grid;min-width:0}
+.item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--divider,#D9E0E7);min-width:0}
+.item[data-emergency]{border-left:4px solid var(--danger,#991B1B);padding-left:12px}
+.who{display:grid;gap:4px;min-width:0;flex:1 1 240px;overflow-wrap:anywhere}
+.urgent{color:var(--danger,#991B1B)}
+.remove{display:grid;gap:8px;flex:1 1 240px;min-width:0}

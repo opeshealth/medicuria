@@ -5,6 +5,7 @@ import {call,newKey} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel,safetyLabel} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,staffRef,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
+import {SubjectPicker} from "./pickers";
 
 type Act={id:string;subjectType:string;subjectKey:string;subjectId:string;status:string;activatedBy:string;activatedAt:string;previousId:string|null;endReason:string|null;impact:any;version:number};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -37,9 +38,9 @@ function Inner(){
     <h2>{t("ac.candidate")}</h2>
     <form onSubmit={e=>e.preventDefault()} noValidate>
      <div className={styles.formGrid}>
-      <Field id="ac-t" label={t("ac.type")}><select id="ac-t" className={styles.input} value={type} onChange={e=>{setType(e.target.value);setImpact(null);key.current=newKey();}}>
+      <Field id="ac-t" label={t("ac.type")}><select id="ac-t" className={styles.input} value={type} onChange={e=>{setType(e.target.value);setSubject("");setImpact(null);key.current=newKey();}}>
        {["RULE_PACKAGE","FORMULARY","CODE_SYSTEM"].map(x=><option key={x} value={x}>{enumLabel(lang,"subject",x)}</option>)}</select></Field>
-      <Field id="ac-s" label={t("ac.subject")}><input id="ac-s" className={`${styles.input} ${styles.mono}`} value={subject} onChange={e=>{setSubject(e.target.value.trim());setImpact(null);key.current=newKey();}}/></Field>
+      <SubjectPicker key={type} id="ac-s" type={type} value={subject} onChange={v=>{setSubject(v);setImpact(null);key.current=newKey();}}/>
      </div>
      <p className={styles.hint}>{t("ac.dryRunNote")}</p>
      <div className={styles.actions}>
@@ -54,7 +55,7 @@ function Inner(){
      <h3>{impact.canActivate?t("ac.canActivate"):t("ac.blocked")} <Badge tone={impact.canActivate?"ok":"danger"}>{impact.subjectKey}</Badge></h3>
      {impact.blockers.length>0&&<><h4>{t("ac.blockers")}</h4><ul className={styles.list}>{impact.blockers.map((b:string)=><li key={b} className={styles.card}>{safetyLabel(lang,b)}</li>)}</ul></>}
      <dl className={styles.kv}>
-      <dt>{t("ac.currentlyActive")}</dt><dd className={styles.mono}>{impact.currentlyActive??t("common.none")}</dd>
+      <dt>{t("ac.currentlyActive")}</dt><dd>{impact.currentlyActive?String(impact.currentlyActive).slice(0,8):t("common.none")}</dd>
       {impact.changes?.rulesAdded&&<><dt>{t("ac.rulesAdded")}</dt><dd>{impact.changes.rulesAdded.join(", ")||t("common.none")}</dd></>}
       {impact.changes?.rulesRemoved&&<><dt>{t("ac.rulesRemoved")}</dt><dd>{impact.changes.rulesRemoved.join(", ")||t("common.none")}</dd></>}
      </dl>

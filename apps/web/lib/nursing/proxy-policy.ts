@@ -5,7 +5,7 @@
  */
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const GET_ROUTES=[
- "policies",
+ "policies","care-plans-to-review",
  "encounters/"+U+"/care-plans","care-plans/"+U,
  "wards/"+U+"/tasks","encounters/"+U+"/tasks","my-tasks","tasks-to-verify","tasks/"+U,
  "encounters/"+U+"/handovers","my-handovers","handovers/"+U

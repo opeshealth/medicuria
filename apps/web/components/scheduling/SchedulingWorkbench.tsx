@@ -12,6 +12,12 @@ import {api,uuid,code,type Row} from "../../lib/scheduling/client";
 import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
 import act from "../shared-pickers/actions.module.css";
+import {Field,FormSection,FormActions,RequiredNote} from "../dashboards/kit";
+import {EncounterPicker} from "../shared-pickers/pickers";
+import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {api as referralApi,type Page as ReferralPage,type Row as ReferralRow} from "../../lib/referrals/client";
+import {ResourceSelect,SlotSelect,kindName,resourceName,type ResourceList} from "./pickers";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
 type Locale="en"|"fr";
@@ -23,36 +29,22 @@ const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M02-S04",en:"Waitlist and rescheduling",fr:"Liste d'attente et reprogrammation"},
  {id:"M02-S05",en:"Resource availability",fr:"Disponibilité des ressources"}
 ];
-/* Plain names for the record fields listed under "details". Display only; the keys themselves are never sent anywhere. */
-const FIELD_NAMES:Record<string,[string,string]>={
- id:["Record ID","ID de l'enregistrement"],status:["Status","Statut"],version:["Version","Version"],
- created_at:["Created","Créé le"],starts_at:["Starts","Début"],ends_at:["Ends","Fin"],
- patient_ref:["Patient reference","Référence du patient"],resource_id:["Resource ID","ID de la ressource"],
- resource_code:["Resource code","Code de ressource"],resource_type:["Resource type","Type de ressource"],
- slot_id:["Slot ID","ID du créneau"],proof_id:["Identity proof ID","ID de la preuve d'identité"],
- offered_slot_id:["Offered slot ID","ID du créneau proposé"],appointment_id:["Appointment ID","ID du rendez-vous"],
- recurrence_rule_id:["Repeat rule ID","ID de la règle de répétition"],roster_required:["Roster required","Planning requis"],
- required_qualification:["Required qualification","Qualification requise"],priority:["Priority","Priorité"],
- preferred_from:["Preferred from","Souhaité à partir du"],preferred_until:["Preferred until","Souhaité jusqu'au"],
- offer_expires_at:["Offer expires","Expiration de l'offre"],block_reason:["Block reason","Motif du blocage"]
-};
-const fieldName=(key:string,lang:Locale)=>Object.hasOwn(FIELD_NAMES,key)?FIELD_NAMES[key][lang==="fr"?1:0]:key.replaceAll("_"," ");
 const dict={
- en:{language:"Language",reload:"Refresh",subject:"Verified patient",proof:"Independent patient proof ID",
-  resource:"Resource ID",resourceCode:"Resource code",resourceType:"Resource type",slot:"Available slot ID",
+ en:{language:"Language",reload:"Refresh",subject:"Verified patient",proof:"Patient proof reference",
+  resource:"Resource",resourceCode:"Resource code",resourceType:"Resource type",slot:"Open slot",
   start:"Start time",end:"End time",book:"Book appointment",publish:"Publish availability",
   addResource:"Register resource",createWait:"Add to waitlist",offer:"Offer replacement slot",
   accept:"Accept slot offer",move:"Reschedule selected appointment",
   actions:"Lifecycle actions",confirm:"Confirm",arrive:"Mark arrived",fulfil:"Fulfil",cancel:"Cancel",
   noShow:"No-show",selected:"Selected record",select:"Select",status:"Status",date:"Scheduled/created",
-  records:"Live hospital-scoped records",empty:"No authorized records found.",invalid:"Check IDs, dates and resource codes.",
+  records:"Live hospital-scoped records",empty:"No authorized records found.",invalid:"Check the marked fields.",
   error:"Request denied: ",done:"Action accepted by the service.",busy:"Saving",session:"Hospital sign-in required.",
   forbidden:"Your assigned role cannot access these records.",unavailable:"Scheduling service unavailable.",
   warning:"Appointments require separately issued patient-identity evidence. No patient identity or consent is created by scheduling.",
   details:"Record details",offline:"Offline: commands unavailable.",resources:"Published resources and slots",
   work:"Select a row to inspect permitted actions",guidance:"No mock appointment data are displayed.",
   notCertified:"Institutional patient identity and scheduling release approval are outstanding.",
-  loadMore:"Load more records",extraSlots:"Additional slot IDs to co-book (room, ward, equipment; comma separated, optional)",
+  loadMore:"Load more records",extraSlots:"Room, ward or equipment slot to co-book (optional, up to 4)",
   facilityZone:"Facility time zone",facilityZoneHelp:"Times are stored in UTC and shown in the facility time zone.",
   zoneNotSet:"Not configured: set the facility time zone before using recurrence rules.",setZone:"Save time zone",
   zoneInput:"IANA time zone (for example America/Toronto)",
@@ -62,15 +54,15 @@ const dict={
   ruleDays:"Weekdays (1 = Monday to 7 = Sunday, comma separated)",ruleFrom:"First date",ruleUntil:"Last date (within 92 days)",
   expand:"Create recurring slots",created:"slots created",skipped:"skipped (past or overlapping)",
   rosterRequired:"Requires roster coverage",qualification:"Required qualification code (optional)",yes:"Yes",no:"No",
-  links:"Encounter and referral links",noLinks:"No links recorded yet.",encounterRef:"Encounter ID (after arrival)",
-  referralRef:"Referral ID",saveLinks:"Save links (set once)",encounter:"Encounter",referral:"Referral",linkedAt:"Linked at",
+  links:"Encounter and referral links",noLinks:"No links recorded yet.",encounterRef:"Encounter (after arrival)",
+  referralRef:"Referral",saveLinks:"Save links (set once)",encounter:"Encounter",referral:"Referral",linkedAt:"Linked at",
   roster:"Roster coverage is supplied by the workforce feed; this screen never creates shifts.",
   priority:"Priority (1 = served first, 9 = last)",prefFrom:"Preferred from (optional)",prefUntil:"Preferred until (optional)",
   offerExpiry:"Offer expires at (optional, within 30 days)",expire:"Return expired offer to queue",
   expiresAt:"Offer expires",preferredWindow:"Preferred window",blockSlot:"Block slot",unblockSlot:"Reopen slot",
-  blockReason:"Block reason code (UPPER_SNAKE_CASE, for example MAINTENANCE)",closureReason:"Cancellation or no-show reason code (optional, UPPER_SNAKE_CASE)",blockedWith:"Blocked with reason",
+  blockReason:"Block reason code (capital letters and underscores, for example MAINTENANCE)",closureReason:"Cancellation or no-show reason code (optional, capital letters and underscores)",blockedWith:"Blocked with reason",
   historyTitle:"Appointment history",historyEmpty:"No audit events recorded.",historyAction:"Action",historyVersion:"Version",
-  historyTime:"Time",historyActor:"Staff identifier",
+  historyTime:"Time",historyActor:"Staff reference",
   governance:"Overrides and reminders are disabled until clinical governance and the notification service are connected.",
   conflict:"This record was changed by someone else. The list has been refreshed; review the record and try again.",
   unknown:"Outcome unknown: the service did not confirm this action. Refresh and check the record before trying again.",
@@ -78,22 +70,27 @@ const dict={
   leave:"You have unsaved entries on this screen. Leave without saving?",
   openDetail:"Open appointment detail",nextRecord:"Next record",backCalendar:"Back to appointment calendar",
   findSlots:"Find open slots for this resource",carried:"Carried over from the previous screen",
-  workflow:"Scheduling workflow"},
- fr:{language:"Langue",reload:"Actualiser",subject:"Patient vérifié",proof:"Identifiant de preuve d'identité indépendante",
-  resource:"Identifiant de la ressource",resourceCode:"Code de ressource",resourceType:"Type de ressource",slot:"Identifiant du créneau disponible",
+  workflow:"Scheduling workflow",
+  patient:"Patient",time:"Date and time",kind:"Type",day:"Appointments of the day",dayDate:"Date",dayEmpty:"No appointment on this date.",dayMore:"More appointments exist on this date than are shown.",
+  slotsTitle:"Slots",appointmentsTitle:"Appointments",waitTitle:"Waiting list",resourcesTitle:"Resources",moveHere:"Move to the chosen slot",moveEmpty:"No requested or confirmed appointment to move.",
+  moveSlot:"New slot",moveResource:"Resource of the new slot",serviceDetail:"Resource",duration:"Duration",minutes:"min",zoneLabel:"Time zone",slotDetail:"Chosen slot",closure:"Closure reason",
+  linked:"Linked",none:"None",addSlot:"Add",removeSlot:"Remove",extraResource:"Co-booked resource",required:"This field is required.",badCode:"Use capital letters, digits and underscores.",
+  badRange:"The end must be after the start.",chooseRow:"Select a row in the list to see its actions.",referralsFail:"The referral list could not be read."},
+ fr:{language:"Langue",reload:"Actualiser",subject:"Patient vérifié",proof:"Référence de la preuve du patient",
+  resource:"Ressource",resourceCode:"Code de ressource",resourceType:"Type de ressource",slot:"Créneau ouvert",
   start:"Début du créneau",end:"Fin du créneau",book:"Réserver le rendez-vous",publish:"Publier la disponibilité",
   addResource:"Ajouter une ressource",createWait:"Ajouter à la liste d'attente",offer:"Proposer un autre créneau",
   accept:"Accepter le créneau proposé",move:"Reprogrammer le rendez-vous sélectionné",
   actions:"Actions de cycle",confirm:"Confirmer",arrive:"Marquer arrivé",fulfil:"Clore la consultation",cancel:"Annuler",
   noShow:"Absence",selected:"Élément sélectionné",select:"Sélectionner",status:"État",date:"Planifié/créé",
-  records:"Enregistrements autorisés de l'hôpital",empty:"Aucun enregistrement autorisé.",invalid:"Vérifiez les identifiants, dates et codes.",
+  records:"Enregistrements autorisés de l'hôpital",empty:"Aucun enregistrement autorisé.",invalid:"Vérifiez les champs signalés.",
   error:"Requête refusée : ",done:"Action acceptée par le service.",busy:"Enregistrement",session:"Connexion hospitalière nécessaire.",
   forbidden:"Votre rôle ne permet pas l'accès à ces données.",unavailable:"Service de planification indisponible.",
   warning:"Les rendez-vous exigent une preuve d'identité patient délivrée séparément. Ce module ne crée ni identité ni consentement.",
   details:"Détails",offline:"Hors connexion : modifications indisponibles.",resources:"Ressources et créneaux publiés",
   work:"Choisissez une ligne pour consulter les actions autorisées",guidance:"Aucune donnée fictive n'est affichée.",
   notCertified:"L'identité patient institutionnelle et l'acceptation opérationnelle restent en attente.",
-  loadMore:"Charger plus d'enregistrements",extraSlots:"Identifiant de créneaux supplémentaires à co-réserver (salle, unité, équipement ; séparés par des virgules, facultatif)",
+  loadMore:"Charger plus d'enregistrements",extraSlots:"Créneau de salle, unité ou équipement à co-réserver (facultatif, 4 au plus)",
   facilityZone:"Fuseau horaire de l'établissement",facilityZoneHelp:"Les heures sont stockées en UTC et affichées dans le fuseau de l'établissement.",
   zoneNotSet:"Non configuré : définissez le fuseau horaire avant d'utiliser les règles de récurrence.",setZone:"Enregistrer le fuseau horaire",
   zoneInput:"Fuseau horaire IANA (par exemple America/Toronto)",
@@ -103,15 +100,15 @@ const dict={
   ruleDays:"Jours (1 = lundi à 7 = dimanche, séparés par des virgules)",ruleFrom:"Première date",ruleUntil:"Dernière date (92 jours au plus)",
   expand:"Créer les créneaux récurrents",created:"créneaux créés",skipped:"ignorés (passés ou en chevauchement)",
   rosterRequired:"Exige une couverture de garde",qualification:"Code de qualification exigé (facultatif)",yes:"Oui",no:"Non",
-  links:"Liens vers la consultation et l'orientation",noLinks:"Aucun lien enregistré.",encounterRef:"Identifiant de la consultation (après l'arrivée)",
-  referralRef:"Identifiant de l'orientation",saveLinks:"Enregistrer les liens (une seule fois)",encounter:"Consultation",referral:"Orientation",linkedAt:"Lié le",
+  links:"Liens vers la consultation et l'orientation",noLinks:"Aucun lien enregistré.",encounterRef:"Consultation (après l'arrivée)",
+  referralRef:"Orientation",saveLinks:"Enregistrer les liens (une seule fois)",encounter:"Consultation",referral:"Orientation",linkedAt:"Lié le",
   roster:"La couverture de garde provient du flux des ressources humaines ; cet écran ne crée jamais de quarts.",
   priority:"Priorité (1 = servi en premier, 9 = en dernier)",prefFrom:"Souhaité à partir de (facultatif)",prefUntil:"Souhaité jusqu'à (facultatif)",
   offerExpiry:"Expiration de l'offre (facultatif, 30 jours au plus)",expire:"Remettre l'offre expirée dans la file",
   expiresAt:"Expiration de l'offre",preferredWindow:"Plage souhaitée",blockSlot:"Bloquer le créneau",unblockSlot:"Rouvrir le créneau",
-  blockReason:"Code du motif de blocage (MAJUSCULES_SOULIGNÉES, par exemple MAINTENANCE)",closureReason:"Code du motif d’annulation ou d’absence (facultatif, MAJUSCULES_SOULIGNÉES)",blockedWith:"Bloqué pour le motif",
+  blockReason:"Code du motif de blocage (majuscules et tirets bas, par exemple MAINTENANCE)",closureReason:"Code du motif d’annulation ou d’absence (facultatif, majuscules et tirets bas)",blockedWith:"Bloqué pour le motif",
   historyTitle:"Historique du rendez-vous",historyEmpty:"Aucun événement d'audit enregistré.",historyAction:"Action",historyVersion:"Version",
-  historyTime:"Heure",historyActor:"Identifiant du personnel",
+  historyTime:"Heure",historyActor:"Référence du personnel",
   governance:"Les dérogations et les rappels restent désactivés tant que la gouvernance clinique et le service de notification ne sont pas connectés.",
   conflict:"Cet enregistrement a été modifié par quelqu'un d'autre. La liste a été actualisée ; vérifiez l'enregistrement et réessayez.",
   unknown:"Résultat inconnu : le service n'a pas confirmé cette action. Actualisez et vérifiez l'enregistrement avant de réessayer.",
@@ -119,7 +116,12 @@ const dict={
   leave:"Des saisies de cet écran ne sont pas enregistrées. Quitter sans enregistrer ?",
   openDetail:"Ouvrir le détail du rendez-vous",nextRecord:"Enregistrement suivant",backCalendar:"Retour au calendrier des rendez-vous",
   findSlots:"Chercher les créneaux ouverts de cette ressource",carried:"Repris de l'écran précédent",
-  workflow:"Parcours de planification"}
+  workflow:"Parcours de planification",
+  patient:"Patient",time:"Date et heure",kind:"Type",day:"Rendez-vous du jour",dayDate:"Date",dayEmpty:"Aucun rendez-vous à cette date.",dayMore:"D'autres rendez-vous existent à cette date.",
+  slotsTitle:"Créneaux",appointmentsTitle:"Rendez-vous",waitTitle:"Liste d'attente",resourcesTitle:"Ressources",moveHere:"Déplacer vers le créneau choisi",moveEmpty:"Aucun rendez-vous demandé ou confirmé à déplacer.",
+  moveSlot:"Nouveau créneau",moveResource:"Ressource du nouveau créneau",serviceDetail:"Ressource",duration:"Durée",minutes:"min",zoneLabel:"Fuseau horaire",slotDetail:"Créneau choisi",closure:"Motif de clôture",
+  linked:"Lié",none:"Aucun",addSlot:"Ajouter",removeSlot:"Retirer",extraResource:"Ressource co-réservée",required:"Ce champ est obligatoire.",badCode:"Utilisez des majuscules, des chiffres et des tirets bas.",
+  badRange:"La fin doit suivre le début.",chooseRow:"Choisissez une ligne de la liste pour voir ses actions.",referralsFail:"La liste des orientations n'a pas pu être lue."}
 } as const;
 type Form={patientRef:string;proofId:string;resourceId:string;slotId:string;resourceCode:string;
  resourceType:string;startsAt:string;endsAt:string;offeredSlotId:string;extraSlots:string;rosterRequired:string;
@@ -137,12 +139,10 @@ type Open={resourceId:string;resourceCode:string;slots:{slotId:string;startsAt:s
 type LinkView={encounterRef:string|null;referralRef:string|null;linkedAt:string};
 type HistoryEvent={action:string;version:number;created_at:string;actor_id?:string};
 type Reply={id?:string;status?:string;version?:number;linked?:boolean;slotsCreated?:number;slotsSkipped?:number};
-function Field({label,value,onChange,type="text"}:{label:string;value:string;
- onChange:(v:string)=>void;type?:string}){
- return <label className={styles.field}>{label}
- <input type={type} value={value} onChange={e=>onChange(e.target.value)}
-  autoComplete="off" spellCheck={false}/></label>;
-}
+type Detail={startsAt:string;endsAt:string;resourceCode:string;resourceType:string;closureReasonCode?:string};
+type DayItem={appointmentId:string;status:string;patientRef?:string;startsAt:string;endsAt:string;resourceCode:string;resourceType:string};
+type Day={items:DayItem[];truncated?:boolean};
+const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);};
 function PatientProofPicker({id,lang,purpose,proofId,patientRef,onChange}:{id:string;lang:Locale;purpose:"BOOK"|"WAITLIST";
  proofId:string;patientRef:string;onChange:(proof:string,patient:string)=>void}){
  const generation=useRef(0);
@@ -164,11 +164,11 @@ function PatientProofPicker({id,lang,purpose,proofId,patientRef,onChange}:{id:st
  return <div className={styles.field}>
   <IdentityProofIssue id={id+"-proof"} lang={lang} purpose={purpose} onProof={(proof,patient)=>{generation.current++;onChange(proof,patient);setStatus("idle");}}/>
   <details><summary>{lang==="fr"?"J'ai déjà une preuve":"I already have a proof"}</summary>
-  <Field label={t.proof} value={proofId} onChange={value=>{generation.current++;onChange(value,"");setStatus("idle");}}/>
+  <Field label={t.proof} lang={lang}><input value={proofId} autoComplete="off" spellCheck={false} onChange={e=>{generation.current++;onChange(e.target.value.trim(),"");setStatus("idle");}}/></Field>
   <button type="button" disabled={!uuid.test(proofId)||status==="checking"} onClick={()=>void verify()}>
    <ShieldCheck aria-hidden="true"/>{lang==="fr"?"Vérifier le patient":"Verify patient"}
   </button></details>
-  <output id={id} aria-live="polite">{patientRef?t.subject+" · "+patientRef:
+  <output id={id} aria-live="polite">{patientRef?t.subject+" · "+patientRef.slice(0,8):
    status==="checking"?(lang==="fr"?"Vérification en cours…":"Verifying…"):
    status==="denied"?(lang==="fr"?"Cette preuve ne permet pas de sélectionner le patient pour cette action.":"This proof could not be used to select a patient for this action."):
    status==="unavailable"?(lang==="fr"?"Le service de vérification est indisponible.":"Verification is unavailable."):""}</output>
@@ -203,6 +203,14 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [history,setHistory]=useState<HistoryEvent[]|null>(null);
  const [historyFailure,setHistoryFailure]=useState<ReadFailure|null>(null),[linksRead,setLinksRead]=useState<ReadFailure|"ready"|null>(null);
  const [message,setMessage]=useState("");
+ const [errors,setErrors]=useState<Partial<Record<keyof Form,string>>>({});
+ const [resources,setResources]=useState<ResourceList>({rows:[],ready:false,failure:null});
+ const [slotRows,setSlotRows]=useState<Row[]>([]);
+ const [detail,setDetail]=useState<Detail|null>(null),[detailFailure,setDetailFailure]=useState<ReadFailure|null>(null);
+ const [dayDate,setDayDate]=useState(today),[day,setDay]=useState<Day|null>(null),[dayFailure,setDayFailure]=useState<ReadFailure|null>(null);
+ const [referrals,setReferrals]=useState<ReferralRow[]|null>(null),[referralsFailed,setReferralsFailed]=useState(false);
+ const [extraResource,setExtraResource]=useState(""),[extraSlot,setExtraSlot]=useState(""),[moveResource,setMoveResource]=useState("");
+ const [version,setVersion]=useState(0);
  const [online,setOnline]=useState(true);
  const [dirty,setDirty]=useState(false);
  const [carried,setCarried]=useState(false);
@@ -212,7 +220,14 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const current=screens.find(s=>s.id===screen)!;
  const table=screen==="M02-S01"?"slots":screen==="M02-S02"?"slots":
   screen==="M02-S03"?"appointments":screen==="M02-S04"?"waitlist":"resources";
- const change=(key:keyof Form)=>(v:string)=>{setDirty(true);setForm(f=>({...f,[key]:v}));};
+ const change=(key:keyof Form)=>(v:string)=>{setDirty(true);setErrors(x=>({...x,[key]:undefined}));setForm(f=>({...f,[key]:v}));};
+ /** Marks the unusable fields and reports whether the form may be sent. The service stays authoritative. */
+ const check=(found:[keyof Form,boolean,string?][])=>{
+  const bad=found.filter(([,ok])=>!ok);
+  setErrors(Object.fromEntries(bad.map(([k,,text])=>[k,text??t.required])));
+  if(bad.length)setMessage(t.invalid);
+  return !bad.length;
+ };
  const selectPatient=(proofId:string,patientRef:string)=>{setDirty(true);setForm(f=>({...f,proofId,patientRef}));};
  const pick=(key:keyof Form,v:string)=>setForm(f=>({...f,[key]:v}));
  useEffect(()=>{
@@ -249,12 +264,43 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    }
    const f=await api<Facility>("GET","facility/settings");
    if(f.ok)setFacility(f.data);
+   const r=await api<Row[]>("GET","resources",{query:{limit:100}});
+   setResources(r.ok?{rows:r.data,ready:true,failure:null}:{rows:[],ready:false,failure:{status:r.status,code:r.error}});
+   const sl=await api<Row[]>("GET","slots",{query:{limit:100}});
+   setSlotRows(sl.ok?sl.data:[]);
+   setVersion(v=>v+1);
   }else{
    setRows([]);setCursor(undefined);setSelected(null);setMessage(serverMessage(reply.error,lang));
    setState(reply.status===401?"signin":reply.status===403?"forbidden":"error");
   }
  },[table,screen]);
  useEffect(()=>{void refresh();},[refresh]);
+ const loadDay=useCallback(async()=>{
+  const from=new Date(dayDate+"T00:00:00");
+  if(screen!=="M02-S01"||!Number.isFinite(from.getTime()))return;
+  const r=await api<Day>("GET","appointments/day",{query:{from:from.toISOString(),to:new Date(from.getTime()+86400000).toISOString(),limit:100}});
+  setDay(r.ok?r.data:null);setDayFailure(r.ok?null:{status:r.status,code:r.error});
+ },[screen,dayDate]);
+ useEffect(()=>{setDay(null);setDayFailure(null);void loadDay();},[loadDay]);
+ // Queues refresh by themselves; a list extended with "load more" is left as it is.
+ useAutoRefresh(()=>{if(!busy){if(rows.length<=50)void refresh();void loadDay();}},state==="ready");
+ useEffect(()=>{
+  let live=true;setDetail(null);setDetailFailure(null);
+  if(screen==="M02-S03"&&selected)void api<Detail>("GET","appointments/"+selected.id).then(r=>{if(!live)return;if(r.ok)setDetail(r.data);else setDetailFailure({status:r.status,code:r.error});});
+  return ()=>{live=false;};
+ },[screen,selected]);
+ useEffect(()=>{
+  let live=true;setReferrals(null);setReferralsFailed(false);
+  if(screen==="M02-S03"&&selected?.patient_ref)void referralApi<ReferralPage>("GET","page",{query:{limit:100}}).then(r=>{
+   if(!live)return;
+   if(r.ok)setReferrals(r.data.items.filter(x=>x.patient_ref===selected.patient_ref));else setReferralsFailed(true);});
+  return ()=>{live=false;};
+ },[screen,selected?.patient_ref]);
+ const names=usePatientNames([...rows.map(r=>r.patient_ref),...appointments.map(r=>r.patient_ref),...(day?.items??[]).map(r=>r.patientRef)]);
+ const resourceOf=(id:string|undefined)=>resources.rows.find(r=>r.id===id);
+ const slotOf=(id:string|undefined)=>slotRows.find(x=>x.id===id);
+ const slotTime=(id:string|undefined)=>{const slot=slotOf(id);return slot?.starts_at?when(slot.starts_at):"—";};
+ const slotResource=(id:string|undefined)=>resourceName(resourceOf(slotOf(id)?.resource_id),lang);
  const loadMore=async()=>{
   if(busy||!cursor)return;
   setBusy(true);
@@ -321,56 +367,47 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  };
  const booking=()=>{
   const extra=ids(form.extraSlots);
-  if(!uuid.test(form.patientRef)||!uuid.test(form.proofId)||!uuid.test(form.slotId)||
-   extra.length>4||!extra.every(x=>uuid.test(x))){
-   setMessage(t.invalid);return;
-  }
+  if(!check([["proofId",uuid.test(form.proofId)&&uuid.test(form.patientRef)],["slotId",uuid.test(form.slotId)],
+   ["extraSlots",extra.length<=4&&extra.every(x=>uuid.test(x)),t.invalid]]))return;
   void run("appointments",{patientRef:form.patientRef,proofId:form.proofId,slotId:form.slotId,
    ...(extra.length?{additionalSlotIds:extra}:{})});
  };
  const waitlist=()=>{
-  if(!uuid.test(form.patientRef)||!uuid.test(form.proofId)||!uuid.test(form.resourceId)){
-   setMessage(t.invalid);return;
-  }
   const priority=Number(form.priority);
   const from=form.prefFrom?Date.parse(form.prefFrom):undefined,until=form.prefUntil?Date.parse(form.prefUntil):undefined;
-  if(!Number.isInteger(priority)||priority<1||priority>9||(from!==undefined&&!Number.isFinite(from))||
-   (until!==undefined&&!Number.isFinite(until))||(from!==undefined&&until!==undefined&&until<=from)){
-   setMessage(t.invalid);return;
-  }
+  if(!check([["proofId",uuid.test(form.proofId)&&uuid.test(form.patientRef)],["resourceId",uuid.test(form.resourceId)],
+   ["priority",Number.isInteger(priority)&&priority>=1&&priority<=9],["prefFrom",from===undefined||Number.isFinite(from),t.invalid],
+   ["prefUntil",until===undefined||(Number.isFinite(until)&&(from===undefined||until>from)),t.badRange]]))return;
   void run("waitlist",{patientRef:form.patientRef,proofId:form.proofId,resourceId:form.resourceId,priority,
    ...(from!==undefined?{preferredFrom:new Date(from).toISOString()}:{}),
    ...(until!==undefined?{preferredUntil:new Date(until).toISOString()}:{})});
  };
  const addResource=()=>{
-  if(!code.test(form.resourceCode)||!["CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING"].includes(form.resourceType)||
-   (form.qualification&&!code.test(form.qualification))){
-   setMessage(t.invalid);return;
-  }
+  if(!check([["resourceCode",code.test(form.resourceCode),t.badCode],
+   ["resourceType",["CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING"].includes(form.resourceType)],
+   ["qualification",!form.qualification||code.test(form.qualification),t.badCode]]))return;
   void run("resources",{resourceCode:form.resourceCode,resourceType:form.resourceType,
    ...(form.rosterRequired==="yes"?{rosterRequired:true}:{}),
    ...(form.qualification?{requiredQualification:form.qualification}:{})});
  };
  const publishSlot=()=>{
-  if(!uuid.test(form.resourceId)||!form.startsAt||!form.endsAt||
-   !Number.isFinite(Date.parse(form.startsAt))||!Number.isFinite(Date.parse(form.endsAt))||
-   Date.parse(form.endsAt)<=Date.parse(form.startsAt)){setMessage(t.invalid);return;}
+  if(!check([["resourceId",uuid.test(form.resourceId)],["startsAt",Number.isFinite(Date.parse(form.startsAt))],
+   ["endsAt",Date.parse(form.endsAt)>Date.parse(form.startsAt),t.badRange]]))return;
   void run("slots",{resourceId:form.resourceId,startsAt:new Date(form.startsAt).toISOString(),
    endsAt:new Date(form.endsAt).toISOString()});
  };
  const saveZone=()=>{
-  if(!/^[A-Za-z][A-Za-z0-9_+/-]{1,63}$/.test(form.timeZone)){setMessage(t.invalid);return;}
+  if(!check([["timeZone",/^[A-Za-z][A-Za-z0-9_+/-]{1,63}$/.test(form.timeZone),t.invalid]]))return;
   void run("facility/settings",{timeZone:form.timeZone,
    ...(facility.configured?{expectedVersion:facility.version}:{})});
  };
  const expand=()=>{
   const days=ids(form.ruleDays).map(Number);
   const minutes=Number(form.ruleDuration);
-  if(!uuid.test(form.resourceId)||!/^[0-2]\d:[0-5]\d$/.test(form.ruleStart)||!Number.isInteger(minutes)||
-   minutes<5||minutes>1440||!days.length||!days.every(d=>Number.isInteger(d)&&d>=1&&d<=7)||
-   new Set(days).size!==days.length||!form.ruleFrom||!form.ruleUntil||form.ruleUntil<form.ruleFrom){
-   setMessage(t.invalid);return;
-  }
+  if(!check([["resourceId",uuid.test(form.resourceId)],["ruleStart",/^[0-2]\d:[0-5]\d$/.test(form.ruleStart),t.invalid],
+   ["ruleDuration",Number.isInteger(minutes)&&minutes>=5&&minutes<=1440,t.invalid],
+   ["ruleDays",!!days.length&&days.every(d=>Number.isInteger(d)&&d>=1&&d<=7)&&new Set(days).size===days.length,t.invalid],
+   ["ruleFrom",!!form.ruleFrom],["ruleUntil",!!form.ruleUntil&&form.ruleUntil>=form.ruleFrom,t.badRange]]))return;
   void run("recurrence-rules",{resourceId:form.resourceId,localStart:form.ruleStart,durationMinutes:minutes,
    daysOfWeek:days,validFrom:form.ruleFrom,validUntil:form.ruleUntil});
  };
@@ -378,8 +415,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   if(busy)return;
   const from=form.availFrom?new Date(form.availFrom):new Date();
   const to=form.availTo?new Date(form.availTo):new Date(from.getTime()+7*86400000);
-  if(!uuid.test(form.resourceId)||!Number.isFinite(from.getTime())||!Number.isFinite(to.getTime())||
-   to<=from||to.getTime()-from.getTime()>31*86400000){setMessage(t.invalid);return;}
+  if(!check([["resourceId",uuid.test(form.resourceId)],["availFrom",Number.isFinite(from.getTime()),t.invalid],
+   ["availTo",to>from&&to.getTime()-from.getTime()<=31*86400000,t.badRange]]))return;
   setBusy(true);setMessage("");
   try{
    const reply=await api<Open>("GET","resources/"+form.resourceId+"/availability",
@@ -434,57 +471,97 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     {(()=>{const NavIcon=SCREEN_ICONS[x.id];return <NavIcon aria-hidden="true"/>;})()}{x[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.records}</h2>
    <button className={act.secondary} type="button" disabled={locked} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.reload}</button></div>
-  {state==="loading"&&<p role="status">Loading / Chargement</p>}
+  {state==="loading"&&<p role="status">{lang==="fr"?"Chargement":"Loading"}</p>}
   {!online&&<p role="alert" className={styles.warning}>{t.offline}</p>}
   {state==="signin"&&<div role="alert">{message===t.expired&&<p>{t.expired}</p>}<RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<p role="alert">{t.unavailable} ({message})</p>}
+  {state==="error"&&<p role="alert">{t.unavailable} {message}</p>}
+  {state==="ready"&&screen==="M02-S01"&&<div className={styles.panel}>
+   <h2>{t.day}</h2>
+   <div className="form-stack"><Field label={t.dayDate} lang={lang}><input type="date" value={dayDate} onChange={e=>setDayDate(e.target.value)}/></Field></div>
+   {!day?<UnreadList failure={dayFailure} reading={!dayFailure}/>:!day.items.length?<p role="status">{t.dayEmpty}</p>:
+    <div className={styles.tableWrap}><table className={styles.table}>
+     <thead><tr><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.status}</th><th>{t.openDetail}</th></tr></thead>
+     <tbody>{day.items.map(x=><tr key={x.appointmentId}><td>{when(x.startsAt)}</td><td>{names(x.patientRef)}</td>
+      <td>{x.resourceCode} · {kindName(x.resourceType,lang)}</td><td>{stateLabel(x.status,lang)}</td>
+      <td><Link href={screenPath("M02-S03")} onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({appointmentId:x.appointmentId});}}><ArrowRight aria-hidden="true"/>{t.openDetail}</Link></td></tr>)}</tbody></table></div>}
+   {day?.truncated&&<p role="note">{t.dayMore}</p>}
+  </div>}
   {state==="ready"&&<div className={styles.panel}>
-   <p className={styles.muted}>{t.work}</p>
+   <h2>{({slots:t.slotsTitle,appointments:t.appointmentsTitle,waitlist:t.waitTitle,resources:t.resourcesTitle})[table]}</h2>
    <p className={styles.muted}>{t.facilityZone}: {zone||t.zoneNotSet}. {zone&&t.facilityZoneHelp}</p>
    {!rows.length?<p role="status">{t.empty}</p>:
     <div className={styles.tableWrap}><table className={styles.table}>
-     <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.date}</th></tr></thead>
+     <thead><tr><th>{t.select}</th>{table==="slots"&&<><th>{t.start}</th><th>{t.end}</th><th>{t.serviceDetail}</th></>}
+      {table==="appointments"&&<><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th></>}
+      {table==="waitlist"&&<><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.priority}</th></>}
+      {table==="resources"&&<><th>{t.resourceCode}</th><th>{t.kind}</th><th>{t.rosterRequired}</th></>}
+      <th>{t.status}</th></tr></thead>
      <tbody>{rows.map(row=><tr key={row.id}>
-      <td><button type="button" aria-pressed={selected?.id===row.id}
-       onClick={()=>{setSelected(row);pick("slotId",row.id);if(row.resource_id)pick("resourceId",row.resource_id);}}>
-       <ChevronRight aria-hidden="true"/>{row.id.slice(0,8)}</button></td><td>{stateLabel(row.status,lang)}</td>
-      <td>{when(row.starts_at||row.created_at)}</td>
+      <td><button type="button" className={act.secondary} aria-pressed={selected?.id===row.id}
+       onClick={()=>{setSelected(row);setErrors({});if(table==="slots")pick("slotId",row.id);
+        if(table==="resources")pick("resourceId",row.id);else if(row.resource_id)pick("resourceId",row.resource_id);}}>
+       <ChevronRight aria-hidden="true"/>{t.select}</button></td>
+      {table==="slots"&&<><td>{row.starts_at?when(row.starts_at):"—"}</td><td>{row.ends_at?when(row.ends_at):"—"}</td><td>{resourceName(resourceOf(row.resource_id),lang)}</td></>}
+      {table==="appointments"&&<><td>{slotTime(row.slot_id)}</td><td>{names(row.patient_ref)}</td><td>{slotResource(row.slot_id)}</td></>}
+      {table==="waitlist"&&<><td>{names(row.patient_ref)}</td><td>{resourceName(resourceOf(row.resource_id),lang)}</td><td>{row.priority??"—"}</td></>}
+      {table==="resources"&&<><td>{row.resource_code}</td><td>{kindName(row.resource_type,lang)}</td><td>{row.roster_required?t.yes:t.no}{row.required_qualification?" · "+row.required_qualification:""}</td></>}
+      <td>{stateLabel(row.status,lang)}</td>
      </tr>)}</tbody></table></div>}
-   {cursor&&<div className={styles.actions}><button type="button" disabled={locked}
+   {resources.failure&&<UnreadList failure={resources.failure} reading={false}/>}
+   {cursor&&<div className={styles.actions}><button className={act.secondary} type="button" disabled={locked}
     onClick={()=>void loadMore()}><ChevronsDown aria-hidden="true"/>{t.loadMore}</button></div>}
-   {selected&&<details className={styles.details}><summary>{t.details}: {selected.id}</summary>
-    <dl>{Object.entries(selected).map(([k,v])=><div key={k}><dt>{fieldName(k,lang)}</dt>
-     <dd>{k==="status"?stateLabel(v,lang):typeof v==="boolean"?(v?(lang==="fr"?"Oui":"Yes"):(lang==="fr"?"Non":"No")):String(v??"—")}</dd></div>)}</dl></details>}
-   {screen==="M02-S01"&&selected&&<Link href={screenPath("M02-S02")}
+   {screen==="M02-S01"&&selected&&<p><Link href={screenPath("M02-S02")}
     onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({slotId:selected.id,...(selected.resource_id?{resourceId:selected.resource_id}:{})});}}>
-    <CalendarPlus aria-hidden="true"/>{t.book} — {selected.id.slice(0,8)}</Link>}
-   {screen==="M02-S01"&&<div>
-    <h2>{t.blockSlot}</h2>
-    {selected?.block_reason&&<p>{t.blockedWith}: {selected.block_reason}</p>}
-    <form onSubmit={e=>{e.preventDefault();blockAction("block");}}>
-     <div className={styles.grid}>
-      <Field label={t.blockReason} value={form.blockReason} onChange={change("blockReason")}/>
-     </div><div className={styles.actions}>
-      <button disabled={locked||!selected||selected.status!=="OPEN"} type="submit"><Lock aria-hidden="true"/>{t.blockSlot}</button>
-      <button type="button" disabled={locked||!selected||selected.status!=="BLOCKED"}
-       onClick={()=>blockAction("unblock")}><LockOpen aria-hidden="true"/>{t.unblockSlot}</button></div></form></div>}
+    <CalendarPlus aria-hidden="true"/>{t.book} — {selected.starts_at?when(selected.starts_at):""}</Link></p>}
   </div>}
   {state==="ready"&&<div className={styles.panel}>
-   {screen==="M02-S02"&&<form onSubmit={e=>{e.preventDefault();booking();}}>
-    <h2>{t.book}</h2><div className={styles.grid}>
+   {screen==="M02-S01"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();blockAction("block");}}>
+    <FormSection legend={t.blockSlot} note={selected?.block_reason?t.blockedWith+": "+selected.block_reason.replaceAll("_"," "):!selected?t.chooseRow:undefined}>
+     <Field label={t.blockReason} lang={lang} error={errors.blockReason}><input value={form.blockReason} autoComplete="off" onChange={e=>change("blockReason")(e.target.value.toUpperCase())}/></Field>
+    </FormSection>
+    <div className="form-actions">
+     <button disabled={locked||selected?.status!=="OPEN"} type="submit"><Lock aria-hidden="true"/>{t.blockSlot}</button>
+     <button className={act.secondary} type="button" disabled={locked||selected?.status!=="BLOCKED"}
+      onClick={()=>blockAction("unblock")}><LockOpen aria-hidden="true"/>{t.unblockSlot}</button></div></form>}
+   {screen==="M02-S02"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();booking();}}>
+    <h2>{t.book}</h2><RequiredNote lang={lang}/>
+    <FormSection legend={t.patient}>
      <PatientProofPicker id="bk-patient" lang={lang} purpose="BOOK" proofId={form.proofId} patientRef={form.patientRef} onChange={selectPatient}/>
-     <Field label={t.slot} value={form.slotId} onChange={change("slotId")}/>
-     <Field label={t.extraSlots} value={form.extraSlots} onChange={change("extraSlots")}/>
-    </div>{carried&&form.slotId&&<p className={styles.muted}>{t.carried}: {t.slot} {form.slotId.slice(0,8)}</p>}
-    <button type="submit" disabled={locked}><CalendarCheck aria-hidden="true"/>{t.book}</button>
-    {booked&&<p><Link href={screenPath("M02-S03")}><ArrowRight aria-hidden="true"/>{t.openDetail} — {booked.slice(0,8)}</Link></p>}</form>}
+     {errors.proofId&&<span className="field-error" role="alert">{errors.proofId}</span>}
+    </FormSection>
+    <FormSection legend={t.slotDetail} columns={2} note={carried&&form.slotId?t.carried+": "+t.slot:undefined}>
+     <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId}
+      onChange={v=>{change("resourceId")(v);pick("slotId","");}}/>
+     <SlotSelect label={t.slot} lang={lang} resource={form.resourceId} value={form.slotId} onChange={change("slotId")} when={when} required error={errors.slotId} version={version}/>
+     {slotOf(form.slotId)?.starts_at&&slotOf(form.slotId)?.ends_at&&<p className="field-wide">{t.duration}: {Math.round((Date.parse(slotOf(form.slotId)!.ends_at!)-Date.parse(slotOf(form.slotId)!.starts_at!))/60000)} {t.minutes} · {t.zoneLabel}: {zone||t.zoneNotSet}</p>}
+    </FormSection>
+    <FormSection legend={t.extraSlots} columns={2}>
+     <ResourceSelect label={t.extraResource} lang={lang} list={resources} value={extraResource} onChange={v=>{setExtraResource(v);setExtraSlot("");}}/>
+     <SlotSelect label={t.slot} lang={lang} resource={extraResource} value={extraSlot} onChange={setExtraSlot} when={when} version={version} exclude={[form.slotId,...ids(form.extraSlots)]} error={errors.extraSlots}/>
+     <div className="field-wide"><button className={act.secondary} type="button" disabled={!extraSlot||ids(form.extraSlots).length>=4}
+      onClick={()=>{change("extraSlots")([...ids(form.extraSlots),extraSlot].join(","));setExtraSlot("");}}><PackagePlus aria-hidden="true"/>{t.addSlot}</button></div>
+     {ids(form.extraSlots).map((id,i)=><p key={id} className="field-wide">{t.extraResource} {i+1}: {slotTime(id)} · {slotResource(id)}{" "}
+      <button className={act.secondary} type="button" onClick={()=>change("extraSlots")(ids(form.extraSlots).filter(x=>x!==id).join(","))}><Ban aria-hidden="true"/>{t.removeSlot}</button></p>)}
+    </FormSection>
+    <FormActions primary={t.book} icon={<CalendarCheck aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/>
+    {booked&&<p><Link href={screenPath("M02-S03")}><ArrowRight aria-hidden="true"/>{t.openDetail}</Link></p>}</form>}
+   {screen==="M02-S03"&&!selected&&<p role="status">{t.chooseRow}</p>}
    {screen==="M02-S03"&&selected&&<div>
-    <h2>{t.actions}</h2><p>{t.selected}: {selected.id} ({stateLabel(selected.status,lang)})</p>
+    <h2>{t.details}</h2>
+    {detail?<dl>
+      <div><dt>{t.patient}</dt><dd>{names(selected.patient_ref)}</dd></div>
+      <div><dt>{t.time}</dt><dd>{when(detail.startsAt)} – {when(detail.endsAt)}</dd></div>
+      <div><dt>{t.serviceDetail}</dt><dd>{detail.resourceCode} · {kindName(detail.resourceType,lang)}</dd></div>
+      <div><dt>{t.status}</dt><dd>{stateLabel(selected.status,lang)}</dd></div>
+      {detail.closureReasonCode&&<div><dt>{t.closure}</dt><dd>{detail.closureReasonCode.replaceAll("_"," ")}</dd></div>}</dl>:
+     <UnreadList failure={detailFailure} reading={!detailFailure}/>}
+    <h2>{t.actions}</h2>
     {["REQUESTED","CONFIRMED"].includes(selected.status)&&<details key={selected.id}><summary>{lang==="fr"?"La preuve de ce rendez-vous a expiré":"The proof of this appointment has expired"}</summary>
      <p className={styles.muted}>{lang==="fr"?"Contrôlez de nouveau l'identité du même patient, puis marquez l'arrivée.":"Check the same patient's identity again, then mark the arrival."}</p>
      <IdentityProofIssue id="ar-proof" lang={lang} purpose="ARRIVAL" onProof={()=>{}}/></details>}
-    <div className={styles.grid}><Field label={t.closureReason} value={form.closureReason} onChange={change("closureReason")}/></div>
+    {["REQUESTED","CONFIRMED","ARRIVED"].includes(selected.status)&&<div className="form-stack">
+     <Field label={t.closureReason} lang={lang} error={errors.closureReason}><input value={form.closureReason} autoComplete="off" onChange={e=>change("closureReason")(e.target.value.toUpperCase())}/></Field></div>}
     <div className={styles.actions}>
      {selected.status==="REQUESTED"&&<button type="button" disabled={locked}
       onClick={()=>action("confirm")}><CircleCheck aria-hidden="true"/>{t.confirm}</button>}
@@ -501,118 +578,138 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <thead><tr><th>{t.historyAction}</th><th>{t.historyVersion}</th><th>{t.historyTime}</th>
       {history.some(h=>h.actor_id)&&<th>{t.historyActor}</th>}</tr></thead>
      <tbody>{history.map((h,i)=><tr key={i}><td>{stateLabel(h.action,lang)}</td><td>{h.version}</td><td>{when(h.created_at)}</td>
-      {history.some(x=>x.actor_id)&&<td>{h.actor_id||"—"}</td>}</tr>)}</tbody></table></div>:
+      {history.some(x=>x.actor_id)&&<td>{h.actor_id?h.actor_id.slice(0,8):"—"}</td>}</tr>)}</tbody></table></div>:
      history?<p className={styles.muted} role="status">{t.historyEmpty}</p>:<UnreadList failure={historyFailure} reading={!historyFailure}/>}
     <h2>{t.links}</h2>
     {linksRead!=="ready"?<UnreadList failure={linksRead} reading={!linksRead}/>:links?<dl>
-      <div><dt>{t.encounter}</dt><dd>{links.encounterRef||"—"}</dd></div>
-      <div><dt>{t.referral}</dt><dd>{links.referralRef||"—"}</dd></div>
+      <div><dt>{t.encounter}</dt><dd>{links.encounterRef?t.linked+" · "+links.encounterRef.slice(0,8):t.none}</dd></div>
+      <div><dt>{t.referral}</dt><dd>{links.referralRef?t.linked+" · "+links.referralRef.slice(0,8):t.none}</dd></div>
       <div><dt>{t.linkedAt}</dt><dd>{when(links.linkedAt)}</dd></div></dl>:
      <>
       <p className={styles.muted}>{t.noLinks}</p>
       {["REQUESTED","CONFIRMED","ARRIVED","FULFILLED"].includes(selected.status)&&
-       <form onSubmit={e=>{e.preventDefault();saveLinks();}}>
-        <div className={styles.grid}>
-         <Field label={t.encounterRef} value={form.encounterRef} onChange={change("encounterRef")}/>
-         <Field label={t.referralRef} value={form.referralRef} onChange={change("referralRef")}/>
-        </div><button type="submit" disabled={locked}><Link2 aria-hidden="true"/>{t.saveLinks}</button></form>}
+       <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();saveLinks();}}>
+        <FormSection legend={t.links} columns={2}>
+         {["ARRIVED","FULFILLED"].includes(selected.status)&&selected.patient_ref&&
+          <EncounterPicker id="ln-encounter" patient={selected.patient_ref} lang={lang} label={t.encounterRef} value={form.encounterRef} onChange={change("encounterRef")}/>}
+         <div><Field label={t.referralRef} lang={lang}><select value={form.referralRef} disabled={!referrals} onChange={e=>change("referralRef")(e.target.value)}>
+           <option value="">{t.none}</option>
+           {referrals?.map(x=><option key={x.id} value={x.id}>{x.reason_code.replaceAll("_"," ")} · {stateLabel(x.status,lang)} · {when(x.created_at)}</option>)}</select></Field>
+          {referralsFailed&&<p role="status">{t.referralsFail}</p>}</div>
+        </FormSection>
+        <FormActions primary={t.saveLinks} icon={<Link2 aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>}
      </>}
     <p className={styles.muted}>{t.governance}</p>
     <div className={styles.actions}>
-     {rows.findIndex(r=>r.id===selected.id)<rows.length-1&&<button type="button" disabled={locked}
+     {rows.findIndex(r=>r.id===selected.id)<rows.length-1&&<button className={act.secondary} type="button" disabled={locked}
       onClick={()=>{if(dirty&&!window.confirm(t.leave))return;setDirty(false);
        const next=rows[rows.findIndex(r=>r.id===selected.id)+1];wanted.current=next.id;setSelected(next);}}><ArrowRight aria-hidden="true"/>{t.nextRecord}</button>}
      <Link href={screenPath("M02-S01")} onClick={guard}><ArrowLeft aria-hidden="true"/>{t.backCalendar}</Link></div>
    </div>}
    {screen==="M02-S04"&&<>
-    <h2>{t.createWait}</h2>
-    <form onSubmit={e=>{e.preventDefault();waitlist();}}>
-     <div className={styles.grid}>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();waitlist();}}>
+     <h2>{t.createWait}</h2><RequiredNote lang={lang}/>
+     <FormSection legend={t.patient}>
       <PatientProofPicker id="wl-patient" lang={lang} purpose="WAITLIST" proofId={form.proofId} patientRef={form.patientRef} onChange={selectPatient}/>
-      <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
-      <label className={styles.field}>{t.priority}<select value={form.priority}
-       onChange={e=>change("priority")(e.target.value)}>
-       {[1,2,3,4,5,6,7,8,9].map(v=><option key={v} value={String(v)}>{v}</option>)}</select></label>
-      <Field label={t.prefFrom} type="datetime-local" value={form.prefFrom} onChange={change("prefFrom")}/>
-      <Field label={t.prefUntil} type="datetime-local" value={form.prefUntil} onChange={change("prefUntil")}/>
-     </div><button disabled={locked} type="submit"><Hourglass aria-hidden="true"/>{t.createWait}</button></form>
+      {errors.proofId&&<span className="field-error" role="alert">{errors.proofId}</span>}
+     </FormSection>
+     <FormSection legend={t.preferredWindow} columns={2}>
+      <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
+      <Field label={t.priority} lang={lang} required error={errors.priority}><select value={form.priority} onChange={e=>change("priority")(e.target.value)}>
+       {[1,2,3,4,5,6,7,8,9].map(v=><option key={v} value={String(v)}>{v}</option>)}</select></Field>
+      <Field label={t.prefFrom} lang={lang} error={errors.prefFrom}><input type="datetime-local" value={form.prefFrom} onChange={e=>change("prefFrom")(e.target.value)}/></Field>
+      <Field label={t.prefUntil} lang={lang} error={errors.prefUntil}><input type="datetime-local" value={form.prefUntil} onChange={e=>change("prefUntil")(e.target.value)}/></Field>
+     </FormSection>
+     <FormActions primary={t.createWait} icon={<Hourglass aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
     {selected?.resource_id&&<p><Link href={screenPath("M02-S05")}
      onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.resource_id)writeHandoff({resourceId:selected.resource_id});}}><CalendarSearch aria-hidden="true"/>{t.findSlots}</Link></p>}
-    <h2>{t.offer}</h2><div className={styles.grid}>
-     <Field label={t.slot} value={form.offeredSlotId} onChange={change("offeredSlotId")}/>
-     <Field label={t.offerExpiry} type="datetime-local" value={form.offerExpiry} onChange={change("offerExpiry")}/></div>
-    {selected&&<dl>
+    <h2>{t.offer}</h2>
+    {selected?<dl>
+     <div><dt>{t.patient}</dt><dd>{names(selected.patient_ref)}</dd></div>
      <div><dt>{t.priority}</dt><dd>{selected.priority??"—"}</dd></div>
      <div><dt>{t.preferredWindow}</dt><dd>{selected.preferred_from||selected.preferred_until?
       (selected.preferred_from?when(selected.preferred_from):"…")+" → "+(selected.preferred_until?when(selected.preferred_until):"…"):"—"}</dd></div>
-     <div><dt>{t.expiresAt}</dt><dd>{selected.offer_expires_at?when(selected.offer_expires_at):"—"}</dd></div></dl>}
+     <div><dt>{t.expiresAt}</dt><dd>{selected.offer_expires_at?when(selected.offer_expires_at):"—"}</dd></div>
+     {selected.offered_slot_id&&<div><dt>{t.slot}</dt><dd>{slotTime(selected.offered_slot_id)} · {slotResource(selected.offered_slot_id)}</dd></div>}</dl>:
+     <p role="status">{t.chooseRow}</p>}
+    {selected?.status==="WAITING"&&<div className="form-stack"><FormSection legend={t.offer} columns={2}>
+     <SlotSelect label={t.slot} lang={lang} resource={selected.resource_id??""} value={form.offeredSlotId} onChange={change("offeredSlotId")} when={when} required error={errors.offeredSlotId} version={version}/>
+     <Field label={t.offerExpiry} lang={lang} error={errors.offerExpiry}><input type="datetime-local" value={form.offerExpiry} onChange={e=>change("offerExpiry")(e.target.value)}/></Field>
+    </FormSection></div>}
     <div className={styles.actions}>
      {selected?.status==="WAITING"&&<button type="button" disabled={locked}
       onClick={()=>action("offer",true)}><CalendarClock aria-hidden="true"/>{t.offer}</button>}
      {selected?.status==="OFFERED"&&<button type="button" disabled={locked}
       onClick={()=>action("accept")}><CircleCheck aria-hidden="true"/>{t.accept}</button>}
      {selected?.status==="OFFERED"&&selected.offer_expires_at&&Date.parse(selected.offer_expires_at)<=Date.now()&&
-      <button type="button" disabled={locked} onClick={()=>action("expire")}><TimerOff aria-hidden="true"/>{t.expire}</button>}
+      <button className={act.secondary} type="button" disabled={locked} onClick={()=>action("expire")}><TimerOff aria-hidden="true"/>{t.expire}</button>}
     </div>
-    <h2>{t.move}</h2><p className={styles.muted}>{t.work}</p>
+    <h2>{t.move}</h2>
     <p>{lang==="fr"?"Les ressources associées restent réservées ensemble si elles sont toutes disponibles au nouvel horaire.":"All companion resources must be available at the new time to move the appointment."}</p>
-    <div className={styles.tableWrap}><table className={styles.table}>
-     <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.date}</th></tr></thead>
+    <div className="form-stack"><FormSection legend={t.moveSlot} columns={2}>
+     <ResourceSelect label={t.moveResource} lang={lang} list={resources} value={moveResource} onChange={v=>{setMoveResource(v);pick("offeredSlotId","");}}/>
+     <SlotSelect label={t.moveSlot} lang={lang} resource={moveResource} value={form.offeredSlotId} onChange={change("offeredSlotId")} when={when} version={version}/>
+    </FormSection></div>
+    {!appointments.some(x=>["REQUESTED","CONFIRMED"].includes(x.status))?<p role="status">{t.moveEmpty}</p>:
+     <div className={styles.tableWrap}><table className={styles.table}>
+     <thead><tr><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.status}</th><th>{t.moveHere}</th></tr></thead>
      <tbody>{appointments.filter(x=>["REQUESTED","CONFIRMED"].includes(x.status)).map(x=>
-      <tr key={x.id}><td><button type="button" disabled={locked} onClick={()=>move(x.id,x.version)}>
-       <CalendarClock aria-hidden="true"/>{x.id.slice(0,8)}</button></td><td>{stateLabel(x.status,lang)}</td>
-       <td>{when(x.created_at)}</td></tr>)}</tbody>
-    </table></div>
+      <tr key={x.id}><td>{slotTime(x.slot_id)}</td><td>{names(x.patient_ref)}</td><td>{slotResource(x.slot_id)}</td><td>{stateLabel(x.status,lang)}</td>
+       <td><button className={act.secondary} type="button" disabled={locked||!form.offeredSlotId} onClick={()=>move(x.id,x.version)}>
+        <CalendarClock aria-hidden="true"/>{t.moveHere}</button></td></tr>)}</tbody>
+    </table></div>}
    </>}
    {screen==="M02-S05"&&<>
-    <h2>{t.facilityZone}</h2>
-    <form onSubmit={e=>{e.preventDefault();saveZone();}}>
-     <div className={styles.grid}>
-      <Field label={t.zoneInput} value={form.timeZone} onChange={change("timeZone")}/>
-     </div><button disabled={locked} type="submit"><Clock aria-hidden="true"/>{t.setZone}</button></form>
-    <h2>{t.addResource}</h2>
-    <form onSubmit={e=>{e.preventDefault();addResource();}}>
-     <div className={styles.grid}>
-      <Field label={t.resourceCode} value={form.resourceCode} onChange={change("resourceCode")}/>
-      <label className={styles.field}>{t.resourceType}<select value={form.resourceType}
-       onChange={e=>change("resourceType")(e.target.value)}>
-       {["CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING"].map(v=><option key={v} value={v}>{({CLINIC:["Clinic","Consultation"],ROOM:["Room","Salle"],PROVIDER:["Care provider","Soignant"],EQUIPMENT:["Equipment","Équipement"],IMAGING:["Imaging","Imagerie"]} as Record<string,[string,string]>)[v][lang==="fr"?1:0]}</option>)}</select></label>
-      <label className={styles.field}>{t.rosterRequired}<select value={form.rosterRequired}
-       onChange={e=>change("rosterRequired")(e.target.value)}>
-       <option value="no">{t.no}</option><option value="yes">{t.yes}</option></select></label>
-      <Field label={t.qualification} value={form.qualification} onChange={change("qualification")}/>
-     </div><p className={styles.muted}>{t.roster}</p>
-     <button disabled={locked} type="submit"><PackagePlus aria-hidden="true"/>{t.addResource}</button></form>
-    <h2>{t.publish}</h2>
-    <form onSubmit={e=>{e.preventDefault();publishSlot();}}>
-     <div className={styles.grid}>
-      <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
-      <Field label={t.start} type="datetime-local" value={form.startsAt} onChange={change("startsAt")}/>
-      <Field label={t.end} type="datetime-local" value={form.endsAt} onChange={change("endsAt")}/>
-     </div><button disabled={locked} type="submit"><CalendarPlus aria-hidden="true"/>{t.publish}</button></form>
-    <h2>{t.recurrence}</h2>
-    <form onSubmit={e=>{e.preventDefault();expand();}}>
-     <div className={styles.grid}>
-      <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
-      <Field label={t.ruleStart} value={form.ruleStart} onChange={change("ruleStart")}/>
-      <Field label={t.ruleDuration} value={form.ruleDuration} onChange={change("ruleDuration")}/>
-      <Field label={t.ruleDays} value={form.ruleDays} onChange={change("ruleDays")}/>
-      <Field label={t.ruleFrom} type="date" value={form.ruleFrom} onChange={change("ruleFrom")}/>
-      <Field label={t.ruleUntil} type="date" value={form.ruleUntil} onChange={change("ruleUntil")}/>
-     </div><button disabled={locked} type="submit"><Repeat aria-hidden="true"/>{t.expand}</button></form>
-    <h2>{t.availability}</h2>
-    <form onSubmit={e=>{e.preventDefault();void showOpen();}}>
-     <div className={styles.grid}>
-      <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
-      <Field label={t.windowFrom} type="datetime-local" value={form.availFrom} onChange={change("availFrom")}/>
-      <Field label={t.windowTo} type="datetime-local" value={form.availTo} onChange={change("availTo")}/>
-     </div><button disabled={locked} type="submit"><CalendarSearch aria-hidden="true"/>{t.checkAvailability}</button></form>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();saveZone();}}>
+     <FormSection legend={t.facilityZone}>
+      <Field label={t.zoneInput} lang={lang} required error={errors.timeZone}><input list="m02-zones" value={form.timeZone} autoComplete="off" onChange={e=>change("timeZone")(e.target.value)}/></Field>
+      <datalist id="m02-zones">{(typeof Intl.supportedValuesOf==="function"?Intl.supportedValuesOf("timeZone"):[]).map(z=><option key={z} value={z}/>)}</datalist>
+     </FormSection>
+     <FormActions primary={t.setZone} icon={<Clock aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();addResource();}}>
+     <h2>{t.addResource}</h2><RequiredNote lang={lang}/>
+     <FormSection legend={t.addResource} columns={2} note={t.roster}>
+      <Field label={t.resourceCode} lang={lang} required error={errors.resourceCode}><input value={form.resourceCode} autoComplete="off" onChange={e=>change("resourceCode")(e.target.value.toUpperCase())}/></Field>
+      <Field label={t.resourceType} lang={lang} required><select value={form.resourceType} onChange={e=>change("resourceType")(e.target.value)}>
+       {["CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING"].map(v=><option key={v} value={v}>{kindName(v,lang)}</option>)}</select></Field>
+      <Field label={t.rosterRequired} lang={lang}><select value={form.rosterRequired} onChange={e=>change("rosterRequired")(e.target.value)}>
+       <option value="no">{t.no}</option><option value="yes">{t.yes}</option></select></Field>
+      <Field label={t.qualification} lang={lang} error={errors.qualification}><input value={form.qualification} autoComplete="off" onChange={e=>change("qualification")(e.target.value.toUpperCase())}/></Field>
+     </FormSection>
+     <FormActions primary={t.addResource} icon={<PackagePlus aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();publishSlot();}}>
+     <h2>{t.publish}</h2>
+     <FormSection legend={t.publish} columns={2}>
+      <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
+      <Field label={t.start} lang={lang} required error={errors.startsAt}><input type="datetime-local" value={form.startsAt} onChange={e=>change("startsAt")(e.target.value)}/></Field>
+      <Field label={t.end} lang={lang} required error={errors.endsAt}><input type="datetime-local" value={form.endsAt} onChange={e=>change("endsAt")(e.target.value)}/></Field>
+     </FormSection>
+     <FormActions primary={t.publish} icon={<CalendarPlus aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();expand();}}>
+     <h2>{t.recurrence}</h2>
+     <FormSection legend={t.recurrence} columns={2}>
+      <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
+      <Field label={t.ruleStart} lang={lang} required error={errors.ruleStart}><input type="time" value={form.ruleStart} onChange={e=>change("ruleStart")(e.target.value)}/></Field>
+      <Field label={t.ruleDuration} lang={lang} required error={errors.ruleDuration}><input type="number" min={5} max={1440} value={form.ruleDuration} onChange={e=>change("ruleDuration")(e.target.value)}/></Field>
+      <Field label={t.ruleDays} lang={lang} required error={errors.ruleDays}><input value={form.ruleDays} autoComplete="off" onChange={e=>change("ruleDays")(e.target.value)}/></Field>
+      <Field label={t.ruleFrom} lang={lang} required error={errors.ruleFrom}><input type="date" value={form.ruleFrom} onChange={e=>change("ruleFrom")(e.target.value)}/></Field>
+      <Field label={t.ruleUntil} lang={lang} required error={errors.ruleUntil}><input type="date" value={form.ruleUntil} onChange={e=>change("ruleUntil")(e.target.value)}/></Field>
+     </FormSection>
+     <FormActions primary={t.expand} icon={<Repeat aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void showOpen();}}>
+     <h2>{t.availability}</h2>
+     <FormSection legend={t.availability} columns={2}>
+      <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
+      <Field label={t.windowFrom} lang={lang} error={errors.availFrom}><input type="datetime-local" value={form.availFrom} onChange={e=>change("availFrom")(e.target.value)}/></Field>
+      <Field label={t.windowTo} lang={lang} error={errors.availTo}><input type="datetime-local" value={form.availTo} onChange={e=>change("availTo")(e.target.value)}/></Field>
+     </FormSection>
+     <FormActions primary={t.checkAvailability} icon={<CalendarSearch aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
     {open&&(open.slots.length?<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.select}</th><th>{t.start}</th><th>{t.end}</th></tr></thead>
      <tbody>{open.slots.map(s=><tr key={s.slotId}>
       <td><Link href={screenPath("M02-S02")}
        onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({slotId:s.slotId,resourceId:open.resourceId});}}>
-       <CalendarPlus aria-hidden="true"/>{t.bookSlot} {s.slotId.slice(0,8)}</Link></td>
+       <CalendarPlus aria-hidden="true"/>{t.bookSlot}</Link></td>
       <td>{when(s.startsAt)}</td><td>{when(s.endsAt)}</td></tr>)}</tbody></table></div>:
      <p role="status">{t.noSlots}</p>)}
    </>}

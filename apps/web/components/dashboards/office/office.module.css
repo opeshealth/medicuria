@@ -1,17 +1,18 @@
 /* Office role homes. Tokens from apps/web/app/globals.css only; flat surfaces and a 16px body text. */
-.office{display:grid;gap:20px;min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
+.office{display:grid;gap:var(--space-5);min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
 .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-.refresh{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 16px;font:inherit;font-size:.875rem;font-weight:600;color:var(--navy);background:var(--surface);border:1px solid var(--control-border);border-radius:8px;cursor:pointer}
+.refresh{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;font:inherit;font-size:.875rem;font-weight:600;color:var(--navy);background:var(--surface);border:1px solid var(--control-border);border-radius:var(--radius-control);cursor:pointer}
 .refresh:hover{background:var(--surface-hover)}
 .refresh svg{width:18px;height:18px;fill:none}
 .refresh:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.head h2{margin:0;font-size:1.25rem;line-height:1.4;font-weight:600;color:var(--navy)}
+.head h2{margin:0;font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);color:var(--navy)}
+@media(max-width:767px){.head h2{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
 .quiet{margin:4px 0 0;font-size:.875rem;line-height:1.43;color:var(--muted)}
 .sub{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .atLeast{font-size:1rem;font-weight:600}
 
-.urgent{border:1px solid var(--border);border-inline-start:4px solid var(--danger);border-radius:12px;background:var(--surface);padding:clamp(16px,2vw,24px);min-width:0}
+.urgent{border:1px solid var(--border);border-inline-start:4px solid var(--danger);border-radius:var(--radius);background:var(--surface);padding:var(--card-padding);min-width:0}
 /* Nothing urgent is one quiet line, not a card. */
 .urgent[data-count="0"]{border:0;padding:0;background:none;margin:0}
 .urgent[data-count="0"] h3{display:none}
@@ -27,7 +28,7 @@
 .calm svg{width:20px;height:20px;flex-shrink:0;fill:none}
 
 .actions ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.actions a{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:10px 16px;font-size:.875rem;line-height:1.43;font-weight:600;border:1px solid var(--button-fill,var(--navy));border-radius:8px;background:var(--button-fill,var(--navy));color:var(--button-label,var(--surface));font-size:1rem;font-weight:600;text-decoration:none}
+.actions a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;line-height:1.43;border:1px solid var(--button-fill,var(--navy));border-radius:var(--radius-control);background:var(--button-fill,var(--navy));color:var(--button-label,var(--surface));font-size:.875rem;font-weight:600;text-decoration:none}
 .actions li:not(:first-child) a{background:var(--surface);color:var(--navy);border-color:var(--control-border)}
 .actions a svg{width:20px;height:20px;flex-shrink:0;fill:none}
 .actions a:hover{text-decoration:underline;text-underline-offset:4px}
@@ -52,9 +53,9 @@
 @media(max-width:767px){.actions a,.refresh{min-height:48px;overflow-wrap:anywhere;white-space:normal}}
 
 /* My work: page title with the role area and date, a slim urgent banner, large actions, then one tabbed card of work lists with figures or a second list beside it. */
-.head h2{font-size:1.75rem;line-height:1.29;font-weight:700}
+
 .area{margin:2px 0 0;color:var(--muted);font-size:1rem;line-height:1.5}
-.date{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--navy);font-size:.9375rem;font-weight:500;white-space:nowrap}
+.date{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-control);color:var(--navy);font-size:.875rem;font-weight:500;white-space:nowrap}
 .date svg{width:20px;height:20px;fill:none;flex-shrink:0}
 
 .urgent{border:1px solid var(--danger);border-inline-start-width:4px;border-radius:var(--radius);background:var(--danger-bg);padding:var(--card-padding-compact) var(--card-padding)}
@@ -65,8 +66,8 @@
 .urgent .quiet{color:var(--danger)}
 .urgent[data-count="0"] .quiet{color:var(--muted)}
 
-.actions ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
-.actions a{inline-size:100%;min-height:52px;justify-content:center;gap:12px;border-color:var(--navy);background:var(--navy);color:var(--surface);text-align:center}
+
+.actions a{justify-content:center;border-color:var(--navy);background:var(--navy);color:var(--surface);text-align:center}
 .actions li:not(:first-child) a{border-color:var(--border-strong)}
 .actions li:first-child a:hover{background:var(--nav-hover)}
 .actions li:not(:first-child) a:hover{background:var(--surface-hover)}
@@ -80,13 +81,13 @@
 /* The selected tab already names the list. */
 .queue[data-tabbed] section h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0 -4px}
-.tabs button{min-height:48px;padding:10px 14px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.9375rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px}
+.tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px}
 .tabs button:hover{color:var(--navy);background:var(--surface-hover)}
 .tabs button[aria-pressed="true"]{color:var(--link);border-bottom-color:var(--link);font-weight:700}
 .tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .queue table td[data-numeric]{white-space:nowrap}
 
-.side{display:grid;gap:20px;align-content:start;align-self:start;min-width:0}
+.side{display:grid;gap:var(--space-5);align-content:start;align-self:start;min-width:0}
 .side section{padding:var(--card-padding)}
 .figures[data-place="side"]{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
 .sideTitle{margin:0 0 12px;font-size:1.125rem;line-height:1.4;font-weight:700;color:var(--navy)}

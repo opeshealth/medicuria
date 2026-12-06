@@ -88,6 +88,7 @@
     "V211__m01_administrative_sex.sql": "581a23b6b00cee051c05f8db3a66ab263730ac2bd1ed2430fda24d4f4278415f",
     "V212__m39_fence_identity_proof_revocations.sql": "5f6342fca1372ec3cec6dd53a478df4b230939d6bb61ddcd4ee3a07890f66a6a",
     "V218__m05_note_signature_worklist_index.sql": "dad0580f6cba0d6db2281f2d544691b705550439c69caf4fdce10bdd709d5e81",
-    "V219__m03_triage_open_work_flag.sql": "96699353172f5bcb4357cf76479f83be8649a96c208456a5eca1398080ed9936"
+    "V219__m03_triage_open_work_flag.sql": "96699353172f5bcb4357cf76479f83be8649a96c208456a5eca1398080ed9936",
+    "V335__m05_diagnosis_onset.sql": "ec637735b2e2e1c2371772ca666ca517729b05cf239ccf0ca87cdd9ce14b0bc5"
   }
 }

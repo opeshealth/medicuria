@@ -1,0 +1,92 @@
+"use client";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {CircleAlert,CircleCheck,ShieldCheck} from "lucide-react";
+import {csrfHeader} from "../../lib/clinical-bff";
+import {showTime} from "../../lib/facility-profile";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
+import styles from "./TriageAssessmentWorkspace.module.css";
+
+/**
+ * M03-S03 second-clinician step: set the priority of a signed assessment. A signed case leaves the facility queue, so it is read from the
+ * AWAITING_PRIORITY view (no time limit, so a signed case cannot drop out of reach). Labels come only from the hospital's active acuity policy. The panel is not shown to a role
+ * that cannot read those labels (triage:prioritize); the server enforces that the signer cannot set the priority.
+ */
+type Row={patientId:string;caseId:string;stage:string;revision:number;arrivedAt:string};
+type Label={code:string;labelEn:string;labelFr:string};
+const TEXT={
+ en:{title:"Set priority (second clinician)",hint:"Signed assessments that have no priority yet.",patient:"Signed assessment",priority:"Priority",none:"Select",set:"Set priority",
+  empty:"No signed assessment is waiting for a priority.",noPolicy:"No active acuity policy: the hospital must publish its priority labels before a priority can be set.",failed:"The list of signed assessments could not be loaded.",
+  truncated:"The list was shortened by the service; not every case is shown.",done:"Priority recorded.",maker:"The clinician who signed this assessment cannot set its priority.",refused:"The priority was not recorded. Refresh and try again.",arrived:"arrived"},
+ fr:{title:"Définir la priorité (second clinicien)",hint:"Évaluations signées sans priorité.",patient:"Évaluation signée",priority:"Priorité",none:"Sélectionner",set:"Définir la priorité",
+  empty:"Aucune évaluation signée n'attend de priorité.",noPolicy:"Aucune politique d'acuité active : l'hôpital doit publier ses niveaux de priorité avant de pouvoir en définir une.",failed:"La liste des évaluations signées n'a pas pu être chargée.",
+  truncated:"La liste a été raccourcie par le service ; tous les dossiers ne sont pas affichés.",done:"Priorité enregistrée.",maker:"Le clinicien qui a signé cette évaluation ne peut pas en définir la priorité.",refused:"La priorité n'a pas été enregistrée. Actualisez et réessayez.",arrived:"arrivé"}
+} as const;
+const get=(url:string)=>fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+
+export function SecondClinicianStep({lang,refreshKey,onChanged}:{lang:"en"|"fr";refreshKey:number;onChanged?:()=>void}){
+ const t=TEXT[lang];
+ const [labels,setLabels]=useState<Label[]|null|undefined>(undefined);
+ const [rows,setRows]=useState<Row[]>([]),[state,setState]=useState<"loading"|"ready"|"failed">("loading"),[truncated,setTruncated]=useState(false);
+ const [caseId,setCaseId]=useState(""),[priority,setPriority]=useState(""),[busy,setBusy]=useState(false);
+ const [notice,setNotice]=useState<""|"done"|"maker"|"refused">("");
+ const commands=useRef(new Map<string,string>());
+
+ useEffect(()=>{let live=true;void (async()=>{
+  try{
+   const r=await get("/api/clinical/triage/acuity-labels");
+   if(r.status!==200)return;
+   const v=await r.json() as {active?:{labels?:Label[]}|null};
+   if(live)setLabels(v.active&&Array.isArray(v.active.labels)?v.active.labels:null);
+  }catch{/* panel stays hidden */}
+ })();return()=>{live=false;};},[]);
+ const load=useCallback(async()=>{
+  try{
+   const r=await get("/api/clinical/triage/facility-queue?view=AWAITING_PRIORITY");
+   const v=r.status===200?await r.json() as {items?:Row[];truncated?:boolean}:null;
+   if(!v||!Array.isArray(v.items)){setState("failed");return;}
+   setRows(v.items.filter(x=>x.stage==="ASSESSED"));setTruncated(v.truncated===true);setState("ready");
+  }catch{setState("failed");}
+ },[]);
+ const allowed=labels!==undefined;
+ useEffect(()=>{if(allowed)void load();},[allowed,load,refreshKey]);
+ useAutoRefresh(load,allowed);
+ const who=usePatientIdentities(rows.map(r=>r.patientId));
+ const row=rows.find(r=>r.caseId===caseId)??null;
+
+ async function submit(e:React.FormEvent){
+  e.preventDefault();
+  if(!row||!priority||busy)return;
+  setBusy(true);setNotice("");
+  const key=[row.caseId,row.revision,priority].join("|");
+  const commandId=commands.current.get(key)??crypto.randomUUID();commands.current.set(key,commandId);
+  try{
+   const r=await fetch("/api/clinical/triage/commands/"+row.patientId+"/"+row.caseId,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",
+    body:JSON.stringify({screen:"M03-S03",commandId,expectedRevision:row.revision,action:"CLINICIAN_PRIORITY_SET",text:priority})});
+   if(r.status===200){setNotice("done");setCaseId("");setPriority("");onChanged?.();}
+   else{let v:{error?:unknown;code?:unknown}|null=null;try{v=await r.json();}catch{v=null;}
+    setNotice(v?.error==="maker_checker_required"||v?.code==="maker_checker_required"?"maker":"refused");}
+   await load();
+  }catch{setNotice("refused");}
+  finally{setBusy(false);}
+ }
+
+ if(!allowed)return null;
+ return <form className={styles.card} onSubmit={e=>void submit(e)} noValidate aria-label={t.title}>
+  <h2><ShieldCheck aria-hidden="true"/>{t.title}</h2><p className={styles.hint}>{t.hint}</p>
+  {labels===null?<p className={styles.note} role="note"><CircleAlert aria-hidden="true"/>{t.noPolicy}</p>:
+   state==="failed"?<p className={styles.calm} role="alert"><CircleAlert aria-hidden="true"/>{t.failed}</p>:
+   state==="ready"&&rows.length===0?<p className={styles.calm} role="status"><CircleCheck aria-hidden="true"/>{t.empty}</p>:
+   <><div className={styles.grid}>
+     <div className={styles.field}><label htmlFor="m03-s03-signed">{t.patient}</label>
+      <select id="m03-s03-signed" value={caseId} onChange={e=>{setCaseId(e.target.value);setPriority("");setNotice("");}}><option value="">{t.none}</option>
+       {rows.map(r=><option key={r.caseId} value={r.caseId}>{patientLabel(who[r.patientId],lang)} · {t.arrived} {showTime(r.arrivedAt)}</option>)}</select></div>
+     <div className={styles.field}><label htmlFor="m03-s03-priority">{t.priority}</label>
+      <select id="m03-s03-priority" value={priority} onChange={e=>setPriority(e.target.value)}><option value="">{t.none}</option>
+       {(labels??[]).map(l=><option key={l.code} value={l.code}>{lang==="fr"?l.labelFr:l.labelEn}</option>)}</select></div>
+    </div>
+    {truncated&&<p className={styles.hint} role="note">{t.truncated}</p>}
+    <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||!row||!priority}><ShieldCheck aria-hidden="true"/>{t.set}</button></div></>}
+  <div aria-live="polite">{notice&&<p className={notice==="done"?styles.ok:styles.alert} role={notice==="done"?"status":"alert"}>{notice==="done"?<CircleCheck aria-hidden="true"/>:<CircleAlert aria-hidden="true"/>}{t[notice]}</p>}</div>
+ </form>;
+}

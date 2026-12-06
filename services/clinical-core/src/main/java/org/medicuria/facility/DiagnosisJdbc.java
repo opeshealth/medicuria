@@ -19,7 +19,9 @@ public final class DiagnosisJdbc {
   public Refused(String code){super(code);this.code=code;}
   public String code(){return code;}
  }
- public record Entry(String codeSystem,String code,String display,String certainty,String role,UUID differentialOf,UUID evidenceNoteRef){}
+ public record Entry(String codeSystem,String code,String display,String certainty,String role,UUID differentialOf,UUID evidenceNoteRef,java.time.LocalDate onsetOn){
+  public Entry(String codeSystem,String code,String display,String certainty,String role,UUID differentialOf,UUID evidenceNoteRef){this(codeSystem,code,display,certainty,role,differentialOf,evidenceNoteRef,null);}
+ }
  public record Result(UUID diagnosisId,boolean replayed){}
  private static final Set<String> SYSTEMS=Set.of("ICD-10","ICD-11","SNOMED-CT","LOCAL");
  private static final Set<String> CERTAINTY=Set.of("CONFIRMED","PROVISIONAL","SUSPECTED","RULED_OUT");
@@ -72,12 +74,13 @@ public final class DiagnosisJdbc {
   }
  }
  private UUID replay(Connection c,UUID command,UUID encounter,UUID patient,Entry e) throws SQLException {
-  try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,encounter_id,patient_id,code_system,code,certainty,diagnosis_role FROM encounter_diagnoses WHERE command_id=?")){
+  try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,encounter_id,patient_id,code_system,code,certainty,diagnosis_role,onset_on FROM encounter_diagnoses WHERE command_id=?")){
    s.setQueryTimeout(5);s.setObject(1,command);
    try(ResultSet r=s.executeQuery()){
     if(!r.next())return null;
     if(!encounter.equals(r.getObject(2,UUID.class))||!patient.equals(r.getObject(3,UUID.class))||!e.codeSystem().equals(r.getString(4))||!e.code().equals(r.getString(5))
-       ||!e.certainty().equals(r.getString(6))||!e.role().equals(r.getString(7)))throw new Refused("command_id_reused");
+       ||!e.certainty().equals(r.getString(6))||!e.role().equals(r.getString(7))
+       ||!Objects.equals(e.onsetOn(),r.getObject(8,java.time.LocalDate.class)))throw new Refused("command_id_reused");
     return r.getObject(1,UUID.class);
    }
   }
@@ -91,8 +94,8 @@ public final class DiagnosisJdbc {
     }
    }
   }
-  exec(c,"INSERT INTO encounter_diagnoses (tenant_id,facility_id,diagnosis_id,command_id,encounter_id,patient_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,source,supersedes_id,evidence_note_ref,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE','CLINICIAN_ENTERED',?,?,?,?)",
-   a.tenantId(),a.facilityId(),id,command,encounter,patient,e.codeSystem(),e.code(),e.display().strip(),e.certainty(),e.role(),e.differentialOf(),supersedes,e.evidenceNoteRef(),a.actorId(),now);
+  exec(c,"INSERT INTO encounter_diagnoses (tenant_id,facility_id,diagnosis_id,command_id,encounter_id,patient_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,source,supersedes_id,evidence_note_ref,recorded_by,recorded_at,onset_on) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'ACTIVE','CLINICIAN_ENTERED',?,?,?,?,?)",
+   a.tenantId(),a.facilityId(),id,command,encounter,patient,e.codeSystem(),e.code(),e.display().strip(),e.certainty(),e.role(),e.differentialOf(),supersedes,e.evidenceNoteRef(),a.actorId(),now,e.onsetOn());
  }
 
  public Result record(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,Entry e,Instant now){
@@ -144,11 +147,11 @@ public final class DiagnosisJdbc {
   need(a,"diagnosis:read");
   return tx(c->{
    List<Map<String,Object>> out=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,supersedes_id,error_reason,recorded_by,recorded_at FROM encounter_diagnoses WHERE encounter_id=? ORDER BY recorded_at,diagnosis_id")){
+   try(PreparedStatement s=c.prepareStatement("SELECT diagnosis_id,code_system,code,display,certainty,diagnosis_role,differential_of,status,supersedes_id,error_reason,recorded_by,recorded_at,onset_on FROM encounter_diagnoses WHERE encounter_id=? ORDER BY recorded_at,diagnosis_id")){
     s.setQueryTimeout(5);s.setObject(1,encounter);
     try(ResultSet r=s.executeQuery()){while(r.next()){
      Map<String,Object> m=new LinkedHashMap<>();m.put("diagnosisId",r.getString(1));m.put("codeSystem",r.getString(2));m.put("code",r.getString(3));m.put("display",r.getString(4));m.put("certainty",r.getString(5));m.put("role",r.getString(6));
-     m.put("differentialOf",r.getString(7));m.put("status",r.getString(8));m.put("supersedes",r.getString(9));m.put("errorReason",r.getString(10));m.put("recordedBy",r.getString(11));m.put("recordedAt",r.getTimestamp(12).toInstant().toString());out.add(m);
+     m.put("differentialOf",r.getString(7));m.put("status",r.getString(8));m.put("supersedes",r.getString(9));m.put("errorReason",r.getString(10));m.put("recordedBy",r.getString(11));m.put("recordedAt",r.getTimestamp(12).toInstant().toString());m.put("onsetOn",r.getString(13));out.add(m);
     }}
    }
    return out;

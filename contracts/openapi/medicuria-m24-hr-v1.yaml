@@ -89,6 +89,306 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Change'
+  /facility-settings/{settingKey}/decision:
+    post:
+      operationId: settingsDecide
+      summary: Settings decide
+      description: Requires `m24:roster_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: settingKey
+        in: path
+        required: true
+        schema:
+          type: string
+      x-permission: m24:roster_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+  /me/profile:
+    get:
+      operationId: myProfile
+      summary: My profile
+      description: Requires `staff:self_profile`.
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: saveMyProfile
+      summary: Save my profile
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileRequest'
+  /me/credentials:
+    post:
+      operationId: addMyCredential
+      summary: Add my credential
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialRequest'
+  /me/credentials/{id}/withdraw:
+    post:
+      operationId: withdrawMyCredential
+      summary: Withdraw my credential
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WithdrawRequest'
+  /me/account-link:
+    post:
+      operationId: requestLink
+      summary: Request link
+      description: Requires `staff:self_profile`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: staff:self_profile
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkRequest'
+  /profile-reviews:
+    get:
+      operationId: pendingReviews
+      summary: Pending reviews
+      description: Requires `m24:staff_approve`.
+      x-permission: m24:staff_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /credentials/{id}/decision:
+    post:
+      operationId: decideCredential
+      summary: Decide credential
+      description: Requires `m24:staff_approve`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialDecision'
+  /account-links/{id}/decision:
+    post:
+      operationId: decideLink
+      summary: Decide link
+      description: Requires `m24:staff_approve`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkDecision'
+  /staff/{id}/profile:
+    get:
+      operationId: staffProfile
+      summary: Staff profile
+      description: Requires a read permission checked in the service.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff-directory:
+    get:
+      operationId: directory
+      summary: Directory
+      description: Requires a read permission checked in the service.
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /organisation:
     get:
       operationId: organisation
@@ -2394,15 +2694,13 @@ components:
       type: object
       additionalProperties: false
       properties:
-        expectedVersion:
-          type: integer
-        approve:
-          type: boolean
+        proposalId:
+          type: string
+          format: uuid
+        decision:
+          type: string
         note:
           type: string
-      required:
-      - expectedVersion
-      - approve
     ContractRequest:
       type: object
       additionalProperties: false
@@ -2716,6 +3014,106 @@ components:
           type: integer
         reason:
           type: string
+    ProfileRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        preferredName:
+          type: string
+        workPhone:
+          type: string
+        personalPhone:
+          type: string
+        workEmail:
+          type: string
+        personalEmail:
+          type: string
+        addressLine:
+          type: string
+        city:
+          type: string
+        region:
+          type: string
+        country:
+          type: string
+        emergencyName:
+          type: string
+        emergencyRelationship:
+          type: string
+        emergencyPhone:
+          type: string
+        languages:
+          type: array
+          items:
+            type: string
+        consultationPoints:
+          type: array
+          items:
+            type: string
+      required:
+      - expectedVersion
+    CredentialRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+        title:
+          type: string
+        number:
+          type: string
+        issuer:
+          type: string
+        issuedOn:
+          type: string
+          format: date
+        expiresOn:
+          type: string
+          format: date
+        documentRef:
+          type: string
+    WithdrawRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+      required:
+      - expectedVersion
+    CredentialDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        note:
+          type: string
+      required:
+      - expectedVersion
+      - approve
+    LinkRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        staffNumber:
+          type: string
+    LinkDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        note:
+          type: string
+      required:
+      - expectedVersion
+      - approve
 x-permissions:
   vocabulary:
   - m24:attendance_capture
@@ -2747,6 +3145,7 @@ x-permissions:
   - m24:staff_approve
   - m24:staff_manage
   - m24:staff_read
+  - staff:self_profile
   checker:
   - m24:attendance_review
   - m24:contract_approve

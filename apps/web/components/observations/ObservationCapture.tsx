@@ -16,6 +16,14 @@ import {handoffText,interpretationText,observationReason} from "../../lib/observ
 type Phase="idle"|"loading"|"ready"|"saving"|"done"|"login"|"denied"|"held"|"refused"|"unavailable"|"invalid"|"uncertain"|"partial";
 type Kind="numeric"|"text"|"categorical";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
+/** Shortcuts that only fill the code and unit, using the same names as the triage form. Both stay editable; the server's reviewed policies decide. */
+const PRESETS=[
+ ["BODY_TEMPERATURE","°C","Temperature","Température"],["HEART_RATE","/min","Pulse / heart rate","Pouls / fréquence cardiaque"],["RESPIRATORY_RATE","/min","Respiratory rate","Fréquence respiratoire"],
+ ["BP_SYSTOLIC","mmHg","Blood pressure, systolic","Pression artérielle systolique"],["BP_DIASTOLIC","mmHg","Blood pressure, diastolic","Pression artérielle diastolique"],
+ ["SPO2_ROOM_AIR","%","SpO2 on room air","SpO2 à l’air ambiant"],["SPO2_ON_OXYGEN","%","SpO2 on oxygen","SpO2 sous oxygène"],["OXYGEN_FLOW_RATE","L/min","Oxygen flow rate","Débit d’oxygène"],
+ ["BLOOD_GLUCOSE","mmol/L","Blood glucose","Glycémie"],["BODY_WEIGHT","kg","Weight","Poids"],["BODY_HEIGHT","cm","Height","Taille"],
+ ["PAIN_SCORE","/10","Pain score","Score de douleur"],["GCS_TOTAL","/15","Glasgow Coma Scale","Score de Glasgow"]
+] as const;
 const SOURCES=["MANUAL_ENTRY","PATIENT_REPORTED","DEVICE_VERIFIED"] as const;
 const t={
  en:{title:"Observation capture",patient:"Patient ID",encounter:"Encounter ID",load:"Load encounter",clear:"Clear patient context",code:"Observation code",
@@ -29,7 +37,7 @@ const t={
   partial:"The observation was recorded. A later step was declined. Review the recorded observation before continuing.",
   meaning:"Interpretation",meaningNone:"Interpretation unavailable: the stored result could not be read. Do not assume the value is normal.",alertNone:"No alert was raised for this value.",alertUnknown:"The alert status could not be read. Do not assume that anyone was alerted.",alertTeam:"No clinician is named on this encounter: the alert is with the on-duty team on the “Observation review” screen.",
   listTitle:"Recorded observations",listCode:"Code to list",listShow:"Show recorded observations",listNeed:"Enter the code to list.",listIdle:"No list requested.",listEmpty:"No observation recorded for this code.",listMore:"More rows exist; the first page is shown. Open “Longitudinal measurements” for the full series.",status:"Status",
-  note:"The server decides admission, plausibility and quarantine from reviewed policies. Nothing here is clinical approval.",lang:"Français"},
+  note:"The server decides admission, plausibility and quarantine from reviewed policies. Nothing here is clinical approval.",lang:"Français",preset:"Common measurement",presetNone:"Other (type the code)",missing:"Still required:"},
  fr:{title:"Saisie d’observation",patient:"Identifiant du patient",encounter:"Identifiant de la consultation",load:"Charger la consultation",clear:"Effacer le contexte patient",code:"Code d’observation",
   kind:"Type de valeur",numeric:"Numérique",text:"Texte",categorical:"Catégoriel",value:"Valeur",unit:"Unité",at:"Heure de mesure",method:"Méthode / contexte",
   source:"Source",MANUAL_ENTRY:"Saisie manuelle",PATIENT_REPORTED:"Déclarée par le patient",DEVICE_VERIFIED:"Appareil vérifié",detail:"Détail de la source (facultatif)",device:"Identifiant de l’appareil",
@@ -41,7 +49,7 @@ const t={
   partial:"L’observation a été enregistrée. Une étape suivante a été refusée. Consultez l’observation enregistrée avant de continuer.",
   meaning:"Interprétation",meaningNone:"Interprétation indisponible : le résultat enregistré n’a pas pu être lu. Ne supposez pas que la valeur est normale.",alertNone:"Aucune alerte n’a été émise pour cette valeur.",alertUnknown:"L’état de l’alerte n’a pas pu être lu. Ne supposez pas que quelqu’un a été alerté.",alertTeam:"Aucun clinicien n’est désigné pour cette consultation : l’alerte est confiée à l’équipe de garde sur l’écran « Revue des observations ».",
   listTitle:"Observations enregistrées",listCode:"Code à afficher",listShow:"Afficher les observations enregistrées",listNeed:"Saisissez le code à afficher.",listIdle:"Aucune liste demandée.",listEmpty:"Aucune observation enregistrée pour ce code.",listMore:"D’autres lignes existent ; la première page est affichée. Ouvrez « Mesures longitudinales » pour la série complète.",status:"Statut",
-  note:"Le serveur décide de l’admission, de la plausibilité et de la mise en quarantaine selon des politiques révisées. Aucune approbation clinique ici.",lang:"English"}
+  note:"Le serveur décide de l’admission, de la plausibilité et de la mise en quarantaine selon des politiques révisées. Aucune approbation clinique ici.",lang:"English",preset:"Mesure courante",presetNone:"Autre (saisir le code)",missing:"Encore obligatoire :"}
 };
 type Step={operation:string;inputs:Record<string,string>};
 type CaptureAttempt={scope:string;boundary:string|null;next:number;commands:(Step&{commandId:string;expectedRevision:number})[]};
@@ -96,6 +104,7 @@ export default function ObservationCapture(){
  },[base,ids,patient,encounter,scope,deny]);
  useEffect(()=>{if(seedLoad&&ids){setSeedLoad(false);void load();}},[seedLoad,ids,load]);
  const complete=ids&&loaded&&code.trim()&&value.trim()&&unit.trim()&&at&&(source!=="DEVICE_VERIFIED"||device.trim());
+ const missing=([[code,x.code],[value,x.value],[unit,x.unit],[at,x.at],...(source==="DEVICE_VERIFIED"?[[device,x.device]]:[])] as [string,string][]).filter(([v])=>!v.trim()).map(([,label])=>label);
  const explain=useCallback(async(observationId:string,ofCode:string,still:()=>boolean)=>{
   const read=async(url:string)=>{try{const r=await fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error"});return r.status===200?await r.json():null;}catch{return null;}};
   const [lineage,alerts]=await Promise.all([read(base+"/observations/"+observationId+"/lineage"),read("/api/clinical/observation-governance/alerts?observationId="+observationId)]);
@@ -186,8 +195,10 @@ export default function ObservationCapture(){
   <div role="status" aria-live="polite" data-clinical-status={phase}>{status}{phase!=="done"&&message&&<span> {message}</span>}</div>
   {outcome&&<div role="alert" data-observation-outcome={outcome.meaning} data-observation-alert={outcome.alert}><p><strong>{x.meaning}:</strong> {outcome.meaning==="UNREADABLE"?x.meaningNone:interpretationText(outcome.meaning,lang)}</p>
    <p>{outcome.alert==="UNREADABLE"?x.alertUnknown:outcome.alert==="NONE"?x.alertNone:handoffText(outcome.alert,lang)}{outcome.route==="ON_DUTY_TEAM"&&<> {x.alertTeam}</>}</p></div>}
-  {loaded&&<form noValidate onSubmit={e=>{e.preventDefault();void submit();}} aria-label={x.title}>
+  {loaded&&<form className="syn-m06-capture" noValidate onSubmit={e=>{e.preventDefault();void submit();}} aria-label={x.title}>
    <fieldset disabled={attempt.current!==null} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}>
+   <label>{x.preset}<select value={PRESETS.some(p=>p[0]===code)?code:""} onChange={e=>{const p=PRESETS.find(q=>q[0]===e.target.value);setCode(p?p[0]:"");setUnit(p?p[1]:"");if(p)setKind("numeric");}}>
+    <option value="">{x.presetNone}</option>{PRESETS.map(p=><option key={p[0]} value={p[0]}>{lang==="fr"?p[3]:p[2]} ({p[1]})</option>)}</select></label>
    <label>{x.code}<input value={code} maxLength={128} onChange={e=>setCode(e.target.value)} autoComplete="off"/></label>
    <label>{x.kind}<select value={kind} onChange={e=>setKind(e.target.value as Kind)}>
     <option value="numeric">{x.numeric}</option><option value="text">{x.text}</option><option value="categorical">{x.categorical}</option></select></label>
@@ -200,6 +211,7 @@ export default function ObservationCapture(){
    {source==="DEVICE_VERIFIED"&&<label>{x.device}<input value={device} maxLength={128} onChange={e=>setDevice(e.target.value)} autoComplete="off"/></label>}
    <label>{x.detail}<input value={detail} maxLength={100} onChange={e=>setDetail(e.target.value)} autoComplete="off"/></label>
    </fieldset>
+   {missing.length>0&&attempt.current===null&&<p className="syn-m06-wide">{x.missing} {missing.join(", ")}</p>}
    <button type="submit" disabled={busy||!complete}><Save aria-hidden="true"/>{attempt.current?x.retry:x.submit}</button>
   </form>}
   {loaded&&<section aria-label={x.listTitle}><h2>{x.listTitle}</h2>

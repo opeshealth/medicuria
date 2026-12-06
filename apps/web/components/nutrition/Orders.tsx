@@ -4,7 +4,7 @@ import {call,dietProblem,newKey,parseCodes,validCodes} from "../../lib/nutrition
 import type {AuditEvent,Failure,Order,Page} from "../../lib/nutrition/client";
 import {enumLabel,errorKey,safetyLabel} from "../../lib/nutrition/i18n";
 import {Ban,Check,Pencil,RefreshCw,Send,X} from "lucide-react";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carriedPatient} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carriedPatient,PatientSelect,staffShort,useWardPatients} from "./ui";
 
 const DIETS=["REGULAR","DIABETIC","RENAL","CARDIAC","LOW_SODIUM","HIGH_PROTEIN","CLEAR_LIQUID","FULL_LIQUID","PUREED","NIL_BY_MOUTH"];
 const TEXTURES=["NORMAL","SOFT_BITE_SIZED","MINCED_MOIST","PUREED","LIQUIDISED","NONE"];
@@ -48,6 +48,7 @@ function Inner(){
  const detail=useLoad<Order>(signal=>selected?call("GET",`orders/${selected}`,{signal}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[selected]);
  const history=useLoad<AuditEvent[]>(signal=>selected?call("GET",`orders/${selected}/history`,{signal}):Promise.resolve({ok:true,status:200,data:[]}),[selected,detail.data?.version]);
  const order=selected?detail.data:undefined;
+ const patients=useWardPatients();
 
  const edit=<K extends keyof Form>(k:K,v:Form[K])=>{setForm(f=>({...f,[k]:v}));key.current=newKey();setFailure(null);setDone(null);};
  const restrictions=parseCodes(form.restrictions),excluded=parseCodes(form.excludedAllergens);
@@ -97,8 +98,7 @@ function Inner(){
     <Field id="or-status" label={t("or.filterStatus")}>
      <select id="or-status" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}>
       <option value="">{t("common.any")}</option>{STATUSES.map(s=><option key={s} value={s}>{enumLabel(lang,"order",s)}</option>)}</select></Field>
-    <Field id="or-patient" label={t("or.filterPatient")}>
-     <input id="or-patient" className={`${styles.input} ${styles.mono}`} value={patient} maxLength={36} onChange={e=>{setPatient(e.target.value.trim());setPage(0);}}/></Field>
+    <PatientSelect id="or-patient" label={t("or.filterPatient")} any value={patient} onChange={v=>{setPatient(v);setPage(0);}}/>
    </div>
    <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
    <div aria-busy={list.phase==="loading"} style={{marginTop:12}}>
@@ -109,7 +109,7 @@ function Inner(){
      <ul className={styles.list}>{list.data.items.map(o=><li key={o.id}>
       <button type="button" className={styles.row} aria-pressed={selected===o.id} onClick={()=>{setSelected(o.id);setFailure(null);setPending(null);}}>
        <span><Badge tone={toneFor(o.status)}>{enumLabel(lang,"order",o.status)}</Badge> <strong>{enumLabel(lang,"diet",o.dietCategory)}</strong> · {enumLabel(lang,"texture",o.texture)}</span>
-       <span className={`${styles.hint} ${styles.mono}`}>{o.patientRef}</span>
+       <span className={styles.hint}>{patients.label(o.patientRef)}</span>
        <span className={styles.hint}>{t("common.updated")} {fmtTime(lang,o.updatedAt)} · v{o.version}</span>
       </button></li>)}</ul>
      <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
@@ -122,7 +122,7 @@ function Inner(){
     <p className={styles.hint}>{t("or.clinicalOnly")}</p>
     <form onSubmit={e=>{e.preventDefault();void submit();}} noValidate>
      <div className={styles.formGrid}>
-      <Field id="of-patient" label={t("or.form.patient")}><input id="of-patient" className={`${styles.input} ${styles.mono}`} value={form.patientRef} disabled={mode==="amend"} onChange={e=>edit("patientRef",e.target.value.trim())}/></Field>
+      <PatientSelect id="of-patient" label={t("or.form.patient")} value={form.patientRef} disabled={mode==="amend"} onChange={v=>edit("patientRef",v)}/>
       <Field id="of-ref" label={t("or.form.clinicalRef")}><input id="of-ref" className={`${styles.input} ${styles.mono}`} value={form.clinicalOrderRef} onChange={e=>edit("clinicalOrderRef",e.target.value.trim())}/></Field>
       <Field id="of-diet" label={t("or.form.diet")}><select id="of-diet" className={styles.input} value={form.diet} onChange={e=>edit("diet",e.target.value)}>
        {DIETS.map(d=><option key={d} value={d}>{enumLabel(lang,"diet",d)}</option>)}</select></Field>
@@ -162,10 +162,10 @@ function Inner(){
       <dt>{t("or.field.timing")}</dt><dd>{order.mealTiming.map(m=>enumLabel(lang,"meal",m)).join(", ")||t("common.none")}</dd>
       <dt>{t("or.field.instructions")}</dt><dd>{order.specialInstructions||t("common.none")}</dd>
       <dt>{t("or.field.effective")}</dt><dd>{fmtTime(lang,order.effectiveFrom)} → {order.effectiveTo?fmtTime(lang,order.effectiveTo):"∞"}</dd>
-      <dt>{t("or.field.prescriber")}</dt><dd className={styles.mono}>{order.prescriberId}</dd>
-      <dt>{t("or.field.approver")}</dt><dd className={styles.mono}>{order.approverId??"—"}</dd>
+      <dt>{t("or.field.prescriber")}</dt><dd>{staffShort(lang,order.prescriberId)}</dd>
+      <dt>{t("or.field.approver")}</dt><dd>{staffShort(lang,order.approverId)}</dd>
       <dt>{t("or.field.allergyVersion")}</dt><dd>{order.reconciledAllergyVersion??"—"}</dd>
-      {order.supersedesId&&<><dt>{t("or.field.supersedes")}</dt><dd className={styles.mono}>{order.supersedesId}</dd></>}
+      {order.supersedesId&&<><dt>{t("or.field.supersedes")}</dt><dd>{order.supersedesId.slice(0,8)}</dd></>}
       {order.statusReason&&<><dt>{t("common.reason")}</dt><dd>{order.statusReason}</dd></>}
       <dt>{t("common.version")}</dt><dd>{order.version}</dd>
      </dl>
@@ -182,10 +182,11 @@ function Inner(){
        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setPending(null)}><X aria-hidden="true"/>{t("common.cancel")}</button></div>
      </form>}
      <h3>{t("or.history")}</h3>
+     {history.phase==="failed"&&history.failure&&<FailureView failure={history.failure} onRetry={history.reload}/>}
      {history.data&&history.data.length===0&&<p>{t("or.noHistory")}</p>}
      {history.data&&history.data.length>0&&<ol className={styles.timeline}>{history.data.map(h=><li key={h.eventId}>
-      <strong>{h.action}</strong> {h.fromStatus?`${h.fromStatus} → `:""}{h.toStatus} · v{h.aggregateVersion}
-      <div className={styles.hint}>{fmtTime(lang,h.occurredAt)} · <span className={styles.mono}>{h.actorId}</span></div></li>)}</ol>}
+      <strong>{h.action.replaceAll("_"," ")}</strong> {h.fromStatus?`${enumLabel(lang,"order",h.fromStatus)} → `:""}{enumLabel(lang,"order",h.toStatus)} · v{h.aggregateVersion}
+      <div className={styles.hint}>{fmtTime(lang,h.occurredAt)} · <span>{staffShort(lang,h.actorId)}</span></div></li>)}</ol>}
     </>}
    </section>
   </div>

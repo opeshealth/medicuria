@@ -10,6 +10,10 @@ import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {call,type Failure,type Result} from "../../lib/programmes/client";
 import {PAGES,errorText,word,type Lang,type Slug} from "../../lib/programmes/pages";
+import {cellText,codeLabel} from "../../lib/programmes/codes";
+import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {cellText,codeLabel} from "../../lib/programmes/codes";
+import {usePatientNames} from "../../lib/app-shell/patient-names";
 
 /** One icon per programme page, shared by the page navigators of every programme. */
 const PAGE_ICONS:Record<string,LucideIcon>={connection:PlugZap,policy:ShieldCheck,mapping:ArrowLeftRight,outbox:Send,exceptions:TriangleAlert,inbox:InboxIcon,reconciliation:Scale,identity:IdCard,
@@ -30,7 +34,7 @@ const tone=(v:unknown)=>{const x=String(v).toUpperCase();
  if(["FAILED","REJECTED","QUARANTINED","MISMATCH","UNAVAILABLE","REFUSED","FENCED"].includes(x))return styles.bDanger;
  if(["DRAFT","REQUESTED","PROPOSED","OPEN","PENDING","UNKNOWN","RETRY_SCHEDULED","UNLINK_PROPOSED","STORED_ONLY"].includes(x))return styles.bWarn;
  return styles.bNeutral;};
-export const Badge=({v}:{v:unknown})=><span className={`${styles.badge} ${tone(v)}`}>{s(v)}</span>;
+export function Badge({v}:{v:unknown}){const [lang]=useShellLanguage();return <span className={`${styles.badge} ${tone(v)}`}>{cellText(lang,v)}</span>;}
 
 export function useData<T>(path:string|null){
  const [r,setR]=useState<Result<T>|null>(null);const [tick,setTick]=useState(0);
@@ -69,11 +73,13 @@ export function Text({id,label,value,set,area,type="text",hint}:{id:string;label
   {hint&&<span className={styles.hint}>{hint}</span>}</div>;
 }
 export function Pick({id,label,value,set,options}:{id:string;label:string;value:string;set:(v:string)=>void;options:string[]}){
- return <div className={styles.field}><label htmlFor={id}>{label}</label><select id={id} className={styles.input} value={value} onChange={e=>set(e.target.value)}>{options.map(o=><option key={o} value={o}>{o||"—"}</option>)}</select></div>;
+ const [lang]=useShellLanguage();
+ return <div className={styles.field}><label htmlFor={id}>{label}</label><select id={id} className={styles.input} value={value} onChange={e=>set(e.target.value)}>{options.map(o=><option key={o} value={o}>{o?codeLabel(lang,o):"—"}</option>)}</select></div>;
 }
 export function Table({rows,cols,c,action}:{rows:Row[];cols:[string,string,string][];c:Ctx;action?:(r:Row)=>ReactNode}){
+ const patient=usePatientNames(rows.map(r=>typeof r.patientRef==="string"?r.patientRef:null));
  if(!rows.length)return <div className={styles.state} role="status"><h3>{c.w("empty")}</h3></div>;
- const cell=(r:Row,k:string)=>k.endsWith("At")||k==="createdAt"?when(c.lang,r[k]):/status|state$/i.test(k)?<Badge v={r[k]}/>:s(r[k]);
+ const cell=(r:Row,k:string)=>k.endsWith("At")||k==="createdAt"?when(c.lang,r[k]):/status|state$/i.test(k)?<Badge v={r[k]}/>:k==="patientRef"?patient(r[k]):cellText(c.lang,r[k]);
  return <div style={{overflowX:"auto"}}><table className={styles.table}><thead><tr>{cols.map(x=><th key={x[0]} scope="col">{c.lang==="fr"?x[2]:x[1]}</th>)}{action&&<th scope="col"><span className={styles.hint}>{c.w("details")}</span></th>}</tr></thead>
   <tbody>{rows.map((r,i)=><tr key={String(r.id??r.eventId??r.dataset??i)}>{cols.map(x=><td key={x[0]}>{cell(r,x[0])}</td>)}{action&&<td>{action(r)}</td>}</tr>)}</tbody></table></div>;
 }
@@ -215,7 +221,7 @@ function Outbox({c}:{c:Ctx}){
  <Loaded c={c} r={r} reload={reload}>{d=><>
   {d.connection!=="CONFIGURED"&&<div className={`${styles.banner} ${styles.bannerInfo}`} role="status">{c.w("notConfigured")}</div>}
   {d.pausedUntil&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.w("paused")} {when(c.lang,d.pausedUntil)}</div>}
-  <p className={styles.badges} aria-label={c.w("counts")}>{d.counts.map(x=><span key={String(x.state)} className={`${styles.badge} ${tone(x.state)}`}>{s(x.state)}: {s(x.n)}</span>)}</p>
+  <p className={styles.badges} aria-label={c.w("counts")}>{d.counts.map(x=><span key={String(x.state)} className={`${styles.badge} ${tone(x.state)}`}>{cellText(c.lang,x.state)}: {s(x.n)}</span>)}</p>
   <Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["state","State","État"],["aggregateVersion","Version","Version"],["operation","Operation","Opération"],["attempts","Attempts","Tentatives"],["lastCode","Last answer","Dernière réponse"],["holdReason","Held because","Retenu car"],["createdAt","Created","Créé"]]}
    action={x=><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(String(x.eventId))}><Eye aria-hidden="true"/>{c.w("details")}</button>}/>
   <Pager c={c} p={d} set={setPage}/></>}</Loaded>

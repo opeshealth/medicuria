@@ -14,6 +14,10 @@ import {allergyCall} from "../../lib/allergies/client";
 import {dict,errorText,label,type Lang,type Key} from "./allergy-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {Field as KitField,FormSection,RequiredNote} from "../dashboards/kit/Form";
+import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
+import {staffName,useStaffNames} from "../notes/use-staff-names";
+import actions from "../shared-pickers/actions.module.css";
 import {Check,ClipboardCheck,FilePlus2,History,ListChecks,Minus,PenLine,Plus,RefreshCcw,X} from "lucide-react";
 
 /**
@@ -58,61 +62,66 @@ function entryBody(d:Draft,mode:"new"|"correct"):Record<string,unknown>|null{
  return body;
 }
 
-function Field({id,label:text,value,onChange,hint}:{id:string;label:string;value:string;onChange:(v:string)=>void;hint?:string}){
- return <label className={styles.field} htmlFor={id}>{text}<input id={id} value={value} spellCheck={false} autoComplete="off" aria-describedby={hint?id+"-hint":undefined} onChange={e=>onChange(e.target.value)}/>{hint&&<span id={id+"-hint"} className={styles.muted}>{hint}</span>}</label>;
+function Field({id,label:text,value,onChange,hint,lang,required,type,max}:{id:string;label:string;value:string;onChange:(v:string)=>void;hint?:string;lang:Lang;required?:boolean;type?:string;max?:number}){
+ return <KitField label={text} lang={lang} required={required} hint={hint}><input id={id} type={type} maxLength={max} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
 }
-function Select({id,label:text,value,onChange,options,render,allowEmpty,emptyLabel,disabled}:{id:string;label:string;value:string;onChange:(v:string)=>void;options:string[];render:(v:string)=>string;allowEmpty?:boolean;emptyLabel?:string;disabled?:boolean}){
- return <label className={styles.field} htmlFor={id}>{text}<select id={id} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>{allowEmpty&&<option value="">{emptyLabel}</option>}{options.map(o=><option key={o} value={o}>{render(o)}</option>)}</select></label>;
+function Select({id,label:text,value,onChange,options,render,allowEmpty,emptyLabel,disabled,lang,required}:{id:string;label:string;value:string;onChange:(v:string)=>void;options:string[];render:(v:string)=>string;allowEmpty?:boolean;emptyLabel?:string;disabled?:boolean;lang:Lang;required?:boolean}){
+ return <KitField label={text} lang={lang} required={required}><select id={id} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>{allowEmpty&&<option value="">{emptyLabel}</option>}{options.map(o=><option key={o} value={o}>{render(o)}</option>)}</select></KitField>;
 }
+const substanceName=(i:Item)=>i.substance.display??i.substance.text??(i.substance.system+" | "+i.substance.code);
 
 function EntryFields({prefix,d,set,lang,t,mode}:{prefix:string;d:Draft;set:(next:Draft)=>void;lang:Lang;t:(k:Key)=>string;mode:"new"|"correct"}){
  const up=<K extends keyof Draft>(k:K)=>(v:Draft[K])=>set({...d,[k]:v});
  const errorEntry=d.verification==="entered-in-error";
  return <>
-  <div className={styles.grid}>
-   <Select id={prefix+"-type"} label={t("type")} value={d.type} onChange={up("type")} options={TYPES} render={v=>stateLabel(v,lang)}/>
-   <Select id={prefix+"-cat"} label={t("category")} value={d.category} onChange={up("category")} options={CATEGORIES} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
-   <Select id={prefix+"-crit"} label={t("criticality")} value={d.criticality} onChange={up("criticality")} options={CRIT} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
-   <Select id={prefix+"-ver"} label={t("verification")} value={d.verification} onChange={up("verification")} options={mode==="new"?["unconfirmed","presumed","confirmed"]:VERIF} render={v=>stateLabel(v,lang)}/>
-   {mode==="correct"&&<Select id={prefix+"-clin"} label={t("clinical")} value={errorEntry?"":d.clinical} onChange={up("clinical")} options={CLIN} render={v=>stateLabel(v,lang)} disabled={errorEntry} allowEmpty emptyLabel={t("none")}/>}
-   <Field id={prefix+"-sys"} label={t("system")} value={d.system} onChange={up("system")}/>
-   <Field id={prefix+"-code"} label={t("code")} value={d.code} onChange={up("code")}/>
-   <Field id={prefix+"-cver"} label={t("codeVersion")} value={d.codeVersion} onChange={up("codeVersion")}/>
-   <Field id={prefix+"-disp"} label={t("display")} value={d.display} onChange={up("display")}/>
-   <Field id={prefix+"-text"} label={t("uncoded")} value={d.text} onChange={up("text")}/>
-   <Field id={prefix+"-onset"} label={t("onset")} value={d.onset} onChange={up("onset")} hint="YYYY-MM-DD"/>
-   <Select id={prefix+"-src"} label={t("sourceType")} value={d.sourceType} onChange={up("sourceType")} options={SRC} render={v=>label(lang,"src",v)}/>
-   <Field id={prefix+"-sref"} label={t("sourceRef")} value={d.sourceRef} onChange={up("sourceRef")}/>
-   <Field id={prefix+"-reason"} label={t("reasonCode")} value={d.reasonCode} onChange={up("reasonCode")}/>
-  </div>
-  <fieldset className={styles.details}><legend>{t("reactionsHeading")}</legend>
+  <FormSection legend={t("sectionClassification")} columns={2}>
+   <Select lang={lang} required id={prefix+"-type"} label={t("type")} value={d.type} onChange={up("type")} options={TYPES} render={v=>stateLabel(v,lang)}/>
+   <Select lang={lang} id={prefix+"-cat"} label={t("category")} value={d.category} onChange={up("category")} options={CATEGORIES} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
+   <Select lang={lang} id={prefix+"-crit"} label={t("criticality")} value={d.criticality} onChange={up("criticality")} options={CRIT} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
+   <Select lang={lang} required id={prefix+"-ver"} label={t("verification")} value={d.verification} onChange={up("verification")} options={mode==="new"?["unconfirmed","presumed","confirmed"]:VERIF} render={v=>stateLabel(v,lang)}/>
+   {mode==="correct"&&<Select lang={lang} id={prefix+"-clin"} label={t("clinical")} value={errorEntry?"":d.clinical} onChange={up("clinical")} options={CLIN} render={v=>stateLabel(v,lang)} disabled={errorEntry} allowEmpty emptyLabel={t("none")}/>}
+  </FormSection>
+  <FormSection legend={t("sectionSubstance")} columns={2} note={t("substanceHint")}>
+   <Field lang={lang} id={prefix+"-sys"} label={t("system")} value={d.system} onChange={up("system")}/>
+   <Field lang={lang} id={prefix+"-code"} label={t("code")} value={d.code} onChange={up("code")}/>
+   <Field lang={lang} id={prefix+"-cver"} label={t("codeVersion")} value={d.codeVersion} onChange={up("codeVersion")}/>
+   <Field lang={lang} id={prefix+"-disp"} label={t("display")} value={d.display} onChange={up("display")}/>
+   <Field lang={lang} id={prefix+"-text"} label={t("uncoded")} value={d.text} onChange={up("text")}/>
+  </FormSection>
+  <FormSection legend={t("sectionSource")} columns={2}>
+   <Field lang={lang} id={prefix+"-onset"} label={t("onset")} value={d.onset} onChange={up("onset")} type="date"/>
+   <Select lang={lang} required id={prefix+"-src"} label={t("sourceType")} value={d.sourceType} onChange={up("sourceType")} options={SRC} render={v=>label(lang,"src",v)}/>
+   <Field lang={lang} id={prefix+"-sref"} label={t("sourceRef")} value={d.sourceRef} onChange={up("sourceRef")}/>
+   <Field lang={lang} id={prefix+"-reason"} label={t("reasonCode")} value={d.reasonCode} onChange={up("reasonCode")} required={mode==="correct"} hint={t("reasonHint")}/>
+  </FormSection>
+  <fieldset className="form-section"><legend>{t("reactionsHeading")}</legend>
    {d.reactions.map((r,i)=><div key={i} className={styles.grid}>
-    <Field id={prefix+"-rs"+i} label={t("reactionSystem")} value={r.system} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,system:v}:x)})}/>
-    <Field id={prefix+"-rc"+i} label={t("reactionCode")} value={r.code} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,code:v}:x)})}/>
-    <Field id={prefix+"-rd"+i} label={t("reactionDisplay")} value={r.display} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,display:v}:x)})}/>
-    <Select id={prefix+"-rv"+i} label={t("severity")} value={r.severity} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,severity:v}:x)})} options={SEV} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
+    <Field lang={lang} id={prefix+"-rs"+i} label={t("reactionSystem")} value={r.system} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,system:v}:x)})}/>
+    <Field lang={lang} id={prefix+"-rc"+i} label={t("reactionCode")} value={r.code} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,code:v}:x)})}/>
+    <Field lang={lang} id={prefix+"-rd"+i} label={t("reactionDisplay")} value={r.display} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,display:v}:x)})}/>
+    <Select lang={lang} id={prefix+"-rv"+i} label={t("severity")} value={r.severity} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,severity:v}:x)})} options={SEV} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
    </div>)}
    <div className={styles.actions}>
-    <button type="button" disabled={d.reactions.length>=20} onClick={()=>set({...d,reactions:[...d.reactions,{system:"",code:"",display:"",severity:""}]})} className="button"><Plus className="icon-md" aria-hidden="true"/>{t("addReaction")}</button>
-    <button type="button" disabled={!d.reactions.length} onClick={()=>set({...d,reactions:d.reactions.slice(0,-1)})} className="button"><Minus className="icon-md" aria-hidden="true"/>{t("removeReaction")}</button>
+    <button type="button" disabled={d.reactions.length>=20} onClick={()=>set({...d,reactions:[...d.reactions,{system:"",code:"",display:"",severity:""}]})} className={actions.secondary}><Plus className="icon-md" aria-hidden="true"/>{t("addReaction")}</button>
+    <button type="button" disabled={!d.reactions.length} onClick={()=>set({...d,reactions:d.reactions.slice(0,-1)})} className={actions.secondary}><Minus className="icon-md" aria-hidden="true"/>{t("removeReaction")}</button>
    </div>
   </fieldset>
  </>;
 }
 
-function EntryTable({items,lang,t,detail}:{items:Item[];lang:Lang;t:(k:Key)=>string;detail:(id:string,label:string,children:ReactNode)=>ReactNode}){
+function EntryTable({items,lang,t,detail,who}:{who:(id:string|null)=>string;items:Item[];lang:Lang;t:(k:Key)=>string;detail:(id:string,label:string,children:ReactNode)=>ReactNode}){
  return <div className={styles.tableWrap}><table className={styles.table}>
   <caption className={styles.muted}>{t("entries")}</caption>
   <thead><tr><th scope="col">{t("colSubstance")}</th><th scope="col">{t("colType")}</th><th scope="col">{t("colReactions")}</th><th scope="col">{t("colCriticality")}</th><th scope="col">{t("colClinical")}</th>
    <th scope="col">{t("colVerification")}</th><th scope="col">{t("colSource")}</th><th scope="col">{t("colRecorded")}</th><th scope="col">{t("colVersion")}</th></tr></thead>
   <tbody>{items.map(i=><tr key={i.allergyId}>
-   <td>{i.substance.system?<>{i.substance.system} | {i.substance.code}{i.substance.version?" | "+i.substance.version:""}{i.substance.display?<><br/>{i.substance.display}</>:null}</>:i.substance.text}</td>
+   <td>{i.substance.system?<>{i.substance.system} | {i.substance.code}{i.substance.version?" | "+i.substance.version:""}{i.substance.display?<><br/>{i.substance.display}</>:null}</>:i.substance.text}{i.onsetOn?<><br/>{t("onsetShort")}: {i.onsetOn}</>:null}</td>
    <td>{stateLabel(i.type,lang)}{i.category?" / "+stateLabel(i.category,lang):""}</td>
    <td>{i.reactions.length?<ul>{i.reactions.map((r,k)=><li key={k}>{r.system} | {r.code}{r.display?" - "+r.display:""}{r.severity?" ("+stateLabel(r.severity,lang)+")":""}</li>)}</ul>:"-"}</td>
    <td>{i.criticality?stateLabel(i.criticality,lang):"-"}</td><td>{i.clinicalStatus?stateLabel(i.clinicalStatus,lang):"-"}</td><td>{stateLabel(i.verificationStatus,lang)}</td>
    <td>{label(lang,"src",i.sourceType)}{i.sourceRef?" "+i.sourceRef:""}</td>
-   <td>{i.recordedBy}<br/>{showTime(i.recordedAt)}</td>
-   <td>{detail(i.allergyId,t("colDetail")+" "+i.allergyId,<>v{i.version}</>)}</td></tr>)}</tbody>
+   <td>{who(i.recordedBy)}<br/>{showTime(i.recordedAt)}</td>
+   <td>{detail(i.allergyId,t("colDetail")+" "+substanceName(i),<>v{i.version}</>)}</td></tr>)}</tbody>
  </table></div>;
 }
 
@@ -127,9 +136,13 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  const [recon,setRecon]=useState({contextType:"ADMISSION",contextRef:"",declared:"HAS_ALLERGIES",reasonCode:"",sourceType:"EXTERNAL_RECORD",sourceRef:""});
  const [dispositions,setDispositions]=useState<Record<string,{disposition:string;reasonCode:string}>>({}),[incoming,setIncoming]=useState<Draft[]>([]);
  const [decisionReason,setDecisionReason]=useState("");
+ const staff=useStaffNames(),who=(id:string|null)=>staffName(staff,id,lang);
+ const [options,setOptions]=useState<Item[]>([]);
+ const [arrived,setArrived]=useState("");
  useEffect(()=>{
   // Context arrives in memory from the previous M07 screen only; identifiers never travel in the URL.
   const c=takeAllergyContext(),p=c?.patient??"",a=c?.allergy??"";
+  if(uuid.test(a))setArrived(a.toLowerCase());
   if(uuid.test(p))setPatient(p.toLowerCase());if(uuid.test(a))setAllergy(a.toLowerCase());
  },[]);
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
@@ -161,6 +174,26 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
    codeVersion:cur.substance.version??"",display:cur.substance.display??"",text:cur.substance.text??"",onset:cur.onsetOn??"",sourceType:cur.sourceType,sourceRef:cur.sourceRef??"",reasonCode:"",
    reactions:cur.reactions.map(x=>({system:x.system,code:x.code,display:x.display??"",severity:x.severity??""}))});
  },[allergy,t,fail,screen]);
+// Choosing a patient clears the previous patient's data and shows the new patient's current record and pending reconciliations.
+ const choosePatient=(id:string)=>{if(id===patient)return;setPatient(id);setAllergy("");setVersions([]);setDraft(emptyDraft());setIncoming([]);setRecons([]);setReconsFailure(null);setDecisionReason("");setNotice("");setState("idle");
+  setAssess({kind:"NO_KNOWN_ALLERGIES",reasonCode:"",sourceType:"PATIENT",sourceRef:""});setRecon({contextType:"ADMISSION",contextRef:"",declared:"HAS_ALLERGIES",reasonCode:"",sourceType:"EXTERNAL_RECORD",sourceRef:""});};
+ const detailScreen=screen==="M07-S04"||screen==="M07-S05";
+ useEffect(()=>{
+  setSummary(null);setOptions([]);setDispositions({});
+  if(!uuid.test(patient))return;
+  let live=true;
+  void (async()=>{
+   const r=await allergyCall<Summary>("GET","summary/"+patient.toLowerCase());
+   if(!live)return;
+   if(!r.ok){fail(r.status,r.error);return;}
+   setSummary(r.data);setOptions(r.data.entries);setState("ready");
+   setDispositions(Object.fromEntries(r.data.entries.filter(e=>e.clinicalStatus==="active"&&e.verificationStatus!=="refuted").map(e=>[e.allergyId,{disposition:"CONFIRM_CURRENT",reasonCode:""}])));
+   if(screen==="M07-S03")await loadRecons();
+  })();
+  return()=>{live=false;};
+ },[patient]);
+ // An entry handed over from the previous screen opens at once.
+ useEffect(()=>{if(detailScreen&&uuid.test(allergy))void loadHistory();else setVersions([]);},[allergy]);
  const run=async(fn:()=>Promise<void>)=>{if(busy)return;setBusy(true);setNotice("");try{await fn();}finally{setBusy(false);}};
  const postThen=async(route:string,body:unknown,after:()=>Promise<void>,ifMatch?:number)=>{
   const r=await allergyCall<Record<string,unknown>>("POST",route,{body,ifMatch});
@@ -181,7 +214,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
    <div><dt>{t("listVersion")}</dt><dd>{summary.listVersion}</dd></div>
    {summary.assessment&&<><div><dt>{t("basis")}</dt><dd>{label(lang,"basis",summary.assessment.basis)}{summary.assessment.reasonCode?" - "+summary.assessment.reasonCode:""}</dd></div>
     <div><dt>{t("reviewSource")}</dt><dd>{label(lang,"src",summary.assessment.sourceType)}{summary.assessment.sourceRef?" "+summary.assessment.sourceRef:""}</dd></div>
-    <div><dt>{t("assessedBy")}</dt><dd>{summary.assessment.recordedBy}</dd></div><div><dt>{t("assessedAt")}</dt><dd>{showTime(summary.assessment.recordedAt)}</dd></div></>}
+    <div><dt>{t("assessedBy")}</dt><dd>{who(summary.assessment.recordedBy)}</dd></div><div><dt>{t("assessedAt")}</dt><dd>{showTime(summary.assessment.recordedAt)}</dd></div></>}
   </dl></div></section>;
 
  return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
@@ -189,24 +222,32 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
    <OutsideShell><label className={styles.lang}>{t("language")}<select value={lang} onChange={e=>changeLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>{const ScreenIcon=SCREEN_ICONS[s.id];return go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},<><ScreenIcon className="icon-md" aria-hidden="true"/>{t(s.key)}</>,{key:s.id,current:s.id===screen});})}</nav>
   <p className={styles.warning} role="note">{t("banner")}</p>
+  <RequiredNote lang={lang}/>
   <div aria-live="polite" aria-atomic="true">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}{state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}{state==="refused"&&<div role="alert"><RefusalState code={refusal}/></div>}
 
-  {(screen==="M07-S01"||screen==="M07-S02"||screen==="M07-S03")&&<div className={styles.panel}><div className={styles.grid}>
-   <Field id="al-patient" label={t("patient")} value={patient} onChange={setPatient}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy||!patientOk} onClick={()=>void run(async()=>{await loadSummary();if(screen==="M07-S03")await loadRecons();})} className="button"><RefreshCcw className="icon-md" aria-hidden="true"/>{busy?t("loading"):t("load")}</button></div></div>}
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(detailScreen)void run(loadHistory);else void run(async()=>{await loadSummary();if(screen==="M07-S03")await loadRecons();});}}>
+   <FormSection legend={t("contextHeading")}>
+    <PatientPicker id="al-patient" lang={lang} value={patient} onChange={choosePatient}/>
+    {detailScreen&&<KitField label={t("allergy")} lang={lang} required hint={t("allergyHint")}><select id="al-allergy" value={allergy} onChange={e=>setAllergy(e.target.value)}>
+     <option value="">{t("choose")}</option>
+     {allergy&&!options.some(o=>o.allergyId===allergy)&&<option value={allergy}>{allergy===arrived?t("fromPrevious"):t("selectedEntry")}</option>}
+     {options.map(o=><option key={o.allergyId} value={o.allergyId}>{substanceName(o)} · {stateLabel(o.verificationStatus,lang)}</option>)}</select></KitField>}
+   </FormSection>
+   <div className="form-actions"><button type="submit" disabled={busy||!(detailScreen?allergyOk:patientOk)} className={actions.secondary}><RefreshCcw className="icon-md" aria-hidden="true"/>{busy?t("loading"):t("load")}</button></div>
+  </form>
 
   {screen==="M07-S01"&&<>{stateBanner}
    {summary&&<section className={styles.panel} aria-labelledby="al-entries"><h2 id="al-entries">{t("entries")}</h2>
-    {summary.entries.length?<EntryTable items={summary.entries} lang={lang} t={t} detail={(id,l,c)=>go("M07-S04",{allergy:id},c,{label:l})}/>:<p role="status" className={styles.muted}>{t("noEntries")}</p>}
+    {summary.entries.length?<EntryTable who={who} items={summary.entries} lang={lang} t={t} detail={(id,l,c)=>go("M07-S04",{patient,allergy:id},c,{label:l})}/>:<p role="status" className={styles.muted}>{t("noEntries")}</p>}
     <div className={styles.actions}>{go("M07-S03",{patient},<button type="button" className="button"><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("startReconciliation")}</button>)}{go("M07-S02",{patient},<button type="button" className="button"><FilePlus2 className="icon-md" aria-hidden="true"/>{t("recordAllergy")}</button>)}</div></section>}
    {summary&&<section className={styles.panel} aria-labelledby="al-assess"><h2 id="al-assess">{t("assessHeading")}</h2>
     {live.length>0&&<p className={styles.warning} role="note">{t("assessBlocked")}</p>}
-    <div className={styles.grid}>
-     <Select id="al-kind" label={t("assessKind")} value={assess.kind} onChange={v=>setAssess({...assess,kind:v})} options={["NO_KNOWN_ALLERGIES","UNKNOWN"]} render={v=>dict[lang][("kind_"+v) as Key]}/>
-     <Field id="al-areason" label={t("declaredReason")} value={assess.reasonCode} onChange={v=>setAssess({...assess,reasonCode:v})}/>
-     <Select id="al-asrc" label={t("sourceType")} value={assess.sourceType} onChange={v=>setAssess({...assess,sourceType:v})} options={SRC} render={v=>label(lang,"src",v)}/>
-     <Field id="al-asref" label={t("sourceRef")} value={assess.sourceRef} onChange={v=>setAssess({...assess,sourceRef:v})}/></div>
+    <FormSection legend={t("assessKind")} columns={2}>
+     <Select lang={lang} required id="al-kind" label={t("assessKind")} value={assess.kind} onChange={v=>setAssess({...assess,kind:v})} options={["NO_KNOWN_ALLERGIES","UNKNOWN"]} render={v=>dict[lang][("kind_"+v) as Key]}/>
+     <Field lang={lang} id="al-areason" label={t("declaredReason")} value={assess.reasonCode} onChange={v=>setAssess({...assess,reasonCode:v})} required={assess.kind==="UNKNOWN"} hint={t("reasonHint")}/>
+     <Select lang={lang} id="al-asrc" label={t("sourceType")} value={assess.sourceType} onChange={v=>setAssess({...assess,sourceType:v})} options={SRC} render={v=>label(lang,"src",v)}/>
+     <Field lang={lang} id="al-asref" label={t("sourceRef")} value={assess.sourceRef} onChange={v=>setAssess({...assess,sourceRef:v})}/></FormSection>
     <div className={styles.actions}><button type="button" disabled={busy||live.length>0||(assess.kind==="UNKNOWN"&&!reasonPattern.test(assess.reasonCode))||(assess.reasonCode!==""&&!reasonPattern.test(assess.reasonCode))} onClick={()=>void run(()=>postThen("assess/"+patient.toLowerCase(),
      {commandId:crypto.randomUUID(),kind:assess.kind,sourceType:assess.sourceType,...(assess.reasonCode?{reasonCode:assess.reasonCode}:{}),...(assess.sourceRef.trim()?{sourceRef:assess.sourceRef.trim()}:{})},loadSummary))} className="button"><Check className="icon-md" aria-hidden="true"/>{t("recordAssessment")}</button></div></section>}
   </>}
@@ -222,23 +263,20 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   {screen==="M07-S03"&&<>{stateBanner}
    {summary&&<section className={styles.panel} aria-labelledby="al-rec"><h2 id="al-rec">{t("s03")}</h2>
     <p className={styles.warning} role="note">{t("makerChecker")}</p>
-    <div className={styles.grid}>
-     <Select id="al-ctx" label={t("contextType")} value={recon.contextType} onChange={v=>setRecon({...recon,contextType:v})} options={CTX} render={v=>label(lang,"ctx",v)}/>
-     <Field id="al-cref" label={t("contextRef")} value={recon.contextRef} onChange={v=>setRecon({...recon,contextRef:v})}/>
-     <Select id="al-decl" label={t("declared")} value={recon.declared} onChange={v=>setRecon({...recon,declared:v})} options={DECL} render={v=>dict[lang][("state_"+v) as Key]}/>
-     <Field id="al-dreason" label={t("declaredReason")} value={recon.reasonCode} onChange={v=>setRecon({...recon,reasonCode:v})}/>
-     <Select id="al-rsrc" label={t("sourceType")} value={recon.sourceType} onChange={v=>setRecon({...recon,sourceType:v})} options={SRC} render={v=>label(lang,"src",v)}/>
-     <Field id="al-rsref" label={t("sourceRef")} value={recon.sourceRef} onChange={v=>setRecon({...recon,sourceRef:v})}/></div>
+    <FormSection legend={t("contextHeading")} columns={2}>
+     <Select lang={lang} required id="al-ctx" label={t("contextType")} value={recon.contextType} onChange={v=>setRecon({...recon,contextType:v})} options={CTX} render={v=>label(lang,"ctx",v)}/>
+     <EncounterPicker id="al-cref" lang={lang} label={t("contextRef")} patient={patient} value={recon.contextRef} onChange={v=>setRecon(c=>({...c,contextRef:v}))}/>
+     <Select lang={lang} id="al-decl" label={t("declared")} value={recon.declared} onChange={v=>setRecon({...recon,declared:v})} options={DECL} render={v=>dict[lang][("state_"+v) as Key]}/>
+     <Field lang={lang} id="al-dreason" label={t("declaredReason")} value={recon.reasonCode} onChange={v=>setRecon({...recon,reasonCode:v})} required={recon.declared==="UNKNOWN"} hint={t("reasonHint")}/>
+     <Select lang={lang} id="al-rsrc" label={t("sourceType")} value={recon.sourceType} onChange={v=>setRecon({...recon,sourceType:v})} options={SRC} render={v=>label(lang,"src",v)}/>
+     <Field lang={lang} id="al-rsref" label={t("sourceRef")} value={recon.sourceRef} onChange={v=>setRecon({...recon,sourceRef:v})}/></FormSection>
     <h3>{t("lines")}</h3>
-    {live.length===0?<p className={styles.muted}>{t("noEntries")}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-     <thead><tr><th scope="col">{t("colSubstance")}</th><th scope="col">{t("colVerification")}</th><th scope="col">{t("disposition")}</th><th scope="col">{t("reasonCode")}</th></tr></thead>
-     <tbody>{live.map(e=>{const d=dispositions[e.allergyId]??{disposition:"CONFIRM_CURRENT",reasonCode:""};return <tr key={e.allergyId}>
-      <td>{e.substance.system?e.substance.system+" | "+e.substance.code+(e.substance.display?" - "+e.substance.display:""):e.substance.text}</td><td>{stateLabel(e.verificationStatus,lang)}</td>
-      <td><Select id={"al-d-"+e.allergyId} label={t("disposition")} value={d.disposition} onChange={v=>setDispositions({...dispositions,[e.allergyId]:{...d,disposition:v}})} options={DISP} render={v=>label(lang,"disp",v)}/></td>
-      <td><Field id={"al-dr-"+e.allergyId} label={t("reasonCode")} value={d.reasonCode} onChange={v=>setDispositions({...dispositions,[e.allergyId]:{...d,reasonCode:v}})}/></td></tr>;})}</tbody></table></div>}
+    {live.length===0?<p className={styles.muted}>{t("noEntries")}</p>:live.map(e=>{const d=dispositions[e.allergyId]??{disposition:"CONFIRM_CURRENT",reasonCode:""};return <FormSection key={e.allergyId} columns={2} legend={substanceName(e)+" · "+stateLabel(e.verificationStatus,lang)}>
+     <Select lang={lang} required id={"al-d-"+e.allergyId} label={t("disposition")} value={d.disposition} onChange={v=>setDispositions({...dispositions,[e.allergyId]:{...d,disposition:v}})} options={DISP} render={v=>label(lang,"disp",v)}/>
+     <Field lang={lang} id={"al-dr-"+e.allergyId} label={t("reasonCode")} required={d.disposition==="REFUTE"||d.disposition==="ENTER_IN_ERROR"} hint={t("reasonHint")} value={d.reasonCode} onChange={v=>setDispositions({...dispositions,[e.allergyId]:{...d,reasonCode:v}})}/></FormSection>;})}
     <h3>{t("incoming")}</h3>
-    {incoming.map((d,i)=><fieldset key={i} className={styles.details}><legend>{t("incoming")} {i+1}</legend><EntryFields prefix={"al-in"+i} d={d} set={n=>setIncoming(incoming.map((x,j)=>j===i?n:x))} lang={lang} t={t} mode="new"/></fieldset>)}
-    <div className={styles.actions}><button type="button" onClick={()=>setIncoming([...incoming,emptyDraft()])} className="button"><Plus className="icon-md" aria-hidden="true"/>{t("addIncoming")}</button><button type="button" disabled={!incoming.length} onClick={()=>setIncoming(incoming.slice(0,-1))} className="button"><Minus className="icon-md" aria-hidden="true"/>{t("removeIncoming")}</button></div>
+    {incoming.map((d,i)=><fieldset key={i} className="form-section"><legend>{t("incoming")} {i+1}</legend><EntryFields prefix={"al-in"+i} d={d} set={n=>setIncoming(incoming.map((x,j)=>j===i?n:x))} lang={lang} t={t} mode="new"/></fieldset>)}
+    <div className={styles.actions}><button type="button" onClick={()=>setIncoming([...incoming,emptyDraft()])} className={actions.secondary}><Plus className="icon-md" aria-hidden="true"/>{t("addIncoming")}</button><button type="button" disabled={!incoming.length} onClick={()=>setIncoming(incoming.slice(0,-1))} className={actions.secondary}><Minus className="icon-md" aria-hidden="true"/>{t("removeIncoming")}</button></div>
     <div className={styles.actions}><button type="button" disabled={busy||!patientOk} onClick={()=>{
      const lines:Record<string,unknown>[]=[];
      for(const e of live){const d=dispositions[e.allergyId]??{disposition:"CONFIRM_CURRENT",reasonCode:""};
@@ -251,24 +289,21 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
       ...(recon.contextRef?{contextRef:recon.contextRef.toLowerCase()}:{}),...(recon.reasonCode?{reasonCode:recon.reasonCode}:{}),...(recon.sourceRef.trim()?{sourceRef:recon.sourceRef.trim()}:{}),lines},async()=>{setIncoming([]);await loadSummary();await loadRecons();}));
     }} className="button"><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("prepare")}</button></div></section>}
    {summary&&<section className={styles.panel} aria-labelledby="al-recs"><h2 id="al-recs">{t("reconciliationsHeading")}</h2>
-    <Field id="al-dec-reason" label={t("reasonCode")} value={decisionReason} onChange={setDecisionReason}/>
+    <Field lang={lang} id="al-dec-reason" label={t("reasonCode")} value={decisionReason} onChange={setDecisionReason} hint={t("reasonHint")}/>
     {reconsFailure?<UnreadList failure={reconsFailure}/>:recons.length===0?<p className={styles.muted} role="status">{t("noReconciliations")}</p>:<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th scope="col">{t("contextType")}</th><th scope="col">{t("status")}</th><th scope="col">{t("basisVersion")}</th><th scope="col">{t("declared")}</th><th scope="col">{t("preparedBy")}</th><th scope="col">{t("decidedBy")}</th><th scope="col">{t("confirm")}</th></tr></thead>
-     <tbody>{recons.map(r=><tr key={r.reconciliationId}><td>{label(lang,"ctx",r.contextType)}</td><td>{label(lang,"rs",r.status)}</td><td>{r.basisListVersion}</td><td>{dict[lang][("state_"+r.declaredState) as Key]}</td><td>{r.preparedBy}</td><td>{r.decidedBy??"-"}</td>
+     <tbody>{recons.map(r=><tr key={r.reconciliationId}><td>{label(lang,"ctx",r.contextType)}</td><td>{label(lang,"rs",r.status)}</td><td>{r.basisListVersion}</td><td>{dict[lang][("state_"+r.declaredState) as Key]}</td><td>{who(r.preparedBy)}</td><td>{who(r.decidedBy)}</td>
       <td>{r.status==="SUBMITTED"&&<div className={styles.actions}>
        {(["CONFIRM","REJECT","CANCEL"] as const).map(dc=><button key={dc} type="button" disabled={busy||(dc==="REJECT"&&!reasonPattern.test(decisionReason))}
-        onClick={()=>void run(()=>postThen("decide/"+r.reconciliationId,{commandId:crypto.randomUUID(),decision:dc,...(decisionReason?{reasonCode:decisionReason}:{})},async()=>{await loadSummary();await loadRecons();}))} className="button">
+        onClick={()=>void run(()=>postThen("decide/"+r.reconciliationId,{commandId:crypto.randomUUID(),decision:dc,...(decisionReason?{reasonCode:decisionReason}:{})},async()=>{await loadSummary();await loadRecons();}))} className={dc==="CONFIRM"?"button":actions.secondary}>
         {dc==="CONFIRM"?<Check className="icon-md" aria-hidden="true"/>:<X className="icon-md" aria-hidden="true"/>}{dc==="CONFIRM"?t("confirm"):dc==="REJECT"?t("reject"):t("cancel")}</button>)}</div>}</td></tr>)}</tbody></table></div>}
    </section>}
   </>}
 
-  {(screen==="M07-S04"||screen==="M07-S05")&&<div className={styles.panel}><div className={styles.grid}><Field id="al-allergy" label={t("allergy")} value={allergy} onChange={setAllergy}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy||!allergyOk} onClick={()=>void run(loadHistory)} className="button"><RefreshCcw className="icon-md" aria-hidden="true"/>{busy?t("loading"):t("load")}</button></div></div>}
-
   {screen==="M07-S04"&&versions.length>0&&<section className={styles.panel} aria-labelledby="al-hist"><h2 id="al-hist">{t("historyHeading")}</h2>
-   <EntryTable items={versions} lang={lang} t={t} detail={(_id,l,c)=><a href="#al-hist" aria-label={l}>{c}</a>}/>
+   <EntryTable who={who} items={versions} lang={lang} t={t} detail={(_id,l,c)=><a href="#al-hist" aria-label={l}>{c}</a>}/>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t("colVersion")}</th><th scope="col">{t("reason")}</th><th scope="col">{t("assessedBy")}</th><th scope="col">{t("assessedAt")}</th></tr></thead>
-    <tbody>{versions.map(v=><tr key={v.version}><td>{v.version}</td><td>{v.reasonCode??"-"}</td><td>{v.recordedBy}</td><td>{showTime(v.recordedAt)}</td></tr>)}</tbody></table></div>
+    <tbody>{versions.map(v=><tr key={v.version}><td>{v.version}</td><td>{v.reasonCode??"-"}</td><td>{who(v.recordedBy)}</td><td>{showTime(v.recordedAt)}</td></tr>)}</tbody></table></div>
    {current&&current.verificationStatus!=="entered-in-error"&&<div className={styles.actions}>{go("M07-S05",{allergy},<button type="button" className="button"><PenLine className="icon-md" aria-hidden="true"/>{t("requestCorrection")}</button>)}</div>}</section>}
 
   {screen==="M07-S05"&&current&&<section className={styles.panel} aria-labelledby="al-fix"><h2 id="al-fix">{t("s05")}</h2>

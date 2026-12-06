@@ -7,7 +7,7 @@
 .syn-settings header>p:last-child{color:#475569}
 .syn-settings h1{font-size:1.75rem;color:var(--navy,#073656);line-height:1.286;font-weight:600;margin:0 0 12px}
 .syn-settings h2{font-size:20px;color:#073656}
-.syn-settings-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.syn-settings-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(280px,calc((100% - 24px)/2))),1fr));gap:20px}
 .syn-settings-form>label{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:650}
 .syn-settings-form select{font:inherit;background:#fff;border:1px solid var(--control-border);border-radius:8px;min-height:48px;padding:12px;color:#172b4d;width:100%}
 .syn-settings-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px}

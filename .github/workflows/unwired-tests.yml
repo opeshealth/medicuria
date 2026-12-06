@@ -42,7 +42,7 @@ jobs:
             tests/clinical_bff_csrf.test.mjs \
             tests/clinical_cell_session.test.mjs \
             tests/demo_login.test.mjs \
-            tests/m29_facility_settings.test.mjs \
+            tests/m29_facility_settings.test.mjs tests/no_internal_codes_in_ui.test.mjs \
             tests/hospital_display_profile_access.test.mjs \
             tests/m05_note_rendering_security.test.mjs \
             tests/m12_imaging_web.test.mjs \
@@ -65,6 +65,7 @@ jobs:
             tests/ops_lang_parity.test.mjs \
             tests/print_french_completeness.test.mjs \
             tests/facility_settings_web.test.mjs \
+            tests/consultation_admin_web.test.mjs \
             tests/ops_proxy_route_execution.test.mjs \
             tests/demo_login.test.mjs \
             tests/synthetic_ci_gates_default_dark.test.mjs \

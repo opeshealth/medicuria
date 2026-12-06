@@ -10,7 +10,7 @@ P = '/api/v1/clinical/adt'
 ROUTES = {
     ('GET', P + '/census'), ('GET', P + '/throughput/{id}'), ('GET', P + '/length-of-stay/{id}'),
     ('GET', P + '/encounters/{id}/outcome'), ('POST', P + '/encounters/{id}/outcome'),
-    ('POST', P + '/outcomes/{id}/confirm'), ('POST', P + '/outcomes/{id}/withdraw'),
+    ('GET', P + '/outcomes'), ('POST', P + '/outcomes/{id}/confirm'), ('POST', P + '/outcomes/{id}/withdraw'),
     ('GET', P + '/encounters/{id}/consent'), ('POST', P + '/encounters/{id}/consent'),
     ('GET', P + '/wards/{id}/staff-grants'), ('POST', P + '/wards/{id}/staff-grants'),
     ('POST', P + '/staff-grants/{id}/revoke'),

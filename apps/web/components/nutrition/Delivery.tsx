@@ -4,7 +4,7 @@ import {call,newKey} from "../../lib/nutrition/client";
 import type {AwaitingMeal,Failure,Incident,Page,Tray} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import {CheckCheck,CircleArrowUp,CircleCheck,ClipboardCheck,PackageCheck,PackagePlus,RefreshCw,TriangleAlert,Truck,Undo2} from "lucide-react";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,staffShort} from "./ui";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Tab="trays"|"load"|"incidents";
@@ -90,7 +90,7 @@ function Inner(){
       <dt>{t("pr.ward")}</dt><dd>{tray.wardCode} · {tray.bedCode}</dd>
       <dt>{t("dl.trayCode")}</dt><dd className={styles.mono}>{tray.trayCode}</dd>
       <dt>{t("pr.meal")}</dt><dd>{enumLabel(lang,"meal",tray.mealType)} · {enumLabel(lang,"diet",tray.dietCategory)} · {enumLabel(lang,"texture",tray.texture)}</dd>
-      <dt>{t("dl.responsible")}</dt><dd><span className={styles.mono}>{[tray.loadedBy,tray.dispatchedBy,tray.deliveredBy,tray.acknowledgedBy].filter(Boolean).join(" → ")}</span></dd>
+      <dt>{t("dl.responsible")}</dt><dd><span>{[tray.loadedBy,tray.dispatchedBy,tray.deliveredBy,tray.acknowledgedBy].filter(Boolean).map(x=>staffShort(lang,x)).join(" → ")||"—"}</span></dd>
       <dt>{t("dl.delivered")}</dt><dd>{fmtTime(lang,tray.deliveredAt)} {tray.identityMethod?`· ${enumLabel(lang,"identity",tray.identityMethod)}`:""}</dd>
       <dt>{t("common.version")}</dt><dd>{tray.version}</dd>
      </dl>
@@ -124,8 +124,8 @@ function Inner(){
       <Badge tone={toneFor(i.severity)}>{enumLabel(lang,"severity",i.severity)}</Badge> <Badge tone={toneFor(i.status)}>{enumLabel(lang,"incident",i.status)}</Badge> {enumLabel(lang,"incidentType",i.incidentType)}
       <div className={styles.hint}>{i.description}</div></li>)}</ul></>}
      <h3>{t("dl.events")}</h3>
-     <ol className={styles.timeline}>{(tray.events??[]).map(ev=><li key={ev.eventId}><strong>{ev.action}</strong> → {ev.toStatus}
-      <div className={styles.hint}>{fmtTime(lang,ev.occurredAt)} · <span className={styles.mono}>{ev.actorId}</span></div></li>)}</ol>
+     <ol className={styles.timeline}>{(tray.events??[]).map(ev=><li key={ev.eventId}><strong>{ev.action.replaceAll("_"," ")}</strong> → {enumLabel(lang,"tray",ev.toStatus)}
+      <div className={styles.hint}>{fmtTime(lang,ev.occurredAt)} · <span>{staffShort(lang,ev.actorId)}</span></div></li>)}</ol>
     </>}
    </section>
   </div>}

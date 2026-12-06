@@ -5,6 +5,7 @@ import {call,newKey} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,staffRef,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
+import {ConceptPicker} from "./pickers";
 
 type Entry={id:string;entryKey:string;versionNo:number;productVersionId:string;productCode:string;productDisplayEn?:string;formulation:string;route:string;permittedUse:string;
  restrictions:string[];status:string;supersedesId:string|null;authorId:string;approverId:string|null;decisionNote:string|null;version:number;updatedAt:string;history?:any[]};
@@ -71,8 +72,7 @@ function Inner(){
     <form onSubmit={ev=>{ev.preventDefault();}} noValidate>
      <div className={styles.formGrid}>
       <Field id="ff-k" label={t("fm.key")}><input id="ff-k" className={styles.input} disabled={mode==="edit"} value={f.key} onChange={ev=>edit({key:ev.target.value.trim()})}/></Field>
-      <Field id="ff-pc" label={t("fm.productCode")}><input id="ff-pc" className={styles.input} disabled={mode==="edit"} value={f.pc} onChange={ev=>edit({pc:ev.target.value.trim()})}/></Field>
-      <Field id="ff-pv" label={t("fm.productVersion")} wide><input id="ff-pv" className={`${styles.input} ${styles.mono}`} disabled={mode==="edit"} value={f.pv} onChange={ev=>edit({pv:ev.target.value.trim()})}/></Field>
+      <ConceptPicker id="ff-pv" label={t("fm.product")} disabled={mode==="edit"} versionId={f.pv} code={f.pc} onChange={(pv,pc)=>edit({pv,pc})}/>
       <Field id="ff-f" label={t("fm.formulation")}><input id="ff-f" className={styles.input} maxLength={80} value={f.form} onChange={ev=>edit({form:ev.target.value})}/></Field>
       <Field id="ff-r" label={t("fm.route")}><input id="ff-r" className={styles.input} maxLength={40} value={f.route} onChange={ev=>edit({route:ev.target.value.trim().toUpperCase()})}/></Field>
       <Field id="ff-u" label={t("fm.use")} wide><textarea id="ff-u" className={styles.input} maxLength={500} value={f.use} onChange={ev=>edit({use:ev.target.value})}/></Field>
@@ -98,7 +98,7 @@ function Inner(){
       <dt>{t("fm.formulation")}</dt><dd>{e.formulation}</dd><dt>{t("fm.route")}</dt><dd>{e.route}</dd><dt>{t("fm.use")}</dt><dd>{e.permittedUse}</dd>
       <dt>{t("fm.restrictions")}</dt><dd>{e.restrictions.join("; ")||t("common.none")}</dd>
       <dt>{t("fm.authoredBy")}</dt><dd>{staffRef(lang,e.authorId)}</dd><dt>{t("fm.approvedBy")}</dt><dd>{staffRef(lang,e.approverId)}</dd>
-      {e.supersedesId&&<><dt>{t("fm.supersedes")}</dt><dd className={styles.mono}>{e.supersedesId}</dd></>}
+      {e.supersedesId&&<><dt>{t("fm.supersedes")}</dt><dd>{e.supersedesId.slice(0,8)}</dd></>}
       {e.decisionNote&&<><dt>{t("common.note")}</dt><dd>{e.decisionNote}</dd></>}
       <dt>{t("common.version")}</dt><dd>{e.version}</dd>
      </dl>

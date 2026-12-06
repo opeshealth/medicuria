@@ -1,4 +1,5 @@
 "use client";
+import {CheckField} from "../dashboards/kit/Form";
 import {BadgeCheck,Check,Download,RefreshCw,Scale,Send,Undo2,Upload,X} from "lucide-react";
 import {useRef,useState} from "react";
 import {call,newKey,showMoney,validMoney} from "../../lib/hr/client";
@@ -73,7 +74,7 @@ function Inner(){
      </div>
      {exported&&<p><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>download(exported.filename,exported.content)}><Download aria-hidden="true" className="icon-md"/>{t("pa.download")}: {exported.filename}</button></p>}
      {mode&&<div className={styles.formGrid} style={{marginTop:12}}>
-      <Field id="md-n" label={mode.kind==="reject"?t("common.reason"):t("pa.reverseReason")} wide><input id="md-n" className={styles.input} autoFocus maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></Field>
+      <Field id="md-n" required label={mode.kind==="reject"?t("common.reason"):t("pa.reverseReason")} wide><input id="md-n" className={styles.input} autoFocus maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></Field>
       <div className={styles.actions}><ActionButton icon={mode.kind==="reject"?X:Undo2} label={mode.kind==="reject"?t("pa.reject"):t("pa.reverse")} tone="danger" busy={busy} reason={note.trim()?null:t("err.reason_required")}
        onClick={()=>void run(()=>mode.kind==="reject"?call("POST",`runs/${r.id}/decision`,{body:{expectedVersion:r.version,approve:false,note:note.trim()}}):call("POST",`runs/${r.id}/reversal`,{body:{expectedVersion:r.version,reason:note.trim()}}),()=>{setMode(null);setDone(t("common.updated"));})}/>
        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setMode(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
@@ -110,20 +111,23 @@ function Inner(){
     <h2>{t("pa.payments")}</h2>
     <div className={`${styles.banner} ${styles.bannerInfo}`} role="note">{t("pa.notPaid")}</div>
     <div className={styles.actions}><ActionButton icon={Send} label={t("pa.instruct")} busy={busy} reason={why(["APPROVED"])} onClick={()=>void run(()=>call("POST",`runs/${r.id}/payments`,{body:{expectedVersion:r.version}}),()=>setDone(t("pa.instruct")))}/></div>
-    {pays.data&&pays.data.items.length>0&&<ul className={styles.list}>{pays.data.items.map((p:any)=><li key={p.id} className={styles.card}>
+    {pays.phase==="loading"&&!pays.data&&<Loading/>}
+    {pays.phase==="failed"&&pays.failure&&<FailureView failure={pays.failure} onRetry={pays.reload}/>}
+    {pays.phase==="ready"&&pays.data?.items.length===0&&<Empty hint={false} message="common.noneYet"/>}
+    {pays.data&&pays.phase!=="failed"&&pays.data.items.length>0&&<ul className={styles.list}>{pays.data.items.map((p:any)=><li key={p.id} className={styles.card}>
      <Badge tone={toneFor(p.status)}>{enumLabel(lang,"pay",p.status)}</Badge> <strong>{p.staffNumber}</strong> · {showMoney(p.amount,lang)} {String(p.currency).trim()}
      <div className={styles.hint}>{t("pa.reference")}: <span className={styles.mono}>{p.reference}</span> · {t("pa.mask")}: {p.accountMask}{p.providerRef?<> · <span className={styles.mono}>{p.providerRef}</span></>:null}{p.confirmedAt?` · ${fmtTime(lang,p.confirmedAt)}`:""}</div>
      {p.failureReason&&<div className={styles.hint}>{p.failureReason}</div>}
      <div className={styles.actions}><ActionButton icon={BadgeCheck} label={t("pa.confirm")} tone="secondary" reason={p.status==="INSTRUCTED"?null:t("disabled.status",{status:enumLabel(lang,"pay",p.status)})}
       onClick={()=>{setConf({id:p.id,amount:"",currency:String(p.currency).trim(),ref:"",at:"",fail:false,reason:""});key.current=newKey();}}/></div></li>)}</ul>}
     {conf&&<div className={styles.formGrid} style={{marginTop:12}}>
-     <label className={styles.check}><input type="checkbox" checked={conf.fail} onChange={e=>setConf({...conf,fail:e.target.checked})}/>{t("pa.fail")}</label><span/>
+     <CheckField label={t("pa.fail")} lang={lang} checked={conf.fail} onChange={fail=>setConf({...conf,fail})}/><span/>
      {!conf.fail?<>
-      <Field id="cf-r" label={t("pa.providerRef")}><input id="cf-r" autoComplete="off" className={`${styles.input} ${styles.mono}`} value={conf.ref} onChange={e=>{setConf({...conf,ref:e.target.value.trim()});key.current=newKey();}}/></Field>
-      <Field id="cf-a" label={t("pa.confirmedAmount")}><input id="cf-a" inputMode="decimal" className={`${styles.input} ${styles.mono}`} value={conf.amount} onChange={e=>{setConf({...conf,amount:e.target.value.trim()});key.current=newKey();}}/></Field>
-      <Field id="cf-c" label={t("pa.confirmCurrency")} hint={t("pa.confirmCurrencyHint")}><input id="cf-c" className={styles.input} maxLength={3} value={conf.currency} onChange={e=>setConf({...conf,currency:e.target.value.trim().toUpperCase()})}/></Field>
-      <Field id="cf-t" label={t("pa.confirmAt")}><input id="cf-t" type="datetime-local" className={styles.input} value={conf.at} onChange={e=>setConf({...conf,at:e.target.value})}/></Field></>
-      :<Field id="cf-f" label={t("pa.failReason")} wide><input id="cf-f" className={styles.input} maxLength={300} value={conf.reason} onChange={e=>setConf({...conf,reason:e.target.value})}/></Field>}
+      <Field id="cf-r" required label={t("pa.providerRef")}><input id="cf-r" autoComplete="off" className={`${styles.input} ${styles.mono}`} value={conf.ref} onChange={e=>{setConf({...conf,ref:e.target.value.trim()});key.current=newKey();}}/></Field>
+      <Field id="cf-a" required label={t("pa.confirmedAmount")}><input id="cf-a" inputMode="decimal" className={`${styles.input} ${styles.mono}`} value={conf.amount} onChange={e=>{setConf({...conf,amount:e.target.value.trim()});key.current=newKey();}}/></Field>
+      <Field id="cf-c" required label={t("pa.confirmCurrency")} hint={t("pa.confirmCurrencyHint")}><input id="cf-c" className={styles.input} maxLength={3} value={conf.currency} onChange={e=>setConf({...conf,currency:e.target.value.trim().toUpperCase()})}/></Field>
+      <Field id="cf-t" required label={t("pa.confirmAt")}><input id="cf-t" type="datetime-local" className={styles.input} value={conf.at} onChange={e=>setConf({...conf,at:e.target.value})}/></Field></>
+      :<Field id="cf-f" required label={t("pa.failReason")} wide><input id="cf-f" className={styles.input} maxLength={300} value={conf.reason} onChange={e=>setConf({...conf,reason:e.target.value})}/></Field>}
      <div className={styles.actions}><ActionButton icon={conf.fail?X:BadgeCheck} label={conf.fail?t("pa.fail"):t("pa.confirm")} busy={busy} reason={confReason}
       onClick={()=>void run(()=>call("POST",`payments/${conf.id}/confirmation`,{key:key.current,body:conf.fail?{success:false,failureReason:conf.reason.trim()}:{success:true,providerRef:conf.ref,amount:conf.amount,currency:conf.currency,confirmedAt:new Date(conf.at).toISOString()}}),()=>{setConf(null);key.current=newKey();setDone(t("common.updated"));})}/>
       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setConf(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}

@@ -1,0 +1,39 @@
+"use client";
+import {useEffect,useState} from "react";
+import {Field} from "../dashboards/kit";
+/** Approved formulary entries from M30, read through the content proxy under the reader's own sign-in. A role or session that may not read the
+ * formulary is told so and can still enter the reference by hand; a failed read is never shown as an empty formulary. Nothing is preselected. */
+type Entry={id:string;entryKey:string;versionNo:number;productCode:string;productDisplayEn?:string;formulation:string;route:string};
+const text={
+ en:{pick:"Medicine from the approved formulary",none:"Select",loading:"Loading the formulary…",empty:"No approved formulary entry matched.",fail:"The formulary list could not be read, so this does not mean it is empty. Enter the formulary reference below.",more:"The list is not complete. Search to narrow it.",search:"Search the formulary",ref:"Formulary entry reference",version:"Formulary version",kept:"Entry entered by reference"},
+ fr:{pick:"Médicament du formulaire approuvé",none:"Choisir",loading:"Chargement du formulaire…",empty:"Aucune entrée approuvée du formulaire ne correspond.",fail:"La liste du formulaire n'a pas pu être lue ; cela ne signifie pas qu'elle est vide. Saisissez la référence ci-dessous.",more:"La liste est incomplète. Faites une recherche pour la réduire.",search:"Rechercher dans le formulaire",ref:"Référence de l'entrée du formulaire",version:"Version du formulaire",kept:"Entrée saisie par référence"}
+};
+export function FormularyPicker({id,lang,entry,version,onChange,required}:{id:string;lang:"en"|"fr";entry:string;version:string;onChange:(entry:string,version:string)=>void;required?:boolean}){
+ const t=text[lang];
+ const [q,setQ]=useState("");
+ const [state,setState]=useState<{rows:Entry[];total:number;kind:"loading"|"ok"|"fail"}>({rows:[],total:0,kind:"loading"});
+ useEffect(()=>{
+  const controller=new AbortController();
+  const timer=setTimeout(()=>{void (async()=>{
+   try{
+    const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100"+(q.trim()?"&q="+encodeURIComponent(q.trim()):""),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:controller.signal});
+    const v=r.ok?await r.json() as {items?:Entry[];total?:number}:null;
+    if(controller.signal.aborted)return;
+    setState(v&&Array.isArray(v.items)?{rows:v.items,total:Number(v.total??v.items.length),kind:"ok"}:{rows:[],total:0,kind:"fail"});
+   }catch{if(!controller.signal.aborted)setState({rows:[],total:0,kind:"fail"});}
+  })();},q?300:0);
+  return()=>{clearTimeout(timer);controller.abort();};
+ },[q]);
+ const listed=state.rows.some(r=>r.id===entry);
+ return <>
+  {state.kind!=="fail"&&<><Field label={t.search} lang={lang} wide><input id={id+"-q"} type="search" value={q} maxLength={100} autoComplete="off" onChange={e=>setQ(e.target.value)}/></Field>
+   <Field label={t.pick} lang={lang} required={required} wide hint={state.kind==="loading"?t.loading:!state.rows.length?t.empty:state.total>state.rows.length?t.more:undefined}>
+    <select id={id} value={entry} onChange={e=>{const row=state.rows.find(r=>r.id===e.target.value);onChange(row?row.id:"",row?String(row.versionNo):"");}}>
+     <option value="">{t.none}</option>{entry&&!listed&&<option value={entry}>{t.kept}</option>}
+     {state.rows.map(r=><option key={r.id} value={r.id}>{(r.productDisplayEn??r.productCode)+" · "+r.formulation+" · "+r.route+" · v"+r.versionNo}</option>)}
+    </select></Field></>}
+  {state.kind==="fail"&&<><p role="status" className="form-note field-wide">{t.fail}</p>
+   <Field label={t.ref} lang={lang} required={required}><input id={id} value={entry} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value,version)}/></Field>
+   <Field label={t.version} lang={lang} required={required}><input id={id+"-v"} inputMode="numeric" value={version} autoComplete="off" onChange={e=>onChange(entry,e.target.value)}/></Field></>}
+ </>;
+}

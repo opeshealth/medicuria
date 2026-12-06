@@ -12,12 +12,14 @@ import {AttributeCodeGovernance,PatientAttributesPanel,type AttributeLeaveGuard}
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {PatientSearch} from "./PatientSearch";
 import {Panel,Badge,type Tone} from "../dashboards/kit";
-import {UserPlus,Save,ShieldCheck,GitMerge,RefreshCw,Check} from "lucide-react";
+import {Save,ShieldCheck,GitMerge,RefreshCw,Check} from "lucide-react";
 import {recordNumber,sexLabel,ageYears} from "../../lib/registry/patient-search";
 import s from "./patient-search.module.css";
 import {MergeGovernance} from "./MergeGovernance";
 import {IdentityProofSettings} from "./IdentityProofSettings";
 import {ProvisionalIdentity} from "./ProvisionalIdentity";
+import {RegistrationForm,type RegistrationBody} from "./RegistrationForm";
+import {RecordArrival} from "../triage/RecordArrival";
 export type Screen="M01-S02"|"M01-S04"|"M01-S05"|"M01-S06";
 type Locale="en"|"fr";
 type Patient={patientId:string;identityStatus:string;revision:number};
@@ -40,7 +42,7 @@ const dict={
   target:"Record to keep",request:"Propose merge (nothing is merged)",requestId:"Merge request",approve:"Approve merge",reject:"Reject merge",
   decisionReason:"Decision reason code (e.g. CONFIRMED_SAME)",lineage:"Superseded demographic states",none:"No superseded states.",merged:"Merged into",
   known:"Known",estimated:"Estimated age",unknown:"Unknown",age:"Estimated age (years)",selected:"Selected patient",record:"Record no.",change:"Change patient",
-  registerTitle:"Provisional registration",registerBtn:"Register provisional patient",cleared:"I have reviewed possible duplicates and none matches",registered:"Registered. The identity stays provisional until another staff member verifies it.",unknownNote:"Unknown name or birth date is stored as unknown, never invented.",sex:"Administrative sex",sexMale:"Male",sexFemale:"Female",sexOther:"Other",sexUnknown:"Unknown"},
+  registerTitle:"Provisional registration",unknownNote:"Unknown name or birth date is stored as unknown, never invented.",sex:"Administrative sex",sexMale:"Male",sexFemale:"Female",sexOther:"Other",sexUnknown:"Unknown"},
  fr:{language:"Langue",refresh:"Actualiser",work:"Trouver le patient",select:"Sélectionner",status:"État d'identité",revision:"Révision",
   more:"Charger la suite",empty:"Aucun patient dans votre périmètre.",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Service du registre indisponible.",denied:"Action refusée : ",success:"Action acceptée par le serveur.",invalid:"Vérifiez les valeurs saisies.",
@@ -51,7 +53,7 @@ const dict={
   target:"Dossier à conserver",request:"Proposer une fusion (rien n'est fusionné)",requestId:"Demande de fusion",approve:"Approuver la fusion",reject:"Rejeter la fusion",
   decisionReason:"Code du motif de décision (ex. CONFIRMED_SAME)",lineage:"États démographiques remplacés",none:"Aucun état remplacé.",merged:"Fusionné dans",
   known:"Connue",estimated:"Âge estimé",unknown:"Inconnue",age:"Âge estimé (années)",selected:"Patient sélectionné",record:"N° de dossier",change:"Changer de patient",
-  registerTitle:"Enregistrement provisoire",registerBtn:"Enregistrer un patient provisoire",cleared:"J'ai vérifié les doublons possibles et aucun ne correspond",registered:"Enregistré. L'identité reste provisoire jusqu'à sa vérification par un autre membre du personnel.",unknownNote:"Un nom ou une date de naissance inconnus sont enregistrés comme inconnus, jamais inventés.",sex:"Sexe administratif",sexMale:"Masculin",sexFemale:"Féminin",sexOther:"Autre",sexUnknown:"Inconnu"}
+  registerTitle:"Enregistrement provisoire",unknownNote:"Un nom ou une date de naissance inconnus sont enregistrés comme inconnus, jamais inventés.",sex:"Sexe administratif",sexMale:"Masculin",sexFemale:"Féminin",sexOther:"Autre",sexUnknown:"Inconnu"}
 } as const;
 const tone=(status:string):Tone|undefined=>status==="VERIFIED"?"good":status==="PROVISIONAL"?"warning":status==="MERGED"?"info":undefined;
 const BIRTH=["KNOWN","ESTIMATED_AGE","UNKNOWN"] as const;
@@ -72,7 +74,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const [cands,setCands]=useState<Cand[]|null>(null),[candErr,setCandErr]=useState(false);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[created,setCreated]=useState<string|null>(null);
- const [f,setF]=useState({name:"",dob:"",birth:"KNOWN" as Birth,age:"",lang:"en",sex:"unknown" as Sex,reason:"",correction:false,evidence:"",target:"",request:"",decision:"",cleared:false});
+ const [f,setF]=useState({name:"",dob:"",birth:"KNOWN" as Birth,age:"",lang:"en",sex:"unknown" as Sex,reason:"",correction:false,evidence:"",target:"",request:"",decision:""});
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>setF(s=>({...s,[k]:v}));
  const current=screens.find(x=>x.id===screen)!;
  const load=useCallback(async(after?:string)=>{
@@ -97,19 +99,8 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   }finally{setBusy(false);}
  };
  const need=()=>{if(!sel){setNotice(t.noSelection);return false;}return true;};
- const register=()=>{
-  const age=f.age===""?null:Number(f.age);
-  if(!f.cleared||(f.birth==="KNOWN"&&!/^\d{4}-\d{2}-\d{2}$/.test(f.dob))||(f.birth==="ESTIMATED_AGE"&&!(age!==null&&Number.isInteger(age)&&age>=0&&age<=130))||(f.birth==="KNOWN"&&Number.isNaN(Date.parse(f.dob)))){setNotice(t.invalid);return;}
-  void (async()=>{
-   if(busy)return;setBusy(true);setNotice("");
-   try{
-    const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:crypto.randomUUID(),legalName:f.name.trim()||null,dateOfBirth:f.birth==="KNOWN"?f.dob:null,
-     estimatedAgeYears:f.birth==="ESTIMATED_AGE"?age:null,birthInformation:f.birth,language:f.lang,administrativeSex:f.sex,duplicateReviewCleared:f.cleared}});
-    if(!r.ok){setNotice(t.denied+serverMessage(r.error,lang));return;}
-    setNotice(t.registered+" ("+r.data.patientId.slice(0,8)+")");setCreated(r.data.patientId);setF(s=>({...s,name:"",dob:"",age:"",cleared:false}));await load();
-   }finally{setBusy(false);}
-  })();
- };
+ const register=(body:RegistrationBody)=>bff<{patientId:string}>("registry","POST","register",{body});
+ const registered=(id:string)=>{setCreated(id);void load();};
  const applyDemographics=()=>{
   if(!need())return;
   const age=f.age===""?null:Number(f.age);
@@ -138,16 +129,10 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
     <div><dt>{t.sex}</dt><dd>{sexLabel(sel.administrativeSex,lang)}</dd></div>
     <div><dt>{t.dob}</dt><dd>{sel.dateOfBirth??(sel.estimatedAgeYears!=null?"~"+sel.estimatedAgeYears:"—")}{sel.dateOfBirth&&ageYears(sel.dateOfBirth)!==null?" ("+ageYears(sel.dateOfBirth)+")":""}</dd></div>
     {sel.mergedInto&&<div><dt>{t.merged}</dt><dd className={s.mono}>{recordNumber(sel.mergedInto)}</dd></div>}</dl></Panel>}
-  {screen==="M01-S02"&&<div className={styles.panel}><h2>{t.registerTitle}</h2><p className={styles.muted}>{t.unknownNote}</p><div className={styles.grid}>
-   <Field id="rg-name" label={t.name} value={f.name} onChange={set("name")}/>
-   <label className={styles.field} htmlFor="rg-birth">{t.birth}<select id="rg-birth" value={f.birth} onChange={e=>set("birth")(e.target.value as Birth)}>
-    <option value="KNOWN">{t.known}</option><option value="ESTIMATED_AGE">{t.estimated}</option><option value="UNKNOWN">{t.unknown}</option></select></label>
-   {f.birth==="KNOWN"&&<Field id="rg-dob" label={t.dob} type="date" value={f.dob} onChange={set("dob")}/>}
-   {f.birth==="ESTIMATED_AGE"&&<Field id="rg-age" label={t.age} value={f.age} onChange={set("age")}/>}
-   <label className={styles.field} htmlFor="rg-sex">{t.sex}<select id="rg-sex" value={f.sex} onChange={e=>set("sex")(e.target.value as Sex)}><option value="male">{t.sexMale}</option><option value="female">{t.sexFemale}</option><option value="other">{t.sexOther}</option><option value="unknown">{t.sexUnknown}</option></select></label>
-   <label className={styles.field} htmlFor="rg-lang">{t.language2}<select id="rg-lang" value={f.lang} onChange={e=>set("lang")(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
-   <label className={styles.field} htmlFor="rg-cleared"><span><input id="rg-cleared" type="checkbox" checked={f.cleared} onChange={e=>set("cleared")(e.target.checked)}/> {t.cleared}</span></label>
-   <div className={styles.actions}><button type="button" className={s.primary} disabled={busy||!f.cleared} onClick={()=>attributeGuard.current(register)}><UserPlus size={20} aria-hidden="true"/>{t.registerBtn}</button></div><ProvisionalIdentity lang={lang} patientId={created??(sel?.identityStatus==="PROVISIONAL"?sel.patientId:"")}/>{created&&<PatientAttributesPanel key={created} onGuardReady={registerAttributeGuard} patientId={created} lang={lang} editable={true}/>}</div>}
+  {screen==="M01-S02"&&<div className={styles.panel}><h2>{t.registerTitle}</h2><p className={styles.muted}>{t.unknownNote}</p>
+   <RegistrationForm lang={lang} register={register} guard={proceed=>attributeGuard.current(proceed)} onRegistered={registered}/>
+   {created&&<RecordArrival key={created} patientId={created} lang={lang}/>}
+   <ProvisionalIdentity lang={lang} patientId={created??(sel?.identityStatus==="PROVISIONAL"?sel.patientId:"")}/>{created&&<PatientAttributesPanel key={created} onGuardReady={registerAttributeGuard} patientId={created} lang={lang} editable={true}/>}</div>}
   {screen==="M01-S04"&&<div className={styles.panel}><h2>{current[lang]}</h2><div className={styles.grid}>
    <Field id="dx-name" label={t.name} value={f.name} onChange={set("name")}/>
    <label className={styles.field} htmlFor="dx-birth">{t.birth}<select id="dx-birth" value={f.birth} onChange={e=>set("birth")(e.target.value as Birth)}>

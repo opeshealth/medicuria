@@ -100,11 +100,11 @@ try{
  const section=name=>page.getByLabel(name,{exact:false});
  const save=async name=>{await page.getByRole("button",{name,exact:true}).click();await ready();};
  await open();assert.equal(await title().inputValue(),"Synthetic stored title");pass();
- await title().fill("Synthetic unsaved title");await body().fill("Synthetic unsaved body");await section("History").fill("Synthetic unsaved history");await section("Assessment").fill("Synthetic unsaved assessment");await page.getByLabel("Reviewer UUID",{exact:true}).fill(REVIEWER);
+ await title().fill("Synthetic unsaved title");await body().fill("Synthetic unsaved body");await section("History").fill("Synthetic unsaved history");await section("Assessment").fill("Synthetic unsaved assessment");await page.getByLabel("Reviewer staff identifier",{exact:true}).fill(REVIEWER);
  assert.equal(await page.getByRole("button",{name:"Request review",exact:true}).isDisabled(),true);pass();
  dialogMode="dismiss";await page.locator("#synthetic-shell-link").click();assert.equal(new URL(page.url()).pathname,"/");assert.equal(await title().inputValue(),"Synthetic unsaved title");pass();dialogMode="accept";
  fixture.commandHold=defer();await page.getByRole("button",{name:"Save title",exact:true}).click();await page.locator('[data-clinical-status="saving"]').waitFor();
- for(const input of [title(),body(),section("History"),page.locator("#note-patient"),page.getByLabel("Reviewer UUID",{exact:true})])assert.equal(await input.isDisabled(),true);
+ for(const input of [title(),body(),section("History"),page.locator("#note-patient"),page.getByLabel("Reviewer staff identifier",{exact:true})])assert.equal(await input.isDisabled(),true);
  const dialogsBeforePending=dialogs;await page.locator("#synthetic-shell-link").click();assert.equal(new URL(page.url()).pathname,"/");assert.equal(dialogs,dialogsBeforePending);pass();
  fixture.commandHold.resolve();fixture.commandHold=null;await ready();
  assert.equal(await body().inputValue(),"Synthetic unsaved body");assert.equal(await section("History").inputValue(),"Synthetic unsaved history");assert.equal(await section("Assessment").inputValue(),"Synthetic unsaved assessment");assert.equal(fixture.notes.get(N).title,"Synthetic unsaved title");pass();

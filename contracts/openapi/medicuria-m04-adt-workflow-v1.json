@@ -269,6 +269,37 @@
     }
    }
   },
+  "/api/v1/clinical/adt/outcomes": {
+   "get": {
+    "operationId": "listPendingEncounterOutcomes",
+    "summary": "Outcome proposals waiting for confirmation (propose or confirm capability; at most 100, oldest first)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "items and truncated"
+     },
+     "400": {
+      "description": "Invalid request"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found"
+     },
+     "503": {
+      "description": "Unavailable"
+     }
+    }
+   }
+  },
   "/api/v1/clinical/adt/outcomes/{outcomeId}/confirm": {
    "post": {
     "operationId": "confirmEncounterOutcome",

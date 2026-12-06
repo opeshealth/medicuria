@@ -10,9 +10,13 @@ test("M20 workbench covers all six canonical screens bilingually with states and
  const canon=JSON.parse(read("registers/canonical-screens.json"));
  assert.deepEqual(canon.screen_register.filter(r=>r.module==="M20").map(r=>r.id).sort(),ids);
  for(const id of ids)assert.ok(ui.includes(id),id);
- for(const s of ["Français","aria-live",'role="alert"',"StateMessage","window.confirm","aria-invalid","Demande d'autorisation au payeur","Chargement","Non accepté pour la production",'api<Row[]>("GET"','api<Row>("POST"'])
+ for(const s of ["Français","aria-live",'role="alert"',"StateMessage","window.confirm","Demande d'autorisation au payeur","Chargement","Non accepté pour la production",'api<Row[]>("GET"','api<Row>("POST"'])
   assert.ok(ui.includes(s),s);
  assert.ok(!ui.includes("mockData")&&!ui.includes("localStorage"));
+ // forms use the shared kit (inline errors wired by Field), pick records from lists and carry cover ending through the existing route
+ const forms=read(root+"components/insurance/InsuranceForms.tsx");
+ for(const s of ["form-stack","noValidate","RequiredNote","FormSection","FormError","FormActions","error={f.errors.","PatientPicker","coverage-end/","APPEAL_GROUND"])assert.ok(forms.includes(s),s);
+ assert.ok(!forms.includes("mockData")&&!forms.includes("localStorage"));
 });
 test("M20 BFF is authenticated, CSRF protected, origin pinned and reaches payer configuration only through the M20-S01 settings routes",async()=>{
  const proxy=read(root+"app/api/insurance/proxy/[...segments]/route.ts");

@@ -276,7 +276,7 @@ public class ReportService {
    Map<String,Object> run=runView((UUID)x.get("runId"));
    Map<String,Object> result=(Map<String,Object>)run.get("result");
    Instant now=db.clock.instant();
-   String watermark="Medicuria M28 export | run "+x.get("runId")+" | report "+run.get("reportKey")+" v"+run.get("reportVersion")+" | requested by "+x.get("requestedBy")+" | approved by "+a.id()+" | "+now+" | purpose: "+x.get("purpose");
+   String watermark="Medicuria reporting export | run "+x.get("runId")+" | report "+run.get("reportKey")+" v"+run.get("reportVersion")+" | requested by "+x.get("requestedBy")+" | approved by "+a.id()+" | "+now+" | purpose: "+x.get("purpose");
    ByteArrayOutputStream csv=new ByteArrayOutputStream();
    appendCsv(csv,"\uFEFF"+Domain.csvCell("# "+watermark.replace("\r"," ").replace("\n"," ")));
    appendCsv(csv,"metric_key,metric_version,domain,period_start,period_end,dimension,currency,state,numerator,denominator,value,cohort_size,unknown_count,source_watermark,stale");

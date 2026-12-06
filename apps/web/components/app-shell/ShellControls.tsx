@@ -10,3 +10,7 @@ export function ShellControls({children}:{children:ReactNode}){
 export function OutsideShell({children}:{children:ReactNode}){
  return useContext(ShellOwnsControls)?null:<>{children}</>;
 }
+
+/** Addresses the role menu already offers; a page never repeats them as quick actions. Empty outside the shell. */
+export const SidebarRoutes=createContext<readonly string[]>([]);
+export const useSidebarRoutes=()=>useContext(SidebarRoutes);

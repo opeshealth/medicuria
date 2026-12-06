@@ -42,7 +42,7 @@ class Parity(unittest.TestCase):
     def test_routes_equal(self):
         got = {op['x-kind']: (method.upper(), re.sub(r'\{[A-Za-z]+\}', '{p}', path)) for path, method, op in self.ops()}
         self.assertEqual(got, java_routes())
-        self.assertEqual(len(got), 31)
+        self.assertEqual(len(got), 32)
 
     def test_body_fields_equal_the_handler(self):
         checked = 0

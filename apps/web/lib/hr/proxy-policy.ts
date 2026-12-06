@@ -4,12 +4,14 @@ const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  "facility-settings",
  "me/workday","gate/access",
+ "me/profile","profile-reviews","staff-directory",`staff/${uuid}/profile`,
  "organisation", "payment-account-changes", "staff", `staff/${uuid}`, "changes", "shift-templates", "rosters", `rosters/${uuid}`, `rosters/${uuid}/check`,
  "attendance", "attendance/overlaps", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", `periods/${uuid}/adjustments`, "runs", `runs/${uuid}`,
  `runs/${uuid}/payments`, `runs/${uuid}/reconciliation`
 ].map(re);
 const POST_ROUTES = [
  "facility-settings/[a-z][a-z0-9_]{2,59}",
+ "me/profile","me/credentials",`me/credentials/${uuid}/withdraw`,"me/account-link",`credentials/${uuid}/decision`,`account-links/${uuid}/decision`,
  "gate/intent","gate/punch",`staff/${uuid}/badge`,`staff/${uuid}/badge/revoke`,
  "departments", "positions", "staff", `staff/${uuid}/changes`, `changes/${uuid}/decision`, "changes/apply-due", `staff/${uuid}/contracts`, `contracts/${uuid}/decision`,
  `staff/${uuid}/payment-account`, `payment-account-changes/${uuid}/decision`, "shift-templates", "coverage", "rosters", `rosters/${uuid}/shifts`, `shifts/${uuid}/remove`, `shifts/${uuid}/overtime-authorization`,

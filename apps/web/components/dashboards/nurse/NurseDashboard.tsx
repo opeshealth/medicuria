@@ -1,5 +1,7 @@
 "use client";
-import {useEffect,useMemo,useState,type ReactNode} from "react";
+import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
+import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import Link from "next/link";
 import {ArrowLeftRight,ArrowRight,BedDouble,BellRing,CalendarDays,ClipboardCheck,ClipboardList,HeartPulse,Info,ListChecks,Lock,MessagesSquare,Pill,RefreshCw,TriangleAlert,Users} from "lucide-react";
 import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps} from "../kit/index";
@@ -14,6 +16,7 @@ import {
  type Roster,type Shift,type Task,type Throughput,type Ward,
 } from "../../../lib/dashboards/nurse.mjs";
 import styles from "./nurse.module.css";
+import {useSidebarRoutes} from "../../app-shell/ShellControls";
 
 export {isNursingArea} from "../../../lib/dashboards/nurse.mjs";
 type Lang="en"|"fr";
@@ -56,10 +59,14 @@ export function useNurseHome(state:ShellState,workArea:string|undefined,enabled:
  const [staffing,setStaffing]=useState<Staffing>({phase:"loading"});
  const [tick,setTick]=useState(0);
  const [asOf,setAsOf]=useState<number|null>(null);
+ const shown=useRef(""),shownWard=useRef("");
+ useAutoRefresh(()=>setTick(n=>n+1),enabled);
 
  useEffect(()=>{
   if(!enabled)return;
-  const c=new AbortController();setLoaded({});setAsOf(Date.now());
+  const c=new AbortController();
+  if(shown.current!==session){shown.current=session;setLoaded({});}
+  setAsOf(Date.now());
   for(const k of keys){
    if(!mayRead(state.statuses,k)){setLoaded(p=>({...p,[k]:{phase:"denied"}}));continue;}
    void readList(k,SOURCES[k].url,c.signal).then(r=>{if(!c.signal.aborted)setLoaded(p=>({...p,[k]:r}));});
@@ -79,7 +86,8 @@ export function useNurseHome(state:ShellState,workArea:string|undefined,enabled:
  },[wardIds]);
 
  useEffect(()=>{
-  setBoard(undefined);setWardTasks(undefined);setAllergies(new Map());
+  const view=session+"|"+ward;
+  if(shownWard.current!==view){shownWard.current=view;setBoard(undefined);setWardTasks(undefined);setAllergies(new Map());}
   if(!enabled||!ward||!validId(ward))return;
   const c=new AbortController();
   void readList("board",boardUrl(ward)!,c.signal).then(async r=>{
@@ -140,7 +148,10 @@ function OpenAll({screen,t}:{screen:string;t:T}){
 }
 /** Time of day for today, the full date otherwise; in the hospital's format and time zone. */
 const clock=(iso:string|null)=>{if(!iso)return "—";const s=showTime(iso);return isToday(iso)?s.slice(s.indexOf(" ")+1):s;};
-const Ref=({id}:{id:string|null})=><span className={styles.ref}>{patientRef(id)}</span>;
+function Ref({id}:{id:string|null}){
+ const label=usePatientNames([id])(id),at=label.lastIndexOf(" · ");
+ return <span className={styles.ref}>{at>0?label.slice(0,at+3):""}{patientRef(id)}</span>;
+}
 function Shown({read,shown,t}:{read:Read<any>|undefined;shown:number;t:T}){
  if(!read||!hasRows(read)||!read.rows?.length)return null;
  const total=Math.max(read.total??read.rows.length,read.rows.length);
@@ -155,6 +166,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  const charge=isChargeView(workArea);
  const [tab,setTab]=useState<Tab>("board");
  const home=useNurseHome(state,workArea,state.signedIn&&state.identityReady);
+ const sidebar=useSidebarRoutes();
  const {loaded}=home;
  const rows=<R,>(key:string)=>(hasRows(loaded[key])?loaded[key]!.rows:[]) as R[];
  const wardRead=hasRows(loaded.wardTasks)?loaded.wardTasks:undefined;
@@ -178,7 +190,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  const QUICK:Record<string,{screen:string;Icon:typeof Pill}>={board:{screen:SCREENS.board,Icon:BedDouble},qVitals:{screen:SCREENS.capture,Icon:HeartPulse},qDose:{screen:SCREENS.doses,Icon:Pill},
   qRecordTask:{screen:SCREENS.recordTask,Icon:ClipboardList},qHandover:{screen:SCREENS.handovers,Icon:MessagesSquare},qOverdue:{screen:SCREENS.tasks,Icon:ClipboardList},
   qCarePlan:{screen:SCREENS.carePlan,Icon:ClipboardCheck},qReviewHandover:{screen:SCREENS.handovers,Icon:MessagesSquare}};
- const quickTasks=quickActionKeys(charge).map(k=>({...QUICK[k],key:k,label:k==="board"?t.board:t[k]})).filter(task=>state.statuses[task.screen.split("-")[0]]==="available");
+ const quickTasks=quickActionKeys(charge).map(k=>({...QUICK[k],key:k,label:k==="board"?t.board:t[k]})).filter(task=>state.statuses[task.screen.split("-")[0]]==="available"&&!sidebar.includes(screenRoute(task.screen)));
  // A list this role may not read is left out of the top row; a failed, loading or switched-off list always stays in it.
  const view=urgentView(figures);
  const needsUrgentAttention=view.shown.some(f=>f.count===undefined||(f.count??0)>0);

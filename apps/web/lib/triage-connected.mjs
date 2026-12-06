@@ -9,6 +9,7 @@ import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 /** action -> {capability (mirrors TriageAuthenticatedCommandGateway.capability), screens allowed to send it, extra members}. */
 export const TRIAGE_ACTIONS=Object.freeze({
  FIRST_LOOK:{cap:"triage:assess",screens:["M03-S01"],shape:"text",rationale:"emergency"},
+ ARRIVAL_REASON:{cap:"triage:intake",screens:["M03-S02"],shape:"text"},
  PAYMENT_CHECK:{cap:"triage:queue",screens:["M03-S01"],shape:"none"},
  QUEUE_ENQUEUE:{cap:"triage:queue",screens:["M03-S01"],shape:"reference"},
  QUEUE_CALL:{cap:"triage:queue",screens:["M03-S01"],shape:"none"},

@@ -7,6 +7,8 @@ import styles from "../../app/workforce/operations/operations.module.css";
 import {STRINGS,reason,renditionSrc,sha256Hex,uncertainOutcome} from "../../lib/m31/document-print";
 import type {ArchiveDetail,ArchiveRow} from "../../lib/m31/document-print";
 import {OperationsError,call} from "./TemplateFrame";
+import {Field,FormSection,RequiredNote} from "../dashboards/kit";
+import {UnreadList} from "../app-shell/ListRead";
 import {SignatureTable,SignerKeys} from "../signing/Signatures";
 import {SigningSettings} from "../signing/SigningSettings";
 import {STRINGS as SIGNING} from "../../lib/signing/strings";
@@ -25,6 +27,7 @@ export function DocumentSigningPanel(){
  const [locale]=useShellLanguage();
  const t=STRINGS[locale],n=SIGNING[locale];
  const [rows,setRows]=useState<ArchiveRow[]>([]);
+ const [listFailure,setListFailure]=useState<{status:number;code:string}|null>(null);
  const [selected,setSelected]=useState("");
  const [detail,setDetail]=useState<ArchiveDetail|null>(null);
  const [stored,setStored]=useState<Stored|null>(null);
@@ -40,8 +43,8 @@ export function DocumentSigningPanel(){
  const pending=useRef<Pending|null>(null);
  const epoch=useRef(0);
  const list=useCallback(async()=>{
-  try{setRows(await call<ArchiveRow[]>("M31/documents?limit=100"));}
-  catch{setRows([]);} // the workbench above already reports sign-in, permission and outage states
+  try{setRows(await call<ArchiveRow[]>("M31/documents?limit=100"));setListFailure(null);}
+  catch(e){setRows([]);setListFailure({status:e instanceof OperationsError?e.status:0,code:e instanceof Error?e.message:""});}
  },[]);
  useEffect(()=>{list();},[list]);
  const clear=()=>{setCountersigning(false);setStored(null);setVerified(false);setShown(false);setRead(false);setReference("");setWhy("");};
@@ -124,6 +127,7 @@ export function DocumentSigningPanel(){
    {detail&&<button type="button" disabled={busy} onClick={review}><FileSearch aria-hidden="true"/>{busy?t.busy:detail.status==="DOCUMENT_SIGNED"?t.openAmendment:t.openForSignature}</button>}
    {detail?.status==="DOCUMENT_SIGNED"&&<button type="button" disabled={busy} onClick={reviewCounter}><FileSearch aria-hidden="true"/>{n.openCountersign}</button>}
   </div>
+  {listFailure&&<UnreadList failure={listFailure} reading={false}/>}
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
   {stored&&<div>
    <h3>{countersigning?n.toCountersign:signing?t.toSign:t.toAmend}</h3>
@@ -135,17 +139,18 @@ export function DocumentSigningPanel(){
    {!verified&&<p role="alert">{t.notVerified}</p>}
    {verified&&(signing||countersigning)&&<p><label><input type="checkbox" name="readNative" checked={read} disabled={!shown||busy} onChange={e=>setRead(e.target.checked)}/> {t.readToSign}</label>{" "}
     <button type="button" className={styles.opsPrimary} disabled={busy||!shown||!read} onClick={()=>void native()}><PenLine aria-hidden="true"/>{busy?t.busy:countersigning?n.countersign:n.signNative}</button></p>}
-   {verified&&!countersigning&&<form onSubmit={e=>{e.preventDefault();if(!ready)return;
+   {verified&&!countersigning&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ready)return;
     if(signing)send("/signatures",{expectedVersion:stored.itemVersion,contentDigest:stored.contentDigest,signatureRef:reference.trim()},t.signed);
     else send("/amendments",{expectedVersion:stored.itemVersion,amendmentReason:why.trim(),previousRef:reference.trim()},t.amended);}}>
-    <fieldset disabled={busy}>
-     <div className={styles.opsFields}>
-      {!signing&&<label className={styles.opsField}><span>{t.amendmentReason}</span>
-       <input name="amendmentReason" required maxLength={2048} autoComplete="off" value={why} onChange={e=>setWhy(e.target.value)}/></label>}
-      <label className={styles.opsField}><span>{signing?t.signatureRefField:t.previousRef}</span>
-       <input name="reference" required maxLength={160} autoComplete="off" value={reference} onChange={e=>setReference(e.target.value)}/></label>
-     </div>
-     {!signing&&<p><label><input type="checkbox" checked={read} disabled={!shown} onChange={e=>setRead(e.target.checked)}/> {t.readToAmend}</label></p>}
+    <fieldset disabled={busy} className="form-stack" style={{border:0,padding:0,minWidth:0}}>
+     <RequiredNote lang={locale}/>
+     <FormSection legend={signing?t.signAction:t.amendAction} columns={2}>
+      {!signing&&<Field lang={locale} label={t.amendmentReason} required>
+       <input name="amendmentReason" maxLength={2048} autoComplete="off" value={why} onChange={e=>setWhy(e.target.value)}/></Field>}
+      <Field lang={locale} label={signing?t.signatureRefField:t.previousRef} required>
+       <input name="reference" maxLength={160} autoComplete="off" value={reference} onChange={e=>setReference(e.target.value)}/></Field>
+      {!signing&&<div className="field-check"><label><input type="checkbox" checked={read} disabled={!shown} onChange={e=>setRead(e.target.checked)}/> <span>{t.readToAmend}</span></label></div>}
+     </FormSection>
      <button type="submit" className={styles.opsPrimary} disabled={!ready||!signing&&!why.trim()}><PenLine aria-hidden="true"/>{busy?t.busy:signing?t.signAction:t.amendAction}</button>
     </fieldset>
    </form>}

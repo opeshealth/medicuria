@@ -45,7 +45,7 @@ test("the BFF allows exactly the documented browser routes",()=>{
   assert.ok(ph.policy(method.toUpperCase(),concrete),method+" "+concrete);
   assert.equal(ph.upstreamRoute(concrete),base+concrete);
  }
- assert.equal(browser,32);
+ assert.equal(browser,34);
  for(const r of ["feed/orders/"+ID,"feed/stop-requests","exceptions/sweep","config/versions/"+ID+"/purge","config/versions/nope/review","config/PRODUCT_CONTROL/x","dispenses/"+ID+"/purge","dispenses/not-a-uuid","../queue","dispenses//handover"])assert.ok(!ph.policy("POST",r)&&!ph.policy("GET",r),r);
  // Settings form on M13-S03 (gaps-forms): propose, independent review and retire go through the BFF; the service keeps maker-checker and the audit.
  for(const r of ["config/PRODUCT_CONTROL","config/RELEASE_TIMING","config/versions/"+ID+"/review","config/versions/"+ID+"/retire"])assert.ok(ph.policy("POST",r),r);
@@ -62,7 +62,7 @@ test("M13-S01..S07 render through the one canonical route, bilingual, labelled, 
  assert.ok(page.includes('screen.module==="M13"')&&page.includes("<PharmacyWorkbench screen={screenId as PharmacyScreen}/>"));
  for(const c of canon){assert.ok(ui.includes('"'+c.id+'"'),c.id);assert.ok(ui.includes(c.name),c.name);assert.ok(ui.includes(c.primary_action),c.primary_action);}
  for(const [en,fr] of [["Dispensing queue","File de dispensation"],["Stock reserved","Stock réservé"],["Release review pending","Revue de libération en attente"],["Authorized for handover","Autorisé pour la remise"],["Handed over","Remis"],["Reconciled","Rapproché"],["Outcome unknown","Résultat inconnu"]])assert.ok(ui.includes(en)&&ui.includes(fr),en);
- for(const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}",'<th scope="col"','bff<','"pharmacy"','"module_not_authorized"'.slice(1,-1)])assert.ok(ui.includes(marker),marker);
+ for(const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"../dashboards/kit/Form","aria-pressed","lang={lang}",'<th scope="col"','bff<','"pharmacy"','"module_not_authorized"'.slice(1,-1)])assert.ok(ui.includes(marker),marker);
  assert.ok(!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
  assert.ok(!/tenantId|facilityId|cellId|actorId|reservedBy/.test(ui),"no scope from the browser");
  for(const word of ["morphine","fentanyl","oxycodone","amoxicillin","paracetamol","insulin","mg/ml","schedule ii"])assert.ok(!ui.toLowerCase().includes(word),word);

@@ -9,7 +9,7 @@
 .syn-route-module-head span{font-size:12px;letter-spacing:.06em;font-weight:700;color:#FFFFFF}
 .syn-route-module-head strong{font-size:16px}
 .syn-route-search{display:grid;gap:8px;font-size:14px;font-weight:700;padding:4px 8px}
-.syn-route-search input{width:100%;background:#fff;color:#172B4D;min-height:44px;border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;font:inherit;font-size:16px}
+.syn-route-search input{width:100%;background:#fff;color:#172B4D;min-height:44px;border:1px solid var(--control-border);border-radius:8px;padding:8px 10px;font:inherit;font-size:16px}
 .syn-route-peers{display:flex;flex-direction:column;gap:3px;overflow:auto;min-height:0}
 .syn-route-peers a{border:1px solid transparent;border-radius:8px;padding:10px;min-height:48px;display:grid;gap:2px}
 .syn-route-peers a:hover,.syn-route-peers a[aria-current=page]{background:var(--selected-fg);border-color:var(--selected-fg)}
@@ -43,9 +43,9 @@
 .syn-route-panel-head{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap;margin-bottom:18px}
 .syn-route-panel-head h2{margin:0}
 .syn-route-panel-head span{display:flex;align-items:center;gap:6px;font-size:12px;color:#475569}
-.syn-route-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.syn-route-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(280px,calc((100% - 24px)/2))),1fr));gap:16px;margin-bottom:18px}
 .syn-route-field{display:grid;gap:6px;color:var(--syn-ink);font-size:14px;font-weight:650}
-.syn-route-field input{width:100%;border:1px solid var(--border-strong);border-radius:8px;background:var(--action-disabled);min-height:48px;padding:12px;font-size:16px}
+.syn-route-field input{width:100%;border:1px solid var(--control-border);border-radius:8px;background:var(--action-disabled);min-height:48px;padding:12px;font-size:16px}
 .syn-route-field small{font-size:12px;color:#475569;font-weight:450}
 .syn-route-empty{display:flex;align-items:flex-start;gap:12px;background:var(--subtle);padding:18px;border:1px solid var(--border);border-radius:var(--radius-card)}
 .syn-route-empty svg{flex:0 0 auto;color:#073656}
@@ -94,3 +94,5 @@
 .syn-route-descriptors dd,.syn-route-table-wrap td{font-size:1rem;line-height:1.5}.syn-route-table-wrap{overscroll-behavior-inline:contain}.syn-route-alert p{font-size:1rem}@media(max-width:767px){.syn-route-header,.syn-route-panel,.syn-route-status{padding:16px}.syn-route button,.syn-route-pager a,.syn-route-flow nav a{min-height:48px}}
 .syn-route-peers a{display:flex;align-items:center;gap:var(--space-2)}.syn-route-peers svg{flex:none}
 .syn-route-action button,.syn-route-flow nav a{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
+/* Beside the workforce sidebar, the screen list moves above the content until there is room for both. */
+@media(min-width:768px) and (max-width:1199px){.syn-route-shell{grid-template-columns:minmax(0,1fr)}.syn-route-aside{position:static;max-height:none;padding:12px 16px;gap:8px}.syn-route-peers{flex-direction:row;overflow-x:auto;flex-shrink:0;gap:6px}.syn-route-peers a{flex:0 0 220px;border-color:var(--muted)}}

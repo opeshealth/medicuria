@@ -52,7 +52,7 @@ function Body(){
   {pending&&<section className={`${styles.banner} ${styles.bannerWarn}`} role="alertdialog" aria-labelledby="cf-cf">
    <strong id="cf-cf">{pending.kind==="approve"?t("cf.confirmApprove"):pending.kind==="reject"?t("cf.confirmReject"):t("cf.confirmRollback")}</strong>
    <p className={styles.mono}>#{pending.cfg.versionNo} · {pending.cfg.configHash.slice(0,12)}</p>
-   {pending.kind==="reject"&&<Field id="cf-rr" label={t("cf.rejectReason")}><input id="cf-rr" className={styles.input} maxLength={300} value={rejectReason} onChange={e=>setRejectReason(e.target.value)}/></Field>}
+   {pending.kind==="reject"&&<Field required id="cf-rr" label={t("cf.rejectReason")}><input id="cf-rr" className={styles.input} maxLength={300} value={rejectReason} onChange={e=>setRejectReason(e.target.value)}/></Field>}
    <div className={styles.actions}>
     <ActionButton label={t("cf.confirmYes")} icon={Check} tone={pending.kind==="reject"?"danger":"primary"} busy={busy} reason={pending.kind==="reject"?rejectWhy:pending.kind==="rollback"?rollbackWhy:null} onClick={confirm}/>
     <ActionButton label={t("common.cancel")} icon={X} tone="secondary" onClick={()=>setPending(null)}/>
@@ -84,8 +84,8 @@ function Body(){
   <section className={styles.panel} aria-labelledby="cn-h">
    <h2 id="cn-h">{t("cf.propose")}</h2>
    <div className={styles.formGrid}>
-    <Field id="cf-json" label={t("cf.content")} hint={t("cf.contentHint")} wide><textarea id="cf-json" className={`${styles.input} ${styles.mono}`} rows={8} value={text} onChange={e=>setText(e.target.value)}/></Field>
-    <Field id="cf-reason" label={t("cf.reason")} wide><input id="cf-reason" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
+    <Field required id="cf-json" label={t("cf.content")} hint={t("cf.contentHint")} wide><textarea id="cf-json" className={`${styles.input} ${styles.mono}`} rows={8} value={text} onChange={e=>setText(e.target.value)}/></Field>
+    <Field required id="cf-reason" label={t("cf.reason")} wide><input id="cf-reason" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
    </div>
    <div className={styles.actions}><ActionButton label={t("cf.propose")} icon={Send} busy={busy} reason={proposeWhy} onClick={propose}/></div>
   </section>

@@ -8,7 +8,7 @@ P = '/api/v1/clinical'
 ROUTES = {('GET', P + '/encounters/{id}/diagnoses'), ('POST', P + '/encounters/{id}/diagnoses'),
           ('POST', P + '/diagnoses/{id}/correction'), ('POST', P + '/diagnoses/{id}/error')}
 ENTRY = {'codeSystem', 'code', 'display', 'certainty', 'role'}
-OPT = {'differentialOf', 'evidenceNoteRef'}
+OPT = {'differentialOf', 'evidenceNoteRef', 'onsetOn'}
 FIELDS = {'recordDiagnosis': ENTRY | OPT | {'commandId', 'patientId'}, 'correctDiagnosis': ENTRY | OPT | {'commandId'}, 'markDiagnosisEnteredInError': {'reasonCode'}}
 
 class Parity(unittest.TestCase):
