@@ -1,4 +1,5 @@
 "use client";
+import {ChevronLeft,ChevronRight,CircleHelp,Eraser,Eye,Filter,FilterX,Kanban,List,ListChecks,Lock} from "lucide-react";
 import {useId, useRef, useState} from "react";
 import type {KeyboardEvent, ReactNode} from "react";
 import Link from "next/link";
@@ -33,7 +34,7 @@ const states: {id:ScreenState;label:string;message:string}[]=[
 ];
 const safeFields=(s:ScreenContract)=>s.fieldGroups.map((name,i)=>({id:"group-"+i,name}));
 function PreviewAlert({children}:{children:ReactNode}){return <div className="syn-action-note" role="status">{children}</div>}
-function SafeAction({label}:{label:string}){return <button type="button" className="syn-locked" disabled title="Requires authorization, authoritative API and clinical acceptance">{label}<span className="syn-lock-reason">Requires verified clinical connection</span></button>}
+function SafeAction({label}:{label:string}){return <button type="button" className="syn-locked" disabled title="Requires authorization, authoritative API and clinical acceptance"><Lock className="icon-md" aria-hidden="true"/>{label}<span className="syn-lock-reason">Requires verified clinical connection</span></button>}
 function SectionHeader({title,sub}:{title:string;sub?:string}){return <div className="syn-section-title"><h3>{title}</h3>{sub&&<p>{sub}</p>}</div>}
 function EmptyRecords({label="records"}:{label?:string}){return <div className="syn-empty"><strong>No authorized {label} loaded</strong><p>Real records, totals and statuses are intentionally withheld. This screen is a local interaction specimen, not a clinical data source.</p></div>}
 function FormArea({contract,values,onSet,review,onReview,onReset}:{contract:ScreenContract;values:Record<string,string>;onSet:(key:string,value:string)=>void;review:boolean;onReview:()=>void;onReset:()=>void}){
@@ -42,7 +43,7 @@ function FormArea({contract,values,onSet,review,onReview,onReset}:{contract:Scre
  {review?<div className="syn-review-grid">{fields.map(f=><div key={f.id}><span>{f.name}</span><strong>{values[f.id]?.trim()?"Demonstration entry provided":"Not entered"}</strong></div>)}</div>:<form className="syn-spec-form" onSubmit={e=>{e.preventDefault();onReview();}} noValidate>
  {fields.map(f=><label key={f.id} htmlFor={contract.screenId+"-"+f.id}><span>{f.name}</span><input id={contract.screenId+"-"+f.id} type="text" autoComplete="off" spellCheck={false} value={values[f.id]??""} onChange={e=>onSet(f.id,e.target.value)} maxLength={200} placeholder="Demonstration input only" aria-describedby={contract.screenId+"-demo-help"}/></label>)}
  <p id={contract.screenId+"-demo-help"} className="syn-help syn-span">Field types, clinical units, requiredness and terminology must be approved in the screen-specific contract; this demo does not invent them.</p>
- <div className="syn-buttons syn-span"><button className="syn-preview-primary" type="submit">Review demonstration entries</button><button className="syn-preview-secondary" type="button" onClick={onReset}>Clear demo draft</button></div>
+ <div className="syn-buttons syn-span"><button className="syn-preview-primary" type="submit"><Eye aria-hidden="true"/>Review demonstration entries</button><button className="syn-preview-secondary" type="button" onClick={onReset}><Eraser aria-hidden="true"/>Clear demo draft</button></div>
  </form>}
  <div className="syn-safety-actions"><SafeAction label={contract.primaryAction}/><span>Final clinical submission is locked. Data is never sent, stored or synchronized.</span></div>
  </div>;
@@ -50,13 +51,13 @@ function FormArea({contract,values,onSet,review,onReview,onReset}:{contract:Scre
 function FilterControls({query,onQuery,filterOpen,onFilterOpen,applied,onApply,onClear,scope,onScope,status,onStatus,from,onFrom,to,onTo}:{query:string;onQuery:(v:string)=>void;filterOpen:boolean;onFilterOpen:(v:boolean)=>void;applied:boolean;onApply:()=>void;onClear:()=>void;scope:string;onScope:(v:string)=>void;status:string;onStatus:(v:string)=>void;from:string;onFrom:(v:string)=>void;to:string;onTo:(v:string)=>void}){
  return <section aria-label="Search and filters" className="syn-filters"><div className="syn-filter-toolbar">
  <label className="syn-search"><span>Search authorized results</span><input type="search" value={query} onChange={e=>onQuery(e.target.value)} placeholder="Search once connected"/></label>
- <button type="button" className="syn-preview-secondary" onClick={()=>onFilterOpen(!filterOpen)} aria-expanded={filterOpen} aria-controls="syn-filter-panel">{filterOpen?"Hide filters":"Show filters"}</button>
- <button type="button" className="syn-preview-secondary" onClick={onClear}>Clear all</button>
+ <button type="button" className="syn-preview-secondary" onClick={()=>onFilterOpen(!filterOpen)} aria-expanded={filterOpen} aria-controls="syn-filter-panel"><Filter aria-hidden="true"/>{filterOpen?"Hide filters":"Show filters"}</button>
+ <button type="button" className="syn-preview-secondary" onClick={onClear}><FilterX aria-hidden="true"/>Clear all</button>
  </div>
  {filterOpen&&<div id="syn-filter-panel" className="syn-filter-grid">
  <label>Scope<select value={scope} onChange={e=>onScope(e.target.value)}><option value="">All permitted scopes</option><option value="current">Current facility (preview)</option><option value="assigned">Assigned to me (preview)</option></select></label>
  <label>Status<select value={status} onChange={e=>onStatus(e.target.value)}><option value="">All statuses</option><option value="open">Open (preview)</option><option value="closed">Closed (preview)</option></select></label>
- <label>Date from<input type="date" value={from} onChange={e=>onFrom(e.target.value)}/></label><label>Date to<input type="date" min={from||undefined} value={to} onChange={e=>onTo(e.target.value)}/></label><button type="button" className="syn-preview-primary" onClick={onApply}>Apply filters</button>
+ <label>Date from<input type="date" value={from} onChange={e=>onFrom(e.target.value)}/></label><label>Date to<input type="date" min={from||undefined} value={to} onChange={e=>onTo(e.target.value)}/></label><button type="button" className="syn-preview-primary" onClick={onApply}><Filter aria-hidden="true"/>Apply filters</button>
  </div>}
  {applied&&<p className="syn-filter-applied" role="status">Filters applied to the preview. No server query was made.</p>}
  </section>;
@@ -68,11 +69,11 @@ function WorklistArea({contract}:{contract:ScreenContract}){
  <FilterControls query={query} onQuery={setQuery} filterOpen={open} onFilterOpen={setOpen} applied={applied} onApply={()=>setApplied(true)} onClear={clear} scope={scope} onScope={setScope} status={status} onStatus={setStatus} from={from} onFrom={setFrom} to={to} onTo={setTo}/>
  <div className="syn-record-options"><label>Sort by<select value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Most recent</option><option value="oldest">Oldest</option><option value="name">Name / label</option></select></label><label>Results per page<select value={pageSize} onChange={e=>setPageSize(e.target.value)}><option>10</option><option>25</option><option>50</option></select></label><span>Showing 0 authorized results</span></div>
  <div role="region" aria-label="Result columns" className="syn-table-scroll"><table><caption>Expected information columns — not patient data</caption><thead><tr>{contract.fieldGroups.map((g,i)=><th key={i} scope="col">{g}</th>)}<th scope="col">Action</th></tr></thead><tbody><tr><td colSpan={contract.fieldGroups.length+1}>No authorized data connected</td></tr></tbody></table></div>
- <div className="syn-paging"><button type="button" disabled>Previous page</button><span>Page 1 of 1 · 0 records</span><button type="button" disabled>Next page</button></div><SafeAction label={contract.primaryAction}/></div>;
+ <div className="syn-paging"><button type="button" disabled><ChevronLeft aria-hidden="true"/>Previous page</button><span>Page 1 of 1 · 0 records</span><button type="button" disabled>Next page<ChevronRight aria-hidden="true"/></button></div><SafeAction label={contract.primaryAction}/></div>;
 }
 function BoardArea({contract}:{contract:ScreenContract}){
  const [view,setView]=useState<"board"|"list">("board");const [date,setDate]=useState("");const [filterOpen,setFilterOpen]=useState(false);
- return <div><SectionHeader title="Work board and resource context"/><div className="syn-filter-toolbar"><label>Date<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><button type="button" aria-pressed={view==="board"} className="syn-preview-secondary" onClick={()=>setView("board")}>Board view</button><button type="button" aria-pressed={view==="list"} className="syn-preview-secondary" onClick={()=>setView("list")}>List view</button><button type="button" className="syn-preview-secondary" aria-expanded={filterOpen} onClick={()=>setFilterOpen(!filterOpen)}>{filterOpen?"Hide filters":"Show filters"}</button></div>
+ return <div><SectionHeader title="Work board and resource context"/><div className="syn-filter-toolbar"><label>Date<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><button type="button" aria-pressed={view==="board"} className="syn-preview-secondary" onClick={()=>setView("board")}><Kanban aria-hidden="true"/>Board view</button><button type="button" aria-pressed={view==="list"} className="syn-preview-secondary" onClick={()=>setView("list")}><List aria-hidden="true"/>List view</button><button type="button" className="syn-preview-secondary" aria-expanded={filterOpen} onClick={()=>setFilterOpen(!filterOpen)}><Filter aria-hidden="true"/>{filterOpen?"Hide filters":"Show filters"}</button></div>
  {filterOpen&&<div className="syn-filter-grid"><label>Location<select><option>Permitted locations only</option></select></label><label>Staff / resource<select><option>Authorized resources only</option></select></label><label>Status<select><option>All permitted statuses</option><option>Assigned</option><option>Waiting</option></select></label></div>}
  <div className={view==="board"?"syn-board":"syn-list-view"}>{contract.fieldGroups.slice(0,6).map((g,i)=><section className="syn-board-lane" key={i}><h4>{g}</h4><p>No authorized items to display</p></section>)}</div><SafeAction label={contract.primaryAction}/></div>;
 }
@@ -121,7 +122,7 @@ export function ScreenPreviewClient({contract,related,specificSpec}:{contract:Sc
  if(isIdentityPreview(contract.screenId))return <IdentityRegistrationPreview screenId={contract.screenId} primaryAction={contract.primaryAction}/>;
  if(specificSpec)return <SpecificScreenPreview spec={specificSpec}/>;
  return <div className="syn-ui-preview" data-screen-id={contract.screenId}>
- <div className="syn-preview-toolbar"><span className="syn-chip">UI specimen · {contract.layout}</span><button type="button" className="syn-preview-secondary" onClick={()=>setDetailsOpen(v=>!v)} aria-expanded={detailsOpen}>Control inventory ({contract.controls.length})</button><button type="button" className="syn-preview-secondary" onClick={()=>setHelpOpen(v=>!v)} aria-expanded={helpOpen}>Help & safety</button></div>
+ <div className="syn-preview-toolbar"><span className="syn-chip">UI specimen · {contract.layout}</span><button type="button" className="syn-preview-secondary" onClick={()=>setDetailsOpen(v=>!v)} aria-expanded={detailsOpen}><ListChecks aria-hidden="true"/>Control inventory ({contract.controls.length})</button><button type="button" className="syn-preview-secondary" onClick={()=>setHelpOpen(v=>!v)} aria-expanded={helpOpen}><CircleHelp aria-hidden="true"/>Help & safety</button></div>
  {detailsOpen&&<section className="syn-inventory"><h3>Registered layout controls</h3><ul>{contract.controls.map(x=><li key={x}>{x}</li>)}</ul><p>Proposed shared layout controls are not a substitute for the per-screen field/role review.</p></section>}
  {helpOpen&&<section className="syn-inventory"><h3>Help and safety</h3><p>No real patient, staff or financial data. Preview inputs are memory-only and are cleared when this component unmounts. Do not enter identifiable information. No clinical command or download is available.</p><Link href="/ui/catalog">Return to catalogue</Link></section>}
  <Tabs contract={contract} active={active} onSelect={setActive}>{mainPanel()}</Tabs>

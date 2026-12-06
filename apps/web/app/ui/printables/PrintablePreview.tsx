@@ -1,4 +1,5 @@
 "use client";
+import {ArrowLeft,Languages,Printer} from "lucide-react";
 import Link from "next/link";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import type {PrintTemplate} from "./registry";
@@ -46,7 +47,7 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
  const paperName={"a4-portrait":"A4 portrait","a4-landscape":"A4 landscape","a5-proof":"A5 proof","label-proof":"A4 label proof","receipt-proof":"80mm thermal proof"}[p.media];
  const printSample=()=>window.print();
  return <div className="syn-doc-view" data-print-code={template.id}>
-  <nav className="syn-doc-toolbar" aria-label="Document actions"><Link href="/ui/printables">← {t.back}</Link><span className="syn-doc-toolbar-title">{t.template}: <strong>{locale==="fr"?template.fr:template.en}</strong></span><fieldset><legend>{t.choose}</legend><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></fieldset><button type="button" className="syn-doc-print-button" onClick={printSample}>{t.print}</button></nav>
+  <nav className="syn-doc-toolbar" aria-label="Document actions"><Link href="/ui/printables"><ArrowLeft className="icon-md" aria-hidden="true"/>{t.back}</Link><span className="syn-doc-toolbar-title">{t.template}: <strong>{locale==="fr"?template.fr:template.en}</strong></span><fieldset><legend>{t.choose}</legend><Languages className="icon-md" aria-hidden="true"/><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></fieldset><button type="button" className="syn-doc-print-button" onClick={printSample}><Printer aria-hidden="true"/>{t.print}</button></nav>
   <aside className="syn-doc-screen-warning" role="status"><strong>{t.notIssued}</strong><p>{t.notAForm} {t.printHelp}</p></aside>
   <div className="syn-doc-paper-wrap"><article className="syn-doc-sheet print-marked" lang={locale} data-media={p.media} aria-label={locale==="fr"?template.fr:template.en}>
    <PrintMark id={template.id} title={template.en} titleFr={template.fr} locale={locale}/>

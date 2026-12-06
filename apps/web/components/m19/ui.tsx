@@ -4,6 +4,7 @@ import {containDialogFocus} from "../../lib/ui/dialog";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {cloneElement,createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
 import type {ReactNode,ReactElement} from "react";
+import {Check,RefreshCw,X} from "lucide-react";
 import styles from "./billing.module.css";
 import {dictionaries,translate} from "../../lib/m19/i18n";
 import type {Lang} from "../../lib/m19/i18n";
@@ -101,7 +102,7 @@ export function AmountField({id,label,value,onChange,amount,error,describedBy}:{
  const shownHint=p?(p.tone==="hint"?text:undefined):(!error&&amount.minor!==null&&amount.decimals!==null?t("amount.readAs",{amount:formatMinor(amount.minor,amount.decimals,amount.currency,lang)}):undefined);
  return <div className={styles.field}>
   <Field id={id} label={label} hint={shownHint} error={shownError}><input className={styles.input} inputMode="decimal" autoComplete="off" value={value} onChange={e=>onChange(e.target.value)} required disabled={amount.decimals===null} aria-describedby={describedBy}/></Field>
-  {p?.retry&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={reloadDigits}>{t("amount.retry")}</button>}
+  {p?.retry&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={reloadDigits}><RefreshCw aria-hidden="true"/>{t("amount.retry")}</button>}
  </div>;
 }
 export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void}){
@@ -111,7 +112,7 @@ export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void
  return <div role="alert" className={`${styles.notice} ${tone}`}>
   <p>{t(key)}</p>
   {failure.kind==="unauthorized"&&<p><a href="/login">{t("state.signin")}</a></p>}
-  {onRetry&&(failure.kind==="unavailable"||failure.kind==="offline")&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}>{t("state.retry")}</button>}
+  {onRetry&&(failure.kind==="unavailable"||failure.kind==="offline")&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}><RefreshCw aria-hidden="true"/>{t("state.retry")}</button>}
  </div>;
 }
 /** GET loader with explicit loading / error states; refetches when deps change. */
@@ -143,8 +144,8 @@ export function Confirm({open,title,body,confirmLabel,danger,busy,children,onCon
  return <dialog onKeyDown={containDialogFocus} ref={ref} className={styles.dialog} aria-labelledby={titleId} aria-describedby={bodyId} onCancel={e=>{e.preventDefault();onCancel();}}>
   <h3 id={titleId}>{title}</h3><p id={bodyId}>{body}</p>{children}
   <div className={styles.row}>
-   <button type="button" className={`${styles.btn} ${danger?styles.btnDanger:""}`} disabled={busy||disabled} onClick={onConfirm}>{busy?t("common.working"):confirmLabel}</button>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} ref={cancelRef} onClick={onCancel}>{t("common.cancel")}</button>
+   <button type="button" className={`${styles.btn} ${danger?styles.btnDanger:""}`} disabled={busy||disabled} onClick={onConfirm}><Check aria-hidden="true"/>{busy?t("common.working"):confirmLabel}</button>
+   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} ref={cancelRef} onClick={onCancel}><X aria-hidden="true"/>{t("common.cancel")}</button>
   </div>
  </dialog>;
 }

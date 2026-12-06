@@ -2,6 +2,7 @@
 import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
+import {Archive,Gauge,PackagePlus,Receipt,FileText,Power,RotateCcw,ShieldAlert,ShieldCheck,ClipboardCheck,Send,Unlock,type LucideIcon} from "lucide-react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {codeLabel,useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
@@ -118,7 +119,7 @@ function Live({notice}:{notice:string}){return <p role="status" aria-live="polit
 
 type Spec={key:string;label:string;options?:Choice[];type?:string;optional?:boolean};
 /** One lifecycle decision wired to the item transition endpoint. Renders nothing actionable when the server offers no such step. */
-function Decision({item,steps,action,label,specs,defaults,call,onChanged}:{item:M23Item;steps:M23Step[];action:string;label:string;specs:Spec[];
+function Decision({item,steps,action,icon:Icon,label,specs,defaults,call,onChanged}:{item:M23Item;steps:M23Step[];action:string;icon:LucideIcon;label:string;specs:Spec[];
  defaults?:Record<string,string>;call:Call;onChanged:()=>void}){
  const {t}=useT();const T=useLabels(T_K);
  const step=steps.find(s=>s.action===action);
@@ -135,7 +136,7 @@ function Decision({item,steps,action,label,specs,defaults,call,onChanged}:{item:
   <div className={styles.opsFields}>{specs.map(s=><Field key={s.key} id={"m23d-"+action+"-"+s.key} label={s.label} value={val(s.key)}
    onChange={x=>setV(o=>({...o,[s.key]:x}))} options={s.options} type={s.type} required={!s.optional}/>)}</div>
   <p className={styles.caption}>{"→ "+codeLabel(t,step.to)}{step.makerChecker?" · "+T.independent:""}{step.evidence?" · "+T.evidence:""}</p>
-  <button type="submit" className={styles.opsPrimary} disabled={busy||!ready}>{busy?"…":label}</button>
+  <button type="submit" className={"button "+styles.opsPrimary} disabled={busy||!ready}><Icon aria-hidden="true"/>{busy?"…":label}</button>
   <Live notice={notice}/>
  </form>;
 }
@@ -160,7 +161,7 @@ function Holds({assetId,call,onChanged}:{assetId:string;call:Call;onChanged:()=>
       await call(base+"holds/"+id+"/release",{method:"POST",body:{releaseRef:(rel[id]||"").trim(),commandId:crypto.randomUUID()}});
      },t("asset.holdReleased"));}}>
      <Field id={"m23d-rel-"+id} label={t("asset.releaseReference")} value={rel[id]||""} onChange={x=>setRel(o=>({...o,[id]:x}))} required/>
-     <button type="submit" disabled={releasing.busy||!(rel[id]||"").trim()}>{t("asset.releaseHold")}</button>
+     <button type="submit" className="button" disabled={releasing.busy||!(rel[id]||"").trim()}><Unlock aria-hidden="true"/>{t("asset.releaseHold")}</button>
     </form></li>;})}</ul>)}
   <Live notice={releasing.notice}/>
   <form aria-label={t("asset.placeHoldAria")} onSubmit={e=>{e.preventDefault();placing.run(async()=>{
@@ -172,7 +173,7 @@ function Holds({assetId,call,onChanged}:{assetId:string;call:Call;onChanged:()=>
     <Field id="m23d-hold-reason" label={t("asset.reason")} value={place.reasonCode} onChange={x=>setPlace(o=>({...o,reasonCode:x}))} options={holdReasons} required/>
     <Field id="m23d-hold-notice" label={t("asset.noticeReferenceUnverifiedPointer")} value={place.noticeRef} onChange={x=>setPlace(o=>({...o,noticeRef:x}))} required/>
    </div>
-   <button type="submit" disabled={placing.busy||!place.kind||!place.reasonCode||!place.noticeRef.trim()}>{t("asset.placeSafetyHold")}</button>
+   <button type="submit" className="button" disabled={placing.busy||!place.kind||!place.reasonCode||!place.noticeRef.trim()}><ShieldAlert aria-hidden="true"/>{t("asset.placeSafetyHold")}</button>
    <Live notice={placing.notice}/>
   </form>
   <p className={styles.caption}>{t("asset.aHoldBlocksActivationAnd")}</p>
@@ -221,13 +222,13 @@ export function AssetCommissioning({item,steps,call,onChanged}:Omit<Props,"scree
   <Holds assetId={item.id} call={call} onChanged={onChanged}/>
   <AssetHistory assetId={item.id} call={call} tick={item.version}/>
   <Section id="m23d-decision" title={t("asset.recordCommissioningDecision")}>
-   <Decision item={item} steps={steps} action="COMMISSION" label={t("asset.commissionAsset")} call={call} onChanged={onChanged}
+   <Decision item={item} steps={steps} action="COMMISSION" icon={ClipboardCheck} label={t("asset.commissionAsset")} call={call} onChanged={onChanged}
     specs={[{key:"serial",label:t("asset.serial")},{key:"locationRef",label:t("asset.location")},{key:"inspectionRef",label:t("asset.inspectionReference")},
      {key:"supplierName",label:t("asset.supplierOptional"),optional:true},
      {key:"installedOn",label:t("asset.installationDateOptional"),optional:true},
      {key:"warrantyExpiresOn",label:t("asset.warrantyExpiryOptional"),optional:true}]}
     defaults={{serial:String(f.serial||""),locationRef:String(f.locationRef||""),inspectionRef:String(f.inspectionRef||""),supplierName:String(f.supplierName||""),installedOn:String(f.installedOn||""),warrantyExpiresOn:String(f.warrantyExpiresOn||"")}}/>
-   <Decision item={item} steps={steps} action="ACTIVATE" label={t("asset.activateAsset")} specs={[]} call={call} onChanged={onChanged}/>
+   <Decision item={item} steps={steps} action="ACTIVATE" icon={Power} label={t("asset.activateAsset")} specs={[]} call={call} onChanged={onChanged}/>
   </Section>
  </section>;
 }
@@ -270,7 +271,7 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
      <Field id="m23x-unit" label={t("asset.unit")} value={p.unit} onChange={x=>setP(o=>({...o,unit:x}))} required/>
      <Field id="m23x-sm" label={t("asset.stockMovementReferenceOptionalUnverified")} value={p.stockMovementRef} onChange={x=>setP(o=>({...o,stockMovementRef:x}))}/>
     </div>
-    <button type="submit" disabled={pa.busy||!p.partRef.trim()||!p.unit.trim()||!(qty>0)}>{t("asset.recordPart")}</button>
+    <button type="submit" className="button" disabled={pa.busy||!p.partRef.trim()||!p.unit.trim()||!(qty>0)}><PackagePlus aria-hidden="true"/>{t("asset.recordPart")}</button>
     <p className={styles.caption}>{t("asset.recordsAReferenceOnlyStores")}</p>
     <Live notice={pa.notice}/>
    </form>
@@ -285,7 +286,7 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
      <Field id="m23x-cn" label={t("asset.nextDue")} type="datetime-local" value={k.nextDueAt} onChange={x=>setK(o=>({...o,nextDueAt:x}))} required/>
      <Field id="m23x-ce" label={t("asset.trustedEvidenceReference")} value={k.evidenceRef} onChange={x=>setK(o=>({...o,evidenceRef:x}))} required/>
     </div>
-    <button type="submit" disabled={ka.busy||!k.performedAt||!k.nextDueAt||!k.evidenceRef.trim()}>{t("asset.recordCalibration")}</button>
+    <button type="submit" className="button" disabled={ka.busy||!k.performedAt||!k.nextDueAt||!k.evidenceRef.trim()}><Gauge aria-hidden="true"/>{t("asset.recordCalibration")}</button>
     <p className={styles.caption}>{T.evidence}</p>
     <Live notice={ka.notice}/>
    </form>:<p className={styles.caption}>{t("asset.theWorkOrderHasNo")}</p>}
@@ -301,7 +302,7 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
      <Field id="m23x-cc" label={t("asset.costCentreReference")} value={c.costCentreRef} onChange={x=>setC(o=>({...o,costCentreRef:x}))} required/>
      <Field id="m23x-nr" label={t("asset.noteReference")} value={c.noteRef} onChange={x=>setC(o=>({...o,noteRef:x}))}/>
     </div>
-    <button type="submit" disabled={ca.busy||!Number.isSafeInteger(amount)||amount<0||!c.amountMinor||!/^[A-Z]{3}$/.test(c.currency)||!c.costCentreRef.trim()}>{t("asset.recordCostReference")}</button>
+    <button type="submit" className="button" disabled={ca.busy||!Number.isSafeInteger(amount)||amount<0||!c.amountMinor||!/^[A-Z]{3}$/.test(c.currency)||!c.costCentreRef.trim()}><Receipt aria-hidden="true"/>{t("asset.recordCostReference")}</button>
     <p className={styles.caption}>{t("asset.administrativeReferenceNothingIsPosted")}</p>
     <Live notice={ca.notice}/>
    </form>
@@ -314,13 +315,13 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
      <Field id="m23x-sr" label={t("asset.externalReference")} value={s.externalRef} onChange={x=>setS(o=>({...o,externalRef:x}))} required/>
      <Field id="m23x-si" label={t("asset.issuer")} value={s.issuerName} onChange={x=>setS(o=>({...o,issuerName:x}))} required/>
     </div>
-    <button type="submit" disabled={sa.busy||!s.kind||!s.externalRef.trim()||!s.issuerName.trim()}>{t("asset.recordDocumentReference")}</button>
+    <button type="submit" className="button" disabled={sa.busy||!s.kind||!s.externalRef.trim()||!s.issuerName.trim()}><FileText aria-hidden="true"/>{t("asset.recordDocumentReference")}</button>
     <p className={styles.caption}>{t("asset.unattestedNeverSatisfiesATrusted")}</p>
     <Live notice={sa.notice}/>
    </form>
   </Section>
   <Section id="m23x-submit" title={t("asset.submitMaintenanceRecord")}>
-   <Decision item={item} steps={steps} action="COMPLETE_WORK" label={t("asset.submitMaintenanceRecord2")} call={call} onChanged={onChanged}
+   <Decision item={item} steps={steps} action="COMPLETE_WORK" icon={Send} label={t("asset.submitMaintenanceRecord2")} call={call} onChanged={onChanged}
     specs={[{key:"description",label:t("asset.findingsAndWorkPerformed")},{key:"inspectionRef",label:t("asset.safetyTestInspectionReference")}]}
     defaults={{description:String(f.description||""),inspectionRef:String(f.inspectionRef||"")}}/>
   </Section>
@@ -345,14 +346,14 @@ export function AssetDisposition({item,steps,call,onChanged}:Omit<Props,"screenI
   {asset&&<AssetHistory assetId={item.id} call={call} tick={item.version}/>}
   <Section id="m23r-decision" title={t("asset.approveAssetDisposition")}>
    {asset&&<>
-    <Decision item={item} steps={steps} action="RETURN_TO_SERVICE" label={t("asset.returnToService")} call={call} onChanged={onChanged}
+    <Decision item={item} steps={steps} action="RETURN_TO_SERVICE" icon={RotateCcw} label={t("asset.returnToService")} call={call} onChanged={onChanged}
      specs={[{key:"workOrderRef",label:t("asset.verifiedWorkOrderReference")},{key:"inspectionRef",label:t("asset.safetyTestInspectionReference2")}]}
      defaults={{inspectionRef:String(f.inspectionRef||""),workOrderRef:String(f.workOrderRef||"")}}/>
-    <Decision item={item} steps={steps} action="RETIRE" label={t("asset.retireAsset")} call={call} onChanged={onChanged}
+    <Decision item={item} steps={steps} action="RETIRE" icon={Archive} label={t("asset.retireAsset")} call={call} onChanged={onChanged}
      specs={[{key:"disposalMethod",label:t("asset.disposalMethod"),options:disposal},{key:"disposalRef",label:t("asset.disposalEvidenceReference")}]}
      defaults={{disposalRef:String(f.disposalRef||""),disposalMethod:String(f.disposalMethod||"")}}/>
    </>}
-   {wo&&<Decision item={item} steps={steps} action="VERIFY_WORK" label={t("asset.verifyWorkIndependently")} call={call} onChanged={onChanged}
+   {wo&&<Decision item={item} steps={steps} action="VERIFY_WORK" icon={ShieldCheck} label={t("asset.verifyWorkIndependently")} call={call} onChanged={onChanged}
     specs={[{key:"workOrderRef",label:t("asset.workOrderReference")}]} defaults={{workOrderRef:item.id}}/>}
   </Section>
  </section>;

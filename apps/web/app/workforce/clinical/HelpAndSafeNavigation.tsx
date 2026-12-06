@@ -6,6 +6,7 @@ import {useState} from "react";
 import Link from "next/link";
 import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
 import "./clinical-read.css";
+import {ArrowRight} from "lucide-react";
 type LinkInfo={id:string;title:string;titleFr:string;summary:string;summaryFr:string;href:string;tags:string[]};
 const helpTopics:LinkInfo[]=[
  {id:"identity",title:"Patient identity and scope",titleFr:"Identité et accès patient",summary:"Open a patient record only after confirming who the patient is. If a record is not shown, it may not exist or you may not have access.",summaryFr:"Ouvrez un dossier patient seulement après avoir confirmé l'identité du patient. Un dossier absent peut ne pas exister ou ne pas vous être accessible.",href:screenPath("M01-S03"),tags:["patient","identity","access"]},
@@ -30,7 +31,7 @@ export default function HelpAndSafeNavigation({mode}:{mode:"help"|"notFound"}){
   <section className="syn-live-panel" aria-label={lang==="fr"?"Aide et navigation":"Help and navigation"}>
    {help&&<label className="syn-live-help-search">{lang==="fr"?"Rechercher une rubrique":"Search support topics"}<input type="search" autoComplete="off" value={search} onChange={e=>setSearch(e.target.value)} maxLength={100} placeholder={lang==="fr"?"patient, triage, documents, réseau":"patient, triage, documents, network"}/></label>}
    <p role="status">{topics.length} {lang==="fr"?"rubriques disponibles":"available topics"}</p>
-   <div className="syn-live-index-grid">{topics.map(x=><article key={x.id} className="syn-live-index-item"><h3><Link href={x.href}>{lang==="fr"?x.titleFr:x.title}</Link></h3><p>{lang==="fr"?x.summaryFr:x.summary}</p></article>)}</div>
+   <div className="syn-live-index-grid">{topics.map(x=><article key={x.id} className="syn-live-index-item"><h3><Link href={x.href}>{lang==="fr"?x.titleFr:x.title}<ArrowRight className="icon-md" aria-hidden="true"/></Link></h3><p>{lang==="fr"?x.summaryFr:x.summary}</p></article>)}</div>
    <div className="syn-live-locked"><h3>{lang==="fr"?"Assistance":"Authorized support only"}</h3><p>{lang==="fr"?"Cette page ne crée pas de demande d'assistance et n'affiche aucun dossier patient.":"This page does not open a support request or show any patient record."}</p></div>
   </section>
  </main>;

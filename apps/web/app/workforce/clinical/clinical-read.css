@@ -3,7 +3,7 @@
 .syn-live-skip{position:absolute;left:-9999px;top:5px;z-index:100;background:#fff;padding:12px}.syn-live-skip:focus{left:8px}
 .syn-live-breadcrumb{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:20px;color:var(--muted);font-size:14px}
 .syn-live-breadcrumb a{color:#174ea6;font-weight:650}
-.syn-live-header{border:1px solid var(--border);background:#fff;border-radius:12px;padding:24px;margin-bottom:18px}
+.syn-live-header{border:1px solid var(--border);background:#fff;border-radius:var(--radius-card);padding:24px;margin-bottom:18px}
 .syn-live-kicker{font-size:14px;color:#174ea6;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
 .syn-live-header h1{font-size:1.75rem;line-height:1.286;margin:7px 0;color:var(--navy)}
 .syn-live-header>p:last-of-type{max-width:80ch;color:var(--muted)}
@@ -12,7 +12,7 @@
 .syn-live-languages button[aria-pressed=true]{background:#eaf2ff;color:#174ea6;border-color:#1664D4;font-weight:750}
 .syn-live-actions button:first-child{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label);font-weight:750}
 .syn-live-workspace button:disabled{background:var(--action-disabled);color:#475569;cursor:not-allowed;border-color:var(--border-strong)}
-.syn-live-panel{border:1px solid var(--border);background:#fff;padding:24px;border-radius:12px;max-width:1100px}
+.syn-live-panel{border:1px solid var(--border);background:#fff;padding:24px;border-radius:var(--radius-card);max-width:1100px}
 .syn-live-panel h2{font-size:20px;color:var(--navy);margin:0 0 12px}
 .syn-live-panel h3{font-size:1rem;line-height:1.5;color:var(--navy);margin:0 0 8px}
 .syn-live-panel>p{color:var(--muted);font-size:14px}
@@ -37,7 +37,7 @@
 @media print{.syn-live-actions,.syn-live-form,.syn-live-languages{display:none!important}.syn-live-workspace{background:#fff}}
 
 .syn-live-index-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin:14px 0 24px}
-.syn-live-index-item{border:1px solid var(--border);border-radius:12px;background:var(--surface,#fff);padding:16px;display:flex;flex-direction:column;gap:7px}
+.syn-live-index-item{border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface,#fff);padding:16px;display:flex;flex-direction:column;gap:7px}
 .syn-live-index-item small{font-size:12px;font-weight:750;color:#174ea6}
 .syn-live-index-item h3{margin:0;font-size:20px}
 .syn-live-index-item h3 a{display:inline-flex;align-items:center;min-height:44px;color:#073656}
@@ -61,3 +61,7 @@
 /* v2.2 patient and clinical details preserve full values and scoped refusal text. */
 .syn-live-header h1{font-weight:600}.syn-live-table-scroll{overscroll-behavior-inline:contain}.syn-live-table-scroll th{font-size:.875rem}.syn-live-table-scroll td{font-size:1rem;line-height:1.5}.syn-live-locked p{font-size:1rem}.syn-live-index-item h3{font-size:1rem;line-height:1.5}.syn-live-index-item p{font-size:.875rem}
 @media(max-width:767px){.syn-live-workspace{padding:16px}.syn-live-header,.syn-live-panel{padding:16px}.syn-live-header h1{font-size:1.5rem;line-height:1.333}}
+/* Actions and links carry a leading or trailing icon on one line. */
+.syn-live-workspace button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
+.syn-live-index-item h3 a{gap:var(--space-2)}
+.syn-live-workspace p>a>svg{vertical-align:middle;margin-inline-start:var(--space-2)}

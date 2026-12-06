@@ -1,6 +1,7 @@
 "use client";
 import {screenPath,patientTabForHref} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
+import {Languages} from "lucide-react";
 import {usePortalLocale} from "./use-portal-locale";
 import {useEffect,useState} from "react";
 type Locale="en"|"fr";
@@ -24,6 +25,7 @@ export function PatientPortalLocaleLink({locale,initial}:{locale:Locale;initial?
   };
  },[initial]);
  return <Link href={screenPath("M18-"+screen)+"?lang="+next} hrefLang={next}>
+  <Languages className="icon-md" aria-hidden="true"/>
   {next==="fr"?"Français":"English"}
  </Link>;
 }

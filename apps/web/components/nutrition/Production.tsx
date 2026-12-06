@@ -5,6 +5,7 @@ import {useRef,useState} from "react";
 import {call,newKey,parseCodes,validCodes} from "../../lib/nutrition/client";
 import type {Batch,Failure,Page} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
+import {Check,CookingPot,Play,Plus,RefreshCw,Repeat,ShieldCheck,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition} from "./ui";
 
 const MEALS=["BREAKFAST","LUNCH","DINNER","SNACK"];
@@ -85,7 +86,7 @@ function Inner(){
       <Field id="pr-date" label={t("pr.date")}><input id="pr-date" type="date" className={styles.input} value={form.date} onChange={e=>editForm({date:e.target.value})}/></Field>
       <Field id="pr-cutoff" label={t("pr.cutoff")}><input id="pr-cutoff" type="datetime-local" className={styles.input} value={cutoff} onChange={e=>editForm({cutoff:e.target.value})}/></Field>
      </div>
-     <div className={styles.actions}><ActionButton label={t("pr.create")} onClick={()=>void create()} reason={createReason} busy={busy}/></div>
+     <div className={styles.actions}><ActionButton icon={Plus} label={t("pr.create")} onClick={()=>void create()} reason={createReason} busy={busy}/></div>
     </form>
    </section>
    <section className={styles.panel} aria-label={t("pr.batches")}>
@@ -95,7 +96,7 @@ function Inner(){
      <Field id="pb-status" label={t("or.filterStatus")}><select id="pb-status" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}>
       <option value="">{t("common.any")}</option>{["DRAFT","RELEASED","PREPARED","DISPATCH_APPROVED","CANCELLED"].map(s=><option key={s} value={s}>{enumLabel(lang,"batch",s)}</option>)}</select></Field>
     </div>
-    <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}>{t("common.refresh")}</button></div>
+    <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
     <div aria-busy={list.phase==="loading"} style={{marginTop:12}}>
      {list.phase==="loading"&&!list.data&&<Loading/>}
      {list.phase==="failed"&&list.failure&&<FailureView failure={list.failure} onRetry={list.reload}/>}
@@ -119,10 +120,10 @@ function Inner(){
     <h2><Badge tone={toneFor(b.status)}>{enumLabel(lang,"batch",b.status)}</Badge> {b.wardCode} · {enumLabel(lang,"meal",b.mealType)} · {b.mealDate}</h2>
     <dl className={styles.kv}><dt>{t("pr.cutoff")}</dt><dd>{fmtTime(lang,b.cutoffAt)}</dd><dt>{t("common.version")}</dt><dd>{b.version}</dd></dl>
     <div className={styles.actions}>
-     <ActionButton label={t("pr.release")} onClick={()=>void step("release")} reason={need(["DRAFT"])} busy={busy}/>
-     <ActionButton label={t("pr.prepared")} tone="secondary" onClick={()=>void step("prepared")} reason={need(["RELEASED"])} busy={busy}/>
-     <ActionButton label={t("pr.dispatch")} tone="secondary" onClick={()=>void step("dispatch-approval")} reason={need(["PREPARED"])} busy={busy}/>
-     <ActionButton label={t("pr.cancel")} tone="danger" onClick={()=>void step("cancel")} reason={need(["DRAFT","RELEASED","PREPARED"])} busy={busy}/>
+     <ActionButton icon={Play} label={t("pr.release")} onClick={()=>void step("release")} reason={need(["DRAFT"])} busy={busy}/>
+     <ActionButton icon={CookingPot} label={t("pr.prepared")} tone="secondary" onClick={()=>void step("prepared")} reason={need(["RELEASED"])} busy={busy}/>
+     <ActionButton icon={ShieldCheck} label={t("pr.dispatch")} tone="secondary" onClick={()=>void step("dispatch-approval")} reason={need(["PREPARED"])} busy={busy}/>
+     <ActionButton icon={X} label={t("pr.cancel")} tone="danger" onClick={()=>void step("cancel")} reason={need(["DRAFT","RELEASED","PREPARED"])} busy={busy}/>
     </div>
     {b.status==="PREPARED"&&<p className={styles.actionNote}>{t("pr.independent")}</p>}
     <ActionError failure={failure} onReload={()=>{detail.reload();setFailure(null);}}/>
@@ -143,8 +144,8 @@ function Inner(){
      <Badge tone={toneFor(s.status)}>{enumLabel(lang,"subst",s.status)}</Badge> <span className={styles.mono}>{s.originalItemCode} → {s.substituteItemCode}</span>
      {s.substituteAllergens.length>0&&<div className={styles.badges}>{s.substituteAllergens.map(a=><Badge key={a} tone="danger">{a}</Badge>)}</div>}
      <div className={styles.actions}>
-      <ActionButton label={t("pr.subst.approve")} onClick={()=>void decide(s.id,s.version,true)} reason={s.status==="PROPOSED"?null:t("disabled.status",{status:enumLabel(lang,"subst",s.status)})} busy={busy}/>
-      <ActionButton label={t("pr.subst.reject")} tone="secondary" onClick={()=>void decide(s.id,s.version,false)} reason={s.status==="PROPOSED"?null:t("disabled.status",{status:enumLabel(lang,"subst",s.status)})} busy={busy}/>
+      <ActionButton icon={Check} label={t("pr.subst.approve")} onClick={()=>void decide(s.id,s.version,true)} reason={s.status==="PROPOSED"?null:t("disabled.status",{status:enumLabel(lang,"subst",s.status)})} busy={busy}/>
+      <ActionButton icon={X} label={t("pr.subst.reject")} tone="secondary" onClick={()=>void decide(s.id,s.version,false)} reason={s.status==="PROPOSED"?null:t("disabled.status",{status:enumLabel(lang,"subst",s.status)})} busy={busy}/>
      </div></li>)}</ul>}
     <h3>{t("pr.propose")}</h3>
     <form onSubmit={e=>{e.preventDefault();void propose();}} noValidate>
@@ -156,7 +157,7 @@ function Inner(){
       <Field id="ps-all" label={t("pr.subst.allergens")} hint={t("or.form.codesHint")}><input id="ps-all" className={styles.input} value={sub.allergens} onChange={e=>{setSub({...sub,allergens:e.target.value});subKey.current=newKey();}}/></Field>
       <Field id="ps-reason" label={t("pr.subst.reason")}><input id="ps-reason" className={styles.input} value={sub.reason} onChange={e=>{setSub({...sub,reason:e.target.value});subKey.current=newKey();}}/></Field>
      </div>
-     <div className={styles.actions}><ActionButton label={t("pr.propose")} onClick={()=>void propose()} busy={busy}
+     <div className={styles.actions}><ActionButton icon={Repeat} label={t("pr.propose")} onClick={()=>void propose()} busy={busy}
       reason={!canSubstitute?t("disabled.status",{status:enumLabel(lang,"batch",b.status)}):subReason}/></div>
     </form>
    </>}

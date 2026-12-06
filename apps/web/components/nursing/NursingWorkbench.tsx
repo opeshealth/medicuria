@@ -10,7 +10,7 @@ import {MyWorkday} from "../hr/MyWorkday";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {ArrowLeft,ClipboardList,ChevronRight} from "lucide-react";
+import {ArrowLeft,ClipboardList,ChevronRight,Ban,Check,ClipboardCheck,Eraser,FilePen,Inbox,Pencil,RefreshCw,Save,Send,Trash2,User,UserPlus,X} from "lucide-react";
 import styles from "./nursing-workspace.module.css";
 /**
  * M10 nursing screens M10-S01..S05 on the EXISTING canonical routes (GATED BUILD, Issue #71: disabled by default, fail closed).
@@ -184,7 +184,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.category}</th><th>{t.priority}</th><th>{t.due}</th><th>{t.status}</th><th>{t.assigned}</th><th></th></tr></thead>
    <tbody>{rows.map(r=><tr key={str(r.taskId)}><td>{str(r.categoryDisplay)}<br/><span className={styles.muted}>{str(r.description)}</span></td><td>{display(r.priority)}</td><td>{str(r.dueAt)?showTime(str(r.dueAt)):"—"}</td>
     <td>{display(r.status)}{r.verificationPending===true?" · "+t.toVerify:""}{" "}<strong>{r.overdue===true?t.overdue:r.overdue===false?t.onTime:""}</strong></td><td>{str(r.assignedTo).slice(0,8)}</td>
-    <td><button type="button" disabled={busy||loading} onClick={()=>open(r)}>{label}</button></td></tr>)}</tbody></table></div>;
+    <td><button type="button" disabled={busy||loading} onClick={()=>open(r)}><ChevronRight size={20} aria-hidden="true"/>{label}</button></td></tr>)}</tbody></table></div>;
 
  const head=<>
   <div className={styles.head}><div><p className={styles.eyebrow}><ClipboardList size={24} aria-hidden="true"/>{t.workspace}</p><h1>{t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"s03":view==="M10-S04"?"s04":"s05"]}</h1></div>
@@ -205,30 +205,30 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   {head}
   {view==="M10-S01"&&<section className={styles.panel}><MyWorkday lang={lang}/></section>}
   <nav className={styles.nav} aria-label={t.workspace}>
-   <button type="button" disabled={busy} aria-current={view==="M10-S01"?"page":undefined} onClick={()=>askLeave(()=>navigate("M10-S01"))}><ArrowLeft size={22} aria-hidden="true"/>{t.back}</button>
+   <button type="button" disabled={busy} aria-current={view==="M10-S01"?"page":undefined} onClick={()=>askLeave(()=>navigate("M10-S01"))}><ArrowLeft size={20} aria-hidden="true"/>{t.back}</button>
    {([["M10-S02",t.care],["M10-S03",t.work],["M10-S04",t.handover],["M10-S05",t.review]] as const).map(([target,label])=><button key={target} type="button" disabled={busy||locked} aria-current={view===target?"page":undefined} onClick={()=>askLeave(()=>navigate(target))}>{label}<ChevronRight size={20} aria-hidden="true"/></button>)}
   </nav>
   {!locked?<section className={styles.context} aria-label={t.context}><h2>{t.context}</h2>{f.patient||f.encounter?<dl><div><dt>{t.patient}</dt><dd>{f.patient||"—"}</dd></div><div><dt>{t.encounter}</dt><dd>{f.encounter||"—"}</dd></div></dl>:<p>{t.noContext}</p>}</section>:null}
-  {dirty&&<div className={styles.notice}><p role="status">{t.unsaved}</p><button type="button" disabled={busy} onClick={()=>askLeave(clearDrafts)}>{t.clear}</button></div>}
-  <dialog onKeyDown={containDialogFocus} ref={dialog} aria-labelledby="nursing-leave-title" onCancel={event=>{event.preventDefault();setConfirmLeave(false);leaveAction.current=null;}}><h2 id="nursing-leave-title">{t.discardTitle}</h2><p>{t.unsaved}</p><div className={styles.actions}><button type="button" onClick={()=>{setConfirmLeave(false);leaveAction.current=null;}}>{t.keep}</button><button type="button" onClick={()=>{const action=leaveAction.current;leaveAction.current=null;clearDrafts();setConfirmLeave(false);action?.();}}>{t.discard}</button></div></dialog>
+  {dirty&&<div className={styles.notice}><p role="status">{t.unsaved}</p><button type="button" disabled={busy} onClick={()=>askLeave(clearDrafts)}><Eraser aria-hidden="true"/>{t.clear}</button></div>}
+  <dialog onKeyDown={containDialogFocus} ref={dialog} aria-labelledby="nursing-leave-title" onCancel={event=>{event.preventDefault();setConfirmLeave(false);leaveAction.current=null;}}><h2 id="nursing-leave-title">{t.discardTitle}</h2><p>{t.unsaved}</p><div className={styles.actions}><button type="button" onClick={()=>{setConfirmLeave(false);leaveAction.current=null;}}><Pencil aria-hidden="true"/>{t.keep}</button><button type="button" onClick={()=>{const action=leaveAction.current;leaveAction.current=null;clearDrafts();setConfirmLeave(false);action?.();}}><Trash2 aria-hidden="true"/>{t.discard}</button></div></dialog>
   <fieldset disabled={busy} className={styles.work} aria-busy={busy}>
   {view==="M10-S01"&&!locked&&<div className={styles.panel}>
    <p>{t.start}</p>
    <div className={styles.grid}><Field id="nw-ward" label={t.ward} value={f.ward} onChange={set("ward")}/></div>
-   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void loadWard()}>{t.load}</button>
-    <button type="button" disabled={busy} onClick={()=>void loadMine()}>{t.mine}</button><button type="button" disabled={busy} onClick={()=>void loadVerify()}>{t.toVerify}</button></div>
+   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void loadWard()}><RefreshCw aria-hidden="true"/>{t.load}</button>
+    <button type="button" disabled={busy} onClick={()=>void loadMine()}><User aria-hidden="true"/>{t.mine}</button><button type="button" disabled={busy} onClick={()=>void loadVerify()}><ClipboardCheck aria-hidden="true"/>{t.toVerify}</button></div>
    {loading?<p role="status">{t.loading}</p>:readFailure?<UnreadList failure={readFailure} reading={false}/>:state==="ready"?taskTable(tasks,row=>openContext(row,"M10-S02")):<p className={styles.muted}>{t.notLoaded}</p>}
   </div>}
 
   {view==="M10-S02"&&!locked&&<div className={styles.panel}>
    <div className={styles.grid}><Field disabled={dirty} id="nw-enc" label={t.encounter} value={f.encounter} onChange={set("encounter")}/><Field disabled={dirty} id="nw-pat" label={t.patient} value={f.patient} onChange={set("patient")}/></div>
-   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void loadPlans()}>{t.load}</button></div>
+   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void loadPlans()}><RefreshCw aria-hidden="true"/>{t.load}</button></div>
    <div className={styles.grid}><Field id="nw-title" label={t.title} value={f.title} onChange={set("title")}/><Field id="nw-rd" label={t.reviewDate} value={f.reviewDate} onChange={set("reviewDate")}/><Field id="nw-fr" label={t.frequency} value={f.frequency} onChange={set("frequency")}/></div>
    <div className={styles.grid}><Field id="nw-goals" label={t.goals} value={f.goals} onChange={set("goals")} area/><Field id="nw-acts" label={t.activities} value={f.activities} onChange={set("activities")} area/></div>
    <div className={styles.actions}>
-    <button className={planDoc?.status==="DRAFT"?undefined:styles.primaryAction} type="button" disabled={busy||!ok(f.encounter)||!ok(f.patient)||!contentOk()} onClick={()=>void act("plan-create","encounters/"+f.encounter.toLowerCase()+"/care-plans",{patientId:f.patient.toLowerCase(),content:content()},async data=>{setF(previous=>({...previous,plan:str(data.planId)}));await loadPlan(str(data.planId));})}>{t.createDraft}</button>
-    <button className={planDoc?.status==="DRAFT"?styles.primaryAction:undefined} type="button" disabled={busy||!planDoc||planDoc.status!=="DRAFT"} onClick={()=>void act("plan-publish-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/publish",{expectedVersion:version(planDoc)},()=>loadPlan())}>{t.publish}</button>
-    <button type="button" disabled={busy||!planDoc||planDoc.status!=="ACTIVE"||!contentOk()} onClick={()=>void act("plan-revise-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/revisions",{expectedVersion:version(planDoc),baseRevision:typeof planDoc?.approvedRevision==="number"?planDoc.approvedRevision:1,content:content()},()=>loadPlan())}>{t.proposeRevision}</button></div>
+    <button className={planDoc?.status==="DRAFT"?undefined:styles.primaryAction} type="button" disabled={busy||!ok(f.encounter)||!ok(f.patient)||!contentOk()} onClick={()=>void act("plan-create","encounters/"+f.encounter.toLowerCase()+"/care-plans",{patientId:f.patient.toLowerCase(),content:content()},async data=>{setF(previous=>({...previous,plan:str(data.planId)}));await loadPlan(str(data.planId));})}><Save aria-hidden="true"/>{t.createDraft}</button>
+    <button className={planDoc?.status==="DRAFT"?styles.primaryAction:undefined} type="button" disabled={busy||!planDoc||planDoc.status!=="DRAFT"} onClick={()=>void act("plan-publish-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/publish",{expectedVersion:version(planDoc)},()=>loadPlan())}><Send aria-hidden="true"/>{t.publish}</button>
+    <button type="button" disabled={busy||!planDoc||planDoc.status!=="ACTIVE"||!contentOk()} onClick={()=>void act("plan-revise-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/revisions",{expectedVersion:version(planDoc),baseRevision:typeof planDoc?.approvedRevision==="number"?planDoc.approvedRevision:1,content:content()},()=>loadPlan())}><FilePen aria-hidden="true"/>{t.proposeRevision}</button></div>
    {planDoc&&<><h2>{t.revisions}</h2><p>{display(planDoc.status)} · {t.version} {version(planDoc)}</p>
     <ul>{revs.map(r=><li key={String(r.revision)}>#{String(r.revision)} · {display(r.status)} · {str((r.content as Json|undefined)?.title)}</li>)}</ul></>}
   </div>}
@@ -236,15 +236,15 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   {view==="M10-S03"&&!locked&&<div className={styles.panel}>
    <div className={styles.grid}><Field disabled={dirty} id="nw-task" label={t.task} value={f.task} onChange={set("task")}/><Field id="nw-asg" label={t.assignee} value={f.assignee} onChange={set("assignee")}/>
     <Field id="nw-note" label={t.note} value={f.note} onChange={set("note")}/><Field id="nw-rs" label={t.reasonCode} value={f.reason} onChange={set("reason")}/></div>
-   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void loadTask()}>{t.load}</button><button type="button" disabled={busy} onClick={()=>void loadMine()}>{t.mine}</button></div>
+   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void loadTask()}><RefreshCw aria-hidden="true"/>{t.load}</button><button type="button" disabled={busy} onClick={()=>void loadMine()}><User aria-hidden="true"/>{t.mine}</button></div>
    {loading?<p role="status">{t.loading}</p>:tasks.length>0&&taskTable(tasks,row=>{openContext(row,"M10-S03");},t.openTask)}
    {taskDoc&&<><p>{str(taskDoc.categoryDisplay)} · {display(taskDoc.status)} · <strong>{taskDoc.overdue===true?t.overdue:t.onTime}</strong> · {t.version} {version(taskDoc)}</p>
     <div className={styles.actions}>
-     <button className={taskDoc.status==="PERFORMED"?undefined:styles.primaryAction} type="button" disabled={busy||taskDoc.status!=="ASSIGNED"} onClick={()=>void act("perform-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/perform",{expectedVersion:version(taskDoc),...(f.note.trim()?{note:f.note.trim()}:{})},()=>loadTask())}>{t.perform}</button>
-     <button type="button" disabled={busy||taskDoc.status!=="ASSIGNED"||!REASON.test(f.reason)} onClick={()=>void act("notdone-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/not-done",{expectedVersion:version(taskDoc),reasonCode:f.reason,...(f.note.trim()?{note:f.note.trim()}:{})},()=>loadTask())}>{t.notDone}</button>
-     <button className={taskDoc.status==="PERFORMED"?styles.primaryAction:undefined} type="button" disabled={busy||taskDoc.status!=="PERFORMED"||taskDoc.requiresVerification!==true} onClick={()=>void act("verify-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/verify",{expectedVersion:version(taskDoc)},()=>loadTask())}>{t.verify}</button>
-     <button type="button" disabled={busy||!ok(f.assignee)||(taskDoc.status!=="PLANNED"&&taskDoc.status!=="ASSIGNED")} onClick={()=>void act("assign-"+f.task+version(taskDoc)+f.assignee,"tasks/"+f.task.toLowerCase()+"/assign",{expectedVersion:version(taskDoc),assigneeId:f.assignee.toLowerCase()},()=>loadTask())}>{t.assign}</button>
-     <button type="button" disabled={busy||!REASON.test(f.reason)||(taskDoc.status!=="PLANNED"&&taskDoc.status!=="ASSIGNED")} onClick={()=>void act("cancel-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/cancel",{expectedVersion:version(taskDoc),reasonCode:f.reason},()=>loadTask())}>{t.cancel}</button></div>
+     <button className={taskDoc.status==="PERFORMED"?undefined:styles.primaryAction} type="button" disabled={busy||taskDoc.status!=="ASSIGNED"} onClick={()=>void act("perform-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/perform",{expectedVersion:version(taskDoc),...(f.note.trim()?{note:f.note.trim()}:{})},()=>loadTask())}><ClipboardCheck aria-hidden="true"/>{t.perform}</button>
+     <button type="button" disabled={busy||taskDoc.status!=="ASSIGNED"||!REASON.test(f.reason)} onClick={()=>void act("notdone-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/not-done",{expectedVersion:version(taskDoc),reasonCode:f.reason,...(f.note.trim()?{note:f.note.trim()}:{})},()=>loadTask())}><Ban aria-hidden="true"/>{t.notDone}</button>
+     <button className={taskDoc.status==="PERFORMED"?styles.primaryAction:undefined} type="button" disabled={busy||taskDoc.status!=="PERFORMED"||taskDoc.requiresVerification!==true} onClick={()=>void act("verify-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/verify",{expectedVersion:version(taskDoc)},()=>loadTask())}><Check aria-hidden="true"/>{t.verify}</button>
+     <button type="button" disabled={busy||!ok(f.assignee)||(taskDoc.status!=="PLANNED"&&taskDoc.status!=="ASSIGNED")} onClick={()=>void act("assign-"+f.task+version(taskDoc)+f.assignee,"tasks/"+f.task.toLowerCase()+"/assign",{expectedVersion:version(taskDoc),assigneeId:f.assignee.toLowerCase()},()=>loadTask())}><UserPlus aria-hidden="true"/>{t.assign}</button>
+     <button type="button" disabled={busy||!REASON.test(f.reason)||(taskDoc.status!=="PLANNED"&&taskDoc.status!=="ASSIGNED")} onClick={()=>void act("cancel-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/cancel",{expectedVersion:version(taskDoc),reasonCode:f.reason},()=>loadTask())}><X aria-hidden="true"/>{t.cancel}</button></div>
     <h2>{t.events}</h2><ol>{arr(taskDoc.events).map(e=><li key={String(e.seq)}>{display(e.type)} · {str(e.at)?showTime(str(e.at)):"—"} · {str(e.actorId).slice(0,8)}</li>)}</ol></>}
   </div>}
 
@@ -257,22 +257,22 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    <div className={styles.actions}>
     <button className={styles.primaryAction} type="button" disabled={busy||!ok(f.encounter)||!ok(f.patient)||!ok(f.receiver)||![f.situation,f.background,f.assessment,f.recommendation].every(x=>x.trim().length>0)}
      onClick={()=>{const ids=f.outstanding.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);if(!ids.every(ok)){setNotice(t.invalid);return;}
-      void act("ho-submit","encounters/"+f.encounter.toLowerCase()+"/handovers",{patientId:f.patient.toLowerCase(),receiverId:f.receiver.toLowerCase(),situation:f.situation.trim(),background:f.background.trim(),assessment:f.assessment.trim(),recommendation:f.recommendation.trim(),outstandingTaskIds:ids});}}>{t.submit}</button>
-    <button type="button" disabled={busy} onClick={()=>void loadInbox()}>{t.inbox}</button></div>
+      void act("ho-submit","encounters/"+f.encounter.toLowerCase()+"/handovers",{patientId:f.patient.toLowerCase(),receiverId:f.receiver.toLowerCase(),situation:f.situation.trim(),background:f.background.trim(),assessment:f.assessment.trim(),recommendation:f.recommendation.trim(),outstandingTaskIds:ids});}}><Send aria-hidden="true"/>{t.submit}</button>
+    <button type="button" disabled={busy} onClick={()=>void loadInbox()}><Inbox aria-hidden="true"/>{t.inbox}</button></div>
    {state==="ready"&&inbox.length>0&&<ul>{inbox.map(h=><li key={str(h.handoverId)}><p><strong>S</strong> {str(h.situation)} <strong>B</strong> {str(h.background)} <strong>A</strong> {str(h.assessment)} <strong>R</strong> {str(h.recommendation)}</p>
-    <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void act("ho-ack-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/acknowledge",{},loadInbox)}>{t.acknowledge}</button>
-     <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:f.reason},loadInbox)}>{t.reject}</button></div></li>)}</ul>}
+    <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void act("ho-ack-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/acknowledge",{},loadInbox)}><Check aria-hidden="true"/>{t.acknowledge}</button>
+     <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:f.reason},loadInbox)}><X aria-hidden="true"/>{t.reject}</button></div></li>)}</ul>}
    <div className={styles.grid}><Field id="nw-rs" label={t.reasonCode} value={f.reason} onChange={set("reason")}/></div>
   </div>}
 
   {view==="M10-S05"&&!locked&&<div className={styles.panel}>
    <div className={styles.grid}><Field disabled={dirty} id="nw-plan" label={t.plan} value={f.plan} onChange={set("plan")}/><Field id="nw-rs" label={t.decisionReason} value={f.reason} onChange={set("reason")}/></div>
-   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void loadPlan()}>{t.load}</button></div>
+   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void loadPlan()}><RefreshCw aria-hidden="true"/>{t.load}</button></div>
    {planDoc&&<><p>{display(planDoc.status)} · {t.version} {version(planDoc)}</p>
     {pendingRev?<><h2>{t.pending} #{String(pendingRev.revision)}</h2><section className={styles.revision}><h3>{str((pendingRev.content as Json|undefined)?.title)}</h3><h4>{t.goals}</h4><ul>{arr((pendingRev.content as Json|undefined)?.goals).map((goal,index)=><li key={index}>{str(goal.description)}</li>)}</ul><h4>{t.activities}</h4><ul>{arr((pendingRev.content as Json|undefined)?.activities).map((activity,index)=><li key={index}>{str(activity.description)}{str(activity.frequencyText)?" · "+str(activity.frequencyText):""}</li>)}</ul></section>
      <div className={styles.actions}>
-      <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void act("plan-approve-"+f.plan+String(pendingRev.revision),"care-plans/"+f.plan.toLowerCase()+"/revisions/"+String(pendingRev.revision)+"/decision",{expectedVersion:version(planDoc),decision:"APPROVE"},()=>loadPlan())}>{t.approve}</button>
-      <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void act("plan-reject-"+f.plan+String(pendingRev.revision),"care-plans/"+f.plan.toLowerCase()+"/revisions/"+String(pendingRev.revision)+"/decision",{expectedVersion:version(planDoc),decision:"REJECT",reasonCode:f.reason},()=>loadPlan())}>{t.reject}</button></div></>
+      <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void act("plan-approve-"+f.plan+String(pendingRev.revision),"care-plans/"+f.plan.toLowerCase()+"/revisions/"+String(pendingRev.revision)+"/decision",{expectedVersion:version(planDoc),decision:"APPROVE"},()=>loadPlan())}><Check aria-hidden="true"/>{t.approve}</button>
+      <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void act("plan-reject-"+f.plan+String(pendingRev.revision),"care-plans/"+f.plan.toLowerCase()+"/revisions/"+String(pendingRev.revision)+"/decision",{expectedVersion:version(planDoc),decision:"REJECT",reasonCode:f.reason},()=>loadPlan())}><X aria-hidden="true"/>{t.reject}</button></div></>
      :<p role="status">{t.noPending}</p>}</>}
   </div>}
   </fieldset>

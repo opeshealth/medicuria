@@ -1,4 +1,5 @@
 "use client";
+import {Archive,Check,Save} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {call,message} from "./TemplateFrame";
@@ -44,11 +45,11 @@ export function RetentionCatalogueForm({lang}:{lang:"en"|"fr"}){
    <label>{t.code}<input value={f.code??""} maxLength={160} onChange={set("code")}/></label>
    <label>{t.months}<input inputMode="numeric" value={f.months??""} onChange={set("months")}/></label>
    <label>{t.basis}<input value={f.basis??""} maxLength={160} onChange={set("basis")}/></label>
-   <button type="submit" disabled={busy}>{t.create}</button>
+   <button type="submit" disabled={busy}><Save aria-hidden="true"/>{t.create}</button>
   </form>
   {items.length===0?<p>{t.none}</p>:<div className={styles.opsTableWrap}><table className={styles.opsTable}>
    <thead><tr><th scope="col">{t.code}</th><th scope="col">{t.months}</th><th scope="col">{t.basis}</th><th scope="col">{t.status}</th><th scope="col"></th></tr></thead>
    <tbody>{items.map(i=><tr key={i.id}><td>{String(i.fields.retentionCode??"")}</td><td>{String(i.fields.retentionPeriodMonths??"")}</td><td>{String(i.fields.reviewBasisRef??"")}</td>
-    <td>{t.states[i.status]??(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(i.status??"").replace(/_/g," ").toLowerCase())}</td><td>{NEXT[i.status]&&<button type="button" disabled={busy} onClick={()=>step(i)}>{label[NEXT[i.status]]}</button>}</td></tr>)}</tbody></table></div>}
+    <td>{t.states[i.status]??(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(i.status??"").replace(/_/g," ").toLowerCase())}</td><td>{NEXT[i.status]&&<button type="button" disabled={busy} onClick={()=>step(i)}>{i.status==="PUBLISHED"?<Archive aria-hidden="true"/>:<Check aria-hidden="true"/>}{label[NEXT[i.status]]}</button>}</td></tr>)}</tbody></table></div>}
  </section>;
 }

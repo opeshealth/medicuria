@@ -1,4 +1,5 @@
 "use client";
+import {ArrowRight,ChevronsDownUp,ChevronsUpDown,Minus,Plus} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -61,16 +62,16 @@ export function M29Hierarchy({name,nameFr}:{name:string;nameFr:string}){
     <label className={styles.opsField}><span>{t.filter}</span>
      <input type="search" value={filter} maxLength={160} autoComplete="off" onChange={e=>setFilter(e.target.value)}/></label>
     <div className={styles.opsActions}>
-     <button type="button" onClick={()=>setExpanded(new Set(allKeys(tree)))}>{t.expandAll}</button>
-     <button type="button" onClick={()=>setExpanded(new Set())}>{t.collapseAll}</button>
+     <button type="button" onClick={()=>setExpanded(new Set(allKeys(tree)))}><ChevronsUpDown aria-hidden="true"/>{t.expandAll}</button>
+     <button type="button" onClick={()=>setExpanded(new Set())}><ChevronsDownUp aria-hidden="true"/>{t.collapseAll}</button>
     </div>
     {rows.length===0?<p>{t.empty}</p>:
      <ul role="tree" aria-labelledby="m29-tree-heading" className={styles.opsRecords}>
       {rows.map(({node,level,hasChildren,expanded:open})=><li key={node.key} role="treeitem" aria-level={level} aria-expanded={hasChildren?open:undefined}
        aria-selected={selected?.key===node.key} tabIndex={node.key===current?0:-1} ref={el=>{if(el)refs.current.set(node.key,el);else refs.current.delete(node.key);}}
        style={{paddingInlineStart:(level-1)*20}} onKeyDown={e=>onKey(e,node)} onFocus={()=>setFocus(node.key)}>
-       <span className={styles.opsAction}>
-        {hasChildren&&<button type="button" tabIndex={-1} aria-label={(open?t.collapseAll:t.expandAll)+": "+node.key} onClick={()=>toggle(node.key)}>{open?"−":"+"}</button>}
+       <span className={styles.opsAction} style={{flexDirection:"row",alignItems:"stretch",maxWidth:"100%"}}>
+        {hasChildren&&<button type="button" tabIndex={-1} aria-label={(open?t.collapseAll:t.expandAll)+": "+node.key} style={{flexShrink:0}} onClick={()=>toggle(node.key)}>{open?<Minus aria-hidden="true" className="icon-md" style={{marginInlineEnd:0}}/>:<Plus aria-hidden="true" className="icon-md" style={{marginInlineEnd:0}}/>}</button>}
         <button type="button" tabIndex={-1} className={styles.opsRecord} onClick={()=>setSelected(node)}>
          <strong>{node.title||node.key}</strong>
          <small>{node.key} · {node.recordType} · {node.status}{node.parentMissing?" · "+t.parentMissing:""}{node.inCycle?" · "+t.cycle:""}</small>
@@ -87,7 +88,7 @@ export function M29Hierarchy({name,nameFr}:{name:string;nameFr:string}){
         [t.parent,selected.parentRef||t.none],[t.department,selected.departmentRef||t.none],[t.effective,selected.effectiveAt||t.none]] as const)
        .map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
      </dl>
-     <Link className={styles.opsLink} href={screenPath("M29-S02")}>{t.open}</Link>
+     <Link className={styles.opsLink} href={screenPath("M29-S02")}><ArrowRight aria-hidden="true" className="icon-md"/>{t.open}</Link>
     </>}
    </section>
   </div>}

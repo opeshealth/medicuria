@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {call,dietProblem,newKey,parseCodes,validCodes} from "../../lib/nutrition/client";
 import type {AuditEvent,Failure,Order,Page} from "../../lib/nutrition/client";
 import {enumLabel,errorKey,safetyLabel} from "../../lib/nutrition/i18n";
+import {Ban,Check,Pencil,RefreshCw,Send,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carriedPatient} from "./ui";
 
 const DIETS=["REGULAR","DIABETIC","RENAL","CARDIAC","LOW_SODIUM","HIGH_PROTEIN","CLEAR_LIQUID","FULL_LIQUID","PUREED","NIL_BY_MOUTH"];
@@ -99,7 +100,7 @@ function Inner(){
     <Field id="or-patient" label={t("or.filterPatient")}>
      <input id="or-patient" className={`${styles.input} ${styles.mono}`} value={patient} maxLength={36} onChange={e=>{setPatient(e.target.value.trim());setPage(0);}}/></Field>
    </div>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}>{t("common.refresh")}</button></div>
+   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
    <div aria-busy={list.phase==="loading"} style={{marginTop:12}}>
     {list.phase==="loading"&&!list.data&&<Loading/>}
     {list.phase==="failed"&&list.failure&&<FailureView failure={list.failure} onRetry={list.reload}/>}
@@ -140,8 +141,8 @@ function Inner(){
      </div>
      {formError&&form.patientRef!==""&&<p className={styles.actionNote} role="status">{t(formError as any)}</p>}
      <div className={styles.actions}>
-      <ActionButton label={mode==="new"?t("common.submit"):t("or.amend")} onClick={()=>void submit()} reason={formError?t(formError as any):null} busy={busy}/>
-      {mode==="amend"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setMode("new");setForm(blank(form.patientRef));}}>{t("common.cancel")}</button>}
+      <ActionButton icon={mode==="new"?Send:Pencil} label={mode==="new"?t("common.submit"):t("or.amend")} onClick={()=>void submit()} reason={formError?t(formError as any):null} busy={busy}/>
+      {mode==="amend"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setMode("new");setForm(blank(form.patientRef));}}><X aria-hidden="true"/>{t("common.cancel")}</button>}
      </div>
     </form>
     <ActionError failure={failure} onReload={()=>{detail.reload();list.reload();setFailure(null);}}/>
@@ -169,16 +170,16 @@ function Inner(){
       <dt>{t("common.version")}</dt><dd>{order.version}</dd>
      </dl>
      <div className={styles.actions}>
-      <ActionButton label={t("or.approve")} onClick={()=>void act("approve")} reason={why(["PRESCRIBED"])} busy={busy}/>
-      <ActionButton label={t("or.amend")} tone="secondary" onClick={startAmend} reason={why(["APPROVED"])}/>
-      <ActionButton label={t("or.cancel")} tone="secondary" onClick={()=>{setPending("cancel");setReason("");}} reason={why(["PRESCRIBED","APPROVED"])}/>
-      <ActionButton label={t("or.revoke")} tone="danger" onClick={()=>{setPending("revoke");setReason("");}} reason={why(["APPROVED"])}/>
+      <ActionButton icon={Check} label={t("or.approve")} onClick={()=>void act("approve")} reason={why(["PRESCRIBED"])} busy={busy}/>
+      <ActionButton icon={Pencil} label={t("or.amend")} tone="secondary" onClick={startAmend} reason={why(["APPROVED"])}/>
+      <ActionButton icon={X} label={t("or.cancel")} tone="secondary" onClick={()=>{setPending("cancel");setReason("");}} reason={why(["PRESCRIBED","APPROVED"])}/>
+      <ActionButton icon={Ban} label={t("or.revoke")} tone="danger" onClick={()=>{setPending("revoke");setReason("");}} reason={why(["APPROVED"])}/>
      </div>
      {pending&&<form className={styles.formGrid} style={{marginTop:12}} onSubmit={e=>{e.preventDefault();void act(pending);}}>
       <Field id="or-reason" label={t("or.reasonPrompt")} wide><input id="or-reason" className={styles.input} autoFocus maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
       <div className={styles.actions}>
-       <ActionButton label={t("or.confirm")} tone={pending==="revoke"?"danger":"primary"} onClick={()=>void act(pending)} reason={reason.trim()?null:t(errorKey("reason_required"))} busy={busy}/>
-       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setPending(null)}>{t("common.cancel")}</button></div>
+       <ActionButton icon={Check} label={t("or.confirm")} tone={pending==="revoke"?"danger":"primary"} onClick={()=>void act(pending)} reason={reason.trim()?null:t(errorKey("reason_required"))} busy={busy}/>
+       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setPending(null)}><X aria-hidden="true"/>{t("common.cancel")}</button></div>
      </form>}
      <h3>{t("or.history")}</h3>
      {history.data&&history.data.length===0&&<p>{t("or.noHistory")}</p>}

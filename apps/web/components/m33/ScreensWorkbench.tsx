@@ -1,4 +1,5 @@
 "use client";
+import {Ban,Check,ClipboardCheck,KeyRound,LogIn,MonitorSmartphone,RefreshCw,Send,ShieldAlert,Stethoscope,UserCheck,UserPlus,Users,X,type LucideIcon} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -20,6 +21,8 @@ export const M33_NAV:{id:string;en:string;fr:string}[]=[
  {id:"M33-S05",en:"Access reviews and revocation",fr:"Revues d'accès et révocation"},
  {id:"M33-S06",en:"Sessions and authentication",fr:"Sessions et authentification"},
  {id:"M33-S07",en:"Emergency access (break-glass)",fr:"Accès d'urgence (bris de glace)"}];
+const NAV_ICONS:Record<string,LucideIcon>={"M33-S01":Users,"M33-S02":UserCheck,"M33-S03":KeyRound,"M33-S04":Stethoscope,"M33-S05":ClipboardCheck,"M33-S06":MonitorSmartphone,"M33-S07":ShieldAlert};
+export function NavIcon({id}:{id:string}){const Icon=NAV_ICONS[id];return <Icon aria-hidden="true" className={"icon-md "+v.ico}/>;}
 const T={
  en:{title:"Workforce access administration",language:"Language",refresh:"Refresh",loading:"Loading…",
   signIn:"Sign in with hospital identity",forbidden:"You are not authorized for this action or scope.",
@@ -192,15 +195,15 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   {(dlg.kind==="session"||(dlg.kind==="priv"&&!dlg.approve)||dlg.kind==="bgreview")&&
    <label className={styles.field}>{dlg.kind==="session"?t.reason:dlg.kind==="bgreview"?t.reviewNote:t.note2}
     <input value={text} maxLength={dlg.kind==="session"?500:1000} onChange={e=>setText(e.target.value)} autoFocus/></label>}
-  <div className={v.actions}><button type="button" className={dlg.kind==="session"||dlg.kind==="bgrevoke"||(dlg.kind!=="bgreview"&&!dlg.approve)?v.danger:v.primary} autoFocus={dlg.kind!=="session"&&dlg.kind!=="bgreview"&&!(dlg.kind==="priv"&&!dlg.approve)} disabled={busy} onClick={()=>void runDlg()}>{t.confirm}</button>
-  <button type="button" className={v.secondary} onClick={()=>{setDlg(null);setText("");}}>{t.cancel}</button></div></div>;
+  <div className={v.actions}><button type="button" className={dlg.kind==="session"||dlg.kind==="bgrevoke"||(dlg.kind!=="bgreview"&&!dlg.approve)?v.danger:v.primary} autoFocus={dlg.kind!=="session"&&dlg.kind!=="bgreview"&&!(dlg.kind==="priv"&&!dlg.approve)} disabled={busy} onClick={()=>void runDlg()}><Check aria-hidden="true"/>{t.confirm}</button>
+  <button type="button" className={v.secondary} onClick={()=>{setDlg(null);setText("");}}><X aria-hidden="true"/>{t.cancel}</button></div></div>;
  const table=(cols:[string,string][],data:Row[],act?:(r:Row)=>React.ReactNode,key="id")=>data.length===0?<p>{t.none}</p>:
   <div className={styles.tableWrap}><table className={styles.table}><thead><tr>{cols.map(([k,l])=><th key={k} scope="col">{l}</th>)}{act&&<th scope="col"></th>}</tr></thead>
    <tbody>{data.map(r=><tr key={s(r[key])}>{cols.map(([k])=><td key={k}>{cell(k,r[k])}</td>)}{act&&<td><div className={v.actions}>{act(r)}</div></td>}</tr>)}</tbody></table></div>;
  const cell=(k:string,x:unknown)=>Array.isArray(x)?(x as string[]).join(", "):
   PERSON_KEYS.has(k)&&s(x)?<><span className={v.who}>{t.staff}</span><small className={v.ref}>{t.ref} {s(x).slice(0,8)}</small></>:
   HASH_KEYS.has(k)&&s(x)?<small className={v.ref}>{t.hashRef} {s(x).slice(0,8)}</small>:s(x);
- const btn=(l:string,fn:()=>void,primary=false)=><button type="button" className={primary?v.primary:v.secondary} disabled={busy} onClick={fn}>{l}</button>;
+ const btn=(l:string,fn:()=>void,Icon:LucideIcon,primary=false)=><button type="button" className={primary?v.primary:v.secondary} disabled={busy} onClick={fn}><Icon aria-hidden="true"/>{l}</button>;
  return <main className={styles.root}>
   <header className={styles.head}>
    <div><h1 data-module-id="M33" data-screen-id={screen} data-shared-screen-id={screen==="M33-S07"?"G-S09":undefined}>{t.title}: {label[lang]}</h1></div>
@@ -209,16 +212,16 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   </header>
   <p className={styles.notice}>{t.note}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de gestion des accès":"Access management tasks"}>
-   {M33_NAV.map(n=><Link data-screen-id={n.id} key={n.id} href={screenPath(n.id)} aria-current={n.id===screen?"page":undefined}>{n[lang]}</Link>)}
+   {M33_NAV.map(n=><Link data-screen-id={n.id} key={n.id} href={screenPath(n.id)} aria-current={n.id===screen?"page":undefined}><NavIcon id={n.id}/>{n[lang]}</Link>)}
   </nav>
   <div role="status" aria-live="polite" className={styles.status}>{/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?"":notice}</div>
   {state==="loading"&&<p>{t.loading}</p>}
-  {state==="signin"&&<p><a href={screenPath("G-S01")}>{t.signIn}</a></p>}
+  {state==="signin"&&<p><a href={screenPath("G-S01")}><LogIn aria-hidden="true" className={"icon-md "+v.ico}/>{t.signIn}</a></p>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" className={v.secondary} onClick={()=>void refresh()}>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" className={v.secondary} onClick={()=>void refresh()}>{t.refresh}</button></p>)}
+  {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" className={v.secondary} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" className={v.secondary} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></p>)}
   {state==="ready"&&<>
    {screen==="M33-S01"&&<section className={styles.panel} aria-labelledby="h1"><h2 id="h1">{t.accounts}</h2>
-    <Link href={screenPath("M33-S02")}>{t.open}</Link>
+    <Link href={screenPath("M33-S02")}><UserPlus aria-hidden="true" className={"icon-md "+v.ico}/>{t.open}</Link>
     {table([["subject_id",t.subject],["organization",t.org],["roles",t.roles],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy],["verified_by",t.verifiedBy]],rows,undefined,"account_id")}</section>}
    {screen==="M33-S02"&&<>
     <section className={styles.panel} aria-labelledby="h2"><h2 id="h2">{t.open}</h2>
@@ -226,11 +229,11 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
       <div className={styles.fields}>{field("subject",t.subject)}{field("org",t.org)}{field("evidence",t.evidence)}{field("contact",t.contact)}
        {field("employment",t.employment)}{field("expires",t.expiresAt,"datetime-local")}</div>
       {checks(roleCatalog,t.rolesNone)}
-      <div className={v.actions}><button type="submit" className={v.primary} disabled={busy}>{t.submitAccount}</button></div></form></section>
+      <div className={v.actions}><button type="submit" className={v.primary} disabled={busy}><Send aria-hidden="true"/>{t.submitAccount}</button></div></form></section>
     <section className={styles.panel} aria-labelledby="h2b"><h2 id="h2b">{t.pending}</h2>
      {table([["subject_id",t.subject],["organization",t.org],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy]],rows,
-      r=>r.status==="PENDING_VERIFICATION"?<>{btn(t.verify,()=>setDlg({kind:"verify",id:s(r.account_id),approve:true}),true)}
-       {btn(t.reject,()=>setDlg({kind:"verify",id:s(r.account_id),approve:false}))}</>:null,"account_id")}
+      r=>r.status==="PENDING_VERIFICATION"?<>{btn(t.verify,()=>setDlg({kind:"verify",id:s(r.account_id),approve:true}),Check,true)}
+       {btn(t.reject,()=>setDlg({kind:"verify",id:s(r.account_id),approve:false}),X)}</>:null,"account_id")}
      {dialog}</section></>}
    {screen==="M33-S04"&&<>
     <section className={styles.panel} aria-labelledby="h4"><h2 id="h4">{t.requestPriv}</h2>
@@ -240,17 +243,17 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
        <label className={styles.field}>{t.procedure}<select value={f.proc||""} onChange={set("proc")}>
         <option value=""></option>{options.map(o=><option key={o} value={o}>{o}</option>)}</select></label>
        {field("cred",t.credential)}{field("evidence",t.evidence)}{field("from",t.validFrom,"datetime-local")}{field("until",t.validUntil,"datetime-local")}</div>
-      <div className={v.actions}><button type="submit" className={v.primary} disabled={busy}>{t.requestPriv}</button></div></form>}</section>
+      <div className={v.actions}><button type="submit" className={v.primary} disabled={busy}><Send aria-hidden="true"/>{t.requestPriv}</button></div></form>}</section>
     <section className={styles.panel} aria-labelledby="h4b"><h2 id="h4b">{t.privileges}</h2>
      {table([["subject_id",t.subject],["procedure_code",t.procedure],["credential_ref",t.credential],["valid_from",t.validFrom],["valid_until",t.validUntil],["status",t.status],["decision_note",t.note2]],rows,
-      r=>r.status==="PENDING"?<>{btn(t.approve,()=>setDlg({kind:"priv",id:s(r.privilege_id),approve:true}),true)}
-       {btn(t.reject,()=>setDlg({kind:"priv",id:s(r.privilege_id),approve:false}))}</>:null,"privilege_id")}
+      r=>r.status==="PENDING"?<>{btn(t.approve,()=>setDlg({kind:"priv",id:s(r.privilege_id),approve:true}),Check,true)}
+       {btn(t.reject,()=>setDlg({kind:"priv",id:s(r.privilege_id),approve:false}),X)}</>:null,"privilege_id")}
      {dialog}</section></>}
    {screen==="M33-S06"&&<section className={styles.panel} aria-labelledby="h6"><h2 id="h6">{t.sessions}</h2>
     {rows.length===0&&<p role="note">{t.sessionsEmpty}</p>}
     {rows.length>0&&table([["actor_id",t.actor],["authenticator",t.authenticator],["last_activity_at",t.lastActivity],["expires_at",t.expires],["status",t.status]],
      rows.map(r=>({...r,status:r.revoked_at?t.revoked+(r.revoke_reason?": "+s(r.revoke_reason):""):r.active?t.active:"—"})),
-     r=>r.active&&!r.revoked_at?btn(t.revoke,()=>{setDlg({kind:"session",id:s(r.session_ref)});setText("");}):null,"session_ref")}
+     r=>r.active&&!r.revoked_at?btn(t.revoke,()=>{setDlg({kind:"session",id:s(r.session_ref)});setText("");},Ban):null,"session_ref")}
     {dialog}</section>}
    {screen==="M33-S07"&&<>
     <section className={styles.panel} aria-labelledby="h7a"><h2 id="h7a">{t.bgRequest}</h2>
@@ -259,14 +262,14 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
       {checks(options,t.bgNoEligible)}
       <div className={styles.fields}>{field("reason",t.bgReason)}{field("res",t.bgResource)}</div>
       <label><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> {t.bgAck}</label>{" "}
-      <div className={v.actions}><button type="submit" className={v.danger} disabled={busy||!ack}>{t.bgActivate}</button></div></form>}</section>
+      <div className={v.actions}><button type="submit" className={v.danger} disabled={busy||!ack}><ShieldAlert aria-hidden="true"/>{t.bgActivate}</button></div></form>}</section>
     <section className={styles.panel} aria-labelledby="h7b"><h2 id="h7b">{t.bgQueue}</h2>
      {table([["actor_id",t.actor],["permissions",t.bgPerms],["reason",t.bgReason],["granted_at",t.when],["expires_at",t.expires],
       ["review_deadline",t.deadline],["flag",t.status],["review_status",t.reviewStatus]],
       rows.map(r=>({...r,flag:[r.overdue?t.overdue:"",r.no_review_shift_configured?t.noShift:"",r.currently_active?t.activeNow:""].filter(Boolean).join(" · ")})),
-      r=><>{r.currently_active&&!r.revoked_at?<>{btn(t.revokeBg,()=>setDlg({kind:"bgrevoke",id:s(r.grant_id)}))}</>:null}
-       {r.review_status==="PENDING"&&!r.currently_active?<>{btn(t.accept,()=>{setDlg({kind:"bgreview",id:s(r.grant_id),approve:true});setText("");},true)}
-        {btn(t.escalate,()=>{setDlg({kind:"bgreview",id:s(r.grant_id),approve:false});setText("");})}</>:null}</>,"grant_id")}
+      r=><>{r.currently_active&&!r.revoked_at?<>{btn(t.revokeBg,()=>setDlg({kind:"bgrevoke",id:s(r.grant_id)}),Ban)}</>:null}
+       {r.review_status==="PENDING"&&!r.currently_active?<>{btn(t.accept,()=>{setDlg({kind:"bgreview",id:s(r.grant_id),approve:true});setText("");},Check,true)}
+        {btn(t.escalate,()=>{setDlg({kind:"bgreview",id:s(r.grant_id),approve:false});setText("");},ShieldAlert)}</>:null}</>,"grant_id")}
      {dialog}</section></>}
    {screen==="M33-S07"&&<section className={styles.panel} aria-labelledby="bga"><h2 id="bga">{t.bgAudit}</h2>
     <p role="note">{t.bgAuditNote}</p>

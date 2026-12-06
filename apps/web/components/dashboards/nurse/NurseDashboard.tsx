@@ -136,7 +136,7 @@ function Go({screen,children}:{screen:string;children:ReactNode}){
 }
 function OpenAll({screen,t}:{screen:string;t:T}){
  const href=screenRoute(screen);
- return <PanelAction href={href}>{t.openList}</PanelAction>;
+ return <PanelAction href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>;
 }
 /** Time of day for today, the full date otherwise; in the hospital's format and time zone. */
 const clock=(iso:string|null)=>{if(!iso)return "—";const s=showTime(iso);return isToday(iso)?s.slice(s.indexOf(" ")+1):s;};

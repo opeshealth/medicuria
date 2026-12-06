@@ -1,4 +1,5 @@
 "use client";
+import {Archive,CalendarClock,Play,Plus,Power,RefreshCw,RotateCcw,Send,Trash2} from "lucide-react";
 import {showTime} from "../../lib/facility-profile";
 import {stateWord} from "../reliability/state-words";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -89,7 +90,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
  };
  return <section className={styles.panel} aria-labelledby="m35-registry-h">
   <div className={styles.head}><h2 id="m35-registry-h">{t.title}</h2>
-   <button type="button" className={v24.secondary} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
+   <button type="button" className={v24.secondary} disabled={busy} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
   <p className={styles.warning}>{t.noAdapter}</p>
   {state==="loading"&&<p role="status">{t.loading}…</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
@@ -102,9 +103,9 @@ export function RegistryPanel({lang}:{lang:Locale}){
     <tbody>{lists.types.map(x=><tr key={x.id}><td>{x.event_type}</td><td>{stateWord(lang,x.direction)}</td><td>{stateWord(lang,x.status)}</td>
      <td>{x.adapter_code??"—"}</td><td>
       {x.status==="DRAFT"&&<button type="button" className={v24.primary} disabled={busy}
-       onClick={()=>void run("event_types/"+x.id+"/activate",{expectedVersion:x.version})}>{t.activate}</button>}
+       onClick={()=>void run("event_types/"+x.id+"/activate",{expectedVersion:x.version})}><Power aria-hidden="true"/>{t.activate}</button>}
       {x.status==="ACTIVE"&&<button type="button" className={v24.secondary} disabled={busy}
-       onClick={()=>{if(window.confirm(t.retire+"?"))void run("event_types/"+x.id+"/retire",{expectedVersion:x.version});}}>{t.retire}</button>}
+       onClick={()=>{if(window.confirm(t.retire+"?"))void run("event_types/"+x.id+"/retire",{expectedVersion:x.version});}}><Archive aria-hidden="true"/>{t.retire}</button>}
      </td></tr>)}</tbody></table></div>}
    <form onSubmit={e=>{e.preventDefault();registerType();}}>
     <div className={styles.grid}>
@@ -117,7 +118,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
      <label className={styles.field}>{t.mapping}<input value={mapping} autoComplete="off" spellCheck={false}
       onChange={e=>setMapping(e.target.value)}/></label>
     </div>
-    <div className={v24.actions}><button type="submit" className={v24.primary} disabled={busy}>{t.create}</button></div>
+    <div className={v24.actions}><button type="submit" className={v24.primary} disabled={busy}><Plus aria-hidden="true"/>{t.create}</button></div>
    </form>
    <h3>{t.delivery}</h3>
    <div className={styles.grid}>
@@ -127,9 +128,9 @@ export function RegistryPanel({lang}:{lang:Locale}){
      onChange={e=>setDeadline(e.target.value)}/></label>
    </div>
    <div className={v24.actions}>
-    <button type="button" className={v24.primary} disabled={busy} onClick={startSchedule}>{t.schedule}</button>
-    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>withReplay("deliveries/dispatch")}>{t.dispatch}</button>
-    <button type="button" className={v24.secondary} disabled={busy} onClick={runDue}>{t.runDue}</button>
+    <button type="button" className={v24.primary} disabled={busy} onClick={startSchedule}><CalendarClock aria-hidden="true"/>{t.schedule}</button>
+    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>withReplay("deliveries/dispatch")}><Send aria-hidden="true"/>{t.dispatch}</button>
+    <button type="button" className={v24.secondary} disabled={busy} onClick={runDue}><Play aria-hidden="true"/>{t.runDue}</button>
    </div>
    <h3>{t.schedules}</h3>
    {!lists.sched.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
@@ -145,8 +146,8 @@ export function RegistryPanel({lang}:{lang:Locale}){
     <thead><tr><th>{t.ref}</th><th>{t.status}</th><th>{t.tries}</th><th>{t.select}</th></tr></thead>
     <tbody>{lists.dead.map(x=><tr key={x.id}><td>{x.id.slice(0,8)}</td>
      <td>{stateWord(lang,x.status)}{x.resolution?" / "+stateWord(lang,x.resolution):""}</td><td>{x.attempt_count}</td><td>
-      {x.status==="OPEN"&&<div className={v24.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>resolve(x,"REPLAY_RECOMMENDED")}>{t.recommend}</button>
-       <button type="button" className={v24.secondary} disabled={busy} onClick={()=>resolve(x,"DISCARDED")}>{t.discard}</button></div>}
+      {x.status==="OPEN"&&<div className={v24.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>resolve(x,"REPLAY_RECOMMENDED")}><RotateCcw aria-hidden="true"/>{t.recommend}</button>
+       <button type="button" className={v24.secondary} disabled={busy} onClick={()=>resolve(x,"DISCARDED")}><Trash2 aria-hidden="true"/>{t.discard}</button></div>}
      </td></tr>)}</tbody></table></div>}
    {notice&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   </>}

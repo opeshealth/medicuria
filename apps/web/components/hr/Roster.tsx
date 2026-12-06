@@ -1,4 +1,5 @@
 "use client";
+import {CalendarCheck,CalendarPlus,ListChecks,Pencil,Plus,Save,Send,ShieldCheck,Trash2,X} from "lucide-react";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
 import {useRef,useState} from "react";
@@ -64,7 +65,7 @@ function Inner(){
      <Field id="rn-s" label={t("ro.periodStart")}><input id="rn-s" type="date" className={styles.input} value={nr.start} onChange={e=>{setNr({...nr,start:e.target.value});key.current=newKey();}}/></Field>
      <Field id="rn-e" label={t("ro.periodEnd")}><input id="rn-e" type="date" className={styles.input} value={nr.end} onChange={e=>{setNr({...nr,end:e.target.value});key.current=newKey();}}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("ro.create")} reason={newReason} busy={busy}
+    <div className={styles.actions}><ActionButton icon={CalendarPlus} label={t("ro.create")} reason={newReason} busy={busy}
      onClick={()=>void run<any>(()=>call("POST","rosters",{key:key.current,body:{departmentId:nr.dept,periodStart:nr.start,periodEnd:nr.end}}),d=>{key.current=newKey();setSel(d.id);setDone(t("ro.create"));})}/></div>
    </section>
    <section className={styles.panel} aria-label={t("ro.templates")}>
@@ -75,7 +76,7 @@ function Inner(){
      <Field id="tp-s" label={t("ro.start")}><input id="tp-s" className={styles.input} value={tp.start} maxLength={5} onChange={e=>setTp({...tp,start:e.target.value.trim()})}/></Field>
      <Field id="tp-m" label={t("ro.minutes")}><input id="tp-m" inputMode="numeric" className={styles.input} value={minutes} onChange={e=>setTp({...tp,minutes:e.target.value.trim()})}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("ro.addTemplate")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(tp.code)&&/^\d{2}:\d{2}$/.test(tp.start)&&/^\d{2,3}$/.test(minutes)?null:t("disabled.input")}
+    <div className={styles.actions}><ActionButton icon={Plus} label={t("ro.addTemplate")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(tp.code)&&/^\d{2}:\d{2}$/.test(tp.start)&&/^\d{2,3}$/.test(minutes)?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","shift-templates",{body:{code:tp.code,startTime:tp.start,durationMinutes:Number(minutes)}}),()=>{setTp({...tp,code:""});setDone(t("ro.addTemplate"));})}/></div>
     <h3>{t("ro.coverage")}</h3>
     <div className={styles.formGrid}>
@@ -83,7 +84,7 @@ function Inner(){
      <Field id="cv-t" label={t("ro.template")}><select id="cv-t" className={styles.input} value={cov.template} onChange={e=>setCov({...cov,template:e.target.value})}><option value="">—</option>{(tpls.data??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field>
      <Field id="cv-m" label={t("ro.minStaff")}><input id="cv-m" inputMode="numeric" className={styles.input} value={cov.min} onChange={e=>setCov({...cov,min:e.target.value.trim()})}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("ro.setCoverage")} busy={busy} reason={UUID_RE.test(cov.dept)&&UUID_RE.test(cov.template)&&/^\d{1,3}$/.test(cov.min)?null:t("disabled.input")}
+    <div className={styles.actions}><ActionButton icon={Save} label={t("ro.setCoverage")} busy={busy} reason={UUID_RE.test(cov.dept)&&UUID_RE.test(cov.template)&&/^\d{1,3}$/.test(cov.min)?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","coverage",{body:{departmentId:cov.dept,templateId:cov.template,minStaff:Number(cov.min)}}),()=>setDone(t("ro.setCoverage")))}/></div>
    </section>
   </div>
@@ -98,17 +99,17 @@ function Inner(){
     {r&&<>
      <h2><Badge tone={toneFor(r.status)}>{enumLabel(lang,"roster",r.status)}</Badge> {fmtDay(r.periodStart)} → {fmtDay(r.periodEnd)} · {t("ro.revision",{n:r.revision})}</h2>
      <div className={styles.actions}>
-      <ActionButton label={t("ro.check")} tone="secondary" reason={r?null:t("disabled.select")} busy={busy} onClick={()=>void run<any>(()=>call("GET",`rosters/${r.id}/check`),d=>setChk(d))}/>
-      <ActionButton label={t("ro.submit")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/submit`,{body:{expectedVersion:r.version}}),()=>setDone(t("ro.submit")))}/>
-      <ActionButton label={t("ro.publish")} reason={why(["SUBMITTED"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("ro.publish")))}/>
-      <ActionButton label={t("common.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
-      <ActionButton label={t("ro.revise")} tone="secondary" reason={why(["PUBLISHED"])} busy={busy} onClick={()=>void run<any>(()=>call("POST",`rosters/${r.id}/revise`,{body:{expectedVersion:r.version}}),d=>{setSel(d.id);setDone(t("ro.revise"));})}/>
+      <ActionButton icon={ListChecks} label={t("ro.check")} tone="secondary" reason={r?null:t("disabled.select")} busy={busy} onClick={()=>void run<any>(()=>call("GET",`rosters/${r.id}/check`),d=>setChk(d))}/>
+      <ActionButton icon={Send} label={t("ro.submit")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/submit`,{body:{expectedVersion:r.version}}),()=>setDone(t("ro.submit")))}/>
+      <ActionButton icon={CalendarCheck} label={t("ro.publish")} reason={why(["SUBMITTED"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("ro.publish")))}/>
+      <ActionButton icon={X} label={t("common.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
+      <ActionButton icon={Pencil} label={t("ro.revise")} tone="secondary" reason={why(["PUBLISHED"])} busy={busy} onClick={()=>void run<any>(()=>call("POST",`rosters/${r.id}/revise`,{body:{expectedVersion:r.version}}),d=>{setSel(d.id);setDone(t("ro.revise"));})}/>
      </div>
      {rejecting&&<div className={styles.formGrid} style={{marginTop:12}}>
       <Field id="rr-n" label={t("ro.reviewNote")} wide><input id="rr-n" className={styles.input} autoFocus maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></Field>
-      <div className={styles.actions}><ActionButton label={t("common.reject")} tone="danger" busy={busy} reason={note.trim()?null:t("err.reason_required")}
+      <div className={styles.actions}><ActionButton icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={note.trim()?null:t("err.reason_required")}
        onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:false,note:note.trim()}}),()=>{setRejecting(false);setNote("");setDone(t("common.reject"));})}/>
-       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRejecting(false)}>{t("common.cancel")}</button></div></div>}
+       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRejecting(false)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
      {chk&&<div className={`${styles.banner} ${chk.ok?styles.bannerOk:styles.bannerWarn}`} role="status">
       <strong>{chk.ok?t("ro.ok"):t("ro.problems")}</strong> · {t("ro.vacancies",{n:chk.vacancies})}
       {chk.problems.length>0&&<ul>{chk.problems.map((p:string)=><li key={p}>{safetyLabel(lang,p.replace(/:[0-9a-f-]{36}.*$/,""))}</li>)}</ul>}</div>}
@@ -117,8 +118,8 @@ function Inner(){
       <strong>{x.templateCode}</strong> · {fmtTime(lang,x.startsAt)} → {fmtTime(lang,x.endsAt)}
       <div>{x.staffId?<>{x.familyName} <span className={styles.mono}>{x.staffNumber}</span></>:<Badge tone="warn">{t("ro.vacancy")}</Badge>}{x.overtime&&<> <Badge tone={x.overtimeAuthorizedBy?"ok":"danger"}>{t("ro.overtime")}</Badge></>}</div>
       <div className={styles.actions}>
-       <ActionButton label={t("ro.authorize")} tone="secondary" busy={busy} reason={!x.overtime?t("disabled.input"):x.overtimeAuthorizedBy?t("ro.ok"):why(["DRAFT","SUBMITTED"])} onClick={()=>void run(()=>call("POST",`shifts/${x.id}/overtime-authorization`,{body:{}}),()=>setDone(t("ro.authorize")))}/>
-       <ActionButton label={t("ro.remove")} tone="secondary" busy={busy} reason={why(["DRAFT"])} onClick={()=>void run(()=>call("POST",`shifts/${x.id}/remove`,{body:{}}),()=>setDone(t("ro.remove")))}/>
+       <ActionButton icon={ShieldCheck} label={t("ro.authorize")} tone="secondary" busy={busy} reason={!x.overtime?t("disabled.input"):x.overtimeAuthorizedBy?t("ro.ok"):why(["DRAFT","SUBMITTED"])} onClick={()=>void run(()=>call("POST",`shifts/${x.id}/overtime-authorization`,{body:{}}),()=>setDone(t("ro.authorize")))}/>
+       <ActionButton icon={Trash2} label={t("ro.remove")} tone="secondary" busy={busy} reason={why(["DRAFT"])} onClick={()=>void run(()=>call("POST",`shifts/${x.id}/remove`,{body:{}}),()=>setDone(t("ro.remove")))}/>
       </div></li>)}</ul>}
      <h3>{t("ro.addShift")}</h3>
      <div className={styles.formGrid}>
@@ -129,7 +130,7 @@ function Inner(){
        <button type="button" className={styles.row} aria-pressed={sh.staff===x.id} onClick={()=>setSh({...sh,staff:x.id})}>{x.familyName}, {x.givenName} <span className={styles.mono}>{x.staffNumber}</span></button></li>)}</ul>}
       <label className={styles.check}><input type="checkbox" checked={sh.ot} onChange={e=>setSh({...sh,ot:e.target.checked})}/>{t("ro.isOvertime")}</label>
      </div>
-     <div className={styles.actions}><ActionButton label={t("ro.add")} reason={shiftReason} busy={busy}
+     <div className={styles.actions}><ActionButton icon={CalendarPlus} label={t("ro.add")} reason={shiftReason} busy={busy}
       onClick={()=>void run(()=>call("POST",`rosters/${r.id}/shifts`,{body:{templateId:sh.template,staffId:sh.staff||null,date:sh.date,overtime:sh.ot}}),()=>setDone(t("ro.add")))}/></div>
     </>}
    </section>

@@ -1,4 +1,5 @@
 "use client";
+import {Archive,Ban,ClipboardCheck,RefreshCw,Send,X} from "lucide-react";
 import {useState} from "react";
 import {call,newKey} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
@@ -45,7 +46,7 @@ function Inner(){
    <h2>{t("ap.queue")}</h2>
    <Field id="aq-s" label={t("tm.status")}><select id="aq-s" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}>
     <option value="">{t("common.any")}</option>{QUEUE.map(s=><option key={s} value={s}>{enumLabel(lang,"package",s)}</option>)}</select></Field>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}>{t("common.refresh")}</button></div>
+   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
    <div aria-busy={list.phase==="loading"} style={{marginTop:12}}>
     {list.phase==="loading"&&!list.data&&<Loading/>}
     {list.phase==="failed"&&list.failure&&<FailureView failure={list.failure} onRetry={list.reload}/>}
@@ -76,17 +77,17 @@ function Inner(){
       <Section title={t("ap.integrity")} items={report.integrityErrors}/><Section title={t("ap.deps")} items={report.dependencyErrors}/>
       <Section title={t("ap.regress")} items={report.regressionChanges}/></>}
      <div className={styles.actions}>
-      <ActionButton label={t("ap.submit")} reason={why(["VALIDATED"])} busy={busy} onClick={()=>void run(()=>call("POST",`packages/${p.id}/submit`,{body:{expectedVersion:p.version}}),()=>setDone(t("ap.submit")))}/>
+      <ActionButton icon={Send} label={t("ap.submit")} reason={why(["VALIDATED"])} busy={busy} onClick={()=>void run(()=>call("POST",`packages/${p.id}/submit`,{body:{expectedVersion:p.version}}),()=>setDone(t("ap.submit")))}/>
      </div>
      {p.status==="APPROVED"&&<section aria-label={t("ap.retire")}>
       <h3>{t("ap.retire")}</h3>
-      {!retiring?<div className={styles.actions}><ActionButton label={t("ap.retire")} tone="danger" busy={busy} onClick={()=>{setRetiring(true);setRetireReason("");}}/></div>
+      {!retiring?<div className={styles.actions}><ActionButton icon={Archive} label={t("ap.retire")} tone="danger" busy={busy} onClick={()=>{setRetiring(true);setRetireReason("");}}/></div>
        :<form onSubmit={e=>e.preventDefault()} noValidate>
         <p className={styles.hint} role="alert">{t("ap.retireConfirm")}</p>
         <Field id="rt-why" label={t("ap.retireReason")} wide><input id="rt-why" className={styles.input} autoFocus maxLength={500} value={retireReason} onChange={e=>setRetireReason(e.target.value)}/></Field>
-        <div className={styles.actions}><ActionButton label={t("ap.retire")} tone="danger" busy={busy} reason={retireReason.trim()?null:t("err.reason_required")}
+        <div className={styles.actions}><ActionButton icon={Archive} label={t("ap.retire")} tone="danger" busy={busy} reason={retireReason.trim()?null:t("err.reason_required")}
           onClick={()=>void run(()=>call("POST",`packages/${p.id}/retire`,{body:{expectedVersion:p.version,reason:retireReason.trim()}}),()=>{setRetiring(false);setRetireReason("");setDone(t("ap.retiredDone"));})}/>
-         <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRetiring(false)}>{t("common.cancel")}</button></div></form>}
+         <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRetiring(false)}><X aria-hidden="true"/>{t("common.cancel")}</button></div></form>}
      </section>}
      <h3>{t("ap.decision")}</h3>
      <form onSubmit={e=>e.preventDefault()} noValidate>
@@ -98,7 +99,7 @@ function Inner(){
        <Field id="rv-days" label={t("ap.validFor")}><input id="rv-days" type="number" min={1} max={maxDays} className={styles.input} value={rv.days} onChange={e=>setRv({...rv,days:e.target.value})}/></Field>
        <Field id="rv-why" label={t("common.reason")} wide><input id="rv-why" className={styles.input} maxLength={500} value={rv.reason} onChange={e=>setRv({...rv,reason:e.target.value})}/></Field>
       </div>
-      <div className={styles.actions}><ActionButton label={t("ap.record")} tone={rv.approve?"primary":"danger"} reason={reviewReason} busy={busy}
+      <div className={styles.actions}><ActionButton icon={ClipboardCheck} label={t("ap.record")} tone={rv.approve?"primary":"danger"} reason={reviewReason} busy={busy}
        onClick={()=>void run(()=>call("POST",`packages/${p.id}/review`,{body:{expectedVersion:p.version,role:rv.role,approve:rv.approve,reason:rv.reason.trim(),validForDays:days}}),()=>{setRv({...rv,reason:""});setDone(t("ap.record"));})}/></div>
      </form>
      <h3>{t("ap.approvals")}</h3>
@@ -107,10 +108,10 @@ function Inner(){
       <div>{a.reason}</div><div className={styles.hint}><span>{staffRef(lang,a.reviewerId)}</span> · {t("ap.expires")} {fmtTime(lang,a.expiresAt)}</div>
       {revokeFor===a.id?<div className={styles.formGrid}>
        <Field id={`rk-${a.id}`} label={t("ap.revokeReason")} wide><input id={`rk-${a.id}`} className={styles.input} autoFocus maxLength={500} value={revokeReason} onChange={e=>setRevokeReason(e.target.value)}/></Field>
-       <div className={styles.actions}><ActionButton label={t("ap.revoke")} tone="danger" busy={busy} reason={revokeReason.trim()?null:t("err.reason_required")}
+       <div className={styles.actions}><ActionButton icon={Ban} label={t("ap.revoke")} tone="danger" busy={busy} reason={revokeReason.trim()?null:t("err.reason_required")}
         onClick={()=>void run(()=>call("POST",`approvals/${a.id}/revoke`,{body:{reason:revokeReason.trim()}}),()=>{setRevokeFor(null);setRevokeReason("");setDone(t("ap.revoked"));})}/>
-        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRevokeFor(null)}>{t("common.cancel")}</button></div></div>
-       :<div className={styles.actions}><ActionButton label={t("ap.revoke")} tone="secondary" reason={a.revokedAt?t("disabled.status",{status:t("ap.revoked")}):null} onClick={()=>{setRevokeFor(a.id);setRevokeReason("");}}/></div>}
+        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRevokeFor(null)}><X aria-hidden="true"/>{t("common.cancel")}</button></div></div>
+       :<div className={styles.actions}><ActionButton icon={Ban} label={t("ap.revoke")} tone="secondary" reason={a.revokedAt?t("disabled.status",{status:t("ap.revoked")}):null} onClick={()=>{setRevokeFor(a.id);setRevokeReason("");}}/></div>}
      </li>)}</ul>}
     </>}
    </section>

@@ -6,6 +6,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
+import {ChefHat,ChevronLeft,ChevronRight,ClipboardList,FileText,LogIn,RefreshCw,RotateCw,Truck,type LucideIcon} from "lucide-react";
 import styles from "./nutrition.module.css";
 import {dictionaries,errorKey,safetyLabel,translate} from "../../lib/nutrition/i18n";
 import type {Key,Lang} from "../../lib/nutrition/i18n";
@@ -16,11 +17,11 @@ const NutritionContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v
 export function useNutrition(){return useContext(NutritionContext);}
 
 // Canonical workstation routes only; the legacy /workforce/nutrition/* paths just redirect here.
-const NAV:{href:string;key:Key;id:string;screen:string}[]=[
- {href:screenPath("M26-S01"),key:"nav.worklist",id:"M26-S01",screen:"worklist"},
- {href:screenPath("M26-S02"),key:"nav.orders",id:"M26-S02",screen:"orders"},
- {href:screenPath("M26-S03"),key:"nav.production",id:"M26-S03",screen:"production"},
- {href:screenPath("M26-S04"),key:"nav.delivery",id:"M26-S04",screen:"delivery"}
+const NAV:{href:string;key:Key;id:string;screen:string;icon:LucideIcon}[]=[
+ {href:screenPath("M26-S01"),key:"nav.worklist",id:"M26-S01",screen:"worklist",icon:ClipboardList},
+ {href:screenPath("M26-S02"),key:"nav.orders",id:"M26-S02",screen:"orders",icon:FileText},
+ {href:screenPath("M26-S03"),key:"nav.production",id:"M26-S03",screen:"production",icon:ChefHat},
+ {href:screenPath("M26-S04"),key:"nav.delivery",id:"M26-S04",screen:"delivery",icon:Truck}
 ];
 export {NAV};
 /** Patient context between M26 screens lives in this tab's sessionStorage, never in the URL or logs. */
@@ -64,7 +65,7 @@ export function NutritionFrame({active,title,intro,children}:{active:string;titl
     <nav aria-label={t("nav.label")}>
      <ul className={styles.nav}>
       {NAV.map(n=><li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={n.screen===active?"page":undefined}>
-       {t(n.key)}</Link></li>)}
+       <n.icon className="icon-md" aria-hidden="true"/>{t(n.key)}</Link></li>)}
      </ul>
     </nav>
     {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
@@ -95,9 +96,9 @@ export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void
  return <div className={`${styles.banner} ${tone}`} role="alert">
   <strong>{t(title)}</strong><p>{t(hint)}</p>
   <div className={styles.actions}>
-   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/login?workspace=operations">{t("state.signIn")}</a>}
+   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/login?workspace=operations"><LogIn className="icon-md" aria-hidden="true"/>{t("state.signIn")}</a>}
    {onRetry&&failure.kind!=="unauthorized"&&failure.kind!=="forbidden"&&
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}>{t("common.retry")}</button>}
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}><RotateCw aria-hidden="true"/>{t("common.retry")}</button>}
   </div>
  </div>;
 }
@@ -112,7 +113,7 @@ export function ActionError({failure,onReload}:{failure:Failure|null;onReload?:(
  return <div className={`${styles.banner} ${failure.kind==="conflict"||failure.kind==="invalid"?styles.bannerDanger:styles.bannerWarn}`} role="alert">
   <strong>{msg}</strong>
   {failure.details.length>0&&<p>{failure.details.map(d=>safetyLabel(lang,d)).join(" · ")}</p>}
-  {stale&&onReload&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onReload}>{t("common.reload")}</button></div>}
+  {stale&&onReload&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onReload}><RefreshCw aria-hidden="true"/>{t("common.reload")}</button></div>}
  </div>;
 }
 export function Notice({children}:{children:ReactNode}){
@@ -164,19 +165,19 @@ export function Pager({page,size,total,onPage}:{page:number;size:number;total:nu
  return <div className={styles.pager}>
   <span role="status">{t("common.total",{total})} · {t("common.page",{page:page+1,pages})}</span>
   <span className={styles.actions} style={{marginTop:0}}>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page<=0} onClick={()=>onPage(page-1)}>{t("common.previous")}</button>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page+1>=pages} onClick={()=>onPage(page+1)}>{t("common.next")}</button>
+   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page<=0} onClick={()=>onPage(page-1)}><ChevronLeft aria-hidden="true"/>{t("common.previous")}</button>
+   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page+1>=pages} onClick={()=>onPage(page+1)}>{t("common.next")}<ChevronRight aria-hidden="true"/></button>
   </span>
  </div>;
 }
 /** A button that is either wired to an action or disabled WITH a visible reason. */
-export function ActionButton({label,onClick,reason,tone="primary",busy}:{label:string;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean}){
+export function ActionButton({label,icon:Icon,onClick,reason,tone="primary",busy}:{label:string;icon:LucideIcon;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean}){
  const {online,t}=useNutrition();
  const why=reason??(!online?t("disabled.offline"):null);
  const cls=tone==="danger"?styles.btnDanger:tone==="secondary"?styles.btnSecondary:"";
  const id=`why-${label.replace(/\W+/g,"-")}`;
  return <span>
-  <button type="button" className={`${styles.btn} ${cls}`} disabled={!!why||busy} aria-describedby={why?id:undefined} onClick={onClick}>{label}</button>
+  <button type="button" className={`${styles.btn} ${cls}`} disabled={!!why||busy} aria-describedby={why?id:undefined} onClick={onClick}><Icon aria-hidden="true"/>{label}</button>
   {why&&<span id={id} className={styles.actionNote} style={{display:"block"}}>{why}</span>}
  </span>;
 }

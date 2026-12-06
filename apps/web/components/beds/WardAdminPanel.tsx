@@ -44,8 +44,8 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
    <label className={styles.field} htmlFor="wa-priv">{t.privilege}<select id="wa-priv" value={privilege} onChange={e=>setPrivilege(e.target.value as typeof PRIVILEGES[number])}>{PRIVILEGES.map(p=><option key={p} value={p}>{stateLabel(p,lang)}</option>)}</select></label>
   </div>
   <div className={styles.actions}>
-   <span><button type="button" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined} onClick={()=>void create()}>{t.create}</button>{createWhy&&<small id="wa-create-why"> {createWhy}</small>}</span>
-   <span><button type="button" disabled={busy||Boolean(grantWhy)} aria-describedby={grantWhy?"wa-grant-why":undefined} onClick={()=>void grant()}>{t.grant}</button>{grantWhy&&<small id="wa-grant-why"> {grantWhy}</small>}</span>
+   <span><button className="button" type="button" disabled={busy||Boolean(createWhy)} aria-describedby={createWhy?"wa-create-why":undefined} onClick={()=>void create()}><Plus aria-hidden="true"/>{t.create}</button>{createWhy&&<small id="wa-create-why"> {createWhy}</small>}</span>
+   <span><button className="button" type="button" disabled={busy||Boolean(grantWhy)} aria-describedby={grantWhy?"wa-grant-why":undefined} onClick={()=>void grant()}><UserCheck aria-hidden="true"/>{t.grant}</button>{grantWhy&&<small id="wa-grant-why"> {grantWhy}</small>}</span>
   </div>
   <div role="status" aria-live="polite" data-ward-admin-status={phase}>{t[phase]}{created&&<> {t.bedId} <code data-created-bed={created}>{created}</code></>}</div>
  </section>;

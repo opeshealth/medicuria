@@ -1,6 +1,7 @@
 "use client";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {useState} from "react";
+import {Check,Clock,Eraser,FilePlus,LogOut,Replace,Upload,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,fmtTime,styles,toneFor,useOf,useLoad} from "./ui";
 import {call,newKey,UUID_RE} from "../../lib/offline/client";
 import type {Failure} from "../../lib/offline/client";
@@ -55,7 +56,7 @@ export default function OfflineAdmin(){
     <thead><tr><th>{t("ad.operation")}</th><th>{t("ad.recordType")}</th><th>{t("ad.domain")}</th><th>{t("common.status")}</th><th>{t("common.actions")}</th></tr></thead>
     <tbody>{contracts.data.map(c=><tr key={c.id}><td className={styles.mono}>{c.operationType}</td><td>{c.recordType}</td><td>{c.ownerDomain}</td>
      <td><Badge tone={toneFor(c.status)}>{enumLabel(lang,"contract",c.status)}</Badge></td>
-     <td>{c.status==="DRAFT"&&<span className={styles.actions}><ActionButton label={t("ad.approve")} busy={busy} onClick={()=>decide(c,true)}/><ActionButton label={t("ad.reject")} tone="danger" busy={busy} onClick={()=>decide(c,false)}/></span>}</td></tr>)}</tbody>
+     <td>{c.status==="DRAFT"&&<span className={styles.actions}><ActionButton label={t("ad.approve")} icon={Check} busy={busy} onClick={()=>decide(c,true)}/><ActionButton label={t("ad.reject")} icon={X} tone="danger" busy={busy} onClick={()=>decide(c,false)}/></span>}</td></tr>)}</tbody>
    </table></div>}
   <div className={styles.formGrid}>
    <Field id="ad-op" label={t("ad.operation")} hint={t("ad.operationHint")}><input id="ad-op" className={styles.input} maxLength={80} value={op} onChange={e=>setOp(e.target.value)}/></Field>
@@ -66,7 +67,7 @@ export default function OfflineAdmin(){
    <Field id="ad-gt" label={t("ad.safetyGate")}><input id="ad-gt" type="checkbox" checked={gate} onChange={e=>setGate(e.target.checked)}/></Field>
    <Field id="ad-mg" label={t("ad.mergeable")}><input id="ad-mg" type="checkbox" checked={merge} onChange={e=>setMerge(e.target.checked)}/></Field>
   </div>
-  <div className={styles.actions}><ActionButton label={t("ad.createContract")} busy={busy} reason={contractWhy} onClick={create}/></div>
+  <div className={styles.actions}><ActionButton label={t("ad.createContract")} icon={FilePlus} busy={busy} reason={contractWhy} onClick={create}/></div>
   <h3>{t("ad.heads")}</h3>
   <p className={styles.hint}>{t("ad.headsHint")}</p>
   <div className={styles.formGrid}>
@@ -75,7 +76,7 @@ export default function OfflineAdmin(){
    <Field id="ad-ho" label={t("ad.owner")}><input id="ad-ho" className={styles.input} value={hOwner} onChange={e=>setHOwner(e.target.value)}/></Field>
    <Field id="ad-hh" label={t("ad.hash")}><input id="ad-hh" className={styles.input} maxLength={128} value={hHash} onChange={e=>setHHash(e.target.value)}/></Field>
   </div>
-  <div className={styles.actions}><ActionButton label={t("ad.publishHead")} busy={busy} reason={headWhy} onClick={head}/></div>
+  <div className={styles.actions}><ActionButton label={t("ad.publishHead")} icon={Upload} busy={busy} reason={headWhy} onClick={head}/></div>
   <h3>{t("ad.deviceLifecycle")}</h3>
   {devices.phase==="failed"?<FailureView failure={devices.failure!} onRetry={devices.reload}/>:
   <div className={styles.formGrid}>
@@ -84,9 +85,9 @@ export default function OfflineAdmin(){
    <Field id="ad-mn" label={t("ad.sessionMinutes")} hint={t("ad.minutesBounds")}><input id="ad-mn" inputMode="numeric" className={styles.input} value={minutes} onChange={e=>setMinutes(e.target.value)}/></Field>
   </div>}
   <div className={styles.actions}>
-   <ActionButton label={t("ad.renew")} busy={busy} reason={renewWhy} onClick={renew}/>
-   <ActionButton label={t("ad.logout")} tone="secondary" busy={busy} reason={needDevice} onClick={logout}/>
-   <ActionButton label={t("ad.erase")} tone="secondary" busy={busy} reason={needDevice} onClick={erase}/>
+   <ActionButton label={t("ad.renew")} icon={Clock} busy={busy} reason={renewWhy} onClick={renew}/>
+   <ActionButton label={t("ad.logout")} icon={LogOut} tone="secondary" busy={busy} reason={needDevice} onClick={logout}/>
+   <ActionButton label={t("ad.erase")} icon={Eraser} tone="secondary" busy={busy} reason={needDevice} onClick={erase}/>
   </div>
   <div className={styles.formGrid}>
    <Field id="ad-nk" label={t("ad.newDeviceKey")}><input id="ad-nk" className={styles.input} maxLength={64} value={replacementKey} onChange={e=>setReplacementKey(e.target.value)}/></Field>
@@ -95,7 +96,7 @@ export default function OfflineAdmin(){
    <Field id="ad-qu" label={t("ad.queueLimit")}><input id="ad-qu" inputMode="numeric" className={styles.input} value={queue} onChange={e=>setQueue(e.target.value)}/></Field>
    <Field id="ad-rs" label={t("ad.reason")} wide><input id="ad-rs" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
   </div>
-  <div className={styles.actions}><ActionButton label={t("ad.replace")} tone="danger" busy={busy} reason={replaceWhy} onClick={replace}/></div>
+  <div className={styles.actions}><ActionButton label={t("ad.replace")} icon={Replace} tone="danger" busy={busy} reason={replaceWhy} onClick={replace}/></div>
   <h3>{t("ad.pendingErasures")}</h3>
   {erasures.phase==="loading"&&!erasures.data?<Loading/>:erasures.phase==="failed"||!erasures.data?<FailureView failure={erasures.failure!} onRetry={erasures.reload}/>:
    erasures.data.length===0?<Empty message="ad.noErasures" hint={false}/>:

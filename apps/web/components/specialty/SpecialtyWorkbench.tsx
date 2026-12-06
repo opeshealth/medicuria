@@ -1,4 +1,5 @@
 "use client";
+import {Activity,Archive,Ban,CalendarPlus,Check,ClipboardCheck,ClipboardList,Link2,Pause,Play,Plus,RefreshCw,RotateCw,Save,Send,UserPlus,X} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -15,6 +16,8 @@ import {RequestFence} from "../../lib/specialty/request-fence";
 import {refusalText,statusLabel} from "../../lib/specialty/labels";
 import {useSpecialtyCommand} from "./useSpecialtyCommand";
 type Locale="en"|"fr";
+const SCREEN_ICONS={"M17-S01":ClipboardList,"M17-S02":UserPlus,"M17-S03":Activity,"M17-S04":ClipboardCheck};
+function NavIcon({id}:{id:Screen}){const Icon=SCREEN_ICONS[id];return <Icon size={20} aria-hidden="true"/>;}
 const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M17-S01",en:"Specialty service worklist",fr:"Liste de travail des spécialités"},
  {id:"M17-S02",en:"Specialty episode enrolment",fr:"Inscription à un épisode de spécialité"},
@@ -177,13 +180,13 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.notice}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Postes de spécialité":"Specialty workstations"}>{screens.map(s=>
-   <Link key={s.id} href={screenPath(s.id)} data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
+   <Link key={s.id} href={screenPath(s.id)} data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}><NavIcon id={s.id}/>{s[lang]}</Link>)}</nav>
   {state==="loading"&&<p role="status">{t.loading}…</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   <fieldset disabled={busy||!!pending} className={styles.commandScope}>{state==="ready"&&screen==="M17-S01"&&<div className={styles.panel}>
-   <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
+   <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
    <div className={styles.grid}>
     <label className={styles.field}>{t.status}<select value={filter} onChange={e=>setFilter(e.target.value)}>
      <option value="">{t.all}</option>{STATUSES.map(x=><option key={x} value={x}>{statusLabel(x,lang)}</option>)}</select></label>
@@ -211,32 +214,32 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
     <Field label={t.start} type="date" value={f.start} onChange={set("start")}/>
     <Field label={t.referral} value={f.referral} onChange={set("referral")}/>
     <Field label={t.team} value={f.team} onChange={set("team")}/>
-   </div><button type="submit" disabled={busy}>{t.enrol}</button></form>
+   </div><button type="submit" disabled={busy}><UserPlus aria-hidden="true"/>{t.enrol}</button></form>
    <h2>{t.config}</h2>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pkg}</th><th>{t.protocol}</th><th>{t.status}</th><th/></tr></thead>
     <tbody>{(cfg?.packages??[]).map(p=><tr key={p.id}><td>{p.package_code}</td><td>{p.protocol_ref}</td><td>{statusLabel(p.status,lang)}</td><td>
-     {p.status!=="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}>{t.approve}</button>}
-     {p.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(t.suspend+"?"))void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});}}>{t.suspend}</button>}
+     {p.status!=="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
+     {p.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(t.suspend+"?"))void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});}}><Pause aria-hidden="true"/>{t.suspend}</button>}
     </td></tr>)}</tbody></table></div>
    <form onSubmit={e=>{e.preventDefault();if(!PACKAGES.includes(f.packageCode)||f.protocol.trim().length<3){setNotice(t.invalid);return;}void run("cfg-package",{packageCode:f.packageCode,protocolRef:f.protocol.trim()});}}>
     <Field label={t.protocol} value={f.protocol} onChange={set("protocol")}/>
-    <button type="submit" disabled={busy}>{t.proposePkg}</button></form>
+    <button type="submit" disabled={busy}><Send aria-hidden="true"/>{t.proposePkg}</button></form>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th/></tr></thead>
     <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{p.pathway_code} v{p.pathway_version}</td><td>{p.package_code}</td><td>{statusLabel(p.status,lang)}</td><td>
-     {p.status==="PROPOSED"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}>{t.approve}</button>}
-     {p.status==="APPROVED"&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(t.retire+"?"))void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});}}>{t.retire}</button>}
+     {p.status==="PROPOSED"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
+     {p.status==="APPROVED"&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(t.retire+"?"))void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});}}><Archive aria-hidden="true"/>{t.retire}</button>}
     </td></tr>)}</tbody></table></div>
    <form onSubmit={e=>{e.preventDefault();if(!PACKAGES.includes(f.packageCode)||!code.test(f.pathCode)||f.labelEn.trim().length<3||f.labelFr.trim().length<3||f.protocol.trim().length<3||!(Number(f.pathVersion)>=1)){setNotice(t.invalid);return;}
     void run("cfg-pathway",{packageCode:f.packageCode,pathwayCode:f.pathCode,pathwayVersion:Number(f.pathVersion),labelEn:f.labelEn.trim(),labelFr:f.labelFr.trim(),protocolRef:f.protocol.trim()});}}>
     <div className={styles.grid}><Field label={t.pathCode} value={f.pathCode} onChange={set("pathCode")}/>
      <Field label={t.pathVersion} type="number" value={f.pathVersion} onChange={set("pathVersion")}/>
      <Field label={t.labelEn} value={f.labelEn} onChange={set("labelEn")}/><Field label={t.labelFr} value={f.labelFr} onChange={set("labelFr")}/></div>
-    <button type="submit" disabled={busy}>{t.proposePath}</button></form>
+    <button type="submit" disabled={busy}><Send aria-hidden="true"/>{t.proposePath}</button></form>
    <form onSubmit={e=>{e.preventDefault();if(!code.test(f.newReason)||f.reasonEn.trim().length<3||f.reasonFr.trim().length<3){setNotice(t.invalid);return;}
     void run("cfg-reason",{code:f.newReason,labelEn:f.reasonEn.trim(),labelFr:f.reasonFr.trim()});}}>
     <div className={styles.grid}><Field label={t.reasonCode} value={f.newReason} onChange={set("newReason")}/>
      <Field label={t.labelEn} value={f.reasonEn} onChange={set("reasonEn")}/><Field label={t.labelFr} value={f.reasonFr} onChange={set("reasonFr")}/></div>
-    <button type="submit" disabled={busy}>{t.addReason}</button></form>
+    <button type="submit" disabled={busy}><Plus aria-hidden="true"/>{t.addReason}</button></form>
   </div>}
   {state==="ready"&&(screen==="M17-S03"||screen==="M17-S04")&&<div className={styles.panel}>
    {selector}
@@ -254,15 +257,15 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <label className={styles.field}>{t.supersedes}<select value={f.supersedes} onChange={e=>set("supersedes")(e.target.value)}>
        <option value="">{t.none}</option>{detail.assessments.map(a=><option key={a.id} value={a.id}>{a.id.slice(0,8)} · {a.kind_code}</option>)}</select></label>
       <label className={styles.field}>{t.content}<textarea rows={4} value={f.content} onChange={e=>set("content")(e.target.value)}/></label></div>
-     <button type="submit" disabled={busy}>{t.record}</button></form>}
-    {detail.status==="ASSESSED"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={startTreatment}>{t.startTreatment}</button></div>}
+     <button type="submit" disabled={busy}><Save aria-hidden="true"/>{t.record}</button></form>}
+    {detail.status==="ASSESSED"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={startTreatment}><Play aria-hidden="true"/>{t.startTreatment}</button></div>}
     <h2>{t.followups}</h2>
     <ul>{detail.followups.map(x=><li key={x.id}>{x.due_on} · {x.purpose_code} · {statusLabel(x.status,lang)}{x.status==="SCHEDULED"&&<>{" "}
-     <button type="button" disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"COMPLETED"})}>{t.completed}</button>{" "}
-     <button type="button" disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"MISSED"})}>{t.missed}</button></>}</li>)}</ul>
+     <button type="button" disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"COMPLETED"})}><Check aria-hidden="true"/>{t.completed}</button>{" "}
+     <button type="button" disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"MISSED"})}><X aria-hidden="true"/>{t.missed}</button></>}</li>)}</ul>
     {detail.status==="TREATMENT_FOLLOWUP"&&<form onSubmit={e=>{e.preventDefault();schedule();}}>
      <div className={styles.grid}><Field label={t.due} type="date" value={f.due} onChange={set("due")}/><Field label={t.purpose} value={f.purpose} onChange={set("purpose")}/></div>
-     <button type="submit" disabled={busy}>{t.schedule}</button></form>}
+     <button type="submit" disabled={busy}><CalendarPlus aria-hidden="true"/>{t.schedule}</button></form>}
     <h2>{t.links}</h2>
     <ul>{detail.orderLinks.map(o=><li key={o.id}>{o.link_kind} · {o.owner_module} · <code>{o.external_ref}</code>{ownerNote(o.owner_status)}</li>)}</ul>
     {!["CLOSED","CANCELLED"].includes(detail.status)&&<form onSubmit={e=>{e.preventDefault();link();}}>
@@ -270,7 +273,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <label className={styles.field}>{t.linkKind}<select value={f.linkKind} onChange={e=>set("linkKind")(e.target.value)}>
        <option>ORDER</option><option>RESULT</option><option>REFERRAL</option></select></label>
       <Field label={t.ownerModule} value={f.owner} onChange={set("owner")}/><Field label={t.extRef} value={f.ext} onChange={set("ext")}/></div>
-     <button type="submit" disabled={busy}>{t.link}</button></form>}
+     <button type="submit" disabled={busy}><Link2 aria-hidden="true"/>{t.link}</button></form>}
     <h2>{t.history}</h2>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.from}</th><th>{t.to}</th><th>{t.version}</th><th>{t.reason}</th></tr></thead>
      <tbody>{hist.map(h=><tr key={h.version}><td>{statusLabel(h.from_status,lang)}</td><td>{statusLabel(h.to_status,lang)}</td><td>{h.version}</td><td>{h.reason_code??"—"}</td></tr>)}</tbody></table></div>
@@ -284,13 +287,13 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <Field label={t.transfer} value={f.transfer} onChange={set("transfer")}/>
       <label className={styles.field}>{t.outcomeText}<textarea rows={4} value={f.outcome} onChange={e=>set("outcome")(e.target.value)}/></label></div>
      <div className={styles.actions}>
-      {detail.status==="TREATMENT_FOLLOWUP"&&<button type="submit" disabled={busy}>{t.close}</button>}
-      {detail.status==="REGISTERED"&&<button type="button" disabled={busy} onClick={cancel}>{t.cancel}</button>}</div>
+      {detail.status==="TREATMENT_FOLLOWUP"&&<button type="submit" disabled={busy}><Check aria-hidden="true"/>{t.close}</button>}
+      {detail.status==="REGISTERED"&&<button type="button" disabled={busy} onClick={cancel}><Ban aria-hidden="true"/>{t.cancel}</button>}</div>
     </form>:<p role="status">{statusLabel(detail.status,lang)}</p>}
    </>}
   </div>}
   </fieldset>
-  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Résultat non confirmé. Vérifiez la même demande avant toute nouvelle action.":"Outcome not confirmed. Resolve the same request before another action."}</p><button type="button" disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(t.denied+refusalText(r.error,lang));})}>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
+  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Résultat non confirmé. Vérifiez la même demande avant toute nouvelle action.":"Outcome not confirmed. Resolve the same request before another action."}</p><button type="button" disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(t.denied+refusalText(r.error,lang));})}><RotateCw aria-hidden="true"/>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   <p className={styles.footer}>{t.footer}</p>
  </section>;

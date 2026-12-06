@@ -1,4 +1,5 @@
 "use client";
+import {RefreshCw} from "lucide-react";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {stateWord} from "./state-words";
 import {Badge,Empty,FailureView,Loading,RlFrame,styles,toneFor,useLoad,useRl} from "./ui";
@@ -48,7 +49,7 @@ function Body(){
   <p className={styles.hint}>{t("hl.freshness",{n:b.data.freshnessSeconds})}</p>
   <section className={styles.panel} aria-labelledby="sv-h">
    <h2 id="sv-h">{t("hl.services")}</h2>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{b.reload();open.reload();}}>{t("common.refresh")}</button></div>
+   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{b.reload();open.reload();}}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
    {sv.length===0?<Empty message="hl.none" hint={false}/>:<>
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t("common.service")}</th><th>{t("common.status")}</th><th>{t("hl.saturation")}</th><th>{t("hl.backlog")}</th><th>{t("hl.latency")}</th><th>{t("hl.errors")}</th><th>{t("hl.boundary")}</th></tr></thead>

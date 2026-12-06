@@ -40,7 +40,7 @@
 .syn-review-grid span,.syn-detail-list dt{color:#475569;font-size:14px;font-weight:600}
 .syn-review-grid strong,.syn-detail-list dd{font-size:16px;overflow-wrap:anywhere}
 .syn-detail-list dd{margin:4px 0 0}
-.syn-filters{border:1px solid var(--border);background:#f7f5f0;border-radius:12px;padding:16px;margin-bottom:20px}
+.syn-filters{border:1px solid var(--border);background:#f7f5f0;border-radius:var(--radius-card);padding:16px;margin-bottom:20px}
 .syn-filter-toolbar,.syn-record-options,.syn-filter-grid{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
 .syn-filter-toolbar label,.syn-record-options label,.syn-filter-grid label{flex:1 1 200px;max-width:420px}
 .syn-filter-toolbar .syn-search{flex:2 1 280px}
@@ -57,18 +57,18 @@
 .syn-paging span{font-size:14px;color:#475569}
 .syn-board,.syn-list-view{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;margin:20px 0}
 .syn-list-view{grid-template-columns:1fr}
-.syn-board-lane{border:1px solid var(--border);border-radius:12px;padding:16px;background:white;overflow-wrap:anywhere}
+.syn-board-lane{border:1px solid var(--border);border-radius:var(--radius-card);padding:16px;background:white;overflow-wrap:anywhere}
 .syn-board-lane p{color:#475569;font-size:14px}
 .syn-reason{margin:20px 0}.syn-compare>div{border-bottom:1px solid var(--border);padding:12px 0}
 .syn-quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-bottom:22px}
 .syn-quick-grid a{display:grid;gap:6px;min-height:70px;padding:16px;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:#073656}
 .syn-quick-grid a span{font-size:12px;color:#475569}
-.syn-empty{padding:28px 20px;border:1px dashed var(--control-border);background:#fff;border-radius:12px;margin:16px 0}
+.syn-empty{padding:28px 20px;border:1px dashed var(--control-border);background:#fff;border-radius:var(--radius-card);margin:16px 0}
 .syn-empty p{font-size:14px;color:#475569;margin:6px 0 0}
 .syn-steps{margin:16px 0;padding-left:26px}
 .syn-steps li{padding:0 0 16px 6px;line-height:1.5}
 .syn-steps p{color:#475569;font-size:14px;margin:4px 0 0}
-.syn-inventory{border:1px solid var(--border);padding:16px;border-radius:12px;margin:12px 0 20px;background:white}
+.syn-inventory{border:1px solid var(--border);padding:16px;border-radius:var(--radius-card);margin:12px 0 20px;background:white}
 .syn-inventory ul{columns:2;column-gap:28px;margin:12px 0;padding-left:24px}
 .syn-inventory li{padding-bottom:7px;break-inside:avoid}
 .syn-state-lab{margin-top:26px;border-top:1px solid var(--border);padding-top:18px}
@@ -80,14 +80,16 @@
 
 
 .syn-component-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px;margin:20px 0}
-.syn-component-entry{border:1px solid var(--border);border-radius:12px;padding:16px;display:grid;align-content:start;gap:10px}
+.syn-component-entry{border:1px solid var(--border);border-radius:var(--radius-card);padding:16px;display:grid;align-content:start;gap:10px}
 .syn-component-entry span{color:#475569;font-size:14px}
 .syn-ui-preview button.syn-gallery-button{display:block;text-align:left;padding:16px;min-height:56px}
 .syn-preview-paper{border:1px solid var(--control-border);aspect-ratio:210/297;padding:12px 10px;display:flex;flex-direction:column;justify-content:space-between;text-align:center;background:#fff;color:#475569;font-size:12px;overflow-wrap:anywhere}
-.syn-preview-dialog{border:1px solid var(--control-border);border-radius:12px;padding:24px;max-width:min(560px,calc(100vw - 32px));width:100%;color:#172b4d;background:white;max-height:calc(100dvh - 32px);overflow:auto}
+.syn-preview-dialog{border:1px solid var(--control-border);border-radius:var(--radius-card);padding:24px;max-width:min(560px,calc(100vw - 32px));width:100%;color:#172b4d;background:white;max-height:calc(100dvh - 32px);overflow:auto}
 .syn-preview-dialog::backdrop{background:rgba(7,54,86,.55)}
 .syn-preview-dialog h2{font-size:21px;line-height:1.4;margin:0 0 16px}
 .syn-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:24px}
 .syn-dialog-actions button{min-height:44px}
 @media(max-width:560px){.syn-preview-dialog{margin:auto;max-height:100dvh;border-radius:0;padding:16px}.syn-dialog-actions button{flex:1 1 100%;min-height:48px}}
 @media print{.syn-catalog,.syn-gallery{background:white!important}.syn-preview-toolbar,.syn-real-tabs,.syn-gallery button{display:none!important}.syn-preview-paper{border:1px solid black;break-inside:avoid} }
+/* Icons beside labels (flat UI rules). */
+.syn-ui-preview button:not(.syn-locked){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}.syn-ui-preview p>a{display:inline-flex;align-items:center;gap:var(--space-2)}.syn-ui-preview svg{flex:none}

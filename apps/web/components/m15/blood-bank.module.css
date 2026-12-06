@@ -40,3 +40,5 @@
 .root button:disabled,.root button.primaryAction:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
 .root button[aria-pressed="true"]{color:var(--selected-fg);background:var(--selected-bg);border-color:var(--navy,#073656)}
 @media(max-width:420px){.table{min-width:480px}}
+/* Icon and label sit on one line; :where keeps existing button display rules in charge. */
+.root :where(button){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}.nav a{gap:var(--space-2)}

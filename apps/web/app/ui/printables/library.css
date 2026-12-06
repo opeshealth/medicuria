@@ -1,20 +1,20 @@
 /* Medicuria hospital blank-document library UI. Warm Clinical, high-contrast, no glow or gradients. */
 .syn-library{--syn-navy:#073656;--syn-action:#1664d4;--syn-ink:#172b4d;--syn-muted:#475569;--syn-cream:#f7f5f0;--syn-line:var(--border);background:var(--syn-cream);font:400 16px/1.5 Inter,system-ui,"Segoe UI",sans-serif;color:var(--syn-ink);padding:clamp(16px,3vw,36px);min-height:100dvh;max-width:100%;overflow-wrap:anywhere}
 .syn-library *{box-sizing:border-box;min-width:0}
-.syn-library-hero{display:flex;flex-wrap:wrap;align-items:start;justify-content:space-between;gap:24px;padding:28px;border:1px solid var(--border);background:#fff;border-radius:12px}
+.syn-library-hero{display:flex;flex-wrap:wrap;align-items:start;justify-content:space-between;gap:24px;padding:28px;border:1px solid var(--border);background:#fff;border-radius:var(--radius-card)}
 .syn-library-hero>div:first-child{flex:1 1 440px}
 .syn-library-eyebrow{display:flex;align-items:center;gap:9px;color:#174ea6;font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;margin:0 0 9px}
 .syn-library h1{font-size:clamp(24px,3.2vw,36px);line-height:1.2;color:#073656;margin:0 0 14px;font-weight:800}
 .syn-library-hero p{color:#475569;max-width:80ch}
-.syn-library-count{flex:0 1 180px;display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:7px 12px;background:var(--selected-bg);border:1px solid var(--border);border-radius:12px;padding:16px}
+.syn-library-count{flex:0 1 180px;display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:7px 12px;background:var(--selected-bg);border:1px solid var(--border);border-radius:var(--radius-card);padding:16px}
 .syn-library-count strong{font-size:28px;color:#073656;font-variant-numeric:tabular-nums}
 .syn-library-count span{font-size:14px;color:#475569}
 .syn-library-links{display:flex;gap:14px;flex-wrap:wrap;margin:20px 0}
 .syn-library-links a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-size:14px;font-weight:700;color:#174ea6;background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px 14px}
-.syn-library-alert{display:flex;align-items:flex-start;gap:14px;border:1px solid var(--warning);background:var(--warning-bg);color:var(--warning);border-radius:12px;padding:16px 20px;margin-bottom:20px}
+.syn-library-alert{display:flex;align-items:flex-start;gap:14px;border:1px solid var(--warning);background:var(--warning-bg);color:var(--warning);border-radius:var(--radius-card);padding:16px 20px;margin-bottom:20px}
 .syn-library-alert p{margin:4px 0 0;color:var(--warning);font-size:14px}
-.syn-library-alert svg{flex:0 0 21px}
-.syn-library-filters{display:flex;gap:14px;align-items:end;flex-wrap:wrap;padding:20px;background:#fff;border:1px solid var(--border);border-radius:12px}
+.syn-library-alert svg{flex:0 0 var(--icon-md)}
+.syn-library-filters{display:flex;gap:14px;align-items:end;flex-wrap:wrap;padding:20px;background:#fff;border:1px solid var(--border);border-radius:var(--radius-card)}
 .syn-library-filters label{display:flex;flex:1 1 195px;flex-direction:column;gap:8px;font-size:14px;font-weight:650;color:#172b4d}
 .syn-library-filters label.syn-library-search{flex:2 1 300px}
 .syn-library-filters input,.syn-library-filters select{min-height:46px;padding:10px 12px;background:#fff;color:#172b4d;border:1px solid var(--control-border);border-radius:8px;max-width:100%;width:100%;font:inherit;font-size:16px}
@@ -27,7 +27,7 @@
 .syn-library-results{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:18px 2px 12px;color:#475569;font-size:14px}
 .syn-library-results strong{font-weight:800;color:#073656;font-size:20px}
 .syn-library-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px}
-.syn-library-item{display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px;min-height:250px}
+.syn-library-item{display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--card-padding);min-height:250px}
 .syn-library-item:hover,.syn-library-item:focus-within{border-color:#1664d4}
 .syn-library-item-top{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
 .syn-library-type{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#475569;text-transform:capitalize}
@@ -44,7 +44,7 @@
 .syn-library-pagination{display:flex;justify-content:center;align-items:center;gap:18px;flex-wrap:wrap;padding:24px 0}
 .syn-library-pagination button,.syn-library-empty button{display:flex;justify-content:center;align-items:center;gap:5px;min-height:44px;padding:10px 16px;border:1px solid var(--control-border);background:#fff;border-radius:8px;color:#073656;font:inherit;cursor:pointer}
 .syn-library-pagination button:disabled{background:var(--action-disabled);color:#475569;cursor:not-allowed;border-color:var(--border-strong)}
-.syn-library-empty{background:#fff;border:1px solid var(--border);border-radius:12px;padding:30px}
+.syn-library-empty{background:#fff;border:1px solid var(--border);border-radius:var(--radius-card);padding:30px}
 .syn-library-empty h2{font-size:22px;color:#073656}
 .syn-library-empty p{color:#475569}
 .syn-library-footer{border-top:1px solid var(--border);margin-top:20px;padding-top:18px}
@@ -56,3 +56,5 @@
 @media(prefers-reduced-motion:reduce){.syn-library *{animation:none!important;transition:none!important}}
 @media(forced-colors:active){.syn-library-item,.syn-library-alert{border:2px solid CanvasText}}
 @media print{.syn-library{display:none!important}}
+/* Icons beside labels (flat UI rules). */
+.syn-library-links a{gap:var(--space-2)}.syn-library svg{flex:none}

@@ -1,4 +1,5 @@
 "use client";
+import {Check,Pause,Plus,RotateCcw,Save,X} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,styles,toneFor,useAn,useLoad} from "./ui";
@@ -69,8 +70,8 @@ export default function FeedSources(){
    {pending.kind!=="approve"&&<Field id="fs-note" label={t("fs.reason")}><input id="fs-note" className={styles.input} maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></Field>}
    {correcting&&<p className={styles.hint}>{t("fs.correctBelow")}</p>}
    <div className={styles.actions}>
-    <ActionButton label={t("fs.confirmYes")} tone={pending.kind==="approve"||correcting?"primary":"danger"} busy={busy} reason={confirmWhy} onClick={confirm}/>
-    <ActionButton label={t("common.cancel")} tone="secondary" onClick={()=>{setPending(null);setF(EMPTY);}}/>
+    <ActionButton icon={Check} label={t("fs.confirmYes")} tone={pending.kind==="approve"||correcting?"primary":"danger"} busy={busy} reason={confirmWhy} onClick={confirm}/>
+    <ActionButton icon={X} label={t("common.cancel")} tone="secondary" onClick={()=>{setPending(null);setF(EMPTY);}}/>
    </div>
   </div>}
   <ActionError failure={fail} onReload={()=>{list.reload();settings.reload();}}/>
@@ -83,9 +84,9 @@ export default function FeedSources(){
      <td className={styles.mono}>{x.sourceKey} v{x.contractVersion}</td><td>{x.name}</td><td className={styles.mono}>{x.id}</td><td>{enumLabel(lang,"domain",x.domain)}</td>
      <td><Badge tone={toneFor(x.status)}>{statusText[x.status]}</Badge></td><td>{when(x.watermark)}</td><td>{x.credentialExpiresAt?when(x.credentialExpiresAt):t("fs.noAccess")}</td>
      <td><span className={styles.actions}>
-      {x.status==="PENDING"&&<><ActionButton label={t("fs.approve")} busy={busy} onClick={()=>open("approve",x)}/><ActionButton label={t("fs.reject")} tone="danger" busy={busy} onClick={()=>open("reject",x)}/></>}
-      {x.status==="VERIFIED"&&<ActionButton label={t("fs.suspend")} tone="danger" busy={busy} onClick={()=>open("suspend",x)}/>}
-      {x.status==="SUSPENDED"&&<ActionButton label={t("fs.resubmit")} busy={busy} onClick={()=>open("resubmit",x)}/>}</span></td>
+      {x.status==="PENDING"&&<><ActionButton icon={Check} label={t("fs.approve")} busy={busy} onClick={()=>open("approve",x)}/><ActionButton icon={X} label={t("fs.reject")} tone="danger" busy={busy} onClick={()=>open("reject",x)}/></>}
+      {x.status==="VERIFIED"&&<ActionButton icon={Pause} label={t("fs.suspend")} tone="danger" busy={busy} onClick={()=>open("suspend",x)}/>}
+      {x.status==="SUSPENDED"&&<ActionButton icon={RotateCcw} label={t("fs.resubmit")} busy={busy} onClick={()=>open("resubmit",x)}/>}</span></td>
     </tr>)}</tbody>
    </table></div>}
   <h3>{correcting?t("fs.correct"):t("fs.register")}</h3>
@@ -96,11 +97,11 @@ export default function FeedSources(){
    {input("ownerRef",t("fs.owner"),120)}{input("contractVersion",t("fs.contract"),5)}{input("requiredFields",t("fs.fields"),400)}
    {input("maxLatenessMinutes",t("fs.lateness"),5)}{input("maxStalenessMinutes",t("fs.staleness"),5)}
   </div>
-  {!correcting&&<div className={styles.actions}><ActionButton label={t("fs.register")} busy={busy} reason={why} onClick={()=>act(call("POST","sources",{body:contract(),key:newKey()}),t("fs.registered"))}/></div>}
+  {!correcting&&<div className={styles.actions}><ActionButton icon={Plus} label={t("fs.register")} busy={busy} reason={why} onClick={()=>act(call("POST","sources",{body:contract(),key:newKey()}),t("fs.registered"))}/></div>}
   <h3>{t("fs.settings")}</h3>
   <p className={styles.hint}>{t("fs.settingBounds")}</p>
   {settings.phase==="failed"?<FailureView failure={settings.failure!} onRetry={settings.reload}/>:<>
    <div className={styles.formGrid}>{tune("runIntervalSeconds",t("fs.interval"))}{tune("overlapMinutes",t("fs.overlap"))}{tune("batchSize",t("fs.batch"))}{tune("maxPages",t("fs.pages"))}</div>
-   <div className={styles.actions}><ActionButton label={t("fs.saveSettings")} busy={busy} reason={setWhy} onClick={saveSettings}/></div></>}
+   <div className={styles.actions}><ActionButton icon={Save} label={t("fs.saveSettings")} busy={busy} reason={setWhy} onClick={saveSettings}/></div></>}
  </section>;
 }

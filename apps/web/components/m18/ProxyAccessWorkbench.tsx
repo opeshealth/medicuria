@@ -5,6 +5,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
+import {Ban,Eye,FilePlus,Play,RefreshCw,ShieldCheck} from "lucide-react";
 import {call,code,uuid,type GrantRow} from "../../lib/m18/client";
 import styles from "./m18.module.css";
 
@@ -109,7 +110,7 @@ export function ProxyAccessWorkbench(){
   <p className={styles.safety} role="note">{t.warning}</p>
   {offline&&<p role="alert">{t.offline}</p>}
   <div className={styles.bar}>
-   <button type="button" onClick={()=>void refresh()} disabled={busy}>{t.refresh}</button></div>
+   <button type="button" onClick={()=>void refresh()} disabled={busy}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
   {phase==="loading"&&<p role="status">{t.loading}</p>}
   {phase==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {phase==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
@@ -119,7 +120,7 @@ export function ProxyAccessWorkbench(){
     <th scope="col">{t.select}</th><th scope="col">{t.status}</th><th scope="col">{t.relationship}</th>
     <th scope="col">{t.expires}</th><th scope="col">{t.version}</th></tr></thead>
     <tbody>{rows.map(r=><tr key={r.id}>
-     <td><button type="button" aria-pressed={selected?.id===r.id} onClick={()=>setSelected(r)}>{r.id.substring(0,8)}</button></td>
+     <td><button type="button" aria-pressed={selected?.id===r.id} onClick={()=>setSelected(r)}><Eye aria-hidden="true"/>{r.id.substring(0,8)}</button></td>
      <td><strong>{r.status}</strong></td><td>{r.relationship_code} · {r.scopes.join(", ")}</td>
      <td>{showTime(r.expires_at,{seconds:true})}</td><td>{r.version}</td></tr>)}</tbody></table></div>)}
   {message&&<p role="status" aria-live="polite">{message}</p>}
@@ -133,16 +134,16 @@ export function ProxyAccessWorkbench(){
     <Field label={t.evidence} value={form.evidence} onChange={set("evidence")}/>
     <Field label={t.from} value={form.from} onChange={set("from")} type="datetime-local"/>
     <Field label={t.until} value={form.until} onChange={set("until")} type="datetime-local"/>
-    <button type="submit" disabled={busy||offline}>{busy?t.busy:t.submit}</button>
+    <button type="submit" disabled={busy||offline}><FilePlus aria-hidden="true"/>{busy?t.busy:t.submit}</button>
    </form>
    <div className={styles.panel}>
     <h2>{t.selected}: {selected?selected.id.substring(0,8):"—"}</h2>
     <Field label={t.verifyRef} value={form.verifyRef} onChange={set("verifyRef")}/>
-    <button type="button" disabled={busy||offline||selected?.status!=="DRAFT"} onClick={()=>act("verify")}>{t.verify}</button>
-    <button type="button" disabled={busy||offline||selected?.status!=="VERIFIED"} onClick={()=>act("activate")}>{t.activate}</button>
+    <button type="button" disabled={busy||offline||selected?.status!=="DRAFT"} onClick={()=>act("verify")}><ShieldCheck aria-hidden="true"/>{t.verify}</button>
+    <button type="button" disabled={busy||offline||selected?.status!=="VERIFIED"} onClick={()=>act("activate")}><Play aria-hidden="true"/>{t.activate}</button>
     <Field label={t.revokeReason} value={form.reason} onChange={set("reason")}/>
     <button type="button" className={styles.danger} disabled={busy||offline||!selected||selected.status==="REVOKED"}
-     onClick={()=>act("revoke")}>{t.revoke}</button>
+     onClick={()=>act("revoke")}><Ban aria-hidden="true"/>{t.revoke}</button>
    </div>
   </div>}
  </section>;

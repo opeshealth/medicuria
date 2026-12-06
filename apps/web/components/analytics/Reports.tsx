@@ -1,4 +1,5 @@
 "use client";
+import {Eye,Play,RefreshCw} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,fmtDay,fmtTime,humanize,styles,toneFor,useAn,useLoad} from "./ui";
 import {Figure} from "./parts";
@@ -53,7 +54,7 @@ function Body(){
     <p className={styles.hint}>{t("common.version")} {r.versionNo} · {t("rp.maxDays",{n:r.maxPeriodDays})}</p>
     <p className={styles.hint}>{t("rp.metrics")}: {r.metricKeys.map(humanize).join(", ")}</p>
     <p className={styles.hint}>{t("rp.requires",{perm:r.requiredPermission})}</p>
-    <button type="button" className={`${styles.btn} ${sel===r.id?"":styles.btnSecondary}`} aria-pressed={sel===r.id} onClick={()=>setSel(r.id)}>{t("rp.run")}</button>
+    <button type="button" className={`${styles.btn} ${sel===r.id?"":styles.btnSecondary}`} aria-pressed={sel===r.id} onClick={()=>setSel(r.id)}><Play aria-hidden="true"/>{t("rp.run")}</button>
    </li>)}</ul>}
   </section>
   <section className={styles.panel} aria-labelledby="run-h">
@@ -63,8 +64,8 @@ function Body(){
     <Field id="rp-to" label={t("rp.periodEnd")}><input id="rp-to" type="date" className={styles.input} value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></Field>
    </div>
    <div className={styles.actions}>
-    <ActionButton label={t("rp.run")} reason={reason} busy={busy} onClick={run}/>
-    <ActionButton label={t("rp.process")} tone="secondary" busy={busy} onClick={process}/>
+    <ActionButton icon={Play} label={t("rp.run")} reason={reason} busy={busy} onClick={run}/>
+    <ActionButton icon={RefreshCw} label={t("rp.process")} tone="secondary" busy={busy} onClick={process}/>
    </div>
    <ActionError failure={fail}/>
    {note&&<Notice>{note}</Notice>}
@@ -79,13 +80,13 @@ function Body(){
       <td>{nm(r)} <span className={styles.hint}>v{r.reportVersion}</span></td><td>{fmtDay(r.periodStart)}</td><td>{fmtDay(r.periodEnd)}</td>
       <td><Badge tone={toneFor(r.status)}>{enumLabel(lang,"run",r.status)}</Badge>{r.errorCode&&<span className={styles.hint}> {t(errorKey(r.errorCode),{code:""})}</span>}</td>
       <td>{fmtTime(lang,r.finishedAt??r.createdAt)}</td>
-      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(r.id)}>{t("common.details")}</button></td>
+      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(r.id)}><Eye aria-hidden="true"/>{t("common.details")}</button></td>
      </tr>)}</tbody>
     </table></div>
     <ul className={styles.cards}>{runs.data.items.map(r=><li key={r.id} className={styles.card}>
      <strong>{nm(r)}</strong>
      <dl><dt>{t("common.from")}</dt><dd>{fmtDay(r.periodStart)} → {fmtDay(r.periodEnd)}</dd><dt>{t("common.status")}</dt><dd>{enumLabel(lang,"run",r.status)}</dd></dl>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(r.id)}>{t("common.details")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(r.id)}><Eye aria-hidden="true"/>{t("common.details")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={runs.data.total} onPage={setPage}/>
    </>}

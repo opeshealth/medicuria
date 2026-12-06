@@ -1,4 +1,5 @@
 "use client";
+import {CalendarPlus,Check,Play,RotateCw,Save,X} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -99,27 +100,27 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
     <option value="">—</option>{rows.map(r=><option key={r.id} value={r.id}>{r.id.slice(0,8)} · {statusLabel(r.status,lang)}</option>)}</select></label>
    {refused&&<p role="alert">{t[refused]}</p>}
    {detail?.status==="ASSESSED"&&screen.stage!=="ASSESSMENT"&&active&&<div className={styles.actions}>
-    <button type="button" disabled={busy} onClick={()=>void post("start/"+detail.id,{expectedVersion:detail.version})}>{t.start}</button></div>}
+    <button type="button" disabled={busy} onClick={()=>void post("start/"+detail.id,{expectedVersion:detail.version})}><Play aria-hidden="true"/>{t.start}</button></div>}
    <form onSubmit={e=>{e.preventDefault();submit();}}>
     <div className={styles.grid}>{screen.groups.map((x,i)=><label className={styles.field} key={x.en}>{x[lang]}
      <textarea rows={3} disabled={!!refused} value={values[i]??""} onChange={e=>setValues(v=>({...v,[i]:e.target.value}))}/></label>)}</div>
     {screen.stage==="TREATMENT"&&<p className={styles.muted} role="note">{t.noReview}</p>}
-    <button type="submit" disabled={busy||!!refused}>{t[screen.stage]}</button>
+    <button type="submit" disabled={busy||!!refused}><Save aria-hidden="true"/>{t[screen.stage]}</button>
    </form>
    {detail&&screen.stage==="FOLLOWUP"&&<>
     <h2>{t.followups}</h2>
     <ul>{detail.followups.map(x=><li key={x.id}>{x.due_on} · {x.purpose_code} · {statusLabel(x.status,lang)}{x.status==="SCHEDULED"&&<>{" "}
-     <button type="button" disabled={busy} onClick={()=>void post("resolve/"+x.id,{result:"COMPLETED"})}>{t.completed}</button>{" "}
-     <button type="button" disabled={busy} onClick={()=>void post("resolve/"+x.id,{result:"MISSED"})}>{t.missed}</button></>}</li>)}</ul>
+     <button type="button" disabled={busy} onClick={()=>void post("resolve/"+x.id,{result:"COMPLETED"})}><Check aria-hidden="true"/>{t.completed}</button>{" "}
+     <button type="button" disabled={busy} onClick={()=>void post("resolve/"+x.id,{result:"MISSED"})}><X aria-hidden="true"/>{t.missed}</button></>}</li>)}</ul>
     {!refused&&<form onSubmit={e=>{e.preventDefault();schedule();}}><div className={styles.grid}>
      <label className={styles.field}>{t.due}<input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label>
      <label className={styles.field}>{t.purpose}<input value={purpose} spellCheck={false} autoComplete="off" onChange={e=>setPurpose(e.target.value)}/></label></div>
-     <button type="submit" disabled={busy}>{t.schedule}</button></form>}
+     <button type="submit" disabled={busy}><CalendarPlus aria-hidden="true"/>{t.schedule}</button></form>}
    </>}
    {detail&&<><h2>{t.recorded}</h2>{!records.length?<p role="status">{t.nothing}</p>:
     <ul>{records.map(a=><li key={a.id}><small>{showTime(a.recorded_at,{seconds:true})}</small><pre style={{whiteSpace:"pre-wrap",margin:0}}>{text(a.content)}</pre></li>)}</ul>}</>}
   </fieldset>}
-  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Résultat non confirmé. Vérifiez la même demande avant toute nouvelle action.":"Outcome not confirmed. Resolve the same request before another action."}</p><button type="button" disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setValues({});setDue("");setPurpose("");setNotice(t.success);await refresh();if(selected)await load(selected);}else setNotice(t.denied+refusalText(r.error,lang));})}>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
+  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Résultat non confirmé. Vérifiez la même demande avant toute nouvelle action.":"Outcome not confirmed. Resolve the same request before another action."}</p><button type="button" disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setValues({});setDue("");setPurpose("");setNotice(t.success);await refresh();if(selected)await load(selected);}else setNotice(t.denied+refusalText(r.error,lang));})}><RotateCw aria-hidden="true"/>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   <p className={styles.footer}>{t.footer}</p>
  </section>;

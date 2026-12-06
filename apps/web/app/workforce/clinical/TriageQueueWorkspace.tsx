@@ -11,6 +11,7 @@ import q from "./triage-queue.module.css";
 import act from "../../../components/shared-pickers/actions.module.css";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {csrfHeader} from "../../../lib/clinical-bff";
+import {Activity,Check,CreditCard,ListPlus,PhoneCall,Play,RefreshCcw,Siren,UserRoundCheck,X} from "lucide-react";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 type View="FACILITY_QUEUE"|"PENDING_HANDOVERS";
 /** Revision is kept for the expectedRevision fence on commands; it is never displayed. */
@@ -50,6 +51,7 @@ const text={
   enqueueStation:"Poste",noStations:"Aucun poste de triage configuré — contactez votre administrateur",stationsLoading:"Chargement des postes…",pickStation:"Choisir un poste",results:"patients affichés",back:"Personnel",
   open:"Ouvrir le dossier",confirm:"Confirmer",cancel:"Annuler",dialogLook:"Enregistrer un premier regard d'urgence",dialogEnq:"Ajouter à la file",changed:"Ce dossier a changé depuis le chargement. La liste a été actualisée ; vérifiez-la puis réessayez."}
 };
+const actionIcons:Record<string,typeof Check>={start:Play,call:PhoneCall,look:UserRoundCheck,lookE:Siren,enq:ListPlus,pay:CreditCard};
 const fetchOpts={credentials:"same-origin" as const,cache:"no-store" as const,redirect:"error" as const};
 export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FACILITY_QUEUE",fixedView=false}:{screenId?:"M03-S01"|"M03-S05";initialView?:View;fixedView?:boolean}={}){
  const [locale,setLocale]=useShellLanguage();
@@ -198,7 +200,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   if(early&&!r.emergency)list.push({key:"pay",label:c.check,run:()=>void send(r,"PAYMENT_CHECK")});
   if(r.stage==="ARRIVED"&&r.firstLook===null&&canAssess){const i=list.findIndex(a=>a.key==="look");if(i>0)list.unshift(...list.splice(i,1));}
   if(!list.length)return null;
-  return <div className={q.actions} role="group" aria-label={t.actions}>{list.map((a,i)=><button key={a.key} type="button" disabled={a.disabled} className={i===0?q.primary:act.secondary} onClick={a.run}>{a.label}</button>)}</div>;
+  return <div className={q.actions} role="group" aria-label={t.actions}>{list.map((a,i)=>{const Icon=actionIcons[a.key]??Check;return <button key={a.key} type="button" disabled={a.disabled} className={i===0?q.primary:act.secondary} onClick={a.run}><Icon className="icon-md" aria-hidden="true"/>{a.label}</button>;})}</div>;
  }
  function banners(r:Row){
   return <>{r.safetyHold&&<strong className={q.hold} role="note">{t.hold}</strong>}{r.paused&&<span className={q.flag}>{t.paused}</span>}{r.manualEscalation&&<span className={q.flag}>{t.escalated}</span>}</>;
@@ -210,13 +212,13 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  return <main className="syn-live-workspace" data-real-screen-id={screenId} lang={locale}>
   <WorkspaceHomeLink lang={locale}/>
   <header className="syn-live-header"><h1>{fixedView?t.handoverTitle:t.title}</h1><p>{fixedView?t.handoverSubtitle:t.subtitle}</p><OutsideShell><div className="syn-live-languages"><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></div></OutsideShell></header>
-  {s1&&<p><Link href={screenPath("M03-S02")}>{locale==="fr"?"Ouvrir une admission en urgence":"Open emergency intake"}</Link> · <Link href={screenPath("M03-S04")}>{locale==="fr"?"Réévaluer":"Reassess"}</Link></p>}
+  {s1&&<p><Link href={screenPath("M03-S02")}>{locale==="fr"?"Ouvrir une admission en urgence":"Open emergency intake"}<Siren className="icon-md" aria-hidden="true"/></Link> · <Link href={screenPath("M03-S04")}>{locale==="fr"?"Réévaluer":"Reassess"}<Activity className="icon-md" aria-hidden="true"/></Link></p>}
   <section className="syn-live-panel" aria-labelledby="triage-queue-list">
    <h2 id="triage-queue-list" className={q.heading}>{fixedView?t.handoverTitle:t.title}</h2>
    <div className={q.bar}>
     {phase!=="ready"&&<span role="status" aria-live="polite" className="syn-live-status" data-triage-queue-status={phase}>{statusText}</span>}
     {lastOk!==null&&<span className={q.updated}>{t.updated} {showTime(lastOk)}</span>}
-    <button type="button" className={act.secondary} onClick={()=>void load(true)}>{t.refresh}</button>
+    <button type="button" className={act.secondary} onClick={()=>void load(true)}><RefreshCcw className="icon-md" aria-hidden="true"/>{t.refresh}</button>
    </div>
    {!online&&<p className={q.offline} role="alert">{t.offline}</p>}
    {online&&stale&&<p className={q.warn} role="alert">{t.stale}</p>}
@@ -242,7 +244,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
      <h2 id="triage-row-dialog">{pending.kind==="lookE"?t.dialogLook:t.dialogEnq} · {t.position} {position(pending.row)}</h2>
      {pending.kind==="lookE"&&<label className={q.field}>{c.reason}<input type="text" required maxLength={500} autoComplete="off" value={reason} onChange={e=>setReason(e.target.value)}/></label>}
      {pending.kind==="enq"&&(stationsState==="ready"?<label className={q.field}>{t.enqueueStation}<select required value={queueStation} onChange={e=>setQueueStation(e.target.value)}><option value="">{t.pickStation}</option>{stationList.map(s=><option key={s.id} value={s.id}>{stationName(s.id)}</option>)}</select></label>:<p className={q.stationsEmpty} role="status">{stationsState==="loading"?t.stationsLoading:t.noStations}</p>)}
-     <div className={q.actions}><button type="submit" className={q.primary} disabled={pending.kind==="lookE"?!reason.trim():!uuid.test(enqueueTo)}>{t.confirm}</button><button type="button" className={act.secondary} onClick={()=>setPending(null)}>{t.cancel}</button></div>
+     <div className={q.actions}><button type="submit" className={q.primary} disabled={pending.kind==="lookE"?!reason.trim():!uuid.test(enqueueTo)}><Check className="icon-md" aria-hidden="true"/>{t.confirm}</button><button type="button" className={act.secondary} onClick={()=>setPending(null)}><X className="icon-md" aria-hidden="true"/>{t.cancel}</button></div>
     </form>}
    </dialog>}
   </section>

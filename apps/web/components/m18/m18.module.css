@@ -24,3 +24,5 @@
 
 /* v2.2 portal workbench fallback. */
 .workbench{min-width:0;font-size:1rem;line-height:1.5;overflow-wrap:anywhere}.workbench h1{font-size:1.75rem;line-height:1.286}.bar{flex-wrap:wrap;min-width:0}.field input,.field textarea,.field select{min-width:0;max-width:100%;font-size:1rem;min-height:44px;border:1px solid var(--control-border,#64748b);border-radius:8px;padding:8px 12px}.field textarea{min-height:120px;resize:vertical}.tableWrap{max-width:100%;min-width:0;overscroll-behavior-inline:contain}.nav button{min-height:48px;max-width:100%;overflow-wrap:anywhere}@media(max-width:767px){.workbench h1{font-size:1.5rem;line-height:1.333}.panel{padding:16px}.workbench button,.field input,.field select{min-height:48px}}
+/* Icon and label sit on one line; :where keeps existing button display rules in charge. */
+.workbench :where(button){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}

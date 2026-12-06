@@ -1,4 +1,5 @@
 "use client";
+import {Check,Download,Send,X} from "lucide-react";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {useState} from "react";
 import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,fmtDay,fmtTime,humanize,styles,toneFor,useAn,useLoad} from "./ui";
@@ -59,7 +60,7 @@ function Body(){
      <textarea id="ex-purpose" className={styles.input} rows={2} maxLength={500} value={purpose} onChange={e=>setPurpose(e.target.value)}/>
     </Field>
    </div>}
-   <div className={styles.actions}><ActionButton label={t("ex.requestAction")} reason={reqReason} busy={busy} onClick={request}/></div>
+   <div className={styles.actions}><ActionButton icon={Send} label={t("ex.requestAction")} reason={reqReason} busy={busy} onClick={request}/></div>
    <ActionError failure={fail} onReload={exps.reload}/>
    {msg&&<Notice>{msg}</Notice>}
   </section>
@@ -75,9 +76,9 @@ function Body(){
       {e.artifactBytes!==null&&<> · {t("ex.size",{n:e.artifactBytes})}</>}</p>
      {e.artifactSha256&&<p className={styles.hint}>{t("ex.fingerprint")}: <span className={styles.mono}>{e.artifactSha256.trim()}</span></p>}
      <div className={styles.actions}>
-      <ActionButton label={t("ex.approveAction")} tone={e.status==="REQUESTED"?"primary":"secondary"} busy={busy} reason={e.status!=="REQUESTED"?t("disabled.status",{status:enumLabel(lang,"export",e.status)}):null} onClick={()=>decide(e,true)}/>
-      <ActionButton label={t("ex.download")} tone={e.status==="READY"?"primary":"secondary"} busy={busy} reason={e.status!=="READY"?t("disabled.status",{status:enumLabel(lang,"export",e.status)}):null} onClick={()=>download(e)}/>
-      <ActionButton label={t("ex.rejectAction")} tone="danger" busy={busy} reason={e.status!=="REQUESTED"?t("disabled.status",{status:enumLabel(lang,"export",e.status)}):rejectReason} onClick={()=>decide(e,false)}/>
+      <ActionButton icon={Check} label={t("ex.approveAction")} tone={e.status==="REQUESTED"?"primary":"secondary"} busy={busy} reason={e.status!=="REQUESTED"?t("disabled.status",{status:enumLabel(lang,"export",e.status)}):null} onClick={()=>decide(e,true)}/>
+      <ActionButton icon={Download} label={t("ex.download")} tone={e.status==="READY"?"primary":"secondary"} busy={busy} reason={e.status!=="READY"?t("disabled.status",{status:enumLabel(lang,"export",e.status)}):null} onClick={()=>download(e)}/>
+      <ActionButton icon={X} label={t("ex.rejectAction")} tone="danger" busy={busy} reason={e.status!=="REQUESTED"?t("disabled.status",{status:enumLabel(lang,"export",e.status)}):rejectReason} onClick={()=>decide(e,false)}/>
      </div>
     </li>)}</ul>
     <Pager page={page} size={10} total={exps.data.total} onPage={setPage}/>

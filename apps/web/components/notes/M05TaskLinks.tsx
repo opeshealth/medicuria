@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import {useCallback,useEffect,useRef} from "react";
+import {ArrowRight} from "lucide-react";
 import {handOff,dropContext,M05_ROUTE,type M05Context,type M05Screen} from "../../lib/m05/task-context";
 import {handoffScreenId} from "../../lib/app-shell/workforce-routes.mjs";
 import {handoffToObservationCapture,clearObservationCaptureHandoff,observationSessionBoundary} from "../../lib/m05/observation-handoff";
@@ -51,13 +52,13 @@ export function M05TaskLinks({from,targets,ctx,lang,dirty=false}:{from:M05Screen
  if(!ctx)return null;
  return <nav aria-label={heading[lang]} data-m05-task-links={from}>
   <h2>{heading[lang]}</h2>
-  <ul className="syn-note-actions">{targets.filter(s=>s!==from).map(s=><li key={s}>
-   <Link href={M05_ROUTE(s)} data-m05-target={s} onClick={e=>{
+  <ul className="syn-note-actions" style={{listStyle:"none",margin:0,padding:0}}>{targets.filter(s=>s!==from).map(s=><li key={s}>
+   <Link className="button" href={M05_ROUTE(s)} data-m05-target={s} onClick={e=>{
     if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
     clearObservationCaptureHandoff();
     if(dirty&&!window.confirm(leave[lang])){e.preventDefault();return;}
     send();
-   }}>{label[s][lang]}</Link></li>)}</ul>
+   }}><ArrowRight className="icon-md" aria-hidden="true"/>{label[s][lang]}</Link></li>)}</ul>
  </nav>;
 }
 export const M05_LEAVE_PROMPT=leave;

@@ -1,4 +1,5 @@
 "use client";
+import {Search as SearchIcon} from "lucide-react";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useState} from "react";
@@ -61,7 +62,7 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
   <div style={{display:"flex",gap:"0.4rem",flexWrap:"wrap",alignItems:"end"}}>
    <label htmlFor={id+"-name"} style={box}>{t.name}<input id={id+"-name"} value={name} maxLength={200} autoComplete="off" onChange={e=>setName(e.target.value)}/></label>
    <label htmlFor={id+"-dob"} style={box}>{t.dob}<input id={id+"-dob"} type="date" value={dob} onChange={e=>setDob(e.target.value)}/></label>
-   <button type="button" disabled={busy||!name.trim()} onClick={()=>void search()}>{t.search}</button>
+   <button type="button" disabled={busy||!name.trim()} onClick={()=>void search()} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:"var(--space-2)"}}><SearchIcon size={20} aria-hidden="true"/>{t.search}</button>
   </div>
   {note&&<p role="status" aria-live="polite">{note}</p>}
   <label htmlFor={id} style={box}>{t.list}

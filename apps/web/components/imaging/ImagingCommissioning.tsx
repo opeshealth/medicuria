@@ -5,7 +5,9 @@ import {imaging,uuid} from "../../lib/imaging/client";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import local from "./imaging.module.css";
-const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+local.root,primaryAction:local.primaryAction};
+import {Archive,Check,RefreshCw,Save,Send} from "lucide-react";
+const I={size:20,"aria-hidden":true};
+const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+local.root,primaryAction:local.primaryAction,panel:baseStyles.panel+" "+local.panel};
 /** Parts of the existing M12 screens: the modality worklist that the scanner has not confirmed (S03, S04) and the patient numbers a PACS uses (S05). */
 type Waiting={requestId:string;accessionNumber:string;procedureDisplay:string;wanted:string;attempts:number;lastReason:string|null;updatedAt:string};
 type Mapping={mappingId:string;patientId:string;issuer:string;externalId:string;status:string;proposedBy:string;approvedBy:string|null};
@@ -41,7 +43,7 @@ export function ScannerWorklist({lang}:{lang:Lang}){
   if(!r.ok){setNotice(t.denied+text(t.reasons,r.error));return;}
   setNotice(t.confirmed+r.data.confirmed+(r.data.reason?". "+t.stopped+text(t.reasons,r.data.reason):""));await list.load();};
  return <div className={styles.panel}><h2>{t.worklist}</h2><p>{t.worklistNote}</p>
-  <div className={styles.actions}><button type="button" disabled={list.busy} onClick={()=>void list.load()}>{t.refresh}</button><button type="button" disabled={list.busy} onClick={()=>void sync()}>{t.sync}</button></div>
+  <div className={styles.actions}><button type="button" disabled={list.busy} onClick={()=>void list.load()}><RefreshCw {...I}/>{t.refresh}</button><button type="button" disabled={list.busy} onClick={()=>void sync()}><Send {...I}/>{t.sync}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {!list.items?<UnreadList failure={list.failure}/>:!list.items.length?<p role="status">{t.empty}</p>:<ul>{list.items.map(x=><li key={x.requestId}>{x.accessionNumber} · {x.procedureDisplay} · {x.wanted==="ABSENT"?t.remove:t.show} · {t.attempts}: {x.attempts} · {x.lastReason?text(t.reasons,x.lastReason):t.noReason}</li>)}</ul>}</div>;
 }
@@ -57,11 +59,11 @@ export function PacsPatientNumbers({lang}:{lang:Lang}){
    <label className={styles.field} htmlFor="im-pid">{t.patient}<input id="im-pid" value={patient} spellCheck={false} autoComplete="off" onChange={e=>setPatient(e.target.value)}/></label>
    <label className={styles.field} htmlFor="im-iss">{t.issuer}<input id="im-iss" value={issuer} maxLength={64} spellCheck={false} autoComplete="off" onChange={e=>setIssuer(e.target.value)}/></label>
    <label className={styles.field} htmlFor="im-num">{t.number}<input id="im-num" value={number} maxLength={64} spellCheck={false} autoComplete="off" onChange={e=>setNumber(e.target.value)}/></label></div>
-  <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={list.busy} onClick={propose}>{t.propose}</button><button type="button" disabled={list.busy} onClick={()=>void list.load()}>{t.refresh}</button></div>
+  <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={list.busy} onClick={propose}><Send {...I}/>{t.propose}</button><button type="button" disabled={list.busy} onClick={()=>void list.load()}><RefreshCw {...I}/>{t.refresh}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {!list.items?<UnreadList failure={list.failure}/>:!list.items.length?<p role="status">{t.none}</p>:<ul>{list.items.map(x=><li key={x.mappingId}>{x.patientId} · {x.issuer} · {x.externalId} · {text(t.status,x.status)}{" "}
-   {x.status==="PROPOSED"&&<button type="button" disabled={list.busy} onClick={()=>void send("patient-identifiers/"+x.mappingId+"/approve",{})}>{t.approve}</button>}{" "}
-   {x.status!=="RETIRED"&&<button type="button" disabled={list.busy} onClick={()=>void send("patient-identifiers/"+x.mappingId+"/retire",{})}>{t.retire}</button>}</li>)}</ul>}</div>;
+   {x.status==="PROPOSED"&&<button type="button" disabled={list.busy} onClick={()=>void send("patient-identifiers/"+x.mappingId+"/approve",{})}><Check {...I}/>{t.approve}</button>}{" "}
+   {x.status!=="RETIRED"&&<button type="button" disabled={list.busy} onClick={()=>void send("patient-identifiers/"+x.mappingId+"/retire",{})}><Archive {...I}/>{t.retire}</button>}</li>)}</ul>}</div>;
 }
 type Version={configId:string;version:number;status:string;content:Record<string,string|number>};
 const FIELDS=["viewerUrl","dicomwebUrl","patientIdIssuer","launchSeconds","sessionSeconds","worklistUrl","worklistZone"] as const;
@@ -90,10 +92,10 @@ export function PacsConnection({lang}:{lang:Lang}){
   void send("config",{commandId:crypto.randomUUID(),kind:"PACS_CONNECTION",key:"default",content});};
  return <div className={styles.panel}><h2>{t.title}</h2><p>{t.note}</p>
   <div className={styles.grid}>{FIELDS.map(f=><label key={f} className={styles.field} htmlFor={"im-c-"+f}>{t.fields[f]}<input id={"im-c-"+f} value={values[f]??""} maxLength={500} spellCheck={false} autoComplete="off" onChange={e=>setValues({...values,[f]:e.target.value})}/></label>)}</div>
-  <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={draft}>{t.draft}</button><button type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button></div>
+  <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={draft}><Save {...I}/>{t.draft}</button><button type="button" disabled={busy} onClick={()=>void load()}><RefreshCw {...I}/>{t.refresh}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {!data?<UnreadList failure={failure}/>:<><ul>{Object.entries(data.credentials).map(([k,v])=><li key={k}>{text(t.credentials,k)}: {v?t.set:t.missing}</li>)}</ul>
    {!data.items.length?<p role="status">{t.none}</p>:<ul>{data.items.map(x=><li key={x.configId}>v{x.version} · {text(t.status,x.status)} · {Object.entries(x.content).map(([k,v])=>text(t.fields,k)+": "+v).join(" · ")}{" "}
-    {x.status==="DRAFT"&&<button type="button" disabled={busy} onClick={()=>void send("config/"+x.configId+"/approve",{})}>{t.approve}</button>}{" "}
-    {x.status!=="RETIRED"&&<button type="button" disabled={busy} onClick={()=>void send("config/"+x.configId+"/retire",{})}>{t.retire}</button>}</li>)}</ul>}</>}</div>;
+    {x.status==="DRAFT"&&<button type="button" disabled={busy} onClick={()=>void send("config/"+x.configId+"/approve",{})}><Check {...I}/>{t.approve}</button>}{" "}
+    {x.status!=="RETIRED"&&<button type="button" disabled={busy} onClick={()=>void send("config/"+x.configId+"/retire",{})}><Archive {...I}/>{t.retire}</button>}</li>)}</ul>}</>}</div>;
 }

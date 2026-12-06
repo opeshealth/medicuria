@@ -1,6 +1,7 @@
 "use client";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
+import {Check,GitCompare,RotateCcw,Trash2,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import {ActionButton,Badge,Empty,fmtTime,styles,toneFor,useOf} from "./ui";
 import {call} from "../../lib/offline/client";
@@ -59,26 +60,26 @@ export default function QueueVisibility({device,entries,onChanged}:{device:Devic
   </ul>
   {c.failed>0&&<p className={styles.hint}>{t("qv.failedNote")}</p>}
   <div className={styles.actions}>
-   <ActionButton label={t("qv.retry")} tone="secondary" busy={busy} reason={!device?t("dv.noDevice"):c.pending===0?t("qv.noRetry"):null} onClick={()=>setConfirm({kind:"retry"})}/>
+   <ActionButton label={t("qv.retry")} icon={RotateCcw} tone="secondary" busy={busy} reason={!device?t("dv.noDevice"):c.pending===0?t("qv.noRetry"):null} onClick={()=>setConfirm({kind:"retry"})}/>
   </div>
   {sorted.length===0?<Empty message="dv.empty" hint={false}/>:
-   <ul className={styles.cards}>{sorted.map(e=><li key={e.seq} className={styles.card}>
+   <ul className={`${styles.cards} ${styles.cardsKeep}`}>{sorted.map(e=><li key={e.seq} className={styles.card}>
     <strong className={styles.mono}>#{e.seq} {e.operationType}</strong> <Badge tone={tone(e.state)}>{enumLabel(lang,"local",e.state)}</Badge>
     <dl><dt>{t("qv.attempts")}</dt><dd>{e.attempts}</dd><dt>{t("q.expires")}</dt><dd>{fmtTime(lang,e.expiresAt)}</dd>
      {e.code&&<><dt>{t("q.outcome")}</dt><dd>{safetyLabel(lang,e.code)}</dd></>}</dl>
     {e.state==="SUBMITTED"&&<p className={styles.hint}>{t("qv.inflight")}</p>}
-    {e.state==="CONFLICTED"&&<p className={styles.hint}>{t("qv.conflictHint")} <Link className={styles.link} href={screenPath("M38-S03")}>{t("nav.conflicts")}</Link></p>}
+    {e.state==="CONFLICTED"&&<p className={styles.hint}>{t("qv.conflictHint")} <Link className={styles.link} href={screenPath("M38-S03")}><GitCompare className="icon-sm" aria-hidden="true"/>{t("nav.conflicts")}</Link></p>}
     <div className={styles.actions}>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy||!device||!canRetry(e)} title={canRetry(e)?undefined:t("qv.noRetry")} onClick={()=>setConfirm({kind:"retry"})}>{t("qv.retry")}</button>
-     <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={busy||!device||!canDiscard(e)} title={canDiscard(e)?undefined:t("qv.noDiscard")} onClick={()=>setConfirm({kind:"discard",seq:e.seq})}>{t("qv.discard")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy||!device||!canRetry(e)} title={canRetry(e)?undefined:t("qv.noRetry")} onClick={()=>setConfirm({kind:"retry"})}><RotateCcw className="icon-md" aria-hidden="true"/>{t("qv.retry")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={busy||!device||!canDiscard(e)} title={canDiscard(e)?undefined:t("qv.noDiscard")} onClick={()=>setConfirm({kind:"discard",seq:e.seq})}><Trash2 className="icon-md" aria-hidden="true"/>{t("qv.discard")}</button>
     </div>
    </li>)}</ul>}
   {confirm&&<div className={`${styles.banner} ${confirm.kind==="discard"?styles.bannerDanger:styles.bannerWarn}`} role="alertdialog" aria-modal="false" aria-labelledby="qv-c-h" aria-describedby="qv-c-d">
    <strong id="qv-c-h">{confirm.kind==="discard"?t("qv.confirmDiscardTitle"):t("qv.confirmRetryTitle")}</strong>
    <p id="qv-c-d">{confirm.kind==="discard"?t("qv.confirmDiscard",{seq:confirm.seq}):t("qv.confirmRetry")}</p>
    <div className={styles.actions}>
-    <button type="button" ref={cancelRef} className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setConfirm(null)}>{t("common.cancel")}</button>
-    <button type="button" className={`${styles.btn} ${confirm.kind==="discard"?styles.btnDanger:""}`} disabled={busy} onClick={()=>void doConfirm()}>{t("qv.confirm")}</button>
+    <button type="button" ref={cancelRef} className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setConfirm(null)}><X className="icon-md" aria-hidden="true"/>{t("common.cancel")}</button>
+    <button type="button" className={`${styles.btn} ${confirm.kind==="discard"?styles.btnDanger:""}`} disabled={busy} onClick={()=>void doConfirm()}><Check className="icon-md" aria-hidden="true"/>{t("qv.confirm")}</button>
    </div>
   </div>}
   <div aria-live="polite">{note&&<p className={`${styles.banner} ${styles.bannerOk}`} role="status">{note}</p>}{error&&<p className={`${styles.banner} ${styles.bannerDanger}`} role="alert">{error}</p>}</div>

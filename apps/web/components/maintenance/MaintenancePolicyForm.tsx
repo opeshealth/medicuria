@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+import {Check,Send,X} from "lucide-react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {useT} from "../OpsLang";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -44,17 +45,19 @@ export function MaintenancePolicyForm(){
   <h3 id="m23-policy-form-h">{t.title}</h3><p>{t.intro}</p>
   <div aria-live="polite">{notice&&<p role="status">{notice}</p>}</div>
   <form onSubmit={e=>{e.preventDefault();propose();}}>
-   <label>{t.cls}<select value={f.cls} onChange={set("cls")}>{CLASSES.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
-   <label>{t.interval}<input inputMode="numeric" value={f.interval??""} onChange={set("interval")}/></label>
-   <label>{t.calibration}<input inputMode="numeric" value={f.calibration??""} onChange={set("calibration")}/></label>
-   <label>{t.grace}<input inputMode="numeric" value={f.grace??""} onChange={set("grace")}/></label>
-   <label>{t.escalate}<input inputMode="numeric" value={f.escalate??""} onChange={set("escalate")}/></label>
-   <button type="submit" disabled={busy}>{t.propose}</button>
+   <div className={styles.opsFields}>
+   <label className={styles.opsField}>{t.cls}<select value={f.cls} onChange={set("cls")}>{CLASSES.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
+   <label className={styles.opsField}>{t.interval}<input inputMode="numeric" value={f.interval??""} onChange={set("interval")}/></label>
+   <label className={styles.opsField}>{t.calibration}<input inputMode="numeric" value={f.calibration??""} onChange={set("calibration")}/></label>
+   <label className={styles.opsField}>{t.grace}<input inputMode="numeric" value={f.grace??""} onChange={set("grace")}/></label>
+   <label className={styles.opsField}>{t.escalate}<input inputMode="numeric" value={f.escalate??""} onChange={set("escalate")}/></label>
+   </div>
+   <button type="submit" className="button" disabled={busy}><Send aria-hidden="true"/>{t.propose}</button>
   </form>
   <h4>{t.waiting}</h4>
   {waiting.length===0?<p>{t.none}</p>:<ul>{waiting.map(r=>{const p=r.pending as Row;const cls=String(r.safetyClass);const v=Number(p.version);
    return <li key={cls}>{cls} · {t.version} {v} · {String(p.intervalDays)} / {String(p.calibrationIntervalDays??"—")} / {String(p.graceHours)} / {String(p.escalateAfterHours)}{" "}
-    <button type="button" disabled={busy} onClick={()=>void send("policies/"+cls+"/versions/"+v+"/decision",{approve:true})}>{t.approve}</button>
-    <button type="button" disabled={busy} onClick={()=>void send("policies/"+cls+"/versions/"+v+"/decision",{approve:false})}>{t.reject}</button></li>;})}</ul>}
+    <button type="button" className="button" disabled={busy} onClick={()=>void send("policies/"+cls+"/versions/"+v+"/decision",{approve:true})}><Check aria-hidden="true"/>{t.approve}</button>
+    <button type="button" className="button" disabled={busy} onClick={()=>void send("policies/"+cls+"/versions/"+v+"/decision",{approve:false})}><X aria-hidden="true"/>{t.reject}</button></li>;})}</ul>}
  </section>;
 }

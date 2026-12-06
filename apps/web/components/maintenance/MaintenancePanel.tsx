@@ -1,6 +1,7 @@
 "use client";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
+import {RefreshCw} from "lucide-react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {OpsLangProvider,useLabels,useOpsLang,useT} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
@@ -64,7 +65,7 @@ function Calendar(){
  const [range]=useState(()=>{const now=Date.now();return {from:new Date(now-30*86400000).toISOString(),to:new Date(now+90*86400000).toISOString()};});
  const {phase,data,reload}=useRead<Row[]>("calendar?from="+encodeURIComponent(range.from)+"&to="+encodeURIComponent(range.to)+"&limit=100");
  return <section className={styles.opsPanel} aria-labelledby="m23-calendar-h">
-  <div className={styles.opsHeader}><h3 id="m23-calendar-h">{L.calendar}</h3><button type="button" onClick={reload}>{L.refresh}</button></div>
+  <div className={styles.opsHeader}><h3 id="m23-calendar-h">{L.calendar}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button></div>
   <Gate phase={phase}/>
   {phase==="ready"&&data&&(data.length===0?<p>{L.none}</p>:
    <div className={styles.opsTableWrap} role="region" aria-label={L.calendar}>
@@ -84,7 +85,7 @@ function Health(){
  const {t}=useT();const L=useLabels(L_K);
  const {phase,data,reload}=useRead<Row>("planner/health");
  return <section className={styles.opsPanel} aria-labelledby="m23-health-h">
-  <div className={styles.opsHeader}><h3 id="m23-health-h">{L.health}</h3><button type="button" onClick={reload}>{L.refresh}</button></div>
+  <div className={styles.opsHeader}><h3 id="m23-health-h">{L.health}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button></div>
   <Gate phase={phase}/>
   {phase==="ready"&&data&&<dl className={styles.opsDetails}>
    <div><dt>{t("maint.status")}</dt><dd>{text(data.status)}</dd></div>
@@ -112,7 +113,7 @@ function Queue(){
  const {t}=useT();const L=useLabels(L_K);
  const {phase,data,reload}=useRead<Row[]>("inspections/pending?limit=50");
  return <section className={styles.opsPanel} aria-labelledby="m23-queue-h">
-  <div className={styles.opsHeader}><h3 id="m23-queue-h">{L.queue}</h3><button type="button" onClick={reload}>{L.refresh}</button></div>
+  <div className={styles.opsHeader}><h3 id="m23-queue-h">{L.queue}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button></div>
   <Gate phase={phase}/>
   {phase==="ready"&&data&&(data.length===0?<p>{L.noQueue}</p>:
    <div className={styles.opsTableWrap} role="region" aria-label={L.queue}><table className={styles.opsTable}>

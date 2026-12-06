@@ -20,7 +20,7 @@
 .urgent h3 svg{width:24px;height:24px;flex-shrink:0;fill:none}
 .urgent ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
 .urgent li a,.urgent li>span{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:12px 16px;border:1px solid var(--danger);border-radius:8px;background:var(--surface);color:var(--danger);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
-.urgent li a svg{width:22px;height:22px;flex-shrink:0;fill:none}
+.urgent li a svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
 .urgent li a:hover{background:var(--surface-hover);text-decoration:underline}
 .urgent li a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .calm{display:flex;gap:8px;align-items:center;margin:0;color:var(--muted);font-size:.875rem}
@@ -57,9 +57,9 @@
 .date{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--navy);font-size:.9375rem;font-weight:500;white-space:nowrap}
 .date svg{width:20px;height:20px;fill:none;flex-shrink:0}
 
-.urgent{border:1px solid var(--danger);border-inline-start-width:4px;border-radius:var(--radius);background:var(--danger-bg);padding:14px 20px}
+.urgent{border:1px solid var(--danger);border-inline-start-width:4px;border-radius:var(--radius);background:var(--danger-bg);padding:var(--card-padding-compact) var(--card-padding)}
 .urgent h3{margin:0 0 10px;font-size:1.0625rem;font-weight:700}
-.urgent h3 svg{width:22px;height:22px}
+.urgent h3 svg{width:var(--icon-md);height:var(--icon-md)}
 .urgent ul{gap:8px 12px}
 .urgent li a,.urgent li>span{min-height:48px;padding:8px 16px;font-size:.9375rem}
 .urgent .quiet{color:var(--danger)}
@@ -70,12 +70,12 @@
 .actions li:not(:first-child) a{border-color:var(--border-strong)}
 .actions li:first-child a:hover{background:var(--nav-hover)}
 .actions li:not(:first-child) a:hover{background:var(--surface-hover)}
-.actions a svg{width:22px;height:22px}
+.actions a svg{width:var(--icon-md);height:var(--icon-md)}
 
 .board{min-width:0}
 /* Below the wide layout the card and the column beside it stack at full width. */
 @media(max-width:1199px){.board>div>.queue,.board>div>.side{grid-column:1/-1}}
-.queue{align-self:start;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px 20px 20px;min-width:0}
+.queue{align-self:start;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px var(--card-padding) var(--card-padding);min-width:0}
 .queue section{border:0;border-radius:0;padding:16px 0 0}
 /* The selected tab already names the list. */
 .queue[data-tabbed] section h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -87,7 +87,7 @@
 .queue table td[data-numeric]{white-space:nowrap}
 
 .side{display:grid;gap:20px;align-content:start;align-self:start;min-width:0}
-.side section{padding:20px}
+.side section{padding:var(--card-padding)}
 .figures[data-place="side"]{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
 .sideTitle{margin:0 0 12px;font-size:1.125rem;line-height:1.4;font-weight:700;color:var(--navy)}
 /* Beside the work lists the figures read as one quiet list, not a wall of cards. */

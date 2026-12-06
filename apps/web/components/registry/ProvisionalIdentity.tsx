@@ -6,6 +6,8 @@ import {bff,evidence,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {PatientPicker} from "../shared-pickers/pickers";
 import act from "../shared-pickers/actions.module.css";
+import {RefreshCw,Save} from "lucide-react";
+import ps from "./patient-search.module.css";
 
 /** M01-S02. Why an identity is provisional, and the identities nobody has verified or merged yet. They leave the list through normal verification or a reviewed merge. */
 type Locale="en"|"fr";
@@ -46,9 +48,9 @@ export function ProvisionalIdentity({lang,patientId}:{lang:Locale;patientId:stri
    <label className={styles.field} htmlFor="pv-reason">{t.reason}<select id="pv-reason" value={why} onChange={e=>setWhy(e.target.value)}><option value="">{t.choose}</option>{REASONS.map(r=><option key={r} value={r}>{t.reasons[r]}</option>)}</select></label>
    {why==="NEWBORN"&&<PatientPicker id="pv-mother" lang={lang} label={t.mother} value={mother} onChange={setMother}/>}
    <label className={styles.field} htmlFor="pv-ref">{t.ref}<input id="pv-ref" value={ref} maxLength={200} autoComplete="off" spellCheck={false} onChange={e=>setRef(e.target.value)}/></label></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void save()}>{t.save}</button></div></>}
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void save()}><Save className={ps.icon} size={20} aria-hidden="true"/>{t.save}</button></div></>}
   <p role="status" aria-live="polite">{note}</p>
-  <div className={styles.head}><h3>{t.list}</h3><button className={act.secondary} type="button" onClick={()=>void load()}>{t.refresh}</button></div>
+  <div className={styles.head}><h3>{t.list}</h3><button className={act.secondary} type="button" onClick={()=>void load()}><RefreshCw className={ps.icon} size={20} aria-hidden="true"/>{t.refresh}</button></div>
   {listNote&&<p role="alert">{listNote}</p>}
   {rows&&(!rows.length?<p className={styles.muted}>{t.empty}</p>:<><p className={styles.muted}>{t.how}</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.patient}</th><th>{t.reason}</th><th>{t.mother}</th><th>{t.since}</th></tr></thead>
    <tbody>{rows.map(r=><tr key={r.patientId}><td><code>{r.patientId.slice(0,8)}</code></td><td>{t.reasons[r.reason]}</td><td>{r.motherPatientId?<code>{r.motherPatientId.slice(0,8)}</code>:"—"}</td><td>{showTime(r.recordedAt)}</td></tr>)}</tbody></table></div></>)}

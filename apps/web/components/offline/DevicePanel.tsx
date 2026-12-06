@@ -1,6 +1,7 @@
 "use client";
 import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
 import Link from "next/link";
+import {Download,Link2,Lock,LockOpen,MonitorSmartphone,RefreshCw,RotateCcw,ShieldCheck,Trash2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import QueueVisibility from "./QueueVisibility";
 import ConnectionIndicator from "./ConnectionIndicator";
@@ -112,15 +113,15 @@ export default function DevicePanel(){
   <h3>{t("dv.binding")}</h3>
   {binding?<p><Badge tone="ok">{t("dv.bound")}</Badge> <span className={styles.mono}>{binding.deviceId.slice(0,8)}</span></p>:<p className={styles.hint}>{t("dv.notBound")}</p>}
   {!binding&&<><Field id="dv-id" label={t("dv.deviceId")}><input id="dv-id" className={`${styles.input} ${styles.mono}`} value={deviceId} onChange={e=>setDeviceId(e.target.value.trim())}/></Field>
-   <div className={styles.actions}><ActionButton label={t("dv.verify")} busy={busy} reason={!session?t("dv.noSession"):!UUID.test(deviceId)?t("disabled.input"):null} onClick={bind}/></div></>}
+   <div className={styles.actions}><ActionButton label={t("dv.verify")} icon={Link2} busy={busy} reason={!session?t("dv.noSession"):!UUID.test(deviceId)?t("disabled.input"):null} onClick={bind}/></div></>}
   {suspended&&<p className={`${styles.banner} ${styles.bannerWarn}`} role="status">{t("dv.suspended",{reason:suspended})}</p>}
   {device&&<p role="status">{unlocked?t("dv.unlocked"):t("dv.locked")}</p>}
   <div className={styles.actions}>
-   <ActionButton label={t("dv.unlock")} tone="secondary" busy={busy} reason={noDevice??(unlocked?t("dv.unlocked"):!session?t("dv.noSession"):null)} onClick={unlock}/>
-   <ActionButton label={t("dv.refresh")} tone="secondary" busy={busy} reason={noDevice??(unlocked?null:t("dv.locked"))} onClick={refreshRef}/>
-   <ActionButton label={t("dv.syncNow")} busy={busy} reason={noDevice??(unlocked?null:t("dv.locked"))} onClick={sync}/>
-   <ActionButton label={t("dv.lock")} tone="secondary" busy={busy} reason={noDevice??(unlocked?null:t("dv.locked"))} onClick={lock}/>
-   <ActionButton label={t("dv.export")} tone="secondary" busy={busy} reason={noDevice??(unlocked?null:t("dv.locked"))} onClick={exportMeta}/>
+   <ActionButton label={t("dv.unlock")} icon={LockOpen} tone="secondary" busy={busy} reason={noDevice??(unlocked?t("dv.unlocked"):!session?t("dv.noSession"):null)} onClick={unlock}/>
+   <ActionButton label={t("dv.refresh")} icon={RefreshCw} tone="secondary" busy={busy} reason={noDevice??(unlocked?null:t("dv.locked"))} onClick={refreshRef}/>
+   <ActionButton label={t("dv.syncNow")} icon={RefreshCw} busy={busy} reason={noDevice??(unlocked?null:t("dv.locked"))} onClick={sync}/>
+   <ActionButton label={t("dv.lock")} icon={Lock} tone="secondary" busy={busy} reason={noDevice??(unlocked?null:t("dv.locked"))} onClick={lock}/>
+   <ActionButton label={t("dv.export")} icon={Download} tone="secondary" busy={busy} reason={noDevice??(unlocked?null:t("dv.locked"))} onClick={exportMeta}/>
   </div>
   {report&&<p role="status">{t("dv.report",{sent:report.sent,pendingDomain:report.pendingDomain,applied:report.applied,duplicate:report.duplicate,conflicted:report.conflicted,denied:report.denied,expired:report.expired,requeued:report.requeued})}{report.delayMs?` ${t("dv.retry",{s:Math.ceil(report.delayMs/1000)})}`:""}</p>}
   <h3>{t("dv.enroll")}</h3>
@@ -133,12 +134,12 @@ export default function DevicePanel(){
    <Field id="en-lim" label={t("dv.enrollLimit")}><input id="en-lim" inputMode="numeric" className={styles.input} value={enroll.limit} onChange={setE("limit")}/></Field>
    <label className={styles.checkRow}><input type="checkbox" checked={enroll.confirm} onChange={e=>setEnroll(v=>({...v,confirm:e.target.checked}))}/> {t("dv.enrollConfirm")}</label>
   </div>
-  <div className={styles.actions}><ActionButton label={t("dv.enrollAction")} busy={busy} reason={enrollWhy} onClick={doEnroll}/></div>
+  <div className={styles.actions}><ActionButton label={t("dv.enrollAction")} icon={MonitorSmartphone} busy={busy} reason={enrollWhy} onClick={doEnroll}/></div>
   {enrolled&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status">
    <p>{t("dv.enrolledId")}: <span className={styles.mono}>{enrolled.id}</span></p>
    <p><strong>{t("dv.codeTitle")}</strong>: <span className={styles.mono}>{enrolled.code}</span></p>
    <p className={styles.hint}>{t("dv.codeNote")}{enrolled.expires?` ${t("dv.codeExpires")} ${fmtTime(lang,enrolled.expires)}.`:""}</p>
-   <div className={styles.actions}><ActionButton label={t("dv.reissue")} tone="secondary" busy={busy} reason={null} onClick={doReissue}/></div>
+   <div className={styles.actions}><ActionButton label={t("dv.reissue")} icon={RotateCcw} tone="secondary" busy={busy} reason={null} onClick={doReissue}/></div>
   </div>}
   <h3>{t("dv.verifyTitle")}</h3>
   <p className={styles.hint}>{t("dv.verifyNote")}</p>
@@ -146,13 +147,13 @@ export default function DevicePanel(){
    <Field id="vf-id" label={t("dv.verifyDeviceId")}><input id="vf-id" className={`${styles.input} ${styles.mono}`} value={vf.id} onChange={e=>setVf(v=>({...v,id:e.target.value.trim()}))}/></Field>
    <Field id="vf-code" label={t("dv.verifyCode")}><input id="vf-code" autoComplete="off" className={`${styles.input} ${styles.mono}`} maxLength={12} value={vf.code} onChange={e=>setVf(v=>({...v,code:e.target.value}))}/></Field>
   </div>
-  <div className={styles.actions}><ActionButton label={t("dv.verifyAction")} busy={busy} reason={vfWhy} onClick={doVerify}/></div>
+  <div className={styles.actions}><ActionButton label={t("dv.verifyAction")} icon={ShieldCheck} busy={busy} reason={vfWhy} onClick={doVerify}/></div>
   <h3>{t("dv.queue")}</h3>
   <QueueVisibility device={device} entries={entries} onChanged={()=>refresh(device)}/>
   <h3>{t("dv.wipe")}</h3>
   <p className={styles.hint}>{t("dv.wipeWarn")}</p>
   <label className={styles.checkRow}><input type="checkbox" checked={confirmWipe} onChange={e=>setConfirmWipe(e.target.checked)}/> {t("dv.wipeWarn")}</label>
-  <div className={styles.actions}><ActionButton label={t("dv.wipe")} tone="danger" busy={busy} reason={noDevice??(confirmWipe?null:t("disabled.input"))} onClick={wipe}/></div>
+  <div className={styles.actions}><ActionButton label={t("dv.wipe")} icon={Trash2} tone="danger" busy={busy} reason={noDevice??(confirmWipe?null:t("disabled.input"))} onClick={wipe}/></div>
   {err&&<p className={`${styles.banner} ${styles.bannerDanger}`} role="alert">{msgFor(err)}</p>}
   {msg&&<Notice>{msg}</Notice>}
  </section>;

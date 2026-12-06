@@ -42,18 +42,18 @@ export function MedicationSettings({lang}:{lang:"en"|"fr"}){
  return <section className={styles.panel} aria-labelledby="m08-settings">
   <h2 id="m08-settings">{t.title}</h2><p>{t.intro}</p>
   <div aria-live="polite">{notice&&<p role="status">{notice}</p>}</div>
-  <form onSubmit={e=>{e.preventDefault();propose();}}>
-   <label>{t.kind}<select value={kind} onChange={e=>setKind(e.target.value as typeof kind)}><option value="M08_RELEASE_POLICY">{t.policy}</option><option value="M08_RULE_PACKAGE">{t.rules}</option></select></label>
-   {kind==="M08_RELEASE_POLICY"?<label>{t.ttl}<input inputMode="numeric" value={f.ttl??""} onChange={set("ttl")}/></label>:<>
-    <label>{t.inputs}<input value={f.inputs??""} onChange={set("inputs")}/></label>
-    <label>{t.ruleJson}<textarea rows={6} value={f.rules??""} onChange={set("rules")} spellCheck={false}/></label>
-    <label>{t.reasons}<input value={f.reasons??""} onChange={set("reasons")}/></label></>}
-   <label>{t.evidence}<input value={f.evidence??""} maxLength={256} onChange={set("evidence")}/></label>
-   <button type="submit" disabled={busy}>{t.propose}</button>
+  <form className={styles.grid} onSubmit={e=>{e.preventDefault();propose();}}>
+   <label className={styles.field}>{t.kind}<select value={kind} onChange={e=>setKind(e.target.value as typeof kind)}><option value="M08_RELEASE_POLICY">{t.policy}</option><option value="M08_RULE_PACKAGE">{t.rules}</option></select></label>
+   {kind==="M08_RELEASE_POLICY"?<label className={styles.field}>{t.ttl}<input inputMode="numeric" value={f.ttl??""} onChange={set("ttl")}/></label>:<>
+    <label className={styles.field}>{t.inputs}<input value={f.inputs??""} onChange={set("inputs")}/></label>
+    <label className={styles.field}>{t.ruleJson}<textarea rows={6} value={f.rules??""} onChange={set("rules")} spellCheck={false}/></label>
+    <label className={styles.field}>{t.reasons}<input value={f.reasons??""} onChange={set("reasons")}/></label></>}
+   <label className={styles.field}>{t.evidence}<input value={f.evidence??""} maxLength={256} onChange={set("evidence")}/></label>
+   <div className={styles.actions}><button className="button" type="submit" disabled={busy}><Send aria-hidden="true"/>{t.propose}</button></div>
   </form>
-  {rows.length===0?<p>{t.none}</p>:<table><thead><tr><th scope="col">{t.kind}</th><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col">{t.evidence}</th><th scope="col"></th></tr></thead>
+  {rows.length===0?<p>{t.none}</p>:<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.kind}</th><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col">{t.evidence}</th><th scope="col"></th></tr></thead>
    <tbody>{rows.map(r=><tr key={r.kind+r.version}><td>{r.kind==="M08_RULE_PACKAGE"?t.rules:t.policy}</td><td>{r.version}</td><td>{t.states[r.status]??stateLabel(r.status,lang)}</td><td>{r.evidenceRef}</td>
-    <td>{r.status==="DRAFT"&&<button type="button" disabled={busy} onClick={()=>void post("configApprove/"+subject(r),{})}>{t.approve}</button>}
-     {r.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void post("configRetire/"+subject(r),{})}>{t.retire}</button>}</td></tr>)}</tbody></table>}
+    <td>{r.status==="DRAFT"&&<button className="button" type="button" disabled={busy} onClick={()=>void post("configApprove/"+subject(r),{})}><Check aria-hidden="true"/>{t.approve}</button>}
+     {r.status==="ACTIVE"&&<button className="button" type="button" disabled={busy} onClick={()=>void post("configRetire/"+subject(r),{})}><Archive aria-hidden="true"/>{t.retire}</button>}</td></tr>)}</tbody></table></div>}
  </section>;
 }

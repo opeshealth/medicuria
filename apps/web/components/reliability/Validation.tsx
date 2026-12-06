@@ -1,4 +1,5 @@
 "use client";
+import {LockOpen,MousePointerClick,Save} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call,newKey} from "../../lib/reliability/client";
@@ -40,7 +41,7 @@ function Body(){
     validating.length===0?<Empty message="va.none" hint={false}/>:
     <ul className={styles.list}>{validating.map(x=><li key={x.id} className={styles.card}>
      <strong>{enumLabel(lang,"scenario",x.scenario)}</strong> <Badge tone={toneFor(x.state)}>{enumLabel(lang,"rec",x.state)}</Badge> {!x.exercise&&<Badge tone="danger">{t("rc.real")}</Badge>}
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}>{t("common.select")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
     </li>)}</ul>}
   </section>
   <section className={styles.panel} aria-labelledby="it-h" aria-live="polite">
@@ -55,11 +56,11 @@ function Body(){
      <Field id="va-e" label={t("common.evidence")} wide><input id="va-e" className={styles.input} maxLength={160} value={ev} onChange={e=>setEv(e.target.value)}/></Field>
      <Field id="va-k" label={t("va.residual")} wide><input id="va-k" className={styles.input} maxLength={300} value={risk} onChange={e=>setRisk(e.target.value)}/></Field>
     </div>}
-    <div className={styles.actions}><ActionButton label={t("va.record")} busy={busy} reason={recordWhy} onClick={()=>r&&act(call("POST",`recoveries/${r.id}/validation`,{body:{itemKey:item,result,evidenceRef:ev.trim(),residualRisk:risk.trim()||null},key:newKey()}),t("va.recorded"))}/></div>
+    <div className={styles.actions}><ActionButton label={t("va.record")} icon={Save} busy={busy} reason={recordWhy} onClick={()=>r&&act(call("POST",`recoveries/${r.id}/validation`,{body:{itemKey:item,result,evidenceRef:ev.trim(),residualRisk:risk.trim()||null},key:newKey()}),t("va.recorded"))}/></div>
     <fieldset className={styles.fieldset}><legend>{t("va.scope")}</legend>
      {(board.data?.services??[]).map(s=><label key={s.serviceKey} className={styles.checkRow}><input type="checkbox" checked={scope.includes(s.serviceKey)} onChange={()=>toggle(s.serviceKey)}/> {s.name} <span className={styles.mono}>{s.serviceKey}</span></label>)}
     </fieldset>
-    <div className={styles.actions}><ActionButton label={t("va.reopen")} busy={busy} reason={reopenWhy} onClick={()=>r&&act(call("POST",`recoveries/${r.id}/reopening`,{body:{expectedVersion:r.version,scope},key:newKey()}),t("va.reopened"))}/></div>
+    <div className={styles.actions}><ActionButton label={t("va.reopen")} icon={LockOpen} busy={busy} reason={reopenWhy} onClick={()=>r&&act(call("POST",`recoveries/${r.id}/reopening`,{body:{expectedVersion:r.version,scope},key:newKey()}),t("va.reopened"))}/></div>
     {r.measurement&&<Notice>{t("va.rto")}: {mins(r.measurement.rtoSeconds)} · {t("va.rpo")}: {mins(r.measurement.rpoSeconds)} · {lastTx(r.measurement.lastRecoveredTransactionAt)} · {enumLabel(lang,"source",r.measurement.source)}</Notice>}
     <ActionError failure={fail} onReload={()=>{list.reload();detail.reload();}}/>
     {msg&&<Notice>{msg}</Notice>}

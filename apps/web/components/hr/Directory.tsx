@@ -1,4 +1,5 @@
 "use client";
+import {FolderOpen,Plus,RefreshCw,UserPlus} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import {useRef,useState} from "react";
@@ -40,7 +41,7 @@ function Inner(){
      <option value="">{t("common.any")}</option>{["ONBOARDING","ACTIVE","SUSPENDED","TERMINATED"].map(s=><option key={s} value={s}>{enumLabel(lang,"staff",s)}</option>)}</select></Field>
    </div>
    <p className={styles.hint}>{t("dir.confidentialNote")}</p>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}>{t("common.refresh")}</button></div>
+   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true" className="icon-md"/>{t("common.refresh")}</button></div>
    <div aria-busy={list.phase==="loading"} style={{marginTop:12}}>
     {list.phase==="loading"&&!list.data&&<Loading/>}
     {list.phase==="failed"&&list.failure&&<FailureView failure={list.failure} onRetry={list.reload}/>}
@@ -52,11 +53,11 @@ function Inner(){
        <th scope="row">{r.familyName}, {r.givenName}{r.classification==="CONFIDENTIAL"&&<> <Badge tone="warn">{enumLabel(lang,"class",r.classification)}</Badge></>}</th>
        <td className={styles.mono}>{r.staffNumber}</td><td>{deptName(r.departmentCode)} · {r.positionTitle}</td>
        <td><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></td><td>{fmtDay(r.hireDate)}</td>
-       <td><Link className={styles.link} href={`${screenPath("M24-S02")}?staffId=${r.id}`}>{t("dir.open")}</Link></td></tr>)}</tbody></table></div>
+       <td><Link className={styles.link} href={`${screenPath("M24-S02")}?staffId=${r.id}`}><FolderOpen aria-hidden="true" className="icon-md"/>{t("dir.open")}</Link></td></tr>)}</tbody></table></div>
      <ul className={styles.cards}>{list.data.items.map(r=><li key={r.id} className={styles.card}>
       <strong>{r.familyName}, {r.givenName}</strong> <span className={styles.mono}>{r.staffNumber}</span>
       <dl><dt>{t("dir.col.dept")}</dt><dd>{deptName(r.departmentCode)} · {r.positionTitle}</dd><dt>{t("dir.col.status")}</dt><dd><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></dd><dt>{t("dir.col.hire")}</dt><dd>{fmtDay(r.hireDate)}</dd></dl>
-      <Link className={styles.link} href={`${screenPath("M24-S02")}?staffId=${r.id}`}>{t("dir.open")}</Link></li>)}</ul>
+      <Link className={styles.link} href={`${screenPath("M24-S02")}?staffId=${r.id}`}><FolderOpen aria-hidden="true" className="icon-md"/>{t("dir.open")}</Link></li>)}</ul>
      <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
    </div>
   </section>
@@ -79,7 +80,7 @@ function Inner(){
       <Field id="on-c" label={t("dir.classification")}><select id="on-c" className={styles.input} value={f.cls} onChange={e=>edit({cls:e.target.value})}>
        {["STANDARD","CONFIDENTIAL"].map(c=><option key={c} value={c}>{enumLabel(lang,"class",c)}</option>)}</select></Field>
      </div>
-     <div className={styles.actions}><ActionButton label={t("dir.create")} reason={onboardReason} busy={busy}
+     <div className={styles.actions}><ActionButton icon={UserPlus} label={t("dir.create")} reason={onboardReason} busy={busy}
       onClick={()=>void run(()=>call("POST","staff",{key:key.current,body:{staffNumber:f.number,givenName:f.given.trim(),familyName:f.family.trim(),departmentId:f.dept,positionId:f.pos,hireDate:f.hire,classification:f.cls,userRef:null}}),()=>{key.current=newKey();setF({...f,number:"",given:"",family:""});setDone(t("dir.create"));})}/></div>
     </form>
    </section>
@@ -89,7 +90,7 @@ function Inner(){
      <Field id="nd-c" label={t("dir.code")}><input id="nd-c" className={styles.input} value={nd.code} maxLength={32} onChange={e=>setNd({...nd,code:e.target.value.trim().toUpperCase()})}/></Field>
      <Field id="nd-n" label={t("dir.name")}><input id="nd-n" className={styles.input} value={nd.name} maxLength={120} onChange={e=>setNd({...nd,name:e.target.value})}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("dir.addDept")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(nd.code)&&nd.name.trim()?null:t("disabled.input")}
+    <div className={styles.actions}><ActionButton icon={Plus} label={t("dir.addDept")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(nd.code)&&nd.name.trim()?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","departments",{body:{code:nd.code,name:nd.name.trim()}}),()=>{setNd({code:"",name:""});setDone(t("dir.addDept"));})}/></div>
     <h3>{t("dir.newPos")}</h3>
     <div className={styles.formGrid}>
@@ -98,7 +99,7 @@ function Inner(){
      <Field id="np-d" label={t("common.department")} wide><select id="np-d" className={styles.input} value={np.dept} onChange={e=>setNp({...np,dept:e.target.value})}>
       <option value="">—</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("dir.addPos")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(np.code)&&np.title.trim()&&UUID_RE.test(np.dept)?null:t("disabled.input")}
+    <div className={styles.actions}><ActionButton icon={Plus} label={t("dir.addPos")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(np.code)&&np.title.trim()&&UUID_RE.test(np.dept)?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","positions",{body:{code:np.code,title:np.title.trim(),departmentId:np.dept}}),()=>{setNp({code:"",title:"",dept:""});setDone(t("dir.addPos"));})}/></div>
    </section>
   </div>

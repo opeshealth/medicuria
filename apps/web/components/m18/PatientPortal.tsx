@@ -8,7 +8,7 @@ import {pcall,classify,UUID,CODE,type Failure} from "../../lib/m18/patient-clien
 import {pdict,type Locale} from "../../lib/m18/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/m18/portal-time.mjs";
 import styles from "./patient-portal.module.css";
-import {CalendarClock,CalendarDays,FileText,Home as HomeIcon,MessagesSquare,Send,Settings,Wallet} from "lucide-react";
+import {ArrowRight,Ban,CalendarClock,CalendarDays,Check,CheckCheck,CreditCard,Eye,FileText,Home as HomeIcon,MailOpen,MessagesSquare,RefreshCw,Save,Search,Send,Settings,Wallet} from "lucide-react";
 
 type T=(typeof pdict)[Locale];
 type Phase="loading"|"ready"|"signin"|"forbidden"|"unavailable"|"external"|"error";
@@ -54,7 +54,7 @@ function StateView({phase,code,t,onRetry}:{phase:Phase;code:string;t:T;onRetry:(
  if(phase==="loading")return <><p role="status">{t.loading}</p>{slow&&<p role="status" className={styles.hint}>{t.slow}</p>}</>;
  const msg=phase==="signin"?t.signin:phase==="forbidden"?t.forbidden:phase==="external"?t.external:phase==="error"?t.error:t.unavailable;
  return <div role="alert" className={styles.notice} data-state={phase}><p>{msg}</p>{code&&<p className={styles.hint}>{t.detail}: {code.replaceAll("_"," ")}</p>}
-  <button type="button" onClick={onRetry}>{t.refresh}</button></div>;
+  <button type="button" onClick={onRetry}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>;
 }
 function Field({label,value,onChange,type="text",required=true}:{label:string;value:string;onChange:(v:string)=>void;type?:string;required?:boolean}){
  return <label className={styles.field}><span>{label}</span>
@@ -89,7 +89,7 @@ function S01({c}:{c:Ctx}){
       <th scope="row">{(t.sections as Record<string,string>)[k]||k}</th>
       <td>{v.allowed?v.count:<span>{t.notAvailable} ({(v.reason||"").replaceAll("_"," ")})</span>}</td></tr>)}
     </tbody></table></div>}
-    {next?<button type="button" onClick={()=>c.go(target(next[0]))}>{t.nextTask}</button>:<p role="status">{t.noTask}</p>}
+    {next?<button type="button" onClick={()=>c.go(target(next[0]))}><ArrowRight aria-hidden="true"/>{t.nextTask}</button>:<p role="status">{t.noTask}</p>}
    </>}
   </div>
  </div>;
@@ -110,7 +110,7 @@ function S02({c}:{c:Ctx}){
   <StateView phase={r.phase} code={r.code} t={t} onRetry={()=>void r.reload()}/>
   {r.phase==="ready"&&r.data&&(r.data.items.length===0?<p role="status">{t.empty}</p>:
    <ul>{r.data.items.map(i=><li key={i.releaseId}><strong>{i.resourceRef}</strong> · {t.provenance} {portalTime(i.releasedAt,lang,c.zone)}{" "}
-    <button type="button" onClick={()=>void open(i.resourceRef)}>{t.open}</button></li>)}</ul>)}
+    <button type="button" onClick={()=>void open(i.resourceRef)}><Eye aria-hidden="true"/>{t.open}</button></li>)}</ul>)}
   {opened&&<p role="status">{opened}: {t.contentNotConnected}</p>}
   {msg&&<p role="alert">{msg}</p>}
  </div>;
@@ -173,8 +173,8 @@ function S03({c}:{c:Ctx}){
   <Field label={t.channel} value={f.channel} onChange={set("channel")} required={false}/>
   {err&&<p role="alert">{err}</p>}
   <div className={styles.bar}>
-   <button type="button" onClick={()=>void checkSlots()} disabled={c.busy||c.offline}>{t.slotsCheck}</button>
-   <button type="submit" disabled={c.busy||c.offline}>{c.busy?t.busy:t.request}</button></div>
+   <button type="button" onClick={()=>void checkSlots()} disabled={c.busy||c.offline}><Search aria-hidden="true"/>{t.slotsCheck}</button>
+   <button type="submit" disabled={c.busy||c.offline}><Send aria-hidden="true"/>{c.busy?t.busy:t.request}</button></div>
   {slots&&<section aria-label={t.slotsTitle}><h2>{t.slotsTitle}</h2>
    <StateView phase={slots.phase} code={slots.code} t={t} onRetry={()=>void checkSlots()}/>
    {slots.phase==="ready"&&<SlotResults rows={slots.rows} lang={lang} zone={c.zone}/>}
@@ -196,7 +196,7 @@ function S04({c}:{c:Ctx}){
    <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&list.data&&(list.data.length===0?<p role="status">{t.empty}</p>:
     <ul>{list.data.map(a=><li key={a.id}>{a.serviceCode} · <strong>{a.status}</strong>{" "}
-     <button type="button" aria-pressed={sel===a.id} onClick={()=>{if(a.id!==sel&&c.confirmLeave()){setReason("");setSel(a.id);}}}>{t.select}</button></li>)}</ul>)}
+     <button type="button" aria-pressed={sel===a.id} onClick={()=>{if(a.id!==sel&&c.confirmLeave()){setReason("");setSel(a.id);}}}><Eye aria-hidden="true"/>{t.select}</button></li>)}</ul>)}
   </div>
   {sel&&<div className={styles.panel}>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
@@ -208,7 +208,7 @@ function S04({c}:{c:Ctx}){
     {d.cancellationPolicyRef&&<p>{t.policy}: {d.cancellationPolicyRef}</p>}
     {d.declineReason&&<p>{d.declineReason.replaceAll("_"," ")}</p>}
     <button type="button" disabled={c.busy||c.offline||!d.checkinEligible} onClick={async()=>{
-     if(await c.act("appointments/"+d.id+"/check-in",{expectedVersion:d.version},{subject:c.subject||undefined}))reloadAll();}}>{t.checkin}</button>
+     if(await c.act("appointments/"+d.id+"/check-in",{expectedVersion:d.version},{subject:c.subject||undefined}))reloadAll();}}><Check aria-hidden="true"/>{t.checkin}</button>
     {!d.checkinEligible&&<p role="note">{t.checkinNo}</p>}
     <Field label={t.cancelReason} value={reason} onChange={setReason} required={false}/>
     <button type="button" className={styles.danger} disabled={c.busy||c.offline||!["REQUESTED","CONFIRMED"].includes(d.status)}
@@ -216,7 +216,7 @@ function S04({c}:{c:Ctx}){
       if(!CODE.test(reason))return;
       if(typeof window!=="undefined"&&!window.confirm(t.confirmCancel))return;
       if(await c.act("appointments/"+d.id+"/cancel",{expectedVersion:d.version,reason},{subject:c.subject||undefined})){setReason("");reloadAll();}
-     }}>{t.cancel}</button>
+     }}><Ban aria-hidden="true"/>{t.cancel}</button>
    </>}
   </div>}
  </div>;
@@ -235,7 +235,7 @@ function S05({c}:{c:Ctx}){
    <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&list.data&&(list.data.length===0?<p role="status">{t.empty}</p>:
     <ul>{list.data.map(x=><li key={x.id}>{x.subjectLine} · {x.teamCode} · {x.unread} {t.unread}{" "}
-     <button type="button" aria-pressed={sel===x.id} onClick={()=>{if(x.id!==sel&&c.confirmLeave()){setText("");setSel(x.id);}}}>{t.openThread}</button></li>)}</ul>)}
+     <button type="button" aria-pressed={sel===x.id} onClick={()=>{if(x.id!==sel&&c.confirmLeave()){setText("");setSel(x.id);}}}><MailOpen aria-hidden="true"/>{t.openThread}</button></li>)}</ul>)}
   </div>
   {sel&&<div className={styles.panel}>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
@@ -243,13 +243,13 @@ function S05({c}:{c:Ctx}){
     <h2>{detail.data.subjectLine}</h2>
     <ol>{detail.data.messages.map(m=><li key={m.id}><strong>{m.senderKind}</strong> {portalTime(m.createdAt,lang,c.zone)}<br/>{m.body}</li>)}</ol>
     <button type="button" disabled={c.busy||c.offline} onClick={async()=>{
-     if(await c.act("threads/"+sel+"/read",{},{subject:c.subject||undefined})){void list.reload();void detail.reload();}}}>{t.markRead}</button>
+     if(await c.act("threads/"+sel+"/read",{},{subject:c.subject||undefined})){void list.reload();void detail.reload();}}}><CheckCheck aria-hidden="true"/>{t.markRead}</button>
     {detail.data.status==="OPEN"&&<form onSubmit={async e=>{e.preventDefault();
      if(!text.trim())return;
      if(await c.act("threads/"+detail.data!.id+"/messages",{teamCode:detail.data!.teamCode,body:text,attachmentRefs:[]},{subject:c.subject||undefined})){setText("");void list.reload();void detail.reload();}}}>
      <p role="note" className={styles.safety}>{t.emergency}</p>
      <Field label={t.reply} value={text} onChange={setText}/>
-     <button type="submit" disabled={c.busy||c.offline}>{t.send}</button></form>}
+     <button type="submit" disabled={c.busy||c.offline}><Send aria-hidden="true"/>{t.send}</button></form>}
    </>}
   </div>}
  </div>;
@@ -271,7 +271,7 @@ function S06({c}:{c:Ctx}){
    <textarea value={f.body} required maxLength={4000} rows={6} onChange={e=>set("body")(e.target.value)}/></label>
   <Field label={t.attachments} value={f.attach} onChange={set("attach")} required={false}/>
   {err&&<p role="alert">{err}</p>}
-  <button type="submit" disabled={c.busy||c.offline}>{c.busy?t.busy:t.send}</button>
+  <button type="submit" disabled={c.busy||c.offline}><Send aria-hidden="true"/>{c.busy?t.busy:t.send}</button>
  </form>;
 }
 
@@ -285,7 +285,7 @@ function S08({c}:{c:Ctx}){
   {b.phase==="ready"&&b.data&&((b.data.invoices||[]).length===0?<p role="status">{t.empty}</p>:<>
    <ul>{(b.data.invoices||[]).map(i=><li key={i.ref}>{i.ref} · {i.amount} {i.currency} · {i.status}</li>)}</ul>
    <Field label={t.invoice} value={inv} onChange={setInv}/>
-   <button type="button" disabled={c.busy||c.offline||inv.length<3} onClick={()=>void c.act("bills/pay",{},{invoice:inv,subject:c.subject||undefined})}>{t.startPayment}</button></>)}
+   <button type="button" disabled={c.busy||c.offline||inv.length<3} onClick={()=>void c.act("bills/pay",{},{invoice:inv,subject:c.subject||undefined})}><CreditCard aria-hidden="true"/>{t.startPayment}</button></>)}
  </div>;
 }
 
@@ -311,7 +311,7 @@ function S09({c}:{c:Ctx}){
     <Field label={t.channels} value={f.channels} onChange={v=>setF(x=>({...x,channels:v}))} required={false}/>
     <Field label={t.privacy} value={f.privacy} onChange={v=>setF(x=>({...x,privacy:v}))} required={false}/>
     {err&&<p role="alert">{err}</p>}
-    <button type="submit" disabled={c.busy||c.offline}>{c.busy?t.busy:t.save}</button></>}
+    <button type="submit" disabled={c.busy||c.offline}><Save aria-hidden="true"/>{c.busy?t.busy:t.save}</button></>}
   </form>
   <form className={styles.panel} onSubmit={async e=>{e.preventDefault();
    if(g.target.trim().length<3||g.statement.trim().length<3){setErr(t.invalid);return;}
@@ -320,7 +320,7 @@ function S09({c}:{c:Ctx}){
    <h2>{t.correction}</h2><p role="note">{t.correctionNote}</p>
    <Field label={t.target} value={g.target} onChange={v=>setG(x=>({...x,target:v}))}/>
    <Field label={t.statement} value={g.statement} onChange={v=>setG(x=>({...x,statement:v}))}/>
-   <button type="submit" disabled={c.busy||c.offline}>{t.submitCorrection}</button>
+   <button type="submit" disabled={c.busy||c.offline}><Send aria-hidden="true"/>{t.submitCorrection}</button>
    <h3>{t.corrections}</h3>
    <StateView phase={cl.phase} code={cl.code} t={t} onRetry={()=>void cl.reload()}/>
    {cl.phase==="ready"&&cl.data&&(cl.data.length===0?<p role="status">{t.empty}</p>:
@@ -431,7 +431,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   <form className={styles.subject} onSubmit={e=>{e.preventDefault();applySubject();}}>
    <p role="status" className={subject?styles.safety:undefined}>{t.actingFor}: <strong>{subject||t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
    <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}><Field label={t.actingLabel} value={draft} onChange={setDraft} required={false}/>
-   <button type="submit">{t.apply}</button></fieldset>
+   <button type="submit"><Check aria-hidden="true"/>{t.apply}</button></fieldset>
    <p className={styles.hint}>{t.subjectHint}</p>
   </form>
   {offline&&<p role="alert">{t.offline}</p>}

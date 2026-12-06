@@ -14,10 +14,10 @@
 .syn-doc-library-overline{font-size:12px;font-weight:800;letter-spacing:.065em;text-transform:uppercase;color:#475569;margin-bottom:8px}
 .syn-doc-library-hero>p:nth-child(3){max-width:80ch;color:#475569;margin:0 0 22px}
 .syn-doc-library-summary{display:flex;gap:12px;flex-wrap:wrap}
-.syn-doc-library-summary>div{display:grid;gap:4px;background:white;border:1px solid var(--border);border-radius:12px;padding:14px 19px;flex:0 1 210px}
+.syn-doc-library-summary>div{display:grid;gap:4px;background:white;border:1px solid var(--border);border-radius:var(--radius-card);padding:14px 19px;flex:0 1 210px}
 .syn-doc-library-summary strong{font-size:28px;color:#073656;line-height:1.25;font-variant-numeric:tabular-nums}
 .syn-doc-library-summary span{font-size:12px;color:#475569}
-.syn-doc-library-controls{max-width:1250px;margin:0 auto 22px;background:#fff;border:1px solid var(--border);padding:20px;border-radius:12px}
+.syn-doc-library-controls{max-width:1250px;margin:0 auto 22px;background:#fff;border:1px solid var(--border);padding:20px;border-radius:var(--radius-card)}
 .syn-doc-library-top{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(150px,1fr));gap:16px}
 .syn-doc-library-toolbar,.syn-doc-library-display{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .syn-doc-library-toolbar{justify-content:space-between;margin-top:16px}
@@ -26,18 +26,18 @@
 .syn-doc-library-display select{min-width:125px}
 .syn-doc-library-count{margin:12px 0 0;color:#475569;font-size:14px}
 .syn-doc-library-cards{max-width:1250px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:16px}
-.syn-doc-library-card{background:white;border:1px solid var(--border);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px;min-height:210px}
+.syn-doc-library-card{background:white;border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--card-padding);display:flex;flex-direction:column;gap:10px;min-height:210px}
 .syn-doc-library-cardmeta{display:flex;justify-content:space-between;align-items:start;gap:10px;font-weight:750;color:#174ea6;font-size:12px}
 .syn-doc-library-card h2{margin:0}
 .syn-doc-library-card p{font-size:14px;color:#475569;margin:0}
 .syn-doc-library-card p.syn-doc-library-status{font-weight:650;color:var(--navy);margin-top:auto}
 .syn-doc-library-card a{display:inline-flex;align-items:center;min-height:44px;font-weight:750;margin-top:5px}
-.syn-doc-library-table-wrap{max-width:1250px;margin:0 auto;background:#fff;border:1px solid var(--border);border-radius:12px;overflow-x:auto}
+.syn-doc-library-table-wrap{max-width:1250px;margin:0 auto;background:#fff;border:1px solid var(--border);border-radius:var(--radius-card);overflow-x:auto}
 .syn-doc-library-table-wrap table{border-collapse:collapse;width:100%;min-width:650px}
 .syn-doc-library-table-wrap caption{text-align:left;padding:14px;font-size:14px;color:#475569}
 .syn-doc-library-table-wrap td,.syn-doc-library-table-wrap th{font-size:14px;line-height:1.4;border-bottom:1px solid var(--border);text-align:left;padding:14px 12px}
 .syn-doc-library-table-wrap th{background:var(--selected-bg);color:#073656;font-weight:750}
-.syn-doc-library-empty{max-width:1250px;margin:0 auto;background:white;border:1px solid var(--border);padding:26px;border-radius:12px}
+.syn-doc-library-empty{max-width:1250px;margin:0 auto;background:white;border:1px solid var(--border);padding:26px;border-radius:var(--radius-card)}
 .syn-doc-library-footer{max-width:1250px;margin:34px auto 0;border-top:1px solid var(--border);padding:18px 0;color:#475569;font-size:14px}
 .syn-doc-library-footer>div{display:flex;flex-wrap:wrap;gap:20px}
 @media(max-width:900px){.syn-doc-library-top{grid-template-columns:repeat(2,minmax(0,1fr))}.syn-doc-library-query{grid-column:1/-1}.syn-doc-library-toolbar{align-items:stretch}}
@@ -47,3 +47,6 @@
 @media print{.syn-doc-library{display:none!important}}
 
 @media screen and (max-width:767px){:is(.syn-unified-docs,.syn-doc-library){padding:16px}:is(.syn-unified-docs,.syn-doc-library) h1{font-size:1.5rem;line-height:1.333}:is(.syn-unified-docs,.syn-doc-library) :is(button,input,select,a){min-height:48px}:is(.syn-unified-card,.syn-doc-library-card){padding:16px}.syn-unified-stats strong,.syn-doc-library-summary strong{font-size:24px;line-height:1.333}}
+/* Icons beside labels (flat UI rules). */
+.syn-doc-library button,.syn-doc-library nav a,.syn-doc-library-card a,.syn-doc-library-table-wrap a,.syn-doc-library-footer a{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
+.syn-doc-library svg{flex:none}

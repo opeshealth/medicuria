@@ -7,6 +7,7 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
 import "./clinical-read.css";
+import {RefreshCcw,X} from "lucide-react";
 export type LiveScreenId="G-S03"|"G-S10"|"M01-S01"|"M01-S03"|"M03-S03";
 type Status="idle"|"loading"|"ready"|"unauthenticated"|"not-disclosed"|"unavailable"|"invalid";
 type Facility={facilityId:string;revision:number};
@@ -85,9 +86,9 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
    {(info.mode==="patient"||info.mode==="triage")&&<form onSubmit={e=>{e.preventDefault();void run();}} className="syn-live-form">
     {info.mode==="patient"&&<PatientPicker id="cr-patient" lang={lang} value={patientId} onChange={setPatientId}/>}
     {info.mode==="triage"&&<TriageCasePicker id="cr-case" lang={lang} value={caseId} onChange={r=>{setPatientId(r?.patientId??"");setCaseId(r?.caseId??"");}}/>}
-    <div className="syn-live-actions"><button type="submit" disabled={status==="loading"}>{status==="ready"?t.again:t.refresh}</button><button type="button" onClick={clear}>{t.clear}</button></div>
+    <div className="syn-live-actions"><button type="submit" disabled={status==="loading"}><RefreshCcw className="icon-md" aria-hidden="true"/>{status==="ready"?t.again:t.refresh}</button><button type="button" onClick={clear}><X className="icon-md" aria-hidden="true"/>{t.clear}</button></div>
    </form>}
-   {(info.mode==="facility"||info.mode==="health")&&<div className="syn-live-actions"><button type="button" onClick={()=>void run()} disabled={status==="loading"}>{status==="ready"?t.again:t.refresh}</button><button type="button" onClick={clear}>{t.clear}</button></div>}
+   {(info.mode==="facility"||info.mode==="health")&&<div className="syn-live-actions"><button type="button" onClick={()=>void run()} disabled={status==="loading"}><RefreshCcw className="icon-md" aria-hidden="true"/>{status==="ready"?t.again:t.refresh}</button><button type="button" onClick={clear}><X className="icon-md" aria-hidden="true"/>{t.clear}</button></div>}
    <div className="syn-live-status" aria-live="polite" role="status" data-clinical-read-status={status}>{status==="not-disclosed"?t.notDisclosed:t[status]}</div>
    {status==="ready"&&<section className="syn-live-data" aria-label={t.context}><h3>{t.context}</h3><dl>{detailRows.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{String(value)}</dd></div>)}</dl>{checkedAt&&<p>{lang==="fr"?"Vérifié à : ":"Checked at: "}{checkedAt}</p>}</section>}
    <section className="syn-live-locked"><h3>{t.gate}</h3><p>{t.locked}</p><p>{t.notCertified}</p></section>

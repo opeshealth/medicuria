@@ -8,6 +8,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
+import {Ban,Check,CircleCheck,FileCheck2,FolderCheck,LayoutDashboard,LogIn,MessageSquareWarning,Power,RefreshCw,Send,Share2,ShieldCheck,TimerOff,X} from "lucide-react";
 import {code,uuid,type RecordRow} from "../../lib/privacy/client";
 import {PrivacySessionExpired,usePrivacyRequest} from "./session-access";
 import {gov,failureText} from "../../lib/privacy/strings";
@@ -77,6 +78,7 @@ const blank={subjectRef:"",purpose:"CARE",recipient:"HOSPITAL",operation:"READ",
  evidenceRef:"",interpreterRef:"",withdrawalRef:"",
  category:"ACCESS",reason:"PRIVACY_REVIEW"};
 type Form=typeof blank;
+const screenIcons={"M32-S01":LayoutDashboard,"M32-S02":FileCheck2,"M32-S03":ShieldCheck,"M32-S04":Share2,"M32-S05":MessageSquareWarning};
 const uuidValid=(v:string)=>uuid.test(v.trim());
 function Table({rows,selected,onSelect,lang}:{rows:RecordRow[];selected:RecordRow|null;
  onSelect:(r:RecordRow)=>void;lang:Locale}){
@@ -109,7 +111,7 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
   const label=screens.find(item=>item.id===screen)!;
   return <section className={styles.workbench} lang={lang} aria-labelledby="privacy-expired-title">
    <h1 id="privacy-expired-title" data-module-id="M32" data-screen-id={screen}>{label[lang]}</h1>
-   <p role="alert"><a href={"/login?workspace=operations&lang="+lang}>{dict[lang].signIn}</a></p>
+   <p role="alert"><a href={"/login?workspace=operations&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/> {dict[lang].signIn}</a></p>
   </section>;
  }
  return <PrivacySessionExpired.Provider value={expire}><PrivacyContent screen={screen}/></PrivacySessionExpired.Provider>;
@@ -218,9 +220,8 @@ function PrivacyContent({screen}:{screen:Screen}){
    </label></OutsideShell>
   </div>
   <p className={styles.safety} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de confidentialité":"Privacy tasks"}>{screens.map(s=>
-   <Link data-screen-id={s.id} key={s.id} aria-current={screen===s.id?"page":undefined}
-    href={screenPath(s.id)}>{s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de confidentialité":"Privacy tasks"}>{screens.map(s=>{const Icon=screenIcons[s.id];return <Link data-screen-id={s.id} key={s.id} aria-current={screen===s.id?"page":undefined}
+    href={screenPath(s.id)}><Icon className="icon-md" aria-hidden="true"/>{s[lang]}</Link>;})}</nav>
   {screen==="M32-S05"&&<GovernanceTabs view={view} onChange={setView} lang={lang}/>}
  </>;
  if(screen==="M32-S05"&&view!=="cases"){
@@ -240,11 +241,11 @@ function PrivacyContent({screen}:{screen:Screen}){
   <div role={screen==="M32-S05"?"tabpanel":undefined} id={screen==="M32-S05"?"gov-panel":undefined}
    aria-labelledby={screen==="M32-S05"?"gov-tab-cases":undefined}>
   <div className={styles.bar}><h2>{t.data}</h2>
-   <button type="button" onClick={()=>void refresh()} disabled={busy}>{t.refresh}</button></div>
+   <button type="button" onClick={()=>void refresh()} disabled={busy}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
   {status==="loading"&&<p role="status">{t.loading}</p>}
-  {status==="signin"&&<p role="alert"><a href={"/login?workspace=operations&lang="+lang}>{t.signIn}</a></p>}
+  {status==="signin"&&<p role="alert"><a href={"/login?workspace=operations&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/> {t.signIn}</a></p>}
   {status==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {status==="error"&&<p role="alert">{t.notConfigured} <button type="button" onClick={()=>void refresh()}>{t.retry}</button></p>}
+  {status==="error"&&<p role="alert">{t.notConfigured} <button type="button" onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.retry}</button></p>}
   {status==="ready"&&<>
    <label className={styles.filter}>{t.status}
     <select value={filter} onChange={e=>setFilter(e.target.value)}>
@@ -275,19 +276,19 @@ function PrivacyContent({screen}:{screen:Screen}){
      <Field label={t.evidenceRef} value={form.evidenceRef} onChange={change("evidenceRef")}/>
      <Field label={t.interpreterRef} value={form.interpreterRef} onChange={change("interpreterRef")}/>
      <Field label={t.withdrawalRef} value={form.withdrawalRef} onChange={change("withdrawalRef")}/>
-    </div><button disabled={busy} type="submit">{busy?t.busy:t.submit}</button></form>}
+    </div><button disabled={busy} type="submit"><Send aria-hidden="true"/>{busy?t.busy:t.submit}</button></form>}
    {screen==="M32-S03"&&<div>
     <h2>{t.selected}</h2><p className={styles.muted}>{selected?.id||t.noSelection}</p>
     {selected?.status==="DRAFT"&&<div className={styles.fields}>
      <Field label={t.source} value={form.evidenceId} onChange={change("evidenceId")}/></div>}
     <div className={styles.actions}>
      {selected?.status==="DRAFT"&&<button type="button" disabled={busy}
-      onClick={()=>stateAction("verify")}>{t.verify}</button>}
+      onClick={()=>stateAction("verify")}><CircleCheck aria-hidden="true"/>{t.verify}</button>}
      {selected?.status==="VERIFIED"&&<button type="button" disabled={busy}
-      onClick={()=>stateAction("activate")}>{t.activate}</button>}
+      onClick={()=>stateAction("activate")}><Power aria-hidden="true"/>{t.activate}</button>}
      {selected?.status==="ACTIVE"&&<button type="button" disabled={busy}
-      onClick={()=>stateAction("revoke")}>{t.revoke}</button>}
-     <button type="button" disabled={busy} onClick={()=>void run("directives/expire-due",{})}>{t.expireDue}</button>
+      onClick={()=>stateAction("revoke")}><Ban aria-hidden="true"/>{t.revoke}</button>}
+     <button type="button" disabled={busy} onClick={()=>void run("directives/expire-due",{})}><TimerOff aria-hidden="true"/>{t.expireDue}</button>
     </div></div>}
    {screen==="M32-S03"&&<EvidencePanel module="M32" lang={lang}/>}
    {screen==="M32-S04"&&<>
@@ -300,13 +301,13 @@ function PrivacyContent({screen}:{screen:Screen}){
       <Field label={t.recipient} value={form.recipient} onChange={change("recipient")}/>
       <Field label={t.operation} value={form.operation} onChange={change("operation")}/>
       <Field label={t.recordClass} value={form.recordClass} onChange={change("recordClass")}/>
-     </div><button type="submit" disabled={busy}>{t.submit}</button>
+     </div><button type="submit" disabled={busy}><Send aria-hidden="true"/>{t.submit}</button>
     </form>
     {selected?.status==="PENDING"&&<div className={styles.decision}>
      <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
      <div className={styles.actions}>
-      <button type="button" disabled={busy} onClick={()=>stateAction("review",true)}>{t.review}</button>
-      <button type="button" disabled={busy} onClick={()=>stateAction("review",false)}>{t.deny}</button>
+      <button type="button" disabled={busy} onClick={()=>stateAction("review",true)}><Check aria-hidden="true"/>{t.review}</button>
+      <button type="button" disabled={busy} onClick={()=>stateAction("review",false)}><X aria-hidden="true"/>{t.deny}</button>
      </div>
     </div>}
    </>}
@@ -321,11 +322,11 @@ function PrivacyContent({screen}:{screen:Screen}){
        </select>
       </label>
       <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
-     </div><button type="submit" disabled={busy}>{t.submit}</button>
+     </div><button type="submit" disabled={busy}><Send aria-hidden="true"/>{t.submit}</button>
     </form>
     {selected?.status==="OPEN"&&<div className={styles.decision}>
      <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
-     <button type="button" disabled={busy} onClick={()=>stateAction("close",true)}>{t.closed}</button>
+     <button type="button" disabled={busy} onClick={()=>stateAction("close",true)}><FolderCheck aria-hidden="true"/>{t.closed}</button>
     </div>}
    </>}
   </div>}

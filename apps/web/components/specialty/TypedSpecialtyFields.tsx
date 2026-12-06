@@ -1,4 +1,5 @@
 "use client";
+import {Eye,EyeOff,Plus,Trash2} from "lucide-react";
 import {useState} from "react";
 import {VALUE_STATES,permittedChoice,type Node,type Field,type Answer,type Choice,type Locale,type Label} from "../../lib/specialty/typed-form";
 import styles from "../../app/workforce/specialties/specialties.module.css";
@@ -36,7 +37,7 @@ function NodeEditor({node,value,onChange,path,label,config,depth=0,schemaPath=pa
   }
   case "LIST":{
    const rows=Array.isArray(value)?value:[];if(!node.item)return <p role="status">{t.unavailable}</p>;
-   return <fieldset className={styles.typedGroup}><legend>{label}</legend>{rows.map((row,index)=><div className={styles.typedRow} key={index}><NodeEditor node={node.item!} path={path+'.'+index} schemaPath={schemaPath+'.*'} label={label+' '+(index+1)} value={row} onChange={v=>onChange(rows.map((old,i)=>i===index?v:old))} config={config} depth={depth+1}/><button type="button" onClick={()=>onChange(rows.filter((_,i)=>i!==index))}>{t.remove} {index+1}</button></div>)}<button type="button" disabled={rows.length>=(node.maxItems??0)} onClick={()=>onChange([...rows,undefined])}>{t.add}</button></fieldset>;
+   return <fieldset className={styles.typedGroup}><legend>{label}</legend>{rows.map((row,index)=><div className={styles.typedRow} key={index}><NodeEditor node={node.item!} path={path+'.'+index} schemaPath={schemaPath+'.*'} label={label+' '+(index+1)} value={row} onChange={v=>onChange(rows.map((old,i)=>i===index?v:old))} config={config} depth={depth+1}/><button type="button" onClick={()=>onChange(rows.filter((_,i)=>i!==index))}><Trash2 aria-hidden="true"/>{t.remove} {index+1}</button></div>)}<button type="button" disabled={rows.length>=(node.maxItems??0)} onClick={()=>onChange([...rows,undefined])}><Plus aria-hidden="true"/>{t.add}</button></fieldset>;
   }
   default:return <p role="status">{t.unavailable}</p>;
  }
@@ -49,7 +50,7 @@ function TypedField({field,config}:{field:Field;config:Props}){
  const restricted=field.type==='restricted',label=lang==='fr'?field.labelFr:field.labelEn;
  const stateId='state-'+field.id;
  return <fieldset className={styles.typedGroup} disabled={config.disabled}><legend>{label}{field.required?' *':''}</legend>
-  {restricted&&<button type="button" aria-expanded={revealed} onClick={()=>setRevealed(v=>!v)}>{revealed?t.hide:t.reveal}</button>}
+  {restricted&&<button type="button" aria-expanded={revealed} onClick={()=>setRevealed(v=>!v)}>{revealed?<EyeOff aria-hidden="true"/>:<Eye aria-hidden="true"/>}{revealed?t.hide:t.reveal}</button>}
   {(!restricted||revealed)&&<>
    <label className={styles.field} htmlFor={stateId}>{t.state}<select id={stateId} value={answer?.state??''} onChange={e=>config.onChange(field.id,{state:e.target.value})}><option value="">{t.choose}</option>{field.allowedStates.filter(s=>Object.hasOwn(VALUE_STATES,s)).map(s=><option key={s} value={s}>{VALUE_STATES[s as keyof typeof VALUE_STATES][lang]}</option>)}</select></label>
    {answer?.state==='KNOWN'?<NodeEditor node={field.node} path={field.id} label={label} value={answer.value} config={config} onChange={value=>config.onChange(field.id,{state:'KNOWN',value})}/>:answer?.state&&<label className={styles.field}>{t.reason}<textarea maxLength={1000} value={answer.reason??''} onChange={e=>config.onChange(field.id,{state:answer.state,reason:e.target.value})}/></label>}

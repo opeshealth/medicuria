@@ -1,4 +1,5 @@
 "use client";
+import {CalendarDays,CalendarPlus,Check,Clock,MessageSquareWarning,Pencil,Plus,Send,Undo2,Wallet,X} from "lucide-react";
 import {WorkforceAttendance} from "./WorkforceAttendance";
 import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
@@ -71,8 +72,8 @@ function Inner(){
  return <>
   <WorkforceAttendance lang={lang}/>
   <div role="tablist" aria-label={t("at.title")} className={styles.tabs}>
-   {([["attendance","at.tab.attendance"],["leave","at.tab.leave"],["balances","at.tab.balances"]] as const).map(([id,kk])=>
-    <button key={id} role="tab" id={`at-tab-${id}`} aria-selected={tab===id} aria-controls={`at-panel-${id}`} type="button" disabled={busy} className={styles.tab} onClick={()=>{if(!capturePending.current)setTab(id);}}>{t(kk)}</button>)}
+   {([["attendance","at.tab.attendance",Clock],["leave","at.tab.leave",CalendarDays],["balances","at.tab.balances",Wallet]] as const).map(([id,kk,Icon])=>
+    <button key={id} role="tab" id={`at-tab-${id}`} aria-selected={tab===id} aria-controls={`at-panel-${id}`} type="button" disabled={busy} className={styles.tab} onClick={()=>{if(!capturePending.current)setTab(id);}}><Icon aria-hidden="true" className="icon-md"/>{t(kk)}</button>)}
   </div>
   <ActionError failure={failure} onReload={()=>{setFailure(null);att.reload();}}/>
   {done&&<Notice>{done}</Notice>}
@@ -107,10 +108,10 @@ function Inner(){
        <div>{fmtTime(lang,x.clockIn)} → {x.clockOut?fmtTime(lang,x.clockOut):"…"}</div>{x.correctsId&&<div className={styles.hint}>{t("at.original")}</div>}{x.note&&<div className={styles.hint}>{x.note}</div>}
        <div className={styles.hint}>{t("at.capturedBy")}: <span>{staffWho(t,x.capturedBy)}</span> · {t("at.approver")}: <span>{staffWho(t,x.decidedBy)??t("pa.auth.pending")}</span>{x.decidedAt?` · ${fmtTime(lang,x.decidedAt)}`:""}</div>
        <div className={styles.actions}>
-        <ActionButton label={t("at.approveRec")} busy={busy} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>void run(()=>call("POST",`attendance/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("at.approveRec")))}/>
-        <ActionButton label={t("at.return")} tone="secondary" busy={busy} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"return"});setFixNote("");}}/>
-        <ActionButton label={t("at.dispute")} tone="secondary" reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"dispute"});setFixNote("");}}/>
-        <ActionButton label={t("at.correct")} tone="secondary" reason={["CAPTURED","DISPUTED"].includes(x.status)?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"correct"});setFixNote("");setFixIn("");setFixOut("");}}/>
+        <ActionButton icon={Check} label={t("at.approveRec")} busy={busy} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>void run(()=>call("POST",`attendance/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("at.approveRec")))}/>
+        <ActionButton icon={Undo2} label={t("at.return")} tone="secondary" busy={busy} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"return"});setFixNote("");}}/>
+        <ActionButton icon={MessageSquareWarning} label={t("at.dispute")} tone="secondary" reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"dispute"});setFixNote("");}}/>
+        <ActionButton icon={Pencil} label={t("at.correct")} tone="secondary" reason={["CAPTURED","DISPUTED"].includes(x.status)?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"correct"});setFixNote("");setFixIn("");setFixOut("");}}/>
        </div></li>)}</ul>
       <Pager page={att.data.page} size={att.data.size} total={att.data.total} onPage={setPage}/></>}
     </div>
@@ -119,9 +120,9 @@ function Inner(){
      {fix.mode==="correct"&&<><Field id="fx-i" label={t("at.in")}><input id="fx-i" type="datetime-local" className={styles.input} value={fixIn} onChange={e=>setFixIn(e.target.value)}/></Field>
       <Field id="fx-o" label={t("at.out")}><input id="fx-o" type="datetime-local" className={styles.input} value={fixOut} onChange={e=>setFixOut(e.target.value)}/></Field></>}
      <div className={styles.actions}>
-      <ActionButton label={fix.mode==="return"?t("at.return"):fix.mode==="dispute"?t("at.dispute"):t("at.correct")} busy={busy} reason={!fixNote.trim()?t("err.reason_required"):fix.mode==="correct"&&(!fixIn||!fixOut||fixOut<=fixIn)?t("disabled.input"):null}
+      <ActionButton icon={fix.mode==="return"?Undo2:fix.mode==="dispute"?MessageSquareWarning:Pencil} label={fix.mode==="return"?t("at.return"):fix.mode==="dispute"?t("at.dispute"):t("at.correct")} busy={busy} reason={!fixNote.trim()?t("err.reason_required"):fix.mode==="correct"&&(!fixIn||!fixOut||fixOut<=fixIn)?t("disabled.input"):null}
        onClick={()=>void run(()=>fix.mode==="return"?call("POST",`attendance/${fix.id}/decision`,{body:{expectedVersion:fix.version,approve:false,note:fixNote.trim()}}):fix.mode==="dispute"?call("POST",`attendance/${fix.id}/dispute`,{body:{expectedVersion:fix.version,note:fixNote.trim()}}):call("POST",`attendance/${fix.id}/correction`,{body:{expectedVersion:fix.version,clockIn:iso(fixIn),clockOut:iso(fixOut),note:fixNote.trim()}}),()=>{setFix(null);setDone(t("common.updated"));})}/>
-      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setFix(null)}>{t("common.cancel")}</button></div></div>}
+      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setFix(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
    </section>
    <section className={styles.panel} aria-label={t("at.capture")}>
     <h2>{t("at.capture")}</h2>
@@ -130,7 +131,7 @@ function Inner(){
      <Field id="ca-i" label={t("at.in")}><input id="ca-i" disabled={busy} type="datetime-local" className={styles.input} value={cap.inn} onChange={e=>{if(capturePending.current)return;setCap({...cap,inn:e.target.value});k1.current=newKey();}}/></Field>
      <Field id="ca-o" label={t("at.out")}><input id="ca-o" disabled={busy} type="datetime-local" className={styles.input} value={cap.out} onChange={e=>{if(capturePending.current)return;setCap({...cap,out:e.target.value});k1.current=newKey();}}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("at.capture")} reason={capReason} busy={busy}
+    <div className={styles.actions}><ActionButton icon={Clock} label={t("at.capture")} reason={capReason} busy={busy}
      onClick={()=>void capture()}/></div>
    </section>
   </div>}
@@ -148,16 +149,16 @@ function Inner(){
        <Badge tone={toneFor(x.status)}>{enumLabel(lang,"leave",x.status)}</Badge> <strong>{x.familyName}</strong> · {x.leaveType}{x.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}
        <div>{fmtDay(x.fromDate)} → {fmtDay(x.toDate)} · {t("at.days",{n:x.days})}</div>{x.decisionNote&&<div className={styles.hint}>{x.decisionNote}</div>}
        <div className={styles.actions}>
-        <ActionButton label={t("common.approve")} busy={busy} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>void run(()=>call("POST",`leave-requests/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>
-        <ActionButton label={t("common.reject")} tone="secondary" reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>{setLrej({id:x.id,version:x.version});setLnote("");}}/>
+        <ActionButton icon={Check} label={t("common.approve")} busy={busy} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>void run(()=>call("POST",`leave-requests/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>
+        <ActionButton icon={X} label={t("common.reject")} tone="secondary" reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>{setLrej({id:x.id,version:x.version});setLnote("");}}/>
        </div></li>)}</ul>
       <Pager page={leaves.data.page} size={leaves.data.size} total={leaves.data.total} onPage={setLpage}/></>}
     </div>
     {lrej&&<div className={styles.formGrid} style={{marginTop:12}}>
      <Field id="lr-n" label={t("common.reason")} wide><input id="lr-n" className={styles.input} autoFocus maxLength={300} value={lnote} onChange={e=>setLnote(e.target.value)}/></Field>
-     <div className={styles.actions}><ActionButton label={t("common.reject")} tone="danger" busy={busy} reason={lnote.trim()?null:t("err.reason_required")}
+     <div className={styles.actions}><ActionButton icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={lnote.trim()?null:t("err.reason_required")}
       onClick={()=>void run(()=>call("POST",`leave-requests/${lrej.id}/decision`,{body:{expectedVersion:lrej.version,approve:false,note:lnote.trim()}}),()=>{setLrej(null);setDone(t("common.reject"));})}/>
-      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setLrej(null)}>{t("common.cancel")}</button></div></div>}
+      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setLrej(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
    </section>
    <section className={styles.panel} aria-label={t("at.leaveNew")}>
     <h2>{t("at.leaveNew")}</h2>
@@ -167,7 +168,7 @@ function Inner(){
      <Field id="lv-f" label={t("at.leaveFrom")}><input id="lv-f" type="date" className={styles.input} value={lv.from} onChange={e=>{setLv({...lv,from:e.target.value});k2.current=newKey();}}/></Field>
      <Field id="lv-e" label={t("at.leaveTo")}><input id="lv-e" type="date" className={styles.input} value={lv.to} onChange={e=>{setLv({...lv,to:e.target.value});k2.current=newKey();}}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("at.leaveRequest")} reason={leaveReason} busy={busy}
+    <div className={styles.actions}><ActionButton icon={Send} label={t("at.leaveRequest")} reason={leaveReason} busy={busy}
      onClick={()=>void run(()=>call("POST","leave-requests",{key:k2.current,body:{staffId:lv.staff,leaveTypeId:lv.type,fromDate:lv.from,toDate:lv.to}}),()=>{k2.current=newKey();setDone(t("at.leaveRequest"));})}/></div>
    </section>
   </div>}
@@ -182,7 +183,7 @@ function Inner(){
      <Field id="hd-d" label={t("common.date")}><input id="hd-d" type="date" className={styles.input} value={hol.date} onChange={e=>setHol({...hol,date:e.target.value})}/></Field>
      <Field id="hd-n" label={t("at.holidayName")}><input id="hd-n" className={styles.input} maxLength={120} value={hol.name} onChange={e=>setHol({...hol,name:e.target.value})}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("at.addHoliday")} busy={busy} reason={hol.date&&hol.name.trim()?null:t("disabled.input")} onClick={()=>void run(()=>call("POST","holidays",{body:{date:hol.date,name:hol.name.trim()}}),()=>{setHol({date:"",name:""});setDone(t("at.addHoliday"));})}/></div>
+    <div className={styles.actions}><ActionButton icon={CalendarPlus} label={t("at.addHoliday")} busy={busy} reason={hol.date&&hol.name.trim()?null:t("disabled.input")} onClick={()=>void run(()=>call("POST","holidays",{body:{date:hol.date,name:hol.name.trim()}}),()=>{setHol({date:"",name:""});setDone(t("at.addHoliday"));})}/></div>
    </section>
    <section className={styles.panel} aria-label={t("at.types")}>
     <h2>{t("at.types")}</h2>
@@ -193,7 +194,7 @@ function Inner(){
      <Field id="lt-a" label={t("at.accrual")}><input id="lt-a" inputMode="decimal" className={styles.input} value={lt.accrual} onChange={e=>setLt({...lt,accrual:e.target.value.trim()})}/></Field>
      <Field id="lt-m" label={t("at.max")}><input id="lt-m" inputMode="decimal" className={styles.input} value={lt.max} onChange={e=>setLt({...lt,max:e.target.value.trim()})}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("at.addType")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(lt.code)&&/^\d{1,4}(\.\d{1,4})?$/.test(lt.accrual)&&/^\d{1,6}(\.\d{1,2})?$/.test(lt.max)?null:t("disabled.input")}
+    <div className={styles.actions}><ActionButton icon={Plus} label={t("at.addType")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(lt.code)&&/^\d{1,4}(\.\d{1,4})?$/.test(lt.accrual)&&/^\d{1,6}(\.\d{1,2})?$/.test(lt.max)?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","leave-types",{body:{code:lt.code,paid:lt.paid,accrualPerMonth:lt.accrual,maxBalance:lt.max}}),()=>{setLt({...lt,code:""});setDone(t("at.addType"));})}/></div>
    </section>
   </div>}

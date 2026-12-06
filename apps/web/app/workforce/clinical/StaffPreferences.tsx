@@ -5,6 +5,7 @@ import {defaultPreferences,decodePreferences,encodePreferences,formatTime,PREFER
 import type {UiPreferences} from "../../../lib/workforce-preferences.mjs";
 import {InitialShellLanguage,readShellLang,setShellLang,useShellLangSync} from "../../../lib/app-shell/lang-sync";
 import "./settings.css";
+import {ArrowLeft,RotateCcw,Save} from "lucide-react";
 function applyNonclinicalPreferences(p:UiPreferences){
  document.documentElement.lang=p.language;
  document.documentElement.dataset.medicuriaDensity=p.density;
@@ -56,7 +57,7 @@ export default function StaffPreferences(){
  }
  function reset(){const defaults=defaultPreferences();setP(defaults);persist(defaults);}
  return <main className="syn-settings" data-real-screen-id="G-S06" lang={p.language}>
-  <nav className="syn-settings-breadcrumb"><Link href="/workforce">{t.back}</Link><span>/</span><span>{t.title}</span></nav>
+  <nav className="syn-settings-breadcrumb"><Link href="/workforce"><ArrowLeft className="icon-md" aria-hidden="true"/>{t.back}</Link><span>/</span><span>{t.title}</span></nav>
   <header><h1>{t.title}</h1><p>{t.intro}</p></header>
   <form onSubmit={e=>{e.preventDefault();persist(p);}} className="syn-settings-form">
    <label>{t.language}<select aria-label={t.language} value={p.language} onChange={e=>update("language",e.target.value as UiPreferences["language"])}><option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option></select></label>
@@ -64,7 +65,7 @@ export default function StaffPreferences(){
    <label>{t.density}<select aria-label={t.density} value={p.density} onChange={e=>update("density",e.target.value as UiPreferences["density"])}><option value="comfortable">{t.comfortable}</option><option value="compact">{t.compact}</option></select></label>
    <label>{t.contrast}<select aria-label={t.contrast} value={p.contrast} onChange={e=>update("contrast",e.target.value as UiPreferences["contrast"])}><option value="standard">{t.standard}</option><option value="high">{t.high}</option></select></label>
    <label>{t.motion}<select aria-label={t.motion} value={p.motion} onChange={e=>update("motion",e.target.value as UiPreferences["motion"])}><option value="system">{t.system}</option><option value="reduced">{t.reduced}</option></select></label>
-   <div className="syn-settings-actions"><button type="submit">{t.save}</button><button type="button" onClick={reset}>{t.reset}</button></div>
+   <div className="syn-settings-actions"><button type="submit"><Save className="icon-md" aria-hidden="true"/>{t.save}</button><button type="button" onClick={reset}><RotateCcw className="icon-md" aria-hidden="true"/>{t.reset}</button></div>
   </form>
   <section className="syn-settings-note"><h2>{t.sample}</h2><p>{mounted?formatTime("2026-11-05T14:15:00.000Z",p.language,p.timeFormat):"—"}</p><p>{t.privacy}</p></section>
   {mounted&&<div role="status" aria-live="polite" className="syn-settings-status">{message||t.loaded}</div>}

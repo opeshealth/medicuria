@@ -1,4 +1,5 @@
 "use client";
+import {BadgeCheck,Calculator,CalendarDays,ChevronLeft,ChevronRight,Clock,IdCard,LogIn,RefreshCw,RotateCw,Users,type LucideIcon} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -25,6 +26,7 @@ const NAV:{href:string;key:Key;id:string;slug:string}[]=[
  {href:screenPath("M24-S06"),key:"nav.approval",id:"M24-S06",slug:"approval"}
 ];
 export {NAV};
+const NAV_ICONS:Record<string,LucideIcon>={directory:Users,employment:IdCard,roster:CalendarDays,attendance:Clock,preparation:Calculator,approval:BadgeCheck};
 
 export function HrFrame({active,title,intro,children}:{active:string;title:Key;intro:Key;children:ReactNode}){
  const [lang,setLang]=useShellLanguage();
@@ -61,8 +63,8 @@ export function HrFrame({active,title,intro,children}:{active:string;title:Key;i
     </header>
     <nav aria-label={t("nav.label")}>
      <ul className={styles.nav}>
-      {NAV.map(n=><li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={current?.id===n.id?"page":undefined}>
-       {t(n.key)}</Link></li>)}
+      {NAV.map(n=>{const Icon=NAV_ICONS[n.slug];return <li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={current?.id===n.id?"page":undefined}>
+       <Icon aria-hidden="true" className="icon-md"/>{t(n.key)}</Link></li>;})}
      </ul>
     </nav>
     {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
@@ -93,9 +95,9 @@ export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void
  return <div className={`${styles.banner} ${tone}`} role="alert">
   <strong>{t(title)}</strong><p>{t(hint)}</p>
   <div className={styles.actions}>
-   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/login?workspace=operations">{t("state.signIn")}</a>}
+   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/login?workspace=operations"><LogIn aria-hidden="true" className="icon-md"/>{t("state.signIn")}</a>}
    {onRetry&&failure.kind!=="unauthorized"&&failure.kind!=="forbidden"&&
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}>{t("common.retry")}</button>}
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}><RotateCw aria-hidden="true" className="icon-md"/>{t("common.retry")}</button>}
   </div>
  </div>;
 }
@@ -110,7 +112,7 @@ export function ActionError({failure,onReload}:{failure:Failure|null;onReload?:(
  return <div className={`${styles.banner} ${failure.kind==="conflict"||failure.kind==="invalid"?styles.bannerDanger:styles.bannerWarn}`} role="alert">
   <strong>{msg}</strong>
   {failure.details.length>0&&<p>{failure.details.map(d=>safetyLabel(lang,d)).join(" · ")}</p>}
-  {stale&&onReload&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onReload}>{t("common.reload")}</button></div>}
+  {stale&&onReload&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onReload}><RefreshCw aria-hidden="true" className="icon-md"/>{t("common.reload")}</button></div>}
  </div>;
 }
 export function Notice({children}:{children:ReactNode}){
@@ -162,19 +164,19 @@ export function Pager({page,size,total,onPage}:{page:number;size:number;total:nu
  return <div className={styles.pager}>
   <span role="status">{t("common.total",{total})} · {t("common.page",{page:page+1,pages})}</span>
   <span className={styles.actions} style={{marginTop:0}}>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page<=0} onClick={()=>onPage(page-1)}>{t("common.previous")}</button>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page+1>=pages} onClick={()=>onPage(page+1)}>{t("common.next")}</button>
+   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page<=0} onClick={()=>onPage(page-1)}><ChevronLeft aria-hidden="true" className="icon-md"/>{t("common.previous")}</button>
+   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page+1>=pages} onClick={()=>onPage(page+1)}>{t("common.next")}<ChevronRight aria-hidden="true" className="icon-md"/></button>
   </span>
  </div>;
 }
 /** A button that is either wired to an action or disabled WITH a visible reason. */
-export function ActionButton({label,onClick,reason,tone="primary",busy}:{label:string;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean}){
+export function ActionButton({label,icon:Icon,onClick,reason,tone="primary",busy}:{label:string;icon:LucideIcon;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean}){
  const {online,t}=useHr();
  const why=reason??(!online?t("disabled.offline"):null);
  const cls=tone==="danger"?styles.btnDanger:tone==="secondary"?styles.btnSecondary:"";
  const id=`why-${label.replace(/\W+/g,"-")}`;
  return <span>
-  <button type="button" className={`${styles.btn} ${cls}`} disabled={!!why||busy} aria-describedby={why?id:undefined} onClick={onClick}>{label}</button>
+  <button type="button" className={`${styles.btn} ${cls}`} disabled={!!why||busy} aria-describedby={why?id:undefined} onClick={onClick}><Icon aria-hidden="true" className="icon-md"/>{label}</button>
   {why&&<span id={id} className={styles.actionNote} style={{display:"block"}}>{why}</span>}
  </span>;
 }

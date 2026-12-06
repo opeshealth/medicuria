@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
+import {Archive,Pause,Play,Plus} from "lucide-react";
 import {api,uuid,type Row} from "../../lib/insurance/client";
 import {insuranceRefusal,payerRuleBody} from "../../lib/insurance/settings";
 import styles from "./insurance.module.css";
@@ -47,24 +48,24 @@ export function PayerSettings({lang,busy,setBusy,setNotice}:{lang:"en"|"fr";busy
   <h2 id="m20-settings">{t.title}</h2><p>{t.intro}</p>
   <form onSubmit={e=>{e.preventDefault();if(name.trim().length<1||name.length>160){setNotice(t.invalid);return;}void send("payer-create",{name:name.trim()});}}>
    <div className={styles.grid}><label className={styles.field}>{t.name}<input value={name} maxLength={160} onChange={e=>setName(e.target.value)}/></label></div>
-   <button disabled={busy} type="submit">{t.create}</button></form>
+   <button disabled={busy} type="submit"><Plus aria-hidden="true"/>{t.create}</button></form>
   {payers.length===0?<p role="status">{t.none}</p>:
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.payer}</th><th scope="col">{t.status}</th><th scope="col">{t.version}</th></tr></thead>
     <tbody>{payers.map(p=><tr key={s(p.id)} aria-selected={payer?.id===p.id}><td><button type="button" className={styles.secondary} aria-pressed={payer?.id===p.id} onClick={()=>setPayer(p)}>{s(p.name)}</button></td><td>{t.states[s(p.status)]??s(p.status)}</td><td>{s(p.version)}</td></tr>)}</tbody></table></div>}
   {payer&&<>
    <h3>{t.rules} · {s(payer.name)}</h3>
-   <div>{payer.status==="ACTIVE"?<button type="button" className={styles.secondary} disabled={busy} onClick={()=>status("SUSPENDED")}>{t.suspend}</button>:<button type="button" disabled={busy} onClick={()=>status("ACTIVE")}>{t.activate}</button>}</div>
+   <div>{payer.status==="ACTIVE"?<button type="button" className={styles.secondary} disabled={busy} onClick={()=>status("SUSPENDED")}><Pause aria-hidden="true"/>{t.suspend}</button>:<button type="button" disabled={busy} onClick={()=>status("ACTIVE")}><Play aria-hidden="true"/>{t.activate}</button>}</div>
    {rules.length===0?<p role="status">{t.noRules}</p>:
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.kind}</th><th scope="col">{t.system}</th><th scope="col">{t.code}</th><th scope="col">{t.auth}</th><th scope="col">{t.action}</th></tr></thead>
      <tbody>{rules.map(r=><tr key={s(r.id)}><td>{t.kinds[s(r.rule_kind)]??s(r.rule_kind)}</td><td>{s(r.code_system)}</td><td>{s(r.code)}</td><td>{r.requires_authorization===true?t.yes:r.requires_authorization===false?t.no:"—"}</td>
-      <td>{r.retired_at?t.retired:<button type="button" className={styles.secondary} disabled={busy||!editable} onClick={()=>void send("rule-retire/"+s(r.id),{})}>{t.retire}</button>}</td></tr>)}</tbody></table></div>}
+      <td>{r.retired_at?t.retired:<button type="button" className={styles.secondary} disabled={busy||!editable} onClick={()=>void send("rule-retire/"+s(r.id),{})}><Archive aria-hidden="true"/>{t.retire}</button>}</td></tr>)}</tbody></table></div>}
    {editable&&<form onSubmit={e=>{e.preventDefault();addRule();}}><div className={styles.grid}>
     <label className={styles.field}>{t.kind}<select value={f.kind} onChange={set("kind")}>{Object.keys(t.kinds).map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></label>
     <label className={styles.field}>{t.system}<input value={f.system??""} onChange={set("system")}/></label>
     <label className={styles.field}>{t.code}<input value={f.code??""} onChange={set("code")}/></label>
     <label className={styles.field}>{t.description}<input value={f.description??""} maxLength={240} onChange={set("description")}/></label>
     {f.kind==="AUTH_REQUIRED"&&<label className={styles.field}>{t.auth}<select value={f.auth} onChange={set("auth")}><option value="true">{t.yes}</option><option value="false">{t.no}</option></select></label>}
-   </div><button disabled={busy} type="submit">{t.add}</button></form>}
+   </div><button disabled={busy} type="submit"><Plus aria-hidden="true"/>{t.add}</button></form>}
   </>}
  </section>;
 }

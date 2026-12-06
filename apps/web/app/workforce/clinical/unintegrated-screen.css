@@ -16,7 +16,7 @@
 .syn-route-peers a small{font-size:12px;letter-spacing:.03em;color:#FFFFFF;font-weight:700}
 .syn-route-peers a span{font-size:14px;font-weight:550}
 .syn-route-main{padding:clamp(16px,2.7vw,38px);min-width:0}
-.syn-route-header,.syn-route-panel,.syn-route-status{background:#fff;border:1px solid var(--syn-line);border-radius:12px;padding:24px;margin-bottom:18px}
+.syn-route-header,.syn-route-panel,.syn-route-status{background:#fff;border:1px solid var(--syn-line);border-radius:var(--radius-card);padding:24px;margin-bottom:18px}
 .syn-route-breadcrumb{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;color:#475569;margin-bottom:18px}
 .syn-route-breadcrumb a{color:#0b4aa2}
 .syn-route-title{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
@@ -28,7 +28,7 @@
 .syn-route button{min-height:44px;border-radius:8px;border:1px solid var(--control-border);padding:9px 13px;background:#fff;color:#073656;font:inherit;cursor:pointer}
 .syn-route-lang button[aria-pressed=true],.syn-route-tabs button[aria-pressed=true]{color:#174ea6;border-color:#1664D4;background:#eaf2ff;font-weight:750}
 .syn-route button:disabled{cursor:not-allowed;background:var(--action-disabled);color:#475569;border-color:var(--border-strong)}
-.syn-route-alert{display:flex;gap:12px;align-items:flex-start;background:var(--warning-bg);color:var(--warning);border:1px solid var(--warning);border-radius:12px;padding:16px;margin-bottom:18px}
+.syn-route-alert{display:flex;gap:12px;align-items:flex-start;background:var(--warning-bg);color:var(--warning);border:1px solid var(--warning);border-radius:var(--radius-card);padding:16px;margin-bottom:18px}
 .syn-route-alert>svg{flex:0 0 auto}
 .syn-route-alert p{font-size:14px;color:var(--warning);margin:4px 0 0}
 .syn-route-status{display:flex;justify-content:space-between;gap:14px;align-items:center}
@@ -47,7 +47,7 @@
 .syn-route-field{display:grid;gap:6px;color:var(--syn-ink);font-size:14px;font-weight:650}
 .syn-route-field input{width:100%;border:1px solid var(--border-strong);border-radius:8px;background:var(--action-disabled);min-height:48px;padding:12px;font-size:16px}
 .syn-route-field small{font-size:12px;color:#475569;font-weight:450}
-.syn-route-empty{display:flex;align-items:flex-start;gap:12px;background:var(--subtle);padding:18px;border:1px solid var(--border);border-radius:12px}
+.syn-route-empty{display:flex;align-items:flex-start;gap:12px;background:var(--subtle);padding:18px;border:1px solid var(--border);border-radius:var(--radius-card)}
 .syn-route-empty svg{flex:0 0 auto;color:#073656}
 .syn-route-empty strong{color:#073656}
 .syn-route-empty p{margin:4px 0 0;font-size:14px;color:#475569}
@@ -61,14 +61,14 @@
 .syn-route-descriptors>div{border-bottom:1px solid var(--border);padding:8px 0}
 .syn-route-descriptors dt{font-size:14px;color:#475569;font-weight:700}
 .syn-route-descriptors dd{margin:4px 0 0;font-size:14px}
-.syn-route-check{border:1px solid var(--border);border-radius:12px;padding:16px;min-width:0}
+.syn-route-check{border:1px solid var(--border);border-radius:var(--radius-card);padding:16px;min-width:0}
 .syn-route-check p{font-size:14px;color:#475569;border-bottom:1px solid var(--action-disabled);padding:6px 0;margin:0}
 .syn-route-check p strong{color:#073656}
 .syn-route-action{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:20px;margin-top:22px}
 .syn-route-action strong{color:#073656}
 .syn-route-action p{font-size:14px;margin:4px 0;color:#475569}
 .syn-route-action button{max-width:100%;flex:0 1 320px}
-.syn-route-flow{border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+.syn-route-flow{border:1px solid var(--border);border-radius:var(--radius-card);padding:16px;margin-bottom:16px}
 .syn-route-flow p{font-size:14px}
 .syn-route-flow nav{display:flex;flex-wrap:wrap;gap:8px}
 .syn-route-flow nav a{background:#eaf2ff;border:1px solid var(--border);border-radius:8px;padding:8px 12px;min-height:44px;display:inline-flex;align-items:center}
@@ -92,3 +92,5 @@
 
 /* Unintegrated work remains explicitly gated; only presentation changes here. */
 .syn-route-descriptors dd,.syn-route-table-wrap td{font-size:1rem;line-height:1.5}.syn-route-table-wrap{overscroll-behavior-inline:contain}.syn-route-alert p{font-size:1rem}@media(max-width:767px){.syn-route-header,.syn-route-panel,.syn-route-status{padding:16px}.syn-route button,.syn-route-pager a,.syn-route-flow nav a{min-height:48px}}
+.syn-route-peers a{display:flex;align-items:center;gap:var(--space-2)}.syn-route-peers svg{flex:none}
+.syn-route-action button,.syn-route-flow nav a{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}

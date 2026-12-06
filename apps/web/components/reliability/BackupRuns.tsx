@@ -1,4 +1,5 @@
 "use client";
+import {ArchiveRestore,Check,DatabaseBackup,Play,ShieldCheck} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,Loading,Notice,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call,newKey} from "../../lib/reliability/client";
@@ -34,23 +35,23 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
     <Field id="br-t" label={t("bk.targetDb")}><select id="br-t" className={styles.input} value={target} onChange={e=>setTarget(e.target.value)}><option value="">{t("common.none")}</option>{sched.data.targets.map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
     <Field id="br-k" label={t("bk.keyRef")}><input id="br-k" className={`${styles.input} ${styles.mono}`} maxLength={81} value={keyRef} onChange={e=>setKeyRef(e.target.value.trim())}/></Field>
    </div>
-   <div className={styles.actions}><ActionButton label={t("bk.createAction")} busy={busy} reason={createWhy} onClick={()=>void run("POST","backup-runs",{target,keyRef},()=>t("bk.created"))}/></div>
+   <div className={styles.actions}><ActionButton label={t("bk.createAction")} icon={DatabaseBackup} busy={busy} reason={createWhy} onClick={()=>void run("POST","backup-runs",{target,keyRef},()=>t("bk.created"))}/></div>
   </>}
   <div className={styles.formGrid}>
    <Field id="br-r" label={t("bk.readiness")}><input id="br-r" className={styles.input} maxLength={160} value={readiness} onChange={e=>setReadiness(e.target.value)}/></Field>
   </div>
-  <div className={styles.actions}><ActionButton label={t("bk.artifactAction")} tone="secondary" busy={busy} reason={verifyWhy} onClick={()=>selected&&void run("POST",`backups/${selected.id}/artifact-verification`,{restoreReadinessEvidence:readiness.trim()},()=>t("bk.verified"))}/></div>
+  <div className={styles.actions}><ActionButton label={t("bk.artifactAction")} icon={ShieldCheck} tone="secondary" busy={busy} reason={verifyWhy} onClick={()=>selected&&void run("POST",`backups/${selected.id}/artifact-verification`,{restoreReadinessEvidence:readiness.trim()},()=>t("bk.verified"))}/></div>
   <div className={styles.formGrid}>
    <Field id="br-why" label={t("bk.restoreReason")} wide><input id="br-why" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
   </div>
-  <div className={styles.actions}><ActionButton label={t("bk.requestAction")} tone="danger" busy={busy} reason={requestWhy} onClick={()=>selected&&void run("POST",`backups/${selected.id}/restore-requests`,{reason:reason.trim()},()=>t("bk.requested"))}/></div>
+  <div className={styles.actions}><ActionButton label={t("bk.requestAction")} icon={ArchiveRestore} tone="danger" busy={busy} reason={requestWhy} onClick={()=>selected&&void run("POST",`backups/${selected.id}/restore-requests`,{reason:reason.trim()},()=>t("bk.requested"))}/></div>
   <h3>{t("bk.restores")}</h3>
   {rrs.phase==="loading"&&!rrs.data?<Loading/>:rrs.phase==="failed"||!rrs.data?<FailureView failure={rrs.failure!} onRetry={rrs.reload}/>:rrs.data.items.length===0?<Empty message="bk.noRestores" hint={false}/>:
    <ul className={styles.list}>{rrs.data.items.map(r=><li key={r.id}>
     <Badge tone={toneFor(r.status)}>{enumLabel(lang,"rr",r.status)}</Badge> <span className={styles.mono}>{r.target}</span> {fmtTime(lang,r.createdAt)}
     {r.outcome&&<> · {t("bk.outcome")}: <span className={styles.mono}>{r.outcome}</span></>}
-    {r.status==="REQUESTED"&&<ActionButton label={t("bk.approveAction")} tone="secondary" busy={busy} onClick={()=>void run("POST",`restore-requests/${r.id}/approval`,{expectedVersion:r.version},()=>t("enum.rr.APPROVED"))}/>}
-    {r.status==="APPROVED"&&<ActionButton label={t("bk.runAction")} tone="danger" busy={busy} onClick={()=>void run("POST",`restore-requests/${r.id}/execution`,{expectedVersion:r.version},d=>t("bk.restoreDone",{outcome:String(d.outcome??"")}))}/>}
+    {r.status==="REQUESTED"&&<ActionButton label={t("bk.approveAction")} icon={Check} tone="secondary" busy={busy} onClick={()=>void run("POST",`restore-requests/${r.id}/approval`,{expectedVersion:r.version},()=>t("enum.rr.APPROVED"))}/>}
+    {r.status==="APPROVED"&&<ActionButton label={t("bk.runAction")} icon={Play} tone="danger" busy={busy} onClick={()=>void run("POST",`restore-requests/${r.id}/execution`,{expectedVersion:r.version},d=>t("bk.restoreDone",{outcome:String(d.outcome??"")}))}/>}
    </li>)}</ul>}
   <ActionError failure={fail} onReload={()=>{sched.reload();rrs.reload();}}/>
   {msg&&<Notice>{msg}</Notice>}

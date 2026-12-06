@@ -2,7 +2,7 @@
 .syn-settings *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 .syn-settings-breadcrumb{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 18px;font-size:14px}
 .syn-settings-breadcrumb a{color:#174ea6;font-weight:700}
-.syn-settings header,.syn-settings-form,.syn-settings-note{background:#fff;border:1px solid var(--border);padding:24px;border-radius:12px;margin-bottom:18px;max-width:1050px}
+.syn-settings header,.syn-settings-form,.syn-settings-note{background:#fff;border:1px solid var(--border);padding:24px;border-radius:var(--radius-card);margin-bottom:18px;max-width:1050px}
 .syn-settings header>p:first-child{color:#174ea6;font-size:14px;font-weight:750}
 .syn-settings header>p:last-child{color:#475569}
 .syn-settings h1{font-size:1.75rem;color:var(--navy,#073656);line-height:1.286;font-weight:600;margin:0 0 12px}
@@ -25,3 +25,4 @@ html[data-medicuria-motion=reduced] .syn-settings *{animation:none!important;tra
 @media(prefers-reduced-motion:reduce){.syn-settings *{animation:none!important;transition:none!important}}
 
 @media(max-width:767px){.syn-settings{padding:16px}.syn-settings header,.syn-settings-form,.syn-settings-note{padding:16px}.syn-settings h1{font-size:1.5rem;line-height:1.333}.syn-settings-form{grid-template-columns:minmax(0,1fr)}}
+.syn-settings-actions button,.syn-settings-breadcrumb a{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}

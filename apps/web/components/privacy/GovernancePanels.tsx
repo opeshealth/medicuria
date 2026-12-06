@@ -5,6 +5,7 @@ import {containDialogFocus} from "../../lib/ui/dialog";
 import {showTime} from "../../lib/facility-profile";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
+import {Archive,CalendarClock,Check,ChevronLeft,ChevronRight,ClipboardCheck,Eraser,FileSearch,FolderOpen,Lock,LockOpen,LogIn,Plus,Power,Printer,RefreshCw,X} from "lucide-react";
 import {usePrivacyRequest} from "./session-access";
 import {code,uuid,reference,PAGE_SIZE,
  type PolicyRow,type HoldRow,type ErasureRow,type AccountingReport} from "../../lib/privacy/client";
@@ -33,8 +34,8 @@ export function ConfirmDialog({open,message,lang,onConfirm,onCancel}:{open:boole
   <h3 id={titleId}>{t.confirmTitle}</h3>
   <p>{message}</p>
   <div className={styles.actions}>
-   <button type="button" className={styles.select} autoFocus onClick={onCancel}>{t.cancel}</button>
-   <button type="button" onClick={onConfirm}>{t.confirm}</button>
+   <button type="button" className={styles.select} autoFocus onClick={onCancel}><X aria-hidden="true"/>{t.cancel}</button>
+   <button type="button" onClick={onConfirm}><Check aria-hidden="true"/>{t.confirm}</button>
   </div>
  </dialog>;
 }
@@ -101,10 +102,10 @@ function useAction(lang:Locale,refresh:()=>Promise<void>){
 function StateView({state,failure,lang,onRetry}:{state:State;failure:string;lang:Locale;onRetry:()=>void}){
  const t=gov[lang];
  if(state==="loading")return <p role="status">{t.loading}</p>;
- if(state==="signin")return <p role="alert"><a href={"/login?workspace=operations&lang="+lang}>{t.signIn}</a></p>;
+ if(state==="signin")return <p role="alert"><a href={"/login?workspace=operations&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/> {t.signIn}</a></p>;
  if(state==="forbidden")return <div role="alert"><RefusalState kind="role"/></div>;
  if(state==="offline")return <p role="alert">{t.offline}</p>;
- if(state==="error")return <p role="alert">{t.unavailable} ({failure}) <button type="button" onClick={onRetry}>{t.retry}</button></p>;
+ if(state==="error")return <p role="alert">{t.unavailable} ({failure}) <button type="button" onClick={onRetry}><RefreshCw aria-hidden="true"/>{t.retry}</button></p>;
  return null;
 }
 function NoticeView({notice}:{notice:Notice}){
@@ -117,9 +118,9 @@ function Pager({page,more,setPage,lang,disabled}:{page:number;more:boolean;setPa
  lang:Locale;disabled:boolean}){
  const t=gov[lang];
  return <nav className={styles.actions} aria-label={t.page}>
-  <button type="button" className={styles.select} disabled={disabled||page===0} onClick={()=>setPage(page-1)}>{t.previous}</button>
+  <button type="button" className={styles.select} disabled={disabled||page===0} onClick={()=>setPage(page-1)}><ChevronLeft aria-hidden="true"/>{t.previous}</button>
   <span aria-live="polite">{t.page} {page+1}</span>
-  <button type="button" className={styles.select} disabled={disabled||!more} onClick={()=>setPage(page+1)}>{t.next}</button>
+  <button type="button" className={styles.select} disabled={disabled||!more} onClick={()=>setPage(page+1)}>{t.next}<ChevronRight aria-hidden="true"/></button>
  </nav>;
 }
 function Input({label,value,onChange,invalid,hint,type="text",required=true,min,max}:{label:string;value:string;
@@ -147,8 +148,8 @@ const short=(v:string)=><code title={v}>{v.substring(0,8)}</code>;
 /** Tab strip for the privacy-request workspaces of M32-S05 (keyboard operable, roving tabindex). */
 export function GovernanceTabs({view,onChange,lang}:{view:GovView;onChange:(v:GovView)=>void;lang:Locale}){
  const t=gov[lang];
- const tabs:{id:GovView;label:string}[]=[{id:"cases",label:t.tabCases},{id:"erasure",label:t.tabErasure},
-  {id:"policies",label:t.tabPolicies},{id:"holds",label:t.tabHolds}];
+ const tabs:{id:GovView;label:string;Icon:typeof Lock}[]=[{id:"cases",label:t.tabCases,Icon:FolderOpen},{id:"erasure",label:t.tabErasure,Icon:Eraser},
+  {id:"policies",label:t.tabPolicies,Icon:CalendarClock},{id:"holds",label:t.tabHolds,Icon:Lock}];
  const keys=(e:KeyboardEvent<HTMLButtonElement>,i:number)=>{
   const next=e.key==="ArrowRight"?(i+1)%tabs.length:e.key==="ArrowLeft"?(i+tabs.length-1)%tabs.length:
    e.key==="Home"?0:e.key==="End"?tabs.length-1:-1;
@@ -159,7 +160,7 @@ export function GovernanceTabs({view,onChange,lang}:{view:GovView;onChange:(v:Go
  return <div role="tablist" aria-label={t.tabsLabel} className={styles.tabs}>
   {tabs.map((tab,i)=><button key={tab.id} type="button" role="tab" id={"gov-tab-"+tab.id}
    className={styles.tab} aria-selected={view===tab.id} aria-controls="gov-panel"
-   tabIndex={view===tab.id?0:-1} onKeyDown={e=>keys(e,i)} onClick={()=>onChange(tab.id)}>{tab.label}</button>)}
+   tabIndex={view===tab.id?0:-1} onKeyDown={e=>keys(e,i)} onClick={()=>onChange(tab.id)}><tab.Icon aria-hidden="true"/>{tab.label}</button>)}
  </div>;
 }
 export function GovernancePanel({view,lang,children}:{view:GovView;lang:Locale;children:ReactNode}){
@@ -190,7 +191,7 @@ export function RetentionPolicies({lang}:{lang:Locale}){
   <p className={styles.muted}>{t.policyHelp}</p>
   <div className={styles.bar}>
    <StatusFilter value={list.status} onChange={list.setStatus} lang={lang}/>
-   <button type="button" onClick={()=>void list.refresh()} disabled={action.busy}>{t.refresh}</button>
+   <button type="button" onClick={()=>void list.refresh()} disabled={action.busy}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
   </div>
   <StateView state={list.state} failure={list.failure} lang={lang} onRetry={()=>void list.refresh()}/>
   {list.state==="empty"&&<p className={styles.muted} role="status">{t.empty}</p>}
@@ -205,10 +206,10 @@ export function RetentionPolicies({lang}:{lang:Locale}){
     <td>
      {r.status==="DRAFT"&&<button type="button" disabled={action.busy}
       aria-label={t.activate+" "+r.id.substring(0,8)}
-      onClick={()=>void action.run("retention-policies/"+r.id+"/activate",{expectedVersion:r.version})}>{t.activate}</button>}
+      onClick={()=>void action.run("retention-policies/"+r.id+"/activate",{expectedVersion:r.version})}><Power aria-hidden="true"/>{t.activate}</button>}
      {r.status==="ACTIVE"&&<button type="button" disabled={action.busy}
       aria-label={t.retire+" "+r.id.substring(0,8)}
-      onClick={()=>ask(t.retireConfirm,()=>void action.run("retention-policies/"+r.id+"/retire",{expectedVersion:r.version}))}>{t.retire}</button>}
+      onClick={()=>ask(t.retireConfirm,()=>void action.run("retention-policies/"+r.id+"/retire",{expectedVersion:r.version}))}><Archive aria-hidden="true"/>{t.retire}</button>}
     </td></tr>)}</tbody>
   </table></div>}
   {list.state!=="loading"&&<Pager page={list.page} more={list.more} setPage={list.setPage} lang={lang} disabled={action.busy}/>}
@@ -225,7 +226,7 @@ export function RetentionPolicies({lang}:{lang:Locale}){
      </select></div>
     <Input label={t.basisRef} value={basis} onChange={setBasis} invalid={tried&&!reference(basis)} hint={t.errors.invalid_reference}/>
    </div>
-   <button type="submit" disabled={action.busy}>{action.busy?t.busy:t.policyNew}</button>
+   <button type="submit" disabled={action.busy}><Plus aria-hidden="true"/>{action.busy?t.busy:t.policyNew}</button>
   </form>
   <NoticeView notice={action.notice}/>
   {dialog}
@@ -255,7 +256,7 @@ export function LegalHolds({lang}:{lang:Locale}){
   <p className={styles.muted}>{t.holdHelp}</p>
   <div className={styles.bar}>
    <StatusFilter value={list.status} onChange={list.setStatus} lang={lang}/>
-   <button type="button" onClick={()=>void list.refresh()} disabled={action.busy}>{t.refresh}</button>
+   <button type="button" onClick={()=>void list.refresh()} disabled={action.busy}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
   </div>
   <StateView state={list.state} failure={list.failure} lang={lang} onRetry={()=>void list.refresh()}/>
   {list.state==="empty"&&<p className={styles.muted} role="status">{t.empty}</p>}
@@ -269,7 +270,7 @@ export function LegalHolds({lang}:{lang:Locale}){
     <td><strong>{codeLabel(r.status,lang)}</strong></td><td>{r.version}</td>
     <td>{r.status==="ACTIVE"&&<button type="button" disabled={action.busy}
      aria-label={t.release+" "+r.id.substring(0,8)}
-     onClick={()=>ask(t.releaseConfirm,()=>void action.run("legal-holds/"+r.id+"/release",{expectedVersion:r.version}))}>{t.release}</button>}</td>
+     onClick={()=>ask(t.releaseConfirm,()=>void action.run("legal-holds/"+r.id+"/release",{expectedVersion:r.version}))}><LockOpen aria-hidden="true"/>{t.release}</button>}</td>
    </tr>)}</tbody>
   </table></div>}
   {list.state!=="loading"&&<Pager page={list.page} more={list.more} setPage={list.setPage} lang={lang} disabled={action.busy}/>}
@@ -283,7 +284,7 @@ export function LegalHolds({lang}:{lang:Locale}){
      invalid={tried&&!code.test(reason)} hint={t.errors.invalid_code}/>
     <Input label={t.basisRef} value={basis} onChange={setBasis} invalid={tried&&!reference(basis)} hint={t.errors.invalid_reference}/>
    </div>
-   <button type="submit" disabled={action.busy}>{action.busy?t.busy:t.holdNew}</button>
+   <button type="submit" disabled={action.busy}><Plus aria-hidden="true"/>{action.busy?t.busy:t.holdNew}</button>
   </form>
   <NoticeView notice={action.notice}/>
   {dialog}
@@ -329,7 +330,7 @@ export function ErasureRequests({lang}:{lang:Locale}){
   <p className={styles.muted}>{t.erasureHelp}</p>
   <div className={styles.bar}>
    <StatusFilter value={list.status} onChange={list.setStatus} lang={lang}/>
-   <button type="button" onClick={()=>void list.refresh()} disabled={action.busy}>{t.refresh}</button>
+   <button type="button" onClick={()=>void list.refresh()} disabled={action.busy}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
   </div>
   <StateView state={list.state} failure={list.failure} lang={lang} onRetry={()=>void list.refresh()}/>
   {list.state==="empty"&&<p className={styles.muted} role="status">{t.empty}</p>}
@@ -345,24 +346,24 @@ export function ErasureRequests({lang}:{lang:Locale}){
      {r.status==="REQUESTED"&&<div className={styles.actions}>
       <button type="button" disabled={action.busy} aria-label={t.approve+" "+r.id.substring(0,8)}
        onClick={()=>ask(t.approveConfirm,()=>void action.run("erasure-requests/"+r.id+"/review",
-        {expectedVersion:r.version,approve:true,reason:"APPROVED"}))}>{t.approve}</button>
+        {expectedVersion:r.version,approve:true,reason:"APPROVED"}))}><Check aria-hidden="true"/>{t.approve}</button>
       <button type="button" className={styles.select} disabled={action.busy}
        aria-label={t.deny+" "+r.id.substring(0,8)} aria-expanded={denyFor===r.id}
-       onClick={()=>{setDenyFor(denyFor===r.id?null:r.id);setDenyReason("");}}>{t.deny}</button>
+       onClick={()=>{setDenyFor(denyFor===r.id?null:r.id);setDenyReason("");}}><X aria-hidden="true"/>{t.deny}</button>
      </div>}
      {denyFor===r.id&&<form noValidate onSubmit={e=>{e.preventDefault();void deny(r);}}>
       <Input label={t.denyReason} value={denyReason} onChange={v=>setDenyReason(v.toUpperCase())}
        invalid={denyReason!==""&&!code.test(denyReason)} hint={t.errors.invalid_code}/>
-      <button type="submit" disabled={action.busy||!code.test(denyReason)}>{t.deny}</button>
+      <button type="submit" disabled={action.busy||!code.test(denyReason)}><X aria-hidden="true"/>{t.deny}</button>
      </form>}
      {r.status==="APPROVED"&&<button type="button" disabled={action.busy}
       aria-label={t.fulfil+" "+r.id.substring(0,8)} aria-expanded={fulfilFor===r.id}
-      onClick={()=>{setFulfilFor(fulfilFor===r.id?null:r.id);setFulfilRef("");}}>{t.fulfil}</button>}
+      onClick={()=>{setFulfilFor(fulfilFor===r.id?null:r.id);setFulfilRef("");}}><ClipboardCheck aria-hidden="true"/>{t.fulfil}</button>}
      {fulfilFor===r.id&&<form noValidate onSubmit={e=>{e.preventDefault();
        if(reference(fulfilRef))ask(t.fulfilConfirm,()=>void fulfil(r));}}>
       <Input label={t.fulfilRef} value={fulfilRef} onChange={setFulfilRef}
        invalid={fulfilRef!==""&&!reference(fulfilRef)} hint={t.errors.invalid_reference}/>
-      <button type="submit" disabled={action.busy||!reference(fulfilRef)}>{t.fulfil}</button>
+      <button type="submit" disabled={action.busy||!reference(fulfilRef)}><ClipboardCheck aria-hidden="true"/>{t.fulfil}</button>
      </form>}
     </td></tr>)}</tbody>
   </table></div>}
@@ -376,7 +377,7 @@ export function ErasureRequests({lang}:{lang:Locale}){
     <Input label={t.referenceDate} type="datetime-local" value={reference_} onChange={setReference}
      invalid={tried&&!dateOk} hint={t.invalid}/>
    </div>
-   <button type="submit" disabled={action.busy}>{action.busy?t.busy:t.erasureNew}</button>
+   <button type="submit" disabled={action.busy}><Plus aria-hidden="true"/>{action.busy?t.busy:t.erasureNew}</button>
   </form>
   <NoticeView notice={action.notice}/>
   {dialog}
@@ -423,7 +424,7 @@ export function DisclosureAccounting({lang}:{lang:Locale}){
    <div className={styles.fields}>
     <Input label={t.subject} value={subject} onChange={setSubject} invalid={tried&&!uuidOk(subject)} hint={t.invalid}/>
    </div>
-   <button type="submit" disabled={state==="loading"}>{t.accountingRun}</button>
+   <button type="submit" disabled={state==="loading"}><FileSearch aria-hidden="true"/>{t.accountingRun}</button>
   </form>
   <div aria-live="polite">
    {state!=="idle"&&state!=="ready"&&state!=="empty"&&
@@ -443,7 +444,7 @@ export function DisclosureAccounting({lang}:{lang:Locale}){
       <td><strong>{codeLabel(d.status,lang)}</strong></td></tr>)}</tbody>
     </table></div>}
     <Pager page={page} more={more} setPage={go} lang={lang} disabled={false}/>
-    <button type="button" className={styles.select} onClick={()=>window.print()}>{t.print}</button>
+    <button type="button" className={styles.select} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button>
    </div>}
   </div>
  </section>;

@@ -11,6 +11,7 @@ import {useEffect} from "react";
 import {takeContext,dropContext,type M05Context} from "../../lib/m05/task-context";
 import {useUnsavedNavigation} from "../notes/use-unsaved-navigation";
 import {M05TaskLinks,M05_LEAVE_PROMPT} from "../notes/M05TaskLinks";
+import {Ban,Check,FilePlus2,PenLine,RefreshCcw} from "lucide-react";
 type Locale="en"|"fr";
 type Row={diagnosisId:string;codeSystem:string;code:string;display:string;certainty:string;role:string;differentialOf:string|null;status:string;supersedes:string|null;errorReason:string|null;recordedBy:string;recordedAt:string};
 const SYSTEMS=["ICD-10","ICD-11","SNOMED-CT","LOCAL"] as const;
@@ -116,14 +117,14 @@ export function DiagnosisWorkbench(){
   <fieldset disabled={busy} className={styles.panel}><div className={styles.grid}>
    <EncounterPicker id="dg-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={id=>changeScope(f.patient,id)}/>
    <PatientPicker id="dg-pat" lang={lang} value={f.patient} onChange={id=>changeScope(id,"")}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>{if(discard()){retry.current=null;setF(s=>({...s,...emptyFields}));void load();}}}>{t.load}</button></div></fieldset>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>{if(discard()){retry.current=null;setF(s=>({...s,...emptyFields}));void load();}}} className="button"><RefreshCcw className="icon-md" aria-hidden="true"/>{t.load}</button></div></fieldset>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="ready"&&<div className={styles.panel}><h2>{t.lineageTitle}</h2>
    {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.system}</th><th>{t.code}</th><th>{t.display}</th><th>{t.certainty}</th><th>{t.role}</th><th>{t.status}</th></tr></thead>
-    <tbody>{rows.map(r=><tr key={r.diagnosisId}><td><button type="button" disabled={busy||r.status!=="ACTIVE"} aria-pressed={sel?.diagnosisId===r.diagnosisId} onClick={()=>{if(!inFlight.current&&discard()){retry.current=null;setF(s=>({...s,...emptyFields}));setSel(r);}}}>{r.diagnosisId.slice(0,8)}</button></td>
+    <tbody>{rows.map(r=><tr key={r.diagnosisId}><td><button type="button" disabled={busy||r.status!=="ACTIVE"} aria-pressed={sel?.diagnosisId===r.diagnosisId} onClick={()=>{if(!inFlight.current&&discard()){retry.current=null;setF(s=>({...s,...emptyFields}));setSel(r);}}} className="button"><Check className="icon-md" aria-hidden="true"/>{r.diagnosisId.slice(0,8)}</button></td>
      <td>{r.codeSystem}</td><td>{r.code}</td><td>{r.display}</td><td>{stateLabel(r.certainty,lang)}</td><td>{stateLabel(r.role,lang)}</td><td>{stateLabel(r.status,lang)}{r.supersedes?" · "+t.supersedes+" "+r.supersedes.slice(0,8):""}{r.errorReason?" · "+r.errorReason:""}</td></tr>)}</tbody></table></div>}
   </div>}
   <fieldset disabled={busy} className={styles.panel}><div className={styles.grid}>
@@ -136,9 +137,9 @@ export function DiagnosisWorkbench(){
     <option value="">{t.none}</option>{active.map(r=><option key={r.diagnosisId} value={r.diagnosisId}>{r.code} · {r.display}</option>)}</select></label>
    <Field id="dg-evi" label={t.evidence} value={f.evidence} onChange={set("evidence")}/>
    <Field id="dg-err" label={t.errReason} value={f.errReason} onChange={set("errReason")}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy||!loaded||loadedFor!==currentScope} onClick={record}>{t.record}</button>
-    <button type="button" disabled={busy||!sel||loadedFor!==currentScope} onClick={correct}>{t.correct}</button>
-    <button type="button" disabled={busy||!sel||loadedFor!==currentScope} onClick={markError}>{t.markError}</button></div></fieldset>
+   <div className={styles.actions}><button type="button" disabled={busy||!loaded||loadedFor!==currentScope} onClick={record} className="button"><FilePlus2 className="icon-md" aria-hidden="true"/>{t.record}</button>
+    <button type="button" disabled={busy||!sel||loadedFor!==currentScope} onClick={correct} className="button"><PenLine className="icon-md" aria-hidden="true"/>{t.correct}</button>
+    <button type="button" disabled={busy||!sel||loadedFor!==currentScope} onClick={markError} className="button"><Ban className="icon-md" aria-hidden="true"/>{t.markError}</button></div></fieldset>
   <M05TaskLinks from="M05-S03" lang={lang} targets={["M05-S02","M05-S04","M05-S05"]}
    dirty={false}
    ctx={loaded&&loadedFor===currentScope&&state==="ready"&&uuid.test(f.patient)&&uuid.test(f.encounter)?{patient:f.patient.toLowerCase(),encounter:f.encounter.toLowerCase(),...(handed?.note&&handed.encounter===f.encounter.toLowerCase()?{note:handed.note}:{})}:null}/>

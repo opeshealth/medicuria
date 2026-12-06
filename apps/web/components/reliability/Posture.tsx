@@ -1,4 +1,5 @@
 "use client";
+import {Archive,Check,Gauge,Plus,X} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call,newKey} from "../../lib/reliability/client";
@@ -54,14 +55,14 @@ function Body(){
      <Field id="po-sev" label={t("po.severity")}><select id="po-sev" className={styles.input} value={sev} onChange={e=>setSev(e.target.value)}>{["SEV1","SEV2","SEV3","SEV4"].map(x=><option key={x} value={x}>{enumLabel(lang,"sev",x)}</option>)}</select></Field>
      <Field id="po-win" label={t("po.window")} hint={t("po.evalHelp")}><input id="po-win" inputMode="numeric" className={styles.input} value={win} onChange={e=>setWin(e.target.value)}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("po.evaluate")} busy={busy} reason={evalWhy} onClick={()=>setPending({kind:"evaluate"})}/></div>
+    <div className={styles.actions}><ActionButton label={t("po.evaluate")} icon={Gauge} busy={busy} reason={evalWhy} onClick={()=>setPending({kind:"evaluate"})}/></div>
    </>}
   </section>
   {pending&&<section className={`${styles.banner} ${styles.bannerWarn}`} role="alertdialog" aria-labelledby="po-cf">
    <strong id="po-cf">{pending.kind==="evaluate"?t("po.confirmEval"):pending.kind==="approve"?t("po.confirmApprove"):t("po.confirmRetire")}</strong>
    <div className={styles.actions}>
-    <ActionButton label={t("po.confirmYes")} tone={pending.kind==="retire"?"danger":"primary"} busy={busy} onClick={confirm}/>
-    <ActionButton label={t("common.cancel")} tone="secondary" onClick={()=>setPending(null)}/>
+    <ActionButton label={t("po.confirmYes")} icon={Check} tone={pending.kind==="retire"?"danger":"primary"} busy={busy} onClick={confirm}/>
+    <ActionButton label={t("common.cancel")} icon={X} tone="secondary" onClick={()=>setPending(null)}/>
    </div>
   </section>}
   <ActionError failure={fail} onReload={reloadAll}/>
@@ -75,8 +76,8 @@ function Body(){
      <tbody>{pols.data.items.map(x=><tr key={x.id}>
       <td className={styles.mono}>{x.basisRef}</td><td>{x.rpoObjectiveSeconds}</td><td>{x.rtoObjectiveSeconds}</td><td>{x.maxVerifiedBackupAgeSeconds}</td><td>{x.drillIntervalSeconds}</td>
       <td><Badge tone={toneFor(x.status==="ACTIVE"?"OK":x.status)}>{enumLabel(lang,"policy",x.status)}</Badge></td>
-      <td>{x.status==="DRAFT"&&<ActionButton label={t("po.approve")} busy={busy} onClick={()=>setPending({kind:"approve",policy:x})}/>}
-       {x.status==="ACTIVE"&&<ActionButton label={t("po.retire")} tone="danger" busy={busy} onClick={()=>setPending({kind:"retire",policy:x})}/>}</td>
+      <td>{x.status==="DRAFT"&&<ActionButton label={t("po.approve")} icon={Check} busy={busy} onClick={()=>setPending({kind:"approve",policy:x})}/>}
+       {x.status==="ACTIVE"&&<ActionButton label={t("po.retire")} icon={Archive} tone="danger" busy={busy} onClick={()=>setPending({kind:"retire",policy:x})}/>}</td>
      </tr>)}</tbody>
     </table></div>
     <p className={styles.hint}>{t("po.needSecond")}</p>
@@ -93,7 +94,7 @@ function Body(){
     <Field id="po-age" label={t("po.maxAge")}><input id="po-age" inputMode="numeric" className={styles.input} value={maxAge} onChange={e=>setMaxAge(e.target.value)}/></Field>
     <Field id="po-dr" label={t("po.drillInt")}><input id="po-dr" inputMode="numeric" className={styles.input} value={drill} onChange={e=>setDrill(e.target.value)}/></Field>
    </div>
-   <div className={styles.actions}><ActionButton label={t("po.create")} busy={busy} reason={createWhy} onClick={create}/></div>
+   <div className={styles.actions}><ActionButton label={t("po.create")} icon={Plus} busy={busy} reason={createWhy} onClick={create}/></div>
   </section>
   <section className={styles.panel} aria-labelledby="pa-h">
    <h2 id="pa-h">{t("po.alarms")}</h2>

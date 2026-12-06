@@ -3,6 +3,8 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
+import {Activity,ArrowRightLeft,ChevronLeft,ChevronRight,GitCompare,History,ListOrdered,LogIn,RefreshCw,RotateCcw} from "lucide-react";
+import type {LucideIcon} from "lucide-react";
 import {createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "./offline.module.css";
@@ -14,12 +16,12 @@ type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boo
 const OfContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true});
 export function useOf(){return useContext(OfContext);}
 
-const NAV:{href:string;slug:string;key:Key;id:string}[]=[
- {href:screenPath("M38-S01"),slug:"status",key:"nav.status",id:"M38-S01"},
- {href:screenPath("M38-S02"),slug:"queue",key:"nav.queue",id:"M38-S02"},
- {href:screenPath("M38-S03"),slug:"conflicts",key:"nav.conflicts",id:"M38-S03"},
- {href:screenPath("M38-S04"),slug:"transfers",key:"nav.transfers",id:"M38-S04"},
- {href:screenPath("M38-S05"),slug:"history",key:"nav.history",id:"M38-S05"}
+const NAV:{href:string;slug:string;key:Key;id:string;icon:LucideIcon}[]=[
+ {href:screenPath("M38-S01"),slug:"status",key:"nav.status",id:"M38-S01",icon:Activity},
+ {href:screenPath("M38-S02"),slug:"queue",key:"nav.queue",id:"M38-S02",icon:ListOrdered},
+ {href:screenPath("M38-S03"),slug:"conflicts",key:"nav.conflicts",id:"M38-S03",icon:GitCompare},
+ {href:screenPath("M38-S04"),slug:"transfers",key:"nav.transfers",id:"M38-S04",icon:ArrowRightLeft},
+ {href:screenPath("M38-S05"),slug:"history",key:"nav.history",id:"M38-S05",icon:History}
 ];
 export {NAV};
 
@@ -58,7 +60,7 @@ export function OfFrame({active,title,intro,children}:{active:string;title:Key;i
     <nav aria-label={t("nav.label")}>
      <ul className={styles.nav}>
       {NAV.map(n=><li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={n.slug===active?"page":undefined}>
-       {t(n.key)}</Link></li>)}
+       <n.icon className="icon-md" aria-hidden="true"/>{t(n.key)}</Link></li>)}
      </ul>
     </nav>
     {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
@@ -89,9 +91,9 @@ export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void
  return <div className={`${styles.banner} ${tone}`} role="alert">
   <strong>{t(title)}</strong><p>{t(hint)}</p>
   <div className={styles.actions}>
-   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/login?workspace=operations">{t("state.signIn")}</a>}
+   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/login?workspace=operations"><LogIn className="icon-md" aria-hidden="true"/>{t("state.signIn")}</a>}
    {onRetry&&failure.kind!=="unauthorized"&&failure.kind!=="forbidden"&&
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}>{t("common.retry")}</button>}
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}><RotateCcw className="icon-md" aria-hidden="true"/>{t("common.retry")}</button>}
   </div>
  </div>;
 }
@@ -106,7 +108,7 @@ export function ActionError({failure,onReload}:{failure:Failure|null;onReload?:(
  return <div className={`${styles.banner} ${failure.kind==="conflict"||failure.kind==="invalid"?styles.bannerDanger:styles.bannerWarn}`} role="alert">
   <strong>{msg}</strong>
   {failure.details.length>0&&<p>{failure.details.map(d=>safetyLabel(lang,d)).join(" · ")}</p>}
-  {stale&&onReload&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onReload}>{t("common.reload")}</button></div>}
+  {stale&&onReload&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onReload}><RefreshCw className="icon-md" aria-hidden="true"/>{t("common.reload")}</button></div>}
  </div>;
 }
 export function Notice({children}:{children:ReactNode}){
@@ -158,19 +160,19 @@ export function Pager({page,size,total,onPage}:{page:number;size:number;total:nu
  return <div className={styles.pager}>
   <span role="status">{t("common.total",{total})} · {t("common.page",{page:page+1,pages})}</span>
   <span className={styles.actions} style={{marginTop:0}}>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page<=0} onClick={()=>onPage(page-1)}>{t("common.previous")}</button>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={pages<=page+1} onClick={()=>onPage(page+1)}>{t("common.next")}</button>
+   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page<=0} onClick={()=>onPage(page-1)}><ChevronLeft className="icon-md" aria-hidden="true"/>{t("common.previous")}</button>
+   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={pages<=page+1} onClick={()=>onPage(page+1)}>{t("common.next")}<ChevronRight className="icon-md" aria-hidden="true"/></button>
   </span>
  </div>;
 }
 /** A button that is either wired to an action or disabled WITH a visible reason. */
-export function ActionButton({label,onClick,reason,tone="primary",busy}:{label:string;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean}){
+export function ActionButton({label,icon:Icon,onClick,reason,tone="primary",busy}:{label:string;icon:LucideIcon;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean}){
  const {online,t}=useOf();
  const why=reason??(!online?t("disabled.offline"):null);
  const cls=tone==="danger"?styles.btnDanger:tone==="secondary"?styles.btnSecondary:"";
  const id=useId();
  return <span>
-  <button type="button" className={`${styles.btn} ${cls}`} disabled={!!why||busy} aria-describedby={why?id:undefined} onClick={onClick}>{label}</button>
+  <button type="button" className={`${styles.btn} ${cls}`} disabled={!!why||busy} aria-describedby={why?id:undefined} onClick={onClick}><Icon className="icon-md" aria-hidden="true"/>{label}</button>
   {why&&<span id={id} className={styles.actionNote} style={{display:"block"}}>{why}</span>}
  </span>;
 }

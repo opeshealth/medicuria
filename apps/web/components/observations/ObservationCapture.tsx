@@ -171,15 +171,15 @@ export default function ObservationCapture(){
  return <main className="syn-m06" lang={lang} data-real-screen-id="M06-S01">
   <WorkspaceHomeLink lang={lang}/>
   <header><h1>{x.title}</h1>
-   <OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
+   <OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.note}</p>
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>
    <PatientPicker id="obs-patient" lang={lang} value={patient} onChange={id=>changeContext(id,"")}/>
    <EncounterPicker id="obs-encounter" lang={lang} patient={patient} value={encounter} onChange={id=>changeContext(patient,id)}/>
    <div className="syn-m06-actions">
-    <button type="submit" disabled={busy}>{x.load}</button>
-    <button type="button" onClick={()=>changeContext("","")}>{x.clear}</button>
+    <button type="submit" disabled={busy}><RefreshCw aria-hidden="true"/>{x.load}</button>
+    <button type="button" onClick={()=>changeContext("","")}><Eraser aria-hidden="true"/>{x.clear}</button>
    </div>
   </form>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{status}{phase!=="done"&&message&&<span> {message}</span>}</div>
@@ -199,14 +199,14 @@ export default function ObservationCapture(){
    {source==="DEVICE_VERIFIED"&&<label>{x.device}<input value={device} maxLength={128} onChange={e=>setDevice(e.target.value)} autoComplete="off"/></label>}
    <label>{x.detail}<input value={detail} maxLength={100} onChange={e=>setDetail(e.target.value)} autoComplete="off"/></label>
    </fieldset>
-   <button type="submit" disabled={busy||!complete}>{attempt.current?x.retry:x.submit}</button>
+   <button type="submit" disabled={busy||!complete}><Save aria-hidden="true"/>{attempt.current?x.retry:x.submit}</button>
   </form>}
   {loaded&&<section aria-label={x.listTitle}><h2>{x.listTitle}</h2>
    <label>{x.listCode}<input id="ob-list-code" value={listCode} maxLength={128} onChange={e=>setListCode(e.target.value)} autoComplete="off"/></label>
-   <div className="syn-m06-actions"><button type="button" disabled={listPhase==="loading"||!listCode.trim()} aria-describedby={listCode.trim()?undefined:"ob-list-need"} onClick={()=>void list()}>{x.listShow}</button>{!listCode.trim()&&<small id="ob-list-need"> {x.listNeed}</small>}</div>
+   <div className="syn-m06-actions"><button type="button" disabled={listPhase==="loading"||!listCode.trim()} aria-describedby={listCode.trim()?undefined:"ob-list-need"} onClick={()=>void list()}><List aria-hidden="true"/>{x.listShow}</button>{!listCode.trim()&&<small id="ob-list-need"> {x.listNeed}</small>}</div>
    <div role="status" aria-live="polite" data-list-status={listPhase}>{listPhase==="idle"?x.listIdle:listPhase==="ready"?(listed.length?listMore?x.listMore:"":x.listEmpty):x[listPhase]}</div>
-   {listed.length>0&&<table><thead><tr><th>{x.code}</th><th>{x.value}</th><th>{x.unit}</th><th>{x.at}</th><th>{x.status}</th><th>{x.meaning}</th></tr></thead>
-    <tbody>{listed.map(o=><tr key={o.id} data-observation-id={o.id}><td>{o.code}</td><td>{o.value}</td><td>{o.unit}</td><td>{o.measuredAt}</td><td>{stateLabel(o.status,lang)}</td><td>{interpretationText(o.interpretation,lang)}</td></tr>)}</tbody></table>}
+   {listed.length>0&&<div className="syn-m06-scroll"><table><thead><tr><th>{x.code}</th><th>{x.value}</th><th>{x.unit}</th><th>{x.at}</th><th>{x.status}</th><th>{x.meaning}</th></tr></thead>
+    <tbody>{listed.map(o=><tr key={o.id} data-observation-id={o.id}><td>{o.code}</td><td>{o.value}</td><td>{o.unit}</td><td>{o.measuredAt}</td><td>{stateLabel(o.status,lang)}</td><td>{interpretationText(o.interpretation,lang)}</td></tr>)}</tbody></table></div>}
   </section>}
   </fieldset>
  </main>;

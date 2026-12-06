@@ -1,4 +1,5 @@
 "use client";
+import {Check,Pencil,RefreshCw,Save,Send,Undo2,X} from "lucide-react";
 import {useRef,useState} from "react";
 import {call,newKey} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
@@ -49,7 +50,7 @@ function Inner(){
     <Field id="fm-s" label={t("tm.status")}><select id="fm-s" className={styles.input} value={status} onChange={ev=>{setStatus(ev.target.value);setPage(0);}}>
      <option value="">{t("common.any")}</option>{STATUSES.map(s=><option key={s} value={s}>{enumLabel(lang,"formulary",s)}</option>)}</select></Field>
    </div>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}>{t("common.refresh")}</button></div>
+   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
    <div aria-busy={list.phase==="loading"} style={{marginTop:12}}>
     {list.phase==="loading"&&!list.data&&<Loading/>}
     {list.phase==="failed"&&list.failure&&<FailureView failure={list.failure} onRetry={list.reload}/>}
@@ -78,8 +79,8 @@ function Inner(){
       <Field id="ff-x" label={t("fm.restrictions")} wide><textarea id="ff-x" className={styles.input} value={f.restr} onChange={ev=>edit({restr:ev.target.value})}/></Field>
      </div>
      <div className={styles.actions}>
-      <ActionButton label={mode==="new"?t("fm.create"):t("fm.save")} reason={formReason} busy={busy} onClick={()=>void submitForm()}/>
-      {mode==="edit"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setMode("new");setF(blank);}}>{t("common.cancel")}</button>}
+      <ActionButton icon={Save} label={mode==="new"?t("fm.create"):t("fm.save")} reason={formReason} busy={busy} onClick={()=>void submitForm()}/>
+      {mode==="edit"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=><X aria-hidden="true"/>{setMode("new");setF(blank);}}>{t("common.cancel")}</button>}
      </div>
     </form>
     <ActionError failure={failure} onReload={()=>{detail.reload();list.reload();setFailure(null);}}/>
@@ -102,16 +103,16 @@ function Inner(){
       <dt>{t("common.version")}</dt><dd>{e.version}</dd>
      </dl>
      <div className={styles.actions}>
-      <ActionButton label={t("fm.submit")} tone={e.status==="DRAFT"?"primary":"secondary"} reason={why(["DRAFT"])} busy={busy} onClick={()=>void step("submit",{expectedVersion:e.version})}/>
-      <ActionButton label={t("fm.approve")} tone={e.status==="SUBMITTED"?"primary":"secondary"} reason={why(["SUBMITTED"])} busy={busy} onClick={()=>void step("decision",{expectedVersion:e.version,approve:true})}/>
-      <ActionButton label={t("fm.save")} tone="secondary" reason={why(["DRAFT"])} onClick={startEdit}/>
-      <ActionButton label={t("fm.withdraw")} tone="secondary" reason={why(["DRAFT","APPROVED"])} busy={busy} onClick={()=>void step("withdraw",{expectedVersion:e.version})}/>
-      <ActionButton label={t("fm.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
+      <ActionButton icon={Send} label={t("fm.submit")} tone={e.status==="DRAFT"?"primary":"secondary"} reason={why(["DRAFT"])} busy={busy} onClick={()=>void step("submit",{expectedVersion:e.version})}/>
+      <ActionButton icon={Check} label={t("fm.approve")} tone={e.status==="SUBMITTED"?"primary":"secondary"} reason={why(["SUBMITTED"])} busy={busy} onClick={()=>void step("decision",{expectedVersion:e.version,approve:true})}/>
+      <ActionButton icon={Pencil} label={t("fm.save")} tone="secondary" reason={why(["DRAFT"])} onClick={startEdit}/>
+      <ActionButton icon={Undo2} label={t("fm.withdraw")} tone="secondary" reason={why(["DRAFT","APPROVED"])} busy={busy} onClick={()=>void step("withdraw",{expectedVersion:e.version})}/>
+      <ActionButton icon={X} label={t("fm.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
      </div>
      {rejecting&&<div className={styles.formGrid} style={{marginTop:12}}>
       <Field id="fm-note" label={t("fm.rejectReason")} wide><input id="fm-note" className={styles.input} autoFocus maxLength={300} value={note} onChange={ev=>setNote(ev.target.value)}/></Field>
-      <div className={styles.actions}><ActionButton label={t("fm.reject")} tone="danger" busy={busy} reason={note.trim()?null:t("err.reason_required")} onClick={()=>void step("decision",{expectedVersion:e.version,approve:false,note:note.trim()})}/>
-       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRejecting(false)}>{t("common.cancel")}</button></div>
+      <div className={styles.actions}><ActionButton icon={X} label={t("fm.reject")} tone="danger" busy={busy} reason={note.trim()?null:t("err.reason_required")} onClick={()=>void step("decision",{expectedVersion:e.version,approve:false,note:note.trim()})}/>
+       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRejecting(false)}><X aria-hidden="true"/>{t("common.cancel")}</button></div>
      </div>}
      <h3>{t("fm.history")}</h3>
      <ol className={styles.timeline}>{(e.history??[]).map((h:any)=><li key={h.eventId}><strong>{h.action}</strong> {h.fromStatus?`${h.fromStatus} → `:""}{h.toStatus}

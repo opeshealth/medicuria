@@ -7,6 +7,7 @@ import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
+import {ArrowLeft,ArrowRight,Ban,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Hourglass,Link2,Lock,LockOpen,PackagePlus,RefreshCw,Repeat,ShieldCheck,TimerOff,UserCheck,UserX} from "lucide-react";
 import {api,uuid,code,type Row} from "../../lib/scheduling/client";
 import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
@@ -14,6 +15,7 @@ import act from "../shared-pickers/actions.module.css";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
 type Locale="en"|"fr";
+const SCREEN_ICONS={"M02-S01":CalendarDays,"M02-S02":CalendarPlus,"M02-S03":FileText,"M02-S04":Hourglass,"M02-S05":Boxes};
 const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M02-S01",en:"Appointment calendar",fr:"Calendrier des rendez-vous"},
  {id:"M02-S02",en:"Appointment booking",fr:"Réservation d'un rendez-vous"},
@@ -164,7 +166,7 @@ function PatientProofPicker({id,lang,purpose,proofId,patientRef,onChange}:{id:st
   <details><summary>{lang==="fr"?"J'ai déjà une preuve":"I already have a proof"}</summary>
   <Field label={t.proof} value={proofId} onChange={value=>{generation.current++;onChange(value,"");setStatus("idle");}}/>
   <button type="button" disabled={!uuid.test(proofId)||status==="checking"} onClick={()=>void verify()}>
-   {lang==="fr"?"Vérifier le patient":"Verify patient"}
+   <ShieldCheck aria-hidden="true"/>{lang==="fr"?"Vérifier le patient":"Verify patient"}
   </button></details>
   <output id={id} aria-live="polite">{patientRef?t.subject+" · "+patientRef:
    status==="checking"?(lang==="fr"?"Vérification en cours…":"Verifying…"):
@@ -420,7 +422,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   if(!uuid.test(form.offeredSlotId)){setMessage(t.invalid);return;}
   void run("appointments/"+id+"/reschedule",{expectedVersion:version,slotId:form.offeredSlotId});
  };
- return <main className={styles.root} lang={lang} data-screen-id={screen}>
+ return <main className={styles.root+" "+styles.iconed} lang={lang} data-screen-id={screen}>
   <div className={styles.head}><div>
    <h1>{current[lang]}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang}
@@ -429,9 +431,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   <p className={styles.warning}>{t.warning}</p>
   <nav className={styles.nav} aria-label={t.workflow}>{screens.map(x=>
    <Link key={x.id} data-screen-id={x.id} href={screenPath(x.id)} aria-current={screen===x.id?"page":undefined} onClick={guard}>
-    {x[lang]}</Link>)}</nav>
+    {(()=>{const NavIcon=SCREEN_ICONS[x.id];return <NavIcon aria-hidden="true"/>;})()}{x[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.records}</h2>
-   <button className={act.secondary} type="button" disabled={locked} onClick={()=>void refresh()}>{t.reload}</button></div>
+   <button className={act.secondary} type="button" disabled={locked} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.reload}</button></div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
   {!online&&<p role="alert" className={styles.warning}>{t.offline}</p>}
   {state==="signin"&&<div role="alert">{message===t.expired&&<p>{t.expired}</p>}<RefusalState kind="signin"/></div>}
@@ -446,17 +448,17 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <tbody>{rows.map(row=><tr key={row.id}>
       <td><button type="button" aria-pressed={selected?.id===row.id}
        onClick={()=>{setSelected(row);pick("slotId",row.id);if(row.resource_id)pick("resourceId",row.resource_id);}}>
-       {row.id.slice(0,8)}</button></td><td>{stateLabel(row.status,lang)}</td>
+       <ChevronRight aria-hidden="true"/>{row.id.slice(0,8)}</button></td><td>{stateLabel(row.status,lang)}</td>
       <td>{when(row.starts_at||row.created_at)}</td>
      </tr>)}</tbody></table></div>}
    {cursor&&<div className={styles.actions}><button type="button" disabled={locked}
-    onClick={()=>void loadMore()}>{t.loadMore}</button></div>}
+    onClick={()=>void loadMore()}><ChevronsDown aria-hidden="true"/>{t.loadMore}</button></div>}
    {selected&&<details className={styles.details}><summary>{t.details}: {selected.id}</summary>
     <dl>{Object.entries(selected).map(([k,v])=><div key={k}><dt>{fieldName(k,lang)}</dt>
      <dd>{k==="status"?stateLabel(v,lang):typeof v==="boolean"?(v?(lang==="fr"?"Oui":"Yes"):(lang==="fr"?"Non":"No")):String(v??"—")}</dd></div>)}</dl></details>}
    {screen==="M02-S01"&&selected&&<Link href={screenPath("M02-S02")}
     onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({slotId:selected.id,...(selected.resource_id?{resourceId:selected.resource_id}:{})});}}>
-    {t.book} — {selected.id.slice(0,8)}</Link>}
+    <CalendarPlus aria-hidden="true"/>{t.book} — {selected.id.slice(0,8)}</Link>}
    {screen==="M02-S01"&&<div>
     <h2>{t.blockSlot}</h2>
     {selected?.block_reason&&<p>{t.blockedWith}: {selected.block_reason}</p>}
@@ -464,9 +466,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <div className={styles.grid}>
       <Field label={t.blockReason} value={form.blockReason} onChange={change("blockReason")}/>
      </div><div className={styles.actions}>
-      <button disabled={locked||!selected||selected.status!=="OPEN"} type="submit">{t.blockSlot}</button>
+      <button disabled={locked||!selected||selected.status!=="OPEN"} type="submit"><Lock aria-hidden="true"/>{t.blockSlot}</button>
       <button type="button" disabled={locked||!selected||selected.status!=="BLOCKED"}
-       onClick={()=>blockAction("unblock")}>{t.unblockSlot}</button></div></form></div>}
+       onClick={()=>blockAction("unblock")}><LockOpen aria-hidden="true"/>{t.unblockSlot}</button></div></form></div>}
   </div>}
   {state==="ready"&&<div className={styles.panel}>
    {screen==="M02-S02"&&<form onSubmit={e=>{e.preventDefault();booking();}}>
@@ -475,8 +477,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <Field label={t.slot} value={form.slotId} onChange={change("slotId")}/>
      <Field label={t.extraSlots} value={form.extraSlots} onChange={change("extraSlots")}/>
     </div>{carried&&form.slotId&&<p className={styles.muted}>{t.carried}: {t.slot} {form.slotId.slice(0,8)}</p>}
-    <button type="submit" disabled={locked}>{t.book}</button>
-    {booked&&<p><Link href={screenPath("M02-S03")}>{t.openDetail} — {booked.slice(0,8)}</Link></p>}</form>}
+    <button type="submit" disabled={locked}><CalendarCheck aria-hidden="true"/>{t.book}</button>
+    {booked&&<p><Link href={screenPath("M02-S03")}><ArrowRight aria-hidden="true"/>{t.openDetail} — {booked.slice(0,8)}</Link></p>}</form>}
    {screen==="M02-S03"&&selected&&<div>
     <h2>{t.actions}</h2><p>{t.selected}: {selected.id} ({stateLabel(selected.status,lang)})</p>
     {["REQUESTED","CONFIRMED"].includes(selected.status)&&<details key={selected.id}><summary>{lang==="fr"?"La preuve de ce rendez-vous a expiré":"The proof of this appointment has expired"}</summary>
@@ -485,14 +487,14 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <div className={styles.grid}><Field label={t.closureReason} value={form.closureReason} onChange={change("closureReason")}/></div>
     <div className={styles.actions}>
      {selected.status==="REQUESTED"&&<button type="button" disabled={locked}
-      onClick={()=>action("confirm")}>{t.confirm}</button>}
+      onClick={()=>action("confirm")}><CircleCheck aria-hidden="true"/>{t.confirm}</button>}
      {selected.status==="CONFIRMED"&&<>
-      <button type="button" disabled={locked} onClick={()=>action("arrive")}>{t.arrive}</button>
-      <button className={act.secondary} type="button" disabled={locked} onClick={()=>action("no-show")}>{t.noShow}</button></>}
+      <button type="button" disabled={locked} onClick={()=>action("arrive")}><UserCheck aria-hidden="true"/>{t.arrive}</button>
+      <button className={act.secondary} type="button" disabled={locked} onClick={()=>action("no-show")}><UserX aria-hidden="true"/>{t.noShow}</button></>}
      {selected.status==="ARRIVED"&&<button type="button" disabled={locked}
-      onClick={()=>action("fulfil")}>{t.fulfil}</button>}
+      onClick={()=>action("fulfil")}><CheckCheck aria-hidden="true"/>{t.fulfil}</button>}
      {["REQUESTED","CONFIRMED","ARRIVED"].includes(selected.status)&&
-      <button className={act.secondary} type="button" disabled={locked} onClick={()=>action("cancel")}>{t.cancel}</button>}
+      <button className={act.secondary} type="button" disabled={locked} onClick={()=>action("cancel")}><Ban aria-hidden="true"/>{t.cancel}</button>}
     </div>
     <h2>{t.historyTitle}</h2>
     {history&&history.length?<div className={styles.tableWrap}><table className={styles.table}>
@@ -513,14 +515,14 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
         <div className={styles.grid}>
          <Field label={t.encounterRef} value={form.encounterRef} onChange={change("encounterRef")}/>
          <Field label={t.referralRef} value={form.referralRef} onChange={change("referralRef")}/>
-        </div><button type="submit" disabled={locked}>{t.saveLinks}</button></form>}
+        </div><button type="submit" disabled={locked}><Link2 aria-hidden="true"/>{t.saveLinks}</button></form>}
      </>}
     <p className={styles.muted}>{t.governance}</p>
     <div className={styles.actions}>
      {rows.findIndex(r=>r.id===selected.id)<rows.length-1&&<button type="button" disabled={locked}
       onClick={()=>{if(dirty&&!window.confirm(t.leave))return;setDirty(false);
-       const next=rows[rows.findIndex(r=>r.id===selected.id)+1];wanted.current=next.id;setSelected(next);}}>{t.nextRecord}</button>}
-     <Link href={screenPath("M02-S01")} onClick={guard}>{t.backCalendar}</Link></div>
+       const next=rows[rows.findIndex(r=>r.id===selected.id)+1];wanted.current=next.id;setSelected(next);}}><ArrowRight aria-hidden="true"/>{t.nextRecord}</button>}
+     <Link href={screenPath("M02-S01")} onClick={guard}><ArrowLeft aria-hidden="true"/>{t.backCalendar}</Link></div>
    </div>}
    {screen==="M02-S04"&&<>
     <h2>{t.createWait}</h2>
@@ -533,9 +535,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
        {[1,2,3,4,5,6,7,8,9].map(v=><option key={v} value={String(v)}>{v}</option>)}</select></label>
       <Field label={t.prefFrom} type="datetime-local" value={form.prefFrom} onChange={change("prefFrom")}/>
       <Field label={t.prefUntil} type="datetime-local" value={form.prefUntil} onChange={change("prefUntil")}/>
-     </div><button disabled={locked} type="submit">{t.createWait}</button></form>
+     </div><button disabled={locked} type="submit"><Hourglass aria-hidden="true"/>{t.createWait}</button></form>
     {selected?.resource_id&&<p><Link href={screenPath("M02-S05")}
-     onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.resource_id)writeHandoff({resourceId:selected.resource_id});}}>{t.findSlots}</Link></p>}
+     onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.resource_id)writeHandoff({resourceId:selected.resource_id});}}><CalendarSearch aria-hidden="true"/>{t.findSlots}</Link></p>}
     <h2>{t.offer}</h2><div className={styles.grid}>
      <Field label={t.slot} value={form.offeredSlotId} onChange={change("offeredSlotId")}/>
      <Field label={t.offerExpiry} type="datetime-local" value={form.offerExpiry} onChange={change("offerExpiry")}/></div>
@@ -546,11 +548,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <div><dt>{t.expiresAt}</dt><dd>{selected.offer_expires_at?when(selected.offer_expires_at):"—"}</dd></div></dl>}
     <div className={styles.actions}>
      {selected?.status==="WAITING"&&<button type="button" disabled={locked}
-      onClick={()=>action("offer",true)}>{t.offer}</button>}
+      onClick={()=>action("offer",true)}><CalendarClock aria-hidden="true"/>{t.offer}</button>}
      {selected?.status==="OFFERED"&&<button type="button" disabled={locked}
-      onClick={()=>action("accept")}>{t.accept}</button>}
+      onClick={()=>action("accept")}><CircleCheck aria-hidden="true"/>{t.accept}</button>}
      {selected?.status==="OFFERED"&&selected.offer_expires_at&&Date.parse(selected.offer_expires_at)<=Date.now()&&
-      <button type="button" disabled={locked} onClick={()=>action("expire")}>{t.expire}</button>}
+      <button type="button" disabled={locked} onClick={()=>action("expire")}><TimerOff aria-hidden="true"/>{t.expire}</button>}
     </div>
     <h2>{t.move}</h2><p className={styles.muted}>{t.work}</p>
     <p>{lang==="fr"?"Les ressources associées restent réservées ensemble si elles sont toutes disponibles au nouvel horaire.":"All companion resources must be available at the new time to move the appointment."}</p>
@@ -558,7 +560,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.date}</th></tr></thead>
      <tbody>{appointments.filter(x=>["REQUESTED","CONFIRMED"].includes(x.status)).map(x=>
       <tr key={x.id}><td><button type="button" disabled={locked} onClick={()=>move(x.id,x.version)}>
-       {x.id.slice(0,8)}</button></td><td>{stateLabel(x.status,lang)}</td>
+       <CalendarClock aria-hidden="true"/>{x.id.slice(0,8)}</button></td><td>{stateLabel(x.status,lang)}</td>
        <td>{when(x.created_at)}</td></tr>)}</tbody>
     </table></div>
    </>}
@@ -567,7 +569,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <form onSubmit={e=>{e.preventDefault();saveZone();}}>
      <div className={styles.grid}>
       <Field label={t.zoneInput} value={form.timeZone} onChange={change("timeZone")}/>
-     </div><button disabled={locked} type="submit">{t.setZone}</button></form>
+     </div><button disabled={locked} type="submit"><Clock aria-hidden="true"/>{t.setZone}</button></form>
     <h2>{t.addResource}</h2>
     <form onSubmit={e=>{e.preventDefault();addResource();}}>
      <div className={styles.grid}>
@@ -580,14 +582,14 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
        <option value="no">{t.no}</option><option value="yes">{t.yes}</option></select></label>
       <Field label={t.qualification} value={form.qualification} onChange={change("qualification")}/>
      </div><p className={styles.muted}>{t.roster}</p>
-     <button disabled={locked} type="submit">{t.addResource}</button></form>
+     <button disabled={locked} type="submit"><PackagePlus aria-hidden="true"/>{t.addResource}</button></form>
     <h2>{t.publish}</h2>
     <form onSubmit={e=>{e.preventDefault();publishSlot();}}>
      <div className={styles.grid}>
       <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
       <Field label={t.start} type="datetime-local" value={form.startsAt} onChange={change("startsAt")}/>
       <Field label={t.end} type="datetime-local" value={form.endsAt} onChange={change("endsAt")}/>
-     </div><button disabled={locked} type="submit">{t.publish}</button></form>
+     </div><button disabled={locked} type="submit"><CalendarPlus aria-hidden="true"/>{t.publish}</button></form>
     <h2>{t.recurrence}</h2>
     <form onSubmit={e=>{e.preventDefault();expand();}}>
      <div className={styles.grid}>
@@ -597,27 +599,27 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.ruleDays} value={form.ruleDays} onChange={change("ruleDays")}/>
       <Field label={t.ruleFrom} type="date" value={form.ruleFrom} onChange={change("ruleFrom")}/>
       <Field label={t.ruleUntil} type="date" value={form.ruleUntil} onChange={change("ruleUntil")}/>
-     </div><button disabled={locked} type="submit">{t.expand}</button></form>
+     </div><button disabled={locked} type="submit"><Repeat aria-hidden="true"/>{t.expand}</button></form>
     <h2>{t.availability}</h2>
     <form onSubmit={e=>{e.preventDefault();void showOpen();}}>
      <div className={styles.grid}>
       <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
       <Field label={t.windowFrom} type="datetime-local" value={form.availFrom} onChange={change("availFrom")}/>
       <Field label={t.windowTo} type="datetime-local" value={form.availTo} onChange={change("availTo")}/>
-     </div><button disabled={locked} type="submit">{t.checkAvailability}</button></form>
+     </div><button disabled={locked} type="submit"><CalendarSearch aria-hidden="true"/>{t.checkAvailability}</button></form>
     {open&&(open.slots.length?<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.select}</th><th>{t.start}</th><th>{t.end}</th></tr></thead>
      <tbody>{open.slots.map(s=><tr key={s.slotId}>
       <td><Link href={screenPath("M02-S02")}
        onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({slotId:s.slotId,resourceId:open.resourceId});}}>
-       {t.bookSlot} {s.slotId.slice(0,8)}</Link></td>
+       <CalendarPlus aria-hidden="true"/>{t.bookSlot} {s.slotId.slice(0,8)}</Link></td>
       <td>{when(s.startsAt)}</td><td>{when(s.endsAt)}</td></tr>)}</tbody></table></div>:
      <p role="status">{t.noSlots}</p>)}
    </>}
   </div>}
   {altNote&&state==="ready"&&<p className={styles.notice} role="status">{altNote}</p>}
   {alternatives&&state==="ready"&&<div className={styles.panel} data-booking-alternatives={alternatives.resourceId}><p role="status">{t.alternatives}</p>
-   <ul>{alternatives.slots.map(a=><li key={a.slotId}>{when(a.startsAt)} – {when(a.endsAt)} <button type="button" onClick={()=>{change("slotId")(a.slotId);setAlternatives(null);}}>{t.useSlot}</button></li>)}</ul></div>}
+   <ul>{alternatives.slots.map(a=><li key={a.slotId}>{when(a.startsAt)} – {when(a.endsAt)} <button type="button" onClick={()=>{change("slotId")(a.slotId);setAlternatives(null);}}><CalendarCheck aria-hidden="true"/>{t.useSlot}</button></li>)}</ul></div>}
   {message&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
   <p className={styles.footer}>{t.guidance} {t.notCertified}</p>
  </main>;

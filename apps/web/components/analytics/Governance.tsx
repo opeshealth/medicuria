@@ -1,4 +1,5 @@
 "use client";
+import {Check,Save,Send,X} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,humanize,styles,toneFor,useAn,useLoad} from "./ui";
 import {call,newKey} from "../../lib/analytics/client";
@@ -48,8 +49,8 @@ export default function Governance(){
  };
  const nm=(x:{nameEn:string;nameFr:string})=>lang==="fr"?x.nameFr:x.nameEn;
  const decisions=(kind:"metric"|"report",x:{id:string;version:number;status:string},label:string)=>x.status==="DRAFT"&&<span className={styles.actions}>
-  <ActionButton label={t("gv.approve")} busy={busy} onClick={()=>setPending({kind,id:x.id,label,version:x.version,approve:true})}/>
-  <ActionButton label={t("gv.reject")} tone="danger" busy={busy} onClick={()=>setPending({kind,id:x.id,label,version:x.version,approve:false})}/>
+  <ActionButton icon={Check} label={t("gv.approve")} busy={busy} onClick={()=>setPending({kind,id:x.id,label,version:x.version,approve:true})}/>
+  <ActionButton icon={X} label={t("gv.reject")} tone="danger" busy={busy} onClick={()=>setPending({kind,id:x.id,label,version:x.version,approve:false})}/>
  </span>;
  return <section className={styles.panel} aria-labelledby="gv-h">
   <h2 id="gv-h">{t("gv.title")}</h2>
@@ -59,8 +60,8 @@ export default function Governance(){
    <p>{pending.label}</p>
    {!pending.approve&&<Field id="gv-note" label={t("gv.rejectReason")}><input id="gv-note" className={styles.input} maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></Field>}
    <div className={styles.actions}>
-    <ActionButton label={t("gv.confirmYes")} tone={pending.approve?"primary":"danger"} busy={busy} reason={!pending.approve&&note.trim().length<3?t("disabled.input"):null} onClick={decide}/>
-    <ActionButton label={t("common.cancel")} tone="secondary" onClick={()=>setPending(null)}/>
+    <ActionButton icon={Check} label={t("gv.confirmYes")} tone={pending.approve?"primary":"danger"} busy={busy} reason={!pending.approve&&note.trim().length<3?t("disabled.input"):null} onClick={decide}/>
+    <ActionButton icon={X} label={t("common.cancel")} tone="secondary" onClick={()=>setPending(null)}/>
    </div>
   </div>}
   <ActionError failure={fail} onReload={()=>{metrics.reload();reports.reload();}}/>
@@ -86,7 +87,7 @@ export default function Governance(){
    <Field id="gv-mt" label={t("gv.effectiveFrom")}><input id="gv-mt" type="date" className={styles.input} value={from} onChange={e=>setFrom(e.target.value)}/></Field>
    <Field id="gv-mdf" label={t("gv.definition")} hint={t("gv.definitionHint")} wide><textarea id="gv-mdf" className={styles.input} rows={6} maxLength={20000} value={definition} onChange={e=>setDefinition(e.target.value)}/></Field>
   </div>
-  <div className={styles.actions}><ActionButton label={t("gv.proposeMetric")} busy={busy} reason={metricWhy} onClick={createMetric}/></div>
+  <div className={styles.actions}><ActionButton icon={Send} label={t("gv.proposeMetric")} busy={busy} reason={metricWhy} onClick={createMetric}/></div>
   <h3>{t("gv.reports")}</h3>
   {reports.phase==="loading"&&!reports.data?<Loading/>:reports.phase==="failed"||!reports.data?<FailureView failure={reports.failure!} onRetry={reports.reload}/>:
    reports.data.items.length===0?<Empty message="gv.noReports" hint={false}/>:<>
@@ -106,7 +107,7 @@ export default function Governance(){
    <Field id="gv-rd" label={t("gv.maxDays")} hint={t("gv.maxDaysBounds")}><input id="gv-rd" inputMode="numeric" className={styles.input} value={maxDays} onChange={e=>setMaxDays(e.target.value)}/></Field>
    <Field id="gv-rp" label={t("gv.requiredPermission")}><input id="gv-rp" className={styles.input} maxLength={64} value={perm} onChange={e=>setPerm(e.target.value)}/></Field>
   </div>
-  <div className={styles.actions}><ActionButton label={t("gv.proposeReport")} busy={busy} reason={reportWhy} onClick={createReport}/></div>
+  <div className={styles.actions}><ActionButton icon={Send} label={t("gv.proposeReport")} busy={busy} reason={reportWhy} onClick={createReport}/></div>
   <h3>{t("gv.schedule")}</h3>
   <div className={styles.formGrid}>
    <Field id="gv-sr" label={t("rp.catalogue")}><select id="gv-sr" className={styles.input} value={schedule} onChange={e=>setSchedule(e.target.value)}><option value="">{t("common.none")}</option>
@@ -114,6 +115,6 @@ export default function Governance(){
    <Field id="gv-se" label={t("gv.everyMinutes")} hint={t("gv.scheduleBounds")}><input id="gv-se" inputMode="numeric" className={styles.input} value={every} onChange={e=>setEvery(e.target.value)}/></Field>
    <Field id="gv-sl" label={t("gv.lookbackDays")}><input id="gv-sl" inputMode="numeric" className={styles.input} value={lookback} onChange={e=>setLookback(e.target.value)}/></Field>
   </div>
-  <div className={styles.actions}><ActionButton label={t("gv.saveSchedule")} busy={busy} reason={scheduleWhy} onClick={saveSchedule}/></div>
+  <div className={styles.actions}><ActionButton icon={Save} label={t("gv.saveSchedule")} busy={busy} reason={scheduleWhy} onClick={saveSchedule}/></div>
  </section>;
 }

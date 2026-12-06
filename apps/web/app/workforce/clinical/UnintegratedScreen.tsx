@@ -37,7 +37,7 @@ function LocaleToggle({locale,onChange}:{locale:"en"|"fr";onChange:(v:"en"|"fr")
  return <div className="syn-route-lang" role="group" aria-label="Language"><button type="button" aria-pressed={locale==="en"} onClick={()=>onChange("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>onChange("fr")}>Français</button></div>;
 }
 function EmptySource({message,detail}:{message:string;detail:string}){
- return <div className="syn-route-empty" role="note"><LockKeyhole size={21} aria-hidden="true"/><div><strong>{message}</strong><p>{detail}</p></div></div>;
+ return <div className="syn-route-empty" role="note"><LockKeyhole size={24} aria-hidden="true"/><div><strong>{message}</strong><p>{detail}</p></div></div>;
 }
 function ScreenBody({screen,fields,locale}:{screen:CanonicalRouteSpec;fields:ReturnType<typeof groups>;locale:"en"|"fr"}){
  const t=copy[locale];
@@ -83,35 +83,35 @@ export default function UnintegratedScreen({screen,detail,peers,flowPaths,docume
  },[]);
  const scopeMsg=staff==="not-checked"?t.notChecked:staff==="checking"?t.checking:staff==="authenticated"?t.authenticated:staff==="login-required"?t.login:staff==="not-disclosed"?t.denied:t.offline;
  return <main id="main" className="syn-route" lang={locale} data-canonical-route={screen.id} data-domain-state="unintegrated" data-layout={screen.layout}>
-  {workingRoute&&<p className="syn-route-working"><Link href={workingRoute}>{locale==="fr"?"Ouvrir l’écran opérationnel de ce module":"Open the working screen for this module"}</Link></p>}
+  {workingRoute&&<p className="syn-route-working"><Link className="button" href={workingRoute}><ArrowRight size={20} aria-hidden="true"/>{locale==="fr"?"Ouvrir l’écran opérationnel de ce module":"Open the working screen for this module"}</Link></p>}
   <a href="#route-main" className="syn-route-skip">{t.skip}</a>
   <div className="syn-route-shell">
    <aside className="syn-route-aside" aria-label={t.nav}>
     <Link className="syn-route-brand" href={homePath(screen.module)}>Medicuria <span>{t.home}</span></Link>
     <div className="syn-route-module-head"><span>{t.module}</span><strong>{moduleLabel(screen.module,locale)}</strong></div>
     <label className="syn-route-search">{t.search}<input type="search" maxLength={80} autoComplete="off" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-    <nav aria-label={t.nav} className="syn-route-peers">{peerList.map(p=><Link key={p.id} href={screenPath(p.id)} aria-current={p.id===screen.id?"page":undefined}><span>{screenLabel(p.id,locale)}</span></Link>)}</nav>
+    <nav aria-label={t.nav} className="syn-route-peers">{peerList.map(p=><Link key={p.id} href={screenPath(p.id)} aria-current={p.id===screen.id?"page":undefined}><FileText size={20} aria-hidden="true"/><span>{screenLabel(p.id,locale)}</span></Link>)}</nav>
    </aside>
    <div className="syn-route-main" id="route-main">
     <header className="syn-route-header">
      <nav className="syn-route-breadcrumb"><Link href={homePath(screen.module)}>{t.home}</Link><span>/</span><span>{moduleLabel(screen.module,locale)}</span><span>/</span><strong>{screenLabel(screen.id,locale)}</strong></nav>
-     <div className="syn-route-title"><div><p>{moduleLabel(screen.module,locale)} · {locale==="fr"?definition.fr:definition.en}</p><h1>{screenLabel(screen.id,locale)}</h1><p>{specificationLabel(detail?.authorityWorkflow||t.ready,locale,screen.module)}</p></div><Glyph size={31} strokeWidth={1.7} aria-hidden="true"/></div>
+     <div className="syn-route-title"><div><p>{moduleLabel(screen.module,locale)} · {locale==="fr"?definition.fr:definition.en}</p><h1>{screenLabel(screen.id,locale)}</h1><p>{specificationLabel(detail?.authorityWorkflow||t.ready,locale,screen.module)}</p></div><Glyph size={32} strokeWidth={2} aria-hidden="true"/></div>
      <LocaleToggle locale={locale} onChange={setLocale}/>
     </header>
-    <section className="syn-route-alert" aria-label={t.notCertified} role="status"><ShieldAlert size={22} aria-hidden="true"/><div><strong>{t.notCertified}</strong><p>{t.warning}</p></div></section>
-    <section className="syn-route-status" aria-label={t.scope}><div><h2>{t.scope}</h2><p aria-live="polite" data-staff-status={staff}>{scopeMsg}</p></div><button type="button" disabled={staff==="checking"} onClick={()=>void checkStaff()}><RefreshCcw size={17} aria-hidden="true"/>{staff==="not-checked"?t.check:t.refresh}</button></section>
+    <section className="syn-route-alert" aria-label={t.notCertified} role="status"><ShieldAlert size={24} aria-hidden="true"/><div><strong>{t.notCertified}</strong><p>{t.warning}</p></div></section>
+    <section className="syn-route-status" aria-label={t.scope}><div><h2>{t.scope}</h2><p aria-live="polite" data-staff-status={staff}>{scopeMsg}</p></div><button type="button" disabled={staff==="checking"} onClick={()=>void checkStaff()}><RefreshCcw size={20} aria-hidden="true"/>{staff==="not-checked"?t.check:t.refresh}</button></section>
     <div className="syn-route-tabs" role="group" aria-label={t.tab}>
-     <button type="button" aria-pressed={tab==="screen"} onClick={()=>setTab("screen")}><PanelTop size={17}/>{t.structure}</button>
-     <button type="button" aria-pressed={tab==="workflows"} onClick={()=>setTab("workflows")}><Workflow size={17}/>{t.workflow}</button>
-     <button type="button" aria-pressed={tab==="documents"} onClick={()=>setTab("documents")}><FileText size={17}/>{t.documents}</button>
+     <button type="button" aria-pressed={tab==="screen"} onClick={()=>setTab("screen")}><PanelTop size={20} aria-hidden="true"/>{t.structure}</button>
+     <button type="button" aria-pressed={tab==="workflows"} onClick={()=>setTab("workflows")}><Workflow size={20} aria-hidden="true"/>{t.workflow}</button>
+     <button type="button" aria-pressed={tab==="documents"} onClick={()=>setTab("documents")}><FileText size={20} aria-hidden="true"/>{t.documents}</button>
     </div>
     <section className="syn-route-panel" data-active-tab={tab}>
-     {tab==="screen"&&<><div className="syn-route-panel-head"><h2>{screenLabel(screen.id,locale)}</h2><span><LockKeyhole size={15}/>{t.readOnly}</span></div><ScreenBody screen={screen} fields={inputFields} locale={locale}/><div className="syn-route-action"><div><strong>{t.action}</strong><p>{specificationLabel(screen.primary_action,locale,screen.module)}</p></div><button type="button" disabled title={t.disabled}>{specificationLabel(screen.primary_action,locale,screen.module)} · {t.locked}</button></div></>}
-     {tab==="workflows"&&<><h2>{t.workflow}</h2>{flowPaths.length?flowPaths.map(f=><article key={f.id} className="syn-route-flow"><h3>{specificationLabel(f.title,locale,screen.module)}</h3><p><strong>{t.exceptions}:</strong> {specificationLabel(f.exceptionPath,locale,screen.module)}</p><nav>{f.path.map(x=><Link key={x} href={screenPath(x)} aria-current={x===screen.id?"page":undefined}>{screenLabel(x,locale)}</Link>)}</nav></article>):<EmptySource message={t.workflow} detail={specificationLabel(detail?.authorityWorkflow||t.noData,locale,screen.module)}/>}<p className="syn-route-small">{t.noPermission}</p></>}
-     {tab==="documents"&&<><h2>{t.documents}</h2><p>{t.documentsNotice}</p>{documents.length?<nav className="syn-route-documents">{documents.map(d=><Link key={d.id+"-"+d.href} href={d.href}><FileText size={18} aria-hidden="true"/><span>{specificationLabel(d.title,locale,screen.module)}</span></Link>)}</nav>:<EmptySource message={t.noRelated} detail={t.documentsNotice}/>}<Link href="/hospital-documents">{t.documents}</Link></>}
+     {tab==="screen"&&<><div className="syn-route-panel-head"><h2>{screenLabel(screen.id,locale)}</h2><span><LockKeyhole size={16} aria-hidden="true"/>{t.readOnly}</span></div><ScreenBody screen={screen} fields={inputFields} locale={locale}/><div className="syn-route-action"><div><strong>{t.action}</strong><p>{specificationLabel(screen.primary_action,locale,screen.module)}</p></div><button type="button" disabled title={t.disabled}><LockKeyhole size={20} aria-hidden="true"/>{specificationLabel(screen.primary_action,locale,screen.module)} · {t.locked}</button></div></>}
+     {tab==="workflows"&&<><h2>{t.workflow}</h2>{flowPaths.length?flowPaths.map(f=><article key={f.id} className="syn-route-flow"><h3>{specificationLabel(f.title,locale,screen.module)}</h3><p><strong>{t.exceptions}:</strong> {specificationLabel(f.exceptionPath,locale,screen.module)}</p><nav>{f.path.map(x=><Link key={x} href={screenPath(x)} aria-current={x===screen.id?"page":undefined}><ArrowRight size={20} aria-hidden="true"/>{screenLabel(x,locale)}</Link>)}</nav></article>):<EmptySource message={t.workflow} detail={specificationLabel(detail?.authorityWorkflow||t.noData,locale,screen.module)}/>}<p className="syn-route-small">{t.noPermission}</p></>}
+     {tab==="documents"&&<><h2>{t.documents}</h2><p>{t.documentsNotice}</p>{documents.length?<nav className="syn-route-documents">{documents.map(d=><Link key={d.id+"-"+d.href} href={d.href}><FileText size={20} aria-hidden="true"/><span>{specificationLabel(d.title,locale,screen.module)}</span></Link>)}</nav>:<EmptySource message={t.noRelated} detail={t.documentsNotice}/>}<Link className="button" href="/hospital-documents"><FileText size={20} aria-hidden="true"/>{t.documents}</Link></>}
     </section>
-    <nav className="syn-route-pager" aria-label={t.nav}><span>{index>0&&<Link href={screenPath(peers[index-1].id)}><ArrowLeft size={18}/>{t.back}: {screenLabel(peers[index-1].id,locale)}</Link>}</span><span>{index>=0&&index<peers.length-1&&<Link href={screenPath(peers[index+1].id)}>{t.next}: {screenLabel(peers[index+1].id,locale)}<ArrowRight size={18}/></Link>}</span></nav>
-    <footer className="syn-route-foot"><BookOpen size={17} aria-hidden="true"/><p>{t.noClaim}. {t.notCertified}.</p><Link href="/ui/catalog">{locale==="fr"?"Référence des écrans":"Screen reference"}</Link></footer>
+    <nav className="syn-route-pager" aria-label={t.nav}><span>{index>0&&<Link href={screenPath(peers[index-1].id)}><ArrowLeft size={20} aria-hidden="true"/>{t.back}: {screenLabel(peers[index-1].id,locale)}</Link>}</span><span>{index>=0&&index<peers.length-1&&<Link href={screenPath(peers[index+1].id)}>{t.next}: {screenLabel(peers[index+1].id,locale)}<ArrowRight size={20} aria-hidden="true"/></Link>}</span></nav>
+    <footer className="syn-route-foot"><BookOpen size={20} aria-hidden="true"/><p>{t.noClaim}. {t.notCertified}.</p><Link className="button" href="/ui/catalog"><BookOpen size={20} aria-hidden="true"/>{locale==="fr"?"Référence des écrans":"Screen reference"}</Link></footer>
    </div>
   </div>
  </main>;

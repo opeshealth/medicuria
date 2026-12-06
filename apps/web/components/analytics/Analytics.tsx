@@ -1,4 +1,5 @@
 "use client";
+import {Download,RefreshCw} from "lucide-react";
 import {useMemo,useState} from "react";
 import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Pager,dimLabel,fmtDay,styles,toneFor,useAn,useLoad} from "./ui";
 import {Figure,metricName} from "./parts";
@@ -75,7 +76,7 @@ function Body({domain}:{domain:"CLINICAL"|"FINANCIAL"}){
      <select id="an-cur" className={styles.input} value={activeCur} onChange={e=>setCurrency(e.target.value)}>
       {currencies.map(c=><option key={c} value={c}>{c}</option>)}
      </select></Field>}
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={vals.reload}>{t("common.refresh")}</button>
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={vals.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
    </div>}
   </section>
   {metricKey&&<>
@@ -111,7 +112,7 @@ function Body({domain}:{domain:"CLINICAL"|"FINANCIAL"}){
    <section className={styles.panel} aria-labelledby="agg-h">
     <h2 id="agg-h">{t("an.cellAggregate")}</h2>
     <p className={styles.hint}>{t("an.cellNote")}</p>
-    <ActionButton label={t("an.cellLoad")} tone="secondary" onClick={loadAgg}/>
+    <ActionButton icon={Download} label={t("an.cellLoad")} tone="secondary" onClick={loadAgg}/>
     <ActionError failure={aggFail}/>
     {agg&&(agg.items.length===0?<Empty hint={false}/>:<ul className={styles.list}>
      {agg.items.map((i,k)=><li key={k}>

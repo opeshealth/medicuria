@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {Ban,Eye,MonitorSmartphone,RefreshCw} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,fmtTime,styles,toneFor,useLoad,useOf} from "./ui";
 import DevicePanel from "./DevicePanel";
 import OfflineAdmin from "./OfflineAdmin";
@@ -39,12 +40,12 @@ function Body(){
   <p className={styles.hint}>{t("st.localNote")}</p>
   <section className={styles.panel} aria-labelledby="dev-h">
    <h2 id="dev-h">{t("st.devices")}</h2>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={s.reload}>{t("common.refresh")}</button></div>
+   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={s.reload}><RefreshCw className="icon-md" aria-hidden="true"/>{t("common.refresh")}</button></div>
    {d.devices.length===0?<Empty message="st.noDevices" hint={false}/>:<>
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t("common.device")}</th><th>{t("common.status")}</th><th>{t("st.lastSeen")}</th><th>{t("st.cursor")}</th><th>{t("st.received")}</th><th>{t("st.openConflicts")}</th><th>{t("st.session")}</th></tr></thead>
      <tbody>{d.devices.map(x=><tr key={x.id} className={target===x.id?styles.sel:undefined}>
-      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={target===x.id} onClick={()=>setTarget(x.id)}>{x.label}</button><br/><span className={styles.mono}>{x.deviceKey}</span></td>
+      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={target===x.id} onClick={()=>setTarget(x.id)}><MonitorSmartphone className="icon-md" aria-hidden="true"/>{x.label}</button><br/><span className={styles.mono}>{x.deviceKey}</span></td>
       <td><Badge tone={toneFor(x.status)}>{enumLabel(lang,"device",x.status)}</Badge></td>
       <td>{x.lastSeenAt?fmtTime(lang,x.lastSeenAt):t("st.never")}{x.stale&&x.status==="ACTIVE"&&<> <Badge tone="warn">{t("st.stale")}</Badge></>}</td>
       <td className={styles.mono}>{x.lastSeq}</td><td>{x.received}</td><td>{x.openConflicts}</td>
@@ -55,14 +56,14 @@ function Body(){
      <strong>{x.label}</strong> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"device",x.status)}</Badge>
      <dl><dt>{t("st.lastSeen")}</dt><dd>{x.lastSeenAt?fmtTime(lang,x.lastSeenAt):t("st.never")}</dd><dt>{t("st.openConflicts")}</dt><dd>{x.openConflicts}</dd>
      <dt>{t("st.session")}</dt><dd>{fmtTime(lang,x.sessionExpiresAt)}</dd></dl>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={target===x.id} onClick={()=>setTarget(x.id)}>{t("common.details")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={target===x.id} onClick={()=>setTarget(x.id)}><Eye className="icon-md" aria-hidden="true"/>{t("common.details")}</button>
     </li>)}</ul>
    </>}
   </section>
   <section className={styles.panel} aria-labelledby="rev-h">
    <h2 id="rev-h">{t("st.revoke")}{picked?`: ${picked.label}`:""}</h2>
    <Field id="rev-reason" label={t("st.revokeReason")}><input id="rev-reason" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
-   <div className={styles.actions}><ActionButton label={t("st.revoke")} tone="danger" busy={busy} reason={why} onClick={revoke}/></div>
+   <div className={styles.actions}><ActionButton label={t("st.revoke")} icon={Ban} tone="danger" busy={busy} reason={why} onClick={revoke}/></div>
    <ActionError failure={fail} onReload={s.reload}/>
    {msg&&<Notice>{msg}</Notice>}
   </section>

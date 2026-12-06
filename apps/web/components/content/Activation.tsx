@@ -1,4 +1,5 @@
 "use client";
+import {Power,RefreshCw,SearchCheck,TimerReset,Undo2,X} from "lucide-react";
 import {useRef,useState} from "react";
 import {call,newKey} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
@@ -42,9 +43,9 @@ function Inner(){
      </div>
      <p className={styles.hint}>{t("ac.dryRunNote")}</p>
      <div className={styles.actions}>
-      <ActionButton label={t("ac.activate")} reason={activateReason} busy={busy}
+      <ActionButton icon={Power} label={t("ac.activate")} reason={activateReason} busy={busy}
        onClick={()=>void run(()=>call("POST","activations",{key:key.current,body:{subjectType:type,subjectId:subject.trim(),expectedActiveId:currentOfSubject?.id??null}}),()=>{key.current=newKey();setImpact(null);setDone(t("ac.done"));})}/>
-      <ActionButton label={t("ac.check")} tone="secondary" reason={idReason} busy={busy} onClick={()=>void run<any>(()=>call("GET","activations/impact",{query:{subjectType:type,subjectId:subject.trim()}}),d=>setImpact(d))}/>
+      <ActionButton icon={SearchCheck} label={t("ac.check")} tone="secondary" reason={idReason} busy={busy} onClick={()=>void run<any>(()=>call("GET","activations/impact",{query:{subjectType:type,subjectId:subject.trim()}}),d=>setImpact(d))}/>
      </div>
     </form>
     <ActionError failure={failure} onReload={()=>{setFailure(null);setImpact(null);active.reload();}}/>
@@ -62,7 +63,7 @@ function Inner(){
 
    <section className={styles.panel} aria-label={t("ac.active")}>
     <h2>{t("ac.active")}</h2>
-    <div className={styles.actions}><ActionButton label={t("ac.sweep")} tone="secondary" busy={busy}
+    <div className={styles.actions}><ActionButton icon={TimerReset} label={t("ac.sweep")} tone="secondary" busy={busy}
      onClick={()=>{if(window.confirm(t("ac.sweepConfirm")))void run(()=>call<{count:number}>("POST","activations/expiry-sweep",{body:{}}),d=>setDone(t("ac.sweepDone",{count:String(d.count)})));}}/></div>
     {active.phase==="loading"&&!active.data&&<Loading/>}
     {active.phase==="failed"&&active.failure&&<FailureView failure={active.failure} onRetry={active.reload}/>}
@@ -70,14 +71,14 @@ function Inner(){
     {rows.length>0&&<ul className={styles.list}>{rows.map(r=><li key={r.id} className={styles.card}>
      <Badge tone="ok">{enumLabel(lang,"subject",r.subjectType)}</Badge> <strong>{r.subjectKey}</strong>
      <div className={styles.hint}>{t("ac.since")} {fmtTime(lang,r.activatedAt)} · <span>{staffRef(lang,r.activatedBy)}</span></div>
-     <div className={styles.actions}><ActionButton label={t("ac.rollback")} tone="danger" reason={r.previousId?null:t("err.nothing_to_roll_back")} onClick={()=>{setRbFor(r);setRbReason("");}}/></div>
+     <div className={styles.actions}><ActionButton icon={Undo2} label={t("ac.rollback")} tone="danger" reason={r.previousId?null:t("err.nothing_to_roll_back")} onClick={()=>{setRbFor(r);setRbReason("");}}/></div>
     </li>)}</ul>}
     {rbFor&&<form className={styles.formGrid} onSubmit={e=>e.preventDefault()}>
      <Field id="rb-r" label={`${t("ac.rollbackReason")} — ${rbFor.subjectKey}`} wide><input id="rb-r" className={styles.input} autoFocus maxLength={300} value={rbReason} onChange={e=>setRbReason(e.target.value)}/></Field>
      <div className={styles.actions}>
-      <ActionButton label={t("ac.rollback")} tone="danger" busy={busy} reason={rbReason.trim()?null:t("err.reason_required")}
+      <ActionButton icon={Undo2} label={t("ac.rollback")} tone="danger" busy={busy} reason={rbReason.trim()?null:t("err.reason_required")}
        onClick={()=>void run(()=>call("POST",`activations/${rbFor.id}/rollback`,{body:{expectedVersion:rbFor.version,reason:rbReason.trim()}}),()=>{setRbFor(null);setRbReason("");setDone(t("ac.done"));})}/>
-      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRbFor(null)}>{t("common.cancel")}</button></div>
+      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRbFor(null)}><X aria-hidden="true"/>{t("common.cancel")}</button></div>
     </form>}
    </section>
   </div>
@@ -85,7 +86,7 @@ function Inner(){
   <section className={styles.panel} aria-label={t("ac.history")}>
    <h2>{t("ac.history")}</h2>
    <Field id="ah-k" label={t("pk.key")}><input id="ah-k" className={styles.input} value={histKey} maxLength={300} onChange={e=>{setHistKey(e.target.value);setPage(0);}}/></Field>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={hist.reload}>{t("common.refresh")}</button></div>
+   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={hist.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
    <div aria-busy={hist.phase==="loading"} style={{marginTop:12}}>
     {hist.phase==="loading"&&!hist.data&&<Loading/>}
     {hist.phase==="failed"&&hist.failure&&<FailureView failure={hist.failure} onRetry={hist.reload}/>}

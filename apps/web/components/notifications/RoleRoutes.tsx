@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+import {Check,Send} from "lucide-react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./v24.module.css";
 import type {NotificationApi} from "./NotificationWorkbench";
@@ -50,12 +51,12 @@ export function RoleRoutes({api,lang}:{api:NotificationApi;lang:"en"|"fr"}){
  const field=(k:keyof typeof f,label:string,max:number)=><label className={styles.field} htmlFor={"rr-"+k}>{label}<input id={"rr-"+k} value={f[k]} maxLength={max} spellCheck={false} autoComplete="off" onChange={e=>setF(s=>({...s,[k]:e.target.value}))}/></label>;
  return <div className={styles.panel}><h2>{t.heading}</h2><p>{t.note}</p>
   <div className={styles.grid}>{field("role",t.role,64)}{field("resources",t.resources,1400)}{field("escalation",t.escalation,80)}{field("reason",t.reason,300)}</div>
-  <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void propose()}>{t.propose}</button></div>
+  <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void propose()}><Send className="icon-md" aria-hidden="true"/>{t.propose}</button></div>
   <h3>{t.list}</h3>
   {routes==="error"&&<p className={styles.muted}>{t.unavailable}</p>}
   {Array.isArray(routes)&&routes.length===0&&<p className={styles.muted}>{t.none}</p>}
   {Array.isArray(routes)&&routes.length>0&&<div className={v24.scroll}><table><thead><tr><th scope="col">{t.colRole}</th><th scope="col">{t.colVersion}</th><th scope="col">{t.colStatus}</th><th scope="col">{t.colResources}</th><th scope="col">{t.colEscalation}</th><th scope="col">{t.colBy}</th><th scope="col"><span className={styles.muted}>{t.activate}</span></th></tr></thead>
    <tbody>{routes.map(x=><tr key={x.roleKey+"/"+x.version}><td>{roleWords(x.roleKey)}</td><td>{x.version}</td><td>{t.status[x.status]??x.status}</td><td>{t.resCount(x.resourceIds.length)}</td><td>{esc(x.escalationRef)}</td><td>{person(x.proposedBy)} / {person(x.approvedBy)}</td>
-    <td>{x.status==="PROPOSED"&&<button type="button" className={v24.primary} disabled={busy} onClick={()=>void activate(x)}>{t.activate}</button>}</td></tr>)}</tbody></table></div>}
+    <td>{x.status==="PROPOSED"&&<button type="button" className={v24.primary} disabled={busy} onClick={()=>void activate(x)}><Check className="icon-md" aria-hidden="true"/>{t.activate}</button>}</td></tr>)}</tbody></table></div>}
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div></div>;
 }

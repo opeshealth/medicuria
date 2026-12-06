@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {Eye,RefreshCw} from "lucide-react";
 import {Badge,Empty,Field,FailureView,Loading,OfFrame,Pager,fmtTime,styles,toneFor,useLoad,useOf} from "./ui";
 import {call} from "../../lib/offline/client";
 import type {Page} from "../../lib/offline/client";
@@ -25,7 +26,7 @@ function Body(){
       <option value="">{t("common.any")}</option>{STATUSES.map(x=><option key={x} value={x}>{enumLabel(lang,"cmd",x)}</option>)}
      </select>
     </Field>
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}>{t("common.refresh")}</button>
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw className="icon-md" aria-hidden="true"/>{t("common.refresh")}</button>
    </div>
    {list.phase==="loading"&&!list.data?<Loading/>:list.phase==="failed"||!list.data?<FailureView failure={list.failure!} onRetry={list.reload}/>:
     list.data.items.length===0?<Empty/>:<>
@@ -36,13 +37,13 @@ function Body(){
       <td className={styles.mono}>v{c.baseVersion} · e{c.baseEpoch}</td>
       <td><Badge tone={toneFor(c.status)}>{enumLabel(lang,"cmd",c.status)}</Badge><span className={styles.hint} style={{display:"block"}}>{safetyLabel(lang,c.outcomeCode)}</span></td>
       <td>{fmtTime(lang,c.receivedAt)}</td>
-      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(c.id)}>{t("common.details")}</button></td>
+      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(c.id)}><Eye className="icon-md" aria-hidden="true"/>{t("common.details")}</button></td>
      </tr>)}</tbody>
     </table></div>
     <ul className={styles.cards}>{list.data.items.map(c=><li key={c.id} className={styles.card}>
      <strong className={styles.mono}>{c.operationType}</strong> <Badge tone={toneFor(c.status)}>{enumLabel(lang,"cmd",c.status)}</Badge>
      <dl><dt>{t("common.record")}</dt><dd>{c.recordType} / {c.recordKey}</dd><dt>{t("q.base")}</dt><dd>v{c.baseVersion} · e{c.baseEpoch}</dd><dt>{t("q.outcome")}</dt><dd>{safetyLabel(lang,c.outcomeCode)}</dd></dl>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(c.id)}>{t("common.details")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(c.id)}><Eye className="icon-md" aria-hidden="true"/>{t("common.details")}</button>
     </li>)}</ul>
     <Pager page={page} size={15} total={list.data.total} onPage={setPage}/>
    </>}

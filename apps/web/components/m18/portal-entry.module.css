@@ -49,3 +49,5 @@
   .document :global(.syn-doc-paper) { padding: 1rem; margin: 0; }
   .document :global(.syn-doc-toolbar), .page { padding: 1rem; }
 }
+/* Icon and label sit on one line; :where keeps existing button display rules in charge. */
+.foot a,.document nav a{display:inline-flex;align-items:center;gap:var(--space-2)}

@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+import {Save} from "lucide-react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./v24.module.css";
 import type {NotificationApi} from "./NotificationWorkbench";
@@ -22,7 +23,7 @@ export function ProviderShare({api,lang}:{api:NotificationApi;lang:"en"|"fr"}){
   <p>{t.account}: {share.accountPerMinute} · {t.kept}: {share.reservePercent}% · {t.elsewhere}: {share.allocatedElsewhere}</p>
   {share.perMinute===null&&<p className={styles.muted}>{t.unset}</p>}
   <div className={styles.grid}><label className={styles.field} htmlFor="cfg-share">{t.own}<input id="cfg-share" inputMode="numeric" value={value} onChange={e=>setValue(e.target.value)}/></label></div>
-  <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void save()}>{t.save}</button></div>
+  <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void save()}><Save className="icon-md" aria-hidden="true"/>{t.save}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div></div>;
 }
 type Limits={facilityPerMinute:number;recipientPerMinute:number;reservePercent:number;routineSeverities:string[];revision:number};
@@ -43,6 +44,6 @@ export function DeliveryLimits({api,lang}:{api:NotificationApi;lang:"en"|"fr"}){
   try{const r=await api("PUT","connectors/M37/limits",{facilityPerMinute:Number(v.facility),recipientPerMinute:Number(v.recipient),reservePercent:Number(v.reserve),routineSeverities:routine,expectedRevision:revision});setNotice(r.ok?t.ok:t.refused+r.error.replaceAll("_"," "));if(r.ok)await load();}finally{setBusy(false);}};
  const field=(k:keyof typeof v)=><label className={styles.field} htmlFor={"cfg-l-"+k}>{t[k]}<input id={"cfg-l-"+k} value={v[k]} onChange={e=>setV({...v,[k]:e.target.value})}/></label>;
  return <div className={styles.panel}><h2>{t.heading}</h2><p>{t.note}</p><div className={styles.grid}>{field("facility")}{field("recipient")}{field("reserve")}{field("routine")}</div>
-  <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void save()}>{t.save}</button></div>
+  <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void save()}><Save className="icon-md" aria-hidden="true"/>{t.save}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div></div>;
 }

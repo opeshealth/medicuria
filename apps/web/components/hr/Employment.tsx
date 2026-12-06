@@ -1,4 +1,5 @@
 "use client";
+import {CalendarCheck,Check,Pencil,Save,Send,Trash2,X} from "lucide-react";
 import {containDialogFocus} from "../../lib/ui/dialog";
 
 import {StaffBadge} from "./StaffBadge";
@@ -184,13 +185,13 @@ function Inner(){
    <h2 id="em-switch-title">{leaveTo?copy.leaveTitle:copy.switchTitle}</h2>
    <p>{leaveTo?copy.leaveHelp:copy.switchHelp}</p>
    <div className={styles.actions}>
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setSwitchTo(null);setLeaveTo(null);}}>{copy.keep}</button>
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setSwitchTo(null);setLeaveTo(null);}}><Pencil aria-hidden="true" className="icon-md"/>{copy.keep}</button>
     <button type="button" className={styles.btn} onClick={()=>{
      if(leaveTo&&!pending.current){const destination=leaveTo;allowLeave.current=true;clearDrafts();setLeaveTo(null);window.location.assign(destination);return;}
      const next=switchTo;
      if(!next||pending.current)return;
      clearDrafts();setStaffId(next);setFailure(null);setDone(null);
-    }}>{leaveTo?copy.leaveDiscard:copy.discard}</button>
+    }}><Trash2 aria-hidden="true" className="icon-md"/>{leaveTo?copy.leaveDiscard:copy.discard}</button>
    </div>
   </dialog>
   <fieldset disabled={busy} aria-busy={busy} aria-label={t("nav.employment")} style={{border:0,padding:0,margin:0,minWidth:0}}>
@@ -215,15 +216,15 @@ function Inner(){
       <Badge tone="info">{enumLabel(lang,"kind",c.kind)}</Badge> <strong>{c.familyName}</strong> <span className={styles.mono}>{c.staffNumber}</span>
       <div className={styles.hint}>{fmtDay(c.effectiveDate)} · {c.reason}</div>
       <div className={styles.actions}>
-       <ActionButton label={t("common.approve")} busy={busy} onClick={()=>void run(()=>decision(`changes/${c.id}/decision`,{expectedVersion:c.version,approve:true}),()=>setDone(t("common.approve")))}/>
-       <ActionButton label={t("common.reject")} tone="secondary" onClick={()=>{setRej({id:c.id,version:c.version,kind:"change"});setRejNote("");}}/>
+       <ActionButton icon={Check} label={t("common.approve")} busy={busy} onClick={()=>void run(()=>decision(`changes/${c.id}/decision`,{expectedVersion:c.version,approve:true}),()=>setDone(t("common.approve")))}/>
+       <ActionButton icon={X} label={t("common.reject")} tone="secondary" onClick={()=>{setRej({id:c.id,version:c.version,kind:"change"});setRejNote("");}}/>
       </div></li>)}</ul>}
-     <div className={styles.actions}><ActionButton label={t("emp.applyDue")} tone="secondary" busy={busy} onClick={()=>void run(()=>decision("changes/apply-due",{}),()=>setDone(t("emp.applyDue")),undefined,"applied")}/></div>
+     <div className={styles.actions}><ActionButton icon={CalendarCheck} label={t("emp.applyDue")} tone="secondary" busy={busy} onClick={()=>void run(()=>decision("changes/apply-due",{}),()=>setDone(t("emp.applyDue")),undefined,"applied")}/></div>
      {rej&&<div className={styles.formGrid} style={{marginTop:12}}>
       <Field id="rj-n" label={t("common.reason")} wide><input id="rj-n" className={styles.input} autoFocus maxLength={300} value={rejNote} onChange={e=>setRejNote(e.target.value)}/></Field>
-      <div className={styles.actions}><ActionButton label={t("common.reject")} tone="danger" busy={busy} reason={rejNote.trim()?null:t("err.reason_required")}
+      <div className={styles.actions}><ActionButton icon={X} label={t("common.reject")} tone="danger" busy={busy} reason={rejNote.trim()?null:t("err.reason_required")}
        onClick={()=>void run(()=>decision(rej.kind==="change"?`changes/${rej.id}/decision`:`contracts/${rej.id}/decision`,{expectedVersion:rej.version,approve:false,note:rejNote.trim()}),()=>{setRej(null);setRejNote("");setDone(t("common.reject"));},rej.staffId)}/>
-       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRej(null)}>{t("common.cancel")}</button></div></div>}
+       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRej(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
     </section>
    </div>
 
@@ -246,7 +247,7 @@ function Inner(){
        <Field id="ch-tp" label={t("emp.toPos")}><select id="ch-tp" className={styles.input} value={ch.pos} onChange={e=>editChange({...ch,pos:e.target.value})}><option value="">—</option>{posForDept.map((p:any)=><option key={p.id} value={p.id}>{p.title}</option>)}</select></Field></>}
       <Field id="ch-r" label={t("common.reason")} wide><input id="ch-r" className={styles.input} maxLength={300} value={ch.reason} onChange={e=>{editChange({...ch,reason:e.target.value});key.current=newKey();}}/></Field>
      </div>
-     <div className={styles.actions}><ActionButton label={t("emp.requestAction")} reason={changeReason} busy={busy}
+     <div className={styles.actions}><ActionButton icon={Send} label={t("emp.requestAction")} reason={changeReason} busy={busy}
       onClick={()=>void run(()=>call("POST",`staff/${s.id}/changes`,{key:key.current,body:{expectedVersion:s.version,kind:ch.kind,effectiveDate:ch.date,reason:ch.reason.trim(),toDepartmentId:ch.kind==="TRANSFER"?ch.dept:null,toPositionId:ch.kind==="TRANSFER"?ch.pos:null}}),()=>{key.current=newKey();const next={...ch,reason:""};original.current.ch=next;setCh(next);setDone(t("emp.requestAction"));},s.id)}/></div></form>
      <h3>{t("emp.changes")}</h3>
      {s.changes.length===0?<p>{t("common.none")}</p>:<ul className={styles.list}>{s.changes.map(c=><li key={c.id} className={styles.card}>
@@ -262,8 +263,8 @@ function Inner(){
        <Badge tone={toneFor(c.status)}>{enumLabel(lang,"contract",c.status)}</Badge> {t("emp.contractVersion",{v:c.contractVersion})} · {c.employerCode} · {c.countryCode}
        <div><strong>{showMoney(c.baseAmount,lang)} {String(c.currency).trim()}</strong> · {enumLabel(lang,"basis",c.payBasis)} · {fmtDay(c.effectiveFrom)}{c.effectiveTo?` → ${fmtDay(c.effectiveTo)}`:""}</div>
        <div className={styles.actions}>
-        <ActionButton label={t("common.approve")} busy={busy} reason={c.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"contract",c.status)})} onClick={()=>void run(()=>decision(`contracts/${c.id}/decision`,{expectedVersion:c.version??1,approve:true}),()=>setDone(t("common.approve")),s.id)}/>
-        <ActionButton label={t("common.reject")} tone="secondary" reason={c.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"contract",c.status)})} onClick={()=>{setRej({id:c.id,version:c.version??1,kind:"contract",staffId:s.id});setRejNote("");}}/>
+        <ActionButton icon={Check} label={t("common.approve")} busy={busy} reason={c.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"contract",c.status)})} onClick={()=>void run(()=>decision(`contracts/${c.id}/decision`,{expectedVersion:c.version??1,approve:true}),()=>setDone(t("common.approve")),s.id)}/>
+        <ActionButton icon={X} label={t("common.reject")} tone="secondary" reason={c.status==="DRAFT"?null:t("disabled.status",{status:enumLabel(lang,"contract",c.status)})} onClick={()=>{setRej({id:c.id,version:c.version??1,kind:"contract",staffId:s.id});setRejNote("");}}/>
        </div></li>)}</ul>}
       <h3>{t("emp.draftContract")}</h3>
       <form onSubmit={e=>e.preventDefault()} noValidate><div className={styles.formGrid}>
@@ -275,7 +276,7 @@ function Inner(){
        <Field id="ct-f" label={t("emp.contractFrom")}><input id="ct-f" type="date" className={styles.input} value={ct.from} onChange={e=>editContract({...ct,from:e.target.value})}/></Field>
        <Field id="ct-t" label={t("emp.contractTo")}><input id="ct-t" type="date" className={styles.input} value={ct.to} onChange={e=>editContract({...ct,to:e.target.value})}/></Field>
       </div>
-      <div className={styles.actions}><ActionButton label={t("emp.draftAction")} reason={contractReason} busy={busy}
+      <div className={styles.actions}><ActionButton icon={Save} label={t("emp.draftAction")} reason={contractReason} busy={busy}
        onClick={()=>void run(()=>call("POST",`staff/${s.id}/contracts`,{key:contractKey.current,body:{employerCode:ct.employer,countryCode:ct.country,currency:ct.currency,payBasis:ct.basis,baseAmount:ct.base,positionId:s.positionId,effectiveFrom:ct.from,effectiveTo:ct.to||null}}),()=>{contractKey.current=newKey();const next={...ct,base:""};original.current.ct=next;setCt(next);setDone(t("emp.draftAction"));},s.id)}/></div></form></>}
      <h3>{t("emp.account")}</h3>
      <p className={styles.hint}>{t("emp.accountHint")}</p>
@@ -283,15 +284,15 @@ function Inner(){
       <Field id="ac-t" label={t("emp.accountToken")}><input id="ac-t" autoComplete="off" className={`${styles.input} ${styles.mono}`} value={acct.token} onChange={e=>editAccount({...acct,token:e.target.value.trim()})}/></Field>
       <Field id="ac-m" label={t("emp.accountMask")}><input id="ac-m" autoComplete="off" className={styles.input} value={acct.mask} maxLength={20} onChange={e=>editAccount({...acct,mask:e.target.value.trim()})}/></Field>
      </div>
-     <div className={styles.actions}><ActionButton label={t("emp.accountAction")} reason={accountReason} busy={busy} onClick={()=>void run(()=>call("POST",`staff/${s.id}/payment-account`,{key:accountKey.current,body:{accountToken:acct.token,accountMask:acct.mask}}),()=>{accountKey.current=newKey();original.current.acct={token:"",mask:""};setAcct(original.current.acct);setDone(t("emp.accountRequested"));},s.id)}/></div>
+     <div className={styles.actions}><ActionButton icon={Send} label={t("emp.accountAction")} reason={accountReason} busy={busy} onClick={()=>void run(()=>call("POST",`staff/${s.id}/payment-account`,{key:accountKey.current,body:{accountToken:acct.token,accountMask:acct.mask}}),()=>{accountKey.current=newKey();original.current.acct={token:"",mask:""};setAcct(original.current.acct);setDone(t("emp.accountRequested"));},s.id)}/></div>
      <h4>{t("emp.accountHistory")}</h4>
      {acctChanges.phase==="loading"?<Loading/>:acctChanges.phase==="failed"&&acctChanges.failure?<p className={styles.hint}>{t("emp.compHidden")}</p>
       :accountHistory.length>0?<ul className={styles.list}>{accountHistory.map((c:any)=><li key={c.id} className={styles.card}>
        <Badge tone={toneFor(c.status)}>{enumLabel(lang,"acct",c.status)}</Badge> <span className={styles.mono}>{c.accountMask}</span> · {fmtTime(lang,c.createdAt)}
        <div className={styles.hint}>{t("emp.requestedBy")}: <span>{staffWho(t,c.requestedBy)}</span>{c.decidedBy?<> · {t("pa.auth.decidedBy")}: <span>{staffWho(t,c.decidedBy)}</span></>:null}{c.decisionNote?` · ${c.decisionNote}`:""}</div>
        {c.status==="REQUESTED"&&<div className={styles.actions}>
-        <ActionButton label={t("common.approve")} busy={busy} reason={null} onClick={()=>void run(()=>decision(`payment-account-changes/${c.id}/decision`,{expectedVersion:c.version,approve:true}),()=>setDone(t("emp.accountApproved")),s.id)}/>
-        <ActionButton label={t("common.reject")} tone="secondary" busy={busy} reason={null} onClick={()=>void run(()=>decision(`payment-account-changes/${c.id}/decision`,{expectedVersion:c.version,approve:false,note:t("emp.accountRejectedNote")}),()=>setDone(t("common.reject")),s.id)}/></div>}
+        <ActionButton icon={Check} label={t("common.approve")} busy={busy} reason={null} onClick={()=>void run(()=>decision(`payment-account-changes/${c.id}/decision`,{expectedVersion:c.version,approve:true}),()=>setDone(t("emp.accountApproved")),s.id)}/>
+        <ActionButton icon={X} label={t("common.reject")} tone="secondary" busy={busy} reason={null} onClick={()=>void run(()=>decision(`payment-account-changes/${c.id}/decision`,{expectedVersion:c.version,approve:false,note:t("emp.accountRejectedNote")}),()=>setDone(t("common.reject")),s.id)}/></div>}
       </li>)}</ul>:<p className={styles.hint}>{t("common.none")}</p>}
     </section>}
    </div>

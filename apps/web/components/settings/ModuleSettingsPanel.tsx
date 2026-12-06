@@ -1,4 +1,5 @@
 "use client";
+import {RefreshCw,Save} from "lucide-react";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {parseCodes,readSettings,saveSetting,showCodes,type Code,type Setting,type SettingsView} from "../../lib/settings/client";
 import styles from "./settings.module.css";
@@ -33,7 +34,7 @@ export function ModuleSettingsPanel({base,lang}:{base:string;lang:Lang}){
   <summary>{t.title}</summary>
   <p className={styles.hint}>{t.intro}</p>
   {problem==="denied"&&<p role="alert">{t.denied}</p>}
-  {problem==="unavailable"&&<p role="alert">{t.unavailable} <button type="button" onClick={()=>void load()}>{t.retry}</button></p>}
+  {problem==="unavailable"&&<p role="alert">{t.unavailable} <button type="button" onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button></p>}
   {!problem&&!view&&<p role="status">{t.loading}…</p>}
   {!problem&&view&&<>
    {!view.canEdit&&<p className={styles.hint}>{t.readOnly}</p>}
@@ -74,7 +75,7 @@ function Row({base,lang,setting:s,canEdit,onView,reload,notice,setNotice}:{base:
    {s.type==="INTEGER"?t.range+": "+s.min+" – "+s.max+".":t.list+"."+(s.locked.length?" "+t.locked+": "+s.locked.join(", ")+".":"")}</p>
   {canEdit&&draft!==initial&&<>
    <label htmlFor={id+"-r"}>{t.reason}<input id={id+"-r"} value={reason} maxLength={300} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>
-   <button type="button" disabled={busy||!valid} aria-label={t.save+": "+label} onClick={()=>void save()}>{t.save}</button>
+   <button type="button" disabled={busy||!valid} aria-label={t.save+": "+label} onClick={()=>void save()}><Save aria-hidden="true"/>{t.save}</button>
   </>}
   <p className={styles.notice} role="status" aria-live="polite">{notice}</p>
  </div>;

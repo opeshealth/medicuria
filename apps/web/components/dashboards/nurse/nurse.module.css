@@ -21,16 +21,16 @@
 /* Needs attention now: a quiet row of figures; a red banner only when a figure is above zero. */
 .strip{display:grid;gap:12px;min-width:0}
 .strip>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.strip[data-hot]{background:var(--danger-bg);border:1px solid var(--danger);border-inline-start-width:4px;border-radius:var(--radius);padding:14px 20px 16px}
+.strip[data-hot]{background:var(--danger-bg);border:1px solid var(--danger);border-inline-start-width:4px;border-radius:var(--radius);padding:var(--card-padding-compact) var(--card-padding) var(--card-padding)}
 .strip[data-hot]>h2{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;display:flex;align-items:center;gap:10px;margin:0;color:var(--danger);font-size:1.0625rem;line-height:1.4;font-weight:700}
-.strip[data-hot]>h2 svg{width:22px;height:22px;fill:none;flex-shrink:0}
+.strip[data-hot]>h2 svg{width:var(--icon-md);height:var(--icon-md);fill:none;flex-shrink:0}
 
 /* Quick actions: real existing routes, never inferred grants. The first is the primary action. */
 .quickTasks{min-width:0}
 .quickTasks ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;padding:0;margin:0}
 .quickTasks li{min-width:0}
 .quickTasks a{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;padding:10px 16px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--navy);font-weight:600;font-size:1rem;line-height:1.4;text-decoration:none;overflow-wrap:break-word;hyphens:manual;text-align:center}
-.quickTasks a svg{width:22px;height:22px;flex:none;fill:none}
+.quickTasks a svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none}
 .quickTasks a:hover{background:var(--surface-hover)}
 .quickTasks a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .quickTasks li:first-child a{background:var(--navy);border-color:var(--navy);color:var(--surface)}
@@ -39,7 +39,7 @@
 /* One tabbed card for the ward lists (two thirds), the short lists stacked beside it (one third). */
 .board{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start;min-width:0}
 @media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}}
-.queue{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px 20px 20px;min-width:0}
+.queue{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px var(--card-padding) var(--card-padding);min-width:0}
 .queue section,.queue section[data-tone]{border:0;padding:16px 0 0;border-radius:0}
 .queue section h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0 -4px}
@@ -49,7 +49,7 @@
 .tabs button[data-late] span{color:var(--danger);font-weight:700}
 .tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .side{display:grid;gap:20px;align-content:start;min-width:0}
-.side section{padding:20px}
+.side section{padding:var(--card-padding)}
 .home table td{overflow-wrap:break-word}
 .home table td[data-numeric]{white-space:nowrap}
 

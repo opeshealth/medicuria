@@ -1,6 +1,7 @@
 "use client";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
+import {History,RefreshCw} from "lucide-react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {RefusalState} from "../app-shell/RefusalState";
 import {TransportActionsPanel} from "./TransportActionsPanel";
@@ -72,7 +73,7 @@ function BoardView(){
  const {t}=useT();const L=useLabels(L_K);const FRESH=useLabels(FRESH_K);
  const {phase,data,failure,reload}=useRead<Board>("board?limit=50");
  return <section className={styles.opsPanel} aria-labelledby="m25-board-h">
-  <div className={styles.opsHeader}><h3 id="m25-board-h">{L.board}</h3><button type="button" onClick={reload}>{L.refresh}</button></div>
+  <div className={styles.opsHeader}><h3 id="m25-board-h">{L.board}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button></div>
   <Gate phase={phase} failure={failure}/>
   {phase==="ready"&&data&&<>
    <p role="note"><strong>{L.gps}:</strong> {data.gpsProvider==="NOT_CONFIGURED"?L.gpsOff:text(data.gpsProvider)}</p>
@@ -109,7 +110,7 @@ function TimelineView(){
   <form onSubmit={e=>{e.preventDefault();if(valid)setTrip(input.trim());}}>
    <label className={styles.opsField} htmlFor="m25-timeline-trip"><span>{L.tripId}</span>
     <input id="m25-timeline-trip" name="tripId" type="text" value={input} onChange={e=>setInput(e.target.value)} aria-invalid={input!==""&&!valid} autoComplete="off"/></label>
-   <button type="submit" disabled={!valid}>{L.show}</button>{trip!==null&&<button type="button" onClick={reload}>{L.refresh}</button>}
+   <button type="submit" className="button" disabled={!valid}><History aria-hidden="true"/>{L.show}</button>{trip!==null&&<button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button>}
   </form>
   <p role="note">{L.patientProofs}</p>
   {trip!==null&&<Gate phase={phase} failure={failure}/>}

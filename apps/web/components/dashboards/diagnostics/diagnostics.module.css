@@ -12,7 +12,7 @@
  border:1px solid var(--border);border-inline-start:4px solid var(--danger);border-radius:8px;background:var(--surface);color:var(--danger);text-decoration:none;font-size:.875rem;line-height:1.43;font-weight:600}
 .urgent li[data-tone="warning"] a,.urgent li[data-tone="warning"]>span{border-inline-start-color:var(--warning);color:var(--warning)}
 .urgent strong{font-size:1.25rem;line-height:1.4;font-variant-numeric:tabular-nums}
-.urgent svg{width:22px;height:22px;fill:none;flex-shrink:0}
+.urgent svg{width:var(--icon-md);height:var(--icon-md);fill:none;flex-shrink:0}
 .urgent a:hover span{text-decoration:underline;text-underline-offset:4px}
 .urgent a:focus-visible,.open:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
@@ -56,14 +56,14 @@
 .headerActions button:hover{background:var(--surface-hover);text-decoration:none}
 
 .banner{min-width:0}
-.banner[data-alert]>section{background:var(--danger-bg);border-color:var(--danger);padding:14px 20px}
+.banner[data-alert]>section{background:var(--danger-bg);border-color:var(--danger);padding:var(--card-padding-compact) var(--card-padding)}
 .banner[data-alert]>section h2{color:var(--danger);font-size:1.0625rem;font-weight:700}
 .banner[data-alert]>section h2 svg{color:var(--danger)}
 
 .actions{min-width:0}
 .actions ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
 .actions a{display:inline-flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;padding:10px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--navy);font-size:1rem;line-height:1.5;font-weight:600;text-align:center;text-decoration:none;overflow-wrap:anywhere}
-.actions a svg{width:22px;height:22px;flex-shrink:0;fill:none}
+.actions a svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
 .actions a:hover{background:var(--surface-hover)}
 .actions li:first-child a{background:var(--navy);border-color:var(--navy);color:var(--surface)}
 .actions li:first-child a:hover{background:var(--nav-hover)}
@@ -71,7 +71,7 @@
 
 .board{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start;min-width:0}
 @media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}}
-.queue{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px 20px 20px;min-width:0}
+.queue{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px var(--card-padding) var(--card-padding);min-width:0}
 .queue section,.queue section[data-tone]{border:0;border-radius:0;padding:16px 0 0}
 /* The selected tab already names the list. */
 .queue section>div:first-child h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -81,7 +81,7 @@
 .tabs button[aria-pressed="true"]{color:var(--link);border-bottom-color:var(--link);font-weight:700}
 .tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .side{display:grid;gap:24px;align-content:start;min-width:0}
-.side section{padding:20px}
+.side section{padding:var(--card-padding)}
 /* Beside the work lists a panel of figures reads as one quiet list, not a wall of cards. */
 @media(min-width:1200px){
  .side section>ul{grid-template-columns:minmax(0,1fr);gap:0}

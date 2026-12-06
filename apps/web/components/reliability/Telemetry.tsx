@@ -1,4 +1,5 @@
 "use client";
+import {Search} from "lucide-react";
 import {useState} from "react";
 import {Badge,Empty,Field,FailureView,Loading,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
@@ -29,7 +30,7 @@ function Body(){
     <Field id="tl-l" label={t("tl.level")}><select id="tl-l" className={styles.input} value={level} onChange={e=>setLevel(e.target.value)}><option value="">{t("common.any")}</option>{["DEBUG","INFO","WARN","ERROR"].map(x=><option key={x} value={x}>{enumLabel(lang,"level",x)}</option>)}</select></Field>
     <Field id="tl-f" label={t("common.from")}><input id="tl-f" type="datetime-local" className={styles.input} value={from} onChange={e=>setFrom(e.target.value)}/></Field>
     <Field id="tl-t" label={t("common.to")}><input id="tl-t" type="datetime-local" className={styles.input} value={to} onChange={e=>setTo(e.target.value)}/></Field>
-    <button type="button" className={styles.btn} disabled={bad} onClick={search}>{t("tl.search")}</button>
+    <button type="button" className={styles.btn} disabled={bad} onClick={search}><Search aria-hidden="true"/>{t("tl.search")}</button>
    </div>
   </section>
   <section className={styles.panel} aria-labelledby="r-h" aria-live="polite">

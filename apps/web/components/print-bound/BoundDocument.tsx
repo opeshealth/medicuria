@@ -1,4 +1,5 @@
 "use client";
+import {Languages,Printer} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {Seal} from "../brand/Brand";
 import {useCallback,useEffect,useState} from "react";
@@ -47,8 +48,8 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
  const show=(c:Cell|undefined)=>c&&"value" in c?<strong style={{whiteSpace:"pre-wrap"}}>{c.value}</strong>:<em>[{t[c?c.gap:"noSource"]}]</em>;
  return <div className="syn-doc-app" lang={lang}>
   <nav className="syn-doc-toolbar" aria-label={title}><div><strong>{title}</strong></div>
-   <div><button type="button" onClick={()=>setLang(lang==="en"?"fr":"en")}>{t.lang}</button>{" "}
-    {state.k==="ready"&&<button type="button" onClick={()=>void print()}>{t.print}</button>}</div></nav>
+   <div><button type="button" onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{t.lang}</button>{" "}
+    {state.k==="ready"&&<button type="button" onClick={()=>void print()}><Printer aria-hidden="true"/>{t.print}</button>}</div></nav>
   <main className="syn-doc-paper print-marked" data-template-id={tpl.id} aria-label={title}>
    <PrintMark id={tpl.id} title={tpl.title} locale={lang} kind="preview" reference={state.k==="ready"?reference:null}/>
    <div className="syn-doc-sample-ribbon">{t.ribbon}</div>

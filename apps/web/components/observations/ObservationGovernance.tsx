@@ -94,27 +94,27 @@ export function QuarantineQueue(){
  },[codes,x.decided,x.release,x.discard]);
  const busy=phase==="loading"||phase==="saving";
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-q-h" data-real-screen-id="M06-S02">
-  <header><h2 id="m06-q-h">{x.qTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
+  <header><h2 id="m06-q-h">{x.qTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.qIntro}</p>
-  <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void load(null);}}>{x.refresh}</button></div>
+  <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void load(null);}}><RefreshCw aria-hidden="true"/>{x.refresh}</button></div>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"&&items.length===0?x.empty:x[phase]}{msg&&<span> {msg}</span>}</div>
   {items.length>0&&<ul className="syn-m06-list">{items.map(i=><li key={i.quarantineId}>
    <dl><dt>{x.patient}</dt><dd>{i.patientId}</dd><dt>{x.operation}</dt><dd>{observationStep(i.operation,lang)}</dd><dt>{x.code}</dt><dd>{i.code}</dd><dt>{x.unit}</dt><dd>{i.unit}</dd>
     <dt>{x.reason}</dt><dd>{i.reason}</dd><dt>{x.at}</dt><dd><time dateTime={i.at}>{i.at}</time></dd></dl>
    <label>{x.resolutionCode}<input value={codes[i.quarantineId]??""} maxLength={64} autoComplete="off" onChange={e=>setCodes(c=>({...c,[i.quarantineId]:e.target.value.toUpperCase()}))}/></label>
    <div className="syn-m06-actions">
-    <button type="button" disabled={busy} onClick={()=>{void resolve(i.quarantineId,true);}}>{x.release}</button>
-    <button type="button" disabled={busy} onClick={()=>{void resolve(i.quarantineId,false);}}>{x.discard}</button>
+    <button type="button" disabled={busy} onClick={()=>{void resolve(i.quarantineId,true);}}><Check aria-hidden="true"/>{x.release}</button>
+    <button type="button" disabled={busy} onClick={()=>{void resolve(i.quarantineId,false);}}><Trash2 aria-hidden="true"/>{x.discard}</button>
    </div></li>)}</ul>}
-  {cursor&&<button type="button" disabled={busy} onClick={()=>{void load(cursor);}}>{x.more}</button>}
+  {cursor&&<button type="button" disabled={busy} onClick={()=>{void load(cursor);}}><ChevronDown aria-hidden="true"/>{x.more}</button>}
   <h3>{x.relTitle}</h3>
   <p role="note">{x.relIntro}</p>
-  <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void loadReleased();}}>{x.loadReleased}</button></div>
+  <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void loadReleased();}}><RefreshCw aria-hidden="true"/>{x.loadReleased}</button></div>
   {rel!==null&&rel.length===0&&<p>{x.emptyRel}</p>}
   {rel!==null&&rel.length>0&&<ul className="syn-m06-list">{rel.map(i=><li key={i.quarantineId}>
    <dl><dt>{x.patient}</dt><dd>{i.patientId}</dd><dt>{x.enc}</dt><dd>{i.encounterId??"—"}</dd><dt>{x.operation}</dt><dd>{observationStep(i.operation,lang)}</dd><dt>{x.code}</dt><dd>{i.code}</dd><dt>{x.unit}</dt><dd>{i.unit}</dd>
     <dt>{x.reason}</dt><dd>{i.reason}</dd><dt>{x.at}</dt><dd><time dateTime={i.at}>{i.at}</time></dd></dl>
-   <div className="syn-m06-actions"><button type="button" disabled={busy||!i.encounterId} onClick={()=>{void reenter(i);}}>{x.reenter}</button></div></li>)}</ul>}
+   <div className="syn-m06-actions"><button type="button" disabled={busy||!i.encounterId} onClick={()=>{void reenter(i);}}><RotateCcw aria-hidden="true"/>{x.reenter}</button></div></li>)}</ul>}
  </section>;
 }
 
@@ -168,21 +168,21 @@ export function PolicyReview(){
   }catch{setPhase("unavailable");}
  },[notes,lookup,history,x.decided]);
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-p-h" data-real-screen-id="M06-S03">
-  <header><h2 id="m06-p-h">{x.pTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
+  <header><h2 id="m06-p-h">{x.pTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.pIntro}</p>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"?x.ready:x[phase]}{msg&&<span> {msg}</span>}</div>
   <form noValidate onSubmit={e=>{e.preventDefault();void history(lookup.trim());}}>
    <label>{x.lookup}<input value={lookup} maxLength={128} autoComplete="off" onChange={e=>setLookup(e.target.value)}/></label>
-   <button type="submit" disabled={busy}>{x.history}</button>
+   <button type="submit" disabled={busy}><History aria-hidden="true"/>{x.history}</button>
   </form>
   {rows.length>0&&<div className="syn-m06-scroll"><table><caption>{lookup}</caption><thead><tr><th scope="col">{x.version}</th><th scope="col">{x.kind}</th><th scope="col">{x.unit}</th>
    <th scope="col">{x.lower}</th><th scope="col">{x.upper}</th><th scope="col">{x.maxAge}</th><th scope="col">{x.maxFuture}</th><th scope="col">{x.sourceRef}</th><th scope="col">{x.status}</th><th scope="col">{x.note}</th></tr></thead>
    <tbody>{rows.map(p=><tr key={p.policyId}><td>{p.version}</td><td>{stateLabel(p.kind,lang)}</td><td>{p.unit}</td><td>{p.lower??"—"}</td><td>{p.upper??"—"}</td><td>{p.maxAgeSeconds??"—"}</td><td>{p.maxFutureSkewSeconds??"—"}</td>
     <td>{p.sourceRef}</td><td>{stateLabel(p.status,lang)}</td><td>{(p.status==="PROPOSED"||p.status==="ACTIVE")&&<>
      <input aria-label={x.note} value={notes[p.policyId]??""} maxLength={512} onChange={e=>setNotes(n=>({...n,[p.policyId]:e.target.value}))}/>
-     {p.status==="PROPOSED"&&<><button type="button" disabled={busy} onClick={()=>{void decide(p.policyId,"activate");}}>{x.activate}</button>
-      <button type="button" disabled={busy} onClick={()=>{void decide(p.policyId,"reject");}}>{x.rejectP}</button></>}
-     {p.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>{void decide(p.policyId,"retire");}}>{x.retire}</button>}</>}</td></tr>)}</tbody></table></div>}
+     {p.status==="PROPOSED"&&<><button type="button" disabled={busy} onClick={()=>{void decide(p.policyId,"activate");}}><Check aria-hidden="true"/>{x.activate}</button>
+      <button type="button" disabled={busy} onClick={()=>{void decide(p.policyId,"reject");}}><X aria-hidden="true"/>{x.rejectP}</button></>}
+     {p.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>{void decide(p.policyId,"retire");}}><Archive aria-hidden="true"/>{x.retire}</button>}</>}</td></tr>)}</tbody></table></div>}
   <form noValidate onSubmit={e=>{e.preventDefault();void propose();}} aria-label={x.propose}>
    <label>{x.kind}<select value={kind} onChange={e=>setKind(e.target.value as (typeof KINDS)[number])}>{KINDS.map(k=><option key={k} value={k}>{stateLabel(k,lang)}</option>)}</select></label>
    <label>{x.code}<input value={code} maxLength={128} autoComplete="off" onChange={e=>setCode(e.target.value)}/></label>
@@ -193,7 +193,7 @@ export function PolicyReview(){
     <label>{x.maxFuture}<input value={maxFuture} inputMode="numeric" maxLength={10} autoComplete="off" onChange={e=>setMaxFuture(e.target.value)}/></label></>}
    <label>{x.sourceRef}<input value={sourceRef} maxLength={300} autoComplete="off" onChange={e=>setSourceRef(e.target.value)}/></label>
    <label>{x.popNote}<input value={pop} maxLength={200} autoComplete="off" onChange={e=>setPop(e.target.value)}/></label>
-   <button type="submit" disabled={busy}>{x.propose}</button>
+   <button type="submit" disabled={busy}><Send aria-hidden="true"/>{x.propose}</button>
   </form>
  </section>;
 }
@@ -253,9 +253,9 @@ export function AlertWorklist(){
  },[act,note,commands,y]);
  const busy=phase==="loading"||phase==="saving";
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-a-h" data-m06-panel="alerts">
-  <header><h2 id="m06-a-h">{y.title}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
+  <header><h2 id="m06-a-h">{y.title}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   <p role="note">{y.intro}</p>
-  <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void load(null);}}>{y.load}</button></div>
+  <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void load(null);}}><RefreshCw aria-hidden="true"/>{y.load}</button></div>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"&&items.length===0&&!msg?y.empty:phase==="unavailable"&&msg?"":x[phase]}{msg&&<span> {msg}</span>}</div>
   {items.length>0&&<ul className="syn-m06-list">{items.map(a=><li key={a.alertId} data-alert-kind={a.kind}>
    <h3>{a.kind==="CRITICAL"?y.CRITICAL+(a.direction==="LOW"?" ("+y.LOW+")":a.direction==="HIGH"?" ("+y.HIGH+")":""):y.INTERPRETATION_UNAVAILABLE}</h3>
@@ -265,11 +265,11 @@ export function AlertWorklist(){
    {!a.actionBy&&<><label>{y.action}<select value={act[a.alertId]??""} disabled={busy} onChange={e=>setAct(p=>({...p,[a.alertId]:e.target.value}))}><option value="">{y.choose}</option>{ACTIONS.map(c=><option key={c} value={c}>{y[c]}</option>)}</select></label>
     <label>{y.note}<input value={note[a.alertId]??""} maxLength={36} autoComplete="off" disabled={busy} onChange={e=>setNote(p=>({...p,[a.alertId]:e.target.value}))}/></label></>}
    <div className="syn-m06-actions">
-    {!a.acknowledgedBy&&<button type="button" disabled={busy} onClick={()=>{void change(a,"acknowledge");}}>{y.ack}</button>}
-    {!a.actionBy&&<button type="button" disabled={busy} onClick={()=>{void change(a,"action");}}>{y.act}</button>}
-    {a.kind==="CRITICAL"&&<button type="button" disabled={busy} onClick={()=>{void change(a,"escalate");}}>{y.escalate}</button>}
+    {!a.acknowledgedBy&&<button type="button" disabled={busy} onClick={()=>{void change(a,"acknowledge");}}><Check aria-hidden="true"/>{y.ack}</button>}
+    {!a.actionBy&&<button type="button" disabled={busy} onClick={()=>{void change(a,"action");}}><ClipboardCheck aria-hidden="true"/>{y.act}</button>}
+    {a.kind==="CRITICAL"&&<button type="button" disabled={busy} onClick={()=>{void change(a,"escalate");}}><TriangleAlert aria-hidden="true"/>{y.escalate}</button>}
    </div></li>)}</ul>}
-  {cursor&&<button type="button" disabled={busy} onClick={()=>{void load(cursor);}}>{y.more}</button>}
+  {cursor&&<button type="button" disabled={busy} onClick={()=>{void load(cursor);}}><ChevronDown aria-hidden="true"/>{y.more}</button>}
  </section>;
 }
 
@@ -311,14 +311,14 @@ export function FacilityAlertSettings(){
  };
  const busy=phase==="loading"||phase==="saving";
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-s-h" data-m06-panel="settings">
-  <header><h2 id="m06-s-h">{y.title}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
+  <header><h2 id="m06-s-h">{y.title}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   <p role="note">{y.intro}</p>
-  <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void load();}}>{y.load}</button></div>
+  <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void load();}}><RefreshCw aria-hidden="true"/>{y.load}</button></div>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{x[phase]}{msg&&<span> {msg}</span>}</div>
   {current&&<form noValidate onSubmit={e=>{e.preventDefault();void save();}}>
    <p>{current.version===0?y.defaults:y.changed+": "+(current.changedAt??"")+" "+(current.changedBy??"")}</p>
    {SETTINGS.map(k=><label key={k}>{y[k]}<input value={draft[k]??""} maxLength={64} autoComplete="off" disabled={busy} inputMode={k==="onDutyRole"||k==="alertTemplate"?"text":"numeric"} onChange={e=>setDraft(p=>({...p,[k]:e.target.value}))}/></label>)}
-   <button type="submit" disabled={busy}>{y.save}</button>
+   <button type="submit" disabled={busy}><Save aria-hidden="true"/>{y.save}</button>
   </form>}
  </section>;
 }

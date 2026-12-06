@@ -25,5 +25,9 @@
 .facts div{display:grid;gap:4px;min-inline-size:0}
 .facts dt{color:var(--muted);font-size:var(--type-label)}
 .facts dd{margin:0;font-size:var(--type-body);overflow-wrap:anywhere}
+.icon{vertical-align:middle;margin-inline-end:8px}
 .list{margin:0;padding-inline-start:20px;display:grid;gap:4px}
 @media (max-width:767px){.form{grid-template-columns:1fr}.field input{min-inline-size:0}}
+/* The search form also sits in half-width columns: stack by its own width, not only the screen's. */
+.root{container-type:inline-size}
+@container (max-width:600px){.form{grid-template-columns:minmax(0,1fr)}.field input{min-inline-size:0}}

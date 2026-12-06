@@ -1,6 +1,7 @@
 "use client";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
+import {Check,Send,Trash2,X} from "lucide-react";
 import {api} from "../../lib/m15/client";
 import styles from "./blood-bank.module.css";
 /**
@@ -64,12 +65,12 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
    {FIELDS[kind].map(k=>input(k))}
    {kind==="COMPATIBILITY"&&<><label className={styles.field}>{t.crossmatchRequired}<select value={f.crossmatchRequired??"false"} onChange={set("crossmatchRequired")}><option value="false">{lang==="fr"?"Non":"No"}</option><option value="true">{lang==="fr"?"Oui":"Yes"}</option></select></label>{input("crossmatchAcceptedResult")}</>}
    {input("source")}{input("from","datetime-local")}{input("until","datetime-local")}
-  </div><button className={styles.primaryAction} type="submit" disabled={busy}>{t.propose}</button></form>
+  </div><button className={styles.primaryAction} type="submit" disabled={busy}><Send aria-hidden="true"/>{t.propose}</button></form>
   <h3>{t.live}</h3>
-  {live.length===0?<p>{t.none}</p>:<ul>{live.map(r=><li key={r.policyId}>{t.kinds[r.kind]} · {r.label} <button type="button" disabled={busy} onClick={()=>revoke(r)}>{t.revoke}</button></li>)}</ul>}
+  {live.length===0?<p>{t.none}</p>:<ul>{live.map(r=><li key={r.policyId}>{t.kinds[r.kind]} · {r.label} <button type="button" disabled={busy} onClick={()=>revoke(r)}><Trash2 aria-hidden="true"/>{t.revoke}</button></li>)}</ul>}
   <h3>{t.waiting}</h3>
   <label className={styles.field}>{t.note}<input value={note} onChange={e=>setNote(e.target.value)}/></label>
   {proposals.length===0?<p>{t.none}</p>:<ul>{proposals.map(p=><li key={p.proposalId}>{t.kinds[p.kind]} · {p.action==="ADD"?t.add:t.remove} · {Object.values(p.body).map(String).join(" · ")} · {p.sourceRef} · {t.states[p.status]??stateLabel(p.status,lang)}
-   {p.status==="PROPOSED"&&<> <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>decide(p,true)}>{t.approve}</button><button type="button" disabled={busy} onClick={()=>decide(p,false)}>{t.reject}</button></>}</li>)}</ul>}
+   {p.status==="PROPOSED"&&<> <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>decide(p,true)}><Check aria-hidden="true"/>{t.approve}</button><button type="button" disabled={busy} onClick={()=>decide(p,false)}><X aria-hidden="true"/>{t.reject}</button></>}</li>)}</ul>}
  </section>;
 }
