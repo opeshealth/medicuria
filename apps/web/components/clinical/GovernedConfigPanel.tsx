@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
 import {useOpsLang} from "../OpsLang";
+import {Check,Eye,FilePlus2} from "lucide-react";
 
 /**
  * Maker-checker screen for governed configuration. A maker proposes a DRAFT as hospital-supplied JSON; a different person reads that
@@ -48,6 +49,7 @@ export function GovernedConfigPanel({mode}:{mode:Mode}){
  });
  const read=()=>run(async()=>{setDraft(await call<Draft>(base+"/"+encodeURIComponent(version.trim()),"GET"));});
  const approve=()=>run(async()=>{await call(base+"/"+encodeURIComponent(version.trim())+"/approve","POST",{commandId:crypto.randomUUID()});setDraft(null);setNotice(L.approved);});
+ const action={display:"inline-flex",alignItems:"center",gap:"var(--space-2)"} as const;
  const needsKind=mode==="safety"&&!kind.trim();
  return <section aria-labelledby="governed-config-title" lang={lang}>
   <h2 id="governed-config-title">{L.title}</h2>
@@ -55,14 +57,14 @@ export function GovernedConfigPanel({mode}:{mode:Mode}){
   {mode==="safety"?<label>{L.safety}<input value={kind} maxLength={40} onChange={e=>setKind(e.target.value.toUpperCase())}/></label>:<p>{L.policy}</p>}
   <label>{L.payload}<textarea rows={8} value={payload} onChange={e=>setPayload(e.target.value)}/></label>
   <label>{L.evidence}<input value={evidence} maxLength={128} onChange={e=>setEvidence(e.target.value)}/></label>
-  <button type="button" disabled={busy||needsKind||!payload.trim()||!evidence.trim()} onClick={()=>void propose()}>{L.propose}</button>
+  <button type="button" disabled={busy||needsKind||!payload.trim()||!evidence.trim()} onClick={()=>void propose()} style={action}><FilePlus2 className="icon-md" aria-hidden="true"/>{L.propose}</button>
   <hr/>
   <label>{L.version}<input value={version} inputMode="numeric" maxLength={9} onChange={e=>setVersion(e.target.value)}/></label>
-  <button type="button" disabled={busy||needsKind||!version.trim()} onClick={()=>void read()}>{L.read}</button>
+  <button type="button" disabled={busy||needsKind||!version.trim()} onClick={()=>void read()} style={action}><Eye className="icon-md" aria-hidden="true"/>{L.read}</button>
   {draft&&<div>
    <p>{L.status}: {draft.status} · {L.proposedBy}: {draft.proposedBy} · {L.evidence}: {draft.evidenceRef}</p>
-   <pre>{JSON.stringify(draft.payload,null,2)}</pre>
-   <button type="button" disabled={busy} onClick={()=>void approve()}>{L.approve}</button>
+   <pre style={{maxWidth:"100%",overflowX:"auto"}}>{JSON.stringify(draft.payload,null,2)}</pre>
+   <button type="button" disabled={busy} onClick={()=>void approve()} style={action}><Check className="icon-md" aria-hidden="true"/>{L.approve}</button>
   </div>}
   {notice&&<p role="status">{notice}</p>}
  </section>;

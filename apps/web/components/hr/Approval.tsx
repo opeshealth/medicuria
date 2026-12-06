@@ -1,4 +1,5 @@
 "use client";
+import {BadgeCheck,Check,Download,RefreshCw,Scale,Send,Undo2,Upload,X} from "lucide-react";
 import {useRef,useState} from "react";
 import {call,newKey,showMoney,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
@@ -40,7 +41,7 @@ function Inner(){
    <h2>{t("pa.runs")}</h2>
    <Field id="rn-s" label={t("common.status")}><select id="rn-s" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}>
     <option value="">{t("common.any")}</option>{["CALCULATED","SUBMITTED","APPROVED","REJECTED","REVERSED","RECONCILED"].map(x=><option key={x} value={x}>{enumLabel(lang,"run",x)}</option>)}</select></Field>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={runs.reload}>{t("common.refresh")}</button></div>
+   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={runs.reload}><RefreshCw aria-hidden="true" className="icon-md"/>{t("common.refresh")}</button></div>
    <div aria-busy={runs.phase==="loading"} style={{marginTop:12}}>
     {runs.phase==="loading"&&!runs.data&&<Loading/>}
     {runs.phase==="failed"&&runs.failure&&<FailureView failure={runs.failure} onRetry={runs.reload}/>}
@@ -65,17 +66,17 @@ function Inner(){
      <h2><Badge tone={toneFor(r.status)}>{enumLabel(lang,"run",r.status)}</Badge> {t("pp.runNo",{n:r.runNo})}</h2>
      <dl className={styles.kv}><dt>{t("pp.totalNet")}</dt><dd><strong>{showMoney(r.totalNet,lang)} {String(r.currency).trim()}</strong></dd><dt>{t("pp.hash")}</dt><dd className={styles.mono}>{String(r.batchHash).trim()}</dd></dl>
      <div className={styles.actions}>
-      <ActionButton label={t("pa.approve")} busy={busy} reason={why(["SUBMITTED"])} onClick={()=>void run(()=>call("POST",`runs/${r.id}/decision`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("pa.approve")))}/>
-      <ActionButton label={t("pa.reject")} tone="secondary" reason={why(["SUBMITTED"])} onClick={()=>{setMode({kind:"reject"});setNote("");}}/>
-      <ActionButton label={t("pa.reverse")} tone="danger" reason={why(["APPROVED"])} onClick={()=>{setMode({kind:"reverse"});setNote("");}}/>
-      <ActionButton label={t("pa.export")} tone="secondary" busy={busy} reason={why(["APPROVED","RECONCILED"])} onClick={()=>void run<any>(()=>call("POST",`runs/${r.id}/export`,{body:{}}),d=>{setExported(d);setDone(t("pa.exportDone"));})}/>
+      <ActionButton icon={Check} label={t("pa.approve")} busy={busy} reason={why(["SUBMITTED"])} onClick={()=>void run(()=>call("POST",`runs/${r.id}/decision`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("pa.approve")))}/>
+      <ActionButton icon={X} label={t("pa.reject")} tone="secondary" reason={why(["SUBMITTED"])} onClick={()=>{setMode({kind:"reject"});setNote("");}}/>
+      <ActionButton icon={Undo2} label={t("pa.reverse")} tone="danger" reason={why(["APPROVED"])} onClick={()=>{setMode({kind:"reverse"});setNote("");}}/>
+      <ActionButton icon={Upload} label={t("pa.export")} tone="secondary" busy={busy} reason={why(["APPROVED","RECONCILED"])} onClick={()=>void run<any>(()=>call("POST",`runs/${r.id}/export`,{body:{}}),d=>{setExported(d);setDone(t("pa.exportDone"));})}/>
      </div>
-     {exported&&<p><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>download(exported.filename,exported.content)}>{t("pa.download")}: {exported.filename}</button></p>}
+     {exported&&<p><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>download(exported.filename,exported.content)}><Download aria-hidden="true" className="icon-md"/>{t("pa.download")}: {exported.filename}</button></p>}
      {mode&&<div className={styles.formGrid} style={{marginTop:12}}>
       <Field id="md-n" label={mode.kind==="reject"?t("common.reason"):t("pa.reverseReason")} wide><input id="md-n" className={styles.input} autoFocus maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></Field>
-      <div className={styles.actions}><ActionButton label={mode.kind==="reject"?t("pa.reject"):t("pa.reverse")} tone="danger" busy={busy} reason={note.trim()?null:t("err.reason_required")}
+      <div className={styles.actions}><ActionButton icon={mode.kind==="reject"?X:Undo2} label={mode.kind==="reject"?t("pa.reject"):t("pa.reverse")} tone="danger" busy={busy} reason={note.trim()?null:t("err.reason_required")}
        onClick={()=>void run(()=>mode.kind==="reject"?call("POST",`runs/${r.id}/decision`,{body:{expectedVersion:r.version,approve:false,note:note.trim()}}):call("POST",`runs/${r.id}/reversal`,{body:{expectedVersion:r.version,reason:note.trim()}}),()=>{setMode(null);setDone(t("common.updated"));})}/>
-       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setMode(null)}>{t("common.cancel")}</button></div></div>}
+       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setMode(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
      <h3>{t("pa.auth.title")}</h3>
      <dl className={styles.kv}>
       <dt>{t("pa.auth.preparedBy")}</dt><dd>{staffWho(t,r.preparedBy)??t("pa.auth.pending")}</dd>
@@ -108,12 +109,12 @@ function Inner(){
    {r&&["APPROVED","RECONCILED","REVERSED"].includes(r.status)&&<section className={styles.panel} aria-label={t("pa.payments")}>
     <h2>{t("pa.payments")}</h2>
     <div className={`${styles.banner} ${styles.bannerInfo}`} role="note">{t("pa.notPaid")}</div>
-    <div className={styles.actions}><ActionButton label={t("pa.instruct")} busy={busy} reason={why(["APPROVED"])} onClick={()=>void run(()=>call("POST",`runs/${r.id}/payments`,{body:{expectedVersion:r.version}}),()=>setDone(t("pa.instruct")))}/></div>
+    <div className={styles.actions}><ActionButton icon={Send} label={t("pa.instruct")} busy={busy} reason={why(["APPROVED"])} onClick={()=>void run(()=>call("POST",`runs/${r.id}/payments`,{body:{expectedVersion:r.version}}),()=>setDone(t("pa.instruct")))}/></div>
     {pays.data&&pays.data.items.length>0&&<ul className={styles.list}>{pays.data.items.map((p:any)=><li key={p.id} className={styles.card}>
      <Badge tone={toneFor(p.status)}>{enumLabel(lang,"pay",p.status)}</Badge> <strong>{p.staffNumber}</strong> · {showMoney(p.amount,lang)} {String(p.currency).trim()}
      <div className={styles.hint}>{t("pa.reference")}: <span className={styles.mono}>{p.reference}</span> · {t("pa.mask")}: {p.accountMask}{p.providerRef?<> · <span className={styles.mono}>{p.providerRef}</span></>:null}{p.confirmedAt?` · ${fmtTime(lang,p.confirmedAt)}`:""}</div>
      {p.failureReason&&<div className={styles.hint}>{p.failureReason}</div>}
-     <div className={styles.actions}><ActionButton label={t("pa.confirm")} tone="secondary" reason={p.status==="INSTRUCTED"?null:t("disabled.status",{status:enumLabel(lang,"pay",p.status)})}
+     <div className={styles.actions}><ActionButton icon={BadgeCheck} label={t("pa.confirm")} tone="secondary" reason={p.status==="INSTRUCTED"?null:t("disabled.status",{status:enumLabel(lang,"pay",p.status)})}
       onClick={()=>{setConf({id:p.id,amount:"",currency:String(p.currency).trim(),ref:"",at:"",fail:false,reason:""});key.current=newKey();}}/></div></li>)}</ul>}
     {conf&&<div className={styles.formGrid} style={{marginTop:12}}>
      <label className={styles.check}><input type="checkbox" checked={conf.fail} onChange={e=>setConf({...conf,fail:e.target.checked})}/>{t("pa.fail")}</label><span/>
@@ -123,9 +124,9 @@ function Inner(){
       <Field id="cf-c" label={t("pa.confirmCurrency")} hint={t("pa.confirmCurrencyHint")}><input id="cf-c" className={styles.input} maxLength={3} value={conf.currency} onChange={e=>setConf({...conf,currency:e.target.value.trim().toUpperCase()})}/></Field>
       <Field id="cf-t" label={t("pa.confirmAt")}><input id="cf-t" type="datetime-local" className={styles.input} value={conf.at} onChange={e=>setConf({...conf,at:e.target.value})}/></Field></>
       :<Field id="cf-f" label={t("pa.failReason")} wide><input id="cf-f" className={styles.input} maxLength={300} value={conf.reason} onChange={e=>setConf({...conf,reason:e.target.value})}/></Field>}
-     <div className={styles.actions}><ActionButton label={conf.fail?t("pa.fail"):t("pa.confirm")} busy={busy} reason={confReason}
+     <div className={styles.actions}><ActionButton icon={conf.fail?X:BadgeCheck} label={conf.fail?t("pa.fail"):t("pa.confirm")} busy={busy} reason={confReason}
       onClick={()=>void run(()=>call("POST",`payments/${conf.id}/confirmation`,{key:key.current,body:conf.fail?{success:false,failureReason:conf.reason.trim()}:{success:true,providerRef:conf.ref,amount:conf.amount,currency:conf.currency,confirmedAt:new Date(conf.at).toISOString()}}),()=>{setConf(null);key.current=newKey();setDone(t("common.updated"));})}/>
-      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setConf(null)}>{t("common.cancel")}</button></div></div>}
+      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setConf(null)}><X aria-hidden="true" className="icon-md"/>{t("common.cancel")}</button></div></div>}
    </section>}
 
    {r&&["APPROVED","RECONCILED"].includes(r.status)&&<section className={styles.panel} aria-label={t("pa.reconciliation")}>
@@ -136,7 +137,7 @@ function Inner(){
      <dl className={styles.kv}><dt>{t("pa.expected")}</dt><dd className={styles.mono}>{showMoney(rec.data.expectedTotal,lang)} {String(r.currency).trim()}</dd><dt>{t("pa.confirmedTotal")}</dt><dd className={styles.mono}>{showMoney(rec.data.confirmedTotal,lang)} {String(r.currency).trim()}</dd></dl>
      {rec.data.reconciled?<Notice>{t("pa.clean")}</Notice>:<><h3>{t("pa.discrepancies")}</h3><ul className={styles.list}>{rec.data.discrepancies.map((d:any,i:number)=><li key={i} className={styles.card}><Badge tone="danger">{safetyLabel(lang,d.kind)}</Badge> <span className={styles.mono}>{d.staffNumber}</span></li>)}</ul></>}
      <ul className={styles.list}>{rec.data.lines.map((l:any)=><li key={l.staffId} className={styles.card}><span className={styles.mono}>{l.staffNumber}</span> {l.familyName} · {showMoney(l.expected,lang)} · <Badge tone={toneFor(l.state)}>{enumLabel(lang,"recon",l.state)}</Badge></li>)}</ul>
-     <div className={styles.actions}><ActionButton label={t("pa.reconcile")} busy={busy} reason={why(["APPROVED"])} onClick={()=>void run(()=>call("POST",`runs/${r.id}/reconcile`,{body:{expectedVersion:r.version}}),()=>{setDone(t("pa.reconcile"));})}/></div></>}
+     <div className={styles.actions}><ActionButton icon={Scale} label={t("pa.reconcile")} busy={busy} reason={why(["APPROVED"])} onClick={()=>void run(()=>call("POST",`runs/${r.id}/reconcile`,{body:{expectedVersion:r.version}}),()=>{setDone(t("pa.reconcile"));})}/></div></>}
    </section>}
   </div>
  </div>;

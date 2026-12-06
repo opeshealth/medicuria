@@ -1,7 +1,7 @@
 "use client";
 import {useState,type ReactNode} from "react";
 import Link from "next/link";
-import {Activity,BedDouble,CalendarClock,CalendarDays,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,TriangleAlert,Users,ArrowLeftRight} from "lucide-react";
+import {Activity,BedDouble,CalendarClock,CalendarDays,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,TriangleAlert,Users,ArrowLeftRight,ArrowRight} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -76,7 +76,7 @@ function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,rowKey,row
  if(phase==="off")return null;
  const href=routes.get(screen),shown=rows.slice(0,LIMITS.rows);
  return <Panel id={"doctor-"+id} title={title} description={hint} icon={icon} span={span}
-  action={href?<PanelAction href={href}>{t.openList}</PanelAction>:undefined}>
+  action={href?<PanelAction href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>:undefined}>
   <div data-doctor-panel={id} data-phase={phase}>
    <WorklistTable clinical caption={caption??title} columns={columns} rows={shown} rowKey={rowKey} rowTone={rowTone} state={stateOf(phase,t)}/>
    {phase==="ready"&&<More count={rows.length} shown={shown.length} t={t} screen={screen}/>}

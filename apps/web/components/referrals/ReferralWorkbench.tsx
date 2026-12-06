@@ -8,12 +8,14 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
+import {ArrowRightLeft,Ban,CalendarCheck,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,CircleX,ClipboardCheck,FilePlus,FolderCheck,Link2,List,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,UserCheck} from "lucide-react";
 import {api,uuid,code,hex,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import local from "./referral-workspace.module.css";
 const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+local.root,primaryAction:local.primaryAction};
 export type Screen="M16-S01"|"M16-S02"|"M16-S03"|"M16-S04"|"M16-S05";
 type Locale="en"|"fr";
+const SCREEN_ICONS={"M16-S01":List,"M16-S02":FilePlus,"M16-S03":ClipboardCheck,"M16-S04":ArrowRightLeft,"M16-S05":CalendarCheck};
 const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M16-S01",en:"Referral worklist",fr:"Liste des références"},
  {id:"M16-S02",en:"Referral preparation",fr:"Préparation d'une référence"},
@@ -221,9 +223,9 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Postes de référence":"Referral workstations"}>{screens.map(s=>
    <Link key={s.id} href={screenPath(s.id)}
-    data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
+    data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}>{(()=>{const NavIcon=SCREEN_ICONS[s.id];return <NavIcon aria-hidden="true"/>;})()}{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2>
-   <button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
+   <button type="button" disabled={busy} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
@@ -237,12 +239,12 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
      <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.subject}</th><th>{t.urgency}</th><th>{t.deadline}</th><th>{t.owner}</th><th>{t.time}</th></tr></thead>
      <tbody>{options.map(row=><tr key={row.id}>
       <td><button type="button" aria-pressed={selected?.id===row.id}
-       onClick={()=>void select(row)}>{row.id.slice(0,8)}</button></td>
+       onClick={()=>void select(row)}><ChevronRight aria-hidden="true"/>{row.id.slice(0,8)}</button></td>
       <td>{stateLabel(row.status,lang)}</td><td><code>{row.patient_ref.slice(0,12)}…</code></td>
       <td>{row.urgency?stateLabel(row.urgency,lang):"—"}</td><td>{row.response_deadline?showTime(row.response_deadline,{seconds:true}):"—"}</td><td>{stateLabel(row.owner_side,lang)}</td>
       <td>{showTime(row.created_at,{seconds:true})}</td></tr>)}</tbody>
     </table></div>}
-   {cursor&&<button type="button" disabled={busy} onClick={()=>void refresh(cursor)}>{t.more}</button>}
+   {cursor&&<button type="button" disabled={busy} onClick={()=>void refresh(cursor)}><ChevronsDown aria-hidden="true"/>{t.more}</button>}
    {selected&&detailState==="loading"&&<p role="status">{t.loadingDetail}</p>}
    {selected&&detailState==="error"&&<p role="alert">{t.detailFailed}{notice}</p>}
    {selected&&<details className={styles.details} open={screen==="M16-S01"}>
@@ -275,7 +277,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
     <summary>{t.escalations} ({detail.openEscalations} {t.openEsc})</summary>
     {!escs.length?<p role="status">{t.noEsc}</p>:<ul>{escs.map(x=><li key={x.id}>{x.level} · {x.reason_code} ·{" "}
      {x.acknowledged_at?showTime(x.acknowledged_at,{seconds:true}):
-      <button type="button" disabled={busy} onClick={()=>void run("ack/"+x.id,{})}>{t.ack}</button>}</li>)}</ul>}
+      <button type="button" disabled={busy} onClick={()=>void run("ack/"+x.id,{})}><CheckCheck aria-hidden="true"/>{t.ack}</button>}</li>)}</ul>}
    </details>}
   </div>}
   {state==="ready"&&<div className={styles.panel}>
@@ -291,30 +293,30 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
       <option value="ROUTINE">{stateLabel("ROUTINE",lang)}</option><option value="URGENT">{stateLabel("URGENT",lang)}</option><option value="EMERGENCY">{stateLabel("EMERGENCY",lang)}</option></select></label>
      <label className={styles.field}>{t.deadline}<input type="datetime-local" value={form.responseDeadline} onChange={e=>change("responseDeadline")(e.target.value)}/></label>
      <label className={styles.field}>{t.attachments}<textarea rows={3} spellCheck={false} autoComplete="off" value={form.attachments} onChange={e=>change("attachments")(e.target.value)}/></label>
-    </div><button className={styles.primaryAction} disabled={busy} type="submit">{t.create}</button></form>
+    </div><button className={styles.primaryAction} disabled={busy} type="submit"><FilePlus aria-hidden="true"/>{t.create}</button></form>
     <div className={styles.actions}>
      {selected?.status==="DRAFT"&&<button className={styles.primaryAction} type="button" disabled={busy}
-      onClick={()=>action("authorize")}>{t.authorize}</button>}
+      onClick={()=>action("authorize")}><ShieldCheck aria-hidden="true"/>{t.authorize}</button>}
      {selected?.status==="AUTHORIZED"&&<button className={styles.primaryAction} type="button" disabled={busy}
-      onClick={()=>action("send")}>{t.send}</button>}
+      onClick={()=>action("send")}><Send aria-hidden="true"/>{t.send}</button>}
      {selected&&["DRAFT","AUTHORIZED"].includes(selected.status)&&
-      <button type="button" disabled={busy} onClick={()=>action("cancel")}>{t.cancel}</button>}
+      <button type="button" disabled={busy} onClick={()=>action("cancel")}><Ban aria-hidden="true"/>{t.cancel}</button>}
     </div>
     {selected?.status==="REJECTED"&&<><p role="status">{t.returned}</p><div className={styles.actions}>
      <Field label={t.reopenReason} value={form.reopenReason} onChange={change("reopenReason")}/>
-     <button type="button" disabled={busy} onClick={reopen}>{t.reopen}</button></div></>}
+     <button type="button" disabled={busy} onClick={reopen}><RotateCcw aria-hidden="true"/>{t.reopen}</button></div></>}
     {selected&&["AUTHORIZED","SENT","REJECTED"].includes(selected.status)&&<div className={styles.actions}>
      <Field label={t.withdrawReason} value={form.withdrawReason} onChange={change("withdrawReason")}/>
-     <button type="button" disabled={busy} onClick={withdraw}>{t.withdraw}</button></div>}
+     <button type="button" disabled={busy} onClick={withdraw}><Undo2 aria-hidden="true"/>{t.withdraw}</button></div>}
     {selected&&<form onSubmit={e=>{e.preventDefault();bind();}}><h3>{t.linkTitle}</h3>
      <Field label={t.encounter} value={form.encounterRef} onChange={change("encounterRef")}/>
      <Field label={t.appointment} value={form.appointmentRef} onChange={change("appointmentRef")}/>
-     <button className={styles.primaryAction} type="submit" disabled={busy||!!detail?.link}>{t.bind}</button></form>}
+     <button className={styles.primaryAction} type="submit" disabled={busy||!!detail?.link}><Link2 aria-hidden="true"/>{t.bind}</button></form>}
     {selected&&<form onSubmit={e=>{e.preventDefault();escalate();}}><h3>{t.escalate}</h3>
      <label className={styles.field}>{t.level}<select value={form.escLevel} onChange={e=>change("escLevel")(e.target.value)}>
       <option>URGENT</option><option>EMERGENCY</option></select></label>
      <Field label={t.reason} value={form.escReason} onChange={change("escReason")}/>
-     <button className={styles.primaryAction} type="submit" disabled={busy}>{t.escalate}</button></form>}
+     <button className={styles.primaryAction} type="submit" disabled={busy}><TriangleAlert aria-hidden="true"/>{t.escalate}</button></form>}
    </>}
    {screen==="M16-S02"&&<EvidencePanel module="M16" lang={lang}/>}
    {screen==="M16-S03"&&<>
@@ -323,8 +325,8 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
     <Field label={t.capacity} value={form.capacity} onChange={change("capacity")}/>
     <Field label={t.rejectReason} value={form.rejectReason} onChange={change("rejectReason")}/>
     {selected?.status==="SENT"&&<div className={styles.actions}>
-     <button className={styles.primaryAction} type="button" disabled={busy} onClick={accept}>{t.accept}</button>
-     <button type="button" disabled={busy||!form.rejectReason} onClick={reject}>{t.reject}</button>
+     <button className={styles.primaryAction} type="button" disabled={busy} onClick={accept}><CircleCheck aria-hidden="true"/>{t.accept}</button>
+     <button type="button" disabled={busy||!form.rejectReason} onClick={reject}><CircleX aria-hidden="true"/>{t.reject}</button>
     </div>}
    </>}
    {screen==="M16-S04"&&<>
@@ -334,7 +336,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
     <Field label={t.risks} value={form.risks} onChange={change("risks")}/>
     <Field label={t.outstanding} value={form.outstanding} onChange={change("outstanding")}/>
     {selected?.status==="ACCEPTED"&&<button className={styles.primaryAction} type="button" disabled={busy}
-     onClick={handover}>{t.transfer}</button>}
+     onClick={handover}><ArrowRightLeft aria-hidden="true"/>{t.transfer}</button>}
    </>}
    {screen==="M16-S05"&&<>
     <h2>{t.history}</h2>
@@ -342,9 +344,9 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
     <Field label={t.advice} value={form.advice} onChange={change("advice")}/>
     <div className={styles.actions}>
      {selected?.status==="TRANSFERRED"&&<button className={styles.primaryAction} type="button" disabled={busy}
-      onClick={()=>action("attend",true)}>{t.attend}</button>}
+      onClick={()=>action("attend",true)}><UserCheck aria-hidden="true"/>{t.attend}</button>}
      {selected?.status==="ATTENDED"&&<button className={styles.primaryAction} type="button" disabled={busy}
-      onClick={closeReferral}>{t.close}</button>}
+      onClick={closeReferral}><FolderCheck aria-hidden="true"/>{t.close}</button>}
     </div>
    </>}
    {screen==="M16-S01"&&<p className={styles.muted}>{t.work}. {t.notCertified}</p>}

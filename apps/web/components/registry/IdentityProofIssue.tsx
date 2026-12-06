@@ -6,6 +6,8 @@ import {api} from "../../lib/scheduling/client";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {KINDS,documentTypes,type ProofSettings} from "./IdentityProofSettings";
 import {PatientPicker} from "../shared-pickers/pickers";
+import {ShieldCheck} from "lucide-react";
+import ps from "./patient-search.module.css";
 
 /** Gets a signed local identity proof from M01 and presents it to M02. The clerk records what was checked; the service decides whether it matches and the assurance level.
  * The signed token is held only for the call that presents it. */
@@ -84,7 +86,7 @@ export function IdentityProofIssue({id,lang,purpose,onProof}:{id:string;lang:Loc
    {(kind==="DOCUMENT"||kind==="GUARDIAN")&&input("ref",t.ref)}
    {kind==="GUARDIAN"&&<label className={styles.field} htmlFor={id+"-relation"}>{t.relation}<select id={id+"-relation"} value={f.relation} onChange={set("relation")}><option value="">{t.choose}</option>{RELATIONS.map(r=><option key={r} value={r}>{t.relations[r]}</option>)}</select></label>}
   </div>
-  <div className={styles.actions}><button type="button" disabled={busy||!patient} onClick={()=>void get()}>{t.get}</button></div>
+  <div className={styles.actions}><button type="button" disabled={busy||!patient} onClick={()=>void get()}><ShieldCheck className={ps.icon} size={20} aria-hidden="true"/>{t.get}</button></div>
   <p role="status" aria-live="polite">{note}</p>
  </fieldset>;
 }

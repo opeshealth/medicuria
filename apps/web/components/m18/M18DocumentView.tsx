@@ -1,5 +1,6 @@
 import {portalDocumentPath} from "../../lib/app-shell/public-page-routes.mjs";
 import Link from "next/link";
+import {ArrowLeft,Home,Languages} from "lucide-react";
 import styles from "./portal-entry.module.css";
 import documentCatalog from "../../../../registers/hospital-document-template-catalog-v1.json";
 import fieldLibrary from "../../../../registers/hospital-document-field-library.json";
@@ -20,8 +21,8 @@ export function M18DocumentView({docId,locale}:{docId:M18DocId;locale:Locale}){
  const other:Locale=locale==="fr"?"en":"fr";
  return <div className={"syn-doc-app "+styles.document} lang={locale}>
   <nav className="syn-doc-toolbar" aria-label={t.title}>
-   <div><Link href={"/portal/documents?lang="+locale}>{t.back}</Link> <span aria-hidden="true">/</span> <strong><PrintText text={tpl.title} locale={locale}/></strong></div>
-   <div><Link href={portalDocumentPath(docId)+"?lang="+other} hrefLang={other}>{t.lang}: {other.toUpperCase()}</Link>{" "}<Link href={"/portal/patient?lang="+locale}>{t.portal}</Link></div>
+   <div><Link href={"/portal/documents?lang="+locale}><ArrowLeft className="icon-md" aria-hidden="true"/>{t.back}</Link> <span aria-hidden="true">/</span> <strong><PrintText text={tpl.title} locale={locale}/></strong></div>
+   <div><Link href={portalDocumentPath(docId)+"?lang="+other} hrefLang={other}><Languages className="icon-md" aria-hidden="true"/>{t.lang}: {other.toUpperCase()}</Link>{" "}<Link href={"/portal/patient?lang="+locale}><Home className="icon-md" aria-hidden="true"/>{t.portal}</Link></div>
   </nav>
   <main className="syn-doc-paper print-marked" data-template-id={tpl.id} aria-label={locale==="fr"?frenchText(tpl.title)??tpl.title:tpl.title}>
    <PrintMark id={tpl.id} title={tpl.title} locale={locale}/>

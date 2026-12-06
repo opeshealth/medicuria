@@ -4,6 +4,8 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,reason} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import {Save} from "lucide-react";
+import ps from "./patient-search.module.css";
 
 /** M01-S06. Facility settings for identity proofs. The service checks the bounds, keeps every version and applies a change to the next proof. */
 type Locale="en"|"fr";
@@ -51,6 +53,6 @@ export function IdentityProofSettings({lang}:{lang:Locale}){
    {boxes("verifiedPurposes",PURPOSES,t.purposes,t.needVerified)}{boxes("evidenceKinds",KINDS,t.kindNames,t.kinds)}
    <label className={styles.field} htmlFor="ps-types">{t.types}<textarea id="ps-types" rows={7} maxLength={4000} spellCheck={false} value={s.documentTypes} onChange={e=>setS({...s,documentTypes:e.target.value})}/></label>
    <div className={styles.grid}><label className={styles.field} htmlFor="ps-why">{t.why}<input id="ps-why" value={why} maxLength={64} autoComplete="off" onChange={e=>setWhy(e.target.value)}/></label></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void save()}>{t.save}</button></div></>}
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void save()}><Save className={ps.icon} size={20} aria-hidden="true"/>{t.save}</button></div></>}
  </section>;
 }

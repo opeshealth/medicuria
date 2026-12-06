@@ -1,4 +1,5 @@
 "use client";
+import {Check,X} from "lucide-react";
 import {moduleLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -81,12 +82,12 @@ export function M29ImpactScreen({name,nameFr}:{name:string;nameFr:string}){
        <thead><tr><th scope="col">{t.schema}</th><th scope="col">{t.kind}</th><th scope="col">{t.effective}</th><th scope="col">{t.published}</th><th scope="col">{t.superseded}</th></tr></thead>
        <tbody>{impact.history.map(p=><tr key={p.publicationId}><td>{p.schemaVersion}</td><td>{p.kind}</td><td>{p.effectiveAt}</td><td>{p.publishedAt}</td><td>{p.supersededAt||"—"}</td></tr>)}</tbody></table></div>}
      <div className={styles.opsActions}>{actionsFor(impact.status).map(a=>
-      <button key={a} type="button" className={styles.opsPrimary} disabled={busy||actionBlocked(a,impact)} onClick={()=>setPending(a)}>{label(t,"action_",a)}</button>)}</div>
+      <button key={a} type="button" className={styles.opsPrimary} disabled={busy||actionBlocked(a,impact)} onClick={()=>setPending(a)}><Check aria-hidden="true"/>{label(t,"action_",a)}</button>)}</div>
      {pending&&<div role="alertdialog" aria-labelledby="m29-confirm-title" aria-describedby="m29-confirm-body">
       <strong id="m29-confirm-title">{t.confirmTitle}</strong>
       <p id="m29-confirm-body">{t.confirmBody.replace("{key}",impact.key).replace("{version}",String(impact.version))}</p>
-      <button type="button" ref={confirmRef} disabled={busy} onClick={decide}>{busy?t.busy:t.confirm}</button>{" "}
-      <button type="button" disabled={busy} onClick={()=>setPending(null)}>{t.cancel}</button>
+      <button type="button" ref={confirmRef} disabled={busy} onClick={decide}><Check aria-hidden="true"/>{busy?t.busy:t.confirm}</button>{" "}
+      <button type="button" disabled={busy} onClick={()=>setPending(null)}><X aria-hidden="true"/>{t.cancel}</button>
      </div>}
     </>}
    </section>

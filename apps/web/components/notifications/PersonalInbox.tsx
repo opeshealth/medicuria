@@ -3,6 +3,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
+import {Check,ChevronDown,ExternalLink,RefreshCw} from "lucide-react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./v24.module.css";
 import {stateWord} from "../reliability/state-words";
@@ -33,17 +34,17 @@ export function PersonalInbox({api,lang,onAvailable}:{api:NotificationApi;lang:"
   try{const r=await api("POST","connectors/M37/"+id+"/acknowledge");setNotice(r.ok?t.ok:t.refused+stateWord(lang,r.error));if(r.ok)await load();}
   finally{setBusy(false);}
  };
- if(error)return <div className={styles.panel} role="alert"><h2>{t.heading}</h2><p>{t.failed}{stateWord(lang,error)}</p><div className={styles.actions}><button type="button" className={v24.secondary} onClick={()=>void load()}>{t.refresh}</button></div></div>;
+ if(error)return <div className={styles.panel} role="alert"><h2>{t.heading}</h2><p>{t.failed}{stateWord(lang,error)}</p><div className={styles.actions}><button type="button" className={v24.secondary} onClick={()=>void load()}><RefreshCw className="icon-md" aria-hidden="true"/>{t.refresh}</button></div></div>;
  if(!rows)return null;
  return <div className={styles.panel}>
-  <div className={styles.head}><h2>{t.heading}</h2><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load()}>{t.refresh}</button></div>
+  <div className={styles.head}><h2>{t.heading}</h2><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load()}><RefreshCw className="icon-md" aria-hidden="true"/>{t.refresh}</button></div>
   <p className={styles.muted}>{t.note}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
    <thead><tr><th>{t.message}</th><th>{t.severity}</th><th>{t.state}</th><th>{t.received}</th><th>{t.deadline}</th><th>{t.action}</th></tr></thead>
    <tbody>{rows.map(m=>{const href=target(m.reference);return <tr key={m.item_id}><td>{m.title||m.template_ref||"—"}</td><td>{m.severity?stateWord(lang,m.severity):"—"}</td><td>{stateWord(lang,m.state)}{m.local_escalated_at&&m.state!=="ACKNOWLEDGED"&&<> · <strong>{t.raised}</strong></>}</td><td>{showTime(m.created_at)}</td>
     <td>{m.ack_deadline_at?showTime(m.ack_deadline_at):"—"}</td>
-    <td>{href&&<Link href={href}>{t.open}</Link>} {m.state==="DELIVERED"||m.state==="ESCALATED"||(m.local_escalated_at&&m.state!=="ACKNOWLEDGED")?<button type="button" className={v24.primary} disabled={busy} onClick={()=>void acknowledge(m.item_id)}>{t.ack}</button>:m.state!=="ACKNOWLEDGED"&&<span className={styles.muted}>{t.waiting}</span>}</td></tr>;})}</tbody></table></div>}
-  {more&&<div className={styles.actions}><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load(rows[rows.length-1])}>{t.more}</button></div>}
+    <td>{href&&<Link href={href}><ExternalLink className="icon-sm" aria-hidden="true"/> {t.open}</Link>} {m.state==="DELIVERED"||m.state==="ESCALATED"||(m.local_escalated_at&&m.state!=="ACKNOWLEDGED")?<button type="button" className={v24.primary} disabled={busy} onClick={()=>void acknowledge(m.item_id)}><Check className="icon-md" aria-hidden="true"/>{t.ack}</button>:m.state!=="ACKNOWLEDGED"&&<span className={styles.muted}>{t.waiting}</span>}</td></tr>;})}</tbody></table></div>}
+  {more&&<div className={styles.actions}><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load(rows[rows.length-1])}><ChevronDown className="icon-md" aria-hidden="true"/>{t.more}</button></div>}
  </div>;
 }

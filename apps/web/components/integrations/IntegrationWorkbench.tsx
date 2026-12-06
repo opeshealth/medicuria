@@ -1,4 +1,5 @@
 "use client";
+import {AppWindow,Archive,ArrowRightLeft,Check,CheckCheck,ChevronRight,CirclePause,Eye,Inbox,Package,Plus,Power,RefreshCw,RotateCcw,ShieldCheck,Upload,Users,X} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -14,6 +15,8 @@ import {pickCode,useFacilityCodes} from "../../lib/settings/use-facility-codes";
 import styles from "../../app/workforce/integrations/integrations.module.css";
 import v24 from "./v24.module.css";
 
+const NAV_ICONS={"M35-S01":Users,"M35-S02":Package,"M35-S03":AppWindow,"M35-S04":Inbox,"M35-S05":ArrowRightLeft,"M35-S06":RotateCcw};
+function NavIcon({id}:{id:keyof typeof NAV_ICONS}){const Icon=NAV_ICONS[id];return <Icon className="icon-md" aria-hidden="true"/>;}
 export type Screen="M35-S01"|"M35-S02"|"M35-S03"|"M35-S04"|"M35-S05"|"M35-S06";
 type Locale="en"|"fr";
 const screens:{id:Screen;en:string;fr:string}[]=[
@@ -192,9 +195,9 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
   <p className={styles.warning}>{t.warning}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’intégration":"Integration tasks"}>{screens.map(s=>
    <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)}
-    aria-current={screen===s.id?"page":undefined}>{s[lang]}</Link>)}</nav>
+    aria-current={screen===s.id?"page":undefined}><NavIcon id={s.id}/>{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2>
-   <button className={v24.secondary} disabled={busy} type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>
+   <button className={v24.secondary} disabled={busy} type="button" onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
@@ -205,7 +208,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
      <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.created}</th><th>{t.type}</th></tr></thead>
      <tbody>{rows.map(x=><tr key={x.id}>
       <td><button className={v24.secondary} type="button" aria-pressed={selected?.id===x.id}
-       onClick={()=>setSelected(x)}>{x.id.slice(0,8)}</button></td>
+       onClick={()=>setSelected(x)}><ChevronRight aria-hidden="true"/>{x.id.slice(0,8)}</button></td>
       <td>{stateWord(lang,x.status)}</td><td>{showTime(x.created_at,{seconds:true})}</td>
       <td>{x.partner_type||x.event_type||x.api_code||x.map_code||x.app_code||"—"}</td></tr>)}</tbody>
     </table></div>}
@@ -241,7 +244,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
       <Field label={t.message} value={fields.messageId} onChange={change("messageId")}/>
       <Field label={t.reason} value={fields.reasonCode} onChange={change("reasonCode")}/></>}
     </div>
-    <div className={v24.actions}><button type="submit" className={v24.primary} disabled={busy}>{screen==="M35-S01"?t.createPartner:
+    <div className={v24.actions}><button type="submit" className={v24.primary} disabled={busy}>{screen==="M35-S06"?<RotateCcw aria-hidden="true"/>:<Plus aria-hidden="true"/>}{screen==="M35-S01"?t.createPartner:
      screen==="M35-S02"?t.createApi:screen==="M35-S03"?t.appRequest:
      screen==="M35-S05"?t.createMap:t.replay}</button></div>
    </form>
@@ -249,39 +252,39 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
     <Field label={t.proof} value={fields.proofId} onChange={change("proofId")}/>
     <div className={styles.actions}>
      {selected.status==="PENDING"&&<button className={v24.primary} disabled={busy} type="button"
-      onClick={()=>act("verify",true)}>{t.verify}</button>}
+      onClick={()=>act("verify",true)}><ShieldCheck aria-hidden="true"/>{t.verify}</button>}
      {selected.status==="VERIFIED"&&<button className={v24.primary} disabled={busy} type="button"
-      onClick={()=>act("enable")}>{t.enable}</button>}
+      onClick={()=>act("enable")}><Power aria-hidden="true"/>{t.enable}</button>}
      {selected.status==="ENABLED"&&<button className={v24.secondary} disabled={busy} type="button"
-      onClick={()=>act("suspend")}>{t.suspend}</button>}
+      onClick={()=>act("suspend")}><CirclePause aria-hidden="true"/>{t.suspend}</button>}
      {selected.status==="SUSPENDED"&&<button className={v24.secondary} disabled={busy} type="button"
-      onClick={()=>act("retire")}>{t.retire}</button>}
+      onClick={()=>act("retire")}><Archive aria-hidden="true"/>{t.retire}</button>}
     </div></>}
    {screen==="M35-S02"&&selected?.status==="DRAFT"&&<button className={v24.primary} disabled={busy} type="button"
-    onClick={()=>act("publish")}>{t.publish}</button>}
+    onClick={()=>act("publish")}><Upload aria-hidden="true"/>{t.publish}</button>}
    {screen==="M35-S03"&&<>
     <p className={styles.warning}>{t.noIssue}</p>
     {selected?.status==="REQUESTED"&&<button className={v24.primary} disabled={busy} type="button"
-     onClick={()=>act("approve")}>{t.appApprove}</button>}
+     onClick={()=>act("approve")}><Check aria-hidden="true"/>{t.appApprove}</button>}
     {selected?.status==="APPROVED"&&<button className={v24.secondary} disabled={busy} type="button"
-     onClick={()=>act("suspend")}>{t.suspend}</button>}
+     onClick={()=>act("suspend")}><CirclePause aria-hidden="true"/>{t.suspend}</button>}
    </>}
    {screen==="M35-S05"&&<div className={styles.actions}>
     {selected?.status==="DRAFT"&&<button className={v24.primary} disabled={busy} type="button"
-     onClick={()=>act("validate")}>{t.validate}</button>}
+     onClick={()=>act("validate")}><CheckCheck aria-hidden="true"/>{t.validate}</button>}
     {selected?.status==="VALIDATED"&&<button className={v24.primary} disabled={busy} type="button"
-     onClick={()=>act("approve")}>{t.approve}</button>}
+     onClick={()=>act("approve")}><Check aria-hidden="true"/>{t.approve}</button>}
    </div>}
    {screen==="M35-S06"&&<>
     <h2>{t.message}</h2><div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.select}</th><th>{t.event}</th><th>{t.status}</th></tr></thead>
      <tbody>{messageRows.filter(m=>m.status==="QUARANTINED").map(m=><tr key={m.id}>
-      <td><button className={v24.secondary} type="button" onClick={()=>change("messageId")(m.id)}>{m.id.slice(0,8)}</button></td>
+      <td><button className={v24.secondary} type="button" onClick={()=>change("messageId")(m.id)}><ChevronRight aria-hidden="true"/>{m.id.slice(0,8)}</button></td>
       <td>{m.event_type}</td><td>{stateWord(lang,m.status)}</td></tr>)}</tbody>
     </table></div>
     {selected?.status==="REQUESTED"&&<div className={styles.actions}>
-     <button className={v24.primary} disabled={busy} type="button" onClick={()=>act("review",false,true)}>{t.reviewReplay}</button>
-     <button className={v24.secondary} disabled={busy} type="button" onClick={()=>act("review",false,false)}>{t.denyReplay}</button>
+     <button className={v24.primary} disabled={busy} type="button" onClick={()=>act("review",false,true)}><Check aria-hidden="true"/>{t.reviewReplay}</button>
+     <button className={v24.secondary} disabled={busy} type="button" onClick={()=>act("review",false,false)}><X aria-hidden="true"/>{t.denyReplay}</button>
     </div>}
     <p className={styles.warning}>{t.noReplay}</p>
    </>}
@@ -289,7 +292,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
   {state==="ready"&&screen==="M35-S04"&&<div className={styles.panel}>
    <p className={styles.warning}>{t.warning}</p>
    {selected?.status==="QUARANTINED"&&<button className={v24.primary} disabled={busy} type="button"
-    onClick={()=>act("review")}>{t.reviewMessage}</button>}
+    onClick={()=>act("review")}><Eye aria-hidden="true"/>{t.reviewMessage}</button>}
   </div>}
   {state==="ready"&&screen==="M35-S01"&&<ModuleSettingsPanel base={SETTINGS} lang={lang}/>}
   {screen==="M35-S04"&&<RegistryPanel lang={lang}/>}

@@ -19,9 +19,9 @@
 
 .strip{display:grid;gap:12px;min-width:0}
 .strip>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.strip[data-hot]{background:var(--danger-bg);border:1px solid var(--danger);border-inline-start-width:4px;border-radius:var(--radius);padding:14px 20px 16px}
+.strip[data-hot]{background:var(--danger-bg);border:1px solid var(--danger);border-inline-start-width:4px;border-radius:var(--radius);padding:var(--card-padding-compact) var(--card-padding) var(--card-padding)}
 .strip[data-hot]>h2{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;display:flex;align-items:center;gap:10px;margin:0;color:var(--danger);font-size:1.0625rem;line-height:1.4;font-weight:700}
-.strip[data-hot]>h2 svg{width:22px;height:22px;fill:none;flex-shrink:0}
+.strip[data-hot]>h2 svg{width:var(--icon-md);height:var(--icon-md);fill:none;flex-shrink:0}
 
 /* The one page action: navy primary, top right of the header. */
 .primary{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:1px solid var(--navy);border-radius:6px;background:var(--navy);color:var(--surface);font-weight:600;font-size:.9375rem;text-decoration:none;white-space:nowrap}
@@ -42,7 +42,7 @@
 @media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}}
 .main{min-width:0}
 .side{display:grid;gap:20px;align-content:start;min-width:0}
-.side section{padding:20px}
+.side section{padding:var(--card-padding)}
 .home table td{overflow-wrap:break-word;padding-inline:8px}
 .home table th{white-space:nowrap}
 .home table td[data-numeric]{white-space:nowrap}

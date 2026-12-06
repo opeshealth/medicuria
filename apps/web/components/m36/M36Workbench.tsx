@@ -5,6 +5,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
+import {Activity,Archive,Check,ClipboardCheck,Cpu,Eye,Gauge,Link2,MapPin,Play,PlusCircle,RefreshCw,Send,ShieldAlert,ShieldCheck,Unlock,Unlink,X} from "lucide-react";
 import {api,gatewayKey,ref,unitRe,uuid,str,type Row} from "../../lib/m36/client";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 /** Facility time zone and format (M02 zone, M29 profile), never the browser clock. */
@@ -14,6 +15,7 @@ import styles from "./m36.module.css";
 import {screens,type Screen} from "../../lib/m36/screens";
 type Locale="en"|"fr";
 type Load="loading"|"ready"|"signin"|"forbidden"|"error";
+const NAV_ICON:Record<Screen,typeof Cpu>={"M36-S01":Cpu,"M36-S02":PlusCircle,"M36-S03":Link2,"M36-S04":ClipboardCheck,"M36-S05":Gauge};
 const T={
  en:{language:"Language",refresh:"Refresh",loading:"Loading",signin:"Hospital login required.",forbidden:"Your role cannot access these records.",
   unavailable:"Device integration service unavailable.",none:"No records found. Nothing has been configured yet.",
@@ -127,7 +129,7 @@ function DataTable({head,rows,render,selectedId,onSelect,idKey,t}:{head:string[]
  return <div className={styles.tableWrap}><table className={styles.table}>
   <thead><tr>{onSelect&&<th>{t.select}</th>}{head.map(h=><th key={h}>{h}</th>)}</tr></thead>
   <tbody>{rows.map(r=><tr key={str(r[idKey])}>
-   {onSelect&&<td><button type="button" aria-pressed={selectedId===r[idKey]} onClick={()=>onSelect(r)}>{str(r[idKey]).slice(0,8)}</button></td>}
+   {onSelect&&<td><button type="button" aria-pressed={selectedId===r[idKey]} onClick={()=>onSelect(r)}><Eye aria-hidden="true"/>{str(r[idKey]).slice(0,8)}</button></td>}
    {render(r).map((c,i)=><td key={i}>{c}</td>)}</tr>)}</tbody></table></div>;
 }
 function useRunner(t:Dict,after:()=>Promise<void>|void){
@@ -177,12 +179,12 @@ function Fleet({t,lang}:{t:Dict;lang:Locale}){
      <Field label={t.reason} value={reason} onChange={setReason}/>
      <Field label={t.newLocation} value={loc} onChange={setLoc}/></div>
     <div className={styles.actions}>
-     {s==="ENROLLED"&&<button type="button" disabled={r.busy} onClick={()=>act("MARK_MAPPED")}>{t.markMapped}</button>}
-     {s==="MAPPED"&&<button type="button" disabled={r.busy} onClick={()=>act("ACTIVATE",t.confirmActivate)}>{t.activate}</button>}
-     {s==="ACTIVE"&&<button type="button" className={styles.danger} disabled={r.busy} onClick={()=>act("QUARANTINE",t.confirmQuarantine)}>{t.quarantine}</button>}
-     {s==="QUARANTINED"&&<button type="button" disabled={r.busy} onClick={()=>act("RELEASE",t.confirmRelease)}>{t.release}</button>}
-     {s!=="RETIRED"&&<button type="button" disabled={r.busy} onClick={()=>act("RELOCATE")}>{t.relocate}</button>}
-     {s!=="RETIRED"&&<button type="button" className={styles.danger} disabled={r.busy} onClick={()=>act("RETIRE",t.confirmRetire)}>{t.retire}</button>}
+     {s==="ENROLLED"&&<button type="button" disabled={r.busy} onClick={()=>act("MARK_MAPPED")}><Check aria-hidden="true"/>{t.markMapped}</button>}
+     {s==="MAPPED"&&<button type="button" disabled={r.busy} onClick={()=>act("ACTIVATE",t.confirmActivate)}><Play aria-hidden="true"/>{t.activate}</button>}
+     {s==="ACTIVE"&&<button type="button" className={styles.danger} disabled={r.busy} onClick={()=>act("QUARANTINE",t.confirmQuarantine)}><ShieldAlert aria-hidden="true"/>{t.quarantine}</button>}
+     {s==="QUARANTINED"&&<button type="button" disabled={r.busy} onClick={()=>act("RELEASE",t.confirmRelease)}><Unlock aria-hidden="true"/>{t.release}</button>}
+     {s!=="RETIRED"&&<button type="button" disabled={r.busy} onClick={()=>act("RELOCATE")}><MapPin aria-hidden="true"/>{t.relocate}</button>}
+     {s!=="RETIRED"&&<button type="button" className={styles.danger} disabled={r.busy} onClick={()=>act("RETIRE",t.confirmRetire)}><Archive aria-hidden="true"/>{t.retire}</button>}
     </div></div>}
    {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}
   </div>
@@ -210,17 +212,17 @@ function Enrolment({t}:{t:Dict}){
     <DataTable t={t} idKey="model_id" rows={models.rows} head={[t.vendor,t.modelRef,t.protocol,t.decision,""]}
      render={m=>[str(m.vendor_ref),str(m.model_ref),str(m.protocol_ref),<span className={styles.badge} key="d">{str(m.decision)}</span>,
       <span className={styles.actions} key="a">
-       {m.decision==="PENDING"&&<><button type="button" disabled={r.busy} onClick={()=>void r.run("models/"+m.model_id+"/decision",{decision:"APPROVE"})}>{t.approve}</button>
-        <button type="button" disabled={r.busy} onClick={()=>void r.run("models/"+m.model_id+"/decision",{decision:"REJECT"})}>{t.reject}</button></>}
+       {m.decision==="PENDING"&&<><button type="button" disabled={r.busy} onClick={()=>void r.run("models/"+m.model_id+"/decision",{decision:"APPROVE"})}><Check aria-hidden="true"/>{t.approve}</button>
+        <button type="button" disabled={r.busy} onClick={()=>void r.run("models/"+m.model_id+"/decision",{decision:"REJECT"})}><X aria-hidden="true"/>{t.reject}</button></>}
        {m.decision==="APPROVED"&&<button type="button" className={styles.danger} disabled={r.busy}
-        onClick={()=>void r.run("models/"+m.model_id+"/decision",{decision:"RETIRE"},t.confirmRetire)}>{t.retireModel}</button>}</span>]}/></Gate>
+        onClick={()=>void r.run("models/"+m.model_id+"/decision",{decision:"RETIRE"},t.confirmRetire)}><Archive aria-hidden="true"/>{t.retireModel}</button>}</span>]}/></Gate>
    <form onSubmit={e=>{e.preventDefault();
     if(![vendor,modelRef,proto].every(v=>ref.test(v))){r.setNotice(t.invalid);return;}
     void r.run("models",{vendorRef:vendor,modelRef,protocolRef:proto});}}>
     <div className={styles.grid}><Field label={t.vendor} value={vendor} onChange={setVendor} required/>
      <Field label={t.modelRef} value={modelRef} onChange={setModelRef} required/>
      <Field label={t.protocol} value={proto} onChange={setProto} required/></div>
-    <button type="submit" disabled={r.busy}>{t.proposeModel}</button></form></div>
+    <button type="submit" disabled={r.busy}><Send aria-hidden="true"/>{t.proposeModel}</button></form></div>
   <div className={styles.panel}><h2>{t.enrol}</h2>
    {!approved.length?<p role="status">{t.noModels}</p>:
    <form onSubmit={e=>{e.preventDefault();
@@ -233,7 +235,7 @@ function Enrolment({t}:{t:Dict}){
      <Field label={t.location} value={loc} onChange={setLoc}/>
      <Field label={t.firmware} value={fw} onChange={setFw}/>
      <Field label={t.credentialRef} value={cred} onChange={setCred}/></div>
-    <button type="submit" disabled={r.busy}>{t.enrol}</button></form>}</div>
+    <button type="submit" disabled={r.busy}><PlusCircle aria-hidden="true"/>{t.enrol}</button></form>}</div>
   <div className={styles.panel}><h2>{t.mappings}</h2><p className={styles.warning}>{t.mapNote}</p>
    <label className={styles.field}>{t.device}<select value={devId} onChange={e=>setDevId(e.target.value)}>
     <option value="">{t.selectDevice}</option>{devs.rows.filter(d=>d.state!=="RETIRED").map(d=>
@@ -242,17 +244,17 @@ function Enrolment({t}:{t:Dict}){
     <DataTable t={t} idKey="mapping_id" rows={maps.rows} head={[t.source,t.observation,t.unit,t.decision,""]}
      render={m=>[str(m.source_code),str(m.observation_code),str(m.unit),<span className={styles.badge} key="d">{str(m.decision)}</span>,
       <span className={styles.actions} key="a">
-       {m.decision==="PENDING"&&<><button type="button" disabled={r.busy} onClick={()=>void r.run("mappings/"+m.mapping_id+"/decision",{decision:"APPROVE"})}>{t.approve}</button>
-        <button type="button" disabled={r.busy} onClick={()=>void r.run("mappings/"+m.mapping_id+"/decision",{decision:"REJECT"})}>{t.reject}</button></>}
+       {m.decision==="PENDING"&&<><button type="button" disabled={r.busy} onClick={()=>void r.run("mappings/"+m.mapping_id+"/decision",{decision:"APPROVE"})}><Check aria-hidden="true"/>{t.approve}</button>
+        <button type="button" disabled={r.busy} onClick={()=>void r.run("mappings/"+m.mapping_id+"/decision",{decision:"REJECT"})}><X aria-hidden="true"/>{t.reject}</button></>}
        {m.decision==="APPROVED"&&<button type="button" className={styles.danger} disabled={r.busy}
-        onClick={()=>void r.run("mappings/"+m.mapping_id+"/decision",{decision:"RETIRE"},t.confirmRetire)}>{t.retireModel}</button>}</span>]}/></Gate>}
+        onClick={()=>void r.run("mappings/"+m.mapping_id+"/decision",{decision:"RETIRE"},t.confirmRetire)}><Archive aria-hidden="true"/>{t.retireModel}</button>}</span>]}/></Gate>}
    {devId&&<form onSubmit={e=>{e.preventDefault();
     if(!ref.test(src)||!ref.test(obs)||!unitRe.test(unit)){r.setNotice(t.invalid);return;}
     void r.run("devices/"+devId+"/mappings",{sourceCode:src,observationCode:obs,unit});}}>
     <div className={styles.grid}><Field label={t.source} value={src} onChange={setSrc} required/>
      <Field label={t.observation} value={obs} onChange={setObs} required/>
      <Field label={t.unit} value={unit} onChange={setUnit} required/></div>
-    <button type="submit" disabled={r.busy}>{t.proposeMapping}</button></form>}
+    <button type="submit" disabled={r.busy}><Send aria-hidden="true"/>{t.proposeMapping}</button></form>}
   </div>
   {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}
  </>;
@@ -277,17 +279,17 @@ function Associations({t,lang}:{t:Dict;lang:Locale}){
       <Field label={t.patient} value={patient} onChange={setPatient} required/>
       <Field label={t.location} value={loc} onChange={setLoc} required/>
       <Field label={t.startsAt} type="datetime-local" value={start} onChange={setStart} required/></div>
-     <button type="submit" disabled={r.busy}>{t.assocNew}</button></form>}</Gate></div>
+     <button type="submit" disabled={r.busy}><Link2 aria-hidden="true"/>{t.assocNew}</button></form>}</Gate></div>
   <div className={styles.panel}><h2>{t.association}</h2>
    <Gate state={as.state} err={as.err} t={t}>
     <DataTable t={t} idKey="association_id" rows={as.rows} head={[t.device,t.location,t.startsAt,t.ends,t.state,t.verifier,""]}
      render={a=>[str(a.device_id).slice(0,8),str(a.location_ref),when(a.starts_at,lang),when(a.ends_at,lang),
       <span className={styles.badge} key="s">{str(a.state)}</span>,a.verified_by?str(a.verified_by).slice(0,8):"—",
       <span className={styles.actions} key="a">
-       {a.state==="PENDING_VERIFICATION"&&<><button type="button" disabled={r.busy} onClick={()=>void r.run("associations/"+a.association_id+"/actions",{action:"VERIFY"})}>{t.verify}</button>
-        <button type="button" disabled={r.busy} onClick={()=>void r.run("associations/"+a.association_id+"/actions",{action:"REJECT"})}>{t.rejectAssoc}</button></>}
+       {a.state==="PENDING_VERIFICATION"&&<><button type="button" disabled={r.busy} onClick={()=>void r.run("associations/"+a.association_id+"/actions",{action:"VERIFY"})}><ShieldCheck aria-hidden="true"/>{t.verify}</button>
+        <button type="button" disabled={r.busy} onClick={()=>void r.run("associations/"+a.association_id+"/actions",{action:"REJECT"})}><X aria-hidden="true"/>{t.rejectAssoc}</button></>}
        {a.state==="ACTIVE"&&<button type="button" className={styles.danger} disabled={r.busy}
-        onClick={()=>void r.run("associations/"+a.association_id+"/actions",{action:"END"},t.confirmEnd)}>{t.end}</button>}</span>]}/></Gate>
+        onClick={()=>void r.run("associations/"+a.association_id+"/actions",{action:"END"},t.confirmEnd)}><Unlink aria-hidden="true"/>{t.end}</button>}</span>]}/></Gate>
    {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}</div>
  </>;
 }
@@ -320,10 +322,10 @@ function Review({t,lang}:{t:Dict;lang:Locale}){
    <div className={styles.actions}>
     {releasable&&<button type="button" disabled={r.busy} onClick={()=>{
      if(!uuid.test(assocId)||!ref.test(note)){r.setNotice(t.invalid);return;}
-     void r.run("readings/"+sel.reading_id+"/review",{decision:"RELEASE",associationId:assocId,noteCode:note},t.confirmRelease2);}}>{t.releaseReading}</button>}
+     void r.run("readings/"+sel.reading_id+"/review",{decision:"RELEASE",associationId:assocId,noteCode:note},t.confirmRelease2);}}><Unlock aria-hidden="true"/>{t.releaseReading}</button>}
     <button type="button" className={styles.danger} disabled={r.busy} onClick={()=>{
      if(!ref.test(note)){r.setNotice(t.invalid);return;}
-     void r.run("readings/"+sel.reading_id+"/review",{decision:"REJECT",associationId:null,noteCode:note},t.confirmReject);}}>{t.rejectReading}</button>
+     void r.run("readings/"+sel.reading_id+"/review",{decision:"REJECT",associationId:null,noteCode:note},t.confirmReject);}}><X aria-hidden="true"/>{t.rejectReading}</button>
    </div></div>}
   {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}</div>;
 }
@@ -362,8 +364,8 @@ function DiagnosticRuns({gatewayId,t,lang,onClosed}:{gatewayId:string;t:Dict;lan
  return <>
   <div className={styles.section}><h3>{t.diagnostics}</h3>
    <p className={styles.muted}>{t.diagNote}</p>
-   <div className={styles.actions}><button type="button" disabled={busy||open} onClick={()=>void request()}>{t.runDiagnostic}</button>
-    <button type="button" disabled={busy} onClick={()=>void reload()}>{t.refresh}</button></div>
+   <div className={styles.actions}><button type="button" disabled={busy||open} onClick={()=>void request()}><Activity aria-hidden="true"/>{t.runDiagnostic}</button>
+    <button type="button" disabled={busy} onClick={()=>void reload()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
    {notice&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
    <Gate state={runs.state} err={runs.err} t={t}>
     <DataTable t={t} idKey="diagnostic_id" rows={runs.rows} head={[t.requested,t.outcome,t.answerBy,t.reported,t.state,t.queue,t.retry,t.drift,t.lastDelivery,t.error]}
@@ -375,16 +377,16 @@ function DiagnosticRuns({gatewayId,t,lang,onClosed}:{gatewayId:string;t:Dict;lan
     <DataTable t={t} idKey="key_id" rows={keys.rows} head={[t.publicKey,t.decision,""]}
      render={x=>[str(x.public_key),<span className={styles.badge} key="d">{str(x.decision)}</span>,
       <span className={styles.actions} key="a">
-       {x.decision==="PENDING"&&<><button type="button" disabled={k.busy} onClick={()=>void k.run("gateway-keys/"+x.key_id+"/decision",{decision:"APPROVE"})}>{t.approve}</button>
-        <button type="button" disabled={k.busy} onClick={()=>void k.run("gateway-keys/"+x.key_id+"/decision",{decision:"REJECT"})}>{t.reject}</button></>}
+       {x.decision==="PENDING"&&<><button type="button" disabled={k.busy} onClick={()=>void k.run("gateway-keys/"+x.key_id+"/decision",{decision:"APPROVE"})}><Check aria-hidden="true"/>{t.approve}</button>
+        <button type="button" disabled={k.busy} onClick={()=>void k.run("gateway-keys/"+x.key_id+"/decision",{decision:"REJECT"})}><X aria-hidden="true"/>{t.reject}</button></>}
        {x.decision==="APPROVED"&&<button type="button" className={styles.danger} disabled={k.busy}
-        onClick={()=>void k.run("gateway-keys/"+x.key_id+"/decision",{decision:"RETIRE"})}>{t.retireModel}</button>}</span>]}/>
+        onClick={()=>void k.run("gateway-keys/"+x.key_id+"/decision",{decision:"RETIRE"})}><Archive aria-hidden="true"/>{t.retireModel}</button>}</span>]}/>
     <p className={styles.muted}>{t.pendingHint}</p>
     <form onSubmit={e=>{e.preventDefault();
      if(!gatewayKey.test(pk)){k.setNotice(t.invalidKey);return;}
      void k.run("gateways/"+gatewayId+"/keys",{publicKey:pk});}}>
      <div className={styles.grid}><Field label={t.publicKey} value={pk} onChange={setPk} required/></div>
-     <button type="submit" disabled={k.busy}>{t.proposeKey}</button></form></Gate>
+     <button type="submit" disabled={k.busy}><Send aria-hidden="true"/>{t.proposeKey}</button></form></Gate>
    {k.notice&&<p className={styles.notice} role="status" aria-live="polite">{k.notice}</p>}</div>
  </>;
 }
@@ -415,15 +417,15 @@ function Diagnostics({t,lang}:{t:Dict;lang:Locale}){
     void r.run("gateways",{gatewayRef:gref,locationRef:gloc});}}>
     <div className={styles.grid}><Field label={t.gatewayRef} value={gref} onChange={setGref} required/>
      <Field label={t.location} value={gloc} onChange={setGloc} required/></div>
-    <button type="submit" disabled={r.busy}>{t.register}</button></form></div>
+    <button type="submit" disabled={r.busy}><PlusCircle aria-hidden="true"/>{t.register}</button></form></div>
   <div className={styles.panel}><h2>{t.policy}</h2>
    <Gate state={pol.state} err={pol.err} t={t}>
     {!pol.rows.some(p=>p.decision==="APPROVED")&&<p className={styles.warning}>{t.policyNone}</p>}
     <DataTable t={t} idKey="policy_id" rows={pol.rows} head={[t.maxSkew,t.stale,t.decision,""]}
      render={p=>[str(p.max_clock_skew_seconds),str(p.heartbeat_stale_seconds),<span className={styles.badge} key="d">{str(p.decision)}</span>,
       <span className={styles.actions} key="a">
-       {p.decision==="PENDING"&&<><button type="button" disabled={r.busy} onClick={()=>void r.run("policy/"+p.policy_id+"/decision",{decision:"APPROVE"})}>{t.approve}</button>
-        <button type="button" disabled={r.busy} onClick={()=>void r.run("policy/"+p.policy_id+"/decision",{decision:"REJECT"})}>{t.reject}</button></>}</span>]}/>
+       {p.decision==="PENDING"&&<><button type="button" disabled={r.busy} onClick={()=>void r.run("policy/"+p.policy_id+"/decision",{decision:"APPROVE"})}><Check aria-hidden="true"/>{t.approve}</button>
+        <button type="button" disabled={r.busy} onClick={()=>void r.run("policy/"+p.policy_id+"/decision",{decision:"REJECT"})}><X aria-hidden="true"/>{t.reject}</button></>}</span>]}/>
     <p className={styles.muted}>{t.pendingHint}</p>
     <form onSubmit={e=>{e.preventDefault();
      const a=Number(skew),b=Number(stale);
@@ -431,7 +433,7 @@ function Diagnostics({t,lang}:{t:Dict;lang:Locale}){
      void r.run("policy",{maxClockSkewSeconds:a,heartbeatStaleSeconds:b});}}>
      <div className={styles.grid}><Field label={t.maxSkew} type="number" value={skew} onChange={setSkew} required/>
       <Field label={t.stale} type="number" value={stale} onChange={setStale} required/></div>
-     <button type="submit" disabled={r.busy}>{t.proposePolicy}</button></form></Gate>
+     <button type="submit" disabled={r.busy}><Send aria-hidden="true"/>{t.proposePolicy}</button></form></Gate>
    {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}</div>
  </>;
 }
@@ -445,8 +447,7 @@ export function M36Workbench({screen}:{screen:Screen}){
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning}>{t.warning}</p>
-  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches des appareils":"Device tasks"}>{screens.map(s=>
-   <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)} aria-current={screen===s.id?"page":undefined}>{s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches des appareils":"Device tasks"}>{screens.map(s=>{const Icon=NAV_ICON[s.id];return <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)} aria-current={screen===s.id?"page":undefined}><Icon className="icon-md" aria-hidden="true"/>{s[lang]}</Link>;})}</nav>
   {screen==="M36-S01"&&<Fleet t={t} lang={lang}/>}
   {screen==="M36-S02"&&<Enrolment t={t}/>}
   {screen==="M36-S03"&&<Associations t={t} lang={lang}/>}

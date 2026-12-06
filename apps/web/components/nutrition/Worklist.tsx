@@ -6,6 +6,7 @@ import {call} from "../../lib/nutrition/client";
 import type {Page,WorklistRow} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import type {Key} from "../../lib/nutrition/i18n";
+import {ArrowRight,ChevronDown,ChevronUp,FilterX,RefreshCw} from "lucide-react";
 import {Badge,Empty,FailureView,Field,fmtTime,Loading,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carryPatient} from "./ui";
 
 type Filters={q:string;ward:string;mealStatus:string;orderStatus:string;allergy:boolean;fasting:boolean;exception:boolean;
@@ -56,7 +57,7 @@ function Inner(){
   return <span className={styles.badges}>{r.exceptions.map(c=><Badge key={c} tone="danger">{safetyLabel(lang,c)}</Badge>)}</span>;
  }
  function openOrder(r:WorklistRow){
-  return <Link className={styles.link} href={screenPath("M26-S02")} onClick={()=>carryPatient(r.patientRef)}>{t("wl.openOrder")}</Link>;
+  return <Link className={styles.link} href={screenPath("M26-S02")} onClick={()=>carryPatient(r.patientRef)}>{t("wl.openOrder")}<ArrowRight className="icon-md" aria-hidden="true"/></Link>;
  }
 
  return <>
@@ -96,8 +97,8 @@ function Inner(){
     </fieldset>
    </form>
    <div className={styles.actions}>
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setF(INITIAL);setPage(0);}}>{t("wl.clear")}</button>
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={res.reload}>{t("common.refresh")}</button>
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setF(INITIAL);setPage(0);}}><FilterX aria-hidden="true"/>{t("wl.clear")}</button>
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={res.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
    </div>
   </section>
 
@@ -125,7 +126,7 @@ function Inner(){
        <dt>{t("wl.col.exceptions")}</dt><dd>{exceptionCell(r)}</dd></dl>
       <div className={styles.actions}>{openOrder(r)}
        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-expanded={open===r.patientRef}
-        onClick={()=>setOpen(open===r.patientRef?null:r.patientRef)}>{open===r.patientRef?t("common.hideDetails"):t("common.details")}</button></div>
+        onClick={()=>setOpen(open===r.patientRef?null:r.patientRef)}>{open===r.patientRef?<ChevronUp aria-hidden="true"/>:<ChevronDown aria-hidden="true"/>}{open===r.patientRef?t("common.hideDetails"):t("common.details")}</button></div>
       {open===r.patientRef&&<PatientDetail patientRef={r.patientRef}/>}
      </li>)}
     </ul>
@@ -145,7 +146,7 @@ function WorklistTableRow({r,open,toggle,cells}:{r:WorklistRow;open:boolean;togg
    <td>{cells.dietCell(r)}</td><td>{cells.allergyCell(r)}</td><td>{cells.fastingCell(r)}</td><td>{cells.mealCell(r)}</td>
    <td>{cells.exceptionCell(r)}</td>
    <td>{cells.openOrder(r)}<br/><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} style={{marginTop:6}} aria-expanded={open} onClick={toggle}>
-    {open?t("common.hideDetails"):t("common.details")}</button></td>
+    {open?<ChevronUp aria-hidden="true"/>:<ChevronDown aria-hidden="true"/>}{open?t("common.hideDetails"):t("common.details")}</button></td>
   </tr>
   {open&&<tr><td colSpan={7}><PatientDetail patientRef={r.patientRef}/></td></tr>}
  </>;

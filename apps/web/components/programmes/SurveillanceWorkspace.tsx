@@ -1,4 +1,5 @@
 "use client";
+import {BellRing,Check,Eye,FilePlus2,Save,Send} from "lucide-react";
 import {programmeDisplayText} from "../../lib/programmes/pages";
 import Link from "next/link";
 import {useEffect,useState} from "react";
@@ -8,7 +9,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {MAL_PAGES,SUR_PAGES,word,type MalSlug,type SurSlug} from "../../lib/programmes/pages";
 import {MAL_CARE} from "./CareWorkspace";
-import {Badge,Decide,Loaded,Pager,Pick,Table,Text,lines,s,useCommand,useData,when,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
+import {Badge,Decide,Loaded,PageIcon,Pager,Pick,Table,Text,lines,s,useCommand,useData,when,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 
 /** The surveillance pages reuse the exchange page kit. The service decides every rule; the page shows the state and sends one command at a time. */
 const L=(c:Ctx,en:string,fr:string)=>c.lang==="fr"?fr:en;
@@ -28,7 +29,7 @@ function Conditions({c}:{c:Ctx}){
     .map(([k,en,fr])=><Text key={k} id={"c-"+k} label={L(c,en,fr)} value={f[k]??""} set={v=>setF({...f,[k]:v})} area={k==="classes"||k==="programmes"} type={k==="hours"?"number":"text"}/>)}
    <Text id="c-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
    <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("sur/conditions",{code:f.code,labelEn:f.labelEn,labelFr:f.labelFr,definitionVersion:f.definitionVersion,
-    classifications:lines(f.classes??""),notifyWithinHours:Number(f.hours),programmes:lines(f.programmes??""),approvalRef:f.approvalRef,reason:f.reason})}>{c.w("save")}</button></div>{cmd.view}</details>
+    classifications:lines(f.classes??""),notifyWithinHours:Number(f.hours),programmes:lines(f.programmes??""),approvalRef:f.approvalRef,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</details>
  </section>;
 }
 
@@ -50,7 +51,7 @@ function Signals({c}:{c:Ctx}){
     <Pick id="s-type" label="Type" value={f.type} set={v=>setF({...f,type:v})} options={["MANUAL","EVENT","DIAGNOSIS","LAB"]}/>
     <Pick id="s-syn" label={L(c,"Synthetic data","Données synthétiques")} value={f.synthetic} set={v=>setF({...f,synthetic:v})} options={["true","false"]}/></div>
    <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("sur/signals",{sourceRef:f.sourceRef,sourceVersion:1,condition:f.condition,ruleRef:f.ruleRef||null,
-    patient:patient||null,encounter:null,observedAt:new Date().toISOString(),signalType:f.type,evidence:lines(f.evidence??""),synthetic:f.synthetic==="true"})}>{c.w("raise")}</button></div>{cmd.view}</section>
+    patient:patient||null,encounter:null,observedAt:new Date().toISOString(),signalType:f.type,evidence:lines(f.evidence??""),synthetic:f.synthetic==="true"})}><Send aria-hidden="true"/>{c.w("raise")}</button></div>{cmd.view}</section>
   <Conditions c={c}/></>;
 }
 
@@ -65,7 +66,7 @@ function CaseList({c,notify,programme,readOnly}:{c:Ctx;notify?:boolean;programme
    <Pick id="k-state" label={c.w("state")} value={state} set={v=>{setState(v);setPage(0);}} options={["","under_review","suspected","confirmed","indeterminate","discarded","retracted"]}/></div>
    <Loaded c={c} r={r} reload={reload}>{d=><><Table c={c} rows={d.items} cols={[["episodeRef","Episode","Épisode"],["conditionCode","Condition","Affection"],["state","State","État"],["classification","Classification","Classification"],["firstObservedAt","First observed","Premier constat"],
     ["notifyDueAt","Notify by","Notifier avant"],["notifiedRevision","Notified revision","Révision notifiée"],["notificationState","Delivery","Envoi"]]}
-    action={x=><><span>{x.notificationOverdue===true&&<Badge v={c.w("overdue")}/>}</span><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(open===x.id?null:String(x.id))}>{c.w("details")}</button></>}/>
+    action={x=><><span>{x.notificationOverdue===true&&<Badge v={c.w("overdue")}/>}</span><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(open===x.id?null:String(x.id))}><Eye aria-hidden="true"/>{c.w("details")}</button></>}/>
     <Pager c={c} p={d} set={setPage}/></>}</Loaded></section>
   {open&&<CaseDetail key={open} c={c} id={open} notify={notify} readOnly={readOnly} after={reload}/>}</>;
 }
@@ -95,7 +96,7 @@ function ReviseForm({c,k,after}:{c:Ctx;k:Row;after:()=>void}){
   <Text id="r-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
   <div className={styles.actions}><button type="button" className={`${styles.btn} ${f.action==="RETRACT"?styles.btnDanger:""}`} disabled={cmd.busy}
    onClick={()=>void cmd.run(`sur/cases/${k.id}/revision`,{expectedVersion:Number(k.version),action:f.action,classification:f.classification||null,onsetDate:f.onsetDate||null,
-    residenceArea:f.residenceArea||null,exposureArea:f.exposureArea||null,evidence:lines(f.evidence??""),reason:f.reason})}>{c.w(({CLASSIFY:"classify",CORRECT:"correct",RETRACT:"retract",REOPEN:"reopen"} as Record<string,string>)[f.action])}</button></div>{cmd.view}</div>;
+    residenceArea:f.residenceArea||null,exposureArea:f.exposureArea||null,evidence:lines(f.evidence??""),reason:f.reason})}><Check aria-hidden="true"/>{c.w(({CLASSIFY:"classify",CORRECT:"correct",RETRACT:"retract",REOPEN:"reopen"} as Record<string,string>)[f.action])}</button></div>{cmd.view}</div>;
 }
 // ---- SUR-F-P03
 function NotifyForm({c,k,after}:{c:Ctx;k:Row;after:()=>void}){
@@ -107,7 +108,7 @@ function NotifyForm({c,k,after}:{c:Ctx;k:Row;after:()=>void}){
   <Text id="n-fallback" label={L(c,"Fallback reference (telephone or paper report), optional","Référence de secours (rapport par téléphone ou papier), facultatif")} value={f.fallback??""} set={v=>setF({...f,fallback:v})}/>
   <Text id="n-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||blocked}
-   onClick={()=>void cmd.run(`sur/cases/${k.id}/notification`,{expectedVersion:Number(k.version),reportingArea:f.area,fallbackRef:f.fallback||null,reason:f.reason})}>{c.w("notify")}</button></div>{cmd.view}</div>;
+   onClick={()=>void cmd.run(`sur/cases/${k.id}/notification`,{expectedVersion:Number(k.version),reportingArea:f.area,fallbackRef:f.fallback||null,reason:f.reason})}><BellRing aria-hidden="true"/>{c.w("notify")}</button></div>{cmd.view}</div>;
 }
 
 // ---- SUR-F-P10
@@ -123,7 +124,7 @@ function Reports({c,programme}:{c:Ctx;programme?:string}){
     .map(([k,en,fr,t])=><Text key={k} id={"p-"+k} label={L(c,en,fr)} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={t} area={k==="conditions"}/>)}
    <Text id="p-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
    <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||!f.due} onClick={()=>void cmd.run("sur/reports/roster",{reportCode:f.reportCode,orgUnit:f.orgUnit,periodStart:f.start,periodEnd:f.end,
-    dueAt:f.due?new Date(f.due).toISOString():null,conditions:lines(f.conditions??""),routeId:f.route||null,reason:f.reason})}>{c.w("save")}</button></div>{cmd.view}</section></>;
+    dueAt:f.due?new Date(f.due).toISOString():null,conditions:lines(f.conditions??""),routeId:f.route||null,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</section></>;
 }
 function RosterRow({c,x,after}:{c:Ctx;x:Row;after:()=>void}){
  const [zero,setZero]=useState(false),[reason,setReason]=useState("");const cmd=useCommand(c,after);
@@ -137,7 +138,7 @@ function RosterRow({c,x,after}:{c:Ctx;x:Row;after:()=>void}){
   {!draft&&<div><label className={styles.field}><span><input type="checkbox" checked={zero} onChange={e=>setZero(e.target.checked)}/> {c.w("zero")}</span></label>
    <Text id={"z-"+String(x.id)} label={c.w("reason")} value={reason} set={setReason}/>
    <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={cmd.busy||reason.trim().length<5}
-    onClick={()=>void cmd.run("sur/reports/drafts",{rosterId:x.id,zeroAttestation:zero?true:null,reason})}>{c.w("draft")}</button></div>{cmd.view}</div>}
+    onClick={()=>void cmd.run("sur/reports/drafts",{rosterId:x.id,zeroAttestation:zero?true:null,reason})}><FilePlus2 aria-hidden="true"/>{c.w("draft")}</button></div>{cmd.view}</div>}
  </div>;
 }
 function SubmitDraft({c,v,after}:{c:Ctx;v:Row;after:()=>void}){
@@ -168,7 +169,7 @@ export function Frame({pages,base,slug,eyebrow,nav,Body}:{pages:{slug:string;id:
    <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{programmeDisplayText(lang==="fr"?page.introFr:page.introEn,lang)}</p></div>
    <div className={styles.langBox}><label htmlFor="s-lang">{c.w("language")}</label>
     <select id="s-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></header>
-  <nav aria-label={c.w(nav)}><ul className={styles.nav}>{pages.map(p=><li key={p.slug}><Link href={base+p.slug} aria-current={p.slug===slug?"page":undefined}>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>
+  <nav aria-label={c.w(nav)}><ul className={styles.nav}>{pages.map(p=><li key={p.slug}><Link href={base+p.slug} aria-current={p.slug===slug?"page":undefined}><PageIcon slug={p.slug}/>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>
   <main id="content" tabIndex={-1}><Body c={c}/></main>
  </div></div>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import {ArrowRightLeft,Check,ChevronDown,ChevronUp,GitBranchPlus,List,Plus,Upload,X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import {call,contentChecksum,newKey,parseConceptCsv} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
@@ -46,8 +47,8 @@ function Inner(){
 
  return <>
   <div role="tablist" aria-label={t("tm.title")} className={styles.tabs}>
-   {([["browse","tm.concepts"],["import","tm.import"],["mappings","tm.mapList"]] as const).map(([id,k])=>
-    <button key={id} role="tab" id={`tm-tab-${id}`} aria-selected={tab===id} aria-controls={`tm-panel-${id}`} type="button" className={styles.tab} onClick={()=>setTab(id)}>{t(k)}</button>)}
+   {([["browse","tm.concepts",List],["import","tm.import",Upload],["mappings","tm.mapList",ArrowRightLeft]] as const).map(([id,k,Icon])=>
+    <button key={id} role="tab" id={`tm-tab-${id}`} aria-selected={tab===id} aria-controls={`tm-panel-${id}`} type="button" className={styles.tab} onClick={()=>setTab(id)}><Icon aria-hidden="true"/>{t(k)}</button>)}
   </div>
   <p className={styles.hint}>{t("tm.licenseNotice")}</p>
   <ActionError failure={failure&&failure.code!=="import_rejected"?failure:null} onReload={()=>{setFailure(null);}}/>
@@ -76,7 +77,7 @@ function Inner(){
        {["OPEN","INTERNAL","LICENSED_RESTRICTED"].map(x=><option key={x} value={x}>{enumLabel(lang,"licensing",x)}</option>)}</select></Field>
       {reg.licensing==="LICENSED_RESTRICTED"&&<Field id="rs-ref" label={t("tm.licenseRef")} wide><input id="rs-ref" className={styles.input} value={reg.licenseRef} maxLength={200} onChange={e=>{setReg({...reg,licenseRef:e.target.value});regKey.current=newKey();}}/></Field>}
      </div>
-     <div className={styles.actions}><ActionButton label={t("tm.createSystem")} reason={regReason} busy={busy} onClick={()=>void run(()=>call("POST","code-systems",{key:regKey.current,body:{systemUri:reg.uri,name:reg.name.trim(),licensingClass:reg.licensing,licenseRef:reg.licensing==="LICENSED_RESTRICTED"?reg.licenseRef.trim():null}}),()=>{regKey.current=newKey();setReg({uri:"",name:"",licensing:"OPEN",licenseRef:""});systems.reload();})}/></div>
+     <div className={styles.actions}><ActionButton icon={Plus} label={t("tm.createSystem")} reason={regReason} busy={busy} onClick={()=>void run(()=>call("POST","code-systems",{key:regKey.current,body:{systemUri:reg.uri,name:reg.name.trim(),licensingClass:reg.licensing,licenseRef:reg.licensing==="LICENSED_RESTRICTED"?reg.licenseRef.trim():null}}),()=>{regKey.current=newKey();setReg({uri:"",name:"",licensing:"OPEN",licenseRef:""});systems.reload();})}/></div>
     </form>
    </section>
 
@@ -113,8 +114,8 @@ function Inner(){
       <dl className={styles.kv}>
        <dt>{t("tm.labelEn")}</dt><dd>{concept.data.displayEn}</dd><dt>{t("tm.labelFr")}</dt><dd>{concept.data.displayFr??"—"}</dd>
        <dt>{t("tm.synonyms")}</dt><dd>{(concept.data.synonyms as string[]).join(", ")||t("common.none")}</dd>
-       <dt>{t("tm.ancestors")}</dt><dd>{(concept.data.ancestors as any[]).map(a=><button key={a.code} type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setPick({versionId:pick.versionId,code:a.code})}>{a.code}</button>)}{(concept.data.ancestors as any[]).length===0&&t("common.none")}</dd>
-       <dt>{t("tm.children")}</dt><dd>{(concept.data.children as any[]).map(a=><button key={a.code} type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setPick({versionId:pick.versionId,code:a.code})}>{a.code}</button>)}{(concept.data.children as any[]).length===0&&t("common.none")}</dd>
+       <dt>{t("tm.ancestors")}</dt><dd>{(concept.data.ancestors as any[]).map(a=><button key={a.code} type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setPick({versionId:pick.versionId,code:a.code})}><ChevronUp aria-hidden="true"/>{a.code}</button>)}{(concept.data.ancestors as any[]).length===0&&t("common.none")}</dd>
+       <dt>{t("tm.children")}</dt><dd>{(concept.data.children as any[]).map(a=><button key={a.code} type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setPick({versionId:pick.versionId,code:a.code})}><ChevronDown aria-hidden="true"/>{a.code}</button>)}{(concept.data.children as any[]).length===0&&t("common.none")}</dd>
        <dt>{t("tm.mappings")}</dt><dd>{(concept.data.mappings as any[]).length===0?t("tm.noMappings"):<ul className={styles.list}>{(concept.data.mappings as any[]).map(m=><li key={m.id}>{enumLabel(lang,"relation",m.relation)} → <span className={styles.mono}>{m.targetCode}</span> {m.targetDisplay} <span className={styles.hint}>{m.targetSystem}</span></li>)}</ul>}</dd>
       </dl>
       <h3>{t("tm.mapPropose")}</h3>
@@ -124,7 +125,7 @@ function Inner(){
        <Field id="mp-r" label={t("tm.mapRelation")}><select id="mp-r" className={styles.input} value={map.relation} onChange={e=>setMap({...map,relation:e.target.value})}>
         {["EQUIVALENT","NARROWER","BROADER","RELATED"].map(x=><option key={x} value={x}>{enumLabel(lang,"relation",x)}</option>)}</select></Field>
       </div>
-      <div className={styles.actions}><ActionButton label={t("tm.mapPropose")} reason={mapReason} busy={busy} onClick={()=>void run(()=>call("POST","mappings",{body:{sourceVersionId:pick.versionId,sourceCode:pick.code,targetVersionId:map.targetVersion,targetCode:map.targetCode,relation:map.relation}}),()=>{setDone(t("tm.mapPropose"));maps.reload();})}/></div>
+      <div className={styles.actions}><ActionButton icon={GitBranchPlus} label={t("tm.mapPropose")} reason={mapReason} busy={busy} onClick={()=>void run(()=>call("POST","mappings",{body:{sourceVersionId:pick.versionId,sourceCode:pick.code,targetVersionId:map.targetVersion,targetCode:map.targetCode,relation:map.relation}}),()=>{setDone(t("tm.mapPropose"));maps.reload();})}/></div>
      </>}
     </section>}
 
@@ -140,7 +141,7 @@ function Inner(){
       </div>
       <p className={styles.hint}>{t("tm.checksum")}: <span className={styles.mono}>{sum||"—"}</span> · {parsed.concepts.length}</p>
       {parsed.problems.length>0&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("tm.csvProblems")}</strong><ul>{parsed.problems.slice(0,10).map((p,i)=><li key={i}>{p}</li>)}</ul></div>}
-      <div className={styles.actions}><ActionButton label={t("tm.importAction")} reason={impReason} busy={busy}
+      <div className={styles.actions}><ActionButton icon={Upload} label={t("tm.importAction")} reason={impReason} busy={busy}
        onClick={()=>void run(()=>call("POST",`code-systems/${sys.id}/imports`,{key:impKey.current,body:{versionLabel:imp.label,declaredChecksum:sum,effectiveFrom:new Date(imp.from).toISOString(),provenance:imp.provenance.trim(),concepts:parsed.concepts}}),()=>{impKey.current=newKey();setDone(t("tm.importDone"));systems.reload();hits.reload();})}/></div>
      </form>}
      {sys&&<><h3>{t("tm.versions")}</h3>
@@ -160,8 +161,8 @@ function Inner(){
      {maps.data&&maps.data.items.length>0&&<><ul className={styles.list}>{maps.data.items.map((m:any)=><li key={m.id} className={styles.card}>
       <Badge tone={toneFor(m.status)}>{enumLabel(lang,"mapping",m.status)}</Badge> <span className={styles.mono}>{m.sourceCode} → {m.targetCode}</span> {enumLabel(lang,"relation",m.relation)}
       <div className={styles.actions}>
-       <ActionButton label={t("tm.approve")} reason={m.status==="PROPOSED"?null:t("disabled.status",{status:enumLabel(lang,"mapping",m.status)})} busy={busy} onClick={()=>void run(()=>call("POST",`mappings/${m.id}/decision`,{body:{expectedVersion:m.version,approve:true}}),()=>maps.reload())}/>
-       <ActionButton label={t("tm.reject")} tone="secondary" reason={m.status==="PROPOSED"?null:t("disabled.status",{status:enumLabel(lang,"mapping",m.status)})} busy={busy} onClick={()=>void run(()=>call("POST",`mappings/${m.id}/decision`,{body:{expectedVersion:m.version,approve:false}}),()=>maps.reload())}/>
+       <ActionButton icon={Check} label={t("tm.approve")} reason={m.status==="PROPOSED"?null:t("disabled.status",{status:enumLabel(lang,"mapping",m.status)})} busy={busy} onClick={()=>void run(()=>call("POST",`mappings/${m.id}/decision`,{body:{expectedVersion:m.version,approve:true}}),()=>maps.reload())}/>
+       <ActionButton icon={X} label={t("tm.reject")} tone="secondary" reason={m.status==="PROPOSED"?null:t("disabled.status",{status:enumLabel(lang,"mapping",m.status)})} busy={busy} onClick={()=>void run(()=>call("POST",`mappings/${m.id}/decision`,{body:{expectedVersion:m.version,approve:false}}),()=>maps.reload())}/>
       </div></li>)}</ul><Pager page={maps.data.page} size={maps.data.size} total={maps.data.total} onPage={setMapPage}/></>}
     </section>}
    </div>

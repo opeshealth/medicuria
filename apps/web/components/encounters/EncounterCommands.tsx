@@ -5,7 +5,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {ArrowLeft,Stethoscope} from "lucide-react";
+import {ArrowRightLeft,BedDouble,Check,ClipboardCheck,ClipboardPlus,LogIn,Play,RefreshCw,Send,ShieldCheck,Stethoscope,X,type LucideIcon} from "lucide-react";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
 import {BedPicker,EncounterPicker,PatientPicker,WardPicker} from "../shared-pickers/pickers";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
@@ -110,14 +110,14 @@ function Context({e,t,prefix,lang,embedded=false}:{e:Encounter;t:Dict;prefix:str
    <PatientPicker id={prefix+"-patient"} lang={lang} value={e.patient} onChange={e.setPatient}/>
    <EncounterPicker id={prefix+"-encounter"} lang={lang} patient={e.patient} value={e.encounter} onChange={e.setEncounter}/>
   </div></fieldset>}
-  <div className={styles.actions}><button type="button" disabled={e.busy} onClick={()=>void e.load()}>{t.load}</button></div>
+  <div className={styles.actions}><button type="button" disabled={e.busy} onClick={()=>void e.load()}><RefreshCw className={workspace.icon} size={20} aria-hidden="true"/>{t.load}</button></div>
   <div role="status" aria-live="polite" data-encounter-status={e.phase}>{message}</div>
   {e.revision!==null&&<p>{t.stage}: <strong data-encounter-stage={e.stage}>{stateLabel(e.stage,lang)}</strong> · {t.revision}: {e.revision}</p>}
-  {e.revision!==null&&prefix==="es"&&<div className={workspace.links}><Link href={screenPath("M04-S03")} onClick={event=>{if(isEncounterNavigation(event))setEncounterContext({patient:e.patient,encounter:e.encounter});}}>{t.S03}</Link></div>}
+  {e.revision!==null&&prefix==="es"&&<div className={workspace.links}><Link href={screenPath("M04-S03")} onClick={event=>{if(isEncounterNavigation(event))setEncounterContext({patient:e.patient,encounter:e.encounter});}}><ClipboardPlus size={20} aria-hidden="true"/>{t.S03}</Link></div>}
  </>;
 }
-function Action({id,label,reason,busy,onClick}:{id:string;label:string;reason:string;busy:boolean;onClick:()=>void}){
- return <span><button type="button" disabled={busy||Boolean(reason)} aria-describedby={reason?id+"-why":undefined} onClick={onClick}>{label}</button>{reason&&<small id={id+"-why"}> {reason}</small>}</span>;
+function Action({icon:Icon,id,label,reason,busy,onClick}:{icon:LucideIcon;id:string;label:string;reason:string;busy:boolean;onClick:()=>void}){
+ return <span><button type="button" disabled={busy||Boolean(reason)} aria-describedby={reason?id+"-why":undefined} onClick={onClick}><Icon className={workspace.icon} size={20} aria-hidden="true"/>{label}</button>{reason&&<small id={id+"-why"}> {reason}</small>}</span>;
 }
 
 
@@ -128,8 +128,8 @@ export function EncounterStatePanel({embedded=false,...options}:EmbeddedEncounte
  return <section className={styles.panel} lang={lang} aria-label={t.stateTitle}><h2>{t.stateTitle}</h2>
   <Context lang={lang} e={e} t={t} prefix="es" embedded={embedded}/>
   <div className={styles.actions}>
-   <Action id="es-checkin" label={t.checkin} reason={planned} busy={e.busy} onClick={()=>void e.command("encounter-commands","encounter.checkin",{})}/>
-   <Action id="es-activate" label={t.activate} reason={planned} busy={e.busy} onClick={()=>void e.command("encounter-commands","encounter.activate",{})}/>
+   <Action icon={LogIn} id="es-checkin" label={t.checkin} reason={planned} busy={e.busy} onClick={()=>void e.command("encounter-commands","encounter.checkin",{})}/>
+   <Action icon={Play} id="es-activate" label={t.activate} reason={planned} busy={e.busy} onClick={()=>void e.command("encounter-commands","encounter.activate",{})}/>
   </div>
  </section>;
 }
@@ -141,10 +141,9 @@ export function AdmissionWorkbench(){
  useEffect(()=>{setReason("");setBed("");setWard("");},[e.scopeKey]);
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
  return <main className={styles.root} lang={lang} data-real-screen-id="M04-S03">
-  <div className={styles.head}><div><p className={workspace.context}><Stethoscope size={26} aria-hidden="true"/>{lang==="fr"?"Consultation":"Encounter care"}</p><h1>{t.title}</h1></div>
+  <div className={styles.head}><div><p className={workspace.context}><Stethoscope size={24} aria-hidden="true"/>{lang==="fr"?"Consultation":"Encounter care"}</p><h1>{t.title}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={v=>setLang(v.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.makerChecker}</p>
-  <div className={workspace.links}><Link href={screenPath("M04-S01")}><ArrowLeft size={22} aria-hidden="true"/>{t.S01}</Link></div>
   <div className={styles.panel}><Context lang={lang} e={e} t={t} prefix="ad"/></div>
   <div className={styles.panel}><h2>{t.admissionTitle}</h2>
    <div className={styles.grid}>
@@ -152,9 +151,9 @@ export function AdmissionWorkbench(){
     <fieldset disabled={e.busy}><WardPicker id="ad-ward" lang={lang} value={ward} onChange={v=>{setWard(v);setBed("");}}/><BedPicker id="ad-bed" lang={lang} ward={ward} value={bed} onChange={setBed}/></fieldset>
    </div>
    <div className={styles.actions}>
-    <Action id="ad-request" label={t.request} reason={active||(reason.trim()?"":t.needReason)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.request_admission",{reason:reason.trim()})}/>
-    <Action id="ad-approve" label={t.approve} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.approve_admission",{})}/>
-    <Action id="ad-propose" label={t.propose} reason={active||(bed?"":t.needBed)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.propose_bed",{bedId:bed})}/>
+    <Action icon={ClipboardPlus} id="ad-request" label={t.request} reason={active||(reason.trim()?"":t.needReason)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.request_admission",{reason:reason.trim()})}/>
+    <Action icon={Check} id="ad-approve" label={t.approve} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.approve_admission",{})}/>
+    <Action icon={BedDouble} id="ad-propose" label={t.propose} reason={active||(bed?"":t.needBed)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.propose_bed",{bedId:bed})}/>
    </div>
   </div>
   <p className={styles.footer}>{t.notCertified}</p>
@@ -162,9 +161,8 @@ export function AdmissionWorkbench(){
 }
 
 function WorkbenchHeader({t,lang,setLang,screen,title}:{t:Dict;lang:Locale;setLang:(v:Locale)=>void;screen:"S06"|"S07";title:string}){
- return <><div className={styles.head}><div><p className={workspace.context}><Stethoscope size={26} aria-hidden="true"/>{lang==="fr"?"Consultation":"Encounter care"}</p><h1>{title}</h1></div>
-  <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={v=>setLang(v.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <div className={workspace.links}><Link href={screenPath("M04-S01")}><ArrowLeft size={22} aria-hidden="true"/>{t.S01}</Link></div></>;
+ return <><div className={styles.head}><div><p className={workspace.context}><Stethoscope size={24} aria-hidden="true"/>{lang==="fr"?"Consultation":"Encounter care"}</p><h1>{title}</h1></div>
+  <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={v=>setLang(v.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div></>;
 }
 
 /** M04-S05 alongside the bed board: the encounter transfer request, acceptance and recording commands. */
@@ -179,10 +177,10 @@ export function TransferCommandsPanel({lang}:{lang:Locale}){
   <Context lang={lang} e={e} t={t} prefix="tf"/>
   <fieldset disabled={e.busy}><WardPicker id="tf-ward" lang={lang} label={t.destWard} value={ward} onChange={setWard}/></fieldset>
   <div className={styles.actions}>
-   <Action id="tf-request" label={t.requestTransfer} reason={active||(ward?"":t.needWardDest)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.request_transfer",{destinationId:ward})}/>
-   <Action id="tf-accept" label={t.acceptTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.accept_transfer",{})}/>
-   <Action id="tf-cancel" label={t.cancelTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.cancel_transfer",{})}/>
-   <Action id="tf-record" label={t.recordTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.record_accepted_transfer",{})}/>
+   <Action icon={ArrowRightLeft} id="tf-request" label={t.requestTransfer} reason={active||(ward?"":t.needWardDest)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.request_transfer",{destinationId:ward})}/>
+   <Action icon={Check} id="tf-accept" label={t.acceptTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.accept_transfer",{})}/>
+   <Action icon={X} id="tf-cancel" label={t.cancelTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.cancel_transfer",{})}/>
+   <Action icon={ClipboardCheck} id="tf-record" label={t.recordTransfer} reason={active} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.record_accepted_transfer",{})}/>
   </div></section>;
 }
 
@@ -199,7 +197,7 @@ export function DischargePlanningWorkbench(){
   <div className={styles.panel}><Context lang={lang} e={e} t={t} prefix="dp"/></div>
   <div className={styles.panel}><h2>{t.planTitle}</h2>
    <label className={styles.field} htmlFor="dp-plan">{t.plan}<textarea id="dp-plan" rows={6} maxLength={4096} disabled={e.busy} value={plan} onChange={v=>setPlan(v.target.value)}/></label>
-   <div className={styles.actions}><Action id="dp-submit" label={t.submitPlan} reason={active||(plan.trim()?"":t.needPlan)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.submit_discharge_plan",{plan:plan.trim()})}/></div>
+   <div className={styles.actions}><Action icon={Send} id="dp-submit" label={t.submitPlan} reason={active||(plan.trim()?"":t.needPlan)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.submit_discharge_plan",{plan:plan.trim()})}/></div>
   </div>
   <p className={styles.footer}>{t.notCertified}</p>
  </main>;
@@ -218,7 +216,7 @@ export function DischargeAuthorityWorkbench(){
   <div className={styles.panel}><Context lang={lang} e={e} t={t} prefix="da"/></div>
   <div className={styles.panel}><h2>{t.authTitle}</h2>
    <label className={styles.field} htmlFor="da-authority">{t.authority}<input id="da-authority" disabled={e.busy} value={authority} maxLength={256} autoComplete="off" onChange={v=>setAuthority(v.target.value)}/></label>
-   <div className={styles.actions}><Action id="da-submit" label={t.authorize} reason={planned||(authority.trim()?"":t.needAuthority)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.authorize_discharge",{authority:authority.trim()})}/></div>
+   <div className={styles.actions}><Action icon={ShieldCheck} id="da-submit" label={t.authorize} reason={planned||(authority.trim()?"":t.needAuthority)} busy={e.busy} onClick={()=>void e.command("adt-commands","encounter.authorize_discharge",{authority:authority.trim()})}/></div>
   </div>
   <p className={styles.footer}>{t.notCertified}</p>
  </main>;

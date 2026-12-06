@@ -5,6 +5,8 @@ import {useCallback,useEffect,useState} from "react";
 import {bff,evidence,reason} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
+import {Check,RefreshCw,Send,Undo2} from "lucide-react";
+import ps from "./patient-search.module.css";
 
 /** M01-S06. What a merge reversal would do, and the records written after the merge that a person must attribute. One person proposes, another confirms. No record is moved. */
 type Locale="en"|"fr";
@@ -65,18 +67,18 @@ export function ReversalItems({lang,turn}:{lang:Locale;turn:number}){
  };
  const decide=(approve:boolean)=>{if(!reason.test(why)){setNote(t.needWhy);return;}void send("reversal-decision",{approve,reasonCode:why});};
  const who=(i:Item,id:string)=><>{id===i.sourcePatientId?t.original:t.survivor} <code>{id.slice(0,8)}</code></>;
- return <section aria-labelledby="ri-title"><div className={styles.head}><h2 id="ri-title">{t.list}</h2><button className={act.secondary} type="button" onClick={()=>void load()}>{t.refresh}</button></div><p className={styles.muted}>{t.listNote}</p>
+ return <section aria-labelledby="ri-title"><div className={styles.head}><h2 id="ri-title">{t.list}</h2><button className={act.secondary} type="button" onClick={()=>void load()}><RefreshCw className={ps.icon} size={20} aria-hidden="true"/>{t.refresh}</button></div><p className={styles.muted}>{t.listNote}</p>
   {error&&<p role="alert">{error}</p>}
   {data&&!data.items.length&&<p role="status">{t.empty}</p>}
   {data&&data.items.length>0&&<><p>{t.shown} {data.items.length} {t.of} {data.total}</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.choose}</th><th>{t.record}</th><th>{t.when}</th><th>{t.filed}</th><th>{t.status}</th></tr></thead>
-   <tbody>{data.items.map(i=><tr key={i.itemId}><td><button type="button" aria-pressed={pick===i.itemId} onClick={()=>{setPick(i.itemId);setAbout("");setProof("");setWhy("");setNote("");}}>{t.choose}</button></td>
+   <tbody>{data.items.map(i=><tr key={i.itemId}><td><button type="button" aria-pressed={pick===i.itemId} onClick={()=>{setPick(i.itemId);setAbout("");setProof("");setWhy("");setNote("");}}><Check className={ps.icon} size={20} aria-hidden="true"/>{t.choose}</button></td>
     <td>{label(RECORD_TYPES,i.recordType,lang)} <code>{i.recordRef.slice(0,8)}</code></td><td>{at(i.recordedAt,lang)}</td><td>{who(i,i.filedPatientId)}</td><td>{i.status==="OPEN"?t.open:<>{t.proposed}{i.assignedPatientId&&who(i,i.assignedPatientId)} · {i.evidenceRef}</>}</td></tr>)}</tbody></table></div></>}
   {item?.status==="OPEN"&&<><div className={styles.grid}>
    <label className={styles.field} htmlFor="ri-about">{t.about}<select id="ri-about" value={about} onChange={e=>setAbout(e.target.value)}><option value="">{t.choose}</option><option value={item.sourcePatientId}>{t.original} {item.sourcePatientId.slice(0,8)}</option><option value={item.targetPatientId}>{t.survivor} {item.targetPatientId.slice(0,8)}</option></select></label>
    <label className={styles.field} htmlFor="ri-proof">{t.evidence}<input id="ri-proof" value={proof} maxLength={200} autoComplete="off" spellCheck={false} onChange={e=>setProof(e.target.value)}/></label></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>{if(!about||!evidence.test(proof)){setNote(t.invalid);return;}void send("reversal-proposal",{patientId:about,evidenceRef:proof});}}>{t.propose}</button></div></>}
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>{if(!about||!evidence.test(proof)){setNote(t.invalid);return;}void send("reversal-proposal",{patientId:about,evidenceRef:proof});}}><Send className={ps.icon} size={20} aria-hidden="true"/>{t.propose}</button></div></>}
   {item?.status==="PROPOSED"&&<><div className={styles.grid}><label className={styles.field} htmlFor="ri-why">{t.why}<input id="ri-why" value={why} maxLength={64} autoComplete="off" onChange={e=>setWhy(e.target.value)}/></label></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>decide(true)}>{t.confirm}</button><button className={act.secondary} type="button" disabled={busy} onClick={()=>decide(false)}>{t.back}</button></div></>}
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>decide(true)}><Check className={ps.icon} size={20} aria-hidden="true"/>{t.confirm}</button><button className={act.secondary} type="button" disabled={busy} onClick={()=>decide(false)}><Undo2 className={ps.icon} size={20} aria-hidden="true"/>{t.back}</button></div></>}
   <p role="status" aria-live="polite">{note}</p>
  </section>;
 }

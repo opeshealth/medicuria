@@ -1,4 +1,5 @@
 "use client";
+import {MousePointerClick,RefreshCw,Search,ShieldCheck} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call,newKey} from "../../lib/reliability/client";
@@ -44,7 +45,7 @@ function Body(){
    <div className={styles.filters}>
     <Field id="bk-k" label={t("bk.filterKind")}><select id="bk-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}><option value="">{t("common.any")}</option>{["FULL","INCREMENTAL","WAL_ARCHIVE"].map(x=><option key={x} value={x}>{enumLabel(lang,"kind",x)}</option>)}</select></Field>
     <Field id="bk-s" label={t("bk.filterStatus")}><select id="bk-s" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">{t("common.any")}</option>{["RECORDED","VERIFIED","VERIFICATION_FAILED"].map(x=><option key={x} value={x}>{enumLabel(lang,"bk",x)}</option>)}</select></Field>
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}>{t("common.refresh")}</button>
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
    </div>
    {list.phase==="loading"&&!list.data?<Loading/>:list.phase==="failed"||!list.data?<FailureView failure={list.failure!} onRetry={list.reload}/>:
     list.data.items.length===0?<Empty message="bk.none" hint={false}/>:<>
@@ -54,12 +55,12 @@ function Body(){
       <td className={styles.mono}>{x.snapshotId}</td><td>{enumLabel(lang,"kind",x.kind)}</td><td className={styles.mono}>{x.walStart} → {x.walEnd}</td>
       <td><Badge tone={toneFor(x.status)}>{enumLabel(lang,"bk",x.status)}</Badge></td>
       <td>{fmtTime(lang,x.retentionUntil)}{x.expired&&<> <Badge tone="danger">{t("bk.expired")}</Badge></>}</td>
-      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}>{t("common.select")}</button></td>
+      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></td>
      </tr>)}</tbody>
     </table></div>
     <ul className={styles.cards}>{list.data.items.map(x=><li key={x.id} className={styles.card}><strong className={styles.mono}>{x.snapshotId}</strong> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"bk",x.status)}</Badge>
      <dl><dt>{t("bk.filterKind")}</dt><dd>{enumLabel(lang,"kind",x.kind)}</dd><dt>{t("bk.wal")}</dt><dd className={styles.mono}>{x.walStart} → {x.walEnd}</dd></dl>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}>{t("common.select")}</button></li>)}</ul>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
   </section>
@@ -77,7 +78,7 @@ function Body(){
      </div>)}
      <Field id="bk-od" label={t("bk.observed")} wide><input id="bk-od" className={`${styles.input} ${styles.mono}`} value={observed} onChange={e=>setObserved(e.target.value.trim().toLowerCase())}/></Field>
     </div>}
-    <div className={styles.actions}><ActionButton label={t("bk.verifyAction")} busy={busy} reason={verifyWhy} onClick={verify}/></div>
+    <div className={styles.actions}><ActionButton label={t("bk.verifyAction")} icon={ShieldCheck} busy={busy} reason={verifyWhy} onClick={verify}/></div>
     <ActionError failure={fail} onReload={()=>{list.reload();detail.reload();}}/>
     {msg&&<Notice>{msg}</Notice>}
    </>}
@@ -89,7 +90,7 @@ function Body(){
     <Field id="bk-b" label={t("bk.baseBackup")}><select id="bk-b" className={styles.input} value={base} onChange={e=>{setBase(e.target.value);setCont(null);}}><option value="">{t("common.none")}</option>{(fulls.data?.items??[]).map(x=><option key={x.id} value={x.id}>{x.snapshotId}</option>)}</select></Field>
     <Field id="bk-t" label={t("bk.target")}><input id="bk-t" inputMode="numeric" className={styles.input} value={target} onChange={e=>{setTarget(e.target.value);setCont(null);}}/></Field>
    </div>
-   <div className={styles.actions}><ActionButton label={t("bk.walAction")} tone="secondary" busy={busy} reason={walWhy} onClick={walCheck}/></div>
+   <div className={styles.actions}><ActionButton label={t("bk.walAction")} icon={Search} tone="secondary" busy={busy} reason={walWhy} onClick={walCheck}/></div>
    {cont&&(cont.continuous?<Notice>{t("bk.continuous")}</Notice>:<p className={`${styles.banner} ${styles.bannerDanger}`} role="alert">{t("bk.gap",{a:cont.gapStart??"?",b:cont.gapEnd??"?"})}</p>)}
   </section>
  </>;

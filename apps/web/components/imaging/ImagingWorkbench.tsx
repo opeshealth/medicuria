@@ -11,7 +11,9 @@ import {imaging,uuid,reason} from "../../lib/imaging/client";
 import {PacsConnection,PacsPatientNumbers,ScannerWorklist} from "./ImagingCommissioning";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import local from "./imaging.module.css";
-const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+local.root,primaryAction:local.primaryAction};
+import {CalendarPlus,Check,CheckCheck,ExternalLink,FileText,FolderOpen,RefreshCw,Save,Send,ShieldCheck,Undo2,X} from "lucide-react";
+const I={size:20,"aria-hidden":true};
+const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+local.root,primaryAction:local.primaryAction,panel:baseStyles.panel+" "+local.panel};
 /** M12 imaging and radiology workflow screens S01-S07 on the canonical /workforce/clinical/M12-S0x routes (GATED BUILD, Issue #71).
  * Dark by default: the BFF answers 503 module_not_authorized until the module flag and authorization reference are configured, and 503 cell_not_integrated until a trusted cell exists.
  * No clinical content is shipped: screening questions, report templates and critical-finding definitions are governed configuration that is empty by default.
@@ -208,12 +210,12 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
 
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}>
   {(screen==="M12-S01"||screen==="M12-S03"||screen==="M12-S04")&&<div className={styles.panel}>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadList()}>{t.refresh}</button></div>
-   {screen==="M12-S01"&&requestTable(r=><button type="button" onClick={()=>void open(r.requestId)}>{t.s01a}</button>)}
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadList()}><RefreshCw {...I}/>{t.refresh}</button></div>
+   {screen==="M12-S01"&&requestTable(r=><button type="button" onClick={()=>void open(r.requestId)}><FolderOpen {...I}/>{t.s01a}</button>)}
    {screen==="M12-S03"&&<>
     <div className={styles.grid}><Field id="im-appt" label={t.appointment} value={f.appointment} onChange={set("appointment")}/><Field id="im-rsn" label={t.cancelReason} value={f.reasonCode} onChange={set("reasonCode")}/></div>
-    {requestTable(r=><><button type="button" disabled={busy||!!r.cancelledAt||r.screeningState==="PENDING_REVIEW"||r.screeningState==="REVIEW_DECLINED"} onClick={()=>book(r)}>{t.s03a}</button>{" "}
-     <button type="button" disabled={busy||!!r.cancelledAt} onClick={()=>cancel(r)}>{t.cancel}</button></>)}</>}
+    {requestTable(r=><><button type="button" disabled={busy||!!r.cancelledAt||r.screeningState==="PENDING_REVIEW"||r.screeningState==="REVIEW_DECLINED"} onClick={()=>book(r)}><CalendarPlus {...I}/>{t.s03a}</button>{" "}
+     <button type="button" disabled={busy||!!r.cancelledAt} onClick={()=>cancel(r)}><X {...I}/>{t.cancel}</button></>)}</>}
    {screen==="M12-S04"&&<>
     <div className={styles.grid}><Field id="im-uid" label={t.study} value={f.study} onChange={set("study")}/>
      <label className={styles.field} htmlFor="im-out">{t.outcome}<select id="im-out" value={f.outcome} onChange={e=>set("outcome")(e.target.value)}><option value="COMPLETED">{stateLabel("COMPLETED",lang)}</option><option value="PARTIAL">{stateLabel("PARTIAL",lang)}</option></select></label>
@@ -221,26 +223,26 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <Field id="im-ins" label={t.instances} value={f.instances} onChange={set("instances")}/>
      <label className={styles.field} htmlFor="im-at">{t.performed}<input id="im-at" type="datetime-local" value={f.performed} onChange={e=>set("performed")(e.target.value)}/></label>
      <label className={styles.field} htmlFor="im-id">{t.identity}<input id="im-id" type="checkbox" checked={f.identity} onChange={e=>set("identity")(e.target.checked)}/></label></div>
-    {requestTable(r=><button type="button" disabled={busy} onClick={()=>acquire(r)}>{t.s04a}</button>)}</>}
+    {requestTable(r=><button type="button" disabled={busy} onClick={()=>acquire(r)}><CheckCheck {...I}/>{t.s04a}</button>)}</>}
   </div>}
 
   {(screen==="M12-S03"||screen==="M12-S04")&&<ScannerWorklist key={screen} lang={lang}/>}
   {screen==="M12-S05"&&<><PacsPatientNumbers lang={lang}/><PacsConnection lang={lang}/></>}
 
   {screen==="M12-S01"&&<div className={styles.panel}><h2>{t.results}</h2><p>{t.readFirst}</p>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadResults()}>{t.refresh}</button></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadResults()}><RefreshCw {...I}/>{t.refresh}</button></div>
    {!results?<UnreadList failure={failure}/>:!results.length?<p role="status">{t.empty}</p>:<ul>{results.map(v=><li key={v.versionId}>{v.criticalFinding?"! ":""}{v.accessionNumber} · {v.procedureDisplay} · #{v.versionNo}{v.kind==="AMENDMENT"?" · "+t.amended+" ("+(v.amendmentReasonCode??"")+")":""} · {v.verifiedAt?showTime(v.verifiedAt):"—"}{" "}
-    <button type="button" disabled={busy} onClick={()=>void open(v.requestId)}>{t.openResult}</button>{" "}
-    <button type="button" disabled={busy||!detail?.reports.some(x=>x.versionId===v.versionId&&x.status==="VERIFIED")} onClick={()=>acknowledge(v)}>{t.acknowledge}</button></li>)}</ul>}</div>}
+    <button type="button" disabled={busy} onClick={()=>void open(v.requestId)}><FileText {...I}/>{t.openResult}</button>{" "}
+    <button type="button" disabled={busy||!detail?.reports.some(x=>x.versionId===v.versionId&&x.status==="VERIFIED")} onClick={()=>acknowledge(v)}><CheckCheck {...I}/>{t.acknowledge}</button></li>)}</ul>}</div>}
 
   {screen==="M12-S01"&&<div className={styles.panel}><div className={styles.grid}><Field id="im-req" label={t.request} value={f.request} onChange={set("request")}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void open(f.request)}>{t.load}</button></div></div>}
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void open(f.request)}><RefreshCw {...I}/>{t.load}</button></div></div>}
   {screen==="M12-S01"&&detail&&<><div className={styles.panel}><h2>{detail.accessionNumber} · {detail.procedureDisplay}</h2><p>{stateLabel(detail.lifecycleState,lang)} · {t.screening}: {stateLabel(detail.screeningState,lang)}</p>
    {detail.acquisition&&<p>{t.study2}: {detail.acquisition.studyInstanceUid} ({detail.acquisition.numberOfSeries}/{detail.acquisition.numberOfInstances})</p>}
    {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul>{detail.bookings.map(b=><li key={b.bookingId}>{stateLabel(b.status,lang)} · {b.resourceRef} · {b.startsAt?showTime(b.startsAt):"—"}</li>)}</ul></>}</div>{reportsTable}{historyTable}</>}
 
   {screen==="M12-S02"&&<>
-   <div className={styles.panel}><h2>{t.protocols}</h2><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadProtocols()}>{t.load}</button></div>
+   <div className={styles.panel}><h2>{t.protocols}</h2><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadProtocols()}><RefreshCw {...I}/>{t.load}</button></div>
     {protocols&&(protocols.length?<ul>{protocols.map(p=><li key={p.configId}>{p.configKey} v{p.version}</li>)}</ul>:<p role="status">{t.noProtocol}</p>)}</div>
    <div className={styles.panel}><div className={styles.grid}>
     <Field id="im-pat" label={t.patient} value={f.patient} onChange={set("patient")}/><Field id="im-enc" label={t.encounter} value={f.encounter} onChange={set("encounter")}/>
@@ -252,20 +254,20 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <label className={styles.field} htmlFor="im-co">{t.contrast}<input id="im-co" type="checkbox" checked={f.contrast} onChange={e=>set("contrast")(e.target.checked)}/></label>
     <label className={styles.field} htmlFor="im-so">{t.screenOutcome}<select id="im-so" value={f.screenOutcome} onChange={e=>set("screenOutcome")(e.target.value)}><option value="CLEARED">{t.cleared}</option><option value="REFERRED_TO_REVIEWER">{t.referred}</option></select></label>
     <Field id="im-an" label={t.answers} value={f.answers} onChange={set("answers")} area/></div>
-    <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={submitRequest}>{t.s02a}</button></div></div>
+    <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={submitRequest}><Send {...I}/>{t.s02a}</button></div></div>
    <div className={styles.panel}><h2>{t.reviewTitle}</h2><div className={styles.grid}><Field id="im-rc" label={t.reasonCode} value={f.reasonCode} onChange={set("reasonCode")}/></div>
-    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadReview()}>{t.refresh}</button></div>
+    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadReview()}><RefreshCw {...I}/>{t.refresh}</button></div>
     {!review?<UnreadList failure={failure}/>:!review.length?<p role="status">{t.empty}</p>:<ul>{review.map(r=><li key={r.requestId}>{r.accessionNumber} · {r.procedureDisplay}{" "}
-     <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>decide(r,"APPROVED")}>{t.approve}</button>{" "}<button type="button" disabled={busy} onClick={()=>decide(r,"DECLINED")}>{t.decline}</button></li>)}</ul>}</div></>}
+     <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>decide(r,"APPROVED")}><Check {...I}/>{t.approve}</button>{" "}<button type="button" disabled={busy} onClick={()=>decide(r,"DECLINED")}><X {...I}/>{t.decline}</button></li>)}</ul>}</div></>}
 
   {(screen==="M12-S05"||screen==="M12-S06")&&<div className={styles.panel}><div className={styles.grid}><Field id="im-rq" label={t.request} value={f.request} onChange={set("request")}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void open(f.request)}>{t.load}</button></div></div>}
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void open(f.request)}><RefreshCw {...I}/>{t.load}</button></div></div>}
 
   {screen==="M12-S05"&&detail&&<div className={styles.panel}><h2>{detail.accessionNumber} · {detail.procedureDisplay}</h2>
    {detail.acquisition?<p>{t.study2}: {detail.acquisition.studyInstanceUid} · {detail.acquisition.numberOfSeries} / {detail.acquisition.numberOfInstances}</p>:<p role="status">{t.empty}</p>}
-   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy||!detail.acquisition} onClick={()=>void launch()}>{t.s05a}</button></div>
+   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy||!detail.acquisition} onClick={()=>void launch()}><ExternalLink {...I}/>{t.s05a}</button></div>
    {viewer&&<div role="status" aria-live="polite">{!viewer.pacs.available&&<p>{t.pacsUnavailable} ({viewer.pacs.reason.replaceAll("_"," ")})</p>}
-    {viewer.pacs.available&&viewer.pacs.launchReference&&<p><a href={viewer.pacs.launchReference} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t.viewerReady}</a> {t.viewerShort}</p>}
+    {viewer.pacs.available&&viewer.pacs.launchReference&&<p><a href={viewer.pacs.launchReference} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"><ExternalLink {...I}/>{t.viewerReady}</a> {t.viewerShort}</p>}
     <dl>{Object.entries(viewer.study).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl></div>}
    <p>{t.pacsNote}</p></div>}
 
@@ -277,12 +279,12 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <label className={styles.field} htmlFor="im-am">{t.amend}<select id="im-am" value={f.amends} onChange={e=>set("amends")(e.target.value)}><option value="">{t.none}</option>
      {detail.reports.filter(r=>r.status==="VERIFIED").map(r=><option key={r.versionId} value={r.versionId}>#{r.versionNo}</option>)}</select></label>
     <Field id="im-ar" label={t.amendReason} value={f.amendReason} onChange={set("amendReason")}/></div>
-    <div className={styles.actions}><button type="button" disabled={busy} onClick={draft}>{t.saveDraft}</button><button className={styles.primaryAction} type="button" disabled={busy||!open1} onClick={submitDraft}>{t.s06a}</button></div></div>{reportsTable}</>}
+    <div className={styles.actions}><button type="button" disabled={busy} onClick={draft}><Save {...I}/>{t.saveDraft}</button><button className={styles.primaryAction} type="button" disabled={busy||!open1} onClick={submitDraft}><Send {...I}/>{t.s06a}</button></div></div>{reportsTable}</>}
 
   {screen==="M12-S07"&&<div className={styles.panel}><h2>{t.queue}</h2><p>{t.sod}</p><div className={styles.grid}><Field id="im-vr" label={t.reasonCode} value={f.reasonCode} onChange={set("reasonCode")}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadQueue()}>{t.refresh}</button></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadQueue()}><RefreshCw {...I}/>{t.refresh}</button></div>
    {!queue?<UnreadList failure={failure}/>:!queue.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.accession}</th><th>#</th><th>{t.author}</th><th>{t.state}</th><th>{t.select}</th></tr></thead>
     <tbody>{queue.map(v=><tr key={v.versionId}><td>{v.accessionNumber}</td><td>{v.versionNo} {v.kind==="AMENDMENT"?"(+)":""}</td><td>{v.authorId.slice(0,8)}</td><td>{v.criticalFinding?"! ":""}{v.submittedAt?showTime(v.submittedAt):"—"}</td>
-     <td><button type="button" disabled={busy} onClick={()=>verify(v)}>{t.s07a}</button>{" "}<button type="button" disabled={busy} onClick={()=>returnIt(v)}>{t.returnReport}</button></td></tr>)}</tbody></table></div>}</div>}
+     <td><button type="button" disabled={busy} onClick={()=>verify(v)}><ShieldCheck {...I}/>{t.s07a}</button>{" "}<button type="button" disabled={busy} onClick={()=>returnIt(v)}><Undo2 {...I}/>{t.returnReport}</button></td></tr>)}</tbody></table></div>}</div>}
  </fieldset></main>;
 }

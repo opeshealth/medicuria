@@ -3,6 +3,7 @@ import {useRef,useState} from "react";
 import {call,newKey} from "../../lib/nutrition/client";
 import type {AwaitingMeal,Failure,Incident,Page,Tray} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
+import {CheckCheck,CircleArrowUp,CircleCheck,ClipboardCheck,PackageCheck,PackagePlus,RefreshCw,TriangleAlert,Truck,Undo2} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition} from "./ui";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -50,10 +51,10 @@ function Inner(){
  return <>
   <div className={styles.tabs}>
   <div role="tablist" aria-label={t("app.title")} style={{display:"contents"}}>
-   {([["trays","dl.tab.trays"],["load","dl.tab.load"],["incidents","dl.tab.incidents"]] as const).map(([id,k])=>
-    <button key={id} role="tab" id={`dl-tab-${id}`} aria-selected={tab===id} aria-controls={`dl-panel-${id}`} className={styles.tab} type="button" onClick={()=>setTab(id)}>{t(k)}</button>)}
+   {([["trays","dl.tab.trays",ClipboardCheck],["load","dl.tab.load",PackagePlus],["incidents","dl.tab.incidents",TriangleAlert]] as const).map(([id,k,Icon])=>
+    <button key={id} role="tab" id={`dl-tab-${id}`} aria-selected={tab===id} aria-controls={`dl-panel-${id}`} className={styles.tab} type="button" onClick={()=>setTab(id)}><Icon aria-hidden="true"/>{t(k)}</button>)}
   </div>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={refreshAll}>{t("common.refresh")}</button>
+   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={refreshAll}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
   </div>
   <ActionError failure={failure} onReload={()=>{refreshAll();setFailure(null);}}/>
   {done&&<Notice>{done}</Notice>}
@@ -94,9 +95,9 @@ function Inner(){
       <dt>{t("common.version")}</dt><dd>{tray.version}</dd>
      </dl>
      <div className={styles.actions}>
-      <ActionButton label={t("dl.dispatch")} onClick={()=>void step("dispatch")} reason={why(["LOADED"])} busy={busy}/>
-      <ActionButton label={t("dl.acknowledge")} tone="secondary" onClick={()=>void step("acknowledge")} reason={why(["DELIVERED"])} busy={busy}/>
-      <ActionButton label={t("dl.return")} tone="secondary" onClick={()=>void step("return")} reason={why(["LOADED","IN_TRANSIT","EXCEPTION"])} busy={busy}/>
+      <ActionButton icon={Truck} label={t("dl.dispatch")} onClick={()=>void step("dispatch")} reason={why(["LOADED"])} busy={busy}/>
+      <ActionButton icon={CheckCheck} label={t("dl.acknowledge")} tone="secondary" onClick={()=>void step("acknowledge")} reason={why(["DELIVERED"])} busy={busy}/>
+      <ActionButton icon={Undo2} label={t("dl.return")} tone="secondary" onClick={()=>void step("return")} reason={why(["LOADED","IN_TRANSIT","EXCEPTION"])} busy={busy}/>
      </div>
      <h3>{t("dl.deliver")}</h3>
      <p className={styles.actionNote}>{t("dl.identityWarning")}</p>
@@ -106,7 +107,7 @@ function Inner(){
        <Field id="dl-method" label={t("dl.method")}><select id="dl-method" className={styles.input} value={scan.method} onChange={e=>setScan({...scan,method:e.target.value})}>
         {["WRISTBAND_SCAN","DUAL_VERBAL"].map(m=><option key={m} value={m}>{enumLabel(lang,"identity",m)}</option>)}</select></Field>
       </div>
-      <div className={styles.actions}><ActionButton label={t("dl.deliver")} onClick={()=>void step("deliver",{scannedPatientRef:scan.ref.trim(),identityMethod:scan.method})} reason={deliverReason} busy={busy}/></div>
+      <div className={styles.actions}><ActionButton icon={PackageCheck} label={t("dl.deliver")} onClick={()=>void step("deliver",{scannedPatientRef:scan.ref.trim(),identityMethod:scan.method})} reason={deliverReason} busy={busy}/></div>
      </form>
      <h3>{t("dl.exception")}</h3>
      <form onSubmit={e=>{e.preventDefault();void step("exceptions",{incidentType:exc.type,severity:exc.severity,description:exc.description.trim()});}} noValidate>
@@ -117,7 +118,7 @@ function Inner(){
         {["LOW","MEDIUM","HIGH","CRITICAL"].map(x=><option key={x} value={x}>{enumLabel(lang,"severity",x)}</option>)}</select></Field>
        <Field id="dx-desc" label={t("dl.description")} wide><textarea id="dx-desc" className={styles.input} maxLength={500} value={exc.description} onChange={e=>setExc({...exc,description:e.target.value})}/></Field>
       </div>
-      <div className={styles.actions}><ActionButton label={t("dl.exception")} tone="danger" onClick={()=>void step("exceptions",{incidentType:exc.type,severity:exc.severity,description:exc.description.trim()})} reason={excReason} busy={busy}/></div>
+      <div className={styles.actions}><ActionButton icon={TriangleAlert} label={t("dl.exception")} tone="danger" onClick={()=>void step("exceptions",{incidentType:exc.type,severity:exc.severity,description:exc.description.trim()})} reason={excReason} busy={busy}/></div>
      </form>
      {(tray.incidents??[]).length>0&&<><h3>{t("dl.incidents")}</h3><ul className={styles.list}>{tray.incidents!.map(i=><li key={i.id} className={styles.card}>
       <Badge tone={toneFor(i.severity)}>{enumLabel(lang,"severity",i.severity)}</Badge> <Badge tone={toneFor(i.status)}>{enumLabel(lang,"incident",i.status)}</Badge> {enumLabel(lang,"incidentType",i.incidentType)}
@@ -140,7 +141,7 @@ function Inner(){
       <option value="">—</option>{awaiting.data.map(m=><option key={m.id} value={m.id}>{m.patientLabel} · {m.wardCode} {m.bedCode} · {enumLabel(lang,"meal",m.mealType)} · {enumLabel(lang,"diet",m.dietCategory)}</option>)}</select></Field>
      <Field id="ld-code" label={t("dl.trayCode")}><input id="ld-code" className={`${styles.input} ${styles.mono}`} value={load.code} maxLength={40} onChange={e=>{setLoad({...load,code:e.target.value});loadKey.current=newKey();}}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("dl.load")} reason={loadReason} busy={busy}
+    <div className={styles.actions}><ActionButton icon={PackagePlus} label={t("dl.load")} reason={loadReason} busy={busy}
      onClick={()=>void run<Tray>(()=>call("POST","trays",{key:loadKey.current,body:{mealServiceId:load.meal,trayCode:load.code.trim().toUpperCase()}}),d=>{loadKey.current=newKey();setLoad({meal:"",code:""});setSelected(d.id);setTab("trays");})}/></div>
    </form>}
   </section>}
@@ -167,9 +168,9 @@ function Inner(){
         <Field id={`inc-${i.id}`} label={`${t("dl.escalateTo")} / ${t("dl.resolveNote")}`} wide><input id={`inc-${i.id}`} className={styles.input} maxLength={500} value={f} onChange={e=>setIncForm({...incForm,[i.id]:e.target.value})}/></Field>
        </div>}
        <div className={styles.actions}>
-        <ActionButton label={t("dl.escalate")} tone="secondary" reason={reasonEsc} busy={busy}
+        <ActionButton icon={CircleArrowUp} label={t("dl.escalate")} tone="secondary" reason={reasonEsc} busy={busy}
          onClick={()=>void run(()=>call("POST",`incidents/${i.id}/escalate`,{body:{expectedVersion:i.version,toRole:f.trim().toUpperCase()},key:newKey()}))}/>
-        <ActionButton label={t("dl.resolve")} reason={reasonRes} busy={busy}
+        <ActionButton icon={CircleCheck} label={t("dl.resolve")} reason={reasonRes} busy={busy}
          onClick={()=>void run(()=>call("POST",`incidents/${i.id}/resolve`,{body:{expectedVersion:i.version,note:f.trim()},key:newKey()}))}/>
        </div></li>;})}</ul>
      <Pager page={incidents.data.page} size={incidents.data.size} total={incidents.data.total} onPage={setIncPage}/></>}

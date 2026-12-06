@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {Ban,Check,CircleCheckBig,Lock,Send,ShieldCheck,SquarePen,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,Pager,styles,toneFor,useLoad,useOf} from "./ui";
 import {call,newKey,UUID_RE} from "../../lib/offline/client";
 import type {Failure,Page} from "../../lib/offline/client";
@@ -48,7 +49,7 @@ function Body(){
     <Field id="tr-dest" label={t("tr.destination")}><input id="tr-dest" className={`${styles.input} ${styles.mono}`} value={dest} onChange={e=>setDest(e.target.value)}/></Field>
     <Field id="tr-reason" label={t("tr.reason")} wide><input id="tr-reason" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
    </div>}
-   <div className={styles.actions}><ActionButton label={t("tr.proposeAction")} busy={busy} reason={proposeWhy} onClick={propose}/></div>
+   <div className={styles.actions}><ActionButton label={t("tr.proposeAction")} icon={Send} busy={busy} reason={proposeWhy} onClick={propose}/></div>
    <ActionError failure={fail} onReload={()=>{list.reload();heads.reload();}}/>
    {msg&&<Notice>{msg}</Notice>}
   </section>
@@ -63,7 +64,7 @@ function Body(){
       <dt>{t("tr.epoch")}</dt><dd>{x.currentEpoch}{x.completedEpoch!==null&&<> → {x.completedEpoch}</>}</dd><dt>{t("tr.frozenNow")}</dt><dd>{x.frozen?"✔":"—"}</dd>
       <dt>{t("common.reason")}</dt><dd>{x.reason}</dd>
       {x.fenceEvidenceRef&&<><dt>{t("tr.evidence")}</dt><dd className={styles.mono}>{x.fenceEvidenceRef} · v{x.fenceLastVersion}</dd></>}</dl>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setEvidence("");setNote("");}}>{t("common.actions")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setEvidence("");setNote("");}}><SquarePen className="icon-md" aria-hidden="true"/>{t("common.actions")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
@@ -77,12 +78,12 @@ function Body(){
     </div>
     <p className={styles.hint}>{t("tr.lastVersion")}: v{open.currentHeadVersion}</p>
     <div className={styles.actions}>
-     <ActionButton label={t("tr.freeze")} busy={busy} reason={st(open,"PROPOSED")} onClick={()=>step(open,"freeze",{})}/>
-     <ActionButton label={t("tr.fence")} busy={busy} reason={st(open,"FROZEN")??(evidence.trim()?null:t("disabled.input"))} onClick={()=>step(open,"fence",{evidenceRef:evidence.trim(),lastSourceVersion:open.currentHeadVersion})}/>
-     <ActionButton label={t("tr.approve")} busy={busy} reason={st(open,"FENCED")} onClick={()=>step(open,"decision",{approve:true,reason:null})}/>
-     <ActionButton label={t("tr.rejectAction")} tone="danger" busy={busy} reason={st(open,"FENCED")??(note.trim().length<5?t("disabled.input"):null)} onClick={()=>step(open,"decision",{approve:false,reason:note.trim()})}/>
-     <ActionButton label={t("tr.complete")} busy={busy} reason={st(open,"APPROVED")} onClick={()=>step(open,"completion",{})}/>
-     <ActionButton label={t("tr.abort")} tone="danger" busy={busy} reason={["COMPLETED","ABORTED"].includes(open.status)?t("disabled.status",{status:enumLabel(lang,"transfer",open.status)}):note.trim().length<5?t("disabled.input"):null} onClick={()=>step(open,"abort",{reason:note.trim()})}/>
+     <ActionButton label={t("tr.freeze")} icon={Lock} busy={busy} reason={st(open,"PROPOSED")} onClick={()=>step(open,"freeze",{})}/>
+     <ActionButton label={t("tr.fence")} icon={ShieldCheck} busy={busy} reason={st(open,"FROZEN")??(evidence.trim()?null:t("disabled.input"))} onClick={()=>step(open,"fence",{evidenceRef:evidence.trim(),lastSourceVersion:open.currentHeadVersion})}/>
+     <ActionButton label={t("tr.approve")} icon={Check} busy={busy} reason={st(open,"FENCED")} onClick={()=>step(open,"decision",{approve:true,reason:null})}/>
+     <ActionButton label={t("tr.rejectAction")} icon={X} tone="danger" busy={busy} reason={st(open,"FENCED")??(note.trim().length<5?t("disabled.input"):null)} onClick={()=>step(open,"decision",{approve:false,reason:note.trim()})}/>
+     <ActionButton label={t("tr.complete")} icon={CircleCheckBig} busy={busy} reason={st(open,"APPROVED")} onClick={()=>step(open,"completion",{})}/>
+     <ActionButton label={t("tr.abort")} icon={Ban} tone="danger" busy={busy} reason={["COMPLETED","ABORTED"].includes(open.status)?t("disabled.status",{status:enumLabel(lang,"transfer",open.status)}):note.trim().length<5?t("disabled.input"):null} onClick={()=>step(open,"abort",{reason:note.trim()})}/>
     </div>
    </>}
   </section>

@@ -1,4 +1,5 @@
 "use client";
+import {ArrowRight,RefreshCw,Save,Send} from "lucide-react";
 import {useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
@@ -15,18 +16,18 @@ import {Frame} from "./SurveillanceWorkspace";
 const CLAIM_SENT="claims.claim.submitted.v1",CLAIM_DECIDED="claims.claim.adjudicated.v1";
 function Exceptions({c}:{c:Ctx}){
  const rem=useData<{differences:number}>("fin/remittances?status=DIFFERENCE");
- return <section className={styles.panel}><Loaded c={c} r={rem.r} reload={rem.reload}>{d=><p>{c.w("differences")}: <strong>{d.differences}</strong> · <a className={styles.link} href="/workforce/programmes/fin/remittance">{c.lang==="fr"?"Rapprochement des règlements":"Remittance reconciliation"}</a></p>}</Loaded>
+ return <section className={styles.panel}><Loaded c={c} r={rem.r} reload={rem.reload}>{d=><p>{c.w("differences")}: <strong>{d.differences}</strong> · <a className={styles.link} style={{gap:"var(--space-2)"}} href="/workforce/programmes/fin/remittance"><ArrowRight size={20} aria-hidden="true"/>{c.lang==="fr"?"Rapprochement des règlements":"Remittance reconciliation"}</a></p>}</Loaded>
   <p className={styles.hint}>{c.lang==="fr"?"Les soldes et les recettes se lisent dans la facturation et les analyses ; rien n'est copié ici.":"Balances and revenue are read in billing and analytics; nothing is copied here."}</p></section>;
 }
 function ClaimMessages({c}:{c:Ctx}){
  const {r,reload}=useData<Paged>("outbox?dataset="+CLAIM_SENT+"&page=0&size=50");
  return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["createdAt","Created","Créé"],["sourceRecordRef","Claim","Demande"],["aggregateVersion","Revision","Révision"],["operation","Operation","Opération"],["state","State","État"],["lastCode","Last answer","Dernière réponse"]]}/>}</Loaded>
-  <p><a className={styles.link} href="/workforce/programmes/exchange/outbox">{c.lang==="fr"?"Messages sortants":"Outgoing messages"}</a></p></section>;
+  <p><a className={styles.link} style={{gap:"var(--space-2)"}} href="/workforce/programmes/exchange/outbox"><ArrowRight size={20} aria-hidden="true"/>{c.lang==="fr"?"Messages sortants":"Outgoing messages"}</a></p></section>;
 }
 function ClaimDecisions({c}:{c:Ctx}){
  const {r,reload}=useData<Paged>("inbox?page=0&size=100&dataset="+CLAIM_DECIDED);
  return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","Insurance record","Enregistrement d’assurance"]]}/>}</Loaded>
-  <p><a className={styles.link} href="/workforce/programmes/exchange/inbox">{c.lang==="fr"?"Messages reçus":"Received messages"}</a></p></section>;
+  <p><a className={styles.link} style={{gap:"var(--space-2)"}} href="/workforce/programmes/exchange/inbox"><ArrowRight size={20} aria-hidden="true"/>{c.lang==="fr"?"Messages reçus":"Received messages"}</a></p></section>;
 }
 
 // ---- FIN-F-P09
@@ -47,7 +48,7 @@ function Remittance({c}:{c:Ctx}){
    <Text id="r-lines" label={c.w("remLines")} value={f.lines??""} set={v=>setF({...f,lines:v})} area/>
    <Text id="r-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
    <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||parsed.some(p=>!p.claimRef||Number.isNaN(p.claimedMinor)||Number.isNaN(p.paidMinor))}
-    onClick={()=>void cmd.run("fin/remittances",{payerRef:f.payer,remittanceRef:f.ref,valueDate:f.date,currency:f.cur,lines:parsed,reason:f.reason})}>{c.w("record")}</button></div>{cmd.view}</section></>;
+    onClick={()=>void cmd.run("fin/remittances",{payerRef:f.payer,remittanceRef:f.ref,valueDate:f.date,currency:f.cur,lines:parsed,reason:f.reason})}><Save aria-hidden="true"/>{c.w("record")}</button></div>{cmd.view}</section></>;
 }
 function LineAction({c,l,after}:{c:Ctx;l:Row;after:()=>void}){
  const [res,setRes]=useState("DENIAL_APPEAL"),[ref,setRef]=useState("");const path="fin/remittance-lines/"+String(l.id);
@@ -74,7 +75,7 @@ function CostCentres({c}:{c:Ctx}){
    <Text id="cc-en" label={c.w("labelEn")} value={f.en??""} set={v=>setF({...f,en:v})}/>
    <Text id="cc-fr" label={c.w("labelFr")} value={f.fr??""} set={v=>setF({...f,fr:v})}/>
    <Text id="cc-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("fin/cost-centres",{code:f.code,labelEn:f.en,labelFr:f.fr,reason:f.reason})}>{c.w("save")}</button></div>{cmd.view}</section></>;
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("fin/cost-centres",{code:f.code,labelEn:f.en,labelFr:f.fr,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</section></>;
 }
 function Snapshot({c,centre,after}:{c:Ctx;centre:string;after:()=>void}){
  const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,after);
@@ -83,7 +84,7 @@ function Snapshot({c,centre,after}:{c:Ctx;centre:string;after:()=>void}){
   {field("start","periodStart","date")}{field("end","periodEnd","date")}{field("cur","currency")}{field("direct","direct","number")}{field("allocated","allocated","number")}
   {field("basis","basis")}{field("approval","financeApproval")}{field("sources","sources")}{field("reason","reason")}</div>
   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("fin/cost-snapshots",{costCentreId:centre,periodStart:f.start,periodEnd:f.end,currency:f.cur,
-   directMinor:Number(f.direct),allocatedMinor:Number(f.allocated),allocationBasis:f.basis,financeApprovalRef:f.approval,sourceRefs:lines(f.sources??""),reason:f.reason})}>{c.w("save")}</button></div>{cmd.view}</details>;
+   directMinor:Number(f.direct),allocatedMinor:Number(f.allocated),allocationBasis:f.basis,financeApprovalRef:f.approval,sourceRefs:lines(f.sources??""),reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</details>;
 }
 
 
@@ -98,7 +99,7 @@ function Receivables({c}:{c:Ctx}){
      ["b0",`0–${n} days`,`0–${n} jours`],["b1",`${n+1}–${2*n} days`,`${n+1}–${2*n} jours`],["b2",`${2*n+1}–${3*n} days`,`${2*n+1}–${3*n} jours`],["b3",`Over ${3*n} days`,`Plus de ${3*n} jours`],
      ["openMinor","Open","Ouvert"],["overdueMinor",`Over ${n} days`,`Plus de ${n} jours`],["oldestIssued","Oldest issue date","Plus ancienne émission"],["claimRefsMissing","Shares without claim","Parts sans demande"]]}/>}
    <p className={styles.hint}>{c.lang==="fr"?"Montants en unités mineures de la devise. Les soldes se corrigent uniquement dans la facturation et l’assurance.":"Amounts in minor units of the currency. Balances are corrected only in billing and insurance."}</p>
-   <p><button type="button" className={styles.btn} onClick={reload}>{c.lang==="fr"?"Relire":"Read again"}</button></p></>;}}</Loaded></section>;
+   <p><button type="button" className={styles.btn} onClick={reload}><RefreshCw aria-hidden="true"/>{c.lang==="fr"?"Relire":"Read again"}</button></p></>;}}</Loaded></section>;
 }
 
 // ---- FIN-F-P12: monthly close, two people, locked once closed
@@ -115,20 +116,20 @@ function Closes({c}:{c:Ctx}){
    <Text id="fc-reports" label={c.w("reports")} value={f.reports??""} set={v=>setF({...f,reports:v})} area/>
    <Text id="fc-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
    <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||!f.month||!reports.length}
-    onClick={()=>void cmd.run("fin/closes",{periodMonth:f.month,reports,reason:f.reason})}>{c.w("propose2")}</button></div>{cmd.view}</section></>;
+    onClick={()=>void cmd.run("fin/closes",{periodMonth:f.month,reports,reason:f.reason})}><Send aria-hidden="true"/>{c.w("propose2")}</button></div>{cmd.view}</section></>;
 }
 
 const BODY:Record<FinSlug,(p:{c:Ctx})=>ReactNode>={
  dashboard:({c})=><><OwnerScreens c={c} ids={["M28-S03","M19-S01","M20-S05"]}/><Exceptions c={c}/></>,
  "charge-capture":({c})=><OwnerScreens c={c} ids={["M19-S02"]}/>,
- "cost-estimate":({c})=><><OwnerScreens c={c} ids={["M19-S03","M20-S01"]}/><p className={styles.hint}><a className={styles.link} href="/workforce/programmes/uhc/subsidy">{c.lang==="fr"?"Demandes de subvention":"Subsidy requests"}</a></p></>,
+ "cost-estimate":({c})=><><OwnerScreens c={c} ids={["M19-S03","M20-S01"]}/><p className={styles.hint}><a className={styles.link} style={{gap:"var(--space-2)"}} href="/workforce/programmes/uhc/subsidy"><ArrowRight size={20} aria-hidden="true"/>{c.lang==="fr"?"Demandes de subvention":"Subsidy requests"}</a></p></>,
  invoice:({c})=><OwnerScreens c={c} ids={["M19-S03"]}/>,
  cashier:({c})=><><OwnerScreens c={c} ids={["M19-S04","M19-S05"]}/><Unavailable c={c} en="Live mobile money and real payment exchange stay off until their owner authorises them." fr="L'argent mobile réel et l'échange de paiements réels restent désactivés jusqu'à l'autorisation de leur responsable."/></>,
  claims:({c})=><><OwnerScreens c={c} ids={["M20-S04"]}/><ClaimMessages c={c}/></>,
  "claim-detail":({c})=><><OwnerScreens c={c} ids={["M20-S05","M20-S06"]}/><ClaimDecisions c={c}/></>,
  receivables:({c})=><><OwnerScreens c={c} ids={["M19-S01"]}/><Receivables c={c}/></>,
  remittance:({c})=><><OwnerScreens c={c} ids={["M20-S06","M19-S04"]}/><Remittance c={c}/></>,
- refunds:({c})=><><OwnerScreens c={c} ids={["M19-S06"]}/><p className={styles.hint}><a className={styles.link} href="/workforce/programmes/uhc/consumption">{c.lang==="fr"?"Consommation de la couverture":"Coverage consumption"}</a></p></>,
+ refunds:({c})=><><OwnerScreens c={c} ids={["M19-S06"]}/><p className={styles.hint}><a className={styles.link} style={{gap:"var(--space-2)"}} href="/workforce/programmes/uhc/consumption"><ArrowRight size={20} aria-hidden="true"/>{c.lang==="fr"?"Consommation de la couverture":"Coverage consumption"}</a></p></>,
  "cost-centres":CostCentres,
  "cash-close":({c})=><><OwnerScreens c={c} ids={["M19-S07"]}/><Closes c={c}/></>,
  report:({c})=><><CodeLists c={c} programme="FIN" purpose="SHA_CROSSWALK" pairs/><ExpenditureFeeds c={c}/><IndicatorsPanel c={c} page="FIN-F-P13"/></>

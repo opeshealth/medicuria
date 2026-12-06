@@ -1,5 +1,5 @@
 import Link from "next/link";
-import {Files, UserRound} from "lucide-react";
+import {ArrowRight, Files, House, Languages, LogIn, UserRound} from "lucide-react";
 import {requestLanguage} from "../../lib/app-shell/request-language";
 import styles from "../../components/m18/portal-entry.module.css";
 
@@ -27,18 +27,18 @@ export default async function PortalEntry({searchParams}:{searchParams:Promise<{
  const t=copy[locale],other=locale==="fr"?"en":"fr";
  return <main className={styles.page} lang={locale}>
   <nav className={styles.nav} aria-label={t.title}>
-   <Link href={"/?lang="+locale}>{t.home}</Link>
-   <Link href={"/portal?lang="+other} hrefLang={other}>{other==="fr"?"Français":"English"}</Link>
+   <Link href={"/?lang="+locale} style={{gap:"var(--space-2)"}}><House aria-hidden="true" className="icon-sm"/>{t.home}</Link>
+   <Link href={"/portal?lang="+other} hrefLang={other} style={{gap:"var(--space-2)"}}><Languages aria-hidden="true" className="icon-sm"/>{other==="fr"?"Français":"English"}</Link>
   </nav>
   <h1>{t.title}</h1><p>{t.body}</p>
   <div className={styles.cards}>
    <section className={styles.card}>
     <UserRound aria-hidden="true"/><h2>{t.access}</h2><p>{t.note}</p>
-    <Link href={"/portal/patient?lang="+locale}>{t.enter}</Link>
+    <Link href={"/portal/patient?lang="+locale} style={{gap:"var(--space-2)"}}><LogIn aria-hidden="true" style={{width:"var(--icon-sm)",height:"var(--icon-sm)"}}/>{t.enter}</Link>
    </section>
    <section className={styles.card}>
     <Files aria-hidden="true"/><h2>{t.documents}</h2><p>{t.samples}</p>
-    <Link href={"/portal/documents?lang="+locale}>{t.browse}</Link>
+    <Link href={"/portal/documents?lang="+locale} style={{gap:"var(--space-2)"}}><ArrowRight aria-hidden="true" style={{width:"var(--icon-sm)",height:"var(--icon-sm)"}}/>{t.browse}</Link>
    </section>
   </div>
  </main>;

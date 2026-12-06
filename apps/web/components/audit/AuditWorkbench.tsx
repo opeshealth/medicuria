@@ -1,4 +1,5 @@
 "use client";
+import {Check,ChevronLeft,ChevronRight,Download,Eye,FileText,History,Lock,RefreshCw,Search,Send,ShieldCheck,Undo2,X} from "lucide-react";
 import {containDialogFocus} from "../../lib/ui/dialog";
 
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -106,6 +107,8 @@ function Field({label,value,onChange,type="text"}:{label:string;value:string;
 type ProvRow={id:string;stream_id:string;sequence:number;source_id:string;source_actor:string;action:string;
  outcome:string;payload_sha256:string;event_sha256:string;occurred_at:string};
 const PAGE=25;
+const NAV_ICONS={"M34-S01":Search,"M34-S02":FileText,"M34-S03":History,"M34-S04":Download,"M34-S05":Lock} as const;
+function NavIcon({id}:{id:Screen}){const I=NAV_ICONS[id];return <I aria-hidden="true"/>;}
 const authorityOk=(v:string)=>/^[A-Za-z0-9._:\/-]{3,160}$/.test(v);
 function Confirm({open,message,title,yes,no,onYes,onNo}:{open:boolean;message:string;title:string;yes:string;
  no:string;onYes:()=>void;onNo:()=>void}){
@@ -118,8 +121,8 @@ function Confirm({open,message,title,yes,no,onYes,onNo}:{open:boolean;message:st
  },[open]);
  return <dialog onKeyDown={containDialogFocus} ref={ref} className={styles.dialog} aria-labelledby={id} onCancel={e=>{e.preventDefault();onNo();}}>
   <h3 id={id}>{title}</h3><p>{message}</p>
-  <div className={styles.actions}><button type="button" autoFocus onClick={onNo}>{no}</button>
-   <button type="button" onClick={onYes}>{yes}</button></div>
+  <div className={styles.actions}><button type="button" autoFocus onClick={onNo}><X aria-hidden="true"/>{no}</button>
+   <button type="button" onClick={onYes}><Check aria-hidden="true"/>{yes}</button></div>
  </dialog>;
 }
 export function AuditWorkbench({screen}:{screen:Screen}){
@@ -255,9 +258,9 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   <p className={styles.notice} role="note">{t.warning} {t.notProven}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’audit":"Audit tasks"}>{screens.map(s=>
    <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)}
-    aria-current={screen===s.id?"page":undefined}>{s[lang]}</Link>)}</nav>
+    aria-current={screen===s.id?"page":undefined}><NavIcon id={s.id}/>{s[lang]}</Link>)}</nav>
   <div className={styles.toolbar}><h2>{t.title}</h2>
-   <button type="button" onClick={()=>void refresh()} disabled={busy}>{t.refresh}</button></div>
+   <button type="button" onClick={()=>void refresh()} disabled={busy}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="signin"&&<p role="alert"><a href="/login?workspace=operations">{t.signIn}</a></p>}
   {state==="forbidden"&&<p role="alert">{t.noAccess}</p>}
@@ -268,8 +271,8 @@ export function AuditWorkbench({screen}:{screen:Screen}){
     {screen==="M34-S03"&&<div className={styles.fields}>
      <Field label={t.stream} value={form.streamId} onChange={change("streamId")}/>
      <div className={styles.actions}>
-      <button type="button" disabled={busy} onClick={()=>void timeline()}>{t.timeline}</button>
-      <button type="button" disabled={busy} onClick={()=>void verify()}>{t.verify}</button>
+      <button type="button" disabled={busy} onClick={()=>void timeline()}><History aria-hidden="true"/>{t.timeline}</button>
+      <button type="button" disabled={busy} onClick={()=>void verify()}><ShieldCheck aria-hidden="true"/>{t.verify}</button>
      </div></div>}
     {screen==="M34-S03"&&<section aria-labelledby="prov-h">
      <h3 id="prov-h">{t.provTitle}</h3>
@@ -279,7 +282,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
         <input value={form.provSubject} onChange={e=>change("provSubject")(e.target.value)} autoComplete="off"
          spellCheck={false} aria-invalid={tried&&!uuid.test(form.provSubject.trim())||undefined}/></label>
       </div>
-      <button type="submit" disabled={busy}>{t.provRun}</button>
+      <button type="submit" disabled={busy}><Search aria-hidden="true"/>{t.provRun}</button>
      </form>
      {prov&&(prov.length===0?<p className={styles.muted} role="status">{t.provEmpty}</p>:
       <div className={styles.tableWrap}><table className={styles.table}>
@@ -293,9 +296,9 @@ export function AuditWorkbench({screen}:{screen:Screen}){
         <td><code>{r.event_sha256.slice(0,16)}…</code></td></tr>)}</tbody>
       </table></div>)}
      {prov&&<nav className={styles.actions} aria-label={t.page}>
-      <button type="button" disabled={busy||provPage===0} onClick={()=>void searchProv(provPage-1)}>{t.prevPage}</button>
+      <button type="button" disabled={busy||provPage===0} onClick={()=>void searchProv(provPage-1)}><ChevronLeft aria-hidden="true"/>{t.prevPage}</button>
       <span aria-live="polite">{t.page} {provPage+1}</span>
-      <button type="button" disabled={busy||!provMore} onClick={()=>void searchProv(provPage+1)}>{t.nextPage}</button>
+      <button type="button" disabled={busy||!provMore} onClick={()=>void searchProv(provPage+1)}><ChevronRight aria-hidden="true"/>{t.nextPage}</button>
      </nav>}
     </section>}
     {chain&&<p className={chain.verified?styles.success:styles.error} role="status">
@@ -307,7 +310,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
        <th scope="col">{t.recorded}</th></tr></thead>
       <tbody>{eventList.map(e=><tr key={e.id}>
        <td><button type="button" aria-pressed={selectedEvent?.id===e.id}
-        onClick={()=>void inspect(e)}>{e.id.slice(0,8)}</button></td>
+        onClick={()=>void inspect(e)}><Eye aria-hidden="true"/>{e.id.slice(0,8)}</button></td>
        <td>{codeLabel(e.action,lang)}</td><td>{codeLabel(e.outcome,lang)}</td><td>{e.sequence}</td>
        <td>{showTime(e.recorded_at,{seconds:true})}</td>
       </tr>)}</tbody>
@@ -328,14 +331,14 @@ export function AuditWorkbench({screen}:{screen:Screen}){
       <Field label={t.from} type="number" value={form.fromSequence} onChange={change("fromSequence")}/>
       <Field label={t.to} type="number" value={form.toSequence} onChange={change("toSequence")}/>
       <Field label={t.expires} type="datetime-local" value={form.expiresAt} onChange={change("expiresAt")}/>
-     </div><button type="submit" disabled={busy}>{t.request}</button>
+     </div><button type="submit" disabled={busy}><Send aria-hidden="true"/>{t.request}</button>
     </form>
     <h3>{t.review}</h3>
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.select}</th><th>{t.stream}</th><th>{t.status}</th><th>{t.version}</th></tr></thead>
      <tbody>{requests.map(e=><tr key={e.id}>
       <td><button type="button" aria-pressed={selectedRequest?.id===e.id}
-       onClick={()=>{setSelectedRequest(e);setManifest(null);}}>{e.id.slice(0,8)}</button></td>
+       onClick={()=>{setSelectedRequest(e);setManifest(null);}}><Eye aria-hidden="true"/>{e.id.slice(0,8)}</button></td>
       <td><code>{e.stream_id.slice(0,12)}…</code></td><td>{codeLabel(e.status,lang)}</td><td>{e.version}</td>
      </tr>)}</tbody></table></div>
     {selectedRequest&&<div className={styles.review}>
@@ -343,10 +346,10 @@ export function AuditWorkbench({screen}:{screen:Screen}){
      {selectedRequest.status==="PROPOSED"&&<>
       <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
       <div className={styles.actions}>
-       <button type="button" disabled={busy} onClick={()=>review(true)}>{t.approve}</button>
-       <button type="button" disabled={busy} onClick={()=>review(false)}>{t.deny}</button>
+       <button type="button" disabled={busy} onClick={()=>review(true)}><Check aria-hidden="true"/>{t.approve}</button>
+       <button type="button" disabled={busy} onClick={()=>review(false)}><X aria-hidden="true"/>{t.deny}</button>
       </div></>}
-     {selectedRequest.status==="APPROVED"&&<button type="button" onClick={()=>void viewManifest()}>
+     {selectedRequest.status==="APPROVED"&&<button type="button" onClick={()=>void viewManifest()}><FileText aria-hidden="true"/>
       {t.manifest}</button>}
      {manifest&&<div className={styles.details}>
       <p className={manifest.signedObjectStatus==="NOT_CONNECTED"?styles.error:styles.alert} role="alert">
@@ -372,13 +375,13 @@ export function AuditWorkbench({screen}:{screen:Screen}){
       <td>{!h.rescinded_at&&<button type="button" disabled={busy}
        aria-label={t.rescind+" "+h.hold_id.slice(0,8)}
        onClick={()=>setPending({message:t.rescindConfirm,
-        run:()=>void action("retention/holds/"+h.hold_id+"/rescind",{reason:form.reason})})}>{t.rescind}</button>}</td>
+        run:()=>void action("retention/holds/"+h.hold_id+"/rescind",{reason:form.reason})})}><Undo2 aria-hidden="true"/>{t.rescind}</button>}</td>
      </tr>)}</tbody>
     </table></div>
     <nav className={styles.actions} aria-label={t.page}>
-     <button type="button" disabled={busy||holdPage===0} onClick={()=>setHoldPage(holdPage-1)}>{t.prevPage}</button>
+     <button type="button" disabled={busy||holdPage===0} onClick={()=>setHoldPage(holdPage-1)}><ChevronLeft aria-hidden="true"/>{t.prevPage}</button>
      <span aria-live="polite">{t.page} {holdPage+1}</span>
-     <button type="button" disabled={busy||!holdMore} onClick={()=>setHoldPage(holdPage+1)}>{t.nextPage}</button>
+     <button type="button" disabled={busy||!holdMore} onClick={()=>setHoldPage(holdPage+1)}><ChevronRight aria-hidden="true"/>{t.nextPage}</button>
     </nav>
     <p className={styles.muted}>{t.holdBlocks}</p>
     <h3>{t.placeHold}</h3>
@@ -390,7 +393,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
        <input value={form.authorityRef} onChange={e=>change("authorityRef")(e.target.value)} autoComplete="off"
         spellCheck={false} aria-invalid={tried&&!authorityOk(form.authorityRef)||undefined}/>
        {tried&&!authorityOk(form.authorityRef)&&<span className={styles.error}>{t.invalidAuthority}</span>}</label>
-     </div><button type="submit" disabled={busy}>{t.placeHold}</button>
+     </div><button type="submit" disabled={busy}><Lock aria-hidden="true"/>{t.placeHold}</button>
     </form>
     <h3>{t.retention}</h3>
     <form onSubmit={e=>{e.preventDefault();requestRetention();}}>
@@ -398,21 +401,21 @@ export function AuditWorkbench({screen}:{screen:Screen}){
       <Field label={t.stream} value={form.streamId} onChange={change("streamId")}/>
       <Field label={t.policy} value={form.policy} onChange={change("policy")}/>
       <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
-     </div><button type="submit" disabled={busy}>{t.request}</button>
+     </div><button type="submit" disabled={busy}><Send aria-hidden="true"/>{t.request}</button>
     </form>
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.version}</th></tr></thead>
      <tbody>{requests.map(e=><tr key={e.id}>
       <td><button type="button" aria-pressed={selectedRequest?.id===e.id}
-       onClick={()=>setSelectedRequest(e)}>{e.id.slice(0,8)}</button></td>
+       onClick={()=>setSelectedRequest(e)}><Eye aria-hidden="true"/>{e.id.slice(0,8)}</button></td>
       <td>{codeLabel(e.status,lang)}</td><td>{e.version}</td></tr>)}</tbody>
     </table></div>
     {selectedRequest?.status==="PROPOSED"&&<div className={styles.review}>
      <p>{t.selected}: {selectedRequest.id}</p>
      <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
      <div className={styles.actions}>
-      <button type="button" disabled={busy} onClick={()=>review(true)}>{t.approve}</button>
-      <button type="button" disabled={busy} onClick={()=>review(false)}>{t.deny}</button>
+      <button type="button" disabled={busy} onClick={()=>review(true)}><Check aria-hidden="true"/>{t.approve}</button>
+      <button type="button" disabled={busy} onClick={()=>review(false)}><X aria-hidden="true"/>{t.deny}</button>
      </div></div>}
    </div>}
   </>}

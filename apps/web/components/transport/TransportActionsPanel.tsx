@@ -2,6 +2,7 @@
 import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import type {FormEvent} from "react";
+import {Check,CircleCheck,Plus,RefreshCw,Send,TriangleAlert,X} from "lucide-react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
@@ -132,7 +133,7 @@ function DispatchResponse(){
     {decision==="REJECT"&&<label className={styles.opsField} htmlFor="m25-respond-reason"><span>{L.reason}</span>
      <input id="m25-respond-reason" type="text" maxLength={200} value={reason} onChange={e=>setReason(e.target.value)} autoComplete="off"/></label>}
    </div>
-   <div className={styles.opsActions}><button type="submit" disabled={!valid||busy}>{L.send}</button></div>
+   <div className={styles.opsActions}><button type="submit" className="button" disabled={!valid||busy}><Send aria-hidden="true"/>{L.send}</button></div>
   </form>
   <Message notice={notice}/>
  </section>;
@@ -176,7 +177,7 @@ function TripEvent(){
     <label className={styles.opsField} htmlFor="m25-event-lon"><span>{L.lon}</span>
      <input id="m25-event-lon" type="text" inputMode="decimal" value={lon} onChange={e=>setLon(e.target.value)} autoComplete="off"/></label>
    </div>
-   <div className={styles.opsActions}><button type="submit" disabled={!valid||busy}>{L.record}</button></div>
+   <div className={styles.opsActions}><button type="submit" className="button" disabled={!valid||busy}><Plus aria-hidden="true"/>{L.record}</button></div>
   </form>
   <Message notice={notice}/>
  </section>;
@@ -228,7 +229,7 @@ function Exceptions(){
   finally{setBusy(false);}
  }
  return <section className={styles.opsPanel} aria-labelledby="m25-exc-h">
-  <div className={styles.opsHeader}><h3 id="m25-exc-h">{L.exTitle}</h3><button type="button" onClick={reload}>{L.refresh}</button></div>
+  <div className={styles.opsHeader}><h3 id="m25-exc-h">{L.exTitle}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button></div>
   <p role="note">{L.independence}</p>
   <form onSubmit={raise} aria-label={L.raise}>
    <div className={styles.opsFields}>
@@ -241,7 +242,7 @@ function Exceptions(){
     <label className={styles.opsField} htmlFor="m25-exc-detail"><span>{L.detail}</span>
      <input id="m25-exc-detail" type="text" maxLength={300} value={detail} onChange={e=>setDetail(e.target.value)} autoComplete="off"/></label>
    </div>
-   <div className={styles.opsActions}><button type="submit" disabled={!raiseValid||busy}>{L.raise}</button></div>
+   <div className={styles.opsActions}><button type="submit" className="button" disabled={!raiseValid||busy}><TriangleAlert aria-hidden="true"/>{L.raise}</button></div>
   </form>
   <Message notice={notice}/>
   <label className={styles.opsField} htmlFor="m25-exc-filter"><span>{L.filter}</span>
@@ -260,7 +261,7 @@ function Exceptions(){
        <td>{when(r.raised_at)}</td><td><small>{text(r.trip_ref)}</small></td>
        <td>{KINDS[text(r.kind)]||text(r.kind)}{r.delay_minutes?" ("+text(r.delay_minutes)+" min)":""}</td><td>{text(r.detail)}</td>
        <td>{closed?(r.outcome==="RESOLVED"?L.resolved:L.dismissed)+" — "+text(r.resolution_note):L.open}</td>
-       <td>{closed?"—":<button type="button" onClick={()=>{setTarget(id);setNote("");setOutcome("RESOLVED");}}>{L.resolve}</button>}</td></tr>;})}</tbody>
+       <td>{closed?"—":<button type="button" className="button" onClick={()=>{setTarget(id);setNote("");setOutcome("RESOLVED");}}><CircleCheck aria-hidden="true"/>{L.resolve}</button>}</td></tr>;})}</tbody>
     </table></div>)}
   {target!==null&&<form onSubmit={resolve} aria-label={L.resolve}>
    <div className={styles.opsFields}>
@@ -270,8 +271,8 @@ function Exceptions(){
     <label className={styles.opsField} htmlFor="m25-exc-note"><span>{L.note}</span>
      <input id="m25-exc-note" type="text" maxLength={300} value={note} onChange={e=>setNote(e.target.value)} autoComplete="off"/></label>
    </div>
-   <div className={styles.opsActions}><button type="submit" disabled={busy||note.trim().length<5}>{L.resolve}</button>
-    <button type="button" onClick={()=>setTarget(null)}>{t("trans.cancel")}</button></div>
+   <div className={styles.opsActions}><button type="submit" className="button" disabled={busy||note.trim().length<5}><Check aria-hidden="true"/>{L.resolve}</button>
+    <button type="button" className="button" onClick={()=>setTarget(null)}><X aria-hidden="true"/>{t("trans.cancel")}</button></div>
   </form>}
  </section>;
 }

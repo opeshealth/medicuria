@@ -1,4 +1,5 @@
 "use client";
+import {Ban,Check,RefreshCw,RotateCw,Send,X} from "lucide-react";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {SPECS,STATES,buildClaim,decideEvidence,listEvidence,requestEvidence,revokeEvidence,type EvidenceRow,type Lang,type Module} from "../../lib/evidence/client";
 import styles from "../settings/settings.module.css";
@@ -27,6 +28,8 @@ const TEXT={
    proof_wrong_scope:"La référence ne correspond pas à ce patient ou à cet établissement.",stale_version:"Le dossier a changé ; vérifiez la version.",invalid_evidence_request:"Les détails de la preuve ne sont pas acceptés.",
    evidence_claim_changed:"La demande enregistrée a changé ; elle ne peut pas être émise.",not_found:"Introuvable.",evidence_issuer_not_accepted:"Cette autorité ne figure pas dans la liste approuvée par l'hôpital.",evidence_settings_not_approved:"Émission fermée : les paramètres de preuve ne sont pas approuvés.",evidence_validity_too_long:"La période de validité dépasse ce que l'hôpital autorise.",db_role_denied:"Émission fermée : la connexion de l'émetteur à la base n'est pas mise en service."} as Record<string,string>}
 } as const;
+
+const withIcon={display:"inline-flex",alignItems:"center",justifyContent:"center",gap:"var(--space-2)"} as const;
 
 /** Request, issue, reject, revoke and list authority evidence of one module, inside that module's own screen. */
 export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
@@ -77,26 +80,26 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
        value={values[f.key]??""} disabled={busy} required={!f.optional} aria-invalid={invalid.includes(f.key)} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>}
    </label></div>)}
    {invalid.length>0&&<p role="alert">{t.invalid}: {invalid.map(label).join(", ")}</p>}
-   <button type="submit" disabled={busy}>{t.submit}</button>
+   <button type="submit" disabled={busy} style={withIcon}><Send aria-hidden="true"/>{t.submit}</button>
   </form>
   <h3>{t.list}</h3>
   <label htmlFor={id+"-state"}>{t.state}<select id={id+"-state"} value={filter} onChange={e=>setFilter(e.target.value)}>
    <option value="">{t.all}</option>{STATES.map(s=><option key={s} value={s}>{t[s]}</option>)}</select></label>
-  <button type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button>
+  <button type="button" disabled={busy} onClick={()=>void load()} style={withIcon}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
   {problem==="denied"&&<p role="alert">{t.denied}</p>}
-  {problem==="unavailable"&&<p role="alert">{t.unavailable} <button type="button" onClick={()=>void load()}>{t.retry}</button></p>}
+  {problem==="unavailable"&&<p role="alert">{t.unavailable} <button type="button" onClick={()=>void load()} style={withIcon}><RotateCw aria-hidden="true"/>{t.retry}</button></p>}
   {!problem&&!rows&&<p role="status">{t.loading}…</p>}
-  {!problem&&rows&&(rows.length===0?<p role="status">{t.empty}</p>:<table>
+  {!problem&&rows&&(rows.length===0?<p role="status">{t.empty}</p>:<div className="table-scroll"><table>
    <thead><tr><th scope="col">{t.requestedAt}</th><th scope="col">{t.kind}</th><th scope="col">{t.subject}</th><th scope="col">{t.state}</th><th scope="col">{t.reason}</th></tr></thead>
    <tbody>{rows.map(r=><tr key={r.request_id}>
     <td>{new Date(r.requested_at).toLocaleString(lang==="fr"?"fr-FR":"en-GB")}</td><td>{r.kind}</td><td>{r.subject_ref}</td><td>{t[r.state]}</td>
     <td>{(r.state==="PENDING"||r.state==="ISSUED")&&<>
      <input aria-label={t.reason+" "+r.request_id} maxLength={500} value={reasons[r.request_id]??""} disabled={busy} onChange={e=>setReasons(o=>({...o,[r.request_id]:e.target.value}))}/>
-     {r.state==="PENDING"&&<><button type="button" disabled={busy} onClick={()=>void act(r,"ISSUE")}>{t.issue}</button>
-      <button type="button" disabled={busy} onClick={()=>void act(r,"REJECT")}>{t.reject}</button></>}
-     {r.state==="ISSUED"&&<button type="button" disabled={busy} onClick={()=>void act(r,"REVOKE")}>{t.revoke}</button>}
+     {r.state==="PENDING"&&<><button type="button" disabled={busy} onClick={()=>void act(r,"ISSUE")} style={withIcon}><Check aria-hidden="true"/>{t.issue}</button>
+      <button type="button" disabled={busy} onClick={()=>void act(r,"REJECT")} style={withIcon}><X aria-hidden="true"/>{t.reject}</button></>}
+     {r.state==="ISSUED"&&<button type="button" disabled={busy} onClick={()=>void act(r,"REVOKE")} style={withIcon}><Ban aria-hidden="true"/>{t.revoke}</button>}
     </>}{r.state==="REJECTED"&&r.decision_reason}{r.state==="REVOKED"&&r.revocation_reason}</td>
-   </tr>)}</tbody></table>)}
+   </tr>)}</tbody></table></div>)}
   <p className={styles.notice} role="status" aria-live="polite">{notice}</p>
  </details>;
 }

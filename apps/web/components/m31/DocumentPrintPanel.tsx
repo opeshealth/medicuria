@@ -1,4 +1,5 @@
 "use client";
+import {Check,Printer,RotateCcw,X} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -66,7 +67,7 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
    else{attempts.delete(itemId);setUncertain(false);setNotice(t.notDone+reason(e instanceof Error?e.message:"",t));await load();}
   }finally{setConfirming(false);setBusy(false);}
  };
- const outage=failed&&<p role="alert">{t.unavailable} <button type="button" onClick={()=>load()}>{t.retry}</button></p>;
+ const outage=failed&&<p role="alert">{t.unavailable} <button type="button" onClick={()=>load()}><RotateCcw aria-hidden="true"/>{t.retry}</button></p>;
  if(!detail)return outage||<p role="status">{t.loading}</p>;
  const kinds=printKinds(detail.prints.some(p=>p.documentVersion===detail.documentVersion&&p.printKind));
  const kind=kinds.includes(chosen)?chosen:kinds[0];
@@ -91,7 +92,7 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
   </dl>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
   {detail.printRefusal&&<p role="alert">{t.refused}{reason(detail.printRefusal,t)}</p>}
-  {uncertain&&pending&&<p><button type="button" className={styles.opsPrimary} disabled={busy} onClick={()=>send(pending)}>{busy?t.busy:t.retrySame}</button></p>}
+  {uncertain&&pending&&<p><button type="button" className={styles.opsPrimary} disabled={busy} onClick={()=>send(pending)}><RotateCcw aria-hidden="true"/>{busy?t.busy:t.retrySame}</button></p>}
   {mayPrint&&!uncertain&&<form onSubmit={e=>{e.preventDefault();if(validPurpose(purpose))setConfirming(true);}}>
    <div className={styles.opsFields}>
     <label className={styles.opsField}><span>{t.kind}</span>
@@ -100,13 +101,13 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
     <label className={styles.opsField}><span>{t.purpose}</span>
      <input name="printPurpose" type="text" required maxLength={2048} autoComplete="off" value={purpose} onChange={e=>setPurpose(e.target.value)} disabled={busy||confirming}/></label>
    </div>
-   {!confirming&&<button type="submit" className={styles.opsPrimary} disabled={busy||!validPurpose(purpose)}>{t.action}</button>}
+   {!confirming&&<button type="submit" className={styles.opsPrimary} disabled={busy||!validPurpose(purpose)}><Printer aria-hidden="true"/>{t.action}</button>}
    {confirming&&<div role="alertdialog" aria-labelledby="m31-print-confirm-title" aria-describedby="m31-print-confirm-body">
     <strong id="m31-print-confirm-title">{t.confirmTitle}</strong>
     <p id="m31-print-confirm-body">{fill(t.confirmBody,{v:String(detail.documentVersion),lang:detail.language==="fr"?"français":"English",kind:t[kind]})}</p>
     <button type="button" ref={confirmRef} disabled={busy} onClick={()=>send({documentVersion:detail.documentVersion!,expectedVersion:detail.itemVersion,
-     printPurpose:purpose.trim(),printKind:kind,commandId:crypto.randomUUID()})}>{busy?t.busy:t.confirm}</button>{" "}
-    <button type="button" disabled={busy} onClick={()=>setConfirming(false)}>{t.cancel}</button>
+     printPurpose:purpose.trim(),printKind:kind,commandId:crypto.randomUUID()})}><Check aria-hidden="true"/>{busy?t.busy:t.confirm}</button>{" "}
+    <button type="button" disabled={busy} onClick={()=>setConfirming(false)}><X aria-hidden="true"/>{t.cancel}</button>
    </div>}
   </form>}
   {release&&<div>

@@ -4,7 +4,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,Footprints,Hourglass,Send,Siren,type LucideIcon} from "lucide-react";
+import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,Footprints,Hourglass,List,Send,Siren,UserPlus,type LucideIcon} from "lucide-react";
 import styles from "./EmergencyIntakeWorkbench.module.css";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
 import act from "../shared-pickers/actions.module.css";
@@ -127,7 +127,7 @@ export function EmergencyIntakeWorkbench(){
    </fieldset>
    <div className={styles.actions}>
     <button className={styles.primary} type="submit" disabled={busy}><Siren aria-hidden="true"/>{busy?t.sending:pending?t.retry:t.submit}</button>
-    {!busy&&pending&&<button className={act.secondary} type="button" onClick={nextPatient}>{t.next}</button>}
+    {!busy&&pending&&<button className={act.secondary} type="button" onClick={nextPatient}><UserPlus aria-hidden="true"/>{t.next}</button>}
    </div>
   </form>}
   <div aria-live="polite">{notice&&!done&&<p ref={errorRef} tabIndex={-1} className={`${styles.notice} ${isError?styles.error:""}`} role="status">{t[notice]}</p>}</div>
@@ -143,7 +143,7 @@ export function EmergencyIntakeWorkbench(){
    <div className={styles.actions}>
     <Link className={styles.linkPrimary} href={assessHref(done)}><ClipboardCheck aria-hidden="true"/>{t.assess}</Link>
     <button className={act.secondary} type="button" onClick={nextPatient}>{t.another}</button>
-    <Link className={styles.linkSecondary} href={screenPath("M03-S01")}>{t.toQueue}</Link>
+    <Link className={styles.linkSecondary} href={screenPath("M03-S01")}><List aria-hidden="true"/>{t.toQueue}</Link>
    </div>
   </section>}
  </main>;

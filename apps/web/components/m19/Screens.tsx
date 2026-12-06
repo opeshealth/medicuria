@@ -1,5 +1,6 @@
 "use client";
 import {FormActions} from "../dashboards/kit/Form";
+import {Ban,Check,CircleCheck,Eye,FileCheck,Flag,Lock,Percent,Printer,RefreshCw,Search,Send,ShieldCheck,Trash2,Undo2,X} from "lucide-react";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/m19/client";
 import type {Failure,Result} from "../../lib/m19/client";
@@ -74,13 +75,13 @@ export function S01(){
   <section className={styles.panel} aria-labelledby="s01-list"><h2 id="s01-list">{t("s01.list")}</h2>
    <div className={styles.row}><Field id="s01-f" label={t("common.status")}><select id="s01-f" className={styles.input} value={status} onChange={e=>setStatus(e.target.value)}>
     <option value="">{t("common.any")}</option><option value="OPEN">{t("status.OPEN")}</option><option value="CLOSED">{t("status.CLOSED")}</option></select></Field>
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={accounts.reload}>{t("common.refresh")}</button></div>
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={accounts.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
    <Listing load={accounts} empty={(accounts.data??[]).length===0}>
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s01.list")}</caption>
      <thead><tr><th scope="col">{t("common.patient")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("s01.charged")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{(accounts.data??[]).map(a=><tr key={a.accountId}><td>{String(a.patientRef).slice(0,8)}…</td><td><Badge status={a.status}/></td>
       <td className={styles.num}><Money minor={a.chargedMinor} currency={a.currency}/></td>
-      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===a.accountId} onClick={()=>setSel(a.accountId)}>{t("s01.detail")}</button></td></tr>)}</tbody></table></div>
+      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===a.accountId} onClick={()=>setSel(a.accountId)}><Eye aria-hidden="true"/>{t("s01.detail")}</button></td></tr>)}</tbody></table></div>
    </Listing>
   </section>
   {sel&&<section className={styles.panel} aria-labelledby="s01-d"><h2 id="s01-d">{t("s01.detail")}</h2>
@@ -90,8 +91,8 @@ export function S01(){
     <h3>{t("s03.list")}</h3>
     <InvoiceTable rows={detail.data?.invoices??[]}/>
     <div className={styles.row}>
-     <button type="button" className={styles.btn} disabled={detail.data?.status!=="OPEN"} onClick={()=>setDlg("draft")}>{t("s01.review")}</button>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={detail.data?.status!=="OPEN"} onClick={()=>setDlg("close")}>{t("s01.close")}</button></div>
+     <button type="button" className={styles.btn} disabled={detail.data?.status!=="OPEN"} onClick={()=>setDlg("draft")}><FileCheck aria-hidden="true"/>{t("s01.review")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={detail.data?.status!=="OPEN"} onClick={()=>setDlg("close")}><Lock aria-hidden="true"/>{t("s01.close")}</button></div>
    </Listing>
    <Status a={act}/>
   </section>}
@@ -124,11 +125,11 @@ function Clearance({account,open}:{account:string;open:boolean}){
    {d.visitRef?<p className={styles.hint}>{t("s01.visit")}: {d.visitRef}</p>:open&&<form className={styles.grid} onSubmit={e=>{e.preventDefault();if(UUID_RE.test(visit))void act.run(k=>call("POST","accounts/"+account+"/visit",{key:k,body:{visitRef:visit}}),()=>setVisit(""));}}>
     <Field id="clr-v" label={t("s01.visit")} hint={n.empty(visit)} error={n.badRef(visit)}><input id="clr-v" className={styles.input} value={visit} onChange={e=>{setVisit(e.target.value);act.fresh();}} autoComplete="off"/></Field>
     <FormActions primary={t("clr.link")} disabled={!UUID_RE.test(visit)||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/></form>}
-   {(d.unverifiedPayments??[]).length>0&&<><h3>{t("clr.toVerify")}</h3><ul>{(d.unverifiedPayments as Row[]).map(p=><li key={p.paymentId}>#{p.receiptNumber} · {p.tenderCode} · <Money minor={p.amountMinor} currency={cur}/> · {p.externalRef??"—"} <button type="button" className={styles.btn} onClick={()=>ask("VERIFY",p.paymentId)}>{t("clr.verify")}</button></li>)}</ul></>}
+   {(d.unverifiedPayments??[]).length>0&&<><h3>{t("clr.toVerify")}</h3><ul>{(d.unverifiedPayments as Row[]).map(p=><li key={p.paymentId}>#{p.receiptNumber} · {p.tenderCode} · <Money minor={p.amountMinor} currency={cur}/> · {p.externalRef??"—"} <button type="button" className={styles.btn} onClick={()=>ask("VERIFY",p.paymentId)}><ShieldCheck aria-hidden="true"/>{t("clr.verify")}</button></li>)}</ul></>}
    <h3>{t("clr.coverages")}</h3>
    {(d.coverages??[]).length===0?<Empty/>:<ul>{(d.coverages as Row[]).map(c=><li key={c.coverageId}>{t("clr.kind."+c.kind)} {c.limitMinor!=null&&<Money minor={c.limitMinor} currency={cur}/>} · <Badge status={c.status}/> · {c.basisRef} · {t("clr.until")} <When value={c.validUntil}/>{" "}
-    {c.status==="REQUESTED"&&<><button type="button" className={styles.btn} onClick={()=>ask("APPROVE",c.coverageId,c.version)}>{t("s06.approve")}</button> <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>ask("REJECT",c.coverageId,c.version)}>{t("s06.reject")}</button></>}
-    {c.status==="APPROVED"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>ask("REVOKE",c.coverageId,c.version)}>{t("clr.revoke")}</button>}</li>)}</ul>}
+    {c.status==="REQUESTED"&&<><button type="button" className={styles.btn} onClick={()=>ask("APPROVE",c.coverageId,c.version)}><Check aria-hidden="true"/>{t("s06.approve")}</button> <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>ask("REJECT",c.coverageId,c.version)}><X aria-hidden="true"/>{t("s06.reject")}</button></>}
+    {c.status==="APPROVED"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>ask("REVOKE",c.coverageId,c.version)}><Ban aria-hidden="true"/>{t("clr.revoke")}</button>}</li>)}</ul>}
    {open&&<form className={styles.grid} onSubmit={e=>{e.preventDefault();if(bad)return;void act.run(k=>call("POST","accounts/"+account+"/coverages",{key:k,body:{kind,limitMinor:kind==="CREDIT"?minor:undefined,basisRef:basis.trim(),validUntil:new Date(until).toISOString()}}),()=>{setLimit("");setBasis("");setUntil("");});}}>
     <Field id="clr-k" label={t("clr.kind")}><select id="clr-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);act.fresh();}}><option value="CREDIT">{t("clr.kind.CREDIT")}</option><option value="EXEMPTION">{t("clr.kind.EXEMPTION")}</option></select></Field>
     {kind==="CREDIT"&&<AmountField id="clr-l" label={`${t("clr.limit")} ${cur}`.trim()} value={limit} onChange={v=>{setLimit(v);act.fresh();}} amount={lim} error={minor!==null&&minor<=0?t("amount.positive"):null}/>}
@@ -192,9 +193,9 @@ export function S02(){
      <tbody>{(detail.data?.charges??[]).map((c:Row)=><tr key={c.chargeId}><td>{c.chargeCode} × {c.quantity}</td>
       <td className={styles.num}><Money minor={c.netMinor} currency={c.currency}/></td><td className={styles.num}><Money minor={c.taxMinor} currency={c.currency}/></td><td><Badge status={c.status}/></td>
       <td><div className={styles.row}>
-       {c.status==="CALCULATED"&&<><button type="button" className={styles.btn} onClick={()=>setDlg({kind:"post",id:c.chargeId,version:c.version,currency:c.currency})}>{t("s02.post")}</button>
-        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setDisc("");setBasis("");setDlg({kind:"discount",id:c.chargeId,version:c.version,currency:c.currency});}}>{t("s02.discount")}</button></>}
-       {c.status==="POSTED"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setReason("");setDlg({kind:"reverse",id:c.chargeId,version:c.version,currency:c.currency});}}>{t("s02.reverse")}</button>}
+       {c.status==="CALCULATED"&&<><button type="button" className={styles.btn} onClick={()=>setDlg({kind:"post",id:c.chargeId,version:c.version,currency:c.currency})}><Send aria-hidden="true"/>{t("s02.post")}</button>
+        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setDisc("");setBasis("");setDlg({kind:"discount",id:c.chargeId,version:c.version,currency:c.currency});}}><Percent aria-hidden="true"/>{t("s02.discount")}</button></>}
+       {c.status==="POSTED"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setReason("");setDlg({kind:"reverse",id:c.chargeId,version:c.version,currency:c.currency});}}><Undo2 aria-hidden="true"/>{t("s02.reverse")}</button>}
       </div></td></tr>)}</tbody></table></div>
    </Listing><Status a={rowAct}/></section>}
   <Confirm open={dlg?.kind==="post"} title={t("s02.post")} body={t("s02.postBody")} confirmLabel={t("s02.post")} busy={rowAct.busy} onCancel={()=>setDlg(null)}
@@ -228,7 +229,7 @@ export function S03(){
      <thead><tr><th scope="col">{t("s03.number")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("common.total")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{(list.data??[]).map(i=><tr key={i.invoiceId}><td>{i.invoiceNumber??"—"}</td><td><Badge status={i.status}/>{i.disputeOpen?<> · <strong>{t("s03.disputeOpen")}</strong></>:null}</td>
       <td className={styles.num}><Money minor={i.totalMinor} currency={i.currency}/></td>
-      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===i.invoiceId} onClick={()=>setSel(i.invoiceId)}>{t("s03.lines")}</button></td></tr>)}</tbody></table></div>
+      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===i.invoiceId} onClick={()=>setSel(i.invoiceId)}><Eye aria-hidden="true"/>{t("s03.lines")}</button></td></tr>)}</tbody></table></div>
    </Listing></section>
   {sel&&<section className={styles.panel} aria-labelledby="s03-d"><h2 id="s03-d">{t("s03.number")} {d.invoiceNumber??"—"} <Badge status={d.status??"DRAFT"}/></h2>
    <Listing load={detail} empty={!d.invoiceId}>
@@ -239,10 +240,10 @@ export function S03(){
      <tbody>{(d.lines??[]).map((l:Row)=><tr key={l.lineNo}><td>{l.lineNo}</td><td>{l.description} × {l.quantity}</td><td className={styles.num}><Money minor={l.netMinor} currency={d.currency}/></td><td className={styles.num}><Money minor={l.taxMinor} currency={d.currency}/></td></tr>)}</tbody></table></div>
     {(d.allocations??[]).length>0&&<><h3>{t("s03.allocations")}</h3><ul>{(d.allocations as Row[]).map(a=><li key={a.allocationId}>{a.payerRef}: <Money minor={a.amountMinor} currency={d.currency}/> <Badge status={a.status==="ALLOCATED"?"REQUESTED":a.status}/></li>)}</ul></>}
     <div className={styles.row}>
-     <button type="button" className={styles.btn} disabled={d.status!=="DRAFT"} onClick={()=>setDlg("issue")}>{t("s03.issue")}</button>
-     <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={d.status!=="DRAFT"&&d.status!=="ISSUED"} onClick={()=>{setReason("");setDlg("cancel");}}>{t("s03.cancel")}</button>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={(d.status!=="ISSUED"&&d.status!=="SETTLED")||!!openDispute} onClick={()=>{setReason("");setDlg("dispute");}}>{t("s03.dispute")}</button>
-     {openDispute&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setReason("");setDlg("resolve");}}>{t("s03.resolve")}</button>}
+     <button type="button" className={styles.btn} disabled={d.status!=="DRAFT"} onClick={()=>setDlg("issue")}><Send aria-hidden="true"/>{t("s03.issue")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={d.status!=="DRAFT"&&d.status!=="ISSUED"} onClick={()=>{setReason("");setDlg("cancel");}}><Ban aria-hidden="true"/>{t("s03.cancel")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={(d.status!=="ISSUED"&&d.status!=="SETTLED")||!!openDispute} onClick={()=>{setReason("");setDlg("dispute");}}><Flag aria-hidden="true"/>{t("s03.dispute")}</button>
+     {openDispute&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setReason("");setDlg("resolve");}}><CircleCheck aria-hidden="true"/>{t("s03.resolve")}</button>}
     </div><Status a={act}/>
    </Listing></section>}
   <Confirm open={dlg==="issue"} title={t("s03.issue")} body={t("s03.issueBody")} confirmLabel={t("s03.issue")} busy={act.busy} onCancel={()=>setDlg("")} onConfirm={()=>post("invoices/"+sel+"/issue")}/>
@@ -297,7 +298,7 @@ export function S04(){
    {result&&<div className={styles.notice} role="status"><p><Badge status={result.status}/> {result.receiptNumber?`${t("s05.number")} ${result.receiptNumber}`:""}</p>
     {(result.status==="UNKNOWN_PENDING_LOOKUP"||result.status==="INITIATED")&&<>
      <p className={styles.noticeWarn}>{t("s04.unknown")}</p>
-     <button type="button" className={styles.btn} disabled={lookupAct.busy} onClick={()=>void lookupAct.run(k=>call<Row>("POST","payments/"+result.paymentId+"/lookup",{key:k}),r=>setResult(r))}>{lookupAct.busy?t("common.working"):t("s04.lookup")}</button>
+     <button type="button" className={styles.btn} disabled={lookupAct.busy} onClick={()=>void lookupAct.run(k=>call<Row>("POST","payments/"+result.paymentId+"/lookup",{key:k}),r=>setResult(r))}><Search aria-hidden="true"/>{lookupAct.busy?t("common.working"):t("s04.lookup")}</button>
      <Status a={lookupAct}/></>}
    </div>}
   </section>
@@ -325,7 +326,7 @@ export function S05(){
     {r.changeMinor!=null&&<p>{t("s04.change")}: <Money minor={r.changeMinor} currency={r.currency}/></p>}
     <p>{t("s05.balanceAfter")}: <Money minor={r.balanceAfterMinor??0} currency={r.currency}/></p>
     <p className={styles.hint}><When value={r.issuedAt}/></p></div>
-   <div className={`${styles.row} ${styles.noPrint}`}><button type="button" className={styles.btn} onClick={()=>setDlg(true)}>{t("s05.print")}</button></div>
+   <div className={`${styles.row} ${styles.noPrint}`}><button type="button" className={styles.btn} onClick={()=>setDlg(true)}><Printer aria-hidden="true"/>{t("s05.print")}</button></div>
    <Status a={act}/></Listing>}
   <Confirm open={dlg} title={t("s05.print")} body={t("s05.printBody")} confirmLabel={t("s05.print")} busy={act.busy} onCancel={()=>setDlg(false)}
    onConfirm={()=>void act.run(k=>call<Row>("POST","payments/"+sel+"/receipt/print",{key:k,body:{locale:lang}}),p=>{setPrinted(p);setDlg(false);})}/>
@@ -357,9 +358,9 @@ export function S06(){
      <thead><tr><th scope="col">{t("common.reason")}</th><th scope="col" className={styles.num}>{t("common.amount")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{(refunds.data??[]).map(r=><tr key={r.refundId}><td>{r.reason}</td><td className={styles.num}><Money minor={r.amountMinor} currency={r.currency}/></td><td><Badge status={r.status}/></td>
       <td><div className={styles.row}>
-       {r.status==="REQUESTED"&&<><button type="button" className={styles.btn} onClick={()=>{setNote("");setDlg({kind:"approve",id:r.refundId});}}>{t("s06.approve")}</button>
-        <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setNote("");setDlg({kind:"reject",id:r.refundId});}}>{t("s06.reject")}</button></>}
-       {r.status==="APPROVED"&&<button type="button" className={styles.btn} onClick={()=>{setRef("");setDlg({kind:"settle",id:r.refundId});}}>{t("s06.settle")}</button>}
+       {r.status==="REQUESTED"&&<><button type="button" className={styles.btn} onClick={()=>{setNote("");setDlg({kind:"approve",id:r.refundId});}}><Check aria-hidden="true"/>{t("s06.approve")}</button>
+        <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setNote("");setDlg({kind:"reject",id:r.refundId});}}><X aria-hidden="true"/>{t("s06.reject")}</button></>}
+       {r.status==="APPROVED"&&<button type="button" className={styles.btn} onClick={()=>{setRef("");setDlg({kind:"settle",id:r.refundId});}}><CircleCheck aria-hidden="true"/>{t("s06.settle")}</button>}
       </div></td></tr>)}</tbody></table></div>
    </Listing><Status a={rowAct}/></section>
   <Confirm open={dlg?.kind==="approve"||dlg?.kind==="reject"} title={dlg?.kind==="approve"?t("s06.approve"):t("s06.reject")} body={t("s06.note")} confirmLabel={dlg?.kind==="approve"?t("s06.approve"):t("s06.reject")} danger={dlg?.kind==="reject"} busy={rowAct.busy} onCancel={()=>setDlg(null)}
@@ -392,7 +393,7 @@ export function S07(){
      <thead><tr><th scope="col">{t("s07.cashier")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("s07.expected")}</th><th scope="col" className={styles.num}>{t("s07.variance")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{(shifts.data??[]).map(s=><tr key={s.shiftId}><td>{String(s.cashierId).slice(0,8)}…</td><td><Badge status={s.status}/></td>
       <td className={styles.num}><Money minor={s.expectedCashMinor??0} currency={s.currency}/></td><td className={styles.num}>{s.varianceMinor==null?"—":<Money minor={s.varianceMinor} currency={s.currency}/>}</td>
-      <td>{s.status==="OPEN"&&<button type="button" className={styles.btn} onClick={()=>{setCounted("");setWhy("");setDlg({id:s.shiftId,currency:s.currency});}}>{t("s07.close")}</button>}</td></tr>)}</tbody></table></div>
+      <td>{s.status==="OPEN"&&<button type="button" className={styles.btn} onClick={()=>{setCounted("");setWhy("");setDlg({id:s.shiftId,currency:s.currency});}}><Lock aria-hidden="true"/>{t("s07.close")}</button>}</td></tr>)}</tbody></table></div>
    </Listing><Status a={rowAct}/></section>
   <Confirm open={!!dlg} title={t("s07.close")} body={t("s07.closeBody")} confirmLabel={t("s07.close")} busy={rowAct.busy} disabled={cm===null} onCancel={()=>setDlg(null)}
    onConfirm={()=>void rowAct.run(k=>call("POST","shifts/"+dlg!.id+"/close",{key:k,body:{countedCashMinor:cm,varianceReason:why.trim()||undefined}}),()=>setDlg(null))}>
@@ -432,8 +433,8 @@ export function Setup(){
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("kind."+kind)}</caption>
      <thead><tr><th scope="col">{t("common.reference")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
      <tbody>{(list.data??[]).map(r=><tr key={String(keyOf(kind,r))}><td>{nameOf(kind,r,opt)}</td><td><Badge status={r.status}/></td><td>
-      {r.status==="DRAFT"&&<button type="button" className={styles.btn} onClick={()=>setDlg({op:"approve",key:String(keyOf(kind,r)),name:nameOf(kind,r,opt)})}>{t("setup.approve")}</button>}
-      {r.status==="ACTIVE"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>setDlg({op:"retire",key:String(keyOf(kind,r)),name:nameOf(kind,r,opt)})}>{t("setup.retire")}</button>}</td></tr>)}</tbody></table></div>
+      {r.status==="DRAFT"&&<button type="button" className={styles.btn} onClick={()=>setDlg({op:"approve",key:String(keyOf(kind,r)),name:nameOf(kind,r,opt)})}><Check aria-hidden="true"/>{t("setup.approve")}</button>}
+      {r.status==="ACTIVE"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>setDlg({op:"retire",key:String(keyOf(kind,r)),name:nameOf(kind,r,opt)})}><Trash2 aria-hidden="true"/>{t("setup.retire")}</button>}</td></tr>)}</tbody></table></div>
    </Listing>
    {!list.loading&&!list.failure&&(list.data??[]).length===0&&<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("setup.empty")}</p>}
    <Status a={rowAct}/></section>

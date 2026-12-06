@@ -1,4 +1,5 @@
 "use client";
+import {FilePen,FilePlus2,PenLine} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {sha256Hex} from "../../lib/m31/document-print";
@@ -47,12 +48,12 @@ export function OperativeSummary({caseId}:{caseId:string}){
    {!matches&&<p role="alert">{t.digestWrong}</p>}
    {!signed&&<p>{t.unsigned}</p>}
    {!taken&&(data.mine?<><p><label><input type="checkbox" checked={read} disabled={busy||!matches} onChange={e=>setRead(e.target.checked)}/> {t.readIt}</label></p>
-    <button type="button" className={styles.opsPrimary} disabled={busy||!read||!matches} onClick={()=>void sign()}>{busy?t.busy:t.signSummary}</button></>
+    <button type="button" className={styles.opsPrimary} disabled={busy||!read||!matches} onClick={()=>void sign()}><PenLine aria-hidden="true"/>{busy?t.busy:t.signSummary}</button></>
     :<p style={{overflowWrap:"anywhere"}}>{t.onlySurgeon}{data.surgeonId}</p>)}</>}
   {data.canPrepare&&<form onSubmit={e=>{e.preventDefault();void prepare();}}><fieldset disabled={busy}>
    <label className={styles.opsField}><span>{t.language}</span><select value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label>
    {c&&<label className={styles.opsField}><span>{t.amendment}</span><textarea required maxLength={2000} rows={3} value={amendment} onChange={e=>setAmendment(e.target.value)}/></label>}
-   <button type="submit" disabled={!!c&&!amendment.trim()}>{c?t.amend:t.prepare}</button></fieldset></form>}
+   <button type="submit" disabled={!!c&&!amendment.trim()}>{c?<FilePen aria-hidden="true"/>:<FilePlus2 aria-hidden="true"/>}{c?t.amend:t.prepare}</button></fieldset></form>}
   <SignatureTable rows={data.signatures} onRevoked={()=>void load()}/>
   <SignerKeys/>
  </section>;

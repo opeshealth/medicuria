@@ -1,4 +1,5 @@
 "use client";
+import {Check,Send,X} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,styles,toneFor,useAn,useLoad} from "./ui";
 import {call,newKey} from "../../lib/analytics/client";
@@ -40,8 +41,8 @@ export default function SuppressionPolicies(){
    <p>{enumLabel(lang,"domain",pending.policy.domain)} · {t("sp.versionNo")} {pending.policy.versionNo} · {pending.policy.minCellFloor} / {pending.policy.minFacilities}</p>
    {pending.kind==="reject"&&<Field id="sp-rr" label={t("sp.rejectReason")}><input id="sp-rr" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>}
    <div className={styles.actions}>
-    <ActionButton label={t("sp.confirmYes")} tone={pending.kind==="reject"?"danger":"primary"} busy={busy} reason={pending.kind==="reject"?rejectWhy:null} onClick={confirm}/>
-    <ActionButton label={t("common.cancel")} tone="secondary" onClick={()=>setPending(null)}/>
+    <ActionButton icon={Check} label={t("sp.confirmYes")} tone={pending.kind==="reject"?"danger":"primary"} busy={busy} reason={pending.kind==="reject"?rejectWhy:null} onClick={confirm}/>
+    <ActionButton icon={X} label={t("common.cancel")} tone="secondary" onClick={()=>setPending(null)}/>
    </div>
   </div>}
   <ActionError failure={fail} onReload={list.reload}/>
@@ -54,8 +55,8 @@ export default function SuppressionPolicies(){
      <td>{enumLabel(lang,"domain",x.domain)}</td><td>{x.versionNo}</td><td>{x.minCellFloor}</td><td>{x.minFacilities}</td><td>{x.governanceRef}</td>
      <td><Badge tone={toneFor(x.status)}>{enumLabel(lang,"report",x.status)}</Badge></td>
      <td>{x.status==="DRAFT"&&<span className={styles.actions}>
-      <ActionButton label={t("sp.approve")} busy={busy} onClick={()=>setPending({kind:"approve",policy:x})}/>
-      <ActionButton label={t("sp.reject")} tone="danger" busy={busy} onClick={()=>setPending({kind:"reject",policy:x})}/></span>}</td>
+      <ActionButton icon={Check} label={t("sp.approve")} busy={busy} onClick={()=>setPending({kind:"approve",policy:x})}/>
+      <ActionButton icon={X} label={t("sp.reject")} tone="danger" busy={busy} onClick={()=>setPending({kind:"reject",policy:x})}/></span>}</td>
     </tr>)}</tbody>
    </table></div>
    <p className={styles.hint}>{t("sp.needSecond")}</p>
@@ -69,6 +70,6 @@ export default function SuppressionPolicies(){
    <Field id="sp-fac" label={t("sp.minFac")}><input id="sp-fac" inputMode="numeric" className={styles.input} value={facilities} onChange={e=>setFacilities(e.target.value)}/></Field>
    <Field id="sp-gov" label={t("sp.governance")} hint={t("sp.governanceHint")} wide><input id="sp-gov" className={styles.input} maxLength={200} value={gov} onChange={e=>setGov(e.target.value)}/></Field>
   </div>
-  <div className={styles.actions}><ActionButton label={t("sp.propose")} busy={busy} reason={createWhy} onClick={create}/></div>
+  <div className={styles.actions}><ActionButton icon={Send} label={t("sp.propose")} busy={busy} reason={createWhy} onClick={create}/></div>
  </section>;
 }

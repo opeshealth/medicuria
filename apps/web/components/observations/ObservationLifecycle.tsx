@@ -129,8 +129,8 @@ function Context({e,x,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lan
    {!e.props.embedded&&<><PatientPicker id="obsl-patient" lang={lang} value={e.patient} onChange={e.setPatient}/>
    <EncounterPicker id="obsl-encounter" lang={lang} patient={e.patient} value={e.encounter} onChange={e.setEncounter}/></>}
    <div className="syn-m06-actions">
-    <button type="submit" disabled={busy}>{x.load}</button>
-    <button type="button" onClick={()=>{if(e.props.embedded){if(e.guard.current())e.props.onClearContext?.();}else e.changeContext("","");}}>{x.clear}</button>
+    <button type="submit" disabled={busy}><RefreshCw aria-hidden="true"/>{x.load}</button>
+    <button type="button" onClick={()=>{if(e.props.embedded){if(e.guard.current())e.props.onClearContext?.();}else e.changeContext("","");}}><Eraser aria-hidden="true"/>{x.clear}</button>
    </div>
   </form>
   <div role="status" aria-live="polite" data-m06-lifecycle-status={e.phase}>{e.phase==="done"?x.done+" "+e.message:e.phase==="ready"?x.ready:x[e.phase]}{e.phase!=="done"&&e.message&&<span> {e.message}</span>}</div>
@@ -157,21 +157,21 @@ export function ObservationVerification(props:ObservationPaneProps={}){
   if(ok){const r=await e.inspect(obs);if(r){setRows(r);e.setPhase("done");}}
  },[ready,reason,obs,e]);
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-v-h" data-real-screen-id="M06-S03">
-  <header><h2 id="m06-v-h">{x.vTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
+  <header><h2 id="m06-v-h">{x.vTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.vNote}</p>
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <Context lang={lang} e={e} x={x}/>
   {e.loaded&&<>
    <form noValidate onSubmit={ev=>{ev.preventDefault();void e.inspect(obs).then(r=>{if(r)setRows(r);});}}>
     <label>{x.obs}<input value={obs} onChange={ev=>{e.cancelInspect();setRows([]);setObs(ev.target.value.trim().toLowerCase());}} maxLength={36} autoComplete="off" spellCheck={false}/></label>
-    <button type="submit" disabled={busy||!uuid.test(obs)}>{x.inspect}</button>
+    <button type="submit" disabled={busy||!uuid.test(obs)}><Search aria-hidden="true"/>{x.inspect}</button>
    </form>
    {rows.length>0&&<Lineage rows={rows} x={x} lang={lang}/>}
    <label>{x.reason}<input value={reason} onChange={ev=>setReason(ev.target.value)} maxLength={512} autoComplete="off"/></label>
    <div className="syn-m06-actions">
-    <button type="button" disabled={busy||!ready} onClick={()=>{void act("observation.verify",false);}}>{x.verify}</button>
-    <button type="button" disabled={busy||!ready} onClick={()=>{void act("observation.reject",true);}}>{x.reject}</button>
-    <button type="button" disabled={busy||!ready} onClick={()=>{void act("observation.request_recheck",true);}}>{x.recheck}</button>
+    <button type="button" disabled={busy||!ready} onClick={()=>{void act("observation.verify",false);}}><Check aria-hidden="true"/>{x.verify}</button>
+    <button type="button" disabled={busy||!ready} onClick={()=>{void act("observation.reject",true);}}><X aria-hidden="true"/>{x.reject}</button>
+    <button type="button" disabled={busy||!ready} onClick={()=>{void act("observation.request_recheck",true);}}><RotateCcw aria-hidden="true"/>{x.recheck}</button>
    </div></>}
  </fieldset>
  </section>;
@@ -206,14 +206,14 @@ export function ObservationCorrection(props:ObservationPaneProps={}){
   if(ok){setCorr(observationId);setValue("");setWhy("");const r=await e.inspect(original.id);if(r){setRows(r);e.setPhase("done");}}
  },[complete,original,at,value,why,e,x.partial]);
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-c-h" data-real-screen-id="M06-S05">
-  <header><h2 id="m06-c-h">{x.cTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
+  <header><h2 id="m06-c-h">{x.cTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.cNote}</p>
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <Context lang={lang} e={e} x={x}/>
   {e.loaded&&<>
    <form noValidate onSubmit={ev=>{ev.preventDefault();void e.inspect(prior).then(r=>{if(r)setRows(r);});}}>
     <label>{x.original}<input value={prior} onChange={ev=>{e.cancelInspect();setRows([]);setPrior(ev.target.value.trim().toLowerCase());}} maxLength={36} autoComplete="off" spellCheck={false}/></label>
-    <button type="submit" disabled={busy||!uuid.test(prior)}>{x.inspect}</button>
+    <button type="submit" disabled={busy||!uuid.test(prior)}><Search aria-hidden="true"/>{x.inspect}</button>
    </form>
    {rows.length>0&&<Lineage rows={rows} x={x} lang={lang}/>}
    {original&&<form noValidate onSubmit={ev=>{ev.preventDefault();void submit();}} aria-label={x.cTitle}>
@@ -221,17 +221,17 @@ export function ObservationCorrection(props:ObservationPaneProps={}){
     <label>{x.corrected}<input value={value} maxLength={256} inputMode="decimal" onChange={ev=>setValue(ev.target.value)} autoComplete="off"/></label>
     <label>{x.at}<input type="datetime-local" value={at} onChange={ev=>setAt(ev.target.value)}/></label>
     <label>{x.correctionReason}<input value={why} maxLength={512} onChange={ev=>setWhy(ev.target.value)} autoComplete="off"/></label>
-    <button type="submit" disabled={busy||!complete}>{x.submit}</button>
+    <button type="submit" disabled={busy||!complete}><Send aria-hidden="true"/>{x.submit}</button>
    </form>}
    <form noValidate onSubmit={ev=>{ev.preventDefault();if(uuid.test(corr))void e.run([{operation:"observation.verify_correction",inputs:{observationId:corr}}],"");else e.setPhase("invalid");}} aria-label={x.verifyCorrection}>
     <label>{x.correctionId}<input value={corr} onChange={ev=>setCorr(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
-    <button type="submit" disabled={busy||!uuid.test(corr)}>{x.verifyCorrection}</button>
+    <button type="submit" disabled={busy||!uuid.test(corr)}><Check aria-hidden="true"/>{x.verifyCorrection}</button>
    </form>
    <form noValidate onSubmit={ev=>{ev.preventDefault();if(uuid.test(invId)&&invWhy.trim())void e.run([{operation:"observation.invalidate",inputs:{observationId:invId,reason:invWhy.trim()}}],"");else e.setPhase("invalid");}} aria-label={x.invTitle}>
     <h3>{x.invTitle}</h3>
     <label>{x.obs}<input value={invId} onChange={ev=>setInvId(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
     <label>{x.invReason}<input value={invWhy} maxLength={512} onChange={ev=>setInvWhy(ev.target.value)} autoComplete="off"/></label>
-    <button type="submit" disabled={busy||!uuid.test(invId)||!invWhy.trim()}>{x.invalidate}</button>
+    <button type="submit" disabled={busy||!uuid.test(invId)||!invWhy.trim()}><Ban aria-hidden="true"/>{x.invalidate}</button>
    </form></>}
  </fieldset>
  </section>;

@@ -1,4 +1,5 @@
 "use client";
+import {Ban,Check,KeyRound,X} from "lucide-react";
 import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -33,7 +34,7 @@ export function Revoke({t,reasons,busy,onRevoke}:{t:Record<string,string>;reason
  return <details><summary>{t.revoke}</summary>
   <label className={styles.opsField}><span>{t.reasonLabel}</span><select value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}><option value="">{t.choose}</option>
    {reasons.map(r=><option key={r} value={r}>{say(t,r)}</option>)}</select></label>
-  <button type="button" disabled={busy||!reason} onClick={()=>onRevoke(reason)}>{t.confirmRevoke}</button></details>;
+  <button type="button" disabled={busy||!reason} onClick={()=>onRevoke(reason)}><Ban aria-hidden="true"/>{t.confirmRevoke}</button></details>;
 }
 /** Verified again by the server at every read; the evidence lets anyone repeat the check elsewhere. */
 /** reasons: the facility's own list from the server; the built-in list only until it arrives. */
@@ -73,9 +74,9 @@ export function SignerKeys(){
     <tbody>{data.credentials.map(k=><tr key={k.credentialId}><td style={{overflowWrap:"anywhere"}}>{k.mine?t.mine:k.signerId}</td><td>{say(t,k.status)}{k.revokeReason?" ("+say(t,k.revokeReason)+")":""}</td>
      <td>{stamp(k.requestedAt,locale)}</td><td>{stamp(k.validUntil,locale)}</td><td>
       {data.canDecide&&!k.mine&&k.status==="REQUESTED"&&<><label className={styles.opsField}><span>{t.days}</span><input type="number" min={1} max={365} value={days} onChange={e=>setDays(e.target.value)}/></label>
-       <button type="button" disabled={busy||!valid} onClick={()=>void act("a","/"+k.credentialId+"/decision",{approve:true,validDays:+days})}>{t.activate}</button>
-       <button type="button" disabled={busy} onClick={()=>void act("r","/"+k.credentialId+"/decision",{approve:false})}>{t.reject}</button></>}
+       <button type="button" disabled={busy||!valid} onClick={()=>void act("a","/"+k.credentialId+"/decision",{approve:true,validDays:+days})}><Check aria-hidden="true"/>{t.activate}</button>
+       <button type="button" disabled={busy} onClick={()=>void act("r","/"+k.credentialId+"/decision",{approve:false})}><X aria-hidden="true"/>{t.reject}</button></>}
       {(k.mine||data.canDecide)&&k.status==="ACTIVE"&&<Revoke t={t} reasons={data.revocationReasons??KEY_REASONS} busy={busy} onRevoke={r=>void act("v","/"+k.credentialId+"/revocation",{reasonCode:r})}/>}</td></tr>)}</tbody></table></div>}
-  {data.configured&&!data.credentials.some(k=>k.mine&&["REQUESTED","ACTIVE"].includes(k.status))&&<button type="button" disabled={busy} onClick={()=>void act("k","",{})}>{t.requestKey}</button>}
+  {data.configured&&!data.credentials.some(k=>k.mine&&["REQUESTED","ACTIVE"].includes(k.status))&&<button type="button" disabled={busy} onClick={()=>void act("k","",{})}><KeyRound aria-hidden="true"/>{t.requestKey}</button>}
  </section>;
 }

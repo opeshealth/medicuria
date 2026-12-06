@@ -116,3 +116,5 @@
 /* Tab labels wrap between words only, never inside a word. */
 .workbench .nav button>span{overflow-wrap:normal;word-break:normal;hyphens:none}
 @media(min-width:1280px){.nav li{min-width:min-content}}
+/* Icon and label sit on one line; :where keeps existing button display rules in charge. */
+.workbench :where(button){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}.tools a{gap:var(--space-2)}

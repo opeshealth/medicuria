@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {ClipboardList,MousePointerClick,StepForward,Undo2} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,fmtTime,styles,toneFor,useFl,useLoad} from "./ui";
 import {call,newKey} from "../../lib/fleet/client";
 import type {Failure,Page} from "../../lib/fleet/client";
@@ -43,7 +44,7 @@ function Body(){
     {routes.data.items.length===0?<Empty message="mg.routeNone" hint={false}/>:
     <ul className={styles.list}>{routes.data.items.map(r=><li key={r.id} className={styles.card}><strong className={styles.mono}>{r.routeKey}</strong>
      <p className={styles.hint}>{t("mg.target")}: <span className={styles.mono}>{r.targetCellKey}</span> · {t("fl.epoch")} {r.placementEpoch} · {fmtTime(lang,r.updatedAt)}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={routeId===r.id} onClick={()=>{setRouteId(r.id);setSrc(r.targetCell);setEpoch(String(r.placementEpoch));}}>{t("common.select")}</button></li>)}</ul>}
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={routeId===r.id} onClick={()=>{setRouteId(r.id);setSrc(r.targetCell);setEpoch(String(r.placementEpoch));}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></li>)}</ul>}
    </>}
   </section>
   <section className={styles.panel} aria-labelledby="pl-h">
@@ -52,7 +53,7 @@ function Body(){
     <Field id="mg-src" label={t("mg.source")}><select id="mg-src" className={styles.input} value={src} onChange={e=>setSrc(e.target.value)}><option value="">{t("common.none")}</option>{(cells.data?.items??[]).map(c=><option key={c.id} value={c.id}>{c.cellKey} · {enumLabel(lang,"cell",c.state)}</option>)}</select></Field>
     <Field id="mg-tgt" label={t("mg.targetCell")}><select id="mg-tgt" className={styles.input} value={tgt} onChange={e=>setTgt(e.target.value)}><option value="">{t("common.none")}</option>{(cells.data?.items??[]).filter(c=>c.state==="QUALIFIED").map(c=><option key={c.id} value={c.id}>{c.cellKey} · {c.region}</option>)}</select></Field>
    </div>
-   <div className={styles.actions}><ActionButton label={t("mg.planAction")} busy={busy} reason={planWhy} onClick={()=>act(call("POST","migrations",{body:{sourceCell:src,targetCell:tgt,routeId},key:newKey()}),t("mg.planned"))}/></div>
+   <div className={styles.actions}><ActionButton label={t("mg.planAction")} icon={ClipboardList} busy={busy} reason={planWhy} onClick={()=>act(call("POST","migrations",{body:{sourceCell:src,targetCell:tgt,routeId},key:newKey()}),t("mg.planned"))}/></div>
   </section>
   <section className={styles.panel} aria-labelledby="ml-h">
    <h2 id="ml-h">{t("mg.list")}</h2>
@@ -61,7 +62,7 @@ function Body(){
     <ul className={styles.list}>{migs.data.items.map(x=><li key={x.id} className={styles.card}>
      <strong className={styles.mono}>{x.sourceKey} → {x.targetKey}</strong> <Badge tone={toneFor(x.state)}>{enumLabel(lang,"mig",x.state)}</Badge>
      <p className={styles.hint}>{x.routeKey} · {t("fl.epoch")} {x.routeEpoch}{x.switchEpoch!==null?` (→ ${x.switchEpoch})`:""}{NEXT[x.state]?` · ${t("mg.next")}: ${enumLabel(lang,"step",NEXT[x.state])}`:""}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={open===x.id} onClick={()=>{setOpen(x.id);setEpoch(String(x.routeEpoch));setMsg(null);setFail(null);}}>{t("common.select")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={open===x.id} onClick={()=>{setOpen(x.id);setEpoch(String(x.routeEpoch));setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
     </li>)}</ul>}
   </section>
   <section className={styles.panel} aria-labelledby="ms-h">
@@ -79,8 +80,8 @@ function Body(){
      <Field id="mg-rb" label={t("mg.rollbackReason")} wide><input id="mg-rb" className={styles.input} maxLength={300} value={rb} onChange={e=>setRb(e.target.value)}/></Field>
     </div>
     <div className={styles.actions}>
-     <ActionButton label={next?enumLabel(lang,"step",next):t("mg.next")} busy={busy} reason={stepWhy} onClick={()=>act(call("POST",`migrations/${m.id}/steps`,{body:body(),key:newKey()}),t("mg.done"))}/>
-     <ActionButton label={t("mg.rollback")} tone="danger" busy={busy} reason={rbWhy} onClick={()=>act(call("POST",`migrations/${m.id}/rollback`,{body:{expectedVersion:m.version,reason:rb.trim(),expectedEpoch:epoch.trim()===""?null:Number(epoch)},key:newKey()}),t("mg.done"))}/>
+     <ActionButton label={next?enumLabel(lang,"step",next):t("mg.next")} icon={StepForward} busy={busy} reason={stepWhy} onClick={()=>act(call("POST",`migrations/${m.id}/steps`,{body:body(),key:newKey()}),t("mg.done"))}/>
+     <ActionButton label={t("mg.rollback")} icon={Undo2} tone="danger" busy={busy} reason={rbWhy} onClick={()=>act(call("POST",`migrations/${m.id}/rollback`,{body:{expectedVersion:m.version,reason:rb.trim(),expectedEpoch:epoch.trim()===""?null:Number(epoch)},key:newKey()}),t("mg.done"))}/>
     </div>
    </>}
    <ActionError failure={fail} onReload={()=>{routes.reload();migs.reload();}}/>

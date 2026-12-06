@@ -3,7 +3,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {StructuredRecord} from "../StructuredRecord";
-import {LogIn,RefreshCw} from "lucide-react";
+import {Ban,Banknote,Check,CheckCheck,ClipboardCheck,FilePlus2,Gavel,LogIn,PencilLine,RefreshCw,Send,ShieldPlus,TimerOff} from "lucide-react";
 import {PanelAction,StateMessage} from "../dashboards/kit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
@@ -260,7 +260,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
      <Field label={t.policy} value={form.policyRef} onChange={change("policyRef")}/><Field label={t.member} value={form.memberRef} onChange={change("memberRef")}/>
      <Field label={t.holder} value={form.holderRef} onChange={change("holderRef")}/>
      <Field label={t.from} type="date" value={form.coverageFrom} onChange={change("coverageFrom")}/><Field label={t.to} type="date" value={form.coverageTo} onChange={change("coverageTo")}/>
-    </div><button disabled={busy} type="submit">{t.coverageCreate}</button></form>
+    </div><button disabled={busy} type="submit"><ShieldPlus aria-hidden="true"/>{t.coverageCreate}</button></form>
     <h2>{t.recordElig}</h2>
     <form onSubmit={e=>{e.preventDefault();recordElig();}}><div className={styles.grid}>
      <Field label={t.responseRef} value={form.responseRef} onChange={change("responseRef")}/><Field label={t.responseSha} value={form.responseSha} onChange={change("responseSha")}/>
@@ -269,7 +269,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
      <Field label={t.validUntil} type="datetime-local" value={form.validUntil} onChange={change("validUntil")}/>
      <Field label={t.confirmedFrom} type="date" value={form.confirmedFrom} onChange={change("confirmedFrom")}/><Field label={t.confirmedTo} type="date" value={form.confirmedTo} onChange={change("confirmedTo")}/>
      <Field label={t.exclusions} value={form.exclusions} onChange={change("exclusions")}/>
-    </div><button disabled={busy||!selected} type="submit">{t.recordElig}</button></form></>}
+    </div><button disabled={busy||!selected} type="submit"><ClipboardCheck aria-hidden="true"/>{t.recordElig}</button></form></>}
    {screen==="M20-S02"&&<>
     <h2>{t.createAuth}</h2>
     <form onSubmit={e=>{e.preventDefault();createAuth();}}><div className={styles.grid}>
@@ -278,8 +278,8 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
      <Field label={t.support} value={form.supportRef} onChange={change("supportRef")}/><Field label={t.supportSha} value={form.supportSha} onChange={change("supportSha")}/>
      <Field label={t.due} type="datetime-local" value={form.due} onChange={change("due")}/>
     </div><Area label={t.services} value={form.services} onChange={change("services")}/>
-    <button disabled={busy} type="submit">{t.createAuth}</button></form>
-    {status==="DRAFT"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>simple("auth-submit",t.confirmSubmit)}>{t.submitAuth}</button></div>}</>}
+    <button disabled={busy} type="submit"><FilePlus2 aria-hidden="true"/>{t.createAuth}</button></form>
+    {status==="DRAFT"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>simple("auth-submit",t.confirmSubmit)}><Send aria-hidden="true"/>{t.submitAuth}</button></div>}</>}
    {screen==="M20-S03"&&<>
     <h2>{t.openAuth}</h2>
     {status==="SUBMITTED"&&<form onSubmit={e=>{e.preventDefault();decide();}}><div className={styles.grid}>
@@ -289,10 +289,10 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
       <Field label={t.approved} value={form.approvedMinor} onChange={change("approvedMinor")}/><Field label={t.limitUnits} value={form.limitUnits} onChange={change("limitUnits")}/>
       <Field label={t.validUntil} type="datetime-local" value={form.validUntil} onChange={change("validUntil")}/></>
       :<Field label={t.denialReason} value={form.denialReason} onChange={change("denialReason")}/>}
-     </div><button disabled={busy} type="submit">{t.recordDecision}</button></form>}
+     </div><button disabled={busy} type="submit"><Gavel aria-hidden="true"/>{t.recordDecision}</button></form>}
     <div className={styles.actions}>
-     {status==="APPROVED"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>{const a=need();if(a)void run("auth-close/"+a.id+"/expire",{expectedVersion:ver(a)});}}>{t.expire}</button>}
-     {(status==="DRAFT"||status==="APPROVED")&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>{const a=need();if(a)void run("auth-close/"+a.id+"/cancel",{expectedVersion:ver(a)},t.confirmCancel);}}>{t.cancel}</button>}
+     {status==="APPROVED"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>{const a=need();if(a)void run("auth-close/"+a.id+"/expire",{expectedVersion:ver(a)});}}><TimerOff aria-hidden="true"/>{t.expire}</button>}
+     {(status==="DRAFT"||status==="APPROVED")&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>{const a=need();if(a)void run("auth-close/"+a.id+"/cancel",{expectedVersion:ver(a)},t.confirmCancel);}}><Ban aria-hidden="true"/>{t.cancel}</button>}
     </div></>}
    {screen==="M20-S04"&&<>
     <h2>{t.prepare}</h2>
@@ -300,25 +300,25 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
      <Field label={t.encounter} value={form.encounterRef} onChange={change("encounterRef")}/><Field label={t.coverage} value={form.coverageId} onChange={change("coverageId")}/>
      <Field label={t.authIds} value={form.authIds} onChange={change("authIds")}/><Field label={t.serviceDate} type="date" value={form.serviceDate} onChange={change("serviceDate")}/></div>
      <Area label={t.evidence} value={form.evidence} onChange={change("evidence")}/>
-     <div className={styles.actions}><button disabled={busy} type="submit">{t.prepare}</button>
-      {status==="DRAFT"||status==="VALIDATED"?<button type="button" className={styles.secondary} disabled={busy} onClick={revise}>{t.revise}</button>:null}</div></form>
+     <div className={styles.actions}><button disabled={busy} type="submit"><FilePlus2 aria-hidden="true"/>{t.prepare}</button>
+      {status==="DRAFT"||status==="VALIDATED"?<button type="button" className={styles.secondary} disabled={busy} onClick={revise}><PencilLine aria-hidden="true"/>{t.revise}</button>:null}</div></form>
     <div className={styles.actions}>
-     {status==="DRAFT"&&<button type="button" disabled={busy} onClick={()=>simple("claim-validate")}>{t.validate}</button>}
-     {(status==="DRAFT"||status==="VALIDATED")&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>simple("claim-cancel",t.confirmCancel)}>{t.cancel}</button>}</div></>}
+     {status==="DRAFT"&&<button type="button" disabled={busy} onClick={()=>simple("claim-validate")}><Check aria-hidden="true"/>{t.validate}</button>}
+     {(status==="DRAFT"||status==="VALIDATED")&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>simple("claim-cancel",t.confirmCancel)}><Ban aria-hidden="true"/>{t.cancel}</button>}</div></>}
    {screen==="M20-S05"&&<>
     <h2>{t.adjudication}</h2>
-    {status==="VALIDATED"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>simple("claim-submit",t.confirmSubmit)}>{t.submitClaim}</button></div>}
+    {status==="VALIDATED"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>simple("claim-submit",t.confirmSubmit)}><Send aria-hidden="true"/>{t.submitClaim}</button></div>}
     {status==="SUBMITTED"&&<><form onSubmit={e=>{e.preventDefault();adjudicate();}}><div className={styles.grid}>
      <label className={styles.field}>{t.outcome}<select value={form.outcome==="APPROVED"?"PAID":form.outcome} onChange={e=>change("outcome")(e.target.value)}>
       {["PAID","PARTIAL","DENIED"].map(x=><option key={x} value={x}>{name(x)}</option>)}</select></label>
      <Field label={t.approved} value={form.approvedMinor} onChange={change("approvedMinor")}/>
      <Field label={t.remittance} value={form.remittance} onChange={change("remittance")}/><Field label={t.responseDigest} value={form.responseDigest} onChange={change("responseDigest")}/>
      </div><Area label={t.deniedLines} value={form.deniedLines} onChange={change("deniedLines")}/>
-     <button disabled={busy} type="submit">{t.adjudication}</button></form>
+     <button disabled={busy} type="submit"><Gavel aria-hidden="true"/>{t.adjudication}</button></form>
      <form onSubmit={e=>{e.preventDefault();confirmAdj();}}>
       <label className={styles.field}>{t.adjId}<select value={form.adjudicationId} onChange={e=>change("adjudicationId")(e.target.value)}>
        <option value="">—</option>{adjudications.filter(a=>a.status==="RECORDED").map(a=><option key={String(a.id)} value={String(a.id)}>{String(a.id).slice(0,8)} · {name(a.outcome)}</option>)}</select></label>
-      <button disabled={busy} type="submit">{t.confirmAdj}</button></form></>}</>}
+      <button disabled={busy} type="submit"><CheckCheck aria-hidden="true"/>{t.confirmAdj}</button></form></>}</>}
    {screen==="M20-S06"&&<>
     <h2>{t.submitAppeal}</h2>
     {status==="ADJUDICATED"&&<><form onSubmit={e=>{e.preventDefault();appeal();}}><div className={styles.grid}>
@@ -326,10 +326,10 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
       <option value="">—</option>{adjudications.filter(a=>a.status==="CONFIRMED").map(a=><option key={String(a.id)} value={String(a.id)}>{String(a.id).slice(0,8)} · {name(a.outcome)}</option>)}</select></label>
      <Field label={t.appealGround} value={form.groundCode} onChange={change("groundCode")}/></div>
      <Area label={t.evidence} value={form.evidence} onChange={change("evidence")}/>
-     <button disabled={busy} type="submit">{t.submitAppeal}</button></form>
+     <button disabled={busy} type="submit"><Send aria-hidden="true"/>{t.submitAppeal}</button></form>
      <form onSubmit={e=>{e.preventDefault();settle();}}><h2>{t.settle}</h2><div className={styles.grid}>
       <Field label={t.payment} value={form.paymentRef} onChange={change("paymentRef")}/><Field label={t.amount} value={form.amountMinor} onChange={change("amountMinor")}/></div>
-      <button disabled={busy} type="submit">{t.settle}</button></form></>}
+      <button disabled={busy} type="submit"><Banknote aria-hidden="true"/>{t.settle}</button></form></>}
     {status==="APPEALED"&&<form onSubmit={e=>{e.preventDefault();appealDecision();}}><h2>{t.recordAppeal}</h2><div className={styles.grid}>
      <label className={styles.field}>{t.appealId}<select value={form.appealId} onChange={e=>change("appealId")(e.target.value)}>
       <option value="">—</option>{appeals.filter(a=>a.status==="SUBMITTED").map(a=><option key={String(a.id)} value={String(a.id)}>{String(a.id).slice(0,8)}</option>)}</select></label>
@@ -337,7 +337,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
       {["OVERTURNED","PARTIAL","UPHELD"].map(x=><option key={x} value={x}>{name(x)}</option>)}</select></label>
      <Field label={t.approved} value={form.approvedMinor} onChange={change("approvedMinor")}/>
      <Field label={t.decisionRef} value={form.decisionRef} onChange={change("decisionRef")}/><Field label={t.decisionSha} value={form.decisionSha} onChange={change("decisionSha")}/>
-     </div><button disabled={busy} type="submit">{t.recordAppeal}</button></form>}</>}
+     </div><button disabled={busy} type="submit"><Gavel aria-hidden="true"/>{t.recordAppeal}</button></form>}</>}
   </div>}
   {notice&&state==="ready"&&<p className={styles.notice} role={bad?"alert":"status"} aria-live="polite">{notice}</p>}
   <p className={styles.footer}>{t.notCertified}</p>

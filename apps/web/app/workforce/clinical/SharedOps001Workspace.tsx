@@ -6,7 +6,7 @@ import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} fro
 import Link from "next/link";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {ArrowRight,BriefcaseMedical,ClipboardList,KeyRound,LockKeyhole,
- LogOut,RefreshCcw,ShieldAlert,ShieldCheck,UserRoundPlus,UserRoundSearch} from "lucide-react";
+ LogOut,RefreshCcw,Send,ShieldAlert,ShieldCheck,UserRoundPlus,UserRoundSearch,X} from "lucide-react";
 import "./ops001-workspace.css";
 
 export type Ops001Screen="G-S01"|"G-S02"|"G-S04"|"G-S05"|"G-S07"|"G-S08"|"G-S09"|"M01-S02";
@@ -71,10 +71,10 @@ function AuthHealth({locale}:{locale:Locale}){
    status==="ready"?t(locale,"Verified identity service installed","Service d’identité vérifié disponible"):
    t(locale,"The hospital sign-in service is not set up yet.","Le service de connexion de l’hôpital n’est pas encore configuré.")}</p>
   <div className="ops001-actions">
-   {status==="ready"?<a className="ops001-primary" href="/api/auth/oidc/start"><ShieldCheck size={18} aria-hidden="true"/>
+   {status==="ready"?<a className="ops001-primary" href="/api/auth/oidc/start"><ShieldCheck size={20} aria-hidden="true"/>
     {t(locale,"Continue to secure staff sign-in","Poursuivre la connexion sécurisée")}</a>:
-    <button type="button" disabled>{t(locale,"Secure sign-in unavailable","Connexion sécurisée indisponible")}</button>}
-   <button type="button" onClick={()=>void check()} disabled={status==="loading"}><RefreshCcw size={17} aria-hidden="true"/>
+    <button type="button" disabled><LockKeyhole size={20} aria-hidden="true"/>{t(locale,"Secure sign-in unavailable","Connexion sécurisée indisponible")}</button>}
+   <button type="button" onClick={()=>void check()} disabled={status==="loading"}><RefreshCcw size={20} aria-hidden="true"/>
     {t(locale,"Retry availability","Vérifier de nouveau")}</button>
   </div>
  </section>;
@@ -140,9 +140,9 @@ function RoleHub({locale}:{locale:Locale}){
   </section>
   <section className="ops001-card"><h2>{t(locale,"Quick actions","Actions rapides")}</h2>
    <div className="ops001-links">
-    <Link href={screenPath("G-S05")}>{t(locale,"Patient lookup","Recherche patient")}<ArrowRight size={16}/></Link>
-    <Link href={screenPath("M01-S01")}>{t(locale,"Exact patient identity","Identité du patient")}<ArrowRight size={16}/></Link>
-    <Link href={screenPath("M03-S01")}>{t(locale,"Triage worklist","Liste de triage")}<ArrowRight size={16}/></Link>
+    <Link href={screenPath("G-S05")}>{t(locale,"Patient lookup","Recherche patient")}<ArrowRight size={16} aria-hidden="true"/></Link>
+    <Link href={screenPath("M01-S01")}>{t(locale,"Exact patient identity","Identité du patient")}<ArrowRight size={16} aria-hidden="true"/></Link>
+    <Link href={screenPath("M03-S01")}>{t(locale,"Triage worklist","Liste de triage")}<ArrowRight size={16} aria-hidden="true"/></Link>
    </div><p className="ops001-note">{t(locale,"Destination services independently verify authorization.",
     "Chaque destination vérifie séparément les autorisations.")}</p>
   </section>
@@ -203,8 +203,8 @@ function PatientLookup({locale}:{locale:Locale}){
     <p className="ops001-note" id="ops001-search-hint">{t(locale,"No patient identifier is saved in browser storage or added to the page URL.",
      "Aucun identifiant patient n’est conservé en stockage local ou ajouté à l’URL.")}</p>
     <div className="ops001-actions"><button className="ops001-primary" type="submit" disabled={scope!=="verified"||status==="loading"||!uuid.test(id)}>
-     <UserRoundSearch size={17}/>{t(locale,"Search authorized record","Rechercher le dossier autorisé")}</button>
-     <button type="button" onClick={erase}>{t(locale,"Clear sensitive context","Effacer le contexte sensible")}</button></div>
+     <UserRoundSearch size={20} aria-hidden="true"/>{t(locale,"Search authorized record","Rechercher le dossier autorisé")}</button>
+     <button type="button" onClick={erase}><X size={20} aria-hidden="true"/>{t(locale,"Clear sensitive context","Effacer le contexte sensible")}</button></div>
    </form>
    <p aria-live="polite" className="ops001-status">{status==="loading"?t(locale,"Checking patient scope…","Vérification des autorisations patient…"):
     status==="invalid"?t(locale,"Verify your staff session and identifier format.","Vérifiez la session et le format de l’identifiant."):
@@ -256,7 +256,7 @@ function SessionLock({locale,sessions}:{locale:Locale;sessions:BrowserSessions})
   if(sessions.operations)void signOutOperations();
  },[sessions.staff,sessions.operations]);
  return <section className="ops001-card ops001-card--locked" aria-live="polite">
-  <LockKeyhole size={38} aria-hidden="true"/><h2>{t(locale,"This workspace is concealed","Cet espace est masqué")}</h2>
+  <LockKeyhole size={32} aria-hidden="true"/><h2>{t(locale,"This workspace is concealed","Cet espace est masqué")}</h2>
   {staff==="absent"&&operations==="absent"&&<p>{t(locale,"No staff session was found in this browser.","Aucune session du personnel n’a été trouvée dans ce navigateur.")}</p>}
   {staff==="pending"&&<p>{t(locale,"Requesting server revocation. This page conceals its own view; other open tabs are not secure until revocation is confirmed.",
    "Révocation demandée. Cette page masque son contenu; les autres onglets ne sont sécurisés qu’après confirmation serveur.")}</p>}
@@ -267,12 +267,12 @@ function SessionLock({locale,sessions}:{locale:Locale;sessions:BrowserSessions})
   {operations==="uncertain"&&<p role="alert">{t(locale,"Operations sign-out could not be confirmed. Keep this workstation locked.","Déconnexion des opérations non confirmée. Gardez le poste verrouillé.")}</p>}
   <div className="ops001-actions">
    {staff==="uncertain"&&staffRetry&&<button type="button" className="ops001-primary" onClick={()=>void signOutStaff()}>
-    <LogOut size={18}/>{t(locale,"Retry staff session revocation","Réessayer la révocation de la session du personnel")}</button>}
+    <LogOut size={20} aria-hidden="true"/>{t(locale,"Retry staff session revocation","Réessayer la révocation de la session du personnel")}</button>}
    {operations==="uncertain"&&<button type="button" className="ops001-primary" onClick={()=>void signOutOperations()}>
-    <LogOut size={18}/>{t(locale,"Retry operations sign-out","Réessayer la déconnexion des opérations")}</button>}
+    <LogOut size={20} aria-hidden="true"/>{t(locale,"Retry operations sign-out","Réessayer la déconnexion des opérations")}</button>}
    {staff!=="pending"&&operations!=="pending"&&<>
-    {sessions.staff&&<Link href={screenPath("G-S01")}>{t(locale,"Return to verified staff sign-in","Retour à la connexion vérifiée du personnel")}<ArrowRight size={16}/></Link>}
-    {(sessions.operations||!sessions.staff)&&<Link href="/login?workspace=operations">{t(locale,"Return to sign-in","Retour à la connexion")}<ArrowRight size={16}/></Link>}
+    {sessions.staff&&<Link href={screenPath("G-S01")}>{t(locale,"Return to verified staff sign-in","Retour à la connexion vérifiée du personnel")}<ArrowRight size={16} aria-hidden="true"/></Link>}
+    {(sessions.operations||!sessions.staff)&&<Link href="/login?workspace=operations">{t(locale,"Return to sign-in","Retour à la connexion")}<ArrowRight size={16} aria-hidden="true"/></Link>}
    </>}
   </div>
  </section>;
@@ -286,8 +286,8 @@ function ReviewAccess({locale}:{locale:Locale}){
    <div><dt>{t(locale,"Access request reference","Référence de demande")}</dt><dd>{t(locale,"Not issued","Non émise")}</dd></div></dl>
    <Info>{t(locale,"An accountable reviewer, approved ticket service and audit are required before a request can be submitted.",
     "Un réviseur désigné, un système de tickets approuvé et un audit sont nécessaires pour soumettre la demande.")}</Info>
-   <div className="ops001-actions"><button disabled type="button">{t(locale,"Request authorized review — unavailable","Demander un réexamen — indisponible")}</button>
-    <Link href={screenPath("G-S11")}>{t(locale,"View safe help","Consulter l’aide")}<ArrowRight size={16}/></Link></div>
+   <div className="ops001-actions"><button disabled type="button"><Send size={20} aria-hidden="true"/>{t(locale,"Request authorized review — unavailable","Demander un réexamen — indisponible")}</button>
+    <Link href={screenPath("G-S11")}>{t(locale,"View safe help","Consulter l’aide")}<ArrowRight size={16} aria-hidden="true"/></Link></div>
   </section></div>;
 }
 function EmergencyAccess({locale}:{locale:Locale}){
@@ -299,7 +299,7 @@ function EmergencyAccess({locale}:{locale:Locale}){
    <li>{t(locale,"Exact patient and facility scope","Patient et établissement définis")}</li>
    <li>{t(locale,"Permitted purpose, short duration and approval","Motif autorisé, courte durée et approbation")}</li>
    <li>{t(locale,"Durable clinical audit and post-event review","Audit durable et revue après l’événement")}</li></ul>
-  <button type="button" disabled>{t(locale,"Activate policy-approved access — unavailable","Activer l’accès autorisé — indisponible")}</button>
+  <button type="button" disabled><LockKeyhole size={20} aria-hidden="true"/>{t(locale,"Activate policy-approved access — unavailable","Activer l’accès autorisé — indisponible")}</button>
  </section>;
 }
 function RegistrationGate({locale}:{locale:Locale}){
@@ -314,8 +314,8 @@ function RegistrationGate({locale}:{locale:Locale}){
    "Les commandes et la persistance patient ne sont pas intégrées. N’entrez aucune information patient réelle.")}</Info>
   <section className="ops001-card"><h2>{t(locale,"Required registration domains","Domaines obligatoires")}</h2>
    <div className="ops001-check-grid">{labels.map((name,i)=><div key={name}><span>{String(i+1).padStart(2,"0")}</span><strong>{name}</strong></div>)}</div>
-   <div className="ops001-actions"><button type="button" disabled>{t(locale,"Register patient — unavailable","Enregistrer le patient — indisponible")}</button>
-    <Link href="/workforce/patients/new">{t(locale,"View intake field specification","Voir la structure du formulaire")}<ArrowRight size={16}/></Link></div>
+   <div className="ops001-actions"><button type="button" disabled><UserRoundPlus size={20} aria-hidden="true"/>{t(locale,"Register patient — unavailable","Enregistrer le patient — indisponible")}</button>
+    <Link href="/workforce/patients/new">{t(locale,"View intake field specification","Voir la structure du formulaire")}<ArrowRight size={16} aria-hidden="true"/></Link></div>
   </section></div>;
 }
 export default function SharedOps001Workspace({screenId,sessions={staff:false,operations:false}}:{screenId:Ops001Screen;sessions?:BrowserSessions}){
@@ -326,7 +326,7 @@ export default function SharedOps001Workspace({screenId,sessions={staff:false,op
   <div className="ops001-main" id="ops001-main" tabIndex={-1}>
    <header className="ops001-head">
     <div><p className="ops001-eyebrow">{t(locale,"Shared clinical operations","Opérations cliniques partagées")}</p>
-     <h1><Glyph size={28} strokeWidth={1.8} aria-hidden="true"/>{t(locale,def.en,def.fr)}</h1>
+     <h1><Glyph size={24} strokeWidth={2} aria-hidden="true"/>{t(locale,def.en,def.fr)}</h1>
      <p>{t(locale,def.summaryEn,def.summaryFr)}</p>
     </div>
     <fieldset className="ops001-locales"><legend>{t(locale,"Language","Langue")}</legend>
@@ -337,8 +337,8 @@ export default function SharedOps001Workspace({screenId,sessions={staff:false,op
    <details className="ops001-task-nav">
     <summary>{t(locale,"Shared workspace tasks","Tâches de l’espace partagé")}</summary>
     <nav aria-label={t(locale,"Shared clinical tasks","Tâches cliniques partagées")}>
-     {order.map(id=><Link key={id} data-screen-id={id} href={screenPath(id)}
-      aria-current={id===screenId?"page":undefined}><span>{t(locale,screens[id].en,screens[id].fr)}</span></Link>)}
+     {order.map(id=>{const NavGlyph=glyphs[id];return <Link key={id} data-screen-id={id} href={screenPath(id)}
+      aria-current={id===screenId?"page":undefined}><NavGlyph size={20} aria-hidden="true"/><span>{t(locale,screens[id].en,screens[id].fr)}</span></Link>;})}
     </nav>
    </details>
    <Info warning><strong>{t(locale,"Clinical release not approved.","Mise en service clinique non approuvée.")}</strong>

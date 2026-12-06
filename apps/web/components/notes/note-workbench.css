@@ -11,3 +11,4 @@
 @media (max-width:640px){.syn-note{padding:.5rem}}
 
 .syn-note textarea{min-height:120px;resize:vertical}.syn-note button:focus-visible,.syn-note input:focus-visible,.syn-note textarea:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}@media(max-width:767px){.syn-note{padding:1rem}.syn-note button,.syn-note input{min-height:48px}}@media(forced-colors:active){.syn-note button:focus-visible,.syn-note input:focus-visible,.syn-note textarea:focus-visible{outline-color:Highlight}}
+.syn-note button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}

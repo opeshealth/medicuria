@@ -7,7 +7,7 @@
 .syn-specific-status{display:flex;align-items:start;gap:16px;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
 .syn-specific-status strong{color:#073656;font-size:16px}
 .syn-specific-status p{font-size:14px;color:#475569;margin:4px 0}
-.syn-specific-banner{background:var(--warning-bg);border:1px solid var(--warning);color:var(--warning);border-radius:12px;padding:16px;margin:12px 0 20px}
+.syn-specific-banner{background:var(--warning-bg);border:1px solid var(--warning);color:var(--warning);border-radius:var(--radius-card);padding:16px;margin:12px 0 20px}
 .syn-specific-banner p{color:var(--warning);font-size:14px;margin:5px 0 0}
 .syn-specific button,.syn-specific input,.syn-specific select,.syn-specific textarea{font-family:inherit;font-size:16px;line-height:1.4}
 .syn-specific input,.syn-specific select,.syn-specific textarea{border:1px solid var(--control-border);background:#fff;color:#172b4d;border-radius:8px;min-height:46px;padding:11px 12px;max-width:100%;width:100%}
@@ -22,7 +22,7 @@
 .syn-specific-locked small{font-size:12px;line-height:1.4;color:#475569}
 .syn-specific-quick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0}
 .syn-specific-quick a{display:inline-flex;min-height:44px;align-items:center;border:1px solid var(--border-strong);border-radius:8px;padding:10px 12px;color:#174ea6;font-size:14px;font-weight:600;text-decoration:none;background:#fff}
-.syn-specific-help{border:1px solid var(--border);background:#f7f5f0;border-radius:12px;padding:16px;margin:16px 0}
+.syn-specific-help{border:1px solid var(--border);background:#f7f5f0;border-radius:var(--radius-card);padding:16px;margin:16px 0}
 .syn-specific-help ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px;padding-left:22px}
 .syn-specific-help li{font-size:14px}
 .syn-specific-tabs{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--border);margin-bottom:20px}
@@ -38,19 +38,19 @@
 .syn-specific-attrs>div{border:1px solid var(--border);border-radius:8px;padding:12px;min-width:0}
 .syn-specific-attrs dt{font-size:14px;color:#475569;margin-bottom:4px}
 .syn-specific-attrs dd{font-size:16px;color:#172b4d;margin:0}
-.syn-specific-notice{background:#eaf2ff;color:#174ea6;border:1px solid var(--border);border-radius:12px;padding:16px;margin:14px 0}
+.syn-specific-notice{background:#eaf2ff;color:#174ea6;border:1px solid var(--border);border-radius:var(--radius-card);padding:16px;margin:14px 0}
 .syn-specific-notice p{font-size:14px;color:#174ea6;margin:8px 0}
 .syn-specific-worklist .syn-specific-toolbar,.syn-specific-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0}
 .syn-specific-toolbar label{display:grid;flex:1 1 180px;max-width:380px;gap:6px;font-size:14px;font-weight:650;color:#172b4d}
 .syn-specific-toolbar button{flex:0 1 auto}
-.syn-specific-filter-grid{padding:16px;background:#f7f5f0;border:1px solid var(--border);border-radius:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.syn-specific-filter-grid{padding:16px;background:#f7f5f0;border:1px solid var(--border);border-radius:var(--radius-card);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .syn-specific-filter-grid label{display:grid;gap:6px;font-size:14px;font-weight:650}
 .syn-specific-filter-grid button{align-self:end}
-.syn-specific-column-chooser{border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin:16px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}
+.syn-specific-column-chooser{border:1px solid var(--border);border-radius:var(--radius-card);padding:12px 16px;margin:16px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}
 .syn-specific-column-chooser legend{padding:0 8px;font-weight:700;font-size:14px;color:#073656}
 .syn-specific-column-chooser label{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:500}
 .syn-specific-column-chooser input{min-height:22px;min-width:22px;width:22px;height:22px;flex:0 0 22px}
-.syn-specific-data-table{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--border);border-radius:12px}
+.syn-specific-data-table{width:100%;max-width:100%;overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-card)}
 .syn-specific-data-table table{border-collapse:collapse;min-width:570px;width:100%;text-align:left}
 .syn-specific-data-table caption{caption-side:top;text-align:left;color:#475569;padding:12px;font-size:14px}
 .syn-specific-data-table th,.syn-specific-data-table td{border-bottom:1px solid var(--border);padding:12px;line-height:1.45;font-size:14px}
@@ -58,17 +58,17 @@
 .syn-specific-data-table td{color:#475569}
 .syn-specific-pager{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}
 .syn-specific-pager span{font-size:14px;color:#475569}
-.syn-specific-empty{padding:24px;border:1px dashed var(--control-border);background:#fff;border-radius:12px;margin:12px 0}
+.syn-specific-empty{padding:24px;border:1px dashed var(--control-border);background:#fff;border-radius:var(--radius-card);margin:12px 0}
 .syn-specific-empty p{margin:6px 0 0;color:#475569;font-size:14px}
 .syn-specific-compare{display:grid;gap:12px}
-.syn-specific-compare>section{padding:16px;border:1px solid var(--border);border-radius:12px}
+.syn-specific-compare>section{padding:16px;border:1px solid var(--border);border-radius:var(--radius-card)}
 .syn-specific-compare dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
 .syn-specific-compare dt{font-size:14px;color:#475569;margin-bottom:6px}
 .syn-specific-compare dd{font-weight:650;color:#172b4d;margin:0}
 .syn-specific-review label{display:grid;gap:8px;font-size:14px;font-weight:650}
 .syn-specific-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:18px 0}
 .syn-specific-board.is-list{grid-template-columns:1fr}
-.syn-specific-lane{border:1px solid var(--border);border-radius:12px;padding:16px;background:#fff}
+.syn-specific-lane{border:1px solid var(--border);border-radius:var(--radius-card);padding:16px;background:#fff}
 .syn-specific-lane p{font-size:14px;color:#475569}
 .syn-specific-quick a:hover{border-color:#1664d4;background:var(--surface-hover)}
 .syn-specific-workflow,.syn-specific-states{border-top:1px solid var(--border);padding:18px 0;margin-top:18px}
@@ -93,10 +93,12 @@
 .syn-specific-handover textarea{background:var(--action-disabled);color:#475569}
 
 
-.syn-specific-context{border:1px solid var(--border);border-radius:12px;background:#fff;padding:16px;margin:14px 0 20px}
+.syn-specific-context{border:1px solid var(--border);border-radius:var(--radius-card);background:#fff;padding:16px;margin:14px 0 20px}
 .syn-specific-context h3{font-size:16px;margin:0 0 12px}
 .syn-specific-context dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:0 0 10px}
 .syn-specific-context dl>div{border-left:3px solid var(--border);padding-left:12px}
 .syn-specific-context dt{font-size:12px;font-weight:650;color:#475569}
 .syn-specific-context dd{font-size:14px;color:#172b4d;margin:4px 0}
 .syn-specific-context p{font-size:14px;color:#475569;margin:10px 0 0}
+/* Icons beside labels (flat UI rules). */
+.syn-specific button:not(.syn-specific-locked){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}.syn-specific-quick a{gap:var(--space-2)}.syn-specific svg{flex:none}

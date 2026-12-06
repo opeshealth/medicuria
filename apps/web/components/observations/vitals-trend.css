@@ -1,4 +1,4 @@
-.syn-vt{border:1px solid var(--border,var(--border));border-radius:12px;padding:16px;margin:18px 0;background:var(--surface,#fff)}
+.syn-vt{border:1px solid var(--border,var(--border));border-radius:var(--radius-card);padding:16px;margin:18px 0;background:var(--surface,#fff)}
 .syn-vt h3{font-size:1rem;line-height:1.5;margin:0 0 6px;color:var(--navy,#073656)}
 .syn-vt-note{font-size:14px;color:var(--muted,#475569);margin:6px 0}
 .syn-vt-empty{font-size:14px;font-weight:700;color:var(--navy,#073656);background:var(--info-bg,#EAF2FF);border:1px solid var(--border);border-radius:8px;padding:12px;margin:10px 0}

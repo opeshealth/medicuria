@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {FileText} from "lucide-react";
 import {usePortalLocale} from "./use-portal-locale";
 import styles from "./portal-entry.module.css";
 import frame from "./patient-portal.module.css";
@@ -32,6 +33,6 @@ export function PatientPortalEntry({locale:initialLocale,initial,present,configu
    </header>
    <section role="alert" aria-labelledby="pp-h" className={styles.gate}><h1 id="pp-h">{configured?t.signin:t.na}</h1><p>{configured?t.body:t.naBody}</p></section>
   </>}
-  <p className={styles.foot}><Link href={"/portal/documents?lang="+locale}>{t.docs}</Link></p>
+  <p className={styles.foot}><Link href={"/portal/documents?lang="+locale}><FileText className="icon-md" aria-hidden="true"/>{t.docs}</Link></p>
  </main>;
 }

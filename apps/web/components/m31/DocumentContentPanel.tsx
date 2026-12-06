@@ -1,4 +1,5 @@
 "use client";
+import {Save} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -72,7 +73,7 @@ export function DocumentContentPanel(){
     {content.definition.sections.map(s=><section key={s.key} aria-label={s.title[language]} lang={language}><h3>{s.title[language]}</h3>
      <div className={styles.opsFields}>{s.fields.map(f=><PreviewField key={f.key} field={f} lang={language} idPrefix="document-" value={values[f.key]||""}
       onChange={v=>setValues(old=>({...old,[f.key]:v}))}/>)}</div></section>)}
-    <button type="submit" className={styles.opsPrimary}>{busy?t.busy:t.save}</button>
+    <button type="submit" className={styles.opsPrimary}><Save aria-hidden="true"/>{busy?t.busy:t.save}</button>
    </fieldset>
   </form>}
   {content?.contentDigest&&<div><h3>{t.stored}</h3>

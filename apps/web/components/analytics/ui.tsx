@@ -3,7 +3,8 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {LogIn,RotateCw} from "lucide-react";
+import {ChevronLeft,ChevronRight,LogIn,RotateCw} from "lucide-react";
+import type {LucideIcon} from "lucide-react";
 import {PanelAction,StateMessage} from "../dashboards/kit";
 import type {StateKind} from "../dashboards/kit";
 import {createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
@@ -146,19 +147,19 @@ export function Pager({page,size,total,onPage}:{page:number;size:number;total:nu
  return <div className={styles.pager}>
   <span role="status">{t("common.total",{total})} · {t("common.page",{page:page+1,pages})}</span>
   <span className={styles.actions} style={{marginTop:0}}>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page<=0} onClick={()=>onPage(page-1)}>{t("common.previous")}</button>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={pages<=page+1} onClick={()=>onPage(page+1)}>{t("common.next")}</button>
+   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page<=0} onClick={()=>onPage(page-1)}><ChevronLeft aria-hidden="true"/>{t("common.previous")}</button>
+   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={pages<=page+1} onClick={()=>onPage(page+1)}><ChevronRight aria-hidden="true"/>{t("common.next")}</button>
   </span>
  </div>;
 }
 /** A button that is either wired to an action or disabled WITH a visible reason. */
-export function ActionButton({label,onClick,reason,tone="primary",busy}:{label:string;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean}){
+export function ActionButton({label,icon:I,onClick,reason,tone="primary",busy}:{label:string;icon:LucideIcon;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean}){
  const {online,t}=useAn();
  const why=reason??(!online?t("disabled.offline"):null);
  const cls=tone==="danger"?styles.btnDanger:tone==="secondary"?styles.btnSecondary:"";
  const id=useId();
  return <span>
-  <button type="button" className={`${styles.btn} ${cls}`} disabled={!!why||busy} aria-describedby={why?id:undefined} onClick={onClick}>{label}</button>
+  <button type="button" className={`${styles.btn} ${cls}`} disabled={!!why||busy} aria-describedby={why?id:undefined} onClick={onClick}><I aria-hidden="true"/>{label}</button>
   {why&&<span id={id} className={styles.actionNote} style={{display:"block"}}>{why}</span>}
  </span>;
 }

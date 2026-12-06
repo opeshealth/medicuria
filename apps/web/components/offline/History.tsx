@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {RefreshCw} from "lucide-react";
 import {Badge,Empty,Field,FailureView,Loading,OfFrame,Pager,fmtTime,styles,toneFor,useLoad,useOf} from "./ui";
 import {call} from "../../lib/offline/client";
 import type {Page} from "../../lib/offline/client";
@@ -22,7 +23,7 @@ function Body(){
      <option value="">{t("common.any")}</option>{OUTCOMES.map(o=><option key={o} value={o}>{enumLabel(lang,"outcome",o)}</option>)}
     </select>
    </Field>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={h.reload}>{t("common.refresh")}</button>
+   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={h.reload}><RefreshCw className="icon-md" aria-hidden="true"/>{t("common.refresh")}</button>
   </div>
   {h.phase==="loading"&&!h.data?<Loading/>:h.phase==="failed"||!h.data?<FailureView failure={h.failure!} onRetry={h.reload}/>:
    h.data.items.length===0?<Empty message="hs.none" hint={false}/>:<>

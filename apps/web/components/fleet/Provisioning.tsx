@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {Check,CircleAlert,MousePointerClick,Play,Send,Undo2,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,Pager,styles,toneFor,useFl,useLoad} from "./ui";
 import {call,newKey} from "../../lib/fleet/client";
 import type {Failure,Page} from "../../lib/fleet/client";
@@ -50,7 +51,7 @@ function Body(){
     <Field id="pr-rs" label={t("pr.residency")}><select id="pr-rs" className={styles.input} value={f.residencyPolicy} onChange={set("residencyPolicy")}>{["IN_REGION_ONLY","IN_COUNTRY_ONLY","SAME_CONTINENT"].map(x=><option key={x} value={x}>{t(`pr.${x}` as Key)}</option>)}</select></Field>
     <Field id="pr-rb" label={t("pr.rollbackNote")} wide><input id="pr-rb" className={styles.input} maxLength={200} value={f.rollbackNote} onChange={set("rollbackNote")}/></Field>
    </div>
-   <div className={styles.actions}><ActionButton label={t("pr.submit")} busy={busy} reason={submitWhy} onClick={submit}/></div>
+   <div className={styles.actions}><ActionButton label={t("pr.submit")} icon={Send} busy={busy} reason={submitWhy} onClick={submit}/></div>
    <ActionError failure={fail} onReload={list.reload}/>
    {msg&&<Notice>{msg}</Notice>}
   </section>
@@ -62,7 +63,7 @@ function Body(){
      <strong>{x.tenantName}</strong> <span className={styles.mono}>{x.tenantKey}</span> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"prov",x.status)}</Badge>
      <p className={styles.hint}>{x.region} · {t(`pr.${x.tier}` as Key)} · {x.capacityUnits} · {t(`pr.${x.storageIsolation}` as Key)} · {t(`pr.${x.residencyPolicy}` as Key)}</p>
      {x.failureCode&&<p className={styles.hint}>{x.failureCode}</p>}
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setNote("");setMsg(null);setFail(null);}}>{t("common.select")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setNote("");setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
@@ -71,11 +72,11 @@ function Body(){
    <h2 id="pa-h">{t("common.actions")}{r?`: ${r.tenantKey}`:""}</h2>
    {!r?<p className={styles.hint}>{t("pr.pick")}</p>:<Field id="pr-note" label={`${t("pr.rejectReason")} / ${t("pr.failureCode")}`}><input id="pr-note" className={styles.input} maxLength={200} value={note} onChange={e=>setNote(e.target.value)}/></Field>}
    <div className={styles.actions}>
-    <ActionButton label={t("pr.approve")} busy={busy} reason={st("REQUESTED")} onClick={()=>step("decision",{approve:true,reason:null})}/>
-    <ActionButton label={t("pr.reject")} tone="danger" busy={busy} reason={st("REQUESTED")??(note.trim().length<5?t("disabled.input"):null)} onClick={()=>step("decision",{approve:false,reason:note.trim()})}/>
-    <ActionButton label={t("pr.apply")} busy={busy} reason={st("APPROVED")} onClick={()=>step("application",{executorResult:"OK",failureCode:null})}/>
-    <ActionButton label={t("pr.applyFail")} tone="secondary" busy={busy} reason={st("APPROVED")??(code.length<3?t("disabled.input"):null)} onClick={()=>step("application",{executorResult:"FAILED",failureCode:code})}/>
-    <ActionButton label={t("pr.rollback")} tone="danger" busy={busy} reason={st("APPLIED")??(note.trim().length<5?t("disabled.input"):null)} onClick={()=>step("rollback",{reason:note.trim()})}/>
+    <ActionButton label={t("pr.approve")} icon={Check} busy={busy} reason={st("REQUESTED")} onClick={()=>step("decision",{approve:true,reason:null})}/>
+    <ActionButton label={t("pr.reject")} icon={X} tone="danger" busy={busy} reason={st("REQUESTED")??(note.trim().length<5?t("disabled.input"):null)} onClick={()=>step("decision",{approve:false,reason:note.trim()})}/>
+    <ActionButton label={t("pr.apply")} icon={Play} busy={busy} reason={st("APPROVED")} onClick={()=>step("application",{executorResult:"OK",failureCode:null})}/>
+    <ActionButton label={t("pr.applyFail")} icon={CircleAlert} tone="secondary" busy={busy} reason={st("APPROVED")??(code.length<3?t("disabled.input"):null)} onClick={()=>step("application",{executorResult:"FAILED",failureCode:code})}/>
+    <ActionButton label={t("pr.rollback")} icon={Undo2} tone="danger" busy={busy} reason={st("APPLIED")??(note.trim().length<5?t("disabled.input"):null)} onClick={()=>step("rollback",{reason:note.trim()})}/>
    </div>
   </section>
  </>;

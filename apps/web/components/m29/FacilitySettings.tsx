@@ -1,4 +1,5 @@
 "use client";
+import {Check,Save,Send,Trash2} from "lucide-react";
 import {screens,screenPath,screenLabel,moduleLabel,specificationLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {programmePageReference,programmeDisplayText} from "../../lib/programmes/pages";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -93,19 +94,19 @@ function ProfileForm({locale}:{locale:Locale}){
    {values.logoBase64&&values.logoMediaType&&<p>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src={"data:"+values.logoMediaType+";base64,"+values.logoBase64} alt={t.logo} style={{maxHeight:64}}/>
-    <button type="button" onClick={()=>setValues({...values,logoMediaType:null,logoBase64:null})}>{t.removeLogo}</button></p>}
+    <button type="button" onClick={()=>setValues({...values,logoMediaType:null,logoBase64:null})}><Trash2 aria-hidden="true"/>{t.removeLogo}</button></p>}
    <label className={styles.opsField}><span>{t.seal}</span><input type="file" accept="image/png" onChange={e=>void pickSeal(e.target.files?.[0])}/></label>
    <div data-seal-preview={values.sealBase64?"uploaded":"default"}>
     <p>{values.sealBase64?t.sealPreview:t.sealDefault}</p>
     <Seal hospitalName={values.hospitalName} city={values.city} sealMediaType={values.sealMediaType} sealBase64={values.sealBase64} size={132} id="settings-seal"/>
-    {values.sealBase64&&<p><button type="button" onClick={()=>setValues({...values,sealMediaType:null,sealBase64:null})}>{t.removeSeal}</button></p>}
+    {values.sealBase64&&<p><button type="button" onClick={()=>setValues({...values,sealMediaType:null,sealBase64:null})}><Trash2 aria-hidden="true"/>{t.removeSeal}</button></p>}
    </div>
    <label className={styles.opsField}><span>{t.reason}</span><input value={reason} required minLength={3} maxLength={200} onChange={e=>setReason(e.target.value)}/></label>
-   <div className={styles.opsActions}><button type="submit" disabled={busy}>{t.save}</button></div>
+   <div className={styles.opsActions}><button type="submit" disabled={busy}><Save aria-hidden="true"/>{t.save}</button></div>
   </form>}
-  {history.length>0&&<details><summary>{t.history}</summary><table>
+  {history.length>0&&<details><summary>{t.history}</summary><div className={styles.opsTableWrap} role="region" aria-label={t.history} tabIndex={0}><table className={styles.opsTable}>
    <thead><tr><th scope="col">{t.version}</th><th scope="col">{t.fields}</th><th scope="col">{t.reason}</th><th scope="col">{t.by}</th><th scope="col">{t.at}</th></tr></thead>
-   <tbody>{history.map(h=><tr key={h.version}><td>{h.version}</td><td>{h.changedFields.join(", ")}</td><td>{h.reason}</td><td>{h.changedBy}</td><td>{h.changedAt}</td></tr>)}</tbody></table></details>}
+   <tbody>{history.map(h=><tr key={h.version}><td>{h.version}</td><td>{h.changedFields.join(", ")}</td><td>{h.reason}</td><td>{h.changedBy}</td><td>{h.changedAt}</td></tr>)}</tbody></table></div></details>}
  </>;
 }
 
@@ -152,11 +153,11 @@ function SettingRow({s,locale}:{s:Setting;locale:Locale}){
     <div><dt>{t.basis}</dt><dd lang="en">{programmeDisplayText(s.basis,"en")}</dd></div>
     <div><dt>{t.owner}</dt><dd>{owner?<Link data-screen-id={s.screenId} href={owner.href}>{owner.label}</Link>:<span>{t.ownerOnly}</span>}</dd></div>
    </dl>
-   {s.web.read?data!==undefined&&(rows.length===0?<p>{t.current}: {t.empty}</p>:<table>
+   {s.web.read?data!==undefined&&(rows.length===0?<p>{t.current}: {t.empty}</p>:<div className={styles.opsTableWrap} role="region" aria-label={t.current} tabIndex={0}><table className={styles.opsTable}>
     <thead><tr><th scope="col">{t.current}</th><th scope="col">{t.state}</th><th scope="col">{t.by}</th><th scope="col">{t.at}</th></tr></thead>
     <tbody>{rows.slice(0,50).map((row,i)=><tr key={i}><td>{s.type==="secret"?describe(row.value,t,"secret"):describe(s.web.valuePath?row.value:row,t)}</td><td>{reviewState(meta(row))||t.notReported}</td><td>{changedBy(meta(row))||t.notReported}</td><td>{changedAt(meta(row))||t.notReported}
-     {s.web.decision&&!s.clinical&&row[s.web.decision.statusField]===s.web.decision.statusValue&&<button type="button" onClick={()=>void decide(row)}>{t.approve}</button>}</td></tr>)}</tbody>
-   </table>):<p>{t.current}: {t.ownerOnly}</p>}
+     {s.web.decision&&!s.clinical&&row[s.web.decision.statusField]===s.web.decision.statusValue&&<button type="button" onClick={()=>void decide(row)}><Check aria-hidden="true"/>{t.approve}</button>}</td></tr>)}</tbody>
+   </table></div>):<p>{t.current}: {t.ownerOnly}</p>}
    {s.web.write&&<ProposalForm s={s} locale={locale} onSent={()=>void load()}/>}
   </div>}
  </div>;
@@ -188,7 +189,7 @@ function ProposalForm({s,locale,onSent}:{s:Setting;locale:Locale;onSent:()=>void
     <input required={f.required} inputMode={f.type==="integer"?"numeric":undefined} maxLength={f.type==="text"?f.max:undefined} value={String(input[f.name]??"")} autoComplete="off" onChange={e=>setInput({...input,[f.name]:e.target.value})}/>}
    {f.type==="integer"&&<small>{limits(f)}</small>}
   </label>)}
-  <div className={styles.opsActions}><button type="submit" disabled={busy}>{t.propose}</button></div>
+  <div className={styles.opsActions}><button type="submit" disabled={busy}><Send aria-hidden="true"/>{t.propose}</button></div>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
  </form>;
 }

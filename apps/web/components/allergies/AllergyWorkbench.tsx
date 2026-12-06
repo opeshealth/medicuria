@@ -14,6 +14,7 @@ import {allergyCall} from "../../lib/allergies/client";
 import {dict,errorText,label,type Lang,type Key} from "./allergy-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {Check,ClipboardCheck,FilePlus2,History,ListChecks,Minus,PenLine,Plus,RefreshCcw,X} from "lucide-react";
 
 /**
  * M07-S01..S05 [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]. Talks only to /api/allergies/proxy (503 module_not_authorized / cell_not_integrated until enabled and integrated).
@@ -32,6 +33,7 @@ const TYPES=["allergy","intolerance"],CATEGORIES=["food","medication","environme
 const SEV=["mild","moderate","severe"],SRC=["PATIENT","CAREGIVER","CLINICIAN","EXTERNAL_RECORD","TRANSFER_DOCUMENT"],CTX=["ADMISSION","TRANSFER","DISCHARGE"],DECL=["UNKNOWN","NO_KNOWN_ALLERGIES","HAS_ALLERGIES"];
 const DISP=["CONFIRM_CURRENT","RESOLVE","REFUTE","ENTER_IN_ERROR"];
 const SCREENS:{id:AllergyScreen;key:Key}[]=[{id:"M07-S01",key:"s01"},{id:"M07-S02",key:"s02"},{id:"M07-S03",key:"s03"},{id:"M07-S04",key:"s04"},{id:"M07-S05",key:"s05"}];
+const SCREEN_ICONS={"M07-S01":ListChecks,"M07-S02":FilePlus2,"M07-S03":ClipboardCheck,"M07-S04":History,"M07-S05":PenLine} as const;
 const emptyDraft=():Draft=>({type:"allergy",category:"",criticality:"",verification:"unconfirmed",clinical:"active",system:"",code:"",codeVersion:"",display:"",text:"",onset:"",sourceType:"PATIENT",sourceRef:"",reasonCode:"",reactions:[]});
 
 /** Closed entry body for the BFF; null when the draft is not valid. Mirrors the server contract, which stays authoritative. */
@@ -91,8 +93,8 @@ function EntryFields({prefix,d,set,lang,t,mode}:{prefix:string;d:Draft;set:(next
     <Select id={prefix+"-rv"+i} label={t("severity")} value={r.severity} onChange={v=>set({...d,reactions:d.reactions.map((x,j)=>j===i?{...x,severity:v}:x)})} options={SEV} render={v=>stateLabel(v,lang)} allowEmpty emptyLabel={t("none")}/>
    </div>)}
    <div className={styles.actions}>
-    <button type="button" disabled={d.reactions.length>=20} onClick={()=>set({...d,reactions:[...d.reactions,{system:"",code:"",display:"",severity:""}]})}>{t("addReaction")}</button>
-    <button type="button" disabled={!d.reactions.length} onClick={()=>set({...d,reactions:d.reactions.slice(0,-1)})}>{t("removeReaction")}</button>
+    <button type="button" disabled={d.reactions.length>=20} onClick={()=>set({...d,reactions:[...d.reactions,{system:"",code:"",display:"",severity:""}]})} className="button"><Plus className="icon-md" aria-hidden="true"/>{t("addReaction")}</button>
+    <button type="button" disabled={!d.reactions.length} onClick={()=>set({...d,reactions:d.reactions.slice(0,-1)})} className="button"><Minus className="icon-md" aria-hidden="true"/>{t("removeReaction")}</button>
    </div>
   </fieldset>
  </>;
@@ -167,7 +169,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  };
  // Same-app navigation that hands the patient or allergy to the next screen in memory (no URL query, no browser storage).
  const go=(s:AllergyScreen,ctx:AllergyContext,children:ReactNode,extra?:{key?:string;label?:string;current?:boolean})=>
-  <Link key={extra?.key} href={screenPath(s)} aria-label={extra?.label} aria-current={extra?.current?"page":undefined} onClick={()=>setAllergyContext(ctx)}>{children}</Link>;
+  <Link key={extra?.key} className={extra?.key?"button":undefined} href={screenPath(s)} aria-label={extra?.label} aria-current={extra?.current?"page":undefined} onClick={()=>setAllergyContext(ctx)}>{children}</Link>;
  const live=summary?.entries.filter(e=>e.clinicalStatus==="active"&&e.verificationStatus!=="refuted")??[];
  const st=summary?.assessmentState??"NOT_ASSESSED";
  const titleKey=SCREENS.find(s=>s.id===screen)!.key;
@@ -185,19 +187,19 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
   <div className={styles.head}><div><h1>{t(titleKey)}</h1></div>
    <OutsideShell><label className={styles.lang}>{t("language")}<select value={lang} onChange={e=>changeLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},t(s.key),{key:s.id,current:s.id===screen}))}</nav>
+  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>{const ScreenIcon=SCREEN_ICONS[s.id];return go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},<><ScreenIcon className="icon-md" aria-hidden="true"/>{t(s.key)}</>,{key:s.id,current:s.id===screen});})}</nav>
   <p className={styles.warning} role="note">{t("banner")}</p>
   <div aria-live="polite" aria-atomic="true">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}{state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}{state==="refused"&&<div role="alert"><RefusalState code={refusal}/></div>}
 
   {(screen==="M07-S01"||screen==="M07-S02"||screen==="M07-S03")&&<div className={styles.panel}><div className={styles.grid}>
    <Field id="al-patient" label={t("patient")} value={patient} onChange={setPatient}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy||!patientOk} onClick={()=>void run(async()=>{await loadSummary();if(screen==="M07-S03")await loadRecons();})}>{busy?t("loading"):t("load")}</button></div></div>}
+   <div className={styles.actions}><button type="button" disabled={busy||!patientOk} onClick={()=>void run(async()=>{await loadSummary();if(screen==="M07-S03")await loadRecons();})} className="button"><RefreshCcw className="icon-md" aria-hidden="true"/>{busy?t("loading"):t("load")}</button></div></div>}
 
   {screen==="M07-S01"&&<>{stateBanner}
    {summary&&<section className={styles.panel} aria-labelledby="al-entries"><h2 id="al-entries">{t("entries")}</h2>
     {summary.entries.length?<EntryTable items={summary.entries} lang={lang} t={t} detail={(id,l,c)=>go("M07-S04",{allergy:id},c,{label:l})}/>:<p role="status" className={styles.muted}>{t("noEntries")}</p>}
-    <div className={styles.actions}>{go("M07-S03",{patient},<button type="button">{t("startReconciliation")}</button>)}{go("M07-S02",{patient},<button type="button">{t("recordAllergy")}</button>)}</div></section>}
+    <div className={styles.actions}>{go("M07-S03",{patient},<button type="button" className="button"><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("startReconciliation")}</button>)}{go("M07-S02",{patient},<button type="button" className="button"><FilePlus2 className="icon-md" aria-hidden="true"/>{t("recordAllergy")}</button>)}</div></section>}
    {summary&&<section className={styles.panel} aria-labelledby="al-assess"><h2 id="al-assess">{t("assessHeading")}</h2>
     {live.length>0&&<p className={styles.warning} role="note">{t("assessBlocked")}</p>}
     <div className={styles.grid}>
@@ -206,7 +208,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
      <Select id="al-asrc" label={t("sourceType")} value={assess.sourceType} onChange={v=>setAssess({...assess,sourceType:v})} options={SRC} render={v=>label(lang,"src",v)}/>
      <Field id="al-asref" label={t("sourceRef")} value={assess.sourceRef} onChange={v=>setAssess({...assess,sourceRef:v})}/></div>
     <div className={styles.actions}><button type="button" disabled={busy||live.length>0||(assess.kind==="UNKNOWN"&&!reasonPattern.test(assess.reasonCode))||(assess.reasonCode!==""&&!reasonPattern.test(assess.reasonCode))} onClick={()=>void run(()=>postThen("assess/"+patient.toLowerCase(),
-     {commandId:crypto.randomUUID(),kind:assess.kind,sourceType:assess.sourceType,...(assess.reasonCode?{reasonCode:assess.reasonCode}:{}),...(assess.sourceRef.trim()?{sourceRef:assess.sourceRef.trim()}:{})},loadSummary))}>{t("recordAssessment")}</button></div></section>}
+     {commandId:crypto.randomUUID(),kind:assess.kind,sourceType:assess.sourceType,...(assess.reasonCode?{reasonCode:assess.reasonCode}:{}),...(assess.sourceRef.trim()?{sourceRef:assess.sourceRef.trim()}:{})},loadSummary))} className="button"><Check className="icon-md" aria-hidden="true"/>{t("recordAssessment")}</button></div></section>}
   </>}
 
   {screen==="M07-S02"&&<section className={styles.panel} aria-labelledby="al-new"><h2 id="al-new">{t("recordAllergy")}</h2>
@@ -215,7 +217,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
     const body=entryBody({...draft,clinical:"active"},"new");
     if(!body||!patientOk){setNotice(t("invalid"));return;}
     void run(()=>postThen("record/"+patient.toLowerCase(),{commandId:crypto.randomUUID(),...body},async()=>{setDraft(emptyDraft());await loadSummary();}));
-   }}>{t("recordAllergy")}</button></div></section>}
+   }} className="button"><FilePlus2 className="icon-md" aria-hidden="true"/>{t("recordAllergy")}</button></div></section>}
 
   {screen==="M07-S03"&&<>{stateBanner}
    {summary&&<section className={styles.panel} aria-labelledby="al-rec"><h2 id="al-rec">{t("s03")}</h2>
@@ -236,7 +238,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
       <td><Field id={"al-dr-"+e.allergyId} label={t("reasonCode")} value={d.reasonCode} onChange={v=>setDispositions({...dispositions,[e.allergyId]:{...d,reasonCode:v}})}/></td></tr>;})}</tbody></table></div>}
     <h3>{t("incoming")}</h3>
     {incoming.map((d,i)=><fieldset key={i} className={styles.details}><legend>{t("incoming")} {i+1}</legend><EntryFields prefix={"al-in"+i} d={d} set={n=>setIncoming(incoming.map((x,j)=>j===i?n:x))} lang={lang} t={t} mode="new"/></fieldset>)}
-    <div className={styles.actions}><button type="button" onClick={()=>setIncoming([...incoming,emptyDraft()])}>{t("addIncoming")}</button><button type="button" disabled={!incoming.length} onClick={()=>setIncoming(incoming.slice(0,-1))}>{t("removeIncoming")}</button></div>
+    <div className={styles.actions}><button type="button" onClick={()=>setIncoming([...incoming,emptyDraft()])} className="button"><Plus className="icon-md" aria-hidden="true"/>{t("addIncoming")}</button><button type="button" disabled={!incoming.length} onClick={()=>setIncoming(incoming.slice(0,-1))} className="button"><Minus className="icon-md" aria-hidden="true"/>{t("removeIncoming")}</button></div>
     <div className={styles.actions}><button type="button" disabled={busy||!patientOk} onClick={()=>{
      const lines:Record<string,unknown>[]=[];
      for(const e of live){const d=dispositions[e.allergyId]??{disposition:"CONFIRM_CURRENT",reasonCode:""};
@@ -247,7 +249,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
      if(recon.contextRef&&!uuid.test(recon.contextRef)||(recon.declared==="UNKNOWN"&&!reasonPattern.test(recon.reasonCode))||(recon.reasonCode&&!reasonPattern.test(recon.reasonCode))){setNotice(t("invalid"));return;}
      void run(()=>postThen("prepare/"+patient.toLowerCase(),{commandId:crypto.randomUUID(),contextType:recon.contextType,declaredState:recon.declared,sourceType:recon.sourceType,
       ...(recon.contextRef?{contextRef:recon.contextRef.toLowerCase()}:{}),...(recon.reasonCode?{reasonCode:recon.reasonCode}:{}),...(recon.sourceRef.trim()?{sourceRef:recon.sourceRef.trim()}:{}),lines},async()=>{setIncoming([]);await loadSummary();await loadRecons();}));
-    }}>{t("prepare")}</button></div></section>}
+    }} className="button"><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("prepare")}</button></div></section>}
    {summary&&<section className={styles.panel} aria-labelledby="al-recs"><h2 id="al-recs">{t("reconciliationsHeading")}</h2>
     <Field id="al-dec-reason" label={t("reasonCode")} value={decisionReason} onChange={setDecisionReason}/>
     {reconsFailure?<UnreadList failure={reconsFailure}/>:recons.length===0?<p className={styles.muted} role="status">{t("noReconciliations")}</p>:<div className={styles.tableWrap}><table className={styles.table}>
@@ -255,19 +257,19 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
      <tbody>{recons.map(r=><tr key={r.reconciliationId}><td>{label(lang,"ctx",r.contextType)}</td><td>{label(lang,"rs",r.status)}</td><td>{r.basisListVersion}</td><td>{dict[lang][("state_"+r.declaredState) as Key]}</td><td>{r.preparedBy}</td><td>{r.decidedBy??"-"}</td>
       <td>{r.status==="SUBMITTED"&&<div className={styles.actions}>
        {(["CONFIRM","REJECT","CANCEL"] as const).map(dc=><button key={dc} type="button" disabled={busy||(dc==="REJECT"&&!reasonPattern.test(decisionReason))}
-        onClick={()=>void run(()=>postThen("decide/"+r.reconciliationId,{commandId:crypto.randomUUID(),decision:dc,...(decisionReason?{reasonCode:decisionReason}:{})},async()=>{await loadSummary();await loadRecons();}))}>
-        {dc==="CONFIRM"?t("confirm"):dc==="REJECT"?t("reject"):t("cancel")}</button>)}</div>}</td></tr>)}</tbody></table></div>}
+        onClick={()=>void run(()=>postThen("decide/"+r.reconciliationId,{commandId:crypto.randomUUID(),decision:dc,...(decisionReason?{reasonCode:decisionReason}:{})},async()=>{await loadSummary();await loadRecons();}))} className="button">
+        {dc==="CONFIRM"?<Check className="icon-md" aria-hidden="true"/>:<X className="icon-md" aria-hidden="true"/>}{dc==="CONFIRM"?t("confirm"):dc==="REJECT"?t("reject"):t("cancel")}</button>)}</div>}</td></tr>)}</tbody></table></div>}
    </section>}
   </>}
 
   {(screen==="M07-S04"||screen==="M07-S05")&&<div className={styles.panel}><div className={styles.grid}><Field id="al-allergy" label={t("allergy")} value={allergy} onChange={setAllergy}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy||!allergyOk} onClick={()=>void run(loadHistory)}>{busy?t("loading"):t("load")}</button></div></div>}
+   <div className={styles.actions}><button type="button" disabled={busy||!allergyOk} onClick={()=>void run(loadHistory)} className="button"><RefreshCcw className="icon-md" aria-hidden="true"/>{busy?t("loading"):t("load")}</button></div></div>}
 
   {screen==="M07-S04"&&versions.length>0&&<section className={styles.panel} aria-labelledby="al-hist"><h2 id="al-hist">{t("historyHeading")}</h2>
    <EntryTable items={versions} lang={lang} t={t} detail={(_id,l,c)=><a href="#al-hist" aria-label={l}>{c}</a>}/>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t("colVersion")}</th><th scope="col">{t("reason")}</th><th scope="col">{t("assessedBy")}</th><th scope="col">{t("assessedAt")}</th></tr></thead>
     <tbody>{versions.map(v=><tr key={v.version}><td>{v.version}</td><td>{v.reasonCode??"-"}</td><td>{v.recordedBy}</td><td>{showTime(v.recordedAt)}</td></tr>)}</tbody></table></div>
-   {current&&current.verificationStatus!=="entered-in-error"&&<div className={styles.actions}>{go("M07-S05",{allergy},<button type="button">{t("requestCorrection")}</button>)}</div>}</section>}
+   {current&&current.verificationStatus!=="entered-in-error"&&<div className={styles.actions}>{go("M07-S05",{allergy},<button type="button" className="button"><PenLine className="icon-md" aria-hidden="true"/>{t("requestCorrection")}</button>)}</div>}</section>}
 
   {screen==="M07-S05"&&current&&<section className={styles.panel} aria-labelledby="al-fix"><h2 id="al-fix">{t("s05")}</h2>
    <p className={styles.warning} role="note">{t("correctionNote")}</p>
@@ -279,7 +281,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
      const body=entryBody(draft,"correct");
      if(!body){setNotice(t("invalid"));return;}
      void run(()=>postThen("correct/"+allergy.toLowerCase(),{commandId:crypto.randomUUID(),...body},loadHistory,current.version));
-    }}>{t("submitCorrection")}</button></div></>}</section>}
+    }} className="button"><Check className="icon-md" aria-hidden="true"/>{t("submitCorrection")}</button></div></>}</section>}
   <p className={styles.footer}>{t("footer")}</p>
  </main>;
 }

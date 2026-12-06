@@ -9,7 +9,7 @@ import {homePath as roleHomePath,homeArea,roleHomes} from "../../lib/app-shell/w
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {Activity,ArrowRightLeft,BarChart3,Bell,Building2,ChevronDown,ChevronRight,CircleUserRound,ClipboardList,FlaskConical,Home,LayoutGrid,ListOrdered,LogOut,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Truck,UserPlus,Users,Wallet,type LucideIcon} from "lucide-react";
+import {Activity,ArrowRightLeft,BarChart3,Bell,Building2,ChevronDown,ChevronRight,CircleHelp,CircleUserRound,ClipboardList,FlaskConical,Home,LayoutGrid,ListOrdered,LogIn,LogOut,Menu,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Truck,UserPlus,Users,Wallet,X,type LucideIcon} from "lucide-react";
 // Role-menu items get an icon from what they do, so items of one module are told apart at a glance.
 const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/regist|arriv|intake/i,UserPlus],[/queue|waiting/i,ListOrdered],[/reassess/i,RefreshCw],[/assess|vital/i,Activity],[/hand ?over|transfer/i,ArrowRightLeft],[/hold|safety|alert/i,ShieldAlert],[/medic|pharm/i,Pill],[/lab|result/i,FlaskConical],[/note|record|chart/i,ClipboardList],[/patient/i,Users]];
 const roleItemIcon=(label:string)=>ROLE_ITEM_ICONS.find(([re])=>re.test(label))?.[1];
@@ -244,15 +244,15 @@ const router=useRouter();
  };
  // Workforce / Platform switch: in the profile menu for a signed-in user, in the bar otherwise.
  const spaces=<nav className={styles.spaces} aria-label={lang==="fr"?"Espaces":"Spaces"}>
-  <Link href={workforceHome} onClick={event=>navigateIntent(event,workforceHome)} aria-current={shell==="workforce"?"page":undefined}>{t.workforce}</Link>
-  <Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}>{t.platform}</Link>
+  <Link href={workforceHome} onClick={event=>navigateIntent(event,workforceHome)} aria-current={shell==="workforce"?"page":undefined}><Users size={20} aria-hidden="true"/>{t.workforce}</Link>
+  <Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}><Settings size={20} aria-hidden="true"/>{t.platform}</Link>
  </nav>;
  return <div className={styles.shell} lang={lang} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
   <a className={styles.skip} href="#app-content">{t.skip}</a>
   <header ref={headerRef} data-shell-header className={styles.top}>
-   <button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?t.closeMenu:t.menu}</button>
+   <button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?<X size={20} aria-hidden="true"/>:<Menu size={20} aria-hidden="true"/>}{open?t.closeMenu:t.menu}</button>
    <Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)} aria-label="Medicuria"><Logo height={30}/></Link>
-   {state.signedIn&&<p className={styles.place} data-shell-place><Building2 size={26} aria-hidden="true"/><span>{hospital?<><strong>{hospital}</strong><span>{currentModule?.[lang]??(shell==="platform"?t.platform:t.workforce)}</span></>:<strong>{currentModule?.[lang]??(shell==="platform"?t.platform:t.workforce)}</strong>}</span></p>}
+   {state.signedIn&&<p className={styles.place} data-shell-place><Building2 size={24} aria-hidden="true"/><span>{hospital?<><strong>{hospital}</strong><span>{currentModule?.[lang]??(shell==="platform"?t.platform:t.workforce)}</span></>:<strong>{currentModule?.[lang]??(shell==="platform"?t.platform:t.workforce)}</strong>}</span></p>}
    {searchHref&&<Link className={styles.search} href={searchHref} onClick={event=>navigateIntent(event,searchHref)} data-shell-search><Search size={20} aria-hidden="true"/><span>{t.search}</span><kbd>Ctrl + K</kbd></Link>}
    {state.signedIn&&<p className={styles.online} data-online={online} role="status"><span aria-hidden="true"/><span className="visually-hidden">{t.connection}: </span>{online?t.online:t.offline}</p>}
    {!state.signedIn&&spaces}
@@ -266,19 +266,19 @@ const router=useRouter();
     {state.signedIn
      ?<>
       <details ref={profileRef} className={styles.profile} data-shell-profile open={profileOpen} onToggle={event=>setProfileOpen(event.currentTarget.open)}>
-       <summary><CircleUserRound size={22} aria-hidden="true"/><span className="visually-hidden">{t.account}: </span><span className={styles.profileName}>{state.user}</span><ChevronDown size={16} aria-hidden="true"/></summary>
+       <summary><CircleUserRound size={20} aria-hidden="true"/><span className="visually-hidden">{t.account}: </span><span className={styles.profileName}>{state.user}</span><ChevronDown size={16} aria-hidden="true"/></summary>
        <div className={styles.profileMenu}>
         <p className={styles.profileWho}><span>{t.user} <strong>{state.user}</strong></span>{hospital?<span>{hospital}</span>:null}</p>
         {(preferencesHref||helpHref)&&<ul>
-         {preferencesHref&&<li><Link href={preferencesHref} onClick={event=>navigateIntent(event,preferencesHref)}>{t.preferences}</Link></li>}
-         {helpHref&&<li><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)}>{t.help}</Link></li>}
+         {preferencesHref&&<li><Link href={preferencesHref} onClick={event=>navigateIntent(event,preferencesHref)}><Settings size={20} aria-hidden="true"/>{t.preferences}</Link></li>}
+         {helpHref&&<li><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)}><CircleHelp size={20} aria-hidden="true"/>{t.help}</Link></li>}
         </ul>}
         {spaces}
        </div>
       </details>
       <button type="button" className={styles.iconButton} aria-label={t.signOut} title={t.signOut} data-shell-signout onClick={()=>void signOut()}><LogOut size={20} aria-hidden="true"/></button>
      </>
-     :<a className={styles.signin} href="/login">{t.signIn}</a>}
+     :<a className={styles.signin} href="/login"><LogIn size={20} aria-hidden="true"/>{t.signIn}</a>}
    </div>
    {signOutError&&<p role="alert" className={styles.signoutError}>{t.signOutFailed}</p>}
   </header>
@@ -322,7 +322,7 @@ const router=useRouter();
     </nav>}
     {/* One page frame: breadcrumb, then the screen's own title and content. The sidebar is the only workspace and task navigation. */}
     {shell==="workforce"&&currentArea?.id==="analytics"&&<nav className={styles.areaNav} aria-label={lang==="fr"?"Programmes de santé":"Health programmes"}>
-     <ul><li><Link href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} aria-current={inProgrammes?"page":undefined}><LayoutGrid size={22} aria-hidden="true"/><span>{lang==="fr"?"Programmes de santé":"Health programmes"}</span></Link></li></ul>
+     <ul><li><Link href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} aria-current={inProgrammes?"page":undefined}><LayoutGrid size={20} aria-hidden="true"/><span>{lang==="fr"?"Programmes de santé":"Health programmes"}</span></Link></li></ul>
     </nav>}
     <div id="app-content" tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</div>
    </div>

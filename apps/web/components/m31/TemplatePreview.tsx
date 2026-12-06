@@ -1,4 +1,5 @@
 "use client";
+import {Check,Monitor,Printer,Smartphone,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -56,9 +57,9 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
    <section className={styles.opsPanel} aria-label={t.preview}>
     {!selected?<p>{t.select}</p>:!stored?<p>{t.noDefinition}</p>:<>
      <div className={styles.opsActions} role="group" aria-label={t.preview}>
-      {PREVIEW_MODES.map(m=><button key={m} type="button" aria-pressed={mode===m} onClick={()=>show(m)}>{modeLabel(m)}</button>)}
+      {PREVIEW_MODES.map(m=><button key={m} type="button" aria-pressed={mode===m} onClick={()=>show(m)}>{m==="desktop"?<Monitor aria-hidden="true"/>:m==="mobile"?<Smartphone aria-hidden="true"/>:<Printer aria-hidden="true"/>}{modeLabel(m)}</button>)}
       <label className={styles.opsField}><span>EN / FR</span><select value={lang} onChange={e=>setLang(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label>
-      {mode==="print"&&<button type="button" onClick={()=>window.print()}>{t.printNow}</button>}
+      {mode==="print"&&<button type="button" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.printNow}</button>}
      </div>
      <h3>{t.sample}</h3>
      <div data-preview-mode={mode} className="print-marked" style={{width:previewWidth[mode],maxWidth:"100%",background:mode==="print"?"#fff":undefined,color:mode==="print"?"#000":undefined,padding:16,border:"1px solid currentColor"}}>
@@ -74,12 +75,12 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
      <ul>{accessibilityChecks(stored.definition).map(c=><li key={c.id}>{c.ok?"✓":"✗"} {(t as Record<string,string>)["check_"+c.id]}</li>)}</ul>
      <p className={styles.caption}>{t.digest}: {stored.contentDigest}</p>
      {action==="APPROVE"&&!PREVIEW_MODES.every(m=>seen.has(m))&&<p role="status">{t.viewAll}</p>}
-     {action&&<button type="button" className={styles.opsPrimary} disabled={busy||!ready} onClick={()=>setPending(true)}>{actionLabel}</button>}
+     {action&&<button type="button" className={styles.opsPrimary} disabled={busy||!ready} onClick={()=>setPending(true)}><Check aria-hidden="true"/>{actionLabel}</button>}
      {pending&&selected&&<div role="alertdialog" aria-labelledby="m31-confirm-title" aria-describedby="m31-confirm-body">
       <strong id="m31-confirm-title">{t.confirmTitle}</strong>
       <p id="m31-confirm-body">{t.confirmBody.replace("{version}",String(selected.version))}</p>
-      <button type="button" ref={confirmRef} disabled={busy} onClick={decide}>{busy?t.busy:t.confirm}</button>{" "}
-      <button type="button" disabled={busy} onClick={()=>setPending(false)}>{t.cancel}</button>
+      <button type="button" ref={confirmRef} disabled={busy} onClick={decide}><Check aria-hidden="true"/>{busy?t.busy:t.confirm}</button>{" "}
+      <button type="button" disabled={busy} onClick={()=>setPending(false)}><X aria-hidden="true"/>{t.cancel}</button>
      </div>}
     </>}
    </section>

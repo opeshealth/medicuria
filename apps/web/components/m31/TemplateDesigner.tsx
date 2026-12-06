@@ -1,4 +1,5 @@
 "use client";
+import {FilePlus,Plus,Save,Trash2,X} from "lucide-react";
 import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
 
 import {useEffect,useMemo,useRef,useState} from "react";
@@ -169,9 +170,9 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
   <dialog onKeyDown={containDialogFocus} ref={dialog} onCancel={event=>{event.preventDefault();if(!busy)setPending(null);}} aria-labelledby="m31-unsaved-title">
    <h2 id="m31-unsaved-title">{x.dirty}</h2><p>{x.confirm}</p>
    <div className={styles.opsToolbar}>
-    <button type="button" disabled={busy||!dirty||!editable||issues.length>0||!linesValid||!!title.trim()&&pending?.kind!=="create"} onClick={()=>void continueAction(true)}>{x.saveContinue}</button>
-    <button type="button" disabled={busy} onClick={()=>void continueAction(false)}>{x.discard}</button>
-    <button type="button" disabled={busy} data-dialog-cancel onClick={()=>setPending(null)}>{t.cancel}</button>
+    <button type="button" disabled={busy||!dirty||!editable||issues.length>0||!linesValid||!!title.trim()&&pending?.kind!=="create"} onClick={()=>void continueAction(true)}><Save aria-hidden="true"/>{x.saveContinue}</button>
+    <button type="button" disabled={busy} onClick={()=>void continueAction(false)}><Trash2 aria-hidden="true"/>{x.discard}</button>
+    <button type="button" disabled={busy} data-dialog-cancel onClick={()=>setPending(null)}><X aria-hidden="true"/>{t.cancel}</button>
    </div>
   </dialog>
   <div className={styles.opsColumns}>
@@ -179,7 +180,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
     <TemplateList items={items} selected={selected?.id||null} onSelect={open} empty={t.none} title={t.templates}/>
     <section className={styles.opsPanel} aria-label={t.create}>
      <label className={styles.opsField}><span>{t.newTemplate}</span><input type="text" value={title} maxLength={200} autoComplete="off" disabled={busy} onChange={event=>{setTitle(event.target.value);setNotice("");}}/></label>
-     <button type="button" disabled={busy||loading||!title.trim()} onClick={requestCreate}>{t.create}</button>
+     <button type="button" disabled={busy||loading||!title.trim()} onClick={requestCreate}><FilePlus aria-hidden="true"/>{t.create}</button>
     </section>
    </div>
    <section className={styles.opsPanel} aria-label={t.sections} aria-busy={busy||loading}>
@@ -208,12 +209,12 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
         <label className={styles.opsField}><span>{t.required}</span><input type="checkbox" checked={!!field.required} disabled={!editable} onChange={event=>updateField(i,j,{required:event.target.checked})}/></label>
        </div>
        {field.type==="select"&&<label className={styles.opsField}><span>{t.options}</span><textarea rows={3} value={options[i]?.[j]??optionLines(field.options)} disabled={!editable} onChange={event=>{const value=event.target.value;updateField(i,j,{options:parseOptions(value)});setOptions(previous=>previous.map((rows,index)=>index===i?rows.map((text,position)=>position===j?value:text):rows));}}/></label>}
-       {editable&&section.fields.length>1&&<button type="button" onClick={()=>{updateSection(i,{fields:section.fields.filter((_,position)=>position!==j)});setOptions(previous=>previous.map((rows,index)=>index===i?rows.filter((_,position)=>position!==j):rows));}}>{t.removeField}</button>}
+       {editable&&section.fields.length>1&&<button type="button" onClick={()=>{updateSection(i,{fields:section.fields.filter((_,position)=>position!==j)});setOptions(previous=>previous.map((rows,index)=>index===i?rows.filter((_,position)=>position!==j):rows));}}><Trash2 aria-hidden="true"/>{t.removeField}</button>}
       </fieldset>)}
-      {editable&&<button type="button" onClick={()=>{updateSection(i,{fields:[...section.fields,blankField(section.fields.length+1)]});setOptions(previous=>previous.map((rows,index)=>index===i?[...rows,""]:rows));}}>{t.addField}</button>}{" "}
-      {editable&&definition.sections.length>1&&<button type="button" onClick={()=>{change(previous=>({...previous,sections:previous.sections.filter((_,index)=>index!==i)}));setOptions(previous=>previous.filter((_,index)=>index!==i));}}>{t.removeSection}</button>}
+      {editable&&<button type="button" onClick={()=>{updateSection(i,{fields:[...section.fields,blankField(section.fields.length+1)]});setOptions(previous=>previous.map((rows,index)=>index===i?[...rows,""]:rows));}}><Plus aria-hidden="true"/>{t.addField}</button>}{" "}
+      {editable&&definition.sections.length>1&&<button type="button" onClick={()=>{change(previous=>({...previous,sections:previous.sections.filter((_,index)=>index!==i)}));setOptions(previous=>previous.filter((_,index)=>index!==i));}}><Trash2 aria-hidden="true"/>{t.removeSection}</button>}
      </fieldset>)}
-     {editable&&<button type="button" onClick={()=>{change(previous=>({...previous,sections:[...previous.sections,blankSection(previous.sections.length+1)]}));setOptions(previous=>[...previous,[""]]);}}>{t.addSection}</button>}
+     {editable&&<button type="button" onClick={()=>{change(previous=>({...previous,sections:[...previous.sections,blankSection(previous.sections.length+1)]}));setOptions(previous=>[...previous,[""]]);}}><Plus aria-hidden="true"/>{t.addSection}</button>}
      <h3>{t.strings}</h3><div className={styles.opsFields}>
       {(["en","fr"] as const).map(language=><label className={styles.opsField} key={language}><span>{language==="en"?t.stringsEn:t.stringsFr}</span>
        <textarea rows={3} value={strings[language]} disabled={!editable} onChange={event=>{const value=event.target.value;change(previous=>({...previous,strings:{en:previous.strings?.en||{},fr:previous.strings?.fr||{},[language]:parseLines(value)}}));setStrings(previous=>({...previous,[language]:value}));}}/>
@@ -221,7 +222,7 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
      </div>
      {!linesValid&&<p role="alert">{x.languageLines}</p>}
      {issues.length>0&&editable&&<div role="alert"><p>{t.fix}</p><ul>{issues.slice(0,12).map(issue=><li key={issue}>{issue}</li>)}</ul></div>}
-     <button type="button" className={styles.opsPrimary} disabled={!editable||issues.length>0||!linesValid||!dirty} onClick={()=>void save()}>{busy?t.saving:t.save}</button>
+     <button type="button" className={styles.opsPrimary} disabled={!editable||issues.length>0||!linesValid||!dirty} onClick={()=>void save()}><Save aria-hidden="true"/>{busy?t.saving:t.save}</button>
      {stored&&<dl className={styles.opsDetails}>
       <div><dt>{t.digest}</dt><dd>{stored.contentDigest}</dd></div><div><dt>{t.renderVersion}</dt><dd>{stored.renderVersion}</dd></div><div><dt>{t.storageRef}</dt><dd>{stored.storageRef}</dd></div>
      </dl>}

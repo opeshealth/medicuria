@@ -1,6 +1,7 @@
 "use client";
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
 import {useState} from "react";
+import {Check,Eye,RefreshCw} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,Pager,fmtTime,styles,toneFor,useLoad,useOf} from "./ui";
 import {call,newKey} from "../../lib/offline/client";
 import type {Failure,Page} from "../../lib/offline/client";
@@ -43,14 +44,14 @@ function Body(){
       <option value="">{t("common.any")}</option><option value="OPEN">{enumLabel(lang,"conflict","OPEN")}</option><option value="RESOLVED">{enumLabel(lang,"conflict","RESOLVED")}</option>
      </select>
     </Field>
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}>{t("common.refresh")}</button>
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw className="icon-md" aria-hidden="true"/>{t("common.refresh")}</button>
    </div>
    {list.phase==="loading"&&!list.data?<Loading/>:list.phase==="failed"||!list.data?<FailureView failure={list.failure!} onRetry={list.reload}/>:
     list.data.items.length===0?<Empty message="cf.none" hint={false}/>:<>
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.id} className={styles.card}>
      <strong>{x.recordType} / {x.recordKey}</strong> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"conflict",x.status)}</Badge>
      <p className={styles.hint}>{enumLabel(lang,"kind",x.kind)} · {fmtTime(lang,x.createdAt)}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={open===x.id} onClick={()=>{setOpen(x.id);setMsg(null);setFail(null);}}>{t("common.details")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={open===x.id} onClick={()=>{setOpen(x.id);setMsg(null);setFail(null);}}><Eye className="icon-md" aria-hidden="true"/>{t("common.details")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
@@ -87,7 +88,7 @@ function Body(){
      <Field id="cf-note" label={t("cf.note")} wide><input id="cf-note" className={styles.input} maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></Field>
     </div>}
     {c.status==="OPEN"&&resolution==="ACCEPT_LOCAL"&&<p className={styles.hint}>{t("cf.acceptWarn",{v:c.currentHeadVersion})}</p>}
-    {c.status==="OPEN"&&<div className={styles.actions}><ActionButton label={t("cf.resolve")} busy={busy} reason={why} onClick={resolve}/></div>}
+    {c.status==="OPEN"&&<div className={styles.actions}><ActionButton label={t("cf.resolve")} icon={Check} busy={busy} reason={why} onClick={resolve}/></div>}
     <ActionError failure={fail} onReload={()=>{list.reload();d.reload();}}/>
     {msg&&<Notice>{msg}</Notice>}
    </>}

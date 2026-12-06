@@ -1,5 +1,6 @@
 "use client";
 import {type ReactNode} from "react";
+import {LogIn} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {refusalKind,type RefusalKind} from "../../lib/app-shell/module-status.mjs";
 import styles from "./app-shell.module.css";
@@ -27,6 +28,6 @@ export function RefusalState({kind,status,code,children}:{kind?:RefusalKind;stat
  const [title,body]=TEXT[resolved][lang];
  return <div className={styles.refusal} data-refusal={resolved} lang={lang}>
   <h2>{title}</h2><p>{body}</p>{children}
-  {resolved==="signin"&&<a href="/login">{lang==="fr"?"Se connecter":"Sign in"}</a>}
+  {resolved==="signin"&&<a href="/login"><LogIn size={20} aria-hidden="true"/>{lang==="fr"?"Se connecter":"Sign in"}</a>}
  </div>;
 }

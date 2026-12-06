@@ -1,4 +1,5 @@
 "use client";
+import {Ban,KeyRound,MousePointerClick,Play,Plus} from "lucide-react";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call,newKey} from "../../lib/reliability/client";
@@ -50,7 +51,7 @@ function Body(){
     <Field id="rc-ou" label={t("rc.outage")}><input id="rc-ou" type="datetime-local" className={styles.input} value={outage} onChange={e=>setOutage(e.target.value)}/></Field>
     <label className={styles.checkRow}><input type="checkbox" checked={exercise} onChange={e=>setExercise(e.target.checked)}/> {t("rc.exercise")}</label>
    </div>
-   <div className={styles.actions}><ActionButton label={t("rc.planAction")} busy={busy} reason={planWhy} onClick={plan}/></div>
+   <div className={styles.actions}><ActionButton label={t("rc.planAction")} icon={Plus} busy={busy} reason={planWhy} onClick={plan}/></div>
    <ActionError failure={fail} onReload={()=>{list.reload();detail.reload();}}/>
    {msg&&<Notice>{msg}</Notice>}
   </section>
@@ -61,7 +62,7 @@ function Body(){
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.id} className={styles.card}>
      <strong>{enumLabel(lang,"scenario",x.scenario)}</strong> <Badge tone={toneFor(x.state)}>{enumLabel(lang,"rec",x.state)}</Badge> {!x.exercise&&<Badge tone="danger">{t("rc.real")}</Badge>}
      <p className={styles.hint}>{x.baseSnapshot} → {x.targetLsn} · {fmtTime(lang,x.outageStartedAt)}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setLastTx("");setMsg(null);setFail(null);}}>{t("common.select")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setLastTx("");setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
@@ -83,9 +84,9 @@ function Body(){
      <Field id="rc-ab" label={t("rc.abortReason")} wide><input id="rc-ab" className={styles.input} maxLength={300} value={why} onChange={e=>setWhy(e.target.value)}/></Field>
     </div>
     <div className={styles.actions}>
-     <ActionButton label={t("rc.authorize")} busy={busy} reason={r.state!=="PLANNED"?t("disabled.status",{status:enumLabel(lang,"rec",r.state)}):null} onClick={()=>act(call("POST",`recoveries/${r.id}/authorization`,{body:{expectedVersion:r.version},key:newKey()}))}/>
-     <ActionButton label={next?enumLabel(lang,"step",next):t("rc.next")} busy={busy} reason={stepWhy} onClick={runStep}/>
-     <ActionButton label={t("rc.abort")} tone="danger" busy={busy} reason={final?t("disabled.status",{status:enumLabel(lang,"rec",r.state)}):why.trim().length<5?t("disabled.input"):null} onClick={()=>act(call("POST",`recoveries/${r.id}/abort`,{body:{expectedVersion:r.version,reason:why.trim()},key:newKey()}))}/>
+     <ActionButton label={t("rc.authorize")} icon={KeyRound} busy={busy} reason={r.state!=="PLANNED"?t("disabled.status",{status:enumLabel(lang,"rec",r.state)}):null} onClick={()=>act(call("POST",`recoveries/${r.id}/authorization`,{body:{expectedVersion:r.version},key:newKey()}))}/>
+     <ActionButton label={next?enumLabel(lang,"step",next):t("rc.next")} icon={Play} busy={busy} reason={stepWhy} onClick={runStep}/>
+     <ActionButton label={t("rc.abort")} icon={Ban} tone="danger" busy={busy} reason={final?t("disabled.status",{status:enumLabel(lang,"rec",r.state)}):why.trim().length<5?t("disabled.input"):null} onClick={()=>act(call("POST",`recoveries/${r.id}/abort`,{body:{expectedVersion:r.version,reason:why.trim()},key:newKey()}))}/>
     </div>
    </>}
   </section>

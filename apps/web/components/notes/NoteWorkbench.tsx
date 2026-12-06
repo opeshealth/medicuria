@@ -11,6 +11,7 @@ import {takeContext,dropContext} from "../../lib/m05/task-context";
 import {useUnsavedNavigation} from "./use-unsaved-navigation";
 import {M05TaskLinks,M05_LEAVE_PROMPT} from "./M05TaskLinks";
 import {noteDraftChanged,reconcileNoteDraft,savedNotePart,type EditorDraft,type SavedNotePart} from "../../lib/m05/note-editor-state";
+import {Ban,ClipboardCheck,FilePlus2,Languages,PenLine,RefreshCcw,Save,Send,Trash2,Undo2,UserRoundCheck,UserRoundPlus,X,type LucideIcon} from "lucide-react";
 
 export type NoteScreen="M05-S02"|"M05-S04"|"M05-S05";
 type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;sections:Record<string,string>};
@@ -214,21 +215,21 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const busy=phase==="loading"||phase==="saving";
  const status=note?.status??"";
  const active=dx.rows.filter(d=>d.status==="ACTIVE");
- const btn=(label:string,on:()=>void,ok:boolean)=><button type="button" disabled={busy||acceptedReadbackPending.current||!loadedCurrent||!ok} onClick={on}>{label}</button>;
+ const btn=(label:string,on:()=>void,ok:boolean,Icon:LucideIcon)=><button type="button" disabled={busy||acceptedReadbackPending.current||!loadedCurrent||!ok} onClick={on}><Icon className="icon-md" aria-hidden="true"/>{label}</button>;
  return <main className="syn-note" lang={lang} data-real-screen-id={screen}>
   <WorkspaceHomeLink lang={lang}/>
   <header><h1>{names[screen][lang]}</h1>
-   <OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
+   <OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages className="icon-md" aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.note_}</p>
   <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>
    <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:"0.75rem"}}>
    <PatientPicker id="note-patient" lang={lang} value={patient} onChange={id=>changeContext({patient:id,encounter:"",note:""})}/>
    <EncounterPicker id="note-encounter" lang={lang} patient={patient} value={encounter} onChange={id=>changeContext({patient,encounter:id,note:""})}/>
    <NotePicker id="note-id" lang={lang} patient={patient} encounter={encounter} value={noteId} onChange={id=>changeContext({patient,encounter,note:id})}/>
-   <button type="submit" disabled={busy}>{x.load}</button>
-   {screen==="M05-S02"&&<button type="button" disabled={busy||!ids} onClick={()=>{void startDraft();}}>{x.start}</button>}
+   <button type="submit" disabled={busy}><RefreshCcw className="icon-md" aria-hidden="true"/>{x.load}</button>
+   {screen==="M05-S02"&&<button type="button" disabled={busy||!ids} onClick={()=>{void startDraft();}}><FilePlus2 className="icon-md" aria-hidden="true"/>{x.start}</button>}
    </fieldset>
-   <button type="button" disabled={phase==="saving"} onClick={()=>changeContext({patient:"",encounter:"",note:""})}>{x.clear}</button>
+   <button type="button" disabled={phase==="saving"} onClick={()=>changeContext({patient:"",encounter:"",note:""})}><X className="icon-md" aria-hidden="true"/>{x.clear}</button>
   </form>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"?x.ready_:x[phase]}{message&&<span> {message}</span>}</div>
   {note&&loadedCurrent&&<section aria-label={x.status}>
@@ -237,8 +238,8 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     <label>{x.title}<input value={title} maxLength={160} onChange={e=>{if(!commandPending.current)setTitle(e.target.value);}} disabled={busy||status!=="DRAFT"}/></label>
     <label>{x.body}<textarea value={body} maxLength={8192} rows={10} onChange={e=>{if(!commandPending.current)setBody(e.target.value);}} disabled={busy||status!=="DRAFT"}/></label>
     <div className="syn-note-actions">
-     {btn(x.saveTitle,()=>{void send("note.title_draft",{...nid,title});},status==="DRAFT"&&title.trim().length>0)}
-     {btn(x.saveText,()=>{void send("note.write_draft",{...nid,body});},status==="DRAFT"&&body.trim().length>0)}
+     {btn(x.saveTitle,()=>{void send("note.title_draft",{...nid,title});},status==="DRAFT"&&title.trim().length>0,Save)}
+     {btn(x.saveText,()=>{void send("note.write_draft",{...nid,body});},status==="DRAFT"&&body.trim().length>0,Save)}
     </div>
     {editorDirty&&<p role="note">{x.saveFirst}</p>}
     <h2>{x.sections}</h2>
@@ -247,13 +248,13 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
      return <div key={key} className="syn-note-section">
       <label>{x[key]}<textarea value={value} maxLength={4096} rows={4} onChange={e=>{if(commandPending.current)return;const v=e.target.value;setEdits(d=>({...d,[key]:v}));}} disabled={busy||status!=="DRAFT"}/></label>
       <div className="syn-note-actions">
-       {btn(value.trim().length>0||!stored?x.saveSection:x.removeSection,()=>{void saveSection(key,value);},status==="DRAFT"&&changed&&(value.trim().length>0||stored.length>0))}
+       {btn(value.trim().length>0||!stored?x.saveSection:x.removeSection,()=>{void saveSection(key,value);},status==="DRAFT"&&changed&&(value.trim().length>0||stored.length>0),value.trim().length>0||!stored?Save:Trash2)}
        {changed&&<span>{x.unsaved}</span>}
       </div>
      </div>;
     })}
     <label>{x.reviewer}<input value={reviewer} maxLength={36} disabled={busy} onChange={e=>{if(!commandPending.current)setReviewer(e.target.value.trim().toLowerCase());}}/></label>
-    {btn(x.requestReview,()=>{void send("note.request_review",{...nid,reviewerId:reviewer});},status==="DRAFT"&&uuid.test(reviewer)&&!editorDirty)}
+    {btn(x.requestReview,()=>{void send("note.request_review",{...nid,reviewerId:reviewer});},status==="DRAFT"&&uuid.test(reviewer)&&!editorDirty,Send)}
    </>}
    {screen!=="M05-S02"&&<><h2>{x.body}</h2><pre className="syn-note-body">{note.body}</pre>
     {Object.keys(note.sections).length>0&&<><h2>{x.sections}</h2>
@@ -271,25 +272,25 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     </table></div>}
    </section>}
    {screen==="M05-S04"&&<div className="syn-note-actions">
-    {btn(x.ready,()=>{void send("note.ready_to_sign",nid);},status==="REVIEW"&&!editorDirty)}
-    {btn(x.revise,()=>{void send("note.request_revision",nid);},status==="REVIEW"&&!editorDirty)}
-    {btn(x.sign,()=>{void send("note.sign",nid);},status==="READY"&&!editorDirty)}
+    {btn(x.ready,()=>{void send("note.ready_to_sign",nid);},status==="REVIEW"&&!editorDirty,ClipboardCheck)}
+    {btn(x.revise,()=>{void send("note.request_revision",nid);},status==="REVIEW"&&!editorDirty,Undo2)}
+    {btn(x.sign,()=>{void send("note.sign",nid);},status==="READY"&&!editorDirty,PenLine)}
    </div>}
    {screen==="M05-S05"&&<>
     <div className="syn-note-actions">
      <label>{x.reviewer}<input value={reviewer} maxLength={36} disabled={busy} onChange={e=>{if(!commandPending.current)setReviewer(e.target.value.trim().toLowerCase());}}/></label>
-     {btn(x.cosignReq,()=>{void send("note.request_cosign",{...nid,reviewerId:reviewer});},status==="SIGNED"&&uuid.test(reviewer))}
-     {btn(x.cosign,()=>{void send("note.cosign",nid);},status==="SIGNED")}
+     {btn(x.cosignReq,()=>{void send("note.request_cosign",{...nid,reviewerId:reviewer});},status==="SIGNED"&&uuid.test(reviewer),UserRoundPlus)}
+     {btn(x.cosign,()=>{void send("note.cosign",nid);},status==="SIGNED",UserRoundCheck)}
     </div>
     <h2>{x.amend}</h2>
-    {btn(x.amend,()=>{if(!confirmDiscard())return;const pending=retryCommand.current;const retry=pending?.operation==="note.start_amendment"&&pending.patient===patient&&pending.encounter===encounter&&pending.note===noteId&&pending.screen===screen;const id=retry?pending.inputs.noteId:crypto.randomUUID();void send("note.start_amendment",{noteId:id,parentId:noteId},id,retry?pending.revision:loadedRevision);},status==="SIGNED"||status==="AMENDED")}
+    {btn(x.amend,()=>{if(!confirmDiscard())return;const pending=retryCommand.current;const retry=pending?.operation==="note.start_amendment"&&pending.patient===patient&&pending.encounter===encounter&&pending.note===noteId&&pending.screen===screen;const id=retry?pending.inputs.noteId:crypto.randomUUID();void send("note.start_amendment",{noteId:id,parentId:noteId},id,retry?pending.revision:loadedRevision);},status==="SIGNED"||status==="AMENDED",FilePlus2)}
     {status==="DRAFT"&&amendId===noteId&&<>
      <label>{x.amendText}<textarea value={amendBody} maxLength={8192} rows={6} disabled={busy} onChange={e=>{if(!commandPending.current)setAmendBody(e.target.value);}}/></label>
-     {btn(x.saveAmend,()=>{void send("note.update_amendment",{...nid,body:amendBody});},amendBody.trim().length>0)}
-     {btn(x.signAmend,()=>{void send("note.sign_amendment",nid);},!editorDirty)}
+     {btn(x.saveAmend,()=>{void send("note.update_amendment",{...nid,body:amendBody});},amendBody.trim().length>0,Save)}
+     {btn(x.signAmend,()=>{void send("note.sign_amendment",nid);},!editorDirty,PenLine)}
     </>}
     <label>{x.reason}<input value={reason} maxLength={1024} disabled={busy} onChange={e=>{if(!commandPending.current)setReason(e.target.value);}}/></label>
-    {btn(x.error,()=>{void send("note.entered_in_error",{...nid,reason});},reason.trim().length>0&&(status==="SIGNED"||status==="AMENDED"))}
+    {btn(x.error,()=>{void send("note.entered_in_error",{...nid,reason});},reason.trim().length>0&&(status==="SIGNED"||status==="AMENDED"),Ban)}
    </>}
   </section>}
   <M05TaskLinks from={screen} lang={lang} dirty={false}

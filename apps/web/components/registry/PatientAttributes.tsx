@@ -8,6 +8,8 @@ import {bff,reason,uuid} from "../../lib/clinical-bff";
 import {ATTRIBUTE_KINDS,EMPTY_FORM,activeCodes,attributeBody,describe,searchBody,type AttributeForm,type AttributeItem,type AttributeKind,type GovernedCode} from "../../lib/registry/attributes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
+import {Archive,Check,PencilLine,Plus,RefreshCw,Save,Search,Send,Trash2,X} from "lucide-react";
+import ps from "./patient-search.module.css";
 type Lang="en"|"fr";
 const dict={
  en:{title:"Identifiers, contacts, address and aliases",kind:"Type",code:"Governed code",issuer:"Issuer",value:"Value",line1:"Address line 1",line2:"Address line 2",locality:"Town or city",region:"Region",postal:"Postal code",country:"Country",add:"Add",retire:"Retire",reason:"Reason code (e.g. ENTERED_IN_ERROR)",none:"Nothing recorded.",noCodes:"No governed code is active for this type. An authorized person must propose one and a different person approve it.",unavailable:"Not available: your role cannot read these fields, or the facility has not configured key custody. This is not an empty record.",saved:"Saved.",refused:"Refused: ",invalid:"Check the entered values.",
@@ -91,14 +93,14 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
   <h3>{t.title}</h3>
   <dialog onKeyDown={containDialogFocus} ref={dialog} aria-labelledby="at-unsaved-title" onCancel={event=>{event.preventDefault();if(!busy){leaveAction.current=null;dialog.current?.close();}}}>
    <h3 id="at-unsaved-title">{copy.dirty}</h3><p>{copy.help}</p>
-   <button type="button" disabled={busy||!ready||!!why} onClick={()=>void leave(true)}>{copy.save}</button>{" "}
-   <button className={act.secondary} type="button" disabled={busy} onClick={()=>void leave(false)}>{copy.discard}</button>{" "}
-   <button type="button" disabled={busy} data-dialog-cancel onClick={()=>{leaveAction.current=null;dialog.current?.close();}}>{copy.keep}</button>
+   <button type="button" disabled={busy||!ready||!!why} onClick={()=>void leave(true)}><Save className={ps.icon} size={20} aria-hidden="true"/>{copy.save}</button>{" "}
+   <button className={act.secondary} type="button" disabled={busy} onClick={()=>void leave(false)}><Trash2 className={ps.icon} size={20} aria-hidden="true"/>{copy.discard}</button>{" "}
+   <button type="button" disabled={busy} data-dialog-cancel onClick={()=>{leaveAction.current=null;dialog.current?.close();}}><PencilLine className={ps.icon} size={20} aria-hidden="true"/>{copy.keep}</button>
   </dialog>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {dirty&&ready&&<p role="status">{copy.dirty}</p>}
-  {failed?<div role="alert"><RefusalState kind="unreachable"/>{!denied.current&&<button type="button" disabled={busy} onClick={()=>void load()}>{copy.retry}</button>}</div>:ready&&items&&(!items.length?<p className={styles.muted}>{t.none}</p>:
-   <ul>{items.map(i=><li key={i.attributeId}>{t[i.kind]}{i.code?" · "+i.code:""} · <bdi>{describe(i)}</bdi>{editable&&<> <button className={act.secondary} type="button" disabled={busy} onClick={()=>void retire(i.attributeId)}>{t.retire}</button></>}</li>)}</ul>)}
+  {failed?<div role="alert"><RefusalState kind="unreachable"/>{!denied.current&&<button type="button" disabled={busy} onClick={()=>void load()}><RefreshCw className={ps.icon} size={20} aria-hidden="true"/>{copy.retry}</button>}</div>:ready&&items&&(!items.length?<p className={styles.muted}>{t.none}</p>:
+   <ul>{items.map(i=><li key={i.attributeId}>{t[i.kind]}{i.code?" · "+i.code:""} · <bdi>{describe(i)}</bdi>{editable&&<> <button className={act.secondary} type="button" disabled={busy} onClick={()=>void retire(i.attributeId)}><Archive className={ps.icon} size={20} aria-hidden="true"/>{t.retire}</button></>}</li>)}</ul>)}
   {editable&&!failed&&<fieldset disabled={busy||!ready}>
    <Text id="at-why" label={t.reason} value={ready?why:""} onChange={value=>{setWhy(value);setNotice("");}}/>
    <div className={styles.grid}>
@@ -112,7 +114,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
      <Text id="at-pc" label={t.postal} value={ready?f.postalCode:""} onChange={set("postalCode")}/><Text id="at-cty" label={t.country} value={ready?f.country:""} onChange={set("country")}/></>}
    </div>
    {needsCode&&!available.length&&<p className={styles.muted} role="note">{t.noCodes}</p>}
-   <div className={styles.actions}><button type="button" disabled={busy||!ready||(needsCode&&!available.length)} onClick={()=>void add()}>{t.add}</button></div>
+   <div className={styles.actions}><button type="button" disabled={busy||!ready||(needsCode&&!available.length)} onClick={()=>void add()}><Plus className={ps.icon} size={20} aria-hidden="true"/>{t.add}</button></div>
   </fieldset>}
  </div>;
 }
@@ -131,8 +133,8 @@ export function PatientSearchForm({lang,onPick}:{lang:Lang;onPick:(id:string)=>v
  return <div className={styles.panel} data-m01-search="">
   <h3>{t.searchTitle}</h3><p className={styles.muted}>{t.searchNote}</p>
   <div className={styles.grid}><Text id="sr-name" label={t.name} value={name} onChange={setName}/><Text id="sr-dob" label={t.dob} value={dob} onChange={setDob}/></div>
-  <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void run()}>{t.search}</button></div>
-  <div aria-live="polite">{msg&&<p role="alert">{msg}</p>}{hits&&(!hits.length?<p role="status">{t.noResult}</p>:<ul>{hits.map(h=><li key={h.patientId}><code>{h.patientId.slice(0,8)}</code> · {stateLabel(h.identityStatus,lang)} · r{h.revision} <button className={act.secondary} type="button" onClick={()=>onPick(h.patientId)}>{t.select}</button></li>)}</ul>)}</div>
+  <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void run()}><Search className={ps.icon} size={20} aria-hidden="true"/>{t.search}</button></div>
+  <div aria-live="polite">{msg&&<p role="alert">{msg}</p>}{hits&&(!hits.length?<p role="status">{t.noResult}</p>:<ul>{hits.map(h=><li key={h.patientId}><code>{h.patientId.slice(0,8)}</code> · {stateLabel(h.identityStatus,lang)} · r{h.revision} <button className={act.secondary} type="button" onClick={()=>onPick(h.patientId)}><Check className={ps.icon} size={20} aria-hidden="true"/>{t.select}</button></li>)}</ul>)}</div>
  </div>;
 }
 export function AttributeCodeGovernance({lang}:{lang:Lang}){
@@ -154,7 +156,7 @@ export function AttributeCodeGovernance({lang}:{lang:Lang}){
   {failed?<div role="alert"><RefusalState kind="unreachable"/></div>:codes&&(!codes.length?<p className={styles.muted}>{t.govEmpty}</p>:
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.kindCode}</th><th>{t.code}</th><th>{t.label}</th><th>{t.labelFr}</th><th>{t.status}</th><th></th></tr></thead>
     <tbody>{codes.map(c=><tr key={c.codeId}><td>{c.codeKind==="IDENTIFIER_SYSTEM"?t.system:t.use}</td><td><code>{c.code}</code></td><td>{c.labelEn}</td><td>{c.labelFr}</td><td>{stateLabel(c.status,lang)}</td>
-     <td>{c.status==="PROPOSED"?<><button type="button" disabled={busy} onClick={()=>void post("attribute-code-decision/"+c.codeId,{approve:true})}>{t.approve}</button> <button type="button" disabled={busy} onClick={()=>void post("attribute-code-decision/"+c.codeId,{approve:false})}>{t.reject}</button></>:<button type="button" disabled={busy} onClick={()=>void post("attribute-code-retire/"+c.codeId,{})}>{t.retireCode}</button>}</td></tr>)}</tbody></table></div>)}
+     <td>{c.status==="PROPOSED"?<><button type="button" disabled={busy} onClick={()=>void post("attribute-code-decision/"+c.codeId,{approve:true})}><Check className={ps.icon} size={20} aria-hidden="true"/>{t.approve}</button> <button type="button" disabled={busy} onClick={()=>void post("attribute-code-decision/"+c.codeId,{approve:false})}><X className={ps.icon} size={20} aria-hidden="true"/>{t.reject}</button></>:<button type="button" disabled={busy} onClick={()=>void post("attribute-code-retire/"+c.codeId,{})}><Archive className={ps.icon} size={20} aria-hidden="true"/>{t.retireCode}</button>}</td></tr>)}</tbody></table></div>)}
   <div className={styles.grid}>
    <label className={styles.field} htmlFor="gv-kind">{t.kindCode}<select id="gv-kind" value={g.codeKind} onChange={e=>setG(s=>({...s,codeKind:e.target.value,issuerRequired:false}))}><option value="IDENTIFIER_SYSTEM">{t.system}</option><option value="CONTACT_USE">{t.use}</option></select></label>
    <Text id="gv-code" label={t.code} value={g.code} onChange={v=>setG(s=>({...s,code:v}))}/>
@@ -162,6 +164,6 @@ export function AttributeCodeGovernance({lang}:{lang:Lang}){
    <Text id="gv-fr" label={t.labelFr} value={g.labelFr} onChange={v=>setG(s=>({...s,labelFr:v}))}/>
    <Text id="gv-reason" label={t.reason} value={g.reasonCode} onChange={v=>setG(s=>({...s,reasonCode:v}))}/></div>
   {g.codeKind==="IDENTIFIER_SYSTEM"&&<label className={styles.field} htmlFor="gv-iss"><span><input id="gv-iss" type="checkbox" checked={g.issuerRequired} onChange={e=>setG(s=>({...s,issuerRequired:e.target.checked}))}/> {t.issuerReq}</span></label>}
-  <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void post("attribute-codes",{codeKind:g.codeKind,code:g.code,labelEn:g.labelEn,labelFr:g.labelFr,issuerRequired:g.issuerRequired})}>{t.propose}</button></div>
+  <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void post("attribute-codes",{codeKind:g.codeKind,code:g.code,labelEn:g.labelEn,labelFr:g.labelFr,issuerRequired:g.issuerRequired})}><Send className={ps.icon} size={20} aria-hidden="true"/>{t.propose}</button></div>
  </div>;
 }

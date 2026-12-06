@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {Check,History,Send,X} from "lucide-react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,FlFrame,Loading,Notice,Pager,styles,toneFor,useFl,useLoad} from "./ui";
 import {call,newKey} from "../../lib/fleet/client";
 import type {Failure,Page} from "../../lib/fleet/client";
@@ -53,8 +54,8 @@ function Body(){
    <p className={styles.mono}>#{pending.cfg.versionNo} · {pending.cfg.configHash.slice(0,12)}</p>
    {pending.kind==="reject"&&<Field id="cf-rr" label={t("cf.rejectReason")}><input id="cf-rr" className={styles.input} maxLength={300} value={rejectReason} onChange={e=>setRejectReason(e.target.value)}/></Field>}
    <div className={styles.actions}>
-    <ActionButton label={t("cf.confirmYes")} tone={pending.kind==="reject"?"danger":"primary"} busy={busy} reason={pending.kind==="reject"?rejectWhy:pending.kind==="rollback"?rollbackWhy:null} onClick={confirm}/>
-    <ActionButton label={t("common.cancel")} tone="secondary" onClick={()=>setPending(null)}/>
+    <ActionButton label={t("cf.confirmYes")} icon={Check} tone={pending.kind==="reject"?"danger":"primary"} busy={busy} reason={pending.kind==="reject"?rejectWhy:pending.kind==="rollback"?rollbackWhy:null} onClick={confirm}/>
+    <ActionButton label={t("common.cancel")} icon={X} tone="secondary" onClick={()=>setPending(null)}/>
    </div>
   </section>}
   <ActionError failure={fail} onReload={cfgs.reload}/>
@@ -63,18 +64,18 @@ function Body(){
    <h2 id="cv-h">{t("cf.versions")}</h2>
    {!cell?<p className={styles.hint}>{t("disabled.select")}</p>:cfgs.phase==="loading"&&!cfgs.data?<Loading/>:cfgs.phase==="failed"||!cfgs.data?<FailureView failure={cfgs.failure!} onRetry={cfgs.reload}/>:
     cfgs.data.length===0?<Empty message="cf.none" hint={false}/>:<>
-    <ul className={styles.cards}>{cfgs.data.map(c=><li key={c.id} className={styles.card}>
+    <ul className={styles.list}>{cfgs.data.map(c=><li key={c.id} className={styles.card}>
      <strong>{t("cf.versionNo")} {c.versionNo}</strong> <Badge tone={toneFor(c.status)}>{enumLabel(lang,"cfg",c.status)}</Badge>
      <dl className={styles.kv}>
       <dt>{t("cf.hash")}</dt><dd className={styles.mono}>{c.configHash.slice(0,16)}</dd>
       {c.basedOnVersion!==null&&<><dt>{t("cf.basedOn")}</dt><dd>{c.basedOnVersion}</dd></>}
       <dt>{t("common.reason")}</dt><dd>{c.reason}</dd>
      </dl>
-     <pre className={styles.mono} tabIndex={0}>{JSON.stringify(c.config,null,1)}</pre>
+     <pre className={`${styles.pre} ${styles.mono}`} tabIndex={0}>{JSON.stringify(c.config,null,1)}</pre>
      <div className={styles.actions}>
-      {c.status==="DRAFT"&&<ActionButton label={t("cf.approve")} busy={busy} onClick={()=>setPending({kind:"approve",cfg:c})}/>}
-      {c.status==="DRAFT"&&<ActionButton label={t("cf.reject")} tone="danger" busy={busy} onClick={()=>setPending({kind:"reject",cfg:c})}/>}
-      {(c.status==="APPROVED"||c.status==="SUPERSEDED")&&<ActionButton label={t("cf.rollback")} tone="secondary" busy={busy} onClick={()=>setPending({kind:"rollback",cfg:c})}/>}
+      {c.status==="DRAFT"&&<ActionButton label={t("cf.approve")} icon={Check} busy={busy} onClick={()=>setPending({kind:"approve",cfg:c})}/>}
+      {c.status==="DRAFT"&&<ActionButton label={t("cf.reject")} icon={X} tone="danger" busy={busy} onClick={()=>setPending({kind:"reject",cfg:c})}/>}
+      {(c.status==="APPROVED"||c.status==="SUPERSEDED")&&<ActionButton label={t("cf.rollback")} icon={History} tone="secondary" busy={busy} onClick={()=>setPending({kind:"rollback",cfg:c})}/>}
      </div>
     </li>)}</ul>
     <p className={styles.hint}>{t("cf.needSecond")}</p>
@@ -86,7 +87,7 @@ function Body(){
     <Field id="cf-json" label={t("cf.content")} hint={t("cf.contentHint")} wide><textarea id="cf-json" className={`${styles.input} ${styles.mono}`} rows={8} value={text} onChange={e=>setText(e.target.value)}/></Field>
     <Field id="cf-reason" label={t("cf.reason")} wide><input id="cf-reason" className={styles.input} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
    </div>
-   <div className={styles.actions}><ActionButton label={t("cf.propose")} busy={busy} reason={proposeWhy} onClick={propose}/></div>
+   <div className={styles.actions}><ActionButton label={t("cf.propose")} icon={Send} busy={busy} reason={proposeWhy} onClick={propose}/></div>
   </section>
  </>;
 }

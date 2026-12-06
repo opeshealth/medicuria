@@ -1,4 +1,5 @@
 "use client";
+import {LogIn,RefreshCw} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
@@ -47,11 +48,11 @@ export function TemplateFrame({screenId,name,nameFr,locale,setLocale,t,state,not
     <label className={styles.opsField}><span>EN / FR</span>
      <select value={locale} onChange={e=>setLocale(e.target.value as Locale)} aria-label="Language / Langue">
       <option value="en">English</option><option value="fr">Français</option></select></label>
-    <button type="button" onClick={onRefresh}>{t.refresh}</button>
+    <button type="button" onClick={onRefresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
    </div>
   </div>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}{state==="loading"&&<p>{t.loading}</p>}</div>
-  {state==="signin"&&<div className={styles.opsGate}><h2>{t.signin}</h2><a href="/login?workspace=operations" className={styles.opsLink}>{t.signinLink}</a></div>}
+  {state==="signin"&&<div className={styles.opsGate}><h2>{t.signin}</h2><a href="/login?workspace=operations" className={styles.opsLink}><LogIn aria-hidden="true" className="icon-md"/>{t.signinLink}</a></div>}
   {state==="forbidden"&&<div className={styles.opsGate}><h2>{t.forbidden}</h2></div>}
   {state==="unavailable"&&<div className={styles.opsGate}><h2>{t.unavailable}</h2></div>}
   {state==="authorized"&&children}

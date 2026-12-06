@@ -1,4 +1,5 @@
 "use client";
+import {ArrowLeft,Blocks,FileSearch,Printer,Workflow} from "lucide-react";
 import {useState} from "react";
 import Link from "next/link";
 import {moduleLabel} from "../../lib/app-shell/workforce-routes.mjs";
@@ -58,10 +59,10 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
  return <div className="syn-doc-app">
   <a href="#syn-doc-paper" className="syn-doc-skip">Skip to document</a>
   <div className="syn-doc-toolbar" aria-label="Template preview controls">
-   <div><Link href="/documents">All document templates</Link><span aria-hidden="true"> / </span><strong>{template.title}</strong></div>
+   <div><Link href="/documents"><ArrowLeft className="icon-md" aria-hidden="true"/>All document templates</Link><span aria-hidden="true"> / </span><strong>{template.title}</strong></div>
    <div className="syn-doc-toolbar-actions">
-    <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>{expanded?"Hide specification":"Template specification"}</button>
-    <button type="button" className="syn-doc-print-btn" onClick={()=>window.print()}>Print blank SAMPLE / Save PDF</button>
+    <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}><FileSearch aria-hidden="true"/>{expanded?"Hide specification":"Template specification"}</button>
+    <button type="button" className="syn-doc-print-btn" onClick={()=>window.print()}><Printer aria-hidden="true"/>Print blank SAMPLE / Save PDF</button>
    </div>
   </div>
   {expanded&&<section className="syn-doc-meta" aria-label="Template status and source">
@@ -103,6 +104,6 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
     <div className="syn-doc-footer-row"><span>Medicuria · {template.id} · SAMPLE ONLY</span><span>Retention: facility policy pending</span><span>Printable sample, not an issued document</span></div>
    </footer>
   </main>
-  <nav className="syn-doc-outside-nav" aria-label="Document navigation"><Link href="/documents">Back to full library</Link><Link href="/ui/catalog/components">Shared components</Link><Link href="/ui/catalog/workflows">Hospital workflow maps</Link></nav>
+  <nav className="syn-doc-outside-nav" aria-label="Document navigation"><Link href="/documents"><ArrowLeft className="icon-md" aria-hidden="true"/>Back to full library</Link><Link href="/ui/catalog/components"><Blocks className="icon-md" aria-hidden="true"/>Shared components</Link><Link href="/ui/catalog/workflows"><Workflow className="icon-md" aria-hidden="true"/>Hospital workflow maps</Link></nav>
  </div>;
 }

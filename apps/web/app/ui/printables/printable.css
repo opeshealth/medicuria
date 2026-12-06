@@ -1,7 +1,7 @@
 /* Medicuria hospital print specimens. Static, watermarked, no patient data. Warm Clinical tokens; no shadows, gradients or glow. */
 .syn-doc-view{--doc-navy:#073656;--doc-blue:#1664d4;--doc-text:#172b4d;--doc-muted:#475569;--doc-border:#cbd5e1;--doc-cream:#f7f5f0;color:var(--doc-text);font-family:Inter,system-ui,"Segoe UI",sans-serif;font-size:16px;line-height:1.5;max-width:100%;min-width:0}
 .syn-doc-view *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
-.syn-doc-toolbar{background:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;padding:14px clamp(12px,2vw,22px);border:1px solid var(--doc-border);border-radius:10px;margin-bottom:14px}
+.syn-doc-toolbar{background:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;padding:14px clamp(12px,2vw,22px);border:1px solid var(--doc-border);border-radius:var(--radius-card);margin-bottom:14px}
 .syn-doc-toolbar a{color:#174ea6;text-decoration:underline;text-underline-offset:3px;font-weight:650}
 .syn-doc-toolbar-title{font-size:14px;color:var(--doc-muted)}
 .syn-doc-toolbar fieldset{display:flex;align-items:center;gap:8px;border:0;margin:0;padding:0}
@@ -12,9 +12,9 @@
 .syn-doc-toolbar button.syn-doc-print-button:hover{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label)}
 
 .syn-doc-toolbar button:focus-visible,.syn-doc-toolbar a:focus-visible{outline:3px solid #1664d4;outline-offset:3px}
-.syn-doc-screen-warning{background:#fff5e9;color:#663c0c;border:1px solid #a85d12;border-radius:10px;padding:16px 20px;margin:0 0 20px}
+.syn-doc-screen-warning{background:#fff5e9;color:#663c0c;border:1px solid #a85d12;border-radius:var(--radius-card);padding:16px 20px;margin:0 0 20px}
 .syn-doc-screen-warning p{font-size:14px;margin:6px 0 0;color:#663c0c}
-.syn-doc-paper-wrap{background:#f0f0ed;display:flex;justify-content:center;padding:20px 12px;overflow-x:auto;border:1px solid var(--doc-border);border-radius:10px}
+.syn-doc-paper-wrap{background:#f0f0ed;display:flex;justify-content:center;padding:20px 12px;overflow-x:auto;border:1px solid var(--doc-border);border-radius:var(--radius-card)}
 .syn-doc-sheet{background:#fff;color:var(--doc-text);padding:14mm 13mm 11mm;width:min(210mm,100%);min-height:265mm;max-width:100%;border:1px solid #d7dce1;line-height:1.4;display:flex;flex-direction:column;gap:8mm}
 .syn-doc-sheet[data-media=a4-landscape]{width:min(297mm,100%);min-height:190mm;padding:11mm 12mm 10mm}
 .syn-doc-sheet[data-media=a5-proof]{width:min(148mm,100%);min-height:190mm;padding:9mm 9mm 8mm}
@@ -122,3 +122,6 @@
  .syn-doc-sheet[data-media=receipt-proof] .syn-doc-content-section{margin-bottom:3mm}
  .syn-doc-sheet[data-media=label-proof] .syn-doc-release-notice{display:block}
 }
+/* Icons beside labels (flat UI rules). */
+.syn-doc-toolbar button,.syn-doc-toolbar a{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
+.syn-doc-toolbar svg{flex:none}

@@ -1,4 +1,5 @@
 "use client";
+import {FilePlus2,FileText,Play,RefreshCw,ShieldCheck} from "lucide-react";
 import {useRef,useState} from "react";
 import {call,newKey,parseJsonObject} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
@@ -47,7 +48,7 @@ function Inner(){
     <Field id="pk-s" label={t("tm.status")}><select id="pk-s" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}>
      <option value="">{t("common.any")}</option>{STATUSES.map(s=><option key={s} value={s}>{enumLabel(lang,"package",s)}</option>)}</select></Field>
    </div>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}>{t("common.refresh")}</button></div>
+   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
    <div aria-busy={list.phase==="loading"} style={{marginTop:12}}>
     {list.phase==="loading"&&!list.data&&<Loading/>}
     {list.phase==="failed"&&list.failure&&<FailureView failure={list.failure} onRetry={list.reload}/>}
@@ -72,9 +73,9 @@ function Inner(){
      <Field id="pn-p" label={t("pk.dependsOn")} wide><textarea id="pn-p" className={`${styles.input} ${styles.mono}`} rows={2} value={f.deps} onChange={e=>edit({deps:e.target.value})}/></Field>
     </div>
     <div className={styles.actions}>
-     <ActionButton label={t("pk.create")} reason={createReason} busy={busy} onClick={()=>void run<Pkg>(()=>call("POST","packages",{key:createKey.current,body:{packageKey:f.key,definition:def.value,sourceAttribution:f.source.trim(),
+     <ActionButton icon={FilePlus2} label={t("pk.create")} reason={createReason} busy={busy} onClick={()=>void run<Pkg>(()=>call("POST","packages",{key:createKey.current,body:{packageKey:f.key,definition:def.value,sourceAttribution:f.source.trim(),
       dependsOn:deps.map(k=>({type:"CODE_SYSTEM",key:k})),effectiveFrom:new Date(f.from).toISOString(),effectiveTo:f.to?new Date(f.to).toISOString():null,goldenCases:goldenParsed}}),d=>{createKey.current=newKey();setSel(d.id);setDone(t("pk.create"));})}/>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>edit({def:EXAMPLE_DEFINITION,golden:EXAMPLE_GOLDEN})}>{t("pk.template")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>edit({def:EXAMPLE_DEFINITION,golden:EXAMPLE_GOLDEN})}><FileText aria-hidden="true"/>{t("pk.template")}</button>
     </div>
    </form>
   </section>
@@ -93,14 +94,14 @@ function Inner(){
       <dt>{t("pk.from")}</dt><dd>{fmtTime(lang,p.effectiveFrom)} → {p.effectiveTo?fmtTime(lang,p.effectiveTo):"∞"}</dd>
       {p.previousId&&<><dt>{t("pk.previous")}</dt><dd className={styles.mono}>{p.previousId}</dd></>}<dt>{t("common.version")}</dt><dd>{p.version}</dd>
      </dl>
-     <div className={styles.actions}><ActionButton label={t("pk.validate")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`packages/${p.id}/validate`,{body:{expectedVersion:p.version}}),()=>setDone(t("pk.validate")))}/></div>
+     <div className={styles.actions}><ActionButton icon={ShieldCheck} label={t("pk.validate")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`packages/${p.id}/validate`,{body:{expectedVersion:p.version}}),()=>setDone(t("pk.validate")))}/></div>
      <p className={styles.actionNote}>{t("ap.stepNote")}</p>
      <h3>{t("pk.definition")}</h3>
      <pre className={`${styles.mono} ${styles.pre}`}>{JSON.stringify(p.definition,null,1)}</pre>
      <h3>{t("pk.evaluate")}</h3>
      <p className={styles.hint}>{t("pk.advisory")}</p>
      <Field id="ev-f" label={t("pk.facts")} wide><textarea id="ev-f" className={`${styles.input} ${styles.mono}`} rows={5} value={facts} onChange={e=>setFacts(e.target.value)}/></Field>
-     <div className={styles.actions}><ActionButton label={t("pk.run")} tone="secondary" reason={factsParsed.value?null:t("pk.badJson")} busy={busy}
+     <div className={styles.actions}><ActionButton icon={Play} label={t("pk.run")} tone="secondary" reason={factsParsed.value?null:t("pk.badJson")} busy={busy}
       onClick={()=>void run<any>(()=>call("POST",`packages/${p.id}/evaluate`,{body:{facts:factsParsed.value}}),d=>setEvalOut(d))}/></div>
      {evalOut&&<><h3>{t("pk.results")}</h3><ul className={styles.list}>{evalOut.results.map((r:any)=><li key={r.ruleId} className={styles.card}>
       <strong>{humanize(r.ruleId)}</strong> <Badge tone={toneFor(r.verdict==="FIRED"?"FIRED":r.verdict==="INDETERMINATE"?"INDETERMINATE":"x")}>{enumLabel(lang,"verdict",r.verdict)}</Badge> {severityWord(lang,r.severity)} <span className={styles.hint}>· {r.code}</span></li>)}</ul></>}

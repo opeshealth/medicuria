@@ -92,7 +92,7 @@ function Go({screen,href:to,children}:{screen?:string;href?:string;children:Reac
  const href=to??screenRoute(screen!);
  return <Link className={styles.rowLink} href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{children}<ArrowRight aria-hidden="true"/></Link>;
 }
-const OpenAll=({screen,t}:{screen:string;t:T})=><PanelAction href={screenRoute(screen)}>{t.openList}</PanelAction>;
+const OpenAll=({screen,t}:{screen:string;t:T})=><PanelAction href={screenRoute(screen)}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>;
 const rowsOf=(r:Read|undefined)=>(hasRows(r)?r!.rows??[]:[]) as QueueRow[];
 
 export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){

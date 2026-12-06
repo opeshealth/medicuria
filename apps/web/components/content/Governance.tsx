@@ -1,4 +1,5 @@
 "use client";
+import {Gavel,Save,Send,ShieldX,UserCheck} from "lucide-react";
 import {moduleLabel,specificationLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useState} from "react";
 import {call} from "../../lib/content/client";
@@ -24,7 +25,7 @@ function ReviewPeriods({limits,busy,run}:{limits:Limits;busy:boolean;run:(path:s
  return <><h3>{t("gv.periods")}</h3><div className={styles.formGrid}>
   <Field id="gp-a" label={t("gv.maxApproval")}><input id="gp-a" className={styles.input} maxLength={3} value={a} onChange={e=>setA(e.target.value)}/></Field>
   <Field id="gp-c" label={t("gv.maxCompetency")}><input id="gp-c" className={styles.input} maxLength={4} value={c} onChange={e=>setC(e.target.value)}/></Field></div>
-  <div className={styles.actions}><ActionButton label={t("gv.savePeriods")} busy={busy} reason={ok?null:t("disabled.input")} onClick={()=>void run("governance/settings",{competencyMaxDays:+c,approvalMaxDays:+a,expectedRevision:limits.revision},()=>{})}/></div></>;
+  <div className={styles.actions}><ActionButton icon={Save} label={t("gv.savePeriods")} busy={busy} reason={ok?null:t("disabled.input")} onClick={()=>void run("governance/settings",{competencyMaxDays:+c,approvalMaxDays:+a,expectedRevision:limits.revision},()=>{})}/></div></>;
 }
 export function GovernancePanel(){
  const {t,lang}=useContent();
@@ -68,20 +69,20 @@ export function GovernancePanel(){
     <Badge tone={!x.revokedAt&&x.decision==="APPROVE"?"ok":"danger"}>{x.revokedAt?t("ap.revoked"):x.decision==="APPROVE"?t("ap.approve"):t("ap.reject")}</Badge> {x.qualification} · {x.registrationRef}
     <div>{x.rationale}</div>{x.conditions&&<div>{t("gv.conditions")}: {x.conditions}</div>}<div>{x.evidenceRefs.join(" · ")}</div>
     <div className={styles.hint}><span>{staffRef(lang,x.reviewerId)}</span> · {t("gv.verifiedBy")} <span>{staffRef(lang,x.competencyVerifiedBy)}</span> · {fmtTime(lang,x.decidedAt)}{x.expiresAt&&<> · {t("ap.expires")} {fmtTime(lang,x.expiresAt)}</>}</div>
-    {!x.revokedAt&&<div className={styles.actions}><ActionButton label={t("gv.revokeDecision")} tone="danger" busy={busy} reason={why.trim()?null:t("err.reason_required")} onClick={()=>void run(`governance/decisions/${x.id}/revoke`,{reason:why.trim()},()=>{})}/></div>}</li>)}</ul>}
+    {!x.revokedAt&&<div className={styles.actions}><ActionButton icon={ShieldX} label={t("gv.revokeDecision")} tone="danger" busy={busy} reason={why.trim()?null:t("err.reason_required")} onClick={()=>void run(`governance/decisions/${x.id}/revoke`,{reason:why.trim()},()=>{})}/></div>}</li>)}</ul>}
    <h4>{t("gv.decide")}</h4>
    <div className={styles.formGrid}>
     <Field id="gd-c" label={t("ap.decision")}><select id="gd-c" className={styles.input} value={dec.choice} onChange={e=>setDec({...dec,choice:e.target.value})}><option value="">{t("gv.choose")}</option><option value="A">{t("ap.approve")}</option><option value="R">{t("ap.reject")}</option></select></Field>
     {dec.choice==="A"&&line("gd-d",t("gv.days"),dec.days,v=>setDec({...dec,days:v}),3)}
     {dec.choice==="A"&&area("gd-o",t("gv.conditions"),dec.conditions,v=>setDec({...dec,conditions:v}),2000)}
     {area("gd-r",t("gv.rationale"),dec.rationale,v=>setDec({...dec,rationale:v}),2000)}{area("gd-e",t("gv.evidence"),dec.evidence,v=>setDec({...dec,evidence:v}),6000)}</div>
-   <div className={styles.actions}><ActionButton label={t("gv.decide")} tone={dec.choice==="R"?"danger":"primary"} busy={busy} reason={input(decReady)}
+   <div className={styles.actions}><ActionButton icon={Gavel} label={t("gv.decide")} tone={dec.choice==="R"?"danger":"primary"} busy={busy} reason={input(decReady)}
     onClick={()=>void run(`governance/submissions/${d.id}/decision`,{materialDigest:d.materialDigest,approve:dec.choice==="A",conditions:dec.choice==="A"&&dec.conditions.trim()?dec.conditions.trim():null,rationale:dec.rationale.trim(),evidenceRefs:lines(dec.evidence),validForDays:dec.choice==="A"?days:0},()=>setDec(NEW_DEC))}/></div></div>}
   <h3>{t("gv.submitNew")}</h3>
   <div className={styles.formGrid}>{moduleSelect("gs-m",sub.moduleId,v=>setSub({...sub,moduleId:v}))}{line("gs-w",t("gv.workflow"),sub.workflow,v=>setSub({...sub,workflow:v}),80)}{line("gs-v",t("gv.versionLabel"),sub.versionLabel,v=>setSub({...sub,versionLabel:v}),80)}
    {line("gs-h",t("gv.digest"),sub.materialDigest,v=>setSub({...sub,materialDigest:v}),64)}{line("gs-k",t("gv.risk"),sub.riskAssessmentRef,v=>setSub({...sub,riskAssessmentRef:v}),300)}
    {area("gs-c",t("gv.change"),sub.changeSummary,v=>setSub({...sub,changeSummary:v}),2000)}{area("gs-e",t("gv.evidence"),sub.evidence,v=>setSub({...sub,evidence:v}),6000)}</div>
-  <div className={styles.actions}><ActionButton label={t("gv.submitNew")} busy={busy} reason={input(subReady)} onClick={()=>void run("governance/submissions",{moduleId:sub.moduleId,workflow:sub.workflow.trim(),versionLabel:sub.versionLabel.trim(),materialDigest:sub.materialDigest.trim(),
+  <div className={styles.actions}><ActionButton icon={Send} label={t("gv.submitNew")} busy={busy} reason={input(subReady)} onClick={()=>void run("governance/submissions",{moduleId:sub.moduleId,workflow:sub.workflow.trim(),versionLabel:sub.versionLabel.trim(),materialDigest:sub.materialDigest.trim(),
    changeSummary:sub.changeSummary.trim(),riskAssessmentRef:sub.riskAssessmentRef.trim(),evidenceRefs:lines(sub.evidence)},()=>setSub(NEW_SUB))}/></div>
   <h3>{t("gv.competencies")}</h3>
   {people.phase==="failed"&&people.failure&&<FailureView failure={people.failure} onRetry={people.reload}/>}
@@ -89,11 +90,11 @@ export function GovernancePanel(){
   {line("gr-w",t("ap.revokeReason"),why,setWhy,500)}
   {people.data&&people.data.items.length>0&&<><ul className={styles.list}>{people.data.items.map(c=><li key={c.id} className={styles.card}><strong>{moduleLabel(c.moduleId,lang)}</strong> {c.qualification} · {c.registrationRef} {c.revokedAt&&<Badge tone="danger">{t("ap.revoked")}</Badge>}
    <div className={styles.hint}><span>{staffRef(lang,c.reviewerId)}</span> · {t("gv.verifiedBy")} <span>{staffRef(lang,c.verifiedBy)}</span> · {t("ap.expires")} {fmtTime(lang,c.validUntil)}</div>
-   {!c.revokedAt&&<div className={styles.actions}><ActionButton label={t("gv.revokeCompetency")} tone="danger" busy={busy} reason={why.trim()?null:t("err.reason_required")} onClick={()=>void run(`governance/competencies/${c.id}/revoke`,{reason:why.trim()},()=>{})}/></div>}</li>)}</ul>
+   {!c.revokedAt&&<div className={styles.actions}><ActionButton icon={ShieldX} label={t("gv.revokeCompetency")} tone="danger" busy={busy} reason={why.trim()?null:t("err.reason_required")} onClick={()=>void run(`governance/competencies/${c.id}/revoke`,{reason:why.trim()},()=>{})}/></div>}</li>)}</ul>
    <Pager page={people.data.page} size={people.data.size} total={people.data.total} onPage={setPage}/></>}
   <div className={styles.formGrid}>{moduleSelect("gc-m",comp.moduleId,v=>setComp({...comp,moduleId:v}))}{line("gc-r",t("gv.reviewer"),comp.reviewerId,v=>setComp({...comp,reviewerId:v}),36)}{line("gc-q",t("gv.qualification"),comp.qualification,v=>setComp({...comp,qualification:v}),200)}
    {line("gc-g",t("gv.registration"),comp.registrationRef,v=>setComp({...comp,registrationRef:v}),120)}{line("gc-e",t("gv.compEvidence"),comp.evidenceRef,v=>setComp({...comp,evidenceRef:v}),300)}{line("gc-d",t("gv.compDays"),comp.days,v=>setComp({...comp,days:v}),4)}</div>
-  <div className={styles.actions}><ActionButton label={t("gv.confirm")} busy={busy} reason={input(compReady)} onClick={()=>void run("governance/competencies",{reviewerId:comp.reviewerId.trim().toLowerCase(),moduleId:comp.moduleId,qualification:comp.qualification.trim(),
+  <div className={styles.actions}><ActionButton icon={UserCheck} label={t("gv.confirm")} busy={busy} reason={input(compReady)} onClick={()=>void run("governance/competencies",{reviewerId:comp.reviewerId.trim().toLowerCase(),moduleId:comp.moduleId,qualification:comp.qualification.trim(),
    registrationRef:comp.registrationRef.trim(),evidenceRef:comp.evidenceRef.trim(),validForDays:cdays},()=>setComp(NEW_COMP))}/></div>
   {periods.data&&<ReviewPeriods key={periods.data.revision} limits={periods.data} busy={busy} run={run}/>}
  </section>;

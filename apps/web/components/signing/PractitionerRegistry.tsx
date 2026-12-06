@@ -1,4 +1,5 @@
 "use client";
+import {Ban,Check,Plus,UserPlus,X} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import type {FormEvent} from "react";
@@ -51,21 +52,21 @@ export function PractitionerRegistry(){
   {people&&<><label className={styles.opsField}><span>{t.practitioners}</span><select value={selected} disabled={busy} onChange={e=>{setNotice("");void open(e.target.value);}}><option value="">{people.length?t.select:t.noPractitioners}</option>
     {people.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName} · {p.professionCode}</option>)}</select></label>
    <details><summary>{t.register}</summary><form onSubmit={send("register/new",f=>text(f,"practitionerId","displayName","professionCode"))}><fieldset disabled={busy}>
-    {input("practitionerId",t.practitionerId,{pattern:"[0-9a-f\\-]{36}"})}{input("displayName",t.name,{maxLength:200})}{input("professionCode",t.profession,code)}<button type="submit">{t.register}</button></fieldset></form></details></>}
+    {input("practitionerId",t.practitionerId,{pattern:"[0-9a-f\\-]{36}"})}{input("displayName",t.name,{maxLength:200})}{input("professionCode",t.profession,code)}<button type="submit"><UserPlus aria-hidden="true"/>{t.register}</button></fieldset></form></details></>}
   {detail&&<><h3>{detail.displayName}</h3>
    <h4>{t.credentials}</h4>{detail.credentials.length===0&&<p>{t.none}</p>}
    <ul>{detail.credentials.map(c=><li key={c.credentialId}>{c.credentialCode} · {c.issuingBody} · {c.number} · {when(c.validFrom)} – {when(c.validUntil)} · <strong>{say(t,c.status)}</strong>
     {c.status==="UNVERIFIED"&&<form onSubmit={e=>{const outcome=((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null)?.value??"REJECTED";send("verify/"+c.credentialId,f=>({...text(f,"evidenceRef"),outcome}),false)(e);}}><fieldset disabled={busy}>
-     {input("evidenceRef",t.checkRef,{minLength:8,maxLength:256})}<button type="submit" value="VERIFIED">{t.verify}</button><button type="submit" value="REJECTED">{t.refuse}</button></fieldset></form>}
+     {input("evidenceRef",t.checkRef,{minLength:8,maxLength:256})}<button type="submit" value="VERIFIED"><Check aria-hidden="true"/>{t.verify}</button><button type="submit" value="REJECTED"><X aria-hidden="true"/>{t.refuse}</button></fieldset></form>}
     {!["REVOKED","REJECTED"].includes(c.status)&&<details><summary>{t.revoke}</summary><form onSubmit={send("credential-revoke/"+c.credentialId,f=>text(f,"reasonCode"),false)}><fieldset disabled={busy}>
-     {input("reasonCode",t.reasonCode,code)}<button type="submit">{t.confirmRevoke}</button></fieldset></form></details>}</li>)}</ul>
+     {input("reasonCode",t.reasonCode,code)}<button type="submit"><Ban aria-hidden="true"/>{t.confirmRevoke}</button></fieldset></form></details>}</li>)}</ul>
    <details><summary>{t.addCredential}</summary><form onSubmit={send("credential/"+detail.practitionerId,f=>dated(f,text(f,"credentialCode","issuingBody","number","evidenceRef")))}><fieldset disabled={busy}>
-    {input("credentialCode",t.credentialCode,code)}{input("issuingBody",t.body,{maxLength:200})}{input("number",t.number,{maxLength:120})}{input("evidenceRef",t.evidenceRef,{minLength:8,maxLength:256})}{period}<button type="submit">{t.addCredential}</button></fieldset></form></details>
+    {input("credentialCode",t.credentialCode,code)}{input("issuingBody",t.body,{maxLength:200})}{input("number",t.number,{maxLength:120})}{input("evidenceRef",t.evidenceRef,{minLength:8,maxLength:256})}{period}<button type="submit"><Plus aria-hidden="true"/>{t.addCredential}</button></fieldset></form></details>
    <h4>{t.privileges}</h4>{detail.privileges.length===0&&<p>{t.none}</p>}
    <ul>{detail.privileges.map(p=><li key={p.grantId}>{p.privilegeCode} · {when(p.validFrom)} – {when(p.validUntil)} · <strong>{say(t,p.status)}</strong>
-    {p.status!=="REVOKED"&&<details><summary>{t.revoke}</summary><form onSubmit={send("privilege-revoke/"+p.grantId,f=>text(f,"reasonCode"),false)}><fieldset disabled={busy}>{input("reasonCode",t.reasonCode,code)}<button type="submit">{t.confirmRevoke}</button></fieldset></form></details>}</li>)}</ul>
+    {p.status!=="REVOKED"&&<details><summary>{t.revoke}</summary><form onSubmit={send("privilege-revoke/"+p.grantId,f=>text(f,"reasonCode"),false)}><fieldset disabled={busy}>{input("reasonCode",t.reasonCode,code)}<button type="submit"><Ban aria-hidden="true"/>{t.confirmRevoke}</button></fieldset></form></details>}</li>)}</ul>
    {usable.length>0&&<details><summary>{t.addPrivilege}</summary><form onSubmit={send("privilege/new",f=>dated(f,{...text(f,"privilegeCode","evidenceRef","credentialId"),practitionerId:detail.practitionerId}))}><fieldset disabled={busy}>
     <label className={styles.opsField}><span>{t.credential}</span><select name="credentialId" required>{usable.map(c=><option key={c.credentialId} value={c.credentialId}>{c.credentialCode} · {c.number}</option>)}</select></label>
-    {input("privilegeCode",t.privilegeCode,code)}{input("evidenceRef",t.evidenceRef,{minLength:8,maxLength:256})}{period}<button type="submit">{t.addPrivilege}</button></fieldset></form></details>}</>}
+    {input("privilegeCode",t.privilegeCode,code)}{input("evidenceRef",t.evidenceRef,{minLength:8,maxLength:256})}{period}<button type="submit"><Plus aria-hidden="true"/>{t.addPrivilege}</button></fieldset></form></details>}</>}
  </section>;
 }

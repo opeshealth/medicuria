@@ -1,4 +1,5 @@
 "use client";
+import {LogIn,LogOut,RotateCw,X} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
@@ -75,9 +76,9 @@ export function GateAttendance({lang,kind="BADGE",next,onRecorded}:{lang:Lang;ki
  return <details className={styles.gatePanel} onToggle={e=>{if(!e.currentTarget.open)setCamera(null);}}>
   <summary>{kind==="GATE"?t.self:t.badge}</summary><p>{kind==="GATE"?t.gateHint:t.badgeHint}</p>
   <div className={styles.actions}>
-   {camera?<button type="button" className={styles.btn} onClick={()=>setCamera(null)}>{t.cancel}</button>:
-    pending.current?<button type="button" className={styles.btn} disabled={busy} onClick={()=>pending.current&&void submit(pending.current)}>{t.retry}</button>:
-    (next?[next]:["IN","OUT"] as Direction[]).map(dir=><button key={dir} type="button" className={styles.btn} disabled={busy} onClick={()=>start(dir)}>{t[dir]}</button>)}
+   {camera?<button type="button" className={styles.btn} onClick={()=>setCamera(null)}><X aria-hidden="true" className="icon-md"/>{t.cancel}</button>:
+    pending.current?<button type="button" className={styles.btn} disabled={busy} onClick={()=>pending.current&&void submit(pending.current)}><RotateCw aria-hidden="true" className="icon-md"/>{t.retry}</button>:
+    (next?[next]:["IN","OUT"] as Direction[]).map(dir=><button key={dir} type="button" className={styles.btn} disabled={busy} onClick={()=>start(dir)}>{dir==="IN"?<LogIn aria-hidden="true" className="icon-md"/>:<LogOut aria-hidden="true" className="icon-md"/>}{t[dir]}</button>)}
   </div>
   {camera&&<QrCamera label={t.camera} onRead={read} onError={()=>{setCamera(null);setMessage(t.cameraError);}}/>}
   <p role="status">{message}</p>

@@ -1,4 +1,5 @@
 "use client";
+import {Calculator,RefreshCw,Save} from "lucide-react";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../offline/offline.module.css";
 import {call as m28,type Result as M28Result} from "../../lib/analytics/client";
@@ -51,7 +52,7 @@ function Values({c,page}:{c:Ctx;page:Page}){
    <h3>{c.lang==="fr"?s(d.nameFr):s(d.nameEn)} <span className={styles.hint}>{s(d.indicatorKey)} · r{s(d.revision)}</span></h3>
    {d.values.length===0?<p role="status">{L(c,...STATE.NOT_COMPUTED)}</p>:<Table c={c} rows={d.values.map(v=>({...v,shown:shown(c,d.unit,v)}))}
     cols={[["periodStart","From","Du"],["periodEnd","To","Au"],["shown","Value","Valeur"],["state","State","État"],["gaps","Gaps","Lacunes"],["minCellApplied","Minimum shown","Minimum affiché"],["computedAt","Computed","Calculé"]]}/>}
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={busy||!from||!to} onClick={()=>void compute(String(d.id))}>{L(c,"Compute this period","Calculer cette période")}</button></div>
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={busy||!from||!to} onClick={()=>void compute(String(d.id))}><Calculator aria-hidden="true"/>{L(c,"Compute this period","Calculer cette période")}</button></div>
   </div>)}
   {msg&&<p role="status">{msg}</p>}
  </section>;
@@ -83,7 +84,7 @@ function Definitions({c,page}:{c:Ctx;page:Page}){
      <Text id={"id-reason-"+page} label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
      <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy}
       onClick={()=>void cmd.run("indicators",{pageId:page,indicatorKey:f.key,nameEn:f.en,nameFr:f.fr,unit:f.unit??"COUNT",numeratorBasis:f.num||null,numeratorFilter:f.numf||null,
-       denominatorBasis:f.unit==="PERCENT"?f.den||null:null,denominatorFilter:f.unit==="PERCENT"?f.denf||null:null,minCell:f.min?Number(f.min):null,approvalRef:f.ref,reason:f.reason})}>{c.w("save")}</button></div>{cmd.view}</details>
+       denominatorBasis:f.unit==="PERCENT"?f.den||null:null,denominatorFilter:f.unit==="PERCENT"?f.denf||null:null,minCell:f.min?Number(f.min):null,approvalRef:f.ref,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</details>
    </>;}}</Loaded>
  </section>;
 }
@@ -101,7 +102,7 @@ export function ExpenditureFeeds({c}:{c:Ctx}){
    "Chaque lecture copie les soldes cumulés de facturation des comptes de charges à cet instant. Lisez une fois au début et une fois à la fin de chaque période. Un compte sans correspondance est nommé et rend incomplet le total d'une fonction.")}</p>
   <Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["asOf","Read at","Lu le"],["currency","Currency","Devise"],["mappedMinor","Mapped","Correspondant"],["unmappedMinor","Unmapped","Sans correspondance"],["unmappedAccounts","Accounts without crosswalk","Comptes sans correspondance"],["lineCount","Accounts","Comptes"]]}/>}</Loaded>
   <div className={styles.formGrid}><Text id="ef-reason" label={c.w("reason")} value={reason} set={setReason} area/></div>
-  <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||reason.trim().length<5} onClick={()=>void cmd.run("fin/expenditure-feeds",{reason})}>{L(c,"Read billing balances now","Lire les soldes de facturation")}</button></div>
+  <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||reason.trim().length<5} onClick={()=>void cmd.run("fin/expenditure-feeds",{reason})}><RefreshCw aria-hidden="true"/>{L(c,"Read billing balances now","Lire les soldes de facturation")}</button></div>
   {cmd.view}
   <p className={styles.hint}><Badge v={c.lang==="fr"?"Facturation":"Billing"}/> {s("GET /ledger/trial-balance")}</p>
  </section>;

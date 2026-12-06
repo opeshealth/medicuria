@@ -8,6 +8,7 @@ import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
+import {AlarmClock,BellRing,CalendarClock,Check,ChevronDown,CircleCheckBig,Eye,FilePlus,FileText,Inbox,RefreshCw,RotateCcw,Save,Send,TriangleAlert} from "lucide-react";
 import {PersonalInbox} from "./PersonalInbox";
 import {DeliveryLimits,ProviderShare} from "./ProviderShare";
 import {RoleRoutes} from "./RoleRoutes";
@@ -20,6 +21,7 @@ type Job={item_id:string;channel:string;state:string;template_ref:string|null;de
 type Attempt={attempt_id:string;attempt_no:number;provider:string;outcome:string;error_code:string|null;created_at:string};
 type Settings={internal:boolean;email:boolean;sms:boolean;push:boolean;locale:string;ack:number;receipt:number;revision:number};
 type Receipt={receipt_id:string;provider:string;event_type:string;occurred_at:string;applied:boolean;received_at:string};
+const screenIcons={"M37-S01":Inbox,"M37-S02":CircleCheckBig,"M37-S03":FileText,"M37-S04":TriangleAlert} as const;
 const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M37-S01",en:"Notification inbox",fr:"Boîte de notifications"},
  {id:"M37-S02",en:"Notification detail and acknowledgement",fr:"Détail et accusé de réception"},
@@ -164,7 +166,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   <div className={styles.head}><div><h1 data-module-id="M37" data-screen-id={screen}>{current[lang]}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de notification":"Notification tasks"}>{screens.map(s=><Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
+  <nav className={`${styles.nav} ${v24.iconLinks}`} aria-label={lang==="fr"?"Tâches de notification":"Notification tasks"}>{screens.map(s=>{const ScreenIcon=screenIcons[s.id];return <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}><ScreenIcon className="icon-md" aria-hidden="true"/>{s[lang]}</Link>;})}</nav>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
@@ -172,13 +174,13 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   {state==="forbidden"&&!(personal&&inbox)&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&screen!=="M37-S03"&&<div className={styles.panel}>
-   <div className={styles.head}><h2>{failuresView?t.failuresTitle:current[lang]}</h2><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load()}>{t.refresh}</button></div>
+   <div className={styles.head}><h2>{failuresView?t.failuresTitle:current[lang]}</h2><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load()}><RefreshCw className="icon-md" aria-hidden="true"/>{t.refresh}</button></div>
    <label className={styles.field} htmlFor="n-filter">{t.state}<select id="n-filter" value={eff} onChange={e=>setFilter(e.target.value)}>{!failuresView&&<option value="">{t.all}</option>}{(failuresView?FAILURE_STATES:STATES).map(s=><option key={s} value={s}>{label(s)}</option>)}</select></label>
    {!shown.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.state}</th><th>{t.channel}</th><th>{t.template}</th><th>{t.attempts}</th><th>{t.sent}</th><th>{t.created}</th></tr></thead>
-    <tbody>{shown.map(j=><tr key={j.item_id}><td><button type="button" className={v24.secondary} aria-pressed={sel?.item_id===j.item_id} onClick={()=>void pick(j)}>{j.item_id.slice(0,8)}</button></td>
+    <tbody>{shown.map(j=><tr key={j.item_id}><td><button type="button" className={v24.secondary} aria-pressed={sel?.item_id===j.item_id} onClick={()=>void pick(j)}><Eye className="icon-md" aria-hidden="true"/>{j.item_id.slice(0,8)}</button></td>
      <td>{label(j.state)}</td><td>{stateWord(lang,j.channel)}</td><td>{j.template_ref||"—"}</td><td>{j.delivery_attempts}/{j.max_attempts}</td><td>{j.sent_at?showTime(j.sent_at):"—"}</td><td>{showTime(j.created_at)}</td></tr>)}</tbody></table></div>}
-   {rows.length>=25&&<div className={styles.actions}><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load(rows[rows.length-1])}>{t.more}</button></div>}
+   {rows.length>=25&&<div className={styles.actions}><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load(rows[rows.length-1])}><ChevronDown className="icon-md" aria-hidden="true"/>{t.more}</button></div>}
   </div>}
   {sel&&screen!=="M37-S03"&&<div className={styles.details}><dl>
     <div><dt>{lang==="fr"?"Référence":"Reference"}</dt><dd><small className={v24.ref}>{sel.item_id.slice(0,8)}</small></dd></div><div><dt>{t.state}</dt><dd>{label(sel.state)}</dd></div>
@@ -189,18 +191,18 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
    </dl>
    <h3>{t.attemptsTitle}</h3>{unread.attempts?<UnreadList failure={unread.attempts}/>:!attempts.length?<p className={styles.muted}>{t.none}</p>:<ul>{attempts.map(a=><li key={a.attempt_id}>#{a.attempt_no} · {a.provider} · {label(a.outcome)}{a.error_code?" · "+label(a.error_code):""} · {showTime(a.created_at)}</li>)}</ul>}
    <h3>{t.receiptsTitle}</h3>{unread.receipts?<UnreadList failure={unread.receipts}/>:!receipts.length?<p className={styles.muted}>{t.none}</p>:<ul>{receipts.map(r=><li key={r.receipt_id}>{r.event_type} · {r.provider} · {r.applied?t.applied:t.ignored} · {showTime(r.received_at)}</li>)}</ul>}
-   {(screen==="M37-S02"||screen==="M37-S04")&&<div className={styles.actions}><button type="button" className={v24.primary} disabled={busy||!["DELIVERED","ESCALATED"].includes(sel.state)} onClick={ack}>{t.ack}</button></div>}
+   {(screen==="M37-S02"||screen==="M37-S04")&&<div className={styles.actions}><button type="button" className={v24.primary} disabled={busy||!["DELIVERED","ESCALATED"].includes(sel.state)} onClick={ack}><Check className="icon-md" aria-hidden="true"/>{t.ack}</button></div>}
    {screen==="M37-S02"&&sel.state==="QUEUED"&&<div className={styles.grid}>
     <label className={styles.field} htmlFor="sch-at">{t.scheduleAt}<input id="sch-at" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/></label>
-    <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy||!when} onClick={scheduleIt}>{t.schedule}</button></div></div>}
+    <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy||!when} onClick={scheduleIt}><CalendarClock className="icon-md" aria-hidden="true"/>{t.schedule}</button></div></div>}
   </div>}
   {screen==="M37-S04"&&<div className={styles.panel}><div className={styles.actions}>
-    <button type="button" className={v24.primary} disabled={busy} onClick={()=>{if(ask(t.confirmSweep))void run<{escalated:number}>("POST","connectors/M37/escalations/sweep",{},d=>t.escalated+": "+d.escalated);}}>{t.sweepEsc}</button>
-    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{if(ask(t.confirmSweep))void run<{retried:number}>("POST","connectors/M37/unconfirmed/sweep",{},d=>t.retried+": "+d.retried);}}>{t.sweepUnc}</button>
-    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{if(ask(t.confirmDispatch))void run("POST","connectors/M37/dispatch",{});}}>{t.dispatch}</button></div>
+    <button type="button" className={v24.primary} disabled={busy} onClick={()=>{if(ask(t.confirmSweep))void run<{escalated:number}>("POST","connectors/M37/escalations/sweep",{},d=>t.escalated+": "+d.escalated);}}><BellRing className="icon-md" aria-hidden="true"/>{t.sweepEsc}</button>
+    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{if(ask(t.confirmSweep))void run<{retried:number}>("POST","connectors/M37/unconfirmed/sweep",{},d=>t.retried+": "+d.retried);}}><AlarmClock className="icon-md" aria-hidden="true"/>{t.sweepUnc}</button>
+    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>{if(ask(t.confirmDispatch))void run("POST","connectors/M37/dispatch",{});}}><Send className="icon-md" aria-hidden="true"/>{t.dispatch}</button></div>
     {sel?.state==="DEAD_LETTERED"&&<div className={styles.grid}>
      <label className={styles.field} htmlFor="rd-why">{t.reason}<input id="rd-why" value={reason} maxLength={200} spellCheck={false} autoComplete="off" onChange={e=>setReason(e.target.value)}/></label>
-     <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={redrive}>{t.redrive}</button></div></div>}</div>}
+     <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={redrive}><RotateCcw className="icon-md" aria-hidden="true"/>{t.redrive}</button></div></div>}</div>}
   {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/><RoleRoutes api={api} lang={lang}/><ReceiptKeys lang={lang}/></>}
   {screen==="M37-S03"&&cfg&&<div className={styles.panel}>
    <h2>{t.settingsTitle}</h2><p className={styles.muted}>{t.settingsNote}</p>
@@ -209,7 +211,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
     <Field id="cfg-ack" label={t.ackWin} value={String(cfg.ack)} onChange={v=>setCfg({...cfg,ack:Number(v)})}/>
     <Field id="cfg-rcpt" label={t.rcptWin} value={String(cfg.receipt)} onChange={v=>setCfg({...cfg,receipt:Number(v)})}/></div>
    <p className={styles.muted}>{t.revision}: {cfg.revision}</p>
-   <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void saveSettings()}>{t.saveSettings}</button></div>
+   <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void saveSettings()}><Save className="icon-md" aria-hidden="true"/>{t.saveSettings}</button></div>
   </div>}
   {screen==="M37-S03"&&<div className={styles.panel}>
    <div className={styles.grid}>
@@ -217,14 +219,14 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
     <label className={styles.field} htmlFor="tp-loc">{t.tplLocale}<select id="tp-loc" value={f.locale} onChange={e=>setF(s=>({...s,locale:e.target.value}))}><option value="en">English</option><option value="fr">Français</option></select></label>
     <label className={styles.field} htmlFor="tp-body">{t.tplBody}<textarea id="tp-body" rows={4} value={f.body} maxLength={2000} onChange={e=>setF(s=>({...s,body:e.target.value}))}/></label>
     <Field id="tp-ver" label={t.tplVersion} value={f.version} onChange={v=>setF(s=>({...s,version:v}))}/></div>
-   <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={register}>{t.register}</button><button type="button" className={v24.secondary} disabled={busy} onClick={activate}>{t.activate}</button></div>
+   <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={register}><FilePlus className="icon-md" aria-hidden="true"/>{t.register}</button><button type="button" className={v24.secondary} disabled={busy} onClick={activate}><Check className="icon-md" aria-hidden="true"/>{t.activate}</button></div>
    <h2>{t.prefTitle}</h2><div className={styles.grid}>
     <Field id="pf-rec" label={t.recipient} value={f.recipient} onChange={v=>setF(s=>({...s,recipient:v}))}/>
     <label className={styles.field} htmlFor="pf-ch">{t.channel}<select id="pf-ch" value={f.channel} onChange={e=>setF(s=>({...s,channel:e.target.value}))}>{CHANNELS.map(c=><option key={c}>{c}</option>)}</select></label>
     <Field id="pf-scope" label={t.scope} value={f.scope} onChange={v=>setF(s=>({...s,scope:v}))}/>
     <label className={styles.field} htmlFor="pf-opt"><span><input id="pf-opt" type="checkbox" checked={f.opted} onChange={e=>setF(s=>({...s,opted:e.target.checked}))}/> {t.optedIn}</span></label>
     <label className={styles.field} htmlFor="pf-res"><span><input id="pf-res" type="checkbox" checked={f.restricted&&f.opted} disabled={!f.opted} onChange={e=>setF(s=>({...s,restricted:e.target.checked}))}/> {t.restricted}</span></label></div>
-   <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={savePref}>{t.savePref}</button></div>
+   <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy} onClick={savePref}><Save className="icon-md" aria-hidden="true"/>{t.savePref}</button></div>
   </div>}
   <p className={styles.footer}>{t.notCertified}</p>
  </section>;

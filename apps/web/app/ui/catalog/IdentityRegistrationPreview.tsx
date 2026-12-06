@@ -1,5 +1,6 @@
 "use client";
 
+import {ChevronLeft,ChevronRight,CircleHelp,Eraser,Eye,Filter,FilterX,Lock} from "lucide-react";
 import {useEffect,useId,useRef,useState} from "react";
 import type {KeyboardEvent,ReactNode} from "react";
 import Link from "next/link";
@@ -160,7 +161,7 @@ export function IdentityRegistrationPreview({screenId,primaryAction}:{screenId:I
   if(!fields.length) return null;
   const formFields=<div className="syn-identity-fields">{fields.map(renderField)}</div>;
   if(registration||screenId==="M01-S04"){
-   return <form className="syn-identity-form" onSubmit={e=>{e.preventDefault();reviewDraft();}} noValidate aria-label={spec.description}>{formFields}<button type="submit" className="syn-preview-secondary">{t.review}</button></form>;
+   return <form className="syn-identity-form" onSubmit={e=>{e.preventDefault();reviewDraft();}} noValidate aria-label={spec.description}>{formFields}<button type="submit" className="syn-preview-secondary"><Eye aria-hidden="true"/>{t.review}</button></form>;
   }
   return formFields;
  }
@@ -177,7 +178,7 @@ export function IdentityRegistrationPreview({screenId,primaryAction}:{screenId:I
  function searchResults(){
   return <div className="syn-identity-table" role="region" aria-label="Authorized matching results">
    <table><caption>{t.empty}</caption><thead><tr><th scope="col">{locale==="fr"?"Identifiant":"Identifier"}</th><th scope="col">{locale==="fr"?"Correspondance":"Match confidence"}</th><th scope="col">{locale==="fr"?"État":"Verification"}</th><th scope="col">{locale==="fr"?"Action":"Action"}</th></tr></thead><tbody><tr><td colSpan={4}>{t.searchStatus}</td></tr></tbody></table>
-   <button type="button" disabled>{primaryAction}</button>
+   <button type="button" disabled><Lock aria-hidden="true"/>{primaryAction}</button>
   </div>;
  }
  function workflow(){
@@ -187,7 +188,7 @@ export function IdentityRegistrationPreview({screenId,primaryAction}:{screenId:I
   if(showHelp)return <div><h3>{t.help}</h3><p>{screenIntro(screenId,locale)}</p><p>{t.source}</p><Link href="/ui/catalog"> {locale==="fr"?"Retour aux écrans":"Return to all screens"}</Link>{workflow()}</div>;
   if(screenId==="M01-S01"){
    if(section==="results")return <>{searchResults()}<Link href={catalogPath("M01-S02")}>{locale==="fr"?"Aperçu nouvelle inscription":"New registration preview"}</Link></>;
-   return <>{fieldPreview()}{section==="query"&&<div className="syn-identity-actions"><button type="button" className="syn-preview-secondary" onClick={()=>setFiltersVisible(!filtersVisible)} aria-expanded={filtersVisible}>{filtersVisible?(locale==="fr"?"Masquer les filtres":"Hide advanced filters"):(locale==="fr"?"Afficher les filtres":"Show advanced filters")}</button><button type="button" className="syn-preview-secondary" onClick={clearDraft}>{t.clearFilters}</button><button type="button" disabled>{primaryAction}</button></div>}{filtersVisible&&section==="query"&&<div className="syn-identity-filter-panel"><h4>{t.filters}</h4>{spec.fields.filter(f=>f.section==="filters").map(renderField)}</div>}<p className="syn-identity-status" role="status">{t.searchStatus}</p></>;
+   return <>{fieldPreview()}{section==="query"&&<div className="syn-identity-actions"><button type="button" className="syn-preview-secondary" onClick={()=>setFiltersVisible(!filtersVisible)} aria-expanded={filtersVisible}><Filter aria-hidden="true"/>{filtersVisible?(locale==="fr"?"Masquer les filtres":"Hide advanced filters"):(locale==="fr"?"Afficher les filtres":"Show advanced filters")}</button><button type="button" className="syn-preview-secondary" onClick={clearDraft}><FilterX aria-hidden="true"/>{t.clearFilters}</button><button type="button" disabled><Lock aria-hidden="true"/>{primaryAction}</button></div>}{filtersVisible&&section==="query"&&<div className="syn-identity-filter-panel"><h4>{t.filters}</h4>{spec.fields.filter(f=>f.section==="filters").map(renderField)}</div>}<p className="syn-identity-status" role="status">{t.searchStatus}</p></>;
   }
   if(registration&&section==="review")return safeSummary();
   if(["M01-S03","M01-S05","M01-S06"].includes(screenId))return <>{fieldPreview()}{safeSummary()}{section==="proposal"||section==="reversal"?workflow():null}</>;
@@ -208,12 +209,12 @@ export function IdentityRegistrationPreview({screenId,primaryAction}:{screenId:I
      {area()}
    </section>
    <div className="syn-identity-actions">
-    <button type="button" className="syn-preview-secondary" disabled={tab===0} onClick={()=>setTab(Math.max(0,tab-1))}>{t.previous}</button>
-    <button type="button" className="syn-preview-secondary" disabled={tab===spec.tabs.length-1} onClick={()=>setTab(Math.min(spec.tabs.length-1,tab+1))}>{t.next}</button>
-    {registration&&<button type="button" className="syn-preview-primary" onClick={reviewDraft}>{t.review}</button>}
-    {(registration||search||screenId==="M01-S04")&&<button type="button" className="syn-preview-secondary" onClick={clearDraft}>{t.clear}</button>}
-    <button type="button" className="syn-locked" disabled title={t.submit}>{primaryAction}<span className="syn-lock-reason">{t.locked}: {t.pending}</span></button>
+    <button type="button" className="syn-preview-secondary" disabled={tab===0} onClick={()=>setTab(Math.max(0,tab-1))}><ChevronLeft aria-hidden="true"/>{t.previous}</button>
+    <button type="button" className="syn-preview-secondary" disabled={tab===spec.tabs.length-1} onClick={()=>setTab(Math.min(spec.tabs.length-1,tab+1))}>{t.next}<ChevronRight aria-hidden="true"/></button>
+    {registration&&<button type="button" className="syn-preview-primary" onClick={reviewDraft}><Eye aria-hidden="true"/>{t.review}</button>}
+    {(registration||search||screenId==="M01-S04")&&<button type="button" className="syn-preview-secondary" onClick={clearDraft}><Eraser aria-hidden="true"/>{t.clear}</button>}
+    <button type="button" className="syn-locked" disabled title={t.submit}><Lock className="icon-md" aria-hidden="true"/>{primaryAction}<span className="syn-lock-reason">{t.locked}: {t.pending}</span></button>
    </div>
-   <div className="syn-identity-footer"><button type="button" className="syn-preview-secondary" onClick={()=>setHelpVisible(v=>!v)} aria-expanded={helpVisible}>{helpVisible?(locale==="fr"?"Masquer le flux":"Hide workflow"):(locale==="fr"?"Voir le flux":"View workflow")}</button>{helpVisible&&<section><h4>{t.workflow}</h4>{workflow()}</section>}<p>{t.notSaved} {t.server}.</p><p><strong>{t.status}:</strong> {t.locked} · {spec.controls.length} {locale==="fr"?"contrôles prévus":"planned controls"}</p><p><Link href="/ui/catalog/components">{locale==="fr"?"Bibliothèque des composants":"Component gallery"}</Link></p></div>
+   <div className="syn-identity-footer"><button type="button" className="syn-preview-secondary" onClick={()=>setHelpVisible(v=>!v)} aria-expanded={helpVisible}><CircleHelp aria-hidden="true"/>{helpVisible?(locale==="fr"?"Masquer le flux":"Hide workflow"):(locale==="fr"?"Voir le flux":"View workflow")}</button>{helpVisible&&<section><h4>{t.workflow}</h4>{workflow()}</section>}<p>{t.notSaved} {t.server}.</p><p><strong>{t.status}:</strong> {t.locked} · {spec.controls.length} {locale==="fr"?"contrôles prévus":"planned controls"}</p><p><Link href="/ui/catalog/components">{locale==="fr"?"Bibliothèque des composants":"Component gallery"}</Link></p></div>
   </div>;
 }

@@ -8,7 +8,7 @@
 }
 .ops001-page *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 .ops001-main{padding:clamp(16px,2.5vw,32px);width:100%;max-width:1240px;margin:0 auto}
-.ops001-head{background:#fff;border:1px solid var(--ops-border);border-radius:12px;
+.ops001-head{background:#fff;border:1px solid var(--ops-border);border-radius:var(--radius-card);
  padding:clamp(16px,2.6vw,32px);display:flex;gap:24px;align-items:flex-start;
  justify-content:space-between;margin-bottom:16px}
 .ops001-head>div{flex:1 1 420px}
@@ -41,12 +41,12 @@
  background:#EDF2F7;color:#475569;border-color:#64748B}
 .ops001-page a{color:#0B4AA2;text-underline-offset:3px}
 .ops001-page :is(button,a,input,summary):focus-visible{outline:2px solid var(--focus,#1664D4);outline-offset:2px}
-.ops001-notice{border:1px solid #174EA6;color:#174EA6;background:#EAF2FF;border-radius:12px;
+.ops001-notice{border:1px solid #174EA6;color:#174EA6;background:#EAF2FF;border-radius:var(--radius-card);
  padding:14px 18px;margin:14px 0;line-height:1.55;font-size:14px}
 .ops001-notice--warning{border-color:#854D0E;background:#FFF4D6;color:#854D0E}
 .ops001-body{display:block;max-width:1120px;margin:20px 0}
 .ops001-stack{display:grid;gap:18px}
-.ops001-card{background:#fff;border:1px solid var(--ops-border);border-radius:12px;
+.ops001-card{background:#fff;border:1px solid var(--ops-border);border-radius:var(--radius-card);
  padding:24px;margin:0 0 18px}
 .ops001-card h2{font-size:20px;line-height:1.3;color:#073656;margin:0 0 12px}
 .ops001-card h3{font-size:1rem;line-height:1.5;margin:0 0 10px}
@@ -55,7 +55,7 @@
 .ops001-card--locked>svg{color:#1664D4;margin-bottom:16px}
 .ops001-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 4px}
 .ops001-actions :is(button,a){max-width:100%}
-.ops001-facility-status{border:1px solid var(--ops-border);background:#fff;border-radius:12px;
+.ops001-facility-status{border:1px solid var(--ops-border);background:#fff;border-radius:var(--radius-card);
  padding:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;
  font-size:14px;color:#475569}
 .ops001-facility-status span{flex:1}

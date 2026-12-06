@@ -9,3 +9,5 @@
 /* v2.2: dispense quantities and identifiers remain readable; compact labels are distinct. */
 .head h1{line-height:1.286}.table th,.table td{padding:10px 16px}.table td{overflow-wrap:anywhere}.root button,.actions a{max-width:100%;overflow-wrap:anywhere}.field textarea{min-height:120px;width:100%;font:inherit;font-size:1rem;border:1px solid var(--control-border,#64748b);border-radius:8px;padding:12px}
 @media(max-width:1199px){.root{padding:24px}}@media(max-width:767px){.root{padding:16px}.head h1{font-size:1.5rem;line-height:1.333}.panel{padding:16px}.grid,.root dl{grid-template-columns:minmax(0,1fr)}.table th,.table td{padding:10px 12px}}
+/* Action icons: one size and gap for buttons and action links. */
+.root button,.root .actions a,.root .table a{gap:var(--space-2)}.root a svg,.root button svg{width:var(--icon-md);height:var(--icon-md);flex:none}

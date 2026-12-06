@@ -1,5 +1,6 @@
 "use client";
 
+import {RotateCw} from "lucide-react";
 import {useEffect,useState} from "react";
 import {call, type Result} from "../../lib/hr/client";
 import {showTime} from "../../lib/facility-profile";
@@ -74,7 +75,7 @@ function Day({lang,date,selectDate,selfScan}:{lang:Lang;date:string;selectDate:(
   <label>{t.day} <input type="date" value={date||day?.date||""} onChange={event=>selectDate(event.target.value)}/></label>
   {!result&&<p role="status">{t.loading}</p>}
   {result&&!result.ok&&<div role="alert"><p>{["unauthorized","forbidden"].includes(result.kind)?t.denied:t.error}</p>
-   <button type="button" onClick={()=>{setResult(null);setAttempt(n=>n+1);}}>{t.retry}</button></div>}
+   <button type="button" style={{display:"inline-flex",alignItems:"center",gap:8}} onClick={()=>{setResult(null);setAttempt(n=>n+1);}}><RotateCw aria-hidden="true" className="icon-md"/>{t.retry}</button></div>}
   {day&&<>{day.staffNumber&&<p>{lang==="fr"?"Matricule":"Staff ID"} · {day.staffNumber}</p>}
    <p>{t.zone} · {day.timeZone}</p><NetworkState key={day.witnessOrigin} origin={day.witnessOrigin} lang={lang}/>
    {selfScan&&<GateAttendance kind="GATE" lang={lang} next={day.lastGate&&!day.lastGate.exitedAt?"OUT":"IN"} onRecorded={()=>setAttempt(n=>n+1)}/>}

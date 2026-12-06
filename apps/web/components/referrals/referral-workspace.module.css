@@ -4,3 +4,7 @@
 .root button:disabled,.root button.primaryAction:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
 .root button[aria-pressed="true"]{color:var(--selected-fg);background:var(--selected-bg);border-color:var(--navy,#073656)}
 .root button:focus-visible,.root a:focus-visible,.root input:focus-visible,.root select:focus-visible,.root textarea:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
+/* Icons on workflow links and actions. */
+.root button:has(svg),.root nav a{gap:var(--space-2)}
+.root button:has(svg){display:inline-flex;align-items:center;justify-content:center}
+.root button svg,.root nav a svg{width:var(--icon-md);height:var(--icon-md);flex:none}

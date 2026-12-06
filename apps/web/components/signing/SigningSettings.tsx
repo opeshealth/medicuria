@@ -1,4 +1,5 @@
 "use client";
+import {Check,Save,Send,Trash2,X} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -54,8 +55,8 @@ export function SigningSettings(){
   {view.pending&&<section aria-labelledby="pending-settings"><h3 id="pending-settings">{t.pending} ({t.version} {view.pending.version})</h3>
    <p style={{overflowWrap:"anywhere"}}>{t.proposedBy}: {view.pending.mine?t.mine:view.pending.proposedBy} · {showTime(view.pending.proposedAt)}</p>
    <dl>{facts(view.pending.settings).map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-   {view.pending.mine?<p>{t.otherApproves}</p>:<><button type="button" disabled={busy} onClick={()=>void decide(view.pending!.version,true)}>{t.approveSettings}</button>{" "}
-    <button type="button" disabled={busy} onClick={()=>void decide(view.pending!.version,false)}>{t.reject}</button></>}</section>}
+   {view.pending.mine?<p>{t.otherApproves}</p>:<><button type="button" disabled={busy} onClick={()=>void decide(view.pending!.version,true)}><Check aria-hidden="true"/>{t.approveSettings}</button>{" "}
+    <button type="button" disabled={busy} onClick={()=>void decide(view.pending!.version,false)}><X aria-hidden="true"/>{t.reject}</button></>}</section>}
   <form key={view.version} onSubmit={e=>{e.preventDefault();void save();}}><fieldset disabled={busy}>
    <p><label><input type="checkbox" checked={draft.nativeProvider} onChange={e=>set({nativeProvider:e.target.checked})}/> {t.allowNative}</label></p>
    <p><label><input type="checkbox" checked={draft.externalProvider} onChange={e=>set({externalProvider:e.target.checked})}/> {t.allowExternal}</label></p>
@@ -70,16 +71,16 @@ export function SigningSettings(){
     <Codes label={t.authorCodes} value={r.authorPrivileges} onChange={v=>rule(i,{authorPrivileges:v})}/>
     <Codes label={t.counterCodes} value={r.countersignPrivileges} onChange={v=>rule(i,{countersignPrivileges:v})}/>
     <label className={styles.opsField}><span>{t.counterCount}</span><input type="number" required min={0} max={5} value={r.countersignatures} onChange={e=>rule(i,{countersignatures:Number(e.target.value)})}/></label></div>
-    {r.templateRef!==null&&<button type="button" onClick={()=>set({documentRules:draft.documentRules.filter((_,k)=>k!==i)})}>{t.removeRule}</button>}</fieldset>)}
+    {r.templateRef!==null&&<button type="button" onClick={()=>set({documentRules:draft.documentRules.filter((_,k)=>k!==i)})}><Trash2 aria-hidden="true"/>{t.removeRule}</button>}</fieldset>)}
    {(unused.length>0||!draft.documentRules.some(r=>r.templateRef===null))&&<label className={styles.opsField}><span>{t.addRule}</span><select value="" onChange={e=>{if(e.target.value)set({documentRules:[...draft.documentRules,
      {templateRef:e.target.value==="all"?null:e.target.value,authorPrivileges:[],countersignPrivileges:[],countersignatures:0}]});}}><option value="">{t.select}</option>
      {!draft.documentRules.some(r=>r.templateRef===null)&&<option value="all">{t.ruleAll}</option>}{unused.map(x=><option key={x.templateRef} value={x.templateRef}>{x.title}</option>)}</select></label>}
-   <button type="submit" className={styles.opsPrimary}>{busy?t.busy:t.proposeSettings}</button></fieldset></form>
+   <button type="submit" className={styles.opsPrimary}><Send aria-hidden="true"/>{busy?t.busy:t.proposeSettings}</button></fieldset></form>
   <form onSubmit={e=>{e.preventDefault();void savePrint();}}><fieldset disabled={busy}>
    <h3>{t.branding}</h3><p>{t.brandingHelp}</p>
    <div className={styles.opsFields}>{BRAND.map(k=><label key={k} className={styles.opsField}><span>{t["b_"+k]}</span><textarea rows={2} maxLength={300} value={print.branding[k]} onChange={e=>setPrint({...print,branding:{...print.branding,[k]:e.target.value}})}/></label>)}</div>
    <label className={styles.opsField}><span>{t.reopenMinutes}</span><input type="number" required min={1} max={60} value={print.reopenMinutes} onChange={e=>setPrint({...print,reopenMinutes:Number(e.target.value)})}/></label>
-   <button type="submit" className={styles.opsPrimary}>{busy?t.busy:t.saveSettings}</button></fieldset></form>
+   <button type="submit" className={styles.opsPrimary}><Save aria-hidden="true"/>{busy?t.busy:t.saveSettings}</button></fieldset></form>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
  </section>;
 }

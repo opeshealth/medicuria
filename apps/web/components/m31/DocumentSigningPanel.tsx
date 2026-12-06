@@ -1,4 +1,5 @@
 "use client";
+import {FileSearch,PenLine} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -120,8 +121,8 @@ export function DocumentSigningPanel(){
    <label className={styles.opsField}><span>{t.documents}</span>
     <select value={selected} disabled={busy} onFocus={list} onChange={e=>{setNotice("");open(e.target.value);}}><option value="">{t.select}</option>
      {rows.map(r=><option key={r.itemId} value={r.itemId}>{r.title} · {t[r.status]||(s=>s.charAt(0).toUpperCase()+s.slice(1))(String(r.status??"").replace(/_/g," ").toLowerCase())}</option>)}</select></label>
-   {detail&&<button type="button" disabled={busy} onClick={review}>{busy?t.busy:detail.status==="DOCUMENT_SIGNED"?t.openAmendment:t.openForSignature}</button>}
-   {detail?.status==="DOCUMENT_SIGNED"&&<button type="button" disabled={busy} onClick={reviewCounter}>{n.openCountersign}</button>}
+   {detail&&<button type="button" disabled={busy} onClick={review}><FileSearch aria-hidden="true"/>{busy?t.busy:detail.status==="DOCUMENT_SIGNED"?t.openAmendment:t.openForSignature}</button>}
+   {detail?.status==="DOCUMENT_SIGNED"&&<button type="button" disabled={busy} onClick={reviewCounter}><FileSearch aria-hidden="true"/>{n.openCountersign}</button>}
   </div>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
   {stored&&<div>
@@ -133,7 +134,7 @@ export function DocumentSigningPanel(){
     style={{width:"100%",height:"60vh",border:"1px solid currentColor",background:"#fff"}}/>
    {!verified&&<p role="alert">{t.notVerified}</p>}
    {verified&&(signing||countersigning)&&<p><label><input type="checkbox" name="readNative" checked={read} disabled={!shown||busy} onChange={e=>setRead(e.target.checked)}/> {t.readToSign}</label>{" "}
-    <button type="button" className={styles.opsPrimary} disabled={busy||!shown||!read} onClick={()=>void native()}>{busy?t.busy:countersigning?n.countersign:n.signNative}</button></p>}
+    <button type="button" className={styles.opsPrimary} disabled={busy||!shown||!read} onClick={()=>void native()}><PenLine aria-hidden="true"/>{busy?t.busy:countersigning?n.countersign:n.signNative}</button></p>}
    {verified&&!countersigning&&<form onSubmit={e=>{e.preventDefault();if(!ready)return;
     if(signing)send("/signatures",{expectedVersion:stored.itemVersion,contentDigest:stored.contentDigest,signatureRef:reference.trim()},t.signed);
     else send("/amendments",{expectedVersion:stored.itemVersion,amendmentReason:why.trim(),previousRef:reference.trim()},t.amended);}}>
@@ -145,7 +146,7 @@ export function DocumentSigningPanel(){
        <input name="reference" required maxLength={160} autoComplete="off" value={reference} onChange={e=>setReference(e.target.value)}/></label>
      </div>
      {!signing&&<p><label><input type="checkbox" checked={read} disabled={!shown} onChange={e=>setRead(e.target.checked)}/> {t.readToAmend}</label></p>}
-     <button type="submit" className={styles.opsPrimary} disabled={!ready||!signing&&!why.trim()}>{busy?t.busy:signing?t.signAction:t.amendAction}</button>
+     <button type="submit" className={styles.opsPrimary} disabled={!ready||!signing&&!why.trim()}><PenLine aria-hidden="true"/>{busy?t.busy:signing?t.signAction:t.amendAction}</button>
     </fieldset>
    </form>}
   </div>}
