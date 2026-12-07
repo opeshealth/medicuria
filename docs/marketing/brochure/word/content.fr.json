@@ -1678,19 +1678,40 @@
     "plain": true
    },
    {
-    "t": "p",
-    "r": [
-     {
-      "x": "40 modules · 261 écrans · anglais et français",
-      "b": false
-     }
+    "t": "spec",
+    "title": "Construit sur des technologies standard",
+    "rows": [
+     [
+      "Base de données",
+      "PostgreSQL 18"
+     ],
+     [
+      "Services",
+      "Java 25, Spring Boot"
+     ],
+     [
+      "Application web",
+      "Next.js et React"
+     ],
+     [
+      "Applications mobiles",
+      "React Native, Expo"
+     ],
+     [
+      "Connexion",
+      "OpenID Connect"
+     ],
+     [
+      "Hébergement",
+      "Kubernetes, Ubuntu"
+     ]
     ]
    },
    {
     "t": "note",
     "r": [
      {
-      "x": "Source : le registre des modules et des écrans. Les chiffres comptent des écrans conçus, pas une déclaration d’acceptation. Douze écrans communs, comme la connexion et l’aide, sont dans les 261 mais n’appartiennent à aucun module.",
+      "x": "40 modules · 261 écrans · anglais et français. Source : le registre des modules et des écrans. Les chiffres comptent des écrans conçus, pas une déclaration d’acceptation. Douze écrans communs, comme la connexion et l’aide, sont dans les 261 mais n’appartiennent à aucun module.",
       "b": false
      }
     ]
