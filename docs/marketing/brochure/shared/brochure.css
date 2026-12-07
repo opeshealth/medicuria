@@ -1,0 +1,66 @@
+/* Medicuria product brochure: shared print styles. Flat, no shadows, no gradients, one size scale. */
+@font-face{font-family:Inter;src:url('../../../../apps/web/public/fonts/inter/InterVariable.woff2') format('woff2');font-weight:100 900;font-display:swap}
+
+:root{
+  --navy:#0A2540; --blue:#0B5FA5; --teal:#12A594; --mist:#F3F7F9; --white:#FFFFFF;
+  --ink:#0A2540; --muted:#4A5B6C; --line:#D5DEE6;
+  /* one type scale, in points (A4 print). 19px = 14.25pt is the lead and card-title size; 11pt is body; nothing under 8pt. */
+  --t-xs:8pt; --t-sm:9.5pt; --t-md:11pt; --t-lg:14.25pt; --t-xl:20pt; --t-2xl:30pt; --t-3xl:44pt;
+  /* one spacing scale, in millimetres */
+  --s1:2mm; --s2:4mm; --s3:6mm; --s4:10mm; --s5:16mm;
+  --radius:3mm;
+  --serif:Georgia,'Times New Roman',Times,serif;
+  --sans:Inter,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+}
+
+/* A4 portrait with 3 mm bleed drawn inside the page. Trim box = 210 x 297 mm. */
+@page{size:210mm 297mm;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#fff;color:var(--ink);font-family:var(--sans);font-size:var(--t-md);line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.12;color:var(--navy)}
+h1{font-size:var(--t-3xl)} h2{font-size:var(--t-2xl)} h3{font-size:var(--t-lg)}
+p{max-width:62ch}
+.eyebrow{font-size:var(--t-xs);letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:600}
+.muted{color:var(--muted)}
+
+.page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page;background:#fff;padding:var(--s4) var(--s4) 14mm}
+.page.mist{background:var(--mist)}
+.page.navy{background:var(--navy);color:#fff}
+.page.navy h1,.page.navy h2,.page.navy h3{color:#fff}
+.page.navy .muted{color:#B9C8D6}
+
+.folio{position:absolute;left:var(--s4);right:var(--s4);bottom:6mm;display:flex;justify-content:space-between;align-items:center;font-size:var(--t-xs);color:var(--muted)}
+.page.navy .folio{color:#B9C8D6}
+.folio img{width:28mm;height:auto}
+
+.grid{display:grid;gap:var(--s2)}
+.cols-2{grid-template-columns:1fr 1fr} .cols-3{grid-template-columns:repeat(3,1fr)} .cols-4{grid-template-columns:repeat(4,1fr)}
+.card{border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s2);background:#fff}
+.mist .card{background:#fff}
+.navy .card{background:transparent;border-color:#2C4A69}
+.card h3{font-size:var(--t-lg);font-family:var(--sans);font-weight:600;margin:var(--s1) 0}
+.card p{font-size:var(--t-md);color:var(--muted)}
+.navy .card p{color:#B9C8D6}
+.icon{width:9mm;height:9mm;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);background:var(--mist);color:var(--blue)}
+.icon svg{width:5.5mm;height:5.5mm;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.navy .icon{background:#12385C;color:#fff}
+.rule{height:.3mm;background:var(--line);border:0;margin:var(--s3) 0}
+.pill{display:inline-block;padding:.6mm 2.4mm;border-radius:10mm;border:.3mm solid var(--blue);color:var(--blue);font-size:var(--t-xs);font-weight:600}
+.note{font-size:var(--t-xs);color:var(--muted)}
+
+/* Colour rules. Text on white or mist: navy, muted grey or blue. Text on navy: white or #B9C8D6 only (never blue, never teal).
+   Icons: blue on white or mist, white on navy. Teal is for 1 mm rules and dots only, never text or icon fills.
+   No shadow, glow, filter, blur or gradient anywhere. */
+.on-light{color:var(--ink)}
+.on-light h1,.on-light h2,.on-light h3,.page.navy .on-light h1,.page.navy .on-light h2,.page.navy .on-light h3{color:var(--navy)}
+.on-light p,.page.navy .on-light p{color:var(--muted)}
+*{text-shadow:none;box-shadow:none;filter:none}
+
+/* French and English pages use the same markup; the lang attribute on <html> selects the text. */
+[lang=en] .fr,[lang=fr] .en{display:none}
+
+@media screen{
+  body{background:#E6ECF1;padding:8mm 0}
+  .page{margin:0 auto 8mm;border:.3mm solid var(--line)}
+}
+@media print{body{padding:0;background:#fff}.page{margin:0;border:0}}

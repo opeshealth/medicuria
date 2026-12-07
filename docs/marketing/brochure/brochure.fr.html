@@ -1,0 +1,851 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Medicuria brochure (FR)</title><style>@font-face{font-family:Inter;src:url('../../../apps/web/public/fonts/inter/InterVariable.woff2') format('woff2');font-weight:100 900}@page{size:210mm 297mm;margin:0}html,body{margin:0;padding:0;background:#fff}.part{display:block;width:210mm}@media screen{body{background:#E6ECF1}}</style></head><body><div class="part" id="part0"></div><template id="tpl0"><style>/* Medicuria product brochure: shared print styles. Flat, no shadows, no gradients, one size scale. */
+@font-face{font-family:Inter;src:url('apps/web/public/fonts/inter/InterVariable.woff2') format('woff2');font-weight:100 900;font-display:swap}
+
+:host{
+  --navy:#0A2540; --blue:#0B5FA5; --teal:#12A594; --mist:#F3F7F9; --white:#FFFFFF;
+  --ink:#0A2540; --muted:#4A5B6C; --line:#D5DEE6;
+  /* one type scale, in points (A4 print). 19px = 14.25pt is the lead and card-title size; 11pt is body; nothing under 8pt. */
+  --t-xs:8pt; --t-sm:9.5pt; --t-md:11pt; --t-lg:14.25pt; --t-xl:20pt; --t-2xl:30pt; --t-3xl:44pt;
+  /* one spacing scale, in millimetres */
+  --s1:2mm; --s2:4mm; --s3:6mm; --s4:10mm; --s5:16mm;
+  --radius:3mm;
+  --serif:Georgia,'Times New Roman',Times,serif;
+  --sans:Inter,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+}
+
+/* A4 portrait with 3 mm bleed drawn inside the page. Trim box = 210 x 297 mm. */
+@page{size:210mm 297mm;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}:host{background:#fff;color:var(--ink);font-family:var(--sans);font-size:var(--t-md);line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.12;color:var(--navy)}
+h1{font-size:var(--t-3xl)} h2{font-size:var(--t-2xl)} h3{font-size:var(--t-lg)}
+p{max-width:62ch}
+.eyebrow{font-size:var(--t-xs);letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:600}
+.muted{color:var(--muted)}
+
+.page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page;background:#fff;padding:var(--s4) var(--s4) 14mm}
+.page.mist{background:var(--mist)}
+.page.navy{background:var(--navy);color:#fff}
+.page.navy h1,.page.navy h2,.page.navy h3{color:#fff}
+.page.navy .muted{color:#B9C8D6}
+
+.folio{position:absolute;left:var(--s4);right:var(--s4);bottom:6mm;display:flex;justify-content:space-between;align-items:center;font-size:var(--t-xs);color:var(--muted)}
+.page.navy .folio{color:#B9C8D6}
+.folio img{width:28mm;height:auto}
+
+.grid{display:grid;gap:var(--s2)}
+.cols-2{grid-template-columns:1fr 1fr} .cols-3{grid-template-columns:repeat(3,1fr)} .cols-4{grid-template-columns:repeat(4,1fr)}
+.card{border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s2);background:#fff}
+.mist .card{background:#fff}
+.navy .card{background:transparent;border-color:#2C4A69}
+.card h3{font-size:var(--t-lg);font-family:var(--sans);font-weight:600;margin:var(--s1) 0}
+.card p{font-size:var(--t-md);color:var(--muted)}
+.navy .card p{color:#B9C8D6}
+.icon{width:9mm;height:9mm;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);background:var(--mist);color:var(--blue)}
+.icon svg{width:5.5mm;height:5.5mm;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.navy .icon{background:#12385C;color:#fff}
+.rule{height:.3mm;background:var(--line);border:0;margin:var(--s3) 0}
+.pill{display:inline-block;padding:.6mm 2.4mm;border-radius:10mm;border:.3mm solid var(--blue);color:var(--blue);font-size:var(--t-xs);font-weight:600}
+.note{font-size:var(--t-xs);color:var(--muted)}
+
+/* Colour rules. Text on white or mist: navy, muted grey or blue. Text on navy: white or #B9C8D6 only (never blue, never teal).
+   Icons: blue on white or mist, white on navy. Teal is for 1 mm rules and dots only, never text or icon fills.
+   No shadow, glow, filter, blur or gradient anywhere. */
+.on-light{color:var(--ink)}
+.on-light h1,.on-light h2,.on-light h3,.page.navy .on-light h1,.page.navy .on-light h2,.page.navy .on-light h3{color:var(--navy)}
+.on-light p,.page.navy .on-light p{color:var(--muted)}
+*{text-shadow:none;box-shadow:none;filter:none}
+
+/* French and English pages use the same markup; the lang attribute on <html> selects the text. */
+[lang=en] .fr,[lang=fr] .en{display:none}
+
+@media screen{
+  body{background:#E6ECF1;padding:8mm 0}
+  .page{margin:0 auto 8mm;border:.3mm solid var(--line)}
+}
+@media print{body{padding:0;background:#fff}.page{margin:0;border:0}}
+
+
+/* Page-local styles. Tokens only; flat; no shadows or gradients. */
+.pill-on-navy{display:inline-block;padding:var(--s1) var(--s2);border-radius:10mm;border:.3mm solid #B9C8D6;color:#fff;font-size:var(--t-sm);font-weight:600;letter-spacing:.06em}
+
+/* ---------- Page 1: cover ---------- */
+.cover{padding:0}
+.cover .logo{position:absolute;left:12mm;top:12mm;width:56mm;height:auto;display:block}
+.cover .tagpill{position:absolute;right:12mm;top:14mm}
+.cover .seal{position:absolute;left:128mm;top:36mm;width:70mm;height:70mm;display:block}
+.cover .head{position:absolute;left:12mm;top:46mm;width:112mm}
+.cover .accent{width:14mm;height:1mm;background:var(--teal);margin-bottom:var(--s3)}
+.cover h1{font-size:var(--t-3xl);line-height:1.12;margin-bottom:var(--s3)}
+.cover .sub{font-size:var(--t-lg);line-height:1.4;color:#B9C8D6;max-width:108mm}
+.cover .ill{position:absolute;left:12mm;top:148mm;width:186mm;height:118mm;background:#fff;color:var(--ink);border-radius:var(--radius);overflow:hidden;display:grid;grid-template-rows:11mm 1fr}
+.cover .cap{position:absolute;left:12mm;top:269mm;font-size:var(--t-sm);color:#B9C8D6}
+
+.ill{font-size:var(--t-xs);line-height:1.3}
+.ill svg{color:var(--blue);width:3.6mm;height:3.6mm;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ill-h{display:flex;align-items:center;gap:var(--s2);padding:0 var(--s2);border-bottom:.3mm solid var(--line)}
+.ill-h img{height:6mm;width:6mm;display:block}
+.ill-h .hn{font-weight:600;font-size:var(--t-sm)}
+.ill-h .grow{flex:1}
+.ill-h .box{display:flex;align-items:center;gap:var(--s1);border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s1) var(--s2);color:var(--muted);min-width:38mm}
+.ill-h .st{display:flex;align-items:center;gap:var(--s1);color:var(--muted)}
+.ill-h .dot{width:2mm;height:2mm;border-radius:50%;background:var(--teal)}
+.ill-h .lng{font-weight:600;color:var(--blue)}
+.ill-b{display:grid;grid-template-columns:42mm 1fr;min-height:0}
+.rail{border-right:.3mm solid var(--line);padding:var(--s2) var(--s1)}
+.rail .rt{color:var(--muted);padding:0 var(--s1) var(--s1);font-weight:600}
+.rail .ri{display:flex;align-items:center;gap:var(--s1);padding:var(--s1);border-radius:var(--s1);color:var(--muted)}
+.rail .on{background:var(--mist);color:var(--blue);font-weight:600}
+.scr{background:var(--mist);padding:var(--s2);display:flex;flex-direction:column;gap:var(--s2);min-width:0}
+.scr-h{display:flex;justify-content:space-between;gap:var(--s2);align-items:flex-start}
+.scr-h h4{font-family:var(--serif);font-weight:400;font-size:var(--t-lg);line-height:1.15;color:var(--navy)}
+.scr-h p{color:var(--muted);max-width:84mm;margin-top:var(--s1)}
+.btns{display:flex;flex-direction:column;gap:var(--s1);align-items:stretch;flex:none;width:44mm}
+.btn{border-radius:var(--radius);padding:var(--s1) var(--s2);font-weight:600;text-align:center;line-height:1.25}
+.btn.p{background:var(--blue);color:#fff}
+.btn.s{background:#fff;color:var(--blue);border:.3mm solid var(--blue)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s1)}
+.tile{min-width:0;background:#fff;border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s1) var(--s2);display:flex;gap:var(--s1);align-items:center;color:var(--blue)}
+.tile b{font-family:var(--serif);font-weight:400;font-size:var(--t-lg);line-height:1;color:var(--navy)}
+.tile span{color:var(--muted);line-height:1.2}
+.q{background:#fff;border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s1) var(--s2) 0;flex:1;min-height:0;overflow:hidden}
+.q .qt{font-weight:600;font-size:var(--t-sm);padding-bottom:var(--s1)}
+.row{display:grid;grid-template-columns:11mm minmax(0,1.4fr) 12mm 12mm minmax(0,1.2fr) minmax(0,1.5fr);gap:var(--s1);align-items:center;height:7mm;border-top:.3mm solid var(--line)}
+.row.hd{color:var(--muted);font-weight:600;height:5.4mm}
+.row .nm{font-weight:600}
+.fl{display:inline-block;padding:0 var(--s1);border-radius:10mm;font-weight:600;white-space:nowrap}
+.fl.a{background:var(--navy);color:#fff}
+.fl.b{border:.3mm solid var(--blue);color:var(--blue)}
+.fl.c{background:var(--mist);color:var(--blue)}
+
+/* ---------- Page 2 ---------- */
+.p2 h2{font-size:var(--t-xl);line-height:1.18;max-width:176mm;margin:var(--s1) 0 var(--s2)}
+.p2{display:flex;flex-direction:column;padding-bottom:18mm}
+.sec{margin-top:auto;padding-top:var(--s2)}
+.sec .eyebrow{margin-bottom:var(--s2);display:flex;align-items:center;gap:var(--s2)}
+.sec .eyebrow::before{content:"";width:6mm;height:1mm;background:var(--teal)}
+.p2 .card{padding:var(--s2)}
+.p2 .card .ch{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s1)}
+.p2 .card h3{margin:0;font-size:var(--t-lg);line-height:1.2}
+.p2 .card p{font-size:var(--t-md)}
+.page .eyebrow{font-size:var(--t-sm)}
+.folio{font-size:var(--t-sm)}
+.p2 .card p{line-height:1.35}
+.ans{display:grid;grid-template-columns:1.6fr 1fr;gap:var(--s3);align-items:start}
+.ans h3{font-size:var(--t-lg);margin-bottom:var(--s2)}
+.ans p{font-size:var(--t-md);line-height:1.4;margin-bottom:var(--s1)}
+.chain{display:grid;grid-template-columns:1fr 1fr;gap:var(--s1);background:var(--mist);border-radius:var(--radius);padding:var(--s2)}
+.chain div{display:flex;align-items:center;gap:var(--s1);font-size:var(--t-sm);font-weight:600;background:#fff;border-radius:var(--s1);padding:var(--s1)}
+.chain .icon{width:6.5mm;height:6.5mm;flex:none}
+.chain .icon svg{width:4mm;height:4mm}
+.facts{margin-top:var(--s2);background:var(--navy);color:#fff;border-radius:var(--radius);display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s3);padding:var(--s2) var(--s3) var(--s3)}
+.fact{border-top:1mm solid var(--teal);padding-top:var(--s2)}
+.fact .fh{display:flex;align-items:center;gap:var(--s2);margin:var(--s1) 0}
+.fact .big{font-family:var(--serif);font-size:var(--t-2xl);line-height:1.05;color:#fff}
+.fact .big small{font-family:var(--sans);font-size:var(--t-md);font-weight:600;margin-left:var(--s1)}
+.fact .lbl{font-size:var(--t-sm);font-weight:600;color:#fff}
+.fact p{font-size:var(--t-md);color:#B9C8D6;margin-top:var(--s1);line-height:1.4}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
+.who .card{display:flex;gap:var(--s2);align-items:flex-start;padding:var(--s2)}
+.who .card h3{margin:0 0 var(--s1)}
+.who .icon{flex:none}
+.status{margin-top:auto;padding-top:var(--s1);font-size:var(--t-sm);color:var(--muted);max-width:none}
+</style><div lang="fr">
+<section class="page navy cover" id="p1">
+  <!-- Tagline: README.md line 3 (Africa medical intelligence synchronized). French line is an editorial adaptation. -->
+  <img class="logo" src="shared/brand/medicuria-logo-reversed.svg" alt="Medicuria">
+  <span class="pill-on-navy tagpill">Système d’information hospitalier</span>
+  <img class="seal" src="shared/brand/medicuria-seal-reversed.svg" alt="" role="presentation">
+  <div class="head"><div class="accent"></div>
+   <h1>L’intelligence médicale de l’Afrique, synchronisée</h1>
+   <!-- Sub line: README.md line 5 (hospital information system for on-premises use in Africa); bilingual web application: README.md line 5 and docs/program/STATUS.md (261 routes in each of two languages). -->
+   <p class="sub">Un système d’information hospitalier, sur place, en français et en anglais.</p></div>
+  <div class="ill" role="img" aria-label="Illustration à plat de l’écran du poste de triage de Medicuria, dessinée avec des données synthétiques.">
+   <div class="ill-h"><img src="shared/brand/medicuria-mark.svg" alt=""><span class="hn">Hôpital exemple</span><span class="grow"></span>
+     <span class="box"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>Rechercher un patient</span>
+     <span class="st lng"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 5h8M8 3v2M5 5c1 4 4 7 7 8M11 5c-1 4-4 7-7 8"/><path d="m13 21 4-9 4 9M14.5 18h5"/></svg>EN | FR</span>
+     <span class="st"><span class="dot"></span>En ligne</span>
+     <span class="st"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/></svg></span><span class="st">Agent de triage</span></div>
+   <div class="ill-b"><div class="rail"><div class="rt">Espaces de travail</div><div class="ri on"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M19 8v6M16 11h6"/></svg><span>Accueil des patients</span></div><div class="ri"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M5 3v6a4 4 0 0 0 8 0V3"/><path d="M9 13v2a5 5 0 0 0 10 0v-1"/><circle cx="19" cy="11" r="2"/></svg><span>Soins cliniques</span></div><div class="ri"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/></svg><span>Diagnostics et pharmacie</span></div><div class="ri"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg><span>Services de soutien</span></div><div class="ri"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14" r="1"/></svg><span>Recettes</span></div><div class="ri"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5.5a3 3 0 0 1 0 5M18 20a6 6 0 0 0-3-5.2"/></svg><span>Personnel</span></div></div>
+     <div class="scr"><div class="scr-h"><div><h4>Poste de triage</h4><p>Arrivées, premier regard, évaluation, réévaluation et transmission pour ce poste. Le service fixe l’ordre de la file.</p></div>
+       <div class="btns"><span class="btn p">Enregistrer une arrivée en urgence</span><span class="btn s">Commencer l’évaluation de triage</span></div></div>
+       <div class="tiles"><div class="tile"><b>2</b><span>Urgences en attente</span></div><div class="tile"><b>3</b><span>Réévaluations prévues</span></div><div class="tile"><b>1</b><span>Blocages de sécurité</span></div><div class="tile"><b>0</b><span>Transmissions non acceptées</span></div></div>
+       <div class="q"><div class="qt">File de triage</div><div class="row hd"><span>Rang</span><span>Patient</span><span>Arrivée</span><span>Attente</span><span>Étape</span><span>Signalements</span></div><div class="row"><span>1</span><span class="nm">Amara Okoye</span><span>08:12</span><span>4 min</span><span>En attente</span><span><span class="fl a">Urgence</span></span></div><div class="row"><span>2</span><span class="nm">Fatou Diallo</span><span>08:05</span><span>–</span><span>En évaluation</span><span>–</span></div><div class="row"><span>3</span><span class="nm">Kwame Asante</span><span>07:58</span><span>18 min</span><span>En attente</span><span><span class="fl b">Blocage de sécurité</span></span></div><div class="row"><span>4</span><span class="nm">Esther Mbarga</span><span>07:49</span><span>–</span><span>Appelé</span><span>–</span></div><div class="row"><span>5</span><span class="nm">Joseph Banda</span><span>07:41</span><span>–</span><span>Affecté</span><span><span class="fl c">Réévaluation</span></span></div></div></div></div>
+  </div>
+  <p class="cap">Illustration avec données synthétiques</p>
+  <div class="folio"><img src="shared/brand/medicuria-logo-reversed.svg" alt="Medicuria"><span>medicuria.com &nbsp;|&nbsp; 1</span></div>
+</section>
+<section class="page p2" id="p2">
+  <div class="eyebrow">Pourquoi Medicuria</div>
+  <h2>Les soins ralentissent quand les dossiers restent sur papier ou dans des systèmes séparés.</h2>
+  <!-- Problem cards: editorial framing of paper and disconnected systems; no statistics are claimed. -->
+  <div class="sec"><div class="eyebrow">Le problème</div><div class="grid cols-3"><div class="card"><div class="ch"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span><h3>Dossiers papier</h3></div><p>Un dossier, un seul endroit à la fois. On repose les mêmes questions.</p></div><div class="card"><div class="ch"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-.12-7.07 5 5 0 0 0-6.95 0l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 .12 7.07 5 5 0 0 0 6.95 0l1.71-1.71"/><path d="M8 2v3M2 8h3M16 19v3M19 16h3"/></svg></span><h3>Outils séparés</h3></div><p>Laboratoire, pharmacie et facturation sur des outils distincts.</p></div><div class="card"><div class="ch"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 20h.01"/><path d="M8.5 16.4a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 5.2-2.7"/><path d="M19 12.9a10 10 0 0 0-2-1.6"/><path d="M2 8.8a15 15 0 0 1 4.2-2.7"/><path d="M10.7 5c4 -.4 8.1.9 11.3 3.8"/><path d="m2 2 20 20"/></svg></span><h3>Réseau fragile</h3></div><p>Un outil qui dépend d’un service distant s’arrête avec le réseau.</p></div></div></div>
+  <div class="sec"><div class="eyebrow">La réponse</div>
+   <div class="ans"><div><h3>Un seul système pour tout l’hôpital</h3>
+    <!-- README.md lines 5-6; offline queue: docs/authority/MEDICURIA_Platform_Architecture_v2.1.md section 12 and docs/program/STATUS.md (staff mobile offline queue) -->
+    <p>Medicuria est un système d’information hospitalier à installer sur place, en Afrique. Il réunit tous les services de l’hôpital dans des espaces de travail par rôle, de l’enregistrement à la facturation.</p><p>Il fonctionne en français et en anglais. Il est conçu pour continuer quand le réseau tombe, avec une file locale sécurisée.</p></div>
+    <div class="chain" aria-hidden="true"><div><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M19 8v6M16 11h6"/></svg></span><span>Enregistrement</span></div><div><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 3 2 20h20z"/><path d="M12 10v5M12 18h.01"/></svg></span><span>Triage</span></div><div><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span><span>Dossiers cliniques</span></div><div><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></span><span>Soins infirmiers</span></div><div><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/></svg></span><span>Laboratoire</span></div><div><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m10.5 20.5-7-7a4.95 4.95 0 0 1 7-7l7 7a4.95 4.95 0 0 1-7 7z"/><path d="m8.5 8.5 7 7"/></svg></span><span>Pharmacie</span></div><div><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14" r="1"/></svg></span><span>Facturation</span></div><div><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/></svg></span><span>Exploitation</span></div></div></div>
+   <div class="facts navy"><!-- registers/canonical-modules.json: module_register has 40 entries (M01-M40) --><div class="fact"><div class="fh"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></span><div class="big">40<small>modules</small></div></div><p>De l’enregistrement à la gestion de l’hôpital.</p></div><!-- registers/canonical-screens.json: screens has 261 entries, every entry has en and fr; docs/program/STATUS.md: 261 routes in each of two languages --><div class="fact"><div class="fh"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><div class="big">261<small>écrans</small></div></div><p>Chacun en français et en anglais.</p></div><!-- README.md line 5: hospital information system for on-premises use --><div class="fact"><div class="fh"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg></span><div class="big">Sur site</div></div><p>Sur vos propres serveurs, dans l’hôpital.</p></div></div></div>
+  <div class="sec"><div class="eyebrow">À qui il s’adresse</div><div class="who"><div class="card"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M2 21h20"/><path d="M8 7h4M8 11h4M8 15h4"/></svg></span><div><h3>Directions d’hôpital</h3><p>Patients, stocks, personnel et facturation au même endroit.</p></div></div><div class="card"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 3v6a4 4 0 0 0 8 0V3"/><path d="M9 13v2a5 5 0 0 0 10 0v-1"/><circle cx="19" cy="11" r="2"/></svg></span><div><h3>Équipes cliniques</h3><p>Chaque rôle ouvre un espace conçu pour son travail.</p></div></div><div class="card"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M3 21h18"/><path d="M5 21V10M9 21V10M15 21V10M19 21V10"/><path d="m2 10 10-6 10 6z"/></svg></span><div><h3>Ministères de la santé</h3><p>Établissement par établissement, dossiers patients séparés.</p></div></div><div class="card"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg></span><div><h3>Partenaires et équipes IT</h3><p>Planifier l’installation et vérifier les paquets signés.</p></div></div></div></div>
+  <p class="status">Medicuria est en validation technique et n’est pas certifié. Voir la quatrième de couverture.</p>
+  <!-- Status wording: README.md "What can I run?" (hospital production release denied; 0 of 40 modules independently accepted). -->
+  <div class="folio"><img src="shared/brand/medicuria-logo.svg" alt="Medicuria"><span>medicuria.com &nbsp;|&nbsp; 2</span></div>
+</section>
+</div></template><div class="part" id="part1"></div><template id="tpl1"><style>/* Medicuria product brochure: shared print styles. Flat, no shadows, no gradients, one size scale. */
+@font-face{font-family:Inter;src:url('apps/web/public/fonts/inter/InterVariable.woff2') format('woff2');font-weight:100 900;font-display:swap}
+
+:host{
+  --navy:#0A2540; --blue:#0B5FA5; --teal:#12A594; --mist:#F3F7F9; --white:#FFFFFF;
+  --ink:#0A2540; --muted:#4A5B6C; --line:#D5DEE6;
+  /* one type scale, in points (A4 print). 19px = 14.25pt is the lead and card-title size; 11pt is body; nothing under 8pt. */
+  --t-xs:8pt; --t-sm:9.5pt; --t-md:11pt; --t-lg:14.25pt; --t-xl:20pt; --t-2xl:30pt; --t-3xl:44pt;
+  /* one spacing scale, in millimetres */
+  --s1:2mm; --s2:4mm; --s3:6mm; --s4:10mm; --s5:16mm;
+  --radius:3mm;
+  --serif:Georgia,'Times New Roman',Times,serif;
+  --sans:Inter,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+}
+
+/* A4 portrait with 3 mm bleed drawn inside the page. Trim box = 210 x 297 mm. */
+@page{size:210mm 297mm;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}:host{background:#fff;color:var(--ink);font-family:var(--sans);font-size:var(--t-md);line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.12;color:var(--navy)}
+h1{font-size:var(--t-3xl)} h2{font-size:var(--t-2xl)} h3{font-size:var(--t-lg)}
+p{max-width:62ch}
+.eyebrow{font-size:var(--t-xs);letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:600}
+.muted{color:var(--muted)}
+
+.page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page;background:#fff;padding:var(--s4) var(--s4) 14mm}
+.page.mist{background:var(--mist)}
+.page.navy{background:var(--navy);color:#fff}
+.page.navy h1,.page.navy h2,.page.navy h3{color:#fff}
+.page.navy .muted{color:#B9C8D6}
+
+.folio{position:absolute;left:var(--s4);right:var(--s4);bottom:6mm;display:flex;justify-content:space-between;align-items:center;font-size:var(--t-xs);color:var(--muted)}
+.page.navy .folio{color:#B9C8D6}
+.folio img{width:28mm;height:auto}
+
+.grid{display:grid;gap:var(--s2)}
+.cols-2{grid-template-columns:1fr 1fr} .cols-3{grid-template-columns:repeat(3,1fr)} .cols-4{grid-template-columns:repeat(4,1fr)}
+.card{border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s2);background:#fff}
+.mist .card{background:#fff}
+.navy .card{background:transparent;border-color:#2C4A69}
+.card h3{font-size:var(--t-lg);font-family:var(--sans);font-weight:600;margin:var(--s1) 0}
+.card p{font-size:var(--t-md);color:var(--muted)}
+.navy .card p{color:#B9C8D6}
+.icon{width:9mm;height:9mm;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);background:var(--mist);color:var(--blue)}
+.icon svg{width:5.5mm;height:5.5mm;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.navy .icon{background:#12385C;color:#fff}
+.rule{height:.3mm;background:var(--line);border:0;margin:var(--s3) 0}
+.pill{display:inline-block;padding:.6mm 2.4mm;border-radius:10mm;border:.3mm solid var(--blue);color:var(--blue);font-size:var(--t-xs);font-weight:600}
+.note{font-size:var(--t-xs);color:var(--muted)}
+
+/* Colour rules. Text on white or mist: navy, muted grey or blue. Text on navy: white or #B9C8D6 only (never blue, never teal).
+   Icons: blue on white or mist, white on navy. Teal is for 1 mm rules and dots only, never text or icon fills.
+   No shadow, glow, filter, blur or gradient anywhere. */
+.on-light{color:var(--ink)}
+.on-light h1,.on-light h2,.on-light h3,.page.navy .on-light h1,.page.navy .on-light h2,.page.navy .on-light h3{color:var(--navy)}
+.on-light p,.page.navy .on-light p{color:var(--muted)}
+*{text-shadow:none;box-shadow:none;filter:none}
+
+/* French and English pages use the same markup; the lang attribute on <html> selects the text. */
+[lang=en] .fr,[lang=fr] .en{display:none}
+
+@media screen{
+  body{background:#E6ECF1;padding:8mm 0}
+  .page{margin:0 auto 8mm;border:.3mm solid var(--line)}
+}
+@media print{body{padding:0;background:#fff}.page{margin:0;border:0}}
+
+
+.page h2{font-size:var(--t-xl);max-width:190mm}
+.head p{margin-top:var(--s2);font-size:var(--t-lg);line-height:1.4;color:var(--muted);max-width:178mm}
+.head h2{margin-top:var(--s1)}
+.tiny{width:4mm;height:4mm;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* flow diagram */
+.flow{margin-top:var(--s3);display:grid;grid-template-columns:1fr 7mm 1fr 7mm 1fr 7mm 1fr;align-items:stretch}
+.node{border:.3mm solid var(--line);border-top:1mm solid var(--navy);border-radius:var(--radius);padding:var(--s2) 3mm;background:#fff;display:flex;flex-direction:column;gap:var(--s1);min-height:36mm}
+.node .top{display:flex;justify-content:space-between;align-items:center}
+.node .num{font-size:var(--t-sm);font-weight:700;color:var(--blue);letter-spacing:.04em}
+.node h3{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;line-height:1.2;color:var(--navy)}
+.node p{display:none}
+.arrow{display:flex;align-items:center;justify-content:center}
+.arrow svg{width:7mm;height:6mm;stroke:var(--blue);fill:none;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round}
+.elbow{grid-column:1 / -1;height:7mm}
+.elbow svg{display:block;width:190mm;height:7mm;stroke:var(--blue);fill:none;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* stage cards */
+.stages{margin-top:var(--s2);display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
+.p3 .stages{margin-top:var(--s4)}
+.stage{border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s2);background:#fff;display:flex;flex-direction:column;gap:var(--s1)}
+.stage .t{display:flex;align-items:center;gap:var(--s2)}
+.stage .t h3{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;margin:0;line-height:1.2}
+.stage .t h3 .n{display:inline-block;min-width:5mm;margin-right:1mm;color:var(--blue);font-weight:700}
+.stage p{font-size:var(--t-md);color:var(--ink);line-height:1.4;max-width:none}
+.pills{display:flex;flex-wrap:wrap;gap:1mm;margin-top:auto;padding-top:var(--s1)}
+.pills .pill{font-size:var(--t-xs)}
+
+/* screen illustration (chrome at 8pt, allowed for illustrations) */
+.shotwrap{margin-top:var(--s3);display:grid;grid-template-columns:124mm 1fr;gap:var(--s3);align-items:start}
+.shot{border:.3mm solid var(--line);border-radius:var(--radius);overflow:hidden;background:#fff}
+.shot .bar{background:var(--navy);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:1.6mm 3mm;font-size:var(--t-xs)}
+.shot .bar b{font-weight:600}
+.shot .bar span{color:#B9C8D6}
+.shot .banner{background:var(--mist);border-bottom:.3mm solid var(--line);padding:2mm 3mm;display:flex;justify-content:space-between;align-items:center;gap:var(--s2)}
+.shot .banner .who{font-size:var(--t-xs);font-weight:700;color:var(--navy)}
+.shot .banner .id{font-size:var(--t-xs);color:var(--muted)}
+.shot .chip{display:inline-flex;align-items:center;gap:1mm;border:.3mm solid var(--blue);color:var(--blue);border-radius:10mm;padding:.5mm 2mm;font-size:var(--t-xs);font-weight:600;background:#fff;white-space:nowrap}
+.shot .body{padding:2.4mm 3mm 3mm;display:grid;grid-template-columns:1fr 1fr;gap:3mm}
+.shot .panel{border:.3mm solid var(--line);border-radius:2mm;padding:2.4mm}
+.shot .panel h4{font-family:var(--sans);font-size:var(--t-xs);font-weight:700;color:var(--navy);display:flex;align-items:center;gap:1mm;margin-bottom:1.6mm}
+.shot .panel h4 .tiny{color:var(--blue)}
+.shot label{display:block;font-size:var(--t-xs);color:var(--muted);margin-top:1.4mm}
+.shot .field{border:.3mm solid var(--line);border-radius:1.4mm;padding:1.2mm 2mm;font-size:var(--t-xs);color:var(--navy);background:#fff;margin-top:.6mm}
+.shot .btn{display:inline-block;margin-top:2.4mm;border:.3mm solid var(--blue);color:var(--blue);border-radius:1.4mm;padding:1.2mm 2.6mm;font-size:var(--t-xs);font-weight:700;background:#fff}
+.shot .btn.pri{background:var(--blue);color:#fff}
+.shot .checks{list-style:none;display:grid;grid-template-columns:auto auto;column-gap:2mm;justify-content:space-between}
+.shot .checks li{display:flex;align-items:center;gap:1.6mm;font-size:var(--t-xs);padding:.9mm 0;color:var(--navy);white-space:nowrap}
+.shot .checks .box{width:3.4mm;height:3.4mm;border-radius:.8mm;background:var(--blue);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.shot .checks .box svg{width:2.4mm;height:2.4mm;stroke:#fff;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.shot .dose{grid-column:1 / -1;font-size:var(--t-xs);color:var(--muted);border-bottom:.3mm solid var(--line);padding-bottom:2mm}
+.shot .dose b{color:var(--navy);font-weight:700}
+.shotnote{font-size:var(--t-xs);color:var(--muted);margin-top:1.4mm}
+.side{display:flex;flex-direction:column;gap:var(--s2)}
+.side h3{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;line-height:1.2}
+.side .row{display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);align-items:start}
+.side .row p{font-size:var(--t-md);line-height:1.4;color:var(--ink)}
+
+/* hospital-set band */
+.band{margin-top:var(--s3);border-top:.3mm solid var(--line);padding-top:var(--s2);display:grid;grid-template-columns:9mm 1fr;column-gap:var(--s2);align-items:start}
+.band p{font-size:var(--t-md);color:var(--ink);line-height:1.4;max-width:none}
+.band p b{font-weight:700;color:var(--navy)}
+/* across every stage */
+.thru{margin-top:var(--s2);border-top:.3mm solid var(--line);padding-top:var(--s2)}
+.thru>h3{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;margin-bottom:var(--s1)}
+.thru .grid{gap:var(--s3)}
+.thru .item{display:grid;grid-template-columns:9mm 1fr;column-gap:var(--s2);align-items:start}
+.thru .item h4{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;line-height:1.2;margin-bottom:.6mm;color:var(--navy)}
+.thru .item p{font-size:var(--t-md);color:var(--ink);line-height:1.4}
+</style><div lang="fr">
+<!-- Sources (full list in SOURCES.md):
+ Journey order, module names: registers/canonical-modules.json (M01-M16), screen names: registers/canonical-screens.json
+ Triage second-clinician priority: apps/web/components/triage/TriagePriorityPanel.tsx
+ NEWS2/PEWS: apps/web/components/dashboards/kit/clinical-scores.ts, apps/web/components/observations/ObservationCapture.tsx
+ Bedside barcode check: apps/web/components/dose-administration/DoseAdministrationWorkbench.tsx
+ Allergy status wording: apps/web/components/allergies/allergy-i18n.ts, apps/web/components/dashboards/kit/Controls.tsx (PatientBanner)
+ Lab: apps/web/components/lab/LabWorkbench.tsx; imaging: apps/web/components/imaging/ImagingWorkbench.tsx
+ Theatre: apps/web/components/m14/M14Workbench.tsx; blood bank: apps/web/components/m15/BloodBankWorkbench.tsx
+-->
+<section class="page p3" aria-label="Le parcours clinique">
+ <header class="head"><div class="eyebrow">Le parcours clinique</div><h2>Un patient, un dossier, de l'accueil jusqu'au service</h2><p>Sur papier, l'histoire d'un patient est éparpillée entre registres, formulaires et chemises. Medicuria suit le patient en huit étapes dans un seul dossier.</p></header>
+ <div class="flow" role="list" aria-label="Le parcours du patient en huit étapes"><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><span class="num">Étape 1</span></div><h3>Enregistrement</h3><p>Retrouver ou enregistrer le patient, planifier la visite.</p></div><div class="arrow" aria-hidden="true"><svg viewBox="0 0 7 6"><path d="M.8 3H6M4.2 1.2 6 3 4.2 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span class="num">Étape 2</span></div><h3>Triage</h3><p>File d'attente, évaluation, priorité et transmission.</p></div><div class="arrow" aria-hidden="true"><svg viewBox="0 0 7 6"><path d="M.8 3H6M4.2 1.2 6 3 4.2 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span><span class="num">Étape 3</span></div><h3>Consultation et dossier</h3><p>Notes, diagnostics, constantes et séjour.</p></div><div class="arrow" aria-hidden="true"><svg viewBox="0 0 7 6"><path d="M.8 3H6M4.2 1.2 6 3 4.2 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span><span class="num">Étape 4</span></div><h3>Soins et médicaments</h3><p>Prescription, contrôle de dose au lit, soins du service.</p></div><div class="elbow" aria-hidden="true"><svg viewBox="0 0 190 7" preserveAspectRatio="none"><path d="M168.875 0V3.5H21.125V6.4M19.3 4.8 21.125 6.6 22.95 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 2v7.5L4 20a1 1 0 0 0 .9 1.5h14.2A1 1 0 0 0 20 20l-6-10.5V2"/><path d="M8.5 2h7M7 16h10"/></svg></span><span class="num">Étape 5</span></div><h3>Laboratoire et imagerie</h3><p>Demandes, prélèvements, résultats et comptes rendus.</p></div><div class="arrow" aria-hidden="true"><svg viewBox="0 0 7 6"><path d="M.8 3H6M4.2 1.2 6 3 4.2 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></span><span class="num">Étape 6</span></div><h3>Bloc opératoire</h3><p>Programmation, listes de contrôle, compte rendu, réveil.</p></div><div class="arrow" aria-hidden="true"><svg viewBox="0 0 7 6"><path d="M.8 3H6M4.2 1.2 6 3 4.2 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span><span class="num">Étape 7</span></div><h3>Banque de sang</h3><p>Poches, compatibilité, délivrance, contrôles transfusionnels.</p></div><div class="arrow" aria-hidden="true"><svg viewBox="0 0 7 6"><path d="M.8 3H6M4.2 1.2 6 3 4.2 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></span><span class="num">Étape 8</span></div><h3>Sortie</h3><p>Planification, autorisation, référence et transmission.</p></div></div>
+ <div class="stages"><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><h3><span class="n">1</span>Enregistrement</h3></div><p>Cherchez d'abord ; n'enregistrez que si le patient est nouveau. La revue des doublons et les fusions approuvées aident à garder un seul dossier par personne. Rendez-vous et listes d'attente sont dans le même système.</p><div class="pills"><span class="pill">Enregistrement des patients</span><span class="pill">Rendez-vous et planification</span></div></article><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><h3><span class="n">2</span>Triage</h3></div><p>Les arrivées rejoignent la file de triage ou l'accueil des urgences. Un clinicien évalue et signe ; un second fixe la priorité. Les libellés de priorité viennent de la politique de votre hôpital.</p><div class="pills"><span class="pill">Triage et accueil des urgences</span></div></article><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span><h3><span class="n">3</span>Consultation et dossier</h3></div><p>Séjours, admissions et tableau des lits côtoient notes et diagnostics. Les constantes portent un score adulte (NEWS2) ou pédiatrique (PEWS). Une note signée s'amende par un amendement lié.</p><div class="pills"><span class="pill">Séjours, admission et lits</span><span class="pill">Notes cliniques et diagnostics</span><span class="pill">Observations et constantes</span></div></article><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span><h3><span class="n">4</span>Soins infirmiers et médicaments</h3></div><p>Le prescripteur voit une revue de sécurité médicamenteuse et le statut allergique. Au lit, l'infirmier scanne le bracelet et le code-barres de la dose et confirme les vérifications requises. Doses refusées, omises ou suspendues : consignées.</p><div class="pills"><span class="pill">Prescription</span><span class="pill">Dispensation pharmaceutique</span><span class="pill">Administration des médicaments</span><span class="pill">Soins infirmiers</span></div></article></div>
+ <div class="folio"><img src="shared/brand/medicuria-logo.svg" alt="Medicuria"><span>Medicuria | medicuria.com | 3</span></div>
+</section>
+<section class="page mist p4" aria-label="Le parcours clinique, suite">
+ <header class="head"><div class="eyebrow">Le parcours clinique, suite</div><h2>Au lit du patient, les contrôles font partie du flux</h2></header>
+ <div class="shotwrap"><div><figure class="shot" role="img" aria-label="Illustration à plat de l'écran de vérification de dose au lit du patient : bandeau patient avec statut allergique, deux champs de code-barres, la dose prescrite, cinq vérifications requises et un bouton Enregistrer l'administration.">
+ <div class="bar"><b>Administration des médicaments</b><span>Vérification de dose au lit du patient</span></div>
+ <div class="banner"><div><div class="who">Patient synthétique : Amina Okafor</div><div class="id">N° hospitalier DEMO-0417 | Service 2, lit 6</div></div><span class="chip"><svg class="tiny" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Statut allergique affiché ici</span></div>
+ <div class="body">
+  <div class="dose">Dose prescrite: <b>Paracétamol 500 mg comprimé, voie orale</b></div>
+  <div class="panel"><h4><svg class="tiny" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 7v10M12 7v10M16 7v10"/></svg>Vérification par code-barres au chevet (BCMA)</h4>
+   <label>Code-barres bracelet patient</label><div class="field">WB-DEMO-0417</div>
+   <label>Code-barres produit / médicament</label><div class="field">DEMO-UNIT-0233</div>
+   <span class="btn">Appliquer le scan</span></div>
+  <div class="panel"><h4><svg class="tiny" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg>Confirmer les vérifications requises</h4><ul class="checks"><li><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></span>Bon patient</li><li><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></span>Bon médicament</li><li><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></span>Bonne dose</li><li><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></span>Bonne voie</li><li><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></span>Bon moment</li></ul>
+   <span class="btn pri">Enregistrer l'administration</span></div>
+ </div>
+</figure>
+<p class="shotnote">Illustration avec données synthétiques. Dessinée d'après l'écran de vérification de dose au lit du patient.</p></div><div class="side"><h3>Ce que l'écran impose</h3><div class="row"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 7v10M12 7v10M16 7v10"/></svg></span><p>Les codes-barres du bracelet et de la dose remplissent l'identification.</p></div><div class="row"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><p>L'administration est bloquée si les données de sécurité sont incomplètes.</p></div><div class="row"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg></span><p>Le statut allergique est une évaluation explicite : « non évalué » n'est jamais « aucune allergie connue ».</p></div></div></div>
+ <div class="stages"><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 2v7.5L4 20a1 1 0 0 0 .9 1.5h14.2A1 1 0 0 0 20 20l-6-10.5V2"/><path d="M8.5 2h7M7 16h10"/></svg></span><h3><span class="n">5</span>Laboratoire et imagerie</h3></div><p>Demander, prélever et réceptionner ; saisir, valider et libérer les résultats. Un résultat critique ne se clôt que par la prise en compte enregistrée d'un clinicien, jamais par le temps. Les images s'ouvrent dans votre visionneuse PACS ; Medicuria n'en stocke aucune.</p><div class="pills"><span class="pill">Laboratoire</span><span class="pill">Imagerie et radiologie</span></div></article><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></span><h3><span class="n">6</span>Bloc opératoire</h3></div><p>Réserver les interventions, confirmer la préparation, puis tenir le dossier d'anesthésie, le compte rendu opératoire et la transmission de réveil. Les listes de contrôle reprennent vos points approuvés ; s'il n'y en a pas, l'écran le dit.</p><div class="pills"><span class="pill">Chirurgie et bloc opératoire</span></div></article><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span><h3><span class="n">7</span>Banque de sang</h3></div><p>Suivre chaque poche de l'entrée et du dépistage à la compatibilité, la réservation et la délivrance. Deux personnes vérifient au lit. Sans règle de compatibilité approuvée par votre service de transfusion, l'action est bloquée.</p></article><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></span><h3><span class="n">8</span>Sortie</h3></div><p>La sortie est planifiée puis autorisée, en deux étapes. Les références sont préparées, acceptées, transmises et suivies jusqu'à leur clôture.</p><div class="pills"><span class="pill">Séjours, admission et lits</span><span class="pill">Références et transitions</span></div></article></div>
+ <div class="band"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span><p><b>Réglé par votre hôpital.</b> Libellés de priorité, listes de contrôle, plages de laboratoire et règles de compatibilité sont fixés par chaque hôpital. Medicuria n'en revendique aucune validation.</p></div>
+ <div class="folio"><img src="shared/brand/medicuria-logo.svg" alt="Medicuria"><span>Medicuria | medicuria.com | 4</span></div>
+</section>
+</div></template><div class="part" id="part2"></div><template id="tpl2"><style>/* Medicuria product brochure: shared print styles. Flat, no shadows, no gradients, one size scale. */
+@font-face{font-family:Inter;src:url('apps/web/public/fonts/inter/InterVariable.woff2') format('woff2');font-weight:100 900;font-display:swap}
+
+:host{
+  --navy:#0A2540; --blue:#0B5FA5; --teal:#12A594; --mist:#F3F7F9; --white:#FFFFFF;
+  --ink:#0A2540; --muted:#4A5B6C; --line:#D5DEE6;
+  /* one type scale, in points (A4 print). 19px = 14.25pt is the lead and card-title size; 11pt is body; nothing under 8pt. */
+  --t-xs:8pt; --t-sm:9.5pt; --t-md:11pt; --t-lg:14.25pt; --t-xl:20pt; --t-2xl:30pt; --t-3xl:44pt;
+  /* one spacing scale, in millimetres */
+  --s1:2mm; --s2:4mm; --s3:6mm; --s4:10mm; --s5:16mm;
+  --radius:3mm;
+  --serif:Georgia,'Times New Roman',Times,serif;
+  --sans:Inter,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+}
+
+/* A4 portrait with 3 mm bleed drawn inside the page. Trim box = 210 x 297 mm. */
+@page{size:210mm 297mm;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}:host{background:#fff;color:var(--ink);font-family:var(--sans);font-size:var(--t-md);line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.12;color:var(--navy)}
+h1{font-size:var(--t-3xl)} h2{font-size:var(--t-2xl)} h3{font-size:var(--t-lg)}
+p{max-width:62ch}
+.eyebrow{font-size:var(--t-xs);letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:600}
+.muted{color:var(--muted)}
+
+.page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page;background:#fff;padding:var(--s4) var(--s4) 14mm}
+.page.mist{background:var(--mist)}
+.page.navy{background:var(--navy);color:#fff}
+.page.navy h1,.page.navy h2,.page.navy h3{color:#fff}
+.page.navy .muted{color:#B9C8D6}
+
+.folio{position:absolute;left:var(--s4);right:var(--s4);bottom:6mm;display:flex;justify-content:space-between;align-items:center;font-size:var(--t-xs);color:var(--muted)}
+.page.navy .folio{color:#B9C8D6}
+.folio img{width:28mm;height:auto}
+
+.grid{display:grid;gap:var(--s2)}
+.cols-2{grid-template-columns:1fr 1fr} .cols-3{grid-template-columns:repeat(3,1fr)} .cols-4{grid-template-columns:repeat(4,1fr)}
+.card{border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s2);background:#fff}
+.mist .card{background:#fff}
+.navy .card{background:transparent;border-color:#2C4A69}
+.card h3{font-size:var(--t-lg);font-family:var(--sans);font-weight:600;margin:var(--s1) 0}
+.card p{font-size:var(--t-md);color:var(--muted)}
+.navy .card p{color:#B9C8D6}
+.icon{width:9mm;height:9mm;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);background:var(--mist);color:var(--blue)}
+.icon svg{width:5.5mm;height:5.5mm;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.navy .icon{background:#12385C;color:#fff}
+.rule{height:.3mm;background:var(--line);border:0;margin:var(--s3) 0}
+.pill{display:inline-block;padding:.6mm 2.4mm;border-radius:10mm;border:.3mm solid var(--blue);color:var(--blue);font-size:var(--t-xs);font-weight:600}
+.note{font-size:var(--t-xs);color:var(--muted)}
+
+/* Colour rules. Text on white or mist: navy, muted grey or blue. Text on navy: white or #B9C8D6 only (never blue, never teal).
+   Icons: blue on white or mist, white on navy. Teal is for 1 mm rules and dots only, never text or icon fills.
+   No shadow, glow, filter, blur or gradient anywhere. */
+.on-light{color:var(--ink)}
+.on-light h1,.on-light h2,.on-light h3,.page.navy .on-light h1,.page.navy .on-light h2,.page.navy .on-light h3{color:var(--navy)}
+.on-light p,.page.navy .on-light p{color:var(--muted)}
+*{text-shadow:none;box-shadow:none;filter:none}
+
+/* French and English pages use the same markup; the lang attribute on <html> selects the text. */
+[lang=en] .fr,[lang=fr] .en{display:none}
+
+@media screen{
+  body{background:#E6ECF1;padding:8mm 0}
+  .page{margin:0 auto 8mm;border:.3mm solid var(--line)}
+}
+@media print{body{padding:0;background:#fff}.page{margin:0;border:0}}
+
+
+.rule-t{width:12mm;height:1mm;background:var(--teal);margin-bottom:var(--s2)}
+.head{padding-bottom:var(--s2)}
+.head h2{margin:var(--s1) 0 var(--s2)}
+.lead{font-size:var(--t-lg);line-height:1.35;max-width:none}
+
+.p5 .lead{color:var(--muted)}
+.bands{display:grid;gap:var(--s1)}
+.band{border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s1) var(--s2) var(--s2);background:#fff}
+.band-h{display:flex;align-items:center;gap:var(--s1);margin-bottom:var(--s1)}
+.band-h h3{font-family:var(--sans);font-weight:600;font-size:var(--t-lg);line-height:1.1;color:var(--navy);flex:1}
+.count{font-size:var(--t-xs);color:var(--muted);font-weight:600}
+.items{display:grid;grid-template-columns:1fr 1fr;gap:var(--s1) var(--s2)}
+.item{display:grid;grid-template-columns:7mm 1fr;gap:var(--s1);align-items:start}
+.icon.sm{width:7mm;height:7mm}
+.icon.sm svg{width:4.4mm;height:4.4mm}
+.item b{display:block;font-size:var(--t-md);font-weight:600;line-height:1.3;color:var(--navy)}
+.item span.d{display:block;font-size:var(--t-md);color:var(--muted);line-height:1.3}
+.next{display:flex;align-items:center;gap:var(--s1);margin-top:var(--s2);font-size:var(--t-md);color:var(--navy);font-weight:600}
+.next .icon{width:7mm;height:7mm}
+.next .icon svg{width:4.4mm;height:4.4mm}
+.p5 .note{margin-top:var(--s1);max-width:none}
+
+.p6 .eyebrow{color:#B9C8D6}
+.p6 .lead{color:#B9C8D6}
+.cards6{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
+.c6{border:.3mm solid #2C4A69;border-radius:var(--radius);padding:var(--s2);display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);align-items:start}
+.p6 .icon{background:#12385C;color:#fff}
+.c6 h3{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;margin:0 0 var(--s1);color:#fff;line-height:1.15}
+.c6 p{font-size:var(--t-md);color:#B9C8D6;line-height:1.35}
+.dia{border:.3mm solid #2C4A69;border-radius:var(--radius);padding:var(--s2) var(--s3);margin-top:var(--s2)}
+.dia-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:var(--s1)}
+.dia-top b{font-family:var(--serif);font-weight:400;font-size:var(--t-lg);color:#fff}
+.dia-top span{font-size:var(--t-xs);color:#B9C8D6}
+.lane{display:grid;grid-template-columns:34mm 10mm 1fr 34mm;gap:var(--s2);align-items:center;margin:1.2mm 0}
+.chip{border-radius:var(--radius);background:#12385C;color:#fff;font-size:var(--t-sm);padding:1mm 2mm;line-height:1.25}
+.arrow{width:8mm;height:5mm;color:#fff}
+.arrow svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rows{display:grid;grid-template-columns:repeat(3,1fr);gap:1mm}
+.rows i{display:block;height:5mm;border-radius:1mm;border:.3mm dashed #6F89A3;background:transparent}
+.rows i.on{background:#fff;border:.3mm solid #fff}
+.tag{font-size:var(--t-xs);color:#B9C8D6;line-height:1.3}
+.dia-cap{font-size:var(--t-md);color:#B9C8D6;margin-top:var(--s1);max-width:none;line-height:1.35}
+.built{display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);align-items:start;border-top:.3mm solid #2C4A69;margin-top:var(--s2);padding-top:var(--s2)}
+.built b{display:block;font-family:var(--serif);font-weight:400;font-size:var(--t-lg);color:#fff;margin-bottom:var(--s1)}
+.built p{font-size:var(--t-md);color:#B9C8D6;max-width:none;line-height:1.35}
+</style><div lang="fr">
+<section class="page p5">
+ <!-- Source (intro): README.md ("brings patient registration, triage, clinical records, nursing, pharmacy, laboratory, billing and hospital operations into role-based workspaces") -->
+ <div class="head">
+  <div class="rule-t"></div>
+  <div class="eyebrow">Piloter tout l'hôpital</div>
+  <h2>Piloter tout l'hôpital.</h2>
+  <p class="lead">L'argent, les stocks, le personnel et le matériel vivent souvent dans des registres séparés. Medicuria les réunit dans le système du dossier patient.</p>
+ </div>
+ <div class="bands">
+ <!-- Source: registers/canonical-modules.json M19, M20; registers/canonical-screens.json M19-S01..S07, M20-S01..S06; services/operations-core V120 (append-only ledger, CHARGE_REVERSAL and REFUND kinds) -->
+<div class="band">
+  <div class="band-h"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h18v12H3z M3 7l3-3h12l3 3 M15 13h3"/></svg></span><h3>Facturation et assurances</h3><span class="count">13 écrans</span></div>
+  <div class="items"><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6"/></svg></span><div><b>Actes et factures</b><span class="d">Vérifiés, puis facturés.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h18v12H3z M3 7l3-3h12l3 3 M15 13h3"/></svg></span><div><b>Caisse et reçus</b><span class="d">Paiements, reçus, rapprochement.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 1 3 6 M4 18v-5h5"/></svg></span><div><b>Remboursements</b><span class="d">Étapes distinctes et tracées.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4"/></svg></span><div><b>Assurances et dossiers</b><span class="d">Éligibilité, recours, règlement.</span></div></div></div>
+ </div>
+<!-- Source: registers/canonical-modules.json M13, M21, M22; registers/canonical-screens.json M13-S01..S07, M21-S01..S06, M22-S01..S05; services/pharmacy-core V002 (stock ledger) -->
+<div class="band">
+  <div class="band-h"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 4.5l10 10a4.2 4.2 0 0 1-6 6l-10-10a4.2 4.2 0 0 1 6-6z M8 8l7 7"/></svg></span><h3>Pharmacie et magasins</h3><span class="count">18 écrans</span></div>
+  <div class="items"><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 4.5l10 10a4.2 4.2 0 0 1-6 6l-10-10a4.2 4.2 0 0 1 6-6z M8 8l7 7"/></svg></span><div><b>Dispensation</b><span class="d">File, validation, remise.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l9 5-9 5-9-5z M3 13l9 5 9-5"/></svg></span><div><b>Stock et péremption</b><span class="d">Lots dans un registre de stock.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10"/></svg></span><div><b>Magasins</b><span class="d">Réception, sortie, transfert, inventaire.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 4h3l2 12h11l2-8H7 M10 20h.01 M17 20h.01"/></svg></span><div><b>Achats</b><span class="d">Demandes, commandes, réception.</span></div></div></div>
+ </div>
+<!-- Source: registers/canonical-modules.json M24; registers/canonical-screens.json M24-S01..S06; services/hr-payroll-core V002 (maker-checker: checker differs from maker and submitter) -->
+<div class="band">
+  <div class="band-h"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6 M17 11a2.5 2.5 0 1 0 0-5 M18 14c2.2.4 3.5 2.4 3.5 5"/></svg></span><h3>Personnel et plannings</h3><span class="count">6 écrans</span></div>
+  <div class="items"><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6 M17 11a2.5 2.5 0 1 0 0-5 M18 14c2.2.4 3.5 2.4 3.5 5"/></svg></span><div><b>Annuaire du personnel</b><span class="d">Dossiers d'emploi.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4"/></svg></span><div><b>Planning</b><span class="d">Tableaux de service, même système.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2"/></svg></span><div><b>Présences et congés</b><span class="d">Revue des demandes.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l4 4 10-10"/></svg></span><div><b>Paie</b><span class="d">Préparée par l'un, approuvée par l'autre.</span></div></div></div>
+ </div>
+<!-- Source: registers/canonical-modules.json M23, M29, M25, M26, M27; registers/canonical-screens.json (5+4+5+4+5 screens) -->
+<div class="band">
+  <div class="band-h"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V4h9v17 M14 9h5v12 M8 8h3 M8 12h3 M8 16h3 M3 21h18"/></svg></span><h3>Installations et soutien</h3><span class="count">23 écrans</span></div>
+  <div class="items"><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 6.5a4 4 0 0 0 4.6 5.2l-8.6 8.6a2 2 0 0 1-3-3l8.6-8.6a4 4 0 0 1-1.6-2.2z"/></svg></span><div><b>Équipements et maintenance</b><span class="d">Registre, ordres de travail, retrait.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4"/></svg></span><div><b>Paramétrage</b><span class="d">Sites, services, catalogue de services.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 7h12v9H2z M14 10h4l3 3v3h-7 M7 9.5v4 M5 11.5h4 M7 18.5a1.5 1.5 0 1 0 .01 0 M17 18.5a1.5 1.5 0 1 0 .01 0"/></svg></span><div><b>Transport et ambulances</b><span class="d">Demandes, affectation, remise.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3v8 M4 3v5a3 3 0 0 0 6 0V3 M7 11v10 M17 3c-2 2-3 5-3 8h3v10"/></svg></span><div><b>Restauration et morgue</b><span class="d">Régimes ; registre de garde.</span></div></div></div>
+ </div>
+<!-- Source: registers/canonical-modules.json M28; registers/canonical-screens.json M28-S01..S05 -->
+<div class="band">
+  <div class="band-h"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V10 M10 20V4 M16 20v-7 M21 20H3"/></svg></span><h3>Analyses et rapports</h3><span class="count">5 écrans</span></div>
+  <div class="items"><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 17a8 8 0 1 1 16 0 M12 17l4-5 M7 17h.01 M17 17h.01"/></svg></span><div><b>Tableau de bord</b><span class="d">La marche de l'hôpital d'un coup d'œil.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3v6a4 4 0 0 0 8 0V3 M10 13v2a4 4 0 0 0 8 0v-2 M18 11a2 2 0 1 0 0 .01"/></svg></span><div><b>Analyses cliniques</b><span class="d">Activité par service.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v9h9a9 9 0 1 1-9-9z M15 3a9 9 0 0 1 6 6h-6z"/></svg></span><div><b>Analyses financières</b><span class="d">Indicateurs de l'établissement.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z M14 3v4h4 M9 13h6 M9 17h6"/></svg></span><div><b>Rapports</b><span class="d">Catalogue, exports, historique.</span></div></div></div>
+ </div>
+ </div>
+ <div class="next"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15 M14 7l5 5-5 5"/></svg></span><span>Page suivante : qui voit quoi, et ce qui se passe quand le réseau tombe.</span></div>
+ <!-- Source: 40 modules and 261 screens, registers/canonical-modules.json and registers/canonical-screens.json -->
+ <p class="note">Chiffres du registre de Medicuria (40 modules, 261 écrans). Un écran est un espace conçu, pas un espace réceptionné.</p>
+ <div class="folio"><span>Piloter tout l'hôpital</span><img src="shared/brand/medicuria-logo.svg" alt="Medicuria"><span>5</span></div>
+</section>
+<section class="page navy p6">
+ <div class="head">
+  <div class="rule-t"></div>
+  <div class="eyebrow">Confiance et résilience</div>
+  <h2>Sûr et actif, même sans réseau.</h2>
+  <p class="lead">Les dossiers patients sont sensibles, et une connexion stable n'est pas toujours acquise. Medicuria est conçu pour les deux.</p>
+ </div>
+ <div class="cards6">
+ <!-- Source: apps/web/lib/staff-role-capability-policy.mjs; apps/web/lib/oidc-*.mjs -->
+<div class="c6"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 15a4 4 0 1 1 3.5-6H21v3h-2v2h-3v-2h-4.5A4 4 0 0 1 8 15z"/></svg></span><div><h3>Accès selon le rôle</h3><p>Chaque rôle a une liste fixe d'actions permises, conservée sur le serveur. Une connexion ne donne pas plus.</p></div></div>
+<!-- Source: services/*/db/migration (FORCE ROW LEVEL SECURITY); services/pharmacy-core/db/runtime-authority/R001; architecture v2.1 (cross-cell identity matching does not confer access) -->
+<div class="c6"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span><div><h3>Dossiers par établissement</h3><p>La base de données refuse elle-même les lignes d'un autre établissement. Reconnaître un patient ailleurs n'ouvre pas son dossier.</p></div></div>
+<!-- Source: services/audit-core V001 (outcome SUCCESS/DENIED/ERROR; previous_sha256/event_sha256); services/clinical-core V004 (clinical_read_audit); apps/web/lib/audited-patient-disclosure.mjs -->
+<div class="c6"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h6v3H9z M7 5H5v16h14V5h-2 M9 12h6 M9 16h4"/></svg></span><div><h3>Piste d'audit</h3><p>Les refus sont aussi enregistrés. Les entrées sont chaînées par empreinte : un manque ou une modification se détecte.</p></div></div>
+<!-- Source: packages/offline-device-sdk/src/crypto.ts (AES-256-GCM, lock, destroy), queue.ts; docs/architecture/decisions/ADR-M38-offline-sync.md (conflicts reviewed); apps/web/lib/offline -->
+<div class="c6"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9a14 14 0 0 1 18 0 M6 13a9 9 0 0 1 12 0 M9.5 16.5a4 4 0 0 1 5 0 M12 20h.01 M4 4l16 16"/></svg></span><div><h3>Fonctionne hors réseau</h3><p>Les actions autorisées attendent dans une file chiffrée sur l'appareil et partent au retour du réseau. Les conflits vont à une personne.</p></div></div>
+<!-- Source: apps/web/lib/*/i18n.ts (Lang = en | fr); registers/canonical-screens.json (en and fr per screen) -->
+<div class="c6"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18"/></svg></span><div><h3>Français et anglais</h3><p>Espaces de travail en français et en anglais. Chacun choisit.</p></div></div>
+<!-- Source: README.md (on-premises); docs/authority/MEDICURIA_Platform_Architecture_v2.1.md sec. 1 (isolated cells, no synchronous dependence on a central plane) -->
+<div class="c6"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16v6H4z M4 14h16v6H4z M8 7h.01 M8 17h.01"/></svg></span><div><h3>Vos propres serveurs</h3><p>Installé dans une cellule isolée sur les serveurs de l'hôpital. Le travail clinique essentiel n'exige aucun service central.</p></div></div>
+ </div>
+ <!-- Source: services/*/db/runtime-authority/R001 (CREATE POLICY ... USING cell_id and facility_id equal the session settings); services/*/db/migration (ENABLE and FORCE ROW LEVEL SECURITY). Simplified illustration, not a screen. -->
+ <div class="dia">
+  <div class="dia-top"><b>Comment fonctionne la séparation</b><span>Schéma simplifié</span></div>
+  <div class="lane">
+   <div class="chip">Personnel de A</div>
+   <div class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15 M14 7l5 5-5 5"/></svg></div>
+   <div class="rows"><i class="on"></i><i class=""></i><i class=""></i></div>
+   <div class="tag">voit A<br>refusé B C</div>
+  </div>
+<div class="lane">
+   <div class="chip">Personnel de B</div>
+   <div class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15 M14 7l5 5-5 5"/></svg></div>
+   <div class="rows"><i class=""></i><i class="on"></i><i class=""></i></div>
+   <div class="tag">voit B<br>refusé A C</div>
+  </div>
+<div class="lane">
+   <div class="chip">Personnel de C</div>
+   <div class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15 M14 7l5 5-5 5"/></svg></div>
+   <div class="rows"><i class=""></i><i class=""></i><i class="on"></i></div>
+   <div class="tag">voit C<br>refusé A B</div>
+  </div>
+  <p class="dia-cap">Chaque ligne porte son établissement. La base de données, pas seulement l'application, refuse le reste.</p>
+ </div>
+ <!-- Source: docs/certification/STANDARDS_MAP.md (certification-readiness map; nothing in the repo constitutes conformity or certification); README.md (hospital production release denied) -->
+ <div class="built"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4"/></svg></span><div><b>Conçu en vue de normes, non certifié</b><p>Le développement suit une feuille de route de préparation pour l'IEC 62304, l'ISO 14971, les mesures techniques de l'ISO/CEI 27001, l'OWASP ASVS et les WCAG 2.2 AA. Aucune n'a été évaluée de façon indépendante ; Medicuria ne détient aucune certification à ce jour.</p></div></div>
+ <div class="folio"><span>Confiance et résilience</span><img src="shared/brand/medicuria-logo-reversed.svg" alt="Medicuria"><span>6</span></div>
+</section>
+</div></template><div class="part" id="part3"></div><template id="tpl3"><style>/* Medicuria product brochure: shared print styles. Flat, no shadows, no gradients, one size scale. */
+@font-face{font-family:Inter;src:url('apps/web/public/fonts/inter/InterVariable.woff2') format('woff2');font-weight:100 900;font-display:swap}
+
+:host{
+  --navy:#0A2540; --blue:#0B5FA5; --teal:#12A594; --mist:#F3F7F9; --white:#FFFFFF;
+  --ink:#0A2540; --muted:#4A5B6C; --line:#D5DEE6;
+  /* one type scale, in points (A4 print). 19px = 14.25pt is the lead and card-title size; 11pt is body; nothing under 8pt. */
+  --t-xs:8pt; --t-sm:9.5pt; --t-md:11pt; --t-lg:14.25pt; --t-xl:20pt; --t-2xl:30pt; --t-3xl:44pt;
+  /* one spacing scale, in millimetres */
+  --s1:2mm; --s2:4mm; --s3:6mm; --s4:10mm; --s5:16mm;
+  --radius:3mm;
+  --serif:Georgia,'Times New Roman',Times,serif;
+  --sans:Inter,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+}
+
+/* A4 portrait with 3 mm bleed drawn inside the page. Trim box = 210 x 297 mm. */
+@page{size:210mm 297mm;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}:host{background:#fff;color:var(--ink);font-family:var(--sans);font-size:var(--t-md);line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.12;color:var(--navy)}
+h1{font-size:var(--t-3xl)} h2{font-size:var(--t-2xl)} h3{font-size:var(--t-lg)}
+p{max-width:62ch}
+.eyebrow{font-size:var(--t-xs);letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:600}
+.muted{color:var(--muted)}
+
+.page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page;background:#fff;padding:var(--s4) var(--s4) 14mm}
+.page.mist{background:var(--mist)}
+.page.navy{background:var(--navy);color:#fff}
+.page.navy h1,.page.navy h2,.page.navy h3{color:#fff}
+.page.navy .muted{color:#B9C8D6}
+
+.folio{position:absolute;left:var(--s4);right:var(--s4);bottom:6mm;display:flex;justify-content:space-between;align-items:center;font-size:var(--t-xs);color:var(--muted)}
+.page.navy .folio{color:#B9C8D6}
+.folio img{width:28mm;height:auto}
+
+.grid{display:grid;gap:var(--s2)}
+.cols-2{grid-template-columns:1fr 1fr} .cols-3{grid-template-columns:repeat(3,1fr)} .cols-4{grid-template-columns:repeat(4,1fr)}
+.card{border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s2);background:#fff}
+.mist .card{background:#fff}
+.navy .card{background:transparent;border-color:#2C4A69}
+.card h3{font-size:var(--t-lg);font-family:var(--sans);font-weight:600;margin:var(--s1) 0}
+.card p{font-size:var(--t-md);color:var(--muted)}
+.navy .card p{color:#B9C8D6}
+.icon{width:9mm;height:9mm;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);background:var(--mist);color:var(--blue)}
+.icon svg{width:5.5mm;height:5.5mm;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.navy .icon{background:#12385C;color:#fff}
+.rule{height:.3mm;background:var(--line);border:0;margin:var(--s3) 0}
+.pill{display:inline-block;padding:.6mm 2.4mm;border-radius:10mm;border:.3mm solid var(--blue);color:var(--blue);font-size:var(--t-xs);font-weight:600}
+.note{font-size:var(--t-xs);color:var(--muted)}
+
+/* Colour rules. Text on white or mist: navy, muted grey or blue. Text on navy: white or #B9C8D6 only (never blue, never teal).
+   Icons: blue on white or mist, white on navy. Teal is for 1 mm rules and dots only, never text or icon fills.
+   No shadow, glow, filter, blur or gradient anywhere. */
+.on-light{color:var(--ink)}
+.on-light h1,.on-light h2,.on-light h3,.page.navy .on-light h1,.page.navy .on-light h2,.page.navy .on-light h3{color:var(--navy)}
+.on-light p,.page.navy .on-light p{color:var(--muted)}
+*{text-shadow:none;box-shadow:none;filter:none}
+
+/* French and English pages use the same markup; the lang attribute on <html> selects the text. */
+[lang=en] .fr,[lang=fr] .en{display:none}
+
+@media screen{
+  body{background:#E6ECF1;padding:8mm 0}
+  .page{margin:0 auto 8mm;border:.3mm solid var(--line)}
+}
+@media print{body{padding:0;background:#fff}.page{margin:0;border:0}}
+
+
+.dir h1{font-size:var(--t-2xl);margin:2mm 0 3mm}
+.dir .lead{font-size:var(--t-lg);color:var(--muted);max-width:175mm;margin-bottom:var(--s3);line-height:1.35}
+.dir .cols{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3) var(--s4);align-items:start}
+.dir .stack{display:grid;gap:var(--s3)}
+.dir .grp{border-top:.6mm solid var(--navy);padding-top:var(--s2)}
+.dir .gh{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s1)}
+.dir .gh h2{font-size:var(--t-lg);margin:0;line-height:1.15}
+.dir .gh small{display:block;font-family:var(--sans);font-size:var(--t-sm);color:var(--muted)}
+.dir ul{list-style:none}
+.dir li{display:flex;align-items:center;gap:var(--s2);padding:2.5mm 0;border-bottom:.3mm solid var(--line);font-size:var(--t-md);color:var(--navy);font-weight:600}
+.dir li:last-child{border-bottom:0}
+.dir li .icon{width:7mm;height:7mm;flex:none}
+.dir li .icon svg{width:4.4mm;height:4.4mm}
+.dir li span.n{flex:1}
+.dir li span.c{font-weight:400;font-size:var(--t-sm);color:var(--muted);white-space:nowrap}
+.dir .total{margin-top:var(--s3);padding:var(--s2) var(--s3);background:var(--navy);color:#fff;border-radius:var(--radius);font-size:var(--t-lg);font-family:var(--serif)}
+.dir .src{margin-top:var(--s2);font-size:var(--t-xs);color:var(--muted)}
+.dir .gh .icon{width:10mm;height:10mm}
+</style><div lang="fr"><section class="page dir"><div class="eyebrow">La plateforme</div><h1>Quarante modules, un seul système</h1><p class="lead">Chaque module s’ouvre dans le même espace de travail par rôle. Chaque personne ne voit que les modules dont son rôle a besoin.</p><div class="cols"><div class="stack"><section class="grp"><div class="gh"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M19 8v6M16 11h6"/></svg></span><div><h2>Accueil des patients</h2><small>5 modules</small></div></div><ul><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M19 8v6M16 11h6"/></svg></span><span class="n">Enregistrement des patients</span><span class="c">6 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M19 8v6M16 11h6"/></svg></span><span class="n">Rendez-vous et planification</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M19 8v6M16 11h6"/></svg></span><span class="n">Triage et accueil des urgences</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M19 8v6M16 11h6"/></svg></span><span class="n">Références et transitions</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M19 8v6M16 11h6"/></svg></span><span class="n">Portail patient</span><span class="c">9 écrans</span></li></ul></section><section class="grp"><div class="gh"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><div><h2>Soins cliniques</h2><small>9 modules</small></div></div><ul><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><span class="n">Séjours, admissions et lits</span><span class="c">7 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><span class="n">Notes cliniques et diagnostics</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><span class="n">Observations et constantes</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><span class="n">Allergies</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><span class="n">Prescription des médicaments</span><span class="c">7 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><span class="n">Administration des médicaments</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><span class="n">Soins infirmiers</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><span class="n">Chirurgie et bloc opératoire</span><span class="c">6 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><span class="n">Modules de spécialités</span><span class="c">28 écrans</span></li></ul></section></div><div class="stack"><section class="grp"><div class="gh"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4A1.5 1.5 0 0 0 19.5 19L14 9V3"/><path d="M7.5 14h9"/></svg></span><div><h2>Diagnostics et pharmacie</h2><small>5 modules</small></div></div><ul><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4A1.5 1.5 0 0 0 19.5 19L14 9V3"/><path d="M7.5 14h9"/></svg></span><span class="n">Laboratoire</span><span class="c">9 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4A1.5 1.5 0 0 0 19.5 19L14 9V3"/><path d="M7.5 14h9"/></svg></span><span class="n">Imagerie et radiologie</span><span class="c">7 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4A1.5 1.5 0 0 0 19.5 19L14 9V3"/><path d="M7.5 14h9"/></svg></span><span class="n">Dispensation en pharmacie</span><span class="c">7 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4A1.5 1.5 0 0 0 19.5 19L14 9V3"/><path d="M7.5 14h9"/></svg></span><span class="n">Banque de sang</span><span class="c">6 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4A1.5 1.5 0 0 0 19.5 19L14 9V3"/><path d="M7.5 14h9"/></svg></span><span class="n">Appareils et passerelles</span><span class="c">5 écrans</span></li></ul></section><section class="grp"><div class="gh"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><div><h2>Services de soutien</h2><small>7 modules</small></div></div><ul><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="n">Achats et fournisseurs</span><span class="c">6 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="n">Magasins</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="n">Équipements et maintenance</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="n">Transport et ambulances</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="n">Restauration et régimes</span><span class="c">4 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="n">Morgue</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span class="n">Notifications</span><span class="c">4 écrans</span></li></ul></section></div></div><footer class="folio"><img src="shared/brand/medicuria-logo.svg" alt="Medicuria"><span>Medicuria | medicuria.com | 7</span></footer></section><section class="page dir mist"><div class="eyebrow">La plateforme</div><h1>La plateforme, suite</h1><p class="lead">Les finances, les équipes et les services communs qui font tourner chaque espace de travail.</p><div class="cols"><div class="stack"><section class="grp"><div class="gh"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l2-3h12"/><circle cx="16" cy="13.5" r="1.2"/></svg></span><div><h2>Recettes</h2><small>2 modules</small></div></div><ul><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l2-3h12"/><circle cx="16" cy="13.5" r="1.2"/></svg></span><span class="n">Facturation et caisse</span><span class="c">7 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l2-3h12"/><circle cx="16" cy="13.5" r="1.2"/></svg></span><span class="n">Assurance et remboursements</span><span class="c">6 écrans</span></li></ul></section><section class="grp"><div class="gh"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M2.5 20c0-3.5 2.8-5.5 6.5-5.5s6.5 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.3c2.6 0 4.5 1.6 4.5 4.2"/></svg></span><div><h2>Personnel</h2><small>2 modules</small></div></div><ul><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M2.5 20c0-3.5 2.8-5.5 6.5-5.5s6.5 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.3c2.6 0 4.5 1.6 4.5 4.2"/></svg></span><span class="n">Ressources humaines et paie</span><span class="c">6 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M2.5 20c0-3.5 2.8-5.5 6.5-5.5s6.5 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.3c2.6 0 4.5 1.6 4.5 4.2"/></svg></span><span class="n">Identités et accès</span><span class="c">7 écrans</span></li></ul></section><div class="total">40 modules · 261 écrans · anglais et français</div><p class="src">Source : le registre des modules et des écrans. Les chiffres comptent des écrans conçus, pas une déclaration d’acceptation. Douze écrans communs, comme la connexion et l’aide, sont dans les 261 mais n’appartiennent à aucun module.</p></div><div class="stack"><section class="grp"><div class="gh"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><div><h2>Plateforme</h2><small>10 modules</small></div></div><ul><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="n">Opérations et analyses</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="n">Configuration de l’établissement</span><span class="c">4 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="n">Terminologie et contenu clinique</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="n">Formulaires et documents</span><span class="c">6 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="n">Consentement et confidentialité</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="n">Audit et provenance</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="n">Interopérabilité</span><span class="c">6 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="n">Synchronisation hors ligne</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="n">Parc de locataires et cellules</span><span class="c">5 écrans</span></li><li><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span><span class="n">Fiabilité et reprise</span><span class="c">6 écrans</span></li></ul></section></div></div><footer class="folio"><img src="shared/brand/medicuria-logo.svg" alt="Medicuria"><span>Medicuria | medicuria.com | 8</span></footer></section></div></template><div class="part" id="part4"></div><template id="tpl4"><style>/* Medicuria product brochure: shared print styles. Flat, no shadows, no gradients, one size scale. */
+@font-face{font-family:Inter;src:url('apps/web/public/fonts/inter/InterVariable.woff2') format('woff2');font-weight:100 900;font-display:swap}
+
+:host{
+  --navy:#0A2540; --blue:#0B5FA5; --teal:#12A594; --mist:#F3F7F9; --white:#FFFFFF;
+  --ink:#0A2540; --muted:#4A5B6C; --line:#D5DEE6;
+  /* one type scale, in points (A4 print). 19px = 14.25pt is the lead and card-title size; 11pt is body; nothing under 8pt. */
+  --t-xs:8pt; --t-sm:9.5pt; --t-md:11pt; --t-lg:14.25pt; --t-xl:20pt; --t-2xl:30pt; --t-3xl:44pt;
+  /* one spacing scale, in millimetres */
+  --s1:2mm; --s2:4mm; --s3:6mm; --s4:10mm; --s5:16mm;
+  --radius:3mm;
+  --serif:Georgia,'Times New Roman',Times,serif;
+  --sans:Inter,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+}
+
+/* A4 portrait with 3 mm bleed drawn inside the page. Trim box = 210 x 297 mm. */
+@page{size:210mm 297mm;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}:host{background:#fff;color:var(--ink);font-family:var(--sans);font-size:var(--t-md);line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.12;color:var(--navy)}
+h1{font-size:var(--t-3xl)} h2{font-size:var(--t-2xl)} h3{font-size:var(--t-lg)}
+p{max-width:62ch}
+.eyebrow{font-size:var(--t-xs);letter-spacing:.14em;text-transform:uppercase;color:var(--blue);font-weight:600}
+.muted{color:var(--muted)}
+
+.page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page;background:#fff;padding:var(--s4) var(--s4) 14mm}
+.page.mist{background:var(--mist)}
+.page.navy{background:var(--navy);color:#fff}
+.page.navy h1,.page.navy h2,.page.navy h3{color:#fff}
+.page.navy .muted{color:#B9C8D6}
+
+.folio{position:absolute;left:var(--s4);right:var(--s4);bottom:6mm;display:flex;justify-content:space-between;align-items:center;font-size:var(--t-xs);color:var(--muted)}
+.page.navy .folio{color:#B9C8D6}
+.folio img{width:28mm;height:auto}
+
+.grid{display:grid;gap:var(--s2)}
+.cols-2{grid-template-columns:1fr 1fr} .cols-3{grid-template-columns:repeat(3,1fr)} .cols-4{grid-template-columns:repeat(4,1fr)}
+.card{border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s2);background:#fff}
+.mist .card{background:#fff}
+.navy .card{background:transparent;border-color:#2C4A69}
+.card h3{font-size:var(--t-lg);font-family:var(--sans);font-weight:600;margin:var(--s1) 0}
+.card p{font-size:var(--t-md);color:var(--muted)}
+.navy .card p{color:#B9C8D6}
+.icon{width:9mm;height:9mm;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);background:var(--mist);color:var(--blue)}
+.icon svg{width:5.5mm;height:5.5mm;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.navy .icon{background:#12385C;color:#fff}
+.rule{height:.3mm;background:var(--line);border:0;margin:var(--s3) 0}
+.pill{display:inline-block;padding:.6mm 2.4mm;border-radius:10mm;border:.3mm solid var(--blue);color:var(--blue);font-size:var(--t-xs);font-weight:600}
+.note{font-size:var(--t-xs);color:var(--muted)}
+
+/* Colour rules. Text on white or mist: navy, muted grey or blue. Text on navy: white or #B9C8D6 only (never blue, never teal).
+   Icons: blue on white or mist, white on navy. Teal is for 1 mm rules and dots only, never text or icon fills.
+   No shadow, glow, filter, blur or gradient anywhere. */
+.on-light{color:var(--ink)}
+.on-light h1,.on-light h2,.on-light h3,.page.navy .on-light h1,.page.navy .on-light h2,.page.navy .on-light h3{color:var(--navy)}
+.on-light p,.page.navy .on-light p{color:var(--muted)}
+*{text-shadow:none;box-shadow:none;filter:none}
+
+/* French and English pages use the same markup; the lang attribute on <html> selects the text. */
+[lang=en] .fr,[lang=fr] .en{display:none}
+
+@media screen{
+  body{background:#E6ECF1;padding:8mm 0}
+  .page{margin:0 auto 8mm;border:.3mm solid var(--line)}
+}
+@media print{body{padding:0;background:#fff}.page{margin:0;border:0}}
+
+
+.p9,.p10{display:flex;flex-direction:column}
+.p9{gap:var(--s2)}
+.p9 .head h2{margin-top:var(--s1)}
+.p9 .lead{font-size:var(--t-lg);color:var(--ink);margin-top:var(--s1);max-width:none;line-height:1.3}
+.p9 h3.sec{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;margin-bottom:var(--s1);line-height:1.2}
+.mid{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3);align-items:start}
+.left,.right{display:flex;flex-direction:column;gap:var(--s2)}
+.steps{display:flex;flex-direction:column}
+.step{display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);padding:var(--s1) 0;border-top:.3mm solid var(--line)}
+.step:first-child{border-top:0;padding-top:0}
+.step p{font-size:var(--t-md);color:var(--ink);line-height:1.35;max-width:none}
+.step b,.pi b{font-weight:600;color:var(--navy)}
+.card .row{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
+.card h3.t{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;margin:0;line-height:1.2}
+.card p{font-size:var(--t-md);color:var(--muted);line-height:1.35;max-width:none}
+.card .row + p{margin-top:var(--s1)}
+.card p b{color:var(--navy);font-weight:600}
+.card.ts h3{display:flex;align-items:center;gap:var(--s2);font-family:var(--sans);font-size:var(--t-lg);font-weight:600;margin:0 0 var(--s1);line-height:1.2}
+.card.ts h3 .icon{flex:none}
+.pill{font-size:var(--t-sm);white-space:nowrap}
+.ill{border:.3mm solid var(--line);border-radius:var(--radius);overflow:hidden;margin-top:var(--s2);background:#fff}
+.ill .bar{background:var(--navy);color:#fff;font-size:var(--t-xs);padding:1mm var(--s2);font-weight:600}
+.ill .body{display:grid;grid-template-columns:1.2fr 1fr}
+.ill ul{list-style:none;background:var(--mist);padding:var(--s1) var(--s2);border-right:.3mm solid var(--line)}
+.ill li{font-size:var(--t-xs);color:var(--muted);padding:.5mm 0;display:flex;gap:1.5mm;align-items:center;line-height:1.25}
+.ill li i{flex:none;width:2.4mm;height:2.4mm;border-radius:50%;border:.3mm solid var(--muted);background:#fff}
+.ill li.done i{background:var(--blue);border-color:var(--blue)}
+.ill li.now{color:var(--navy);font-weight:600}
+.ill li.now i{border-color:var(--navy);border-width:.6mm}
+.ill .stat{padding:var(--s1) var(--s2)}
+.ill .stat small{display:block;font-size:var(--t-xs);color:var(--muted);margin-bottom:1mm}
+.ill .stat span{display:inline-block;font-size:var(--t-xs);font-weight:600;color:var(--navy);border:.3mm solid var(--navy);border-radius:var(--radius);padding:.8mm 1.6mm;line-height:1.25}
+.cap{font-size:var(--t-xs);color:var(--muted);margin-top:var(--s1)}
+.prep{display:grid;grid-template-columns:1fr 1fr;gap:var(--s1) var(--s3)}
+.pi{display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);align-items:start}
+.pi p{font-size:var(--t-md);color:var(--muted);line-height:1.35;max-width:none}
+.p9 .foot{font-size:var(--t-sm);color:var(--muted);max-width:none}
+
+/* back cover */
+.p10{padding-bottom:18mm}
+.hero{display:grid;grid-template-columns:1fr 90mm;gap:var(--s3);align-items:start;margin-top:var(--s2)}
+.hero .lhs{display:flex;flex-direction:column;justify-content:space-between;height:90mm}
+.hero .logo{width:60mm;height:auto;display:block}
+.hero h1{font-size:var(--t-2xl);line-height:1.12;color:#fff}
+.hero .url{font-size:var(--t-xl);font-family:var(--serif);color:#fff;border-top:1mm solid var(--teal);padding-top:var(--s2);display:inline-block}
+.hero .url small{display:block;font-family:var(--sans);font-size:var(--t-md);color:#B9C8D6;margin-bottom:1mm}
+.hero .seal{width:90mm;height:90mm;display:block}
+.honest{background:#fff;border-radius:var(--radius);padding:var(--s4) var(--s4) var(--s3);margin-top:auto;margin-bottom:var(--s3)}
+/* shared .on-light is out-ranked by .page.navy h2/h3, so repeat it with equal weight */
+.page.navy .on-light h2,.page.navy .on-light h3{color:var(--navy)}
+.honest h2{font-size:var(--t-xl)}
+.honest .intro{font-size:var(--t-md);margin:var(--s1) 0 var(--s2);max-width:none}
+.hrow{display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);padding:var(--s2) 0;border-top:.3mm solid var(--line)}
+.hrow .top{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-bottom:1mm}
+.page.navy .hrow h3{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;color:var(--navy);margin:0;line-height:1.2}
+.honest .hrow p{font-size:var(--t-md);line-height:1.4;max-width:none}
+.page.navy .hrow .icon{background:var(--mist);color:var(--blue)}
+.pill.solid{background:var(--navy);color:#fff;border-color:var(--navy)}
+.honest .src{font-size:var(--t-xs);color:var(--muted);border-top:.3mm solid var(--line);padding-top:var(--s1);margin-top:var(--s1);max-width:none}
+</style><div lang="fr">
+
+<section class="page p9">
+  <header class="head">
+    <p class="eyebrow">Du premier essai à vos propres serveurs</p>
+    <h2>Mise en route</h2>
+    <p class="lead">Il fonctionne sur vos serveurs et s’installe par étapes approuvées.</p>
+  </header>
+  <div class="mid">
+    <div class="left">
+      <div>
+        <h3 class="sec">Un déploiement en six étapes</h3>
+        <!-- src: README.md; deploy/README.md; docs/deployment-manager/README.md (plan, dry run, second approver); docs/deployment-manager/operations/HARDWARE.md (read-only); deploy/production/REQUIRED_INPUTS.md (gatedModules) -->
+        <div class="steps"><div class="step"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><p><b>Essayer.</b> Connectez-vous à la démonstration avec un rôle fictif.</p></div><div class="step"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></span><p><b>Examiner le site.</b> Inventaire des serveurs et contrôles préalables. Matériel lu, jamais modifié.</p></div><div class="step"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span><p><b>Planifier.</b> Enregistrez un plan issu d’une spécification versionnée. Il ne modifie rien.</p></div><div class="step"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg></span><p><b>Approuver.</b> Une seconde personne nommée signe pour ce plan précis.</p></div><div class="step"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg></span><p><b>Installer.</b> Étapes fixes avec points de reprise. Toute modification des serveurs exige une autorisation.</p></div><div class="step"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span><p><b>Vérifier.</b> Contrôle des services et d’un parcours synthétique. Modules en attente de revue clinique : désactivés.</p></div></div>
+      </div>
+      <div class="card">
+        <div class="row"><h3 class="t">Paquet hors ligne signé</h3><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m7.5 4.3 9 5.2M21 8v8a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 1-1.7l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span></div>
+        <!-- src: docs/deployment-manager/README.md "Offline packages"; docs/deployment-manager/releases/README.md "Incomplete distribution requirements" -->
+        <p>Sans internet, une version voyage dans un seul paquet signé. Le gestionnaire vérifie la signature et chaque fichier avant le déballage. Une signature prouve l’authenticité, pas l’autorisation d’usage. Le contenu complet est encore en assemblage.</p>
+      </div>
+    </div>
+    <div class="right">
+      <div class="card">
+        <div class="row"><h3 class="t">Gestionnaire de déploiement</h3><span class="pill">À évaluer en labo</span></div>
+        <!-- src: docs/deployment-manager/README.md ("twenty installation stages", medicuriactl); README.md "What can I run?" (build and run in a lab); apps/deployment-manager/src/i18n.ts (stage names EN/FR, "Production authorization pending") -->
+        <p>Un outil local : ligne de commande <b>medicuriactl</b> et console web en français et en anglais, avec vingt étapes d’installation.</p>
+        <div class="ill" role="img" aria-label="Gestionnaire de déploiement d’entreprise">
+          <div class="bar">Gestionnaire de déploiement d’entreprise</div>
+          <div class="body"><ul><li class="done"><i></i>Bienvenue</li><li class="done"><i></i>Découverte matérielle</li><li class="now"><i></i>Prérequis système</li><li class=""><i></i>Informations hospitalières</li></ul><div class="stat"><small>Acceptation de production</small><span>Autorisation de production en attente</span></div></div>
+        </div>
+        <p class="cap">Illustration avec données synthétiques.</p>
+      </div>
+      <div class="card ts">
+        <h3><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5M22 10v6"/></svg></span>Formation</h3>
+        <!-- src: deploy/synthetic/PERSONAS.md (synthetic roles). No training programme is documented in the repo. -->
+        <p>Exercez-vous sur la démonstration avec des rôles fictifs. Aucun programme de formation établi n’est publié.</p>
+      </div>
+      <div class="card ts">
+        <h3><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.9 4.9 4.3 4.3m5.6 5.6 4.3 4.3m0-14.2-4.3 4.3m-5.6 5.6-4.3 4.3"/></svg></span>Assistance</h3>
+        <!-- src: docs/deployment-manager/README.md (diagnostics, support bundle, guides) -->
+        <p>État et diagnostics en ligne de commande, fichier d’assistance nettoyé et guides écrits.</p>
+      </div>
+    </div>
+  </div>
+  <div>
+    <h3 class="sec">Ce que le site doit préparer</h3>
+    <!-- src: deploy/production/REQUIRED_INPUTS.md (Kubernetes 1.29, PostgreSQL 18.6, OIDC, KMS, secrets); docs/deployment-manager/operations/PROVISIONING.md (Ubuntu Server 24.04 LTS x86-64 engineering candidate); operations/HARDWARE.md (inventory is not capacity); docs/program/STATUS.md (restore drill) -->
+    <div class="prep"><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg></span><p><b>Serveurs.</b> Ubuntu Server 24.04 LTS sur x86-64. Aucune taille minimale publiée ; un inventaire ne prouve pas la capacité.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg></span><p><b>Plateforme et base.</b> Kubernetes 1.29 ou plus récent, et PostgreSQL 18.6 par TLS vérifié.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.7-2 3-2s2.5.5 3 2M15 10h4M15 14h4"/></svg></span><p><b>Authentification.</b> Votre propre service OpenID Connect en HTTPS.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2 2"/></svg></span><p><b>Clés et noms.</b> Garde des clés, certificat TLS et noms DNS.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 12H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1zM6 16h.01M10 16h.01"/></svg></span><p><b>Sauvegarde.</b> Un lieu de sauvegarde et une restauration répétée.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5m-9 6 2 2 3-3"/></svg></span><p><b>Personnes.</b> Paramètres de l’établissement, un installateur nommé et un approbateur distinct.</p></div></div>
+  </div>
+  <p class="foot">Évaluation et préparation. L’usage en production hospitalière n’est pas encore ouvert : voir la quatrième de couverture.</p>
+  <footer class="folio"><img src="shared/brand/medicuria-logo.svg" alt="Medicuria"><span>9 · Mise en route</span></footer>
+</section>
+
+
+<section class="page navy p10">
+  <div class="hero">
+    <div class="lhs">
+      <img class="logo" src="shared/brand/medicuria-logo-reversed.svg" alt="Medicuria">
+      <!-- src: apps/web/app/login/page.tsx (tagline EN and FR), docs/authority architecture v2.1 (official tagline) -->
+      <h1>L’intelligence médicale africaine synchronisée</h1>
+      <p class="url"><small>Pour en savoir plus, rendez-vous sur</small>medicuria.com</p>
+    </div>
+    <img class="seal" src="shared/brand/medicuria-seal-reversed.svg" alt="" aria-hidden="true">
+  </div>
+  <div class="honest on-light">
+    <h2>Ce que vous pouvez utiliser aujourd’hui</h2>
+    <p class="intro">Où en est Medicuria, pour que vous planifiiez en confiance.</p>
+    <!-- src: README.md "What can I run?" table (As of 29 November 2026); registers/acceptance/platform.json hospitalProductionRelease DENIED; deploy/README.md; docs/program/STATUS.md (0 of 40 modules independently engineering-accepted) -->
+    <div class="hrow"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><div><div class="top"><h3>La démonstration</h3><span class="pill">À évaluer</span></div><p>Espaces de travail en français et en anglais, avec des dossiers fictifs, sur un ordinateur de bureau.</p></div></div><div class="hrow"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg></span><div><div class="top"><h3>Le gestionnaire d’installation</h3><span class="pill">À évaluer</span></div><p>Compilez-le et lancez-le en laboratoire pour inventorier un site, enregistrer un plan d’installation et vérifier des paquets hors ligne signés.</p></div></div><div class="hrow"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M10 21v-5h4v5M12 8v4M10 10h4"/></svg></span><div><div class="top"><h3>Usage en hôpital</h3><span class="pill solid">Pas encore disponible</span></div><p>L’usage en production hospitalière n’est pas encore ouvert. L’acceptation technique indépendante n’est terminée pour aucun des 40 modules, et chaque hôpital doit mener ses propres étapes d’identité, d’installation, de reprise et d’acceptation clinique. D’ici là, utilisez la démonstration et le gestionnaire pour évaluer et préparer.</p></div></div>
+    <p class="src">État publié dans le fichier README du projet, 29 novembre 2026.</p>
+  </div>
+  <footer class="folio"><img src="shared/brand/medicuria-logo-reversed.svg" alt="Medicuria"><span>10 · Quatrième de couverture</span></footer>
+</section>
+
+</div></template><script>document.querySelectorAll('.part').forEach(function(h,i){var r=h.attachShadow({mode:'open'});r.appendChild(document.getElementById('tpl'+i).content.cloneNode(true));});</script></body></html>

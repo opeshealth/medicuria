@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brochure Medicuria, pages 3-4 : le parcours clinique</title>
+<link rel="stylesheet" href="../../shared/brochure.css">
+<style>
+.page h2{font-size:var(--t-xl);max-width:190mm}
+.head p{margin-top:var(--s2);font-size:var(--t-lg);line-height:1.4;color:var(--muted);max-width:178mm}
+.head h2{margin-top:var(--s1)}
+.tiny{width:4mm;height:4mm;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* flow diagram */
+.flow{margin-top:var(--s3);display:grid;grid-template-columns:1fr 7mm 1fr 7mm 1fr 7mm 1fr;align-items:stretch}
+.node{border:.3mm solid var(--line);border-top:1mm solid var(--navy);border-radius:var(--radius);padding:var(--s2) 3mm;background:#fff;display:flex;flex-direction:column;gap:var(--s1);min-height:36mm}
+.node .top{display:flex;justify-content:space-between;align-items:center}
+.node .num{font-size:var(--t-sm);font-weight:700;color:var(--blue);letter-spacing:.04em}
+.node h3{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;line-height:1.2;color:var(--navy)}
+.node p{display:none}
+.arrow{display:flex;align-items:center;justify-content:center}
+.arrow svg{width:7mm;height:6mm;stroke:var(--blue);fill:none;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round}
+.elbow{grid-column:1 / -1;height:7mm}
+.elbow svg{display:block;width:190mm;height:7mm;stroke:var(--blue);fill:none;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* stage cards */
+.stages{margin-top:var(--s2);display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
+.p3 .stages{margin-top:var(--s4)}
+.stage{border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s2);background:#fff;display:flex;flex-direction:column;gap:var(--s1)}
+.stage .t{display:flex;align-items:center;gap:var(--s2)}
+.stage .t h3{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;margin:0;line-height:1.2}
+.stage .t h3 .n{display:inline-block;min-width:5mm;margin-right:1mm;color:var(--blue);font-weight:700}
+.stage p{font-size:var(--t-md);color:var(--ink);line-height:1.4;max-width:none}
+.pills{display:flex;flex-wrap:wrap;gap:1mm;margin-top:auto;padding-top:var(--s1)}
+.pills .pill{font-size:var(--t-xs)}
+
+/* screen illustration (chrome at 8pt, allowed for illustrations) */
+.shotwrap{margin-top:var(--s3);display:grid;grid-template-columns:124mm 1fr;gap:var(--s3);align-items:start}
+.shot{border:.3mm solid var(--line);border-radius:var(--radius);overflow:hidden;background:#fff}
+.shot .bar{background:var(--navy);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:1.6mm 3mm;font-size:var(--t-xs)}
+.shot .bar b{font-weight:600}
+.shot .bar span{color:#B9C8D6}
+.shot .banner{background:var(--mist);border-bottom:.3mm solid var(--line);padding:2mm 3mm;display:flex;justify-content:space-between;align-items:center;gap:var(--s2)}
+.shot .banner .who{font-size:var(--t-xs);font-weight:700;color:var(--navy)}
+.shot .banner .id{font-size:var(--t-xs);color:var(--muted)}
+.shot .chip{display:inline-flex;align-items:center;gap:1mm;border:.3mm solid var(--blue);color:var(--blue);border-radius:10mm;padding:.5mm 2mm;font-size:var(--t-xs);font-weight:600;background:#fff;white-space:nowrap}
+.shot .body{padding:2.4mm 3mm 3mm;display:grid;grid-template-columns:1fr 1fr;gap:3mm}
+.shot .panel{border:.3mm solid var(--line);border-radius:2mm;padding:2.4mm}
+.shot .panel h4{font-family:var(--sans);font-size:var(--t-xs);font-weight:700;color:var(--navy);display:flex;align-items:center;gap:1mm;margin-bottom:1.6mm}
+.shot .panel h4 .tiny{color:var(--blue)}
+.shot label{display:block;font-size:var(--t-xs);color:var(--muted);margin-top:1.4mm}
+.shot .field{border:.3mm solid var(--line);border-radius:1.4mm;padding:1.2mm 2mm;font-size:var(--t-xs);color:var(--navy);background:#fff;margin-top:.6mm}
+.shot .btn{display:inline-block;margin-top:2.4mm;border:.3mm solid var(--blue);color:var(--blue);border-radius:1.4mm;padding:1.2mm 2.6mm;font-size:var(--t-xs);font-weight:700;background:#fff}
+.shot .btn.pri{background:var(--blue);color:#fff}
+.shot .checks{list-style:none;display:grid;grid-template-columns:auto auto;column-gap:2mm;justify-content:space-between}
+.shot .checks li{display:flex;align-items:center;gap:1.6mm;font-size:var(--t-xs);padding:.9mm 0;color:var(--navy);white-space:nowrap}
+.shot .checks .box{width:3.4mm;height:3.4mm;border-radius:.8mm;background:var(--blue);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.shot .checks .box svg{width:2.4mm;height:2.4mm;stroke:#fff;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.shot .dose{grid-column:1 / -1;font-size:var(--t-xs);color:var(--muted);border-bottom:.3mm solid var(--line);padding-bottom:2mm}
+.shot .dose b{color:var(--navy);font-weight:700}
+.shotnote{font-size:var(--t-xs);color:var(--muted);margin-top:1.4mm}
+.side{display:flex;flex-direction:column;gap:var(--s2)}
+.side h3{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;line-height:1.2}
+.side .row{display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);align-items:start}
+.side .row p{font-size:var(--t-md);line-height:1.4;color:var(--ink)}
+
+/* hospital-set band */
+.band{margin-top:var(--s3);border-top:.3mm solid var(--line);padding-top:var(--s2);display:grid;grid-template-columns:9mm 1fr;column-gap:var(--s2);align-items:start}
+.band p{font-size:var(--t-md);color:var(--ink);line-height:1.4;max-width:none}
+.band p b{font-weight:700;color:var(--navy)}
+/* across every stage */
+.thru{margin-top:var(--s2);border-top:.3mm solid var(--line);padding-top:var(--s2)}
+.thru>h3{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;margin-bottom:var(--s1)}
+.thru .grid{gap:var(--s3)}
+.thru .item{display:grid;grid-template-columns:9mm 1fr;column-gap:var(--s2);align-items:start}
+.thru .item h4{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;line-height:1.2;margin-bottom:.6mm;color:var(--navy)}
+.thru .item p{font-size:var(--t-md);color:var(--ink);line-height:1.4}
+</style>
+</head>
+<body>
+<!-- Sources (full list in SOURCES.md):
+ Journey order, module names: registers/canonical-modules.json (M01-M16), screen names: registers/canonical-screens.json
+ Triage second-clinician priority: apps/web/components/triage/TriagePriorityPanel.tsx
+ NEWS2/PEWS: apps/web/components/dashboards/kit/clinical-scores.ts, apps/web/components/observations/ObservationCapture.tsx
+ Bedside barcode check: apps/web/components/dose-administration/DoseAdministrationWorkbench.tsx
+ Allergy status wording: apps/web/components/allergies/allergy-i18n.ts, apps/web/components/dashboards/kit/Controls.tsx (PatientBanner)
+ Lab: apps/web/components/lab/LabWorkbench.tsx; imaging: apps/web/components/imaging/ImagingWorkbench.tsx
+ Theatre: apps/web/components/m14/M14Workbench.tsx; blood bank: apps/web/components/m15/BloodBankWorkbench.tsx
+-->
+<section class="page p3" aria-label="Le parcours clinique">
+ <header class="head"><div class="eyebrow">Le parcours clinique</div><h2>Un patient, un dossier, de l'accueil jusqu'au service</h2><p>Sur papier, l'histoire d'un patient est éparpillée entre registres, formulaires et chemises. Medicuria suit le patient en huit étapes dans un seul dossier.</p></header>
+ <div class="flow" role="list" aria-label="Le parcours du patient en huit étapes"><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><span class="num">Étape 1</span></div><h3>Enregistrement</h3><p>Retrouver ou enregistrer le patient, planifier la visite.</p></div><div class="arrow" aria-hidden="true"><svg viewBox="0 0 7 6"><path d="M.8 3H6M4.2 1.2 6 3 4.2 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span class="num">Étape 2</span></div><h3>Triage</h3><p>File d'attente, évaluation, priorité et transmission.</p></div><div class="arrow" aria-hidden="true"><svg viewBox="0 0 7 6"><path d="M.8 3H6M4.2 1.2 6 3 4.2 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span><span class="num">Étape 3</span></div><h3>Consultation et dossier</h3><p>Notes, diagnostics, constantes et séjour.</p></div><div class="arrow" aria-hidden="true"><svg viewBox="0 0 7 6"><path d="M.8 3H6M4.2 1.2 6 3 4.2 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span><span class="num">Étape 4</span></div><h3>Soins et médicaments</h3><p>Prescription, contrôle de dose au lit, soins du service.</p></div><div class="elbow" aria-hidden="true"><svg viewBox="0 0 190 7" preserveAspectRatio="none"><path d="M168.875 0V3.5H21.125V6.4M19.3 4.8 21.125 6.6 22.95 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 2v7.5L4 20a1 1 0 0 0 .9 1.5h14.2A1 1 0 0 0 20 20l-6-10.5V2"/><path d="M8.5 2h7M7 16h10"/></svg></span><span class="num">Étape 5</span></div><h3>Laboratoire et imagerie</h3><p>Demandes, prélèvements, résultats et comptes rendus.</p></div><div class="arrow" aria-hidden="true"><svg viewBox="0 0 7 6"><path d="M.8 3H6M4.2 1.2 6 3 4.2 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></span><span class="num">Étape 6</span></div><h3>Bloc opératoire</h3><p>Programmation, listes de contrôle, compte rendu, réveil.</p></div><div class="arrow" aria-hidden="true"><svg viewBox="0 0 7 6"><path d="M.8 3H6M4.2 1.2 6 3 4.2 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span><span class="num">Étape 7</span></div><h3>Banque de sang</h3><p>Poches, compatibilité, délivrance, contrôles transfusionnels.</p></div><div class="arrow" aria-hidden="true"><svg viewBox="0 0 7 6"><path d="M.8 3H6M4.2 1.2 6 3 4.2 4.8"/></svg></div><div class="node" role="listitem"><div class="top"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></span><span class="num">Étape 8</span></div><h3>Sortie</h3><p>Planification, autorisation, référence et transmission.</p></div></div>
+ <div class="stages"><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span><h3><span class="n">1</span>Enregistrement</h3></div><p>Cherchez d'abord ; n'enregistrez que si le patient est nouveau. La revue des doublons et les fusions approuvées aident à garder un seul dossier par personne. Rendez-vous et listes d'attente sont dans le même système.</p><div class="pills"><span class="pill">Enregistrement des patients</span><span class="pill">Rendez-vous et planification</span></div></article><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><h3><span class="n">2</span>Triage</h3></div><p>Les arrivées rejoignent la file de triage ou l'accueil des urgences. Un clinicien évalue et signe ; un second fixe la priorité. Les libellés de priorité viennent de la politique de votre hôpital.</p><div class="pills"><span class="pill">Triage et accueil des urgences</span></div></article><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></span><h3><span class="n">3</span>Consultation et dossier</h3></div><p>Séjours, admissions et tableau des lits côtoient notes et diagnostics. Les constantes portent un score adulte (NEWS2) ou pédiatrique (PEWS). Une note signée s'amende par un amendement lié.</p><div class="pills"><span class="pill">Séjours, admission et lits</span><span class="pill">Notes cliniques et diagnostics</span><span class="pill">Observations et constantes</span></div></article><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></span><h3><span class="n">4</span>Soins infirmiers et médicaments</h3></div><p>Le prescripteur voit une revue de sécurité médicamenteuse et le statut allergique. Au lit, l'infirmier scanne le bracelet et le code-barres de la dose et confirme les vérifications requises. Doses refusées, omises ou suspendues : consignées.</p><div class="pills"><span class="pill">Prescription</span><span class="pill">Dispensation pharmaceutique</span><span class="pill">Administration des médicaments</span><span class="pill">Soins infirmiers</span></div></article></div>
+ <div class="folio"><img src="../../shared/brand/medicuria-logo.svg" alt="Medicuria"><span>Medicuria | medicuria.com | 3</span></div>
+</section>
+<section class="page mist p4" aria-label="Le parcours clinique, suite">
+ <header class="head"><div class="eyebrow">Le parcours clinique, suite</div><h2>Au lit du patient, les contrôles font partie du flux</h2></header>
+ <div class="shotwrap"><div><figure class="shot" role="img" aria-label="Illustration à plat de l'écran de vérification de dose au lit du patient : bandeau patient avec statut allergique, deux champs de code-barres, la dose prescrite, cinq vérifications requises et un bouton Enregistrer l'administration.">
+ <div class="bar"><b>Administration des médicaments</b><span>Vérification de dose au lit du patient</span></div>
+ <div class="banner"><div><div class="who">Patient synthétique : Amina Okafor</div><div class="id">N° hospitalier DEMO-0417 | Service 2, lit 6</div></div><span class="chip"><svg class="tiny" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Statut allergique affiché ici</span></div>
+ <div class="body">
+  <div class="dose">Dose prescrite: <b>Paracétamol 500 mg comprimé, voie orale</b></div>
+  <div class="panel"><h4><svg class="tiny" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 7v10M12 7v10M16 7v10"/></svg>Vérification par code-barres au chevet (BCMA)</h4>
+   <label>Code-barres bracelet patient</label><div class="field">WB-DEMO-0417</div>
+   <label>Code-barres produit / médicament</label><div class="field">DEMO-UNIT-0233</div>
+   <span class="btn">Appliquer le scan</span></div>
+  <div class="panel"><h4><svg class="tiny" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg>Confirmer les vérifications requises</h4><ul class="checks"><li><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></span>Bon patient</li><li><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></span>Bon médicament</li><li><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></span>Bonne dose</li><li><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></span>Bonne voie</li><li><span class="box"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></span>Bon moment</li></ul>
+   <span class="btn pri">Enregistrer l'administration</span></div>
+ </div>
+</figure>
+<p class="shotnote">Illustration avec données synthétiques. Dessinée d'après l'écran de vérification de dose au lit du patient.</p></div><div class="side"><h3>Ce que l'écran impose</h3><div class="row"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 7v10M12 7v10M16 7v10"/></svg></span><p>Les codes-barres du bracelet et de la dose remplissent l'identification.</p></div><div class="row"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><p>L'administration est bloquée si les données de sécurité sont incomplètes.</p></div><div class="row"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg></span><p>Le statut allergique est une évaluation explicite : « non évalué » n'est jamais « aucune allergie connue ».</p></div></div></div>
+ <div class="stages"><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 2v7.5L4 20a1 1 0 0 0 .9 1.5h14.2A1 1 0 0 0 20 20l-6-10.5V2"/><path d="M8.5 2h7M7 16h10"/></svg></span><h3><span class="n">5</span>Laboratoire et imagerie</h3></div><p>Demander, prélever et réceptionner ; saisir, valider et libérer les résultats. Un résultat critique ne se clôt que par la prise en compte enregistrée d'un clinicien, jamais par le temps. Les images s'ouvrent dans votre visionneuse PACS ; Medicuria n'en stocke aucune.</p><div class="pills"><span class="pill">Laboratoire</span><span class="pill">Imagerie et radiologie</span></div></article><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></span><h3><span class="n">6</span>Bloc opératoire</h3></div><p>Réserver les interventions, confirmer la préparation, puis tenir le dossier d'anesthésie, le compte rendu opératoire et la transmission de réveil. Les listes de contrôle reprennent vos points approuvés ; s'il n'y en a pas, l'écran le dit.</p><div class="pills"><span class="pill">Chirurgie et bloc opératoire</span></div></article><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></span><h3><span class="n">7</span>Banque de sang</h3></div><p>Suivre chaque poche de l'entrée et du dépistage à la compatibilité, la réservation et la délivrance. Deux personnes vérifient au lit. Sans règle de compatibilité approuvée par votre service de transfusion, l'action est bloquée.</p></article><article class="stage"><div class="t"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></span><h3><span class="n">8</span>Sortie</h3></div><p>La sortie est planifiée puis autorisée, en deux étapes. Les références sont préparées, acceptées, transmises et suivies jusqu'à leur clôture.</p><div class="pills"><span class="pill">Séjours, admission et lits</span><span class="pill">Références et transitions</span></div></article></div>
+ <div class="band"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span><p><b>Réglé par votre hôpital.</b> Libellés de priorité, listes de contrôle, plages de laboratoire et règles de compatibilité sont fixés par chaque hôpital. Medicuria n'en revendique aucune validation.</p></div>
+ <div class="folio"><img src="../../shared/brand/medicuria-logo.svg" alt="Medicuria"><span>Medicuria | medicuria.com | 4</span></div>
+</section>
+</body>
+</html>

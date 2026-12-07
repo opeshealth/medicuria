@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Medicuria brochure, pages 9 and 10: getting started and back cover</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../../shared/brochure.css">
+<style>
+.p9,.p10{display:flex;flex-direction:column}
+.p9{gap:var(--s2)}
+.p9 .head h2{margin-top:var(--s1)}
+.p9 .lead{font-size:var(--t-lg);color:var(--ink);margin-top:var(--s1);max-width:none;line-height:1.3}
+.p9 h3.sec{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;margin-bottom:var(--s1);line-height:1.2}
+.mid{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3);align-items:start}
+.left,.right{display:flex;flex-direction:column;gap:var(--s2)}
+.steps{display:flex;flex-direction:column}
+.step{display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);padding:var(--s1) 0;border-top:.3mm solid var(--line)}
+.step:first-child{border-top:0;padding-top:0}
+.step p{font-size:var(--t-md);color:var(--ink);line-height:1.35;max-width:none}
+.step b,.pi b{font-weight:600;color:var(--navy)}
+.card .row{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
+.card h3.t{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;margin:0;line-height:1.2}
+.card p{font-size:var(--t-md);color:var(--muted);line-height:1.35;max-width:none}
+.card .row + p{margin-top:var(--s1)}
+.card p b{color:var(--navy);font-weight:600}
+.card.ts h3{display:flex;align-items:center;gap:var(--s2);font-family:var(--sans);font-size:var(--t-lg);font-weight:600;margin:0 0 var(--s1);line-height:1.2}
+.card.ts h3 .icon{flex:none}
+.pill{font-size:var(--t-sm);white-space:nowrap}
+.ill{border:.3mm solid var(--line);border-radius:var(--radius);overflow:hidden;margin-top:var(--s2);background:#fff}
+.ill .bar{background:var(--navy);color:#fff;font-size:var(--t-xs);padding:1mm var(--s2);font-weight:600}
+.ill .body{display:grid;grid-template-columns:1.2fr 1fr}
+.ill ul{list-style:none;background:var(--mist);padding:var(--s1) var(--s2);border-right:.3mm solid var(--line)}
+.ill li{font-size:var(--t-xs);color:var(--muted);padding:.5mm 0;display:flex;gap:1.5mm;align-items:center;line-height:1.25}
+.ill li i{flex:none;width:2.4mm;height:2.4mm;border-radius:50%;border:.3mm solid var(--muted);background:#fff}
+.ill li.done i{background:var(--blue);border-color:var(--blue)}
+.ill li.now{color:var(--navy);font-weight:600}
+.ill li.now i{border-color:var(--navy);border-width:.6mm}
+.ill .stat{padding:var(--s1) var(--s2)}
+.ill .stat small{display:block;font-size:var(--t-xs);color:var(--muted);margin-bottom:1mm}
+.ill .stat span{display:inline-block;font-size:var(--t-xs);font-weight:600;color:var(--navy);border:.3mm solid var(--navy);border-radius:var(--radius);padding:.8mm 1.6mm;line-height:1.25}
+.cap{font-size:var(--t-xs);color:var(--muted);margin-top:var(--s1)}
+.prep{display:grid;grid-template-columns:1fr 1fr;gap:var(--s1) var(--s3)}
+.pi{display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);align-items:start}
+.pi p{font-size:var(--t-md);color:var(--muted);line-height:1.35;max-width:none}
+.p9 .foot{font-size:var(--t-sm);color:var(--muted);max-width:none}
+
+/* back cover */
+.p10{padding-bottom:18mm}
+.hero{display:grid;grid-template-columns:1fr 90mm;gap:var(--s3);align-items:start;margin-top:var(--s2)}
+.hero .lhs{display:flex;flex-direction:column;justify-content:space-between;height:90mm}
+.hero .logo{width:60mm;height:auto;display:block}
+.hero h1{font-size:var(--t-2xl);line-height:1.12;color:#fff}
+.hero .url{font-size:var(--t-xl);font-family:var(--serif);color:#fff;border-top:1mm solid var(--teal);padding-top:var(--s2);display:inline-block}
+.hero .url small{display:block;font-family:var(--sans);font-size:var(--t-md);color:#B9C8D6;margin-bottom:1mm}
+.hero .seal{width:90mm;height:90mm;display:block}
+.honest{background:#fff;border-radius:var(--radius);padding:var(--s4) var(--s4) var(--s3);margin-top:auto;margin-bottom:var(--s3)}
+/* shared .on-light is out-ranked by .page.navy h2/h3, so repeat it with equal weight */
+.page.navy .on-light h2,.page.navy .on-light h3{color:var(--navy)}
+.honest h2{font-size:var(--t-xl)}
+.honest .intro{font-size:var(--t-md);margin:var(--s1) 0 var(--s2);max-width:none}
+.hrow{display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);padding:var(--s2) 0;border-top:.3mm solid var(--line)}
+.hrow .top{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-bottom:1mm}
+.page.navy .hrow h3{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;color:var(--navy);margin:0;line-height:1.2}
+.honest .hrow p{font-size:var(--t-md);line-height:1.4;max-width:none}
+.page.navy .hrow .icon{background:var(--mist);color:var(--blue)}
+.pill.solid{background:var(--navy);color:#fff;border-color:var(--navy)}
+.honest .src{font-size:var(--t-xs);color:var(--muted);border-top:.3mm solid var(--line);padding-top:var(--s1);margin-top:var(--s1);max-width:none}
+</style>
+</head>
+<body>
+
+<section class="page p9">
+  <header class="head">
+    <p class="eyebrow">From first look to your own servers</p>
+    <h2>Getting started</h2>
+    <p class="lead">It runs on your own servers and installs in approved steps.</p>
+  </header>
+  <div class="mid">
+    <div class="left">
+      <div>
+        <h3 class="sec">Rollout in six steps</h3>
+        <!-- src: README.md; deploy/README.md; docs/deployment-manager/README.md (plan, dry run, second approver); docs/deployment-manager/operations/HARDWARE.md (read-only); deploy/production/REQUIRED_INPUTS.md (gatedModules) -->
+        <div class="steps"><div class="step"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><p><b>Try it.</b> Sign in to the demo as a synthetic role.</p></div><div class="step"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></span><p><b>Check the site.</b> Inventory the servers and run preflight checks. Hardware is only read.</p></div><div class="step"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span><p><b>Plan.</b> Save a plan from a versioned specification. A plan changes nothing.</p></div><div class="step"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg></span><p><b>Approve.</b> A second, named person signs for that exact plan.</p></div><div class="step"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg></span><p><b>Install.</b> Fixed steps with checkpoints. Server changes need explicit authorisation.</p></div><div class="step"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span><p><b>Verify.</b> Check services and a synthetic workflow. Modules awaiting clinical review stay off until authorised.</p></div></div>
+      </div>
+      <div class="card">
+        <div class="row"><h3 class="t">Signed offline package</h3><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m7.5 4.3 9 5.2M21 8v8a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 1-1.7l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></svg></span></div>
+        <!-- src: docs/deployment-manager/README.md "Offline packages"; docs/deployment-manager/releases/README.md "Incomplete distribution requirements" -->
+        <p>Without internet, a release travels as one signed package. The manager checks the signature and every file before unpacking. A signature shows authenticity, not authorisation for hospital use. The full payload is still being assembled.</p>
+      </div>
+    </div>
+    <div class="right">
+      <div class="card">
+        <div class="row"><h3 class="t">Deployment Manager</h3><span class="pill">Lab evaluation</span></div>
+        <!-- src: docs/deployment-manager/README.md ("twenty installation stages", medicuriactl); README.md "What can I run?" (build and run in a lab); apps/deployment-manager/src/i18n.ts (stage names EN/FR, "Production authorization pending") -->
+        <p>A local tool: a command line, <b>medicuriactl</b>, and a browser console in English and French with twenty installation stages.</p>
+        <div class="ill" role="img" aria-label="Enterprise Deployment Manager">
+          <div class="bar">Enterprise Deployment Manager</div>
+          <div class="body"><ul><li class="done"><i></i>Welcome</li><li class="done"><i></i>Hardware discovery</li><li class="now"><i></i>System prerequisites</li><li class=""><i></i>Hospital information</li></ul><div class="stat"><small>Production acceptance</small><span>Production authorization pending</span></div></div>
+        </div>
+        <p class="cap">Illustration with synthetic data.</p>
+      </div>
+      <div class="card ts">
+        <h3><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5M22 10v6"/></svg></span>Training</h3>
+        <!-- src: deploy/synthetic/PERSONAS.md (synthetic roles). No training programme is documented in the repo. -->
+        <p>Practise on the demo with synthetic roles. No fixed training programme is published yet.</p>
+      </div>
+      <div class="card ts">
+        <h3><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.9 4.9 4.3 4.3m5.6 5.6 4.3 4.3m0-14.2-4.3 4.3m-5.6 5.6-4.3 4.3"/></svg></span>Support</h3>
+        <!-- src: docs/deployment-manager/README.md (diagnostics, support bundle, guides) -->
+        <p>Status and diagnostics from the command line, a sanitised support file and written guides.</p>
+      </div>
+    </div>
+  </div>
+  <div>
+    <h3 class="sec">What a site must prepare</h3>
+    <!-- src: deploy/production/REQUIRED_INPUTS.md (Kubernetes 1.29, PostgreSQL 18.6, OIDC, KMS, secrets); docs/deployment-manager/operations/PROVISIONING.md (Ubuntu Server 24.04 LTS x86-64 engineering candidate); operations/HARDWARE.md (inventory is not capacity); docs/program/STATUS.md (restore drill) -->
+    <div class="prep"><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg></span><p><b>Servers.</b> Ubuntu Server 24.04 LTS on x86-64. No minimum size is published; an inventory does not prove capacity.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg></span><p><b>Platform and database.</b> Kubernetes 1.29 or newer, and PostgreSQL 18.6 over verified TLS.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.7-2 3-2s2.5.5 3 2M15 10h4M15 14h4"/></svg></span><p><b>Sign-in.</b> Your own OpenID Connect service over HTTPS.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2 2"/></svg></span><p><b>Keys and names.</b> Key custody, a TLS certificate and DNS names.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 12H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1zM6 16h.01M10 16h.01"/></svg></span><p><b>Backup.</b> A backup destination and a rehearsed restore.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5m-9 6 2 2 3-3"/></svg></span><p><b>People.</b> Facility settings, a named installer and a separate approver.</p></div></div>
+  </div>
+  <p class="foot">Evaluation and planning guidance. Hospital production use is not yet released: see the back cover.</p>
+  <footer class="folio"><img src="../../shared/brand/medicuria-logo.svg" alt="Medicuria"><span>9 · Getting started</span></footer>
+</section>
+
+
+<section class="page navy p10">
+  <div class="hero">
+    <div class="lhs">
+      <img class="logo" src="../../shared/brand/medicuria-logo-reversed.svg" alt="Medicuria">
+      <!-- src: apps/web/app/login/page.tsx (tagline EN and FR), docs/authority architecture v2.1 (official tagline) -->
+      <h1>Africa medical intelligence synchronized</h1>
+      <p class="url"><small>To learn more, visit</small>medicuria.com</p>
+    </div>
+    <img class="seal" src="../../shared/brand/medicuria-seal-reversed.svg" alt="" aria-hidden="true">
+  </div>
+  <div class="honest on-light">
+    <h2>What you can run today</h2>
+    <p class="intro">Where Medicuria stands, so you can plan with confidence.</p>
+    <!-- src: README.md "What can I run?" table (As of 29 November 2026); registers/acceptance/platform.json hospitalProductionRelease DENIED; deploy/README.md; docs/program/STATUS.md (0 of 40 modules independently engineering-accepted) -->
+    <div class="hrow"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><div><div class="top"><h3>The demo</h3><span class="pill">Available to evaluate</span></div><p>English and French workspaces with synthetic records, on a desktop computer.</p></div></div><div class="hrow"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg></span><div><div class="top"><h3>The installation manager</h3><span class="pill">Available to evaluate</span></div><p>Build and run it in a lab to inventory a site, save an installation plan and verify signed offline packages.</p></div></div><div class="hrow"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M10 21v-5h4v5M12 8v4M10 10h4"/></svg></span><div><div class="top"><h3>Use in a hospital</h3><span class="pill solid">Not yet released</span></div><p>Hospital production use is not released. Independent engineering acceptance is not yet complete for any of the 40 modules, and each hospital must finish its own identity, installation, recovery and clinical acceptance steps. Until then, use the demo and the manager to evaluate and plan.</p></div></div>
+    <p class="src">Status as published in the project README, 29 November 2026.</p>
+  </div>
+  <footer class="folio"><img src="../../shared/brand/medicuria-logo-reversed.svg" alt="Medicuria"><span>10 · Back cover</span></footer>
+</section>
+
+</body>
+</html>

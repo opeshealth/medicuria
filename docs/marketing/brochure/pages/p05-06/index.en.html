@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Medicuria brochure, pages 5 and 6: running the whole hospital, then trust</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../../shared/brochure.css">
+<style>
+.rule-t{width:12mm;height:1mm;background:var(--teal);margin-bottom:var(--s2)}
+.head{padding-bottom:var(--s2)}
+.head h2{margin:var(--s1) 0 var(--s2)}
+.lead{font-size:var(--t-lg);line-height:1.35;max-width:none}
+
+.p5 .lead{color:var(--muted)}
+.bands{display:grid;gap:var(--s1)}
+.band{border:.3mm solid var(--line);border-radius:var(--radius);padding:var(--s1) var(--s2) var(--s2);background:#fff}
+.band-h{display:flex;align-items:center;gap:var(--s1);margin-bottom:var(--s1)}
+.band-h h3{font-family:var(--sans);font-weight:600;font-size:var(--t-lg);line-height:1.1;color:var(--navy);flex:1}
+.count{font-size:var(--t-xs);color:var(--muted);font-weight:600}
+.items{display:grid;grid-template-columns:1fr 1fr;gap:var(--s1) var(--s2)}
+.item{display:grid;grid-template-columns:7mm 1fr;gap:var(--s1);align-items:start}
+.icon.sm{width:7mm;height:7mm}
+.icon.sm svg{width:4.4mm;height:4.4mm}
+.item b{display:block;font-size:var(--t-md);font-weight:600;line-height:1.3;color:var(--navy)}
+.item span.d{display:block;font-size:var(--t-md);color:var(--muted);line-height:1.3}
+.next{display:flex;align-items:center;gap:var(--s1);margin-top:var(--s2);font-size:var(--t-md);color:var(--navy);font-weight:600}
+.next .icon{width:7mm;height:7mm}
+.next .icon svg{width:4.4mm;height:4.4mm}
+.p5 .note{margin-top:var(--s1);max-width:none}
+
+.p6 .eyebrow{color:#B9C8D6}
+.p6 .lead{color:#B9C8D6}
+.cards6{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
+.c6{border:.3mm solid #2C4A69;border-radius:var(--radius);padding:var(--s2);display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);align-items:start}
+.p6 .icon{background:#12385C;color:#fff}
+.c6 h3{font-family:var(--sans);font-size:var(--t-lg);font-weight:600;margin:0 0 var(--s1);color:#fff;line-height:1.15}
+.c6 p{font-size:var(--t-md);color:#B9C8D6;line-height:1.35}
+.dia{border:.3mm solid #2C4A69;border-radius:var(--radius);padding:var(--s2) var(--s3);margin-top:var(--s2)}
+.dia-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:var(--s1)}
+.dia-top b{font-family:var(--serif);font-weight:400;font-size:var(--t-lg);color:#fff}
+.dia-top span{font-size:var(--t-xs);color:#B9C8D6}
+.lane{display:grid;grid-template-columns:34mm 10mm 1fr 34mm;gap:var(--s2);align-items:center;margin:1.2mm 0}
+.chip{border-radius:var(--radius);background:#12385C;color:#fff;font-size:var(--t-sm);padding:1mm 2mm;line-height:1.25}
+.arrow{width:8mm;height:5mm;color:#fff}
+.arrow svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rows{display:grid;grid-template-columns:repeat(3,1fr);gap:1mm}
+.rows i{display:block;height:5mm;border-radius:1mm;border:.3mm dashed #6F89A3;background:transparent}
+.rows i.on{background:#fff;border:.3mm solid #fff}
+.tag{font-size:var(--t-xs);color:#B9C8D6;line-height:1.3}
+.dia-cap{font-size:var(--t-md);color:#B9C8D6;margin-top:var(--s1);max-width:none;line-height:1.35}
+.built{display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);align-items:start;border-top:.3mm solid #2C4A69;margin-top:var(--s2);padding-top:var(--s2)}
+.built b{display:block;font-family:var(--serif);font-weight:400;font-size:var(--t-lg);color:#fff;margin-bottom:var(--s1)}
+.built p{font-size:var(--t-md);color:#B9C8D6;max-width:none;line-height:1.35}
+</style>
+</head>
+<body>
+<section class="page p5">
+ <!-- Source (intro): README.md ("brings patient registration, triage, clinical records, nursing, pharmacy, laboratory, billing and hospital operations into role-based workspaces") -->
+ <div class="head">
+  <div class="rule-t"></div>
+  <div class="eyebrow">Running the whole hospital</div>
+  <h2>Run the whole hospital.</h2>
+  <p class="lead">Money, stock, staff and equipment often sit in separate books. Medicuria brings them into the same system as the patient record.</p>
+ </div>
+ <div class="bands">
+ <!-- Source: registers/canonical-modules.json M19, M20; registers/canonical-screens.json M19-S01..S07, M20-S01..S06; services/operations-core V120 (append-only ledger, CHARGE_REVERSAL and REFUND kinds) -->
+<div class="band">
+  <div class="band-h"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h18v12H3z M3 7l3-3h12l3 3 M15 13h3"/></svg></span><h3>Billing and insurance</h3><span class="count">13 screens</span></div>
+  <div class="items"><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6"/></svg></span><div><b>Charges and invoices</b><span class="d">Reviewed, then invoiced.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h18v12H3z M3 7l3-3h12l3 3 M15 13h3"/></svg></span><div><b>Cashier and receipts</b><span class="d">Payments, receipts, reconciliation.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 1 3 6 M4 18v-5h5"/></svg></span><div><b>Refunds and reversals</b><span class="d">Separate, recorded steps.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4"/></svg></span><div><b>Insurance and claims</b><span class="d">Eligibility, appeals, settlement.</span></div></div></div>
+ </div>
+<!-- Source: registers/canonical-modules.json M13, M21, M22; registers/canonical-screens.json M13-S01..S07, M21-S01..S06, M22-S01..S05; services/pharmacy-core V002 (stock ledger) -->
+<div class="band">
+  <div class="band-h"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 4.5l10 10a4.2 4.2 0 0 1-6 6l-10-10a4.2 4.2 0 0 1 6-6z M8 8l7 7"/></svg></span><h3>Pharmacy and stores</h3><span class="count">18 screens</span></div>
+  <div class="items"><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 4.5l10 10a4.2 4.2 0 0 1-6 6l-10-10a4.2 4.2 0 0 1 6-6z M8 8l7 7"/></svg></span><div><b>Dispensing</b><span class="d">Queue, release review, handover.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l9 5-9 5-9-5z M3 13l9 5 9-5"/></svg></span><div><b>Stock and expiry</b><span class="d">Batches in a stock ledger.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10"/></svg></span><div><b>Stores</b><span class="d">Receipt, issue, transfer, count.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 4h3l2 12h11l2-8H7 M10 20h.01 M17 20h.01"/></svg></span><div><b>Procurement</b><span class="d">Requisitions, orders, goods receipt.</span></div></div></div>
+ </div>
+<!-- Source: registers/canonical-modules.json M24; registers/canonical-screens.json M24-S01..S06; services/hr-payroll-core V002 (maker-checker: checker differs from maker and submitter) -->
+<div class="band">
+  <div class="band-h"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6 M17 11a2.5 2.5 0 1 0 0-5 M18 14c2.2.4 3.5 2.4 3.5 5"/></svg></span><h3>People and rostering</h3><span class="count">6 screens</span></div>
+  <div class="items"><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6 M17 11a2.5 2.5 0 1 0 0-5 M18 14c2.2.4 3.5 2.4 3.5 5"/></svg></span><div><b>Staff directory</b><span class="d">Employment records.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4"/></svg></span><div><b>Staff roster</b><span class="d">Duty rosters in the same system.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2"/></svg></span><div><b>Attendance and leave</b><span class="d">Review of requests.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l4 4 10-10"/></svg></span><div><b>Payroll</b><span class="d">Prepared by one, approved by another.</span></div></div></div>
+ </div>
+<!-- Source: registers/canonical-modules.json M23, M29, M25, M26, M27; registers/canonical-screens.json (5+4+5+4+5 screens) -->
+<div class="band">
+  <div class="band-h"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V4h9v17 M14 9h5v12 M8 8h3 M8 12h3 M8 16h3 M3 21h18"/></svg></span><h3>Facilities and support</h3><span class="count">23 screens</span></div>
+  <div class="items"><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 6.5a4 4 0 0 0 4.6 5.2l-8.6 8.6a2 2 0 0 1-3-3l8.6-8.6a4 4 0 0 1-1.6-2.2z"/></svg></span><div><b>Assets and maintenance</b><span class="d">Register, work orders, retirement.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4"/></svg></span><div><b>Facility set-up</b><span class="d">Sites, departments, service catalogue.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 7h12v9H2z M14 10h4l3 3v3h-7 M7 9.5v4 M5 11.5h4 M7 18.5a1.5 1.5 0 1 0 .01 0 M17 18.5a1.5 1.5 0 1 0 .01 0"/></svg></span><div><b>Transport and ambulances</b><span class="d">Requests, dispatch board, handover.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3v8 M4 3v5a3 3 0 0 0 6 0V3 M7 11v10 M17 3c-2 2-3 5-3 8h3v10"/></svg></span><div><b>Catering and mortuary</b><span class="d">Diet orders; custody records.</span></div></div></div>
+ </div>
+<!-- Source: registers/canonical-modules.json M28; registers/canonical-screens.json M28-S01..S05 -->
+<div class="band">
+  <div class="band-h"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V10 M10 20V4 M16 20v-7 M21 20H3"/></svg></span><h3>Analytics and reports</h3><span class="count">5 screens</span></div>
+  <div class="items"><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 17a8 8 0 1 1 16 0 M12 17l4-5 M7 17h.01 M17 17h.01"/></svg></span><div><b>Operations dashboard</b><span class="d">One view of how the hospital runs.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3v6a4 4 0 0 0 8 0V3 M10 13v2a4 4 0 0 0 8 0v-2 M18 11a2 2 0 1 0 0 .01"/></svg></span><div><b>Clinical analytics</b><span class="d">Activity indicators by service.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v9h9a9 9 0 1 1-9-9z M15 3a9 9 0 0 1 6 6h-6z"/></svg></span><div><b>Financial analytics</b><span class="d">Indicators for the facility.</span></div></div><div class="item"><span class="icon sm"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h8l4 4v14H6z M14 3v4h4 M9 13h6 M9 17h6"/></svg></span><div><b>Reports</b><span class="d">Catalogue, exports, run history.</span></div></div></div>
+ </div>
+ </div>
+ <div class="next"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15 M14 7l5 5-5 5"/></svg></span><span>Next page: who can see what, and what happens when the network fails.</span></div>
+ <!-- Source: 40 modules and 261 screens, registers/canonical-modules.json and registers/canonical-screens.json -->
+ <p class="note">Counts from Medicuria's register of 40 modules and 261 screens. A screen is a designed workspace, not an accepted one.</p>
+ <div class="folio"><span>Running the whole hospital</span><img src="../../shared/brand/medicuria-logo.svg" alt="Medicuria"><span>5</span></div>
+</section>
+<section class="page navy p6">
+ <div class="head">
+  <div class="rule-t"></div>
+  <div class="eyebrow">Trust and resilience</div>
+  <h2>Safe by design. Working when the network is not.</h2>
+  <p class="lead">Patient records are sensitive, and a steady connection cannot always be assumed. Medicuria is built around both.</p>
+ </div>
+ <div class="cards6">
+ <!-- Source: apps/web/lib/staff-role-capability-policy.mjs; apps/web/lib/oidc-*.mjs -->
+<div class="c6"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 15a4 4 0 1 1 3.5-6H21v3h-2v2h-3v-2h-4.5A4 4 0 0 1 8 15z"/></svg></span><div><h3>Access by role</h3><p>Each role has a fixed list of permitted actions, held on the server. A sign-in cannot grant more.</p></div></div>
+<!-- Source: services/*/db/migration (FORCE ROW LEVEL SECURITY); services/pharmacy-core/db/runtime-authority/R001; architecture v2.1 (cross-cell identity matching does not confer access) -->
+<div class="c6"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span><div><h3>Records by facility</h3><p>The database itself refuses rows from another facility. Recognising a patient elsewhere does not open their file.</p></div></div>
+<!-- Source: services/audit-core V001 (outcome SUCCESS/DENIED/ERROR; previous_sha256/event_sha256); services/clinical-core V004 (clinical_read_audit); apps/web/lib/audited-patient-disclosure.mjs -->
+<div class="c6"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h6v3H9z M7 5H5v16h14V5h-2 M9 12h6 M9 16h4"/></svg></span><div><h3>Audit trail</h3><p>Refused actions are recorded too. Entries are hash-chained, so a gap or an edit can be detected.</p></div></div>
+<!-- Source: packages/offline-device-sdk/src/crypto.ts (AES-256-GCM, lock, destroy), queue.ts; docs/architecture/decisions/ADR-M38-offline-sync.md (conflicts reviewed); apps/web/lib/offline -->
+<div class="c6"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9a14 14 0 0 1 18 0 M6 13a9 9 0 0 1 12 0 M9.5 16.5a4 4 0 0 1 5 0 M12 20h.01 M4 4l16 16"/></svg></span><div><h3>Works offline</h3><p>Approved actions wait in an encrypted queue on the device and send when the link returns. Conflicts go to a person.</p></div></div>
+<!-- Source: apps/web/lib/*/i18n.ts (Lang = en | fr); registers/canonical-screens.json (en and fr per screen) -->
+<div class="c6"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18"/></svg></span><div><h3>English and French</h3><p>Workspaces in English and in French. Each person chooses.</p></div></div>
+<!-- Source: README.md (on-premises); docs/authority/MEDICURIA_Platform_Architecture_v2.1.md sec. 1 (isolated cells, no synchronous dependence on a central plane) -->
+<div class="c6"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16v6H4z M4 14h16v6H4z M8 7h.01 M8 17h.01"/></svg></span><div><h3>Your own servers</h3><p>Installed in an isolated cell on the hospital's servers. Essential clinical work needs no central service.</p></div></div>
+ </div>
+ <!-- Source: services/*/db/runtime-authority/R001 (CREATE POLICY ... USING cell_id and facility_id equal the session settings); services/*/db/migration (ENABLE and FORCE ROW LEVEL SECURITY). Simplified illustration, not a screen. -->
+ <div class="dia">
+  <div class="dia-top"><b>How the facility wall works</b><span>Simplified diagram</span></div>
+  <div class="lane">
+   <div class="chip">Staff at A</div>
+   <div class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15 M14 7l5 5-5 5"/></svg></div>
+   <div class="rows"><i class="on"></i><i class=""></i><i class=""></i></div>
+   <div class="tag">sees A<br>refused B C</div>
+  </div>
+<div class="lane">
+   <div class="chip">Staff at B</div>
+   <div class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15 M14 7l5 5-5 5"/></svg></div>
+   <div class="rows"><i class=""></i><i class="on"></i><i class=""></i></div>
+   <div class="tag">sees B<br>refused A C</div>
+  </div>
+<div class="lane">
+   <div class="chip">Staff at C</div>
+   <div class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15 M14 7l5 5-5 5"/></svg></div>
+   <div class="rows"><i class=""></i><i class=""></i><i class="on"></i></div>
+   <div class="tag">sees C<br>refused A B</div>
+  </div>
+  <p class="dia-cap">Each row carries its facility. The database, not only the application, refuses the rest.</p>
+ </div>
+ <!-- Source: docs/certification/STANDARDS_MAP.md (certification-readiness map; nothing in the repo constitutes conformity or certification); README.md (hospital production release denied) -->
+ <div class="built"><span class="icon "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4"/></svg></span><div><b>Built toward, not certified</b><p>Engineering follows a readiness map for IEC 62304, ISO 14971, ISO/IEC 27001 technical controls, OWASP ASVS and WCAG 2.2 AA. None has been independently assessed. Medicuria holds no certification today.</p></div></div>
+ <div class="folio"><span>Trust and resilience</span><img src="../../shared/brand/medicuria-logo-reversed.svg" alt="Medicuria"><span>6</span></div>
+</section>
+</body>
+</html>
