@@ -25,8 +25,10 @@ MAX_ADMISSIONS = 6  # init/secrets.sh puts this many demo patient ids in the syn
 
 
 def sql_md5_uuid(demo_id: str) -> str:
-    """The id init/seed-demo-clinical.sql gives a demo ward or bed: md5('SYNTHETIC-DEMO:'||id)::uuid."""
-    return str(uuid.UUID(hashlib.md5(("SYNTHETIC-DEMO:" + demo_id).encode()).hexdigest()))
+    """The id init/seed-demo-clinical.sql (pg_temp.demo_uuid) gives a demo ward or bed: md5('SYNTHETIC-DEMO:'||id) with the
+    version digit set to 5 and the variant digit set to a, so the id is a canonical UUID. Must stay identical to that SQL function."""
+    h = hashlib.md5(("SYNTHETIC-DEMO:" + demo_id).encode()).hexdigest()
+    return str(uuid.UUID(h[:12] + "5" + h[13:16] + "a" + h[17:20] + h[20:]))
 
 
 def person(p: dict):

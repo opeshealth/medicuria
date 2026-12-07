@@ -32,7 +32,7 @@ if [ "${MEDICURIA_M20_ENABLED:-}" = true ]; then TARGETS+=(insurance-core); PROF
 if [ -f ./.pilot-keep ] && [ "${MEDICURIA_SYNTHETIC_WIPE:-}" != yes-delete-everything ]; then
   echo "refused: .pilot-keep is present, so this stack keeps its data. Use upgrade.sh, or set MEDICURIA_SYNTHETIC_WIPE=yes-delete-everything to wipe it."; exit 2
 fi
-"${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy down -v --remove-orphans >/dev/null 2>&1
+"${DC[@]}" --profile tools --profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1
 
 echo "== build (one image at a time)"
 for s in "${TARGETS[@]}"; do
@@ -66,6 +66,6 @@ if "${DC[@]}" --profile tools run --rm --no-deps seed; then report seed OK; else
 echo "== clinical-core authenticated probe"
 if "${DC[@]}" --profile tools run --rm --no-deps clinical-probe; then report clinical-probe OK; else report clinical-probe FAILED; fail=1; fi
 
-if [ "${1:-}" = "--down" ]; then "${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy down -v --remove-orphans >/dev/null 2>&1; fi
+if [ "${1:-}" = "--down" ]; then "${DC[@]}" --profile tools --profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1; fi
 echo "== result: $([ "$fail" = 0 ] && echo PASS || echo FAIL) (blocked by governed configuration: ${#BLOCKED[@]})"
 exit "$fail"

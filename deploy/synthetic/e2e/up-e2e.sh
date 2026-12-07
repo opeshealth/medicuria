@@ -27,7 +27,8 @@ TIMEOUT=${MEDICURIA_SYNTHETIC_TIMEOUT:-420}
 if [ -f ./.pilot-keep ] && [ "${MEDICURIA_SYNTHETIC_WIPE:-}" != yes-delete-everything ]; then
   echo "refused: .pilot-keep is present, so this stack keeps its data. Use upgrade.sh, or set MEDICURIA_SYNTHETIC_WIPE=yes-delete-everything to wipe it."; exit 2
 fi
-"${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1
+# Every profile is named, workers included: a worker left running keeps the old secrets volume, and new databases would then start with old secrets.
+"${DC[@]}" --profile tools --profile workers --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1
 if [ "${1:-}" != "--nobuild" ]; then
   for s in "${CORE[@]}"; do
     { [ "$s" = tls-edge ] || [ "$s" = m07-nutrition-delivery ] || [ "$s" = m13-feed-relay ]; } && continue # they use an image built above
