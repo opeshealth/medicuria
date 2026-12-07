@@ -1,53 +1,2228 @@
 {
-  "version": "1.0",
+  "version": "2.0.0",
   "fieldGroups": {
     "header": {
       "title": "Facility header",
       "fields": [
         {
           "id": "facility_name",
-          "key": "facility_name",
-          "label": "Facility name",
+          "label": "Facility / Hospital name",
           "type": "text",
-          "required": "required",
-          "source": "Facility profile",
-          "recordValue": false
+          "required": "REQUIRED",
+          "source": "FACILITY_PROFILE",
+          "recordValue": true
         },
         {
           "id": "document_date",
-          "key": "document_date",
-          "label": "Document date",
-          "type": "date",
-          "required": "required",
-          "source": "System clock",
-          "recordValue": false
+          "label": "Document issue date & time",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "DOCUMENT_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "document": {
+      "title": "Document control & provenance",
+      "fields": [
+        {
+          "id": "document_1",
+          "label": "Document reference number",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "DOCUMENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "document_2",
+          "label": "Document status",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "DOCUMENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "document_3",
+          "label": "Template version & revision",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "DOCUMENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "document_4",
+          "label": "Issuing department / unit",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "FACILITY_PROFILE",
+          "recordValue": true
+        },
+        {
+          "id": "document_5",
+          "label": "Issued date & time (with timezone)",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "DOCUMENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "document_6",
+          "label": "Source record reference & revision",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "SOURCE_SYSTEM",
+          "recordValue": true
         }
       ]
     },
     "patient": {
-      "title": "Patient identity",
+      "title": "Patient identification",
       "fields": [
         {
-          "id": "patient_name",
-          "key": "patient_name",
-          "label": "Patient full name",
+          "id": "patient_1",
+          "label": "Full legal name",
           "type": "text",
-          "required": "required",
-          "source": "M01 Registry",
+          "required": "REQUIRED",
+          "source": "PATIENT_REGISTRY",
           "recordValue": true
         },
         {
-          "id": "patient_mrn",
-          "key": "patient_mrn",
-          "label": "Hospital record number",
+          "id": "patient_2",
+          "label": "Local patient identifier (MRN)",
           "type": "identifier",
-          "required": "required",
-          "source": "M01 Registry",
+          "required": "REQUIRED",
+          "source": "PATIENT_REGISTRY",
+          "recordValue": true
+        },
+        {
+          "id": "patient_3",
+          "label": "Second approved identifier / national ID",
+          "type": "identifier",
+          "required": "OPTIONAL",
+          "source": "PATIENT_REGISTRY",
+          "recordValue": true
+        },
+        {
+          "id": "patient_4",
+          "label": "Date of birth or estimated age",
+          "type": "date",
+          "required": "REQUIRED",
+          "source": "PATIENT_REGISTRY",
+          "recordValue": true
+        },
+        {
+          "id": "patient_5",
+          "label": "Identity verification status",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "PATIENT_REGISTRY",
+          "recordValue": true
+        }
+      ]
+    },
+    "identity": {
+      "title": "Identity verification & stewardship",
+      "fields": [
+        {
+          "id": "identity_1",
+          "label": "Presented identity document type & issuer",
+          "type": "text",
+          "required": "OPTIONAL",
+          "source": "PATIENT_REGISTRY",
+          "recordValue": true
+        },
+        {
+          "id": "identity_2",
+          "label": "Identity document reference number",
+          "type": "identifier",
+          "required": "OPTIONAL",
+          "source": "PATIENT_REGISTRY",
+          "recordValue": true
+        },
+        {
+          "id": "identity_3",
+          "label": "Verified legal name on record",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "PATIENT_REGISTRY",
+          "recordValue": true
+        },
+        {
+          "id": "identity_4",
+          "label": "Identity governance state",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "PATIENT_REGISTRY",
+          "recordValue": true
+        },
+        {
+          "id": "identity_5",
+          "label": "Steward / registrar & verification timestamp",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "PATIENT_REGISTRY",
+          "recordValue": true
+        },
+        {
+          "id": "identity_6",
+          "label": "Birth information & record revision",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "PATIENT_REGISTRY",
+          "recordValue": true
+        }
+      ]
+    },
+    "encounter": {
+      "title": "Encounter & care setting",
+      "fields": [
+        {
+          "id": "encounter_1",
+          "label": "Encounter / visit identifier",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "ENCOUNTER_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "encounter_2",
+          "label": "Clinic, ward, room or care location",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "ENCOUNTER_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "encounter_3",
+          "label": "Admission / arrival date & time",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "ENCOUNTER_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "encounter_4",
+          "label": "Care class & episode status",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "ENCOUNTER_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "provider": {
+      "title": "Responsible practitioner & contact",
+      "fields": [
+        {
+          "id": "provider_1",
+          "label": "Responsible clinician / practitioner name",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "STAFF_DIRECTORY",
+          "recordValue": true
+        },
+        {
+          "id": "provider_2",
+          "label": "Professional licence / registration number",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "STAFF_DIRECTORY",
+          "recordValue": true
+        },
+        {
+          "id": "provider_3",
+          "label": "Department / service unit",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "FACILITY_PROFILE",
+          "recordValue": true
+        },
+        {
+          "id": "provider_4",
+          "label": "Service telephone",
+          "type": "tel",
+          "required": "OPTIONAL",
+          "source": "FACILITY_PROFILE",
+          "recordValue": true
+        },
+        {
+          "id": "provider_5",
+          "label": "Service email / routing address",
+          "type": "email",
+          "required": "OPTIONAL",
+          "source": "FACILITY_PROFILE",
+          "recordValue": true
+        }
+      ]
+    },
+    "triage": {
+      "title": "Emergency triage & acuity",
+      "fields": [
+        {
+          "id": "triage_1",
+          "label": "Acuity category & triage scale",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "TRIAGE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "triage_2",
+          "label": "Chief complaint & arrival mode",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "TRIAGE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "triage_3",
+          "label": "Recorded triage vital signs",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "OBSERVATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "triage_4",
+          "label": "Reassessment interval & escalation criteria",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "TRIAGE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "triage_5",
+          "label": "Triage disposition & receiving zone",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "TRIAGE_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "clinical": {
+      "title": "Clinical assessment & plan",
+      "fields": [
+        {
+          "id": "clinical_1",
+          "label": "Chief complaint & history of present illness",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "CLINICAL_NOTES",
+          "recordValue": true
+        },
+        {
+          "id": "clinical_2",
+          "label": "Physical examination findings",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "CLINICAL_NOTES",
+          "recordValue": true
+        },
+        {
+          "id": "clinical_3",
+          "label": "Active diagnoses & ICD/SNOMED coding",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "DIAGNOSIS_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "clinical_4",
+          "label": "Clinical assessment & treatment plan",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "CLINICAL_NOTES",
+          "recordValue": true
+        },
+        {
+          "id": "clinical_5",
+          "label": "Follow-up & safety-netting instructions",
+          "type": "textarea",
+          "required": "OPTIONAL",
+          "source": "CLINICAL_NOTES",
+          "recordValue": true
+        }
+      ]
+    },
+    "observations": {
+      "title": "Vital signs & physiological observations",
+      "fields": [
+        {
+          "id": "observations_1",
+          "label": "Blood pressure (systolic / diastolic mmHg)",
+          "type": "measurement",
+          "required": "REQUIRED",
+          "source": "OBSERVATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "observations_2",
+          "label": "Heart rate (bpm) & respiratory rate (/min)",
+          "type": "measurement",
+          "required": "REQUIRED",
+          "source": "OBSERVATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "observations_3",
+          "label": "Oxygen saturation SpO2 (%) & O2 therapy",
+          "type": "measurement",
+          "required": "REQUIRED",
+          "source": "OBSERVATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "observations_4",
+          "label": "Body temperature (°C) & consciousness (ACVPU)",
+          "type": "measurement",
+          "required": "REQUIRED",
+          "source": "OBSERVATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "observations_5",
+          "label": "Early Warning Score (NEWS2) & alert status",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "OBSERVATION_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "allergies": {
+      "title": "Allergies & adverse reactions",
+      "fields": [
+        {
+          "id": "allergies_1",
+          "label": "Known allergies / NKDA status",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "ALLERGY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "allergies_2",
+          "label": "Causative agent / substance",
+          "type": "text",
+          "required": "OPTIONAL",
+          "source": "ALLERGY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "allergies_3",
+          "label": "Reaction manifestation & severity",
+          "type": "text",
+          "required": "OPTIONAL",
+          "source": "ALLERGY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "allergies_4",
+          "label": "Verification status & recorded date",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "ALLERGY_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "prescription": {
+      "title": "Medication prescription lines",
+      "fields": [
+        {
+          "id": "prescription_1",
+          "label": "Prescribed medications",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "MEDICATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "prescription_2",
+          "label": "Clinical indication & weight/renal check",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "MEDICATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "prescription_3",
+          "label": "Allergy & interaction screening outcome",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "MEDICATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "prescription_4",
+          "label": "Dispensing validity & substitution rules",
+          "type": "text",
+          "required": "OPTIONAL",
+          "source": "MEDICATION_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "medAdministration": {
+      "title": "Medication administration record (MAR)",
+      "fields": [
+        {
+          "id": "medAdministration_1",
+          "label": "Scheduled & administered doses",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "MAR_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "medAdministration_2",
+          "label": "Omitted, withheld or refused dose rationale",
+          "type": "textarea",
+          "required": "OPTIONAL",
+          "source": "MAR_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "medAdministration_3",
+          "label": "High-alert second-nurse witness verification",
+          "type": "text",
+          "required": "OPTIONAL",
+          "source": "MAR_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "medicationReconcile": {
+      "title": "Medication reconciliation",
+      "fields": [
+        {
+          "id": "medicationReconcile_1",
+          "label": "Pre-admission home medications",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "MEDICATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "medicationReconcile_2",
+          "label": "Reconciliation decisions & changes",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "MEDICATION_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "nursing": {
+      "title": "Nursing care & shift handover",
+      "fields": [
+        {
+          "id": "nursing_1",
+          "label": "Nursing care plan & active interventions",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "NURSING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "nursing_2",
+          "label": "Skin integrity, falls & mobility risk scores",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "NURSING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "nursing_3",
+          "label": "SBAR shift handover summary",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "NURSING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "nursing_4",
+          "label": "Outstanding nursing tasks & escalation triggers",
+          "type": "textarea",
+          "required": "OPTIONAL",
+          "source": "NURSING_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "labOrder": {
+      "title": "Laboratory test request & specimen",
+      "fields": [
+        {
+          "id": "labOrder_1",
+          "label": "Requested laboratory tests",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "labOrder_2",
+          "label": "Specimen identifier, type & collection time",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "labOrder_3",
+          "label": "Collector identity & fasting/clinical notes",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "labResults": {
+      "title": "Laboratory analytical results",
+      "fields": [
+        {
+          "id": "labResults_1",
+          "label": "Verified laboratory results",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "labResults_2",
+          "label": "Specimen accession number & received time",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "labResults_3",
+          "label": "Laboratory interpretive comment",
+          "type": "textarea",
+          "required": "OPTIONAL",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "labResults_4",
+          "label": "Technical validation & medical release timestamp",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "labSafety": {
+      "title": "Critical laboratory value notification",
+      "fields": [
+        {
+          "id": "labSafety_1",
+          "label": "Critical analyte, value & threshold breached",
+          "type": "measurement",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "labSafety_2",
+          "label": "Clinical urgency & required escalation window",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "labSafety_3",
+          "label": "Read-back confirmation summary",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "labSafety_4",
+          "label": "Critical notification & read-back log",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "microbiology": {
+      "title": "Microbiology culture & susceptibility",
+      "fields": [
+        {
+          "id": "microbiology_1",
+          "label": "Specimen source, Gram stain & incubation status",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "microbiology_2",
+          "label": "Isolated organisms",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "microbiology_3",
+          "label": "Antimicrobial susceptibility panel",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "pathology": {
+      "title": "Anatomic pathology & histopathology",
+      "fields": [
+        {
+          "id": "pathology_1",
+          "label": "Specimen site, laterality & fixative",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "pathology_2",
+          "label": "Macroscopic (gross) description",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "pathology_3",
+          "label": "Microscopic findings",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "pathology_4",
+          "label": "Pathologic diagnosis & staging",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "pathology_5",
+          "label": "Margin & lymph node status",
+          "type": "text",
+          "required": "OPTIONAL",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "pathology_6",
+          "label": "Ancillary immunohistochemistry & molecular studies",
+          "type": "table",
+          "required": "OPTIONAL",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "radiology": {
+      "title": "Diagnostic imaging & radiology report",
+      "fields": [
+        {
+          "id": "radiology_1",
+          "label": "Modality, study description & accession number",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "IMAGING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "radiology_2",
+          "label": "Clinical indication & comparison studies",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "IMAGING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "radiology_3",
+          "label": "Technique, contrast administration & radiation dose",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "IMAGING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "radiology_4",
+          "label": "Structured imaging findings",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "IMAGING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "radiology_5",
+          "label": "Impression & urgent communication status",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "IMAGING_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "pharmacy": {
+      "title": "Pharmacy dispensing & counselling",
+      "fields": [
+        {
+          "id": "pharmacy_1",
+          "label": "Dispense reference, batch/lot & expiry date",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "PHARMACY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "pharmacy_2",
+          "label": "Pharmacist clinical verification status",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "PHARMACY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "pharmacy_3",
+          "label": "Patient counselling & administration instructions",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "PHARMACY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "pharmacy_4",
+          "label": "Controlled substance register reference",
+          "type": "identifier",
+          "required": "OPTIONAL",
+          "source": "PHARMACY_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "surgicalChecklist": {
+      "title": "WHO surgical safety checklist",
+      "fields": [
+        {
+          "id": "surgicalChecklist_1",
+          "label": "Sign In — before induction of anaesthesia",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "surgicalChecklist_2",
+          "label": "Time Out — before skin incision",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "surgicalChecklist_3",
+          "label": "Sign Out — before patient leaves operating room",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "procedure": {
+      "title": "Operative & procedural record",
+      "fields": [
+        {
+          "id": "procedure_1",
+          "label": "Procedure name, code & laterality",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "procedure_2",
+          "label": "Procedure start & completion timestamps",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "procedure_3",
+          "label": "Pre-operative & post-operative diagnoses",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "procedure_4",
+          "label": "Operating surgeon & surgical team",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "procedure_5",
+          "label": "Anaesthesia summary & intraoperative monitoring",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "procedure_6",
+          "label": "Operative findings, technique & estimated blood loss",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "procedure_7",
+          "label": "Specimens, implants & surgical counts",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "anesthesia": {
+      "title": "Anaesthesia & recovery record",
+      "fields": [
+        {
+          "id": "anesthesia_1",
+          "label": "ASA physical status & airway assessment",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "anesthesia_2",
+          "label": "Anaesthesia technique & induction time",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "anesthesia_3",
+          "label": "Airway device & ventilation settings",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "anesthesia_4",
+          "label": "Intraoperative drugs & fluids administered",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "anesthesia_5",
+          "label": "Intraoperative physiological monitoring log",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "SURGERY_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "transfusion": {
+      "title": "Blood bank compatibility & transfusion record",
+      "fields": [
+        {
+          "id": "transfusion_1",
+          "label": "Issued blood components & crossmatch details",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "BLOOD_BANK_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "transfusion_2",
+          "label": "Patient ABO/Rh & antibody screen verification",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "BLOOD_BANK_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "transfusion_3",
+          "label": "Issue timestamp & bedside dual-check signatures",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "BLOOD_BANK_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "transfusion_4",
+          "label": "Bedside transfusion monitoring & reaction log",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "BLOOD_BANK_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "referral": {
+      "title": "Clinical referral & transfer summary",
+      "fields": [
+        {
+          "id": "referral_1",
+          "label": "Receiving facility, specialty & clinician",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "REFERRAL_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "referral_2",
+          "label": "Reason for referral & clinical urgency",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "REFERRAL_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "referral_3",
+          "label": "Relevant history, investigations & treatments given",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "REFERRAL_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "referral_4",
+          "label": "Transfer readiness & escort requirements",
+          "type": "text",
+          "required": "OPTIONAL",
+          "source": "REFERRAL_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "specialty": {
+      "title": "Specialty clinical domain assessment",
+      "fields": [
+        {
+          "id": "specialty_1",
+          "label": "Specialty clinical domain & protocol",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "SPECIALTY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "specialty_2",
+          "label": "Domain-specific structured findings & scores",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "SPECIALTY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "specialty_3",
+          "label": "Specialized care plan & risk stratification",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "SPECIALTY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "specialty_4",
+          "label": "Multidisciplinary review & follow-up interval",
+          "type": "text",
+          "required": "OPTIONAL",
+          "source": "SPECIALTY_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "portal": {
+      "title": "Patient portal access & proxy authorization",
+      "fields": [
+        {
+          "id": "portal_1",
+          "label": "Portal account / invitation reference",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "PORTAL_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "portal_2",
+          "label": "Verified communication channel (email / SMS)",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "PORTAL_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "portal_3",
+          "label": "Proxy / delegate relationship & scope",
+          "type": "text",
+          "required": "OPTIONAL",
+          "source": "PORTAL_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "portal_4",
+          "label": "Activation & identity verification checkpoints",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "PORTAL_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "discharge": {
+      "title": "Discharge summary & continuity of care",
+      "fields": [
+        {
+          "id": "discharge_1",
+          "label": "Reason for admission & primary presenting problem",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "INPATIENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "discharge_2",
+          "label": "Confirmed discharge diagnoses",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "DIAGNOSIS_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "discharge_3",
+          "label": "Hospital course & key procedures performed",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "CLINICAL_NOTES",
+          "recordValue": true
+        },
+        {
+          "id": "discharge_4",
+          "label": "Pending laboratory or imaging results & follow-up owner",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "LAB_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "discharge_5",
+          "label": "Discharge medications & reconciliation changes",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "MEDICATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "discharge_6",
+          "label": "Follow-up appointments & red-flag warning signs",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "CLINICAL_NOTES",
+          "recordValue": true
+        },
+        {
+          "id": "discharge_7",
+          "label": "Discharge disposition & confirmed timestamp",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "INPATIENT_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "education": {
+      "title": "Patient preparation & care instructions",
+      "fields": [
+        {
+          "id": "education_1",
+          "label": "Pre-visit fasting or preparation requirements",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "SCHEDULING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "education_2",
+          "label": "Items, medications or documents to bring",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "SCHEDULING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "education_3",
+          "label": "Preferred patient language & interpreter note",
+          "type": "text",
+          "required": "OPTIONAL",
+          "source": "PATIENT_REGISTRY",
+          "recordValue": true
+        },
+        {
+          "id": "education_4",
+          "label": "Arrival check-in location & lead time",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "SCHEDULING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "education_5",
+          "label": "Cancellation or rescheduling contact instructions",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "FACILITY_PROFILE",
+          "recordValue": true
+        },
+        {
+          "id": "education_6",
+          "label": "Warning signs requiring urgent care",
+          "type": "textarea",
+          "required": "OPTIONAL",
+          "source": "CLINICAL_NOTES",
+          "recordValue": true
+        }
+      ]
+    },
+    "consent": {
+      "title": "Informed consent & patient rights",
+      "fields": [
+        {
+          "id": "consent_1",
+          "label": "Proposed procedure, treatment or data disclosure",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "CONSENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "consent_2",
+          "label": "Material risks, expected benefits & alternatives explained",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "CONSENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "consent_3",
+          "label": "Decision-making capacity & interpreter confirmation",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "CONSENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "consent_4",
+          "label": "Patient or legal representative decision & right to withdraw",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "CONSENT_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "financeLines": {
+      "title": "Itemized charges & fiscal breakdown",
+      "fields": [
+        {
+          "id": "financeLines_1",
+          "label": "Billable services & itemized charges",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "BILLING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "financeLines_2",
+          "label": "Subtotal, tax summary & applied discounts",
+          "type": "money",
+          "required": "REQUIRED",
+          "source": "BILLING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "financeLines_3",
+          "label": "Insurance / third-party coverage portion",
+          "type": "money",
+          "required": "OPTIONAL",
+          "source": "INSURANCE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "financeLines_4",
+          "label": "Net amount payable & invoice currency",
+          "type": "money",
+          "required": "REQUIRED",
+          "source": "BILLING_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "payment": {
+      "title": "Payment receipt & settlement ledger",
+      "fields": [
+        {
+          "id": "payment_1",
+          "label": "Receipt number & fiscal sequence",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "BILLING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "payment_2",
+          "label": "Payment method & transaction reference",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "BILLING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "payment_3",
+          "label": "Amount received & remaining balance",
+          "type": "money",
+          "required": "REQUIRED",
+          "source": "BILLING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "payment_4",
+          "label": "Cashier identity & settlement timestamp",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "BILLING_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "payer": {
+      "title": "Insurance eligibility & claims adjudication",
+      "fields": [
+        {
+          "id": "payer_1",
+          "label": "Payer organization & policy / member number",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "INSURANCE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "payer_2",
+          "label": "Pre-authorization / claim reference number",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "INSURANCE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "payer_3",
+          "label": "Coverage tier, co-pay & deductible terms",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "INSURANCE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "payer_4",
+          "label": "Adjudication status & settlement amount",
+          "type": "money",
+          "required": "REQUIRED",
+          "source": "INSURANCE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "payer_5",
+          "label": "Covered & excluded benefit lines",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "INSURANCE_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "purchase": {
+      "title": "Procurement & purchase order",
+      "fields": [
+        {
+          "id": "purchase_1",
+          "label": "Supplier name, tax ID & contact details",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "PROCUREMENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "purchase_2",
+          "label": "Purchase order number, delivery location & due date",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "PROCUREMENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "purchase_3",
+          "label": "Ordered items & quantities",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "PROCUREMENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "purchase_4",
+          "label": "Currency, tax breakdown & gross total",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "PROCUREMENT_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "goodsReceipt": {
+      "title": "Goods received & quality inspection",
+      "fields": [
+        {
+          "id": "goodsReceipt_1",
+          "label": "Delivery note, linked PO & supplier reference",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "STORES_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "goodsReceipt_2",
+          "label": "Receiving store, date & temperature/integrity check",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "STORES_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "goodsReceipt_3",
+          "label": "Received quantities, batches & acceptance",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "STORES_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "operationInventory": {
+      "title": "Inventory stock & lot movement",
+      "fields": [
+        {
+          "id": "operationInventory_1",
+          "label": "Stock items, lot numbers & expiry dates",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "STORES_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "operationInventory_2",
+          "label": "Source & destination store locations",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "STORES_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "operationInventory_3",
+          "label": "Movement reason & authorization reference",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "STORES_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "inventoryAudit": {
+      "title": "Physical stock count & variance audit",
+      "fields": [
+        {
+          "id": "inventoryAudit_1",
+          "label": "Count cycle, store location & cut-off time",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "STORES_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "inventoryAudit_2",
+          "label": "Stock count lines & variances",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "STORES_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "inventoryAudit_3",
+          "label": "Variance investigation & adjustment approval",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "STORES_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "asset": {
+      "title": "Biomedical & facility asset maintenance",
+      "fields": [
+        {
+          "id": "asset_1",
+          "label": "Asset tag, serial number & manufacturer/model",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "MAINTENANCE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "asset_2",
+          "label": "Installed department, criticality & warranty status",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "MAINTENANCE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "asset_3",
+          "label": "Reported fault or preventive maintenance scope",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "MAINTENANCE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "asset_4",
+          "label": "Safety/calibration verification & return-to-service status",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "MAINTENANCE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "asset_5",
+          "label": "Maintenance & calibration history",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "MAINTENANCE_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "payroll": {
+      "title": "Staff compensation & payroll register",
+      "fields": [
+        {
+          "id": "payroll_1",
+          "label": "Employee name, staff ID & department",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "HR_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "payroll_2",
+          "label": "Pay period, contract grade & tax/social ref",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "HR_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "payroll_3",
+          "label": "Earnings, allowances & statutory deductions",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "HR_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "payroll_4",
+          "label": "Gross pay, total deductions & net payable",
+          "type": "money",
+          "required": "REQUIRED",
+          "source": "HR_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "hr": {
+      "title": "Human resources & workforce governance",
+      "fields": [
+        {
+          "id": "hr_1",
+          "label": "Staff member name, employee number & role",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "HR_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "hr_2",
+          "label": "Department, shift roster & supervisor",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "HR_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "hr_3",
+          "label": "Credential, licence or leave / action details",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "HR_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "hr_4",
+          "label": "Effective dates & HR approval status",
+          "type": "date",
+          "required": "REQUIRED",
+          "source": "HR_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "transport": {
+      "title": "Patient transport & fleet dispatch",
+      "fields": [
+        {
+          "id": "transport_1",
+          "label": "Dispatch reference, vehicle/unit & crew",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "FLEET_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "transport_2",
+          "label": "Origin, destination & priority level",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "FLEET_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "transport_3",
+          "label": "Clinical escort, oxygen & equipment checklist",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "FLEET_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "transport_4",
+          "label": "Fuel, mileage & vehicle safety sign-off",
+          "type": "text",
+          "required": "OPTIONAL",
+          "source": "FLEET_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "transport_5",
+          "label": "Transport custody & milestone log",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "FLEET_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "nutrition": {
+      "title": "Clinical nutrition & dietary order",
+      "fields": [
+        {
+          "id": "nutrition_1",
+          "label": "Prescribed diet code, texture & fluid restriction",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "NUTRITION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "nutrition_2",
+          "label": "Food allergies, intolerances & cultural preferences",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "ALLERGY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "nutrition_3",
+          "label": "Nutritional screening score & caloric/protein targets",
+          "type": "measurement",
+          "required": "REQUIRED",
+          "source": "NUTRITION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "nutrition_4",
+          "label": "Meal delivery schedule & intake compliance",
+          "type": "textarea",
+          "required": "OPTIONAL",
+          "source": "NUTRITION_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "mortuary": {
+      "title": "Mortuary custody & release record",
+      "fields": [
+        {
+          "id": "mortuary_1",
+          "label": "Decedent legal name, MRN & mortuary case number",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "MORTUARY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "mortuary_2",
+          "label": "Date & time of death & certifying clinician",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "MORTUARY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "mortuary_3",
+          "label": "Storage bay/refrigeration unit & personal effects inventory",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "MORTUARY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "mortuary_4",
+          "label": "Chain-of-custody & body release log",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "MORTUARY_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "analytics": {
+      "title": "Analytics, KPI & executive reporting",
+      "fields": [
+        {
+          "id": "analytics_1",
+          "label": "Report title, metric keys & reporting period",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "ANALYTICS_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "analytics_2",
+          "label": "Cohort size, suppression policy & data freshness watermark",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "ANALYTICS_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "analytics_3",
+          "label": "Summary indicators & variance commentary",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "ANALYTICS_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "analytics_4",
+          "label": "Export fingerprint (SHA-256) & disclosure scope",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "ANALYTICS_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "governance": {
+      "title": "Facility configuration & governance change",
+      "fields": [
+        {
+          "id": "governance_1",
+          "label": "Policy / setting identifier & effective version",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "GOVERNANCE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "governance_2",
+          "label": "Proposed change summary & impact assessment",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "GOVERNANCE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "governance_3",
+          "label": "Maker-checker approval evidence & governance ref",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "GOVERNANCE_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "terminology": {
+      "title": "Clinical terminology & formulary package",
+      "fields": [
+        {
+          "id": "terminology_1",
+          "label": "Code system, package ID & semantic version",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "CONTENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "terminology_2",
+          "label": "Included concepts, formulary items & mappings",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "CONTENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "terminology_3",
+          "label": "Clinical safety review & publication date",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "CONTENT_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "retention": {
+      "title": "Document lifecycle & retention schedule",
+      "fields": [
+        {
+          "id": "retention_1",
+          "label": "Retention class code & statutory basis",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "DOCUMENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "retention_2",
+          "label": "Retention duration, review date & legal hold state",
+          "type": "date",
+          "required": "REQUIRED",
+          "source": "DOCUMENT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "retention_3",
+          "label": "Archival digest (SHA-256) & controlled print count",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "DOCUMENT_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Data privacy & rights management",
+      "fields": [
+        {
+          "id": "privacy_1",
+          "label": "Request / incident reference & legal basis",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "PRIVACY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "privacy_2",
+          "label": "Data subject scope, disclosure categories & deadline",
+          "type": "date",
+          "required": "REQUIRED",
+          "source": "PRIVACY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "privacy_3",
+          "label": "Data protection officer assessment & action taken",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "PRIVACY_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "security": {
+      "title": "Access control & identity security",
+      "fields": [
+        {
+          "id": "security_1",
+          "label": "Subject account, role grants & facility scope",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "IAM_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "security_2",
+          "label": "Break-glass / privilege justification & expiry",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "IAM_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "security_3",
+          "label": "Security officer review & audit reference",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "IAM_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "audit": {
+      "title": "Audit trail & compliance evidence manifest",
+      "fields": [
+        {
+          "id": "audit_1",
+          "label": "Audit export range, scope & total event count",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "AUDIT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "audit_2",
+          "label": "Hash-chain integrity status & manifest SHA-256",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "AUDIT_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "audit_3",
+          "label": "Legal hold & chain-of-custody attestation",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "AUDIT_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "integration": {
+      "title": "Interoperability & external exchange",
+      "fields": [
+        {
+          "id": "integration_1",
+          "label": "Exchange standard (HL7 / FHIR / DICOM / DHIS2) & partner",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "INTEGRATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "integration_2",
+          "label": "Message batch ID, payload digest & transmission time",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "INTEGRATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "integration_3",
+          "label": "Acknowledgement status & reconciliation exceptions",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "INTEGRATION_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "device": {
+      "title": "Medical device connectivity & provenance",
+      "fields": [
+        {
+          "id": "device_1",
+          "label": "Device identifier, UDI & firmware version",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "DEVICE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "device_2",
+          "label": "Assigned ward/bed & calibration certificate status",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "DEVICE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "device_3",
+          "label": "Gateway connection health & error log summary",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "DEVICE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "device_4",
+          "label": "Ingested device measurements & provenance",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "DEVICE_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "notification": {
+      "title": "Clinical alerts & escalation routing",
+      "fields": [
+        {
+          "id": "notification_1",
+          "label": "Alert trigger, severity tier & target clinical team",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "NOTIFICATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "notification_2",
+          "label": "Escalation policy & acknowledgement SLA",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "NOTIFICATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "notification_3",
+          "label": "Template wording & delivery channel",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "NOTIFICATION_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "notification_4",
+          "label": "Delivery & acknowledgement attempts",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "NOTIFICATION_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "offline": {
+      "title": "Offline resilience & sync reconciliation",
+      "fields": [
+        {
+          "id": "offline_1",
+          "label": "Edge device ID, custodian & offline window",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "OFFLINE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "offline_2",
+          "label": "Queued commands, synced records & conflict count",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "OFFLINE_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "offline_3",
+          "label": "Conflict resolution summary & data integrity check",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "OFFLINE_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "platform": {
+      "title": "Platform cell & fleet operations",
+      "fields": [
+        {
+          "id": "platform_1",
+          "label": "Cell identifier, region & software release version",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "FLEET_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "platform_2",
+          "label": "Tenant isolation, TLS/key posture & SLA status",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "FLEET_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "platform_3",
+          "label": "Change window & rollback plan",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "FLEET_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "platform_4",
+          "label": "Automated posture & readiness checks",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "FLEET_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "recovery": {
+      "title": "Backup verification & disaster recovery",
+      "fields": [
+        {
+          "id": "recovery_1",
+          "label": "RPO / RTO targets & last drill outcome",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "RELIABILITY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "recovery_2",
+          "label": "Incident or failover reference & impact window",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "RELIABILITY_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "recovery_3",
+          "label": "Backup restore points & integrity verification",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "RELIABILITY_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "operations": {
+      "title": "Operational workflow & action register",
+      "fields": [
+        {
+          "id": "operations_1",
+          "label": "Operational reference, department & owner",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "OPERATIONS_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "operations_2",
+          "label": "Summary of operational findings or instructions",
+          "type": "textarea",
+          "required": "REQUIRED",
+          "source": "OPERATIONS_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "operations_3",
+          "label": "Assigned operational actions & due dates",
+          "type": "table",
+          "required": "REQUIRED",
+          "source": "OPERATIONS_SERVICE",
+          "recordValue": true
+        }
+      ]
+    },
+    "signature": {
+      "title": "Authorization & cryptographic sign-off",
+      "fields": [
+        {
+          "id": "signature_1",
+          "label": "Authorizing practitioner / officer full name",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "SIGNING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "signature_2",
+          "label": "Role, qualification & licence / authority",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "SIGNING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "signature_3",
+          "label": "Second-person / witness countersignature (if required)",
+          "type": "text",
+          "required": "OPTIONAL",
+          "source": "SIGNING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "signature_4",
+          "label": "Signed date & time (UTC / facility timezone)",
+          "type": "datetime",
+          "required": "REQUIRED",
+          "source": "SIGNING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "signature_5",
+          "label": "Digital signature ID & content SHA-256 digest",
+          "type": "identifier",
+          "required": "REQUIRED",
+          "source": "SIGNING_SERVICE",
+          "recordValue": true
+        },
+        {
+          "id": "signature_6",
+          "label": "Verification status & institutional approval state",
+          "type": "text",
+          "required": "REQUIRED",
+          "source": "SIGNING_SERVICE",
           "recordValue": true
         }
       ]
     }
-  },
-  "fields": [],
-  "groups": []
+  }
 }

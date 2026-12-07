@@ -26,9 +26,9 @@
 .num { text-align: right !important; font-variant-numeric: tabular-nums; }
 .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: .875rem; border: 1px solid currentColor; }
 .ok { color: var(--success); } .warn { color: var(--warning); } .bad { color: var(--danger); } .info { color: var(--info); }
-.notice { border-left: 4px solid var(--link); background: var(--info-bg); padding: 16px; margin: 8px 0; }
-.noticeBad { border-left-color: var(--danger); background: var(--danger-bg); }
-.noticeWarn { border-left-color: var(--warning); background: var(--warning-bg); }
+.notice { border: 1px solid var(--info-border,#759BC6); border-radius: 8px; background: var(--info-bg); color: var(--info-fg,#174B83); padding: 14px 16px; margin: 8px 0; }
+.noticeBad { border-color: var(--danger-border,#C47B7B); background: var(--danger-bg); color: var(--danger-fg,#991B1B); }
+.noticeWarn { border-color: var(--warning-border,#B28A48); background: var(--warning-bg); color: var(--warning-fg,#854D0E); }
 .hint { color: var(--muted); font-size:14px; margin: 4px 0; }
 .dialog { border: 1px solid var(--control-border); border-radius: 8px; padding: 16px; max-width: min(560px,calc(100vw - 32px)); }
 .dialog::backdrop { background: rgba(0, 0, 0, .4); }

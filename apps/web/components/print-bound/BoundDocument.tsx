@@ -10,6 +10,7 @@ import {readFacilityProfile,type Profile} from "../../lib/m29/facility-settings"
 import {STRINGS,at,letterhead,load,present,type BoundCode,type Cell,type Reason} from "../../lib/print-bound/bindings";
 import type {DocumentTemplate} from "../../app/documents/DocumentRenderer";
 import {PrintMark,PrintText,frenchText} from "../print-marks/PrintMark";
+import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import {blockerText} from "./blockers";
 import "../../app/documents/document-print.css";
 const sealText=(v:unknown)=>typeof v==="string"?v:null;
@@ -73,7 +74,10 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
    </section>)}
    {doc?.texts.map((x,i)=><section className="syn-doc-section" key={i} aria-labelledby={"x-"+i}><h2 id={"x-"+i}>{x.heading}</h2><p style={{whiteSpace:"pre-wrap"}}>{x.body}</p></section>)}
    {letterhead(profile,brand,lang).footer&&<p style={{whiteSpace:"pre-wrap"}}>{letterhead(profile,brand,lang).footer}</p>}
-   <section aria-labelledby="gate-h"><h2 id="gate-h" style={{breakAfter:"avoid"}}>{t.gate}</h2><p>{t.blockers}:</p><ul>{gate.blockers.map(b=><li key={b}>{blockerText(b,lang)}</li>)}</ul></section>
+   <div className="syn-doc-footer-verify" style={{marginTop:16}}>
+    <section aria-labelledby="gate-h" style={{flex:"1 1 320px"}}><h2 id="gate-h" style={{breakAfter:"avoid"}}>{t.gate}</h2><p>{t.blockers}:</p><ul>{gate.blockers.map(b=><li key={b}>{blockerText(b,lang)}</li>)}</ul></section>
+    <DocumentQrCode templateId={code} title={title} reference={state.k==="ready"?reference:null} mode="preview" locale={lang}/>
+   </div>
   </main>
  </div>;
 }

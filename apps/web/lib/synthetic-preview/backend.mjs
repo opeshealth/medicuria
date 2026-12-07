@@ -100,6 +100,9 @@ function bearerClaims(headers) {
 }
 
 function handleClinical(path, url, method, claims) {
+  if (path === "/health/live") return jsonRes({process: "alive"});
+  if (path === "/health/ready") return jsonRes({status: "ready"});
+
   // 1. Security session introspection (clinical-core contract)
   if (path === "/api/v1/security/session") {
     const caps = Array.isArray(claims?.medicuria_clinical_caps) && claims.medicuria_clinical_caps.length > 0
@@ -115,6 +118,51 @@ function handleClinical(path, url, method, claims) {
 
   if (path === "/api/v1/facility/context") {
     return jsonRes({facilityId: SYNTHETIC_FACILITY_ID, revision: 12});
+  }
+
+  if (path === "/api/v1/clinical/observation-settings") {
+    const g = globalThis;
+    if (!g.__medicuriaObsSettings) {
+      g.__medicuriaObsSettings = {
+        version: 2, onDutyRole: "ON_DUTY_PHYSICIAN", alertTemplate: "CRITICAL_VITAL_ALERT",
+        reminderMinutes: 15, retryMaxSeconds: 180, scanMaxAgeSeconds: 120,
+        changedBy: "99999999-9999-4999-8999-999999999901", changedAt: nowIso(-240),
+      };
+    }
+    return jsonRes(g.__medicuriaObsSettings);
+  }
+
+  if (path === "/api/v1/clinical/observation-policies") {
+    const code = url.searchParams.get("code") || "LOINC:8867-4";
+    return jsonRes({
+      policies: [
+        {
+          policyId: "06000001-8888-4888-8888-000000000001", kind: "CRITICAL", code, unit: "bpm",
+          version: 1, status: "ACTIVE", sourceRef: "NEWS2-RCP-2024",
+          lower: "40", upper: "130", maxAgeSeconds: null, maxFutureSkewSeconds: null,
+          proposedBy: "99999999-9999-4999-8999-999999999901", reviewedBy: "99999999-9999-4999-8999-999999999902",
+        },
+        {
+          policyId: "06000002-8888-4888-8888-000000000001", kind: "REFERENCE_RANGE", code, unit: "bpm",
+          version: 1, status: "ACTIVE", sourceRef: "WHO-CLINICAL-2024",
+          lower: "60", upper: "100", maxAgeSeconds: null, maxFutureSkewSeconds: null,
+          proposedBy: "99999999-9999-4999-8999-999999999901", reviewedBy: "99999999-9999-4999-8999-999999999902",
+        },
+      ],
+    });
+  }
+
+  if (path === "/api/v1/clinical/observation-quarantine") {
+    return jsonRes({
+      items: [
+        {
+          quarantineId: "07000001-8888-4888-8888-000000000001", patientId: P.jean, encounterId: E.jean,
+          operation: "DEVICE_INGEST", code: "LOINC:8310-5", unit: "Cel",
+          reason: "PLAUSIBILITY_OUT_OF_RANGE", status: "OPEN", at: nowIso(-42),
+        },
+      ],
+      nextCursor: null,
+    });
   }
 
   // 2. Patient registry reads
@@ -759,12 +807,8 @@ function handleOperations(path, url) {
       ],
     });
   }
-  if (path === "/api/v1/operations/M31/items") {
-    return jsonRes({
-      items: [
-        {id: "m31-1", title: "Near-miss look-alike medication shelf placement", status: "UNDER_REVIEW", severity: "MEDIUM", updatedAt: nowIso(-180)},
-      ],
-    });
+  if (path.startsWith("/api/v1/operations/M31/")) {
+    return handleM31(path, url, "GET", null);
   }
   if (path.includes("/M36/")) {
     return jsonRes({
@@ -944,15 +988,693 @@ function handleHr(path) {
   });
 }
 
-function handleAnalytics() {
-  return jsonRes({
-    indicators: [
-      {code: "BED_OCCUPANCY", labelEn: "Hospital bed occupancy", labelFr: "Taux d’occupation des lits", value: 80.0, unit: "%", trend: "UP"},
-      {code: "ED_MEDIAN_WAIT", labelEn: "ED median triage wait", labelFr: "Attente médiane au triage", value: 19, unit: "min", trend: "DOWN"},
-      {code: "LAB_STAT_TAT", labelEn: "STAT lab turnaround", labelFr: "Délai labo urgent", value: 34, unit: "min", trend: "FLAT"},
-      {code: "COLLECTION_RATE", labelEn: "Daily billing collection", labelFr: "Recouvrement journalier", value: 91.4, unit: "%", trend: "UP"},
-    ],
-  });
+function getM31State() {
+  const g = globalThis;
+  if (!g.__medicuriaSyntheticM31) {
+    const TPL1 = "d1000001-3100-4100-8100-000000000001";
+    const TPL2 = "d1000002-3100-4100-8100-000000000002";
+    const TPL3 = "d1000003-3100-4100-8100-000000000003";
+    const DOC1 = "d2000001-3100-4100-8100-000000000001";
+    const DOC2 = "d2000002-3100-4100-8100-000000000002";
+    const DOC3 = "d2000003-3100-4100-8100-000000000003";
+    const DIG1 = "a7f3c91e4b2d8065e1f0a9c3b8d7e6f5a4c3b2d1e0f9a8b7c6d5e4f3a2b1c0d1";
+    const DIG2 = "b8e4d02f5c3e9176f2a1b0d4c9e8f7a6b5d4c3e2f1a0b9c8d7e6f5a4b3c2d1e2";
+    const DIG3 = "c9f5e13a6d4f0287a3b2c1e5d0f9a8b7c6e5d4f3a2b1c0d9e8f7a6b5c4d3e2f3";
+    g.__medicuriaSyntheticM31 = {
+      items: [
+        {id: TPL1, recordType: "TEMPLATE", status: "PUBLISHED", version: 3, fields: {title: "Discharge Summary (A4 Bilingual)", module: "M04", code: "P08"}},
+        {id: TPL2, recordType: "TEMPLATE", status: "DRAFT", version: 1, fields: {title: "Informed Surgical Consent Form", module: "M32", code: "P12"}},
+        {id: TPL3, recordType: "TEMPLATE", status: "APPROVED", version: 2, fields: {title: "Emergency Triage & Handover Sheet", module: "M03", code: "DOC-M03-01"}},
+        {id: "d5000001-3100-4100-8100-000000000001", recordType: "RETENTION_CODE", status: "ACTIVE", version: 1, fields: {retentionCode: "CLINICAL_INPATIENT_20Y", retentionPeriodMonths: 240, reviewBasisRef: "MOH-CMR-2024-ART18"}},
+        {id: "d5000002-3100-4100-8100-000000000001", recordType: "RETENTION_CODE", status: "ACTIVE", version: 1, fields: {retentionCode: "SURGICAL_RECORD_30Y", retentionPeriodMonths: 360, reviewBasisRef: "MOH-CMR-2024-ART22"}},
+        {id: "d5000003-3100-4100-8100-000000000001", recordType: "RETENTION_CODE", status: "ACTIVE", version: 1, fields: {retentionCode: "CONSENT_15Y", retentionPeriodMonths: 180, reviewBasisRef: "MOH-CMR-2024-ART14"}},
+      ],
+      definitions: {
+        [TPL1]: {
+          itemId: TPL1, definitionVersion: 3, contentDigest: DIG1, fieldSchemaDigest: DIG2, renderVersion: "2.2.0", storageRef: "m31://templates/p08-v3",
+          definition: {
+            schemaVersion: "1", layout: {columns: 2},
+            sections: [
+              {key: "clinicalSummary", title: {en: "Hospital course & diagnoses", fr: "Évolution hospitalière et diagnostics"}, fields: [
+                {key: "admissionReason", type: "textarea", label: {en: "Reason for admission", fr: "Motif d’admission"}, required: true, binding: "encounter.admissionReason"},
+                {key: "primaryDiagnosis", type: "text", label: {en: "Primary discharge diagnosis", fr: "Diagnostic principal de sortie"}, required: true, binding: "diagnosis.primary"},
+                {key: "dischargeDisposition", type: "select", label: {en: "Discharge disposition", fr: "Mode de sortie"}, required: true, options: [
+                  {value: "HOME", label: {en: "Discharged home", fr: "Retour à domicile"}},
+                  {value: "TRANSFER", label: {en: "Transferred to specialty centre", fr: "Transféré vers un centre spécialisé"}},
+                ]},
+              ]},
+              {key: "followUp", title: {en: "Medications & follow-up", fr: "Traitements et suivi"}, fields: [
+                {key: "dischargeMeds", type: "textarea", label: {en: "Reconciled discharge medications", fr: "Ordonnance de sortie conciliée"}, required: true},
+                {key: "followUpDate", type: "date", label: {en: "Follow-up clinic date", fr: "Date de consultation de suivi"}, required: false},
+                {key: "redFlagsExplained", type: "checkbox", label: {en: "Warning signs reviewed with patient", fr: "Signes d’alerte expliqués au patient"}, required: true},
+              ]},
+            ],
+          },
+        },
+        [TPL2]: {
+          itemId: TPL2, definitionVersion: 1, contentDigest: DIG2, fieldSchemaDigest: DIG3, renderVersion: "2.2.0", storageRef: "m31://templates/p12-v1",
+          definition: {
+            schemaVersion: "1", layout: {columns: 1},
+            sections: [
+              {key: "procedureInfo", title: {en: "Procedure disclosure", fr: "Information sur l’intervention"}, fields: [
+                {key: "procedureName", type: "text", label: {en: "Proposed procedure", fr: "Acte proposé"}, required: true},
+                {key: "risksBenefits", type: "textarea", label: {en: "Material risks, benefits & alternatives", fr: "Risques majeurs, bénéfices et alternatives"}, required: true},
+                {key: "patientConsent", type: "checkbox", label: {en: "Voluntary informed consent confirmed", fr: "Consentement libre et éclairé confirmé"}, required: true},
+              ]},
+            ],
+          },
+        },
+        [TPL3]: {
+          itemId: TPL3, definitionVersion: 2, contentDigest: DIG3, fieldSchemaDigest: DIG1, renderVersion: "2.2.0", storageRef: "m31://templates/m03-v2",
+          definition: {
+            schemaVersion: "1", layout: {columns: 2},
+            sections: [
+              {key: "triageCore", title: {en: "Emergency triage assessment", fr: "Évaluation de triage"}, fields: [
+                {key: "acuity", type: "select", label: {en: "Acuity level", fr: "Niveau d’urgence"}, required: true, options: [
+                  {value: "RED", label: {en: "Immediate (Red)", fr: "Immédiat (Rouge)"}},
+                  {value: "ORANGE", label: {en: "Very urgent (Orange)", fr: "Très urgent (Orange)"}},
+                  {value: "YELLOW", label: {en: "Urgent (Yellow)", fr: "Urgent (Jaune)"}},
+                ]},
+                {key: "chiefComplaint", type: "textarea", label: {en: "Chief complaint", fr: "Motif de recours"}, required: true},
+              ]},
+            ],
+          },
+        },
+      },
+      documents: [
+        {
+          itemId: DOC1, title: "Discharge Summary — Amadou Diallo (Cardiology)", status: "DOCUMENT_SIGNED", itemVersion: 2, documentVersion: 1, language: "en",
+          contentDigest: DIG1, signatureRef: "SIG-2026-0842-DR-NDIAYE", signedAt: nowIso(-210),
+          accessScope: {facilityId: SYNTHETIC_FACILITY_ID, readPermission: "m31:read", printPermission: "m31:print", canPrint: true},
+          retentionCode: "CLINICAL_INPATIENT_20Y", retentionPeriodMonths: 240, retentionCodeStatus: "ACTIVE", retentionBasisRef: "MOH-CMR-2024-ART18", retentionReviewAt: dayOffset(365),
+          printCount: 1, lastPrintedAt: nowIso(-180), printRefusal: null,
+          versions: [{documentVersion: 1, disposition: "SIGNED", language: "en", contentDigest: DIG1, retentionCode: "CLINICAL_INPATIENT_20Y", recordedAt: nowIso(-210)}],
+          prints: [{printId: "d3000001-3100-4100-8100-000000000001", printSequence: 1, documentVersion: 1, printKind: "ORIGINAL", copyNumber: 1, purpose: "Patient discharge handover copy", printedBy: "Dr. M. Ndiaye", printedAt: nowIso(-180)}],
+        },
+        {
+          itemId: DOC2, title: "Operative Summary — Jean-Baptiste Kouassi (Orthopaedics)", status: "DOCUMENT_SIGNED", itemVersion: 3, documentVersion: 2, language: "fr",
+          contentDigest: DIG2, signatureRef: "SIG-2026-0839-DR-MBALLA", signedAt: nowIso(-340),
+          accessScope: {facilityId: SYNTHETIC_FACILITY_ID, readPermission: "m31:read", printPermission: "m31:print", canPrint: true},
+          retentionCode: "SURGICAL_RECORD_30Y", retentionPeriodMonths: 360, retentionCodeStatus: "ACTIVE", retentionBasisRef: "MOH-CMR-2024-ART22", retentionReviewAt: dayOffset(730),
+          printCount: 0, lastPrintedAt: null, printRefusal: null,
+          versions: [
+            {documentVersion: 1, disposition: "AMENDMENT", language: "fr", contentDigest: DIG3, retentionCode: "SURGICAL_RECORD_30Y", recordedAt: nowIso(-400)},
+            {documentVersion: 2, disposition: "RESIGNED", language: "fr", contentDigest: DIG2, retentionCode: "SURGICAL_RECORD_30Y", recordedAt: nowIso(-340)},
+          ],
+          prints: [],
+        },
+        {
+          itemId: DOC3, title: "Informed Consent Copy — Aminata Touré (Endoscopy)", status: "DOCUMENT_DRAFT", itemVersion: 1, documentVersion: 1, language: "en",
+          contentDigest: DIG3, signatureRef: null, signedAt: null,
+          accessScope: {facilityId: SYNTHETIC_FACILITY_ID, readPermission: "m31:read", printPermission: "m31:print", canPrint: false},
+          retentionCode: "CONSENT_15Y", retentionPeriodMonths: 180, retentionCodeStatus: "ACTIVE", retentionBasisRef: "MOH-CMR-2024-ART14", retentionReviewAt: dayOffset(180),
+          printCount: 0, lastPrintedAt: null, printRefusal: "document_not_signed",
+          versions: [{documentVersion: 1, disposition: "DRAFT", language: "en", contentDigest: DIG3, retentionCode: "CONSENT_15Y", recordedAt: nowIso(-60)}],
+          prints: [],
+        },
+      ],
+      printHtml: {},
+      branding: {
+        nameEn: "Medicuria Teaching Hospital — Douala",
+        nameFr: "Hôpital Universitaire Medicuria — Douala",
+        address: "Boulevard de la Liberté, Akwa, Douala, Cameroon",
+        contact: "+237 233 42 18 90 · records@medicuria.org",
+        footerEn: "Medicuria Clinical Information System — Controlled institutional record. Verify via QR code.",
+        footerFr: "Système d’information clinique Medicuria — Document institutionnel contrôlé. Vérifier par code QR.",
+      },
+    };
+  }
+  return g.__medicuriaSyntheticM31;
+}
+
+function handleM31(path, url, method, body) {
+  const st = getM31State();
+  const rel = path.replace(/^\/api\/v1\/operations\/M31\//, "");
+
+  if (rel === "print-branding") return jsonRes({branding: st.branding});
+  if (rel === "signing-settings") {
+    return jsonRes({settings: {version: 2, dischargeSummaryTitles: ["Discharge summary", "Résumé de sortie"], requireNativeSignature: true, countersignatureRequired: false}});
+  }
+  if (rel === "signer-credentials") {
+    return jsonRes({items: [{credentialId: "d4000001-3100-4100-8100-000000000001", staffName: "Dr. M. Ndiaye", licence: "ONMC-4421", status: "ACTIVE", validFrom: dayOffset(-180), validUntil: dayOffset(545)}]});
+  }
+  if (rel === "retention/catalogue") {
+    return jsonRes({items: [
+      {code: "CLINICAL_INPATIENT_20Y", months: 240, basisRef: "MOH-CMR-2024-ART18", status: "ACTIVE"},
+      {code: "SURGICAL_RECORD_30Y", months: 360, basisRef: "MOH-CMR-2024-ART22", status: "ACTIVE"},
+      {code: "CONSENT_15Y", months: 180, basisRef: "MOH-CMR-2024-ART14", status: "ACTIVE"},
+    ]});
+  }
+  if (rel === "retention/review-due") return jsonRes({items: []});
+
+  if (rel === "items") {
+    if (method === "POST" && body) {
+      const id = `d10000${String(st.items.length + 10).padStart(2, "0")}-3100-4100-8100-000000000001`;
+      const created = {id, recordType: body.recordType || "TEMPLATE", status: "DRAFT", version: 1, fields: body.fields || {title: "New Template"}};
+      st.items.unshift(created);
+      return jsonRes(created, 201);
+    }
+    return jsonRes(st.items);
+  }
+
+  const tplDefMatch = /^templates\/([0-9a-f-]{36})\/definition$/i.exec(rel);
+  if (tplDefMatch) {
+    const id = tplDefMatch[1];
+    if (method === "POST" && body) {
+      const prev = st.definitions[id];
+      const next = {
+        itemId: id,
+        definitionVersion: (prev?.definitionVersion || 0) + 1,
+        definition: body.definition || body,
+        contentDigest: "e1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2",
+        fieldSchemaDigest: "f2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3",
+        renderVersion: "2.2.0",
+        storageRef: `m31://templates/${id}/v${(prev?.definitionVersion || 0) + 1}`,
+      };
+      st.definitions[id] = next;
+      return jsonRes(next, 200);
+    }
+    if (st.definitions[id]) return jsonRes(st.definitions[id]);
+    return jsonRes({error: "not_found"}, 404);
+  }
+
+  const transMatch = /^items\/([0-9a-f-]{36})\/transitions$/i.exec(rel);
+  if (transMatch && method === "POST") {
+    const item = st.items.find((x) => x.id === transMatch[1]);
+    if (item && body?.action) {
+      const nextMap = {APPROVE: "APPROVED", PUBLISH: "PUBLISHED", RETIRE: "RETIRED"};
+      item.status = nextMap[body.action] || item.status;
+      item.version += 1;
+      return jsonRes(item, 200);
+    }
+  }
+
+  if (rel === "documents") {
+    const statusFilter = url.searchParams.get("status");
+    const list = statusFilter ? st.documents.filter((d) => d.status === statusFilter) : st.documents;
+    return jsonRes(list);
+  }
+
+  const docMatch = /^documents\/([0-9a-f-]{36})$/i.exec(rel);
+  if (docMatch) {
+    const doc = st.documents.find((d) => d.itemId === docMatch[1]);
+    return doc ? jsonRes(doc) : jsonRes({error: "not_found"}, 404);
+  }
+
+  const printRelMatch = /^documents\/([0-9a-f-]{36})\/print-releases$/i.exec(rel);
+  if (printRelMatch && method === "POST") {
+    const doc = st.documents.find((d) => d.itemId === printRelMatch[1]);
+    if (!doc) return jsonRes({error: "not_found"}, 404);
+    const seq = doc.prints.length + 1;
+    const printId = `d30000${String(seq + 10).padStart(2, "0")}-3100-4100-8100-000000000001`;
+    const kind = body?.printKind || (seq === 1 ? "ORIGINAL" : "COPY");
+    const html = `<!doctype html><html lang="${doc.language || "en"}"><head><meta charset="utf-8"><title>${doc.title}</title><style>body{font-family:system-ui,sans-serif;margin:24px;color:#0f172a}header{border-bottom:2px solid #0f766e;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between}code{font-family:monospace;font-size:12px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0;padding:12px;border:1px solid #cbd5e1}</style></head><body data-print-release="${printId}"><header><div><strong>${st.branding.nameEn}</strong><div>${st.branding.address}</div></div><div><strong>Print #${seq} (${kind})</strong><div>Digest: <code>${doc.contentDigest?.slice(0, 16)}</code></div></div></header><h1>${doc.title}</h1><div class="meta"><div><strong>Version:</strong> v${doc.documentVersion}</div><div><strong>Signature:</strong> ${doc.signatureRef || "Pending"}</div><div><strong>Retention:</strong> ${doc.retentionCode}</div><div><strong>Purpose:</strong> ${body?.printPurpose || "Clinical copy"}</div></div><p>Verified institutional rendition released via Medicuria M31 controlled print pipeline.</p></body></html>`;
+    const row = {printId, printSequence: seq, documentVersion: doc.documentVersion || 1, printKind: kind, copyNumber: seq, purpose: body?.printPurpose || "Clinical copy", printedBy: "Authorized Staff", printedAt: nowIso(0)};
+    doc.prints.unshift(row);
+    doc.printCount = doc.prints.length;
+    doc.lastPrintedAt = row.printedAt;
+    st.printHtml[printId] = html;
+    return jsonRes({printId, itemId: doc.itemId, documentVersion: doc.documentVersion || 1, contentDigest: doc.contentDigest, printSequence: seq, printKind: kind, copyNumber: seq, printedAt: row.printedAt, html}, 200);
+  }
+
+  const docContentMatch = /^documents\/([0-9a-f-]{36})\/content$/i.exec(rel);
+  if (docContentMatch) {
+    const doc = st.documents.find((d) => d.itemId === docContentMatch[1]);
+    if (!doc) return jsonRes({error: "not_found"}, 404);
+    const tplDef = st.definitions[doc.templateId] || Object.values(st.definitions)[0];
+    if (method === "POST" && body) {
+      doc.values = {...(doc.values || {}), ...(body.values || {})};
+      if (body.language === "en" || body.language === "fr") doc.language = body.language;
+      doc.itemVersion = (doc.itemVersion || 1) + 1;
+      return jsonRes({
+        itemId: doc.itemId, itemVersion: doc.itemVersion, status: doc.status,
+        definition: tplDef.definition, values: doc.values, language: doc.language || "en",
+        contentDigest: doc.contentDigest, storageRef: `m31://documents/${doc.itemId}/v${doc.itemVersion}`,
+      }, 200);
+    }
+    return jsonRes({
+      itemId: doc.itemId, itemVersion: doc.itemVersion || 1, status: doc.status,
+      definition: tplDef.definition,
+      values: doc.values || {admissionReason: "Acute clinical episode managed per institutional protocol.", primaryDiagnosis: "Confirmed clinical diagnosis", followUpPlan: "Outpatient follow-up in 14 days."},
+      language: doc.language || "en",
+      contentDigest: doc.contentDigest, storageRef: `m31://documents/${doc.itemId}/v${doc.itemVersion || 1}`,
+    });
+  }
+
+  const docSigMatch = /^documents\/([0-9a-f-]{36})\/signatures$/i.exec(rel);
+  if (docSigMatch) {
+    const doc = st.documents.find((d) => d.itemId === docSigMatch[1]);
+    if (!doc) return jsonRes({error: "not_found"}, 404);
+    const signatures = doc.signatureRef ? [{
+      signatureId: "d6000001-3100-4100-8100-000000000001",
+      role: "AUTHOR", signerName: "Dr. M. Ndiaye", licence: "ONMC-4421",
+      signedAt: doc.signedAt || nowIso(-180), contentDigest: doc.contentDigest, status: "VALID",
+    }] : [];
+    return jsonRes({signatures, revocationReasons: ["CLINICAL_CORRECTION", "WRONG_PATIENT_CHART", "SUPERSEDED_BY_AMENDMENT"]});
+  }
+
+  const sigReviewMatch = /^documents\/([0-9a-f-]{36})\/(signing-reviews|countersigning-reviews)$/i.exec(rel);
+  if (sigReviewMatch && method === "POST") {
+    const doc = st.documents.find((d) => d.itemId === sigReviewMatch[1]);
+    if (!doc) return jsonRes({error: "not_found"}, 404);
+    return jsonRes({
+      itemId: doc.itemId, itemVersion: doc.itemVersion || 1, status: doc.status,
+      contentDigest: doc.contentDigest, language: doc.language || "en",
+      amendmentReason: body?.amendmentReason,
+    }, 200);
+  }
+
+  const storedHtmlMatch = /^documents\/([0-9a-f-]{36})\/(print-releases|renditions)\/([^/]+)$/i.exec(rel);
+  if (storedHtmlMatch) {
+    const html = st.printHtml[storedHtmlMatch[3]] || `<!doctype html><html><body data-print-release="${storedHtmlMatch[3]}"><h1>Medicuria Stored Rendition</h1><p>Document ID: ${storedHtmlMatch[1]}</p></body></html>`;
+    return new Response(html, {status: 200, headers: {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store"}});
+  }
+
+  return jsonRes({items: [], ok: true});
+}
+
+function getAnalyticsState() {
+  const g = globalThis;
+  if (!g.__medicuriaSyntheticAnalytics) {
+    const M_ED_WAIT = "a2800001-2800-4800-8800-000000000001";
+    const M_BED_OCC = "a2800002-2800-4800-8800-000000000002";
+    const M_LAB_TAT = "a2800003-2800-4800-8800-000000000003";
+    const M_READMIT = "a2800004-2800-4800-8800-000000000004";
+    const M_REV_DAY = "a2800005-2800-4800-8800-000000000005";
+    const M_COLL_RT = "a2800006-2800-4800-8800-000000000006";
+    const M_CLAIM_DEN = "a2800007-2800-4800-8800-000000000007";
+    const M_DRAFT = "a2800008-2800-4800-8800-000000000008";
+
+    const R_CLIN = "b2800001-2800-4800-8800-000000000001";
+    const R_ED = "b2800002-2800-4800-8800-000000000002";
+    const R_LAB = "b2800003-2800-4800-8800-000000000003";
+    const R_FIN = "b2800004-2800-4800-8800-000000000004";
+    const R_INS = "b2800005-2800-4800-8800-000000000005";
+    const R_PHARM = "b2800006-2800-4800-8800-000000000006";
+
+    const RUN1 = "c2800001-2800-4800-8800-000000000001";
+    const RUN2 = "c2800002-2800-4800-8800-000000000002";
+    const RUN3 = "c2800003-2800-4800-8800-000000000003";
+
+    const EXP1 = "e2800001-2800-4800-8800-000000000001";
+    const EXP2 = "e2800002-2800-4800-8800-000000000002";
+
+    g.__medicuriaSyntheticAnalytics = {
+      metrics: [
+        {id: M_BED_OCC, metricKey: "inpatient.bed_occupancy_rate", versionNo: 2, nameEn: "Inpatient bed occupancy rate", nameFr: "Taux d’occupation des lits", domain: "CLINICAL", unit: "PERCENT", minCell: 5, status: "APPROVED", createdBy: "Analytics Lead", version: 2},
+        {id: M_ED_WAIT, metricKey: "emergency.median_triage_wait", versionNo: 1, nameEn: "Emergency median triage wait", nameFr: "Délai médian de triage aux urgences", domain: "CLINICAL", unit: "MINUTES", minCell: 5, status: "APPROVED", createdBy: "ED Director", version: 1},
+        {id: M_LAB_TAT, metricKey: "laboratory.stat_turnaround", versionNo: 2, nameEn: "STAT laboratory turnaround time", nameFr: "Délai de rendu laboratoire urgent", domain: "CLINICAL", unit: "MINUTES", minCell: 5, status: "APPROVED", createdBy: "Lab Director", version: 2},
+        {id: M_READMIT, metricKey: "inpatient.readmission_30d", versionNo: 1, nameEn: "30-day unplanned readmission rate", nameFr: "Taux de réadmission imprévue à 30 jours", domain: "CLINICAL", unit: "PERCENT", minCell: 5, status: "APPROVED", createdBy: "Medical Director", version: 1},
+        {id: M_REV_DAY, metricKey: "billing.daily_billed_revenue", versionNo: 3, nameEn: "Daily billed hospital revenue", nameFr: "Recettes hospitalières facturées par jour", domain: "FINANCIAL", unit: "AMOUNT", minCell: 5, status: "APPROVED", createdBy: "Finance Director", version: 3},
+        {id: M_COLL_RT, metricKey: "billing.collection_rate", versionNo: 2, nameEn: "Billing collection rate", nameFr: "Taux de recouvrement de facturation", domain: "FINANCIAL", unit: "PERCENT", minCell: 5, status: "APPROVED", createdBy: "Finance Director", version: 2},
+        {id: M_CLAIM_DEN, metricKey: "insurance.claim_denial_rate", versionNo: 1, nameEn: "Insurance claim denial rate", nameFr: "Taux de rejet des dossiers d’assurance", domain: "FINANCIAL", unit: "PERCENT", minCell: 5, status: "APPROVED", createdBy: "RCM Manager", version: 1},
+        {id: M_DRAFT, metricKey: "pharmacy.antibiotic_stewardship", versionNo: 1, nameEn: "Restricted antimicrobial review rate", nameFr: "Taux de revue des antibiotiques restreints", domain: "CLINICAL", unit: "PERCENT", minCell: 10, status: "DRAFT", createdBy: "Chief Pharmacist", version: 1},
+      ],
+      reports: [
+        {id: R_CLIN, reportKey: "clinical_activity_summary", versionNo: 2, nameEn: "Clinical Activity & Inpatient Census Report", nameFr: "Rapport d’activité clinique et occupation des lits", metricKeys: ["inpatient.bed_occupancy_rate", "inpatient.readmission_30d"], maxPeriodDays: 90, requiredPermission: "m28:clinical_read", status: "APPROVED", version: 2},
+        {id: R_ED, reportKey: "emergency_triage_performance", versionNo: 1, nameEn: "Emergency Department Triage & Escalation Report", nameFr: "Rapport de performance du triage et des urgences", metricKeys: ["emergency.median_triage_wait"], maxPeriodDays: 90, requiredPermission: "m28:clinical_read", status: "APPROVED", version: 1},
+        {id: R_LAB, reportKey: "diagnostics_turnaround_audit", versionNo: 2, nameEn: "Laboratory & Diagnostics Turnaround Report", nameFr: "Rapport des délais laboratoire et diagnostic", metricKeys: ["laboratory.stat_turnaround"], maxPeriodDays: 90, requiredPermission: "m28:clinical_read", status: "APPROVED", version: 2},
+        {id: R_FIN, reportKey: "revenue_collection_ledger", versionNo: 3, nameEn: "Hospital Revenue & Billing Collection Report", nameFr: "Rapport des recettes et du recouvrement", metricKeys: ["billing.daily_billed_revenue", "billing.collection_rate"], maxPeriodDays: 365, requiredPermission: "m28:financial_read", status: "APPROVED", version: 3},
+        {id: R_INS, reportKey: "insurance_claims_adjudication", versionNo: 1, nameEn: "Insurance Claims & Payer Denial Report", nameFr: "Rapport des demandes et rejets d’assurance", metricKeys: ["insurance.claim_denial_rate", "billing.collection_rate"], maxPeriodDays: 180, requiredPermission: "m28:financial_read", status: "APPROVED", version: 1},
+        {id: R_PHARM, reportKey: "pharmacy_dispensing_utilization", versionNo: 1, nameEn: "Pharmacy Dispensing & Essential Medicines Report", nameFr: "Rapport de dispensation et médicaments essentiels", metricKeys: ["inpatient.bed_occupancy_rate"], maxPeriodDays: 90, requiredPermission: "m28:clinical_read", status: "APPROVED", version: 1},
+      ],
+      runs: [
+        {
+          id: RUN1, reportKey: "clinical_activity_summary", reportVersion: 2,
+          nameEn: "Clinical Activity & Inpatient Census Report", nameFr: "Rapport d’activité clinique et occupation des lits",
+          periodStart: dayOffset(-30), periodEnd: dayOffset(0), trigger: "MANUAL", status: "SUCCEEDED", errorCode: null,
+          createdAt: nowIso(-90), finishedAt: nowIso(-88),
+          result: {
+            periodStart: dayOffset(-30), periodEnd: dayOffset(0),
+            sections: [
+              {
+                metricKey: "inpatient.bed_occupancy_rate", metricVersion: 2, domain: "CLINICAL", state: "AVAILABLE",
+                rows: [
+                  {dimensionKey: "INTERNAL_MEDICINE", currency: null, state: "OK", numerator: "42", denominator: "50", value: "84.0", cohortSize: 50, unknownCount: 0, stale: false},
+                  {dimensionKey: "SURGERY", currency: null, state: "OK", numerator: "31", denominator: "40", value: "77.5", cohortSize: 40, unknownCount: 0, stale: false},
+                  {dimensionKey: "MATERNITY", currency: null, state: "OK", numerator: "27", denominator: "32", value: "84.4", cohortSize: 32, unknownCount: 0, stale: false},
+                  {dimensionKey: "ICU", currency: null, state: "OK", numerator: "11", denominator: "12", value: "91.7", cohortSize: 12, unknownCount: 0, stale: false},
+                ],
+              },
+              {
+                metricKey: "inpatient.readmission_30d", metricVersion: 1, domain: "CLINICAL", state: "AVAILABLE",
+                rows: [
+                  {dimensionKey: "ALL_WARDS", currency: null, state: "OK", numerator: "14", denominator: "268", value: "5.2", cohortSize: 268, unknownCount: 1, stale: false},
+                ],
+              },
+            ],
+          },
+        },
+        {
+          id: RUN2, reportKey: "revenue_collection_ledger", reportVersion: 3,
+          nameEn: "Hospital Revenue & Billing Collection Report", nameFr: "Rapport des recettes et du recouvrement",
+          periodStart: dayOffset(-30), periodEnd: dayOffset(0), trigger: "SCHEDULED", status: "SUCCEEDED", errorCode: null,
+          createdAt: nowIso(-240), finishedAt: nowIso(-238),
+          result: {
+            periodStart: dayOffset(-30), periodEnd: dayOffset(0),
+            sections: [
+              {
+                metricKey: "billing.daily_billed_revenue", metricVersion: 3, domain: "FINANCIAL", state: "AVAILABLE",
+                rows: [
+                  {dimensionKey: "OUTPATIENT", currency: "XAF", state: "OK", numerator: "18450000", denominator: null, value: "18450000", cohortSize: 642, unknownCount: 0, stale: false},
+                  {dimensionKey: "INPATIENT", currency: "XAF", state: "OK", numerator: "34920000", denominator: null, value: "34920000", cohortSize: 268, unknownCount: 0, stale: false},
+                  {dimensionKey: "DIAGNOSTICS", currency: "XAF", state: "OK", numerator: "11680000", denominator: null, value: "11680000", cohortSize: 489, unknownCount: 0, stale: false},
+                ],
+              },
+              {
+                metricKey: "billing.collection_rate", metricVersion: 2, domain: "FINANCIAL", state: "AVAILABLE",
+                rows: [
+                  {dimensionKey: "CASH_MOBILE_MONEY", currency: "XAF", state: "OK", numerator: "96.4", denominator: "100", value: "96.4", cohortSize: 810, unknownCount: 0, stale: false},
+                  {dimensionKey: "INSURANCE_THIRD_PARTY", currency: "XAF", state: "OK", numerator: "84.2", denominator: "100", value: "84.2", cohortSize: 312, unknownCount: 4, stale: false},
+                ],
+              },
+            ],
+          },
+        },
+        {
+          id: RUN3, reportKey: "emergency_triage_performance", reportVersion: 1,
+          nameEn: "Emergency Department Triage & Escalation Report", nameFr: "Rapport de performance du triage et des urgences",
+          periodStart: dayOffset(-14), periodEnd: dayOffset(0), trigger: "MANUAL", status: "SUCCEEDED", errorCode: null,
+          createdAt: nowIso(-45), finishedAt: nowIso(-44),
+          result: {
+            periodStart: dayOffset(-14), periodEnd: dayOffset(0),
+            sections: [
+              {
+                metricKey: "emergency.median_triage_wait", metricVersion: 1, domain: "CLINICAL", state: "AVAILABLE",
+                rows: [
+                  {dimensionKey: "ACUITY_RED", currency: null, state: "OK", numerator: "4", denominator: null, value: "4", cohortSize: 19, unknownCount: 0, stale: false},
+                  {dimensionKey: "ACUITY_ORANGE", currency: null, state: "OK", numerator: "12", denominator: null, value: "12", cohortSize: 64, unknownCount: 0, stale: false},
+                  {dimensionKey: "ACUITY_YELLOW", currency: null, state: "OK", numerator: "24", denominator: null, value: "24", cohortSize: 148, unknownCount: 0, stale: false},
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      exports: [
+        {id: EXP1, runId: RUN1, reportKey: "clinical_activity_summary", periodStart: dayOffset(-30), periodEnd: dayOffset(0), format: "CSV", status: "READY", purpose: "Monthly Hospital Board clinical governance pack", artifactSha256: "7f4a9c2e8b1d6034e5f2a1b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8", artifactBytes: 1842, expiresAt: dayOffset(7), version: 2, downloads: 1, createdAt: nowIso(-75)},
+        {id: EXP2, runId: RUN2, reportKey: "revenue_collection_ledger", periodStart: dayOffset(-30), periodEnd: dayOffset(0), format: "CSV", status: "REQUESTED", purpose: "Finance Committee reconciliation review", artifactSha256: null, artifactBytes: null, expiresAt: dayOffset(7), version: 1, downloads: 0, createdAt: nowIso(-25)},
+      ],
+      sources: [
+        {id: "f2800001-2800-4800-8800-000000000001", sourceKey: "clinical.adt", name: "ADT & Bed Management Feed", domain: "CLINICAL", ownerRef: "Inpatient Ops", contractVersion: 2, requiredFields: ["encounter_id", "ward_code", "event_type"], maxLatenessMinutes: 15, maxStalenessMinutes: 60, status: "VERIFIED", version: 2, watermark: nowIso(-4), credentialExpiresAt: dayOffset(180)},
+        {id: "f2800002-2800-4800-8800-000000000002", sourceKey: "clinical.triage", name: "Emergency Triage & Acuity Feed", domain: "CLINICAL", ownerRef: "Emergency Dept", contractVersion: 1, requiredFields: ["case_id", "acuity_code", "arrived_at"], maxLatenessMinutes: 10, maxStalenessMinutes: 30, status: "VERIFIED", version: 1, watermark: nowIso(-6), credentialExpiresAt: dayOffset(180)},
+        {id: "f2800003-2800-4800-8800-000000000003", sourceKey: "diagnostics.lab", name: "Laboratory LIS Turnaround Feed", domain: "CLINICAL", ownerRef: "Pathology & Lab", contractVersion: 2, requiredFields: ["order_id", "priority", "verified_at"], maxLatenessMinutes: 15, maxStalenessMinutes: 60, status: "VERIFIED", version: 2, watermark: nowIso(-9), credentialExpiresAt: dayOffset(180)},
+        {id: "f2800004-2800-4800-8800-000000000004", sourceKey: "finance.billing", name: "Billing & Cashier Ledger Feed", domain: "FINANCIAL", ownerRef: "Finance Office", contractVersion: 3, requiredFields: ["invoice_id", "currency", "amount"], maxLatenessMinutes: 30, maxStalenessMinutes: 120, status: "VERIFIED", version: 3, watermark: nowIso(-11), credentialExpiresAt: dayOffset(180)},
+      ],
+      feedSettings: {runIntervalSeconds: 300, overlapMinutes: 15, batchSize: 200, maxPages: 25, version: 2},
+      suppressionPolicies: [
+        {id: "52800001-2800-4800-8800-000000000001", domain: "CLINICAL", versionNo: 2, minCellFloor: 5, minFacilities: 3, governanceRef: "DPO-POL-2026-01", status: "APPROVED", createdBy: "Privacy Officer", approvedBy: "Medical Director", version: 2},
+        {id: "52800002-2800-4800-8800-000000000002", domain: "FINANCIAL", versionNo: 1, minCellFloor: 5, minFacilities: 3, governanceRef: "FIN-GOV-2026-04", status: "APPROVED", createdBy: "Finance Director", approvedBy: "Hospital Director", version: 1},
+      ],
+    };
+  }
+  return g.__medicuriaSyntheticAnalytics;
+}
+
+function handleAnalytics(path, url, method, body) {
+  const st = getAnalyticsState();
+  const rel = path.replace(/^\/api\/v1\/analytics\//, "");
+
+  if (rel === "dashboard") {
+    return jsonRes({
+      tiles: [
+        {metricKey: "inpatient.bed_occupancy_rate", nameEn: "Inpatient bed occupancy", nameFr: "Occupation des lits", unit: "PERCENT", periodStart: dayOffset(-7), periodEnd: dayOffset(0), state: "OK", numerator: "111", denominator: "134", value: "82.8", cohortSize: 134, unknownCount: 0, stale: false, computedAt: nowIso(-8)},
+        {metricKey: "emergency.median_triage_wait", nameEn: "ED median triage wait", nameFr: "Attente médiane au triage", unit: "MINUTES", periodStart: dayOffset(-7), periodEnd: dayOffset(0), state: "OK", numerator: "16", denominator: null, value: "16", cohortSize: 231, unknownCount: 0, stale: false, computedAt: nowIso(-6)},
+        {metricKey: "laboratory.stat_turnaround", nameEn: "STAT lab turnaround", nameFr: "Délai labo urgent", unit: "MINUTES", periodStart: dayOffset(-7), periodEnd: dayOffset(0), state: "OK", numerator: "32", denominator: null, value: "32", cohortSize: 118, unknownCount: 0, stale: false, computedAt: nowIso(-9)},
+        {metricKey: "inpatient.readmission_30d", nameEn: "30-day readmission rate", nameFr: "Réadmission à 30 jours", unit: "PERCENT", periodStart: dayOffset(-30), periodEnd: dayOffset(0), state: "OK", numerator: "14", denominator: "268", value: "5.2", cohortSize: 268, unknownCount: 1, stale: false, computedAt: nowIso(-15)},
+        {metricKey: "billing.collection_rate", nameEn: "Billing collection rate", nameFr: "Taux de recouvrement", unit: "PERCENT", periodStart: dayOffset(-30), periodEnd: dayOffset(0), state: "OK", numerator: "91.4", denominator: "100", value: "91.4", cohortSize: 1122, unknownCount: 4, stale: false, computedAt: nowIso(-11)},
+        {metricKey: "insurance.claim_denial_rate", nameEn: "Insurance claim denial rate", nameFr: "Taux de rejet assurance", unit: "PERCENT", periodStart: dayOffset(-30), periodEnd: dayOffset(0), state: "OK", numerator: "6.8", denominator: "100", value: "6.8", cohortSize: 312, unknownCount: 2, stale: false, computedAt: nowIso(-14)},
+      ],
+      freshness: st.sources.map((s) => ({
+        sourceKey: s.sourceKey, name: s.name, domain: s.domain, status: s.status, watermark: s.watermark, stale: false, quarantined: 0, factCount: 1420,
+      })),
+    });
+  }
+
+  if (rel === "freshness") {
+    return jsonRes(st.sources.map((s) => ({sourceKey: s.sourceKey, name: s.name, domain: s.domain, status: s.status, watermark: s.watermark, stale: false, quarantined: 0, factCount: 1420})));
+  }
+
+  if (rel === "metrics") {
+    if (method === "POST" && body) {
+      const created = {
+        id: `a28000${String(st.metrics.length + 20).padStart(2, "0")}-2800-4800-8800-000000000001`,
+        metricKey: body.metricKey, versionNo: 1, nameEn: body.nameEn, nameFr: body.nameFr, domain: body.domain,
+        unit: body.unit, minCell: body.minCell || 5, status: "DRAFT", createdBy: "Staff Author", version: 1,
+      };
+      st.metrics.unshift(created);
+      return jsonRes(created, 201);
+    }
+    const dom = url.searchParams.get("domain");
+    const status = url.searchParams.get("status");
+    const items = st.metrics.filter((m) => (!dom || m.domain === dom) && (!status || m.status === status));
+    return jsonRes({items, page: 0, size: 100, total: items.length});
+  }
+
+  const metricDec = /^metrics\/([0-9a-f-]{36})\/decision$/i.exec(rel);
+  if (metricDec && method === "POST") {
+    const m = st.metrics.find((x) => x.id === metricDec[1]);
+    if (m) {
+      m.status = body?.approve ? "APPROVED" : "REJECTED";
+      m.version += 1;
+      return jsonRes(m);
+    }
+  }
+
+  if (rel === "metric-values") {
+    const key = url.searchParams.get("metricKey") || "inpatient.bed_occupancy_rate";
+    const def = st.metrics.find((m) => m.metricKey === key) || st.metrics[0];
+    const isFin = def.domain === "FINANCIAL";
+    const baseSeries = key === "billing.daily_billed_revenue"
+      ? [1920000, 2140000, 2050000, 2380000, 2290000, 2510000, 2460000]
+      : key === "emergency.median_triage_wait"
+      ? [22, 19, 21, 17, 18, 15, 16]
+      : key === "laboratory.stat_turnaround"
+      ? [38, 36, 35, 34, 31, 33, 32]
+      : key === "inpatient.readmission_30d"
+      ? [6.1, 5.8, 5.9, 5.5, 5.4, 5.1, 5.2]
+      : key === "insurance.claim_denial_rate"
+      ? [8.2, 7.9, 7.4, 7.2, 7.0, 6.9, 6.8]
+      : [79.2, 80.5, 81.8, 84.1, 82.0, 83.4, 82.8];
+    const items = baseSeries.map((val, idx) => ({
+      id: `v28000${String(idx + 1).padStart(2, "0")}-2800-4800-8800-000000000001`,
+      metricKey: key,
+      unit: def.unit,
+      periodStart: dayOffset(-(7 - idx) * 7),
+      periodEnd: dayOffset(-(6 - idx) * 7),
+      dimensionKey: "FACILITY_TOTAL",
+      currency: isFin ? "XAF" : null,
+      state: "OK",
+      numerator: String(val),
+      denominator: def.unit === "PERCENT" ? "100" : null,
+      value: String(val),
+      cohortSize: 120 + idx * 14,
+      unknownCount: idx % 3 === 0 ? 1 : 0,
+      sourceWatermark: nowIso(-10),
+    }));
+    return jsonRes({items, page: 0, size: 25, total: items.length});
+  }
+
+  if (rel === "cell-aggregates") {
+    const key = url.searchParams.get("metricKey") || "inpatient.bed_occupancy_rate";
+    const def = st.metrics.find((m) => m.metricKey === key) || st.metrics[0];
+    return jsonRes({
+      metricKey: key, state: "OK", minFacilities: 3,
+      items: [
+        {dimension: "LITTORAL_REGION", currency: def.domain === "FINANCIAL" ? "XAF" : null, state: "OK", value: def.unit === "AMOUNT" ? "148200000" : "81.4", facilities: 5},
+        {dimension: "CENTRE_REGION", currency: def.domain === "FINANCIAL" ? "XAF" : null, state: "OK", value: def.unit === "AMOUNT" ? "132450000" : "79.8", facilities: 4},
+      ],
+    });
+  }
+
+  if (rel === "reports") {
+    if (method === "POST" && body) {
+      const created = {
+        id: `b28000${String(st.reports.length + 20).padStart(2, "0")}-2800-4800-8800-000000000001`,
+        reportKey: body.reportKey, versionNo: 1, nameEn: body.nameEn, nameFr: body.nameFr,
+        metricKeys: body.metricKeys || [], maxPeriodDays: body.maxPeriodDays || 90,
+        requiredPermission: body.requiredPermission || "m28:read", status: "DRAFT", version: 1,
+      };
+      st.reports.unshift(created);
+      return jsonRes(created, 201);
+    }
+    const status = url.searchParams.get("status");
+    const items = st.reports.filter((r) => !status || r.status === status);
+    return jsonRes({items, page: 0, size: 100, total: items.length});
+  }
+
+  const repRunMatch = /^reports\/([0-9a-f-]{36})\/runs$/i.exec(rel);
+  if (repRunMatch && method === "POST") {
+    const rep = st.reports.find((r) => r.id === repRunMatch[1]) || st.reports[0];
+    const runId = `c28000${String(st.runs.length + 10).padStart(2, "0")}-2800-4800-8800-000000000001`;
+    const pStart = body?.periodStart || dayOffset(-30);
+    const pEnd = body?.periodEnd || dayOffset(0);
+    const created = {
+      id: runId, reportKey: rep.reportKey, reportVersion: rep.versionNo, nameEn: rep.nameEn, nameFr: rep.nameFr,
+      periodStart: pStart, periodEnd: pEnd, trigger: "MANUAL", status: "SUCCEEDED", errorCode: null,
+      createdAt: nowIso(0), finishedAt: nowIso(0),
+      result: {
+        periodStart: pStart, periodEnd: pEnd,
+        sections: rep.metricKeys.map((mk) => ({
+          metricKey: mk, metricVersion: 1, domain: mk.startsWith("billing.") || mk.startsWith("insurance.") ? "FINANCIAL" : "CLINICAL", state: "AVAILABLE",
+          rows: [
+            {dimensionKey: "FACILITY_TOTAL", currency: mk.startsWith("billing.") ? "XAF" : null, state: "OK", numerator: mk.includes("revenue") ? "65050000" : "84.6", denominator: mk.includes("rate") || mk.includes("readmission") ? "100" : null, value: mk.includes("revenue") ? "65050000" : "84.6", cohortSize: 318, unknownCount: 0, stale: false},
+          ],
+        })),
+      },
+    };
+    st.runs.unshift(created);
+    return jsonRes(created, 201);
+  }
+
+  const repDecMatch = /^reports\/([0-9a-f-]{36})\/decision$/i.exec(rel);
+  if (repDecMatch && method === "POST") {
+    const rep = st.reports.find((r) => r.id === repDecMatch[1]);
+    if (rep) {
+      rep.status = body?.approve ? "APPROVED" : "REJECTED";
+      rep.version += 1;
+      return jsonRes(rep);
+    }
+  }
+
+  if (/^reports\/[0-9a-f-]{36}\/schedule$/i.test(rel) && method === "POST") {
+    return jsonRes({ok: true, scheduled: true, everyMinutes: body?.everyMinutes || 1440, lookbackDays: body?.lookbackDays || 30});
+  }
+
+  if (rel === "runs/process" && method === "POST") {
+    for (const r of st.runs) {
+      if (r.status === "QUEUED") { r.status = "SUCCEEDED"; r.finishedAt = nowIso(0); }
+    }
+    return jsonRes({processed: st.runs.length});
+  }
+
+  if (rel === "runs") {
+    const status = url.searchParams.get("status");
+    const items = st.runs.filter((r) => !status || r.status === status);
+    return jsonRes({items, page: 0, size: 100, total: items.length});
+  }
+
+  const runDetail = /^runs\/([0-9a-f-]{36})$/i.exec(rel);
+  if (runDetail) {
+    const r = st.runs.find((x) => x.id === runDetail[1]);
+    return r ? jsonRes(r) : jsonRes({error: "not_found"}, 404);
+  }
+
+  const runExpMatch = /^runs\/([0-9a-f-]{36})\/exports$/i.exec(rel);
+  if (runExpMatch && method === "POST") {
+    const run = st.runs.find((x) => x.id === runExpMatch[1]) || st.runs[0];
+    const expId = `e28000${String(st.exports.length + 10).padStart(2, "0")}-2800-4800-8800-000000000001`;
+    const created = {
+      id: expId, runId: run.id, reportKey: run.reportKey, periodStart: run.periodStart, periodEnd: run.periodEnd,
+      format: "CSV", status: "REQUESTED", purpose: body?.purpose || "Governance export", artifactSha256: null, artifactBytes: null,
+      expiresAt: dayOffset(7), version: 1, downloads: 0, createdAt: nowIso(0),
+    };
+    st.exports.unshift(created);
+    return jsonRes(created, 201);
+  }
+
+  if (rel === "exports") {
+    return jsonRes({items: st.exports, page: 0, size: 10, total: st.exports.length});
+  }
+
+  const expDecMatch = /^exports\/([0-9a-f-]{36})\/decision$/i.exec(rel);
+  if (expDecMatch && method === "POST") {
+    const e = st.exports.find((x) => x.id === expDecMatch[1]);
+    if (e) {
+      e.status = body?.approve ? "READY" : "REJECTED";
+      e.version += 1;
+      if (body?.approve) {
+        e.artifactSha256 = "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b";
+        e.artifactBytes = 1640;
+      }
+      return jsonRes(e);
+    }
+  }
+
+  const expDlMatch = /^exports\/([0-9a-f-]{36})\/download$/i.exec(rel);
+  if (expDlMatch && method === "POST") {
+    const e = st.exports.find((x) => x.id === expDlMatch[1]) || st.exports[0];
+    e.downloads += 1;
+    const run = st.runs.find((r) => r.id === e.runId) || st.runs[0];
+    const csvLines = ["report_key,period_start,period_end,metric_key,dimension,currency,value,cohort_size,state"];
+    for (const sec of run.result?.sections || []) {
+      for (const row of sec.rows || []) {
+        csvLines.push([run.reportKey, run.periodStart, run.periodEnd, sec.metricKey, row.dimensionKey, row.currency || "", row.value || "", row.cohortSize, row.state].join(","));
+      }
+    }
+    const content = csvLines.join("\n") + "\n";
+    return jsonRes({
+      filename: `${e.reportKey}_${e.periodStart}_${e.periodEnd}.csv`,
+      sha256: e.artifactSha256 || "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b",
+      watermark: `Medicuria Analytics Export · ${nowIso(0)}`,
+      content,
+    });
+  }
+
+  if (rel === "sources") {
+    if (method === "POST" && body) {
+      const created = {
+        id: `f28000${String(st.sources.length + 10).padStart(2, "0")}-2800-4800-8800-000000000001`,
+        ...body, status: "PENDING", version: 1, watermark: null, credentialExpiresAt: null,
+      };
+      st.sources.push(created);
+      return jsonRes(created, 201);
+    }
+    return jsonRes(st.sources);
+  }
+
+  const srcAction = /^sources\/([0-9a-f-]{36})\/(verification|suspension|resubmission)$/i.exec(rel);
+  if (srcAction && method === "POST") {
+    const s = st.sources.find((x) => x.id === srcAction[1]);
+    if (s) {
+      if (srcAction[2] === "suspension") s.status = "SUSPENDED";
+      else if (srcAction[2] === "resubmission") s.status = "PENDING";
+      else s.status = body?.approve ? "VERIFIED" : "SUSPENDED";
+      s.version += 1;
+      return jsonRes(s);
+    }
+  }
+
+  if (rel === "feed-settings") {
+    if (method === "POST" && body) {
+      st.feedSettings = {...st.feedSettings, ...body, version: st.feedSettings.version + 1};
+    }
+    return jsonRes(st.feedSettings);
+  }
+
+  if (rel === "suppression-policies") {
+    if (method === "POST" && body) {
+      const created = {
+        id: `528000${String(st.suppressionPolicies.length + 10).padStart(2, "0")}-2800-4800-8800-000000000001`,
+        domain: body.domain, versionNo: 1, minCellFloor: body.minCellFloor, minFacilities: body.minFacilities,
+        governanceRef: body.governanceRef, status: "DRAFT", createdBy: "Staff Author", approvedBy: null, version: 1,
+      };
+      st.suppressionPolicies.unshift(created);
+      return jsonRes(created, 201);
+    }
+    return jsonRes({items: st.suppressionPolicies, page: 0, size: 10, total: st.suppressionPolicies.length});
+  }
+
+  const supDec = /^suppression-policies\/([0-9a-f-]{36})\/decision$/i.exec(rel);
+  if (supDec && method === "POST") {
+    const p = st.suppressionPolicies.find((x) => x.id === supDec[1]);
+    if (p) {
+      p.status = body?.approve ? "APPROVED" : "REJECTED";
+      p.approvedBy = body?.approve ? "Governance Approver" : null;
+      p.version += 1;
+      return jsonRes(p);
+    }
+  }
+
+  if (rel === "facility-settings" || rel.startsWith("facility-settings/")) {
+    return jsonRes({configured: true, version: 1, settings: {exportRetentionDays: 7, defaultLookbackDays: 30}});
+  }
+
+  if (rel === "programme-indicators" || rel.startsWith("programme-indicators/")) {
+    return jsonRes({items: [{id: "92800001-2800-4800-8800-000000000001", code: "UHC_ANC4", nameEn: "4+ Antenatal Care Visits", nameFr: "4+ Consultations prénatales", value: "78.4", unit: "PERCENT", status: "ACTIVE"}]});
+  }
+
+  return jsonRes({items: [], page: 0, size: 25, total: 0});
 }
 
 function handleReliability(path) {
@@ -1012,6 +1734,16 @@ export async function handleSyntheticFetch(input, init = {}) {
 
   // Accept POST/PUT/PATCH mutations smoothly in preview mode so forms & inline actions work end-to-end
   if (method === "POST" || method === "PUT" || method === "PATCH") {
+    let parsedBody = null;
+    if (typeof init?.body === "string" && init.body.trim()) {
+      try { parsedBody = JSON.parse(init.body); } catch { parsedBody = null; }
+    }
+    if (service === "analytics") {
+      return handleAnalytics(url.pathname, url, method, parsedBody);
+    }
+    if (service === "operations" && url.pathname.startsWith("/api/v1/operations/M31/")) {
+      return handleM31(url.pathname, url, method, parsedBody);
+    }
     const alertMut = /^\/api\/v1\/clinical\/observation-alerts\/([0-9a-f-]{36})\/(acknowledge|action|escalate)$/i.exec(url.pathname);
     if (service === "clinical" && alertMut) {
       const actor = claims?.sub || "99999999-9999-4999-8999-999999999901";
@@ -1042,6 +1774,28 @@ export async function handleSyntheticFetch(input, init = {}) {
         resolved: acked && acted,
       }, 200);
     }
+    if (service === "clinical" && url.pathname === "/api/v1/clinical/observation-settings" && parsedBody) {
+      const g = globalThis;
+      g.__medicuriaObsSettings = {
+        version: (parsedBody.version ?? 1) + 1,
+        onDutyRole: parsedBody.onDutyRole || "ON_DUTY_PHYSICIAN",
+        alertTemplate: parsedBody.alertTemplate || "CRITICAL_VITAL_ALERT",
+        reminderMinutes: parsedBody.reminderMinutes ?? 15,
+        retryMaxSeconds: parsedBody.retryMaxSeconds ?? 180,
+        scanMaxAgeSeconds: parsedBody.scanMaxAgeSeconds ?? 120,
+        changedBy: claims?.sub || "99999999-9999-4999-8999-999999999901",
+        changedAt: nowIso(0),
+      };
+      return jsonRes(g.__medicuriaObsSettings, 200);
+    }
+    if (service === "clinical" && url.pathname === "/api/v1/clinical/observation-policies") {
+      return jsonRes({policyId: "06000099-8888-4888-8888-000000000001", status: "PROPOSED", replay: false}, 201);
+    }
+    const obsPolDec = /^\/api\/v1\/clinical\/observation-policies\/[0-9a-f-]{36}\/(activate|reject|retire)$/i.exec(url.pathname);
+    if (service === "clinical" && obsPolDec) {
+      const statusMap = {activate: "ACTIVE", reject: "REJECTED", retire: "RETIRED"};
+      return jsonRes({status: statusMap[obsPolDec[1].toLowerCase()] || "ACTIVE"}, 200);
+    }
     if (service === "scheduling" && url.pathname.endsWith("/patient-selection")) {
       return jsonRes({patientRef: P.amadou}, 200);
     }
@@ -1070,7 +1824,7 @@ export async function handleSyntheticFetch(input, init = {}) {
     case "hr":
       return handleHr(url.pathname);
     case "analytics":
-      return handleAnalytics();
+      return handleAnalytics(url.pathname, url, method, null);
     case "reliability":
       return handleReliability(url.pathname);
     case "content":

@@ -6,7 +6,7 @@
 .eyebrow{font-weight:750;font-size:14px;letter-spacing:.07em;color:var(--muted);text-transform:uppercase}
 .header h1{font-size:1.75rem;line-height:1.286;margin:6px 0 18px}
 .lang{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
-.safety{border:1px solid var(--warning);border-left:4px solid var(--warning);background:var(--warning-bg);color:var(--warning);
+.safety{border:1px solid var(--warning-border,#B28A48);background:var(--warning-bg);color:var(--warning);
  border-radius:8px;padding:14px 16px;line-height:1.6}
 .nav{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 28px}
 .nav a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px;border:1px solid var(--border);

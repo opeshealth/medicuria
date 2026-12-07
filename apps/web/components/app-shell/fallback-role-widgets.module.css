@@ -14,13 +14,20 @@
 .kpiCard[data-tone="urgent"]{border-color:var(--danger);background:var(--danger-bg)}
 .kpiCard[data-tone="warning"]{border-color:var(--warning);background:var(--warning-bg)}
 .kpiCard[data-tone="good"]{border-color:var(--good);background:var(--good-bg)}
-.kpiLabel{font-size:.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.kpiLabel{font-size:.8125rem;font-weight:600;color:var(--muted)}
 .kpiValue{font-size:1.5rem;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
 .kpiHint{font-size:.75rem;color:var(--muted)}
 .board{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:grid;gap:12px;min-width:0}
 .boardTop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
 .boardTop h4{margin:0;font-size:.9375rem;font-weight:700;color:var(--navy)}
+.filterGroup{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.filterTabs{display:inline-flex;flex-wrap:wrap;gap:4px;padding:3px;background:var(--subtle);border:1px solid var(--border);border-radius:var(--radius-control)}
+.filterTab,.filterTabActive{min-height:36px;padding:6px 10px;border:0;border-radius:6px;font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.filterTab{background:transparent;color:var(--muted)}
+.filterTab:hover{color:var(--navy);background:var(--surface-hover)}
+.filterTabActive{background:var(--surface);color:var(--navy);border:1px solid var(--control-border)}
 .searchInput{padding:8px 12px;border:1px solid var(--control-border);border-radius:var(--radius-control);font-size:.875rem;min-width:min(100%,210px);min-height:44px;background:var(--surface);color:var(--text)}
+.expandBar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;font-size:.875rem;color:var(--muted)}
 .bayGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,156px),1fr));gap:10px}
 .bayCard{border:1px solid var(--border-strong);border-radius:var(--radius);padding:10px 12px;background:var(--subtle);display:flex;flex-direction:column;gap:4px;font-size:.8125rem}
 .bayCard[data-occupied="true"]{border-color:var(--navy);background:var(--info-bg)}
@@ -29,8 +36,8 @@
 .tableWrap{overflow-x:auto}
 .table{width:100%;border-collapse:collapse;font-size:.875rem}
 .table caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.table th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border-strong);color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
-.table td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+.table th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border-strong);color:var(--muted);font-size:.8125rem;font-weight:600;white-space:nowrap}
+.table td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle;font-variant-numeric:tabular-nums}
 .table tr:last-child td{border-bottom:none}
 .badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:var(--radius-status,4px);font-size:.75rem;font-weight:600;background:var(--subtle);color:var(--text)}
 .badge[data-tone="urgent"]{background:var(--danger-bg);color:var(--danger)}

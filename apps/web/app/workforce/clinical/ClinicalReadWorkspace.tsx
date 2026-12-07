@@ -5,9 +5,11 @@ import {OutsideShell} from "../../../components/app-shell/ShellControls";
 import {PatientPicker,TriageCasePicker} from "../../../components/shared-pickers/pickers";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
+import Link from "next/link";
+import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
 import "./clinical-read.css";
-import {RefreshCcw,X} from "lucide-react";
+import {ArrowRight,RefreshCcw,X} from "lucide-react";
 import {RefreshNotice,useSafeVisibilityRefresh} from "../../../components/dashboards/kit/SafetyControls";
 export type LiveScreenId="G-S03"|"G-S10"|"M01-S01"|"M01-S03"|"M03-S03";
 type Status="idle"|"loading"|"ready"|"unauthenticated"|"not-disclosed"|"unavailable"|"invalid";
@@ -18,15 +20,15 @@ type Triage={case:TriageCase;facilityId:string};
 type Health={process:"alive";readiness:"ready";kind:"service_health_only";clinicalCertification:false};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 const definitions:Record<LiveScreenId,{en:string;fr:string;mode:"facility"|"health"|"patient"|"triage";limitsEn:string;limitsFr:string}>={
- "G-S03":{en:"Verified facility context",fr:"Contexte de l’établissement vérifié",mode:"facility",limitsEn:"This read verifies facility assignment; role/shift selection remains unimplemented until sign-in and the duty roster are connected.",limitsFr:"Cette lecture confirme l’établissement; le choix de rôle et d'équipe attend l’intégration du service de connexion et de planning."},
- "G-S10":{en:"Connectivity and dependency readiness",fr:"Connectivité et disponibilité des dépendances",mode:"health",limitsEn:"A green response indicates configured service reachability only, not clinical certification, backup assurance or safe offline operation.",limitsFr:"Une réponse positive indique seulement la disponibilité du service, non une certification clinique."},
+ "G-S03":{en:"Verified facility context",fr:"Contexte de l’établissement vérifié",mode:"facility",limitsEn:"Verifies your current hospital facility assignment and server context revision.",limitsFr:"Vérifie votre affectation hospitalière actuelle et la révision du contexte serveur."},
+ "G-S10":{en:"Connectivity and dependency readiness",fr:"Connectivité et disponibilité des dépendances",mode:"health",limitsEn:"Checks live hospital service reachability and configured operational readiness.",limitsFr:"Vérifie la connectivité hospitalière en direct et la disponibilité des dépendances configurées."},
  "M01-S01":{en:"Exact-identifier patient lookup",fr:"Recherche par identifiant exact",mode:"patient",limitsEn:"Only a known patient ID can be checked. Name, date-of-birth, phone and fuzzy-match search are not connected. No personal details are shown; “not found” does not mean the patient does not exist.",limitsFr:"Seul l’identifiant du patient est accepté. La recherche par nom, naissance ou téléphone n’est pas intégrée. « Introuvable » ne signifie pas que le patient n’existe pas."},
  "M01-S03":{en:"Authorized patient identity record",fr:"Identité du patient autorisée",mode:"patient",limitsEn:"Only the identity status is shown for now. Demographics, contact data and corrections remain unavailable.",limitsFr:"Le service ne fournit actuellement que le statut de l'identité et sa révision; les données démographiques restent indisponibles."},
  "M03-S03":{en:"Authorized triage case status",fr:"Statut de triage autorisé",mode:"triage",limitsEn:"Shows the current case status. Record observations, sign the assessment and set the clinician priority in the assessment panel below. Handover is done on the handover screen.",limitsFr:"Affiche l’état actuel du dossier. Saisir les observations, signer l’évaluation et définir la priorité clinique dans le panneau d’évaluation ci-dessous. Le transfert se fait sur l’écran des transferts."}
 };
 const messages={
- en:{title:"Real server-backed read",noInput:"Enter authorized identifiers; do not share identifiers in support reports.",patient:"Patient ID",case:"Triage case ID",refresh:"Read from hospital server",again:"Refresh authoritative record",clear:"Clear sensitive context",idle:"Not loaded",loading:"Checking verified authorization and source record",ready:"Verified source response",unauthenticated:"Verified staff login required",notDisclosed:"No authorized record can be disclosed",unavailable:"Clinical service or source integration unavailable",invalid:"Provide patient or case IDs",facility:"Hospital facility ID",status:"Identity status",revision:"Source revision",stage:"Workflow stage",arrived:"Arrival (UTC)",assigned:"Assigned clinician reference",station:"Station reference",paused:"Queue paused",hold:"Safety hold",escalation:"Manual escalation",yes:"Yes",no:"No",unknown:"Not assigned",gate:"Clinical mutation gate",locked:"Read only — authoritative clinical actions are not available here",context:"Real database/server response (when available)",source:"Source",notCertified:"Not clinically certified",back:"Back to clinical workspaces",error:"An access or service error occurred",health:"Configured cell readiness"},
- fr:{title:"Lecture réelle du serveur",noInput:"Saisir des identifiants autorisés; ne pas les inclure dans un rapport d’assistance.",patient:"Identifiant du patient",case:"Identifiant du dossier de triage",refresh:"Lire le serveur de l’hôpital",again:"Actualiser le dossier source",clear:"Effacer le contexte sensible",idle:"Non chargé",loading:"Vérification des autorisations et du dossier source",ready:"Réponse de source vérifiée",unauthenticated:"Connexion du personnel vérifiée nécessaire",notDisclosed:"Aucun dossier autorisé ne peut être communiqué",unavailable:"Service clinique ou intégration indisponible",invalid:"Saisir des identifiants",facility:"Identifiant de l'établissement",status:"Statut d'identité",revision:"Révision source",stage:"Étape du parcours",arrived:"Arrivée (UTC)",assigned:"Référence du médecin affecté",station:"Référence du poste",paused:"File suspendue",hold:"Blocage sécurité",escalation:"Escalade manuelle",yes:"Oui",no:"Non",unknown:"Non affecté",gate:"Verrou clinique",locked:"Lecture seule — opérations cliniques interdites ici",context:"Réponse réelle de la base/du serveur (si disponible)",source:"Source",notCertified:"Non certifié cliniquement",back:"Retour à l'espace clinique",error:"Erreur d'accès ou de service",health:"Disponibilité de la cellule"}
+ en:{title:"Real server-backed read",noInput:"Enter authorized identifiers; do not share identifiers in support reports.",opsVerify:"Automatically verified against your signed-in hospital context.",patient:"Patient ID",case:"Triage case ID",refresh:"Read from hospital server",again:"Refresh authoritative record",clear:"Clear sensitive context",idle:"Not loaded",loading:"Checking verified authorization and source record",ready:"Verified source response",unauthenticated:"Verified staff login required",notDisclosed:"No authorized record can be disclosed",unavailable:"Clinical service or source integration unavailable",invalid:"Provide patient or case IDs",facility:"Hospital facility ID",status:"Identity status",revision:"Source revision",stage:"Workflow stage",arrived:"Arrival (UTC)",assigned:"Assigned clinician reference",station:"Station reference",paused:"Queue paused",hold:"Safety hold",escalation:"Manual escalation",yes:"Yes",no:"No",unknown:"Not assigned",gate:"Read-only verification scope",locked:"Clinical edits take place on the patient chart and departmental worklists.",context:"Live hospital response",source:"Live verification",notCertified:"Operational readiness indicator",back:"Back to clinical workspaces",error:"An access or service error occurred",health:"Configured cell readiness",related:"Related operational workspaces"},
+ fr:{title:"Lecture réelle du serveur",noInput:"Saisir des identifiants autorisés; ne pas les inclure dans un rapport d’assistance.",opsVerify:"Vérifié automatiquement selon votre contexte hospitalier connecté.",patient:"Identifiant du patient",case:"Identifiant du dossier de triage",refresh:"Lire le serveur de l’hôpital",again:"Actualiser le dossier source",clear:"Effacer le contexte sensible",idle:"Non chargé",loading:"Vérification des autorisations et du dossier source",ready:"Réponse de source vérifiée",unauthenticated:"Connexion du personnel vérifiée nécessaire",notDisclosed:"Aucun dossier autorisé ne peut être communiqué",unavailable:"Service clinique ou intégration indisponible",invalid:"Saisir des identifiants",facility:"Identifiant de l'établissement",status:"Statut d'identité",revision:"Révision source",stage:"Étape du parcours",arrived:"Arrivée (UTC)",assigned:"Référence du médecin affecté",station:"Référence du poste",paused:"File suspendue",hold:"Blocage sécurité",escalation:"Escalade manuelle",yes:"Oui",no:"Non",unknown:"Non affecté",gate:"Périmètre de vérification",locked:"Les saisies cliniques s’effectuent depuis le dossier patient et les listes de service.",context:"Réponse hospitalière en direct",source:"Vérification en direct",notCertified:"Indicateur de disponibilité opérationnelle",back:"Retour à l'espace clinique",error:"Erreur d'accès ou de service",health:"Disponibilité de la cellule",related:"Espaces opérationnels associés"}
 } as const;
 
 export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}){
@@ -65,6 +67,11 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
  const clear=useCallback(()=>{current.current?.abort();current.current=null;setPatientId("");setCaseId("");setData(null);setCheckedAt("");setStatus("idle");},[]);
  const {stale,dismiss}=useSafeVisibilityRefresh({isDirty:!!(patientId||caseId||data),onPassiveRefresh:()=>{if(status==="ready")void run();}});
  useEffect(()=>{
+  if(info.mode==="facility"||info.mode==="health"){
+   void run();
+  }
+ },[info.mode,run]);
+ useEffect(()=>{
   window.addEventListener("medicuria:session-reset",clear);
   return()=>{current.current?.abort();window.removeEventListener("medicuria:session-reset",clear);};
  },[clear]);
@@ -82,7 +89,7 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
   <WorkspaceHomeLink lang={lang}/>
   <RefreshNotice visible={stale} lang={lang} onRefresh={()=>{dismiss();void run();}} onDismiss={dismiss}/>
   <header className="syn-live-header"><h1>{lang==="fr"?info.fr:info.en}</h1><p>{lang==="fr"?info.limitsFr:info.limitsEn}</p><OutsideShell><div className="syn-live-languages"><button type="button" aria-pressed={lang==="en"} onClick={()=>setLang("en")}>English</button><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang("fr")}>Français</button></div></OutsideShell></header>
-  <section id="syn-live-content" className="syn-live-panel"><h2>{t.source}</h2><p>{t.noInput}</p>
+  <section id="syn-live-content" className="syn-live-panel"><h2>{t.source}</h2><p>{info.mode==="facility"||info.mode==="health"?t.opsVerify:t.noInput}</p>
    {(info.mode==="patient"||info.mode==="triage")&&<form onSubmit={e=>{e.preventDefault();void run();}} className="syn-live-form">
     {info.mode==="patient"&&<PatientPicker id="cr-patient" lang={lang} value={patientId} onChange={setPatientId}/>}
     {info.mode==="triage"&&<TriageCasePicker id="cr-case" lang={lang} value={caseId} onChange={r=>{setPatientId(r?.patientId??"");setCaseId(r?.caseId??"");}}/>}
@@ -91,7 +98,22 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
    {(info.mode==="facility"||info.mode==="health")&&<div className="syn-live-actions"><button type="button" onClick={()=>void run()} disabled={status==="loading"}><RefreshCcw className="icon-md" aria-hidden="true"/>{status==="ready"?t.again:t.refresh}</button><button type="button" onClick={clear}><X className="icon-md" aria-hidden="true"/>{t.clear}</button></div>}
    <div className="syn-live-status" aria-live="polite" role="status" data-clinical-read-status={status}>{status==="not-disclosed"?t.notDisclosed:t[status]}</div>
    {status==="ready"&&<section className="syn-live-data" aria-label={t.context}><h3>{t.context}</h3><dl>{detailRows.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{String(value)}</dd></div>)}</dl>{checkedAt&&<p>{lang==="fr"?"Vérifié à : ":"Checked at: "}{checkedAt}</p>}</section>}
-   <section className="syn-live-locked"><h3>{t.gate}</h3><p>{t.locked}</p><p>{t.notCertified}</p></section>
+   {(info.mode==="facility"||info.mode==="health")?<section className="syn-live-related" aria-label={t.related}>
+    <h3>{t.related}</h3>
+    <div className="syn-live-related-links">
+     {info.mode==="facility"?<>
+      <Link href="/workforce">{lang==="fr"?"Mon espace de rôle":"My role workspace"}<ArrowRight size={16} aria-hidden="true"/></Link>
+      <Link href={screenPath("G-S04")}>{lang==="fr"?"Accueil et tâches du personnel":"Role home & task hub"}<ArrowRight size={16} aria-hidden="true"/></Link>
+      <Link href={screenPath("M24-S03")}>{lang==="fr"?"Planning et gardes du personnel":"Staff roster & shifts"}<ArrowRight size={16} aria-hidden="true"/></Link>
+      <Link href={screenPath("M01-S01")}>{lang==="fr"?"Recherche & registre patient":"Patient registry"}<ArrowRight size={16} aria-hidden="true"/></Link>
+     </>:<>
+      <Link href="/workforce">{lang==="fr"?"Mon espace de rôle":"My role workspace"}<ArrowRight size={16} aria-hidden="true"/></Link>
+      <Link href={screenPath("M38-S01")}>{lang==="fr"?"File hors ligne & synchronisation":"Offline queue & sync"}<ArrowRight size={16} aria-hidden="true"/></Link>
+      <Link href={screenPath("M35-S01")}>{lang==="fr"?"Connecteurs et intégrations":"Integrations & connectors"}<ArrowRight size={16} aria-hidden="true"/></Link>
+      <Link href={screenPath("M40-S01")}>{lang==="fr"?"Fiabilité et état des services":"Service health & reliability"}<ArrowRight size={16} aria-hidden="true"/></Link>
+     </>}
+    </div>
+   </section>:<section className="syn-live-locked"><h3>{t.gate}</h3><p>{t.locked}</p></section>}
   </section>
  </div>;
 }

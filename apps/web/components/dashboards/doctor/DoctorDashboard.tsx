@@ -1,7 +1,7 @@
 "use client";
 import {useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {Activity,BedDouble,CalendarClock,CalendarDays,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,TriangleAlert,Users,ArrowLeftRight,ArrowRight} from "lucide-react";
+import {Activity,BedDouble,CalendarClock,CalendarDays,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,TriangleAlert,Users,ArrowLeftRight,ArrowRight,X} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -93,16 +93,26 @@ function More({count,shown,t,screen}:{count:number;shown:number;t:T;screen:strin
  return <p className={styles.more}><ScreenLink screen={screen}>{fill(t.more,count-shown)}</ScreenLink></p>;
 }
 
-function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,rowKey,rowTone,t,span=4,caption}:{
+function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,rowKey,rowTone,t,span=4,caption,expanded=false,onToggleExpand,lang="en",filterActive=false,onClearFilter}:{
  id:string;title:string;hint:string;icon:typeof Users;screen:string;phase:Loaded;rows:Row[];columns:Column<Row>[];rowKey:(r:Row)=>string;rowTone?:(r:Row)=>Tone|undefined;t:T;span?:4|8;caption?:string;
+ expanded?:boolean;onToggleExpand?:()=>void;lang?:Lang;filterActive?:boolean;onClearFilter?:()=>void;
 }){
  if(phase==="off")return null;
- const href=routes.get(screen),shown=rows.slice(0,LIMITS.rows);
+ const href=routes.get(screen),shown=expanded?rows:rows.slice(0,LIMITS.rows);
+ const tableState=phase==="ready"&&rows.length===0&&filterActive
+  ?{kind:"empty" as const,message:lang==="fr"?"Aucun élément ne correspond au filtre actif.":"No items match the active filter.",
+    action:onClearFilter?<button type="button" className={styles.expandBtn} onClick={onClearFilter}>{lang==="fr"?"Effacer les filtres":"Clear filters"}</button>:undefined}
+  :stateOf(phase,t);
  return <Panel id={"doctor-"+id} title={title} description={hint} icon={icon} span={span}
   action={href?<PanelAction href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>:undefined}>
   <div data-doctor-panel={id} data-phase={phase}>
-   <WorklistTable clinical caption={caption??title} columns={columns} rows={shown} rowKey={rowKey} rowTone={rowTone} state={stateOf(phase,t)}/>
-   {phase==="ready"&&<More count={rows.length} shown={shown.length} t={t} screen={screen}/>}
+   <WorklistTable clinical caption={caption??title} columns={columns} rows={shown} rowKey={rowKey} rowTone={rowTone} state={tableState}/>
+   {phase==="ready"&&(onToggleExpand&&(rows.length>LIMITS.rows||expanded)?<div className={styles.expandRow}>
+    <button type="button" className={styles.expandBtn} onClick={onToggleExpand} aria-expanded={expanded}>
+     {lang==="fr"?(expanded?`Réduire (${LIMITS.rows})`:`Tout afficher (${rows.length})`):(expanded?`Show top ${LIMITS.rows}`:`Show all (${rows.length})`)}
+    </button>
+    <More count={rows.length} shown={shown.length} t={t} screen={screen}/>
+   </div>:<More count={rows.length} shown={shown.length} t={t} screen={screen}/>)}
   </div>
  </Panel>;
 }
@@ -142,13 +152,38 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  const theatre=(d.theatre??[]).filter(c=>c.state!=="CANCELLED");
  const clinic=(d.clinic??[]).filter(a=>a.status!=="CANCELLED");
 
+ const [query,setQuery]=useState("");
+ const [urgentOnly,setUrgentOnly]=useState(false);
+ const [expandedPanels,setExpandedPanels]=useState<Partial<Record<PanelId,boolean>>>({});
+ const normQ=query.trim().toLowerCase();
+ const filterActive=Boolean(normQ)||urgentOnly;
+ const toggleExpand=(id:PanelId)=>setExpandedPanels(prev=>({...prev,[id]:!prev[id]}));
+ const clearFilter=()=>{setQuery("");setUrgentOnly(false);};
+ const matchRow=(patientId:string|null|undefined,extras:(string|null|undefined)[])=>{
+  if(!normQ)return true;
+  const pName=patientId&&typeof data.names[patientId]==="object"?data.names[patientId].name:null;
+  const ref=patientId?shortRef(patientId):"";
+  return [pName,ref,...extras].some(v=>typeof v==="string"&&v.toLowerCase().includes(normQ));
+ };
+ const fPatients=patients.filter(p=>{
+  const al=data.allergies[p.patientId];
+  const hasHighAllergy=typeof al==="object"&&al!==null&&al.state==="present"&&al.high;
+  return (!urgentOnly||(d.alerts??[]).some(a=>a.patientId===p.patientId&&!a.acknowledged)||hasHighAllergy||p.stage==="DISCHARGE_PLANNED")&&matchRow(p.patientId,[p.ward,p.bed,p.stage,codeLabel(p.stage,lang)]);
+ });
+ const fClinic=clinic.filter(a=>(!urgentOnly||a.status==="ARRIVED"||a.status==="NO_SHOW")&&matchRow(a.patientId,[a.resource,a.status,codeLabel(a.status,lang)]));
+ const fOrders=orders.filter(o=>(!urgentOnly||o.openStop||o.reassess||o.reviewRequired||o.priority==="stat")&&matchRow(o.patientId,[o.medication,o.status,codeLabel(o.status,lang),o.priority]));
+ const fReferrals=referrals.filter(r=>(!urgentOnly||r.urgency==="EMERGENCY"||r.urgency==="URGENT")&&matchRow(r.patientId,[r.urgency,r.status,codeLabel(r.status,lang),r.side]));
+ const fTheatre=theatre.filter(c=>(!urgentOnly||c.priority==="EMERGENCY"||(!c.ready&&c.state!=="COMPLETED"))&&matchRow(c.patientId,[c.procedure,c.laterality,c.room,c.state,codeLabel(c.state,lang),c.priority]));
+ const fTriage=triage.filter(c=>(!urgentOnly||c.emergency||c.safetyHold||c.escalated||c.paused)&&matchRow(c.patientId,[c.stage,codeLabel(c.stage,lang)]));
+
  const order=panelOrder(workArea);
  // Patients stay full width at the top unless the persona's own list leads (surgeon: theatre, ED: triage); the lead then spans both columns.
  const lead=order[0]!=="patients"?order[0]:null;
  // One screen: the main list takes two thirds, the other lists stack in the right-hand third.
  const span=(id:PanelId):4|8=>id===(lead??"patients")?8:4;
  const panels:Record<PanelId,ReactNode>={
-  patients:<ListPanel key="patients" id="patients" span={span("patients")} title={t.patients} hint={t.patientsHint} icon={BedDouble} screen="M04-S01" t={t} phase={ph("encounters")} rows={patients}
+  patients:<ListPanel key="patients" id="patients" span={span("patients")} title={t.patients} hint={t.patientsHint} icon={BedDouble} screen="M04-S01" t={t} phase={ph("encounters")} rows={fPatients}
+   expanded={Boolean(expandedPanels.patients)} onToggleExpand={()=>toggleExpand("patients")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
    rowKey={p=>p.encounterId} rowTone={p=>(d.alerts??[]).some(a=>a.patientId===p.patientId&&a.kind==="CRITICAL"&&!a.acknowledged)?"urgent":undefined}
    columns={[
     {key:"patient",label:t.patient,render:p=><PatientCell id={p.patientId} encounter={p.encounterId} data={data} t={t} screen="M05-S01"/>},
@@ -161,7 +196,9 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
      <ScreenLink screen="M08-S03" className={styles.rowActionLink} context={{patient:p.patientId,encounter:p.encounterId}}>{lang==="fr"?"Prescrire":"Rx"}</ScreenLink>
     </span>},
    ]}/>,
-  clinic:<ListPanel key="clinic" id="clinic" span={span("clinic")} title={t.clinic} hint={t.clinicHint} icon={CalendarClock} screen="M02-S01" t={t} phase={ph("clinic")} rows={clinic} rowKey={a=>a.id}
+  clinic:<ListPanel key="clinic" id="clinic" span={span("clinic")} title={t.clinic} hint={t.clinicHint} icon={CalendarClock} screen="M02-S01" t={t} phase={ph("clinic")} rows={fClinic}
+   expanded={Boolean(expandedPanels.clinic)} onToggleExpand={()=>toggleExpand("clinic")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
+   rowKey={a=>a.id}
    columns={[
     {key:"time",label:t.time,render:a=><ScreenLink screen="M02-S03">{clock(a.startsAt)}</ScreenLink>},
     {key:"patient",label:t.patient,render:a=><PatientCell id={a.patientId} data={data} t={t} screen="M02-S03"/>},
@@ -169,27 +206,33 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"status",label:t.status,render:a=><Badge tone={a.status==="ARRIVED"?"good":a.status==="NO_SHOW"?"warning":undefined}>{codeLabel(a.status,lang)}</Badge>},
    ]}/>,
   results:<ListPanel key="results" id="results" span={span("results")} title={t.results} hint={t.resultsHint} icon={FlaskConical} screen={results[0]?.source==="imaging"?"M12-S01":"M11-S08"} t={t}
-   phase={combined([ph("labCritical"),ph("labResults"),ph("imagingResults")])} rows={results} rowKey={r=>(r.source??"")+r.id} rowTone={r=>r.critical?"urgent":undefined}
+   phase={combined([ph("labCritical"),ph("labResults"),ph("imagingResults")])} rows={results} expanded={Boolean(expandedPanels.results)} onToggleExpand={()=>toggleExpand("results")} lang={lang}
+   rowKey={r=>(r.source??"")+r.id} rowTone={r=>r.critical?"urgent":undefined}
    columns={[
     {key:"patient",label:t.patient,render:(r:Result)=><PatientCell id={r.patientId} data={data} t={t} screen={r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09"} orderId={r.source==="lab"&&!r.critical?r.id:undefined}/>},
     {key:"result",label:t.result,render:(r:Result)=><span className={styles.flags}><span>{r.source==="imaging"?t.imaging+(r.procedure?" · "+r.procedure:""):t.lab+(r.interpretation?" · "+r.interpretation:"")}</span>
      {r.critical?<Badge tone="urgent">{r.source==="imaging"?t.critical:t.criticalLab}</Badge>:<Badge tone="info">{t.verified}</Badge>}{r.escalated&&<Badge tone="warning">{t.escalated}</Badge>}</span>},
     {key:"waiting",label:t.waiting,numeric:true,render:(r:Result)=>waited(t,r.at,now)},
    ]}/>,
-  notes:<ListPanel key="notes" id="notes" span={span("notes")} title={t.notes} hint={t.notesHint} icon={FilePen} screen="M05-S04" t={t} phase={ph("notes")} rows={d.notes??[]} rowKey={n=>n.id}
+  notes:<ListPanel key="notes" id="notes" span={span("notes")} title={t.notes} hint={t.notesHint} icon={FilePen} screen="M05-S04" t={t} phase={ph("notes")} rows={d.notes??[]}
+   expanded={Boolean(expandedPanels.notes)} onToggleExpand={()=>toggleExpand("notes")} lang={lang} rowKey={n=>n.id}
    columns={[
     {key:"patient",label:t.patient,render:n=><PatientCell id={n.patientId} data={data} t={t} screen="M05-S04"/>},
     {key:"kind",label:t.kind,render:n=><Badge tone={n.kind==="COSIGN"?"info":undefined}>{t[n.kind]}</Badge>},
     {key:"waiting",label:t.waiting,numeric:true,render:n=>waited(t,n.since,now)},
    ]}/>,
-  orders:<ListPanel key="orders" id="orders" span={span("orders")} title={t.orders} hint={t.ordersHint} icon={Pill} screen="M08-S01" t={t} phase={combined([ph("medication"),ph("reassessment")])} rows={orders} rowKey={o=>o.id}
+  orders:<ListPanel key="orders" id="orders" span={span("orders")} title={t.orders} hint={t.ordersHint} icon={Pill} screen="M08-S01" t={t} phase={combined([ph("medication"),ph("reassessment")])} rows={fOrders}
+   expanded={Boolean(expandedPanels.orders)} onToggleExpand={()=>toggleExpand("orders")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
+   rowKey={o=>o.id}
    rowTone={o=>o.openStop?"urgent":o.reassess?"warning":undefined}
    columns={[
     {key:"patient",label:t.patient,render:o=><PatientCell id={o.patientId} data={data} t={t} screen={o.reassess?"M08-S07":"M08-S05"} orderId={o.id}/>},
     {key:"order",label:t.order,render:o=>o.medication??"—"},
     {key:"status",label:t.status,render:o=><span className={styles.flags}><Badge>{codeLabel(o.status,lang)}</Badge>{o.openStop&&<Badge tone="urgent">{t.stop}</Badge>}{o.reassess&&<Badge tone="warning">{t.reassess}</Badge>}{o.reviewRequired&&<Badge tone="warning">{t.review}</Badge>}</span>},
    ]}/>,
-  referrals:<ListPanel key="referrals" id="referrals" span={span("referrals")} title={t.referrals} hint={t.referralsHint} icon={Send} screen="M16-S01" t={t} phase={ph("referrals")} rows={referrals} rowKey={r=>r.id}
+  referrals:<ListPanel key="referrals" id="referrals" span={span("referrals")} title={t.referrals} hint={t.referralsHint} icon={Send} screen="M16-S01" t={t} phase={ph("referrals")} rows={fReferrals}
+   expanded={Boolean(expandedPanels.referrals)} onToggleExpand={()=>toggleExpand("referrals")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
+   rowKey={r=>r.id}
    rowTone={r=>r.urgency==="EMERGENCY"?"urgent":r.urgency==="URGENT"?"warning":undefined}
    columns={[
     {key:"patient",label:t.patient,render:r=><PatientCell id={r.patientId} data={data} t={t} screen={r.side==="RECEIVING"?"M16-S03":"M16-S02"}/>},
@@ -197,7 +240,9 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"status",label:t.status,render:r=><Badge>{codeLabel(r.status,lang)}</Badge>},
     {key:"side",label:t.side,render:r=>r.side?t[r.side]??r.side:"—"},
    ]}/>,
-  theatre:<ListPanel key="theatre" id="theatre" span={span("theatre")} title={t.theatre} hint={t.theatreHint} icon={Scissors} screen="M14-S01" t={t} phase={ph("theatre")} rows={theatre} rowKey={c=>c.id}
+  theatre:<ListPanel key="theatre" id="theatre" span={span("theatre")} title={t.theatre} hint={t.theatreHint} icon={Scissors} screen="M14-S01" t={t} phase={ph("theatre")} rows={fTheatre}
+   expanded={Boolean(expandedPanels.theatre)} onToggleExpand={()=>toggleExpand("theatre")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
+   rowKey={c=>c.id}
    rowTone={c=>c.priority==="EMERGENCY"?"urgent":undefined}
    columns={[
     {key:"time",label:t.time,render:c=><ScreenLink screen="M14-S03">{clock(c.startsAt)}</ScreenLink>},
@@ -206,7 +251,9 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"room",label:t.room,render:c=>c.room??"—"},
     {key:"status",label:t.status,render:c=><span className={styles.flags}><Badge>{codeLabel(c.state,lang)}</Badge>{!c.ready&&c.state!=="COMPLETED"&&<Badge tone="warning">{t.notReady}</Badge>}</span>},
    ]}/>,
-  triage:<ListPanel key="triage" id="triage" span={span("triage")} title={t.triage} hint={t.triageHint} icon={Siren} screen="M03-S01" t={t} phase={ph("triage")} rows={triage} rowKey={c=>c.id}
+  triage:<ListPanel key="triage" id="triage" span={span("triage")} title={t.triage} hint={t.triageHint} icon={Siren} screen="M03-S01" t={t} phase={ph("triage")} rows={fTriage}
+   expanded={Boolean(expandedPanels.triage)} onToggleExpand={()=>toggleExpand("triage")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
+   rowKey={c=>c.id}
    rowTone={c=>c.emergency||c.safetyHold||c.escalated?"urgent":undefined}
    columns={[
     {key:"arrived",label:t.arrived,render:c=><ScreenLink screen="M03-S03" patientId={c.patientId??undefined} caseId={c.id}>{clock(c.arrivedAt)}</ScreenLink>},
@@ -266,6 +313,28 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
       else if(e.key==="Home"){e.preventDefault();move(0);}
       else if(e.key==="End"){e.preventDefault();move(tabs.length-1);}
      }}>{t[p]}{phase==="ready"||phase==="empty"?<span> ({n})</span>:null}</button>;})}</div>}
+    {tabs.length>0&&<div className={styles.panelToolbar}>
+     <div className={styles.searchBox}>
+      <Search size={18} aria-hidden="true"/>
+      <input
+       type="search"
+       value={query}
+       onChange={e=>setQuery(e.target.value)}
+       placeholder={lang==="fr"?"Filtrer par patient, service, acte ou statut…":"Filter by patient, ward, order, or status…"}
+       aria-label={lang==="fr"?"Filtrer les listes cliniques":"Filter clinical worklists"}
+      />
+      {query&&<button type="button" className={styles.searchClear} onClick={()=>setQuery("")} aria-label={lang==="fr"?"Effacer le filtre":"Clear filter"}><X size={16} aria-hidden="true"/></button>}
+     </div>
+     <button
+      type="button"
+      className={urgentOnly?styles.toggleChipActive:styles.toggleChip}
+      aria-pressed={urgentOnly}
+      onClick={()=>setUrgentOnly(v=>!v)}
+     >
+      <TriangleAlert size={16} aria-hidden="true"/>
+      {lang==="fr"?"Urgents / à surveiller uniquement":"Urgent / attention only"}
+     </button>
+    </div>}
     {tabs.map(p=><div key={p} role={tabs.length>1?"tabpanel":undefined} id={tabs.length>1?`doctor-panel-${p}`:undefined} aria-labelledby={tabs.length>1?`doctor-tab-${p}`:undefined} hidden={p!==tab}>{panels[p]}</div>)}
    </div>
    <div className={styles.side}>{SIDE.map(p=>panels[p])}</div>

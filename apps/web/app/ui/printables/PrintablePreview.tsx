@@ -7,6 +7,7 @@ import {useFacilityProfile} from "../../../lib/facility-profile";
 import {useLetterhead} from "../../../components/print-bound/useLetterhead";
 import {profileFor,isSafetyCritical} from "./print-profiles";
 import {PrintMark,PrintText} from "../../../components/print-marks/PrintMark";
+import {DocumentQrCode} from "../../../components/print-marks/DocumentQrCode";
 import "./printable.css";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 
@@ -64,7 +65,7 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
    {financial&&<section className="syn-doc-content-section syn-doc-finance"><h2>{t.money}</h2><div className="syn-doc-money-grid"><div><span>Currency / Devise</span><span>{currency||"____"}</span></div>{["Subtotal / Sous-total","Taxes / Taxes","Discount / Remise","Amount due / Montant dû","Ledger source / Référence comptable"].map(x=><div key={x}><span>{x}</span><span className="syn-doc-missing">—</span></div>)}</div><p>{t.moneyText}</p></section>}
    {consent&&<section className="syn-doc-content-section syn-doc-consent"><h2>{t.legal}</h2><p>{t.consentText}</p><div className="syn-doc-consent-options"><span>□ {t.yes}</span><span>□ {t.no}</span><span>□ {t.notEvaluated}</span></div><p>{t.statusChoice}</p></section>}
    {p.media==="label-proof"&&<div className="syn-doc-notice-strong" role="note">{t.labelText}</div>}
-   <section className="syn-doc-content-section syn-doc-signatures"><h2>{t.signatures}</h2><div className="syn-doc-signature-grid">{p.signers.map((role,i)=><div className="syn-doc-signer" key={i}><strong><PrintText text={role} locale={locale}/></strong><span className="syn-doc-signature-line" aria-hidden="true"/><small>{t.signed}</small><span className="syn-doc-date-line">Date/time / Date/heure: ______________</span></div>)}</div><p>{t.signerNote}</p></section>
+   <section className="syn-doc-content-section syn-doc-signatures"><h2>{t.signatures}</h2><div className="syn-doc-footer-verify"><div className="syn-doc-signature-grid" style={{flex:"1 1 360px"}}>{p.signers.map((role,i)=><div className="syn-doc-signer" key={i}><strong><PrintText text={role} locale={locale}/></strong><span className="syn-doc-signature-line" aria-hidden="true"/><small>{t.signed}</small><span className="syn-doc-date-line">Date/time / Date/heure: ______________</span></div>)}</div><DocumentQrCode templateId={template.id} title={locale==="fr"?template.fr:template.en} mode="sample" locale={locale} compact={p.media==="label-proof"||p.media==="receipt-proof"}/></div><p>{t.signerNote}</p></section>
    <section className="syn-doc-release-notice"><strong>{t.notSuitable}</strong><p><PrintText text={p.safetyText} locale={locale}/></p><p>{t.fieldWarning} {t.sourceNote}</p></section>
    {hospital.footer&&<p className="syn-doc-hospital-footer">{hospital.footer}</p>}
    <footer className="syn-doc-footer"><span>{formReference(template.id)&&formReference(template.id)+" · "}Medicuria · TEMPLATE 0.1</span><span>{t.sample}</span><span>{t.generated}</span></footer>

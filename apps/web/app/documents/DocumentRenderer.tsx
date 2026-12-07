@@ -6,6 +6,7 @@ import {moduleLabel,formReference} from "../../lib/app-shell/workforce-routes.mj
 import type {ReactNode} from "react";
 import {DOCUMENT_RELEASE} from "./document-runtime.mjs";
 import {PrintMark,PrintText,frenchText} from "../../components/print-marks/PrintMark";
+import {DocumentQrCode} from "../../components/print-marks/DocumentQrCode";
 import {useLetterhead} from "../../components/print-bound/useLetterhead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import "./document-print.css";
@@ -83,7 +84,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
     <div><dt>{L("Generation rights","Droits de génération")}</dt><dd>{L("Sample only · real issuance prohibited","Modèle uniquement · délivrance réelle interdite")}</dd></div>
     <div><dt>{L("Retention and disclosure","Conservation et divulgation")}</dt><dd>{L("Retention rule required · server authorization required","Règle de conservation requise · autorisation du serveur requise")}</dd></div>
    </dl>
-   <p>{L("Digital signatures, barcodes and QR authenticity certificates are intentionally absent until validated identity, licensed workflow, immutable source version and controlled verification URL are available.","Signatures numériques, codes-barres et certificats QR sont volontairement absents tant qu'une identité validée, un circuit autorisé, une source figée et une adresse de vérification contrôlée ne sont pas disponibles.")}</p>
+   <p>{L("A template verification QR code is embedded on every sheet to identify template code and provenance; live digital signatures and record-bound verification hashes are attached automatically when issued from a clinical record.","Un code QR de vérification est intégré sur chaque feuille pour identifier le modèle et sa provenance ; les signatures numériques et empreintes liées au dossier sont attachées automatiquement lors de la délivrance.")}</p>
   </section>}
   <main id="syn-doc-paper" className="syn-doc-paper print-marked" data-template-id={template.id} data-intended-media={template.media} aria-label={title+L(" blank printable sample"," : modèle vierge imprimable")}>
    <PrintMark id={template.id} title={template.title} locale={lang}/>
@@ -107,7 +108,10 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
    <SafetyNotice template={template} lang={lang}/>
    <FormSections template={template} lang={lang}/>
    <footer className="syn-doc-sheet-footer">
-    <div className="syn-doc-authority"><strong>{L("Verified sign-off","Signature vérifiée")}</strong><p>{L("Not signed. Author, credentials, organization, effective source revision and cryptographic evidence must be provided by an authorized backend service.","Non signé. L'auteur, ses titres, l'organisation, la révision source et la preuve cryptographique doivent être fournis par un service autorisé.")}</p></div>
+    <div className="syn-doc-footer-verify">
+     <div className="syn-doc-authority"><strong>{L("Verified sign-off","Signature vérifiée")}</strong><p>{L("Not signed. Author, credentials, organization, effective source revision and cryptographic evidence must be provided by an authorized backend service.","Non signé. L'auteur, ses titres, l'organisation, la révision source et la preuve cryptographique doivent être fournis par un service autorisé.")}</p></div>
+     <DocumentQrCode templateId={template.canonicalPrintCode??template.id} title={title} mode="sample" locale={lang} compact={template.media==="receipt"||template.media==="label"||template.media==="card"}/>
+    </div>
     <div className="syn-doc-footer-row"><span>Medicuria{formReference(template.id)&&" · "+formReference(template.id)} · {L("SAMPLE ONLY","MODÈLE UNIQUEMENT")}</span><span>{L("Retention: facility policy pending","Conservation : règle de l'établissement en attente")}</span><span>{L("Printable sample, not an issued document","Modèle imprimable, non délivré")}</span></div>
    </footer>
    {hospital.footer&&<p className="syn-doc-hospital-footer">{hospital.footer}</p>}

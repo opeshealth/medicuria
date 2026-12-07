@@ -4,6 +4,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {PrintMark} from "../print-marks/PrintMark";
+import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import {CheckField,FacilityDateTimeInput,Field} from "../dashboards/kit";
 import {UnreadList} from "../app-shell/ListRead";
 import {PREVIEW_MODES,accessibilityChecks,canApprove,nextAction,previewWidth} from "../../lib/m31/template-designer";
@@ -75,6 +76,9 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
         {s.fields.map(f=><PreviewField key={f.key} field={f} lang={lang} idPrefix={"preview-"+mode+"-"} value={sample[f.key]||""} onChange={v=>setSample(old=>({...old,[f.key]:v}))}/>)}
        </div>
       </section>)}
+      <div style={{marginTop:16,display:"flex",justifyContent:"flex-end"}}>
+       <DocumentQrCode templateId={selected.id} title={String(selected.fields?.title||selected.fields?.templateName||"Template")} reference={"v"+selected.version} digest={stored.contentDigest} mode="preview" locale={lang} compact={mode==="mobile"}/>
+      </div>
      </div>
      <h3>{t.checks}</h3>
      <ul>{accessibilityChecks(stored.definition).map(c=><li key={c.id}>{c.ok?"✓":"✗"} {(t as Record<string,string>)["check_"+c.id]}</li>)}</ul>

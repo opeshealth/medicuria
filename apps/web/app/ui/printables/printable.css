@@ -43,7 +43,7 @@
 .syn-doc-context dd{font-size:12px;min-height:20px;color:#475569;margin:0;letter-spacing:.03em;border-bottom:1px solid #94a3b8}
 .syn-doc-proof-hint{font-size:10px;color:#475569;margin-top:10px!important}
 .syn-doc-content-section{padding:0 0 10px;border-bottom:1px solid #d7dce1;break-inside:avoid-page;min-width:0}
-.syn-doc-content-section h2{border-left:4px solid #1664d4;padding-left:9px;break-after:avoid}
+.syn-doc-content-section h2{border-bottom:1px solid #cbd5e1;padding-bottom:6px;break-after:avoid}
 .syn-doc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
 .syn-doc-field{display:flex;flex-direction:column;gap:8px;min-height:50px;break-inside:avoid}
 .syn-doc-field>span{font-size:11px;font-weight:650;line-height:1.5;color:#172b4d}

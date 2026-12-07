@@ -134,7 +134,7 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
  const groups=scope==="platform"?["platform"] as const:["care","coordination","operations"] as const;
  const shared=(id:string)=>catalog.shared.screens.find(screen=>screen.id===id)?.route;
  // A role with its own dashboard (or dedicated fallback role workbench) gets that view alone without stacking generic home lists beneath it.
- const hasFallbackWidget=!!workArea&&["M25","M26","M27","M34","programmes","M18","M30","M31","M32","M35","M36","M38"].includes(workArea);
+ const hasFallbackWidget=!!workArea&&["M25","M26","M27","M28","M34","M37","programmes","M18","M30","M31","M32","M35","M36","M38"].includes(workArea);
  const dash=scope==="workforce"&&state.identityReady&&state.signedIn&&(!!roleHome||!!roleWork.diagnostics||hasFallbackWidget);
  // The generic role home follows the same page pattern as the role dashboards: "My work", then the work area the staff member came from.
  const myWork=scope==="workforce"&&allowed&&!dash&&!roleWork.diagnostics;

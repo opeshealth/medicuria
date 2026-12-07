@@ -29,7 +29,7 @@
 .syn-long-field dd{margin:6px 0 0;color:#073656;font-weight:650;word-break:break-word}
 .syn-long-note{border:1px solid var(--border);border-radius:var(--radius-card);padding:18px;margin:20px 0}
 .syn-long-note h4{font-size:20px;margin:20px 0 12px}
-.syn-long-note-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;color:#172B4D;font-size:16px;background:#fff;padding:12px;border-left:3px solid #1664D4}
+.syn-long-note-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;color:#172B4D;font-size:16px;background:var(--surface-subtle,#F3F5F7);padding:14px 16px;border:1px solid var(--border);border-radius:6px}
 .syn-long-search{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:10px;margin:18px 0;font-size:14px;font-weight:700}
 .syn-long-search input{max-width:480px}
 .syn-long-table-wrap{overflow-x:auto;width:100%;max-width:100%;border:1px solid var(--border);border-radius:8px;margin-bottom:18px}

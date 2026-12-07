@@ -1,8 +1,0 @@
-/* Master Styling v3.0 §3-§6, §9: flat, 1px divider, title 28/36 600 (24/32 on phones), actions wrap, no absolute positioning. */
-.pageHeader{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px;margin:0 0 24px;padding:0 0 16px;border-bottom:1px solid var(--divider,#d9dee5);background:transparent;box-shadow:none;color:var(--text,#1f2937)}
-.text{min-width:0;flex:1 1 320px}
-.pageHeader .title{margin:0;font-size:28px;line-height:36px;font-weight:600;color:var(--text,#1f2937);overflow-wrap:anywhere}
-.subtitle{margin:4px 0 0;font-size:16px;line-height:24px;color:var(--text-muted,var(--muted,#4b5563));overflow-wrap:anywhere}
-.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
-.actions :where(svg){width:var(--icon-md,20px);height:var(--icon-md,20px);flex:none}
-@media(max-width:767px){.pageHeader .title{font-size:24px;line-height:32px}.pageHeader{margin-bottom:16px}}

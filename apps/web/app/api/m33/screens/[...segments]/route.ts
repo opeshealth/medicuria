@@ -4,6 +4,8 @@ import pg from "pg";
 import {OPS_COOKIE,opsConfig,opsCheckCsrf,opsCheckOrigin} from "../../../../../lib/operations-auth";
 import {handleScreens,resolveAdminIdentity} from "../../../../../lib/m33/screens-http.mjs";
 import {createScreensService} from "../../../../../lib/m33/screens-service.mjs";
+import {syntheticInProcessEnabled} from "../../../../../lib/synthetic-preview/oidc.mjs";
+import {syntheticScreensService} from "../../../../../lib/synthetic-preview/m33.mjs";
 
 /**
  * M33 screens API (accounts, privileges, sessions, break-glass review). Server-side only: verified staff session -> admin id and
@@ -31,7 +33,8 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
  try{config=opsConfig();}catch{return out(503,{error:"identity_not_configured"});}
  const audience=process.env.MEDICURIA_OPS_OIDC_AUDIENCE;
  const p=adminPool();
- if(!audience||!p)return out(503,{error:"m33_not_configured"});
+ const useSynthetic=!p&&syntheticInProcessEnabled();
+ if(!audience||(!p&&!useSynthetic))return out(503,{error:"m33_not_configured"});
  const segments=(await context.params).segments;
  if(!Array.isArray(segments)||segments.length>3||!segments.every(s=>/^[A-Za-z0-9-]{1,64}$/.test(s)))
   return out(404,{error:"invalid_path"});
@@ -53,7 +56,7 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
    {issuer:config.issuer,audience} as never);
  }catch{return out(401,{error:"identity_denied"});}
  const result=await handleScreens({method,segments,body,
-  idempotencyKey:request.headers.get("idempotency-key")||"",identity,service:createScreensService({pool:p})});
+  idempotencyKey:request.headers.get("idempotency-key")||"",identity,service:useSynthetic?syntheticScreensService():createScreensService({pool:p!})});
  return out(result.status,result.body);
 }
 export const GET=(r:NextRequest,c:Context)=>handle(r,c,"GET");

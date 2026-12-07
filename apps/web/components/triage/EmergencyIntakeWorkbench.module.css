@@ -30,8 +30,8 @@
 .primary:disabled{background:var(--action-disabled,#edf2f7);color:#475569;border-color:var(--border-strong,#94a3b8);cursor:not-allowed}
 .root button:focus-visible,.root a:focus-visible,.root input:focus-visible,.root select:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
 .root button{min-height:48px}
-.notice{padding:12px 15px;border:1px solid var(--border,#cbd5e1);border-left:4px solid var(--navy,#073656);background:var(--subtle,#f8fafc);border-radius:6px;line-height:1.5}
-.error{border-left-color:#b42318;background:#fef3f2;color:#7a271a}
+.notice{padding:12px 15px;border:1px solid var(--info-border,#759BC6);background:var(--info-bg,#EAF2FB);color:var(--info-fg,#174B83);border-radius:8px;line-height:1.5}
+.error{border-color:var(--danger-border,#C47B7B);background:#fef3f2;color:#7a271a}
 .result{border:2px solid #1f7a4d;background:#f0faf4}
 .result:focus{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
 .summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}

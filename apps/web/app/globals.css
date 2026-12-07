@@ -284,7 +284,7 @@ html body dialog:modal :is(h2,h3){font-size:1.25rem;line-height:1.4;margin-top:0
 [data-consultation-queue] a{text-decoration:none}
 
 /* Phase 2 clinical ergonomics: tabular numerals for vitals, doses, wait times, bed counts, and financial columns. */
-:where(table,td,th,time,.kpi-grid,[data-dashboard-card] strong,[data-stat-value]){font-variant-numeric:tabular-nums}
+:where(table,td,th,time,.kpi-grid,[data-kpi],.kpi-value,[data-dashboard-card] strong,[data-stat-value]){font-variant-numeric:tabular-nums}
 :where(td,th){vertical-align:middle}
 
 /* Phase 2 hospital print discipline: strip navigation chrome and interactive controls when printing clinical screens. */

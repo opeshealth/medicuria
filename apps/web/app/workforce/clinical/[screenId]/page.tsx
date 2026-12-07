@@ -125,12 +125,14 @@ import Provisioning from "../../../../components/fleet/Provisioning";
 import Qualification from "../../../../components/fleet/Qualification";
 import Releases from "../../../../components/fleet/Releases";
 import Migration from "../../../../components/fleet/Migration";
+import Configuration from "../../../../components/fleet/Configuration";
 import Health from "../../../../components/reliability/Health";
 import Incidents from "../../../../components/reliability/Incidents";
 import Backups from "../../../../components/reliability/Backups";
 import Recovery from "../../../../components/reliability/Recovery";
 import Validation from "../../../../components/reliability/Validation";
 import Telemetry from "../../../../components/reliability/Telemetry";
+import Posture from "../../../../components/reliability/Posture";
 import {M33Workstation} from "../../../../components/m33/M33Workstation";
 
 // Existing module owners' screen components, not newly generated copies.
@@ -158,15 +160,26 @@ const sourceScreenComponents={
  "M30-S01":Terminology,"M30-S02":Formulary,"M30-S03":Packages,
  "M30-S04":Approvals,"M30-S05":Activation
 };
+const extendedScreens:Record<string,{module:string;Component:typeof Configuration}>={
+ "M39-S06":{module:"M39",Component:Configuration},
+ "M40-S07":{module:"M40",Component:Posture},
+};
 if(allScreens.length!==261||new Set(allScreens.map(s=>s.id)).size!==261)throw new Error("CANONICAL_SCREEN_REGISTER_MISMATCH");
 export function generateStaticParams(){return allScreens.map(s=>({screenId:s.id}));}
 export async function generateMetadata({params}:{params:Promise<{screenId:string}>}){
  const {screenId}=await params;const screen=allScreens.find(s=>s.id===screenId);
  const lang=await requestLanguage();
- return {title:screen?screenLabel(screenId,lang)+" · Medicuria":"Medicuria"};
+ return {title:screen||extendedScreens[screenId]?screenLabel(screenId,lang)+" · Medicuria":"Medicuria"};
 }
 export default async function OperationalScreen({params}:{params:Promise<{screenId:string}>}){
  const {screenId}=await params;
+ const ext=extendedScreens[screenId];
+ if(ext){
+  const access=(await loadShellState()).statuses[ext.module];
+  if(access==="role"||access==="off")redirect("/workforce");
+  const Extended=ext.Component;
+  return <Extended/>;
+ }
  const screen=allScreens.find(s=>s.id===screenId);
  if(!screen)notFound();
  // A screen the signed-in role cannot open (or a switched-off module) is not shown at all: back to the person's own workspace.

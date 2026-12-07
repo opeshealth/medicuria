@@ -1,8 +1,9 @@
 "use client";
-import {Download,RefreshCw} from "lucide-react";
-import {useMemo,useState} from "react";
+import {Download,Printer,RefreshCw} from "lucide-react";
+import {useEffect,useMemo,useState} from "react";
 import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Pager,dimLabel,fmtDay,styles,toneFor,useAn,useLoad} from "./ui";
 import {Figure,metricName} from "./parts";
+import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import {call,seriesPoints,showValue} from "../../lib/analytics/client";
 import type {Failure,Page,ValueRow} from "../../lib/analytics/client";
 import {enumLabel} from "../../lib/analytics/i18n";
@@ -45,6 +46,9 @@ function Body({domain}:{domain:"CLINICAL"|"FINANCIAL"}){
  const vals=useLoad<Page<ValueRow>>(s=>metricKey?call("GET","metric-values",{query:{domain,metricKey,from,to,page,size},signal:s}):
   Promise.resolve({ok:true as const,status:200,data:{items:[],page:0,size,total:0}}),[domain,metricKey,from,to,page]);
  const list=defs.data?.items??[];
+ useEffect(()=>{
+  if(!metricKey&&list.length>0)setMetricKey(list[0].metricKey);
+ },[list,metricKey]);
  const selected=list.find(x=>x.metricKey===metricKey);
  const rows=vals.data?.items??[];
  const currencies=[...new Set(rows.map(r=>(r.currency??"").trim()).filter(Boolean))];
@@ -83,8 +87,16 @@ function Body({domain}:{domain:"CLINICAL"|"FINANCIAL"}){
    {vals.phase==="loading"&&!vals.data?<Loading/>:vals.phase==="failed"?<FailureView failure={vals.failure!} onRetry={vals.reload}/>:
    rows.length===0?<Empty/>:<>
     <section className={styles.panel} aria-labelledby="series-h">
-     <h2 id="series-h">{t("an.series")}: {name}</h2>
-     {domain==="FINANCIAL"&&activeCur&&<p><Badge tone="info">{activeCur}</Badge></p>}
+     <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"flex-start",gap:16}}>
+      <div>
+       <h2 id="series-h">{t("an.series")}: {name}</h2>
+       {domain==="FINANCIAL"&&activeCur&&<p><Badge tone="info">{activeCur}</Badge></p>}
+      </div>
+      <div style={{display:"flex",alignItems:"flex-start",gap:12,flexWrap:"wrap"}}>
+       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>window.print()}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer / PDF":"Print / PDF"}</button>
+       <DocumentQrCode templateId={metricKey} title={name||metricKey} reference={`${from}_${to}`} mode="report" locale={lang} compact/>
+      </div>
+     </div>
      <Chart points={pts} label={t("an.chartLabel",{metric:name,n:pts.length})} empty={t("an.chartEmpty")}/>
      <p className={styles.hint}>{t("an.suppressedNote")}</p>
     </section>
@@ -101,7 +113,7 @@ function Body({domain}:{domain:"CLINICAL"|"FINANCIAL"}){
      </table></div>
      <ul className={styles.cards}>{shown.map(r=><li key={r.id} className={styles.card}>
       <strong>{fmtDay(r.periodStart)} → {fmtDay(r.periodEnd)}</strong>
-      <dl><dt>{t("an.dimension")}</dt><dd>{r.dimensionKey}</dd>
+      <dl><dt>{t("an.dimension")}</dt><dd>{dimLabel(lang,r.dimensionKey)}</dd>
        {domain==="FINANCIAL"&&<><dt>{t("an.currency")}</dt><dd>{(r.currency??"").trim()}</dd></>}
        <dt>{t("an.metric")}</dt><dd><Figure row={r}/></dd>
        <dt>{t("an.unknown")}</dt><dd>{r.unknownCount??"—"}</dd></dl>

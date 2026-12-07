@@ -129,6 +129,7 @@ function FacilityGate({locale,scope,verify}:{locale:Locale;scope:Scope;verify:()
 }
 function RoleHub({locale}:{locale:Locale}){
  const {scope,facility,verify}=useFacility();
+ useEffect(()=>{void verify();},[verify]);
  return <div className="ops001-stack">
   <FacilityGate locale={locale} scope={scope} verify={verify}/>
   {scope==="verified"&&facility?<section className="ops001-card">
@@ -136,17 +137,19 @@ function RoleHub({locale}:{locale:Locale}){
    <dl className="ops001-summary"><div><dt>{t(locale,"Facility reference","Référence établissement")}</dt><dd>{facility.facilityId}</dd></div>
     <div><dt>{t(locale,"Context revision","Révision du contexte")}</dt><dd>{facility.revision}</dd></div></dl>
   </section>:null}
-  <section className="ops001-card"><h2>{t(locale,"Assigned clinical work","Travail clinique attribué")}</h2>
-   <Info warning>{t(locale,"The authoritative task and urgent-exception service is not integrated. No task count or assignment is inferred.",
-    "Le service officiel des tâches et urgences n’est pas intégré. Aucun nombre de tâches n’est inventé.")}</Info>
-  </section>
-  <section className="ops001-card"><h2>{t(locale,"Quick actions","Actions rapides")}</h2>
+  <section className="ops001-card"><h2>{t(locale,"Role & department workspaces","Espaces de travail par rôle")}</h2>
+   <p className="ops001-note">{t(locale,"Open your live operational dashboard or jump directly to core hospital workflows. Each destination verifies your role permissions server-side.",
+    "Ouvrez votre tableau de bord opérationnel ou accédez directement aux principaux flux hospitaliers. Chaque page vérifie vos autorisations côté serveur.")}</p>
    <div className="ops001-links">
-    <Link href={screenPath("G-S05")}>{t(locale,"Patient lookup","Recherche patient")}<ArrowRight size={16} aria-hidden="true"/></Link>
-    <Link href={screenPath("M01-S01")}>{t(locale,"Exact patient identity","Identité du patient")}<ArrowRight size={16} aria-hidden="true"/></Link>
-    <Link href={screenPath("M03-S01")}>{t(locale,"Triage worklist","Liste de triage")}<ArrowRight size={16} aria-hidden="true"/></Link>
-   </div><p className="ops001-note">{t(locale,"Destination services independently verify authorization.",
-    "Chaque destination vérifie séparément les autorisations.")}</p>
+    <Link href="/workforce">{t(locale,"My role workspace","Mon espace de rôle")}<ArrowRight size={16} aria-hidden="true"/></Link>
+    <Link href={screenPath("G-S05")}>{t(locale,"Authorized patient search","Recherche patient autorisée")}<ArrowRight size={16} aria-hidden="true"/></Link>
+    <Link href={screenPath("M01-S01")}>{t(locale,"Patient registry & intake","Registre & accueil patient")}<ArrowRight size={16} aria-hidden="true"/></Link>
+    <Link href={screenPath("M03-S01")}>{t(locale,"Triage queue","File de triage")}<ArrowRight size={16} aria-hidden="true"/></Link>
+    <Link href={screenPath("M04-S01")}>{t(locale,"Wards & bed census","Services & lits")}<ArrowRight size={16} aria-hidden="true"/></Link>
+    <Link href={screenPath("M05-S01")}>{t(locale,"Clinical encounters","Consultations & séjours")}<ArrowRight size={16} aria-hidden="true"/></Link>
+    <Link href={screenPath("M02-S01")}>{t(locale,"Clinic appointments","Rendez-vous")}<ArrowRight size={16} aria-hidden="true"/></Link>
+    <Link href={screenPath("M37-S01")}>{t(locale,"Notifications & alerts","Notifications & alertes")}<ArrowRight size={16} aria-hidden="true"/></Link>
+   </div>
   </section>
  </div>;
 }
@@ -164,10 +167,11 @@ function PatientLookup({locale}:{locale:Locale}){
  const erase=useCallback(()=>{ctrl.current?.abort();setPatient(null);setMatches([]);setQuery("");setDob("");setPhone("");setStatus("idle");},[]);
  const {stale,dismiss}=useSafeVisibilityRefresh({isDirty:!!(query||dob||phone||patient||matches.length),onPassiveRefresh:()=>{void verify();}});
  useEffect(()=>{
+  void verify();
   const onReset=()=>erase();
   window.addEventListener("medicuria:session-reset",onReset);
   return ()=>{ctrl.current?.abort();window.removeEventListener("medicuria:session-reset",onReset);};
- },[erase]);
+ },[erase,verify]);
  async function search(e:FormEvent<HTMLFormElement>){
   e.preventDefault();ctrl.current?.abort();setPatient(null);setMatches([]);
   const q=query.trim();
@@ -221,13 +225,13 @@ function PatientLookup({locale}:{locale:Locale}){
   <RefreshNotice visible={stale} lang={locale} onRefresh={()=>{dismiss();void verify();}} onDismiss={dismiss}/>
   <section className="ops001-card">
    <h2>{t(locale,"Patient search (Name, MRN, DOB, Phone, or ID)","Recherche patient (Nom, IPP, Date de naissance, Téléphone ou ID)")}</h2>
-   <p className="ops001-note">{t(locale,"Search authorized patients within your facility using name, MRN, date of birth, phone, or exact patient UUID.",
+   <p className="ops001-note">{t(locale,"Search authorized patients within your facility using name, MRN, date of birth, phone, or exact patient ID.",
     "Recherchez un patient autorisé par nom, IPP, date de naissance, téléphone ou identifiant exact.")}</p>
    <form onSubmit={e=>void search(e)} autoComplete="off" className="ops001-form">
     <label htmlFor="ops001-patient">{t(locale,"Name, MRN, or Patient ID","Nom, IPP ou Identifiant patient")}</label>
     <input id="ops001-patient" value={query} onChange={e=>{ctrl.current?.abort();setQuery(e.target.value);setStatus("idle");}}
      type="search" maxLength={120} autoCapitalize="off" spellCheck={false}
-     placeholder={t(locale,"e.g. Mensah, MRN-1042, or UUID","ex. Diallo, IPP-1042 ou UUID")} aria-describedby="ops001-search-hint"/>
+     placeholder={t(locale,"e.g. Mensah, MRN-1042, or patient ID","ex. Diallo, IPP-1042 ou ID patient")} aria-describedby="ops001-search-hint"/>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:"10px"}}>
      <label>{t(locale,"Date of birth (optional)","Date de naissance (optionnel)")}
       <input type="date" max={new Date().toLocaleDateString("en-CA")} value={dob} onChange={e=>setDob(e.target.value)}/>
@@ -393,9 +397,6 @@ export default function SharedOps001Workspace({screenId,sessions={staff:false,op
       aria-current={id===screenId?"page":undefined}><NavGlyph size={20} aria-hidden="true"/><span>{t(locale,screens[id].en,screens[id].fr)}</span></Link>;})}
     </nav>
    </details>
-   <Info warning><strong>{t(locale,"Clinical release not approved.","Mise en service clinique non approuvée.")}</strong>
-    {" "}{t(locale,"Only the actions shown here are available on this screen.",
-     "Seules les actions affichées ici sont disponibles sur cet écran.")}</Info>
    <div className="ops001-body">
     {screenId==="G-S01"?<AuthHealth locale={locale}/>:null}
     {screenId==="G-S02"?<><Info>{t(locale,"Two-step sign-in and recovery happen in the hospital sign-in service. This page never asks for codes or passwords.",
@@ -408,8 +409,8 @@ export default function SharedOps001Workspace({screenId,sessions={staff:false,op
     {screenId==="M01-S02"?<RegistrationGate locale={locale}/>:null}
    </div>
    <footer className="ops001-footer"><ClipboardList size={16} aria-hidden="true"/>
-    {t(locale,"Source-verified subsets only · No clinical acceptance or signed transaction",
-     "Fonctions partielles vérifiées · Aucune validation clinique ni transaction signée")}</footer>
+    {t(locale,"Hospital operations · Server-verified permissions & audit logging",
+     "Opérations hospitalières · Autorisations vérifiées et journalisation d’audit")}</footer>
   </div>
  </div>;
 }

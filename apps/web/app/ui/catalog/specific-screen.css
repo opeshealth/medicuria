@@ -96,7 +96,7 @@
 .syn-specific-context{border:1px solid var(--border);border-radius:var(--radius-card);background:#fff;padding:16px;margin:14px 0 20px}
 .syn-specific-context h3{font-size:16px;margin:0 0 12px}
 .syn-specific-context dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:0 0 10px}
-.syn-specific-context dl>div{border-left:3px solid var(--border);padding-left:12px}
+.syn-specific-context dl>div{border:1px solid var(--border);border-radius:6px;padding:10px 12px;background:var(--subtle)}
 .syn-specific-context dt{font-size:12px;font-weight:650;color:#475569}
 .syn-specific-context dd{font-size:14px;color:#172b4d;margin:4px 0}
 .syn-specific-context p{font-size:14px;color:#475569;margin:10px 0 0}

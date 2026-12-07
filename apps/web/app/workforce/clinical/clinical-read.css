@@ -1,10 +1,10 @@
-.syn-live-workspace{--navy:#073656;--blue:#1664D4;--text:#172B4D;--muted:#475569;--cream:#F7F5F0;font:400 16px/1.5 Inter,system-ui,sans-serif;background:var(--cream);color:var(--text);min-height:100dvh;padding:clamp(14px,3vw,36px)}
+.syn-live-workspace{--navy:#073656;--blue:#1664D4;--text:#172B4D;--muted:#475569;--cream:#F7F5F0;font:400 16px/1.5 var(--font-sans,"Plus Jakarta Sans",system-ui,sans-serif);background:var(--cream);color:var(--text);min-height:100dvh;padding:clamp(14px,3vw,36px)}
 .syn-live-workspace *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 .syn-live-skip{position:absolute;left:-9999px;top:5px;z-index:100;background:#fff;padding:12px}.syn-live-skip:focus{left:8px}
 .syn-live-breadcrumb{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:20px;color:var(--muted);font-size:14px}
 .syn-live-breadcrumb a{color:#174ea6;font-weight:650}
 .syn-live-header{border:1px solid var(--border);background:#fff;border-radius:var(--radius-card);padding:24px;margin-bottom:18px}
-.syn-live-kicker{font-size:14px;color:#174ea6;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
+.syn-live-kicker{font-size:14px;color:#174ea6;font-weight:700;letter-spacing:.01em}
 .syn-live-header h1{font-size:1.75rem;line-height:1.286;margin:7px 0;color:var(--navy)}
 .syn-live-header>p:last-of-type{max-width:80ch;color:var(--muted)}
 .syn-live-languages,.syn-live-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
@@ -65,3 +65,9 @@
 .syn-live-workspace button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
 .syn-live-index-item h3 a{gap:var(--space-2)}
 .syn-live-workspace p>a>svg{vertical-align:middle;margin-inline-start:var(--space-2)}
+.syn-live-related{margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.syn-live-related h3{margin:0 0 12px;color:var(--navy);font-size:1rem}
+.syn-live-related-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.syn-live-related-links a{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:10px 14px;border:1px solid var(--border-strong);border-radius:8px;background:#fff;color:var(--navy);font-size:14px;font-weight:600;text-decoration:none}
+.syn-live-related-links a:hover{background:#F5F7FA;border-color:var(--blue)}
+

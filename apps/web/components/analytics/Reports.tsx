@@ -1,8 +1,9 @@
 "use client";
-import {Eye,Play,RefreshCw} from "lucide-react";
+import {Eye,Play,Printer,RefreshCw} from "lucide-react";
 import {useState} from "react";
-import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,fmtDay,fmtTime,humanize,styles,toneFor,useAn,useLoad} from "./ui";
+import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,dimLabel,fmtDay,fmtTime,humanize,styles,toneFor,useAn,useLoad} from "./ui";
 import {Figure} from "./parts";
+import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import Governance from "./Governance";
 import FeedSources from "./FeedSources";
 import {call,newKey} from "../../lib/analytics/client";
@@ -54,7 +55,16 @@ function Body(){
     <p className={styles.hint}>{t("common.version")} {r.versionNo} · {t("rp.maxDays",{n:r.maxPeriodDays})}</p>
     <p className={styles.hint}>{t("rp.metrics")}: {r.metricKeys.map(humanize).join(", ")}</p>
     <p className={styles.hint}>{t("rp.requires",{perm:r.requiredPermission})}</p>
-    <button type="button" className={`${styles.btn} ${sel===r.id?"":styles.btnSecondary}`} aria-pressed={sel===r.id} onClick={()=>setSel(r.id)}><Play aria-hidden="true"/>{t("rp.run")}</button>
+    <button type="button" className={`${styles.btn} ${sel===r.id?"":styles.btnSecondary}`} aria-pressed={sel===r.id} onClick={()=>{
+     setSel(r.id);
+     if(!from||!to){
+      const end=new Date();
+      const span=Math.min(30,Math.max(1,r.maxPeriodDays));
+      const start=new Date(end.getTime()-(span-1)*86400000);
+      setFrom(start.toISOString().slice(0,10));
+      setTo(end.toISOString().slice(0,10));
+     }
+    }}><Play aria-hidden="true"/>{t("rp.run")}</button>
    </li>)}</ul>}
   </section>
   <section className={styles.panel} aria-labelledby="run-h">
@@ -92,17 +102,28 @@ function Body(){
    </>}
   </section>
   <section className={styles.panel} aria-labelledby="res-h" aria-live="polite">
-   <h2 id="res-h">{t("rp.result")}</h2>
+   <div className={styles.actions} style={{marginTop:0,justifyContent:"space-between"}}>
+    <h2 id="res-h">{t("rp.result")}</h2>
+    {detail.data&&detail.data.status==="SUCCEEDED"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>window.print()}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer le rapport / PDF":"Print report / PDF"}</button>}
+   </div>
    {!open?<p className={styles.hint}>{t("rp.pick")}</p>:detail.phase==="loading"&&!detail.data?<Loading/>:detail.phase==="failed"?<FailureView failure={detail.failure!} onRetry={detail.reload}/>:
-    !detail.data?<Empty/>:detail.data.status!=="SUCCEEDED"?<p><Badge tone={toneFor(detail.data.status)}>{enumLabel(lang,"run",detail.data.status)}</Badge> {detail.data.status==="QUEUED"?t("rp.queuedNote"):""}</p>:
-    (detail.data.result?.sections??[]).map(s=><div key={s.metricKey}>
-     <h3>{t("rp.section",{key:s.metricKey,v:s.metricVersion??"—"})} <Badge tone={toneFor(s.state==="AVAILABLE"?"OK":"INCOMPLETE")}>{enumLabel(lang,"state",s.state)}</Badge></h3>
-     {s.rows.length>0&&<div className={styles.tableWrap}><table className={styles.table}>
-      <thead><tr><th>{t("an.dimension")}</th><th>{t("an.currency")}</th><th>{t("an.metric")}</th><th>{t("an.cohort")}</th></tr></thead>
-      <tbody>{s.rows.map((x,i)=><tr key={i}><td>{x.dimensionKey}</td><td>{(x.currency??"").trim()||"—"}</td>
-       <td><Figure row={{...x,unit:x.denominator!==null?"PERCENT":"COUNT"}}/></td><td>{x.state==="SUPPRESSED"?"—":x.cohortSize}</td></tr>)}</tbody>
-     </table></div>}
-    </div>)}
+    !detail.data?<Empty/>:detail.data.status!=="SUCCEEDED"?<p><Badge tone={toneFor(detail.data.status)}>{enumLabel(lang,"run",detail.data.status)}</Badge> {detail.data.status==="QUEUED"?t("rp.queuedNote"):""}</p>:<>
+     <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"flex-start",gap:16,marginBottom:12}}>
+      <div>
+       <strong>{nm(detail.data)}</strong>
+       <p className={styles.hint}>{fmtDay(detail.data.periodStart)} → {fmtDay(detail.data.periodEnd)} · v{detail.data.reportVersion}</p>
+      </div>
+      <DocumentQrCode templateId={detail.data.reportKey} title={nm(detail.data)} reference={detail.data.id} mode="report" locale={lang} compact/>
+     </div>
+     {(detail.data.result?.sections??[]).map(s=><div key={s.metricKey}>
+      <h3>{humanize(s.metricKey)} <span className={styles.hint}>v{s.metricVersion??"—"}</span> <Badge tone={toneFor(s.state==="AVAILABLE"?"OK":"INCOMPLETE")}>{enumLabel(lang,"state",s.state)}</Badge></h3>
+      {s.rows.length>0&&<div className={styles.tableWrap}><table className={styles.table}>
+       <thead><tr><th>{t("an.dimension")}</th><th>{t("an.currency")}</th><th>{t("an.metric")}</th><th>{t("an.cohort")}</th></tr></thead>
+       <tbody>{s.rows.map((x,i)=><tr key={i}><td>{dimLabel(lang,x.dimensionKey)}</td><td>{(x.currency??"").trim()||"—"}</td>
+        <td><Figure row={{...x,unit:x.denominator!==null?"PERCENT":"COUNT"}}/></td><td>{x.state==="SUPPRESSED"?"—":x.cohortSize}</td></tr>)}</tbody>
+      </table></div>}
+     </div>)}
+    </>}
   </section>
  </>;
 }
