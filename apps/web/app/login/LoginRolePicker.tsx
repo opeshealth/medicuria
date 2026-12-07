@@ -325,6 +325,7 @@ export function LoginRolePicker({
      </button>
     </div>
    )}
+   </div>
   </div>
  );
 }
