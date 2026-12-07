@@ -36,7 +36,7 @@ STYLE = """
 .dir li{display:flex;align-items:center;gap:var(--s2);padding:2.5mm 0;border-bottom:.3mm solid var(--line);font-size:var(--t-md);color:var(--navy);font-weight:600}
 .dir li:last-child{border-bottom:0}
 .dir li .icon{width:7mm;height:7mm;flex:none}
-.dir li .icon svg{width:4.4mm;height:4.4mm}
+.dir li .icon svg{width:5.2mm;height:5.2mm}
 .dir li span.n{flex:1}
 .dir li span.c{font-weight:400;font-size:var(--t-sm);color:var(--muted);white-space:nowrap}
 .dir .total{margin-top:var(--s3);padding:var(--s2) var(--s3);background:var(--navy);color:#fff;border-radius:var(--radius);font-size:var(--t-lg);font-family:var(--serif)}

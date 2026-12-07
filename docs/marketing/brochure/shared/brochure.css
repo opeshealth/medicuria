@@ -41,9 +41,9 @@ p{max-width:62ch}
 .card h3{font-size:var(--t-lg);font-family:var(--sans);font-weight:600;margin:var(--s1) 0}
 .card p{font-size:var(--t-md);color:var(--muted)}
 .navy .card p{color:#B9C8D6}
-.icon{width:9mm;height:9mm;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius);background:var(--mist);color:var(--blue)}
-.icon svg{width:5.5mm;height:5.5mm;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.navy .icon{background:#12385C;color:#fff}
+.icon{width:9mm;height:9mm;display:inline-flex;align-items:center;justify-content:center;background:none;color:var(--blue)}
+.icon svg{width:6.5mm;height:6.5mm;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.navy .icon{background:none;color:#fff}
 .rule{height:.3mm;background:var(--line);border:0;margin:var(--s3) 0}
 .pill{display:inline-block;padding:.6mm 2.4mm;border-radius:10mm;border:.3mm solid var(--blue);color:var(--blue);font-size:var(--t-xs);font-weight:600}
 .note{font-size:var(--t-xs);color:var(--muted)}
