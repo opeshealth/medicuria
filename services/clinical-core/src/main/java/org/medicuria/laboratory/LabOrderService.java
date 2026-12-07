@@ -116,6 +116,7 @@ public final class LabOrderService {
    UUID patient = one(c, "SELECT patient_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
    if (patient == null) throw new Refused("not_found");
    requireScope(a, patient);
+   lockPanel(c, a, orderId);
    Integer version = one(c, "SELECT version FROM lab_orders WHERE order_id = ? AND status IN ('REQUESTED','ACCEPTED','RECOLLECT_REQUIRED') FOR UPDATE", r -> r.getInt(1), orderId);
    if (version == null) throw new Refused("order_state");
    // an order with a collected specimen cannot be cancelled: the specimen exists and must be rejected / processed

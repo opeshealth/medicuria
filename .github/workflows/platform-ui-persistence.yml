@@ -229,6 +229,7 @@ jobs:
           node tests/staff_workbench_navigation.browser.mjs
           node tests/clinical_workstation_headings.browser.mjs
           node tests/structured_staff_detail.browser.mjs
+          node tests/lab_expected_result_worklist.browser.mjs
           node tests/m31_template_editor_persistence.browser.mjs
           node tests/m31_document_print.browser.mjs
           node tests/m31_document_signing.browser.mjs

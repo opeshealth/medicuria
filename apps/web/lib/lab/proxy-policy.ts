@@ -16,6 +16,7 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^orders/"+U+"/reports$"),
  new RegExp("^results/"+U+"$"),
  new RegExp("^worklist$"),
+ new RegExp("^expected-results(?:/(?:overdue|assigned|offered))?(?:/after/"+U+")?$"),
  new RegExp("^critical$"),
  new RegExp("^critical/open$"),
 ];
@@ -29,6 +30,7 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^results/"+U+"/(supersede|verifications|amendments)$"),
  new RegExp("^critical/"+U+"/(attempts|acknowledge)$"),
  new RegExp("^critical/sweep$"),
+ new RegExp("^expected-results/"+U+"/(plan|offer|accept|decline|chase)$"),
  new RegExp("^reports/"+U+"/amendments$"),
 ];
 export const LAB_UPSTREAM_BASE="/api/v1/clinical/lab/";
