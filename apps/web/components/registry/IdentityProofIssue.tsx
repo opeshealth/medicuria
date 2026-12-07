@@ -48,11 +48,12 @@ export function proofBody(purpose:ProofPurpose,kind:Kind,f:{name:string;dob:stri
  }
 }
 const blank={name:"",dob:"",code:"",value:"",ref:"",relation:"",document:""};
-export function IdentityProofIssue({id,lang,purpose,onProof}:{id:string;lang:Locale;purpose:ProofPurpose;onProof:(proofId:string,patientRef:string)=>void}){
+export function IdentityProofIssue({id,lang,purpose,initialPatient,onProof}:{id:string;lang:Locale;purpose:ProofPurpose;initialPatient?:string;onProof:(proofId:string,patientRef:string)=>void}){
  const t=dict[lang];
- const [patient,setPatient]=useState(""),[kind,setKind]=useState<Kind>("DEMOGRAPHICS"),[f,setF]=useState(blank),[busy,setBusy]=useState(false),[note,setNote]=useState("");
+ const [patient,setPatient]=useState(()=>initialPatient&&uuid.test(initialPatient)?initialPatient:""),[kind,setKind]=useState<Kind>("DEMOGRAPHICS"),[f,setF]=useState(blank),[busy,setBusy]=useState(false),[note,setNote]=useState("");
  const live=useRef(0);
  useEffect(()=>()=>{live.current++;},[]);
+ useEffect(()=>{if(initialPatient&&uuid.test(initialPatient))setPatient(prev=>prev||initialPatient);},[initialPatient]);
  const [rules,setRules]=useState<ProofSettings|null>(null);
  useEffect(()=>{let on=true;void bff<ProofSettings>("registry","GET","identity-proof-settings").then(r=>{
   if(!on||!r.ok)return;

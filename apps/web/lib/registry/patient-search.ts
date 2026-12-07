@@ -1,13 +1,12 @@
-/** M01-S01 reception search helpers. The registry search is a keyed exact match on the full legal name (date of birth optional);
- * a patient reference opens the record directly. Phone and hospital-number search have no backend route yet. */
+/** M01-S01 reception search helpers. Searches by name (2+ characters), phone number (6+ digits), or exact patient UUID reference. */
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-export type QueryKind={kind:"reference";patientId:string}|{kind:"name";legalName:string}|{kind:"phone"}|{kind:"short"}|{kind:"empty"};
+export type QueryKind={kind:"reference";patientId:string}|{kind:"name";legalName:string}|{kind:"phone";phone:string}|{kind:"short"}|{kind:"empty"};
 export function classifyQuery(raw:string):QueryKind{
  const q=raw.trim().replace(/\s+/g," ");
  if(!q)return {kind:"empty"};
  if(UUID.test(q))return {kind:"reference",patientId:q.toLowerCase()};
- if(/^[+\d][\d\s().-]*$/.test(q)&&q.replace(/\D/g,"").length>=6)return {kind:"phone"};
- if(q.length<3||q.length>200||!/\s/.test(q)||/\d/.test(q))return {kind:"short"};
+ if(/^[+\d][\d\s().-]*$/.test(q)&&q.replace(/\D/g,"").length>=6)return {kind:"phone",phone:q};
+ if(q.length<2||q.length>200||/\d/.test(q))return {kind:"short"};
  return {kind:"name",legalName:q};
 }
 export function validBirthDate(dob:string):boolean{
@@ -18,6 +17,9 @@ export function validBirthDate(dob:string):boolean{
 }
 export function searchRequest(legalName:string,dob:string):{legalName:string;dateOfBirth?:string}{
  return dob?{legalName,dateOfBirth:dob}:{legalName};
+}
+export function phoneSearchRequest(phone:string,dob:string):{phone:string;dateOfBirth?:string}{
+ return dob?{phone,dateOfBirth:dob}:{phone};
 }
 /** Whole years between the birth date and today (UTC). Null when unknown or invalid. */
 export function ageYears(dob:string|null|undefined,now=new Date()):number|null{

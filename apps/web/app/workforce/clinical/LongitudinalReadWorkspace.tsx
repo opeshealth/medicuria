@@ -242,7 +242,19 @@ export default function LongitudinalReadWorkspace({screenId,initialContext,conte
     <EncounterPicker id="lr-encounter" lang={locale} patient={patientId} value={encounterId} onChange={handleEncounterChange} onLoaded={handleEncountersLoaded}/></fieldset>
     {requireMember&&setting.resource==="note"&&<NotePicker id="lr-note" lang={locale} label={t.member} patient={patientId} encounter={encounterId} value={memberId} onChange={setMemberId}/>}
     {requireMember&&setting.resource!=="note"&&<label>{t.member}<input type="text" value={memberId} onChange={e=>setMemberId(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false} aria-label={t.member}/></label>}
-    {requireCode&&<label>{t.code}<input type="text" value={codeValue} onChange={e=>setCodeValue(e.target.value.trim())} maxLength={128} placeholder={t.codeHint} autoComplete="off" spellCheck={false} aria-label={t.code}/></label>}
+    {requireCode&&<>
+     <label>{locale==="fr"?"Paramètre courant":"Common measurement"}<select value={["8310-5","8867-4","9279-1","2708-6","8480-6","8462-4","2339-0"].includes(codeValue)?codeValue:""} onChange={e=>{if(e.target.value)setCodeValue(e.target.value);}}>
+      <option value="">{locale==="fr"?"Choisir ou saisir un code…":"Choose or enter code…"}</option>
+      <option value="8310-5">{locale==="fr"?"Température corporelle (8310-5)":"Body temperature (8310-5)"}</option>
+      <option value="8867-4">{locale==="fr"?"Fréquence cardiaque (8867-4)":"Heart rate (8867-4)"}</option>
+      <option value="9279-1">{locale==="fr"?"Fréquence respiratoire (9279-1)":"Respiratory rate (9279-1)"}</option>
+      <option value="2708-6">{locale==="fr"?"Saturation O2 / SpO2 (2708-6)":"Oxygen saturation / SpO2 (2708-6)"}</option>
+      <option value="8480-6">{locale==="fr"?"Pression systolique (8480-6)":"Systolic blood pressure (8480-6)"}</option>
+      <option value="8462-4">{locale==="fr"?"Pression diastolique (8462-4)":"Diastolic blood pressure (8462-4)"}</option>
+      <option value="2339-0">{locale==="fr"?"Glycémie (2339-0)":"Blood glucose (2339-0)"}</option>
+     </select></label>
+     <label>{t.code}<input type="text" value={codeValue} onChange={e=>setCodeValue(e.target.value.trim())} maxLength={128} placeholder={t.codeHint} autoComplete="off" spellCheck={false} aria-label={t.code}/></label>
+    </>}
     <div className="syn-long-actions"><button type="submit" disabled={contextLocked||phase==="loading"}><RefreshCcw size={20} aria-hidden="true"/>{t.load}</button><button type="button" disabled={contextLocked} onClick={()=>{if(!beforeContextChange||beforeContextChange())clear();}}><X size={20} aria-hidden="true"/>{t.clear}</button></div>
    </form>
    <div className="syn-long-status" data-clinical-status={phase} aria-live="polite">{phase==="ready"?null:<StateMessage kind={PHASE_KIND[phase]} message={t[phase]}/>}</div>

@@ -9,6 +9,9 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "echo ux-core ready"
+    "build": "echo ux-core ready",
+    "test": "vitest run",
+    "test:a11y": "vitest run tests/accessibility.test.tsx",
+    "test:watch": "vitest"
   }
 }

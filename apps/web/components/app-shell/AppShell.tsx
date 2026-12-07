@@ -116,7 +116,13 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
   if(/integration|informatique/.test(u))return "M35";
   if(/device|dispositif/.test(u))return "M36";
   if(/referral|référence/.test(u))return "M16";
-  if(/uhc|couverture santé/.test(u))return "programmes";
+  if(/uhc|couverture santé|surveillance|programme|épidémiologique/.test(u))return "programmes";
+  if(/patient portal|portal support|portal verifier|portal activator|portail patient/.test(u))return "M18";
+  if(/clinical content|formulary|contenu clinique/.test(u))return "M30";
+  if(/medical records|dossiers médicaux|document/.test(u))return "M31";
+  if(/communications|agent de communication|notification/.test(u))return "M37";
+  if(/offline|hors ligne/.test(u))return "M38";
+  if(/reliability|fiabilité|backup|incident.*verifier/.test(u))return "M40";
   return null;
  };
  const inferredArea=useMemo(()=>shell==="platform"?"M39":inferRoleAreaFromUser(state.user),[shell,state.user]);

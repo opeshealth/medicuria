@@ -20,7 +20,7 @@ import {api as referralApi,type Page as ReferralPage,type Row as ReferralRow} fr
 import {ResourceSelect,SlotSelect,kindName,resourceName,type ResourceList} from "./pickers";
 import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {takeEncounterContext} from "../encounters/encounter-context";
-import {takePatientHandoff} from "../encounters/patient-handoff";
+import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
 type Locale="en"|"fr";
@@ -78,7 +78,8 @@ const dict={
   slotsTitle:"Slots",appointmentsTitle:"Appointments",waitTitle:"Waiting list",resourcesTitle:"Resources",moveHere:"Move to the chosen slot",moveEmpty:"No requested or confirmed appointment to move.",
   moveSlot:"New slot",moveResource:"Resource of the new slot",serviceDetail:"Resource",duration:"Duration",minutes:"min",zoneLabel:"Time zone",slotDetail:"Chosen slot",closure:"Closure reason",
   linked:"Linked",none:"None",addSlot:"Add",removeSlot:"Remove",extraResource:"Co-booked resource",required:"This field is required.",badCode:"Use capital letters, digits and underscores.",
-  badRange:"The end must be after the start.",chooseRow:"Select a row in the list to see its actions.",referralsFail:"The referral list could not be read.",handedContext:"Follow-up patient context",clearContext:"Clear"},
+  badRange:"The end must be after the start.",chooseRow:"Select a row in the list to see its actions.",referralsFail:"The referral list could not be read.",handedContext:"Follow-up patient context",clearContext:"Clear",
+  nextClinical:"Next clinical steps",sendTriage:"Send to triage",openEncounter:"Open encounter",openChart:"Clinical chart"},
  fr:{language:"Langue",reload:"Actualiser",subject:"Patient vérifié",proof:"Référence de la preuve du patient",
   resource:"Ressource",resourceCode:"Code de ressource",resourceType:"Type de ressource",slot:"Créneau ouvert",
   start:"Début du créneau",end:"Fin du créneau",book:"Réserver le rendez-vous",publish:"Publier la disponibilité",
@@ -124,7 +125,8 @@ const dict={
   slotsTitle:"Créneaux",appointmentsTitle:"Rendez-vous",waitTitle:"Liste d'attente",resourcesTitle:"Ressources",moveHere:"Déplacer vers le créneau choisi",moveEmpty:"Aucun rendez-vous demandé ou confirmé à déplacer.",
   moveSlot:"Nouveau créneau",moveResource:"Ressource du nouveau créneau",serviceDetail:"Ressource",duration:"Durée",minutes:"min",zoneLabel:"Fuseau horaire",slotDetail:"Créneau choisi",closure:"Motif de clôture",
   linked:"Lié",none:"Aucun",addSlot:"Ajouter",removeSlot:"Retirer",extraResource:"Ressource co-réservée",required:"Ce champ est obligatoire.",badCode:"Utilisez des majuscules, des chiffres et des tirets bas.",
-  badRange:"La fin doit suivre le début.",chooseRow:"Choisissez une ligne de la liste pour voir ses actions.",referralsFail:"La liste des orientations n'a pas pu être lue.",handedContext:"Contexte patient (suivi)",clearContext:"Effacer"}
+  badRange:"La fin doit suivre le début.",chooseRow:"Choisissez une ligne de la liste pour voir ses actions.",referralsFail:"La liste des orientations n'a pas pu être lue.",handedContext:"Contexte patient (suivi)",clearContext:"Effacer",
+  nextClinical:"Suite du parcours clinique",sendTriage:"Envoyer au triage",openEncounter:"Ouvrir la consultation",openChart:"Dossier clinique"}
 } as const;
 type Form={patientRef:string;proofId:string;resourceId:string;slotId:string;resourceCode:string;
  resourceType:string;startsAt:string;endsAt:string;offeredSlotId:string;extraSlots:string;rosterRequired:string;
@@ -165,7 +167,7 @@ function PatientProofPicker({id,lang,purpose,proofId,patientRef,onChange}:{id:st
   }
  };
  return <div className={styles.field}>
-  <IdentityProofIssue id={id+"-proof"} lang={lang} purpose={purpose} onProof={(proof,patient)=>{generation.current++;onChange(proof,patient);setStatus("idle");}}/>
+  <IdentityProofIssue id={id+"-proof"} lang={lang} purpose={purpose} initialPatient={patientRef} onProof={(proof,patient)=>{generation.current++;onChange(proof,patient);setStatus("idle");}}/>
   <details><summary>{lang==="fr"?"J'ai déjà une preuve":"I already have a proof"}</summary>
   <Field label={t.proof} lang={lang}><input value={proofId} autoComplete="off" spellCheck={false} onChange={e=>{generation.current++;onChange(e.target.value.trim(),"");setStatus("idle");}}/></Field>
   <button type="button" disabled={!uuid.test(proofId)||status==="checking"} onClick={()=>void verify()}>
@@ -650,6 +652,12 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      {["REQUESTED","CONFIRMED","ARRIVED"].includes(selected.status)&&
       <button className={act.secondary} type="button" disabled={locked} onClick={()=>action("cancel")}><Ban aria-hidden="true"/>{t.cancel}</button>}
     </div>
+    {selected.patient_ref&&["CONFIRMED","ARRIVED","FULFILLED"].includes(selected.status)&&<div className={styles.actions} aria-label={t.nextClinical}>
+     <span className={styles.muted}>{t.nextClinical}:</span>
+     <Link className={act.secondary} href={screenPath("M03-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}>{t.sendTriage}</Link>
+     <Link className={act.secondary} href={screenPath("M04-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}>{t.openEncounter}</Link>
+     <Link className={act.secondary} href={screenPath("M05-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}>{t.openChart}</Link>
+    </div>}
     <h2>{t.historyTitle}</h2>
     {history&&history.length?<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.historyAction}</th><th>{t.historyVersion}</th><th>{t.historyTime}</th>

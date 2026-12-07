@@ -17,7 +17,8 @@
     "build:deployment-manager": "npm run build --workspace=apps/deployment-manager",
     "start:deployment-manager": "npm run start --workspace=apps/deployment-manager",
     "lint:deployment-manager": "npm run lint --workspace=apps/deployment-manager",
-    "check:ux": "tsc -p packages/ux-core/tsconfig.json && node --test packages/ux-core/tests/*.test.cjs",
+    "check:ux": "tsc -p packages/ux-core/tsconfig.json --noEmit && npm run test --workspace=packages/ux-core",
+    "test:ux": "npm run test --workspace=packages/ux-core",
     "check:registers": "python tests/test_baseline.py && python tests/test_navigation_contract.py && python tests/test_v240_checkpoint.py",
     "check": "npm run check:ux && npm run check:registers",
     "check:source": "node tests/test_tsx_syntax.cjs && python tests/test_shell_sources.py && python tests/test_source_safety.py && python tests/test_locked_mobile_shells.py && python tests/test_v180_native_source.py && python tests/test_v200_native_sources.py && python tests/test_v210_native_integration.py && python tests/test_v230_native_source.py",
@@ -33,5 +34,12 @@
   },
   "overrides": {
     "postcss": "^8.5.23"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/jsdom": "^30.0.0",
+    "axe-core": "^4.14.1",
+    "jsdom": "^31.0.1",
+    "vitest": "^5.1.2"
   }
 }

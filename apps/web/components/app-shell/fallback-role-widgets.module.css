@@ -48,6 +48,13 @@
 .empty{padding:16px;text-align:center;color:var(--muted);font-size:.875rem;background:var(--subtle);border:1px dashed var(--border-strong);border-radius:var(--radius)}
 .rowAction{color:var(--link);font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:4px;font-size:.875rem;min-height:44px}
 .rowAction:hover{text-decoration:underline}
+.secondaryGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px}
+.secondaryCard{border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;background:var(--subtle);display:flex;flex-direction:column;gap:6px;min-width:0}
+.secondaryCardHead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:.875rem;font-weight:700;color:var(--navy);overflow-wrap:anywhere}
+.secondaryMeta{font-size:.75rem;color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-variant-numeric:tabular-nums}
+.statusStrip{display:flex;flex-wrap:wrap;gap:8px}
+.statusChip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--subtle);font-size:.8125rem;color:var(--text);font-variant-numeric:tabular-nums}
+.statusChip strong{color:var(--navy)}
 
 @media(max-width:767px){
  .controls{width:100%}
@@ -55,4 +62,4 @@
  .refreshBtn,.primaryLink{flex:1 1 auto;justify-content:center}
  .searchInput{width:100%}
 }
-@media(forced-colors:active){.header,.kpiCard,.board,.bayCard,.refreshBtn,.primaryLink,.searchInput{border-color:CanvasText}}
+@media(forced-colors:active){.header,.kpiCard,.board,.bayCard,.secondaryCard,.statusChip,.refreshBtn,.primaryLink,.searchInput{border-color:CanvasText}}

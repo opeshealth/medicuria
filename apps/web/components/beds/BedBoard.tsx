@@ -278,6 +278,7 @@ export function BedBoard({screen}:{screen:Screen}){
       <input id="bb-search" type="search" value={bedQuery} onChange={e=>setBedQuery(e.target.value)} placeholder={t.searchBeds} autoComplete="off"/>
      </Field>
     </div>
+    <p className={styles.muted} role="note">{lang==="fr"?"Les repères ménage EVS, isolement, cohorte et acuité sont enregistrés sur ce poste.":"EVS turnover, isolation, cohort, and acuity tags are saved on this station."}</p>
    </>}
    {!beds.length?<p role="status">{t.noBeds}</p>:!visibleBeds.length?<p role="status">{t.noMatchingBeds}</p>:bedView==="grid"?<div className={bb.floorplanGrid}>
     {visibleBeds.map(b=>{
@@ -331,6 +332,7 @@ export function BedBoard({screen}:{screen:Screen}){
         {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity size={13} aria-hidden="true"/>{lang==="fr"?"Constantes":"Vitals"}</>)}
         {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill size={13} aria-hidden="true"/>MAR</>)}
         {bedsideLink("M10-S04",b.patientId,b.encounterId,<><MessagesSquare size={13} aria-hidden="true"/>SBAR</>)}
+        {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut size={13} aria-hidden="true"/>{lang==="fr"?"Sortie":"Discharge"}</>)}
        </div>
       </>}
      </article>;
@@ -344,6 +346,7 @@ export function BedBoard({screen}:{screen:Screen}){
       {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity size={13} aria-hidden="true"/>{lang==="fr"?"Constantes":"Vitals"}</>)}
       {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill size={13} aria-hidden="true"/>MAR</>)}
       {bedsideLink("M10-S04",b.patientId,b.encounterId,<><MessagesSquare size={13} aria-hidden="true"/>SBAR</>)}
+      {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut size={13} aria-hidden="true"/>{lang==="fr"?"Sortie":"Discharge"}</>)}
      </div>:"—"}</td></tr>)}</tbody></table></div>}
   </div>}
   {screen==="M04-S04"&&<div className={styles.panel}>

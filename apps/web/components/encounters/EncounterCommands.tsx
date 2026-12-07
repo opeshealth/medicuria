@@ -196,6 +196,23 @@ export function TransferCommandsPanel({lang}:{lang:Locale}){
   </div></section>;
 }
 
+function DischargeJourneyStrip({lang,current,e}:{lang:Locale;current:"M04-S06"|"M04-S07";e:Encounter}){
+ const steps=[
+  {id:"M04-S06",en:"1. Discharge plan",fr:"1. Plan de sortie"},
+  {id:"M05-S02",en:"2. Discharge summary",fr:"2. Note de sortie"},
+  {id:"M04-S07",en:"3. Authorize discharge",fr:"3. Autorisation de sortie"},
+  {id:"M04-S04",en:"4. Release bed",fr:"4. Libérer le lit"},
+  {id:"M19-S04",en:"5. Cashier clearance",fr:"5. Encaissement / solde"},
+ ] as const;
+ return <nav className={workspace.links} aria-label={lang==="fr"?"Parcours de sortie":"Discharge workflow"} style={{flexWrap:"wrap",marginBottom:"12px"}}>
+  {steps.map(step=><Link key={step.id} href={screenPath(step.id)} aria-current={step.id===current?"step":undefined}
+   style={step.id===current?{fontWeight:700,textDecoration:"underline"}:undefined}
+   onClick={event=>{if(isEncounterNavigation(event)&&uuid.test(e.patient)&&uuid.test(e.encounter))setEncounterContext({patient:e.patient,encounter:e.encounter});}}>
+   {lang==="fr"?step.fr:step.en}
+  </Link>)}
+ </nav>;
+}
+
 /** M04-S06. The plan text is the clinician's own; the service enforces the stage, leave and responsible-clinician preconditions. */
 export function DischargePlanningWorkbench(){
  const [lang,setLang]=useShellLanguage(),t=dict[lang],e=useEncounter();
@@ -205,6 +222,7 @@ export function DischargePlanningWorkbench(){
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
  return <section className={styles.root} lang={lang} data-real-screen-id="M04-S06">
   <WorkbenchHeader t={t} lang={lang} setLang={setLang} screen="S06" title={t.planTitle}/>
+  <DischargeJourneyStrip lang={lang} current="M04-S06" e={e}/>
   <p className={styles.warning} role="note">{t.planNote}</p>
   <div className={styles.panel}><Context lang={lang} e={e} t={t} prefix="dp"/></div>
   <div className={styles.panel}><h2>{t.planTitle}</h2>
@@ -224,6 +242,7 @@ export function DischargeAuthorityWorkbench(){
  const planned=e.revision===null?t.needLoad:e.stage!=="DISCHARGE_PLANNED"?t.needPlanned2:"";
  return <section className={styles.root} lang={lang} data-real-screen-id="M04-S07">
   <WorkbenchHeader t={t} lang={lang} setLang={setLang} screen="S07" title={t.authTitle}/>
+  <DischargeJourneyStrip lang={lang} current="M04-S07" e={e}/>
   <p className={styles.warning} role="note">{t.authNote}</p>
   <div className={styles.panel}><Context lang={lang} e={e} t={t} prefix="da"/></div>
   <div className={styles.panel}><h2>{t.authTitle}</h2>

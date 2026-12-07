@@ -10,7 +10,7 @@ import {pdict,type Locale} from "../../lib/m18/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/m18/portal-time.mjs";
 import styles from "./patient-portal.module.css";
 import actions from "../shared-pickers/actions.module.css";
-import {ConfirmDialog,FacilityDateTimeInput,StructuredInspector,isoToFacilityInput} from "../dashboards/kit";
+import {Badge,ConfirmDialog,FacilityDateTimeInput,StructuredInspector,isoToFacilityInput} from "../dashboards/kit";
 import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {humanize,statusWord,toCode} from "../../lib/m18/words";
 import {ArrowRight,Ban,CalendarClock,CalendarDays,Check,CheckCheck,ChevronDown,CreditCard,Eye,FileText,Home as HomeIcon,MailOpen,MessagesSquare,Printer,RefreshCw,Save,Search,Send,Settings,UserCheck,Wallet} from "lucide-react";
@@ -63,7 +63,9 @@ function StateView({phase,code,t,onRetry}:{phase:Phase;code:string;t:T;onRetry:(
 }
 function csv(v:string){return v.split(",").map(s=>s.trim()).filter(Boolean);}
 
-type Ctx={t:T;lang:Locale;zone:string|null;subject:string;busy:boolean;offline:boolean;
+type RescheduleDraft={serviceCode:string;locationRef:string;startsAt:string|null};
+type ProxySubject={patientId:string;displayName:string;relationship?:string};
+type Ctx={t:T;lang:Locale;zone:string|null;subject:string;busy:boolean;offline:boolean;reschedule:RescheduleDraft|null;setReschedule:(v:RescheduleDraft|null)=>void;
  act:(route:string,body:object,query?:Record<string,string|undefined>)=>Promise<boolean>;go:(s:Screen)=>void;guardLeave:(action:()=>void)=>void;registerDraft:(token:symbol,get:(()=>boolean)|null)=>void;scopeLost:(status:number)=>void};
 type Errors=Record<string,string>;
 
@@ -82,7 +84,7 @@ function CodeSelect({c,label,options,value,onChange,error,empty}:{c:Ctx;label:st
 }
 
 /* ---------- S01 ---------- */
-type Home={subject:string|null;sections:Record<string,{allowed:boolean;count?:number;reason?:string}>};
+type Home={subject:string|null;proxySubjects?:ProxySubject[];sections:Record<string,{allowed:boolean;count?:number;reason?:string}>};
 function S01({c}:{c:Ctx}){
  const {t}=c;const h=useLoad<Home>("home",c.subject);
  const target=(k:string):Screen=>k==="MANAGE_APPOINTMENTS"?"S04":k==="SEND_MESSAGES"?"S05":k==="VIEW_RECORD"?"S02":"S09";
@@ -132,6 +134,13 @@ function S02({c}:{c:Ctx}){
    });
   }else{if([401,403,404].includes(x.status))c.scopeLost(x.status);setMsg(t.failure+x.code.replaceAll("_"," "));}
  };
+ const catLabel=(cat:string|undefined)=>{
+  if(cat==="LAB_RESULT")return lang==="fr"?"Résultat labo":"Lab result";
+  if(cat==="PRESCRIPTION")return lang==="fr"?"Ordonnance":"Prescription";
+  if(cat==="VISIT_SUMMARY")return lang==="fr"?"Compte rendu":"Visit summary";
+  return cat?humanize(cat):lang==="fr"?"Document":"Document";
+ };
+ const catTone=(cat:string|undefined)=>cat==="LAB_RESULT"?"info":cat==="PRESCRIPTION"?"warning":"good";
  return <div className={styles.panel}>
   <p role="note" className={styles.safety}>{t.limits}</p>
   <StateView phase={r.phase} code={r.code} t={t} onRetry={()=>void r.reload()}/>
@@ -139,7 +148,7 @@ function S02({c}:{c:Ctx}){
    <div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th scope="col">{lang==="fr"?"Document libéré":"Released document"}</th><th scope="col">{t.provenance}</th><th scope="col">{lang==="fr"?"Action":"Action"}</th></tr></thead>
     <tbody>{r.data.items.map(i=><tr key={i.releaseId}>
-     <td><strong>{i.title||humanize(i.resourceRef)}</strong><div className={styles.hint}>{i.resourceRef}</div></td>
+     <td><div style={{display:"flex",alignItems:"center",gap:"8px",flexWrap:"wrap"}}><strong>{i.title||humanize(i.resourceRef)}</strong><Badge tone={catTone(i.category)}>{catLabel(i.category)}</Badge></div><div className={styles.hint}>{i.resourceRef}</div></td>
      <td>{portalTime(i.releasedAt,lang,c.zone)}</td>
      <td><button type="button" onClick={()=>void open(i)}><Eye aria-hidden="true"/>{t.open}</button></td>
     </tr>)}</tbody>
@@ -147,7 +156,7 @@ function S02({c}:{c:Ctx}){
   {opened&&<section aria-label={lang==="fr"?"Aperçu du document clinique":"Clinical record summary viewer"} style={{marginTop:"18px",padding:"16px",border:"1px solid var(--border,#d8d3c9)",borderRadius:"10px",background:"var(--subtle,#f7f5f0)"}}>
    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"12px",flexWrap:"wrap",marginBottom:"10px"}}>
     <div>
-     <h3 style={{margin:0,color:"var(--navy,#073656)"}}>{humanize(opened.resourceRef)}</h3>
+     <div style={{display:"flex",alignItems:"center",gap:"8px",flexWrap:"wrap"}}><h3 style={{margin:0,color:"var(--navy,#073656)"}}>{humanize(opened.resourceRef)}</h3><Badge tone={catTone(opened.category)}>{catLabel(opened.category)}</Badge></div>
      <p className={styles.hint} style={{margin:"4px 0 0"}}>{t.provenance}: {opened.releasedAt?portalTime(opened.releasedAt,lang,c.zone):"—"}</p>
     </div>
     <div className={styles.subjectActions}>
@@ -201,12 +210,16 @@ function SlotResults({rows,lang,zone,selectedStart,onSelect}:{rows:unknown;lang:
 /* ---------- S03 ---------- */
 function S03({c}:{c:Ctx}){
  const {t,lang}=c;
- const [f,setF]=useState({service:"",from:"",to:"",location:"",channel:""});
+ const [f,setF]=useState(()=>({service:c.reschedule?.serviceCode??"",from:"",to:"",location:c.reschedule?.locationRef??"",channel:""}));
  const [selectedSlotIso,setSelectedSlotIso]=useState("");
  const [slots,setSlots]=useState<{phase:Phase;code:string;rows:unknown}|null>(null);
  const [errors,setErrors]=useState<Errors>({});
  const services=useLoad<string[]>("appointments/services",c.subject);
  const saved=usePortalDraft(c,Object.values(f).some(Boolean));
+ useEffect(()=>{
+  if(!c.reschedule)return;
+  setF(x=>({...x,service:c.reschedule?.serviceCode??x.service,location:c.reschedule?.locationRef??x.location}));
+ },[c.reschedule]);
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
  // The window is typed in the hospital's time (facility zone), not the device's.
  const at=(v:string)=>wallToInstant(v,c.zone);
@@ -239,9 +252,13 @@ function S03({c}:{c:Ctx}){
  const submit=async()=>{
   if(!valid())return;
   if(await c.act("appointments",{subject:c.subject||null,serviceCode:f.service,locationRef:f.location.trim()||null,
-   windowStart:at(f.from)!.toISOString(),windowEnd:at(f.to)!.toISOString(),contactChannel:f.channel.trim()?toCode(f.channel):null})){saved();setF({service:"",from:"",to:"",location:"",channel:""});setSelectedSlotIso("");setSlots(null);}
+   windowStart:at(f.from)!.toISOString(),windowEnd:at(f.to)!.toISOString(),contactChannel:f.channel.trim()?toCode(f.channel):null})){saved();c.setReschedule(null);setF({service:"",from:"",to:"",location:"",channel:""});setSelectedSlotIso("");setSlots(null);}
  };
  return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
+  {c.reschedule&&<div role="status" className={styles.notice} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"12px",flexWrap:"wrap"}}>
+   <span>{lang==="fr"?"Reprogrammation":"Rescheduling"}: <strong>{humanize(c.reschedule.serviceCode)}</strong>{c.reschedule.startsAt?" · "+portalTime(c.reschedule.startsAt,lang,c.zone):""}</span>
+   <button type="button" className={actions.secondary} onClick={()=>c.setReschedule(null)}>{lang==="fr"?"Effacer":"Clear"}</button>
+  </div>}
   <p role="note" className={styles.safety}>{t.confirmNote}</p>
   <RequiredNote lang={lang}/>
   <FormSection legend={t.visit} columns={2} note={c.zone?t.zoneNote.replace("{zone}",c.zone):t.zoneUnset}>
@@ -328,7 +345,7 @@ function S04({c}:{c:Ctx}){
      if(await c.act("appointments/"+d.id+"/check-in",{expectedVersion:d.version},{subject:c.subject||undefined}))reloadAll();}}><Check aria-hidden="true"/>{t.checkin}</button>
     {!d.checkinEligible&&<p role="note">{t.checkinNo}</p>}
     {["REQUESTED","CONFIRMED"].includes(d.status)&&<>
-     <button type="button" className={actions.secondary} disabled={c.busy||c.offline} onClick={()=>c.go("S03")}><CalendarDays aria-hidden="true"/>{lang==="fr"?"Reprogrammer":"Reschedule"}</button>
+     <button type="button" className={actions.secondary} disabled={c.busy||c.offline} onClick={()=>{c.setReschedule({serviceCode:d.serviceCode,locationRef:d.locationRef??"",startsAt:d.startsAt});c.go("S03");}}><CalendarDays aria-hidden="true"/>{lang==="fr"?"Reprogrammer":"Reschedule"}</button>
      <Field label={t.cancelReason} lang={lang} hint={t.cancelHint} error={reasonError}><input value={reason} maxLength={64} autoComplete="off" onChange={e=>{setReason(e.target.value);setReasonError("");}}/></Field>
      <button type="button" className={styles.danger} disabled={c.busy||c.offline}
       onClick={()=>{
@@ -435,18 +452,31 @@ function S06({c}:{c:Ctx}){
 }
 
 /* ---------- S08 ---------- */
-type Bills={invoices?:{ref:string;amount?:string;currency?:string;status?:string}[]};
+type Bills={invoices?:{ref:string;description?:string;amount?:string;payerShare?:string;patientShare?:string;currency?:string;status?:string;issuedAt?:string}[]};
 function S08({c}:{c:Ctx}){
- const {t,lang}=c;const b=useLoad<Bills>("bills",c.subject);const [inv,setInv]=useState("");
- const describe=(i:NonNullable<Bills["invoices"]>[number])=>[i.ref,[i.amount,i.currency].filter(Boolean).join(" "),i.status?statusWord(i.status,lang):""].filter(Boolean).join(" · ");
+ const {t,lang}=c;const b=useLoad<Bills>("bills",c.subject);const [inv,setInv]=useState("");const [paidRef,setPaidRef]=useState("");
+ const describe=(i:NonNullable<Bills["invoices"]>[number])=>[i.description||i.ref,[i.amount,i.currency].filter(Boolean).join(" "),i.status?statusWord(i.status,lang):""].filter(Boolean).join(" · ");
  return <div className={styles.panel}>
   <p role="note" className={styles.safety}>{t.billsNote}</p>
   <StateView phase={b.phase} code={b.code} t={t} onRetry={()=>void b.reload()}/>
   {b.phase==="ready"&&b.data&&((b.data.invoices||[]).length===0?<p role="status">{t.empty}</p>:<>
-   <ul>{(b.data.invoices||[]).map(i=><li key={i.ref}>{describe(i)}</li>)}</ul>
+   <div className={styles.tableWrap}><table className={styles.table}>
+    <thead><tr><th scope="col">{lang==="fr"?"Facture":"Invoice"}</th><th scope="col">{lang==="fr"?"Montant":"Amount"}</th><th scope="col">{t.status}</th></tr></thead>
+    <tbody>{(b.data.invoices||[]).map(i=><tr key={i.ref}>
+     <td><strong>{i.description||i.ref}</strong>{i.description&&<div className={styles.hint}>{i.ref}</div>}</td>
+     <td>{[i.amount,i.currency].filter(Boolean).join(" ")}{i.patientShare?` (${lang==="fr"?"part patient":"patient"}: ${i.patientShare} ${i.currency??""})`:""}</td>
+     <td><Badge tone={i.status==="PAID"?"good":"warning"}>{i.status?statusWord(i.status,lang):"—"}</Badge></td>
+    </tr>)}</tbody>
+   </table></div>
    <Field label={t.invoice} lang={lang}><select value={inv} onChange={e=>setInv(e.target.value)}><option value="">{t.choose}</option>
-    {(b.data.invoices||[]).map(i=><option key={i.ref} value={i.ref}>{describe(i)}</option>)}</select></Field>
-   <button type="button" disabled={c.busy||c.offline||inv.length<3} onClick={()=>void c.act("bills/pay",{},{invoice:inv,subject:c.subject||undefined})}><CreditCard aria-hidden="true"/>{t.startPayment}</button></>)}
+    {(b.data.invoices||[]).filter(i=>i.status!=="PAID").map(i=><option key={i.ref} value={i.ref}>{describe(i)}</option>)}</select></Field>
+   <div className={styles.subjectActions}>
+    <button type="button" disabled={c.busy||c.offline||inv.length<3} onClick={async()=>{
+     if(await c.act("bills/pay",{},{invoice:inv,subject:c.subject||undefined})){setPaidRef(inv);setInv("");void b.reload();}}}><CreditCard aria-hidden="true"/>{t.startPayment}</button>
+    {paidRef&&<button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer le reçu":"Print receipt"}</button>}
+   </div>
+   {paidRef&&<p role="status" className={styles.hint}>{lang==="fr"?`Paiement initié pour ${paidRef}. Vous pouvez imprimer votre justificatif.`:`Payment recorded for ${paidRef}. You can print your payment receipt.`}</p>}
+  </>)}
  </div>;
 }
 
@@ -599,6 +629,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   });
  },[guardLeave]);
  const [draft,setDraft]=useState("");const [subject,setSubject]=useState("");
+ const [reschedule,setReschedule]=useState<RescheduleDraft|null>(null);
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState<ReactNode>("");
  const [offline,setOffline]=useState(false);
  const [epoch,setEpoch]=useState(0),[scopeLoss,setScopeLoss]=useState<number|null>(null);const lost=useRef(false);
@@ -644,7 +675,10 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
  const contextTicket=commandEpoch.current;
  const scopeFailure=useCallback((status:number)=>{if(alive.current&&contextTicket===commandEpoch.current)scopeLost(status);},[contextTicket,scopeLost]);
  const zoneRead=useLoad<unknown>("time-zone","");const zone=portalZone(zoneRead.data);
- const c:Ctx={t,lang,zone,subject,busy,offline,act,go:navigate,guardLeave,registerDraft,scopeLost:scopeFailure};
+ const proxyHome=useLoad<Home>("home","");
+ const proxyList=Array.isArray(proxyHome.data?.proxySubjects)?proxyHome.data.proxySubjects:[];
+ const activeProxy=proxyList.find(p=>p.patientId.toLowerCase()===subject.toLowerCase());
+ const c:Ctx={t,lang,zone,subject,busy,offline,reschedule,setReschedule,act,go:navigate,guardLeave,registerDraft,scopeLost:scopeFailure};
  const body=screen==="S01"?<S01 c={c}/>:screen==="S02"?<S02 c={c}/>:screen==="S03"?<S03 c={c}/>:
   screen==="S04"?<S04 c={c}/>:screen==="S05"?<S05 c={c}/>:screen==="S06"?<S06 c={c}/>:
   screen==="S08"?<S08 c={c}/>:<S09 c={c}/>;
@@ -663,10 +697,10 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   <div className={styles.title}><h1>{t.nav[screen]}</h1></div>
   <form className={styles.subject} onSubmit={e=>{e.preventDefault();applySubject();}}>
    <div className={styles.subjectRow}>
-    <p role="status" className={subject?styles.safety:undefined}><UserCheck aria-hidden="true"/> {t.actingFor}: <strong>{subject?`${lang==="fr"?"Dossier représenté":"Represented patient"} (${subject.slice(0,8)}…)`:t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
+    <p role="status" className={subject?styles.safety:undefined}><UserCheck aria-hidden="true"/> {t.actingFor}: <strong>{subject?(activeProxy?activeProxy.displayName:`${lang==="fr"?"Dossier représenté":"Represented patient"} (${subject.slice(0,8)}…)`):t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
     <div className={styles.subjectActions}>
      <button type="button" className={subject?actions.secondary:undefined} aria-pressed={!subject} disabled={busy} onClick={()=>applySubject("")}>{t.myself}</button>
-     {subject&&<button type="button" aria-pressed={true} disabled={busy} onClick={()=>applySubject(subject)}>{lang==="fr"?"Dossier représenté":"Represented"} · {subject.slice(0,8)}</button>}
+     {proxyList.map(p=><button key={p.patientId} type="button" className={subject.toLowerCase()===p.patientId.toLowerCase()?undefined:actions.secondary} aria-pressed={subject.toLowerCase()===p.patientId.toLowerCase()} disabled={busy} onClick={()=>applySubject(p.patientId)}>{p.displayName}{p.relationship?" · "+p.relationship:""}</button>)}
     </div>
    </div>
    <details className={styles.proxyDetails} open={Boolean(subject)}>

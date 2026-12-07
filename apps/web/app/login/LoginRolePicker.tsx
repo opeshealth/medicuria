@@ -151,11 +151,11 @@ const ROLE_DEPT: Record<string, DeptId> = {
 };
 
 const DEPT_LABELS: Record<DeptId, { en: string; fr: string }> = {
- clinical: { en: "Clinical Care & Wards", fr: "Soins cliniques & Services" },
- diagnostics: { en: "Diagnostics, Pharmacy & Blood Bank", fr: "Diagnostics, Pharmacie & Banque de sang" },
- operations: { en: "Hospital Operations, Finance & HR", fr: "Opérations, Finances & RH" },
- governance: { en: "Management, Governance & IT", fr: "Direction, Gouvernance & Informatique" },
- portal: { en: "Patient Portal & Support", fr: "Portail Patient & Assistance" },
+ clinical: { en: "Clinical & Wards", fr: "Clinique & Services" },
+ diagnostics: { en: "Diagnostics & Pharmacy", fr: "Labo, Radio & Pharmacie" },
+ operations: { en: "Reception, Billing & HR", fr: "Accueil, Finances & RH" },
+ governance: { en: "Management & IT", fr: "Direction & IT" },
+ portal: { en: "Patient Portal", fr: "Portail Patient" },
 };
 
 const DEPT_ORDER: readonly DeptId[] = ["clinical", "diagnostics", "operations", "governance", "portal"];
@@ -164,11 +164,12 @@ const QUICK_ROLES = [
  "doctor",
  "nurse",
  "triage-nurse",
+ "receptionist",
  "surgeon",
  "pharmacist",
  "lab-technician",
+ "cashier",
  "hospital-director",
- "accountant",
  "patient",
 ];
 
@@ -187,7 +188,7 @@ export function LoginRolePicker({
 }) {
  const fr = locale === "fr";
  const [query, setQuery] = useState("");
- const [dept, setDept] = useState<DeptId | "all">("all");
+ const [dept, setDept] = useState<"quick" | DeptId | "all">("quick");
  const [showAdvanced, setShowAdvanced] = useState(false);
 
  const quickList = useMemo(
@@ -195,7 +196,7 @@ export function LoginRolePicker({
   [roles],
  );
 
- const searchingOrFiltered = Boolean(query.trim()) || dept !== "all";
+ const hasQuery = Boolean(query.trim());
  const hiddenCheckerCount = useMemo(
   () => roles.filter((r) => CHECKER_ROLE_RE.test(r.id)).length,
   [roles],
@@ -205,12 +206,12 @@ export function LoginRolePicker({
   const q = query.trim().toLowerCase();
   return roles.filter((r) => {
    const d = ROLE_DEPT[r.id] ?? "operations";
-   if (dept !== "all" && d !== dept) return false;
-   if (!searchingOrFiltered && !showAdvanced && CHECKER_ROLE_RE.test(r.id)) return false;
+   if (!q && dept !== "all" && dept !== "quick" && d !== dept) return false;
+   if (!q && !showAdvanced && CHECKER_ROLE_RE.test(r.id)) return false;
    if (!q) return true;
    return r.en.toLowerCase().includes(q) || r.fr.toLowerCase().includes(q) || r.id.toLowerCase().includes(q);
   });
- }, [roles, query, dept, searchingOrFiltered, showAdvanced]);
+ }, [roles, query, dept, showAdvanced]);
 
  const grouped = useMemo(() => {
   return DEPT_ORDER.map((d) => ({
@@ -233,14 +234,16 @@ export function LoginRolePicker({
       data-demo-role={role.id}
       aria-label={`${signInAsLabel} ${role[locale]}`}
      >
-      <Icon size={20} aria-hidden="true" />
-      <span>{role[locale]}</span>
-      <ArrowRight size={18} aria-hidden="true" />
+      <span className={styles.roleIcon} aria-hidden="true"><Icon size={18} /></span>
+      <span className={styles.roleLabel}>{role[locale]}</span>
+      <ArrowRight className={styles.roleArrow} size={16} aria-hidden="true" />
      </button>
     </form>
    </li>
   );
  };
+
+ const tabs: readonly ("quick" | DeptId | "all")[] = ["quick", ...DEPT_ORDER, "all"];
 
  return (
   <div className={styles.pickerWrap} data-role-picker>
@@ -251,7 +254,7 @@ export function LoginRolePicker({
       type="search"
       value={query}
       onChange={(e) => setQuery(e.target.value)}
-      placeholder={fr ? "Rechercher un rôle (ex. chirurgien, directeur, pharmacien)…" : "Search role (e.g. surgeon, director, pharmacist)…"}
+      placeholder={fr ? "Rechercher un rôle (ex. médecin, accueil, patient)…" : "Search role (e.g. doctor, receptionist, patient)…"}
       aria-label={fr ? "Filtrer les comptes de démonstration" : "Filter staff roles"}
      />
      {query && (
@@ -263,15 +266,21 @@ export function LoginRolePicker({
    </div>
 
    <div className={styles.deptFilter} role="tablist" aria-label={fr ? "Départements" : "Departments"}>
-    {(["all", ...DEPT_ORDER] as const).map((tabKey, idx, allTabs) => {
-     const selected = dept === tabKey;
+    {tabs.map((tabKey, idx, allTabs) => {
+     const selected = !hasQuery && dept === tabKey;
      const move = (nextIdx: number) => {
       const target = allTabs[nextIdx];
       if (!target) return;
+      setQuery("");
       setDept(target);
       const el = document.getElementById(`login-dept-tab-${target}`);
       el?.focus();
      };
+     const label = tabKey === "quick"
+      ? `${fr ? "Accès rapide" : "Quick access"} (${quickList.length})`
+      : tabKey === "all"
+      ? `${fr ? "Tous" : "All"} (${roles.length})`
+      : DEPT_LABELS[tabKey][locale];
      return (
       <button
        key={tabKey}
@@ -282,7 +291,7 @@ export function LoginRolePicker({
        aria-controls="role-picker-panel"
        tabIndex={selected ? 0 : -1}
        className={styles.deptTab}
-       onClick={() => setDept(tabKey)}
+       onClick={() => { setQuery(""); setDept(tabKey); }}
        onKeyDown={(e) => {
         if (e.key === "ArrowRight") { e.preventDefault(); move((idx + 1) % allTabs.length); }
         else if (e.key === "ArrowLeft") { e.preventDefault(); move((idx - 1 + allTabs.length) % allTabs.length); }
@@ -290,51 +299,47 @@ export function LoginRolePicker({
         else if (e.key === "End") { e.preventDefault(); move(allTabs.length - 1); }
        }}
       >
-       {tabKey === "all"
-        ? `${fr ? "Tous" : "All"} (${showAdvanced || searchingOrFiltered ? roles.length : roles.length - hiddenCheckerCount})`
-        : DEPT_LABELS[tabKey][locale]}
+       {label}
       </button>
      );
     })}
    </div>
+
    <div id="role-picker-panel" role="tabpanel">
-
-   {!query.trim() && dept === "all" && (
-    <div className={styles.deptGroup}>
-     <h3 className={styles.subheading}>{fr ? "Rôles fréquents" : "Everyday hospital roles"}</h3>
-     <ul className={styles.roles}>{quickList.map(renderRoleButton)}</ul>
-    </div>
-   )}
-
-   {grouped.length === 0 ? (
-    <p className={styles.pickerEmpty}>
-     {fr ? "Aucun rôle ne correspond à cette recherche." : "No roles match your search."}
-    </p>
-   ) : (
-    grouped.map((g) => (
-     <div key={g.id} className={styles.deptGroup}>
-      <h3 className={styles.subheading}>
-       {g.label} <small>({g.items.length})</small>
-      </h3>
-      <ul className={styles.roles}>{g.items.map(renderRoleButton)}</ul>
+    {!hasQuery && dept === "quick" ? (
+     <div className={styles.deptGroup}>
+      <h3 className={styles.subheading}>{fr ? "Rôles hospitaliers fréquents" : "Everyday hospital roles"}</h3>
+      <ul className={styles.roles}>{quickList.map(renderRoleButton)}</ul>
      </div>
-    ))
-   )}
+    ) : grouped.length === 0 ? (
+     <p className={styles.pickerEmpty}>
+      {fr ? "Aucun rôle ne correspond à cette recherche." : "No roles match your search."}
+     </p>
+    ) : (
+     grouped.map((g) => (
+      <div key={g.id} className={styles.deptGroup}>
+       <h3 className={styles.subheading}>
+        {g.label} <small>({g.items.length})</small>
+       </h3>
+       <ul className={styles.roles}>{g.items.map(renderRoleButton)}</ul>
+      </div>
+     ))
+    )}
 
-   {!searchingOrFiltered && hiddenCheckerCount > 0 && (
-    <div className={styles.deptGroup}>
-     <button
-      type="button"
-      className={styles.deptTab}
-      aria-expanded={showAdvanced}
-      onClick={() => setShowAdvanced((v) => !v)}
-     >
-      {showAdvanced
-       ? (fr ? `Masquer les rôles avancés / vérificateurs (${hiddenCheckerCount})` : `Hide advanced / checker & verifier roles (${hiddenCheckerCount})`)
-       : (fr ? `Afficher les rôles avancés / vérificateurs (${hiddenCheckerCount})` : `Show advanced / checker & verifier roles (${hiddenCheckerCount})`)}
-     </button>
-    </div>
-   )}
+    {!hasQuery && dept !== "quick" && hiddenCheckerCount > 0 && (
+     <div className={styles.deptGroup} style={{marginTop:"12px"}}>
+      <button
+       type="button"
+       className={styles.deptToggle}
+       aria-expanded={showAdvanced}
+       onClick={() => setShowAdvanced((v) => !v)}
+      >
+       {showAdvanced
+        ? (fr ? `Masquer les rôles vérificateurs / approbateurs (${hiddenCheckerCount})` : `Hide dual-control / checker roles (${hiddenCheckerCount})`)
+        : (fr ? `Afficher tous les rôles vérificateurs / approbateurs (+${hiddenCheckerCount})` : `Show dual-control / checker roles (+${hiddenCheckerCount})`)}
+      </button>
+     </div>
+    )}
    </div>
   </div>
  );

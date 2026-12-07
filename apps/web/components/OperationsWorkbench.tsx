@@ -7,6 +7,7 @@ import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import {refusalKind} from "../lib/app-shell/module-status.mjs";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
+import {Download} from "lucide-react";
 import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
 import {OpsLangProvider,OpsLangSwitch,Tx,codeLabel,columnLabel,useOpsLang,type TFn} from "./OpsLang";
 import {lookup,type Key,type Lang} from "../lib/ops-lang/i18n";
@@ -257,6 +258,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
  const [changeValues,setChangeValues]=useState<Record<string,string>>({});
  const [movement,setMovement]=useState(allowedMovements[0]||"RECEIVE");
  const [stockValues,setStockValues]=useState<Record<string,string>>({});
+ const [recordQuery,setRecordQuery]=useState("");
+ const [statusFilter,setStatusFilter]=useState("ALL");
  const [busy,setBusy]=useState(false);
  const commandPending=useRef(false);
  const currentItem=useRef<Item|null>(null);
@@ -281,8 +284,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   sessionBoundary.current=csrf();clearPrivateDrafts();setItems([]);setState("signin");return false;
  }
  useEffect(()=>{
-  clearPrivateDrafts();sessionBoundary.current=csrf();
- },[moduleId]);
+  clearPrivateDrafts();sessionBoundary.current=csrf();setRecordQuery("");setStatusFilter("ALL");
+ },[moduleId,screenId]);
  const restoreCreateDraft=useCallback((draft:Record<string,string>)=>setNewValues(draft),[]);
  const {restored:draftRestored,clearDraft:clearCreateDraft}=useSessionDraft({
   scope:`ops.${moduleId}.${screenId}`,
@@ -363,7 +366,38 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   x.from===selected?.status&&allowedActions.has(x.action))||[],
   [moduleSpec,selected?.status,allowedActions]);
  const fields=definition.fields.filter(f=>displayedFields.has(f.key));
- const viewItems=items.filter(item=>allowedTypes.includes(item.recordType));
+ const viewItems=useMemo(()=>items.filter(item=>allowedTypes.includes(item.recordType)),[items,allowedTypes]);
+ const statusBuckets=useMemo(()=>{
+  const counts=new Map<string,number>();
+  for(const item of viewItems)counts.set(item.status,(counts.get(item.status)??0)+1);
+  return [...counts.entries()].sort((a,b)=>b[1]-a[1]);
+ },[viewItems]);
+ const filteredViewItems=useMemo(()=>{
+  const q=recordQuery.trim().toLowerCase();
+  return viewItems.filter(item=>{
+   if(statusFilter!=="ALL"&&item.status!==statusFilter)return false;
+   if(!q)return true;
+   return item.recordType.toLowerCase().includes(q)
+    ||item.status.toLowerCase().includes(q)
+    ||item.id.toLowerCase().includes(q)
+    ||Object.values(item.fields).some(v=>String(v).toLowerCase().includes(q));
+  });
+ },[viewItems,statusFilter,recordQuery]);
+ const exportRecordsCsv=()=>{
+  if(typeof window==="undefined"||filteredViewItems.length===0)return;
+  const cell=(v:unknown)=>`"${String(v??"").replaceAll('"','""')}"`;
+  const header=["ID","Module","Type","Title","Status","Version"].map(cell).join(",");
+  const rows=filteredViewItems.map(item=>[item.id,item.module,item.recordType,item.fields.title||item.recordType,item.status,item.version].map(cell).join(","));
+  const blob=new Blob(["\uFEFF"+[header,...rows].join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download=`${screenId.toLowerCase()}-records-${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+ };
  const fieldsForScreen=fields;
  const setField=(key:string,value:string,change=false)=>{
   if(commandPending.current)return;
@@ -699,9 +733,35 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    <div className={canCreate?styles.opsColumns:styles.opsSingle}>
     <section className={styles.opsPanel} aria-label={t("wb.records")}>
      <h3><Tx lang={lang} k="wb.records"/></h3>
-     <p className={styles.caption}>{t("wb.scopedRecords",{n:viewItems.length})}</p>
-     {viewItems.length===0?<p>{t("wb.noRecords")}</p>:
-      <ul className={styles.opsRecords}>{viewItems.map(item=><li key={item.id}>
+     <p className={styles.caption}>{t("wb.scopedRecords",{n:filteredViewItems.length})}</p>
+     {viewItems.length>0&&<>
+      <div className={styles.opsRecordFilterBar}>
+       <input
+        type="search"
+        value={recordQuery}
+        onChange={e=>setRecordQuery(e.target.value)}
+        placeholder={lang==="fr"?"Rechercher titre, code ou ID…":"Search title, code, or ID…"}
+        aria-label={lang==="fr"?"Filtrer les dossiers":"Filter records"}
+       />
+       {filteredViewItems.length>0&&<button type="button" className={styles.opsExportBtn} onClick={exportRecordsCsv}>
+        <Download size={16} aria-hidden="true"/>{lang==="fr"?"CSV":"Export CSV"}
+       </button>}
+      </div>
+      {statusBuckets.length>1&&<div className={styles.opsFilterChips} role="group" aria-label={lang==="fr"?"Filtrer par statut":"Filter by status"}>
+       <button type="button" aria-pressed={statusFilter==="ALL"} onClick={()=>setStatusFilter("ALL")}>
+        {lang==="fr"?"Tous":"All"} ({viewItems.length})
+       </button>
+       {statusBuckets.map(([st,cnt])=><button key={st} type="button" aria-pressed={statusFilter===st} onClick={()=>setStatusFilter(st)}>
+        {codeLabel(t,st)} ({cnt})
+       </button>)}
+      </div>}
+     </>}
+     {viewItems.length===0?<p>{t("wb.noRecords")}</p>
+      :filteredViewItems.length===0?<p className={styles.caption}>
+       {lang==="fr"?"Aucun dossier ne correspond au filtre.":"No records match the current filter."}
+       {" "}<button type="button" onClick={()=>{setRecordQuery("");setStatusFilter("ALL");}}>{lang==="fr"?"Réinitialiser":"Reset"}</button>
+      </p>
+      :<ul className={styles.opsRecords}>{filteredViewItems.map(item=><li key={item.id}>
        <button type="button" onClick={()=>open(item)} disabled={busy} className={styles.opsRecord}
         aria-pressed={selected?.id===item.id}>
         <strong>{String(item.fields.title||item.recordType)}</strong>

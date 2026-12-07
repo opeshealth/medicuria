@@ -6,7 +6,7 @@ import {Search,X,FolderOpen,UserPlus} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {classifyQuery,validBirthDate,searchRequest,ageYears,sexLabel,recordNumber,OPEN_PATIENT_KEY} from "../../lib/registry/patient-search";
+import {classifyQuery,validBirthDate,searchRequest,phoneSearchRequest,ageYears,sexLabel,recordNumber,OPEN_PATIENT_KEY} from "../../lib/registry/patient-search";
 import {Panel,Badge,StateMessage,type StateProps,type Tone} from "../dashboards/kit";
 import s from "./patient-search.module.css";
 
@@ -16,16 +16,16 @@ type Detail={patientId:string;identityStatus:string;legalName:string|null;dateOf
 export type FoundPatient={patientId:string;identityStatus:string;name:string|null;dob:string|null;age:number|null;sex:string|null};
 const MAX_ROWS=20;
 const dict={
- en:{query:"Name, record number or phone",queryHint:"Enter the full name as registered, for example Marie Ngono, with the date of birth. You can also paste a patient reference.",dob:"Date of birth",search:"Search",clear:"Clear",
+ en:{query:"Name, record reference or phone",queryHint:"Search by first or last name (e.g. Amadou or Marie Ngono), phone number (6+ digits), or paste a patient reference. Date of birth is optional.",dob:"Date of birth",search:"Search",clear:"Clear",
   results:"Patients found",name:"Name",sex:"Sex",age:"Age / date of birth",record:"Record no.",identity:"Identity",open:"Open",years:"y",unknownName:"Name not available",
-  idle:"Search for the patient before registering a new one.",loading:"Searching…",empty:"No patient matches this name and date of birth. Check the spelling, or register a new patient.",
-  short:"Enter the patient's first and last name (at least two words, no digits).",phone:"Search by phone number is not available yet. Search by full name instead.",needDob:"Enter the date of birth. Name search needs both the name and the date of birth.",badDob:"Enter a valid date of birth that is not in the future.",
+  idle:"Search for the patient before registering a new one.",loading:"Searching…",empty:"No patient matches this search. Check the spelling or phone number, or register a new patient.",
+  short:"Enter at least 2 letters of the patient's name (no digits), a phone number (6+ digits), or a record reference.",phone:"Search by phone number is not available on this connection.",needDob:"Enter the date of birth.",badDob:"Enter a valid date of birth that is not in the future.",
   notConfigured:"Name search is not switched on for this hospital yet. Ask your system administrator.",login:"Sign in to search patients.",denied:"Your role cannot search patients.",limited:"Too many searches in a short time. Wait a minute and try again.",unavailable:"The patient registry is not responding. Try again in a moment.",
-  newPatient:"Register new patient",more:"More than 20 patients matched; only the first 20 are shown. Check the name spelling to narrow the search."},
- fr:{query:"Nom, numéro de dossier ou téléphone",queryHint:"Saisissez le nom complet tel qu'enregistré, par exemple Marie Ngono, avec la date de naissance. Vous pouvez aussi coller une référence patient.",dob:"Date de naissance",search:"Rechercher",clear:"Effacer",
+  newPatient:"Register new patient",more:"More than 20 patients matched; only the first 20 are shown. Add a date of birth to narrow the search."},
+ fr:{query:"Nom, référence de dossier ou téléphone",queryHint:"Recherchez par prénom ou nom (ex. Amadou ou Marie Ngono), numéro de téléphone (6+ chiffres) ou référence patient. La date de naissance est facultative.",dob:"Date de naissance",search:"Rechercher",clear:"Effacer",
   results:"Patients trouvés",name:"Nom",sex:"Sexe",age:"Âge / date de naissance",record:"N° de dossier",identity:"Identité",open:"Ouvrir",years:"ans",unknownName:"Nom non disponible",
-  idle:"Recherchez le patient avant d'enregistrer un nouveau patient.",loading:"Recherche…",empty:"Aucun patient ne correspond à ce nom et à cette date de naissance. Vérifiez l'orthographe ou enregistrez un nouveau patient.",
-  short:"Saisissez le prénom et le nom du patient (au moins deux mots, sans chiffres).",phone:"La recherche par téléphone n'est pas encore disponible. Recherchez par nom complet.",needDob:"Saisissez la date de naissance. La recherche exige le nom et la date de naissance.",badDob:"Saisissez une date de naissance valide, non future.",
+  idle:"Recherchez le patient avant d'enregistrer un nouveau patient.",loading:"Recherche…",empty:"Aucun patient ne correspond à cette recherche. Vérifiez l'orthographe ou le téléphone, ou enregistrez un nouveau patient.",
+  short:"Saisissez au moins 2 lettres du nom (sans chiffres), un téléphone (6+ chiffres) ou une référence dossier.",phone:"La recherche par téléphone n'est pas disponible sur cette connexion.",needDob:"Saisissez la date de naissance.",badDob:"Saisissez une date de naissance valide, non future.",
   notConfigured:"La recherche par nom n'est pas encore activée pour cet hôpital. Contactez l'administrateur.",login:"Connectez-vous pour rechercher des patients.",denied:"Votre rôle ne permet pas de rechercher des patients.",limited:"Trop de recherches en peu de temps. Patientez une minute puis réessayez.",unavailable:"Le registre des patients ne répond pas. Réessayez dans un instant.",
   newPatient:"Enregistrer un nouveau patient",more:"Plus de 20 patients correspondent ; seuls les 20 premiers sont affichés. Ajoutez la date de naissance pour affiner."}
 } as const;
@@ -49,7 +49,6 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
   setInputError("");
   const q=classifyQuery(query);
   if(q.kind==="empty"||q.kind==="short"){setInputError(t.short);return;}
-  if(q.kind==="phone"){setRows(null);setState({kind:"unavailable",message:t.phone});return;}
   if(dob&&!validBirthDate(dob)){setInputError(t.badDob);return;}
   const epoch=++generation.current;setBusy(true);setRows(null);setTruncated(false);setState({kind:"loading",message:t.loading});
   try{
@@ -59,7 +58,8 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
     if(epoch!==generation.current)return;
     found=one?[one]:[];
    }else{
-    const r=await bff<{items:Hit[]}>("registry","POST","search",{body:searchRequest(q.legalName,dob)});
+    const body=q.kind==="phone"?phoneSearchRequest(q.phone,dob):searchRequest(q.legalName,dob);
+    const r=await bff<{items:Hit[]}>("registry","POST","search",{body});
     if(epoch!==generation.current)return;
     if(!r.ok){setState(fail(r.status,r.error));return;}
     const hits=Array.isArray(r.data?.items)?r.data.items:[];

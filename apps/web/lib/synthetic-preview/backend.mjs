@@ -50,16 +50,16 @@ const W = {
 };
 
 const PATIENTS = {
-  [P.amadou]: {patientId: P.amadou, legalName: "Amadou Diallo", dateOfBirth: "1968-04-12", sex: "M", identityStatus: "VERIFIED", revision: 3},
-  [P.aminata]: {patientId: P.aminata, legalName: "Aminata Sow", dateOfBirth: "1984-09-23", sex: "F", identityStatus: "VERIFIED", revision: 2},
-  [P.jean]: {patientId: P.jean, legalName: "Jean-Baptiste Kouassi", dateOfBirth: "1955-11-04", sex: "M", identityStatus: "VERIFIED", revision: 4},
-  [P.fatoumata]: {patientId: P.fatoumata, legalName: "Fatoumata Bah", dateOfBirth: "1992-02-17", sex: "F", identityStatus: "VERIFIED", revision: 1},
-  [P.kwame]: {patientId: P.kwame, legalName: "Kwame Mensah", dateOfBirth: "1977-07-30", sex: "M", identityStatus: "PROVISIONAL", revision: 1},
-  [P.mariama]: {patientId: P.mariama, legalName: "Mariama Camara", dateOfBirth: "1999-06-08", sex: "F", identityStatus: "VERIFIED", revision: 2},
-  [P.chidi]: {patientId: P.chidi, legalName: "Chidi Okafor", dateOfBirth: "1961-12-19", sex: "M", identityStatus: "VERIFIED", revision: 2},
-  [P.aissatou]: {patientId: P.aissatou, legalName: "Aïssatou Ndiaye", dateOfBirth: "1988-03-05", sex: "F", identityStatus: "PROVISIONAL", revision: 1},
-  [P.ibrahim]: {patientId: P.ibrahim, legalName: "Ibrahim Traoré", dateOfBirth: "1973-08-21", sex: "M", identityStatus: "VERIFIED", revision: 1},
-  [P.nadine]: {patientId: P.nadine, legalName: "Nadine Mbarga", dateOfBirth: "1995-01-14", sex: "F", identityStatus: "VERIFIED", revision: 2},
+  [P.amadou]: {patientId: P.amadou, legalName: "Amadou Diallo", dateOfBirth: "1968-04-12", estimatedAgeYears: 58, sex: "M", administrativeSex: "male", phone: "+237677102201", birthInformation: "KNOWN", language: "fr", mergedInto: null, history: [], identityStatus: "VERIFIED", revision: 3},
+  [P.aminata]: {patientId: P.aminata, legalName: "Aminata Sow", dateOfBirth: "1984-09-23", estimatedAgeYears: 42, sex: "F", administrativeSex: "female", phone: "+237677102202", birthInformation: "KNOWN", language: "en", mergedInto: null, history: [], identityStatus: "VERIFIED", revision: 2},
+  [P.jean]: {patientId: P.jean, legalName: "Jean-Baptiste Kouassi", dateOfBirth: "1955-11-04", estimatedAgeYears: 71, sex: "M", administrativeSex: "male", phone: "+237677102203", birthInformation: "KNOWN", language: "fr", mergedInto: null, history: [], identityStatus: "VERIFIED", revision: 4},
+  [P.fatoumata]: {patientId: P.fatoumata, legalName: "Fatoumata Bah", dateOfBirth: "1992-02-17", estimatedAgeYears: 34, sex: "F", administrativeSex: "female", phone: "+237677102204", birthInformation: "KNOWN", language: "fr", mergedInto: null, history: [], identityStatus: "VERIFIED", revision: 1},
+  [P.kwame]: {patientId: P.kwame, legalName: "Kwame Mensah", dateOfBirth: "1977-07-30", estimatedAgeYears: 49, sex: "M", administrativeSex: "male", phone: "+237677102205", birthInformation: "KNOWN", language: "en", mergedInto: null, history: [], identityStatus: "PROVISIONAL", revision: 1},
+  [P.mariama]: {patientId: P.mariama, legalName: "Mariama Camara", dateOfBirth: "1999-06-08", estimatedAgeYears: 27, sex: "F", administrativeSex: "female", phone: "+237677102206", birthInformation: "KNOWN", language: "fr", mergedInto: null, history: [], identityStatus: "VERIFIED", revision: 2},
+  [P.chidi]: {patientId: P.chidi, legalName: "Chidi Okafor", dateOfBirth: "1961-12-19", estimatedAgeYears: 65, sex: "M", administrativeSex: "male", phone: "+237677102207", birthInformation: "KNOWN", language: "en", mergedInto: null, history: [], identityStatus: "VERIFIED", revision: 2},
+  [P.aissatou]: {patientId: P.aissatou, legalName: "Aïssatou Ndiaye", dateOfBirth: "1988-03-05", estimatedAgeYears: 38, sex: "F", administrativeSex: "female", phone: "+237677102208", birthInformation: "KNOWN", language: "fr", mergedInto: null, history: [], identityStatus: "PROVISIONAL", revision: 1},
+  [P.ibrahim]: {patientId: P.ibrahim, legalName: "Ibrahim Traoré", dateOfBirth: "1973-08-21", estimatedAgeYears: 53, sex: "M", administrativeSex: "male", phone: "+237677102209", birthInformation: "KNOWN", language: "fr", mergedInto: null, history: [], identityStatus: "VERIFIED", revision: 1},
+  [P.nadine]: {patientId: P.nadine, legalName: "Nadine Mbarga", dateOfBirth: "1995-01-14", estimatedAgeYears: 31, sex: "F", administrativeSex: "female", phone: "+237677102210", birthInformation: "KNOWN", language: "fr", mergedInto: null, history: [], identityStatus: "VERIFIED", revision: 2},
 };
 
 const ALLERGIES = {
@@ -165,12 +165,116 @@ function handleClinical(path, url, method, claims) {
     });
   }
 
-  // 2. Patient registry reads
+  // 2. Patient registry reads & helpers
+  if (path === "/api/v1/clinical/patients/identity-proof-settings") {
+    return jsonRes({evidenceKinds: "DEMOGRAPHICS,MRN,DOCUMENT,GUARDIAN,PROVISIONAL_RECORD", documentTypes: "NATIONAL_ID,PASSPORT,BIRTH_CERTIFICATE", intakeMinutes: 30});
+  }
+  const dupMatch = /^\/api\/v1\/clinical\/patients\/([0-9a-f-]{36})\/duplicate-candidates$/i.exec(path);
+  if (dupMatch) return jsonRes({items: []});
+  const attrMatch = /^\/api\/v1\/clinical\/patients\/([0-9a-f-]{36})\/attributes$/i.exec(path);
+  if (attrMatch) return jsonRes({items: []});
+  const encListMatch = /^\/api\/v1\/clinical\/patients\/([0-9a-f-]{36})\/encounters$/i.exec(path);
+  if (encListMatch) {
+    const pid = encListMatch[1].toLowerCase();
+    const matchEnc = Object.entries(E).filter(([, eid]) => {
+      const k = Object.keys(P).find((name) => P[name] === pid);
+      return k && E[k] === eid;
+    });
+    return jsonRes({items: matchEnc.map(([, encounterId]) => ({encounterId, patientId: pid, stage: pid === P.aminata ? "DISCHARGE_PLANNED" : "ACTIVE", startedAt: nowIso(-180)}))});
+  }
+
+  // Longitudinal M04-M06 strict contracts
+  const longMatch = /^\/api\/v1\/clinical\/patients\/([0-9a-f-]{36})\/encounters\/([0-9a-f-]{36})\/(.+)$/i.exec(path);
+  if (longMatch) {
+    const pid = longMatch[1].toLowerCase();
+    const eid = longMatch[2].toLowerCase();
+    const sub = longMatch[3];
+    const sha = "a".repeat(64);
+    const authorId = "99999999-9999-4999-8999-999999999901";
+    const obsId1 = "02000001-8888-4888-8888-000000000001";
+    const noteId1 = "f1000001-7777-4777-8777-000000000001";
+    if (sub === "summary") {
+      return jsonRes({
+        encounterId: eid,
+        revision: 3,
+        stage: pid === P.aminata ? "DISCHARGE_PLANNED" : "ACTIVE",
+        onLeave: false,
+        notes: 2,
+        observations: 4,
+        auditHead: sha,
+      });
+    }
+    if (sub === "audit") {
+      return jsonRes({
+        history: [{revision: 1, operation: "encounter.start", at: nowIso(-120), digest: sha}],
+        nextRevision: null,
+      });
+    }
+    if (sub === "note-index") {
+      return jsonRes({
+        notes: [{id: noteId1, status: "SIGNED", title: "Initial Clinical Assessment", confidential: false, parent: null}],
+        nextId: null,
+      });
+    }
+    if (sub === "observations") {
+      const code = url.searchParams.get("code") || "8310-5";
+      const valMap = {"8310-5": ["37.2", "Cel"], "8867-4": ["84", "bpm"], "9279-1": ["18", "/min"], "2708-6": ["98", "%"], "8480-6": ["128", "mmHg"], "8462-4": ["78", "mmHg"], "2339-0": ["104", "mg/dL"]};
+      const [val, unit] = valMap[code] || ["98", "unit"];
+      return jsonRes({
+        observations: [{
+          id: obsId1,
+          code,
+          value: val,
+          unit,
+          measuredAt: nowIso(-25),
+          status: "VERIFIED",
+          replaces: null,
+          sourceType: "MANUAL_ENTRY",
+          interpretation: "NO_CRITICAL_LIMIT_BREACHED",
+        }],
+        nextCursor: null,
+      });
+    }
+    const noteDetail = /^notes\/([0-9a-f-]{36})$/i.exec(sub);
+    if (noteDetail) {
+      return jsonRes({
+        id: noteDetail[1].toLowerCase(),
+        status: "SIGNED",
+        author: authorId,
+        title: "Clinical Progress Note",
+        body: "Patient stable, afebrile, tolerating oral therapy. Continue current monitoring plan.",
+        confidential: false,
+        signer: authorId,
+        signedAt: nowIso(-20),
+        cosignPending: false,
+        sections: {Assessment: "Clinical improvement noted", Plan: "Continue current regimen and review labs"},
+      });
+    }
+    const lineageMatch = /^observations\/([0-9a-f-]{36})\/lineage$/i.exec(sub);
+    if (lineageMatch) {
+      return jsonRes({
+        lineage: [{
+          id: lineageMatch[1].toLowerCase(),
+          code: "8310-5",
+          value: "37.2",
+          unit: "Cel",
+          measuredAt: nowIso(-25),
+          status: "VERIFIED",
+          replaces: null,
+          sourceType: "MANUAL_ENTRY",
+          verifier: authorId,
+          device: null,
+          interpretation: "NO_CRITICAL_LIMIT_BREACHED",
+        }],
+      });
+    }
+  }
+
   const regRead = /^\/api\/v1\/clinical\/patients\/([0-9a-f-]{36})$/i.exec(path);
   if (regRead) {
     const found = PATIENTS[regRead[1].toLowerCase()];
     if (found) return jsonRes(found);
-    return jsonRes({patientId: regRead[1].toLowerCase(), legalName: "Patient Record", dateOfBirth: "1980-01-01", identityStatus: "VERIFIED", revision: 1});
+    return jsonRes({patientId: regRead[1].toLowerCase(), legalName: "Patient Record", dateOfBirth: "1980-01-01", administrativeSex: "unknown", birthInformation: "KNOWN", language: "en", mergedInto: null, history: [], identityStatus: "VERIFIED", revision: 1});
   }
   const clinPatient = /^\/api\/v1\/patients\/([0-9a-f-]{36})$/i.exec(path);
   if (clinPatient) {
@@ -193,7 +297,61 @@ function handleClinical(path, url, method, claims) {
     return jsonRes({items: Object.values(PATIENTS), total: Object.keys(PATIENTS).length});
   }
 
-  // 3. Triage (M03)
+  // 3. Triage (M03) & Consultation Points/Queue
+  const singleTriage = /^\/api\/v1\/triage\/patients\/([0-9a-f-]{36})\/cases\/([0-9a-f-]{36})$/i.exec(path);
+  if (singleTriage) {
+    return jsonRes({
+      case: {
+        caseId: singleTriage[2].toLowerCase(),
+        stage: "WAITING",
+        revision: 3,
+        station: null,
+        assignee: null,
+        arrivedAt: nowIso(-45),
+        paused: false,
+        safetyHold: false,
+        manualEscalation: false,
+      },
+    });
+  }
+  if (path === "/api/v1/triage/consultation-points/resolve") {
+    return jsonRes({pointId: "52000001-5555-4555-8555-000000000001", nameEn: "OPD Consultation Point 1", nameFr: "Point de consultation 1", department: "Outpatient Medicine", active: true});
+  }
+  if (path === "/api/v1/triage/consultation-points") {
+    return jsonRes({
+      points: [
+        {pointId: "52000001-5555-4555-8555-000000000001", nameEn: "OPD Consultation Point 1", nameFr: "Point de consultation 1", department: "Outpatient Medicine", active: true},
+        {pointId: "52000001-5555-4555-8555-000000000002", nameEn: "Acute Med Consult", nameFr: "Consultation médecine aiguë", department: "Acute Medicine", active: true},
+      ],
+    });
+  }
+  if (path === "/api/v1/triage/consultation-queue") {
+    const g = globalThis;
+    if (!g.__medicuriaConsultQueue) {
+      g.__medicuriaConsultQueue = [
+        {entryId: "30000001-5555-4555-8555-000000000001", patientId: P.amadou, pointId: "52000001-5555-4555-8555-000000000001", pointNameEn: "OPD Consultation Point 1", pointNameFr: "Point de consultation 1", source: "REGISTRATION", state: "WAITING", revision: 1, priorityCode: "P3", priorityLabelEn: "P3 · Urgent", priorityLabelFr: "P3 · Urgent", emergency: false, paymentState: "PAID", queuedAt: nowIso(-22)},
+        {entryId: "30000002-5555-4555-8555-000000000002", patientId: P.nadine, pointId: "52000001-5555-4555-8555-000000000002", pointNameEn: "Acute Med Consult", pointNameFr: "Consultation médecine aiguë", source: "TRIAGE", state: "CALLED", revision: 2, priorityCode: "P2", priorityLabelEn: "P2 · Emergent", priorityLabelFr: "P2 · Très urgent", emergency: false, paymentState: "PAID", queuedAt: nowIso(-34)},
+      ];
+    }
+    const pointFilter = url.searchParams.get("pointId")?.toLowerCase();
+    const entries = pointFilter
+      ? g.__medicuriaConsultQueue.filter((x) => (x.pointId || "").toLowerCase() === pointFilter)
+      : g.__medicuriaConsultQueue;
+    return jsonRes({entries, assignedPoints: 2, hidden: 0, truncated: false});
+  }
+  const cqTriage = /^\/api\/v1\/triage\/consultation-queue\/([0-9a-f-]{36})\/triage$/i.exec(path);
+  if (cqTriage) {
+    return jsonRes({
+      signed: true,
+      arrivalReason: "Fever and persistent cough for 3 days",
+      narrative: "Alert, oriented, mild tachypnea; SpO2 97% on room air.",
+      addenda: [],
+      observations: [
+        {code: "BODY_TEMPERATURE", value: 38.4, unit: "°C", takenAt: nowIso(-30)},
+        {code: "HEART_RATE", value: 94, unit: "bpm", takenAt: nowIso(-30)},
+      ],
+    });
+  }
   if (path === "/api/v1/triage/acuity-policy" || path === "/api/v1/triage/acuity-labels") {
     return jsonRes({
       active: {
@@ -683,43 +841,76 @@ function handleOperations(path, url) {
     return jsonRes(byState[st] || []);
   }
 
-  // Billing / Cashier (M19)
+  // Billing / Cashier (M19) — matches Screens.tsx exact array/detail shapes
   if (path.startsWith("/api/v1/operations/M19/billing/")) {
-    if (path.endsWith("/config/currencies")) {
-      return jsonRes({items: [{code: "XAF", symbol: "FCFA", minorUnits: 0, isDefault: true}]});
+    const sub = path.slice("/api/v1/operations/M19/billing/".length);
+    const ACCOUNTS = [
+      {accountId: "ac100001-1111-4111-8111-000000000001", patientRef: P.amadou, encounterRef: E.amadou, currency: "XAF", status: "OPEN", chargedMinor: 185000},
+      {accountId: "ac100002-1111-4111-8111-000000000002", patientRef: P.aminata, encounterRef: E.aminata, currency: "XAF", status: "OPEN", chargedMinor: 92500},
+      {accountId: "ac100003-1111-4111-8111-000000000003", patientRef: P.chidi, encounterRef: null, currency: "XAF", status: "OPEN", chargedMinor: 340000},
+    ];
+    const INVOICES = [
+      {invoiceId: "in100001-1111-4111-8111-000000000001", invoiceNumber: "INV-2026-0812", patientRef: P.amadou, status: "ISSUED", currency: "XAF", totalMinor: 185000, patientDueMinor: 65000, subtotalMinor: 185000, taxMinor: 0, payerAllocatedMinor: 120000, version: 2, disputeOpen: false},
+      {invoiceId: "in100002-1111-4111-8111-000000000002", invoiceNumber: "INV-2026-0815", patientRef: P.aminata, status: "ISSUED", currency: "XAF", totalMinor: 92500, patientDueMinor: 92500, subtotalMinor: 92500, taxMinor: 0, payerAllocatedMinor: 0, version: 1, disputeOpen: false},
+      {invoiceId: "in100003-1111-4111-8111-000000000003", invoiceNumber: "INV-2026-0819", patientRef: P.chidi, status: "DRAFT", currency: "XAF", totalMinor: 340000, patientDueMinor: 120000, subtotalMinor: 340000, taxMinor: 0, payerAllocatedMinor: 220000, version: 1, disputeOpen: true},
+    ];
+    const PAYMENTS = [
+      {paymentId: "pa100001-1111-4111-8111-000000000001", receiptNumber: "RCP-26-410", tenderCode: "MOBILE_MONEY", amountMinor: 120000, currency: "XAF", status: "CONFIRMED", invoiceNumber: "INV-2026-0812", balanceAfterMinor: 65000, issuedAt: nowIso(-120)},
+      {paymentId: "pa100002-1111-4111-8111-000000000002", receiptNumber: "RCP-26-411", tenderCode: "CASH", amountMinor: 45000, currency: "XAF", status: "CONFIRMED", invoiceNumber: "INV-2026-0810", balanceAfterMinor: 0, issuedAt: nowIso(-55)},
+    ];
+    if (sub === "config/currencies") return jsonRes([{code: "XAF", status: "ACTIVE", decimals: 0}]);
+    if (sub === "config/tender-types") {
+      return jsonRes([
+        {code: "CASH", kind: "CASH", status: "ACTIVE", requiresGateway: false},
+        {code: "MOBILE_MONEY", kind: "ELECTRONIC", status: "ACTIVE", requiresGateway: false},
+        {code: "CARD", kind: "CARD", status: "ACTIVE", requiresGateway: false},
+      ]);
     }
-    if (path.endsWith("/invoices")) {
+    if (sub === "config/charge-codes") return jsonRes([{code: "CONS_GEN", description: "General Outpatient Consultation", status: "ACTIVE"}]);
+    if (sub === "accounts") return jsonRes(ACCOUNTS);
+    const accClr = /^([0-9a-f-]{36})\/clearance$/i.exec(sub.replace(/^accounts\//, ""));
+    if (accClr) {
       return jsonRes({
-        items: [
-          {invoiceId: "inv-001", invoiceNumber: "INV-2026-0812", patientId: P.amadou, status: "ISSUED", currency: "XAF", totalAmount: 185000, balanceDue: 65000, issuedAt: nowIso(-180)},
-          {invoiceId: "inv-002", invoiceNumber: "INV-2026-0815", patientId: P.aminata, status: "ISSUED", currency: "XAF", totalAmount: 92500, balanceDue: 92500, issuedAt: nowIso(-75)},
-          {invoiceId: "inv-003", invoiceNumber: "INV-2026-0819", patientId: P.chidi, status: "ISSUED", currency: "XAF", totalAmount: 340000, balanceDue: 120000, issuedAt: nowIso(-30)},
-        ],
+        state: "CLEARED",
+        cleared: true,
+        currency: "XAF",
+        obligationMinor: 92500,
+        confirmedMinor: 92500,
+        insuredMinor: 0,
+        unverifiedMinor: 0,
+        outstandingMinor: 0,
+        visitRef: null,
+        unverifiedPayments: [],
+        coverages: [],
       });
     }
-    if (path.endsWith("/payments")) {
+    const accDet = /^accounts\/([0-9a-f-]{36})$/i.exec(sub);
+    if (accDet) {
+      const a = ACCOUNTS.find((x) => x.accountId === accDet[1].toLowerCase()) || ACCOUNTS[0];
       return jsonRes({
-        items: [
-          {paymentId: "pay-001", patientId: P.amadou, amount: 120000, currency: "XAF", method: "MOBILE_MONEY", status: "COMPLETED", receivedAt: nowIso(-120)},
-          {paymentId: "pay-002", patientId: P.fatoumata, amount: 45000, currency: "XAF", method: "CASH", status: "COMPLETED", receivedAt: nowIso(-55)},
-          {paymentId: "pay-003", patientId: P.mariama, amount: 78000, currency: "XAF", method: "CARD", status: "COMPLETED", receivedAt: nowIso(-20)},
-        ],
+        ...a,
+        charges: [{chargeId: "ch100001-1111-4111-8111-000000000001", chargeCode: "CONS_GEN", quantity: 1, netMinor: a.chargedMinor, taxMinor: 0, currency: a.currency, status: "POSTED", version: 1}],
+        invoices: INVOICES.filter((i) => i.patientRef === a.patientRef),
       });
     }
-    if (path.endsWith("/disputes")) {
-      return jsonRes({
-        items: [
-          {disputeId: "dsp-001", invoiceId: "inv-003", patientId: P.chidi, status: "OPEN", amount: 45000, currency: "XAF", reason: "Duplicate imaging line item review", openedAt: nowIso(-210)},
-        ],
-      });
+    if (sub === "invoices") return jsonRes(INVOICES);
+    const invDet = /^invoices\/([0-9a-f-]{36})$/i.exec(sub);
+    if (invDet) {
+      const inv = INVOICES.find((i) => i.invoiceId === invDet[1].toLowerCase()) || INVOICES[0];
+      return jsonRes({...inv, lines: [{lineNo: 1, description: "Consultation & Diagnostics", quantity: 1, netMinor: inv.totalMinor, taxMinor: 0}], allocations: []});
     }
-    if (path.endsWith("/refunds")) {
-      return jsonRes({
-        items: [
-          {refundId: "ref-001", paymentId: "pay-002", patientId: P.fatoumata, status: "REQUESTED", amount: 15000, currency: "XAF", reason: "Cancelled outpatient lab panel", requestedAt: nowIso(-95)},
-        ],
-      });
+    if (sub === "shifts") {
+      return jsonRes([{shiftId: "sh100001-1111-4111-8111-000000000001", openedAt: nowIso(-180), cashierId: "99999999-9999-4999-8999-999999999901", status: "OPEN", currency: "XAF", expectedCashMinor: 45000, varianceMinor: null}]);
     }
+    if (sub === "worklists/unpaid") return jsonRes({total: 2, items: INVOICES.filter((i) => i.patientDueMinor > 0)});
+    if (sub === "worklists/uninvoiced") return jsonRes({total: 0, items: []});
+    if (sub === "worklists/unpriced") return jsonRes({total: 0, items: []});
+    if (sub === "payments") return jsonRes(PAYMENTS);
+    const recMatch = /^payments\/([0-9a-f-]{36})\/receipt$/i.exec(sub);
+    if (recMatch) return jsonRes(PAYMENTS.find((p) => p.paymentId === recMatch[1].toLowerCase()) || PAYMENTS[0]);
+    if (sub === "disputes") return jsonRes([]);
+    if (sub === "refunds") return jsonRes([]);
+    return jsonRes([]);
   }
 
   // Stores / Procurement / Facilities (M21, M22, M23)
@@ -1695,6 +1886,178 @@ function handleReliability(path) {
   });
 }
 
+function handlePortal(path, url, method, parsedBody) {
+  if (!path.startsWith("/api/v1/portal/me/")) {
+    return jsonRes({
+      items: [
+        {id: "pt-001", patientId: P.aminata, status: "ACTIVE", channel: "SMS_OTP", updatedAt: nowIso(-140)},
+        {id: "pt-002", patientId: P.mariama, status: "VERIFICATION_PENDING", channel: "EMAIL", updatedAt: nowIso(-45)},
+      ],
+    });
+  }
+  const sub = path.slice("/api/v1/portal/me/".length);
+  const subject = url.searchParams.get("subject") || "";
+  const g = globalThis;
+  if (!g.__medicuriaPortalState) {
+    g.__medicuriaPortalState = {
+      appointments: [
+        {id: "a1000002-ffff-4fff-8fff-000000000002", status: "CONFIRMED", serviceCode: "INTERNAL_MEDICINE", startsAt: nowIso(20), endsAt: nowIso(50), windowStart: nowIso(20), windowEnd: nowIso(50), version: 1, locationRef: "Internal Medicine Clinic · Room 1", preparationRef: "Arrive 15 min early with your clinic card.", cancellationPolicyRef: "Cancel at least 2 hours before start.", declineReason: null, checkinEligible: true},
+        {id: "a1000005-ffff-4fff-8fff-000000000005", status: "REQUESTED", serviceCode: "CARDIOLOGY", startsAt: null, windowStart: nowIso(2880), windowEnd: nowIso(2940), version: 1, locationRef: "Cardiology Outpatient Wing", preparationRef: null, cancellationPolicyRef: null, declineReason: null, checkinEligible: false},
+      ],
+      threads: [
+        {id: "th100001-1111-4111-8111-000000000001", teamCode: "CARE_COORDINATION", subjectLine: "Follow-up blood pressure review", status: "OPEN", version: 1, unread: 1, lastMessageAt: nowIso(-45), messages: [
+          {id: "tm-1", senderKind: "CARE_TEAM", body: "Please bring your home blood pressure readings to Thursday's visit.", createdAt: nowIso(-45), attachmentRefs: []},
+        ]},
+      ],
+      bills: [
+        {ref: "INV-2026-0815", amount: "92500", currency: "XAF", status: "ISSUED", description: "Outpatient consultation & renal panel", issuedAt: nowIso(-75), payerShare: "0 XAF"},
+      ],
+      preferences: {languageCode: "en", channels: ["PORTAL_INBOX", "SMS"], privacyFlags: ["REQUIRE_PROXY_ALERT"], version: 1},
+      corrections: [],
+    };
+  }
+  const st = g.__medicuriaPortalState;
+  if (method === "POST") {
+    if (sub === "appointments" && parsedBody) {
+      const created = {
+        id: "a1000099-ffff-4fff-8fff-" + String(Date.now()).slice(-12).padStart(12, "0"),
+        status: "REQUESTED",
+        serviceCode: parsedBody.serviceCode || "GENERAL_CONSULTATION",
+        startsAt: null,
+        windowStart: parsedBody.windowStart || nowIso(1440),
+        windowEnd: parsedBody.windowEnd || nowIso(1470),
+        version: 1,
+        locationRef: parsedBody.locationRef || "Main Outpatient Clinic",
+        preparationRef: null,
+        cancellationPolicyRef: null,
+        declineReason: null,
+        checkinEligible: false,
+      };
+      st.appointments.unshift(created);
+      return jsonRes({id: created.id, status: created.status}, 201);
+    }
+    const ci = /^appointments\/([0-9a-f-]{36})\/check-in$/i.exec(sub);
+    if (ci) {
+      const a = st.appointments.find((x) => x.id === ci[1].toLowerCase());
+      if (a) { a.status = "CHECKED_IN"; a.checkinEligible = false; a.version += 1; }
+      return jsonRes({status: "CHECKED_IN"}, 200);
+    }
+    const cancel = /^appointments\/([0-9a-f-]{36})\/cancel$/i.exec(sub);
+    if (cancel) {
+      const a = st.appointments.find((x) => x.id === cancel[1].toLowerCase());
+      if (a) { a.status = "CANCELLED"; a.checkinEligible = false; a.version += 1; }
+      return jsonRes({status: "CANCELLED"}, 200);
+    }
+    if (sub === "threads" && parsedBody) {
+      const th = {
+        id: "th100099-1111-4111-8111-" + String(Date.now()).slice(-12).padStart(12, "0"),
+        teamCode: parsedBody.teamCode || "CARE_COORDINATION",
+        subjectLine: parsedBody.subjectLine || "Patient inquiry",
+        status: "OPEN",
+        version: 1,
+        unread: 0,
+        lastMessageAt: nowIso(0),
+        messages: [{id: "tm-" + Date.now(), senderKind: "PATIENT", body: parsedBody.body || "", createdAt: nowIso(0), attachmentRefs: parsedBody.attachmentRefs || []}],
+      };
+      st.threads.unshift(th);
+      return jsonRes({id: th.id, status: "OPEN"}, 201);
+    }
+    const msgAdd = /^threads\/([0-9a-f-]{36})\/messages$/i.exec(sub);
+    if (msgAdd && parsedBody) {
+      const th = st.threads.find((x) => x.id === msgAdd[1].toLowerCase());
+      if (th) {
+        th.messages.push({id: "tm-" + Date.now(), senderKind: "PATIENT", body: parsedBody.body || "", createdAt: nowIso(0), attachmentRefs: parsedBody.attachmentRefs || []});
+        th.lastMessageAt = nowIso(0);
+      }
+      return jsonRes({status: "SENT"}, 201);
+    }
+    const markRead = /^threads\/([0-9a-f-]{36})\/read$/i.exec(sub);
+    if (markRead) {
+      const th = st.threads.find((x) => x.id === markRead[1].toLowerCase());
+      if (th) th.unread = 0;
+      return jsonRes({status: "READ"}, 200);
+    }
+    if (sub === "bills/pay") {
+      const invRef = url.searchParams.get("invoice");
+      const bill = st.bills.find((b) => b.ref === invRef);
+      if (bill) bill.status = "SETTLED";
+      return jsonRes({status: "INITIATED", receiptRef: "RCP-PORTAL-" + Date.now().toString().slice(-5)}, 200);
+    }
+    if (sub === "preferences" && parsedBody) {
+      st.preferences = {
+        languageCode: parsedBody.languageCode || st.preferences.languageCode,
+        channels: Array.isArray(parsedBody.channels) ? parsedBody.channels : st.preferences.channels,
+        privacyFlags: Array.isArray(parsedBody.privacyFlags) ? parsedBody.privacyFlags : st.preferences.privacyFlags,
+        version: (st.preferences.version || 0) + 1,
+      };
+      return jsonRes({status: "SAVED", preferences: st.preferences}, 200);
+    }
+    if (sub === "corrections" && parsedBody) {
+      st.corrections.unshift({id: "cr-" + Date.now(), targetRef: parsedBody.targetRef || "Demographics", status: "SUBMITTED", resolutionCode: null});
+      return jsonRes({status: "SUBMITTED"}, 201);
+    }
+    return jsonRes({status: "OK"}, 200);
+  }
+
+  if (sub === "home") {
+    return jsonRes({
+      subject: subject || null,
+      proxySubjects: [
+        {patientId: P.mariama, displayName: "Mariama Camara", relationship: "Dependent"},
+      ],
+      sections: {
+        MANAGE_APPOINTMENTS: {allowed: true, count: st.appointments.filter((a) => a.status !== "CANCELLED").length},
+        VIEW_RECORD: {allowed: true, count: 3},
+        SEND_MESSAGES: {allowed: true, count: st.threads.reduce((acc, x) => acc + (x.unread || 0), 0)},
+        MANAGE_PREFERENCES: {allowed: true, count: st.corrections.length},
+      },
+    });
+  }
+  if (sub === "time-zone") return jsonRes({timeZone: "Africa/Douala"});
+  if (sub === "record") {
+    return jsonRes({
+      items: [
+        {releaseId: "rel-001", resourceRef: "LAB:RENAL-PANEL-2026-081", releasedAt: nowIso(-190), category: "LAB_RESULT", title: "Renal Function Panel (Urea / Creatinine / eGFR)", summary: "Creatinine 84 µmol/L (within reference range). eGFR > 90 mL/min/1.73m²."},
+        {releaseId: "rel-002", resourceRef: "RX:AMLODIPINE-10MG", releasedAt: nowIso(-150), category: "PRESCRIPTION", title: "Outpatient Prescription — Amlodipine 10 mg PO daily", summary: "Take 1 tablet by mouth once daily for blood pressure control. 30-day supply."},
+        {releaseId: "rel-003", resourceRef: "VISIT:INTERNAL-MED-2026", releasedAt: nowIso(-140), category: "VISIT_SUMMARY", title: "Internal Medicine Follow-up Summary", summary: "Blood pressure stable at 128/78 mmHg. Continue current therapy and repeat electrolytes in 4 weeks."},
+      ],
+    });
+  }
+  if (sub === "record/open") {
+    const resRef = url.searchParams.get("resource") || "VISIT:SUMMARY";
+    return jsonRes({
+      resourceRef: resRef,
+      releasedAt: nowIso(-140),
+      category: resRef.startsWith("LAB:") ? "LAB_RESULT" : resRef.startsWith("RX:") ? "PRESCRIPTION" : "VISIT_SUMMARY",
+      summary: resRef.startsWith("LAB:")
+        ? "Serum Creatinine: 84 µmol/L (Ref 53–97) · eGFR: >90 mL/min/1.73m² · Electrolytes normal."
+        : resRef.startsWith("RX:")
+        ? "Amlodipine 10 mg tablet — 1 tablet orally once daily for 30 days. Prescriber: Internal Medicine."
+        : "Consultation summary verified by care team. Continue antihypertensive regimen and keep next follow-up.",
+      details: {facility: "Saint-Raphaël University Hospital", verification: "RELEASED_BY_CLINICIAN", resourceRef: resRef},
+    });
+  }
+  if (sub === "appointments") return jsonRes(st.appointments);
+  if (sub === "appointments/services") return jsonRes(["GENERAL_CONSULTATION", "INTERNAL_MEDICINE", "CARDIOLOGY", "DIABETOLOGY", "PEDIATRICS"]);
+  if (sub === "appointments/slots") {
+    return jsonRes([
+      {startsAt: nowIso(1440), endsAt: nowIso(1470), resourceId: "71000002-1111-4111-8111-000000000002"},
+      {startsAt: nowIso(1500), endsAt: nowIso(1530), resourceId: "71000002-1111-4111-8111-000000000002"},
+      {startsAt: nowIso(2880), endsAt: nowIso(2910), resourceId: "71000001-1111-4111-8111-000000000001"},
+    ]);
+  }
+  const apptId = /^appointments\/([0-9a-f-]{36})$/i.exec(sub);
+  if (apptId) return jsonRes(st.appointments.find((a) => a.id === apptId[1].toLowerCase()) || st.appointments[0]);
+  if (sub === "threads/teams") return jsonRes(["CARE_COORDINATION", "INTERNAL_MEDICINE_TEAM", "CARDIOLOGY_TEAM", "PHARMACY_DESK", "BILLING_SUPPORT"]);
+  if (sub === "threads") return jsonRes(st.threads.map(({messages: _m, ...rest}) => rest));
+  const threadId = /^threads\/([0-9a-f-]{36})$/i.exec(sub);
+  if (threadId) return jsonRes(st.threads.find((x) => x.id === threadId[1].toLowerCase()) || st.threads[0]);
+  if (sub === "bills") return jsonRes({invoices: st.bills});
+  if (sub === "preferences") return jsonRes({subject: subject || P.aminata, preferences: st.preferences});
+  if (sub === "corrections") return jsonRes(st.corrections);
+  return jsonRes({items: []});
+}
+
 export async function handleSyntheticFetch(input, init = {}) {
   const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input?.url;
   if (!rawUrl || typeof rawUrl !== "string") return null;
@@ -1737,6 +2100,79 @@ export async function handleSyntheticFetch(input, init = {}) {
     let parsedBody = null;
     if (typeof init?.body === "string" && init.body.trim()) {
       try { parsedBody = JSON.parse(init.body); } catch { parsedBody = null; }
+    }
+    if (service === "portal") {
+      return handlePortal(url.pathname, url, method, parsedBody);
+    }
+    if (service === "clinical" && url.pathname === "/api/v1/clinical/patients/search") {
+      const qName = String(parsedBody?.legalName || "").trim().toLowerCase();
+      const qPhone = String(parsedBody?.phone || "").replace(/\D/g, "");
+      const qDob = String(parsedBody?.dateOfBirth || "").trim();
+      const matched = Object.values(PATIENTS).filter((p) => {
+        if (qDob && p.dateOfBirth !== qDob) return false;
+        if (qPhone) return (p.phone || "").replace(/\D/g, "").includes(qPhone);
+        if (qName) return p.legalName.toLowerCase().includes(qName);
+        return true;
+      });
+      return jsonRes({items: matched.map((p) => ({patientId: p.patientId, identityStatus: p.identityStatus}))}, 200);
+    }
+    const idProofMatch = /^\/api\/v1\/clinical\/patients\/([0-9a-f-]{36})\/identity-proofs$/i.exec(url.pathname);
+    if (service === "clinical" && idProofMatch) {
+      return jsonRes({token: "synthetic-proof-" + idProofMatch[1].toLowerCase(), proofId: "91000001-aaaa-4aaa-8aaa-000000000001", assurance: "VERIFIED"}, 201);
+    }
+    if (service === "scheduling" && url.pathname === "/api/v1/scheduling/patient-proofs") {
+      const rawTok = String(parsedBody?.token || "");
+      const pid = rawTok.startsWith("synthetic-proof-") ? rawTok.slice("synthetic-proof-".length) : P.amadou;
+      return jsonRes({proofId: "91000001-aaaa-4aaa-8aaa-000000000001", patientRef: pid}, 201);
+    }
+    if (service === "clinical" && url.pathname === "/api/v1/triage/consultation-queue" && parsedBody) {
+      const g = globalThis;
+      g.__medicuriaConsultQueue = g.__medicuriaConsultQueue || [];
+      const pid = String(parsedBody.patientId || P.amadou).toLowerCase();
+      const existing = g.__medicuriaConsultQueue.find((x) => x.patientId === pid);
+      if (existing) {
+        return jsonRes({entryId: existing.entryId, created: false, state: existing.state}, 200);
+      }
+      const seq = (g.__medicuriaConsultQueue.length + 1).toString(16).padStart(7, "0").slice(-7);
+      const entryId = `3${seq}-3333-4333-8333-000000000001`;
+      g.__medicuriaConsultQueue.push({
+        entryId,
+        pointId: String(parsedBody.pointId || "52000001-5555-4555-8555-000000000001").toLowerCase(),
+        pointNameEn: "OPD Consultation Point 1",
+        pointNameFr: "Point de consultation 1",
+        patientId: pid,
+        source: "REGISTRATION",
+        state: "WAITING",
+        priorityCode: parsedBody.emergency ? "P1" : "P3",
+        priorityLabelEn: parsedBody.emergency ? "P1 · Resuscitation" : "P3 · Urgent",
+        priorityLabelFr: parsedBody.emergency ? "P1 · Réanimation" : "P3 · Urgent",
+        emergency: Boolean(parsedBody.emergency),
+        paymentState: parsedBody.emergency ? "EMERGENCY_BYPASS" : "CLEARED",
+        triageSummary: null,
+        revision: 1,
+        queuedAt: nowIso(0),
+      });
+      return jsonRes({entryId, created: true, state: "WAITING"}, 201);
+    }
+    const cqAct = /^\/api\/v1\/triage\/consultation-queue\/([0-9a-f-]{36})$/i.exec(url.pathname);
+    if (service === "clinical" && cqAct && parsedBody) {
+      const g = globalThis;
+      const list = g.__medicuriaConsultQueue || [];
+      const idx = list.findIndex((x) => x.entryId === cqAct[1].toLowerCase());
+      let nextState = "REMOVED";
+      let nextRevision = 1;
+      if (idx >= 0) {
+        const cur = list[idx];
+        const act = parsedBody.action;
+        if (act === "CALL") cur.state = "CALLED";
+        else if (act === "RECALL") cur.state = "WAITING";
+        else if (act === "START") cur.state = "IN_CONSULTATION";
+        else if (act === "COMPLETE" || act === "REMOVE") list.splice(idx, 1);
+        cur.revision += 1;
+        nextState = act === "COMPLETE" || act === "REMOVE" ? "REMOVED" : cur.state;
+        nextRevision = cur.revision;
+      }
+      return jsonRes({ok: true, entryId: cqAct[1].toLowerCase(), state: nextState, revision: nextRevision}, 200);
     }
     if (service === "analytics") {
       return handleAnalytics(url.pathname, url, method, parsedBody);
@@ -1854,12 +2290,7 @@ export async function handleSyntheticFetch(input, init = {}) {
         ],
       });
     case "portal":
-      return jsonRes({
-        items: [
-          {id: "pt-001", patientId: P.aminata, status: "ACTIVE", channel: "SMS_OTP", updatedAt: nowIso(-140)},
-          {id: "pt-002", patientId: P.mariama, status: "VERIFICATION_PENDING", channel: "EMAIL", updatedAt: nowIso(-45)},
-        ],
-      });
+      return handlePortal(url.pathname, url, method, null);
     case "privacy":
       return jsonRes({
         items: [

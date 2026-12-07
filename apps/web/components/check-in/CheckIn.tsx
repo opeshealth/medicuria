@@ -27,7 +27,7 @@ async function call<T>(path:string,body?:unknown):Promise<Reply<T>>{
 const TEXT={
  en:{title:"Check-in",badTitle:"This QR code is not valid",bad:"Scan the code displayed at the consultation point again, or ask at reception. You have not been checked in.",
   loading:"Checking this QR code…",failed:"The check-in service did not answer. You have not been checked in.",retry:"Try again",
-  patientTitle:"You are not checked in yet",patient:"Checking in from your own phone is not available yet. Show this screen to reception or triage staff: they will add you to the queue.",
+  patientTitle:"You are not checked in yet",patient:"Sign in to your Patient Portal to check in for eligible appointments, or show this screen to reception or triage staff to be added to the queue.",portalCheckIn:"Open Patient Portal check-in",
   outTitle:"Sign in to check in",out:"Patients: go to reception or triage and say which point you scanned. Staff: sign in, then you come back to this check-in.",signIn:"Staff sign-in",
   closedTitle:"This point is closed",closed:"No patient can be added to its queue. Ask at reception.",
   form:"Check a patient in",submit:"Add to the queue",busy:"Adding…",pick:"Choose the patient first.",
@@ -40,7 +40,7 @@ const TEXT={
   inactive:"This point is closed.",scope:"This patient or point is not available to you. Nothing was added.",denied:"Your role cannot add patients to this queue.",expired:"Your sign-in has ended. Sign in again; nothing was added.",unknown:"The check-in was not confirmed. Try again: a patient is never added twice to the same point."},
  fr:{title:"Enregistrement d’arrivée",badTitle:"Ce code QR n’est pas valide",bad:"Scannez de nouveau le code affiché au point de consultation, ou adressez-vous à l’accueil. Vous n’êtes pas enregistré.",
   loading:"Vérification du code QR…",failed:"Le service d’enregistrement n’a pas répondu. Vous n’êtes pas enregistré.",retry:"Réessayer",
-  patientTitle:"Vous n’êtes pas encore enregistré",patient:"L’enregistrement depuis votre propre téléphone n’est pas encore disponible. Montrez cet écran à l’accueil ou au triage : le personnel vous ajoutera à la file.",
+  patientTitle:"Vous n’êtes pas encore enregistré",patient:"Connectez-vous à votre portail patient pour enregistrer votre arrivée aux rendez-vous éligibles, ou montrez cet écran à l’accueil ou au triage.",portalCheckIn:"Ouvrir le portail patient",
   outTitle:"Connectez-vous pour enregistrer l’arrivée",out:"Patients : allez à l’accueil ou au triage et indiquez le point que vous avez scanné. Personnel : connectez-vous, puis vous reviendrez à cet enregistrement.",signIn:"Connexion du personnel",
   closedTitle:"Ce point est fermé",closed:"Aucun patient ne peut être ajouté à sa file. Adressez-vous à l’accueil.",
   form:"Enregistrer un patient",submit:"Ajouter à la file",busy:"Ajout…",pick:"Choisissez d’abord le patient.",
@@ -67,6 +67,7 @@ export function CheckIn({lang,token,patientSession}:{lang:Lang;token:string|null
  },[token]);
  useEffect(()=>{void load();},[load]);
  const signIn=token&&<a className={styles.link} href={"/check-in/sign-in?point="+token+"&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/>{t.signIn}</a>;
+ const portalLink=<a className={styles.link} href={"/portal/patient?screen=M18-S04&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/>{t.portalCheckIn}</a>;
  const notice=(title:string,body:string,extra?:React.ReactNode)=><section className={styles.card} role="alert"><h2><QrCode className="icon-md" aria-hidden="true"/>{title}</h2><p>{body}</p>{extra}</section>;
  const retry=<button type="button" className={actions.secondary} onClick={()=>void load()}><RefreshCw className="icon-sm" aria-hidden="true"/>{t.retry}</button>;
  return <div className={styles.stack}>
@@ -75,7 +76,7 @@ export function CheckIn({lang,token,patientSession}:{lang:Lang;token:string|null
   {phase.kind==="invalid"&&notice(t.badTitle,t.bad)}
   {phase.kind==="failed"&&notice(t.title,t.failed,retry)}
   {phase.kind==="forbidden"&&notice(t.noRole,t.noRoleBody,signIn)}
-  {phase.kind==="signedOut"&&(patientSession?notice(t.patientTitle,t.patient):notice(t.outTitle,t.out,signIn))}
+  {phase.kind==="signedOut"&&(patientSession?notice(t.patientTitle,t.patient,portalLink):notice(t.outTitle,t.out,signIn))}
   {phase.kind==="staff"&&token&&<>
    <p><strong>{lang==="fr"?phase.point.nameFr:phase.point.nameEn}</strong>{phase.point.department?" · "+phase.point.department:""}</p>
    {phase.point.active?<StaffCheckIn lang={lang} token={token} pointId={phase.point.pointId} signIn={signIn}/>:notice(t.closedTitle,t.closed)}

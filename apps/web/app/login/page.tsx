@@ -5,7 +5,7 @@ import {DEMO_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
 import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
 import {requestLanguage} from "../../lib/app-shell/request-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
-import {ArrowRight} from "lucide-react";
+import {ArrowRight,ShieldCheck,UserRound} from "lucide-react";
 import styles from "./login.module.css";
 import fit from "./login-fit.module.css";
 import {Logo,Seal} from "../../components/brand/Brand";
@@ -15,10 +15,12 @@ export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Sign in · Medicuria",robots:{index:false,follow:false}};
 
 const TEXT={
- en:{tagline:"Africa medical intelligence synchronized",heading:"Sign in",intro:"Use your hospital account to open your workspace.",signIn:"Sign in",
-  other:"Français",otherLabel:"Passer en français",more:"More accounts",choose:"Choose a role",workAccounts:"Work accounts",demo:"Staff sign-in",demoIntro:"Search or browse by department. Each role opens only the work it is allowed to do.",as:"Sign in as",error:"Sign-in could not be completed. Please start again.",unavailable:"The sign-in service is unavailable. Check again to continue.",retry:"Check again"},
- fr:{tagline:"L'intelligence médicale africaine synchronisée",heading:"Connexion",intro:"Utilisez votre compte hospitalier pour ouvrir votre espace de travail.",signIn:"Se connecter",
-  other:"English",otherLabel:"Switch to English",more:"Autres comptes",choose:"Choisir un rôle",workAccounts:"Comptes de travail",demo:"Connexion du personnel",demoIntro:"Recherchez ou parcourez par service. Chaque rôle n’ouvre que le travail qui lui est permis.",as:"Se connecter en tant que",error:"La connexion n’a pas abouti. Veuillez recommencer.",unavailable:"Le service de connexion est indisponible. Vérifiez sa disponibilité pour continuer.",retry:"Vérifier de nouveau"}
+ en:{tagline:"Africa medical intelligence synchronized",heading:"Sign in",intro:"Access your hospital clinical workstation or patient health portal with your verified account.",signIn:"Staff sign-in",
+  patientSignIn:"Open patient portal",patientInfo:"Patient portal info & forms",heroNote:"Role-scoped, bilingual (EN/FR) session with audit-tracked clinical & billing boundaries.",
+  other:"Français",otherLabel:"Passer en français",more:"More accounts",choose:"Choose a role",workAccounts:"Work accounts",demo:"Quick role & workspace access",demoIntro:"Select an everyday hospital role, switch department tabs, or search across all accounts.",as:"Sign in as",error:"Sign-in could not be completed. Please start again.",unavailable:"The sign-in service is unavailable. Check again to continue.",retry:"Check again"},
+ fr:{tagline:"L'intelligence médicale africaine synchronisée",heading:"Connexion",intro:"Accédez à votre poste hospitalier ou au portail patient avec votre compte vérifié.",signIn:"Connexion du personnel",
+  patientSignIn:"Ouvrir le portail patient",patientInfo:"Portail patient & formulaires",heroNote:"Session bilingue (FR/EN) limitée au rôle, avec traçabilité clinique et financière.",
+  other:"English",otherLabel:"Switch to English",more:"Autres comptes",choose:"Choisir un rôle",workAccounts:"Comptes de travail",demo:"Accès rapide par rôle et service",demoIntro:"Choisissez un rôle courant, parcourez les services ou recherchez parmi tous les comptes.",as:"Se connecter en tant que",error:"La connexion n’a pas abouti. Veuillez recommencer.",unavailable:"Le service de connexion est indisponible. Vérifiez sa disponibilité pour continuer.",retry:"Vérifier de nouveau"}
 } as const;
 
 export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[];workspace?:string|string[]}>}){
@@ -39,17 +41,29 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
   <section className={styles.card+" "+fit.panel+" "+fit.hero} aria-labelledby="login-h">
    <Seal className={fit.watermark} size={360} color="#FFFFFF" id="login-seal"/>
    <div className={styles.top}>
-    <p className={styles.brand}><Logo height={64} reversed descriptor/></p>
+    <p className={styles.brand}><Logo height={56} reversed descriptor/></p>
     <Link className={styles.lang} data-login-lang href={loginUrl(locale==="fr"?"en":"fr")} hrefLang={locale==="fr"?"en":"fr"} aria-label={t.otherLabel}>{t.other}</Link>
    </div>
-   <p className={styles.tagline} data-login-tagline>{t.tagline}</p>
-   <h1 id="login-h">{t.heading}</h1>
-   <p>{t.intro}</p>
-   {!available?<><p className={styles.error} role="alert">{t.unavailable}</p>
-    <a className={styles.primary} data-login-primary href={loginUrl(locale)}>{t.retry}</a></>:<>
-    {params.error&&<p className={styles.error} role="alert">{t.error}</p>}
-    <a className={styles.primary} data-login-primary href={verifiedStaff?screenPath("G-S01"):"/api/operations/auth/start"}>{t.signIn}<ArrowRight size={20} aria-hidden="true"/></a>
-   </>}
+   <div className={styles.heroBody}>
+    <p className={styles.tagline} data-login-tagline>{t.tagline}</p>
+    <h1 id="login-h">{t.heading}</h1>
+    <p>{t.intro}</p>
+    {!available?<><p className={styles.error} role="alert">{t.unavailable}</p>
+     <a className={styles.primary} data-login-primary href={loginUrl(locale)}>{t.retry}</a></>:<>
+     {params.error&&<p className={styles.error} role="alert">{t.error}</p>}
+     <div className={styles.heroActions}>
+      <a className={styles.primary} data-login-primary href={verifiedStaff?screenPath("G-S01"):"/api/operations/auth/start"}>{t.signIn}<ArrowRight size={20} aria-hidden="true"/></a>
+      {demo?<form method="post" action="/api/operations/auth/demo-start" style={{margin:0}}>
+       <input type="hidden" name="role" value="patient"/>
+       <button type="submit" className={styles.heroSecondary} data-login-patient><UserRound size={18} aria-hidden="true"/>{t.patientSignIn}</button>
+      </form>:<Link className={styles.heroSecondary} data-login-patient href={"/portal/patient?lang="+locale}><UserRound size={18} aria-hidden="true"/>{t.patientSignIn}</Link>}
+     </div>
+    </>}
+   </div>
+   <div className={styles.heroFoot}>
+    <p className={styles.heroNote}><ShieldCheck size={16} aria-hidden="true"/><span>{t.heroNote}</span></p>
+    <Link className={styles.heroFootLink} href={"/portal?lang="+locale}>{t.patientInfo}<ArrowRight size={14} aria-hidden="true"/></Link>
+   </div>
   </section>
   {demo&&<section className={styles.card+" "+fit.panel} aria-labelledby="demo-h" data-testid="demo-panel">
    <h2 id="demo-h">{t.demo}</h2>
