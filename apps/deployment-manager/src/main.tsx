@@ -20,7 +20,9 @@ function App() {
   const [inventory, setInventory] = useState<JsonRecord | null>(null);
   const [inventoryBusy, setInventoryBusy] = useState(false);
   const [discovery, setDiscovery] = useState<JsonRecord | null>(null);
+  const [discoveryBusy, setDiscoveryBusy] = useState(false);
   const [checks, setChecks] = useState<unknown>(null);
+  const [preflightBusy, setPreflightBusy] = useState(false);
   const [cluster, setCluster] = useState<JsonRecord | null>(null);
   const [clusterOperationId, setClusterOperationId] = useState("");
   const [clusterBusy, setClusterBusy] = useState(false);
@@ -75,7 +77,9 @@ function App() {
     inventoryActive.current=false;
     setInventoryBusy(false);
     setDiscovery(null);
+    setDiscoveryBusy(false);
     setChecks(null);
+    setPreflightBusy(false);
     setCluster(null);setClusterOperationId("");setClusterError("");
     setDatabaseObservation(null);setDatabaseError("");
     setOperations([]);
@@ -161,13 +165,13 @@ function App() {
   async function validate() {
     let config: JsonRecord;
     try {config = readConfig();} catch (cause) {setError((cause as Error).message); return;}
-    setBusy(true); setError(""); setNotice(null);
-    try {setChecks(await api("/api/preflight", csrf, config));} catch (cause) {handleError(cause);} finally {setBusy(false);}
+    setBusy(true); setPreflightBusy(true); setError(""); setNotice(null);
+    try {setChecks(await api("/api/preflight", csrf, config));} catch (cause) {handleError(cause);} finally {setPreflightBusy(false); setBusy(false);}
   }
 
   async function discover() {
-    setBusy(true); setError("");
-    try {setDiscovery(await api<JsonRecord>("/api/discovery", csrf));} catch (cause) {handleError(cause);} finally {setBusy(false);}
+    setBusy(true); setDiscoveryBusy(true); setError("");
+    try {setDiscovery(await api<JsonRecord>("/api/discovery", csrf));} catch (cause) {handleError(cause);} finally {setDiscoveryBusy(false); setBusy(false);}
   }
 
   async function inspectCluster() {
@@ -306,7 +310,7 @@ function App() {
       <dl className="summary-list"><dt>{t("operation")}</dt><dd><code>{selectedOperation.id}</code></dd><dt>{t("state")}</dt><dd><span className="status">{operationState(language, selectedOperation.state)}</span></dd></dl>
       {selectedOperation.error && <div className="alert error"><TriangleAlert aria-hidden="true"/><p>{selectedOperation.error}</p></div>}
       {selectedOperation.steps?.length ? <ol className="checkpoints">{selectedOperation.steps.map(checkpoint => <li key={checkpoint.id}><code>{checkpoint.id}</code><span>{checkpoint.action}</span><span className="status">{checkpoint.state ? operationState(language, checkpoint.state) : t("unknown")}</span>{checkpoint.error && <span>{checkpoint.error}</span>}</li>)}</ol> : null}
-      <DataView value={visiblePayload(selectedOperation)} label={t("operationPayload")} language={language} rawLabel={t("rawJson")}/>
+      <DataView value={visiblePayload(selectedOperation)} loading={busy} label={t("operationPayload")} language={language} rawLabel={t("rawJson")}/>
       <div className="toolbar form-actions">
         <button className="primary" disabled={busy || !executionPermitted} onClick={() => {setConfirmation(""); setApproval(""); dialog.current?.showModal();}}><Check size={20} aria-hidden="true"/>{t(selectedOperation.state === "FAILED" || selectedOperation.state === "PAUSED" ? "resume" : "execute")}</button>
         <button disabled={busy || terminalStates.has(selectedOperation.state)} onClick={() => cancelDialog.current?.showModal()}><X size={20} aria-hidden="true"/>{t("cancel")}</button>
@@ -327,8 +331,8 @@ function App() {
       <p className="muted">{t("draftVersion")} {draftLoaded ? draftVersion : t("unknown")}{unsavedDraft ? ` · ${t("draftUnsaved")}` : ""}</p>
       <div className="step-heading"><h2>{t(current)}</h2><span className="status">{step + 1} / {wizardSteps.length}</span></div>
       <p className="muted">{t(editable ? "structuredConfigurationHelp" : current === "welcome" ? "welcomeHelp" : current === "discovery" ? "discoveryHelp" : current === "review" ? "reviewHelp" : current === "execute" ? "executionHelp" : current === "synthetic" ? "syntheticHelp" : current === "summary" ? "handoverHelp" : "productionHelp")}</p>
-      {current === "discovery" && <><button disabled={busy} onClick={() => void discover()}><Search aria-hidden="true" size={20}/>{t("discover")}</button>{discovery && <div className="panel"><DataView value={discovery} label={t("discovery")} language={language} rawLabel={t("rawJson")}/></div>}</>}
-      {current === "preflight" && <><button disabled={busy} onClick={() => void validate()}>{t("validate")}</button><div className="panel">{checks ? <DataView value={checks} label={t("checks")} language={language} rawLabel={t("rawJson")}/> : <p>{t("noChecks")}</p>}</div></>}
+      {current === "discovery" && <><button disabled={busy} onClick={() => void discover()}><Search aria-hidden="true" size={20}/>{t("discover")}</button>{(discovery || discoveryBusy) && <div className="panel"><DataView value={discovery} loading={discoveryBusy} label={t("discovery")} language={language} rawLabel={t("rawJson")}/></div>}</>}
+      {current === "preflight" && <><button disabled={busy} onClick={() => void validate()}>{t("validate")}</button><div className="panel">{checks || preflightBusy ? <DataView value={checks} loading={preflightBusy} skeletonVariant="table" label={t("checks")} language={language} rawLabel={t("rawJson")}/> : <p>{t("noChecks")}</p>}</div></>}
       {(editable || current === "review") && (() => {
         let config: JsonRecord | null=null;
         try {config=parseConfiguration(configuration);} catch {}
@@ -346,8 +350,8 @@ function App() {
       })()}
       {current === "review" && <div className="toolbar form-actions"><button disabled={busy} onClick={() => void validate()}>{t("validate")}</button><button className="primary" disabled={busy} onClick={() => void savePlan()}>{t("plan")}</button></div>}
       {current === "execute" && operationDetails()}
-      {current === "health" && <><button disabled={busy} onClick={() => void refresh()}>{t("refresh")}</button><div className="panel"><DataView value={status?.health || status?.checks || null} label={t("health")} empty={t("noData")} language={language} rawLabel={t("rawJson")}/></div></>}
-      {current === "synthetic" && <div className="panel"><DataView value={status?.syntheticVerification || status?.workflowEvidence || null} label={t("synthetic")} empty={t("noData")} language={language} rawLabel={t("rawJson")}/></div>}
+      {current === "health" && <><button disabled={busy} onClick={() => void refresh()}>{t("refresh")}</button><div className="panel"><DataView value={status?.health || status?.checks || null} loading={busy} label={t("health")} empty={t("noData")} language={language} rawLabel={t("rawJson")}/></div></>}
+      {current === "synthetic" && <div className="panel"><DataView value={status?.syntheticVerification || status?.workflowEvidence || null} loading={busy} label={t("synthetic")} empty={t("noData")} language={language} rawLabel={t("rawJson")}/></div>}
       {current === "acceptance" && acceptancePanel()}
       {current === "summary" && <><button onClick={downloadHandover}><Download size={20} aria-hidden="true"/>{t("download")}</button>{operationDetails()}</>}
       <div className="toolbar form-actions"><button disabled={step === 0 || busy} onClick={() => setStep(previous => previous - 1)}><ArrowLeft size={20} aria-hidden="true"/>{t("previous")}</button><button disabled={step === wizardSteps.length - 1 || busy} onClick={nextWizardStep}>{t("next")}<ArrowRight size={20} aria-hidden="true"/></button></div>
@@ -355,7 +359,7 @@ function App() {
   }
 
   function acceptancePanel() {
-    return <section className="panel"><h2>{t("production")}</h2><p><span className="status"><ShieldCheck size={18} aria-hidden="true"/>{status?.acceptance?.productionAuthorized === true ? t("authorized") : t("restricted")}</span></p><p className="muted">{t("productionHelp")}</p>{status?.acceptance?.blockers?.length ? <><h3>{t("blockers")}</h3><ul>{status.acceptance.blockers.map((blocker, index) => <li key={index}>{blocker}</li>)}</ul></> : null}<DataView value={visiblePayload(status?.acceptance || null)} label={t("acceptance")} empty={t("noData")} language={language} rawLabel={t("rawJson")}/></section>;
+    return <section className="panel"><h2>{t("production")}</h2><p><span className="status"><ShieldCheck size={18} aria-hidden="true"/>{status?.acceptance?.productionAuthorized === true ? t("authorized") : t("restricted")}</span></p><p className="muted">{t("productionHelp")}</p>{status?.acceptance?.blockers?.length ? <><h3>{t("blockers")}</h3><ul>{status.acceptance.blockers.map((blocker, index) => <li key={index}>{blocker}</li>)}</ul></> : null}<DataView value={visiblePayload(status?.acceptance || null)} loading={busy} label={t("acceptance")} empty={t("noData")} language={language} rawLabel={t("rawJson")}/></section>;
   }
 
   function clusterPanel() {
@@ -365,9 +369,8 @@ function App() {
       <div className="field"><label htmlFor="cluster-operation">{t("clusterOperation")}</label><select id="cluster-operation" disabled={clusterBusy} value={clusterOperationId || selectedOperation?.id || ""} onChange={event=>{setClusterOperationId(event.target.value);setCluster(null);setClusterError("");}}><option value="">{t("chooseOperation")}</option>{operations.map(operation=><option key={operation.id} value={operation.id}>{operation.id} · {operationState(language,operation.state)}</option>)}</select></div>
       <div className="toolbar form-actions"><button disabled={busy || clusterBusy || !(clusterOperationId || selectedOperation?.id)} onClick={()=>void inspectCluster()}><RefreshCw size={20} aria-hidden="true"/>{t("inspectCluster")}</button></div>
       {!operations.length && <p>{t("noPlan")}</p>}
-      {clusterBusy && <p role="status">{t("loading")}</p>}
       {clusterError && <div className="alert" role="alert"><TriangleAlert aria-hidden="true"/><p>{t("clusterUnavailable")} {clusterError}</p></div>}
-      {cluster && <div className="panel"><DataView value={cluster} label={t("clusterObservation")} language={language} rawLabel={t("rawJson")}/></div>}
+      {(cluster || clusterBusy) && <div className="panel"><DataView value={cluster} loading={clusterBusy} label={t("clusterObservation")} language={language} rawLabel={t("rawJson")}/></div>}
     </section>;
   }
 
@@ -381,9 +384,8 @@ function App() {
           <button disabled={busy||databaseBusy} onClick={()=>void inspectDatabase("verify")}>{t("verifyDatabase")}</button>
         </>:<button disabled={busy||databaseBusy} onClick={()=>void inspectDatabase("replication")}>{t("readReplication")}</button>}
       </div>
-      {databaseBusy&&<p role="status">{t("loading")}</p>}
       {databaseError&&<div className="alert" role="alert"><TriangleAlert aria-hidden="true"/><p>{t("databaseObservationUnavailable")} {databaseError}</p></div>}
-      {databaseObservation&&<div className="panel"><DataView value={databaseObservation} label={t("database")} language={language} rawLabel={t("rawJson")}/></div>}
+      {(databaseObservation || databaseBusy)&&<div className="panel"><DataView value={databaseObservation} loading={databaseBusy} label={t("database")} language={language} rawLabel={t("rawJson")}/></div>}
     </section>;
   }
 
@@ -421,11 +423,17 @@ function App() {
           </>;
         })()}
         {section === "installation" && (status?.commissioned ? <div className="alert"><LockKeyhole aria-hidden="true"/><p>{t("commissioningHelp")}</p></div> : <section className="panel"><p>{t("wizardHelp")}</p><label htmlFor="wizard-progress" className="screen-reader">{t("steps")}</label><progress id="wizard-progress" className="progress" value={step + 1} max={wizardSteps.length}/><div className="wizard-layout"><ol className="steps" aria-label={t("steps")}>{wizardSteps.map((item, index) => <li key={`${item}-${index}`} className={step === index ? "current-step" : undefined}><button aria-current={step === index ? "step" : undefined} onClick={() => setStep(index)}>{index + 1}. {t(item)}</button></li>)}</ol><div className="wizard-content">{wizardContent()}</div></div></section>)}
-        {section !== "overview" && section !== "installation" && <section className="panel">
-          {sectionData ? <div className="field filter"><label htmlFor="entry-filter">{t("filterSection")}</label><input id="entry-filter" type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder={t("search")}/></div> : null}
-          {filteredData ? <DataView value={filteredData} label={t(section)} language={language} rawLabel={t("rawJson")}/> : <div className="no-data"><h2>{filter ? t("noMatches") : t("noData")}</h2><p>{t("noDataHelp")}</p></div>}
-          {section === "diagnostics" && <div className="toolbar form-actions"><button onClick={() => void discover()} disabled={busy}>{t("discover")}</button><button onClick={downloadHandover}><Download size={20} aria-hidden="true"/>{t("download")}</button></div>}
-        </section>}
+        {section !== "overview" && section !== "installation" && (() => {
+          const sectionLoading = busy || inventoryBusy || (section === "diagnostics" && discoveryBusy);
+          const skeletonVariant = ["nodes", "services", "audit", "alerts", "certificates"].includes(section) ? "table" : "structured";
+          return <section className="panel">
+            {sectionData ? <div className="field filter"><label htmlFor="entry-filter">{t("filterSection")}</label><input id="entry-filter" type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder={t("search")}/></div> : null}
+            {filteredData || (!filter && sectionLoading)
+              ? <DataView value={filteredData} loading={sectionLoading} skeletonVariant={skeletonVariant} label={t(section)} language={language} rawLabel={t("rawJson")}/>
+              : <div className="no-data"><h2>{filter ? t("noMatches") : t("noData")}</h2><p>{t("noDataHelp")}</p></div>}
+            {section === "diagnostics" && <div className="toolbar form-actions"><button onClick={() => void discover()} disabled={busy}>{t("discover")}</button><button onClick={downloadHandover}><Download size={20} aria-hidden="true"/>{t("download")}</button></div>}
+          </section>;
+        })()}
         <footer>{sourceTime ? <>{t("source")} <time dateTime={sourceTime}>{new Date(sourceTime).toLocaleString(language === "fr" ? "fr-FR" : "en-GB")}</time></> : t("unknown")}</footer>
       </main>
     </div>}
@@ -523,12 +531,83 @@ function StructuredValue({value, language, depth = 0}: {value: unknown; language
   </div>;
 }
 
-function DataView({value, label, empty, language}: {value: unknown; label: string; empty?: string; language: Language; rawLabel?: string}) {
-  if (value === null || value === undefined) return <p>{empty || "—"}</p>;
+export function DataViewSkeleton({label, language, variant = "structured"}: {label: string; language: Language; variant?: "structured" | "table"}) {
+  const loadingText = translate(language, "loading");
+  return (
+    <div
+      className="data-view data-skeleton"
+      role="status"
+      aria-busy="true"
+      aria-label={`${label} — ${loadingText}`}
+    >
+      <span className="screen-reader">{loadingText}</span>
+      <div className="skeleton-kv-grid" aria-hidden="true">
+        {Array.from({length: 4}, (_, index) => (
+          <div key={index} className="skeleton-kv-item">
+            <span className="skeleton-bar skeleton-label"/>
+            <span className="skeleton-bar skeleton-value"/>
+          </div>
+        ))}
+      </div>
+      {variant === "table" ? (
+        <div className="skeleton-table" aria-hidden="true">
+          <div className="skeleton-table-head">
+            <span className="skeleton-bar skeleton-cell"/>
+            <span className="skeleton-bar skeleton-cell"/>
+            <span className="skeleton-bar skeleton-cell"/>
+          </div>
+          {Array.from({length: 3}, (_, rowIndex) => (
+            <div key={rowIndex} className="skeleton-table-row">
+              <span className="skeleton-bar skeleton-cell"/>
+              <span className="skeleton-bar skeleton-cell skeleton-cell-wide"/>
+              <span className="skeleton-bar skeleton-cell skeleton-cell-short"/>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="skeleton-group" aria-hidden="true">
+          <span className="skeleton-bar skeleton-heading"/>
+          <span className="skeleton-bar skeleton-line"/>
+          <span className="skeleton-bar skeleton-line skeleton-line-short"/>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function DataView({
+  value,
+  label,
+  empty,
+  language,
+  loading = false,
+  skeletonVariant = "structured",
+}: {
+  value: unknown;
+  label: string;
+  empty?: string;
+  language: Language;
+  rawLabel?: string;
+  loading?: boolean;
+  skeletonVariant?: "structured" | "table";
+}) {
+  const hasValue = value !== null && value !== undefined;
+  if (loading && !hasValue) {
+    return <DataViewSkeleton label={label} language={language} variant={skeletonVariant}/>;
+  }
+  if (!hasValue) return <p>{empty || "—"}</p>;
   const sanitized = visiblePayload(value);
-  return <div className="data-view" role="region" aria-label={label} tabIndex={0}>
-    <StructuredValue value={sanitized} language={language}/>
-  </div>;
+  return (
+    <div className="data-view" role="region" aria-label={label} aria-busy={loading || undefined} tabIndex={0}>
+      {loading && (
+        <div className="skeleton-refresh-bar" role="status" aria-label={translate(language, "loading")}>
+          <span className="skeleton-refresh-indicator" aria-hidden="true"/>
+          <span>{translate(language, "loading")}</span>
+        </div>
+      )}
+      <StructuredValue value={sanitized} language={language}/>
+    </div>
+  );
 }
 
 function filterPayload(value: unknown, query: string): unknown {
