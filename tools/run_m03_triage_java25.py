@@ -4,6 +4,7 @@
 Source and test classes are already compiled in CLASSES by caller. This does
 not simulate a result or claim PostgreSQL/clinical acceptance.
 """
+import os
 import re
 import subprocess
 import sys
@@ -11,7 +12,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 TEST_ROOT=ROOT/"services/clinical-core/src/test/java/org/medicuria/triage"
-CLASSES=Path("/tmp/medicuria-m03-classes")
+CLASSPATH=os.environ.get("M03_TEST_CLASSPATH", "/tmp/medicuria-m03-classes")
 BATCH_ID=re.compile(r'\bcase\s+"(P\d{2}-B\d{4}|codec-[a-z0-9-]+|crypto-[a-z0-9-]+|jdbc-[a-z0-9-]+)"\s*(?:->|:)')
 
 
@@ -25,7 +26,7 @@ def cases(source):
 
 
 def main():
-    if not CLASSES.exists():
+    if not Path(CLASSPATH.split(os.pathsep)[0]).is_dir():
         raise SystemExit("Missing compiled Java M03 output")
     entrypoints=0
     executed=0
@@ -40,7 +41,7 @@ def main():
         for argv in argv_sets:
             name="org.medicuria.triage."+file.stem
             print(f"M03_RUN {name} {','.join(argv) if argv else 'standalone'}",flush=True)
-            subprocess.run(["java","-ea","-cp",str(CLASSES),name,*argv],
+            subprocess.run(["java","-ea","-cp",CLASSPATH,name,*argv],
                            timeout=50,check=True)
             executed+=1
             batch_count+=bool(argv)

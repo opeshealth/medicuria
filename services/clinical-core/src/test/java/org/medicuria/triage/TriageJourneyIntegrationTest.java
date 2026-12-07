@@ -10,11 +10,15 @@ public final class TriageJourneyIntegrationTest {
  private static final Set<String> CAPS=Set.of("triage:intake","triage:queue","triage:manage","triage:assess","triage:sign","triage:prioritize","triage:handover","triage:receive","triage:read");
  private static final TrustedAccessContext CTX=new TrustedAccessContext(TENANT,FACILITY,ACTOR,CAPS,Set.of(PATIENT));
  private static final TrustedClinicalAccessEvidence PROOF=new TrustedClinicalAccessEvidence(TENANT,FACILITY,ACTOR,PATIENT,NOW.minusSeconds(3600),NOW.plusSeconds(3600),true,true,true,true,true,true,true,CAPS);
+ private static final UUID RECEIVER=UUID.randomUUID();
+ private static final TrustedAccessContext RECEIVER_CTX=new TrustedAccessContext(TENANT,FACILITY,RECEIVER,CAPS,Set.of(PATIENT));
+ private static final TrustedClinicalAccessEvidence RECEIVER_PROOF=new TrustedClinicalAccessEvidence(TENANT,FACILITY,RECEIVER,PATIENT,NOW.minusSeconds(3600),NOW.plusSeconds(3600),true,true,true,true,true,true,true,CAPS);
  private static final TriageIntakeService INTAKE=new TriageIntakeService();private static final TriageQueueService QUEUE=new TriageQueueService();
  private static final TriageAssessmentService ASSESSMENT=new TriageAssessmentService();private static final TriagePriorityService PRIORITY=new TriagePriorityService();private static final TriageHandoverService HANDOVER=new TriageHandoverService();
  private static int checks=0;
  private static void ok(boolean value){checks++;if(!value)throw new AssertionError("assertion "+checks);}
  private static TriageCommand q(TriageCase c){return new TriageCommand(UUID.randomUUID(),ACTOR,NOW,c.revision(),"Reviewed rationale");}
+ private static TriageCommand receivingCommand(TriageCase c){return new TriageCommand(UUID.randomUUID(),RECEIVER,NOW,c.revision(),"Independent clinician review");}
  private static void reject(Runnable op){checks++;try{op.run();throw new AssertionError("unsafe change accepted");}catch(SecurityException|IllegalArgumentException|IllegalStateException expected){}}
  public static void main(String[] ignored){
    TriageCase c=INTAKE.register(CTX,PROOF,UUID.randomUUID(),PATIENT,UUID.randomUUID(),NOW.minusSeconds(900));
@@ -26,14 +30,18 @@ public final class TriageJourneyIntegrationTest {
    UUID observation=UUID.randomUUID();
    c=ASSESSMENT.recordObservation(CTX,PROOF,c,q(c),new TriageCase.Observation(observation,"pulse","72","/min",NOW.minusSeconds(100),ACTOR,null));
    c=ASSESSMENT.attestAssessment(CTX,PROOF,c,q(c));
-   c=PRIORITY.setClinicianPriority(CTX,PROOF,c,q(c),"recorded-by-clinician");
-   c=HANDOVER.assignClinician(CTX,PROOF,c,q(c),ACTOR);
+   try{
+    PRIORITY.setClinicianPriority(CTX,PROOF,c,q(c),"recorded-by-clinician");
+    throw new AssertionError("assessment signer also set the routine clinician priority");
+   }catch(TriageRoutineCallRefused refusal){ok(TriagePriorityService.MAKER_CHECKER.equals(refusal.code()));}
+   c=PRIORITY.setClinicianPriority(RECEIVER_CTX,RECEIVER_PROOF,c,receivingCommand(c),"recorded-by-clinician");
+   c=HANDOVER.assignClinician(CTX,PROOF,c,q(c),RECEIVER);
    c=HANDOVER.requestHandover(CTX,PROOF,c,q(c));
-   c=HANDOVER.acceptHandover(CTX,PROOF,c,q(c));
+   c=HANDOVER.acceptHandover(RECEIVER_CTX,RECEIVER_PROOF,c,receivingCommand(c));
    c=HANDOVER.recordHandoverNote(CTX,PROOF,c,q(c),"Receiving team aware of current observations");
-   c=HANDOVER.documentReceiverAcknowledgement(CTX,PROOF,c,q(c));
-   c=HANDOVER.finalizeHandover(CTX,PROOF,c,q(c));
-   c=HANDOVER.closeTriage(CTX,PROOF,c,q(c));
+   c=HANDOVER.documentReceiverAcknowledgement(RECEIVER_CTX,RECEIVER_PROOF,c,receivingCommand(c));
+   c=HANDOVER.finalizeHandover(RECEIVER_CTX,RECEIVER_PROOF,c,receivingCommand(c));
+   c=HANDOVER.closeTriage(RECEIVER_CTX,RECEIVER_PROOF,c,receivingCommand(c));
    ok(original.revision()==1 && original.stage()==TriageCase.Stage.ARRIVED);
    ok(c.revision()==15 && c.stage()==TriageCase.Stage.CLOSED);
    ok(c.observations().size()==1 && c.clinicianPriority().equals("recorded-by-clinician"));
