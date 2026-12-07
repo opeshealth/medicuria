@@ -127,7 +127,7 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
        {e.state==="IN_CONSULTATION"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"COMPLETE")}><Check aria-hidden="true"/>{t.complete}</button>}
        <button type="button" className={styles.secondary} disabled={busy} onClick={()=>{setRemoving(e.entryId);setReason("");}}><UserX aria-hidden="true"/>{t.remove}</button>
        <button type="button" className={styles.secondary} aria-expanded={viewing===e.entryId} onClick={()=>setViewing(viewing===e.entryId?"":e.entryId)}><ClipboardList aria-hidden="true"/>{viewing===e.entryId?t.hide:t.view}</button>
-       {([["M05-S01",t.record,UserRound],["M05-S02",t.noteOpen,FileText],["M06-S04",t.vitalsOpen,HeartPulse]] as const).map(([screen,label,Icon])=>{const href=ROUTES.get(screen);return href?<Link key={screen} href={href} className={styles.secondary} onClick={()=>setPatientHandoff(e.patientId)}><Icon aria-hidden="true"/>{label}</Link>:null;})}
+       {([["M05-S01",t.record,UserRound],["M05-S02",t.noteOpen,FileText],["M06-S04",t.vitalsOpen,HeartPulse]] as const).map(([screen,label,Icon])=>{const base=ROUTES.get(screen);const href=base?`${base}?patientId=${encodeURIComponent(e.patientId)}`:"";return href?<Link key={screen} href={href} className={styles.secondary} onClick={()=>setPatientHandoff(e.patientId)}><Icon aria-hidden="true"/>{label}</Link>:null;})}
       </div>}
      {viewing===e.entryId&&<TriageRecord entryId={e.entryId} lang={lang}/>}
     </li>;})}</ol>

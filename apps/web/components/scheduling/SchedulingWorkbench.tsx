@@ -19,6 +19,8 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {api as referralApi,type Page as ReferralPage,type Row as ReferralRow} from "../../lib/referrals/client";
 import {ResourceSelect,SlotSelect,kindName,resourceName,type ResourceList} from "./pickers";
 import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
+import {takeEncounterContext} from "../encounters/encounter-context";
+import {takePatientHandoff} from "../encounters/patient-handoff";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
 type Locale="en"|"fr";
@@ -76,7 +78,7 @@ const dict={
   slotsTitle:"Slots",appointmentsTitle:"Appointments",waitTitle:"Waiting list",resourcesTitle:"Resources",moveHere:"Move to the chosen slot",moveEmpty:"No requested or confirmed appointment to move.",
   moveSlot:"New slot",moveResource:"Resource of the new slot",serviceDetail:"Resource",duration:"Duration",minutes:"min",zoneLabel:"Time zone",slotDetail:"Chosen slot",closure:"Closure reason",
   linked:"Linked",none:"None",addSlot:"Add",removeSlot:"Remove",extraResource:"Co-booked resource",required:"This field is required.",badCode:"Use capital letters, digits and underscores.",
-  badRange:"The end must be after the start.",chooseRow:"Select a row in the list to see its actions.",referralsFail:"The referral list could not be read."},
+  badRange:"The end must be after the start.",chooseRow:"Select a row in the list to see its actions.",referralsFail:"The referral list could not be read.",handedContext:"Follow-up patient context",clearContext:"Clear"},
  fr:{language:"Langue",reload:"Actualiser",subject:"Patient vérifié",proof:"Référence de la preuve du patient",
   resource:"Ressource",resourceCode:"Code de ressource",resourceType:"Type de ressource",slot:"Créneau ouvert",
   start:"Début du créneau",end:"Fin du créneau",book:"Réserver le rendez-vous",publish:"Publier la disponibilité",
@@ -122,7 +124,7 @@ const dict={
   slotsTitle:"Créneaux",appointmentsTitle:"Rendez-vous",waitTitle:"Liste d'attente",resourcesTitle:"Ressources",moveHere:"Déplacer vers le créneau choisi",moveEmpty:"Aucun rendez-vous demandé ou confirmé à déplacer.",
   moveSlot:"Nouveau créneau",moveResource:"Ressource du nouveau créneau",serviceDetail:"Ressource",duration:"Durée",minutes:"min",zoneLabel:"Fuseau horaire",slotDetail:"Créneau choisi",closure:"Motif de clôture",
   linked:"Lié",none:"Aucun",addSlot:"Ajouter",removeSlot:"Retirer",extraResource:"Ressource co-réservée",required:"Ce champ est obligatoire.",badCode:"Utilisez des majuscules, des chiffres et des tirets bas.",
-  badRange:"La fin doit suivre le début.",chooseRow:"Choisissez une ligne de la liste pour voir ses actions.",referralsFail:"La liste des orientations n'a pas pu être lue."}
+  badRange:"La fin doit suivre le début.",chooseRow:"Choisissez une ligne de la liste pour voir ses actions.",referralsFail:"La liste des orientations n'a pas pu être lue.",handedContext:"Contexte patient (suivi)",clearContext:"Effacer"}
 } as const;
 type Form={patientRef:string;proofId:string;resourceId:string;slotId:string;resourceCode:string;
  resourceType:string;startsAt:string;endsAt:string;offeredSlotId:string;extraSlots:string;rosterRequired:string;
@@ -215,6 +217,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [online,setOnline]=useState(true);
  const [dirty,setDirty]=useState(false);
  const [carried,setCarried]=useState(false);
+ const [handedPatient,setHandedPatient]=useState("");
  const [booked,setBooked]=useState<string|null>(null);
  const wanted=useRef<string|undefined>(undefined);
  const locked=busy||!online;
@@ -234,9 +237,17 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  useEffect(()=>{
   const h=readHandoff();
   wanted.current=h.appointmentId;
-  if(h.slotId||h.resourceId){
-   setForm(f=>({...f,...(h.slotId?{slotId:h.slotId,offeredSlotId:h.slotId}:{}),...(h.resourceId?{resourceId:h.resourceId}:{})}));
-   setCarried(true);
+  const q=new URLSearchParams(location.search);
+  const urlRaw=q.get("patientId")?.trim().toLowerCase()??"";
+  const urlPatient=uuid.test(urlRaw)?urlRaw:null;
+  if(q.has("patientId"))history.replaceState(history.state,"",location.pathname);
+  const enc=takeEncounterContext();
+  const pat=!enc&&!urlPatient?takePatientHandoff():null;
+  const handed=enc?.patient??urlPatient??pat;
+  if(handed)setHandedPatient(handed);
+  if(h.slotId||h.resourceId||handed||enc?.encounter){
+   setForm(f=>({...f,...(h.slotId?{slotId:h.slotId,offeredSlotId:h.slotId}:{}),...(h.resourceId?{resourceId:h.resourceId}:{}),...(handed?{patientRef:handed}:{}),...(enc?.encounter?{encounterRef:enc.encounter}:{})}));
+   if(h.slotId||h.resourceId)setCarried(true);
   }
   const sync=()=>setOnline(navigator.onLine!==false);
   sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);
@@ -302,7 +313,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    if(r.ok)setReferrals(r.data.items.filter(x=>x.patient_ref===selected.patient_ref));else setReferralsFailed(true);});
   return ()=>{live=false;};
  },[screen,selected?.patient_ref]);
- const names=usePatientNames([...rows.map(r=>r.patient_ref),...appointments.map(r=>r.patient_ref),...(day?.items??[]).map(r=>r.patientRef)]);
+ const names=usePatientNames([...rows.map(r=>r.patient_ref),...appointments.map(r=>r.patient_ref),...(day?.items??[]).map(r=>r.patientRef),handedPatient||undefined]);
  const resourceOf=(id:string|undefined)=>resources.rows.find(r=>r.id===id);
  const slotOf=(id:string|undefined)=>slotRows.find(x=>x.id===id);
  const slotTime=(id:string|undefined)=>{const slot=slotOf(id);return slot?.starts_at?when(slot.starts_at):"—";};
@@ -475,6 +486,10 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   <nav className={styles.nav} aria-label={t.workflow}>{screens.map(x=>
    <Link key={x.id} data-screen-id={x.id} href={screenPath(x.id)} aria-current={screen===x.id?"page":undefined} onClick={guard}>
     {(()=>{const NavIcon=SCREEN_ICONS[x.id];return <NavIcon aria-hidden="true"/>;})()}{x[lang]}</Link>)}</nav>
+  {handedPatient&&<div role="status" className={styles.notice} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.75rem",flexWrap:"wrap"}}>
+   <span><strong>{t.handedContext}:</strong> {names(handedPatient)}</span>
+   <button type="button" className={act.secondary} onClick={()=>{setHandedPatient("");setForm(f=>f.proofId?f:{...f,patientRef:""});}}>{t.clearContext}</button>
+  </div>}
   <div className={styles.head}><h2>{t.records}</h2>
    <button className={act.secondary} type="button" disabled={locked} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.reload}</button></div>
   {state==="loading"&&<p role="status">{lang==="fr"?"Chargement":"Loading"}</p>}
@@ -488,7 +503,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    {!day?<UnreadList failure={dayFailure} reading={!dayFailure}/>:!day.items.length?<p role="status">{t.dayEmpty}</p>:
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.status}</th><th>{t.openDetail}</th></tr></thead>
-     <tbody>{day.items.map(x=><tr key={x.appointmentId}><td>{when(x.startsAt)}</td><td>{names(x.patientRef)}</td>
+     <tbody>{day.items.map(x=><tr key={x.appointmentId} style={handedPatient&&x.patientRef?.toLowerCase()===handedPatient?{background:"var(--info-bg-v3,#EAF2FB)",fontWeight:600}:undefined}><td>{when(x.startsAt)}</td><td>{names(x.patientRef)}</td>
       <td>{x.resourceCode} · {kindName(x.resourceType,lang)}</td><td>{stateLabel(x.status,lang)}</td>
       <td><Link href={screenPath("M02-S03")} onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({appointmentId:x.appointmentId});}}><ArrowRight aria-hidden="true"/>{t.openDetail}</Link></td></tr>)}</tbody></table></div>}
    {day?.truncated&&<p role="note">{t.dayMore}</p>}
@@ -503,7 +518,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       {table==="waitlist"&&<><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.priority}</th></>}
       {table==="resources"&&<><th>{t.resourceCode}</th><th>{t.kind}</th><th>{t.rosterRequired}</th></>}
       <th>{t.status}</th></tr></thead>
-     <tbody>{rows.map(row=><tr key={row.id}>
+     <tbody>{rows.map(row=><tr key={row.id} style={handedPatient&&row.patient_ref?.toLowerCase()===handedPatient?{background:"var(--info-bg-v3,#EAF2FB)",fontWeight:600}:undefined}>
       <td><button type="button" className={act.secondary} aria-pressed={selected?.id===row.id}
        onClick={()=>{setSelected(row);setErrors({});if(table==="slots")pick("slotId",row.id);
         if(table==="resources")pick("resourceId",row.id);else if(row.resource_id)pick("resourceId",row.resource_id);}}>

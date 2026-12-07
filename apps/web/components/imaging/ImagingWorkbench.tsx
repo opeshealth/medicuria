@@ -9,10 +9,15 @@ import {isOutage,UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
+import Link from "next/link";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
-import type {FormEvent,ReactNode} from "react";
-import {CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote,confirmAccessible} from "../dashboards/kit";
+import type {FormEvent,MouseEvent as ReactMouseEvent,ReactNode} from "react";
+import {CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,PatientBanner,RequiredNote,confirmAccessible} from "../dashboards/kit";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {takeEncounterContext,setEncounterContext} from "../encounters/encounter-context";
+import {takePatientHandoff,setPatientHandoff} from "../encounters/patient-handoff";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {api} from "../../lib/scheduling/client";
@@ -20,7 +25,7 @@ import {imaging,uuid,reason} from "../../lib/imaging/client";
 import {PacsConnection,PacsPatientNumbers,ScannerWorklist} from "./ImagingCommissioning";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import local from "./imaging.module.css";
-import {CalendarPlus,Check,CheckCheck,ExternalLink,FileText,FolderOpen,Plus,RefreshCw,Save,Send,ShieldCheck,Undo2,X} from "lucide-react";
+import {ArrowRight,CalendarPlus,Check,CheckCheck,ExternalLink,FileText,FolderOpen,Plus,RefreshCw,Save,Send,ShieldCheck,Undo2,X} from "lucide-react";
 const I={size:20,"aria-hidden":true};
 const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+local.root,primaryAction:local.primaryAction,panel:baseStyles.panel+" "+local.panel};
 /** M12 imaging and radiology workflow screens S01-S07 on the canonical /workforce/clinical/M12-S0x routes (GATED BUILD, Issue #71).
@@ -28,8 +33,9 @@ const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+local
  * No clinical content is shipped: screening questions, report templates and critical-finding definitions are governed configuration that is empty by default.
  * No image is displayed or interpreted here; the PACS viewer is an external, authorized integration surface. */
 export type Screen="M12-S01"|"M12-S02"|"M12-S03"|"M12-S04"|"M12-S05"|"M12-S06"|"M12-S07";
+const SCREENS:readonly Screen[]=["M12-S01","M12-S02","M12-S03","M12-S04","M12-S05","M12-S06","M12-S07"];
 type Locale="en"|"fr";
-type Row={requestId:string;accessionNumber:string;patientId:string;procedureCode:string;procedureDisplay:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;version:number;cancelledAt:string|null;indication?:string;contrastRequired?:boolean};
+type Row={requestId:string;accessionNumber:string;patientId:string;encounterId?:string;procedureCode:string;procedureDisplay:string;modalityCode:string;priority:string;screeningState:string;lifecycleState:string;version:number;cancelledAt:string|null;indication?:string;contrastRequired?:boolean};
 type Report={versionId:string;versionNo:number;kind:string;status:string;findings:string;impression:string;comparison:string;criticalFinding:boolean;authorId:string;rowVersion:number;verifiedBy:string|null;amendmentReasonCode:string|null;amendsVersionId?:string|null;criticalDefinitionId?:string|null;returnReasonCode?:string|null};
 type Detail=Row&{screeningAnswers?:Record<string,unknown>;bookings:{bookingId:string;appointmentRef:string;resourceRef:string;startsAt:string;status:string}[];acquisition:{studyInstanceUid:string;outcome:string;numberOfSeries:number;numberOfInstances:number}|null;reports:Report[];events:{seq:number;eventType:string;occurredAt:string;authorizationRef:string}[]};
 type VerifyRow={patientId?:string;versionId:string;requestId:string;accessionNumber:string;versionNo:number;kind:string;authorId:string;submittedAt:string;criticalFinding:boolean;rowVersion:number};
@@ -111,6 +117,26 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const clearPrivate=useCallback(()=>{scopeEpoch.current++;detailEpoch.current++;slotTicket.current++;reads.current={};selected.current="";dirty.current=false;baseline.current=EMPTY_REPORT;commands.current={};setF(initialForm());setDetail(null);setViewer(null);setRows(null);setQueue(null);setReview(null);setResults(null);setProtocols(null);setPick(null);setDefinitions(null);setSlots(null);setTarget(null);setTried("");},[]);
  useEffect(()=>{live.current=true;return()=>{live.current=false;scopeEpoch.current++;detailEpoch.current++;};},[]);
  const previousScreen=useRef(screen);useEffect(()=>{if(previousScreen.current!==screen){previousScreen.current=screen;clearPrivate();setState("idle");setNotice("");setFailure(null);}},[screen,clearPrivate]);
+ useEffect(()=>{
+  if(screen!=="M12-S02")return;
+  const encCtx=takeEncounterContext();
+  let urlPatient="",urlEncounter="";
+  if(typeof window!=="undefined"){
+   const params=new URLSearchParams(window.location.search);
+   const p=(params.get("patientId")??"").trim().toLowerCase();
+   const e=(params.get("encounterId")??"").trim().toLowerCase();
+   if(uuid.test(p))urlPatient=p;
+   if(uuid.test(e))urlEncounter=e;
+   if(params.has("patientId")||params.has("encounterId")){
+    params.delete("patientId");params.delete("encounterId");
+    const qs=params.toString();
+    window.history.replaceState(window.history.state,"",window.location.pathname+(qs?"?"+qs:"")+window.location.hash);
+   }
+  }
+  const initialPatient=encCtx?.patient||urlPatient||takePatientHandoff()||"";
+  const initialEncounter=encCtx?.encounter||(urlEncounter&&(!encCtx?.patient||encCtx.patient===urlPatient)?urlEncounter:"");
+  if(initialPatient)setF(previous=>({...previous,patient:initialPatient,encounter:initialEncounter}));
+ },[screen]);
  useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty.current||pending.current){event.preventDefault();event.returnValue="";}};const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;if(!dirty.current&&!pending.current)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;event.preventDefault();event.stopImmediatePropagation();void confirmDiscard().then(ok=>{if(ok){dirty.current=false;location.assign(anchor.href);}});};window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};},[confirmDiscard]);
  const set=<K extends keyof FormState>(k:K)=>(v:FormState[K])=>{if(pending.current)return;if(k==="request")detailEpoch.current++;setF(previous=>({...previous,[k]:v}));};
  const fail=useCallback((error:string,status:number)=>{
@@ -140,7 +166,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   const r=await readCurrent<{items:ConfigRow[]}>("config/critical-finding-definitions");if(!r)return;
   if(r.ok&&Array.isArray(r.data?.items)){setDefinitions(r.data.items.filter(x=>x.status==="ACTIVE"));setDefinitionsFailure(null);}else{setDefinitions(null);setDefinitionsFailure(r.ok?{status:503,code:"invalid_response"}:{status:r.status,code:r.error});}
  },[readCurrent]);
- const patientName=usePatientNames([...(rows??[]),...(pick??[]),...(review??[]),...(queue??[]),...(results??[]),...(detail?[detail]:[])].map(r=>r.patientId));
+ const patientName=usePatientNames([...(rows??[]),...(pick??[]),...(review??[]),...(queue??[]),...(results??[]),...(detail?[detail]:[])].map(r=>r.patientId).concat(f.patient?[f.patient]:[]));
+ const formAllergy=usePatientAllergyStatus(screen==="M12-S02"&&uuid.test(f.patient)?f.patient:null,lang);
  const loadReview=useCallback(async()=>{const items=await worklist("screening");if(items)setReview(items);},[worklist]);
  const loadQueue=useCallback(async()=>{
   const r=await readCurrent<{items:VerifyRow[]}>("worklists/verification");if(!r)return;
@@ -282,6 +309,22 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {r.amendmentReasonCode&&<><dt>{t.amendReason}</dt><dd>{r.amendmentReasonCode}</dd></>}{r.returnReasonCode&&<><dt>{t.returnReason}</dt><dd>{r.returnReasonCode}</dd></>}</dl></article>;
  const reportsList=detail&&<div className={styles.panel}><h2>{t.reports}</h2>{!detail.reports.length?<p role="status">{t.empty}</p>:detail.reports.map(reportText)}</div>;
  const historyTable=detail&&<div className={styles.panel}><h2>{t.history}</h2><ul>{detail.events.map(e=><li key={e.seq}>{e.seq}. {stateLabel(e.eventType,lang)} · {e.occurredAt?showTime(e.occurredAt):"—"} · {e.authorizationRef}</li>)}</ul></div>;
+ const doctorActionsBar=detail?.patientId&&uuid.test(detail.patientId)?(()=>{
+  const pid=detail.patientId.toLowerCase();
+  const eid=detail.encounterId&&uuid.test(detail.encounterId)?detail.encounterId.toLowerCase():"";
+  const hrefFor=(target:string)=>{const q=new URLSearchParams({patientId:pid});if(eid)q.set("encounterId",eid);return screenPath(target)+"?"+q.toString();};
+  const handoff=(event:ReactMouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;setPatientHandoff(pid);if(eid)setEncounterContext({patient:pid,encounter:eid});};
+  const items:[string,string][]=[
+   ["M05-S01",lang==="fr"?"Dossier patient":"Back to patient chart"],
+   ["M08-S03",lang==="fr"?"Prescrire":"Prescribe"],
+   ["M11-S02",lang==="fr"?"Demander un examen labo":"Order lab"],
+   ["M12-S02",lang==="fr"?"Demander une imagerie de suivi":"Order follow-up imaging"],
+   ["M05-S02",lang==="fr"?"Rédiger une note":"Write note"],
+  ];
+  return <div className={styles.panel}><h3>{lang==="fr"?"Actions cliniques de suivi":"Follow-up clinical actions"}</h3>
+   <div className={styles.nav}>{items.map(([target,label])=><Link key={target} href={hrefFor(target)} onClick={handoff}>{label}<ArrowRight {...I}/></Link>)}</div>
+  </div>;
+ })():null;
  const requestChooser=()=>{const choices=pick?.filter(r=>!r.cancelledAt&&["ACQUIRED","REPORTED","VERIFIED"].includes(r.lifecycleState))??[];return <form className={styles.panel+" form-stack"} noValidate onSubmit={submit(()=>void open(f.request))}>
   <Field label={t.request} lang={lang}><select id="im-rq" value={f.request} onChange={e=>set("request")(e.target.value)}><option value="">{t.select}</option>
    {choices.map(r=><option key={r.requestId} value={r.requestId}>{requestName(r)} · {stateLabel(r.lifecycleState,lang)}</option>)}</select></Field>
@@ -296,6 +339,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
   <div className={styles.head}><div><h1>{title(t,screen)}</h1></div>
    <OutsideShell><label className={styles.lang} htmlFor="im-lang">{t.language}<select id="im-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Écrans d'imagerie":"Imaging screens"}>{SCREENS.map(sc=><Link key={sc} href={screenPath(sc)} aria-current={sc===screen?"page":undefined}>{title(t,sc)}</Link>)}</nav>
   <p className={styles.warning} role="note">{t.warning}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {refuse&&<div role="alert"><RefusalState kind={state==="dark"?"off":state==="cell"?"setup":state==="signin"?"signin":"role"}/></div>}
@@ -349,7 +393,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <button type="button" className={secondary} disabled={busy||!detail?.reports.some(x=>x.versionId===v.versionId&&x.status==="VERIFIED")} onClick={()=>acknowledge(v)}><CheckCheck {...I}/>{t.acknowledge}</button></div></li>)}</ul>}</div>}
 
   {screen==="M12-S01"&&detail&&<><div className={styles.panel}><h2>{detail.accessionNumber} · {detail.procedureDisplay}</h2><p>{stateLabel(detail.lifecycleState,lang)} · {t.screening}: {stateLabel(detail.screeningState,lang)}</p>{requestFacts}
-   {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul>{detail.bookings.map(b=><li key={b.bookingId}>{stateLabel(b.status,lang)} · {b.resourceRef} · {b.startsAt?showTime(b.startsAt):"—"}</li>)}</ul></>}</div>{reportsList}{historyTable}</>}
+   {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul>{detail.bookings.map(b=><li key={b.bookingId}>{stateLabel(b.status,lang)} · {b.resourceRef} · {b.startsAt?showTime(b.startsAt):"—"}</li>)}</ul></>}</div>{doctorActionsBar}{reportsList}{historyTable}</>}
 
   {screen==="M12-S02"&&<>
    <form className={styles.panel+" form-stack"} noValidate onSubmit={submit(submitRequest)}>
@@ -359,6 +403,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <EncounterPicker id="im-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={set("encounter")}/>
      {tried==="request"&&!(uuid.test(f.patient)&&uuid.test(f.encounter))&&<FormError message={t.pickBoth}/>}
     </FormSection>
+    {uuid.test(f.patient)&&<PatientBanner name={patientName(f.patient)} identifier={f.patient.slice(0,8)} demographics={f.contrast?t.contrast:undefined} location={title(t,"M12-S02")} allergy={formAllergy} lang={lang}/>}
     <FormSection legend={t.procedure} columns={2}>
      <Field label={t.modality} lang={lang} required error={need("request",!!f.modality)}><select id="im-mo" value={f.modality} onChange={e=>set("modality")(e.target.value)}><option value="">{t.select}</option>{modalities.map(m=><option key={m}>{m}</option>)}</select></Field>
      <Field label={t.priority} lang={lang} required><select id="im-pr" value={f.priority} onChange={e=>set("priority")(e.target.value)}>{["ROUTINE","URGENT","ASAP","STAT"].map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
@@ -427,10 +472,10 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {!queue?<UnreadList failure={failure}/>:!queue.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.accession}</th><th>{t.patient}</th><th>#</th><th>{t.author}</th><th>{t.submitted}</th><th>{t.select}</th></tr></thead>
     <tbody>{queue.map(v=><tr key={v.versionId}><td>{v.accessionNumber}</td><td>{v.patientId?patientName(v.patientId):"—"}</td><td>{v.versionNo} {v.kind==="AMENDMENT"?"· "+t.amended:""}</td><td>{staff(v.authorId)}</td><td>{v.criticalFinding?t.criticalShort+" · ":""}{v.submittedAt?showTime(v.submittedAt):"—"}</td>
      <td><button type="button" className={secondary} disabled={busy} onClick={()=>{set("reasonCode")("");void open(v.requestId);}}><FolderOpen {...I}/>{t.openResult}</button></td></tr>)}</tbody></table></div>}</div>
-   {detail&&verifying&&<form className={styles.panel+" form-stack"} noValidate onSubmit={submit(()=>verify(verifying))}>
+   {detail&&verifying&&<><form className={styles.panel+" form-stack"} noValidate onSubmit={submit(()=>verify(verifying))}>
     <h2>{detail.accessionNumber} · {detail.procedureDisplay}</h2>{requestFacts}
     {detail.reports.filter(r=>r.versionId===verifying.versionId).map(reportText)}
     <Field label={t.returnReason} lang={lang} hint={t.codeHint} error={need("return",reason.test(f.reasonCode))}><input id="im-vr" value={f.reasonCode} maxLength={64} autoComplete="off" spellCheck={false} onChange={e=>set("reasonCode")(e.target.value.toUpperCase())}/></Field>
-    <FormActions primary={t.s07a} primaryClassName={primary} icon={<ShieldCheck {...I}/>} busy={busy} disabled={!detail.reports.some(r=>r.versionId===verifying.versionId)} secondary={<><button type="button" className={secondary} disabled={busy} onClick={()=>returnIt(verifying)}><Undo2 {...I}/>{t.returnReport}</button><button type="button" className={secondary} onClick={()=>window.print()}>{lang==="fr"?"Imprimer le compte rendu":"Print report"}</button></>}/></form>}</>}
+    <FormActions primary={t.s07a} primaryClassName={primary} icon={<ShieldCheck {...I}/>} busy={busy} disabled={!detail.reports.some(r=>r.versionId===verifying.versionId)} secondary={<><button type="button" className={secondary} disabled={busy} onClick={()=>returnIt(verifying)}><Undo2 {...I}/>{t.returnReport}</button><button type="button" className={secondary} onClick={()=>window.print()}>{lang==="fr"?"Imprimer le compte rendu":"Print report"}</button></>}/></form>{doctorActionsBar}</>}</>}
  </fieldset></section>;
 }

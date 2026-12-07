@@ -24,6 +24,9 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import type {MouseEvent} from "react";
 import {handOff,takeContext,M08_ROUTE} from "../../lib/m08/task-context";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {setEncounterContext,takeEncounterContext} from "../encounters/encounter-context";
+import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 
 /**
  * M08-S01..S07 [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]. Talks only to /api/medication/proxy (503 module_not_authorized / cell_not_integrated until enabled and integrated).
@@ -83,6 +86,7 @@ function Select({id,label:text,value,options,onChange,show,lang,required}:{id:st
 }
 
 type Review={checked:number;notChecked:number;more:boolean;held:{orderId:string;patientId:string;medication:string;reasonCode:string}[]};
+type EncounterDiagnosis={diagnosisId:string;codeSystem:string;code:string;display:string;status:string};
 export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();
@@ -98,15 +102,49 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const router=useRouter();
  const [autoOrder,setAutoOrder]=useState("");
  const [savedEditor,setSavedEditor]=useState(()=>JSON.stringify(blankEditor()));
+ const [encDx,setEncDx]=useState<{encounter:string;state:"idle"|"loading"|"ok"|"unavailable";rows:EncounterDiagnosis[]}>({encounter:"",state:"idle",rows:[]});
  useEffect(()=>{
-  // Older links carried ?patient= / ?patientId= / ?order=: honour them once, then scrub the identifiers from the address bar and history entry.
-  const q=new URLSearchParams(location.search),legacy={patient:q.get("patientId")??q.get("patient")??undefined,order:q.get("order")??undefined};
-  if(q.has("patientId")||q.has("patient")||q.has("order"))history.replaceState(history.state,"",location.pathname);
-  const v=takeContext()??((legacy.patient||legacy.order)?legacy:null);
-  if(v?.patient){setPatient(v.patient);if(screen==="M08-S02")void loadRecons(v.patient);if(screen==="M08-S03")setEditor(e=>({...e,patient:v.patient??""}));}
-  if(v?.order){setOrder(v.order);if(screen==="M08-S04"||screen==="M08-S05"||screen==="M08-S06")setAutoOrder(v.order);}
+  // Older links carried ?patient= / ?patientId= / ?encounterId= / ?order=: honour them once, then scrub the identifiers from the address bar and history entry.
+  const q=new URLSearchParams(location.search);
+  const qp=(k:string)=>{const raw=q.get(k)?.trim().toLowerCase()??"";return uuid.test(raw)?raw:undefined;};
+  const legacy={patient:qp("patientId")??qp("patient"),encounter:qp("encounterId"),order:qp("order")};
+  if(q.has("patientId")||q.has("patient")||q.has("encounterId")||q.has("order"))history.replaceState(history.state,"",location.pathname);
+  const m08=takeContext();
+  const enc=takeEncounterContext();
+  const patHanded=takePatientHandoff();
+  const initPatient=m08?.patient??enc?.patient??legacy.patient??patHanded??undefined;
+  const initEncounter=(!m08?.patient||enc?.patient===m08.patient?enc?.encounter:undefined)??(!m08?.patient||!legacy.patient||legacy.patient===m08.patient?legacy.encounter:undefined);
+  const initOrder=m08?.order??legacy.order??undefined;
+  if(initPatient){
+   setPatient(initPatient);
+   if(screen==="M08-S02")void loadRecons(initPatient);
+  }
+  if(initEncounter)setEncounter(initEncounter);
+  if(screen==="M08-S03"&&(initPatient||initEncounter)){
+   const nextEditor={...blankEditor(),patient:initPatient??"",encounter:initEncounter??""};
+   setEditor(nextEditor);
+   setSavedEditor(JSON.stringify(nextEditor));
+  }
+  if(initOrder){setOrder(initOrder);if(screen==="M08-S04"||screen==="M08-S05"||screen==="M08-S06")setAutoOrder(initOrder);}
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
+ useEffect(()=>{
+  if(screen!=="M08-S03"||!uuid.test(editor.encounter)){setEncDx({encounter:"",state:"idle",rows:[]});return;}
+  const encId=editor.encounter.toLowerCase();
+  let live=true;
+  setEncDx({encounter:encId,state:"loading",rows:[]});
+  void fetch("/api/diagnoses/proxy/lineage/"+encId,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}})
+   .then(async r=>{
+    if(!live)return;
+    if(!r.ok){setEncDx({encounter:encId,state:"unavailable",rows:[]});return;}
+    const j=await r.json().catch(()=>null) as {diagnoses?:EncounterDiagnosis[]}|null;
+    if(!live)return;
+    if(Array.isArray(j?.diagnoses))setEncDx({encounter:encId,state:"ok",rows:j.diagnoses.filter(d=>d&&uuid.test(d.diagnosisId)&&d.status==="ACTIVE")});
+    else setEncDx({encounter:encId,state:"unavailable",rows:[]});
+   })
+   .catch(()=>{if(live)setEncDx({encounter:encId,state:"unavailable",rows:[]});});
+  return()=>{live=false;};
+ },[screen,editor.encounter]);
  const fail=(code:string)=>{if(isRefusalCode(code)){setRefusal(code);setStatus("");return;}setError(errorText(lang,code)===code.replaceAll("_"," ")?serverMessage(code,lang):errorText(lang,code));setStatus("");};
  const send=useCallback(async <T,>(key:string,route:string,body:Record<string,unknown>):Promise<T|null>=>{
   const commandId=pending.current[key]??(pending.current[key]=crypto.randomUUID());
@@ -149,6 +187,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const choosePatient=(id:string)=>{setPatient(id);setEncounter("");setRecons([]);setReconRead(false);setReconFail(null);setLines([blankLine()]);if(screen==="M08-S02"&&id)void run(()=>loadRecons(id));};
  const chooseOrder=(id:string)=>{setOrder(id);setDetail(null);setError("");if(id)void run(()=>loadDetail(id));};
  const orderLink=(id:string)=><Link href={here("M08-S05")} onClick={go(here("M08-S05"),{order:id})} data-m08-order-link="M08-S05" style={wrap}><ChevronRight className="icon-sm" aria-hidden="true"/>{t("open")}</Link>;
+ const clinicalHref=(target:"M05-S01"|"M08-S03"|"M05-S02",patientId:string,encounterId:string)=>{const qs=new URLSearchParams({patientId,encounterId}).toString();return `${screenPath(target)}?${qs}`;};
+ const carryClinical=(patientId:string,encounterId:string,forM08=false)=>{setEncounterContext({patient:patientId,encounter:encounterId});setPatientHandoff(patientId);if(forM08)handOff({patient:patientId});};
  const doseText=(q?:FhirQty)=>q?q.value+" "+q.code:"";
 
  const orderPatientBanner=detail&&<PatientBanner
@@ -253,7 +293,16 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
      <Field id="e-du" lang={lang} numeric wide label={t("duration")} value={editor.duration} onChange={set("duration")}/><TerminologyPicker id="e-du2" lang={lang} systemLabel={t("durationSystem")} codeLabel={t("durationUnit")} system={editor.durationSystem} code={editor.durationUnit} onChange={(sys,c)=>setEditor(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
      <Field id="e-q" lang={lang} numeric wide label={t("dispenseQty")} value={editor.dispense} onChange={set("dispense")}/><TerminologyPicker id="e-q2" lang={lang} systemLabel={t("dispenseSystem")} codeLabel={t("dispenseUnit")} system={editor.dispenseSystem} code={editor.dispenseUnit} onChange={(sys,c)=>setEditor(x=>({...x,dispenseSystem:sys,dispenseUnit:c}))}/></FormSection>
     <FormSection legend={t("indicationLegend")} columns={2} note={t("indicationHint")}>
-     <Field id="e-i" lang={lang} wide label={t("indication")} value={editor.indication} onChange={set("indication")}/><Field id="e-dx" lang={lang} wide label={t("diagnosis")} value={editor.diagnosis} onChange={set("diagnosis")}/></FormSection>
+     <Field id="e-i" lang={lang} wide label={t("indication")} value={editor.indication} onChange={set("indication")}/>
+     {encDx.state==="ok"&&encDx.rows.length>0
+      ?<KitField label={t("diagnosis")} lang={lang} wide>
+        <select id="e-dx" value={editor.diagnosis} onChange={e=>set("diagnosis")(e.target.value)}>
+         <option value="">{t("selectOne")}</option>
+         {editor.diagnosis&&!encDx.rows.some(d=>d.diagnosisId===editor.diagnosis)&&<option value={editor.diagnosis}>{short(editor.diagnosis)}</option>}
+         {encDx.rows.map(d=><option key={d.diagnosisId} value={d.diagnosisId}>{d.code} · {d.display}</option>)}
+        </select>
+       </KitField>
+      :<Field id="e-dx" lang={lang} wide label={t("diagnosis")} value={editor.diagnosis} onChange={set("diagnosis")}/>}</FormSection>
     <FormSection legend={t("weight")} columns={2} note={t("tripleHint")}>
      <Field id="e-w" lang={lang} numeric wide label={t("weight")} value={editor.weight} onChange={set("weight")}/><TerminologyPicker id="e-w2" lang={lang} systemLabel={t("weightSystem")} codeLabel={t("weightUnit")} system={editor.weightSystem} code={editor.weightUnit} onChange={(sys,c)=>setEditor(x=>({...x,weightSystem:sys,weightUnit:c}))}/></FormSection>
     <FormActions primary={t("saveDraft")} primaryClassName={created?actions.secondary:"button"} icon={<Save aria-hidden="true"/>} busy={busy} secondary={
@@ -286,7 +335,13 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     <div className={styles.actions}>
      {doseTimes.length<100&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>setDoseTimes(ts=>[...ts,""])}><Plus aria-hidden="true"/>{t("addTime")}</button>}
      <button className="button" type="submit" disabled={busy}><Send aria-hidden="true"/>{t("issueSubmit")}</button></div></form>}</section>}
-  {screen==="M08-S05"&&<>{orderPicker}{detail&&<><section className={styles.panel} aria-labelledby="md-det"><h2 id="md-det">{t("signed")}</h2>{orderSummary}<div className={styles.actions}><Link href={here("M08-S06")} onClick={go(here("M08-S06"),{order:detail.orderId})} data-m08-target="M08-S06" className="button"><FilePen className="icon-md" aria-hidden="true"/>{t("requestChange")}</Link></div></section>
+  {screen==="M08-S05"&&<>{orderPicker}{detail&&<><section className={styles.panel} aria-labelledby="md-det"><h2 id="md-det">{t("signed")}</h2>{orderSummary}<div className={styles.actions}><Link href={here("M08-S06")} onClick={go(here("M08-S06"),{order:detail.orderId})} data-m08-target="M08-S06" className="button"><FilePen className="icon-md" aria-hidden="true"/>{t("requestChange")}</Link></div>
+   <div className={styles.actions} aria-label={lang==="fr"?"Actions cliniques":"Clinical Actions"} style={{marginTop:"0.75rem",paddingTop:"0.75rem",borderTop:"1px solid var(--divider,#D9E0E7)"}}>
+    <span style={{fontSize:"0.82rem",fontWeight:600,color:"var(--secondary,#475569)",alignSelf:"center"}}>{lang==="fr"?"Actions cliniques :":"Clinical Actions:"}</span>
+    <Link href={clinicalHref("M05-S01",detail.patientId,detail.encounterId)} onClick={()=>carryClinical(detail.patientId,detail.encounterId)} className={actions.secondary}><FileText className="icon-md" aria-hidden="true"/>{lang==="fr"?"Dossier patient":"Patient Chart"}</Link>
+    <Link href={clinicalHref("M08-S03",detail.patientId,detail.encounterId)} onClick={()=>carryClinical(detail.patientId,detail.encounterId,true)} className={actions.secondary}><FilePen className="icon-md" aria-hidden="true"/>{lang==="fr"?"Prescrire":"Prescribe"}</Link>
+    <Link href={clinicalHref("M05-S02",detail.patientId,detail.encounterId)} onClick={()=>carryClinical(detail.patientId,detail.encounterId)} className={actions.secondary}><ClipboardList className="icon-md" aria-hidden="true"/>{lang==="fr"?"Rédiger une note":"Write Note"}</Link>
+   </div></section>
    <section className={styles.panel}><h2>{t("fulfilment")}</h2>{detail.fulfilment.length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment)}</section>
    <section className={styles.panel}><h2>{t("administrations")}</h2><p role="status">{t("administrationsNA")}</p></section>
    <section className={styles.panel}><h2>{t("changes")}</h2><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("version")}</th><th>{t("status")}</th><th>{t("reasonCol")}</th><th>{t("effective")}</th><th>{t("recordedAt")}</th></tr></thead><tbody>{detail.versions.map(v=><tr key={v.version}><td>{v.version}</td><td>{label(lang,"st",v.status)}</td><td>{v.reasonCode??"-"}</td><td>{v.effectiveAt?showTime(v.effectiveAt):"-"}</td><td>{showTime(v.recordedAt)}</td></tr>)}</tbody></table></div></section></>}</>}

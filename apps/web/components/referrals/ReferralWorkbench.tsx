@@ -20,6 +20,8 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {api as schedulingApi,type Row as AppointmentRow} from "../../lib/scheduling/client";
 import {EvidenceProofPicker} from "./EvidenceProofPicker";
 import {sha256Hex} from "../../lib/ui/sha256";
+import {takeEncounterContext} from "../encounters/encounter-context";
+import {takePatientHandoff} from "../encounters/patient-handoff";
 const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+local.root,primaryAction:local.primaryAction};
 export type Screen="M16-S01"|"M16-S02"|"M16-S03"|"M16-S04"|"M16-S05";
 type Locale="en"|"fr";
@@ -144,6 +146,20 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   }
  },[filter]);
  useEffect(()=>{void refresh();},[refresh]);
+ useEffect(()=>{
+  const q=new URLSearchParams(location.search);
+  const qp=(k:string)=>{const raw=q.get(k)?.trim().toLowerCase()??"";return uuid.test(raw)?raw:null;};
+  const up=qp("patientId"),ue=qp("encounterId");
+  if(q.has("patientId")||q.has("encounterId"))history.replaceState(history.state,"",location.pathname);
+  const enc=takeEncounterContext();
+  const pat=!enc&&!up?takePatientHandoff():null;
+  const patientRef=enc?.patient??up??pat;
+  const encounterRef=enc?.encounter??ue;
+  if(screen==="M16-S02"&&(patientRef||encounterRef)){
+   setForm(s=>({...s,...(patientRef?{patientRef}:{}),...(encounterRef?{encounterRef}:{})}));
+  }
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
  const names=usePatientNames(rows.map(r=>r.patient_ref));
  // The worklist refreshes by itself; a list extended with "load more" is left as it is.
  useAutoRefresh(()=>{if(!busy&&rows.length<=50)void refresh();},state==="ready");

@@ -11,7 +11,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import Link from "next/link";
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
-import type {ReactNode} from "react";
+import type {MouseEvent as ReactMouseEvent,ReactNode} from "react";
 import {bff,uuid,reason} from "../../lib/clinical-bff";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {sha256Hex} from "../../lib/ui/sha256";
@@ -22,6 +22,8 @@ import workspace from "./lab-workspace.module.css";
 import {LabSettings} from "./LabSettings";
 import {printLabel} from "./specimen-label";
 import {handoffLabTask,takeLabTask,clearLabTask,type LabContext} from "./lab-workflow";
+import {takeEncounterContext,setEncounterContext} from "../encounters/encounter-context";
+import {takePatientHandoff,setPatientHandoff} from "../encounters/patient-handoff";
 import {ArrowLeft,ArrowRight,BellRing,Check,CheckCheck,FilePen,FileCheck2,MousePointerClick,PackageCheck,PackageX,Pencil,PhoneCall,Printer,RefreshCw,RotateCw,Send,ShieldCheck,TestTube,Undo2,X} from "lucide-react";
 const I={size:20,"aria-hidden":true} as const;
 const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+workspace.root,panel:baseStyles.panel+" "+workspace.panel};
@@ -72,6 +74,24 @@ function TaskLink({screen,context,children}:{screen:Screen;context?:LabContext;c
  return <Link href={screenPath(screen)} onClick={event=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;if(context)handoffLabTask(screen,context);else clearLabTask();}}>{children}<ArrowRight {...I}/></Link>;
 }
 function TaskReturn({order,t}:{order?:string;t:T}){return <div className={workspace.links}><TaskLink screen="M11-S01" context={order?{order}:undefined}><ArrowLeft {...I}/>{t.names["M11-S01"]}</TaskLink></div>;}
+function DoctorActions({patientId,encounterId,lang}:{patientId:string;encounterId?:string;lang:Locale}){
+ const pid=patientId.trim().toLowerCase();
+ if(!uuid.test(pid))return null;
+ const eid=encounterId&&uuid.test(encounterId.trim())?encounterId.trim().toLowerCase():"";
+ const hrefFor=(target:string)=>{const q=new URLSearchParams({patientId:pid});if(eid)q.set("encounterId",eid);return screenPath(target)+"?"+q.toString();};
+ const handoff=(event:ReactMouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;setPatientHandoff(pid);if(eid)setEncounterContext({patient:pid,encounter:eid});};
+ const items:[string,string][]=[
+  ["M05-S01",lang==="fr"?"Dossier patient":"Back to patient chart"],
+  ["M08-S03",lang==="fr"?"Prescrire":"Prescribe"],
+  ["M11-S02",lang==="fr"?"Demander un suivi labo":"Order follow-up lab"],
+  ["M12-S02",lang==="fr"?"Demander une imagerie":"Order imaging"],
+  ["M05-S02",lang==="fr"?"Rédiger une note":"Write note"],
+  ["M02-S02",lang==="fr"?"Planifier un suivi":"Schedule follow-up"],
+ ];
+ return <div className={styles.panel}><h3>{lang==="fr"?"Actions cliniques de suivi":"Follow-up clinical actions"}</h3>
+  <div className={workspace.links}>{items.map(([target,label])=><Link key={target} href={hrefFor(target)} onClick={handoff}>{label}<ArrowRight {...I}/></Link>)}</div>
+ </div>;
+}
 /** Now as a datetime-local value, so the time field shows the browser clock instead of a raw ISO string. */
 const localNow=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 const LangContext=createContext<Locale>("en");
@@ -164,14 +184,29 @@ function Orders({t,get,post,busy,setNotice}:Props){
  const [names,setNames]=useState<Record<string,string>>({});
  useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>{if(r&&Array.isArray(r.versions))setNames(Object.fromEntries(r.versions.filter(v=>v.status==="ACTIVE").map(v=>[s(v.testCode),s(v.display)||s(v.testCode)])));});},[get]);
  const label=(codes:unknown)=>((codes??[]) as string[]).map(c=>names[c]??c).join(", ")||"—";
- const [status,setStatus]=useState("");const [rows,setRows]=useState<Row[]>([]),[read,setRead]=useState(false);const [sel,setSel]=useState(-1);const [detail,setDetail]=useState<Row|null>(null);const [cancel,setCancel]=useState("");
+ const [status,setStatus]=useState("");const [query,setQuery]=useState("");const [rows,setRows]=useState<Row[]>([]),[read,setRead]=useState(false);const [selId,setSelId]=useState("");const [detail,setDetail]=useState<Row|null>(null);const [cancel,setCancel]=useState("");
  const sequence=useRef(0),handedContext=useRef<LabContext|null>(null);
+ useEffect(()=>{
+  let initialFilter="";
+  if(typeof window!=="undefined"){
+   const params=new URLSearchParams(window.location.search);
+   const p=(params.get("patientId")??"").trim().toLowerCase();
+   if(uuid.test(p))initialFilter=p;
+   if(params.has("patientId")){
+    params.delete("patientId");
+    const qs=params.toString();
+    window.history.replaceState(window.history.state,"",window.location.pathname+(qs?"?"+qs:"")+window.location.hash);
+   }
+  }
+  if(!initialFilter){const handoff=takePatientHandoff();if(handoff)initialFilter=handoff;}
+  if(initialFilter)setQuery(initialFilter);
+ },[]);
  const load=useCallback(async(initial?:string)=>{
-  const request=++sequence.current;setRows([]);setRead(false);setSel(-1);setDetail(null);
+  const request=++sequence.current;setRows([]);setRead(false);setSelId("");setDetail(null);
   const r=await get<{orders:Row[]}>(status?"orders/status/"+status:"orders");
   if(request!==sequence.current||!r||!Array.isArray(r.orders))return;
   setRows(r.orders);setRead(true);
-  if(initial){const i=r.orders.findIndex(row=>s(row.orderId)===initial);if(i>=0){setSel(i);const d=await get<Row>("orders/"+initial);if(request===sequence.current&&d&&s(d.orderId)===initial){setDetail(d);handedContext.current=null;}}}
+  if(initial){const i=r.orders.findIndex(row=>s(row.orderId)===initial);if(i>=0){setSelId(initial);const d=await get<Row>("orders/"+initial);if(request===sequence.current&&d&&s(d.orderId)===initial){setDetail(d);handedContext.current=null;}}}
  },[get,status]);
  useEffect(()=>{handedContext.current=takeLabTask("M11-S01")??handedContext.current;void load(handedContext.current?.order);return()=>{sequence.current++;};},[load]);
  // Background refresh: rows are replaced in place and the open order stays selected; a failed read keeps the rows and shows the outage banner.
@@ -179,18 +214,22 @@ function Orders({t,get,post,busy,setNotice}:Props){
   const request=sequence.current;
   const r=await get<{orders:Row[]}>(status?"orders/status/"+status:"orders");
   if(request!==sequence.current||!r||!Array.isArray(r.orders))return;
-  setRows(r.orders);setRead(true);setSel(detail?r.orders.findIndex(row=>s(row.orderId)===s(detail.orderId)):-1);
+  setRows(r.orders);setRead(true);if(detail&&!r.orders.some(row=>s(row.orderId)===s(detail.orderId)))setSelId("");
  },[get,status,detail]);
  useAutoRefresh(refreshRows,!busy);
  const patientName=usePatientNames(rows.map(r=>s(r.patientId)));
  const detailAllergy=usePatientAllergyStatus(detail?s(detail.patientId):null,lang);
- const open=async(i:number)=>{const id=s(rows[i]?.orderId);if(!uuid.test(id)||busy)return;const request=++sequence.current;setSel(i);setDetail(null);setCancel("");const d=await get<Row>("orders/"+id);if(request===sequence.current&&d&&s(d.orderId)===id)setDetail(d);};
+ const needle=query.trim().toLowerCase();
+ const filteredRows=needle?rows.filter(r=>s(r.patientId).toLowerCase().includes(needle)||patientName(r.patientId).toLowerCase().includes(needle)||label(r.testCodes).toLowerCase().includes(needle)||s(r.orderId).toLowerCase().includes(needle)||stateLabel(r.priority,lang).toLowerCase().includes(needle)||stateLabel(r.status,lang).toLowerCase().includes(needle)):rows;
+ const open=async(i:number)=>{const id=s(filteredRows[i]?.orderId);if(!uuid.test(id)||busy)return;const request=++sequence.current;setSelId(id);setDetail(null);setCancel("");const d=await get<Row>("orders/"+id);if(request===sequence.current&&d&&s(d.orderId)===id)setDetail(d);};
  const id=detail?s(detail.orderId):"";
+ const selectedIndex=selId?filteredRows.findIndex(r=>s(r.orderId)===selId):-1;
  return <>
   <div className={styles.panel}><div className={styles.grid}>
-   <label className={styles.field} htmlFor="lo-status">{t.status}<select id="lo-status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">—</option>{["REQUESTED","ACCEPTED","COLLECTED","RECEIVED","PROCESSED","VERIFIED","RECOLLECT_REQUIRED","CANCELLED"].map(x=><option key={x} value={x}>{stateLabel(x,langOf(t))}</option>)}</select></label></div>
+   <label className={styles.field} htmlFor="lo-status">{t.status}<select id="lo-status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">—</option>{["REQUESTED","ACCEPTED","COLLECTED","RECEIVED","PROCESSED","VERIFIED","RECOLLECT_REQUIRED","CANCELLED"].map(x=><option key={x} value={x}>{stateLabel(x,langOf(t))}</option>)}</select></label>
+   <label className={styles.field} htmlFor="lo-filter">{lang==="fr"?"Filtrer (patient, examen, état)":"Filter (patient, test, status)"}<input id="lo-filter" type="search" value={query} autoComplete="off" spellCheck={false} placeholder={lang==="fr"?"Nom du patient, examen ou identifiant...":"Patient name, test, or ID..."} onChange={e=>setQuery(e.target.value)}/></label></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}><RefreshCw {...I}/>{t.load}</button><TaskLink screen="M11-S02">{t.openRequest}</TaskLink></div></div>
-  <Table head={[t.patient,t.tests,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>void open(i)} empty={t.empty} rows={!read?undefined:rows.map(r=>[patientName(r.patientId),label(r.testCodes),stateLabel(r.priority,langOf(t)),stateLabel(r.status,langOf(t))])}/>
+  <Table head={[t.patient,t.tests,t.priority,t.status]} idKey={t.select} selected={selectedIndex} pick={i=>void open(i)} empty={t.empty} rows={!read?undefined:filteredRows.map(r=>[patientName(r.patientId),label(r.testCodes),stateLabel(r.priority,langOf(t)),stateLabel(r.status,langOf(t))])}/>
   {detail&&<div className={styles.panel}><h2>{t.names["M11-S02"]}</h2>
    <PatientBanner name={patientName(detail.patientId)} identifier={s(detail.patientId).slice(0,8)} demographics={`${label(detail.tests)} · ${stateLabel(detail.priority,lang)}`} location={stateLabel(detail.status,lang)} allergy={detailAllergy} lang={lang}/>
    <p>{t.patient}: {patientName(detail.patientId)} · {t.priority}: {stateLabel(detail.priority,langOf(t))} · {t.status}: {stateLabel(detail.status,langOf(t))}</p><p>{t.tests}: {label(detail.tests)}</p>{s(detail.indication)&&<p>{t.indication}: {s(detail.indication)}</p>}{s(detail.collectionConstraints)&&<p>{t.constraints}: {s(detail.collectionConstraints)}</p>}
@@ -212,13 +251,36 @@ function Orders({t,get,post,busy,setNotice}:Props){
 function Request({t,get,post,busy}:Props){
  const lang=langOf(t);
  const blank={patient:"",encounter:"",priority:"ROUTINE",tests:[] as string[],indication:"",constraints:""};
- const [f,setF]=useState(blank),[error,setError]=useState("");
+ const [f,setF]=useState(blank),[error,setError]=useState(""),[testQuery,setTestQuery]=useState("");
  const [catalog,setCatalog]=useState<Row[]|null>(null);
+ useEffect(()=>{
+  const encCtx=takeEncounterContext();
+  let urlPatient="",urlEncounter="";
+  if(typeof window!=="undefined"){
+   const params=new URLSearchParams(window.location.search);
+   const p=(params.get("patientId")??"").trim().toLowerCase();
+   const e=(params.get("encounterId")??"").trim().toLowerCase();
+   if(uuid.test(p))urlPatient=p;
+   if(uuid.test(e))urlEncounter=e;
+   if(params.has("patientId")||params.has("encounterId")){
+    params.delete("patientId");params.delete("encounterId");
+    const qs=params.toString();
+    window.history.replaceState(window.history.state,"",window.location.pathname+(qs?"?"+qs:"")+window.location.hash);
+   }
+  }
+  const initialPatient=encCtx?.patient||urlPatient||takePatientHandoff()||"";
+  const initialEncounter=encCtx?.encounter||(urlEncounter&&(!encCtx?.patient||encCtx.patient===urlPatient)?urlEncounter:"");
+  if(initialPatient)setF(x=>({...x,patient:initialPatient,encounter:initialEncounter}));
+ },[]);
  useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>setCatalog(r?r.versions.filter(v=>v.status==="ACTIVE"&&Array.isArray(v.requiredAnalytes)&&v.requiredAnalytes.length>0):null));},[get]);
+ const patientName=usePatientNames(f.patient?[f.patient]:[]);
+ const allergyStatus=usePatientAllergyStatus(f.patient||null,lang);
+ const needle=testQuery.trim().toLowerCase();
+ const filteredCatalog=catalog&&needle?catalog.filter(c=>s(c.display).toLowerCase().includes(needle)||s(c.testCode).toLowerCase().includes(needle)||s(c.specimenTypeCode).toLowerCase().includes(needle)||(Array.isArray(c.requiredAnalytes)&&(c.requiredAnalytes as string[]).join(" ").toLowerCase().includes(needle))):catalog;
  const submit=async()=>{
   if(!uuid.test(f.patient)||!uuid.test(f.encounter)||!f.tests.length){setError(t.invalid);return;}
   setError("");
-  if(await post("orders",{patientId:f.patient.toLowerCase(),encounterId:f.encounter.toLowerCase(),priority:f.priority,tests:f.tests,...(f.indication.trim()?{indication:f.indication.trim()}:{}),...(f.constraints.trim()?{collectionConstraints:f.constraints.trim()}:{})}))setF(blank);
+  if(await post("orders",{patientId:f.patient.toLowerCase(),encounterId:f.encounter.toLowerCase(),priority:f.priority,tests:f.tests,...(f.indication.trim()?{indication:f.indication.trim()}:{}),...(f.constraints.trim()?{collectionConstraints:f.constraints.trim()}:{})})){setF(blank);setTestQuery("");}
  };
  return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
   <RequiredNote lang={lang}/>
@@ -226,8 +288,10 @@ function Request({t,get,post,busy}:Props){
    <PatientPicker id="lr-pat" lang={lang} value={f.patient} onChange={patient=>setF(x=>({...x,patient,encounter:""}))}/>
    <EncounterPicker id="lr-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={encounter=>setF(x=>({...x,encounter}))}/>
   </FormSection>
+  {uuid.test(f.patient)&&<PatientBanner name={patientName(f.patient)} identifier={f.patient.slice(0,8)} location={t.names["M11-S02"]} allergy={allergyStatus} lang={lang}/>}
   <FormSection legend={t.testsHint+" *"} columns={2}>
-   {!catalog?<UnreadList/>:catalog.length===0?<StateMessage kind="empty" message={t.none}/>:catalog.map(c=>{const code=s(c.testCode);return <CheckField key={s(c.configId)} lang={lang} label={(s(c.display)||code)+(s(c.specimenTypeCode)?" · "+t.type+": "+s(c.specimenTypeCode):"")+" · "+t.panelRequired+": "+(c.requiredAnalytes as string[]).join(", ")} checked={f.tests.includes(code)} onChange={on=>setF(x=>({...x,tests:on?[...x.tests,code]:x.tests.filter(y=>y!==code)}))}/>;})}
+   {catalog&&catalog.length>0&&<Field label={lang==="fr"?"Filtrer les examens (nom, code, échantillon)":"Filter tests (name, code, specimen)"} lang={lang} wide><input id="lr-search" type="search" value={testQuery} autoComplete="off" spellCheck={false} placeholder={lang==="fr"?"Rechercher un examen...":"Search tests by name, code, or specimen..."} onChange={e=>setTestQuery(e.target.value)}/></Field>}
+   {!filteredCatalog?<UnreadList/>:catalog?.length===0?<StateMessage kind="empty" message={t.none}/>:filteredCatalog.length===0?<StateMessage kind="empty" message={t.empty}/>:filteredCatalog.map(c=>{const code=s(c.testCode);return <CheckField key={s(c.configId)} lang={lang} label={(s(c.display)||code)+(s(c.specimenTypeCode)?" · "+t.type+": "+s(c.specimenTypeCode):"")+" · "+t.panelRequired+": "+(c.requiredAnalytes as string[]).join(", ")} checked={f.tests.includes(code)} onChange={on=>setF(x=>({...x,tests:on?[...x.tests,code]:x.tests.filter(y=>y!==code)}))}/>;})}
   </FormSection>
   <FormSection legend={t.names["M11-S02"]} columns={2}>
    <Select id="lr-pri" label={t.priority} required value={f.priority} onChange={priority=>setF(x=>({...x,priority}))}>{PRIORITIES.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</Select>
@@ -488,24 +552,45 @@ function Critical({t,get,post,busy,setNotice}:Props){
    </FormSection>
    <FormActions primary={t.ack} primaryClassName={workspace.primaryAction} icon={<CheckCheck {...I}/>} busy={busy} disabled={sel<0||!rb}/>
   </form>
+  {sel>=0&&rows[sel]&&<DoctorActions patientId={s(rows[sel].patientId)} encounterId={s(rows[sel].encounterId)} lang={lang}/>}
  </>;
 }
 function ReportScreen({t,get,post,busy,setNotice}:Props){
- const [orderId,setOrderId]=useState("");const [reports,setReports]=useState<Row[]>([]),[read,setRead]=useState(false);const [results,setResults]=useState<Row[]>([]);const [sel,setSel]=useState(-1);
+ const lang=langOf(t);
+ const [orderId,setOrderId]=useState("");const [order,setOrder]=useState<Row|null>(null);const [reports,setReports]=useState<Row[]>([]),[read,setRead]=useState(false);const [results,setResults]=useState<Row[]>([]);const [sel,setSel]=useState(-1);
  const sequence=useRef(0),handedContext=useRef<LabContext|null>(null);
- useEffect(()=>{handedContext.current=takeLabTask("M11-S09")??handedContext.current;const context=handedContext.current;if(context){setOrderId(context.order);void load(context.order);}return()=>{sequence.current++;};},[]);
  const [f,setF]=useState({reason:"",note:"",test:"",analyte:"",kind:"QUANTITY",value:"",unit:"",at:localNow()});
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const load=useCallback(async(initial?:string)=>{
-  const id=(initial??orderId).toLowerCase();if(!uuid.test(id))return;const request=++sequence.current;setReports([]);setResults([]);setRead(false);setSel(-1);
-  const r=await get<{reports:Row[]}>("orders/"+id+"/reports");if(request!==sequence.current||!r||!Array.isArray(r.reports))return;
-  const x=await get<{results:Row[]}>("orders/"+id+"/results");if(request===sequence.current&&x&&Array.isArray(x.results)){setReports(r.reports);setRead(true);setResults(x.results.filter(y=>y.status==="VERIFIED"));handedContext.current=null;}
+  const id=(initial??orderId).toLowerCase();if(!uuid.test(id))return;const request=++sequence.current;setOrder(null);setReports([]);setResults([]);setRead(false);setSel(-1);
+  const [d,r,x]=await Promise.all([get<Row>("orders/"+id),get<{reports:Row[]}>("orders/"+id+"/reports"),get<{results:Row[]}>("orders/"+id+"/results")]);
+  if(request!==sequence.current)return;
+  if(d&&s(d.orderId)===id)setOrder(d);
+  if(!r||!Array.isArray(r.reports)||!x||!Array.isArray(x.results))return;
+  setReports(r.reports);setRead(true);setResults(x.results.filter(y=>y.status==="VERIFIED"));handedContext.current=null;
  },[get,orderId]);
+ useEffect(()=>{
+  handedContext.current=takeLabTask("M11-S09")??handedContext.current;
+  let initialOrder=handedContext.current?.order??"";
+  if(!initialOrder&&typeof window!=="undefined"){
+   const params=new URLSearchParams(window.location.search);
+   const qOrder=(params.get("order")??"").trim().toLowerCase();
+   if(uuid.test(qOrder))initialOrder=qOrder;
+  }
+  if(initialOrder){setOrderId(initialOrder);void load(initialOrder);}
+  return()=>{sequence.current++;};
+ },[]);
  const latest=reports.length?reports[reports.length-1]:null;
- const pick=(value:string)=>{handedContext.current=null;sequence.current++;setOrderId(value);setReports([]);setResults([]);setRead(false);setSel(-1);if(value)void load(value);};
+ const pick=(value:string)=>{handedContext.current=null;sequence.current++;setOrderId(value);setOrder(null);setReports([]);setResults([]);setRead(false);setSel(-1);if(value)void load(value);};
  const chosen=sel>=0?results[sel]:null;
+ const reportPatientId=s(order?.patientId)||s(reports[0]?.patientId)||s(results[0]?.patientId);
+ const reportEncounterId=s(order?.encounterId);
+ const patientName=usePatientNames(reportPatientId?[reportPatientId]:[]);
+ const allergyStatus=usePatientAllergyStatus(reportPatientId||null,lang);
  return <><TaskReturn t={t} order={orderId}/>
   <div className="form-stack"><FormSection legend={t.order}><OrderPicker id="lm-ord" t={t} get={get} statuses="VERIFIED" value={orderId} onChange={pick}/></FormSection></div>
+  {uuid.test(reportPatientId)&&<PatientBanner name={patientName(reportPatientId)} identifier={reportPatientId.slice(0,8)} location={order?stateLabel(order.status,lang):t.names["M11-S09"]} allergy={allergyStatus} lang={lang}/>}
+  {uuid.test(reportPatientId)&&<DoctorActions patientId={reportPatientId} encounterId={reportEncounterId} lang={lang}/>}
   <div className={styles.panel}><div className={styles.actions}><h2>{t.reports}</h2>{read&&reports.length>0&&<button className={actions.secondary} type="button" onClick={()=>window.print()}><Printer {...I}/>{langOf(t)==="fr"?"Imprimer le rapport":"Print lab report"}</button>}</div>
    <Table head={["v",t.released,t.reasonCode,t.note,t.reportResults,t.m31]} empty={t.empty} rows={!read?undefined:reports.map(r=>[s(r.reportVersion),when(r.releasedAt),s(r.amendmentReasonCode)||"—",s(r.amendmentNote)||"—",Array.isArray(r.resultIds)?String(r.resultIds.length):"—",s(r.m31DocumentId)?"v"+s(r.m31DocumentVersion):"—"])}/>
    <p>{t.original}</p></div>

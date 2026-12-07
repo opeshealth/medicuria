@@ -3,6 +3,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,NotePicker,PatientPicker} from "../shared-pickers/pickers";
 import {takePatientHandoff} from "../encounters/patient-handoff";
+import {takeEncounterContext} from "../encounters/encounter-context";
 import {StartVisit} from "./StartVisit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -54,11 +55,10 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
  const {ask,dialog}=useConfirmDialog(lang);
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState(""),[noteId,setNoteId]=useState("");
- useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatient(handed);},[]);
  const [note,setNote]=useState<Note|null>(null),[loadedRevision,setLoadedRevision]=useState(0);
  const [edits,setEdits]=useState<Record<string,string>>({}),[dx,setDx]=useState<DxState>({state:"idle",rows:[]});
  const dxRequest=useRef(0);
- const consumedHandoff=useRef<{screen:NoteScreen;value:ReturnType<typeof takeContext>}|null>(null);
+ const consumedHandoff=useRef<{screen:NoteScreen;value:{patient:string;encounter:string;note?:string}|null}|null>(null);
  const [noVisits,setNoVisits]=useState(false),[visitsEpoch,setVisitsEpoch]=useState(0);
  const onVisitsLoaded=useCallback((rows:unknown[],listed?:boolean)=>setNoVisits(listed===true&&rows.length===0),[]);
  const [autoLoad,setAutoLoad]=useState(false),[loadedFor,setLoadedFor]=useState<{patient:string;encounter:string;note:string;screen:NoteScreen}|null>(null);
@@ -97,12 +97,24 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
   setPatient("");setEncounter("");setNoteId("");setPhase(status===401?"login":"denied");
  },[invalidateRecord,screen]);
  useEffect(()=>{
-  // One-use M05 task hand-off. Clinical text is never put in browser storage.
-  if(!consumedHandoff.current||consumedHandoff.current.screen!==screen)consumedHandoff.current={screen,value:takeContext()};
+  // One-use task hand-off. Clinical text is never put in browser storage.
+  if(!consumedHandoff.current||consumedHandoff.current.screen!==screen){
+   const q=new URLSearchParams(location.search);
+   const qp=(k:string)=>{const raw=q.get(k)?.trim().toLowerCase()??"";return uuid.test(raw)?raw:"";};
+   const up=qp("patientId"),ue=qp("encounterId"),un=qp("noteId");
+   if(q.has("patientId")||q.has("encounterId")||q.has("noteId"))history.replaceState(history.state,"",location.pathname);
+   const m05=takeContext();
+   const enc=m05?null:takeEncounterContext();
+   const fromUrl=!m05&&!enc&&(up||ue||un)?{patient:up,encounter:ue,...(un?{note:un}:{})}:null;
+   const pat=!m05&&!enc&&!fromUrl?takePatientHandoff():null;
+   const resolved=m05??enc??fromUrl??(pat?{patient:pat,encounter:""}:null);
+   consumedHandoff.current={screen,value:resolved};
+  }
   const v=consumedHandoff.current.value;
   invalidateRecord();
   const next={patient:v?.patient??"",encounter:v?.encounter??"",note:v?.note??""};
-  activeScope.current={...next,screen};setPatient(next.patient);setEncounter(next.encounter);setNoteId(next.note);setAutoLoad(!!v?.note);
+  activeScope.current={...next,screen};setPatient(next.patient);setEncounter(next.encounter);setNoteId(next.note);
+  setAutoLoad(!!(next.patient&&next.encounter));
  },[screen,invalidateRecord]);
  useEffect(()=>()=>{recordRequest.current++;dxRequest.current++;recordAbort.current?.abort();},[]);
  const loadDiagnoses=useCallback(async()=>{
@@ -277,7 +289,28 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    }
   }
  },[body,edits,loadedRevision,note,noteId,send,status,title]);
- useEffect(()=>{if(autoLoad&&ids&&uuid.test(noteId)){setAutoLoad(false);setPhase("loading");void readNote(noteId);}},[autoLoad,ids,noteId,readNote]);
+ useEffect(()=>{
+  if(!autoLoad||!ids)return;
+  setAutoLoad(false);
+  if(uuid.test(noteId)){setPhase("loading");void readNote(noteId);return;}
+  let live=true;
+  void (async()=>{
+   try{
+    const r=await fetch(base+"/note-index",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+    if(!live||r.status!==200)return;
+    const j=await r.json() as {patientId?:string;encounterId?:string;data?:{notes?:{id:string;status:string}[]}};
+    if(!live||j?.patientId!==patient||j?.encounterId!==encounter||!Array.isArray(j.data?.notes)||!j.data.notes.length)return;
+    const notes=j.data.notes.filter(n=>n&&uuid.test(n.id));
+    if(!notes.length)return;
+    const preferred=screen==="M05-S02"?notes.find(n=>n.status==="DRAFT"):screen==="M05-S04"?notes.find(n=>n.status==="REVIEW"||n.status==="READY"):notes.find(n=>n.status==="SIGNED"||n.status==="AMENDED");
+    const pick=preferred??notes[0];
+    if(activeScope.current.patient!==patient||activeScope.current.encounter!==encounter||activeScope.current.screen!==screen)return;
+    activeScope.current={patient,encounter,note:pick.id,screen};
+    setNoteId(pick.id);setPhase("loading");void readNote(pick.id);
+   }catch{/* user can pick or start a draft manually */}
+  })();
+  return()=>{live=false;};
+ },[autoLoad,ids,noteId,readNote,base,patient,encounter,screen]);
  useUnsavedNavigation({dirty,pending:commandPending,lang});
  const nid={noteId};
  const busy=phase==="loading"||phase==="saving";

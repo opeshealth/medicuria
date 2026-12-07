@@ -27,7 +27,7 @@ const stayText=(t:T,stay:Stay|null)=>stay?fill(stay.unit==="h"?t.h:t.d,stay.valu
 /** Waiting time from an instant, for result and note rows. */
 const waited=(t:T,iso:string|null,now:Date)=>{if(!iso)return "—";const ms=now.getTime()-Date.parse(iso);if(!(ms>=0))return "—";const h=Math.floor(ms/3600000);return h<24?fill(t.h,h):fill(t.d,Math.floor(h/24));};
 
-function ScreenLink({screen,children,className,context,patientId,caseId}:{screen:string;children:ReactNode;className?:string;context?:EncounterContext;patientId?:string;caseId?:string}){
+function ScreenLink({screen,children,className,context,patientId,caseId,orderId}:{screen:string;children:ReactNode;className?:string;context?:EncounterContext;patientId?:string;caseId?:string;orderId?:string}){
  const base=routes.get(screen);
  if(!base)return <>{children}</>;
  const params=new URLSearchParams();
@@ -38,6 +38,7 @@ function ScreenLink({screen,children,className,context,patientId,caseId}:{screen
  }else{
   if(pid)params.set("patientId",pid);
   if(context?.encounter)params.set("encounterId",context.encounter);
+  if(orderId)params.set("order",orderId);
  }
  const href=params.size?`${base}?${params.toString()}`:base;
  return <Link className={className} href={href} onClick={e=>{if(isEncounterNavigation(e)){if(context)setEncounterContext(context);else if(patientId)setPatientHandoff(patientId);}workspaceNavigationIntent(e,base);}}>{children}</Link>;
@@ -57,11 +58,11 @@ function stateOf(phase:Loaded,t:T):StateProps|undefined{
  return {kind:phase,message:t[phase]};
 }
 
-function PatientCell({id,data,t,screen,encounter,caseId}:{id:string|null;data:DoctorData;t:T;screen:string;encounter?:string;caseId?:string}){
+function PatientCell({id,data,t,screen,encounter,caseId,orderId}:{id:string|null;data:DoctorData;t:T;screen:string;encounter?:string;caseId?:string;orderId?:string}){
  if(!id)return <span className={styles.muted}>{t.nameUnavailable}</span>;
  const n=data.names[id],name=typeof n==="object"?n.name:null;
  return <span className={styles.patient}>
-  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined} patientId={id} caseId={caseId}>{name??(n===undefined&&data.namesConnected?t.loading:t.nameUnavailable)}</ScreenLink>
+  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined} patientId={id} caseId={caseId} orderId={orderId}>{name??(n===undefined&&data.namesConnected?t.loading:t.nameUnavailable)}</ScreenLink>
   <span className={styles.ref}>{t.ref} {shortRef(id)}</span>
   {typeof n==="object"&&n.provisional&&<Badge tone="warning">{t.provisional}</Badge>}
  </span>;
@@ -150,7 +151,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
   patients:<ListPanel key="patients" id="patients" span={span("patients")} title={t.patients} hint={t.patientsHint} icon={BedDouble} screen="M04-S01" t={t} phase={ph("encounters")} rows={patients}
    rowKey={p=>p.encounterId} rowTone={p=>(d.alerts??[]).some(a=>a.patientId===p.patientId&&a.kind==="CRITICAL"&&!a.acknowledged)?"urgent":undefined}
    columns={[
-    {key:"patient",label:t.patient,render:p=><PatientCell id={p.patientId} encounter={p.encounterId} data={data} t={t} screen="M04-S02"/>},
+    {key:"patient",label:t.patient,render:p=><PatientCell id={p.patientId} encounter={p.encounterId} data={data} t={t} screen="M05-S01"/>},
     {key:"location",label:t.location,render:p=>p.location==="bed"?<span>{p.ward}{p.bed?" · "+t.bed+" "+p.bed:""}</span>:p.location==="none"?<span className={styles.muted}>{t.outpatient}</span>:<span className={styles.muted}>{p.location==="pending"?t.loading:t.notConnected}</span>},
     {key:"stay",label:t.stay,numeric:true,render:p=>stayText(t,p.stay)},
     {key:"status",label:t.status,render:p=><Badge tone={p.stage==="DISCHARGE_PLANNED"?"info":undefined}>{codeLabel(p.stage,lang)}</Badge>},
@@ -167,10 +168,10 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"resource",label:t.clinicResource,render:a=>a.resource??"—"},
     {key:"status",label:t.status,render:a=><Badge tone={a.status==="ARRIVED"?"good":a.status==="NO_SHOW"?"warning":undefined}>{codeLabel(a.status,lang)}</Badge>},
    ]}/>,
-  results:<ListPanel key="results" id="results" span={span("results")} title={t.results} hint={t.resultsHint} icon={FlaskConical} screen={results[0]?.source==="imaging"?"M12-S07":"M11-S08"} t={t}
+  results:<ListPanel key="results" id="results" span={span("results")} title={t.results} hint={t.resultsHint} icon={FlaskConical} screen={results[0]?.source==="imaging"?"M12-S01":"M11-S08"} t={t}
    phase={combined([ph("labCritical"),ph("labResults"),ph("imagingResults")])} rows={results} rowKey={r=>(r.source??"")+r.id} rowTone={r=>r.critical?"urgent":undefined}
    columns={[
-    {key:"patient",label:t.patient,render:(r:Result)=><PatientCell id={r.patientId} data={data} t={t} screen={r.source==="imaging"?"M12-S07":r.critical?"M11-S08":"M11-S09"}/>},
+    {key:"patient",label:t.patient,render:(r:Result)=><PatientCell id={r.patientId} data={data} t={t} screen={r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09"} orderId={r.source==="lab"&&!r.critical?r.id:undefined}/>},
     {key:"result",label:t.result,render:(r:Result)=><span className={styles.flags}><span>{r.source==="imaging"?t.imaging+(r.procedure?" · "+r.procedure:""):t.lab+(r.interpretation?" · "+r.interpretation:"")}</span>
      {r.critical?<Badge tone="urgent">{r.source==="imaging"?t.critical:t.criticalLab}</Badge>:<Badge tone="info">{t.verified}</Badge>}{r.escalated&&<Badge tone="warning">{t.escalated}</Badge>}</span>},
     {key:"waiting",label:t.waiting,numeric:true,render:(r:Result)=>waited(t,r.at,now)},
@@ -184,7 +185,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
   orders:<ListPanel key="orders" id="orders" span={span("orders")} title={t.orders} hint={t.ordersHint} icon={Pill} screen="M08-S01" t={t} phase={combined([ph("medication"),ph("reassessment")])} rows={orders} rowKey={o=>o.id}
    rowTone={o=>o.openStop?"urgent":o.reassess?"warning":undefined}
    columns={[
-    {key:"patient",label:t.patient,render:o=><PatientCell id={o.patientId} data={data} t={t} screen={o.reassess?"M08-S07":"M08-S05"}/>},
+    {key:"patient",label:t.patient,render:o=><PatientCell id={o.patientId} data={data} t={t} screen={o.reassess?"M08-S07":"M08-S05"} orderId={o.id}/>},
     {key:"order",label:t.order,render:o=>o.medication??"—"},
     {key:"status",label:t.status,render:o=><span className={styles.flags}><Badge>{codeLabel(o.status,lang)}</Badge>{o.openStop&&<Badge tone="urgent">{t.stop}</Badge>}{o.reassess&&<Badge tone="warning">{t.reassess}</Badge>}{o.reviewRequired&&<Badge tone="warning">{t.review}</Badge>}</span>},
    ]}/>,

@@ -9,6 +9,8 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {setAllergyContext,takeAllergyContext,type AllergyContext} from "./allergy-context";
+import {takeEncounterContext} from "../encounters/encounter-context";
+import {takePatientHandoff} from "../encounters/patient-handoff";
 import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
 import {dict,errorText,label,type Lang,type Key} from "./allergy-i18n";
@@ -140,8 +142,15 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  const [options,setOptions]=useState<Item[]>([]);
  const [arrived,setArrived]=useState("");
  useEffect(()=>{
-  // Context arrives in memory from the previous M07 screen only; identifiers never travel in the URL.
-  const c=takeAllergyContext(),p=c?.patient??"",a=c?.allergy??"";
+  const q=new URLSearchParams(location.search);
+  const urlRaw=q.get("patientId")?.trim()??"";
+  const urlPatient=uuid.test(urlRaw)?urlRaw:null;
+  if(q.has("patientId"))history.replaceState(history.state,"",location.pathname);
+  const c=takeAllergyContext();
+  const enc=c?.patient?null:takeEncounterContext();
+  const pat=!c?.patient&&!enc?.patient&&!urlPatient?takePatientHandoff():null;
+  const p=c?.patient??enc?.patient??urlPatient??pat??"";
+  const a=c?.allergy??"";
   if(uuid.test(a))setArrived(a.toLowerCase());
   if(uuid.test(p))setPatient(p.toLowerCase());if(uuid.test(a))setAllergy(a.toLowerCase());
  },[]);

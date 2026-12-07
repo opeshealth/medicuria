@@ -13,6 +13,8 @@ import {bff,csrfHeader,uuid,reason} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {useEffect} from "react";
 import {takeContext,dropContext,type M05Context} from "../../lib/m05/task-context";
+import {takeEncounterContext} from "../encounters/encounter-context";
+import {takePatientHandoff} from "../encounters/patient-handoff";
 import {useUnsavedNavigation} from "../notes/use-unsaved-navigation";
 import {M05TaskLinks,M05_LEAVE_PROMPT} from "../notes/M05TaskLinks";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
@@ -59,9 +61,21 @@ export function DiagnosisWorkbench(){
  useUnsavedNavigation({dirty,pending:inFlight,lang});
  useEffect(()=>()=>{epoch.current++;},[]);
  const encounterOk=uuid.test(f.encounter);
- // One-use M05 hand-off from a note screen; identifiers never come from the URL and the BFF re-authorizes the read.
+ // One-use M05/encounter hand-off; any legacy URL query parameters are scrubbed immediately and the BFF re-authorizes the read.
  const [handed,setHanded]=useState<M05Context|null>(null),[autoLoad,setAutoLoad]=useState(false);
- useEffect(()=>{const v=takeContext();if(v){setHanded(v);setF(s=>({...s,patient:v.patient,encounter:v.encounter}));setAutoLoad(true);}},[]);
+ useEffect(()=>{
+  const q=new URLSearchParams(location.search);
+  const qp=(k:string)=>{const raw=q.get(k)?.trim().toLowerCase()??"";return uuid.test(raw)?raw:"";};
+  const up=qp("patientId"),ue=qp("encounterId");
+  if(q.has("patientId")||q.has("encounterId"))history.replaceState(history.state,"",location.pathname);
+  const v=takeContext();
+  if(v){setHanded(v);setF(s=>({...s,patient:v.patient,encounter:v.encounter}));setAutoLoad(true);return;}
+  const enc=takeEncounterContext();
+  if(enc){setF(s=>({...s,patient:enc.patient,encounter:enc.encounter}));setAutoLoad(true);return;}
+  if(up||ue){setF(s=>({...s,patient:up,encounter:ue}));if(up&&ue)setAutoLoad(true);return;}
+  const pat=takePatientHandoff();
+  if(pat)setF(s=>({...s,patient:pat}));
+ },[]);
  const load=useCallback(async()=>{
   if(!uuid.test(f.encounter)||!uuid.test(f.patient)){setNotice(t.invalid);return false;}
   const requested=f.patient.toLowerCase()+"/"+f.encounter.toLowerCase(),ticket=++epoch.current;
@@ -73,7 +87,7 @@ export function DiagnosisWorkbench(){
   if(!r.ok&&[401,403,404].includes(r.status))clearPrivate();
   return false;
  },[f.patient,f.encounter,t.invalid]);
- useEffect(()=>{if(autoLoad&&uuid.test(f.encounter)){setAutoLoad(false);void load();}},[autoLoad,f.encounter,load]);
+ useEffect(()=>{if(autoLoad&&uuid.test(f.patient)&&uuid.test(f.encounter)){setAutoLoad(false);void load();}},[autoLoad,f.patient,f.encounter,load]);
  const run=async(route:string,body:Record<string,unknown>)=>{
   if(inFlight.current||!loaded||loadedFor!==currentScope)return;
   inFlight.current=true;setBusy(true);setNotice("");const requested=currentScope;
@@ -87,7 +101,7 @@ export function DiagnosisWorkbench(){
    if(!response.ok){if([401,403,404].includes(response.status)){clearPrivate();setState(response.status===401?"signin":"forbidden");}setNotice(t.denied+serverMessage(value?.error||value?.code||"request_failed",lang));return;}
    // Require an object acknowledgement. An uncertain response retains the exact retry identity.
    if(!value||typeof value!=="object"||Array.isArray(value)||(route.startsWith("error/")?value.status!=="ENTERED_IN_ERROR":!uuid.test(value.diagnosisId)||typeof value.replay!=="boolean")){setNotice(t.denied+serverMessage("invalid_response",lang));return;}
-   retry.current=null;setF(s=>({...s,...emptyFields}));setLoaded(false);setLoadedFor("");
+   retry.current=null;setTried(false);setF(s=>({...s,...emptyFields}));setLoaded(false);setLoadedFor("");
    const refreshed=await load();setNotice(refreshed?t.ok:(lang==="fr"?"Action acceptée. Rechargez avant une autre action.":"Action accepted. Reload before another action."));
   }catch{setNotice(t.denied+"diagnoses_unavailable");}
   finally{inFlight.current=false;setBusy(false);}
@@ -102,10 +116,12 @@ export function DiagnosisWorkbench(){
   return true;
  };
  const record=()=>{
+  setTried(true);
   if(!valid()||!uuid.test(f.patient)){setNotice(t.invalid);return;}
   void run("record/"+f.encounter.toLowerCase(),{patientId:f.patient.toLowerCase(),...entry()});
  };
  const correct=()=>{
+  setTried(true);
   if(!loaded||loadedFor!==currentScope||!sel||!rows.some(r=>r.diagnosisId===sel.diagnosisId&&r.status==="ACTIVE")){setNotice(t.noSelection);return;}
   if(!valid()){setNotice(t.invalid);return;}
   // A correction supersedes the whole row, so an onset left empty carries the current one forward.
@@ -135,7 +151,7 @@ export function DiagnosisWorkbench(){
   {state==="ready"&&<div className={styles.panel}><h2>{t.lineageTitle}</h2>
    {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.system}</th><th>{t.code}</th><th>{t.display}</th><th>{t.certainty}</th><th>{t.role}</th><th>{t.status}</th><th>{t.onset}</th><th>{t.recordedAt}</th><th>{t.recordedBy}</th></tr></thead>
-    <tbody>{rows.map(r=><tr key={r.diagnosisId}><td><button type="button" className={act.secondary} disabled={busy||r.status!=="ACTIVE"} aria-label={t.select+" "+r.code} aria-pressed={sel?.diagnosisId===r.diagnosisId} onClick={()=>{if(inFlight.current)return;void discard().then(ok=>{if(!ok||inFlight.current)return;retry.current=null;setTried(false);setF(s=>({...s,...emptyFields}));setSel(r);});}}><Check className="icon-md" aria-hidden="true"/>{t.select}</button></td>
+    <tbody>{rows.map(r=><tr key={r.diagnosisId}><td><button type="button" className={act.secondary} disabled={busy||r.status!=="ACTIVE"} aria-label={t.select+" "+r.code} aria-pressed={sel?.diagnosisId===r.diagnosisId} onClick={()=>{if(inFlight.current)return;void discard().then(ok=>{if(!ok||inFlight.current)return;retry.current=null;setTried(false);const sys=(SYSTEMS as readonly string[]).includes(r.codeSystem)?r.codeSystem as typeof SYSTEMS[number]:"ICD-10";const cert=(CERTAINTY as readonly string[]).includes(r.certainty)?r.certainty as typeof CERTAINTY[number]:"CONFIRMED";const role=(ROLES as readonly string[]).includes(r.role)?r.role as typeof ROLES[number]:"PRIMARY";setF(s=>({...s,...emptyFields,system:sys,code:r.code,display:r.display,certainty:cert,role,onset:r.onsetOn??""}));setSel(r);});}}><Check className="icon-md" aria-hidden="true"/>{t.select}</button></td>
      <td>{r.codeSystem}</td><td>{r.code}</td><td>{r.display}{r.differentialOf?<small> ({t.differential}: {named(r.differentialOf)})</small>:null}</td><td>{stateLabel(r.certainty,lang)}</td><td>{stateLabel(r.role,lang)}</td><td>{stateLabel(r.status,lang)}{r.supersedes?" · "+t.supersedes+" "+named(r.supersedes):""}{r.errorReason?" · "+r.errorReason:""}</td><td>{r.onsetOn??"—"}</td><td>{r.recordedAt?showTime(r.recordedAt):"—"}</td><td>{staffName(staff,r.recordedBy,lang)}</td></tr>)}</tbody></table></div>}
   </div>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();record();}}>

@@ -2,7 +2,7 @@
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {screenPath,handoffScreenId} from "../../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../../../components/app-shell/ShellControls";
-import {EncounterPicker,NotePicker,PatientPicker} from "../../../components/shared-pickers/pickers";
+import {EncounterPicker,NotePicker,PatientPicker,type EncounterRow} from "../../../components/shared-pickers/pickers";
 import {takePatientHandoff} from "../../../components/encounters/patient-handoff";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
@@ -21,7 +21,7 @@ import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useM05NavigationHandoff} from "../../../components/notes/M05TaskLinks";
 import {CLINICAL_WORKSPACE_ROUTE,clinicalWorkspaceSessionBoundary,clearClinicalWorkspaceEntry,handoffClinicalWorkspace,takeClinicalWorkspaceEntry} from "../../../lib/m05/clinical-workspace-entry";
 import {dropContext as dropClinicalTaskContext} from "../../../lib/m05/task-context";
-import {isEncounterNavigation} from "../../../components/encounters/encounter-context";
+import {isEncounterNavigation,takeEncounterContext} from "../../../components/encounters/encounter-context";
 import {takeContext as takeClinicalTaskContext,type M05Context} from "../../../lib/m05/task-context";
 
 export type LongitudinalScreenId="M04-S02"|"M05-S01"|"M05-S04"|"M05-S05"|"M06-S02"|"M06-S03"|"M06-S04"|"M06-S05";
@@ -61,32 +61,59 @@ export default function LongitudinalReadWorkspace({screenId,initialContext,conte
  const setting=config[screenId];
  const [locale,setLocale]=useShellLanguage(),t=copy[locale];
  const [patientId,setPatientId]=useState(""),[encounterId,setEncounterId]=useState(""),[memberId,setMemberId]=useState(""),[codeValue,setCodeValue]=useState("");
-useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatientId(handed);},[]);
+ const autoLoadOnEncounter=useRef(false);
  const [phase,setPhase]=useState<Phase>("idle"),[result,setResult]=useState<ResponseData|null>(null);
  const [search,setSearch]=useState(""),[rangeFrom,setRangeFrom]=useState(""),[rangeTo,setRangeTo]=useState("");
  const controller=useRef<AbortController|null>(null);
  const [seedLoad,setSeedLoad]=useState(false);
  const clinicalHandoff=useRef<M05Context|null>(null);
  const entryBoundary=useRef<string|null>(null);
+ const requireMember=["note","lineage"].includes(setting.resource),requireCode=setting.resource==="observations";
  useEffect(()=>{
-  if(screenId!=="M05-S01"||initialContext!==undefined)return;
-  if(!clinicalHandoff.current){
-   const entry=takeClinicalWorkspaceEntry();
-   if(entry){clinicalHandoff.current=entry;entryBoundary.current=clinicalWorkspaceSessionBoundary();dropClinicalTaskContext();}
-   else {clinicalHandoff.current=takeClinicalTaskContext();if(clinicalHandoff.current)entryBoundary.current=clinicalWorkspaceSessionBoundary();}
+  if(initialContext!==undefined)return;
+  let urlPatient="",urlEncounter="",urlNote="",hadUrlParam=false;
+  if(typeof window!=="undefined"&&window.location.search){
+   const params=new URLSearchParams(window.location.search);
+   const p=params.get("patientId")?.trim()??"";
+   const e=params.get("encounterId")?.trim()??"";
+   const n=params.get("noteId")?.trim()??"";
+   if(uuid.test(p)){urlPatient=p.toLowerCase();hadUrlParam=true;}
+   if(uuid.test(e)){urlEncounter=e.toLowerCase();hadUrlParam=true;}
+   if(uuid.test(n)){urlNote=n.toLowerCase();hadUrlParam=true;}
+   if(hadUrlParam){
+    try{window.history.replaceState(null,"",window.location.pathname);}catch{/* ignore */}
+   }
   }
-  const value=clinicalHandoff.current;
-  if(value){setPatientId(value.patient);setEncounterId(value.encounter);setSeedLoad(true);}
- },[screenId,initialContext]);
+  const encCtx=takeEncounterContext();
+  const handedPatient=takePatientHandoff();
+  if(screenId==="M05-S01"){
+   if(!clinicalHandoff.current){
+    const entry=takeClinicalWorkspaceEntry();
+    if(entry){clinicalHandoff.current=entry;entryBoundary.current=clinicalWorkspaceSessionBoundary();dropClinicalTaskContext();}
+    else {clinicalHandoff.current=takeClinicalTaskContext();if(clinicalHandoff.current)entryBoundary.current=clinicalWorkspaceSessionBoundary();}
+   }
+   const value=clinicalHandoff.current;
+   if(value){setPatientId(value.patient);setEncounterId(value.encounter);setSeedLoad(true);return;}
+  }
+  const resolvedPatient=urlPatient||encCtx?.patient||handedPatient||"";
+  const resolvedEncounter=urlEncounter||encCtx?.encounter||"";
+  if(urlNote)setMemberId(urlNote);
+  if(resolvedPatient&&resolvedEncounter){
+   setPatientId(resolvedPatient);setEncounterId(resolvedEncounter);
+   if((!requireMember||Boolean(urlNote))&&!requireCode)setSeedLoad(true);
+  }else if(resolvedPatient){
+   setPatientId(resolvedPatient);
+   if(!requireMember&&!requireCode)autoLoadOnEncounter.current=true;
+  }
+ },[screenId,initialContext,requireMember,requireCode]);
  useEffect(()=>{if(initialContext){setPatientId(initialContext.patient);setEncounterId(initialContext.encounter);setSeedLoad(true);}},[initialContext]);
  useLayoutEffect(()=>{
   onReadBusy?.(phase==="loading");
   return ()=>onReadBusy?.(false);
  },[phase,onReadBusy]);
  useEffect(()=>{onSelectedContextChange?.(uuid.test(patientId)&&uuid.test(encounterId)?{patient:patientId,encounter:encounterId}:null);},[patientId,encounterId,onSelectedContextChange]);
- const clear=useCallback(()=>{dropClinicalTaskContext();clinicalHandoff.current=null;entryBoundary.current=null;clearClinicalWorkspaceEntry();controller.current?.abort();controller.current=null;setPatientId("");setEncounterId("");setMemberId("");setCodeValue("");setSearch("");setRangeFrom("");setRangeTo("");setPhase("idle");setResult(null);onContextCleared?.();},[onContextCleared]);
+ const clear=useCallback(()=>{autoLoadOnEncounter.current=false;dropClinicalTaskContext();clinicalHandoff.current=null;entryBoundary.current=null;clearClinicalWorkspaceEntry();controller.current?.abort();controller.current=null;setPatientId("");setEncounterId("");setMemberId("");setCodeValue("");setSearch("");setRangeFrom("");setRangeTo("");setPhase("idle");setResult(null);onContextCleared?.();},[onContextCleared]);
  useEffect(()=>()=>{controller.current?.abort();},[]);
- const requireMember=["note","lineage"].includes(setting.resource),requireCode=setting.resource==="observations";
  const load=useCallback(async(after?:string)=>{
   if(entryBoundary.current&&entryBoundary.current!==clinicalWorkspaceSessionBoundary()){clear();return;}
   controller.current?.abort();const abort=new AbortController();controller.current=abort;if(!after)setResult(null);
@@ -135,7 +162,25 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatientId(handed);
  useEffect(()=>{if(seedLoad&&uuid.test(patientId)&&uuid.test(encounterId)){setSeedLoad(false);void load();}},[seedLoad,patientId,encounterId,load]);
  const lastRefresh=useRef(refreshContext);
  useEffect(()=>{if(lastRefresh.current!==refreshContext){lastRefresh.current=refreshContext;if(uuid.test(patientId)&&uuid.test(encounterId))void load();}},[refreshContext,patientId,encounterId,load]);
- const changeSelection=(update:()=>void)=>{if(contextLocked||beforeContextChange&&!beforeContextChange())return;dropClinicalTaskContext();controller.current?.abort();controller.current=null;setResult(null);setPhase("idle");onContextCleared?.();update();};
+ const changeSelection=useCallback((update:()=>void)=>{if(contextLocked||beforeContextChange&&!beforeContextChange())return;autoLoadOnEncounter.current=false;dropClinicalTaskContext();controller.current?.abort();controller.current=null;setResult(null);setPhase("idle");onContextCleared?.();update();},[contextLocked,beforeContextChange,onContextCleared]);
+ const handleEncountersLoaded=useCallback((rows:EncounterRow[],listed?:boolean)=>{
+  if(!listed||!autoLoadOnEncounter.current||encounterId)return;
+  const active=rows.filter(r=>r.stage==="ACTIVE"||r.stage==="DISCHARGE_PLANNED");
+  if(active.length===1){
+   autoLoadOnEncounter.current=false;
+   setEncounterId(active[0].encounterId);
+   if(!requireMember&&!requireCode)setSeedLoad(true);
+  }
+ },[encounterId,requireMember,requireCode]);
+ const handleEncounterChange=useCallback((id:string)=>{
+  if(autoLoadOnEncounter.current&&uuid.test(id)){
+   autoLoadOnEncounter.current=false;
+   setEncounterId(id);
+   if(!requireMember&&!requireCode)setSeedLoad(true);
+   return;
+  }
+  changeSelection(()=>setEncounterId(id));
+ },[requireMember,requireCode,changeSelection]);
  const data=result?.data;
  const summary=setting.resource==="summary"&&phase==="ready"?data as Summary:null;
  const sendNoteContext=useM05NavigationHandoff(!contextLocked&&screenId==="M05-S01"&&summary&&result?.patientId===patientId&&result.encounterId===encounterId?{patient:patientId,encounter:encounterId}:null);
@@ -194,7 +239,7 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatientId(handed);
   <section className="syn-long-panel"><h2>{t.protected}</h2>
    <form noValidate onSubmit={e=>{e.preventDefault();void load();}} className="syn-long-form">
     <fieldset disabled={contextLocked||phase==="loading"} className="syn-long-fieldset"><PatientPicker id="lr-patient" lang={locale} value={patientId} onChange={id=>changeSelection(()=>{setPatientId(id);setEncounterId("");})}/>
-    <EncounterPicker id="lr-encounter" lang={locale} patient={patientId} value={encounterId} onChange={id=>changeSelection(()=>setEncounterId(id))}/></fieldset>
+    <EncounterPicker id="lr-encounter" lang={locale} patient={patientId} value={encounterId} onChange={handleEncounterChange} onLoaded={handleEncountersLoaded}/></fieldset>
     {requireMember&&setting.resource==="note"&&<NotePicker id="lr-note" lang={locale} label={t.member} patient={patientId} encounter={encounterId} value={memberId} onChange={setMemberId}/>}
     {requireMember&&setting.resource!=="note"&&<label>{t.member}<input type="text" value={memberId} onChange={e=>setMemberId(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false} aria-label={t.member}/></label>}
     {requireCode&&<label>{t.code}<input type="text" value={codeValue} onChange={e=>setCodeValue(e.target.value.trim())} maxLength={128} placeholder={t.codeHint} autoComplete="off" spellCheck={false} aria-label={t.code}/></label>}
