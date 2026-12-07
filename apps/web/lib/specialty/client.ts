@@ -18,8 +18,12 @@ export type Config={packages:{id:string;package_code:string;protocol_ref:string;
  closureReasons:{code:string;label_en:string;label_fr:string;active:boolean}[]};
 export function sessionMarker(){
  if(typeof document==="undefined")return "";
- const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
- try{return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";}catch{return "";}
+ const cookies=document.cookie.split("; ");
+ for(const name of ["medicuria_ops_csrf=","__Host-synq_ops_csrf="]){
+  const value=cookies.find(cookie=>cookie.startsWith(name));
+  if(value){try{return decodeURIComponent(value.slice(name.length));}catch{return "";}}
+ }
+ return "";
 }
 export type CommandAttempt=Readonly<{key:string;route:string;body:string;session:string}>;
 /** Keep this exact in-memory attempt through an unknown outcome; never write it to browser storage. */
@@ -41,6 +45,7 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unkno
   body=attempt.body;
   headers["Content-Type"]="application/json";
   headers["Idempotency-Key"]=attempt.key;
+  headers["x-csrf-token"]=attempt.session;
   headers["x-synq-ops-csrf"]=attempt.session;
  }
  try{

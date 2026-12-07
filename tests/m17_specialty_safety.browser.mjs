@@ -16,11 +16,12 @@ try{
  await writeFile(path.join(dir,'ts.cjs'),`const ts=require(${JSON.stringify(require.resolve('typescript'))});module.exports=function(s){return ts.transpileModule(s,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
  await writeFile(path.join(dir,'css.cjs'),'module.exports=()=>"export default new Proxy({},{get:(_,k)=>String(k)});";');
  await writeFile(path.join(dir,'link.cjs'),`const R=require(${JSON.stringify(react)});module.exports=({children,...p})=>R.createElement('a',{...p,onClick:e=>e.preventDefault()},children);`);
- await writeFile(path.join(dir,'entry.tsx'),`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {SpecialtyPackageScreen} from ${JSON.stringify(path.join(root,'apps/web/components/specialty/SpecialtyPackageScreen.tsx'))};import {SpecialtyWorkbench} from ${JSON.stringify(path.join(root,'apps/web/components/specialty/SpecialtyWorkbench.tsx'))};import {PACKAGE_SCREENS} from ${JSON.stringify(path.join(root,'apps/web/lib/specialty/package-screens.ts'))};function Fixture(){const [id,setId]=useState('M17-P03-S01');window.__screen=setId;const screen=PACKAGE_SCREENS.find(s=>s.id===id);return screen?<SpecialtyPackageScreen screen={screen}/>:<SpecialtyWorkbench screen={id}/>;}createRoot(document.getElementById('root')).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
+ await writeFile(path.join(dir,'entry.tsx'),`import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {SpecialtyPackageScreen} from ${JSON.stringify(path.join(root,'apps/web/components/specialty/SpecialtyPackageScreen.tsx'))};import {SpecialtyWorkbench} from ${JSON.stringify(path.join(root,'apps/web/components/specialty/SpecialtyWorkbench.tsx'))};import {ALL_PACKAGE_SCREENS as PACKAGE_SCREENS} from ${JSON.stringify(path.join(root,'apps/web/lib/specialty/package-screens.ts'))};function Fixture(){const [id,setId]=useState('M17-S01');window.__screen=setId;const screen=PACKAGE_SCREENS.find(s=>s.id===id);return screen?<SpecialtyPackageScreen screen={screen}/>:<SpecialtyWorkbench screen={id}/>;}createRoot(document.getElementById('root')).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
  await new Promise((resolve,reject)=>webpack({mode:'development',entry:path.join(dir,'entry.tsx'),output:{path:dir,filename:'bundle.js'},module:{rules:[{test:/\.tsx?$/,use:path.join(dir,'ts.cjs')},{test:/\.css$/,use:path.join(dir,'css.cjs')}]},resolve:{extensions:['.tsx','.ts','.mjs','.js'],modules:[path.join(root,'node_modules'),'node_modules'],alias:{react,'react-dom':reactDom,'next/link$':path.join(dir,'link.cjs')}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})});
  const context=await browser.newContext(),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  await context.addCookies([{name:'__Host-synq_ops_csrf',value:'synthetic-session',url:'https://fixture.invalid/',secure:true,sameSite:'Strict'}]);
+ const calendarOnly=process.argv.includes('--calendar');
  const styles=await trackedStylesheets(root,page);let packageCode='CARDIOLOGY';
  const json=(route,status,value)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(value)});
  await page.route('https://fixture.invalid/**',async route=>{
@@ -33,17 +34,34 @@ try{
    commands.push({route:rel,key:request.headers()['idempotency-key'],body:request.postData()});
    if(losePost){losePost=false;await route.abort('failed');return;}await json(route,201,{id:A,status:'ASSESSED',version:2});return;
   }
-  if(rel==='list'){packageCode=url.searchParams.get('package')||'CARDIOLOGY';await json(route,200,[A,B].map(id=>({id,package_code:packageCode,patient_ref:id,status:'TREATMENT_FOLLOWUP',version:1,followups_due:0})));return;}
+  if(rel==='list'){packageCode=url.searchParams.get('package')||'CARDIOLOGY';await json(route,200,[A,B].map(id=>({id,package_code:packageCode,patient_ref:id,status:'TREATMENT_FOLLOWUP',version:1,next_followup_due:id===A?"2026-05-29":null,followups_due:id===A?1:0})));return;}
   if(rel==='config'){await json(route,200,{packages:[{id:A,package_code:packageCode,status:'ACTIVE',version:1}],pathways:[],closureReasons:[]});return;}
   if(rel.startsWith('history/')){await json(route,200,[]);return;}
   if(rel.startsWith('detail/')){
    const id=rel.split('/')[1];if(id===A&&delayA)await new Promise(r=>{hold=r;});
-   await json(route,200,{id,patient_ref:id,package_code:packageCode,status:'TREATMENT_FOLLOWUP',version:1,assessments:[{id,kind_code:'SPECIALTY_ASSESSMENT',content:JSON.stringify({text:id===A?'SYNTHETIC A HISTORY':'SYNTHETIC B HISTORY'}),recorded_at:'2026-12-05T10:00:00Z'}],followups:[],orderLinks:[]}).catch(()=>{});return;
+   await json(route,200,{id,patient_ref:id,package_code:packageCode,status:'TREATMENT_FOLLOWUP',version:1,assessments:[{id,kind_code:'SPECIALTY_ASSESSMENT',content:JSON.stringify({text:id===A?'SYNTHETIC A HISTORY':'SYNTHETIC B HISTORY'}),recorded_at:'2026-12-05T10:00:00Z'}],followups:id===A?[{id:A,purpose_code:'CALENDAR_REVIEW',due_on:'2026-05-29',status:'SCHEDULED'}]:[],orderLinks:[]}).catch(()=>{});return;
   }
   await json(route,404,{error:'not_found'});
  });
- await page.goto('https://fixture.invalid/');await page.addStyleTag({content:await readFile(path.join(root,'apps/web/app/globals.css'),'utf8')+'\n'+await readFile(path.join(root,'apps/web/app/workforce/specialties/specialties.module.css'),'utf8')});
+ await page.goto('https://fixture.invalid/');if(!calendarOnly)await page.addStyleTag({content:await readFile(path.join(root,'apps/web/app/globals.css'),'utf8')+'\n'+await readFile(path.join(root,'apps/web/app/workforce/specialties/specialties.module.css'),'utf8')});
  await page.addScriptTag({content:await readFile(path.join(dir,'bundle.js'),'utf8')});
+ const worklist=page.locator('tbody tr');
+ await worklist.nth(1).waitFor();
+ assert.equal(await worklist.nth(0).locator('td').last().innerText(),'2026-05-29 (1)');
+ assert.equal(await worklist.nth(1).locator('td').last().innerText(),'—');
+ await page.evaluate(()=>window.__screen('M17-S03'));
+ const episode=page.locator('select').filter({has:page.locator('option[value="'+A+'"]')}).first();
+ await episode.selectOption(A);
+ const followup=page.locator('li').filter({hasText:'CALENDAR_REVIEW'});
+ await followup.waitFor();
+ assert.equal((await followup.innerText()).split(' · ')[0],'2026-05-29');
+ await episode.selectOption(B);
+ await page.waitForFunction(()=>!document.body.innerText.includes('CALENDAR_REVIEW'));
+ assert.deepEqual(errors,[]);
+ if(calendarOnly){
+  console.log(JSON.stringify({scope:'synthetic_API_actual_React_Chrome',screens:['M17-S01','M17-S03'],calendarAssertions:4}));
+ }else{
+ await page.evaluate(()=>window.__screen('M17-P03-S01'));
  const selector=()=>page.getByLabel(/^Specialty episode/);
  await selector().waitFor({timeout:5000}).catch(async e=>{throw Error(JSON.stringify({errors,body:await page.locator("body").innerText()}));});await selector().selectOption(A);await page.locator('textarea').first().waitFor();
  await page.waitForFunction(()=>!document.querySelector('textarea').disabled);await page.locator('textarea').first().fill('SYNTHETIC A DRAFT');
@@ -64,5 +82,6 @@ try{
   }
  }
  denial=403;await page.evaluate(()=>window.__screen('M17-P03-S01'));await page.locator('[data-workstation-state="forbidden"]').waitFor();assert.equal(await page.locator('textarea').count(),0);assertions++;
- styles.verify();assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:'synthetic_API_actual_React_Chrome',screenVariants:28,widths:9,languages:2,assertions,commands:commands.length,clinicalAcceptance:false}));await context.close();
+ styles.verify();assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:'synthetic_API_actual_React_Chrome',screenVariants:28,widths:9,languages:2,assertions,commands:commands.length,clinicalAcceptance:false}));}
+ await context.close();
 }finally{hold?.();await browser?.close();await rm(dir,{recursive:true,force:true});}
