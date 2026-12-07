@@ -39,9 +39,9 @@ for (const [name, dob, sex, language] of PEOPLE) {
     const rec = must(await reg.get(R + "read/" + patient), "read");
     if (rec.identityStatus !== "VERIFIED") must(await admin.post(R + "verify/" + patient, {commandId: randomUUID(), expectedRevision: rec.revision, evidenceRef: "SYNTHETIC-DEMO-ID-CHECK-" + String(k + 1).padStart(4, "0")}), "verify identity (identityadmin)");
     const proof = must(await reg.post(R + "identity-proof/" + patient, {commandId: randomUUID(), purpose: "BOOK", evidenceKind: "DEMOGRAPHICS", legalName: name, dateOfBirth: dob}), "identity proof");
-    const shown = must(await sch.post(S + "patient-proofs", {token: proof.token}), "present proof (scheduler)");
+    const shown = must(await reg.post(S + "patient-proofs", {token: proof.token}), "present proof (the clerk who issued it)");
     const slot = slots[k % slots.length === k ? k : k % slots.length];
-    const appt = must(await sch.post(S + "appointments", {patientRef: shown.patientRef, proofId: shown.proofId, slotId: slot.slotId}), "book");
+    const appt = must(await reg.post(S + "appointments", {patientRef: shown.patientRef, proofId: shown.proofId, slotId: slot.slotId}), "book");
     const id = appt.id ?? appt.appointmentId;
     let state = appt.status ?? "booked";
     if (k % 2 === 0 && id) { const now = must(await sch.get(S + "appointments/" + id), "read appointment"); const c = await sch.post(S + `appointments/${id}/confirm`, {expectedVersion: now.version}); state = c.ok ? (c.data.status ?? "CONFIRMED") : `${state} (confirm refused: HTTP ${c.status} ${JSON.stringify(c.data).slice(0, 120)})`; }
