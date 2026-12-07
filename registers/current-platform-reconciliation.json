@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-07T08:52:02+00:00",
-  "mainShaInspected": "94eb3f18c3de7b6c4ce36ab7d0206c281cf225e5",
+  "generatedAtUtc": "2026-12-07T08:59:13+00:00",
+  "mainShaInspected": "592f1d4accd441f368c27acc7f49582c481d2e91",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
