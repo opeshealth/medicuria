@@ -308,10 +308,7 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
   if(screenId==="M03-S05")return <TriageCommandPanel screen="M03-S05"/>;
   if(screenId==="G-S11")return <HelpAndSafeNavigation mode="help"/>;
   if(screenId==="G-S12")return <HelpAndSafeNavigation mode="notFound"/>;
-  if(screenId==="M01-S01"||screenId==="M01-S03")return <TabbedScreenStack tabs={[
-   {id:"register",labelEn:"Patient Search & Directory",labelFr:"Recherche et répertoire patients",content:<ClinicalReadWorkspace screenId={screenId as LiveScreenId}/>},
-   {id:"identity",labelEn:"Identity Governance & Resolution",labelFr:"Gouvernance et identitovigilance",content:<PatientIdentityPanel screen={screenId}/>},
-  ]}/>;
+  if(screenId==="M01-S01"||screenId==="M01-S03")return <><ClinicalReadWorkspace screenId={screenId as LiveScreenId}/><PatientIdentityPanel screen={screenId}/></>;
   return <ClinicalReadWorkspace screenId={screenId as LiveScreenId}/>;
  }
  // Do not map arbitrary UI prototypes to unreviewed API mutations.

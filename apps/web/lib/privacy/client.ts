@@ -1,63 +1,54 @@
-export type Failure = { ok: false; status: number; code: string; message?: string; error?: string };
-export type Result<T = any> = { ok: true; status: number; data: T } | Failure;
-export type Page<T = any> = { items: T[]; rows?: T[]; total?: number; nextCursor?: string | null };
-export type Row = Record<string, any>;
-export type Detail = Record<string, any>;
-export type History = Record<string, any>;
-export type Config = Record<string, any>;
-export type OwnerStatus = Record<string, any>;
-export type Escalation = Record<string, any>;
-export type PolicyRow = Record<string, any>;
-export type HoldRow = Record<string, any>;
-export type ErasureRow = Record<string, any>;
-export type AccountingReport = Record<string, any>;
-export type RecordRow = Record<string, any>;
-export type RequestRow = Record<string, any>;
-export type GrantRow = Record<string, any>;
-export type AuditRow = Record<string, any>;
-export type ProfileRow = Record<string, any>;
-export type WorklistRow = Record<string, any>;
-export type AwaitingMeal = Record<string, any>;
-export type Incident = Record<string, any>;
-export type Tray = Record<string, any>;
-export type AuditEvent = Record<string, any>;
-export type Order = Record<string, any>;
-export type Batch = Record<string, any>;
-export type CommandAttempt = { commandId: string; idempotencyKey: string };
-
-export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const PAGE_SIZE = 25;
-export const SCREENS = [];
-export const unitRe = /^[A-Za-z0-9._/%-]{1,32}$/;
-
-export function uuid() {
-  return typeof crypto !== "undefined" && crypto.randomUUID
-    ? crypto.randomUUID()
-    : "00000000-0000-4000-8000-" + Math.random().toString(16).slice(2, 14).padEnd(12, "0");
+export type Failure={ok:false;status:number;code:string};
+export type Success<T>={ok:true;status:number;data:T};
+export type Result<T>=Failure|Success<T>;
+const CSRF="__Host-synq_ops_csrf";
+function token(){
+ if(typeof document==="undefined")return "";
+ const entry=document.cookie.split("; ").find(x=>x.startsWith(CSRF+"="));
+ return entry?decodeURIComponent(entry.slice(CSRF.length+1)):"";
 }
-export function newKey() { return uuid(); }
-export function code(v: unknown) { return typeof v === "string" ? v.trim().toUpperCase() : ""; }
-export function str(v: unknown) { return typeof v === "string" ? v.trim() : ""; }
-export function hex(v: unknown) { return typeof v === "string" ? v.trim().toLowerCase() : ""; }
-export function ref(v: unknown) { return typeof v === "string" ? v.trim() : ""; }
-export function reference(v: unknown) { return typeof v === "string" ? v.trim() : ""; }
-export function gatewayKey(v: unknown) { return typeof v === "string" ? v.trim() : ""; }
-export function parseCodes(v: string) { return (v || "").split(/[,\s]+/).map(s => s.trim()).filter(Boolean); }
-export function validCodes(list: string[]) { return Array.isArray(list) && list.length > 0; }
-export function dietProblem(_v: unknown) { return null; }
-export function commandAttempt(): CommandAttempt { const id = uuid(); return { commandId: id, idempotencyKey: id }; }
-export function sessionMarker() { return "synthetic-session"; }
-
-export async function call<T = any>(pathOrUrl: string, init?: RequestInit): Promise<Result<T>> {
-  const url = pathOrUrl.startsWith("/") ? pathOrUrl : "/api/privacy/proxy/" + pathOrUrl.replace(/^\//, "");
-  try {
-    const res = await fetch(url, { credentials: "same-origin", ...init });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, status: res.status, code: body?.error || "request_failed", message: body?.message, error: body?.error };
-    return { ok: true, status: res.status, data: body as T };
-  } catch {
-    return { ok: false, status: 503, code: "network_error" };
-  }
+export async function call<T>(method:"GET"|"POST",route:string,opts?:{
+ query?:Record<string,string|number>;body?:unknown;key?:string
+}):Promise<Result<T>>{
+ if(typeof navigator!=="undefined"&&navigator.onLine===false)
+  return {ok:false,status:0,code:"offline"};
+ const query=new URLSearchParams();
+ Object.entries(opts?.query||{}).forEach(([k,v])=>query.set(k,String(v)));
+ const url="/api/privacy/proxy/"+route+(query.size?"?"+query.toString():"");
+ const headers:Record<string,string>={"Accept":"application/json"};
+ if(method==="POST"){
+  headers["Content-Type"]="application/json";
+  headers["Idempotency-Key"]=opts?.key||crypto.randomUUID();
+  headers["x-synq-ops-csrf"]=token();
+ }
+ try{
+  const response=await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin",
+   body:method==="POST"?JSON.stringify(opts?.body||{}):undefined});
+  let data:unknown;
+  try{data=await response.json();}catch{return {ok:false,status:response.ok?503:response.status,code:"invalid_response"};}
+  if(response.ok)return {ok:true,status:response.status,data:data as T};
+  const e=data as {error?:unknown}|null;
+  return {ok:false,status:response.status,
+   code:typeof e?.error==="string"?e.error:"privacy_unavailable"};
+ }catch{return {ok:false,status:0,code:"privacy_unavailable"};}
 }
-export const api = call;
-export const medicationCall = call;
+export type RecordRow={
+ id:string;subject_ref:string;status:string;version:number;
+ purpose?:string;recipient?:string;operation?:string;effective_at?:string;expires_at?:string;
+ proof_id?:string;category?:string;reason?:string;directive_id?:string;record_class?:string;
+ created_at:string;
+};
+export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
+export const PAGE_SIZE=25;
+export const reference=(v:string)=>v.trim().length>=3&&v.length<=160;
+export type PolicyRow={id:string;status:string;version:number;record_class:string;retention_days:number;
+ disposition:string;basis_ref:string;created_at:string};
+export type HoldRow={id:string;status:string;version:number;subject_ref:string;record_class:string|null;
+ reason:string;basis_ref:string;created_at:string};
+export type ErasureRow={id:string;status:string;version:number;subject_ref:string;record_class:string;
+ record_reference_date:string;eligible_at:string;reason?:string|null;fulfilment_ref?:string|null;created_at:string};
+export type AccountingItem={id:string;purpose:string;recipient:string;operation:string;recordClass:string;
+ status:string;requestedAt:string;decidedAt:string|null};
+export type AccountingReport={subject:string;generatedAt:string;total:number;limit:number;offset:number;
+ disclosures:AccountingItem[];clinicalDataIncluded:false};
+export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;

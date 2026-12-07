@@ -1,1166 +1,373 @@
 {
-  "screens": [
-    {
-      "id": "M14-S01",
-      "screenId": "M14-S01",
-      "moduleId": "M14",
-      "module": "M14",
-      "slug": "m14-s01",
-      "path": "/workforce/clinical/M14-S01",
-      "en": "Theatre schedule",
-      "fr": "Planning du bloc opératoire",
-      "title": "Theatre schedule",
-      "titleFr": "Planning du bloc opératoire",
-      "area": "clinical"
-    },
-    {
-      "id": "M14-S02",
-      "screenId": "M14-S02",
-      "moduleId": "M14",
-      "module": "M14",
-      "slug": "m14-s02",
-      "path": "/workforce/clinical/M14-S02",
-      "en": "Surgical booking",
-      "fr": "Réservation chirurgicale",
-      "title": "Surgical booking",
-      "titleFr": "Réservation chirurgicale",
-      "area": "clinical"
-    },
-    {
-      "id": "M14-S03",
-      "screenId": "M14-S03",
-      "moduleId": "M14",
-      "module": "M14",
-      "slug": "m14-s03",
-      "path": "/workforce/clinical/M14-S03",
-      "en": "Preoperative readiness",
-      "fr": "Préparation préopératoire",
-      "title": "Preoperative readiness",
-      "titleFr": "Préparation préopératoire",
-      "area": "clinical"
-    },
-    {
-      "id": "M14-S04",
-      "screenId": "M14-S04",
-      "moduleId": "M14",
-      "module": "M14",
-      "slug": "m14-s04",
-      "path": "/workforce/clinical/M14-S04",
-      "en": "Anesthesia assessment and record",
-      "fr": "Évaluation et dossier d’anesthésie",
-      "title": "Anesthesia assessment and record",
-      "titleFr": "Évaluation et dossier d’anesthésie",
-      "area": "clinical"
-    },
-    {
-      "id": "M14-S05",
-      "screenId": "M14-S05",
-      "moduleId": "M14",
-      "module": "M14",
-      "slug": "m14-s05",
-      "path": "/workforce/clinical/M14-S05",
-      "en": "Intraoperative record",
-      "fr": "Dossier peropératoire",
-      "title": "Intraoperative record",
-      "titleFr": "Dossier peropératoire",
-      "area": "clinical"
-    },
-    {
-      "id": "M14-S06",
-      "screenId": "M14-S06",
-      "moduleId": "M14",
-      "module": "M14",
-      "slug": "m14-s06",
-      "path": "/workforce/clinical/M14-S06",
-      "en": "Recovery and handover",
-      "fr": "Salle de réveil et transmission",
-      "title": "Recovery and handover",
-      "titleFr": "Salle de réveil et transmission",
-      "area": "clinical"
-    },
-    {
-      "id": "M15-S01",
-      "screenId": "M15-S01",
-      "moduleId": "M15",
-      "module": "M15",
-      "slug": "m15-s01",
-      "path": "/workforce/clinical/M15-S01",
-      "en": "Blood unit inventory",
-      "fr": "Inventaire des unités de sang",
-      "title": "Blood unit inventory",
-      "titleFr": "Inventaire des unités de sang",
-      "area": "clinical"
-    },
-    {
-      "id": "M15-S02",
-      "screenId": "M15-S02",
-      "moduleId": "M15",
-      "module": "M15",
-      "slug": "m15-s02",
-      "path": "/workforce/clinical/M15-S02",
-      "en": "Blood unit intake and screening",
-      "fr": "Réception et dépistage des unités de sang",
-      "title": "Blood unit intake and screening",
-      "titleFr": "Réception et dépistage des unités de sang",
-      "area": "clinical"
-    },
-    {
-      "id": "M15-S03",
-      "screenId": "M15-S03",
-      "moduleId": "M15",
-      "module": "M15",
-      "slug": "m15-s03",
-      "path": "/workforce/clinical/M15-S03",
-      "en": "Compatibility and reservation",
-      "fr": "Compatibilité et réservation",
-      "title": "Compatibility and reservation",
-      "titleFr": "Compatibilité et réservation",
-      "area": "clinical"
-    },
-    {
-      "id": "M15-S04",
-      "screenId": "M15-S04",
-      "moduleId": "M15",
-      "module": "M15",
-      "slug": "m15-s04",
-      "path": "/workforce/clinical/M15-S04",
-      "en": "Blood unit issue and return",
-      "fr": "Délivrance et retour d’unités de sang",
-      "title": "Blood unit issue and return",
-      "titleFr": "Délivrance et retour d’unités de sang",
-      "area": "clinical"
-    },
-    {
-      "id": "M15-S05",
-      "screenId": "M15-S05",
-      "moduleId": "M15",
-      "module": "M15",
-      "slug": "m15-s05",
-      "path": "/workforce/clinical/M15-S05",
-      "en": "Bedside transfusion verification",
-      "fr": "Vérification transfusionnelle au lit du patient",
-      "title": "Bedside transfusion verification",
-      "titleFr": "Vérification transfusionnelle au lit du patient",
-      "area": "clinical"
-    },
-    {
-      "id": "M15-S06",
-      "screenId": "M15-S06",
-      "moduleId": "M15",
-      "module": "M15",
-      "slug": "m15-s06",
-      "path": "/workforce/clinical/M15-S06",
-      "en": "Transfusion monitoring and reaction",
-      "fr": "Surveillance transfusionnelle et réaction",
-      "title": "Transfusion monitoring and reaction",
-      "titleFr": "Surveillance transfusionnelle et réaction",
-      "area": "clinical"
-    },
-    {
-      "id": "M21-S01",
-      "screenId": "M21-S01",
-      "moduleId": "M21",
-      "module": "M21",
-      "slug": "m21-s01",
-      "path": "/workforce/clinical/M21-S01",
-      "en": "Procurement requisitions",
-      "fr": "Demandes d’achat",
-      "title": "Procurement requisitions",
-      "titleFr": "Demandes d’achat",
-      "area": "clinical"
-    },
-    {
-      "id": "M21-S02",
-      "screenId": "M21-S02",
-      "moduleId": "M21",
-      "module": "M21",
-      "slug": "m21-s02",
-      "path": "/workforce/clinical/M21-S02",
-      "en": "Requisition editor",
-      "fr": "Édition de la demande",
-      "title": "Requisition editor",
-      "titleFr": "Édition de la demande",
-      "area": "clinical"
-    },
-    {
-      "id": "M21-S03",
-      "screenId": "M21-S03",
-      "moduleId": "M21",
-      "module": "M21",
-      "slug": "m21-s03",
-      "path": "/workforce/clinical/M21-S03",
-      "en": "Purchase approval",
-      "fr": "Approbation d’achat",
-      "title": "Purchase approval",
-      "titleFr": "Approbation d’achat",
-      "area": "clinical"
-    },
-    {
-      "id": "M21-S04",
-      "screenId": "M21-S04",
-      "moduleId": "M21",
-      "module": "M21",
-      "slug": "m21-s04",
-      "path": "/workforce/clinical/M21-S04",
-      "en": "Purchase order",
-      "fr": "Bon de commande",
-      "title": "Purchase order",
-      "titleFr": "Bon de commande",
-      "area": "clinical"
-    },
-    {
-      "id": "M21-S05",
-      "screenId": "M21-S05",
-      "moduleId": "M21",
-      "module": "M21",
-      "slug": "m21-s05",
-      "path": "/workforce/clinical/M21-S05",
-      "en": "Goods receipt and invoice matching",
-      "fr": "Réception et rapprochement des factures",
-      "title": "Goods receipt and invoice matching",
-      "titleFr": "Réception et rapprochement des factures",
-      "area": "clinical"
-    },
-    {
-      "id": "M21-S06",
-      "screenId": "M21-S06",
-      "moduleId": "M21",
-      "module": "M21",
-      "slug": "m21-s06",
-      "path": "/workforce/clinical/M21-S06",
-      "en": "Supplier directory and qualification",
-      "fr": "Fournisseurs et qualification",
-      "title": "Supplier directory and qualification",
-      "titleFr": "Fournisseurs et qualification",
-      "area": "clinical"
-    },
-    {
-      "id": "M22-S01",
-      "screenId": "M22-S01",
-      "moduleId": "M22",
-      "module": "M22",
-      "slug": "m22-s01",
-      "path": "/workforce/clinical/M22-S01",
-      "en": "Stores inventory",
-      "fr": "Inventaire des stocks",
-      "title": "Stores inventory",
-      "titleFr": "Inventaire des stocks",
-      "area": "clinical"
-    },
-    {
-      "id": "M22-S02",
-      "screenId": "M22-S02",
-      "moduleId": "M22",
-      "module": "M22",
-      "slug": "m22-s02",
-      "path": "/workforce/clinical/M22-S02",
-      "en": "Stores receipt",
-      "fr": "Réception en magasin",
-      "title": "Stores receipt",
-      "titleFr": "Réception en magasin",
-      "area": "clinical"
-    },
-    {
-      "id": "M22-S03",
-      "screenId": "M22-S03",
-      "moduleId": "M22",
-      "module": "M22",
-      "slug": "m22-s03",
-      "path": "/workforce/clinical/M22-S03",
-      "en": "Stock request and issue",
-      "fr": "Demande et sortie de stock",
-      "title": "Stock request and issue",
-      "titleFr": "Demande et sortie de stock",
-      "area": "clinical"
-    },
-    {
-      "id": "M22-S04",
-      "screenId": "M22-S04",
-      "moduleId": "M22",
-      "module": "M22",
-      "slug": "m22-s04",
-      "path": "/workforce/clinical/M22-S04",
-      "en": "Stock transfer and return",
-      "fr": "Transfert et retour de stock",
-      "title": "Stock transfer and return",
-      "titleFr": "Transfert et retour de stock",
-      "area": "clinical"
-    },
-    {
-      "id": "M22-S05",
-      "screenId": "M22-S05",
-      "moduleId": "M22",
-      "module": "M22",
-      "slug": "m22-s05",
-      "path": "/workforce/clinical/M22-S05",
-      "en": "Stock count and adjustment",
-      "fr": "Comptage et ajustement",
-      "title": "Stock count and adjustment",
-      "titleFr": "Comptage et ajustement",
-      "area": "clinical"
-    },
-    {
-      "id": "M23-S01",
-      "screenId": "M23-S01",
-      "moduleId": "M23",
-      "module": "M23",
-      "slug": "m23-s01",
-      "path": "/workforce/clinical/M23-S01",
-      "en": "Asset register",
-      "fr": "Registre des équipements",
-      "title": "Asset register",
-      "titleFr": "Registre des équipements",
-      "area": "clinical"
-    },
-    {
-      "id": "M23-S02",
-      "screenId": "M23-S02",
-      "moduleId": "M23",
-      "module": "M23",
-      "slug": "m23-s02",
-      "path": "/workforce/clinical/M23-S02",
-      "en": "Asset detail and commissioning",
-      "fr": "Détails et mise en service",
-      "title": "Asset detail and commissioning",
-      "titleFr": "Détails et mise en service",
-      "area": "clinical"
-    },
-    {
-      "id": "M23-S03",
-      "screenId": "M23-S03",
-      "moduleId": "M23",
-      "module": "M23",
-      "slug": "m23-s03",
-      "path": "/workforce/clinical/M23-S03",
-      "en": "Maintenance work orders",
-      "fr": "Ordres de maintenance",
-      "title": "Maintenance work orders",
-      "titleFr": "Ordres de maintenance",
-      "area": "clinical"
-    },
-    {
-      "id": "M23-S04",
-      "screenId": "M23-S04",
-      "moduleId": "M23",
-      "module": "M23",
-      "slug": "m23-s04",
-      "path": "/workforce/clinical/M23-S04",
-      "en": "Maintenance execution",
-      "fr": "Exécution de la maintenance",
-      "title": "Maintenance execution",
-      "titleFr": "Exécution de la maintenance",
-      "area": "clinical"
-    },
-    {
-      "id": "M23-S05",
-      "screenId": "M23-S05",
-      "moduleId": "M23",
-      "module": "M23",
-      "slug": "m23-s05",
-      "path": "/workforce/clinical/M23-S05",
-      "en": "Asset return to service or retirement",
-      "fr": "Remise en service ou retrait",
-      "title": "Asset return to service or retirement",
-      "titleFr": "Remise en service ou retrait",
-      "area": "clinical"
-    },
-    {
-      "id": "M25-S01",
-      "screenId": "M25-S01",
-      "moduleId": "M25",
-      "module": "M25",
-      "slug": "m25-s01",
-      "path": "/workforce/clinical/M25-S01",
-      "en": "Transport dispatch board",
-      "fr": "Tableau de répartition",
-      "title": "Transport dispatch board",
-      "titleFr": "Tableau de répartition",
-      "area": "clinical"
-    },
-    {
-      "id": "M25-S02",
-      "screenId": "M25-S02",
-      "moduleId": "M25",
-      "module": "M25",
-      "slug": "m25-s02",
-      "path": "/workforce/clinical/M25-S02",
-      "en": "Transport request",
-      "fr": "Demande de transport",
-      "title": "Transport request",
-      "titleFr": "Demande de transport",
-      "area": "clinical"
-    },
-    {
-      "id": "M25-S03",
-      "screenId": "M25-S03",
-      "moduleId": "M25",
-      "module": "M25",
-      "slug": "m25-s03",
-      "path": "/workforce/clinical/M25-S03",
-      "en": "Dispatch assignment",
-      "fr": "Affectation et départ",
-      "title": "Dispatch assignment",
-      "titleFr": "Affectation et départ",
-      "area": "clinical"
-    },
-    {
-      "id": "M25-S04",
-      "screenId": "M25-S04",
-      "moduleId": "M25",
-      "module": "M25",
-      "slug": "m25-s04",
-      "path": "/workforce/clinical/M25-S04",
-      "en": "Transport execution and handover",
-      "fr": "Exécution et transfert de responsabilité",
-      "title": "Transport execution and handover",
-      "titleFr": "Exécution et transfert de responsabilité",
-      "area": "clinical"
-    },
-    {
-      "id": "M25-S05",
-      "screenId": "M25-S05",
-      "moduleId": "M25",
-      "module": "M25",
-      "slug": "m25-s05",
-      "path": "/workforce/clinical/M25-S05",
-      "en": "Transport history and exceptions",
-      "fr": "Historique et incidents",
-      "title": "Transport history and exceptions",
-      "titleFr": "Historique et incidents",
-      "area": "clinical"
-    },
-    {
-      "id": "M27-S01",
-      "screenId": "M27-S01",
-      "moduleId": "M27",
-      "module": "M27",
-      "slug": "m27-s01",
-      "path": "/workforce/clinical/M27-S01",
-      "en": "Mortuary register",
-      "fr": "Registre mortuaire",
-      "title": "Mortuary register",
-      "titleFr": "Registre mortuaire",
-      "area": "clinical"
-    },
-    {
-      "id": "M27-S02",
-      "screenId": "M27-S02",
-      "moduleId": "M27",
-      "module": "M27",
-      "slug": "m27-s02",
-      "path": "/workforce/clinical/M27-S02",
-      "en": "Mortuary intake",
-      "fr": "Admission au service mortuaire",
-      "title": "Mortuary intake",
-      "titleFr": "Admission au service mortuaire",
-      "area": "clinical"
-    },
-    {
-      "id": "M27-S03",
-      "screenId": "M27-S03",
-      "moduleId": "M27",
-      "module": "M27",
-      "slug": "m27-s03",
-      "path": "/workforce/clinical/M27-S03",
-      "en": "Storage and custody transfer",
-      "fr": "Conservation et transferts de garde",
-      "title": "Storage and custody transfer",
-      "titleFr": "Conservation et transferts de garde",
-      "area": "clinical"
-    },
-    {
-      "id": "M27-S04",
-      "screenId": "M27-S04",
-      "moduleId": "M27",
-      "module": "M27",
-      "slug": "m27-s04",
-      "path": "/workforce/clinical/M27-S04",
-      "en": "Decedent release review",
-      "fr": "Examen de l'autorisation de remise",
-      "title": "Decedent release review",
-      "titleFr": "Examen de l'autorisation de remise",
-      "area": "clinical"
-    },
-    {
-      "id": "M27-S05",
-      "screenId": "M27-S05",
-      "moduleId": "M27",
-      "module": "M27",
-      "slug": "m27-s05",
-      "path": "/workforce/clinical/M27-S05",
-      "en": "Decedent handover record",
-      "fr": "Procès-verbal de remise du défunt",
-      "title": "Decedent handover record",
-      "titleFr": "Procès-verbal de remise du défunt",
-      "area": "clinical"
-    },
-    {
-      "id": "M37-S01",
-      "screenId": "M37-S01",
-      "moduleId": "M37",
-      "module": "M37",
-      "slug": "m37-s01",
-      "path": "/workforce/clinical/M37-S01",
-      "en": "Notification inbox",
-      "fr": "Boîte de notifications",
-      "title": "Notification inbox",
-      "titleFr": "Boîte de notifications",
-      "area": "clinical"
-    },
-    {
-      "id": "M37-S02",
-      "screenId": "M37-S02",
-      "moduleId": "M37",
-      "module": "M37",
-      "slug": "m37-s02",
-      "path": "/workforce/clinical/M37-S02",
-      "en": "Notification detail and acknowledgement",
-      "fr": "Détails et accusé de réception",
-      "title": "Notification detail and acknowledgement",
-      "titleFr": "Détails et accusé de réception",
-      "area": "clinical"
-    },
-    {
-      "id": "M37-S03",
-      "screenId": "M37-S03",
-      "moduleId": "M37",
-      "module": "M37",
-      "slug": "m37-s03",
-      "path": "/workforce/clinical/M37-S03",
-      "en": "Communication template and routing",
-      "fr": "Modèles de communication et acheminement",
-      "title": "Communication template and routing",
-      "titleFr": "Modèles de communication et acheminement",
-      "area": "clinical"
-    },
-    {
-      "id": "M37-S04",
-      "screenId": "M37-S04",
-      "moduleId": "M37",
-      "module": "M37",
-      "slug": "m37-s04",
-      "path": "/workforce/clinical/M37-S04",
-      "en": "Delivery failures and escalation",
-      "fr": "Échecs et escalade",
-      "title": "Delivery failures and escalation",
-      "titleFr": "Échecs et escalade",
-      "area": "clinical"
-    },
-    {
-      "id": "M19-S01",
-      "screenId": "M19-S01",
-      "moduleId": "M19",
-      "module": "M19",
-      "slug": "m19-s01",
-      "path": "/workforce/clinical/M19-S01",
-      "en": "Billing account",
-      "fr": "Compte de facturation",
-      "title": "Billing account",
-      "titleFr": "Compte de facturation",
-      "area": "clinical"
-    },
-    {
-      "id": "M19-S02",
-      "screenId": "M19-S02",
-      "moduleId": "M19",
-      "module": "M19",
-      "slug": "m19-s02",
-      "path": "/workforce/clinical/M19-S02",
-      "en": "Charge capture",
-      "fr": "Saisie des charges",
-      "title": "Charge capture",
-      "titleFr": "Saisie des charges",
-      "area": "clinical"
-    },
-    {
-      "id": "M19-S03",
-      "screenId": "M19-S03",
-      "moduleId": "M19",
-      "module": "M19",
-      "slug": "m19-s03",
-      "path": "/workforce/clinical/M19-S03",
-      "en": "Invoice review and issue",
-      "fr": "Revue et émission des factures",
-      "title": "Invoice review and issue",
-      "titleFr": "Revue et émission des factures",
-      "area": "clinical"
-    },
-    {
-      "id": "M19-S04",
-      "screenId": "M19-S04",
-      "moduleId": "M19",
-      "module": "M19",
-      "slug": "m19-s04",
-      "path": "/workforce/clinical/M19-S04",
-      "en": "Cashier payment",
-      "fr": "Paiement en caisse",
-      "title": "Cashier payment",
-      "titleFr": "Paiement en caisse",
-      "area": "clinical"
-    },
-    {
-      "id": "M19-S05",
-      "screenId": "M19-S05",
-      "moduleId": "M19",
-      "module": "M19",
-      "slug": "m19-s05",
-      "path": "/workforce/clinical/M19-S05",
-      "en": "Payment receipt",
-      "fr": "Reçu de paiement",
-      "title": "Payment receipt",
-      "titleFr": "Reçu de paiement",
-      "area": "clinical"
-    },
-    {
-      "id": "M19-S06",
-      "screenId": "M19-S06",
-      "moduleId": "M19",
-      "module": "M19",
-      "slug": "m19-s06",
-      "path": "/workforce/clinical/M19-S06",
-      "en": "Refund and reversal",
-      "fr": "Remboursement et annulation",
-      "title": "Refund and reversal",
-      "titleFr": "Remboursement et annulation",
-      "area": "clinical"
-    },
-    {
-      "id": "M19-S07",
-      "screenId": "M19-S07",
-      "moduleId": "M19",
-      "module": "M19",
-      "slug": "m19-s07",
-      "path": "/workforce/clinical/M19-S07",
-      "en": "Cashier shift reconciliation",
-      "fr": "Rapprochement du poste de caisse",
-      "title": "Cashier shift reconciliation",
-      "titleFr": "Rapprochement du poste de caisse",
-      "area": "clinical"
-    },
-    {
-      "id": "M29-S01",
-      "screenId": "M29-S01",
-      "moduleId": "M29",
-      "module": "M29",
-      "slug": "m29-s01",
-      "path": "/workforce/clinical/M29-S01",
-      "en": "Facility hierarchy",
-      "fr": "Hiérarchie de l’établissement",
-      "title": "Facility hierarchy",
-      "titleFr": "Hiérarchie de l’établissement",
-      "area": "clinical"
-    },
-    {
-      "id": "M29-S02",
-      "screenId": "M29-S02",
-      "moduleId": "M29",
-      "module": "M29",
-      "slug": "m29-s02",
-      "path": "/workforce/clinical/M29-S02",
-      "en": "Location and service editor",
-      "fr": "Éditeur des lieux et services",
-      "title": "Location and service editor",
-      "titleFr": "Éditeur des lieux et services",
-      "area": "clinical"
-    },
-    {
-      "id": "M29-S03",
-      "screenId": "M29-S03",
-      "moduleId": "M29",
-      "module": "M29",
-      "slug": "m29-s03",
-      "path": "/workforce/clinical/M29-S03",
-      "en": "Service catalogue",
-      "fr": "Catalogue des prestations",
-      "title": "Service catalogue",
-      "titleFr": "Catalogue des prestations",
-      "area": "clinical"
-    },
-    {
-      "id": "M29-S04",
-      "screenId": "M29-S04",
-      "moduleId": "M29",
-      "module": "M29",
-      "slug": "m29-s04",
-      "path": "/workforce/clinical/M29-S04",
-      "en": "Configuration impact and publication",
-      "fr": "Publication et analyse d’impact",
-      "title": "Configuration impact and publication",
-      "titleFr": "Publication et analyse d’impact",
-      "area": "clinical"
-    }
-  ],
+  "schema": "medicuria.admin.seven.screen-contract.v1",
+  "authoritativeSource": "registers/canonical-screens.json",
+  "status": "auth_required_workstation_candidate_not_accepted",
+  "moduleCount": 7,
+  "screenCount": 35,
   "modules": [
     {
-      "id": "M14",
-      "en": "Surgery and theatre",
-      "fr": "Chirurgie et bloc opératoire",
-      "service": "operations",
-      "originEnv": "MEDICURIA_OPS_API_ORIGIN",
-      "gated": true,
-      "permissionPrefixes": [
-        "m14:"
-      ],
-      "screens": [
-        {
-          "id": "M14-S01",
-          "en": "Theatre schedule",
-          "fr": "Planning du bloc opératoire",
-          "route": "/workforce/surgery/theatre-schedule"
-        },
-        {
-          "id": "M14-S02",
-          "en": "Surgical booking",
-          "fr": "Réservation chirurgicale",
-          "route": "/workforce/surgery/surgical-booking"
-        },
-        {
-          "id": "M14-S03",
-          "en": "Preoperative readiness",
-          "fr": "Préparation préopératoire",
-          "route": "/workforce/surgery/preoperative-readiness"
-        },
-        {
-          "id": "M14-S04",
-          "en": "Anesthesia assessment and record",
-          "fr": "Évaluation et dossier d’anesthésie",
-          "route": "/workforce/surgery/anesthesia-assessment-and-record"
-        },
-        {
-          "id": "M14-S05",
-          "en": "Intraoperative record",
-          "fr": "Dossier peropératoire",
-          "route": "/workforce/surgery/intraoperative-record"
-        },
-        {
-          "id": "M14-S06",
-          "en": "Recovery and handover",
-          "fr": "Salle de réveil et transmission",
-          "route": "/workforce/surgery/recovery-and-handover"
-        }
-      ],
-      "home": "/workforce/theatre"
-    },
-    {
-      "id": "M15",
-      "en": "Blood bank",
-      "fr": "Banque de sang",
-      "service": "operations",
-      "originEnv": "MEDICURIA_OPS_API_ORIGIN",
-      "gated": true,
-      "permissionPrefixes": [
-        "m15:"
-      ],
-      "screens": [
-        {
-          "id": "M15-S01",
-          "en": "Blood unit inventory",
-          "fr": "Inventaire des unités de sang",
-          "route": "/workforce/blood-bank/blood-unit-inventory",
-          "legacyRoute": "/workforce/blood-bank/M15-S01"
-        },
-        {
-          "id": "M15-S02",
-          "en": "Blood unit intake and screening",
-          "fr": "Réception et dépistage des unités de sang",
-          "route": "/workforce/blood-bank/blood-unit-intake-and-screening",
-          "legacyRoute": "/workforce/blood-bank/M15-S02"
-        },
-        {
-          "id": "M15-S03",
-          "en": "Compatibility and reservation",
-          "fr": "Compatibilité et réservation",
-          "route": "/workforce/blood-bank/compatibility-and-reservation",
-          "legacyRoute": "/workforce/blood-bank/M15-S03"
-        },
-        {
-          "id": "M15-S04",
-          "en": "Blood unit issue and return",
-          "fr": "Délivrance et retour d’unités de sang",
-          "route": "/workforce/blood-bank/blood-unit-issue-and-return",
-          "legacyRoute": "/workforce/blood-bank/M15-S04"
-        },
-        {
-          "id": "M15-S05",
-          "en": "Bedside transfusion verification",
-          "fr": "Vérification transfusionnelle au lit du patient",
-          "route": "/workforce/blood-bank/bedside-transfusion-verification",
-          "legacyRoute": "/workforce/blood-bank/M15-S05"
-        },
-        {
-          "id": "M15-S06",
-          "en": "Transfusion monitoring and reaction",
-          "fr": "Surveillance transfusionnelle et réaction",
-          "route": "/workforce/blood-bank/transfusion-monitoring-and-reaction",
-          "legacyRoute": "/workforce/blood-bank/M15-S06"
-        }
-      ],
-      "home": "/workforce/blood-bank-team"
-    },
-    {
       "id": "M21",
-      "en": "Procurement and suppliers",
-      "fr": "Achats et fournisseurs",
-      "service": "operations",
-      "originEnv": "MEDICURIA_OPS_API_ORIGIN",
-      "gated": false,
-      "permissionPrefixes": [
-        "m21:"
-      ],
+      "title": "Procurement",
+      "titleFr": "Achats",
       "screens": [
         {
           "id": "M21-S01",
-          "en": "Procurement requisitions",
-          "fr": "Demandes d’achat",
-          "route": "/workforce/procurement/procurement-requisitions"
+          "name": "Procurement requisitions",
+          "nameFr": "Demandes d’achat",
+          "layout": "L",
+          "dataInputGroups": "Requester, department, items, value, urgency and approval status",
+          "primaryAction": "Open requisition",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M21-S02",
-          "en": "Requisition editor",
-          "fr": "Édition de la demande",
-          "route": "/workforce/procurement/requisition-editor"
+          "name": "Requisition editor",
+          "nameFr": "Édition de la demande",
+          "layout": "F",
+          "dataInputGroups": "Items, quantities, justification, budget reference and delivery need",
+          "primaryAction": "Submit requisition",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M21-S03",
-          "en": "Purchase approval",
-          "fr": "Approbation d’achat",
-          "route": "/workforce/procurement/purchase-approval"
+          "name": "Purchase approval",
+          "nameFr": "Approbation d’achat",
+          "layout": "X",
+          "dataInputGroups": "Request, budget, quotations, conflicts of interest and approver",
+          "primaryAction": "Approve requisition",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M21-S04",
-          "en": "Purchase order",
-          "fr": "Bon de commande",
-          "route": "/workforce/procurement/purchase-order"
+          "name": "Purchase order",
+          "nameFr": "Bon de commande",
+          "layout": "F",
+          "dataInputGroups": "Supplier, items, price, terms, delivery dates and approval",
+          "primaryAction": "Issue purchase order",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M21-S05",
-          "en": "Goods receipt and invoice matching",
-          "fr": "Réception et rapprochement des factures",
-          "route": "/workforce/procurement/goods-receipt-and-invoice-matching"
+          "name": "Goods receipt and invoice matching",
+          "nameFr": "Réception et rapprochement des factures",
+          "layout": "X",
+          "dataInputGroups": "Order, delivered quantities, condition, receipt and supplier invoice",
+          "primaryAction": "Record matched receipt",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M21-S06",
-          "en": "Supplier directory and qualification",
-          "fr": "Fournisseurs et qualification",
-          "route": "/workforce/procurement/supplier-directory-and-qualification"
+          "name": "Supplier directory and qualification",
+          "nameFr": "Fournisseurs et qualification",
+          "layout": "D",
+          "dataInputGroups": "Supplier identity, contacts, terms, qualification documents and status",
+          "primaryAction": "Update supplier qualification",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         }
-      ],
-      "home": "/workforce/procurement"
+      ]
     },
     {
       "id": "M22",
-      "en": "Stores",
-      "fr": "Magasins",
-      "service": "operations",
-      "originEnv": "MEDICURIA_OPS_API_ORIGIN",
-      "gated": false,
-      "permissionPrefixes": [
-        "m22:"
-      ],
+      "title": "Non-medication inventory",
+      "titleFr": "Stocks généraux",
       "screens": [
         {
           "id": "M22-S01",
-          "en": "Stores inventory",
-          "fr": "Inventaire des stocks",
-          "route": "/workforce/stores/stores-inventory"
+          "name": "Stores inventory",
+          "nameFr": "Inventaire des stocks",
+          "layout": "L",
+          "dataInputGroups": "Item, location, available, reserved, reorder and unit",
+          "primaryAction": "Open stock item",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M22-S02",
-          "en": "Stores receipt",
-          "fr": "Réception en magasin",
-          "route": "/workforce/stores/stores-receipt"
+          "name": "Stores receipt",
+          "nameFr": "Réception en magasin",
+          "layout": "F",
+          "dataInputGroups": "Item, quantity, unit, supplier, document, location and inspection",
+          "primaryAction": "Receive goods",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M22-S03",
-          "en": "Stock request and issue",
-          "fr": "Demande et sortie de stock",
-          "route": "/workforce/stores/stock-request-and-issue"
+          "name": "Stock request and issue",
+          "nameFr": "Demande et sortie de stock",
+          "layout": "F",
+          "dataInputGroups": "Requesting unit, items, quantities, destination and approval",
+          "primaryAction": "Issue approved stock",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M22-S04",
-          "en": "Stock transfer and return",
-          "fr": "Transfert et retour de stock",
-          "route": "/workforce/stores/stock-transfer-and-return"
+          "name": "Stock transfer and return",
+          "nameFr": "Transfert et retour de stock",
+          "layout": "F",
+          "dataInputGroups": "Source, destination, custody, condition and quantity",
+          "primaryAction": "Record movement",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M22-S05",
-          "en": "Stock count and adjustment",
-          "fr": "Comptage et ajustement",
-          "route": "/workforce/stores/stock-count-and-adjustment"
+          "name": "Stock count and adjustment",
+          "nameFr": "Comptage et ajustement",
+          "layout": "X",
+          "dataInputGroups": "Expected quantity, counted quantity, variance, reason and approver",
+          "primaryAction": "Approve adjustment",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         }
-      ],
-      "home": "/workforce/stores"
+      ]
     },
     {
       "id": "M23",
-      "en": "Assets and maintenance",
-      "fr": "Équipements et maintenance",
-      "service": "operations",
-      "originEnv": "MEDICURIA_OPS_API_ORIGIN",
-      "gated": false,
-      "permissionPrefixes": [
-        "m23:"
-      ],
+      "title": "Assets and maintenance",
+      "titleFr": "Équipements et maintenance",
       "screens": [
         {
           "id": "M23-S01",
-          "en": "Asset register",
-          "fr": "Registre des équipements",
-          "route": "/workforce/maintenance/asset-register"
+          "name": "Asset register",
+          "nameFr": "Registre des équipements",
+          "layout": "L",
+          "dataInputGroups": "Asset ID, type, location, operational status and next maintenance",
+          "primaryAction": "Open asset",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M23-S02",
-          "en": "Asset detail and commissioning",
-          "fr": "Détails et mise en service",
-          "route": "/workforce/maintenance/asset-detail-and-commissioning"
+          "name": "Asset detail and commissioning",
+          "nameFr": "Détails et mise en service",
+          "layout": "D",
+          "dataInputGroups": "Serial, supplier, warranty, installation, commissioning evidence and safety status",
+          "primaryAction": "Record commissioning decision",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M23-S03",
-          "en": "Maintenance work orders",
-          "fr": "Ordres de maintenance",
-          "route": "/workforce/maintenance/maintenance-work-orders"
+          "name": "Maintenance work orders",
+          "nameFr": "Ordres de maintenance",
+          "layout": "L",
+          "dataInputGroups": "Asset, fault, severity, technician, due time and downtime",
+          "primaryAction": "Open work order",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M23-S04",
-          "en": "Maintenance execution",
-          "fr": "Exécution de la maintenance",
-          "route": "/workforce/maintenance/maintenance-execution"
+          "name": "Maintenance execution",
+          "nameFr": "Exécution de la maintenance",
+          "layout": "F",
+          "dataInputGroups": "Findings, work, parts, calibration, tests and technician",
+          "primaryAction": "Submit maintenance record",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M23-S05",
-          "en": "Asset return to service or retirement",
-          "fr": "Remise en service ou retrait",
-          "route": "/workforce/maintenance/asset-return-to-service-or-retirement"
+          "name": "Asset return to service or retirement",
+          "nameFr": "Remise en service ou retrait",
+          "layout": "X",
+          "dataInputGroups": "Safety tests, reviewer, restrictions, disposal evidence and status",
+          "primaryAction": "Approve asset disposition",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         }
-      ],
-      "home": "/workforce/facilities"
+      ]
     },
     {
       "id": "M25",
-      "en": "Transport and ambulances",
-      "fr": "Transport et ambulances",
-      "service": "operations",
-      "originEnv": "MEDICURIA_OPS_API_ORIGIN",
-      "gated": false,
-      "permissionPrefixes": [
-        "m25:"
-      ],
+      "title": "Transport and ambulances",
+      "titleFr": "Transport et ambulances",
       "screens": [
         {
           "id": "M25-S01",
-          "en": "Transport dispatch board",
-          "fr": "Tableau de répartition",
-          "route": "/workforce/transport/transport-dispatch-board"
+          "name": "Transport dispatch board",
+          "nameFr": "Tableau de répartition",
+          "layout": "B",
+          "dataInputGroups": "Requests, urgency, vehicles, crew, availability and position timestamp",
+          "primaryAction": "Assign transport",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M25-S02",
-          "en": "Transport request",
-          "fr": "Demande de transport",
-          "route": "/workforce/transport/transport-request"
+          "name": "Transport request",
+          "nameFr": "Demande de transport",
+          "layout": "F",
+          "dataInputGroups": "Patient, pickup, destination, clinical needs, time and requester",
+          "primaryAction": "Submit transport request",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M25-S03",
-          "en": "Dispatch assignment",
-          "fr": "Affectation et départ",
-          "route": "/workforce/transport/dispatch-assignment"
+          "name": "Dispatch assignment",
+          "nameFr": "Affectation et départ",
+          "layout": "F",
+          "dataInputGroups": "Vehicle, crew, route, equipment checks and receiving site",
+          "primaryAction": "Dispatch assigned vehicle",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M25-S04",
-          "en": "Transport execution and handover",
-          "fr": "Exécution et transfert de responsabilité",
-          "route": "/workforce/transport/transport-execution-and-handover"
+          "name": "Transport execution and handover",
+          "nameFr": "Exécution et transfert de responsabilité",
+          "layout": "F",
+          "dataInputGroups": "Departure, arrival, events, care notes, receiver and acknowledgement",
+          "primaryAction": "Complete handover",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M25-S05",
-          "en": "Transport history and exceptions",
-          "fr": "Historique et incidents",
-          "route": "/workforce/transport/transport-history-and-exceptions"
+          "name": "Transport history and exceptions",
+          "nameFr": "Historique et incidents",
+          "layout": "D",
+          "dataInputGroups": "Trip timeline, delays, cancellations, vehicle issues and escalations",
+          "primaryAction": "Record exception resolution",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         }
-      ],
-      "home": "/workforce/driver"
-    },
-    {
-      "id": "M27",
-      "en": "Mortuary",
-      "fr": "Morgue",
-      "service": "operations",
-      "originEnv": "MEDICURIA_OPS_API_ORIGIN",
-      "gated": false,
-      "permissionPrefixes": [
-        "m27:"
-      ],
-      "screens": [
-        {
-          "id": "M27-S01",
-          "en": "Mortuary register",
-          "fr": "Registre mortuaire",
-          "route": "/workforce/mortuary/mortuary-register"
-        },
-        {
-          "id": "M27-S02",
-          "en": "Mortuary intake",
-          "fr": "Admission au service mortuaire",
-          "route": "/workforce/mortuary/mortuary-intake"
-        },
-        {
-          "id": "M27-S03",
-          "en": "Storage and custody transfer",
-          "fr": "Conservation et transferts de garde",
-          "route": "/workforce/mortuary/storage-and-custody-transfer"
-        },
-        {
-          "id": "M27-S04",
-          "en": "Decedent release review",
-          "fr": "Examen de l'autorisation de remise",
-          "route": "/workforce/mortuary/decedent-release-review"
-        },
-        {
-          "id": "M27-S05",
-          "en": "Decedent handover record",
-          "fr": "Procès-verbal de remise du défunt",
-          "route": "/workforce/mortuary/decedent-handover-record"
-        }
-      ],
-      "home": "/workforce/mortuary-team"
-    },
-    {
-      "id": "M37",
-      "en": "Notifications",
-      "fr": "Notifications",
-      "service": "operations",
-      "originEnv": "MEDICURIA_OPS_API_ORIGIN",
-      "gated": false,
-      "permissionPrefixes": [
-        "m37:"
-      ],
-      "screens": [
-        {
-          "id": "M37-S01",
-          "en": "Notification inbox",
-          "fr": "Boîte de notifications",
-          "route": "/workforce/notifications/notification-inbox"
-        },
-        {
-          "id": "M37-S02",
-          "en": "Notification detail and acknowledgement",
-          "fr": "Détails et accusé de réception",
-          "route": "/workforce/notifications/notification-detail-and-acknowledgement"
-        },
-        {
-          "id": "M37-S03",
-          "en": "Communication template and routing",
-          "fr": "Modèles de communication et acheminement",
-          "route": "/workforce/notifications/communication-template-and-routing"
-        },
-        {
-          "id": "M37-S04",
-          "en": "Delivery failures and escalation",
-          "fr": "Échecs et escalade",
-          "route": "/workforce/notifications/delivery-failures-and-escalation"
-        }
-      ],
-      "home": "/workforce/notifications-team"
-    },
-    {
-      "id": "M19",
-      "en": "Billing and cashier",
-      "fr": "Facturation et caisse",
-      "service": "operations",
-      "originEnv": "MEDICURIA_OPS_API_ORIGIN",
-      "gated": true,
-      "permissionPrefixes": [
-        "m19:"
-      ],
-      "screens": [
-        {
-          "id": "M19-S01",
-          "en": "Billing account",
-          "fr": "Compte de facturation",
-          "route": "/workforce/billing/billing-account",
-          "legacyRoute": "/workforce/revenue/billing?screen=M19-S01"
-        },
-        {
-          "id": "M19-S02",
-          "en": "Charge capture",
-          "fr": "Saisie des charges",
-          "route": "/workforce/billing/charge-capture",
-          "legacyRoute": "/workforce/revenue/billing?screen=M19-S02"
-        },
-        {
-          "id": "M19-S03",
-          "en": "Invoice review and issue",
-          "fr": "Revue et émission des factures",
-          "route": "/workforce/billing/invoice-review-and-issue",
-          "legacyRoute": "/workforce/revenue/billing?screen=M19-S03"
-        },
-        {
-          "id": "M19-S04",
-          "en": "Cashier payment",
-          "fr": "Paiement en caisse",
-          "route": "/workforce/billing/cashier-payment",
-          "legacyRoute": "/workforce/revenue/billing?screen=M19-S04"
-        },
-        {
-          "id": "M19-S05",
-          "en": "Payment receipt",
-          "fr": "Reçu de paiement",
-          "route": "/workforce/billing/payment-receipt",
-          "legacyRoute": "/workforce/revenue/billing?screen=M19-S05"
-        },
-        {
-          "id": "M19-S06",
-          "en": "Refund and reversal",
-          "fr": "Remboursement et annulation",
-          "route": "/workforce/billing/refund-and-reversal",
-          "legacyRoute": "/workforce/revenue/billing?screen=M19-S06"
-        },
-        {
-          "id": "M19-S07",
-          "en": "Cashier shift reconciliation",
-          "fr": "Rapprochement du poste de caisse",
-          "route": "/workforce/billing/cashier-shift-reconciliation",
-          "legacyRoute": "/workforce/revenue/billing?screen=M19-S07"
-        }
-      ],
-      "home": "/workforce/billing"
+      ]
     },
     {
       "id": "M29",
-      "en": "Facility configuration",
-      "fr": "Configuration de l’établissement",
-      "service": "operations",
-      "originEnv": "MEDICURIA_OPS_API_ORIGIN",
-      "gated": false,
-      "permissionPrefixes": [
-        "m29:"
-      ],
+      "title": "Facility configuration",
+      "titleFr": "Configuration de l’établissement",
       "screens": [
         {
           "id": "M29-S01",
-          "en": "Facility hierarchy",
-          "fr": "Hiérarchie de l’établissement",
-          "route": "/workforce/facility/facility-hierarchy"
+          "name": "Facility hierarchy",
+          "nameFr": "Hiérarchie de l’établissement",
+          "layout": "D",
+          "dataInputGroups": "Organization, sites, departments, locations and ownership",
+          "primaryAction": "Open configuration node",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M29-S02",
-          "en": "Location and service editor",
-          "fr": "Éditeur des lieux et services",
-          "route": "/workforce/facility/location-and-service-editor"
+          "name": "Location and service editor",
+          "nameFr": "Éditeur des lieux et services",
+          "layout": "F",
+          "dataInputGroups": "Code, name, parent, service type, availability and effective dates",
+          "primaryAction": "Submit configuration draft",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M29-S03",
-          "en": "Service catalogue",
-          "fr": "Catalogue des prestations",
-          "route": "/workforce/facility/service-catalogue"
+          "name": "Service catalogue",
+          "nameFr": "Catalogue des prestations",
+          "layout": "L",
+          "dataInputGroups": "Services, departments, eligible resources, status and effective version",
+          "primaryAction": "Open service configuration",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         },
         {
           "id": "M29-S04",
-          "en": "Configuration impact and publication",
-          "fr": "Publication et analyse d’impact",
-          "route": "/workforce/facility/configuration-impact-and-publication"
+          "name": "Configuration impact and publication",
+          "nameFr": "Publication et analyse d’impact",
+          "layout": "X",
+          "dataInputGroups": "Changed values, dependent workflows, effective time, approvals and rollback",
+          "primaryAction": "Publish reviewed configuration",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
         }
-      ],
-      "home": "/workforce/facility-admin"
+      ]
+    },
+    {
+      "id": "M31",
+      "title": "Templates and documents",
+      "titleFr": "Modèles et documents",
+      "screens": [
+        {
+          "id": "M31-S01",
+          "name": "Template catalogue",
+          "nameFr": "Catalogue des modèles",
+          "layout": "L",
+          "dataInputGroups": "Template, module, locale, version, status and owner",
+          "primaryAction": "Open template",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
+        },
+        {
+          "id": "M31-S02",
+          "name": "Template editor",
+          "nameFr": "Éditeur de modèles",
+          "layout": "F",
+          "dataInputGroups": "Sections, fields, data bindings, validation, layout and language strings",
+          "primaryAction": "Save template draft",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
+        },
+        {
+          "id": "M31-S03",
+          "name": "Template preview and approval",
+          "nameFr": "Aperçu et approbation",
+          "layout": "X",
+          "dataInputGroups": "Desktop mobile print previews, sample data, accessibility and approval",
+          "primaryAction": "Approve template version",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
+        },
+        {
+          "id": "M31-S04",
+          "name": "Document workbench",
+          "nameFr": "Espace de travail documentaire",
+          "layout": "F",
+          "dataInputGroups": "Template version, patient context, content, attachments and draft status",
+          "primaryAction": "Save document draft",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
+        },
+        {
+          "id": "M31-S05",
+          "name": "Document signature and amendment",
+          "nameFr": "Signature et modification",
+          "layout": "X",
+          "dataInputGroups": "Final rendered content, signer authority, signature, prior versions and amendment reason",
+          "primaryAction": "Sign reviewed document",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
+        },
+        {
+          "id": "M31-S06",
+          "name": "Document archive and print",
+          "nameFr": "Archives et impression",
+          "layout": "D",
+          "dataInputGroups": "Document version, status, access scope, retention and print metadata",
+          "primaryAction": "Print authorized document",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
+        }
+      ]
+    },
+    {
+      "id": "M37",
+      "title": "Notifications and escalation",
+      "titleFr": "Notifications et escalade",
+      "screens": [
+        {
+          "id": "M37-S01",
+          "name": "Notification inbox",
+          "nameFr": "Boîte de notifications",
+          "layout": "L",
+          "dataInputGroups": "Priority label, patient context when authorized, sender, sent time and acknowledgement",
+          "primaryAction": "Open notification",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
+        },
+        {
+          "id": "M37-S02",
+          "name": "Notification detail and acknowledgement",
+          "nameFr": "Détails et accusé de réception",
+          "layout": "D",
+          "dataInputGroups": "Message, source task, delivery history, acknowledgement and deadline",
+          "primaryAction": "Acknowledge responsibility",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
+        },
+        {
+          "id": "M37-S03",
+          "name": "Communication template and routing",
+          "nameFr": "Modèles de communication et acheminement",
+          "layout": "F",
+          "dataInputGroups": "Purpose, language, approved message, channels, recipients and escalation",
+          "primaryAction": "Submit routing change",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
+        },
+        {
+          "id": "M37-S04",
+          "name": "Delivery failures and escalation",
+          "nameFr": "Échecs et escalade",
+          "layout": "L",
+          "dataInputGroups": "Attempt history, channel errors, due escalation, accountable owner and next action",
+          "primaryAction": "Resolve delivery failure",
+          "status": "AUTH_REQUIRED_UNACCEPTED"
+        }
+      ]
     }
   ]
 }

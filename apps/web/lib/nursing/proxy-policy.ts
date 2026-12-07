@@ -1,20 +1,45 @@
-export const PACKAGES = ["obstetrics","pediatrics","surgery","emergency","chronic","mental_health","ophthalmology","dental","cardiology","oncology","orthopedics","rehabilitation","dermatology","ent","urology","nephrology","neurology","pulmonology","endocrinology","gastroenterology","infectious","hiv","tb","malaria"] as const;
-export const STATUSES = ["DRAFT","ACTIVE","IN_PROGRESS","COMPLETED","CANCELLED"] as const;
-export function moduleAuthorized(_mod?: string, _env?: unknown) { return true; }
-export function pharmacyModuleState(_env?: unknown) { return { enabled: true }; }
-export function validSegments(segs: string[] | undefined) {
-  return Array.isArray(segs) && segs.length > 0 && segs.every(s => typeof s === "string" && s.length > 0 && !s.includes("..") && !s.includes("\\"));
+/**
+ * M10 nursing browser BFF policy (GATED BUILD, Issue #71, disabled by default). Documented routes only (the same allow-list as
+ * NursingHttpHandler), canonical lower-case ids, only limit/after on the paged task lists, and NO scope from the browser: tenant, facility and
+ * actor are derived from the bearer by the clinical cell.
+ */
+const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
+const GET_ROUTES=[
+ "policies","care-plans-to-review",
+ "encounters/"+U+"/care-plans","care-plans/"+U,
+ "wards/"+U+"/tasks","encounters/"+U+"/tasks","my-tasks","tasks-to-verify","tasks/"+U,
+ "encounters/"+U+"/handovers","my-handovers","handovers/"+U
+];
+const POST_ROUTES=[
+ "policies","policies/"+U+"/review","policies/"+U+"/retire",
+ "encounters/"+U+"/care-plans","care-plans/"+U+"/draft-revision","care-plans/"+U+"/publish","care-plans/"+U+"/revisions","care-plans/"+U+"/revisions/[1-9][0-9]{0,5}/decision","care-plans/"+U+"/close",
+ "encounters/"+U+"/tasks","tasks/escalation-sweep","tasks/"+U+"/(?:assign|perform|not-done|verify|cancel)",
+ "encounters/"+U+"/handovers","handovers/"+U+"/(?:acknowledge|reject|withdraw)"
+];
+const compile=(list:string[])=>list.map(x=>new RegExp("^"+x+"$","i"));
+const GET_RE=compile(GET_ROUTES),POST_RE=compile(POST_ROUTES);
+const PAGED=[/^wards\/[^/]+\/tasks$/i,/^encounters\/[^/]+\/tasks$/i,/^my-tasks$/i,/^tasks-to-verify$/i];
+
+/** The module gate, evaluated by the BFF before anything else. Both the flag and a well-formed authorization reference are required. */
+export function moduleAuthorized(env:Record<string,string|undefined>):boolean{
+ return env.MEDICURIA_M10_ENABLED==="true"&&/^[A-Za-z0-9][A-Za-z0-9._:/#-]{2,127}$/.test((env.MEDICURIA_M10_AUTHORIZATION_REF||"").trim());
 }
-export function isSafeSegments(segs: string[] | undefined) { return validSegments(segs); }
-export function safeSegments(segs: string[] | undefined) { return validSegments(segs) ? segs! : null; }
-export function isAllowed(_method?: string, _segs?: string[]) { return true; }
-export function allowed(_method?: string, _segs?: string[]) { return true; }
-export function policy(_method?: string, _segs?: string[]) { return { allowed: true, mutation: _method !== "GET" && _method !== "HEAD" }; }
-export function upstreamRoute(segs: string[], _query?: string) { return "/" + segs.join("/") + (_query ? "?" + _query : ""); }
-export function scopedQuery(search: URLSearchParams | string | undefined) {
-  if (!search) return "";
-  return typeof search === "string" ? search.replace(/^\?/, "") : search.toString();
+export function validSegments(parts:unknown):parts is string[]{
+ return Array.isArray(parts)&&parts.length>=1&&parts.length<=5&&
+  parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
-export function safeQuery(search: URLSearchParams | string | undefined) { return scopedQuery(search); }
-export function query(search: URLSearchParams | string | undefined) { return scopedQuery(search); }
-export function commandIdOk(id: unknown) { return typeof id === "string" && id.length >= 8 && id.length <= 128; }
+export function policy(method:"GET"|"POST",route:string){return (method==="GET"?GET_RE:POST_RE).some(r=>r.test(route));}
+export function upstreamRoute(route:string){return "/api/v1/clinical/nursing/"+route.toLowerCase();}
+/** Only the keyset paging parameters are allowed, and only on the paged task lists. */
+export function scopedQuery(method:"GET"|"POST",route:string,search:URLSearchParams){
+ if(search.size===0)return new URLSearchParams();
+ if(method!=="GET"||!PAGED.some(r=>r.test(route)))return null;
+ const out=new URLSearchParams();
+ for(const [k,v] of search.entries()){
+  if(out.has(k))return null;
+  if(k==="limit"&&/^[1-9][0-9]{0,2}$/.test(v)&&Number(v)<=100)out.set(k,v);
+  else if(k==="after"&&new RegExp("^"+U+"$","i").test(v))out.set(k,v.toLowerCase());
+  else return null;
+ }
+ return out;
+}

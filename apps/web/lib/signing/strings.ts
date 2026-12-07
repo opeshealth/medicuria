@@ -1,9 +1,92 @@
-export type SignatureRow = { id: string; signerName?: string; signedAt?: string; reason?: string; status?: string };
-export type SignerKey = { id: string; fingerprint?: string; status?: string };
-export const SIGNATURE_REASONS = ["AUTHOR","VERIFIER","WITNESS","COSIGNER"] as const;
-export const KEY_REASONS = ["ROTATION","COMPROMISE","RETIREMENT"] as const;
-export const STRINGS: Record<"en" | "fr", Record<string, string>> = {
-  en: { sign: "Sign", attest: "Attest", cancel: "Cancel", unavailable: "Signing service not connected" },
-  fr: { sign: "Signer", attest: "Attester", cancel: "Annuler", unavailable: "Service de signature non connecté" },
+/** Native signatures and the practitioner registry: bilingual strings and pure helpers (no I/O). Every decision shown here is made by the server. */
+export type Locale="en"|"fr";
+export type SignerKey={credentialId:string;signerId:string;mine:boolean;status:string;requestedAt:string;validUntil:string|null;revokeReason:string|null};
+export type SignatureRow={signatureId:string;version:number;role:string;status:string;signerId:string;privilege:string;signedAt:string;revokeReason:string|null;contentDigest:string;
+ payload:string;signature:string;publicKey:string;canRevoke:boolean};
+export const KEY_REASONS=["SIGNER_LEFT","REPLACED","PRIVILEGE_ENDED","KEY_COMPROMISE"] as const;
+export const SIGNATURE_REASONS=["SIGNED_IN_ERROR","WRONG_CONTENT","WRONG_PERSON","SIGNER_NOT_AUTHORISED"] as const;
+export const STRINGS:Record<Locale,Record<string,string>>={
+ en:{
+  keys:"Signing keys",keysIntro:"A signing key lets you sign inside Medicuria. Another person must activate it. Without an active key and a current privilege, signing is refused.",
+  notConfigured:"Internal signatures are not configured on this deployment. Use independently issued signature evidence.",
+  requestKey:"Request my signing key",noKeys:"No signing key is recorded.",signer:"Signer",mine:"You",status:"Status",validUntil:"Valid until",requested:"Requested",action:"Action",
+  activate:"Activate",reject:"Reject",days:"Days of validity (1 to 365)",revoke:"Revoke",reasonLabel:"Reason",choose:"Choose a reason",confirmRevoke:"Revoke permanently",
+  REQUESTED:"Waiting for activation",ACTIVE:"Active",REJECTED:"Rejected",REVOKED:"Revoked",EXPIRED:"Expired",
+  SIGNER_LEFT:"The signer left",REPLACED:"Replaced",PRIVILEGE_ENDED:"The privilege ended",KEY_COMPROMISE:"The key may be known to others (all its signatures become invalid)",
+  signatures:"Internal signatures",noSignatures:"No internal signature is recorded.",version:"Version",role:"Role",AUTHOR:"Signature",COUNTERSIGN:"Countersignature",privilege:"Privilege",signedAt:"Signed",
+  VALID:"Valid",INVALID:"INVALID: the stored evidence does not match",KEY_COMPROMISED:"Invalid: the signing key was compromised",
+  SIGNED_IN_ERROR:"Signed in error",WRONG_CONTENT:"Wrong content",WRONG_PERSON:"Wrong person",SIGNER_NOT_AUTHORISED:"The signer was not authorised",
+  evidence:"Evidence for an independent check",evidenceHelp:"Any Ed25519 tool can check this text with this signature and public key.",payload:"Signed text",signature:"Signature",publicKey:"Public key",
+  signNative:"Sign with my signing key",signedNative:"The document is signed with your key.",openCountersign:"Open for countersignature",countersign:"Countersign with my signing key",countersigned:"The countersignature is recorded.",
+  toCountersign:"Document to countersign",revoked:"The revocation is recorded.",done:"Recorded.",busy:"Working…",failed:"Nothing was recorded: ",uncertain:"The answer was not received. Repeat without changes; it will not be recorded twice.",
+  summary:"Operative summary to sign",summaryIntro:"The server writes this text from the recorded case. Only the responsible surgeon can sign it. A correction is a new version that needs a new signature.",
+  prepare:"Store the text of the record",amend:"Store a corrected version",amendment:"Correction (added to the text)",language:"Language of the document",noSummary:"No text is stored yet.",
+  readIt:"I have read the text shown above and I am signing it.",signSummary:"Sign as responsible surgeon",onlySurgeon:"Only the responsible surgeon can sign: ",unsigned:"The current version is not signed.",digest:"SHA-256 of the text",
+  digestWrong:"The text shown does not match its SHA-256. It cannot be signed.",
+  registry:"Practitioner registry",registryIntro:"A clinical privilege rests on one professional credential that a second person checked with the issuing body. It ends with that credential.",
+  practitioners:"Practitioners",noPractitioners:"No practitioner is registered.",register:"Register a practitioner",practitionerId:"Staff member (UUID)",name:"Name",profession:"Profession code",
+  credentials:"Credentials",addCredential:"Record a credential",credentialCode:"Credential code",body:"Issuing body",number:"Number",evidenceRef:"Evidence reference",validFrom:"Valid from",
+  verify:"Verified with the issuing body",refuse:"Not confirmed",checkRef:"Reference of the check",privileges:"Privileges in this facility",addPrivilege:"Grant a privilege",privilegeCode:"Privilege code",credential:"Credential",
+  reasonCode:"Reason code",UNVERIFIED:"Not verified",VERIFIED:"Verified",NOT_YET_VALID:"Not valid yet",none:"None.",select:"Select",noAccess:"Your role cannot read the practitioner registry.",registryDown:"The practitioner registry is unavailable.",
+  invalidDate:"enter a valid date and time.",
+  settings:"Signing and print settings",settingsIntro:"These settings belong to this facility. Every change is recorded and needs no restart. Who signs, countersignatures, providers and key validity change only after another person approves that version.",secretStore:"Signing keys in the secret store",secretSet:"set",secretMissing:"not set",
+  allowNative:"Allow internal signatures",keyReasonCodes:"Reasons offered to revoke a signing key (KEY_COMPROMISE must stay)",signatureReasonCodes:"Reasons offered to revoke a signature",summaryTitles:"Note titles that mark a signed discharge summary, one per line",allowExternal:"Allow independently issued signature evidence",keyDaysMax:"Longest validity of a signing key, in days (1 to 365)",operativeCodes:"Privileges that sign an operative summary",
+  rules:"Who signs which document",codesHelp:"Enter privilege codes from the practitioner registry, separated by commas. An empty list means that nobody can sign internally.",ruleAll:"All other templates",authorCodes:"Privileges that sign",counterCodes:"Privileges that countersign",
+  counterCount:"Countersignatures needed before printing (0 to 5)",removeRule:"Remove this rule",addRule:"Add a rule for a template",branding:"Print branding",brandingHelp:"Shown on prints outside the signed text. Leave a field empty to show nothing.",
+  b_nameEn:"Hospital name (English)",b_nameFr:"Hospital name (French)",b_address:"Address",b_contact:"Contact",b_footerEn:"Footer (English)",b_footerFr:"Footer (French)",saveSettings:"Save print settings",proposeSettings:"Propose these signing settings",settingsProposed:"The proposal is stored. Another person must approve it.",settingsRejected:"The proposal is rejected. Nothing changes.",pending:"Proposal waiting for approval",
+  proposedBy:"Proposed by",otherApproves:"Another person must approve this proposal.",approveSettings:"Approve this version",nobody:"nobody",allowed:"yes",notAllowed:"no",reopenMinutes:"Minutes in which a recorded print can be shown again (1 to 60)",settingsSaved:"The settings are saved and apply now.",
+  invalid_signing_settings:"a setting is outside its limits, or countersignatures are required without the internal provider or a privilege.",signer_key_validity_too_long:"the validity is longer than the settings allow.",
+  signature_provider_disabled:"the settings of this facility do not allow this kind of signature.",
+  native_signing_not_configured:"internal signatures are not configured on this deployment.",attestation_not_configured:"internal signatures are not configured on this deployment.",native_signing_unavailable:"your signing key could not be opened. Ask for a new one.",
+  signing_clock_fault:"the clocks of the hospital servers differ. Signing is stopped until this is corrected.",clock_fault:"the clocks of the hospital servers differ. Signing is stopped until this is corrected.",
+  signing_attestation_invalid:"your privilege could not be confirmed. Try again.",signing_privilege_missing:"you hold no current privilege that allows this signature.",no_current_privilege:"you hold no current clinical privilege.",
+  signer_credential_missing:"you have no active signing key.",signer_credential_exists:"you already have a key or a request.",signer_credential_decided:"this key was already decided or revoked.",
+  signature_already_recorded:"you already signed this version, or it is already signed.",signature_already_revoked:"this signature is already revoked.",second_person_required:"another person must do this.",
+  self_record_refused:"you cannot record this for yourself.",responsible_surgeon_required:"only the responsible surgeon of this case can sign.",document_content_changed:"the content changed. Open it again.",stale_version:"the record changed. Open it again.",
+  document_not_reviewed:"open and read this version first.",document_not_signed:"no signed version is in force.",m14_summary_outcome_missing:"no operative outcome is recorded.",invalid_amendment:"write the correction.",
+  credential_required:"a verified credential is required.",credential_not_usable:"the credential is not verified, is revoked or ends before the privilege.",credential_not_verified:"the credential is not verified.",already_decided:"this credential was already decided.",
+  already_revoked:"it is already revoked.",conflict:"it is already recorded.",permission_denied:"you do not have the required permission.",capability_denied:"you do not have the required permission.",not_found:"it is not available in this facility.",
+  csrf_denied:"sign in again.",invalid_request:"a value is missing or invalid.",invalid_signing_request:"a value is missing or invalid."},
+ fr:{
+  keys:"Clés de signature",keysIntro:"Une clé de signature permet de signer dans Medicuria. Une autre personne doit l'activer. Sans clé active ni privilège en cours, la signature est refusée.",
+  notConfigured:"Les signatures internes ne sont pas configurées sur ce déploiement. Utilisez une preuve de signature émise de façon indépendante.",
+  requestKey:"Demander ma clé de signature",noKeys:"Aucune clé de signature n'est enregistrée.",signer:"Signataire",mine:"Vous",status:"Statut",validUntil:"Valable jusqu'au",requested:"Demandée le",action:"Action",
+  activate:"Activer",reject:"Rejeter",days:"Jours de validité (1 à 365)",revoke:"Révoquer",reasonLabel:"Motif",choose:"Choisissez un motif",confirmRevoke:"Révoquer définitivement",
+  REQUESTED:"En attente d'activation",ACTIVE:"Active",REJECTED:"Rejeté",REVOKED:"Révoqué",EXPIRED:"Expiré",
+  SIGNER_LEFT:"Le signataire est parti",REPLACED:"Remplacée",PRIVILEGE_ENDED:"Le privilège a pris fin",KEY_COMPROMISE:"La clé est peut-être connue de tiers (toutes ses signatures deviennent invalides)",
+  signatures:"Signatures internes",noSignatures:"Aucune signature interne n'est enregistrée.",version:"Version",role:"Rôle",AUTHOR:"Signature",COUNTERSIGN:"Contre-signature",privilege:"Privilège",signedAt:"Signé le",
+  VALID:"Valide",INVALID:"INVALIDE : la preuve conservée ne correspond pas",KEY_COMPROMISED:"Invalide : la clé de signature a été compromise",
+  SIGNED_IN_ERROR:"Signé par erreur",WRONG_CONTENT:"Contenu erroné",WRONG_PERSON:"Mauvaise personne",SIGNER_NOT_AUTHORISED:"Le signataire n'était pas autorisé",
+  evidence:"Preuve pour un contrôle indépendant",evidenceHelp:"Tout outil Ed25519 peut contrôler ce texte avec cette signature et cette clé publique.",payload:"Texte signé",signature:"Signature",publicKey:"Clé publique",
+  signNative:"Signer avec ma clé de signature",signedNative:"Le document est signé avec votre clé.",openCountersign:"Ouvrir pour contre-signature",countersign:"Contresigner avec ma clé de signature",countersigned:"La contre-signature est enregistrée.",
+  toCountersign:"Document à contresigner",revoked:"La révocation est enregistrée.",done:"Enregistré.",busy:"En cours…",failed:"Rien n'a été enregistré : ",uncertain:"La réponse n'a pas été reçue. Recommencez sans rien modifier ; il n'y aura pas de doublon.",
+  summary:"Compte rendu opératoire à signer",summaryIntro:"Le serveur rédige ce texte à partir du dossier de l'intervention. Seul le chirurgien responsable peut le signer. Une correction est une nouvelle version qui exige une nouvelle signature.",
+  prepare:"Conserver le texte du dossier",amend:"Conserver une version corrigée",amendment:"Correction (ajoutée au texte)",language:"Langue du document",noSummary:"Aucun texte n'est encore conservé.",
+  readIt:"J'ai lu le texte affiché ci-dessus et je le signe.",signSummary:"Signer comme chirurgien responsable",onlySurgeon:"Seul le chirurgien responsable peut signer : ",unsigned:"La version actuelle n'est pas signée.",digest:"SHA-256 du texte",
+  digestWrong:"Le texte affiché ne correspond pas à son SHA-256. Il ne peut pas être signé.",
+  registry:"Registre des praticiens",registryIntro:"Un privilège clinique repose sur un titre professionnel qu'une seconde personne a contrôlé auprès de l'organisme émetteur. Il prend fin avec ce titre.",
+  practitioners:"Praticiens",noPractitioners:"Aucun praticien n'est enregistré.",register:"Enregistrer un praticien",practitionerId:"Membre du personnel (UUID)",name:"Nom",profession:"Code de profession",
+  credentials:"Titres professionnels",addCredential:"Enregistrer un titre",credentialCode:"Code du titre",body:"Organisme émetteur",number:"Numéro",evidenceRef:"Référence de la preuve",validFrom:"Valable à partir du",
+  verify:"Confirmé par l'organisme émetteur",refuse:"Non confirmé",checkRef:"Référence du contrôle",privileges:"Privilèges dans cet établissement",addPrivilege:"Accorder un privilège",privilegeCode:"Code du privilège",credential:"Titre",
+  reasonCode:"Code du motif",UNVERIFIED:"Non vérifié",VERIFIED:"Vérifié",NOT_YET_VALID:"Pas encore valable",none:"Aucun.",select:"Sélectionnez",noAccess:"Votre rôle ne permet pas de lire le registre des praticiens.",registryDown:"Le registre des praticiens est indisponible.",
+  invalidDate:"saisissez une date et une heure valides.",
+  settings:"Réglages des signatures et des impressions",settingsIntro:"Ces réglages appartiennent à cet établissement. Toute modification est enregistrée et n'exige aucun redémarrage. Les signataires, les contre-signatures, les prestataires et la validité des clés ne changent qu'après l'approbation de cette version par une autre personne.",secretStore:"Clés de signature dans le coffre à secrets",secretSet:"présentes",secretMissing:"absentes",
+  allowNative:"Autoriser les signatures internes",keyReasonCodes:"Motifs proposés pour révoquer une clé de signature (KEY_COMPROMISE doit rester)",signatureReasonCodes:"Motifs proposés pour révoquer une signature",summaryTitles:"Titres de note qui désignent un résumé de sortie signé, un par ligne",allowExternal:"Autoriser les preuves de signature émises de façon indépendante",keyDaysMax:"Validité maximale d'une clé de signature, en jours (1 à 365)",operativeCodes:"Privilèges qui signent un compte rendu opératoire",
+  rules:"Qui signe quel document",codesHelp:"Saisissez des codes de privilège du registre des praticiens, séparés par des virgules. Une liste vide signifie que personne ne peut signer en interne.",ruleAll:"Tous les autres modèles",authorCodes:"Privilèges qui signent",counterCodes:"Privilèges qui contresignent",
+  counterCount:"Contre-signatures exigées avant l'impression (0 à 5)",removeRule:"Supprimer cette règle",addRule:"Ajouter une règle pour un modèle",branding:"Identité visuelle des impressions",brandingHelp:"Affichée sur les impressions, hors du texte signé. Laissez un champ vide pour ne rien afficher.",
+  b_nameEn:"Nom de l'hôpital (anglais)",b_nameFr:"Nom de l'hôpital (français)",b_address:"Adresse",b_contact:"Contact",b_footerEn:"Pied de page (anglais)",b_footerFr:"Pied de page (français)",saveSettings:"Enregistrer les réglages d'impression",proposeSettings:"Proposer ces réglages de signature",settingsProposed:"La proposition est enregistrée. Une autre personne doit l'approuver.",settingsRejected:"La proposition est rejetée. Rien ne change.",pending:"Proposition en attente d'approbation",
+  proposedBy:"Proposé par",otherApproves:"Une autre personne doit approuver cette proposition.",approveSettings:"Approuver cette version",nobody:"personne",allowed:"oui",notAllowed:"non",reopenMinutes:"Minutes pendant lesquelles une impression enregistrée peut être réaffichée (1 à 60)",settingsSaved:"Les réglages sont enregistrés et s'appliquent maintenant.",
+  invalid_signing_settings:"un réglage dépasse ses limites, ou des contre-signatures sont exigées sans signature interne ou sans privilège.",signer_key_validity_too_long:"la validité dépasse celle que permettent les réglages.",
+  signature_provider_disabled:"les réglages de cet établissement n'autorisent pas ce type de signature.",
+  native_signing_not_configured:"les signatures internes ne sont pas configurées sur ce déploiement.",attestation_not_configured:"les signatures internes ne sont pas configurées sur ce déploiement.",native_signing_unavailable:"votre clé de signature n'a pas pu être ouverte. Demandez-en une nouvelle.",
+  signing_clock_fault:"les horloges des serveurs de l'hôpital diffèrent. La signature est arrêtée jusqu'à la correction.",clock_fault:"les horloges des serveurs de l'hôpital diffèrent. La signature est arrêtée jusqu'à la correction.",
+  signing_attestation_invalid:"votre privilège n'a pas pu être confirmé. Réessayez.",signing_privilege_missing:"vous n'avez aucun privilège en cours qui permette cette signature.",no_current_privilege:"vous n'avez aucun privilège clinique en cours.",
+  signer_credential_missing:"vous n'avez pas de clé de signature active.",signer_credential_exists:"vous avez déjà une clé ou une demande.",signer_credential_decided:"cette clé a déjà été traitée ou révoquée.",
+  signature_already_recorded:"vous avez déjà signé cette version, ou elle est déjà signée.",signature_already_revoked:"cette signature est déjà révoquée.",second_person_required:"une autre personne doit le faire.",
+  self_record_refused:"vous ne pouvez pas l'enregistrer pour vous-même.",responsible_surgeon_required:"seul le chirurgien responsable de cette intervention peut signer.",document_content_changed:"le contenu a changé. Rouvrez-le.",stale_version:"le dossier a changé. Rouvrez-le.",
+  document_not_reviewed:"ouvrez et lisez d'abord cette version.",document_not_signed:"aucune version signée n'est en vigueur.",m14_summary_outcome_missing:"aucun résultat opératoire n'est enregistré.",invalid_amendment:"rédigez la correction.",
+  credential_required:"un titre vérifié est exigé.",credential_not_usable:"le titre n'est pas vérifié, est révoqué ou expire avant le privilège.",credential_not_verified:"le titre n'est pas vérifié.",already_decided:"ce titre a déjà été traité.",
+  already_revoked:"déjà révoqué.",conflict:"déjà enregistré.",permission_denied:"vous n'avez pas l'autorisation requise.",capability_denied:"vous n'avez pas l'autorisation requise.",not_found:"non disponible dans cet établissement.",
+  csrf_denied:"reconnectez-vous.",invalid_request:"une valeur est absente ou incorrecte.",invalid_signing_request:"une valeur est absente ou incorrecte."}
 };
-export function say(lang: "en" | "fr", key: string): string { return STRINGS[lang]?.[key] ?? key; }
+export const say=(t:Record<string,string>,code:unknown)=>t[String(code)]||String(code??"").replaceAll("_"," ");

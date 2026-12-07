@@ -1,31 +1,21 @@
-export function containDialogFocus(dialog: HTMLElement | null): () => void {
-  if (!dialog) return () => {};
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Tab") return;
-    const focusables = Array.from(
-      dialog.querySelectorAll<HTMLElement>(
-        'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
-      )
-    );
-    if (!focusables.length) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
-  dialog.addEventListener("keydown", onKeyDown);
-  return () => dialog.removeEventListener("keydown", onKeyDown);
+import type {KeyboardEvent} from 'react';
+
+/** Keep Tab on visible, enabled controls even when the browser would move focus to its chrome. */
+export function containDialogFocus(event:KeyboardEvent<HTMLDialogElement>){
+ if(event.key!=="Tab"||event.altKey||event.ctrlKey||event.metaKey)return;
+ const dialog=event.currentTarget;
+ const controls=Array.from(dialog.querySelectorAll<HTMLElement>('button,input,select,textarea,a[href],[tabindex]'))
+  .filter(element=>!element.matches(':disabled,[hidden],[inert]')&&!element.closest('[inert]')&&element.tabIndex>=0&&element.getClientRects().length>0&&getComputedStyle(element).visibility!=="hidden");
+ const first=controls[0],last=controls.at(-1);
+ if(!first){event.preventDefault();dialog.focus();return;}
+ if(event.shiftKey&&(document.activeElement===first||document.activeElement===dialog)){
+  event.preventDefault();last?.focus();
+ }else if(!event.shiftKey&&(document.activeElement===last||document.activeElement===dialog)){
+  event.preventDefault();first.focus();
+ }
 }
 
-export function focusDialogCancel(dialog: HTMLElement | null): void {
-  if (!dialog) return;
-  const btn =
-    dialog.querySelector<HTMLElement>("[data-dialog-cancel],button[type='button']") ||
-    dialog.querySelector<HTMLElement>("button");
-  btn?.focus();
+/** Call after showModal(): React's autoFocus runs at mount while a persistent dialog may still be closed. */
+export function focusDialogCancel(dialog:HTMLDialogElement|null){
+ dialog?.querySelector<HTMLButtonElement>('[data-dialog-cancel]:not(:disabled)')?.focus();
 }

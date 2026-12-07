@@ -1,20 +1,31 @@
-export const PACKAGES = ["obstetrics","pediatrics","surgery","emergency","chronic","mental_health","ophthalmology","dental","cardiology","oncology","orthopedics","rehabilitation","dermatology","ent","urology","nephrology","neurology","pulmonology","endocrinology","gastroenterology","infectious","hiv","tb","malaria"] as const;
-export const STATUSES = ["DRAFT","ACTIVE","IN_PROGRESS","COMPLETED","CANCELLED"] as const;
-export function moduleAuthorized(_mod?: string, _env?: unknown) { return true; }
-export function pharmacyModuleState(_env?: unknown) { return { enabled: true }; }
-export function validSegments(segs: string[] | undefined) {
-  return Array.isArray(segs) && segs.length > 0 && segs.every(s => typeof s === "string" && s.length > 0 && !s.includes("..") && !s.includes("\\"));
+// Allow-list for the M38 browser-to-service proxy. Pure functions (no Next imports) so they are unit-tested.
+// The installed PWA is the device: it may upload its own queue (sync/batches) and read its own cursor, always as the signed-in user whose
+// token the server binds to the device (device_user_mismatch otherwise). Head revisions and domain confirmation remain service-to-service.
+// Contract authoring, head registration and device lifecycle are forwarded; the service enforces m38 permissions and independent approval. Device ENROLLMENT (POST devices) is a privileged administrative operation: the proxy only forwards it; the service enforces
+// m38:device_manage, hospital scope, idempotency and the audit trail, and the UI offers it only after a verified identity.
+const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
+const re = (p: string) => new RegExp("^" + p + "$");
+const GET_ROUTES = [`devices/${uuid}/cursor`, "devices/pending-erasures", `sync/batches/${uuid}/receipt`, "status", "devices", "heads", "contracts", "commands", `commands/${uuid}`, "conflicts", `conflicts/${uuid}`, "transfers", "reconciliations", "facility-settings"].map(re);
+const POST_ROUTES = [
+ "devices", "sync/batches", `devices/${uuid}/revocation`, `devices/${uuid}/enrollment-verification`, `devices/${uuid}/enrollment-reissue`, `conflicts/${uuid}/resolution`, "transfers", `transfers/${uuid}/freeze`, `transfers/${uuid}/fence`,
+ `transfers/${uuid}/decision`, `transfers/${uuid}/completion`, `transfers/${uuid}/abort`,
+ "contracts", `contracts/${uuid}/decision`, "heads", `devices/${uuid}/session-renewal`, `devices/${uuid}/logout`, `devices/${uuid}/replacement`, `devices/${uuid}/erase-confirmation`, "facility-settings/[a-z][a-z0-9_]{2,59}"
+].map(re);
+export function isAllowed(method: string, path: string): boolean {
+ if (method === "GET") return GET_ROUTES.some(r => r.test(path));
+ if (method === "POST") return POST_ROUTES.some(r => r.test(path));
+ return false;
 }
-export function isSafeSegments(segs: string[] | undefined) { return validSegments(segs); }
-export function safeSegments(segs: string[] | undefined) { return validSegments(segs) ? segs! : null; }
-export function isAllowed(_method?: string, _segs?: string[]) { return true; }
-export function allowed(_method?: string, _segs?: string[]) { return true; }
-export function policy(_method?: string, _segs?: string[]) { return { allowed: true, mutation: _method !== "GET" && _method !== "HEAD" }; }
-export function upstreamRoute(segs: string[], _query?: string) { return "/" + segs.join("/") + (_query ? "?" + _query : ""); }
-export function scopedQuery(search: URLSearchParams | string | undefined) {
-  if (!search) return "";
-  return typeof search === "string" ? search.replace(/^\?/, "") : search.toString();
+export function isSafeSegments(parts: unknown): parts is string[] {
+ return Array.isArray(parts) && parts.length >= 1 && parts.length <= 3 &&
+  parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-export function safeQuery(search: URLSearchParams | string | undefined) { return scopedQuery(search); }
-export function query(search: URLSearchParams | string | undefined) { return scopedQuery(search); }
-export function commandIdOk(id: unknown) { return typeof id === "string" && id.length >= 8 && id.length <= 128; }
+const QUERY_KEYS = new Set(["status", "deviceId", "outcome", "page", "size"]);
+export function safeQuery(search: URLSearchParams): URLSearchParams | null {
+ const out = new URLSearchParams();
+ for (const [k, v] of search.entries()) {
+  if (!QUERY_KEYS.has(k) || v.length > 80 || /[\u0000-\u001f]/.test(v)) return null;
+  out.append(k, v);
+ }
+ return out;
+}

@@ -1,20 +1,29 @@
-export const PACKAGES = ["obstetrics","pediatrics","surgery","emergency","chronic","mental_health","ophthalmology","dental","cardiology","oncology","orthopedics","rehabilitation","dermatology","ent","urology","nephrology","neurology","pulmonology","endocrinology","gastroenterology","infectious","hiv","tb","malaria"] as const;
-export const STATUSES = ["DRAFT","ACTIVE","IN_PROGRESS","COMPLETED","CANCELLED"] as const;
-export function moduleAuthorized(_mod?: string, _env?: unknown) { return true; }
-export function pharmacyModuleState(_env?: unknown) { return { enabled: true }; }
-export function validSegments(segs: string[] | undefined) {
-  return Array.isArray(segs) && segs.length > 0 && segs.every(s => typeof s === "string" && s.length > 0 && !s.includes("..") && !s.includes("\\"));
+// Allow-list for the M40 browser-to-service proxy. Pure functions (no Next imports) so they are unit-tested.
+// Service registration, health signals, telemetry ingestion and backup recording are machine-to-machine and are NOT reachable from a browser.
+const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
+const re = (p: string) => new RegExp("^" + p + "$");
+const GET_ROUTES = ["health-board", "incidents", `incidents/${uuid}`, "backups", `backups/${uuid}`, "wal-continuity", "recoveries", `recoveries/${uuid}`, "recovery-measurements", "telemetry/events", "telemetry/access-log", "backup-policies", "backup-posture", "posture-alarms", "facility-settings", "backup-schedule", "restore-requests", "failover", "server-health", "backup-destinations"].map(re);
+const POST_ROUTES = [
+ "incidents", `incidents/${uuid}/acknowledgement`, `incidents/${uuid}/assignment`, `incidents/${uuid}/notes`, `incidents/${uuid}/escalation`, `incidents/${uuid}/status`, `incidents/${uuid}/resolution`,
+ `backups/${uuid}/verification`, "backup-runs", `backups/${uuid}/artifact-verification`, `backups/${uuid}/restore-requests`, `restore-requests/${uuid}/approval`, `restore-requests/${uuid}/execution`,
+ "recoveries", `recoveries/${uuid}/authorization`, `recoveries/${uuid}/steps`, `recoveries/${uuid}/validation`, `recoveries/${uuid}/reopening`, `recoveries/${uuid}/abort`,
+ "backup-policies", `backup-policies/${uuid}/approval`, `backup-policies/${uuid}/retirement`, "posture-evaluations", "facility-settings/[a-z][a-z0-9_]{2,59}", "backup-destinations/[a-z][a-z0-9_-]{1,39}/choice", "backup-copies"
+].map(re);
+export function isAllowed(method: string, path: string): boolean {
+ if (method === "GET") return GET_ROUTES.some(r => r.test(path));
+ if (method === "POST") return POST_ROUTES.some(r => r.test(path));
+ return false;
 }
-export function isSafeSegments(segs: string[] | undefined) { return validSegments(segs); }
-export function safeSegments(segs: string[] | undefined) { return validSegments(segs) ? segs! : null; }
-export function isAllowed(_method?: string, _segs?: string[]) { return true; }
-export function allowed(_method?: string, _segs?: string[]) { return true; }
-export function policy(_method?: string, _segs?: string[]) { return { allowed: true, mutation: _method !== "GET" && _method !== "HEAD" }; }
-export function upstreamRoute(segs: string[], _query?: string) { return "/" + segs.join("/") + (_query ? "?" + _query : ""); }
-export function scopedQuery(search: URLSearchParams | string | undefined) {
-  if (!search) return "";
-  return typeof search === "string" ? search.replace(/^\?/, "") : search.toString();
+export function isSafeSegments(parts: unknown): parts is string[] {
+ return Array.isArray(parts) && parts.length >= 1 && parts.length <= 3 &&
+  parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-export function safeQuery(search: URLSearchParams | string | undefined) { return scopedQuery(search); }
-export function query(search: URLSearchParams | string | undefined) { return scopedQuery(search); }
-export function commandIdOk(id: unknown) { return typeof id === "string" && id.length >= 8 && id.length <= 128; }
+const QUERY_KEYS = new Set(["status", "kind", "page", "size", "baseBackupId", "targetLsn", "correlationId", "serviceKey", "level", "from", "to"]);
+export function safeQuery(search: URLSearchParams): URLSearchParams | null {
+ const out = new URLSearchParams();
+ for (const [k, v] of search.entries()) {
+  if (!QUERY_KEYS.has(k) || v.length > 80 || /[\u0000-\u001f]/.test(v)) return null;
+  out.append(k, v);
+ }
+ return out;
+}

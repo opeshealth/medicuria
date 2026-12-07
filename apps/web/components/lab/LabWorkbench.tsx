@@ -128,7 +128,8 @@ export function LabWorkbench({screen}:{screen:Screen}){
  useEffect(()=>{const block=(event:MouseEvent)=>{if(commandPending.current&&(event.target as Element)?.closest?.("a[href]")){event.preventDefault();event.stopPropagation();}};const unload=(event:BeforeUnloadEvent)=>{if(commandPending.current){event.preventDefault();event.returnValue="";}};document.addEventListener("click",block,true);window.addEventListener("beforeunload",unload);return()=>{document.removeEventListener("click",block,true);window.removeEventListener("beforeunload",unload);};},[]);
  const num=screen.slice(4);
  return <LangContext.Provider value={lang}><section className={styles.root} lang={lang} data-testid={"lab-"+screen} data-real-screen-id={screen}>
-   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
+  <div className={styles.head}><h1>{t.names[screen]}</h1>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={workspace.intro}>{lang==="fr"?"Suivez la demande et son échantillon jusqu’au résultat vérifié. Vérifiez le contexte avant chaque action.":"Follow the request and its specimen through to a verified result. Confirm the context before each action."}</p>
   <p className={workspace.note} role="note">{t.warning}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
@@ -348,7 +349,6 @@ function Worklist({t,get}:{t:T;get:Props["get"]}){
  },[get,rows,sel]);
  useAutoRefresh(refreshRows);
  const patientName=usePatientNames(rows.map(r=>s(r.patientId)));
- const detailAllergy=usePatientAllergyStatus(detail?s(detail.patientId):null,lang);
  return <><TaskReturn t={t} order={context.current?.order}/><div className={styles.panel}><h2>{t.worklist}</h2>
   {read&&rows.length>0&&<div className={workspace.tally} role="status">{[[t.priority,Object.entries(rows.reduce<Record<string,number>>((a,r)=>{const k=s(r["priority"]);if(k)a[k]=(a[k]??0)+1;return a;},{}))],[t.status,Object.entries(rows.reduce<Record<string,number>>((a,r)=>{const k=s(r["orderStatus"]);if(k)a[k]=(a[k]??0)+1;return a;},{}))]].map(([h,list])=><span key={h as string} className={workspace.tallyGroup}><strong>{h as string}</strong>{(list as [string,number][]).map(([k,n])=><span key={k} className={workspace.tallyChip}>{stateLabel(k,langOf(t))}<b>{n}</b></span>)}</span>)}</div>}
   <Table head={[t.accession,t.patient,t.tests,t.type,t.received,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>{sequence.current++;setSel(i);}} empty={t.empty} rows={!read?undefined:rows.map(r=>[s(r.accessionNo),patientName(r.patientId),testNames(r.testCodes),s(r.specimenTypeCode),when(r.receivedAt),stateLabel(r.priority,langOf(t)),stateLabel(r.orderStatus,langOf(t))])}/>
@@ -462,7 +462,6 @@ function Critical({t,get,post,busy,setNotice}:Props){
  // Background refresh keeps the chosen notification; a failed read keeps the rows.
  useAutoRefresh(async()=>{const r=await get<{notifications:Row[]}>("critical/open");if(!r||!Array.isArray(r.notifications))return;setRows(r.notifications);setRead(true);setSel(id?r.notifications.findIndex(row=>s(row.notificationId)===id):-1);},!busy);
  const patientName=usePatientNames(rows.map(r=>s(r.patientId)));
- const detailAllergy=usePatientAllergyStatus(detail?s(detail.patientId):null,lang);
  const finding=(r:Row)=>[s(r.testCode),s(r.analyteCode),s(r.value),s(r.unit)].filter(Boolean).join(" ")||"—";
  return <>
   <div className={styles.panel}><h2>{t.critical}</h2>

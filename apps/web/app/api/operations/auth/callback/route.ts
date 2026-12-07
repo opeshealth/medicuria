@@ -46,22 +46,20 @@ export async function GET(request:NextRequest){
     target.cookies.set(name,"",{...opsCookieDefaults,maxAge:0});
    return target;
   };
-  const redirectTo=(path:string)=>new NextResponse(null,{status:303,headers:{Location:path}});
-  const sessionSameSite=demo?"none" as const:"strict" as const;
   if(demo?.portal){
    // A patient gets only a portal-audience token and no staff session cookies.
    const cookieName=patientCookieName(),portal=await serviceBearer(result.access_token,"portal");
-   if(!cookieName||!portal.ok)return clear(redirectTo("/login?error=demo"));
-   const landing=clear(redirectTo(back??demo.home));
+   if(!cookieName||!portal.ok)return clear(NextResponse.redirect(config.webOrigin+"/login?error=demo",303));
+   const landing=clear(NextResponse.redirect(config.webOrigin+(back??demo.home),303));
    landing.cookies.set(cookieName,portal.token,{...opsCookieDefaults,maxAge});
    return landing;
   }
-  const response=clear(redirectTo(back??demo?.home??"/workforce"));
+  const response=clear(NextResponse.redirect(config.webOrigin+(back??demo?.home??"/workforce"),303));
   response.cookies.set(OPS_COOKIE.token,result.access_token,{
-   ...opsCookieDefaults,sameSite:sessionSameSite,maxAge
+   ...opsCookieDefaults,sameSite:"strict",maxAge
   });
   response.cookies.set(OPS_COOKIE.csrf,opsRandom(),{
-   path:"/",secure:true,sameSite:sessionSameSite,httpOnly:false,maxAge
+   path:"/",secure:true,sameSite:"strict",httpOnly:false,maxAge
   });
   return response;
  }catch{return operationsSignInError(request,503,"operations_identity_unavailable",FLOW_COOKIES);}
