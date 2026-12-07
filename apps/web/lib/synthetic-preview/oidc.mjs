@@ -38,32 +38,32 @@ function getState() {
 
 // Per-persona clinical capabilities and service-level permission grants
 const CLINICAL_DOCTOR = [
-  "patient:read", "patient:search", "patient:register",
+  "patient:read", "patient:view", "patient:search", "patient:register", "facility:view",
   "encounter.read", "encounter.write", "bed:read", "adt:read",
-  "triage:read", "triage:assess", "triage:handover",
+  "triage:read", "triage:assess", "triage:handover", "triage:prioritize", "triage:queue", "triage:receive",
   "note.read", "note.write", "note.sign", "diagnosis:read", "diagnosis:write",
-  "observation.read", "observation.write", "observation:alert_ack",
+  "observation.read", "observation.write", "observation:alert_read", "observation:alert_ack", "observation:alert_acknowledge", "observation:alert_act", "observation:alert_escalate",
   "allergy:read", "allergy:write",
   "medication:read", "medication:prescribe", "medication:review",
   "lab:read", "lab:order", "lab:critical_ack",
   "imaging:read", "imaging:order",
 ];
 const CLINICAL_NURSE = [
-  "patient:read", "patient:search",
+  "patient:read", "patient:view", "patient:search", "facility:view",
   "encounter.read", "bed:read", "bed:manage", "adt:read",
-  "triage:read",
+  "triage:read", "triage:queue", "triage:prioritize",
   "note.read", "note.write",
-  "observation.read", "observation.write", "observation:alert_ack",
+  "observation.read", "observation.write", "observation:alert_read", "observation:alert_ack", "observation:alert_acknowledge", "observation:alert_act", "observation:alert_escalate",
   "allergy:read", "allergy:write",
   "medication:read", "medication:administer", "medication:check", "medication:witness", "medication:dose",
   "nursing_read", "nursing_write", "nursing_verify", "nursing_handover",
   "lab:read", "imaging:read",
 ];
 const CLINICAL_TRIAGE = [
-  "patient:read", "patient:search", "patient:register",
+  "patient:read", "patient:view", "patient:search", "patient:register", "facility:view",
   "encounter.read", "bed:read", "adt:read",
-  "triage:read", "triage:intake", "triage:assess", "triage:reassess", "triage:handover", "triage:escalate",
-  "observation.read", "observation.write", "observation:alert_ack",
+  "triage:read", "triage:intake", "triage:assess", "triage:reassess", "triage:handover", "triage:escalate", "triage:prioritize", "triage:queue", "triage:sign", "triage:receive",
+  "observation.read", "observation.write", "observation:alert_read", "observation:alert_ack", "observation:alert_acknowledge", "observation:alert_act", "observation:alert_escalate",
   "allergy:read", "allergy:write",
 ];
 const CLINICAL_LAB = [
@@ -159,6 +159,7 @@ function grantsForPersona(persona, roleId) {
     return {
       clinical: CLINICAL_PHARMACY,
       pharmacy: ["pharmacy.read", "pharmacy.dispense", "pharmacy.verify", "pharmacy.stock", "pharmacy.witness", "medication:dispense"],
+      content: ["m30:package", "m30:terminology", "m30:formulary_edit"],
       operations: [...baseOps, "m22:read", "m22:write"],
       hr: baseHr,
     };

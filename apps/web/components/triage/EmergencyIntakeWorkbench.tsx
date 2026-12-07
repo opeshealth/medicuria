@@ -166,15 +166,15 @@ export function EmergencyIntakeWorkbench(){
     <fieldset className={`${styles.group} ${styles.groupSpaced}`}><legend>{t.birth}</legend><div className={styles.choices}>
      {BIRTH.map(x=><label key={x} className={styles.choice}><input type="radio" name="ei-birth" value={x} checked={f.birth===x} onChange={()=>set("birth")(x)}/><span>{(()=>{const I=BIRTH_ICON[x];return <I aria-hidden="true"/>;})()}{t.birthNames[x]}</span></label>)}
     </div></fieldset>
-    {f.birth==="KNOWN"&&<div className={styles.grid}><label className={styles.field} htmlFor="ei-dob">{t.dob} <span className={styles.hint}>{t.dobHint}</span><input id="ei-dob" type="date" value={f.dob} autoComplete="off" aria-invalid={err==="dob"} aria-describedby={err==="dob"?"ei-dob-err":undefined} onChange={e=>set("dob")(e.target.value)}/>{err==="dob"&&<span id="ei-dob-err" className={styles.fieldError}>{errText.dob}</span>}</label></div>}
-    {f.birth==="ESTIMATED_AGE"&&<div className={styles.grid}><label className={styles.field} htmlFor="ei-age">{t.age}<input id="ei-age" value={f.age} inputMode="numeric" autoComplete="off" aria-invalid={err==="age"} aria-describedby={err==="age"?"ei-age-err":undefined} onChange={e=>set("age")(e.target.value)}/>{err==="age"&&<span id="ei-age-err" className={styles.fieldError}>{errText.age}</span>}</label></div>}
+    {f.birth==="KNOWN"&&<div className={styles.grid}><label className={styles.field} htmlFor="ei-dob">{t.dob} <span className={styles.hint}>{t.dobHint}</span><input id="ei-dob" type="date" max={new Date().toLocaleDateString("en-CA")} value={f.dob} autoComplete="off" aria-invalid={err==="dob"} aria-describedby={err==="dob"?"ei-dob-err":undefined} onChange={e=>set("dob")(e.target.value)}/>{err==="dob"&&<span id="ei-dob-err" className={styles.fieldError}>{errText.dob}</span>}</label></div>}
+    {f.birth==="ESTIMATED_AGE"&&<div className={styles.grid}><label className={styles.field} htmlFor="ei-age">{t.age}<input id="ei-age" value={f.age} maxLength={3} inputMode="numeric" autoComplete="off" aria-invalid={err==="age"} aria-describedby={err==="age"?"ei-age-err":undefined} onChange={e=>set("age")(e.target.value)}/>{err==="age"&&<span id="ei-age-err" className={styles.fieldError}>{errText.age}</span>}</label></div>}
    </fieldset>
    <div className={styles.actions}>
     <button className={styles.primary} type="submit" disabled={busy}><Siren aria-hidden="true"/>{busy?t.sending:pending?t.retry:t.submit}</button>
     {!busy&&pending&&<button className={act.secondary} type="button" onClick={()=>void nextPatient()}><UserPlus aria-hidden="true"/>{t.next}</button>}
    </div>
   </form>}
-  <div aria-live="polite">{notice&&!done&&<p ref={errorRef} tabIndex={-1} className={`${styles.notice} ${isError?styles.error:""}`} role="status">{t[notice]}</p>}</div>
+  <div aria-live="polite">{notice&&!done&&<p ref={errorRef} tabIndex={-1} className={`${styles.notice} ${isError?styles.error:""}`} role={isError?"alert":"status"}>{t[notice]}</p>}</div>
   {done&&<section ref={resultRef} tabIndex={-1} className={`${styles.panel} ${styles.result}`} aria-labelledby="ei-result">
    <h2 id="ei-result">{t.resultTitle}<span className={styles.badge}>{t.provisional}</span></h2>
    <p role="status">{t[notice??"ok"]}</p>

@@ -63,7 +63,7 @@ export function SigningSettings(){
   <form className="form-stack" key={view.version} onSubmit={e=>{e.preventDefault();void save();}}><fieldset className="form-section" disabled={busy}><legend>{t.settings}</legend>
    <CheckField lang={locale} label={t.allowNative} checked={draft.nativeProvider} onChange={v=>set({nativeProvider:v})}/>
    <CheckField lang={locale} label={t.allowExternal} checked={draft.externalProvider} onChange={v=>set({externalProvider:v})}/>
-   <Field label={t.keyDaysMax} lang={locale}><input type="number" required min={1} max={365} value={draft.keyDaysMax} onChange={e=>set({keyDaysMax:Number(e.target.value)})}/></Field>
+   <Field label={t.keyDaysMax} lang={locale}><input type="number" required min={1} max={365} step={1} inputMode="numeric" value={draft.keyDaysMax} onChange={e=>set({keyDaysMax:Number(e.target.value)})}/></Field>
    <Codes lang={locale} label={t.operativeCodes} value={draft.operativePrivileges} onChange={v=>set({operativePrivileges:v})}/>
    <Codes lang={locale} label={t.keyReasonCodes} value={draft.keyRevocationReasons??[...KEY_REASONS]} onChange={v=>set({keyRevocationReasons:v})}/>
    <Codes lang={locale} label={t.signatureReasonCodes} value={draft.signatureRevocationReasons??[...SIGNATURE_REASONS]} onChange={v=>set({signatureRevocationReasons:v})}/>
@@ -73,7 +73,7 @@ export function SigningSettings(){
    {draft.documentRules.map((r,i)=><fieldset className="form-section field-wide" data-columns="2" key={r.templateRef??"all"}><legend>{name(r)}</legend>
     <Codes lang={locale} label={t.authorCodes} value={r.authorPrivileges} onChange={v=>rule(i,{authorPrivileges:v})}/>
     <Codes lang={locale} label={t.counterCodes} value={r.countersignPrivileges} onChange={v=>rule(i,{countersignPrivileges:v})}/>
-    <Field label={t.counterCount} lang={locale}><input type="number" required min={0} max={5} value={r.countersignatures} onChange={e=>rule(i,{countersignatures:Number(e.target.value)})}/></Field>
+    <Field label={t.counterCount} lang={locale}><input type="number" required min={0} max={5} step={1} inputMode="numeric" value={r.countersignatures} onChange={e=>rule(i,{countersignatures:Number(e.target.value)})}/></Field>
     {r.templateRef!==null&&<button type="button" className={actions.secondary} onClick={()=>set({documentRules:draft.documentRules.filter((_,k)=>k!==i)})}><Trash2 aria-hidden="true"/>{t.removeRule}</button>}</fieldset>)}
    {(unused.length>0||!draft.documentRules.some(r=>r.templateRef===null))&&<Field label={t.addRule} lang={locale}><select value="" onChange={e=>{if(e.target.value)set({documentRules:[...draft.documentRules,
      {templateRef:e.target.value==="all"?null:e.target.value,authorPrivileges:[],countersignPrivileges:[],countersignatures:0}]});}}><option value="">{t.select}</option>
@@ -82,7 +82,7 @@ export function SigningSettings(){
   <form className="form-stack" onSubmit={e=>{e.preventDefault();void savePrint();}}><fieldset className="form-section" data-columns="2" disabled={busy}>
    <legend>{t.branding}</legend><p className="form-note field-wide">{t.brandingHelp}</p>
    {BRAND.map(k=><Field key={k} label={t["b_"+k]} lang={locale}><textarea rows={2} maxLength={300} value={print.branding[k]} onChange={e=>setPrint({...print,branding:{...print.branding,[k]:e.target.value}})}/></Field>)}
-   <Field label={t.reopenMinutes} lang={locale}><input type="number" required min={1} max={60} value={print.reopenMinutes} onChange={e=>setPrint({...print,reopenMinutes:Number(e.target.value)})}/></Field>
+   <Field label={t.reopenMinutes} lang={locale}><input type="number" required min={1} max={60} step={1} inputMode="numeric" value={print.reopenMinutes} onChange={e=>setPrint({...print,reopenMinutes:Number(e.target.value)})}/></Field>
    <FormActions primary={t.saveSettings} busyLabel={t.busy} busy={busy} icon={<Save aria-hidden="true"/>}/></fieldset></form>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
  </section>;

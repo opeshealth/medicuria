@@ -230,7 +230,7 @@ function PatientLookup({locale}:{locale:Locale}){
      placeholder={t(locale,"e.g. Mensah, MRN-1042, or UUID","ex. Diallo, IPP-1042 ou UUID")} aria-describedby="ops001-search-hint"/>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:"10px"}}>
      <label>{t(locale,"Date of birth (optional)","Date de naissance (optionnel)")}
-      <input type="date" value={dob} onChange={e=>setDob(e.target.value)}/>
+      <input type="date" max={new Date().toLocaleDateString("en-CA")} value={dob} onChange={e=>setDob(e.target.value)}/>
      </label>
      <label>{t(locale,"Phone number (optional)","Téléphone (optionnel)")}
       <input type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+233 / +33…"/>
@@ -242,7 +242,7 @@ function PatientLookup({locale}:{locale:Locale}){
      <UserRoundSearch size={20} aria-hidden="true"/>{t(locale,"Search authorized records","Rechercher les dossiers autorisés")}</button>
      <button type="button" onClick={erase}><X size={20} aria-hidden="true"/>{t(locale,"Clear search","Effacer la recherche")}</button></div>
    </form>
-   <p aria-live="polite" className="ops001-status">{status==="loading"?t(locale,"Searching authorized patient directory…","Recherche dans le répertoire patient…"):
+   <p role={status==="invalid"||status==="denied"||status==="unavailable"?"alert":"status"} aria-live="polite" className="ops001-status">{status==="loading"?t(locale,"Searching authorized patient directory…","Recherche dans le répertoire patient…"):
     status==="invalid"?t(locale,"Enter a name, MRN, date of birth, phone number, or patient ID.","Saisissez un nom, IPP, date de naissance, téléphone ou identifiant."):
     status==="denied"?t(locale,"No authorized patient record can be disclosed.","Aucun dossier patient autorisé ne peut être divulgué."):
     status==="unavailable"?t(locale,"Patient directory unavailable; verify your session or try again.","Répertoire patient indisponible ; vérifiez la session ou réessayez."):

@@ -376,8 +376,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <Field label={t.study} lang={lang} required wide error={need("acquire",/^[0-9]+(\.[0-9]+)*$/.test(f.study)&&f.study.length<=64)}><input id="im-uid" value={f.study} maxLength={64} autoComplete="off" spellCheck={false} onChange={e=>set("study")(e.target.value.trim())}/></Field>
     <Field label={t.outcome} lang={lang} required><select id="im-out" value={f.outcome} onChange={e=>set("outcome")(e.target.value)}><option value="COMPLETED">{stateLabel("COMPLETED",lang)}</option><option value="PARTIAL">{stateLabel("PARTIAL",lang)}</option></select></Field>
     <Field label={t.modality} lang={lang} required error={need("acquire",/^[A-Z]{1,4}$/.test(f.modality))}><input id="im-mod" value={f.modality} maxLength={4} autoComplete="off" onChange={e=>set("modality")(e.target.value.toUpperCase())}/></Field>
-    <Field label={t.series} lang={lang} required><input id="im-ser" type="number" min={0} max={10000} inputMode="numeric" value={f.series} onChange={e=>set("series")(e.target.value)}/></Field>
-    <Field label={t.instances} lang={lang} required><input id="im-ins" type="number" min={0} max={1000000} inputMode="numeric" value={f.instances} onChange={e=>set("instances")(e.target.value)}/></Field>
+    <Field label={t.series} lang={lang} required><input id="im-ser" type="number" min={0} max={10000} step={1} inputMode="numeric" value={f.series} onChange={e=>set("series")(e.target.value)}/></Field>
+    <Field label={t.instances} lang={lang} required><input id="im-ins" type="number" min={0} max={1000000} step={1} inputMode="numeric" value={f.instances} onChange={e=>set("instances")(e.target.value)}/></Field>
     <FacilityDateTimeInput id="im-at" label={t.performed} lang={lang} required value={f.performed} onChange={set("performed")}/>
    </FormSection>
    <CheckField id="im-id" label={t.identity} lang={lang} required checked={f.identity} onChange={set("identity")} error={need("acquire",f.identity)}/>

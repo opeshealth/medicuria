@@ -326,33 +326,99 @@ function handleClinical(path, url, method, claims) {
 
   // 6. Notes awaiting signature (M05)
   if (path.includes("/notes/awaiting-signature") || path.includes("/signature-worklist")) {
-    return jsonRes({
-      items: [
-        {noteId: "n1000001-7777-4777-8777-000000000001", patientId: P.amadou, encounterId: E.amadou, kind: "SIGN", since: nowIso(-140)},
-        {noteId: "n1000002-7777-4777-8777-000000000002", patientId: P.jean, encounterId: E.jean, kind: "COSIGN", since: nowIso(-85)},
-        {noteId: "n1000003-7777-4777-8777-000000000003", patientId: P.aminata, encounterId: E.aminata, kind: "SIGN", since: nowIso(-30)},
-      ],
-    });
+    const items = [
+      {noteId: "f1000001-7777-4777-8777-000000000001", patientId: P.amadou, encounterId: E.amadou, kind: "SIGN", since: nowIso(-140)},
+      {noteId: "f1000002-7777-4777-8777-000000000002", patientId: P.jean, encounterId: E.jean, kind: "COSIGN", since: nowIso(-85)},
+      {noteId: "f1000003-7777-4777-8777-000000000003", patientId: P.aminata, encounterId: E.aminata, kind: "SIGN", since: nowIso(-30)},
+    ];
+    return jsonRes({items, page: 0, size: 25, total: items.length});
   }
 
-  // 7. Observation alerts (M06)
+  // 7. Observation alerts (M06) — exact 21-key verifyAlert contract
   if (path === "/api/v1/clinical/observation-alerts") {
-    return jsonRes({
-      items: [
-        {alertId: "o1000001-8888-4888-8888-000000000001", patientId: P.jean, kind: "CRITICAL", direction: "HIGH", reason: "NEWS2 = 8 · SpO2 88% on 4L O2", raisedAt: nowIso(-12), acknowledgedBy: null, resolved: false, route: "ICU"},
-        {alertId: "o1000002-8888-4888-8888-000000000002", patientId: P.amadou, kind: "CRITICAL", direction: "HIGH", reason: "BP 186/112 mmHg · HR 116 bpm", raisedAt: nowIso(-28), acknowledgedBy: null, resolved: false, route: "MED-A"},
-        {alertId: "o1000003-8888-4888-8888-000000000003", patientId: P.fatoumata, kind: "INTERPRETATION_UNAVAILABLE", direction: "LOW", reason: "Temp 35.4 °C — verify probe reading", raisedAt: nowIso(-45), acknowledgedBy: "nurse-1", resolved: false, route: "MAT-1"},
-      ],
-    });
+    const obsId = url.searchParams.get("observationId");
+    const allAlerts = [
+      {
+        alertId: "01000001-8888-4888-8888-000000000001",
+        patientId: P.jean,
+        encounterId: E.jean,
+        observationId: "02000001-8888-4888-8888-000000000001",
+        kind: "CRITICAL",
+        direction: "HIGH",
+        reason: "NEWS2 = 8 · SpO2 88% on 4L O2",
+        route: "ON_DUTY_TEAM",
+        handoff: "PENDING",
+        recipientId: null,
+        raisedAt: nowIso(-12),
+        handoffAt: nowIso(-11),
+        escalatedAt: nowIso(-4),
+        acknowledgedAt: null,
+        acknowledgedBy: null,
+        actionAt: null,
+        actionBy: null,
+        actionCode: null,
+        actionNoteId: null,
+        version: 2,
+        resolved: false,
+      },
+      {
+        alertId: "01000002-8888-4888-8888-000000000002",
+        patientId: P.amadou,
+        encounterId: E.amadou,
+        observationId: "02000002-8888-4888-8888-000000000002",
+        kind: "CRITICAL",
+        direction: "HIGH",
+        reason: "BP 186/112 mmHg · HR 116 bpm",
+        route: "RESPONSIBLE_CLINICIAN",
+        handoff: "PENDING",
+        recipientId: "99999999-9999-4999-8999-999999999901",
+        raisedAt: nowIso(-28),
+        handoffAt: nowIso(-27),
+        escalatedAt: null,
+        acknowledgedAt: null,
+        acknowledgedBy: null,
+        actionAt: null,
+        actionBy: null,
+        actionCode: null,
+        actionNoteId: null,
+        version: 1,
+        resolved: false,
+      },
+      {
+        alertId: "01000003-8888-4888-8888-000000000003",
+        patientId: P.fatoumata,
+        encounterId: E.fatoumata,
+        observationId: "02000003-8888-4888-8888-000000000003",
+        kind: "INTERPRETATION_UNAVAILABLE",
+        direction: "LOW",
+        reason: "Temp 35.4 C — verify probe reading",
+        route: "ON_DUTY_TEAM",
+        handoff: "ACCEPTED",
+        recipientId: "99999999-9999-4999-8999-999999999902",
+        raisedAt: nowIso(-45),
+        handoffAt: nowIso(-44),
+        escalatedAt: null,
+        acknowledgedAt: nowIso(-30),
+        acknowledgedBy: "99999999-9999-4999-8999-999999999902",
+        actionAt: null,
+        actionBy: null,
+        actionCode: null,
+        actionNoteId: null,
+        version: 2,
+        resolved: false,
+      },
+    ];
+    const items = obsId ? allAlerts.filter((a) => a.observationId === obsId.toLowerCase()) : allAlerts;
+    return jsonRes({items, nextCursor: null});
   }
 
   // 8. Medication Orders (M08) & MAR Doses (M09)
   if (path.startsWith("/api/v1/medication/")) {
     return jsonRes({
       items: [
-        {orderId: "m1000001-9999-4999-8999-000000000001", patientId: P.amadou, medication: "Ceftriaxone 1 g IV q12h", status: "AUTHORIZED", priority: "URGENT", reviewRequired: true, openStop: true, updatedAt: nowIso(-35)},
-        {orderId: "m1000002-9999-4999-8999-000000000002", patientId: P.jean, medication: "Enoxaparin 40 mg SC daily", status: "HELD", priority: "STAT", reviewRequired: true, openStop: false, updatedAt: nowIso(-60)},
-        {orderId: "m1000003-9999-4999-8999-000000000003", patientId: P.aminata, medication: "Amlodipine 10 mg PO daily", status: "DRAFT", priority: "ROUTINE", reviewRequired: false, openStop: false, updatedAt: nowIso(-15)},
+        {orderId: "f2000001-9999-4999-8999-000000000001", patientId: P.amadou, medication: "Ceftriaxone 1 g IV q12h", status: "AUTHORIZED", priority: "URGENT", reviewRequired: true, openStop: true, updatedAt: nowIso(-35)},
+        {orderId: "f2000002-9999-4999-8999-000000000002", patientId: P.jean, medication: "Enoxaparin 40 mg SC daily", status: "HELD", priority: "STAT", reviewRequired: true, openStop: false, updatedAt: nowIso(-60)},
+        {orderId: "f2000003-9999-4999-8999-000000000003", patientId: P.aminata, medication: "Amlodipine 10 mg PO daily", status: "DRAFT", priority: "ROUTINE", reviewRequired: false, openStop: false, updatedAt: nowIso(-15)},
       ],
     });
   }
@@ -375,17 +441,17 @@ function handleClinical(path, url, method, claims) {
     if (path.includes("handovers")) {
       return jsonRes({
         handovers: [
-          {handoverId: "h1000001-bbbb-4bbb-8bbb-000000000001", patientId: P.jean, encounterId: E.jean, status: "SUBMITTED", submittedAt: nowIso(-25), situation: "Oxygen weaned from 6L to 4L; repeat ABG due at 14:00", outstandingTaskIds: ["t1", "t2"]},
-          {handoverId: "h1000002-bbbb-4bbb-8bbb-000000000002", patientId: P.amadou, encounterId: E.amadou, status: "PENDING_ACCEPTANCE", submittedAt: nowIso(-10), situation: "Hypertensive spike responded to IV labetalol; hourly neuro obs", outstandingTaskIds: ["t3"]},
+          {handoverId: "f3000001-bbbb-4bbb-8bbb-000000000001", patientId: P.jean, encounterId: E.jean, status: "SUBMITTED", submittedAt: nowIso(-25), situation: "Oxygen weaned from 6L to 4L; repeat ABG due at 14:00", outstandingTaskIds: ["t1", "t2"]},
+          {handoverId: "f3000002-bbbb-4bbb-8bbb-000000000002", patientId: P.amadou, encounterId: E.amadou, status: "PENDING_ACCEPTANCE", submittedAt: nowIso(-10), situation: "Hypertensive spike responded to IV labetalol; hourly neuro obs", outstandingTaskIds: ["t3"]},
         ],
       });
     }
     return jsonRes({
       tasks: [
-        {taskId: "t1000001-bbbb-4bbb-8bbb-000000000001", patientId: P.jean, encounterId: E.jean, description: "Repeat arterial blood gas & SpO2 chart", categoryDisplay: "Vitals / NEWS2", priority: "STAT", status: "DUE", dueAt: nowIso(-20), overdue: true, critical: true, verificationPending: false},
-        {taskId: "t1000002-bbbb-4bbb-8bbb-000000000002", patientId: P.amadou, encounterId: E.amadou, description: "Hourly BP & neurological observation", categoryDisplay: "Monitoring", priority: "URGENT", status: "DUE", dueAt: nowIso(10), overdue: false, critical: true, verificationPending: true},
-        {taskId: "t1000003-bbbb-4bbb-8bbb-000000000003", patientId: P.aminata, encounterId: E.aminata, description: "Discharge education & follow-up checklist", categoryDisplay: "Discharge", priority: "ROUTINE", status: "IN_PROGRESS", dueAt: nowIso(45), overdue: false, critical: false, verificationPending: false},
-        {taskId: "t1000004-bbbb-4bbb-8bbb-000000000004", patientId: P.fatoumata, encounterId: E.fatoumata, description: "Postnatal fundus & lochia check", categoryDisplay: "Maternity", priority: "URGENT", status: "DUE", dueAt: nowIso(20), overdue: false, critical: false, verificationPending: true},
+        {taskId: "f4000001-bbbb-4bbb-8bbb-000000000001", patientId: P.jean, encounterId: E.jean, description: "Repeat arterial blood gas & SpO2 chart", categoryDisplay: "Vitals / NEWS2", priority: "STAT", status: "DUE", dueAt: nowIso(-20), overdue: true, critical: true, verificationPending: false},
+        {taskId: "f4000002-bbbb-4bbb-8bbb-000000000002", patientId: P.amadou, encounterId: E.amadou, description: "Hourly BP & neurological observation", categoryDisplay: "Monitoring", priority: "URGENT", status: "DUE", dueAt: nowIso(10), overdue: false, critical: true, verificationPending: true},
+        {taskId: "f4000003-bbbb-4bbb-8bbb-000000000003", patientId: P.aminata, encounterId: E.aminata, description: "Discharge education & follow-up checklist", categoryDisplay: "Discharge", priority: "ROUTINE", status: "IN_PROGRESS", dueAt: nowIso(45), overdue: false, critical: false, verificationPending: false},
+        {taskId: "f4000004-bbbb-4bbb-8bbb-000000000004", patientId: P.fatoumata, encounterId: E.fatoumata, description: "Postnatal fundus & lochia check", categoryDisplay: "Maternity", priority: "URGENT", status: "DUE", dueAt: nowIso(20), overdue: false, critical: false, verificationPending: true},
       ],
     });
   }
@@ -395,8 +461,8 @@ function handleClinical(path, url, method, claims) {
     if (path.includes("/critical/open")) {
       return jsonRes({
         notifications: [
-          {notificationId: "l1000001-cccc-4ccc-8ccc-000000000001", patientId: P.jean, testDisplay: "Serum Potassium (K+)", value: "6.4 mmol/L", interpretation: "CRITICAL_HIGH", status: "OPEN", createdAt: nowIso(-38), dueAt: nowIso(-8), escalatedAt: nowIso(-5)},
-          {notificationId: "l1000002-cccc-4ccc-8ccc-000000000002", patientId: P.amadou, testDisplay: "Troponin I (hs)", value: "420 ng/L", interpretation: "CRITICAL_HIGH", status: "OPEN", createdAt: nowIso(-14), dueAt: nowIso(16), escalatedAt: null},
+          {notificationId: "f5000001-cccc-4ccc-8ccc-000000000001", patientId: P.jean, testDisplay: "Serum Potassium (K+)", value: "6.4 mmol/L", interpretation: "CRITICAL_HIGH", status: "OPEN", createdAt: nowIso(-38), dueAt: nowIso(-8), escalatedAt: nowIso(-5)},
+          {notificationId: "f5000002-cccc-4ccc-8ccc-000000000002", patientId: P.amadou, testDisplay: "Troponin I (hs)", value: "420 ng/L", interpretation: "CRITICAL_HIGH", status: "OPEN", createdAt: nowIso(-14), dueAt: nowIso(16), escalatedAt: null},
         ],
       });
     }
@@ -677,33 +743,141 @@ function handleOperations(path, url) {
     });
   }
 
+  // Transport (M25), Mortuary (M27), Incidents/Risk (M31), Medical Devices (M36)
+  if (path === "/api/v1/operations/M25/items") {
+    return jsonRes({
+      items: [
+        {id: "m25-1", title: "Ambulance Transfer — Jean-Baptiste Kouassi (CT Suite)", status: "DISPATCHED", priority: "STAT", updatedAt: nowIso(-18)},
+        {id: "m25-2", title: "Porter Request — Wheelchair Ward A to Imaging", status: "PENDING", priority: "ROUTINE", updatedAt: nowIso(-32)},
+      ],
+    });
+  }
+  if (path === "/api/v1/operations/M27/cases") {
+    return jsonRes({
+      items: [
+        {id: "m27-1", caseNumber: "MRT-2026-0041", status: "DOCUMENTATION_PENDING", updatedAt: nowIso(-240)},
+      ],
+    });
+  }
+  if (path === "/api/v1/operations/M31/items") {
+    return jsonRes({
+      items: [
+        {id: "m31-1", title: "Near-miss look-alike medication shelf placement", status: "UNDER_REVIEW", severity: "MEDIUM", updatedAt: nowIso(-180)},
+      ],
+    });
+  }
+  if (path.includes("/M36/")) {
+    return jsonRes({
+      items: [
+        {id: "m36-1", deviceName: "Mindray uMEC12 Bedside Monitor — ICU-02", status: "ONLINE", lastSeenAt: nowIso(-2)},
+        {id: "m36-2", deviceName: "Sysmex XN-1000 Haematology Analyser", status: "ONLINE", lastSeenAt: nowIso(-5)},
+      ],
+    });
+  }
+
   return jsonRes({items: []});
 }
 
 function handleScheduling(path) {
-  if (path.includes("/waitlist/")) {
+  const RES = {
+    cardio: "71000001-1111-4111-8111-000000000001",
+    med: "71000002-1111-4111-8111-000000000002",
+    opd: "71000003-1111-4111-8111-000000000003",
+    diab: "71000004-1111-4111-8111-000000000004",
+  };
+  const SLOTS = [
+    {id: "72000001-2222-4222-8222-000000000001", status: "BOOKED", version: 2, created_at: nowIso(-300), starts_at: nowIso(-15), ends_at: nowIso(15), resource_id: RES.cardio},
+    {id: "72000002-2222-4222-8222-000000000002", status: "BOOKED", version: 1, created_at: nowIso(-280), starts_at: nowIso(20), ends_at: nowIso(50), resource_id: RES.med},
+    {id: "72000003-2222-4222-8222-000000000003", status: "OPEN", version: 1, created_at: nowIso(-260), starts_at: nowIso(60), ends_at: nowIso(90), resource_id: RES.opd},
+    {id: "72000004-2222-4222-8222-000000000004", status: "OPEN", version: 1, created_at: nowIso(-240), starts_at: nowIso(110), ends_at: nowIso(140), resource_id: RES.diab},
+  ];
+  const RESOURCES = [
+    {id: RES.cardio, status: "ACTIVE", version: 1, created_at: nowIso(-2000), resource_code: "CARDIO_RM2", resource_type: "CLINIC", roster_required: true, required_qualification: "CARDIOLOGY"},
+    {id: RES.med, status: "ACTIVE", version: 1, created_at: nowIso(-2000), resource_code: "INTMED_RM1", resource_type: "CLINIC", roster_required: true},
+    {id: RES.opd, status: "ACTIVE", version: 1, created_at: nowIso(-2000), resource_code: "OPD_BOX4", resource_type: "ROOM", roster_required: false},
+    {id: RES.diab, status: "ACTIVE", version: 1, created_at: nowIso(-2000), resource_code: "DIAB_CLINIC", resource_type: "CLINIC", roster_required: false},
+  ];
+  const APPT_ROWS = [
+    {id: "a1000001-ffff-4fff-8fff-000000000001", status: "ARRIVED", version: 2, created_at: nowIso(-180), starts_at: nowIso(-15), ends_at: nowIso(15), patient_ref: P.amadou, resource_id: RES.cardio, slot_id: SLOTS[0].id},
+    {id: "a1000002-ffff-4fff-8fff-000000000002", status: "CONFIRMED", version: 1, created_at: nowIso(-160), starts_at: nowIso(20), ends_at: nowIso(50), patient_ref: P.aminata, resource_id: RES.med, slot_id: SLOTS[1].id},
+    {id: "a1000003-ffff-4fff-8fff-000000000003", status: "CONFIRMED", version: 1, created_at: nowIso(-140), starts_at: nowIso(60), ends_at: nowIso(90), patient_ref: P.mariama, resource_id: RES.opd, slot_id: SLOTS[2].id},
+    {id: "a1000004-ffff-4fff-8fff-000000000004", status: "REQUESTED", version: 1, created_at: nowIso(-120), starts_at: nowIso(110), ends_at: nowIso(140), patient_ref: P.ibrahim, resource_id: RES.diab, slot_id: SLOTS[3].id},
+  ];
+
+  if (path.endsWith("/facility/settings")) {
+    return jsonRes({configured: true, timeZone: "Africa/Douala", version: 3});
+  }
+  if (path.endsWith("/staff-resources") || path.endsWith("/resources")) {
+    return jsonRes(RESOURCES);
+  }
+  if (path.endsWith("/resources/page")) {
+    return jsonRes({items: RESOURCES});
+  }
+  const availMatch = /\/resources\/([0-9a-f-]{36})\/availability$/i.exec(path);
+  if (availMatch) {
+    const rid = availMatch[1].toLowerCase();
+    const resObj = RESOURCES.find((r) => r.id === rid) || RESOURCES[0];
     return jsonRes({
+      resourceId: resObj.id,
+      resourceCode: resObj.resource_code,
+      slots: SLOTS.filter((s) => s.status === "OPEN").map((s) => ({slotId: s.id, startsAt: s.starts_at, endsAt: s.ends_at})),
+    });
+  }
+  if (path.endsWith("/slots")) {
+    return jsonRes(SLOTS);
+  }
+  if (path.endsWith("/slots/page")) {
+    return jsonRes({items: SLOTS});
+  }
+  if (path.includes("/waitlist")) {
+    const waitItems = [
+      {id: "73000001-3333-4333-8333-000000000001", status: "WAITING", version: 1, created_at: nowIso(-420), patient_ref: P.ibrahim, resource_id: RES.cardio, priority: 2, offer_expires_at: null},
+      {id: "73000002-3333-4333-8333-000000000002", status: "OFFERED", version: 2, created_at: nowIso(-180), patient_ref: P.nadine, resource_id: RES.opd, priority: 5, offer_expires_at: nowIso(240)},
+    ];
+    return jsonRes(path.endsWith("/waitlist") ? waitItems : {items: waitItems});
+  }
+  if (path.endsWith("/appointments/day")) {
+    return jsonRes({
+      total: 4,
+      truncated: false,
+      hasMore: false,
+      statusCounts: {ARRIVED: 1, CONFIRMED: 2, REQUESTED: 1, FULFILLED: 0, NO_SHOW: 0},
       items: [
-        {waitlistId: "wl-001", patientRef: P.ibrahim, clinic: "Cardiology", priority: "URGENT", status: "WAITING", requestedAt: nowIso(-420)},
-        {waitlistId: "wl-002", patientRef: P.nadine, clinic: "Obstetrics", priority: "ROUTINE", status: "WAITING", requestedAt: nowIso(-180)},
+        {appointmentId: APPT_ROWS[0].id, patientRef: P.amadou, status: "ARRIVED", startsAt: nowIso(-15), endsAt: nowIso(15), resourceCode: "Cardiology Room 2", resourceType: "CLINIC"},
+        {appointmentId: APPT_ROWS[1].id, patientRef: P.aminata, status: "CONFIRMED", startsAt: nowIso(20), endsAt: nowIso(50), resourceCode: "Internal Medicine 1", resourceType: "CLINIC"},
+        {appointmentId: APPT_ROWS[2].id, patientRef: P.mariama, status: "CONFIRMED", startsAt: nowIso(60), endsAt: nowIso(90), resourceCode: "General Outpatient 4", resourceType: "ROOM"},
+        {appointmentId: APPT_ROWS[3].id, patientRef: P.ibrahim, status: "REQUESTED", startsAt: nowIso(110), endsAt: nowIso(140), resourceCode: "Diabetology Clinic", resourceType: "CLINIC"},
       ],
     });
   }
-  return jsonRes({
-    items: [
-      {appointmentId: "ap100001-ffff-4fff-8fff-000000000001", patientRef: P.amadou, status: "ARRIVED", startsAt: nowIso(-15), endsAt: nowIso(15), resourceCode: "Cardiology Room 2"},
-      {appointmentId: "ap100002-ffff-4fff-8fff-000000000002", patientRef: P.aminata, status: "CONFIRMED", startsAt: nowIso(20), endsAt: nowIso(50), resourceCode: "Internal Medicine 1"},
-      {appointmentId: "ap100003-ffff-4fff-8fff-000000000003", patientRef: P.mariama, status: "CONFIRMED", startsAt: nowIso(60), endsAt: nowIso(90), resourceCode: "General Outpatient 4"},
-      {appointmentId: "ap100004-ffff-4fff-8fff-000000000004", patientRef: P.ibrahim, status: "REQUESTED", startsAt: nowIso(110), endsAt: nowIso(140), resourceCode: "Diabetology Clinic"},
-    ],
-  });
+  if (path.endsWith("/appointments/page")) {
+    return jsonRes({items: APPT_ROWS});
+  }
+  if (path.endsWith("/appointments")) {
+    return jsonRes(APPT_ROWS);
+  }
+  if (/\/appointments\/[0-9a-f-]{36}\/links$/i.test(path)) {
+    return jsonRes({encounterRef: E.amadou, referralRef: null, linkedAt: nowIso(-10)});
+  }
+  if (/\/appointments\/[0-9a-f-]{36}\/history$/i.test(path)) {
+    return jsonRes({
+      events: [
+        {action: "BOOKED", version: 1, created_at: nowIso(-180), actor_id: "99999999-9999-4999-8999-999999999901"},
+        {action: "CONFIRMED", version: 2, created_at: nowIso(-90), actor_id: "99999999-9999-4999-8999-999999999901"},
+      ],
+    });
+  }
+  if (/\/appointments\/[0-9a-f-]{36}$/i.test(path)) {
+    return jsonRes({startsAt: nowIso(-15), endsAt: nowIso(15), resourceCode: "CARDIO_RM2", resourceType: "CLINIC"});
+  }
+  return jsonRes({items: APPT_ROWS});
 }
 
 function handleReferrals() {
   return jsonRes({
     items: [
-      {id: "rf100001-1234-4234-8234-000000000001", patient_ref: P.jean, status: "SENT", urgency: "EMERGENCY", owner_side: "RECEIVING", response_deadline: nowIso(45), updated_at: nowIso(-20), created_at: nowIso(-40)},
-      {id: "rf100002-1234-4234-8234-000000000002", patient_ref: P.aminata, status: "ACCEPTED", urgency: "URGENT", owner_side: "REFERRING", response_deadline: nowIso(240), updated_at: nowIso(-60), created_at: nowIso(-180)},
+      {id: "f6000001-1234-4234-8234-000000000001", patient_ref: P.jean, status: "SENT", urgency: "EMERGENCY", owner_side: "RECEIVING", response_deadline: nowIso(45), updated_at: nowIso(-20), created_at: nowIso(-40)},
+      {id: "f6000002-1234-4234-8234-000000000002", patient_ref: P.aminata, status: "ACCEPTED", urgency: "URGENT", owner_side: "REFERRING", response_deadline: nowIso(240), updated_at: nowIso(-60), created_at: nowIso(-180)},
     ],
   });
 }
@@ -836,9 +1010,48 @@ export async function handleSyntheticFetch(input, init = {}) {
   const service = url.hostname.slice(0, -".medicuria.internal".length);
   const claims = bearerClaims(init?.headers || (typeof input === "object" ? input?.headers : null));
 
-  // Accept POST/PUT mutations smoothly in preview mode so buttons remain responsive
-  if (method === "POST" || method === "PUT") {
-    return jsonRes({ok: true, status: "ACCEPTED", updatedAt: nowIso(0)}, 200);
+  // Accept POST/PUT/PATCH mutations smoothly in preview mode so forms & inline actions work end-to-end
+  if (method === "POST" || method === "PUT" || method === "PATCH") {
+    const alertMut = /^\/api\/v1\/clinical\/observation-alerts\/([0-9a-f-]{36})\/(acknowledge|action|escalate)$/i.exec(url.pathname);
+    if (service === "clinical" && alertMut) {
+      const actor = claims?.sub || "99999999-9999-4999-8999-999999999901";
+      const act = alertMut[2];
+      const acked = act === "acknowledge" || act === "action";
+      const acted = act === "action";
+      return jsonRes({
+        alertId: alertMut[1].toLowerCase(),
+        patientId: P.jean,
+        encounterId: E.jean,
+        observationId: "02000001-8888-4888-8888-000000000001",
+        kind: "CRITICAL",
+        direction: "HIGH",
+        reason: "NEWS2 = 8 · SpO2 88% on 4L O2",
+        route: "ON_DUTY_TEAM",
+        handoff: "ACCEPTED",
+        recipientId: actor,
+        raisedAt: nowIso(-12),
+        handoffAt: nowIso(-11),
+        escalatedAt: act === "escalate" ? nowIso(0) : nowIso(-4),
+        acknowledgedAt: acked ? nowIso(0) : null,
+        acknowledgedBy: acked ? actor : null,
+        actionAt: acted ? nowIso(0) : null,
+        actionBy: acted ? actor : null,
+        actionCode: acted ? "PATIENT_ASSESSED" : null,
+        actionNoteId: null,
+        version: 3,
+        resolved: acked && acted,
+      }, 200);
+    }
+    if (service === "scheduling" && url.pathname.endsWith("/patient-selection")) {
+      return jsonRes({patientRef: P.amadou}, 200);
+    }
+    return jsonRes({
+      ok: true,
+      id: "90000001-aaaa-4aaa-8aaa-000000000001",
+      status: "ACCEPTED",
+      version: 2,
+      updatedAt: nowIso(0),
+    }, 200);
   }
 
   switch (service) {
@@ -860,6 +1073,58 @@ export async function handleSyntheticFetch(input, init = {}) {
       return handleAnalytics();
     case "reliability":
       return handleReliability(url.pathname);
+    case "content":
+      if (url.pathname.includes("/formulary")) {
+        return jsonRes({
+          items: [
+            {id: "fm-001", code: "CEF-1G-IV", name: "Ceftriaxone 1 g IV Powder", status: "ACTIVE", tier: "ESSENTIAL", updatedAt: nowIso(-600)},
+            {id: "fm-002", code: "AML-10-PO", name: "Amlodipine 10 mg Tablet", status: "ACTIVE", tier: "ESSENTIAL", updatedAt: nowIso(-480)},
+            {id: "fm-003", code: "ENOX-40-SC", name: "Enoxaparin 40 mg Prefilled Syringe", status: "ACTIVE", tier: "RESTRICTED", updatedAt: nowIso(-120)},
+          ],
+          total: 3,
+        });
+      }
+      return jsonRes({items: [], total: 0});
+    case "nutrition":
+      return jsonRes({
+        items: [
+          {id: "nt-001", patientId: P.jean, dietCode: "RENAL_LOW_K", status: "PREPARING", mealWindow: "LUNCH", updatedAt: nowIso(-35)},
+          {id: "nt-002", patientId: P.amadou, dietCode: "LOW_SODIUM_DASH", status: "SCHEDULED", mealWindow: "LUNCH", updatedAt: nowIso(-20)},
+        ],
+      });
+    case "audit":
+      return jsonRes({
+        items: [
+          {id: "au-001", eventType: "BREAK_GLASS_ACCESS", actor: "Dr. M. Ndiaye", status: "PENDING_REVIEW", createdAt: nowIso(-95)},
+          {id: "au-002", eventType: "EXPORT_REQUEST", actor: "Compliance Officer", status: "APPROVED", createdAt: nowIso(-240)},
+        ],
+      });
+    case "portal":
+      return jsonRes({
+        items: [
+          {id: "pt-001", patientId: P.aminata, status: "ACTIVE", channel: "SMS_OTP", updatedAt: nowIso(-140)},
+          {id: "pt-002", patientId: P.mariama, status: "VERIFICATION_PENDING", channel: "EMAIL", updatedAt: nowIso(-45)},
+        ],
+      });
+    case "privacy":
+      return jsonRes({
+        items: [
+          {id: "pr-001", kind: "DATA_ACCESS_REQUEST", patientId: P.amadou, status: "OPEN", dueAt: dayOffset(14)},
+        ],
+      });
+    case "integrations":
+      return jsonRes({
+        items: [
+          {id: "ig-001", channel: "HL7_LAB_ANALYSER", status: "DELIVERED", latencyMs: 142, updatedAt: nowIso(-5)},
+          {id: "ig-002", channel: "DICOM_PACS_WORKLIST", status: "ACTIVE", latencyMs: 88, updatedAt: nowIso(-3)},
+        ],
+      });
+    case "offline":
+      return jsonRes({
+        items: [
+          {id: "of-001", deviceId: "TAB-WARD-A-02", pendingCommands: 0, status: "SYNCED", syncedAt: nowIso(-6)},
+        ],
+      });
     default:
       return jsonRes({items: [], ok: true, cellId: SYNTHETIC_CELL_ID});
   }

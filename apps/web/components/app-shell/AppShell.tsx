@@ -22,7 +22,7 @@ import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {NotificationBell} from "./NotificationBell";
 import {MODULE_ICONS} from "./module-icons.mjs";
 // Modules whose screens carry their own complete page navigator; the sidebar lists the module, not each page.
-const DOMAIN_TASK_NAV_MODULES=new Set(["M01","M02","M04","M05","M07","M08","M09","M10","M15","M16","M17","M19","M20","M24","M26","M27","M28","M29","M30","M31","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
+const DOMAIN_TASK_NAV_MODULES=new Set(["M01","M02","M03","M04","M05","M07","M08","M09","M10","M12","M15","M16","M17","M18","M19","M20","M24","M26","M27","M28","M29","M30","M31","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
 
 type Lang="en"|"fr";
 const T={
@@ -81,8 +81,44 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
   document.addEventListener("focusin",away);
   return()=>{window.removeEventListener("keydown",key);document.removeEventListener("pointerdown",away);document.removeEventListener("focusin",away);};
  },[profileOpen]);
- // The role menu follows the role home this session last opened, scoped to the active user/facility so switching accounts never leaks the prior role menu.
- const [roleArea,setRoleArea]=useState<string|null>(null);
+ // Infer the staff member's canonical home area from their server-verified title so deep-linked pages always have the right sidebar and My Work link.
+ const inferRoleAreaFromUser=(raw:string|null):string|null=>{
+  const u=(raw??"").toLowerCase();
+  if(!u)return null;
+  if(/triage/.test(u))return "M03";
+  if(/ward nurse|infirmier|nursing/.test(u))return "M10";
+  if(/surgeon|chirurgien/.test(u))return "M14";
+  if(/specialist|spécialiste/.test(u))return "M17";
+  if(/general practitioner|doctor|physician|médecin/.test(u))return "M05";
+  if(/pharmacist|pharmacien/.test(u))return "M13";
+  if(/lab|laboratoire/.test(u))return "M11";
+  if(/radiograph|radiolog|imaging/.test(u))return "M12";
+  if(/blood bank|banque de sang/.test(u))return "M15";
+  if(/reception|réception/.test(u))return "M01";
+  if(/appointment|rendez-vous/.test(u))return "M02";
+  if(/accountant|comptable|billing|cashier/.test(u))return "M19";
+  if(/insurance|assurance/.test(u))return "M20";
+  if(/procurement|achats/.test(u))return "M21";
+  if(/storekeeper|magasinier/.test(u))return "M22";
+  if(/biomedical|biomédical/.test(u))return "M23";
+  if(/hr |ressources humaines/.test(u))return "M24";
+  if(/ambulance|transport/.test(u))return "M25";
+  if(/dietitian|diététicien|nutrition/.test(u))return "M26";
+  if(/mortuary|morgue/.test(u))return "M27";
+  if(/director|directeur|management/.test(u))return "management";
+  if(/hospital admin|administrateur de l’hôpital/.test(u))return "M29";
+  if(/platform admin|infrastructure/.test(u))return "M39";
+  if(/security admin|sécurité/.test(u))return "M33";
+  if(/privacy|protection des données/.test(u))return "M32";
+  if(/auditor|auditeur/.test(u))return "M34";
+  if(/integration|informatique/.test(u))return "M35";
+  if(/device|dispositif/.test(u))return "M36";
+  if(/referral|référence/.test(u))return "M16";
+  if(/uhc|couverture santé/.test(u))return "programmes";
+  return null;
+ };
+ const inferredArea=useMemo(()=>shell==="platform"?"M39":inferRoleAreaFromUser(state.user),[shell,state.user]);
+ const [roleArea,setRoleArea]=useState<string|null>(inferredArea);
  const [searchOpen,setSearchOpen]=useState(false);
  const activeScope=state.signedIn?(state.scopeKey??state.user??""):null;
  useEffect(()=>{
@@ -95,10 +131,13 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
     window.dispatchEvent(new CustomEvent("medicuria:session-reset"));
    }
    sessionStorage.setItem(ROLE_SCOPE_KEY,activeScope);
-   if(here)sessionStorage.setItem(ROLE_KEY,here);
-   setRoleArea(here??sessionStorage.getItem(ROLE_KEY));
-  }catch{setRoleArea(here);}
- },[pathname,activeScope]);
+   // Preserve the user's primary role area for this session rather than hijacking the sidebar whenever they inspect another area's page.
+   const stored=sessionStorage.getItem(ROLE_KEY);
+   const primary=inferredArea??stored??here;
+   if(primary&&!stored)sessionStorage.setItem(ROLE_KEY,primary);
+   setRoleArea(primary);
+  }catch{setRoleArea(inferredArea??here);}
+ },[pathname,activeScope,inferredArea]);
  useEffect(()=>{const sync=()=>setOnline(navigator.onLine);sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);return()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);};},[]);
 const router=useRouter();
  const refreshed=useRef(false);
@@ -230,8 +269,9 @@ const router=useRouter();
  const currentArea=workAreas.find(group=>group.modules.some(module=>module.id===currentModule?.id))??(inProgrammes?workAreas.find(group=>group.id==="analytics"):undefined);
  const programmes=shell==="workforce"&&state.signedIn&&state.statuses.programmes==="available";
  const homePath=shell==="platform"?"/platform":"/workforce";
- const home=shell==="workforce"&&state.identityReady&&state.signedIn&&(currentModule||selectedHome==="programmes"||selectedHome==="management")?
-  roleHomePath(currentModule?.id??selectedHome)+"#app-content":homePath;
+ const primaryHomeArea=roleArea??inferredArea??(selectedHome==="programmes"||selectedHome==="management"?selectedHome:currentModule?.id??null);
+ const home=shell==="workforce"&&state.identityReady&&state.signedIn&&primaryHomeArea?
+  roleHomePath(primaryHomeArea)+"#app-content":homePath;
  const workforceHome=shell==="workforce"?home:"/workforce";
  // Global Ctrl+K patient & screen search modal; available for signed-in workforce/platform sessions.
  const searchHref=shell==="workforce"&&state.signedIn&&isNavigableStatus(state.statuses.M01)?catalog.groups.flatMap(g=>g.modules).find(m=>m.id==="M01")?.screens[0]?.route??null:null;
@@ -246,7 +286,8 @@ const router=useRouter();
  const preferencesHref=SCREEN_INDEX.get("G-S06")?.route??null;
  const helpHref=SCREEN_INDEX.get("G-S11")?.route??null;
  const [allAreasOpen,setAllAreasOpen]=useState(false);
- const roleMenu=shell==="workforce"&&state.signedIn&&roleArea&&ROLE_MENUS[ROLE_AREAS[roleArea]]?ROLE_MENUS[ROLE_AREAS[roleArea]].groups.flatMap(group=>{
+ const effectiveRoleKey=shell==="platform"?"R47":(roleArea?ROLE_AREAS[roleArea]:null);
+ const roleMenu=state.signedIn&&effectiveRoleKey&&ROLE_MENUS[effectiveRoleKey]?ROLE_MENUS[effectiveRoleKey].groups.flatMap(group=>{
   if(group.ids.includes("G-S04"))return [];
   const open=group.ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).filter((x):x is {id:string;screen:{route:string;module:string;en:string;fr:string}}=>!!x.screen&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||canOpen(x.screen.module)));
   if(!open.length)return [];
@@ -318,7 +359,7 @@ const router=useRouter();
     {state.signedIn&&<button type="button" className={styles.railToggle} aria-expanded={railExpanded} aria-label={railExpanded?t.collapseRail:t.expandRail} title={railExpanded?t.collapseRail:t.expandRail} onClick={()=>setRailExpanded(v=>!v)}>{railExpanded?<ChevronLeft size={20} aria-hidden="true"/>:<ChevronRight size={20} aria-hidden="true"/>}<span>{railExpanded?t.collapseRail:t.expandRail}</span></button>}
     {state.signedIn&&<nav aria-label={t.nav}>
      <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={useRoleMenu?t.myWork:t.home} aria-current={pathname===homePath||homeArea(pathname)?"page":undefined}><Home size={20} aria-hidden="true"/><span>{useRoleMenu?t.myWork:t.home}</span></Link>
-     {useRoleMenu&&<div data-role-menu={ROLE_AREAS[roleArea!]}><p className={styles.sideLabel}>{t.workspace}</p>
+     {useRoleMenu&&<div data-role-menu={effectiveRoleKey}><p className={styles.sideLabel}>{t.workspace}</p>
       {roleMenu.map(item=><div key={item.key}><Link className={styles.areaLink} href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link>
        {item.active&&item.items.length>1&&<ul className={styles.sideTasks} aria-label={item.label}>{item.items.map(sub=><li key={sub.id}><Link href={sub.href} onClick={event=>navigateIntent(event,sub.href)} title={sub.label} aria-current={sub.active?"page":undefined}><sub.icon size={18} aria-hidden="true"/><span>{sub.label}</span></Link></li>)}</ul>}</div>)}</div>}
      {useRoleMenu&&workAreas.length>0&&<button type="button" className={styles.allAreasToggle} aria-expanded={allAreasOpen} title={allAreasOpen?(lang==="fr"?"Masquer tous les espaces":"Hide all work areas"):t.allAreas} onClick={()=>setAllAreasOpen(v=>!v)}><LayoutGrid size={18} aria-hidden="true"/><span>{allAreasOpen?(lang==="fr"?"Masquer tous les espaces":"Hide all work areas"):t.allAreas}</span></button>}

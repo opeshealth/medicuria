@@ -56,7 +56,7 @@ function PolicySection({call}:{call:Call}){
    },t("m21g.proposed"));}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t("m21g.propose")} columns={2}>
-    <Field label={t("m21g.minQuotes")} lang={lang}><input value={p.minQuotes} type="number" min={1} max={20} onChange={e=>setP(o=>({...o,minQuotes:e.target.value}))}/></Field>
+    <Field label={t("m21g.minQuotes")} lang={lang}><input value={p.minQuotes} type="number" min={1} max={20} step={1} inputMode="numeric" onChange={e=>setP(o=>({...o,minQuotes:e.target.value}))}/></Field>
     <Field label={t("m21g.reason")} lang={lang} required wide><input value={p.reason} maxLength={500} onChange={e=>setP(o=>({...o,reason:e.target.value}))}/></Field>
    </FormSection>
    <FormActions primary={t("m21g.propose")} icon={<Send size={20} aria-hidden="true"/>} busy={busy} disabled={!p.reason.trim()||(p.minQuotes.trim()!==""&&!(Number(p.minQuotes)>=1&&Number(p.minQuotes)<=20))}/>

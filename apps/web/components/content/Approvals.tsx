@@ -96,7 +96,7 @@ function Inner(){
         {["CLINICAL","POLICY"].map(r=><option key={r} value={r}>{enumLabel(lang,"role",r)}</option>)}</select></Field>
        <Field id="rv-dec" label={t("ap.decision")}><select id="rv-dec" className={styles.input} value={rv.approve?"A":"R"} onChange={e=>setRv({...rv,approve:e.target.value==="A"})}>
         <option value="A">{t("ap.approve")}</option><option value="R">{t("ap.reject")}</option></select></Field>
-       <Field id="rv-days" label={t("ap.validFor")}><input id="rv-days" type="number" min={1} max={maxDays} className={styles.input} value={rv.days} onChange={e=>setRv({...rv,days:e.target.value})}/></Field>
+       <Field id="rv-days" label={t("ap.validFor")}><input id="rv-days" type="number" min={1} max={maxDays} step={1} inputMode="numeric" className={styles.input} value={rv.days} onChange={e=>setRv({...rv,days:e.target.value})}/></Field>
        <Field id="rv-why" label={t("common.reason")} wide><input id="rv-why" className={styles.input} maxLength={500} value={rv.reason} onChange={e=>setRv({...rv,reason:e.target.value})}/></Field>
       </div>
       <div className={styles.actions}><ActionButton icon={ClipboardCheck} label={t("ap.record")} tone={rv.approve?"primary":"danger"} reason={reviewReason} busy={busy}

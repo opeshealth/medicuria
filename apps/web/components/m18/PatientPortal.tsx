@@ -630,12 +630,12 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
    <details className={styles.proxyDetails} open={Boolean(subject)}>
     <summary className={styles.proxySummary}><ChevronDown aria-hidden="true"/>{lang==="fr"?"Changer de dossier représenté (procuration)":"Switch represented patient (proxy access)"}</summary>
     <fieldset disabled={busy} className={styles.proxyFieldset}><Field label={t.actingLabel} lang={lang}><input value={draft} placeholder={lang==="fr"?"Identifiant de procuration autorisé":"Authorized proxy patient reference"} spellCheck={false} autoComplete="off" onChange={e=>setDraft(e.target.value)}/></Field>
-    <button type="submit"><Check aria-hidden="true"/>{t.apply}</button></fieldset>
+    <button type="submit" disabled={busy} aria-busy={busy||undefined}><Check aria-hidden="true"/>{t.apply}</button></fieldset>
     <p className={styles.hint}>{t.subjectHint}</p>
    </details>
   </form>
   {offline&&<p role="alert">{t.offline}</p>}
-  {message&&<p role="status" aria-live="polite">{message}</p>}
+  {message&&<p role={message===t.ok?"status":"alert"} aria-live="polite">{message}</p>}
   {scopeLoss!==null?<StateView phase={scopeLoss===401?"signin":"forbidden"} code="" t={t} onRetry={()=>{if(pending.current)return;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);}}/>:<ScopeLossContext.Provider value={scopeFailure}><fieldset disabled={busy} className={styles.body}><div key={screen+subject+epoch}>{body}</div></fieldset></ScopeLossContext.Provider>}
   <ConfirmDialog
    open={Boolean(pendingLeave)}

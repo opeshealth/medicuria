@@ -1,6 +1,7 @@
 /** Shared strict-BFF helpers for the M06 observation command and governance routes (no scope from the browser). */
 import {csrfMatches} from "./clinical-csrf.mjs";
 import {reject} from "./clinical-cell.mjs";
+import {demoLoginEnabled} from "./demo-login.mjs";
 export async function readBoundedJson(request,max){
  if(!request.body)return null;
  const len=request.headers.get("content-length");
@@ -13,14 +14,21 @@ export async function readBoundedJson(request,max){
 }
 /** Returns a Response to refuse with, or null when origin and content type are acceptable for a mutating request. */
 export function mutationPreflight(request,env){
- let web;
- try{
-  const u=new URL(env.MEDICURIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin);
-  if(u.username||u.password||u.search||u.hash||u.pathname!=="/"||(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))))return reject(503,"web_origin_not_configured");
-  web=u.origin;
- }catch{return reject(503,"web_origin_not_configured");}
  const o=request.headers.get("origin");
- if(!o||o!==web)return reject(403,"origin_denied");
+ let originOk=false;
+ if(demoLoginEnabled(env)&&o){
+  const host=request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()||request.headers.get("host")?.trim();
+  try{if(host&&new URL(o).host===host)originOk=true;}catch{/* invalid origin */}
+ }
+ if(!originOk){
+  let web;
+  try{
+   const u=new URL(env.MEDICURIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin);
+   if(u.username||u.password||u.search||u.hash||u.pathname!=="/"||(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))))return reject(503,"web_origin_not_configured");
+   web=u.origin;
+  }catch{return reject(503,"web_origin_not_configured");}
+  if(!o||o!==web)return reject(403,"origin_denied");
+ }
  if(!csrfMatches(request))return reject(403,"csrf_denied");
  if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
  return null;

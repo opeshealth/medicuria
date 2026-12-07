@@ -64,10 +64,10 @@ export function LabSettings({lang,get,post,busy}:{lang:Locale;get:<X,>(route:str
     <FormSection legend={t.kinds[kind]} columns={2}>
      <Field lang={lang} label={t.kind}><select id="m11set-kind" value={kind} onChange={e=>{setKind(e.target.value as LabSettingKind);setF({});setError("");}}>{LAB_SETTING_KINDS.map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></Field>
      {kind==="TEST"&&<OfferedLabPicker lang={lang} value={f.terminologySystem===LAB_REFERENCE_SYSTEM?f.terminologyCode??"":""} onPick={(x,display)=>setF(v=>({...v,testCode:x.refCode,display,terminologySystem:LAB_REFERENCE_SYSTEM,terminologyCode:x.refCode,sourceRef:"Cameroon national laboratory reference CM-2026-12-06 ("+x.refCode+")"}))}/>}
-     {[...FIELDS[kind],"sourceRef"].map(k=><Field key={k} lang={lang} label={t.labels[k]} required={k!=="lowerBound"&&k!=="upperBound"}><input id={"m11set-"+k} type={k==="timerSeconds"?"number":"text"} value={f[k]??""} autoComplete="off" spellCheck={false} onChange={e=>setF(x=>({...x,[k]:e.target.value}))}/></Field>)}
+     {[...FIELDS[kind],"sourceRef"].map(k=><Field key={k} lang={lang} label={t.labels[k]} required={k!=="lowerBound"&&k!=="upperBound"}><input id={"m11set-"+k} type={k==="timerSeconds"?"number":"text"} min={k==="timerSeconds"?1:undefined} step={k==="timerSeconds"?1:undefined} inputMode={k==="lowerBound"||k==="upperBound"?"decimal":k==="timerSeconds"?"numeric":undefined} value={f[k]??""} autoComplete="off" spellCheck={false} onChange={e=>setF(x=>({...x,[k]:e.target.value}))}/></Field>)}
     </FormSection>
     <FormError message={error}/>
-    <FormActions primary={t.propose} icon={<Send {...I}/>} disabled={busy}/>
+    <FormActions primary={t.propose} icon={<Send {...I}/>} busy={busy}/>
    </form>
    {!rows?<UnreadList/>:!rows.length?<StateMessage kind="empty" message={t.none}/>:<>
     {rows.some(r=>r.status==="PROPOSED")&&<div className="form-stack"><Field lang={lang} label={t.note}><input id="m11set-note" value={note} maxLength={300} onChange={e=>setNote(e.target.value)}/></Field></div>}

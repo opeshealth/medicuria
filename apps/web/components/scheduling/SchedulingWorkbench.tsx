@@ -468,7 +468,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  };
  const blockAction=(name:"block"|"unblock")=>{
   if(!selected){setMessage(t.invalid);return;}
-  if(name==="block"&&!code.test(form.blockReason)){setMessage(t.invalid);return;}
+  if(name==="block"&&!code.test(form.blockReason)){setErrors({blockReason:t.badCode});setMessage(t.invalid);return;}
   void run("slots/"+selected.id+"/"+name,name==="block"?
    {expectedVersion:selected.version,reasonCode:form.blockReason}:{expectedVersion:selected.version});
  };
@@ -715,7 +715,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <FormSection legend={t.recurrence} columns={2}>
       <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
       <Field label={t.ruleStart} lang={lang} required error={errors.ruleStart}><input type="time" value={form.ruleStart} onChange={e=>change("ruleStart")(e.target.value)}/></Field>
-      <Field label={t.ruleDuration} lang={lang} required error={errors.ruleDuration}><input type="number" min={5} max={1440} value={form.ruleDuration} onChange={e=>change("ruleDuration")(e.target.value)}/></Field>
+      <Field label={t.ruleDuration} lang={lang} required error={errors.ruleDuration}><input type="number" min={5} max={1440} step={1} value={form.ruleDuration} onChange={e=>change("ruleDuration")(e.target.value)}/></Field>
       <Field label={t.ruleDays} lang={lang} required error={errors.ruleDays}><input value={form.ruleDays} autoComplete="off" onChange={e=>change("ruleDays")(e.target.value)}/></Field>
       <Field label={t.ruleFrom} lang={lang} required error={errors.ruleFrom}><input type="date" value={form.ruleFrom} onChange={e=>change("ruleFrom")(e.target.value)}/></Field>
       <Field label={t.ruleUntil} lang={lang} required error={errors.ruleUntil}><input type="date" value={form.ruleUntil} onChange={e=>change("ruleUntil")(e.target.value)}/></Field>

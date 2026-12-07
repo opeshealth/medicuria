@@ -808,7 +808,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
         </label>
         {["lot","bin","quantity","referenceCode"].map(k=><label className={styles.opsField} key={k}>
          <span>{t(("wb.stock."+k) as Key)}</span>
-         <input disabled={busy||!!selectedAttempt} type={k==="quantity"?"number":"text"} min={k==="quantity"?"1":undefined}
+         <input disabled={busy||!!selectedAttempt} type={k==="quantity"?"number":"text"} min={k==="quantity"?"1":undefined} step={k==="quantity"?"1":undefined}
           list={k==="lot"||k==="bin"?"m22-stock-"+k:undefined}
           value={stockValues[k]||""} onChange={e=>stockField(k,e.target.value)}
           required maxLength={160}/></label>)}

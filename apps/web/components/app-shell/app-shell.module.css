@@ -83,11 +83,11 @@
 .refusal p{margin:0}
 .refusal a{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;font-weight:600}
 .backdrop{display:none}
-@media(max-width:1199px){
+@media(max-width:1023px){
  .body{grid-template-columns:minmax(0,1fr)}
  .menu{display:inline-flex;align-items:center}
- .sidebar{display:none;position:fixed;inset:var(--nav-top,64px) auto 0 0;width:min(320px,88vw);height:auto;max-height:none;z-index:50}
- .sidebar[data-open]{display:block}
+ .sidebar{display:none;position:fixed;inset:var(--nav-top,64px) auto 0 0;width:min(320px,calc(100vw - 32px));height:auto;max-height:none;padding-bottom:max(16px,env(safe-area-inset-bottom));z-index:50}
+ .sidebar[data-open]{display:block;border-inline-end:1px solid rgba(255,255,255,.16)}
  .backdrop{display:block;position:fixed;inset:var(--nav-top,64px) 0 0 0;background:rgba(7,54,86,.4);z-index:45}
  .who{order:5;flex-basis:100%;margin:0}
 }
@@ -142,7 +142,7 @@
 .avatar{display:none}
 @media(max-width:767px){.place,.online,.search kbd{display:none}.search{order:6;flex-basis:100%;max-width:none}}
 /* Left column stays navy for the full page height even where the sticky 100dvh sidebar ends (tall pages, full-page captures). */
-@media(min-width:1200px){
+@media(min-width:1280px){
  .shell{display:grid;grid-template-columns:252px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
  .body{display:contents}
  .shell::before{content:"";grid-column:1;grid-row:1/3;background:var(--navy)}
@@ -206,19 +206,18 @@
 @media(max-width:767px){.profile{position:static}.profileMenu{inset-inline:8px;top:calc(100% + 4px);width:auto;min-width:0;max-width:none}}
 /* Master Styling v3.0 §5 sidebar: rows 44, icon 20, label 14/20, inset 12, gap 8, section gap 16; flat navy, white labels. */
 .sidebar{overflow-y:auto;overscroll-behavior:contain}
-.sidebar a{min-height:44px;padding:12px;gap:8px;font-size:14px;line-height:20px;border-radius:8px;border-inline-start:0;color:#fff}
-.sidebar a:hover{background:#164A6B}
-.sidebar a[aria-current="page"]{background:#E7F0F7;color:#073656;font-weight:700}
-.sidebar a:focus-visible,.sidebar summary:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.sidebar a{min-height:44px;padding:12px;gap:8px;font-size:14px;line-height:20px;border-radius:8px;border-inline-start:0;color:var(--surface)}
+.sidebar a:hover{background:var(--nav-hover,#164A6B)}
+.sidebar a[aria-current="page"]{background:var(--selected,#E7F0F7);color:var(--navy,#073656);font-weight:700}
+.sidebar a:focus-visible,.sidebar summary:focus-visible{outline:2px solid var(--surface);outline-offset:2px}
 .sidebar svg,.sidebar a svg{width:var(--icon-md,20px);height:var(--icon-md,20px);flex:none;fill:none;stroke-width:2}
 .sidebar [data-role-menu] a{padding-inline-start:12px}
 .areaLink{margin-top:0}
 .sideLabel{margin:16px 12px 8px;font-size:12px;line-height:16px}
-@media(max-width:1023px){.sidebar{width:min(320px,calc(100vw - 32px))}}
 /* 1024–1279: 72px icon rail with explicit expand/collapse control; keep top-bar brand visible so logo never vanishes at 1200–1279px. */
 .railToggle{display:none}
 .allAreasToggle{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;margin-top:8px;padding:10px 12px;border:1px solid rgba(255,255,255,.22);border-radius:var(--radius-control);background:transparent;color:var(--surface);font:inherit;font-size:.875rem;font-weight:600;text-align:start;cursor:pointer}
-.allAreasToggle:hover{background:var(--nav-hover)}
+.allAreasToggle:hover{background:var(--nav-hover,#164A6B)}
 .allAreasToggle:focus-visible{outline:2px solid var(--surface);outline-offset:2px}
 @media(min-width:1024px) and (max-width:1279px){
  .shell{display:grid;grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -229,16 +228,16 @@
  .content{grid-column:2;grid-row:2}
  .menu,.backdrop,.sideBrand,.navHint{display:none}
  .railToggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-bottom:8px;padding:8px;background:transparent;color:var(--surface);border:1px solid rgba(255,255,255,.28);border-radius:8px;font:inherit;font-size:14px;cursor:pointer}
- .railToggle:hover{background:#164A6B}
- .railToggle:focus-visible{outline:2px solid #fff;outline-offset:2px}
+ .railToggle:hover{background:var(--nav-hover,#164A6B)}
+ .railToggle:focus-visible{outline:2px solid var(--surface);outline-offset:2px}
  .sidebar{display:block;position:sticky;grid-column:1;grid-row:1/3;top:0;width:72px;height:100dvh;padding:8px 10px;z-index:auto}
- .sidebar a{justify-content:center;padding:12px}
- .sidebar a span,.sideLabel,.railToggle span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+ .sidebar a,.allAreasToggle{justify-content:center;padding:12px}
+ .sidebar a span,.sideLabel,.railToggle span,.allAreasToggle span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
  .shell[data-rail-expanded]{grid-template-columns:252px minmax(0,1fr)}
  .shell[data-rail-expanded] .sidebar{width:252px;padding:12px}
- .shell[data-rail-expanded] .sidebar a{justify-content:flex-start;padding:10px 12px}
+ .shell[data-rail-expanded] .sidebar a,.shell[data-rail-expanded] .allAreasToggle{justify-content:flex-start;padding:10px 12px}
  .shell[data-rail-expanded] .railToggle{justify-content:flex-start;padding:8px 12px}
- .shell[data-rail-expanded] .sidebar a span,.shell[data-rail-expanded] .sideLabel,.shell[data-rail-expanded] .railToggle span{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:normal}
+ .shell[data-rail-expanded] .sidebar a span,.shell[data-rail-expanded] .sideLabel,.shell[data-rail-expanded] .railToggle span,.shell[data-rail-expanded] .allAreasToggle span{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:normal}
 }
 
 /* Sidebar task list: the open area's openable modules and every screen of the current module (the sidebar is the only navigation). */
@@ -269,8 +268,7 @@
 .sideTasks ul{border-inline-start:1px solid rgba(255,255,255,.16);margin-inline-start:12px;padding-inline-start:4px}
 .sideTasks a{min-height:44px}
 .sideTasks a[aria-current="page"]{font-weight:700}
-/* Phone drawer: reaches the foot of the screen and respects the home-bar inset. */
-@media(max-width:1199px){.sidebar{padding-bottom:max(16px,env(safe-area-inset-bottom));overflow-y:auto}.sidebar[data-open]{border-inline-end:1px solid rgba(255,255,255,.16)}}
+/* Phone drawer safe-area padding handled inside @media(max-width:1023px) above so it never collides with the 1024-1279px icon rail. */
 /* Connection chip: the dot pulses never; offline gets a clear warning outline. */
 .online[data-online="false"]{border:1px solid var(--warning)}
 /* Notification entry and sign-out keep the same square control on every width. */

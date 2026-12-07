@@ -161,14 +161,28 @@ export default function ObservationCapture(){
   if(pending.current||revision===null||loadedFor!==scope||activeScope.current!==scope)return;
   const iso=facilityInputToIso(at||facilityNowInput());
   if(!iso){setPhase("invalid");return;}
+  const bounds:[string,string,number,number,string,string][]=[
+   [vitals.rr,"RESPIRATORY_RATE",0,120,"/min",lang==="fr"?"Fréquence respiratoire (0–120 /min)":"Respiratory rate (0–120 /min)"],
+   [vitals.spo2,vitals.onO2?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",0,100,"%",lang==="fr"?"SpO2 (0–100 %)":"SpO2 (0–100 %)"],
+   [vitals.sbp,"BP_SYSTOLIC",20,300,"mmHg",lang==="fr"?"PA systolique (20–300 mmHg)":"Systolic BP (20–300 mmHg)"],
+   [vitals.dbp,"BP_DIASTOLIC",10,220,"mmHg",lang==="fr"?"PA diastolique (10–220 mmHg)":"Diastolic BP (10–220 mmHg)"],
+   [vitals.hr,"HEART_RATE",0,300,"/min",lang==="fr"?"Pouls / FC (0–300 /min)":"Heart rate (0–300 /min)"],
+   [vitals.temp,"BODY_TEMPERATURE",25,46,"°C",lang==="fr"?"Température (25–46 °C)":"Temperature (25–46 °C)"],
+  ];
   const entries:[string,string,string][]=[];
-  if(vitals.rr.trim())entries.push(["RESPIRATORY_RATE",vitals.rr.trim(),"/min"]);
-  if(vitals.spo2.trim())entries.push([vitals.onO2?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",vitals.spo2.trim(),"%"]);
-  if(vitals.sbp.trim())entries.push(["BP_SYSTOLIC",vitals.sbp.trim(),"mmHg"]);
-  if(vitals.dbp.trim())entries.push(["BP_DIASTOLIC",vitals.dbp.trim(),"mmHg"]);
-  if(vitals.hr.trim())entries.push(["HEART_RATE",vitals.hr.trim(),"/min"]);
-  if(vitals.temp.trim())entries.push(["BODY_TEMPERATURE",vitals.temp.trim(),"°C"]);
-  if(entries.length===0){setPhase("invalid");return;}
+  for(const [raw,obsCode,min,max,obsUnit,label] of bounds){
+   const trimmed=raw.trim();
+   if(!trimmed)continue;
+   const num=Number(trimmed);
+   if(!Number.isFinite(num)||num<min||num>max){setPhase("invalid");setMessage(label);return;}
+   entries.push([obsCode,trimmed,obsUnit]);
+  }
+  if(vitals.sbp.trim()&&vitals.dbp.trim()&&Number(vitals.dbp)>=Number(vitals.sbp)){
+   setPhase("invalid");
+   setMessage(lang==="fr"?"La PA diastolique doit être inférieure à la PA systolique.":"Diastolic BP must be lower than systolic BP.");
+   return;
+  }
+  if(entries.length===0){setPhase("invalid");setMessage("");return;}
   pending.current=true;setPhase("saving");setMessage("");setOutcome(null);
   let rev=revision,recorded=0;
   try{
@@ -324,14 +338,14 @@ export default function ObservationCapture(){
      {liveScore.breakdown.filter(b=>b.score>0).map(b=><span key={b.parameter} style={{padding:"0.15rem 0.5rem",borderRadius:"4px",border:`1px solid ${b.score>=3?"#B91C1C":"#CBD5E1"}`,background:b.score>=3?"#FEE2E2":"#FFFFFF",color:b.score>=3?"#991B1B":"#073656",fontWeight:600}}>{b.parameter}: {b.value} (+{b.score})</span>)}
     </div>}
    </div>
-   <label>{lang==="fr"?"Fréquence respiratoire (/min)":"Respiratory Rate (/min)"}<input type="number" inputMode="decimal" value={vitals.rr} onChange={e=>setVitals(v=>({...v,rr:e.target.value}))} placeholder="12–20"/></label>
-   <label>{lang==="fr"?"SpO2 (%)":"SpO2 (%)"}<input type="number" inputMode="decimal" value={vitals.spo2} onChange={e=>setVitals(v=>({...v,spo2:e.target.value}))} placeholder={vitals.spo2Scale2?"88–92":"96–100"}/></label>
+   <label>{lang==="fr"?"Fréquence respiratoire (/min)":"Respiratory Rate (/min)"}<input type="number" min={0} max={120} step={1} inputMode="numeric" value={vitals.rr} onChange={e=>setVitals(v=>({...v,rr:e.target.value}))} placeholder="12–20"/></label>
+   <label>{lang==="fr"?"SpO2 (%)":"SpO2 (%)"}<input type="number" min={0} max={100} step="0.1" inputMode="decimal" value={vitals.spo2} onChange={e=>setVitals(v=>({...v,spo2:e.target.value}))} placeholder={vitals.spo2Scale2?"88–92":"96–100"}/></label>
    <label style={{display:"flex",alignItems:"center",gap:"0.45rem"}}><input type="checkbox" checked={vitals.onO2} onChange={e=>setVitals(v=>({...v,onO2:e.target.checked}))}/>{lang==="fr"?"Sous oxygène supplémentaire":"On supplemental O₂"}</label>
    {vitals.scale==="NEWS2"&&<label style={{display:"flex",alignItems:"center",gap:"0.45rem"}}><input type="checkbox" checked={vitals.spo2Scale2} onChange={e=>setVitals(v=>({...v,spo2Scale2:e.target.checked}))}/>{lang==="fr"?"Échelle 2 SpO₂ (BPCO / cible 88–92 %)":"SpO₂ Scale 2 (hypercapnic 88–92%)"}</label>}
-   <label>{lang==="fr"?"PA Systolique (mmHg)":"Systolic BP (mmHg)"}<input type="number" inputMode="decimal" value={vitals.sbp} onChange={e=>setVitals(v=>({...v,sbp:e.target.value}))} placeholder="115"/></label>
-   <label>{lang==="fr"?"PA Diastolique (mmHg)":"Diastolic BP (mmHg)"}<input type="number" inputMode="decimal" value={vitals.dbp} onChange={e=>setVitals(v=>({...v,dbp:e.target.value}))} placeholder="75"/></label>
-   <label>{lang==="fr"?"Pouls / FC (/min)":"Heart Rate (/min)"}<input type="number" inputMode="decimal" value={vitals.hr} onChange={e=>setVitals(v=>({...v,hr:e.target.value}))} placeholder="72"/></label>
-   <label>{lang==="fr"?"Température (°C)":"Temperature (°C)"}<input type="number" step="0.1" inputMode="decimal" value={vitals.temp} onChange={e=>setVitals(v=>({...v,temp:e.target.value}))} placeholder="36.8"/></label>
+   <label>{lang==="fr"?"PA Systolique (mmHg)":"Systolic BP (mmHg)"}<input type="number" min={20} max={300} step={1} inputMode="numeric" value={vitals.sbp} onChange={e=>setVitals(v=>({...v,sbp:e.target.value}))} placeholder="115"/></label>
+   <label>{lang==="fr"?"PA Diastolique (mmHg)":"Diastolic BP (mmHg)"}<input type="number" min={10} max={220} step={1} inputMode="numeric" value={vitals.dbp} onChange={e=>setVitals(v=>({...v,dbp:e.target.value}))} placeholder="75"/></label>
+   <label>{lang==="fr"?"Pouls / FC (/min)":"Heart Rate (/min)"}<input type="number" min={0} max={300} step={1} inputMode="numeric" value={vitals.hr} onChange={e=>setVitals(v=>({...v,hr:e.target.value}))} placeholder="72"/></label>
+   <label>{lang==="fr"?"Température (°C)":"Temperature (°C)"}<input type="number" min={25} max={46} step="0.1" inputMode="decimal" value={vitals.temp} onChange={e=>setVitals(v=>({...v,temp:e.target.value}))} placeholder="36.8"/></label>
    <label>{lang==="fr"?"Conscience (AVPU)":"Consciousness (AVPU)"}<select value={vitals.avpu} onChange={e=>setVitals(v=>({...v,avpu:e.target.value as AvpuLevel}))}><option value="A">A — Alert</option><option value="C">C — New Confusion</option><option value="V">V — Voice</option><option value="P">P — Pain</option><option value="U">U — Unresponsive</option></select></label>
    {vitals.scale==="PEWS"&&<>
     <label>{lang==="fr"?"PEWS Comportement (0–3)":"PEWS Behaviour (0–3)"}<select value={vitals.pewsBehavior} onChange={e=>setVitals(v=>({...v,pewsBehavior:Number(e.target.value) as 0|1|2|3}))}><option value={0}>0 — {lang==="fr"?"Normal / joueur":"Playing / appropriate"}</option><option value={1}>1 — {lang==="fr"?"Somnolent":"Sleeping"}</option><option value={2}>2 — {lang==="fr"?"Irritable":"Irritable"}</option><option value={3}>3 — {lang==="fr"?"Léthargique / confus":"Lethargic / confused"}</option></select></label>

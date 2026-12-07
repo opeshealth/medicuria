@@ -45,7 +45,7 @@ export function DocumentContentPanel(){
   catch(e){if(mine===epoch.current)setNotice(reason(e instanceof Error?e.message:"",t));}
  };
  const save=async()=>{
-  if(!content)return;
+  if(!content||busy)return;
   const mine=epoch.current,body={values,language,expectedVersion:content.itemVersion},key=JSON.stringify(body);
   if(attempt.current?.key!==key)attempt.current={key,commandId:crypto.randomUUID()};
   setBusy(true);setNotice("");
@@ -77,7 +77,7 @@ export function DocumentContentPanel(){
     {content.definition.sections.map(s=><div key={s.key} lang={language}><FormSection legend={s.title[language]} columns={content.definition.layout?.columns===2?2:1}>
      {s.fields.map(f=><PreviewField key={f.key} field={f} lang={language} idPrefix="document-" value={values[f.key]||""}
       onChange={v=>setValues(old=>({...old,[f.key]:v}))}/>)}</FormSection></div>)}
-    <button type="submit" className={styles.opsPrimary}><Save aria-hidden="true"/>{busy?t.busy:t.save}</button>
+    <button type="submit" className={styles.opsPrimary} disabled={busy} aria-busy={busy||undefined}><Save aria-hidden="true"/>{busy?t.busy:t.save}</button>
    </fieldset>
   </form>}
   {content?.contentDigest&&<div><h3>{t.stored}</h3>
