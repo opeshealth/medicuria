@@ -2165,7 +2165,7 @@ export async function handleSyntheticFetch(input, init = {}) {
         const cur = list[idx];
         const act = parsedBody.action;
         if (act === "CALL") cur.state = "CALLED";
-        else if (act === "RECALL") cur.state = "WAITING";
+        else if (act === "RECALL" || act === "NO_ANSWER") cur.state = "WAITING";
         else if (act === "START") cur.state = "IN_CONSULTATION";
         else if (act === "COMPLETE" || act === "REMOVE") list.splice(idx, 1);
         cur.revision += 1;

@@ -20,7 +20,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET      /api/v1/triage/consultation-points/resolve?token=      which point a scanned QR belongs to (grants nothing)
  *   POST     /api/v1/triage/consultation-points/{id}[/staff|/staff-removal|/qr-token]   (consultation:manage)
  *   GET      /api/v1/triage/consultation-queue[?pointId=]           waiting patients, most urgent first
- *   POST     /api/v1/triage/consultation-queue[/{entryId}]          add a patient; call, start, complete or remove an entry
+ *   POST     /api/v1/triage/consultation-queue[/{entryId}]          add a patient; call, record no answer, start, complete or remove an entry
  * A queued patient is shown only to a caller whose care scope and current evidence cover that patient; the others are counted, never disclosed.
  */
 public final class ConsultationHttpHandler implements HttpHandler {
@@ -235,7 +235,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
  }
  private void act(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,UUID entryId,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   fields(b,Set.of("action","expectedRevision"),"reason");
-  String action=match(b,"action","CALL|START|COMPLETE|REMOVE");
+  String action=match(b,"action","CALL|NO_ANSWER|START|COMPLETE|REMOVE");
   need(a,"triage:queue","triage:receive");
   var current=db.find(entryId);
   if(!covered(a,current.patient(),"triage:read",now))throw new ConsultationJdbc.Refused("not_found");
