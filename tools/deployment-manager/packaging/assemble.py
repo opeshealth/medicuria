@@ -21,6 +21,7 @@ import tempfile
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from deploy.provisioning.validate_local_packages import ManifestError, read_manifest, validate as validate_packages
 
 BINARY_NAME = "medicuria-deployment-manager-linux-amd64"
@@ -132,10 +133,56 @@ def include_os_packages(payload: Path, directory: Path, manifest_path: Path) -> 
                         "manifestSha256": hashlib.sha256(raw_manifest).hexdigest()}
 
 
+def include_images(payload: Path, directory: Path, source_commit: str) -> tuple[list[dict], dict]:
+    """Stage the OCI image archives recorded by build_images.py after rechecking every byte and digest."""
+    from build_images import BuildRejected, manifest_digest
+    directory = directory.resolve(strict=True)
+    target = payload / "offline" / "images"
+    try:
+        lock_path = directory / "images.lock.json"
+        lock = json.loads(read_limited(lock_path, 4 * 1024 * 1024))
+        if lock.get("apiVersion") != "deployment.medicuria.io/images-lock-v1" or not isinstance(lock.get("images"), list) or not 1 <= len(lock["images"]) <= 100:
+            raise Rejected("image lock file is invalid")
+        if lock.get("sourceCommit") != source_commit:
+            raise Rejected("images were built from a different source commit than this candidate")
+        expected = {"images.lock.json", "values.images.json"}
+        components = []
+        for item in lock["images"]:
+            archive = item["archive"]
+            if not re.fullmatch(r"[a-z][a-z0-9-]{0,62}\.oci\.tar", archive) or archive in expected:
+                raise Rejected("unsafe image archive name")
+            expected.add(archive)
+            path = directory / archive
+            require_regular(path)
+            if path.stat().st_size != item["size"] or sha256(path) != item["sha256"]:
+                raise Rejected(f"image archive {archive} differs from its recorded size or checksum")
+            if manifest_digest(path) != item["manifestDigest"]:
+                raise Rejected(f"image archive {archive} holds a different manifest than recorded")
+            components.append({"type": "container", "name": item["name"], "version": item["manifestDigest"], "scope": "required",
+                               "hashes": [{"alg": "SHA-256", "content": item["sha256"]}]})
+        require_regular(directory / "values.images.json")
+        if {path.name for path in directory.iterdir()} != expected:
+            raise Rejected("image directory holds files that the lock file does not list")
+        target.mkdir(parents=True)
+        for name in sorted(expected):
+            copy_file(directory / name, target / name)
+    except (BuildRejected, KeyError, TypeError, ValueError) as error:
+        raise Rejected(f"offline image set refused: {error}") from error
+    return components, {"imageCount": len(components), "lock": "offline/images/images.lock.json", "lockSha256": sha256(target / "images.lock.json")}
+
+
+def read_limited(path: Path, limit: int) -> bytes:
+    require_regular(path)
+    data = path.read_bytes()
+    if len(data) > limit:
+        raise Rejected("input exceeds its size limit")
+    return data
+
+
 def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release: str,
              source_commit: str, source_dirty: bool, go_info: dict, ui_info: dict,
              source_inventory: dict | None = None, *, os_packages: Path | None = None,
-             os_package_manifest: Path | None = None) -> dict:
+             os_package_manifest: Path | None = None, images: Path | None = None) -> dict:
     root = root.resolve(strict=True)
     binary = binary.resolve(strict=True)
     ui_dist = ui_dist.resolve(strict=True)
@@ -170,7 +217,10 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
                 raise Rejected("UI symlinks are forbidden")
             if path.is_dir():
                 continue
-            if path.suffix not in allowed_ui_extensions:
+            relative_ui = path.relative_to(ui_dist).as_posix()
+            # Font licence and provenance records ship with the fonts they describe, nowhere else.
+            font_record = relative_ui.startswith("assets/fonts/") and path.suffix in {".txt", ".json"} and path.name in {"LICENSE.txt", "source.json"}
+            if path.suffix not in allowed_ui_extensions and not font_record:
                 raise Rejected("unexpected management UI release file")
             copy_file(path, payload / "apps/deployment-manager/dist" / path.relative_to(ui_dist))
         source_directories = [
@@ -203,6 +253,11 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
         if os_packages is not None:
             packages, os_package_status = include_os_packages(payload, os_packages, os_package_manifest)
             components.extend(packages)
+        image_status = None
+        if images is not None:
+            image_components, image_status = include_images(payload, images, source_commit)
+            components.extend(image_components)
+            copy_file(root / "deploy/production/images/images.json", payload / "deploy/production/images/images.json")
         components.sort(key=lambda item: (item["name"], item["version"], item.get("group", "")))
         sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
                 "metadata": {"component": {"type": "application", "name": "Medicuria Enterprise Deployment Manager", "version": release},
@@ -221,6 +276,11 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
                                "real offline installation, upgrade, HA and commissioning rehearsals"]}
         if os_package_status is not None:
             status["offlineOsPackageSet"] = os_package_status
+        if image_status is not None:
+            status["offlineImageSet"] = image_status
+            status["blockers"] = [item for item in status["blockers"] if not item.startswith("complete pinned OS")] + [
+                "Kubernetes distribution, identity provider, secret store, KMS and monitoring images are not in this candidate",
+                "clinical-core needs a site key-management adapter in a derived image"]
         (payload / "RELEASE_STATUS.json").write_bytes(canonical(status))
         artifacts = []
         for path in sorted(payload.rglob("*")):
@@ -308,6 +368,7 @@ def main() -> int:
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--os-packages", type=Path, help="Directory with approved local Debian packages")
     parser.add_argument("--os-package-manifest", type=Path, help="Existing exact-version provisioning manifest")
+    parser.add_argument("--images", type=Path, help="Directory written by build_images.py")
     args = parser.parse_args()
     root = args.root.resolve(strict=True)
     try:
@@ -322,7 +383,7 @@ def main() -> int:
             raise Rejected("compiled CLI source revision differs from the current repository commit")
         status = assemble(root, args.binary, args.ui_dist, args.output, args.release, source, dirty,
                           actual_go_info, ui_metadata(args.node, root), current_inventory,
-                          os_packages=args.os_packages, os_package_manifest=args.os_package_manifest)
+                          os_packages=args.os_packages, os_package_manifest=args.os_package_manifest, images=args.images)
         if any(signing):
             sign_candidate(args.sign_with_cli.resolve(strict=True), args.output.resolve(strict=True),
                            args.signing_key.resolve(strict=True), args.bundle.resolve(), args.release)

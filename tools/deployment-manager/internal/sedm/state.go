@@ -21,6 +21,8 @@ type Step struct {
 	DependsOn   []string   `json:"dependsOn"`
 	State       string     `json:"state"`
 	Mutating    bool       `json:"mutating"`
+	Attempts    int        `json:"attempts"`
+	RetrySafe   bool       `json:"retrySafe"`
 	StartedAt   *time.Time `json:"startedAt,omitempty"`
 	CompletedAt *time.Time `json:"completedAt,omitempty"`
 }
@@ -47,6 +49,8 @@ type Operation struct {
 	Steps       []Step     `json:"steps"`
 	Audit       []Audit    `json:"audit"`
 	Error       string     `json:"error,omitempty"`
+	FailedStep  string     `json:"failedStep,omitempty"`
+	Remediation string     `json:"remediation,omitempty"`
 }
 
 type Store struct{ Directory string }
@@ -296,6 +300,8 @@ func (s *Store) Execute(ctx context.Context, id, actor, root string, authorize b
 		if step.State == "RUNNING" && step.Mutating {
 			op.State = "REQUIRES_INTERVENTION"
 			op.Error = "interrupted mutation has an unknown outcome, inspect Helm release and migration ledger before recovery"
+			op.FailedStep = step.ID
+			op.Remediation = remediationFor(step.Action, false)
 			if err := s.save(&op, actor, "UNCERTAIN_MUTATION"); err != nil {
 				return op, err
 			}
@@ -335,14 +341,23 @@ func (s *Store) Execute(ctx context.Context, id, actor, root string, authorize b
 			}
 		}
 		if err = ctx.Err(); err != nil {
-			op.State = "CANCELLED"
-			op.Error = "operation cancelled"
-			err = s.save(&op, actor, "CANCELLED")
+			// Stopping between steps leaves nothing uncertain: the operation can resume where it stopped.
+			op.State = "PAUSED"
+			op.Error = "operation stopped between steps, resume to continue"
+			err = s.save(&op, actor, "PAUSED")
 			return op, err
+		}
+		if step.State == "FAILED" || (step.State == "PLANNED" && step.Attempts > 0) {
+			op.State = "RETRYING"
+			op.Error = ""
+			if err = s.save(&op, actor, "RETRY_STARTED:"+step.Action); err != nil {
+				return op, err
+			}
 		}
 		now := time.Now().UTC()
 		step.State = "RUNNING"
 		step.StartedAt = &now
+		step.Attempts++
 		op.State = "RUNNING"
 		op.Error = ""
 		if err = s.save(&op, actor, "STEP_STARTED:"+step.Action); err != nil {
@@ -350,11 +365,14 @@ func (s *Store) Execute(ctx context.Context, id, actor, root string, authorize b
 		}
 		if err = executeStep(ctx, executionRoot, trustKey, op.Config, step.Action, runner); err != nil {
 			step.State = "FAILED"
+			step.RetrySafe = !step.Mutating
 			op.State = "FAILED"
 			if step.Mutating {
 				op.State = "REQUIRES_INTERVENTION"
 			}
 			op.Error = err.Error()
+			op.FailedStep = step.ID
+			op.Remediation = remediationFor(step.Action, step.RetrySafe)
 			if saveErr := s.save(&op, actor, "STEP_FAILED:"+step.Action); saveErr != nil {
 				return op, saveErr
 			}
@@ -368,7 +386,55 @@ func (s *Store) Execute(ctx context.Context, id, actor, root string, authorize b
 		}
 	}
 	op.State = "COMPLETED"
+	op.FailedStep = ""
+	op.Remediation = ""
 	err = s.save(&op, actor, "INSTALLATION_COMPLETED_RELEASE_REMAINS_GATED")
+	return op, err
+}
+
+// remediationFor tells the technician exactly what to do next, in plain words, for the step that failed.
+func remediationFor(action string, retrySafe bool) string {
+	if retrySafe {
+		return fmt.Sprintf("Step %s failed before it changed the server. Correct the cause shown in the error, then retry: run the same command again with the same --operation. Steps already completed are not repeated.", action)
+	}
+	return fmt.Sprintf("Step %s changes the server and its outcome is unknown. Inspect the Helm release (helm status and helm history) and the database migration ledger. Then record what you found with `operation resolve`, approved by the independent approver, and resume.", action)
+}
+
+var resolutionFindings = map[string]bool{"NOT_APPLIED": true, "APPLIED": true}
+
+// Resolve records an independently approved finding about an uncertain mutation and makes the operation resumable.
+// Every mutating step is idempotent (helm upgrade --install), so both findings resume by running that step again;
+// the finding is kept in the audit trail for the commissioning record.
+func (s *Store) Resolve(id, actor, finding string) (Operation, error) {
+	unlock, err := lock(filepath.Join(s.Directory, ".lock"))
+	if err != nil {
+		return Operation{}, err
+	}
+	defer unlock()
+	op, err := s.Load(id)
+	if err != nil {
+		return op, err
+	}
+	if op.State != "REQUIRES_INTERVENTION" {
+		return op, errors.New("only an operation that requires intervention can be resolved")
+	}
+	if !resolutionFindings[finding] {
+		return op, errors.New("finding must be NOT_APPLIED or APPLIED")
+	}
+	if err = VerifyApproval(s.Directory, op, actor); err != nil {
+		return op, err
+	}
+	for i := range op.Steps {
+		step := &op.Steps[i]
+		if step.Mutating && (step.State == "RUNNING" || step.State == "FAILED") {
+			step.State = "PLANNED"
+			step.StartedAt = nil
+		}
+	}
+	op.State = "PAUSED"
+	op.Error = ""
+	op.Remediation = "Resume the operation. The step that was uncertain will run again."
+	err = s.save(&op, actor, "RECOVERY_RESOLVED:"+finding)
 	return op, err
 }
 

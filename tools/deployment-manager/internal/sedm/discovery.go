@@ -66,6 +66,9 @@ func Discover() map[string]any {
 		}
 	}
 	result["interfaces"] = interfaces
+	facts := observeHardware(result, interfaces)
+	result["hardware"] = facts
+	result["hardwareCompatibility"] = EvaluateHardware(facts, StandaloneMinimums)
 	result["tools"] = ToolAvailability()
 	result["unobserved"] = []string{"RAID controller health", "hardware capacity qualification", "backup destination access", "local registry health", "DNS and time-source qualification", "replication lag", "RPO and RTO"}
 	return result
@@ -186,4 +189,36 @@ func RepositoryInventory(ctx context.Context, root string) (json.RawMessage, err
 		return nil, errors.New("inventory output is invalid or oversized")
 	}
 	return output, nil
+}
+
+func readTrimmed(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(data))
+}
+
+// observeHardware reads vendor-neutral facts. DMI strings identify the vendor for the record only.
+func observeHardware(result map[string]any, interfaces []map[string]any) HardwareFacts {
+	facts := HardwareFacts{Architecture: runtime.GOARCH, LogicalCPUs: runtime.NumCPU(), SystemDiskBytes: systemDiskBytes()}
+	if memory, ok := result["MemTotalBytes"].(uint64); ok {
+		facts.MemoryBytes = memory
+	}
+	facts.Vendor = readTrimmed("/sys/class/dmi/id/sys_vendor")
+	facts.Model = readTrimmed("/sys/class/dmi/id/product_name")
+	if _, err := os.Stat("/sys/firmware/efi"); err == nil {
+		facts.BootMode = "UEFI"
+	} else if _, err := os.Stat("/sys/class/dmi/id"); err == nil {
+		facts.BootMode = "BIOS"
+	}
+	if data, err := os.ReadFile("/proc/cpuinfo"); err == nil && strings.Contains(string(data), " hypervisor") {
+		facts.Virtual = true
+	}
+	for _, entry := range interfaces {
+		if entry["up"] == true && entry["loopback"] == false {
+			facts.LinkedNetworkInterfaces++
+		}
+	}
+	return facts
 }

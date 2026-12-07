@@ -295,6 +295,9 @@ func BuildBundle(root, output, privateKeyPath, release string) error {
 		if relative == "medicuria-deployment-manifest.json" || relative == "medicuria-deployment-manifest.json.signature" {
 			return errors.New("reserved bundle manifest name")
 		}
+		if err := refuseCRLF(relative, path); err != nil {
+			return err
+		}
 		hash, err := hashFile(path)
 		if err != nil {
 			return err
