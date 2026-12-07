@@ -123,6 +123,7 @@ function companyBlock(lang) {
   const labels = { en: { address: "Address", phone: "Phone", email: "Email", website: "Website", todo: "[to be added]" }, fr: { address: "Adresse", phone: "Téléphone", email: "Courriel", website: "Site web", todo: "[à compléter]" } }[lang];
   for (const k of ["address", "phone", "email", "website"]) {
     const v = company[k];
+    if (!v) { console.warn("company.json: " + k + " is empty, left out of the printed company block"); continue; }
     kids.push(new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: labels[k] + ": ", bold: true, font: BODY, size: SZ.md, color: NAVY }), v ? new TextRun({ text: v, font: BODY, size: SZ.md, color: NAVY }) : hl(labels.todo)] }));
   }
   return kids;
