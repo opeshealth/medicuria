@@ -297,3 +297,70 @@ html body dialog:modal :is(h2,h3){font-size:1.25rem;line-height:1.4;margin-top:0
   :where(.card,.panel,table){break-inside:avoid;border-color:#94A3B8!important;box-shadow:none!important}
 }
 
+/* Preview Dark Theme (activated from Staff Preferences or Accessibility; stays light-mode Warm Clinical by default). */
+html[data-medicuria-theme="dark"]{
+ color-scheme:dark;
+ --canvas:#0B1220;
+ --surface:#131E30;
+ --subtle:#1A273D;
+ --surface-subtle:#1A273D;
+ --surface-hover:#1E2E48;
+ --surface-pressed:#273A58;
+ --navy:#D7E5F5;
+ --sidebar-bg:#081426;
+ --sidebar-fg:#F8FAFC;
+ --nav-hover:#142847;
+ --nav-selected:#1D4ED8;
+ --nav-selected-fg:#FFFFFF;
+ --brand:#6CA8F1;
+ --on-brand:#071426;
+ --action:#2563EB;
+ --on-action:#FFFFFF;
+ --button-fill:#2563EB;
+ --button-label:#FFFFFF;
+ --action-hover:#1D4ED8;
+ --text:#E6EDF6;
+ --muted:#9FB1C8;
+ --text-muted:#9FB1C8;
+ --secondary:#B1C0D4;
+ --border:#253650;
+ --divider:#253650;
+ --border-strong:#364C6D;
+ --control-border:#4B6282;
+ --control-border-v3:#4B6282;
+ --selected-bg:#1B365D;
+ --selected:#1B365D;
+ --selected-fg:#DBEAFE;
+ --selected-text:#DBEAFE;
+ --link:#7AB4FF;
+ --focus:#60A5FA;
+ --disabled-bg:#1A2436;
+ --disabled-text:#7F91AB;
+ --action-disabled:#1A2436;
+ --on-action-disabled:#7F91AB;
+ --danger:#F87171;
+ --danger-fg:#FCA5A5;
+ --danger-bg:#3A151B;
+ --danger-bg-v3:#3A151B;
+ --danger-border:#991B1B;
+ --warning:#FBBF24;
+ --warning-fg:#FDE68A;
+ --warning-bg:#36270B;
+ --warning-bg-v3:#36270B;
+ --warning-border:#92400E;
+ --info:#60A5FA;
+ --info-fg:#93C5FD;
+ --info-bg:#122B4A;
+ --info-bg-v3:#122B4A;
+ --info-border:#1E40AF;
+ --success:#4ADE80;
+ --success-fg:#86EFAC;
+ --success-bg:#0D3321;
+ --success-bg-v3:#0D3321;
+ --success-border:#166534;
+}
+@media print{
+ html[data-medicuria-theme="dark"]{color-scheme:light;--canvas:#FFFFFF;--surface:#FFFFFF;--text:#000000;--navy:#073656;--muted:#475569;--border:#CBD5E1}
+}
+
+

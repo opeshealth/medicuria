@@ -1,10 +1,13 @@
 "use client";
-import {FilePlus,Plus,Save,Trash2,X} from "lucide-react";
+import {ArrowDown,ArrowUp,Eye,FilePlus,Plus,Save,Trash2,X} from "lucide-react";
 import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
 
 import {useEffect,useMemo,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {CheckField} from "../dashboards/kit";
+import {PrintMark} from "../print-marks/PrintMark";
+import {DocumentQrCode} from "../print-marks/DocumentQrCode";
+import {PreviewField} from "./TemplatePreview";
 import actions from "../shared-pickers/actions.module.css";
 import {FIELD_TYPES,blankDefinition,blankField,blankSection,linesOf,normalise,optionLines,parseLines,parseOptions,problems} from "../../lib/m31/template-designer";
 import type {Definition,FieldType,Item,Section,StoredDefinition,TemplateField} from "../../lib/m31/template-designer";
@@ -38,6 +41,8 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
  const [denied,setDenied]=useState<"signin"|"forbidden"|null>(null);
  const [pending,setPending]=useState<PendingAction|null>(null);
+ const [showPreview,setShowPreview]=useState(false);
+ const [sampleValues,setSampleValues]=useState<Record<string,string>>({});
  const requests=useRef(new DefinitionRequests());
  const loadedTicket=useRef<DefinitionRequest|null>(null);
  const busyRef=useRef(false),commandGeneration=useRef(0);
@@ -124,6 +129,20 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
  };
  const updateSection=(i:number,patch:Partial<Section>)=>change(value=>({...value,sections:value.sections.map((section,index)=>index===i?{...section,...patch}:section)}));
  const updateField=(i:number,j:number,patch:Partial<TemplateField>)=>change(value=>({...value,sections:value.sections.map((section,index)=>index!==i?section:{...section,fields:section.fields.map((field,position)=>position===j?{...field,...patch}:field)})}));
+ const swap=<T,>(list:T[],a:number,b:number):T[]=>{const next=[...list];[next[a],next[b]]=[next[b],next[a]];return next;};
+ const moveSection=(i:number,delta:-1|1)=>{
+  const nextIndex=i+delta;
+  if(nextIndex<0||nextIndex>=definition.sections.length)return;
+  change(value=>({...value,sections:swap(value.sections,i,nextIndex)}));
+  setOptions(previous=>swap(previous,i,nextIndex));
+ };
+ const moveField=(i:number,j:number,delta:-1|1)=>{
+  const sec=definition.sections[i];
+  const nextIndex=j+delta;
+  if(!sec||nextIndex<0||nextIndex>=sec.fields.length)return;
+  updateSection(i,{fields:swap(sec.fields,j,nextIndex)});
+  setOptions(previous=>previous.map((rows,idx)=>idx===i?swap(rows,j,nextIndex):rows));
+ };
  const create=async()=>{
   if(busyRef.current||!title.trim())return;
   const ticket=requests.current.capture(),operation=++commandGeneration.current;
@@ -189,47 +208,82 @@ export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
    </div>
    <section className={styles.opsPanel} aria-label={t.sections} aria-busy={busy||loading}>
     {!selected?<p>{t.select}</p>:loading?<p role="status">{t.loading}</p>:<>
-     {selected.status!=="DRAFT"||catalogItem?.status!=="DRAFT"?<p role="status">{t.notDraft}</p>:!currentVersion&&<p role="alert">{x.changed}</p>}
-     {dirty&&<p role="status">{x.dirty}</p>}
-     <div className={styles.opsFields}>
-      {input(t.schema,definition.schemaVersion,value=>change(previous=>({...previous,schemaVersion:value})),64)}
-      <label className={styles.opsField}><span>{t.columns}</span><select value={definition.layout?.columns||1} disabled={!editable} onChange={event=>change(previous=>({...previous,layout:{columns:Number(event.target.value) as 1|2}}))}><option value={1}>1</option><option value={2}>2</option></select></label>
-     </div>
-     {definition.sections.map((section,i)=><fieldset key={i} className={styles.opsPanel} disabled={!editable}>
-      <legend>{t.sections} {i+1}</legend>
-      <div className={styles.opsFields}>
-       {input(t.sectionKey,section.key,value=>updateSection(i,{key:value}),64)}
-       {input(t.titleEn,section.title.en,value=>updateSection(i,{title:{...section.title,en:value}}))}
-       {input(t.titleFr,section.title.fr,value=>updateSection(i,{title:{...section.title,fr:value}}))}
+     <div className={styles.opsHeader}>
+      <div>
+       {selected.status!=="DRAFT"||catalogItem?.status!=="DRAFT"?<p role="status">{t.notDraft}</p>:!currentVersion&&<p role="alert">{x.changed}</p>}
+       {dirty&&<p role="status">{x.dirty}</p>}
       </div>
-      {section.fields.map((field,j)=><fieldset key={j} disabled={!editable}>
-       <legend>{t.fields} {j+1}</legend><div className={styles.opsFields}>
-        {input(t.fieldKey,field.key,value=>updateField(i,j,{key:value}),64)}
-        <label className={styles.opsField}><span>{t.type}</span><select value={field.type} disabled={!editable} onChange={event=>updateField(i,j,{type:event.target.value as FieldType})}>{FIELD_TYPES.map(value=><option key={value} value={value}>{FIELD_TYPE_WORDS[value]?.[locale]??value}</option>)}</select></label>
-        {input(t.labelEn,field.label.en,value=>updateField(i,j,{label:{...field.label,en:value}}))}
-        {input(t.labelFr,field.label.fr,value=>updateField(i,j,{label:{...field.label,fr:value}}))}
-        {input(t.binding,field.binding||"",value=>updateField(i,j,{binding:value}),128)}
-        {input(t.pattern,field.validation?.pattern||"",value=>updateField(i,j,{validation:{...field.validation,pattern:value}}))}
-        <CheckField lang={locale} label={t.required} checked={!!field.required} onChange={required=>updateField(i,j,{required})}/>
-       </div>
-       {field.type==="select"&&<label className={styles.opsField}><span>{t.options}</span><textarea rows={3} value={options[i]?.[j]??optionLines(field.options)} disabled={!editable} onChange={event=>{const value=event.target.value;updateField(i,j,{options:parseOptions(value)});setOptions(previous=>previous.map((rows,index)=>index===i?rows.map((text,position)=>position===j?value:text):rows));}}/></label>}
-       {editable&&section.fields.length>1&&<button type="button" className={actions.secondary} onClick={()=>{updateSection(i,{fields:section.fields.filter((_,position)=>position!==j)});setOptions(previous=>previous.map((rows,index)=>index===i?rows.filter((_,position)=>position!==j):rows));}}><Trash2 aria-hidden="true"/>{t.removeField}</button>}
-      </fieldset>)}
-      {editable&&<button type="button" className={actions.secondary} onClick={()=>{updateSection(i,{fields:[...section.fields,blankField(section.fields.length+1)]});setOptions(previous=>previous.map((rows,index)=>index===i?[...rows,""]:rows));}}><Plus aria-hidden="true"/>{t.addField}</button>}{" "}
-      {editable&&definition.sections.length>1&&<button type="button" className={actions.secondary} onClick={()=>{change(previous=>({...previous,sections:previous.sections.filter((_,index)=>index!==i)}));setOptions(previous=>previous.filter((_,index)=>index!==i));}}><Trash2 aria-hidden="true"/>{t.removeSection}</button>}
-     </fieldset>)}
-     {editable&&<button type="button" className={actions.secondary} onClick={()=>{change(previous=>({...previous,sections:[...previous.sections,blankSection(previous.sections.length+1)]}));setOptions(previous=>[...previous,[""]]);}}><Plus aria-hidden="true"/>{t.addSection}</button>}
-     <h3>{t.strings}</h3><div className={styles.opsFields}>
-      {(["en","fr"] as const).map(language=><label className={styles.opsField} key={language}><span>{language==="en"?t.stringsEn:t.stringsFr}</span>
-       <textarea rows={3} value={strings[language]} disabled={!editable} onChange={event=>{const value=event.target.value;change(previous=>({...previous,strings:{en:previous.strings?.en||{},fr:previous.strings?.fr||{},[language]:parseLines(value)}}));setStrings(previous=>({...previous,[language]:value}));}}/>
-      </label>)}
+      <button type="button" className={actions.secondary} aria-pressed={showPreview} onClick={()=>setShowPreview(v=>!v)}>
+       <Eye aria-hidden="true"/>{showPreview?(locale==="fr"?"Masquer l’aperçu":"Hide live preview"):(locale==="fr"?"Aperçu en direct":"Live preview")}
+      </button>
      </div>
-     {!linesValid&&<p role="alert">{x.languageLines}</p>}
-     {issues.length>0&&editable&&<div role="alert"><p>{t.fix}</p><ul>{issues.slice(0,12).map(issue=><li key={issue}>{issue}</li>)}</ul></div>}
-     <button type="button" className={styles.opsPrimary} disabled={!editable||issues.length>0||!linesValid||!dirty} onClick={()=>void save()}><Save aria-hidden="true"/>{busy?t.saving:t.save}</button>
-     {stored&&<dl className={styles.opsDetails}>
-      <div><dt>{t.digest}</dt><dd>{stored.contentDigest}</dd></div><div><dt>{t.renderVersion}</dt><dd>{stored.renderVersion}</dd></div><div><dt>{t.storageRef}</dt><dd>{stored.storageRef}</dd></div>
-     </dl>}
+     <div className={showPreview?styles.opsSplitPreview:undefined}>
+      <div>
+       <div className={styles.opsFields}>
+        {input(t.schema,definition.schemaVersion,value=>change(previous=>({...previous,schemaVersion:value})),64)}
+        <label className={styles.opsField}><span>{t.columns}</span><select value={definition.layout?.columns||1} disabled={!editable} onChange={event=>change(previous=>({...previous,layout:{columns:Number(event.target.value) as 1|2}}))}><option value={1}>1</option><option value={2}>2</option></select></label>
+       </div>
+       {definition.sections.map((section,i)=><fieldset key={i} className={styles.opsPanel} disabled={!editable}>
+        <legend>
+         {t.sections} {i+1}
+         {editable&&definition.sections.length>1&&<span className={styles.opsOrderBtns}>
+          <button type="button" disabled={i===0} aria-label={locale==="fr"?`Monter la section ${i+1}`:`Move section ${i+1} up`} onClick={()=>moveSection(i,-1)}><ArrowUp size={15} aria-hidden="true"/></button>
+          <button type="button" disabled={i===definition.sections.length-1} aria-label={locale==="fr"?`Descendre la section ${i+1}`:`Move section ${i+1} down`} onClick={()=>moveSection(i,1)}><ArrowDown size={15} aria-hidden="true"/></button>
+         </span>}
+        </legend>
+        <div className={styles.opsFields}>
+         {input(t.sectionKey,section.key,value=>updateSection(i,{key:value}),64)}
+         {input(t.titleEn,section.title.en,value=>updateSection(i,{title:{...section.title,en:value}}))}
+         {input(t.titleFr,section.title.fr,value=>updateSection(i,{title:{...section.title,fr:value}}))}
+        </div>
+        {section.fields.map((field,j)=><fieldset key={j} disabled={!editable}>
+         <legend>
+          {t.fields} {j+1}
+          {editable&&section.fields.length>1&&<span className={styles.opsOrderBtns}>
+           <button type="button" disabled={j===0} aria-label={locale==="fr"?`Monter le champ ${j+1}`:`Move field ${j+1} up`} onClick={()=>moveField(i,j,-1)}><ArrowUp size={15} aria-hidden="true"/></button>
+           <button type="button" disabled={j===section.fields.length-1} aria-label={locale==="fr"?`Descendre le champ ${j+1}`:`Move field ${j+1} down`} onClick={()=>moveField(i,j,1)}><ArrowDown size={15} aria-hidden="true"/></button>
+          </span>}
+         </legend><div className={styles.opsFields}>
+          {input(t.fieldKey,field.key,value=>updateField(i,j,{key:value}),64)}
+          <label className={styles.opsField}><span>{t.type}</span><select value={field.type} disabled={!editable} onChange={event=>updateField(i,j,{type:event.target.value as FieldType})}>{FIELD_TYPES.map(value=><option key={value} value={value}>{FIELD_TYPE_WORDS[value]?.[locale]??value}</option>)}</select></label>
+          {input(t.labelEn,field.label.en,value=>updateField(i,j,{label:{...field.label,en:value}}))}
+          {input(t.labelFr,field.label.fr,value=>updateField(i,j,{label:{...field.label,fr:value}}))}
+          {input(t.binding,field.binding||"",value=>updateField(i,j,{binding:value}),128)}
+          {input(t.pattern,field.validation?.pattern||"",value=>updateField(i,j,{validation:{...field.validation,pattern:value}}))}
+          <CheckField lang={locale} label={t.required} checked={!!field.required} onChange={required=>updateField(i,j,{required})}/>
+         </div>
+         {field.type==="select"&&<label className={styles.opsField}><span>{t.options}</span><textarea rows={3} value={options[i]?.[j]??optionLines(field.options)} disabled={!editable} onChange={event=>{const value=event.target.value;updateField(i,j,{options:parseOptions(value)});setOptions(previous=>previous.map((rows,index)=>index===i?rows.map((text,position)=>position===j?value:text):rows));}}/></label>}
+         {editable&&section.fields.length>1&&<button type="button" className={actions.secondary} onClick={()=>{updateSection(i,{fields:section.fields.filter((_,position)=>position!==j)});setOptions(previous=>previous.map((rows,index)=>index===i?rows.filter((_,position)=>position!==j):rows));}}><Trash2 aria-hidden="true"/>{t.removeField}</button>}
+        </fieldset>)}
+        {editable&&<button type="button" className={actions.secondary} onClick={()=>{updateSection(i,{fields:[...section.fields,blankField(section.fields.length+1)]});setOptions(previous=>previous.map((rows,index)=>index===i?[...rows,""]:rows));}}><Plus aria-hidden="true"/>{t.addField}</button>}{" "}
+        {editable&&definition.sections.length>1&&<button type="button" className={actions.secondary} onClick={()=>{change(previous=>({...previous,sections:previous.sections.filter((_,index)=>index!==i)}));setOptions(previous=>previous.filter((_,index)=>index!==i));}}><Trash2 aria-hidden="true"/>{t.removeSection}</button>}
+       </fieldset>)}
+       {editable&&<button type="button" className={actions.secondary} onClick={()=>{change(previous=>({...previous,sections:[...previous.sections,blankSection(previous.sections.length+1)]}));setOptions(previous=>[...previous,[""]]);}}><Plus aria-hidden="true"/>{t.addSection}</button>}
+       <h3>{t.strings}</h3><div className={styles.opsFields}>
+        {(["en","fr"] as const).map(language=><label className={styles.opsField} key={language}><span>{language==="en"?t.stringsEn:t.stringsFr}</span>
+         <textarea rows={3} value={strings[language]} disabled={!editable} onChange={event=>{const value=event.target.value;change(previous=>({...previous,strings:{en:previous.strings?.en||{},fr:previous.strings?.fr||{},[language]:parseLines(value)}}));setStrings(previous=>({...previous,[language]:value}));}}/>
+        </label>)}
+       </div>
+       {!linesValid&&<p role="alert">{x.languageLines}</p>}
+       {issues.length>0&&editable&&<div role="alert"><p>{t.fix}</p><ul>{issues.slice(0,12).map(issue=><li key={issue}>{issue}</li>)}</ul></div>}
+       <button type="button" className={styles.opsPrimary} disabled={!editable||issues.length>0||!linesValid||!dirty} onClick={()=>void save()}><Save aria-hidden="true"/>{busy?t.saving:t.save}</button>
+       {stored&&<dl className={styles.opsDetails}>
+        <div><dt>{t.digest}</dt><dd>{stored.contentDigest}</dd></div><div><dt>{t.renderVersion}</dt><dd>{stored.renderVersion}</dd></div><div><dt>{t.storageRef}</dt><dd>{stored.storageRef}</dd></div>
+       </dl>}
+      </div>
+      {showPreview&&<aside className="print-marked" aria-label={locale==="fr"?"Aperçu en direct":"Live template preview"} style={{padding:16,border:"1px solid var(--border-strong)",borderRadius:8,background:"var(--surface)"}}>
+       <PrintMark id="M31" title={String(selected.fields?.title||"Draft preview")} titleFr={String(selected.fields?.title||"Aperçu brouillon")} locale={locale} kind="preview" reference={selected.id+" v"+selected.version}/>
+       {definition.sections.map((section,si)=><section key={section.key||si} aria-label={section.title[locale]||section.key} style={{marginBottom:14}}>
+        <h4>{section.title[locale]||section.key||`${t.sections} ${si+1}`}</h4>
+        <div style={{display:"grid",gridTemplateColumns:`repeat(${definition.layout?.columns===2?2:1},minmax(0,1fr))`,gap:10}}>
+         {section.fields.map((field,fi)=><PreviewField key={field.key||`${si}-${fi}`} field={{...field,label:{en:field.label.en||field.key||"Field",fr:field.label.fr||field.key||"Champ"}}} lang={locale} idPrefix={`live-${si}-${fi}-`} value={sampleValues[field.key]||""} onChange={v=>setSampleValues(old=>({...old,[field.key]:v}))}/>)}
+        </div>
+       </section>)}
+       <div style={{marginTop:14,display:"flex",justifyContent:"flex-end"}}>
+        <DocumentQrCode templateId={selected.id} title={String(selected.fields?.title||"Template")} reference={"v"+selected.version} digest={stored?.contentDigest} mode="preview" locale={locale} compact/>
+       </div>
+      </aside>}
+     </div>
     </>}
    </section>
   </div>

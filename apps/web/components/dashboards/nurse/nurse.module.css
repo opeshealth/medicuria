@@ -187,7 +187,9 @@
 .handoverMeta{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:2px;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .handoverSituation{margin:0;font-size:.84rem;color:var(--text);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .handoverActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.panelFooterAction{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:flex-start}
+.panelFooterAction{margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;align-items:center}
+.expandBtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--navy);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+.expandBtn:hover{background:var(--surface-hover)}
 
 @media(forced-colors:active){.note,.figures>div,.quickTasks a,.refresh,.date,.strip[data-hot],.news2Card,.bedCard,.filterBtn,.quickChip,.censusCard,.marDoseCard,.handoverCard{border-color:CanvasText}}
 @media(max-width:767px){.queue{padding:4px 16px 16px}.side section{padding:16px}.tabs button{min-height:48px}}

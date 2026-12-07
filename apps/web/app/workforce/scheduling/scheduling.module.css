@@ -46,3 +46,23 @@
 /* Icons on workflow links and actions. */
 .iconed button:has(svg),.iconed a:has(svg){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
 .iconed button svg,.iconed a svg{width:var(--icon-md);height:var(--icon-md);flex:none}
+
+/* Interactive Resource × Hour Scheduling Time Grid */
+.dayToolbar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
+.viewSwitch{display:inline-flex;gap:6px;flex-wrap:wrap}
+.timeGridWrap{overflow-x:auto;max-width:100%;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface)}
+.timeGrid{width:100%;min-width:860px;border-collapse:collapse;font-size:.8125rem;font-variant-numeric:tabular-nums}
+.timeGrid th,.timeGrid td{padding:8px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);vertical-align:top;text-align:start}
+.timeGrid th:last-child,.timeGrid td:last-child{border-right:0}
+.timeGrid thead th{background:var(--subtle);color:var(--navy);font-weight:700;text-align:center;min-width:84px}
+.timeGrid thead th:first-child{text-align:start;min-width:168px;position:sticky;left:0;z-index:2}
+.timeGrid tbody th{background:var(--surface);color:var(--navy);font-weight:700;position:sticky;left:0;z-index:1;box-shadow:inset -1px 0 0 var(--border)}
+.timeCellStack{display:grid;gap:6px}
+.timeChip{display:grid;gap:2px;padding:6px 8px;border:1px solid var(--info-border,#93C5FD);border-radius:6px;background:var(--info-bg,#EFF6FF);color:var(--navy);text-decoration:none;font-size:.75rem;line-height:1.35}
+.timeChip:hover{background:var(--selected-bg)}
+.timeChip[data-handed="true"]{border-color:var(--navy);font-weight:700}
+.timeChip strong{color:var(--navy);font-size:.8125rem}
+.timeSlotBtn{width:100%;justify-content:flex-start!important;text-align:start;min-height:36px!important;padding:5px 8px!important;font-size:.75rem!important;border-radius:6px!important;border:1px dashed var(--control-border)!important;background:var(--surface-subtle)!important;color:var(--navy)!important}
+.timeSlotBtn[data-slot-status="BLOCKED"]{border-style:solid!important;background:var(--warning-bg)!important;color:var(--warning-fg,var(--warning))!important}
+.timeSlotBtn[aria-pressed="true"]{background:var(--selected-bg)!important;border-color:var(--navy)!important;font-weight:700}
+

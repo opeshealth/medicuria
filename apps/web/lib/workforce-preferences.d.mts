@@ -4,6 +4,7 @@ export type UiPreferences = {
   density: "comfortable" | "compact";
   contrast: "standard" | "high";
   motion: "system" | "reduced";
+  theme: "light" | "dark";
 };
 
 export declare const PREFERENCE_KEY: string;

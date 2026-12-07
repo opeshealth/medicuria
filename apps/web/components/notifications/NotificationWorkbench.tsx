@@ -44,7 +44,8 @@ const dict={
   prefTitle:"Recipient channel consent",recipient:"Recipient reference",optedIn:"Recipient opted in",restricted:"Allow restricted content",scope:"Consent scope",savePref:"Save preference",
   sweepEsc:"Escalate overdue acknowledgements",sweepUnc:"Retry unconfirmed sends",dispatch:"Dispatch due notifications",escalated:"Escalated",retried:"Retried",dead:"Dead-lettered: needs a person",
   redrive:"Re-queue this dead-lettered notification",reason:"Reason for re-queue (8-200 characters, no patient data)",settingsTitle:"Hospital delivery channels and timing",chInternal:"Internal channel enabled",chEmail:"E-mail channel enabled",chSms:"SMS channel enabled",chPush:"Push channel enabled",ackWin:"Acknowledgement window (minutes)",rcptWin:"Receipt wait (minutes)",saveSettings:"Save settings",revision:"Settings revision",settingsNote:"External channels stay off until a hospital enables them here AND a provider is configured.",
-  retrying:"Retrying",failuresTitle:"Failed, retrying, escalated and dead-lettered",sent:"Sent",nextAttempt:"Next attempt",scheduleAt:"Send at (your local time, within 30 days)",schedule:"Schedule this queued notification",scheduleInvalid:"Choose a time in the future and within 30 days.",scheduleConfirm:"Schedule this notification for ",confirmRedrive:"Re-queue this dead-lettered notification? It will be checked again for consent, channel and template before any send.",confirmDispatch:"Dispatch all due notifications now?",confirmSweep:"Run this sweep now?",notCertified:"Not clinically certified; no live provider is connected unless configured."},
+  retrying:"Retrying",failuresTitle:"Failed, retrying, escalated and dead-lettered",sent:"Sent",nextAttempt:"Next attempt",scheduleAt:"Send at (your local time, within 30 days)",schedule:"Schedule this queued notification",scheduleInvalid:"Choose a time in the future and within 30 days.",scheduleConfirm:"Schedule this notification for ",confirmRedrive:"Re-queue this dead-lettered notification? It will be checked again for consent, channel and template before any send.",confirmDispatch:"Dispatch all due notifications now?",confirmSweep:"Run this sweep now?",notCertified:"Not clinically certified; no live provider is connected unless configured.",
+  selectAll:"Select all pending",ackSelected:"Acknowledge selected",batchDone:"Acknowledged",batchPartial:"acknowledged, failed"},
  fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",state:"État",all:"Tous les états",channel:"Canal",template:"Modèle",attempts:"Tentatives",created:"Créé",select:"Sélectionner",
   signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",unavailable:"Service de notifications indisponible.",empty:"Aucune notification dans cette vue.",
   more:"Charger la suite",ok:"Action acceptée par le serveur.",refused:"Action refusée : ",noSelection:"Sélectionnez d'abord une notification.",invalid:"Vérifiez les valeurs saisies.",
@@ -55,7 +56,8 @@ const dict={
   prefTitle:"Consentement canal du destinataire",recipient:"Référence du destinataire",optedIn:"Le destinataire a accepté",restricted:"Autoriser le contenu restreint",scope:"Portée du consentement",savePref:"Enregistrer la préférence",
   sweepEsc:"Escalader les accusés en retard",sweepUnc:"Relancer les envois non confirmés",dispatch:"Expédier les notifications dues",escalated:"Escaladées",retried:"Relancées",dead:"Abandonnées : une personne doit agir",
   redrive:"Remettre en file cette notification abandonnée",reason:"Motif de la remise en file (8 à 200 caractères, sans donnée patient)",settingsTitle:"Canaux et délais de livraison de l'hôpital",chInternal:"Canal interne activé",chEmail:"Canal courriel activé",chSms:"Canal SMS activé",chPush:"Canal notification push activé",ackWin:"Délai d'accusé de réception (minutes)",rcptWin:"Attente d'accusé fournisseur (minutes)",saveSettings:"Enregistrer les paramètres",revision:"Révision des paramètres",settingsNote:"Les canaux externes restent désactivés tant que l'hôpital ne les active pas ici ET qu'un fournisseur n'est pas configuré.",
-  retrying:"Nouvel essai",failuresTitle:"Échecs, essais, escalades et abandons",sent:"Envoyé",nextAttempt:"Prochaine tentative",scheduleAt:"Envoyer le (heure locale, dans les 30 jours)",schedule:"Planifier cette notification en file",scheduleInvalid:"Choisissez une heure future, dans les 30 jours.",scheduleConfirm:"Planifier cette notification pour le ",confirmRedrive:"Remettre en file cette notification abandonnée ? Le consentement, le canal et le modèle seront revérifiés avant tout envoi.",confirmDispatch:"Expédier maintenant toutes les notifications dues ?",confirmSweep:"Lancer ce balayage maintenant ?",notCertified:"Non certifié cliniquement ; aucun fournisseur réel n'est connecté sauf configuration."}
+  retrying:"Nouvel essai",failuresTitle:"Échecs, essais, escalades et abandons",sent:"Envoyé",nextAttempt:"Prochaine tentative",scheduleAt:"Envoyer le (heure locale, dans les 30 jours)",schedule:"Planifier cette notification en file",scheduleInvalid:"Choisissez une heure future, dans les 30 jours.",scheduleConfirm:"Planifier cette notification pour le ",confirmRedrive:"Remettre en file cette notification abandonnée ? Le consentement, le canal et le modèle seront revérifiés avant tout envoi.",confirmDispatch:"Expédier maintenant toutes les notifications dues ?",confirmSweep:"Lancer ce balayage maintenant ?",notCertified:"Non certifié cliniquement ; aucun fournisseur réel n'est connecté sauf configuration.",
+  selectAll:"Tout sélectionner (en attente)",ackSelected:"Acquitter la sélection",batchDone:"Acquittées",batchPartial:"acquittées, échecs"}
 } as const;
 function csrf(){
  if(typeof document==="undefined")return "";
@@ -92,6 +94,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[when,setWhen]=useState("");
  const [cfg,setCfg]=useState<Settings|null>(null),[reason,setReason]=useState("");
  const [f,setF]=useState({ref:"",locale:"en",body:"",version:"",recipient:"",channel:"internal",opted:true,restricted:false,scope:"operational-notifications"});
+ const [checkedIds,setCheckedIds]=useState<string[]>([]);
  const current=screens.find(x=>x.id===screen)!;
  // the filter is always valid for the current screen: the failures view offers only failure states and defaults to the one needing a person
  const eff=failuresView?((FAILURE_STATES as readonly string[]).includes(filter)?filter:"DEAD_LETTERED"):((STATES as readonly string[]).includes(filter)?filter:"");
@@ -100,7 +103,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   if(eff)q.state=eff;
   if(after){q.afterAt=new Date(after.created_at).toISOString();q.afterId=after.item_id;}
   const r=await api<Job[]>("GET","connectors/M37/queue",undefined,q);
-  if(r.ok){setRows(p=>after?[...p,...r.data]:r.data);setState("ready");}
+  if(r.ok){setRows(p=>after?[...p,...r.data]:r.data);setState("ready");if(!after)setCheckedIds([]);}
   else{setRows([]);setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
  },[eff]);
  const loadSettings=useCallback(async()=>{
@@ -133,6 +136,17 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   void run("POST","connectors/M37/"+sel.item_id+"/schedule",{at:d.toISOString()}).then(()=>setWhen(""));
  };
  const ack=()=>{if(!sel){setNotice(t.noSelection);return;}void run("POST","connectors/M37/"+sel.item_id+"/acknowledge");};
+ const ackSelected=async()=>{
+  if(busy||!checkedIds.length)return;
+  setBusy(true);setNotice("");
+  try{
+   const res=await Promise.allSettled(checkedIds.map(id=>api("POST","connectors/M37/"+id+"/acknowledge")));
+   const okCount=res.filter(x=>x.status==="fulfilled"&&x.value.ok).length;
+   const failCount=res.length-okCount;
+   setNotice(failCount===0?`${t.batchDone}: ${okCount}`:`${okCount} ${t.batchPartial}: ${failCount}`);
+   if(okCount>0)await load();
+  }finally{setBusy(false);}
+ };
  const register=()=>{
   if(!f.ref.trim()||f.ref.length>160||!f.body.trim()){setNotice(t.invalid);return;}
   void run<{version:number}>("POST","connectors/M37/templates",{templateRef:f.ref.trim(),locale:f.locale,body:f.body},d=>t.ok+" v"+d.version);
@@ -177,12 +191,20 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   {state==="forbidden"&&!(personal&&inbox)&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&screen!=="M37-S03"&&<div className={styles.panel}>
-   <div className={styles.head}><h2>{failuresView?t.failuresTitle:current[lang]}</h2><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load()}><RefreshCw className="icon-md" aria-hidden="true"/>{t.refresh}</button></div>
+   <div className={styles.head}><h2>{failuresView?t.failuresTitle:current[lang]}</h2>
+    <div className={styles.actions}>
+     {rows.some(j=>["DELIVERED","ESCALATED"].includes(j.state))&&<button type="button" className={v24.secondary} disabled={busy} onClick={()=>{const ackIds=rows.filter(j=>["DELIVERED","ESCALATED"].includes(j.state)).map(j=>j.item_id);const all=ackIds.every(id=>checkedIds.includes(id));setCheckedIds(all?[]:ackIds);}}>{t.selectAll}</button>}
+     {checkedIds.length>0&&<button type="button" className={v24.primary} disabled={busy} onClick={()=>void ackSelected()}><Check className="icon-md" aria-hidden="true"/>{t.ackSelected} ({checkedIds.length})</button>}
+     <button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load()}><RefreshCw className="icon-md" aria-hidden="true"/>{t.refresh}</button>
+    </div>
+   </div>
    <label className={styles.field} htmlFor="n-filter">{t.state}<select id="n-filter" value={eff} onChange={e=>setFilter(e.target.value)}>{!failuresView&&<option value="">{t.all}</option>}{(failuresView?FAILURE_STATES:STATES).map(s=><option key={s} value={s}>{label(s)}</option>)}</select></label>
    {!shown.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>{t.select}</th><th>{t.state}</th><th>{t.channel}</th><th>{t.template}</th><th>{t.attempts}</th><th>{t.sent}</th><th>{t.created}</th></tr></thead>
-    <tbody>{shown.map(j=><tr key={j.item_id}><td><button type="button" className={v24.secondary} aria-pressed={sel?.item_id===j.item_id} onClick={()=>void pick(j)}><Eye className="icon-md" aria-hidden="true"/>{j.item_id.slice(0,8)}</button></td>
-     <td>{label(j.state)}</td><td>{stateWord(lang,j.channel)}</td><td>{j.template_ref||"—"}</td><td>{j.delivery_attempts}/{j.max_attempts}</td><td>{j.sent_at?showTime(j.sent_at):"—"}</td><td>{showTime(j.created_at)}</td></tr>)}</tbody></table></div>}
+    <thead><tr><th></th><th>{t.select}</th><th>{t.state}</th><th>{t.channel}</th><th>{t.template}</th><th>{t.attempts}</th><th>{t.sent}</th><th>{t.created}</th></tr></thead>
+    <tbody>{shown.map(j=>{const ackable=["DELIVERED","ESCALATED"].includes(j.state);return <tr key={j.item_id}>
+     <td><input type="checkbox" aria-label={t.select+" "+j.item_id.slice(0,8)} disabled={!ackable||busy} checked={checkedIds.includes(j.item_id)} onChange={e=>setCheckedIds(prev=>e.target.checked?[...prev,j.item_id]:prev.filter(x=>x!==j.item_id))}/></td>
+     <td><button type="button" className={v24.secondary} aria-pressed={sel?.item_id===j.item_id} onClick={()=>void pick(j)}><Eye className="icon-md" aria-hidden="true"/>{j.item_id.slice(0,8)}</button></td>
+     <td>{label(j.state)}</td><td>{stateWord(lang,j.channel)}</td><td>{j.template_ref||"—"}</td><td>{j.delivery_attempts}/{j.max_attempts}</td><td>{j.sent_at?showTime(j.sent_at):"—"}</td><td>{showTime(j.created_at)}</td></tr>;})}</tbody></table></div>}
    {rows.length>=25&&<div className={styles.actions}><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load(rows[rows.length-1])}><ChevronDown className="icon-md" aria-hidden="true"/>{t.more}</button></div>}
   </div>}
   {sel&&screen!=="M37-S03"&&<div className={styles.details}><dl>

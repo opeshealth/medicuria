@@ -72,22 +72,48 @@ function Calendar(){
  const {lang,t}=useT();const L=useLabels(L_K);const PROJECTION=useLabels(PROJECTION_K);
  // The window is fixed by the client clock only to choose a range; the server bounds it (366 days, 200 rows) and scopes it.
  const [range]=useState(()=>{const now=Date.now();return {from:new Date(now-30*86400000).toISOString(),to:new Date(now+90*86400000).toISOString()};});
+ const [filter,setFilter]=useState<"all"|"attention"|"critical">("all");
  const {phase,data,reload}=useRead<Row[]>("calendar?from="+encodeURIComponent(range.from)+"&to="+encodeURIComponent(range.to)+"&limit=100");
+ const counts=data?{
+  total:data.length,
+  scheduled:data.filter(r=>r.projection==="SCHEDULED").length,
+  due:data.filter(r=>r.projection==="DUE").length,
+  overdue:data.filter(r=>r.projection==="OVERDUE").length,
+  blocked:data.filter(r=>r.projection==="BLOCKED").length
+ }:null;
+ const rows=data?data.filter(r=>{
+  if(filter==="attention")return r.projection==="DUE"||r.projection==="OVERDUE"||r.projection==="BLOCKED";
+  if(filter==="critical")return r.safetyClass==="CRITICAL"||r.safetyClass==="HIGH";
+  return true;
+ }):[];
  return <section className={styles.opsPanel} aria-labelledby="m23-calendar-h">
   <div className={styles.opsHeader}><h3 id="m23-calendar-h">{L.calendar}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button></div>
   <Gate phase={phase}/>
-  {phase==="ready"&&data&&(data.length===0?<p>{L.none}</p>:
-   <div className={styles.opsTableWrap} role="region" aria-label={L.calendar}>
-    <table className={styles.opsTable}>
-     <thead><tr><th scope="col">{t("maint.due2")}</th><th scope="col">{t("maint.asset")}</th><th scope="col">{t("maint.kind")}</th><th scope="col">{t("maint.state")}</th><th scope="col">{t("maint.escalation")}</th></tr></thead>
-     <tbody>{data.map(r=><tr key={text(r.occurrenceId)}>
-      <td>{when(r.dueAt)}</td><td>{text(r.assetTitle)}<br/><small>{text(r.locationRef)} · {word(r.safetyClass,lang)}</small></td>
-      <td>{word(r.kind,lang)}</td>
-      <td>{PROJECTION[text(r.projection)]||text(r.projection)}</td>
-      <td>{Number(r.escalationLevel)>0?"L"+text(r.escalationLevel):"—"}</td>
-     </tr>)}</tbody>
-    </table>
-   </div>)}
+  {phase==="ready"&&data&&counts&&<>
+   <div className={styles.opsKpiGrid} role="region" aria-label={lang==="fr"?"Résumé de maintenance":"Maintenance KPI summary"}>
+    <div className={styles.opsKpiCard}><span>{PROJECTION.SCHEDULED||"Scheduled"}</span><strong>{counts.scheduled}</strong></div>
+    <div className={styles.opsKpiCard}><span>{PROJECTION.DUE||"Due"}</span><strong>{counts.due}</strong></div>
+    <div className={styles.opsKpiCard}><span>{PROJECTION.OVERDUE||"Overdue"}</span><strong>{counts.overdue}</strong></div>
+    <div className={styles.opsKpiCard}><span>{PROJECTION.BLOCKED||"Blocked"}</span><strong>{counts.blocked}</strong></div>
+   </div>
+   <div className={styles.opsFilterChips} role="group" aria-label={lang==="fr"?"Filtrer le calendrier":"Filter calendar"}>
+    <button type="button" aria-pressed={filter==="all"} onClick={()=>setFilter("all")}>{lang==="fr"?"Tous":"All"} ({counts.total})</button>
+    <button type="button" aria-pressed={filter==="attention"} onClick={()=>setFilter("attention")}>{lang==="fr"?"Échus et en retard":"Due & overdue"} ({counts.due+counts.overdue+counts.blocked})</button>
+    <button type="button" aria-pressed={filter==="critical"} onClick={()=>setFilter("critical")}>{lang==="fr"?"Critique / Élevée":"Critical / High"}</button>
+   </div>
+   {rows.length===0?<p>{L.none}</p>:
+    <div className={styles.opsTableWrap} role="region" aria-label={L.calendar}>
+     <table className={styles.opsTable}>
+      <thead><tr><th scope="col">{t("maint.due2")}</th><th scope="col">{t("maint.asset")}</th><th scope="col">{t("maint.kind")}</th><th scope="col">{t("maint.state")}</th><th scope="col">{t("maint.escalation")}</th></tr></thead>
+      <tbody>{rows.map(r=><tr key={text(r.occurrenceId)}>
+       <td>{when(r.dueAt)}</td><td>{text(r.assetTitle)}<br/><small>{text(r.locationRef)} · {word(r.safetyClass,lang)}</small></td>
+       <td>{word(r.kind,lang)}</td>
+       <td>{PROJECTION[text(r.projection)]||text(r.projection)}</td>
+       <td>{Number(r.escalationLevel)>0?"L"+text(r.escalationLevel):"—"}</td>
+      </tr>)}</tbody>
+     </table>
+    </div>}
+  </>}
  </section>;
 }
 function Health(){

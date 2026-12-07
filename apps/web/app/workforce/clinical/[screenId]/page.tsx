@@ -108,7 +108,7 @@ import {Activation} from "../../../../components/content/Activation";
 export const dynamic="force-dynamic";
 const allScreens=canonical.screen_register as CanonicalRouteSpec[];
 const operational=new Set(implementation.rows.map(x=>x.id));
-const ops001=new Set(["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09","M01-S02"]);
+const ops001=new Set(["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09"]);
 const specialtyScreens=new Set(["M17-S01","M17-S02","M17-S03","M17-S04"]);
 const registryScreens=new Set(["M01-S02","M01-S04","M01-S05","M01-S06"]);
 const bedScreens=new Set(["M04-S04","M04-S05"]);

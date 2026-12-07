@@ -1,7 +1,7 @@
 "use client";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
-import {History,RefreshCw} from "lucide-react";
+import {History,LayoutGrid,RefreshCw,Table2} from "lucide-react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {RefusalState} from "../app-shell/RefusalState";
 import {TransportActionsPanel} from "./TransportActionsPanel";
@@ -28,6 +28,12 @@ const L_K:Record<string,Key>={
  patientProofs:"board.patientTransferConsentAndReceiving"
 };
 const FRESH_K:Record<string,Key>={CURRENT:"board.current",STALE:"board.stale",NO_FIX:"board.noFix"};
+const KANBAN_COLS=[
+ {id:"requested",en:"Requested",fr:"Demandé",statuses:["REQUESTED","OPEN","PENDING","SCHEDULED"]},
+ {id:"dispatched",en:"Dispatched / Assigned",fr:"Affecté / Dispatché",statuses:["DISPATCHED","ASSIGNED","ACCEPTED"]},
+ {id:"enroute",en:"En Route / Arriving",fr:"En route / Arrivée",statuses:["EN_ROUTE","IN_TRANSIT","ARRIVING","ON_SITE","PICKED_UP"]},
+ {id:"closed",en:"Completed / Closed",fr:"Terminé / Clôturé",statuses:["COMPLETED","CLOSED","DELIVERED","CANCELLED"]}
+] as const;
 const uuid=/^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}$/;
 const base="/api/operations/proxy/M25/transport/";
 async function get<T>(path:string):Promise<T>{
@@ -46,6 +52,13 @@ function when(value:unknown){
  if(typeof value!=="string")return "—";
  const date=new Date(value);
  return Number.isNaN(date.getTime())?"—":showTime(date,{utc:true});
+}
+function kanbanBucket(status:unknown):typeof KANBAN_COLS[number]["id"]{
+ const s=String(status??"").toUpperCase();
+ for(const col of KANBAN_COLS){
+  if((col.statuses as readonly string[]).includes(s))return col.id;
+ }
+ return "requested";
 }
 function Gate({phase,failure}:{phase:Phase;failure:{status?:number;code?:string}|null}){
  const {t}=useT();const L=useLabels(L_K);
@@ -70,15 +83,49 @@ function useRead<T>(path:string|null){
  return {phase,data,failure,reload:useCallback(()=>setTick(n=>n+1),[])};
 }
 function BoardView(){
- const {t}=useT();const L=useLabels(L_K);const FRESH=useLabels(FRESH_K);
+ const {lang,t}=useT();const L=useLabels(L_K);const FRESH=useLabels(FRESH_K);
  const {phase,data,failure,reload}=useRead<Board>("board?limit=50");
+ const [viewMode,setViewMode]=useState<"kanban"|"table">("kanban");
  return <section className={styles.opsPanel} aria-labelledby="m25-board-h">
-  <div className={styles.opsHeader}><h3 id="m25-board-h">{L.board}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button></div>
+  <div className={styles.opsHeader}>
+   <h3 id="m25-board-h">{L.board}</h3>
+   <div className={styles.opsToolbar}>
+    <div className={styles.opsViewSwitch} role="group" aria-label={lang==="fr"?"Affichage des trajets":"Trip view mode"}>
+     <button type="button" aria-pressed={viewMode==="kanban"} onClick={()=>setViewMode("kanban")}><LayoutGrid size={16} aria-hidden="true"/>Kanban</button>
+     <button type="button" aria-pressed={viewMode==="table"} onClick={()=>setViewMode("table")}><Table2 size={16} aria-hidden="true"/>{lang==="fr"?"Tableau":"Table"}</button>
+    </div>
+    <button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button>
+   </div>
+  </div>
   <Gate phase={phase} failure={failure}/>
   {phase==="ready"&&data&&<>
    <p role="note"><strong>{L.gps}:</strong> {data.gpsProvider==="NOT_CONFIGURED"?L.gpsOff:text(data.gpsProvider)}</p>
    <h4>{L.trips}</h4>
    {data.trips.length===0?<p>{L.none}</p>:
+    viewMode==="kanban"?<div className={styles.opsKanban} role="region" aria-label={L.trips}>
+     {KANBAN_COLS.map(col=>{
+      const cards=data.trips.filter(r=>kanbanBucket(r.status)===col.id);
+      return <div key={col.id} className={styles.opsKanbanCol}>
+       <div className={styles.opsKanbanHead}>
+        <span>{lang==="fr"?col.fr:col.en}</span>
+        <span>{cards.length}</span>
+       </div>
+       {cards.length===0?<small className={styles.caption}>{lang==="fr"?"Aucun":"None"}</small>:cards.map(r=><article key={text(r.trip_id)} className={styles.opsKanbanCard}>
+        <div className={styles.opsKanbanMeta}>
+         <span className={styles.opsPriorityBadge}>{text(r.priority)}</span>
+         <span>{codeLabel(t,text(r.status))}</span>
+        </div>
+        <strong>{text(r.title)}</strong>
+        <div className={styles.opsRouteTrack}>{text(r.origin_ref)} → {text(r.destination_ref)}</div>
+        <div className={styles.opsKanbanMeta}>
+         <span>{t("board.driverResponse")}: {text(r.driver_response)}</span>
+         <span>·</span>
+         <span>{text(r.transfer_kind)}</span>
+        </div>
+       </article>)}
+      </div>;
+     })}
+    </div>:
     <div className={styles.opsTableWrap} role="region" aria-label={L.trips} tabIndex={0}>
      <table className={styles.opsTable}>
       <thead><tr><th scope="col">{t("board.trip")}</th><th scope="col">{t("board.state")}</th><th scope="col">{t("board.priority")}</th><th scope="col">{t("board.route")}</th><th scope="col">{t("board.driverResponse")}</th><th scope="col">{t("board.kind")}</th></tr></thead>

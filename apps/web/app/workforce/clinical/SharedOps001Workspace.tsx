@@ -8,11 +8,11 @@ import Link from "next/link";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {setPatientHandoff} from "../../../components/encounters/patient-handoff";
 import {ArrowRight,BriefcaseMedical,ClipboardList,KeyRound,LockKeyhole,
- LogOut,RefreshCcw,Send,ShieldAlert,ShieldCheck,UserRoundPlus,UserRoundSearch,X} from "lucide-react";
+ LogOut,RefreshCcw,Send,ShieldAlert,ShieldCheck,UserRoundSearch,X} from "lucide-react";
 import {RefreshNotice,useSafeVisibilityRefresh} from "../../../components/dashboards/kit/SafetyControls";
 import "./ops001-workspace.css";
 
-export type Ops001Screen="G-S01"|"G-S02"|"G-S04"|"G-S05"|"G-S07"|"G-S08"|"G-S09"|"M01-S02";
+export type Ops001Screen="G-S01"|"G-S02"|"G-S04"|"G-S05"|"G-S07"|"G-S08"|"G-S09";
 type Locale="en"|"fr";
 type Scope="idle"|"checking"|"verified"|"signin"|"denied"|"unavailable";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
@@ -37,16 +37,13 @@ const screens:Record<Ops001Screen,{en:string;fr:string;summaryEn:string;summaryF
   summaryFr:"Vous n’avez pas accès à cette page. Cela n’indique pas si un dossier patient existe. Demandez l’accès à votre responsable ou à l’informatique."},
  "G-S09":{en:"Emergency access request",fr:"Demande d’accès d’urgence",
   summaryEn:"Emergency access needs your name, the patient, a reason and a time limit, and is recorded and reviewed.",
-  summaryFr:"L’accès d’urgence exige votre nom, le patient, un motif et une durée limitée ; il est enregistré et revu."},
- "M01-S02":{en:"New patient registration",fr:"Enregistrement d’un nouveau patient",
-  summaryEn:"Registration requires duplicate screening, verified identifiers, consent, audit and committed patient identity.",
-  summaryFr:"L’enregistrement exige un contrôle des doublons, des identifiants vérifiés, le consentement et un audit."}
+  summaryFr:"L’accès d’urgence exige votre nom, le patient, un motif et une durée limitée ; il est enregistré et revu."}
 };
 const order=Object.keys(screens) as Ops001Screen[];
 const glyphs={
  "G-S01":ShieldCheck,"G-S02":KeyRound,"G-S04":BriefcaseMedical,
  "G-S05":UserRoundSearch,"G-S07":LockKeyhole,"G-S08":ShieldAlert,
- "G-S09":ShieldAlert,"M01-S02":UserRoundPlus
+ "G-S09":ShieldAlert
 } as const;
 const t=(locale:Locale,en:string,fr:string)=>locale==="en"?en:fr;
 
@@ -358,22 +355,6 @@ function EmergencyAccess({locale}:{locale:Locale}){
   <button type="button" disabled><LockKeyhole size={20} aria-hidden="true"/>{t(locale,"Activate policy-approved access — unavailable","Activer l’accès autorisé — indisponible")}</button>
  </section>;
 }
-function RegistrationGate({locale}:{locale:Locale}){
- const labels=locale==="en"?["Legal names and preferred name","Verified identifiers and issuer",
-  "Date of birth or estimated-age basis","Demographics and language",
-  "Contact channels and address","Duplicate check, consent and provenance"]:
- ["Noms légaux et nom usuel","Identifiants vérifiés et émetteur",
-  "Date de naissance ou estimation","Démographie et langue",
-  "Contacts et adresse","Contrôle des doublons, consentement et provenance"];
- return <div className="ops001-stack">
-  <Info warning>{t(locale,"Registration commands and authoritative patient persistence are not connected. Do not enter actual patient information.",
-   "Les commandes et la persistance patient ne sont pas intégrées. N’entrez aucune information patient réelle.")}</Info>
-  <section className="ops001-card"><h2>{t(locale,"Required registration domains","Domaines obligatoires")}</h2>
-   <div className="ops001-check-grid">{labels.map((name,i)=><div key={name}><span>{String(i+1).padStart(2,"0")}</span><strong>{name}</strong></div>)}</div>
-   <div className="ops001-actions"><button type="button" disabled><UserRoundPlus size={20} aria-hidden="true"/>{t(locale,"Register patient — unavailable","Enregistrer le patient — indisponible")}</button>
-    <Link href="/workforce/patients/new">{t(locale,"View intake field specification","Voir la structure du formulaire")}<ArrowRight size={16} aria-hidden="true"/></Link></div>
-  </section></div>;
-}
 export default function SharedOps001Workspace({screenId,sessions={staff:false,operations:false}}:{screenId:Ops001Screen;sessions?:BrowserSessions}){
  const [locale,changeLocale]=useShellLanguage();
  const def=screens[screenId],Glyph=glyphs[screenId];
@@ -406,7 +387,6 @@ export default function SharedOps001Workspace({screenId,sessions={staff:false,op
     {screenId==="G-S07"?<SessionLock locale={locale} sessions={sessions}/>:null}
     {screenId==="G-S08"?<ReviewAccess locale={locale}/>:null}
     {screenId==="G-S09"?<EmergencyAccess locale={locale}/>:null}
-    {screenId==="M01-S02"?<RegistrationGate locale={locale}/>:null}
    </div>
    <footer className="ops001-footer"><ClipboardList size={16} aria-hidden="true"/>
     {t(locale,"Hospital operations · Server-verified permissions & audit logging",

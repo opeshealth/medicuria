@@ -112,3 +112,28 @@
 /* Button icons sit beside their label without changing how each button is laid out. */
 .opsWorkbench button>svg,.opsPanel button>svg{vertical-align:middle;margin-inline-end:var(--space-2);flex:none}
 .opsLink{gap:var(--space-2)}
+
+/* M25 Dispatch Kanban, M23 Preventive KPIs & filters, M31 Split Preview & Reordering */
+.opsViewSwitch{display:inline-flex;border:1px solid var(--control-border);border-radius:8px;overflow:hidden;background:#fff}
+.opsViewSwitch button{border:0;border-right:1px solid var(--border);border-radius:0;background:transparent;color:var(--text);padding:8px 14px;font-size:.875rem;font-weight:600;min-height:44px}
+.opsViewSwitch button:last-child{border-right:0}
+.opsViewSwitch button[aria-pressed="true"]{background:var(--button-fill);color:var(--button-label)}
+.opsKanban{display:grid;grid-template-columns:repeat(4,minmax(210px,1fr));gap:12px;margin:14px 0;overflow-x:auto;padding-bottom:4px}
+.opsKanbanCol{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:210px}
+.opsKanbanHead{display:flex;justify-content:space-between;align-items:center;font-size:.8125rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);padding-bottom:6px;border-bottom:1px solid var(--border)}
+.opsKanbanCard{border:1px solid var(--border);background:#fff;border-radius:8px;padding:10px;display:grid;gap:6px;font-size:.875rem}
+.opsKanbanMeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.8125rem;color:var(--muted)}
+.opsPriorityBadge{display:inline-block;padding:2px 6px;border:1px solid var(--border-strong);border-radius:4px;font-size:.75rem;font-weight:700;color:var(--navy);background:var(--surface-hover)}
+.opsRouteTrack{font-size:.8125rem;color:var(--text);border-left:2px solid var(--control-border);padding-left:8px}
+.opsKpiGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:14px 0}
+.opsKpiCard{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:10px 12px;display:grid;gap:4px}
+.opsKpiCard span{font-size:.8125rem;color:var(--muted);font-weight:650}
+.opsKpiCard strong{font-size:1.375rem;line-height:1.2;color:var(--navy);font-variant-numeric:tabular-nums}
+.opsFilterChips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.opsFilterChips button{border:1px solid var(--control-border);background:#fff;color:var(--text);border-radius:8px;padding:6px 12px;font-size:.875rem;font-weight:600;min-height:44px}
+.opsFilterChips button[aria-pressed="true"]{background:var(--selected-bg);color:var(--selected-fg);border-color:var(--selected-fg);font-weight:700}
+.opsSplitPreview{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;align-items:start}
+@media(max-width:1100px){.opsSplitPreview{grid-template-columns:minmax(0,1fr)}}
+.opsOrderBtns{display:inline-flex;gap:6px;margin-inline-start:8px;vertical-align:middle}
+.opsOrderBtns button{min-height:36px;min-width:36px;padding:4px 8px;border:1px solid var(--control-border);border-radius:6px;background:#fff;color:var(--navy);display:inline-flex;align-items:center;justify-content:center}
+.opsOrderBtns button>svg{margin-inline-end:0}

@@ -231,6 +231,10 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  const [marLayout,setMarLayout]=useState<"matrix"|"list">("matrix");
  const [news2BedKey,setNews2BedKey]=useState("");
  const [bedOpMeta,setBedOpMeta]=useState<Record<string,BedOperationalMeta>>({});
+ const [expandedPanels,setExpandedPanels]=useState<Record<string,boolean>>({});
+ const [panelQuery,setPanelQuery]=useState("");
+ const togglePanelExpand=(key:string)=>setExpandedPanels(prev=>({...prev,[key]:!prev[key]}));
+ const rowLimit=(key:string)=>expandedPanels[key]?200:PANEL_ROWS;
  const tabRefs=useRef<(HTMLButtonElement|null)[]>([]);
  const news2Ref=useRef<HTMLDivElement|null>(null);
  const home=useNurseHome(state,workArea,state.signedIn&&state.identityReady);
@@ -331,6 +335,18 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   }
   return [...map.values()];
  },[filteredDoses]);
+ const qNorm=panelQuery.trim().toLowerCase();
+ const matchesPatientOrText=(pid:string|null|undefined,...extras:(string|null|undefined)[])=>{
+  if(!qNorm)return true;
+  const pName=pid?nameOf(pid).toLowerCase():"";
+  const ref=pid?patientRef(pid).toLowerCase():"";
+  return pName.includes(qNorm)||ref.includes(qNorm)||extras.some(s=>(s??"").toLowerCase().includes(qNorm));
+ };
+ const filteredObs=useMemo(()=>obs.filter(a=>matchesPatientOrText(a.patientId,a.kind,a.direction)),[obs,qNorm,nameOf]);
+ const filteredTasks=useMemo(()=>tasks.filter(x=>matchesPatientOrText(x.patientId,x.description)),[tasks,qNorm,nameOf]);
+ const filteredVerify=useMemo(()=>verifyRows.filter(x=>matchesPatientOrText(x.patientId,x.description)),[verifyRows,qNorm,nameOf]);
+ const filteredHandovers=useMemo(()=>handovers.filter(h=>matchesPatientOrText(h.patientId,h.situation)),[handovers,qNorm,nameOf]);
+ const filteredDuty=useMemo(()=>duty.filter(d=>!qNorm||(d.title??"").toLowerCase().includes(qNorm)||(d.severity??"").toLowerCase().includes(qNorm)),[duty,qNorm]);
 
  const launchBedsideNews2=(patientId:string,encounterId:string|null)=>{
   const enc=encounterId??encounterByPatient.get(patientId)??"";
@@ -545,7 +561,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
         </tr>
        </thead>
        <tbody>
-        {marPatientsGrouped.slice(0,PANEL_ROWS).map(group=>{
+        {marPatientsGrouped.slice(0,rowLimit("doses")).map(group=>{
          const bedLabel=group.patientId?bedByPatient.get(group.patientId):undefined;
          const encId=group.patientId?encounterByPatient.get(group.patientId):undefined;
          return <tr key={group.patientId??"unknown"}>
@@ -578,7 +594,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
        </tbody>
       </table>
      </div>
-     :<WorklistTable<Dose> clinical caption={t.medCaption} rows={filteredDoses.slice(0,PANEL_ROWS)} rowKey={d=>d.doseId} rowTone={d=>d.overdue?"urgent":undefined}
+     :<WorklistTable<Dose> clinical caption={t.medCaption} rows={filteredDoses.slice(0,rowLimit("doses"))} rowKey={d=>d.doseId} rowTone={d=>d.overdue?"urgent":undefined}
       columns={[
        {key:"time",label:t.time,render:d=><span className={styles.cellStack}><strong>{clock(d.scheduledAt)}</strong><span className={styles.muted}>{dueText(d.scheduledAt,lang,new Date(),d.overdue)}</span></span>},
        {key:"patient",label:t.patient,render:d=><span className={styles.cellStack}><Ref id={d.patientId} nameOf={nameOf}/>{d.patientId&&bedByPatient.get(d.patientId)&&<span className={styles.muted}>· {t.bed} {bedByPatient.get(d.patientId)}</span>}</span>},
@@ -593,15 +609,17 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
         </div>;
        }},
       ]}/>}
-    <Shown read={loaded.doses} shown={Math.min(filteredDoses.length,PANEL_ROWS)} t={t}/>
+    {((marLayout==="matrix"?marPatientsGrouped.length:filteredDoses.length)>PANEL_ROWS)&&<div className={styles.panelFooterAction}><button type="button" className={styles.expandBtn} onClick={()=>togglePanelExpand("doses")}>{expandedPanels.doses?(lang==="fr"?"Afficher les 8 premiers":"Show top 8"):`${lang==="fr"?"Tout afficher":"Show all"} (${marLayout==="matrix"?marPatientsGrouped.length:filteredDoses.length})`}</button></div>}
+    <Shown read={loaded.doses} shown={Math.min(filteredDoses.length,rowLimit("doses"))} t={t}/>
    </Panel>
    </div>}
 
    {/* TAB 3: BEDSIDE VITALS & NEWS2 */}
    {tabParts.shown.includes("obs")&&<div role="tabpanel" id="nurse-panel-obs" aria-labelledby="nurse-tab-obs" hidden={active!=="obs"}>
    <Panel id="nurse-obs" title={t.obs} icon={HeartPulse} span={4} tone={obs.some(a=>a.kind==="CRITICAL")?"urgent":undefined} action={<OpenAll screen={SCREENS.observations} t={t}/>}>
-    <WorklistTable<ObservationAlert> clinical caption={t.obsCaption} rows={obs.slice(0,PANEL_ROWS)} rowKey={a=>a.alertId} rowTone={a=>a.kind==="CRITICAL"?"urgent":"warning"}
-     state={hasRows(loaded.observations)&&obs.length?undefined:hasRows(loaded.observations)?{kind:"empty",message:t.empty}:stateOf(loaded.observations?.phase,t)}
+    {obs.length>0&&<div className={styles.boardToolbar}><label className={styles.boardSearch} aria-label={lang==="fr"?"Filtrer les alertes":"Filter alerts"}><Search aria-hidden="true"/><input type="search" value={panelQuery} onChange={e=>setPanelQuery(e.target.value)} placeholder={lang==="fr"?"Rechercher patient ou sévérité…":"Filter patient or alert…"} autoComplete="off"/></label></div>}
+    <WorklistTable<ObservationAlert> clinical caption={t.obsCaption} rows={filteredObs.slice(0,rowLimit("obs"))} rowKey={a=>a.alertId} rowTone={a=>a.kind==="CRITICAL"?"urgent":"warning"}
+     state={hasRows(loaded.observations)&&filteredObs.length?undefined:hasRows(loaded.observations)?{kind:"empty",message:t.empty}:stateOf(loaded.observations?.phase,t)}
      columns={[
       {key:"kind",label:t.kind,render:a=><span className={styles.cellStack}><Badge tone={a.kind==="CRITICAL"?"urgent":"warning"}>{a.kind==="CRITICAL"?t.critical:t.uninterpretable}</Badge>{a.direction&&<span>{a.direction==="HIGH"?t.high:t.low}</span>}</span>},
       {key:"patient",label:t.patient,render:a=><Ref id={a.patientId} nameOf={nameOf}/>},
@@ -609,6 +627,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
       {key:"ack",label:t.status,render:a=>a.acknowledged?t.ack:<strong>{t.notAck}</strong>},
       {key:"go",label:t.open,render:a=><Go screen={SCREENS.observations} patientId={a.patientId} encounterId={a.patientId?encounterByPatient.get(a.patientId):undefined}>{t.open}</Go>},
      ]}/>
+    {filteredObs.length>PANEL_ROWS&&<div className={styles.panelFooterAction}><button type="button" className={styles.expandBtn} onClick={()=>togglePanelExpand("obs")}>{expandedPanels.obs?(lang==="fr"?"Afficher les 8 premiers":"Show top 8"):`${lang==="fr"?"Tout afficher":"Show all"} (${filteredObs.length})`}</button></div>}
     <div ref={news2Ref}>
      <News2QuickCard
       lang={lang}
@@ -627,18 +646,22 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
    {/* TAB 4: MY NURSING TASKS */}
    {tabParts.shown.includes("tasks")&&<div role="tabpanel" id="nurse-panel-tasks" aria-labelledby="nurse-tab-tasks" hidden={active!=="tasks"}>
    <Panel id="nurse-tasks" title={t.myTasks} icon={ClipboardList} span={4} tone={tasks.some(x=>x.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.tasks} t={t}/>}>
-    <WorklistTable<Task> clinical caption={t.tasksCaption} rows={tasks.slice(0,PANEL_ROWS)} rowKey={x=>x.taskId} rowTone={x=>x.overdue?"urgent":undefined}
-     state={taskRead&&hasRows(taskRead)&&tasks.length?undefined:stateOf(taskRead?.phase,t)} columns={taskColumns(t,lang,SCREENS.recordTask,nameOf)}/>
-    <Shown read={taskRead} shown={Math.min(tasks.length,PANEL_ROWS)} t={t}/>
+    {tasks.length>0&&<div className={styles.boardToolbar}><label className={styles.boardSearch} aria-label={lang==="fr"?"Filtrer les tâches":"Filter tasks"}><Search aria-hidden="true"/><input type="search" value={panelQuery} onChange={e=>setPanelQuery(e.target.value)} placeholder={lang==="fr"?"Patient ou tâche…":"Filter patient or task…"} autoComplete="off"/></label></div>}
+    <WorklistTable<Task> clinical caption={t.tasksCaption} rows={filteredTasks.slice(0,rowLimit("tasks"))} rowKey={x=>x.taskId} rowTone={x=>x.overdue?"urgent":undefined}
+     state={taskRead&&hasRows(taskRead)&&filteredTasks.length?undefined:stateOf(taskRead?.phase,t)} columns={taskColumns(t,lang,SCREENS.recordTask,nameOf)}/>
+    {filteredTasks.length>PANEL_ROWS&&<div className={styles.panelFooterAction}><button type="button" className={styles.expandBtn} onClick={()=>togglePanelExpand("tasks")}>{expandedPanels.tasks?(lang==="fr"?"Afficher les 8 premiers":"Show top 8"):`${lang==="fr"?"Tout afficher":"Show all"} (${filteredTasks.length})`}</button></div>}
+    <Shown read={taskRead} shown={Math.min(filteredTasks.length,rowLimit("tasks"))} t={t}/>
    </Panel>
    </div>}
 
    {/* TAB 5: TASKS TO VERIFY */}
    {tabParts.shown.includes("verify")&&<div role="tabpanel" id="nurse-panel-verify" aria-labelledby="nurse-tab-verify" hidden={active!=="verify"}>
    <Panel id="nurse-verify" title={t.verify} icon={ClipboardCheck} span={4} action={<OpenAll screen={SCREENS.verify} t={t}/>}>
-    <WorklistTable<Task> clinical caption={t.verifyCaption} rows={verifyRows.slice(0,PANEL_ROWS)} rowKey={x=>x.taskId}
-     state={hasRows(loaded.verify)&&verifyRows.length?undefined:stateOf(loaded.verify?.phase,t)} columns={taskColumns(t,lang,SCREENS.recordTask,nameOf)}/>
-    <Shown read={loaded.verify} shown={Math.min(verifyRows.length,PANEL_ROWS)} t={t}/>
+    {verifyRows.length>0&&<div className={styles.boardToolbar}><label className={styles.boardSearch} aria-label={lang==="fr"?"Filtrer les tâches à vérifier":"Filter verification tasks"}><Search aria-hidden="true"/><input type="search" value={panelQuery} onChange={e=>setPanelQuery(e.target.value)} placeholder={lang==="fr"?"Patient ou tâche…":"Filter patient or task…"} autoComplete="off"/></label></div>}
+    <WorklistTable<Task> clinical caption={t.verifyCaption} rows={filteredVerify.slice(0,rowLimit("verify"))} rowKey={x=>x.taskId}
+     state={hasRows(loaded.verify)&&filteredVerify.length?undefined:stateOf(loaded.verify?.phase,t)} columns={taskColumns(t,lang,SCREENS.recordTask,nameOf)}/>
+    {filteredVerify.length>PANEL_ROWS&&<div className={styles.panelFooterAction}><button type="button" className={styles.expandBtn} onClick={()=>togglePanelExpand("verify")}>{expandedPanels.verify?(lang==="fr"?"Afficher les 8 premiers":"Show top 8"):`${lang==="fr"?"Tout afficher":"Show all"} (${filteredVerify.length})`}</button></div>}
+    <Shown read={loaded.verify} shown={Math.min(filteredVerify.length,rowLimit("verify"))} t={t}/>
    </Panel>
    </div>}
    </div>
@@ -648,9 +671,9 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
 
    {/* SIDE 1: NURSING HANDOVERS (SBAR INBOX + NEW SBAR LAUNCH) */}
    {side("handovers")&&<Panel id="nurse-handovers" title={t.handovers} icon={MessagesSquare} span={4} action={<OpenAll screen={SCREENS.handovers} t={t}/>}>
-    {!(hasRows(loaded.handovers)&&handovers.length)?<StateMessage {...stateOf(loaded.handovers?.phase,t)}/>
+    {!(hasRows(loaded.handovers)&&filteredHandovers.length)?<StateMessage {...stateOf(loaded.handovers?.phase,t)}/>
      :<ul className={styles.handoverList} aria-label={t.handoverCaption}>
-      {handovers.slice(0,PANEL_ROWS).map(h=>{
+      {filteredHandovers.slice(0,rowLimit("handovers")).map(h=>{
        const encId=h.encounterId??(h.patientId?encounterByPatient.get(h.patientId):undefined);
        const bedLabel=h.patientId?bedByPatient.get(h.patientId):undefined;
        return <li key={h.handoverId} className={styles.handoverCard}>
@@ -676,12 +699,13 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      </ul>}
     <div className={styles.panelFooterAction}>
      <Go screen={SCREENS.handovers} wardId={currentWard?.wardId} className={styles.quickChip} showArrow={false}><Plus aria-hidden="true"/>{lang==="fr"?"Nouvelle transmission SBAR":"New SBAR handover"}</Go>
+     {filteredHandovers.length>PANEL_ROWS&&<button type="button" className={styles.expandBtn} onClick={()=>togglePanelExpand("handovers")}>{expandedPanels.handovers?(lang==="fr"?"Afficher les 8 premiers":"Show top 8"):`${lang==="fr"?"Tout afficher":"Show all"} (${filteredHandovers.length})`}</button>}
     </div>
    </Panel>}
 
    {side("duty")&&<Panel id="nurse-duty" title={t.duty} icon={BellRing} span={4} tone={duty.length?"urgent":undefined} action={<OpenAll screen={SCREENS.duty} t={t}/>}>
-    <WorklistTable<DutyAlert> clinical caption={t.dutyCaption} rows={duty.slice(0,PANEL_ROWS)} rowKey={a=>a.id} rowTone={a=>a.escalated?"urgent":"warning"}
-     state={hasRows(loaded.duty)&&duty.length?undefined:hasRows(loaded.duty)?{kind:"empty",message:t.empty}:stateOf(loaded.duty?.phase,t)}
+    <WorklistTable<DutyAlert> clinical caption={t.dutyCaption} rows={filteredDuty.slice(0,rowLimit("duty"))} rowKey={a=>a.id} rowTone={a=>a.escalated?"urgent":"warning"}
+     state={hasRows(loaded.duty)&&filteredDuty.length?undefined:hasRows(loaded.duty)?{kind:"empty",message:t.empty}:stateOf(loaded.duty?.phase,t)}
      columns={[
       {key:"title",label:t.alert,render:a=>a.title||"—"},
       {key:"sev",label:t.severity,render:a=>a.severity??"—"},
@@ -689,6 +713,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
       {key:"by",label:t.ackBy,render:a=>clock(a.ackDeadline)},
       {key:"go",label:t.open,render:()=><Go screen={SCREENS.duty}>{t.open}</Go>},
      ]}/>
+    {filteredDuty.length>PANEL_ROWS&&<div className={styles.panelFooterAction}><button type="button" className={styles.expandBtn} onClick={()=>togglePanelExpand("duty")}>{expandedPanels.duty?(lang==="fr"?"Afficher les 8 premiers":"Show top 8"):`${lang==="fr"?"Tout afficher":"Show all"} (${filteredDuty.length})`}</button></div>}
    </Panel>}
 
    {side("adt")&&<Panel id="nurse-adt" title={t.adt} icon={ArrowLeftRight} span={4} action={<OpenAll screen={SCREENS.encounters} t={t}/>}>

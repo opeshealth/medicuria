@@ -11,8 +11,8 @@ import type {NotificationApi} from "./NotificationWorkbench";
 type Row={item_id:string;title:string|null;severity:string|null;reference:string|null;template_ref:string|null;channel:string;state:string;local_escalated_at?:string|null;ack_deadline_at:string|null;created_at:string};
 const PAGE=25;
 const dict={
- en:{heading:"Messages to you",message:"Message",severity:"Priority",state:"State",received:"Received",deadline:"Acknowledge by",action:"Action",open:"Open laboratory record",ack:"Acknowledge",more:"Load more",empty:"No messages are addressed to you.",ok:"The message is acknowledged.",refused:"Action refused: ",failed:"Your messages could not be read: ",waiting:"Not delivered yet",raised:"Urgent: raised here because the outside delivery is not confirmed",refresh:"Refresh",note:"Acknowledging a message does not acknowledge a critical result. Do that on the laboratory record."},
- fr:{heading:"Messages pour vous",message:"Message",severity:"Priorité",state:"État",received:"Reçu",deadline:"À acquitter avant",action:"Action",open:"Ouvrir le dossier de laboratoire",ack:"Acquitter",more:"Charger la suite",empty:"Aucun message ne vous est adressé.",ok:"Le message est acquitté.",refused:"Action refusée : ",failed:"Vos messages n'ont pas pu être lus : ",waiting:"Pas encore livré",raised:"Urgent : signalé ici car la livraison extérieure n'est pas confirmée",refresh:"Actualiser",note:"Acquitter un message n'acquitte pas un résultat critique. Faites-le dans le dossier de laboratoire."}
+ en:{heading:"Messages to you",message:"Message",severity:"Priority",state:"State",received:"Received",deadline:"Acknowledge by",action:"Action",open:"Open laboratory record",ack:"Acknowledge",ackSelected:"Acknowledge selected",selectAll:"Select all pending",selectRow:"Select message",batchDone:"Acknowledged",batchPartial:"acknowledged, failed",more:"Load more",empty:"No messages are addressed to you.",ok:"The message is acknowledged.",refused:"Action refused: ",failed:"Your messages could not be read: ",waiting:"Not delivered yet",raised:"Urgent: raised here because the outside delivery is not confirmed",refresh:"Refresh",note:"Acknowledging a message does not acknowledge a critical result. Do that on the laboratory record."},
+ fr:{heading:"Messages pour vous",message:"Message",severity:"Priorité",state:"État",received:"Reçu",deadline:"À acquitter avant",action:"Action",open:"Ouvrir le dossier de laboratoire",ack:"Acquitter",ackSelected:"Acquitter la sélection",selectAll:"Tout sélectionner (en attente)",selectRow:"Sélectionner le message",batchDone:"Acquittés",batchPartial:"acquittés, échecs",more:"Charger la suite",empty:"Aucun message ne vous est adressé.",ok:"Le message est acquitté.",refused:"Action refusée : ",failed:"Vos messages n'ont pas pu être lus : ",waiting:"Pas encore livré",raised:"Urgent : signalé ici car la livraison extérieure n'est pas confirmée",refresh:"Actualiser",note:"Acquitter un message n'acquitte pas un résultat critique. Faites-le dans le dossier de laboratoire."}
 } as const;
 /** The M11 screen that owns the referenced record. The record itself is read there, inside the reader's own care scope. */
 const target=(reference:string|null)=>reference?.startsWith("m11:critical/")?screenPath("M11-S08"):reference?.startsWith("m11:order/")?screenPath("M11-S09"):null;
@@ -21,30 +21,53 @@ export function PersonalInbox({api,lang,onAvailable}:{api:NotificationApi;lang:"
  useFacilityProfile();
  const t=dict[lang];
  const [rows,setRows]=useState<Row[]|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[more,setMore]=useState(false);
+ const [checkedIds,setCheckedIds]=useState<string[]>([]);
  const load=useCallback(async(before?:Row)=>{
   const q:Record<string,string|number>={limit:PAGE};
   if(before){q.beforeAt=new Date(before.created_at).toISOString();q.beforeId=before.item_id;}
   const r=await api<Row[]>("GET","connectors/M37/inbox",undefined,q);
-  if(r.ok){setRows(p=>before&&p?[...p,...r.data]:r.data);setMore(r.data.length===PAGE);setError("");onAvailable(true);}
+  if(r.ok){setRows(p=>before&&p?[...p,...r.data]:r.data);setMore(r.data.length===PAGE);setError("");onAvailable(true);if(!before)setCheckedIds([]);}
   else{const none=r.status===401||r.status===403;setRows(null);setError(none?"":r.error);onAvailable(!none);}
  },[api,onAvailable]);
  useEffect(()=>{void load();},[load]);
+ const isAckable=(m:Row)=>m.state==="DELIVERED"||m.state==="ESCALATED"||(Boolean(m.local_escalated_at)&&m.state!=="ACKNOWLEDGED");
  const acknowledge=async(id:string)=>{
   if(busy)return;setBusy(true);setNotice("");
   try{const r=await api("POST","connectors/M37/"+id+"/acknowledge");setNotice(r.ok?t.ok:t.refused+stateWord(lang,r.error));if(r.ok)await load();}
   finally{setBusy(false);}
  };
+ const ackSelected=async()=>{
+  if(busy||!checkedIds.length)return;
+  setBusy(true);setNotice("");
+  try{
+   const res=await Promise.allSettled(checkedIds.map(id=>api("POST","connectors/M37/"+id+"/acknowledge")));
+   const okCount=res.filter(x=>x.status==="fulfilled"&&x.value.ok).length;
+   const failCount=res.length-okCount;
+   setNotice(failCount===0?`${t.batchDone}: ${okCount}`:`${okCount} ${t.batchPartial}: ${failCount}`);
+   if(okCount>0)await load();
+  }finally{setBusy(false);}
+ };
  if(error)return <div className={styles.panel} role="alert"><h2>{t.heading}</h2><p>{t.failed}{stateWord(lang,error)}</p><div className={styles.actions}><button type="button" className={v24.secondary} onClick={()=>void load()}><RefreshCw className="icon-md" aria-hidden="true"/>{t.refresh}</button></div></div>;
  if(!rows)return null;
+ const pendingIds=rows.filter(isAckable).map(m=>m.item_id);
+ const allPendingSelected=pendingIds.length>0&&pendingIds.every(id=>checkedIds.includes(id));
  return <div className={styles.panel}>
-  <div className={styles.head}><h2>{t.heading}</h2><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load()}><RefreshCw className="icon-md" aria-hidden="true"/>{t.refresh}</button></div>
+  <div className={styles.head}><h2>{t.heading}</h2>
+   <div className={styles.actions}>
+    {pendingIds.length>0&&<button type="button" className={v24.secondary} disabled={busy} onClick={()=>setCheckedIds(allPendingSelected?[]:pendingIds)}>{t.selectAll} ({pendingIds.length})</button>}
+    {checkedIds.length>0&&<button type="button" className={v24.primary} disabled={busy} onClick={()=>void ackSelected()}><Check className="icon-md" aria-hidden="true"/>{t.ackSelected} ({checkedIds.length})</button>}
+    <button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load()}><RefreshCw className="icon-md" aria-hidden="true"/>{t.refresh}</button>
+   </div>
+  </div>
   <p className={styles.muted}>{t.note}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-   <thead><tr><th>{t.message}</th><th>{t.severity}</th><th>{t.state}</th><th>{t.received}</th><th>{t.deadline}</th><th>{t.action}</th></tr></thead>
-   <tbody>{rows.map(m=>{const href=target(m.reference);return <tr key={m.item_id}><td>{m.title||m.template_ref||"—"}</td><td>{m.severity?stateWord(lang,m.severity):"—"}</td><td>{stateWord(lang,m.state)}{m.local_escalated_at&&m.state!=="ACKNOWLEDGED"&&<> · <strong>{t.raised}</strong></>}</td><td>{showTime(m.created_at)}</td>
+   <thead><tr><th>{t.selectRow}</th><th>{t.message}</th><th>{t.severity}</th><th>{t.state}</th><th>{t.received}</th><th>{t.deadline}</th><th>{t.action}</th></tr></thead>
+   <tbody>{rows.map(m=>{const href=target(m.reference);const ackable=isAckable(m);const checked=checkedIds.includes(m.item_id);return <tr key={m.item_id}>
+    <td><input type="checkbox" aria-label={`${t.selectRow}: ${m.title||m.template_ref||m.item_id.slice(0,8)}`} disabled={!ackable||busy} checked={checked} onChange={e=>setCheckedIds(prev=>e.target.checked?[...prev,m.item_id]:prev.filter(x=>x!==m.item_id))}/></td>
+    <td>{m.title||m.template_ref||"—"}</td><td>{m.severity?stateWord(lang,m.severity):"—"}</td><td>{stateWord(lang,m.state)}{m.local_escalated_at&&m.state!=="ACKNOWLEDGED"&&<> · <strong>{t.raised}</strong></>}</td><td>{showTime(m.created_at)}</td>
     <td>{m.ack_deadline_at?showTime(m.ack_deadline_at):"—"}</td>
-    <td>{href&&<Link href={href}><ExternalLink className="icon-sm" aria-hidden="true"/> {t.open}</Link>} {m.state==="DELIVERED"||m.state==="ESCALATED"||(m.local_escalated_at&&m.state!=="ACKNOWLEDGED")?<button type="button" className={v24.primary} disabled={busy} onClick={()=>void acknowledge(m.item_id)}><Check className="icon-md" aria-hidden="true"/>{t.ack}</button>:m.state!=="ACKNOWLEDGED"&&<span className={styles.muted}>{t.waiting}</span>}</td></tr>;})}</tbody></table></div>}
+    <td>{href&&<Link href={href}><ExternalLink className="icon-sm" aria-hidden="true"/> {t.open}</Link>} {ackable?<button type="button" className={v24.primary} disabled={busy} onClick={()=>void acknowledge(m.item_id)}><Check className="icon-md" aria-hidden="true"/>{t.ack}</button>:m.state!=="ACKNOWLEDGED"&&<span className={styles.muted}>{t.waiting}</span>}</td></tr>;})}</tbody></table></div>}
   {more&&<div className={styles.actions}><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load(rows[rows.length-1])}><ChevronDown className="icon-md" aria-hidden="true"/>{t.more}</button></div>}
  </div>;
 }

@@ -278,17 +278,41 @@ type Appt={id:string;status:string;serviceCode:string;startsAt:string|null;windo
 function S04({c}:{c:Ctx}){
  const {t,lang}=c;const list=useLoad<Appt[]>("appointments",c.subject);
  const [sel,setSel]=useState("");const [reason,setReason]=useState("");const [reasonError,setReasonError]=useState("");usePortalDraft(c,!!reason);
+ const [apptQuery,setApptQuery]=useState("");const [apptStatus,setApptStatus]=useState("ALL");
  const [pendingCancel,setPendingCancel]=useState<{id:string;version:number;code:string}|null>(null);
  const detail=useLoad<Appt>("appointments/"+(sel||"none"),c.subject,{},!!sel&&UUID.test(sel));
  const reloadAll=()=>{void list.reload();void detail.reload();};
  const d=detail.data;
  const when=(a:Appt)=>a.startsAt?t.starts+" "+portalTime(a.startsAt,lang,c.zone):a.windowStart?t.window1+" "+portalTime(a.windowStart,lang,c.zone):"";
+ const filteredAppts=(list.data??[]).filter(a=>{
+  if(apptStatus!=="ALL"&&a.status!==apptStatus)return false;
+  const q=apptQuery.trim().toLowerCase();
+  if(!q)return true;
+  return humanize(a.serviceCode).toLowerCase().includes(q)||a.serviceCode.toLowerCase().includes(q)||(a.locationRef||"").toLowerCase().includes(q)||statusWord(a.status,lang).toLowerCase().includes(q);
+ });
  return <div className={styles.grid}>
   <div className={styles.panel}><h2>{t.appointments}</h2>
    <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
-   {list.phase==="ready"&&list.data&&(list.data.length===0?<p role="status">{t.empty}</p>:
-    <ul>{list.data.map(a=><li key={a.id}>{humanize(a.serviceCode)} · <strong>{statusWord(a.status,lang)}</strong>{when(a)?" · "+when(a):""}{" "}
-     <button type="button" aria-pressed={sel===a.id} onClick={()=>{if(a.id!==sel)c.guardLeave(()=>{setReason("");setReasonError("");setSel(a.id);});}}><Eye aria-hidden="true"/>{t.select}</button></li>)}</ul>)}
+   {list.phase==="ready"&&list.data&&(list.data.length===0?<p role="status">{t.empty}</p>:<>
+    <div className={styles.bar}>
+     <Field label={lang==="fr"?"Filtrer les rendez-vous":"Filter appointments"} lang={lang}>
+      <input type="search" value={apptQuery} placeholder={lang==="fr"?"Service, lieu…":"Service, location…"} onChange={e=>setApptQuery(e.target.value)}/>
+     </Field>
+     <Field label={lang==="fr"?"Statut":"Status"} lang={lang}>
+      <select value={apptStatus} onChange={e=>setApptStatus(e.target.value)}>
+       <option value="ALL">{lang==="fr"?"Tous":"All"} ({list.data.length})</option>
+       <option value="REQUESTED">{statusWord("REQUESTED",lang)}</option>
+       <option value="CONFIRMED">{statusWord("CONFIRMED",lang)}</option>
+       <option value="CHECKED_IN">{statusWord("CHECKED_IN",lang)}</option>
+       <option value="COMPLETED">{statusWord("COMPLETED",lang)}</option>
+       <option value="CANCELLED">{statusWord("CANCELLED",lang)}</option>
+      </select>
+     </Field>
+    </div>
+    {filteredAppts.length===0?<p role="status">{lang==="fr"?"Aucun rendez-vous ne correspond aux filtres.":"No appointments match your filters."}</p>:
+    <ul>{filteredAppts.map(a=><li key={a.id}>{humanize(a.serviceCode)} · <strong>{statusWord(a.status,lang)}</strong>{when(a)?" · "+when(a):""}{" "}
+     <button type="button" aria-pressed={sel===a.id} onClick={()=>{if(a.id!==sel)c.guardLeave(()=>{setReason("");setReasonError("");setSel(a.id);});}}><Eye aria-hidden="true"/>{t.select}</button></li>)}</ul>}
+   </>)}
   </div>
   {sel&&<div className={styles.panel}>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
@@ -339,14 +363,32 @@ type ThreadDetail={id:string;teamCode:string;subjectLine:string;status:string;me
 function S05({c}:{c:Ctx}){
  const {t,lang}=c;const list=useLoad<Thread[]>("threads",c.subject);
  const [sel,setSel]=useState("");const [text,setText]=useState("");usePortalDraft(c,!!text);
+ const [threadQuery,setThreadQuery]=useState("");const [unreadOnly,setUnreadOnly]=useState(false);
  const detail=useLoad<ThreadDetail>("threads/"+(sel||"none"),c.subject,{},!!sel&&UUID.test(sel));
+ const filteredThreads=(list.data??[]).filter(x=>{
+  if(unreadOnly&&!(x.unread>0))return false;
+  const q=threadQuery.trim().toLowerCase();
+  if(!q)return true;
+  return x.subjectLine.toLowerCase().includes(q)||humanize(x.teamCode).toLowerCase().includes(q)||x.teamCode.toLowerCase().includes(q);
+ });
  return <div className={styles.grid}>
   <div className={styles.panel}><h2>{t.threads}</h2>
    <p role="note">{t.responseNote}</p>
    <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
-   {list.phase==="ready"&&list.data&&(list.data.length===0?<p role="status">{t.empty}</p>:
-    <ul>{list.data.map(x=><li key={x.id}>{x.subjectLine} · {humanize(x.teamCode)} · {x.unread} {t.unread}{" "}
-     <button type="button" aria-pressed={sel===x.id} onClick={()=>{if(x.id!==sel)c.guardLeave(()=>{setText("");setSel(x.id);});}}><MailOpen aria-hidden="true"/>{t.openThread}</button></li>)}</ul>)}
+   {list.phase==="ready"&&list.data&&(list.data.length===0?<p role="status">{t.empty}</p>:<>
+    <div className={styles.bar}>
+     <Field label={lang==="fr"?"Rechercher un fil":"Search threads"} lang={lang}>
+      <input type="search" value={threadQuery} placeholder={lang==="fr"?"Sujet ou équipe…":"Subject or care team…"} onChange={e=>setThreadQuery(e.target.value)}/>
+     </Field>
+     <label className={styles.prefOption}>
+      <input type="checkbox" checked={unreadOnly} onChange={e=>setUnreadOnly(e.target.checked)}/>
+      <span>{lang==="fr"?"Non lus seulement":"Unread only"}</span>
+     </label>
+    </div>
+    {filteredThreads.length===0?<p role="status">{lang==="fr"?"Aucun fil ne correspond aux filtres.":"No message threads match your filters."}</p>:
+    <ul>{filteredThreads.map(x=><li key={x.id}>{x.subjectLine} · {humanize(x.teamCode)} · {x.unread} {t.unread}{" "}
+     <button type="button" aria-pressed={sel===x.id} onClick={()=>{if(x.id!==sel)c.guardLeave(()=>{setText("");setSel(x.id);});}}><MailOpen aria-hidden="true"/>{t.openThread}</button></li>)}</ul>}
+   </>)}
   </div>
   {sel&&<div className={styles.panel}>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>

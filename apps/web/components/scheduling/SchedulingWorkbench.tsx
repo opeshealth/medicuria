@@ -7,7 +7,7 @@ import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {ArrowLeft,ArrowRight,Ban,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Hourglass,Link2,Lock,LockOpen,PackagePlus,RefreshCw,Repeat,ShieldCheck,TimerOff,UserCheck,UserX} from "lucide-react";
+import {ArrowLeft,ArrowRight,Ban,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Hourglass,LayoutGrid,Link2,List,Lock,LockOpen,PackagePlus,RefreshCw,Repeat,ShieldCheck,TimerOff,UserCheck,UserX} from "lucide-react";
 import {api,uuid,code,type Row} from "../../lib/scheduling/client";
 import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
@@ -211,6 +211,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [slotRows,setSlotRows]=useState<Row[]>([]);
  const [detail,setDetail]=useState<Detail|null>(null),[detailFailure,setDetailFailure]=useState<ReadFailure|null>(null);
  const [dayDate,setDayDate]=useState(today),[day,setDay]=useState<Day|null>(null),[dayFailure,setDayFailure]=useState<ReadFailure|null>(null);
+ const [dayView,setDayView]=useState<"grid"|"table">("grid");
  const [referrals,setReferrals]=useState<ReferralRow[]|null>(null),[referralsFailed,setReferralsFailed]=useState(false);
  const [extraResource,setExtraResource]=useState(""),[extraSlot,setExtraSlot]=useState(""),[moveResource,setMoveResource]=useState("");
  const [version,setVersion]=useState(0);
@@ -269,6 +270,21 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const when=(iso:string)=>{
   try{return new Date(iso).toLocaleString(lang,zone?{timeZone:zone}:undefined);}
   catch{return new Date(iso).toLocaleString(lang);}
+ };
+ const hourOf=(iso:string)=>{
+  try{
+   const s=new Date(iso).toLocaleTimeString("en-GB",{hour:"2-digit",hour12:false,...(zone?{timeZone:zone}:{})});
+   const h=Number.parseInt(s.slice(0,2),10);
+   return Number.isFinite(h)?h:9;
+  }catch{return 9;}
+ };
+ const dayIsoOf=(iso:string)=>{
+  try{return new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",...(zone?{timeZone:zone}:{})}).format(new Date(iso));}
+  catch{return iso.slice(0,10);}
+ };
+ const hhmm=(iso:string)=>{
+  try{return new Date(iso).toLocaleTimeString(lang,{hour:"2-digit",minute:"2-digit",...(zone?{timeZone:zone}:{})});}
+  catch{return iso.slice(11,16);}
  };
  const refresh=useCallback(async()=>{
   const reply=await api<Page>("GET",table+"/page",{query:{limit:50}});
@@ -499,13 +515,53 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {state==="error"&&<p role="alert">{t.unavailable} {message}</p>}
   {state==="ready"&&screen==="M02-S01"&&<div className={styles.panel}>
    <h2>{t.day}</h2>
-   <div className="form-stack"><Field label={t.dayDate} lang={lang}><input type="date" value={dayDate} onChange={e=>setDayDate(e.target.value)}/></Field></div>
-   {!day?<UnreadList failure={dayFailure} reading={!dayFailure}/>:!day.items.length?<p role="status">{t.dayEmpty}</p>:
+   <div className={styles.dayToolbar}>
+    <div className="form-stack"><Field label={t.dayDate} lang={lang}><input type="date" value={dayDate} onChange={e=>setDayDate(e.target.value)}/></Field></div>
+    <div className={styles.viewSwitch} role="group" aria-label={lang==="fr"?"Vue du calendrier":"Calendar view"}>
+     <button type="button" className={act.secondary} aria-pressed={dayView==="grid"} onClick={()=>setDayView("grid")}><LayoutGrid size={16} aria-hidden="true"/>{lang==="fr"?"Grille horaire":"Time grid"}</button>
+     <button type="button" className={act.secondary} aria-pressed={dayView==="table"} onClick={()=>setDayView("table")}><List size={16} aria-hidden="true"/>{lang==="fr"?"Tableau":"Table"}</button>
+    </div>
+   </div>
+   {!day?<UnreadList failure={dayFailure} reading={!dayFailure}/>:dayView==="table"?(!day.items.length?<p role="status">{t.dayEmpty}</p>:
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.status}</th><th>{t.openDetail}</th></tr></thead>
      <tbody>{day.items.map(x=><tr key={x.appointmentId} style={handedPatient&&x.patientRef?.toLowerCase()===handedPatient?{background:"var(--info-bg-v3,#EAF2FB)",fontWeight:600}:undefined}><td>{when(x.startsAt)}</td><td>{names(x.patientRef)}</td>
       <td>{x.resourceCode} · {kindName(x.resourceType,lang)}</td><td>{stateLabel(x.status,lang)}</td>
-      <td><Link href={screenPath("M02-S03")} onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({appointmentId:x.appointmentId});}}><ArrowRight aria-hidden="true"/>{t.openDetail}</Link></td></tr>)}</tbody></table></div>}
+      <td><Link href={screenPath("M02-S03")} onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({appointmentId:x.appointmentId});}}><ArrowRight aria-hidden="true"/>{t.openDetail}</Link></td></tr>)}</tbody></table></div>)
+   :(()=>{
+    const daySlots=slotRows.filter(s=>s.starts_at&&dayIsoOf(s.starts_at)===dayDate);
+    if(!day.items.length&&!daySlots.length)return <p role="status">{t.dayEmpty}</p>;
+    const hourSet=new Set<number>([7,8,9,10,11,12,13,14,15,16,17,18,19]);
+    for(const a of day.items)hourSet.add(hourOf(a.startsAt));
+    for(const s of daySlots)if(s.starts_at)hourSet.add(hourOf(s.starts_at));
+    const hours=[...hourSet].sort((a,b)=>a-b);
+    const resMap=new Map<string,{code:string;kind:string;resourceId?:string}>();
+    for(const r of resources.rows)if(r.resource_code)resMap.set(r.resource_code,{code:r.resource_code,kind:r.resource_type??"",resourceId:r.id});
+    for(const a of day.items)if(!resMap.has(a.resourceCode))resMap.set(a.resourceCode,{code:a.resourceCode,kind:a.resourceType});
+    const gridResources=[...resMap.values()].filter(r=>
+     day.items.some(a=>a.resourceCode===r.code)||daySlots.some(s=>s.resource_id===r.resourceId)
+    );
+    return <div className={styles.timeGridWrap}><table className={styles.timeGrid}>
+     <thead><tr><th scope="col">{t.serviceDetail}</th>{hours.map(h=><th key={h} scope="col">{String(h).padStart(2,"0")}:00</th>)}</tr></thead>
+     <tbody>{gridResources.map(res=><tr key={res.code}>
+      <th scope="row"><div>{res.code}</div><small className={styles.muted}>{kindName(res.kind,lang)}</small></th>
+      {hours.map(h=>{
+       const appts=day.items.filter(a=>a.resourceCode===res.code&&hourOf(a.startsAt)===h);
+       const openOrBlocked=daySlots.filter(s=>s.resource_id===res.resourceId&&s.starts_at&&hourOf(s.starts_at)===h&&s.status!=="BOOKED");
+       return <td key={h}><div className={styles.timeCellStack}>
+        {appts.map(a=><Link key={a.appointmentId} className={styles.timeChip} data-handed={handedPatient&&a.patientRef?.toLowerCase()===handedPatient||undefined} href={screenPath("M02-S03")} onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({appointmentId:a.appointmentId});}}>
+         <strong>{hhmm(a.startsAt)}</strong>
+         <span>{names(a.patientRef)}</span>
+         <small>{stateLabel(a.status,lang)}</small>
+        </Link>)}
+        {openOrBlocked.map(s=><button key={s.id} type="button" className={styles.timeSlotBtn} data-slot-status={s.status} aria-pressed={selected?.id===s.id} onClick={()=>{setSelected(s);setErrors({});pick("slotId",s.id);if(s.resource_id)pick("resourceId",s.resource_id);}}>
+         {s.starts_at?hhmm(s.starts_at):""} · {stateLabel(s.status,lang)}
+        </button>)}
+       </div></td>;
+      })}
+     </tr>)}</tbody>
+    </table></div>;
+   })()}
    {day?.truncated&&<p role="note">{t.dayMore}</p>}
   </div>}
   {state==="ready"&&<div className={styles.panel}>

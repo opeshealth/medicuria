@@ -15,6 +15,7 @@ import screenFlows from "../lib/operations-screen-flows.json";
 import {EvidencePanel,EVIDENCE_MODULES} from "./EvidencePanel";
 import {RequiredNote} from "./dashboards/kit/Form";
 import {FacilityDateTimeInput,confirmAccessible} from "./dashboards/kit";
+import {useSessionDraft} from "../lib/ui/use-session-draft";
 // ===== import slot M21 begin =====
 import {ProcurementPanel} from "./ProcurementPanel";
 import {ProcurementReportPanel,RequisitionExtPanel,SupplierDocumentsPanel} from "./ProcurementExtPanel";
@@ -282,6 +283,12 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
  useEffect(()=>{
   clearPrivateDrafts();sessionBoundary.current=csrf();
  },[moduleId]);
+ const restoreCreateDraft=useCallback((draft:Record<string,string>)=>setNewValues(draft),[]);
+ const {restored:draftRestored,clearDraft:clearCreateDraft}=useSessionDraft({
+  scope:`ops.${moduleId}.${screenId}`,
+  values:newValues,
+  onRestore:restoreCreateDraft
+ });
  useEffect(()=>{
   const check=()=>{sameSession();};
   window.addEventListener("focus",check);
@@ -374,7 +381,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    const response=await fetch("/api/operations/auth/logout",{method:"POST",
     credentials:"same-origin",headers:{"x-synq-ops-csrf":csrf()}});
    if(!response.ok)throw Error("logout_failed");
-   clearPrivateDrafts();setItems([]);setState("signin");setNotice(t("wb.signedOut"));
+   clearPrivateDrafts();clearCreateDraft();setItems([]);setState("signin");setNotice(t("wb.signedOut"));
   }catch(error){setNotice(t("wb.notCompleted",{detail:friendly(error,t,lang)}));}
   finally{commandPending.current=false;setBusy(false);}
  };
@@ -404,7 +411,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    // Keep unsent record-bound drafts with their existing selected record.
    const keepCurrent=selected&&(!!unresolvedAttempt(selected)||Object.values(changeValues).some(value=>value.trim())||Object.values(stockValues).some(value=>value.trim()));
    if(!keepCurrent)bindItem(created,true);
-   if(clearsCurrentDraft)setNewValues({});createAttempt.current=null;
+   if(clearsCurrentDraft){setNewValues({});clearCreateDraft();}createAttempt.current=null;
    setNotice(t("wb.created"));
    try{await refresh();}catch(error){
     if((error as {status?:number}).status===401){clearPrivateDrafts();setItems([]);setState("signin");}
@@ -712,6 +719,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
      </label>
      <form onSubmit={e=>{e.preventDefault();void createRecord();}}>
       <RequiredNote lang={lang}/>
+      {draftRestored&&<p role="status" className={styles.caption}>{lang==="fr"?"Brouillon local restauré pour cette session.":"Session draft restored."} <button type="button" onClick={()=>{setNewValues({});clearCreateDraft();}}>{lang==="fr"?"Effacer le brouillon":"Discard draft"}</button></p>}
       <div className={styles.opsFields}>
        {fields.filter(f=>!(moduleId==="M31"&&recordType==="DOCUMENT"&&f.key==="signatureRef")&&!(f.key==="stockClass"&&recordType!=="STOCK_ITEM"))
          .map(f=>printField(f,newValues[f.key]||"",(k,v)=>setField(k,v),"create"))}

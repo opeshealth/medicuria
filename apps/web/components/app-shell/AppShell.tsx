@@ -9,7 +9,7 @@ import {homePath as roleHomePath,homeArea,roleHomes} from "../../lib/app-shell/w
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {Activity,ArrowRightLeft,BarChart3,Bell,Building2,ChevronDown,ChevronLeft,ChevronRight,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,Home,LayoutGrid,ListOrdered,LogIn,LogOut,Menu,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Truck,UserPlus,Users,Wallet,X,type LucideIcon} from "lucide-react";
+import {Activity,ArrowRightLeft,BarChart3,Bell,Building2,ChevronDown,ChevronLeft,ChevronRight,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,Home,Keyboard,LayoutGrid,ListOrdered,LogIn,LogOut,Menu,Moon,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Sun,Truck,UserPlus,Users,Wallet,X,type LucideIcon} from "lucide-react";
 // Role-menu items get an icon from what they do, so items of one module are told apart at a glance.
 const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/regist|arriv|intake/i,UserPlus],[/queue|waiting|list/i,ListOrdered],[/reassess|sync|refresh/i,RefreshCw],[/assess|vital|monitor|observ/i,Activity],[/hand ?over|transfer|refer/i,ArrowRightLeft],[/hold|safety|alert|allerg|warn/i,ShieldAlert],[/medic|pharm|dispens|dose/i,Pill],[/lab|result|specimen|blood/i,FlaskConical],[/note|record|chart|doc|report/i,FileText],[/schedul|plan|roster|task/i,ClipboardList],[/patient|staff|user/i,Users]];
 const roleItemIcon=(label:string)=>ROLE_ITEM_ICONS.find(([re])=>re.test(label))?.[1];
@@ -19,15 +19,17 @@ import {Logo} from "../brand/Brand";
 import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
 import {SidebarRoutes} from "./ShellControls";
 import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
+import {KeyboardShortcutsModal} from "./KeyboardShortcutsModal";
 import {NotificationBell} from "./NotificationBell";
 import {MODULE_ICONS} from "./module-icons.mjs";
+import {decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/workforce-preferences.mjs";
 // Modules whose screens carry their own complete page navigator; the sidebar lists the module, not each page.
 const DOMAIN_TASK_NAV_MODULES=new Set(["M01","M02","M03","M04","M05","M07","M08","M09","M10","M12","M15","M16","M17","M18","M19","M20","M24","M26","M27","M28","M29","M30","M31","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
 
 type Lang="en"|"fr";
 const T={
- en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",expandRail:"Expand navigation",collapseRail:"Collapse navigation",nav:"Work areas",tasks:"Tasks in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",user:"Signed in as",facility:"Facility",noFacility:"Facility not in session",myWork:"My work",areas:"Work areas",workspace:"Workspace",allAreas:"All work areas",search:"Find a patient",searchFull:"Search patient (name with date of birth, or record number)",searchShort:"Search patient",online:"Online",offline:"Offline",connection:"Connection",notSigned:"Not signed in",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French",notifications:"Notifications",account:"Account menu",preferences:"Preferences",help:"Help",myProfile:"My profile"},
- fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",expandRail:"Déplier la navigation",collapseRail:"Replier la navigation",nav:"Espaces de travail",tasks:"Tâches de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",myWork:"Mon travail",areas:"Espaces de travail",workspace:"Espace de travail",allAreas:"Tous les espaces de travail",search:"Trouver un patient",searchFull:"Rechercher un patient (nom avec date de naissance, ou numéro de dossier)",searchShort:"Rechercher un patient",online:"En ligne",offline:"Hors ligne",connection:"Connexion",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français",notifications:"Notifications",account:"Menu du compte",preferences:"Préférences",help:"Aide",myProfile:"Mon profil"},
+ en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",expandRail:"Expand navigation",collapseRail:"Collapse navigation",nav:"Work areas",tasks:"Tasks in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",user:"Signed in as",facility:"Facility",noFacility:"Facility not in session",myWork:"My work",areas:"Work areas",workspace:"Workspace",allAreas:"All work areas",search:"Find a patient",searchFull:"Search patient (name with date of birth, or record number)",searchShort:"Search patient",online:"Online",offline:"Offline",connection:"Connection",notSigned:"Not signed in",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French",notifications:"Notifications",account:"Account menu",preferences:"Preferences",help:"Help",myProfile:"My profile",shortcuts:"Keyboard shortcuts (?)",themeDarkOn:"Theme: Dark (Preview)",themeLightOn:"Theme: Warm Clinical"},
+ fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",expandRail:"Déplier la navigation",collapseRail:"Replier la navigation",nav:"Espaces de travail",tasks:"Tâches de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",myWork:"Mon travail",areas:"Espaces de travail",workspace:"Espace de travail",allAreas:"Tous les espaces de travail",search:"Trouver un patient",searchFull:"Rechercher un patient (nom avec date de naissance, ou numéro de dossier)",searchShort:"Rechercher un patient",online:"En ligne",offline:"Hors ligne",connection:"Connexion",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français",notifications:"Notifications",account:"Menu du compte",preferences:"Préférences",help:"Aide",myProfile:"Mon profil",shortcuts:"Raccourcis clavier (?)",themeDarkOn:"Thème : Sombre (Aperçu)",themeLightOn:"Thème : Clinique chaleureux"},
 } as const;
 
 const AREA_ICONS:Record<string,typeof Home>={"patient-access":Users,clinical:Stethoscope,diagnostics:FlaskConical,support:Truck,revenue:Wallet,workforce:Users,platform:Settings,analytics:BarChart3};
@@ -120,6 +122,31 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
  const inferredArea=useMemo(()=>shell==="platform"?"M39":inferRoleAreaFromUser(state.user),[shell,state.user]);
  const [roleArea,setRoleArea]=useState<string|null>(inferredArea);
  const [searchOpen,setSearchOpen]=useState(false);
+ const [shortcutsOpen,setShortcutsOpen]=useState(false);
+ const [themePreview,setThemePreview]=useState<"light"|"dark">("light");
+ useEffect(()=>{
+  const apply=(raw:string|null)=>{
+   const prefs=decodePreferences(raw);
+   document.documentElement.dataset.medicuriaDensity=prefs.density;
+   document.documentElement.dataset.medicuriaContrast=prefs.contrast;
+   document.documentElement.dataset.medicuriaMotion=prefs.motion;
+   document.documentElement.dataset.medicuriaTheme=prefs.theme;
+   setThemePreview(prefs.theme);
+  };
+  try{apply(window.localStorage.getItem(PREFERENCE_KEY));}catch{/* storage unavailable */}
+  const onStorage=(event:StorageEvent)=>{if(event.key===PREFERENCE_KEY)apply(event.newValue);};
+  window.addEventListener("storage",onStorage);
+  return()=>window.removeEventListener("storage",onStorage);
+ },[]);
+ const toggleThemePreview=()=>{
+  const next=themePreview==="dark"?"light":"dark";
+  setThemePreview(next);
+  document.documentElement.dataset.medicuriaTheme=next;
+  try{
+   const cur=decodePreferences(window.localStorage.getItem(PREFERENCE_KEY));
+   window.localStorage.setItem(PREFERENCE_KEY,encodePreferences({...cur,theme:next}));
+  }catch{/* storage unavailable */}
+ };
  const activeScope=state.signedIn?(state.scopeKey??state.user??""):null;
  useEffect(()=>{
   const here=homeArea(pathname);
@@ -276,13 +303,27 @@ const router=useRouter();
  // Global Ctrl+K patient & screen search modal; available for signed-in workforce/platform sessions.
  const searchHref=shell==="workforce"&&state.signedIn&&isNavigableStatus(state.statuses.M01)?catalog.groups.flatMap(g=>g.modules).find(m=>m.id==="M01")?.screens[0]?.route??null:null;
  const searchableScreens=useMemo<SearchableScreen[]>(()=>workAreas.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>({id:s.id,label:s[lang],moduleLabel:m[lang],route:s.route})))),[workAreas,lang]);
- useEffect(()=>{
-  if(!state.signedIn)return;
-  const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="k"){e.preventDefault();setSearchOpen(true);}};
-  window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
- },[state.signedIn]);
  // Notification entry: live unread count badge + dropdown preview over the M37 inbox when authorised.
  const notificationsHref=state.signedIn&&isNavigableStatus(state.statuses.M37)?catalog.groups.flatMap(g=>g.modules).find(m=>m.id==="M37")?.screens[0]?.route??null:null;
+ useEffect(()=>{
+  if(!state.signedIn)return;
+  const isEditable=(target:EventTarget|null)=>{
+   if(!(target instanceof Element))return false;
+   const tag=target.tagName.toLowerCase();
+   return tag==="input"||tag==="textarea"||tag==="select"||Boolean(target.closest("[contenteditable='true']"));
+  };
+  const key=(e:KeyboardEvent)=>{
+   if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="k"){e.preventDefault();setSearchOpen(true);return;}
+   if(isEditable(e.target))return;
+   if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==="?"){e.preventDefault();setShortcutsOpen(true);return;}
+   if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
+    const k=e.key.toLowerCase();
+    if(k==="h"){e.preventDefault();router.push(home);return;}
+    if(k==="n"&&notificationsHref){e.preventDefault();router.push(notificationsHref);return;}
+   }
+  };
+  window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
+ },[state.signedIn,router,home,notificationsHref]);
  const preferencesHref=SCREEN_INDEX.get("G-S06")?.route??null;
  const helpHref=SCREEN_INDEX.get("G-S11")?.route??null;
  const [allAreasOpen,setAllAreasOpen]=useState(false);
@@ -342,6 +383,8 @@ const router=useRouter();
          {shell==="workforce"&&<li><Link href="/workforce/my-profile" onClick={event=>navigateIntent(event,"/workforce/my-profile")}><CircleUserRound size={20} aria-hidden="true"/>{t.myProfile}</Link></li>}
          {preferencesHref&&<li><Link href={preferencesHref} onClick={event=>navigateIntent(event,preferencesHref)}><Settings size={20} aria-hidden="true"/>{t.preferences}</Link></li>}
          {helpHref&&<li><Link href={helpHref} onClick={event=>navigateIntent(event,helpHref)}><CircleHelp size={20} aria-hidden="true"/>{t.help}</Link></li>}
+         <li><button type="button" className={styles.profileMenuAction} onClick={()=>{setProfileOpen(false);setShortcutsOpen(true);}}><Keyboard size={20} aria-hidden="true"/>{t.shortcuts}</button></li>
+         <li><button type="button" className={styles.profileMenuAction} onClick={toggleThemePreview}>{themePreview==="dark"?<Sun size={20} aria-hidden="true"/>:<Moon size={20} aria-hidden="true"/>}{themePreview==="dark"?t.themeDarkOn:t.themeLightOn}</button></li>
         </ul>
         {spaces}
        </div>
@@ -402,5 +445,6 @@ const router=useRouter();
    </div>
   </div>
   {state.signedIn&&<GlobalSearchModal open={searchOpen} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={Boolean(searchHref)} lang={lang}/>}
+  {state.signedIn&&<KeyboardShortcutsModal open={shortcutsOpen} onClose={()=>setShortcutsOpen(false)} lang={lang}/>}
  </div>;
 }
