@@ -1,0 +1,13 @@
+{
+  "result": "PASS",
+  "assertions": 553687,
+  "patients": 500,
+  "practitioners": 100,
+  "support_employees": 20,
+  "departments": 100,
+  "tables": 92,
+  "rows": 31694,
+  "encounters": 745,
+  "native_application_import_verified": false,
+  "snapshot_at": "2026-12-05T16:00:00+01:00"
+}
