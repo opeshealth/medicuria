@@ -87,3 +87,67 @@ test("M16: the loading and filter labels are localized, one language at a time",
   assert.match(src,new RegExp(' fr:\\{language:"Langue",refresh:"Actualiser",[^\\n]*\\b'+key+':"'),"French defines "+key);
  }
 });
+
+test("uncertain referral survives reload and shares a key across concurrent workstations in one browser profile",async()=>{
+ const {referralIntents}=await import("../apps/web/lib/referrals/intents.ts");
+ const {api}=await import("../apps/web/lib/referrals/client.ts");
+ const scope="a".repeat(64),otherScope="b".repeat(64);
+ const saved=new Map(),pending=new Map();
+ const storage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)};
+ const lock=(key,work)=>{
+  const next=(pending.get(key)??Promise.resolve()).catch(()=>{}).then(work);
+  pending.set(key,next);
+  return next;
+ };
+ const book=()=>referralIntents(scope,storage,lock);
+ const body={patientRef:"synthetic-A",recipientFacility:"synthetic-B",reasonCode:"SYNTHETIC_CONSULT"};
+ const [a,b]=await Promise.all([book().begin("create",body),book().begin("create",body)]);
+ assert.equal(a.key,b.key);
+ const recorded=new Map(),originalFetch=globalThis.fetch;
+ let attempts=0;
+ try{
+  globalThis.fetch=async(_url,request)=>{
+   assert.equal(request.headers["X-Referral-Scope"],scope);
+   const key=request.headers["Idempotency-Key"];
+   if(!recorded.has(key))recorded.set(key,{id:crypto.randomUUID(),status:"DRAFT"});
+   if(++attempts===1)throw Error("reply lost after acceptance");
+   return Response.json(recorded.get(key),{status:201});
+  };
+  const submit = intent=>api("POST","create",{body,command:{key:intent.key,scope}});
+  assert.equal((await submit(a)).ok,false);
+  const fresh=book();
+  assert.deepEqual(fresh.list(),[a]);
+  await assert.rejects(fresh.begin("create",{...body,reasonCode:"CHANGED"}),/pending_changed/);
+  const replay=await fresh.begin("create",body);
+  assert.equal((await submit(replay)).ok,true);
+  assert.equal(recorded.size,1);
+  assert.equal(referralIntents(otherScope,storage,lock).list().length,0);
+  assert.ok(![...saved.values()].join("").includes("synthetic-A"));
+  assert.ok(![...saved.values()].join("").includes("SYNTHETIC_CONSULT"));
+  await fresh.finish(a.key);
+  const next=await fresh.begin("create",body);
+  assert.notEqual(next.key,a.key);
+  await fresh.finish(a.key); // A delayed old completion cannot clear a later intent.
+  assert.equal(fresh.list()[0].key,next.key);
+  const parallel=await fresh.begin("create",{...body,patientRef:"synthetic-other"});
+  assert.notEqual(parallel.key,next.key);
+ }finally{globalThis.fetch=originalFetch;}
+});
+
+test("reconciliation routing and malformed or unavailable intent storage fail closed",async()=>{
+ const {policy,upstreamRoute}=await import("../apps/web/lib/referrals/proxy-policy.ts");
+ const {referralIntents}=await import("../apps/web/lib/referrals/intents.ts");
+ const {api}=await import("../apps/web/lib/referrals/client.ts");
+ const route="reconcile/"+U;
+ assert.equal(policy("POST",route),true);
+ assert.equal(policy("GET",route),false);
+ assert.equal(upstreamRoute(route),"/api/v1/referrals/commands/"+U+"/reconcile");
+ assert.equal(policy("POST","reconcile/nope"),false);
+ const locked=(_key,callback)=>callback();
+ const common={getItem:()=>null,setItem:()=>{throw Error("storage denied")}};
+ const data={patientRef:"synthetic",recipientFacility:"destination"};
+ await assert.rejects(referralIntents("a".repeat(64),common,locked).begin("create",data),/storage denied/);
+ await assert.rejects(referralIntents("a".repeat(64),{...common,getItem:()=>"[]"},locked).begin("create",data),/unreadable/);
+ assert.throws(()=>referralIntents("",common,locked),/scope_unavailable/);
+ assert.equal((await api("POST","create",{body:data})).error,"referral_intent_required");
+});

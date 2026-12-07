@@ -13,6 +13,14 @@ public class ReferralApi{
  private final ReferralStore store;private final Clock clock;
  public ReferralApi(ReferralStore store,Clock clock){this.store=store;this.clock=clock;}
  private Actor a(Jwt jwt){return actor(jwt,clock.instant());}
+ private static String commandScope(Actor actor){
+  return sha("m16/v1|"+actor.cell()+"|"+actor.facility()+"|"+actor.id());
+ }
+ @ModelAttribute
+ public void verifyBrowserCommandScope(@AuthenticationPrincipal Jwt jwt,
+     @RequestHeader(value="X-Referral-Scope",required=false)String expected){
+  if(expected!=null&&!commandScope(a(jwt)).equals(expected))throw new Problem("grant_denied");
+ }
  private static UUID key(String text){
   try{return UUID.fromString(Objects.requireNonNull(text));}
   catch(IllegalArgumentException|NullPointerException e){throw new Problem("idempotency_key_required");}
@@ -28,7 +36,15 @@ public class ReferralApi{
  @GetMapping("/page")
  public ResponseEntity<Map<String,Object>> page(@AuthenticationPrincipal Jwt jwt,
      @RequestParam(defaultValue="25")int limit,@RequestParam(required=false)String after,@RequestParam(required=false)String status){
-  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.page(a(jwt),limit,after,status));
+  Actor actor=a(jwt);
+  return ResponseEntity.ok().header("Cache-Control","no-store").header("X-Referral-Scope",commandScope(actor))
+   .body(store.page(actor,limit,after,status));
+ }
+ @PostMapping("/commands/{commandId}/reconcile")
+ public ResponseEntity<Map<String,String>> reconcile(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID commandId,
+     @RequestHeader("Idempotency-Key")String requestKey){
+  if(!commandId.equals(key(requestKey)))throw new Problem("idempotency_key_required");
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.reconcileCommand(a(jwt),commandId));
  }
  @GetMapping("/{id}")
  public ResponseEntity<Map<String,Object>> detail(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){

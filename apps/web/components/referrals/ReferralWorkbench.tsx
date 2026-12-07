@@ -6,10 +6,11 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowRightLeft,Ban,CalendarCheck,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,CircleX,ClipboardCheck,FilePlus,FolderCheck,Link2,List,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,UserCheck} from "lucide-react";
 import {api,uuid,code,hex,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
+import {browserReferralIntents,type PendingIntent} from "../../lib/referrals/intents";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import local from "./referral-workspace.module.css";
 import {FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote} from "../dashboards/kit";
@@ -44,6 +45,12 @@ const dictionary={
   work:"Live hospital referrals",select:"Select",status:"Status",time:"Created",
   detail:"Selected referral",history:"Transition history",empty:"No authorized referrals found.",
   invalid:"Check the marked fields.",
+  uncertain:"The service has not confirmed this submission. Retry the same action or check its outcome below.",
+  changed:"A previous submission with different details is unresolved. Check its outcome before submitting the change.",
+  localFailure:"Could not access this workstation’s pending submissions. Refresh and check the worklist before retrying.",
+  pendingTitle:"Unconfirmed submissions on this workstation",reconcile:"Check outcome and retire if unrecorded",
+  recordedOutcome:"The original action was recorded. Review the refreshed worklist.",
+  retiredOutcome:"The original action was not recorded and its key is retired. You can submit the intended action again.",
   denied:"Action denied: ",success:"Server accepted the action.",busy:"Processing",
   signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
   unavailable:"Referral service unavailable.",warning:"Only metadata and evidence digests are stored here. Actual clinical summaries and transfer consent are issued and verified by independent authorities.",
@@ -73,6 +80,12 @@ const dictionary={
   work:"Références hospitalières en temps réel",select:"Sélectionner",status:"État",time:"Créé",
   detail:"Référence sélectionnée",history:"Historique des transitions",empty:"Aucune référence autorisée.",
   invalid:"Vérifiez les champs signalés.",
+  uncertain:"Le service n’a pas confirmé cet envoi. Réessayez la même action ou vérifiez son résultat ci-dessous.",
+  changed:"Un envoi antérieur avec des informations différentes reste en attente. Vérifiez son résultat avant de soumettre la modification.",
+  localFailure:"Les envois en attente de ce poste sont inaccessibles. Actualisez et vérifiez la liste avant de réessayer.",
+  pendingTitle:"Envois non confirmés sur ce poste",reconcile:"Vérifier le résultat et retirer si non enregistré",
+  recordedOutcome:"L’action initiale a été enregistrée. Vérifiez la liste actualisée.",
+  retiredOutcome:"L’action initiale n’a pas été enregistrée et sa clé a été retirée. Vous pouvez la soumettre à nouveau.",
   denied:"Action refusée : ",success:"Action acceptée par le serveur.",busy:"Traitement",
   signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Service de référence indisponible.",warning:"Seules les métadonnées et empreintes sont stockées ici. Les résumés cliniques et consentements sont délivrés par des autorités indépendantes.",
@@ -107,6 +120,9 @@ const attachmentText=(rows:{documentRef:string;kindCode:string;sha256:string}[])
 export function ReferralWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
+ const sending=useRef(false);
+ const [commandScope,setCommandScope]=useState("");
+ const [pending,setPending]=useState<PendingIntent[]>([]);
  const [form,setForm]=useState<Form>(initial);
  const [rows,setRows]=useState<Row[]>([]);
  const [selected,setSelected]=useState<Row|null>(null);
@@ -135,13 +151,16 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   if(after)query.after=after;
   const response=await api<Page>("GET","page",{query});
   if(response.ok){
+   const scope=response.commandScope??"";
+   setCommandScope(scope);
+   try{setPending(browserReferralIntents(scope).list());}catch{setPending([]);}
    const items=response.data.items;
    setRows(prev=>after?[...prev,...items]:items);
    setCursor(response.data.nextCursor);
    setSelected(prev=>items.find(x=>x.id===prev?.id)||(after?prev:null));
    setState("ready");
   }else{
-   setRows([]);setSelected(null);setHistory([]);setDetail(null);setEscs([]);setCursor(undefined);setNotice(serverMessage(response.error,lang));
+   setCommandScope("");setPending([]);setRows([]);setSelected(null);setHistory([]);setDetail(null);setEscs([]);setCursor(undefined);setNotice(serverMessage(response.error,lang));
    setState(response.status===401?"signin":response.status===403?"forbidden":"error");
   }
  },[filter]);
@@ -181,13 +200,34 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
  // A proof, link or reason typed for one referral is never carried to another.
  const select=(row:Row)=>{setErrors({});setForm(f=>({...f,transitionProofId:"",withdrawReason:"",encounterRef:"",appointmentRef:"",escReason:"",rejectReason:"",capacity:"",transport:"",risks:"",outstanding:"",advice:"",reopenReason:""}));setSelected(row);setHistory([]);setDetail(null);setEscs([]);void loadDetail(row.id);};
  const run=async(route:string,body:object)=>{
-  if(busy)return;
-  setBusy(true);setNotice("");
+  if(sending.current)return;
+  sending.current=true;setBusy(true);setNotice("");
   try{
-   const response=await api<{id:string;status:string;version:number}>("POST",route,{body});
-   if(!response.ok){setNotice(t.denied+serverMessage(response.error,lang));return;}
-   await refresh();if(selected)void loadDetail(selected.id);setNotice(t.success+" ["+response.data.status+"]");
-  }finally{setBusy(false);}
+   const ledger=browserReferralIntents(commandScope);
+   const intent=await ledger.begin(route,body);
+   setPending(ledger.list());
+   const response=await api<{status?:string}>("POST",route,{body,command:{key:intent.key,scope:commandScope}});
+   if(!response.ok){
+    const uncertain=response.status===0||response.status>=500;
+    setNotice(uncertain?t.uncertain:t.denied+serverMessage(response.error,lang));return;
+   }
+   await ledger.finish(intent.key);setPending(ledger.list());
+   await refresh();if(selected)void loadDetail(selected.id);
+   setNotice(response.data?.status?t.success+" ["+stateLabel(response.data.status,lang)+"]":t.success);
+  }catch(error){setNotice(error instanceof Error&&error.message==="referral_pending_changed"?t.changed:t.localFailure);}
+  finally{sending.current=false;setBusy(false);}
+ };
+ const reconcile=async(key:string)=>{
+  if(sending.current)return;
+  sending.current=true;setBusy(true);
+  try{
+   const ledger=browserReferralIntents(commandScope);
+   const response=await api<{outcome:string}>("POST","reconcile/"+key,{body:{},command:{key,scope:commandScope}});
+   if(!response.ok||!["recorded","retired"].includes(response.data?.outcome)){setNotice(t.uncertain);return;}
+   await ledger.finish(key);setPending(ledger.list());await refresh();
+   setNotice(response.data.outcome==="recorded"?t.recordedOutcome:t.retiredOutcome);
+  }catch{setNotice(t.localFailure);}
+  finally{sending.current=false;setBusy(false);}
  };
  const create=()=>{
   const deadline=new Date(form.responseDeadline);
@@ -274,6 +314,13 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
+  {state==="ready"&&pending.length>0&&<section className={styles.panel} aria-live="polite">
+   <h2>{t.pendingTitle}</h2>
+   <ul>{pending.map(item=><li key={item.key}>
+    {showTime(new Date(item.created).toISOString(),{seconds:true})} · {item.key.slice(0,8)}{" "}
+    <button type="button" disabled={busy} onClick={()=>void reconcile(item.key)}>{t.reconcile}</button>
+   </li>)}</ul>
+  </section>}
   {state==="ready"&&<div className={styles.panel}>
    <div className="form-stack"><Field label={t.status} lang={lang}><select value={filter}
     onChange={e=>setFilter(e.target.value)}><option value="">{t.all}</option>

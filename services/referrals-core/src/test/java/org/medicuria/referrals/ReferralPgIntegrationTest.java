@@ -133,6 +133,30 @@ class ReferralPgIntegrationTest{
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE medicuria_referral.authority_proofs SET revoked_at=NULL WHERE proof_id=?",consent));
  }
+ @Test void reconciliationFencesLateWritesAndSeparatesActors() throws Exception {
+  UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);
+  Request req=new Request(PATIENT,DEST,"ORTHOPEDIC_CONSULT","c".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of());
+  Actor creator=actor(CREATOR,"m16:create"), reader=actor(CREATOR,"m16:read");
+  UUID command=key();
+  var first=store.create(creator,command,req);
+  assertEquals(Map.of("outcome","recorded"),store.reconcileCommand(reader,command));
+  assertEquals(id(first),id(store.create(creator,command,req)));
+  assertEquals(Map.of("outcome","retired"),store.reconcileCommand(actor(AUTHOR,"m16:read"),command));
+  UUID unused=key();
+  assertEquals(Map.of("outcome","retired"),store.reconcileCommand(reader,unused));
+  assertEquals(Map.of("outcome","retired"),store.reconcileCommand(reader,unused));
+  assertEquals("idempotency_collision",assertThrows(Problem.class,()->store.create(creator,unused,req)).code);
+  assertThrows(Problem.class,()->store.reconcileCommand(creator,command));
+  UUID racing=key();
+  var start=new java.util.concurrent.CountDownLatch(1);
+  try(var workers=java.util.concurrent.Executors.newFixedThreadPool(2)){
+   var original=workers.submit(()->{start.await();try{store.create(creator,racing,req);return "recorded";}
+    catch(Problem problem){if(!"idempotency_collision".equals(problem.code))throw problem;return "retired";}});
+   var reconcile=workers.submit(()->{start.await();return store.reconcileCommand(reader,racing).get("outcome");});
+   start.countDown();
+   assertEquals(original.get(10,java.util.concurrent.TimeUnit.SECONDS),reconcile.get(10,java.util.concurrent.TimeUnit.SECONDS));
+  }
+ }
  @Test void isolationIdempotencyAndDatabaseForgeryDenials(){
   UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);
   UUID key=key();

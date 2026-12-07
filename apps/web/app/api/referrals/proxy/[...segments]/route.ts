@@ -43,6 +43,11 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   const key=request.headers.get("idempotency-key")||"";
   if(!/^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$/.test(key))
    return fail("idempotency_key_required",422);
+  if(!route.startsWith("evidence/")){
+   const scope=request.headers.get("X-Referral-Scope");
+   if(!scope||!/^[a-f0-9]{64}$/.test(scope))return fail("referral_scope_required",422);
+   headers["X-Referral-Scope"]=scope;
+  }
   const length=Number(request.headers.get("content-length")||"0");
   if(!Number.isFinite(length)||length>32768)return fail("payload_too_large",413);
   const read=await readBoundedBody(request,32768);
@@ -61,7 +66,9 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   if(raw.length>1048576)return fail("response_too_large",503);
   let value;
   try{value=JSON.parse(raw);}catch{return fail("referrals_protocol_error",503);}
+  const commandScope=res.headers.get("X-Referral-Scope");
   return NextResponse.json(value,{status:res.status,headers:{
+   ...(route==="page"&&res.ok&&commandScope&&/^[a-f0-9]{64}$/.test(commandScope)?{"X-Referral-Scope":commandScope}:{}),
    "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return fail("referrals_unavailable",503);}
 }
