@@ -68,7 +68,7 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
   const d=await api<Detail>("GET","detail/"+id,{signal:request.signal});
   if(!request.current())return;
   if(!d.ok&&(d.status===401||d.status===403)){setDetail(null);setRows([]);setCfg(null);setState(d.status===401?"signin":"forbidden");return;}
-  if(d.ok&&d.data.id===id&&d.data.package_code===screen.packageCode)setDetail(d.data);else{setDetail(null);setNotice(t.denied+refusalText(!d.ok?d.error:"record_context_mismatch",lang));}
+  if(d.ok&&d.data.id===id&&d.data.package_code.toUpperCase()===screen.packageCode.toUpperCase())setDetail(d.data);else{setDetail(null);setNotice(t.denied+refusalText(!d.ok?d.error:"record_context_mismatch",lang));}
  },[t.denied,lang,screen.packageCode]);
  useEffect(()=>{void refresh();},[refresh]);
  useEffect(()=>{if(selected&&uuid.test(selected))void load(selected);else setDetail(null);return()=>details.current.cancel();},[selected,load]);
@@ -81,7 +81,7 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
   }
  };
  const patientName=usePatientNames(rows.map(r=>r.patient_ref));
- const active=(cfg?.packages??[]).some(p=>p.package_code===screen.packageCode&&p.status==="ACTIVE");
+ const active=(cfg?.packages??[]).some(p=>p.package_code.toUpperCase()===screen.packageCode.toUpperCase()&&p.status==="ACTIVE");
  const refused=refusal(screen.stage,active,detail?.status??null);
  const submit=()=>{
   if(refused||!detail)return;
@@ -108,7 +108,7 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <nav className={clinicalStyles.stageBar} aria-label={lang==="fr"?"Étapes de spécialité":"Specialty workflow stages"}>
-   <Link href={screenPath("M17-S01")} className={clinicalStyles.stageLink}><ArrowLeft size={15} aria-hidden="true"/>{t.backWorklist}</Link>
+   <Link href={screenPath("M17-S01")} className={clinicalStyles.stageLink}><ArrowLeft size={16} aria-hidden="true"/>{t.backWorklist}</Link>
    {siblingStages.map(st=>(
     <Link key={st.id} href={screenPath(st.id)} className={clinicalStyles.stageLink} aria-current={st.id===screen.id?"page":undefined}>
      {st.stage==="ASSESSMENT"?(lang==="fr"?"1. Évaluation":"1. Assessment"):st.stage==="TREATMENT"?(lang==="fr"?"2. Traitement":"2. Treatment"):(lang==="fr"?"3. Suivi":"3. Follow-up")}

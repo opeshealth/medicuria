@@ -71,12 +71,13 @@ function when(lang:Lang,v:unknown,dateOnly=false){
  if(v===null||v===undefined||v==="")return "—";
  const s=String(v),day=/^\d{4}-\d{2}-\d{2}$/.test(s);
  const ts=typeof v==="number"?new Date(v<1e11?v*1000:v).toISOString():s;
- if(dateOnly||day){
-  const t=Date.parse(day?s+"T00:00:00Z":ts);
+ if(day){
+  const t=Date.parse(s+"T00:00:00Z");
   if(!Number.isFinite(t))return s;
-  return new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{dateStyle:"medium",timeZone:day?"UTC":undefined}).format(t);
+  return new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{dateStyle:"medium",timeZone:"UTC"}).format(t);
  }
- return showTime(ts);
+ const formatted=showTime(ts);
+ return dateOnly&&formatted.includes(" ")?formatted.slice(0,formatted.indexOf(" ")):formatted;
 }
 function stateFor(phase:string|undefined,t:T):StateProps|undefined{
  switch(phase??"loading"){

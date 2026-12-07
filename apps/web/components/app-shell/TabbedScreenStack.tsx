@@ -29,10 +29,10 @@ export function TabbedScreenStack({tabs,ariaLabelEn="Workspace sections",ariaLab
    label={lang==="fr"?ariaLabelFr:ariaLabelEn}
    active={current}
    onChange={setActive}
-   tabs={tabs.map(t=>({id:t.id,label:lang==="fr"?t.labelFr:t.labelEn}))}
+   tabs={tabs.map(t=>({key:t.id,label:lang==="fr"?t.labelFr:t.labelEn}))}
   />
   {tabs.map(tab=>(
-   <TabPanel key={tab.id} idPrefix="stack" id={tab.id} active={current}>
+   <TabPanel key={tab.id} idPrefix="stack" tabKey={tab.id} active={tab.id===current}>
     {tab.content}
    </TabPanel>
   ))}

@@ -233,6 +233,8 @@ export function GlobalSearchModal({
      type="search"
      role="combobox"
      aria-expanded={allResults.length > 0}
+     aria-controls="global-search-listbox"
+     aria-activedescendant={allResults[activeIndex] ? `gs-opt-${activeIndex}` : undefined}
      aria-autocomplete="list"
      value={query}
      onChange={(e) => setQuery(e.target.value)}
@@ -247,60 +249,66 @@ export function GlobalSearchModal({
    </div>
    <div className={styles.searchDialogBody}>
     {loading && <p className={styles.searchDialogMeta} role="status">{t.searching}</p>}
-    {patientResults.length > 0 && (
-     <div className={styles.searchGroup}>
-      <p className={styles.searchGroupLabel}>{t.patients}</p>
-      <ul className={styles.searchList} role="listbox" aria-label={t.patients}>
-       {patientResults.map((item) => {
-        const idx = allResults.indexOf(item);
-        return (
-         <li key={item.key} role="option" aria-selected={idx === activeIndex}>
-          <button
-           type="button"
-           className={styles.searchItem}
-           data-active={idx === activeIndex ? "true" : undefined}
-           onMouseEnter={() => setActiveIndex(idx)}
-           onClick={() => go(item.href, (item as { patientId?: string }).patientId)}
-          >
-           <UserRound size={18} aria-hidden="true" />
-           <span>
-            <strong>{item.title}</strong>
-            <small>{item.subtitle}</small>
-           </span>
-           <ArrowRight size={16} aria-hidden="true" />
-          </button>
-         </li>
-        );
-       })}
-      </ul>
-     </div>
-    )}
-    {screenResults.length > 0 && (
-     <div className={styles.searchGroup}>
-      <p className={styles.searchGroupLabel}>{t.screens}</p>
-      <ul className={styles.searchList} role="listbox" aria-label={t.screens}>
-       {screenResults.map((item) => {
-        const idx = allResults.indexOf(item);
-        return (
-         <li key={item.key} role="option" aria-selected={idx === activeIndex}>
-          <button
-           type="button"
-           className={styles.searchItem}
-           data-active={idx === activeIndex ? "true" : undefined}
-           onMouseEnter={() => setActiveIndex(idx)}
-           onClick={() => go(item.href, (item as { patientId?: string }).patientId)}
-          >
-           <LayoutGrid size={18} aria-hidden="true" />
-           <span>
-            <strong>{item.title}</strong>
-            <small>{item.subtitle}</small>
-           </span>
-           <ArrowRight size={16} aria-hidden="true" />
-          </button>
-         </li>
-        );
-       })}
-      </ul>
+    {allResults.length > 0 && (
+     <div id="global-search-listbox" role="listbox" aria-label={t.title}>
+      {patientResults.length > 0 && (
+       <div className={styles.searchGroup} role="group" aria-label={t.patients}>
+        <p className={styles.searchGroupLabel} aria-hidden="true">{t.patients}</p>
+        <ul className={styles.searchList} role="presentation">
+         {patientResults.map((item) => {
+          const idx = allResults.indexOf(item);
+          return (
+           <li
+            key={item.key}
+            id={`gs-opt-${idx}`}
+            role="option"
+            aria-selected={idx === activeIndex}
+            className={styles.searchItem}
+            data-active={idx === activeIndex ? "true" : undefined}
+            onMouseEnter={() => setActiveIndex(idx)}
+            onClick={() => go(item.href, (item as { patientId?: string }).patientId)}
+           >
+            <UserRound size={18} aria-hidden="true" />
+            <span>
+             <strong>{item.title}</strong>
+             <small>{item.subtitle}</small>
+            </span>
+            <ArrowRight size={16} aria-hidden="true" />
+           </li>
+          );
+         })}
+        </ul>
+       </div>
+      )}
+      {screenResults.length > 0 && (
+       <div className={styles.searchGroup} role="group" aria-label={t.screens}>
+        <p className={styles.searchGroupLabel} aria-hidden="true">{t.screens}</p>
+        <ul className={styles.searchList} role="presentation">
+         {screenResults.map((item) => {
+          const idx = allResults.indexOf(item);
+          return (
+           <li
+            key={item.key}
+            id={`gs-opt-${idx}`}
+            role="option"
+            aria-selected={idx === activeIndex}
+            className={styles.searchItem}
+            data-active={idx === activeIndex ? "true" : undefined}
+            onMouseEnter={() => setActiveIndex(idx)}
+            onClick={() => go(item.href, (item as { patientId?: string }).patientId)}
+           >
+            <LayoutGrid size={18} aria-hidden="true" />
+            <span>
+             <strong>{item.title}</strong>
+             <small>{item.subtitle}</small>
+            </span>
+            <ArrowRight size={16} aria-hidden="true" />
+           </li>
+          );
+         })}
+        </ul>
+       </div>
+      )}
      </div>
     )}
     {!loading && allResults.length === 0 && (

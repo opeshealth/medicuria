@@ -263,29 +263,39 @@ export function LoginRolePicker({
    </div>
 
    <div className={styles.deptFilter} role="tablist" aria-label={fr ? "Départements" : "Departments"}>
-    <button
-     type="button"
-     role="tab"
-     aria-selected={dept === "all"}
-     aria-controls="role-picker-panel"
-     className={styles.deptTab}
-     onClick={() => setDept("all")}
-    >
-     {fr ? "Tous" : "All"} ({showAdvanced || searchingOrFiltered ? roles.length : roles.length - hiddenCheckerCount})
-    </button>
-    {DEPT_ORDER.map((d) => (
-     <button
-      key={d}
-      type="button"
-      role="tab"
-      aria-selected={dept === d}
-      aria-controls="role-picker-panel"
-      className={styles.deptTab}
-      onClick={() => setDept(d)}
-     >
-      {DEPT_LABELS[d][locale]}
-     </button>
-    ))}
+    {(["all", ...DEPT_ORDER] as const).map((tabKey, idx, allTabs) => {
+     const selected = dept === tabKey;
+     const move = (nextIdx: number) => {
+      const target = allTabs[nextIdx];
+      if (!target) return;
+      setDept(target);
+      const el = document.getElementById(`login-dept-tab-${target}`);
+      el?.focus();
+     };
+     return (
+      <button
+       key={tabKey}
+       id={`login-dept-tab-${tabKey}`}
+       type="button"
+       role="tab"
+       aria-selected={selected}
+       aria-controls="role-picker-panel"
+       tabIndex={selected ? 0 : -1}
+       className={styles.deptTab}
+       onClick={() => setDept(tabKey)}
+       onKeyDown={(e) => {
+        if (e.key === "ArrowRight") { e.preventDefault(); move((idx + 1) % allTabs.length); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); move((idx - 1 + allTabs.length) % allTabs.length); }
+        else if (e.key === "Home") { e.preventDefault(); move(0); }
+        else if (e.key === "End") { e.preventDefault(); move(allTabs.length - 1); }
+       }}
+      >
+       {tabKey === "all"
+        ? `${fr ? "Tous" : "All"} (${showAdvanced || searchingOrFiltered ? roles.length : roles.length - hiddenCheckerCount})`
+        : DEPT_LABELS[tabKey][locale]}
+      </button>
+     );
+    })}
    </div>
    <div id="role-picker-panel" role="tabpanel">
 

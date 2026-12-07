@@ -154,6 +154,7 @@ function Confirmation({lang,pointId,patientId,entryId,created,onNext}:{lang:Lang
   </section>
   {queue==="failed"&&<FormError message={t.noStatus}/>}
   <button type="button" className={actions.secondary} onClick={()=>void read()}><RefreshCw className="icon-sm" aria-hidden="true"/>{t.refresh}</button>
+  <button type="button" className={actions.secondary} onClick={()=>window.print()}>{lang==="fr"?"Imprimer le ticket":"Print queue ticket"}</button>
   <button type="button" onClick={onNext}><UserPlus className="icon-sm" aria-hidden="true"/>{t.another}</button>
  </>;
 }

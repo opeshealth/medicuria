@@ -50,8 +50,7 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
   const q=classifyQuery(query);
   if(q.kind==="empty"||q.kind==="short"){setInputError(t.short);return;}
   if(q.kind==="phone"){setRows(null);setState({kind:"unavailable",message:t.phone});return;}
-  if(q.kind==="name"&&!dob){setInputError(t.needDob);return;}
-  if(!validBirthDate(dob)){setInputError(t.badDob);return;}
+  if(dob&&!validBirthDate(dob)){setInputError(t.badDob);return;}
   const epoch=++generation.current;setBusy(true);setRows(null);setTruncated(false);setState({kind:"loading",message:t.loading});
   try{
    let found:FoundPatient[]=[];

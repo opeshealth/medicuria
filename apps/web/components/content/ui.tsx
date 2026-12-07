@@ -54,8 +54,8 @@ export function ContentFrame({active,title,intro,children}:{active:string;title:
       <p className={styles.intro}>{t(intro)}</p>
      </div>
      <OutsideShell><div className={styles.langBox}>
-      <label htmlFor="m26-lang">{t("lang.label")}</label>
-      <select id="m26-lang" className={styles.input} value={lang} onChange={e=>change(e.target.value)}>
+      <label htmlFor="m30-lang">{t("lang.label")}</label>
+      <select id="m30-lang" className={styles.input} value={lang} onChange={e=>change(e.target.value)}>
        <option value="en">English</option><option value="fr">Français</option>
       </select>
      </div></OutsideShell>

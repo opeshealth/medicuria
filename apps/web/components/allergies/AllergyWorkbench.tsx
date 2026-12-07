@@ -43,9 +43,9 @@ const emptyDraft=():Draft=>({type:"allergy",category:"",criticality:"",verificat
 /** Closed entry body for the BFF; null when the draft is not valid. Mirrors the server contract, which stays authoritative. */
 function entryBody(d:Draft,mode:"new"|"correct"):Record<string,unknown>|null{
  const coded=d.system.trim()!==""||d.code.trim()!=="";
- if(coded&&(!d.system.trim()||!d.code.trim()||d.text.trim()))return null;
+ if(coded&&(!d.system.trim()||!d.code.trim()))return null;
  if(!coded&&!d.text.trim())return null;
- const substance:Record<string,string>=coded?{system:d.system.trim(),code:d.code.trim()}:{text:d.text.trim()};
+ const substance:Record<string,string>=coded?{system:d.system.trim(),code:d.code.trim(),...(d.text.trim()?{text:d.text.trim()}:{})}:{text:d.text.trim()};
  if(coded&&d.codeVersion.trim())substance.version=d.codeVersion.trim();
  if(coded&&d.display.trim())substance.display=d.display.trim();
  if(d.reactions.some(r=>!r.system.trim()||!r.code.trim()))return null;

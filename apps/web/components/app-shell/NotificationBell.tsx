@@ -197,7 +197,7 @@ export function NotificationBell({
             title={t.markRead}
             onClick={() => markOne(item.id)}
            >
-            <Check size={15} aria-hidden="true" />
+            <Check size={16} aria-hidden="true" />
            </button>
           )}
          </div>

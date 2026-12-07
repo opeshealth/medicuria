@@ -13,9 +13,10 @@
 .pickerSearchBox:focus-within{outline:2px solid var(--focus,#1664d4);outline-offset:1px}
 .pickerSearchBox svg{color:var(--muted,#526174)}
 .pickerSearchBox input{flex:1;min-width:0;min-height:44px;border:0;background:transparent;color:var(--text,#172b4d);font:inherit;outline:none}
-.pickerClear{min-width:36px;min-height:36px;padding:0;border:0;background:none;color:var(--muted,#526174);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.pickerClear{min-width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--muted,#526174);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .deptFilter{display:flex;flex-wrap:wrap;gap:6px}
-.deptTab{min-height:38px;padding:6px 12px;border:1px solid var(--border,#cbd2d5);border-radius:6px;background:var(--surface,#fff);color:var(--text,#172b4d);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+.deptTab{min-height:44px;padding:8px 14px;border:1px solid var(--border,#cbd2d5);border-radius:6px;background:var(--surface,#fff);color:var(--text,#172b4d);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+@media(max-width:767px){.pickerClear,.deptTab{min-height:48px}}
 .deptTab[aria-selected="true"]{background:var(--navy,#073656);border-color:var(--navy,#073656);color:#fff}
 .deptGroup{display:flex;flex-direction:column;gap:10px}
 .deptGroup .subheading{margin:8px 0 0;color:var(--navy,#073656)}

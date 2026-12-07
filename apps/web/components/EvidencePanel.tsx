@@ -86,10 +86,8 @@ export function EvidencePanel({call,moduleId,itemId,status,version,steps}:{call:
      {options.map(o=><option key={o.action} value={o.action}>{codeLabel(t,o.action)} · {o.evidence.replaceAll("_"," ")}</option>)}</select></Field>
     <Field label={L.ref} lang={lang} required><input value={form.ref} maxLength={160} onChange={set("ref")}/></Field>
     <Field label={L.issuer} lang={lang} required><input value={form.issuer} maxLength={160} onChange={set("issuer")}/></Field>
-    <Field label={L.digest} lang={lang} required wide>
-     <input value={form.digest} maxLength={64} spellCheck={false} onChange={set("digest")}/>
-     <button type="button" className={secondary.secondary} onClick={()=>void sha256Hex([moduleId,itemId,form.ref.trim(),form.issuer.trim()].filter(Boolean).join("|")||new Date().toISOString()).then(h=>setForm(f=>({...f,digest:h})))}>{lang==="fr"?"Calculer l'empreinte automatiquement":"Auto-generate digest"}</button>
-    </Field>
+    <Field label={L.digest} lang={lang} required wide><input value={form.digest} maxLength={64} spellCheck={false} onChange={set("digest")}/></Field>
+    <div className="field-wide"><button type="button" className={secondary.secondary} onClick={()=>void sha256Hex([moduleId,itemId,form.ref.trim(),form.issuer.trim()].filter(Boolean).join("|")||new Date().toISOString()).then(h=>setForm(f=>({...f,digest:h})))}>{lang==="fr"?"Calculer l'empreinte automatiquement":"Auto-generate digest"}</button></div>
     <Field label={L.from} lang={lang} required><FacilityDateTimeInput required lang={lang} value={form.from} onChange={val=>setForm(f=>({...f,from:val}))}/></Field>
     <Field label={L.until} lang={lang} required><FacilityDateTimeInput required lang={lang} value={form.until} onChange={val=>setForm(f=>({...f,until:val}))}/></Field>
    </FormSection>

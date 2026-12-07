@@ -32,10 +32,10 @@ export default function CanonicalRouteDirectory({screens,implemented}:{screens:r
    <div className="syn-dir-quick"><Link href="/workforce">{t("dir.workforce")}</Link><Link href="/hospital-documents">{t("dir.hospitalDocs")}</Link><Link href="/ui/catalog">{t("dir.uiSpecs")}</Link></div>
   </header>
   <section className="syn-dir-metrics" aria-label={t("dir.metricsLabel")}>
-   <article><ClipboardList size={23}/><span>{t("dir.mCanonical")}</span><strong>{stats.total} / 261</strong><small>{t("dir.mResolution")}</small></article>
-   <article><Stethoscope size={23}/><span>{t("dir.mRead")}</span><strong>{stats.read}</strong><small>{t("dir.mNotClinical")}</small></article>
-   <article><ShieldCheck size={23}/><span>{t("dir.mFunctional")}</span><strong>{stats.functional}</strong><small>{t("dir.mSafe")}</small></article>
-   <article><LockKeyhole size={23}/><span>{t("dir.mRemaining")}</span><strong>{stats.locked}</strong><small>{t("dir.mLocked")}</small></article>
+   <article><ClipboardList size={24}/><span>{t("dir.mCanonical")}</span><strong>{stats.total} / 261</strong><small>{t("dir.mResolution")}</small></article>
+   <article><Stethoscope size={24}/><span>{t("dir.mRead")}</span><strong>{stats.read}</strong><small>{t("dir.mNotClinical")}</small></article>
+   <article><ShieldCheck size={24}/><span>{t("dir.mFunctional")}</span><strong>{stats.functional}</strong><small>{t("dir.mSafe")}</small></article>
+   <article><LockKeyhole size={24}/><span>{t("dir.mRemaining")}</span><strong>{stats.locked}</strong><small>{t("dir.mLocked")}</small></article>
   </section>
   <section className="syn-dir-controls" aria-label={t("dir.controlsLabel")}>
    <label><Search size={18}/><span><Tx lang={lang} k="dir.find"/></span><input aria-label={t("dir.searchLabel")} value={search} maxLength={110} onChange={e=>setSearch(e.target.value)} type="search" placeholder={t("dir.searchPlaceholder")}/></label>

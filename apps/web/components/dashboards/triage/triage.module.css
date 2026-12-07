@@ -76,10 +76,8 @@
 .edNext>h3{margin:0;font-size:.875rem;line-height:1.43;font-weight:600;color:var(--muted)}
 
 @media(forced-colors:active){.note,.warn,.primary,.refresh,.strip[data-hot]{border-color:CanvasText}}
-@media(max-width:767px){.side section{padding:16px}}
+@media(max-width:767px){.side section{padding:16px}.refresh,.primary,.rowLink{min-height:48px}.rowLink{min-width:48px}}
 @media(max-width:600px){
  .controls{width:100%}
- .refresh,.primary{width:100%;justify-content:center;min-height:48px}
- .rowLink{min-height:48px}
- .rowLink{min-width:48px}
+ .refresh,.primary{width:100%;justify-content:center}
 }

@@ -238,7 +238,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
     <section className={styles.panel} aria-labelledby="h2"><h2 id="h2">{t.open}</h2>
      <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitAccount();}}>
       <RequiredNote lang={lang}/>
-      <FormSection legend={t.open} columns={2}>{field("subject",t.subject)}{field("org",t.org)}{field("evidence",t.evidence)}{field("contact",t.contact)}
+      <FormSection legend={t.open} columns={2}>{subject}{field("org",t.org)}{field("evidence",t.evidence)}{field("contact",t.contact)}
        {field("employment",t.employment)}{field("expires",t.expiresAt,"datetime-local")}</FormSection>
       {checks(roleCatalog,t.rolesNone)}
       <FormActions primary={t.submitAccount} primaryClassName={v.primary} icon={<Send aria-hidden="true"/>} busy={busy}/></form></section>

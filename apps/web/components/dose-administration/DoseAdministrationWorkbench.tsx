@@ -115,6 +115,14 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   if(screen==="M09-S01")void loadWork();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
+ useEffect(()=>{
+  if(!mar||!f.dose||f.medCode)return;
+  const d=mar.doses.find(x=>x.doseId===f.dose);
+  if(!d)return;
+  const [ms,mc]=splitCoded(d.medication);const [us,uc]=splitCoded(d.unit);const [rs,rc]=splitCoded(d.route);
+  setF(x=>x.dose===d.doseId&&!x.medCode?{...x,orderVersion:x.orderVersion||String(d.orderVersion),medSystem:ms,medCode:mc,doseValue:x.doseValue||d.doseValue||"",unitSystem:us,unitCode:uc,routeSystem:rs,routeCode:rc}:x);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[mar,f.dose]);
  const given=()=>({medication:codedOf(f.medSystem,f.medCode),doseValue:f.doseValue.trim(),unit:codedOf(f.unitSystem,f.unitCode),route:codedOf(f.routeSystem,f.routeCode)});
  const ident=()=>({doseId:f.dose.toLowerCase(),patientId:f.patient.toLowerCase()});
  const confirmChecks=()=>{const v=num(f.orderVersion);if(!v)return invalid();void send("check",f.dose,{...ident(),orderVersion:v,identityMethod:f.identityMethod.trim(),scanRef:f.scanRef.trim(),scanUnavailableReason:f.scanReason,...given()},undefined,d=>{setF(x=>({...x,checkId:String(d.checkId),safetyRev:String(d.safetyRevision)}));setWitnessInfo(d.witnessRequired===true);});};

@@ -133,6 +133,7 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
  const ed=edBoard(loaded.queue,{labels:labels??null,lang,now,unrankedLabel:t.edUnranked});
  const edState:StateProps|undefined=ed?undefined:stateOf(loaded.queue?.phase,t);
  const [names,setNames]=useState<Record<string,string|null>>({});
+ useEffect(()=>{setNames({});},[state.scopeKey,state.user,state.facility]);
  const nameKey=[...queue.slice(0,QUEUE_ROWS),...(ed?.next??[])].map(r=>r.patientId).join(",");
  useEffect(()=>{
   const ids=[...new Set(nameKey.split(",").filter(Boolean))].filter(id=>!(id in names));if(!ids.length)return;

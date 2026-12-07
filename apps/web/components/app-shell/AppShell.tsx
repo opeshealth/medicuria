@@ -22,7 +22,7 @@ import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {NotificationBell} from "./NotificationBell";
 import {MODULE_ICONS} from "./module-icons.mjs";
 // Modules whose screens carry their own complete page navigator; the sidebar lists the module, not each page.
-const DOMAIN_TASK_NAV_MODULES=new Set(["M01","M02","M04","M07","M08","M09","M10","M15","M16","M17","M19","M20","M24","M26","M28","M30","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
+const DOMAIN_TASK_NAV_MODULES=new Set(["M01","M02","M04","M05","M07","M08","M09","M10","M15","M16","M17","M19","M20","M24","M26","M27","M28","M29","M30","M31","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
 
 type Lang="en"|"fr";
 const T={
@@ -321,7 +321,7 @@ const router=useRouter();
      {useRoleMenu&&<div data-role-menu={ROLE_AREAS[roleArea!]}><p className={styles.sideLabel}>{t.workspace}</p>
       {roleMenu.map(item=><div key={item.key}><Link className={styles.areaLink} href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link>
        {item.active&&item.items.length>1&&<ul className={styles.sideTasks} aria-label={item.label}>{item.items.map(sub=><li key={sub.id}><Link href={sub.href} onClick={event=>navigateIntent(event,sub.href)} title={sub.label} aria-current={sub.active?"page":undefined}><sub.icon size={18} aria-hidden="true"/><span>{sub.label}</span></Link></li>)}</ul>}</div>)}</div>}
-     {useRoleMenu&&workAreas.length>0&&<button type="button" className={styles.railToggle} aria-expanded={allAreasOpen} title={allAreasOpen?(lang==="fr"?"Masquer tous les espaces":"Hide all work areas"):t.allAreas} onClick={()=>setAllAreasOpen(v=>!v)}><LayoutGrid size={18} aria-hidden="true"/><span>{allAreasOpen?(lang==="fr"?"Masquer tous les espaces":"Hide all work areas"):t.allAreas}</span></button>}
+     {useRoleMenu&&workAreas.length>0&&<button type="button" className={styles.allAreasToggle} aria-expanded={allAreasOpen} title={allAreasOpen?(lang==="fr"?"Masquer tous les espaces":"Hide all work areas"):t.allAreas} onClick={()=>setAllAreasOpen(v=>!v)}><LayoutGrid size={18} aria-hidden="true"/><span>{allAreasOpen?(lang==="fr"?"Masquer tous les espaces":"Hide all work areas"):t.allAreas}</span></button>}
      {(!useRoleMenu||allAreasOpen)&&workAreas.length>0&&<p className={styles.sideLabel}>{useRoleMenu?t.allAreas:t.areas}</p>}
      {(!useRoleMenu||allAreasOpen)&&workAreas.map(group=>{
       const Icon=AREA_ICONS[group.id]??LayoutGrid;

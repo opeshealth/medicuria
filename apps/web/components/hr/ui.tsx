@@ -56,8 +56,8 @@ export function HrFrame({active,title,intro,children}:{active:string;title:Key;i
       <p className={styles.intro}>{t(intro)}</p>
      </div>
      <OutsideShell><div className={styles.langBox}>
-      <label htmlFor="m26-lang">{t("lang.label")}</label>
-      <select id="m26-lang" className={styles.input} value={lang} onChange={e=>change(e.target.value)}>
+      <label htmlFor="m24-lang">{t("lang.label")}</label>
+      <select id="m24-lang" className={styles.input} value={lang} onChange={e=>change(e.target.value)}>
        <option value="en">English</option><option value="fr">Français</option>
       </select>
      </div></OutsideShell>

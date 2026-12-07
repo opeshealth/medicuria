@@ -79,14 +79,14 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.request} columns={2}>
-    {spec.fields.map(f=><Field key={f.key} label={f[lang]} lang={lang} required={!f.optional} error={invalid.includes(f.key)?t.invalid:null}>{f.kind==="choice"
+    {spec.fields.map(f=><div key={f.key}><Field label={f[lang]} lang={lang} required={!f.optional} error={invalid.includes(f.key)?t.invalid:null}>{f.kind==="choice"
       ?<select value={values[f.key]??""} disabled={busy} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}>
         <option value="">—</option>{f.choices!.map(c=><option key={c} value={c}>{words(c)}</option>)}</select>
       :f.kind==="instant"
        ?<FacilityDateTimeInput lang={lang} disabled={busy} value={values[f.key]??""} onChange={val=>setValues(v=>({...v,[f.key]:val}))}/>
-       :<><input type="text" inputMode={f.kind==="integer"?"numeric":undefined} spellCheck={false} autoComplete="off"
-        value={values[f.key]??""} disabled={busy} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>
-        {/sha256|digest/i.test(f.key)&&<button type="button" className={secondary.secondary} disabled={busy} onClick={()=>void sha256Hex([module,f.key,JSON.stringify(values),new Date().toISOString()].join("|")).then(h=>setValues(v=>({...v,[f.key]:h})))}>{lang==="fr"?"Calculer l'empreinte":"Auto-generate digest"}</button>}</>}</Field>)}
+       :<input type="text" inputMode={f.kind==="integer"?"numeric":undefined} spellCheck={false} autoComplete="off"
+        value={values[f.key]??""} disabled={busy} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>}</Field>
+      {/sha256|digest/i.test(f.key)&&<button type="button" className={secondary.secondary} disabled={busy} onClick={()=>void sha256Hex([module,f.key,JSON.stringify(values),new Date().toISOString()].join("|")).then(h=>setValues(v=>({...v,[f.key]:h})))}>{lang==="fr"?"Calculer l'empreinte":"Auto-generate digest"}</button>}</div>)}
    </FormSection>
    <FormError message={invalid.length>0?t.invalid+": "+invalid.map(label).join(", "):null}/>
    <FormActions primary={t.submit} icon={<Send aria-hidden="true"/>} busy={busy}/>

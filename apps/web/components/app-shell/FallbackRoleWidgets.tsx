@@ -97,7 +97,7 @@ const ROLE_CONFIGS:Record<string,RoleWidgetConfig>={
   title:{en:"Privacy, Consent & Access Rights Desk",fr:"Guichet confidentialité, consentements et droits"},
   subtitle:{en:"Patient consent changes, data-subject access requests, and breach review queue.",fr:"Consentements patients, demandes d’accès aux données et incidents de confidentialité."},
   primaryScreen:"M32-S01",primaryAction:{en:"Open privacy workspace",fr:"Ouvrir la confidentialité"},
-  endpoint:"/api/privacy/proxy/requests?limit=30",
+  endpoint:"/api/privacy/proxy/cases?limit=30",
  },
  M35:{
   area:"M35",icon:Activity,mode:"integrations",
@@ -119,7 +119,7 @@ const ROLE_CONFIGS:Record<string,RoleWidgetConfig>={
   subtitle:{en:"Queued edge transactions, conflict flags, and device transfer checkpoints.",fr:"Transactions locales en attente, conflits à arbitrer et transferts d’appareils."},
   primaryScreen:"M38-S01",primaryAction:{en:"Open offline status",fr:"Ouvrir l’état hors ligne"},
   secondaryScreen:"M38-S03",secondaryAction:{en:"Resolve conflicts",fr:"Résoudre les conflits"},
-  endpoint:"/api/offline/proxy/commands?limit=30",
+  endpoint:"/api/offline/proxy/commands?size=30",
  },
 };
 
@@ -207,13 +207,13 @@ export function FallbackRoleWidgets({workArea,state,lang}:{workArea?:string;stat
    </div>
    <div className={styles.controls}>
     <button type="button" className={styles.refreshBtn} onClick={()=>setTick(t=>t+1)}>
-     <RefreshCw size={14} aria-hidden="true"/>{lang==="fr"?"Actualiser":"Refresh"}
+     <RefreshCw size={16} aria-hidden="true"/>{lang==="fr"?"Actualiser":"Refresh"}
     </button>
     {secondaryHref&&config.secondaryAction&&<Link href={secondaryHref} className={styles.refreshBtn} onClick={e=>workspaceNavigationIntent(e,secondaryHref)}>
-     {config.secondaryAction[lang]}<ArrowRight size={14} aria-hidden="true"/>
+     {config.secondaryAction[lang]}<ArrowRight size={16} aria-hidden="true"/>
     </Link>}
     <Link href={primaryHref} className={styles.primaryLink} onClick={e=>workspaceNavigationIntent(e,primaryHref)}>
-     {config.primaryAction[lang]}<ArrowRight size={14} aria-hidden="true"/>
+     {config.primaryAction[lang]}<ArrowRight size={16} aria-hidden="true"/>
     </Link>
    </div>
   </div>
@@ -248,7 +248,7 @@ export function FallbackRoleWidgets({workArea,state,lang}:{workArea?:string;stat
     <div className={styles.boardTop}>
      <h4>{lang==="fr"?"Occupation des cases réfrigérées":"Cold-Storage Bay Occupancy"}</h4>
      <Link href={primaryHref} className={styles.rowAction} onClick={e=>workspaceNavigationIntent(e,primaryHref)}>
-      {lang==="fr"?"Gérer les cases":"Manage bays"}<ArrowRight size={14} aria-hidden="true"/>
+      {lang==="fr"?"Gérer les cases":"Manage bays"}<ArrowRight size={16} aria-hidden="true"/>
      </Link>
     </div>
     {bayRows.length===0?<div className={styles.empty} role="status">{lang==="fr"?"Aucune case réfrigérée occupée actuellement.":"No cold-storage bays currently occupied."}</div>:<div className={styles.bayGrid}>

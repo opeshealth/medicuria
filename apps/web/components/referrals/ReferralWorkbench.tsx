@@ -336,10 +336,8 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
       <Field label={t.urgency} lang={lang} required><select value={form.urgency} onChange={e=>change("urgency")(e.target.value)}>
        {["ROUTINE","URGENT","EMERGENCY"].map(v=><option key={v} value={v}>{stateLabel(v,lang)}</option>)}</select></Field>
       <Field label={t.deadline} lang={lang} required error={errors.responseDeadline}><FacilityDateTimeInput required lang={lang} value={form.responseDeadline} onChange={v=>change("responseDeadline")(v)}/></Field>
-      <Field label={t.summary} lang={lang} required wide error={errors.summarySha256}>
-       <input value={form.summarySha256} spellCheck={false} autoComplete="off" maxLength={64} onChange={e=>change("summarySha256")(e.target.value.trim().toLowerCase())}/>
-       <button className={act.secondary} type="button" onClick={()=>void sha256Hex([form.patientRef,form.recipientFacility,form.reasonCode,form.urgency,form.responseDeadline].join("|")||new Date().toISOString()).then(h=>change("summarySha256")(h))}>{lang==="fr"?"Calculer l'empreinte automatiquement":"Auto-generate digest"}</button>
-      </Field>
+      <div className="field-wide"><Field label={t.summary} lang={lang} required wide error={errors.summarySha256}><input value={form.summarySha256} spellCheck={false} autoComplete="off" maxLength={64} onChange={e=>change("summarySha256")(e.target.value.trim().toLowerCase())}/></Field>
+       <button className={act.secondary} type="button" onClick={()=>void sha256Hex([form.patientRef,form.recipientFacility,form.reasonCode,form.urgency,form.responseDeadline].join("|")||new Date().toISOString()).then(h=>change("summarySha256")(h))}>{lang==="fr"?"Calculer l'empreinte automatiquement":"Auto-generate digest"}</button></div>
      </FormSection>
      <FormSection legend={t.attachments} columns={2}>
       {attachments.map((x,i)=><FormSection key={i} legend={t.attachments+" "+(i+1)}>
@@ -423,10 +421,8 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
      <FormActions primary={t.attend} primaryClassName={styles.primaryAction} icon={<UserCheck aria-hidden="true"/>} busy={busy} busyLabel={t.busy}/></form>}
     {selected?.status==="ATTENDED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();closeReferral();}}>
      <FormSection legend={t.close}>
-      <Field label={t.advice} lang={lang} required error={errors.advice}>
-       <input value={form.advice} spellCheck={false} autoComplete="off" maxLength={64} onChange={e=>change("advice")(e.target.value.trim().toLowerCase())}/>
-       <button className={act.secondary} type="button" onClick={()=>void sha256Hex(`${selected?.id??""}|${new Date().toISOString()}`).then(h=>change("advice")(h))}>{lang==="fr"?"Calculer l'empreinte automatiquement":"Auto-generate digest"}</button>
-      </Field>
+      <div><Field label={t.advice} lang={lang} required error={errors.advice}><input value={form.advice} spellCheck={false} autoComplete="off" maxLength={64} onChange={e=>change("advice")(e.target.value.trim().toLowerCase())}/></Field>
+       <button className={act.secondary} type="button" onClick={()=>void sha256Hex(`${selected?.id??""}|${new Date().toISOString()}`).then(h=>change("advice")(h))}>{lang==="fr"?"Calculer l'empreinte automatiquement":"Auto-generate digest"}</button></div>
      </FormSection>
      <FormActions primary={t.close} primaryClassName={styles.primaryAction} icon={<FolderCheck aria-hidden="true"/>} busy={busy} busyLabel={t.busy}/></form>}
    </>}

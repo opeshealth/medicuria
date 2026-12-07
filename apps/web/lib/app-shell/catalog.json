@@ -2208,6 +2208,12 @@
        "fr": "Migration et routage des cellules",
        "route": "/workforce/fleet/cell-migration-and-routing",
        "legacyRoute": "/workforce/fleet/migration"
+      },
+      {
+       "id": "M39-S06",
+       "en": "Cell configuration",
+       "fr": "Configuration des cellules",
+       "route": "/workforce/fleet/configuration"
       }
      ],
      "home": "/workforce/fleet-management"
@@ -2264,6 +2270,12 @@
        "fr": "Explorateur de télémétrie opérationnelle",
        "route": "/workforce/reliability/operational-telemetry-explorer",
        "legacyRoute": "/workforce/reliability/telemetry"
+      },
+      {
+       "id": "M40-S07",
+       "en": "Reliability posture",
+       "fr": "Posture de fiabilité",
+       "route": "/workforce/reliability/posture"
       }
      ],
      "home": "/workforce/it-admin"

@@ -166,7 +166,7 @@ export function FacilityDateTimeInput({
     <label htmlFor={inputId} className={styles.dateTimeLabel}>
      <span>{label}</span>
      <span className={styles.dateTimeZone} title={`${lang === "fr" ? "Fuseau de l’établissement" : "Facility timezone"}: ${effectiveZone}`}>
-      <Clock size={13} aria-hidden="true" />
+      <Clock size={16} aria-hidden="true" />
       <span>{zoneLabel}</span>
      </span>
     </label>

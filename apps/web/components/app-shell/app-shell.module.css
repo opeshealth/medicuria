@@ -217,6 +217,9 @@
 @media(max-width:1023px){.sidebar{width:min(320px,calc(100vw - 32px))}}
 /* 1024–1279: 72px icon rail with explicit expand/collapse control; keep top-bar brand visible so logo never vanishes at 1200–1279px. */
 .railToggle{display:none}
+.allAreasToggle{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;margin-top:8px;padding:10px 12px;border:1px solid rgba(255,255,255,.22);border-radius:var(--radius-control);background:transparent;color:var(--surface);font:inherit;font-size:.875rem;font-weight:600;text-align:start;cursor:pointer}
+.allAreasToggle:hover{background:var(--nav-hover)}
+.allAreasToggle:focus-visible{outline:2px solid var(--surface);outline-offset:2px}
 @media(min-width:1024px) and (max-width:1279px){
  .shell{display:grid;grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
  .body{display:contents}

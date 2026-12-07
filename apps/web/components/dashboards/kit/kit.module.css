@@ -166,7 +166,7 @@
 .inspectorScalar{color:var(--text)}
 .inspectorMuted,.inspectorEmpty{margin:0;color:var(--muted);font-size:.875rem}
 .inspectorTech{border-top:1px solid var(--border);padding-top:8px;font-size:.8125rem;color:var(--muted)}
-.inspectorTech summary{cursor:pointer;font-weight:600;color:var(--navy);min-height:36px;display:inline-flex;align-items:center}
+.inspectorTech summary{cursor:pointer;font-weight:600;color:var(--navy);min-height:44px;display:inline-flex;align-items:center}
 .inspectorCode{display:block;margin-top:8px;padding:10px 12px;background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-sm);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.75rem;white-space:pre-wrap;overflow-x:auto;color:var(--text)}
 
 /* SearchFilterBar & PaginationBar */

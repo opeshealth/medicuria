@@ -306,7 +306,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
       {key:"ack",label:t.status,render:a=>a.acknowledged?t.ack:<strong>{t.notAck}</strong>},
       {key:"go",label:t.open,render:a=><Go screen={SCREENS.observations} patientId={a.patientId}>{t.open}</Go>},
      ]}/>
-    <News2QuickCard lang={lang} recordLabel={t.recordObs} occupiedBeds={boardRows.filter((r):r is BoardRow&{patientId:string;encounterId:string}=>r.occupied&&!!r.patientId&&!!r.encounterId)}/>
+    <News2QuickCard lang={lang} recordLabel={t.recordObs} occupiedBeds={boardRows.filter((r):r is BoardRow&{patientId:string;encounterId:string}=>r.occupied&&!!r.patientId&&!!r.encounterId)} onSaved={home.refresh}/>
    </Panel>
    </div>}
 
@@ -407,7 +407,7 @@ function taskColumns(t:T,lang:Lang,screen:string):Column<Task>[]{
   {key:"go",label:t.open,render:x=><Go screen={screen} patientId={x.patientId}>{t.open}</Go>},
  ];
 }
-function News2QuickCard({lang,recordLabel,occupiedBeds}:{lang:Lang;recordLabel:string;occupiedBeds:(BoardRow&{patientId:string;encounterId:string})[]}){
+function News2QuickCard({lang,recordLabel,occupiedBeds,onSaved}:{lang:Lang;recordLabel:string;occupiedBeds:(BoardRow&{patientId:string;encounterId:string})[];onSaved?:()=>void}){
  const [selectedBedKey,setSelectedBedKey]=useState("");
  const [rr,setRr]=useState("");
  const [spo2,setSpo2]=useState("");
@@ -475,6 +475,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds}:{lang:Lang;recordLabel:s
     savedCount++;
    }
    setSaveMsg({kind:"ok",text:lang==="fr"?`${savedCount} constantes NEWS2 (${res.total}) enregistrées (rév. ${rev}).`:`Saved ${savedCount} NEWS2 vitals (score ${res.total}) at rev. ${rev}.`});
+   onSaved?.();
   }catch{
    setSaveMsg({kind:"err",text:lang==="fr"?"Service d’observations indisponible.":"Observations service unavailable."});
   }finally{setSaving(false);}

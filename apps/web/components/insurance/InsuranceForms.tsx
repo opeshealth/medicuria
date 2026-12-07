@@ -85,10 +85,8 @@ export function EligibilityForm({x,coverage}:{x:FormContext;coverage:Row}){
   <p>{coverageLabel(coverage,x)}</p>
   <FormSection legend={t.payerAnswer} columns={2}>
    <Field label={t.responseRef} lang={lang} required error={f.errors.responseRef}><input value={v.responseRef} maxLength={120} autoComplete="off" onChange={f.set("responseRef")}/></Field>
-   <Field label={t.responseSha} lang={lang} required hint={t.shaHint} error={f.errors.responseSha}>
-    <input value={v.responseSha} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("responseSha")}/>
-    <button type="button" className={actions.secondary} onClick={()=>void sha256Hex([coverage.id,v.responseRef.trim(),v.decision,new Date().toISOString()].join("|")).then(h=>f.put("responseSha",h))}>{lang==="fr"?"Calculer l'empreinte":"Auto-generate digest"}</button>
-   </Field>
+   <div><Field label={t.responseSha} lang={lang} required hint={t.shaHint} error={f.errors.responseSha}><input value={v.responseSha} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("responseSha")}/></Field>
+    <button type="button" className={actions.secondary} onClick={()=>void sha256Hex([coverage.id,v.responseRef.trim(),v.decision,new Date().toISOString()].join("|")).then(h=>f.put("responseSha",h))}>{lang==="fr"?"Calculer l'empreinte":"Auto-generate digest"}</button></div>
    <Field label={t.decision} lang={lang} required error={f.errors.decision}><select value={v.decision} onChange={f.set("decision")}><option value="">{t.choose}</option>
     {["ELIGIBLE","NOT_ELIGIBLE","INCONCLUSIVE"].map(k=><option key={k} value={k}>{insuranceCodeLabel(k,lang)}</option>)}</select></Field>
    <Field label={t.validUntil} lang={lang} required error={f.errors.validUntil}><FacilityDateTimeInput required lang={lang} value={v.validUntil} onChange={val=>f.put("validUntil",val)}/></Field>
@@ -166,7 +164,8 @@ export function AuthorizationForm({x}:{x:FormContext}){
   </FormSection>
   <FormSection legend={t.supportGroup} columns={2}>
    <Field label={t.support} lang={lang} required error={f.errors.supportRef}><input value={v.supportRef} maxLength={120} autoComplete="off" onChange={f.set("supportRef")}/></Field>
-   <Field label={t.supportSha} lang={lang} required hint={t.shaHint} error={f.errors.supportSha}><input value={v.supportSha} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("supportSha")}/></Field>
+   <div><Field label={t.supportSha} lang={lang} required hint={t.shaHint} error={f.errors.supportSha}><input value={v.supportSha} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("supportSha")}/></Field>
+    <button type="button" className={actions.secondary} onClick={()=>void sha256Hex([v.supportRef.trim(),new Date().toISOString()].join("|")).then(h=>f.put("supportSha",h))}>{lang==="fr"?"Calculer l'empreinte":"Auto-generate digest"}</button></div>
    <Field label={t.due} lang={lang} error={f.errors.due}><FacilityDateTimeInput lang={lang} value={v.due} onChange={val=>f.put("due",val)}/></Field>
   </FormSection>
   <FormError message={f.refusal}/>
@@ -203,7 +202,8 @@ export function AuthorizationDecisionForm({x,record}:{x:FormContext;record:Row})
    <Field label={t.outcome} lang={lang} required error={f.errors.outcome}><select value={v.outcome} onChange={f.set("outcome")}><option value="">{t.choose}</option>
     {["APPROVED","DENIED"].map(k=><option key={k} value={k}>{insuranceCodeLabel(k,lang)}</option>)}</select></Field>
    <Field label={t.decisionRef} lang={lang} required error={f.errors.decisionRef}><input value={v.decisionRef} maxLength={120} autoComplete="off" onChange={f.set("decisionRef")}/></Field>
-   <Field label={t.decisionSha} lang={lang} required wide hint={t.shaHint} error={f.errors.decisionSha}><input value={v.decisionSha} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("decisionSha")}/></Field>
+   <div className="field-wide"><Field label={t.decisionSha} lang={lang} required wide hint={t.shaHint} error={f.errors.decisionSha}><input value={v.decisionSha} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("decisionSha")}/></Field>
+    <button type="button" className={actions.secondary} onClick={()=>void sha256Hex([record.id,v.decisionRef.trim(),v.outcome,new Date().toISOString()].join("|")).then(h=>f.put("decisionSha",h))}>{lang==="fr"?"Calculer l'empreinte":"Auto-generate digest"}</button></div>
    {approved&&<>
     <Field label={t.approved} lang={lang} required error={f.errors.approved}><input inputMode="numeric" value={v.approved} maxLength={15} onChange={f.set("approved")}/></Field>
     <Field label={t.limitUnits} lang={lang} error={f.errors.limitUnits}><input inputMode="numeric" value={v.limitUnits} maxLength={9} onChange={f.set("limitUnits")}/></Field>
@@ -222,7 +222,8 @@ function Documents({x,lines,onChange,error}:{x:FormContext;lines:Line[];onChange
  return <FormSection legend={t.documents} note={t.shaHint}>
   <Lines lines={lines} onChange={onChange} blank={BLANK_DOC} add={t.addDocument} remove={t.removeLine} render={(l,set)=><>
    <Field label={t.docRef} lang={lang}><input value={l.ref} maxLength={160} autoComplete="off" onChange={e=>set("ref",e.target.value)}/></Field>
-   <Field label={t.docSha} lang={lang}><input value={l.sha} maxLength={64} spellCheck={false} autoComplete="off" onChange={e=>set("sha",e.target.value)}/></Field></>}/>
+   <div><Field label={t.docSha} lang={lang}><input value={l.sha} maxLength={64} spellCheck={false} autoComplete="off" onChange={e=>set("sha",e.target.value)}/></Field>
+    <button type="button" className={actions.secondary} onClick={()=>void sha256Hex([l.ref.trim(),new Date().toISOString()].join("|")).then(h=>set("sha",h))}>{lang==="fr"?"Calculer l'empreinte":"Auto-generate digest"}</button></div></>}/>
   {error&&<span className="field-error" role="alert">{error}</span>}
  </FormSection>;
 }
@@ -309,7 +310,8 @@ export function AdjudicationForm({x,claim}:{x:FormContext;claim:Row}){
     {["PAID","PARTIAL","DENIED"].map(k=><option key={k} value={k}>{insuranceCodeLabel(k,lang)}</option>)}</select></Field>
    <Field label={t.approved} lang={lang} required error={f.errors.approved}><input inputMode="numeric" value={v.approved} maxLength={15} onChange={f.set("approved")}/></Field>
    <Field label={t.remittance} lang={lang} required error={f.errors.remittance}><input value={v.remittance} maxLength={160} autoComplete="off" onChange={f.set("remittance")}/></Field>
-   <Field label={t.responseDigest} lang={lang} required hint={t.shaHint} error={f.errors.digest}><input value={v.digest} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("digest")}/></Field>
+   <div><Field label={t.responseDigest} lang={lang} required hint={t.shaHint} error={f.errors.digest}><input value={v.digest} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("digest")}/></Field>
+    <button type="button" className={actions.secondary} onClick={()=>void sha256Hex([v.remittance.trim(),v.outcome,v.approved,new Date().toISOString()].join("|")).then(h=>f.put("digest",h))}>{lang==="fr"?"Calculer l'empreinte":"Auto-generate digest"}</button></div>
    <Field label={t.deniedLines} lang={lang} wide required={v.outcome==="DENIED"} error={f.errors.deniedLines}><textarea rows={3} value={v.deniedLines} onChange={f.set("deniedLines")}/></Field>
   </FormSection>
   <FormError message={f.refusal}/>
@@ -401,7 +403,8 @@ export function AppealDecisionForm({x,claim,appeals}:{x:FormContext;claim:Row;ap
     {["OVERTURNED","PARTIAL","UPHELD"].map(k=><option key={k} value={k}>{insuranceCodeLabel(k,lang)}</option>)}</select></Field>
    <Field label={t.approved} lang={lang} required error={f.errors.approved}><input inputMode="numeric" value={v.approved} maxLength={15} onChange={f.set("approved")}/></Field>
    <Field label={t.decisionRef} lang={lang} required error={f.errors.decisionRef}><input value={v.decisionRef} maxLength={160} autoComplete="off" onChange={f.set("decisionRef")}/></Field>
-   <Field label={t.decisionSha} lang={lang} required wide hint={t.shaHint} error={f.errors.decisionSha}><input value={v.decisionSha} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("decisionSha")}/></Field>
+   <div className="field-wide"><Field label={t.decisionSha} lang={lang} required wide hint={t.shaHint} error={f.errors.decisionSha}><input value={v.decisionSha} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("decisionSha")}/></Field>
+    <button type="button" className={actions.secondary} onClick={()=>void sha256Hex([v.appealId,v.decisionRef.trim(),v.outcome,new Date().toISOString()].join("|")).then(h=>f.put("decisionSha",h))}>{lang==="fr"?"Calculer l'empreinte":"Auto-generate digest"}</button></div>
   </FormSection>
   <FormError message={f.refusal}/>
   <FormActions primary={t.recordAppeal} icon={<Gavel size={18} aria-hidden="true"/>} busy={x.busy}/>

@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {AlertTriangle,ArrowRight,CircleCheck,CloudOff,LayoutGrid,LoaderCircle,Lock,LogIn,RefreshCw,Search} from "lucide-react";
 import {MODULE_ICONS} from "./module-icons.mjs";
@@ -61,6 +62,7 @@ export function useRoleDashboard(state:ShellState,workArea:string|undefined,enab
  const cards=enabled&&!diagnostics?selectCards(state.statuses,workArea):[];
  const key=[state.scopeKey,state.user,state.facility,...cards.map(c=>c.id)].join("|");
  const [loaded,setLoaded]=useState<Record<string,Loaded>>({});const [tick,setTick]=useState(0);
+ useAutoRefresh(()=>setTick(n=>n+1),enabled&&!diagnostics);
  useEffect(()=>{
   const controller=new AbortController();setLoaded({});
   for(const card of cards)void readCard(card,controller.signal).then(result=>{if(!controller.signal.aborted)setLoaded(prev=>({...prev,[card.id]:result}));});
@@ -106,6 +108,7 @@ export function RoleWorklists({data,lang}:{data:RoleDashboardData;lang:Lang}){
  return <section className={styles.dashboard} aria-labelledby="role-dashboard" data-role-dashboard data-calm-lists={calm||undefined}>
   <div className={styles.sectionHeading}>
    <div><h2 id="role-dashboard">{t.title}</h2>{own?(calm?<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.listsCalm}</p>:<p className={styles.description}>{t.firstPage}</p>):<p role="status" className={styles.dashState}>{t.none}</p>}</div>
+   <button type="button" onClick={data.refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
    {cards.length>=4&&<label className={styles.dashFilter}>
     <Search aria-hidden="true"/>
     <input type="search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder={lang==="fr"?"Filtrer les listes…":"Filter worklists…"} aria-label={lang==="fr"?"Filtrer les listes de travail":"Filter worklists"} autoComplete="off"/>

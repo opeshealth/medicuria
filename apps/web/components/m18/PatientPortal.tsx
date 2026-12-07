@@ -151,7 +151,7 @@ function S02({c}:{c:Ctx}){
      <p className={styles.hint} style={{margin:"4px 0 0"}}>{t.provenance}: {opened.releasedAt?portalTime(opened.releasedAt,lang,c.zone):"—"}</p>
     </div>
     <div className={styles.subjectActions}>
-     <button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer size={15} aria-hidden="true"/>{lang==="fr"?"Imprimer":"Print summary"}</button>
+     <button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer size={16} aria-hidden="true"/>{lang==="fr"?"Imprimer":"Print summary"}</button>
      <button type="button" className={actions.secondary} onClick={()=>setOpened(null)}>{lang==="fr"?"Fermer":"Close"}</button>
     </div>
    </div>
@@ -192,7 +192,7 @@ function SlotResults({rows,lang,zone,selectedStart,onSelect}:{rows:unknown;lang:
     <div><dt style={{color:"var(--muted)",fontSize:"12px"}}>{labels.end} ({displayZone})</dt><dd style={{margin:0}}><time dateTime={endStr}>{format(until)}</time></dd></div>
    </dl>
    {onSelect&&<button type="button" className={isSelected?undefined:actions.secondary} aria-pressed={isSelected} onClick={()=>onSelect(startStr,endStr)}>
-    <Check size={15} aria-hidden="true"/>{isSelected?labels.selected:labels.select}
+    <Check size={16} aria-hidden="true"/>{isSelected?labels.selected:labels.select}
    </button>}
   </div>;
  })}</div>;

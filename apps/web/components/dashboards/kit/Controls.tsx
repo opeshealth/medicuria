@@ -163,6 +163,9 @@ export function ConfirmDialog({
     e.preventDefault();
     if (!busy) onCancel();
    }}
+   onClick={(e) => {
+    if (e.target === ref.current && !busy) onCancel();
+   }}
   >
    <div className={styles.dialogHead}>
     <h2 id={titleId}>{title}</h2>

@@ -637,9 +637,13 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
     <small id={id+"-hint"} className={styles.caption}><Tx lang={lang} k="wb.stockHint"/></small>
    </label>;
   }
+  if(field.kind==="datetime"){
+   return <div className={styles.opsField} key={field.key}>
+    <FacilityDateTimeInput id={id} label={fieldLabel(field)} lang={lang} required={prefix==="create"&&field.required} disabled={locked} value={value} onChange={val=>handler(field.key,val)}/>
+   </div>;
+  }
   return <label className={styles.opsField} htmlFor={id} key={field.key}>
    <span>{fieldLabel(field)}{prefix==="create"&&field.required&&<span aria-hidden="true"> *</span>}</span>
-   {field.kind==="datetime"?<FacilityDateTimeInput id={id} lang={lang} required={prefix==="create"&&field.required} disabled={locked} value={value} onChange={val=>handler(field.key,val)}/>:
    <input id={id} name={field.key} required={prefix==="create"&&field.required} disabled={locked} type={field.kind==="number"?"number":
     field.kind==="email"?"email":"text"}
     min={field.kind==="number"?"0":undefined}
