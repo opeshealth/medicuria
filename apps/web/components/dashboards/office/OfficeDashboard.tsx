@@ -1,10 +1,13 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
-import {AlertTriangle,ArrowRight,CalendarDays,CircleCheck,RefreshCw} from "lucide-react";
+import {AlertTriangle,ArrowRight,CalendarDays,CircleCheck,Filter,RefreshCw,Search,X} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
+import {usePatientNames} from "../../../lib/app-shell/patient-names";
+import {setPatientHandoff} from "../../encounters/patient-handoff";
+import {isEncounterNavigation} from "../../encounters/encounter-context";
 import {showTime as hospitalTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {ACTION_LIMIT,OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemState,officeActions,officeRoleFor,plannedSources,readSource,visible,
@@ -16,6 +19,22 @@ import {useSidebarRoutes} from "../../app-shell/ShellControls";
 const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
 /** The registered address of a screen; next.config rewrites it to the canonical /workforce/clinical/<screen> renderer (coded paths are redirected here). */
 const route=(screen?:string)=>screen?routes.get(screen):undefined;
+const navigable=(s?:string)=>s==="available"||s==="check";
+const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const rowPatientId=(r:Record<string,unknown>):string|null=>{
+ for(const k of ["patientId","patient_id","patientRef","patient_ref"]){
+  const v=r[k];if(typeof v==="string"&&UUID_RE.test(v))return v.toLowerCase();
+ }
+ return null;
+};
+const withParams=(screen:string,params?:Record<string,string|null|undefined>)=>{
+ const base=route(screen);if(!base)return undefined;
+ if(!params)return base;
+ const q=new URLSearchParams();
+ for(const [k,v] of Object.entries(params))if(v!==null&&v!==undefined&&String(v).trim()!=="")q.set(k,String(v));
+ const qs=q.toString();
+ return qs?`${base}?${qs}`:base;
+};
 /** Dates in the hospital format (M29 profile): "day" is a calendar day read at midday UTC so no time zone moves it. */
 const hospitalWhen=(v:string,kind:"time"|"day"|"date"|"datetime")=>{
  const s=kind==="day"?hospitalTime(v,{utc:true}):hospitalTime(v);if(s==="—")return "";
@@ -50,6 +69,76 @@ export function useOfficeSources(board:Board|null,state:ShellState){
 function cellNode(v:OfficeCell){
  return typeof v==="object"&&v!==null?<Badge tone={v.tone}>{v.badge}</Badge>:v;
 }
+function cellPlain(v:OfficeCell|null):string{
+ if(v===null)return "";
+ return typeof v==="object"?v.badge:v;
+}
+
+type RowActionSpec={screen:string;label:string;variant:"primary"|"urgent"|"secondary";params?:Record<string,string|null|undefined>};
+
+/** Resolves 1-click contextual action buttons for each office panel row, strictly gated on session module permissions. */
+function actionsForOfficeRow(boardId:string,panelId:string,row:Record<string,unknown>,lang:Lang,statuses:ShellState["statuses"],rowTone?:string):RowActionSpec[]{
+ const fr=lang==="fr";
+ const can=(screen:string)=>navigable(statuses?.[screen.split("-")[0]])&&!!route(screen);
+ const out:RowActionSpec[]=[];
+ const push=(screen:string,en:string,frLabel:string,variant:"primary"|"urgent"|"secondary"="secondary",params?:Record<string,string|null|undefined>)=>{
+  if(can(screen))out.push({screen,label:fr?frLabel:en,variant,params});
+ };
+ const pid=rowPatientId(row);
+
+ if(boardId==="reception"){
+  if(panelId==="checkin"){
+   push("M02-S03","Check in","Confirmer arrivée",rowTone==="urgent"?"urgent":"primary",{appointment:row.id?String(row.id):undefined,patientId:pid??undefined});
+   push("M02-S01","Schedule","Agenda","secondary");
+  }else if(panelId==="arrivals"){
+   push("M02-S01","Open","Ouvrir","secondary",{patientId:pid??undefined});
+  }else if(panelId==="waitlist"){
+   push("M02-S04","Offer slot","Proposer créneau","primary");
+  }else if(panelId==="provisional"){
+   push("M01-S01","Resolve ID","Régulariser","primary",{patientId:pid??undefined});
+  }
+ }else if(boardId==="finance"){
+  if(panelId==="invoices"){
+   const inv=row.invoiceNumber?String(row.invoiceNumber):row.invoiceId?String(row.invoiceId):undefined;
+   push("M19-S04","Take payment","Encaisser","primary",{invoice:inv,patientId:pid??undefined});
+   push("M19-S03",row.disputeOpen?"Review dispute":"Invoice",row.disputeOpen?"Contestation":"Facture",row.disputeOpen?"urgent":"secondary",{invoice:inv});
+  }else if(panelId==="claims"){
+   push("M20-S05","View claims","Voir demandes","secondary",{status:row.status?String(row.status):undefined});
+  }else if(panelId==="disputes"){
+   if(row.kind==="dispute")push("M19-S03","Resolve dispute","Traiter litige","urgent");
+   else push("M19-S06","Decide refund","Décider remb.","primary");
+  }else if(panelId==="auths"){
+   push("M20-S03","Follow up","Suivre accord",row.overdue?"urgent":"primary");
+  }
+ }else if(boardId==="hr"){
+  if(panelId==="leave")push("M24-S04","Decide","Décider","primary");
+  else if(panelId==="changes")push("M24-S02","Approve","Approuver","primary");
+  else if(panelId==="bank")push("M24-S02","2nd approval","2e approbation","urgent");
+  else if(panelId==="gaps")push("M24-S03","Fill shifts","Pourvoir","primary");
+  else if(panelId==="payroll")push("M24-S05","Review run","Examiner paie","primary");
+ }else if(boardId==="stores"){
+  if(panelId==="low"){
+   if(can("M21-S02"))push("M21-S02","Requisition","Commander",rowTone==="urgent"?"urgent":"primary");
+   else push("M22-S01","Stock","Stock","primary");
+  }else if(panelId==="orders")push("M21-S04","Open PO","Voir commande","primary");
+  else if(panelId==="inspections")push("M23-S05","Inspect","Inspecter",rowTone==="urgent"?"urgent":"primary");
+  else if(panelId==="work")push("M23-S03","Work order","Intervention","secondary");
+ }else if(boardId==="management"){
+  if(panelId==="wards")push("M04-S04","Bed board","Tableau lits",rowTone==="urgent"?"urgent":"secondary",{ward:row.wardId?String(row.wardId):undefined});
+  else if(panelId==="flow")push("M04-S01","Admissions","Admissions","secondary");
+  else if(panelId==="indicators")push("M28-S01","Analytics","Analyses","secondary");
+  else if(panelId==="incidents")push("M40-S02","Respond","Répondre",row.ackOverdue?"urgent":"primary");
+ }else if(boardId==="sysadmin"){
+  if(panelId==="config")push("M29-S04","Review","Examiner","primary");
+  else if(panelId==="incidents")push("M40-S02","Respond","Répondre",row.ackOverdue?"urgent":"primary");
+  else if(panelId==="posture")push("M40-S03","Verify","Vérifier",rowTone==="urgent"?"urgent":"secondary");
+  else if(panelId==="access"){
+   if(row.kind==="breakglass")push("M33-S07","Review break-glass","Revoir urgence",row.overdue?"urgent":"primary");
+   else push("M33-S05","Review grant","Revoir accès","primary");
+  }
+ }
+ return out;
+}
 
 function UrgentStrip({board,loaded,ctx,statuses}:{board:Board;loaded:Loaded;ctx:OfficeCtx;statuses:ShellState["statuses"]}){
  const t=OFFICE_TEXT[ctx.lang];
@@ -66,7 +155,7 @@ function UrgentStrip({board,loaded,ctx,statuses}:{board:Board;loaded:Loaded;ctx:
  return <section className={styles.urgent} aria-labelledby="office-urgent" data-office-urgent data-count={hits.length}>
   <h3 id="office-urgent"><AlertTriangle aria-hidden="true"/>{t.urgent}</h3>
   {hits.length>0?<ul>{hits.map(({u,c})=>{const href=route(u.target);const text=(c.n===1&&!c.more&&u.one?u.one:u.text)[ctx.lang].replace("{n}",(c.more?t.more+" ":"")+c.n);
-   return <li key={u.id} data-urgent={u.id}>{href?<Link href={href} onClick={e=>workspaceNavigationIntent(e,href)}><span>{text}</span><ArrowRight aria-hidden="true"/></Link>:<span>{text}</span>}</li>;})}</ul>
+   return <li key={u.id} data-urgent={u.id}>{href?<Link href={href} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,href)}><span>{text}</span><ArrowRight aria-hidden="true"/></Link>:<span>{text}</span>}</li>;})}</ul>
    :pending?<p role="status" className={styles.quiet}>{t.loading}</p>
    :failed>0?null
    :<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.nothingUrgent}</p>}
@@ -85,28 +174,116 @@ function Tile({tile,loaded,ctx}:{tile:OfficeTile;loaded:Loaded;ctx:OfficeCtx}){
 }
 
 const MAX_ROWS=8;
-function OfficePanelView({panel,loaded,ctx,index}:{panel:OfficePanel;loaded:Loaded;ctx:OfficeCtx;index:number}){
+function OfficePanelView({boardId,panel,loaded,ctx,index,statuses,resolvePatientName}:{
+ boardId:string;panel:OfficePanel;loaded:Loaded;ctx:OfficeCtx;index:number;statuses:ShellState["statuses"];resolvePatientName:(id:string)=>string|null;
+}){
+ const fr=ctx.lang==="fr";
  const t=OFFICE_TEXT[ctx.lang],s=itemState(panel,loaded,{partial:panel.from.length>1}),href=route(panel.target);
  const action=href?<PanelAction href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>:undefined;
  const id="office-panel-"+panel.id;
+
+ const [query,setQuery]=useState("");
+ const [attentionOnly,setAttentionOnly]=useState(false);
+ const [expanded,setExpanded]=useState(false);
+
+ const allRows=useMemo(()=>{
+  if(s.phase!=="ready")return null;
+  return derive(panel.rows,s.data,ctx) as Record<string,unknown>[]|null;
+ },[s,panel,ctx]);
+
+ const attentionCount=useMemo(()=>{
+  if(!allRows||!panel.rowTone)return 0;
+  return allRows.filter(r=>Boolean(derive((row:Record<string,unknown>,x:OfficeCtx)=>panel.rowTone!(row,x),r,ctx))).length;
+ },[allRows,panel,ctx]);
+
+ const filteredRows=useMemo(()=>{
+  if(!allRows)return null;
+  const term=query.trim().toLowerCase();
+  return allRows.filter(r=>{
+   if(attentionOnly&&panel.rowTone){
+    const tone=derive((row:Record<string,unknown>,x:OfficeCtx)=>panel.rowTone!(row,x),r,ctx);
+    if(!tone)return false;
+   }
+   if(!term)return true;
+   const pid=rowPatientId(r);
+   const pname=pid?resolvePatientName(pid)??"":"";
+   const cellValues=panel.columns.map(c=>cellPlain(derive((row:Record<string,unknown>,x:OfficeCtx)=>c.cell(row,x),r,ctx) as OfficeCell|null));
+   return [pname,...cellValues].join(" ").toLowerCase().includes(term);
+  });
+ },[allRows,query,attentionOnly,panel,ctx,resolvePatientName]);
+
  let body;
  if(s.phase!=="ready")body=<StateMessage kind={STATE_KIND[s.phase]} message={t[s.phase]}/>;
+ else if(!allRows)body=<StateMessage kind="unavailable" message={t.unavailable}/>;
+ else if(!allRows.length)body=<StateMessage kind="empty" message={panel.empty[ctx.lang]}/>;
  else{
-  const rows=derive(panel.rows,s.data,ctx) as Record<string,unknown>[]|null;
-  if(!rows)body=<StateMessage kind="unavailable" message={t.unavailable}/>;
-  else if(!rows.length)body=<StateMessage kind="empty" message={panel.empty[ctx.lang]}/>;
-  else{
-   const shown=rows.slice(0,MAX_ROWS);
-   const columns=panel.columns.map(c=>({key:c.key,label:c.label[ctx.lang],numeric:c.numeric,render:(r:Record<string,unknown>)=>{
-    const v=derive((row:Record<string,unknown>,x:OfficeCtx)=>c.cell(row,x),r,ctx) as OfficeCell|null;
-    const p=c.key==="rate"&&panel.meter?panel.meter(r):null;
-    return <>{v===null?"":cellNode(v)}{p!==null&&<span className={styles.meter} aria-hidden="true"><span style={{inlineSize:Math.max(0,Math.min(100,p))+"%"}} data-full={p>=100||undefined}/></span>}</>;}}));
-   body=<>
-    <WorklistTable caption={panel.title[ctx.lang]} columns={columns} rows={shown} rowKey={r=>String((panel.key?panel.key(r):r.id)??JSON.stringify(r))}
-     rowTone={panel.rowTone?r=>derive((row:Record<string,unknown>,x:OfficeCtx)=>panel.rowTone!(row,x),r,ctx) as ReturnType<NonNullable<OfficePanel["rowTone"]>>??undefined:undefined}/>
-    {rows.length>MAX_ROWS&&<p className={styles.quiet}>{t.firstRows.replace("{n}",String(MAX_ROWS))}</p>}
-   </>;
-  }
+  const list=filteredRows??[];
+  const shown=expanded?list:list.slice(0,MAX_ROWS);
+  const showPatientCol=(boardId==="reception"||boardId==="finance")&&allRows.some(r=>rowPatientId(r)!==null);
+  const baseColumns=panel.columns.map(c=>({key:c.key,label:c.label[ctx.lang],numeric:c.numeric,render:(r:Record<string,unknown>)=>{
+   const v=derive((row:Record<string,unknown>,x:OfficeCtx)=>c.cell(row,x),r,ctx) as OfficeCell|null;
+   const p=c.key==="rate"&&panel.meter?panel.meter(r):null;
+   return <>{v===null?"":cellNode(v)}{p!==null&&<span className={styles.meter} aria-hidden="true"><span style={{inlineSize:Math.max(0,Math.min(100,p))+"%"}} data-full={p>=100||undefined}/></span>}</>;
+  }}));
+
+  const columns=[
+   ...(showPatientCol?[{key:"_patient",label:fr?"Patient":"Patient",render:(r:Record<string,unknown>)=>{
+    const pid=rowPatientId(r);
+    const resolved=pid?resolvePatientName(pid):null;
+    return <span className={styles.patientCell}><strong>{resolved??(fr?"Dossier patient":"Patient record")}</strong></span>;
+   }}]:[]),
+   ...baseColumns,
+   {key:"_actions",label:fr?"Action":"Action",render:(r:Record<string,unknown>)=>{
+    const tone=panel.rowTone?(derive((row:Record<string,unknown>,x:OfficeCtx)=>panel.rowTone!(row,x),r,ctx) as string|null)??undefined:undefined;
+    const rowActs=actionsForOfficeRow(boardId,panel.id,r,ctx.lang,statuses,tone);
+    if(!rowActs.length)return "—";
+    const pid=rowPatientId(r);
+    return <div className={styles.rowActions}>
+     {rowActs.map(act=>{
+      const to=withParams(act.screen,act.params);
+      if(!to)return null;
+      const cls=act.variant==="urgent"?styles.chipUrgent:act.variant==="primary"?styles.chipPrimary:styles.chipAction;
+      return <Link key={act.screen+act.label} className={cls} href={to} onClick={(e:MouseEvent<HTMLAnchorElement>)=>{
+       if(pid&&isEncounterNavigation(e))setPatientHandoff(pid);
+       workspaceNavigationIntent(e,to);
+      }}>{act.label}<ArrowRight aria-hidden="true"/></Link>;
+     })}
+    </div>;
+   }},
+  ];
+
+  body=<>
+   {(allRows.length>1||attentionCount>0)&&(
+    <div className={styles.panelToolbar}>
+     <label className={styles.searchBox}>
+      <Search aria-hidden="true"/>
+      <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={fr?`Filtrer ${panel.title.fr.toLowerCase()}…`:`Filter ${panel.title.en.toLowerCase()}…`} aria-label={fr?`Filtrer ${panel.title.fr}`:`Filter ${panel.title.en}`} autoComplete="off"/>
+      {query&&<button type="button" className={styles.searchClear} onClick={()=>setQuery("")} aria-label={fr?"Effacer":"Clear"}><X aria-hidden="true"/></button>}
+     </label>
+     {attentionCount>0&&(
+      <button type="button" className={attentionOnly?styles.toggleChipActive:styles.toggleChip} aria-pressed={attentionOnly} onClick={()=>setAttentionOnly(v=>!v)}>
+       <Filter aria-hidden="true"/>{fr?`À traiter (${attentionCount})`:`Attention (${attentionCount})`}
+      </button>
+     )}
+    </div>
+   )}
+   {list.length===0?(
+    <StateMessage kind="empty" message={fr?"Aucun élément ne correspond au filtre actif.":"No rows match the active filter."}/>
+   ):(
+    <>
+     <WorklistTable caption={panel.title[ctx.lang]} columns={columns} rows={shown} rowKey={r=>String((panel.key?panel.key(r):r.id)??JSON.stringify(r))}
+      rowTone={panel.rowTone?r=>derive((row:Record<string,unknown>,x:OfficeCtx)=>panel.rowTone!(row,x),r,ctx) as ReturnType<NonNullable<OfficePanel["rowTone"]>>??undefined:undefined}/>
+     {list.length>MAX_ROWS&&(
+      <div className={styles.expandRow}>
+       <p className={styles.quiet}>{fr?`${shown.length} affichés sur ${list.length}.`:`Showing ${shown.length} of ${list.length}.`}</p>
+       <button type="button" className={styles.expandBtn} onClick={()=>setExpanded(v=>!v)}>
+        {expanded?(fr?`Réduire (${MAX_ROWS})`:`Show top ${MAX_ROWS}`):(fr?`Afficher tout (${list.length})`:`Show all (${list.length})`)}
+       </button>
+      </div>
+     )}
+    </>
+   )}
+  </>;
  }
  return <Panel id={id} title={panel.title[ctx.lang]} description={panel.description?.[ctx.lang]} span={panel.span??6} action={action} headingLevel={3}>
   <div data-office-panel={panel.id} data-phase={s.phase} data-index={index}>{body}</div>
@@ -172,6 +349,26 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
  const tab=main.some(p=>p.id===picked)?picked:main[0]?.id;
  const hasSide=aside.length>0||(!lead&&tiles.length>0);
  const today=ctx.now.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+
+ // Batch-resolve patient names across reception/finance panels when rows expose patient UUIDs.
+ const patientIds=useMemo(()=>{
+  if(board.id!=="reception"&&board.id!=="finance")return [] as string[];
+  const ids:string[]=[];
+  for(const p of panels){
+   const st=itemState(p,loaded,{partial:p.from.length>1});
+   if(st.phase!=="ready")continue;
+   const rows=derive(p.rows,st.data,ctx) as Record<string,unknown>[]|null;
+   if(!rows)continue;
+   for(const r of rows.slice(0,40)){
+    const pid=rowPatientId(r);
+    if(pid)ids.push(pid);
+   }
+  }
+  return ids;
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[board.id,loaded,lang]);
+ const resolvePatientName=usePatientNames(patientIds);
+
  // Management and system administration lead with their figures; the other roles keep them beside the work lists.
  const figures=(place:"lead"|"side")=>tiles.length>0&&<section aria-labelledby="office-figures" className={styles.figures} data-place={place}><h3 id="office-figures" className={place==="lead"?styles.sub:styles.sideTitle}>{t.figures}</h3>
   <TileList>{tiles.map(x=><Tile key={x.id} tile={x} loaded={loaded} ctx={ctx}/>)}</TileList></section>;
@@ -187,7 +384,7 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
   {!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>
    <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses}/>
    {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}><ul>{actions.map(a=>{const href=route(a.screen)!;
-    return <li key={a.screen}><Link href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{a[lang]}<ArrowRight aria-hidden="true"/></Link></li>;})}</ul></nav>}
+    return <li key={a.screen}><Link href={href} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,href)}>{a[lang]}<ArrowRight aria-hidden="true"/></Link></li>;})}</ul></nav>}
    {lead&&figures("lead")}
    {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h3 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h3><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}
    {(main.length>0||hasSide)&&<div className={styles.board}><DashboardGrid>
@@ -200,10 +397,10 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
        else if(e.key==="Home"){e.preventDefault();move(0);}
        else if(e.key==="End"){e.preventDefault();move(main.length-1);}
       }}>{p.title[lang]}{n!==null&&<span> ({n})</span>}</button>;})}</div>}
-     {main.map(p=><div key={p.id} role={main.length>1?"tabpanel":undefined} id={main.length>1?`office-panel-tab-${p.id}`:undefined} aria-labelledby={main.length>1?`office-tab-${p.id}`:undefined} hidden={p.id!==tab}><OfficePanelView panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)}/></div>)}
+     {main.map(p=><div key={p.id} role={main.length>1?"tabpanel":undefined} id={main.length>1?`office-panel-tab-${p.id}`:undefined} aria-labelledby={main.length>1?`office-tab-${p.id}`:undefined} hidden={p.id!==tab}><OfficePanelView boardId={board.id} panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)} statuses={statuses} resolvePatientName={resolvePatientName}/></div>)}
     </div>}
     {hasSide&&<div className={styles.side} data-span={main.length>0?4:12}>
-     {aside.map(p=><OfficePanelView key={p.id} panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)}/>)}
+     {aside.map(p=><OfficePanelView key={p.id} boardId={board.id} panel={p} loaded={loaded} ctx={ctx} index={panels.indexOf(p)} statuses={statuses} resolvePatientName={resolvePatientName}/>)}
      {!lead&&figures("side")}
     </div>}
    </DashboardGrid></div>}

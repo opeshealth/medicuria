@@ -1,14 +1,19 @@
 "use client";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {TriageCasePicker,usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
-import {ArrowRightLeft,CheckCheck,ChevronDown,ChevronUp,CircleAlert,CircleCheck,ClipboardCheck,FolderOpen,Inbox,LoaderCircle,Lock,LogIn,Play,RefreshCw,Save,Send,ShieldCheck,UserX,X} from "lucide-react";
+import {ArrowRightLeft,BedDouble,CheckCheck,ChevronDown,ChevronUp,CircleAlert,CircleCheck,ClipboardCheck,FileText,FolderOpen,Inbox,ListOrdered,LoaderCircle,Lock,LogIn,Play,RefreshCw,Save,Send,ShieldCheck,UserX,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,type MouseEvent} from "react";
+import Link from "next/link";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import cx from "../../app/workforce/clinical/triage-review.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {FacilityDateTimeInput,StaffPicker} from "../dashboards/kit";
+import {FacilityDateTimeInput,PatientBanner,StaffPicker} from "../dashboards/kit";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {setPatientHandoff} from "../encounters/patient-handoff";
+import {isEncounterNavigation} from "../encounters/encounter-context";
 import {csrfHeader} from "../../lib/clinical-bff";
 type Locale="en"|"fr";
 export type TriageCommandScreen="M03-S03"|"M03-S04"|"M03-S05";
@@ -42,7 +47,8 @@ const dict={
    stepRequest:"Requested",stepAccept:"Accepted",stepAck:"Acknowledged",stepFinal:"Finalized",pending:"Waiting",at:"at",by:"Staff member",ref:"ref",
    unaccepted:"Handover requested and not yet accepted by the receiving clinician.",receiver:"Receiving clinician",
    requestGroup:"Request handover",receiveGroup:"Receiving clinician steps",finalGroup:"Complete handover",
-   decline:"Decline handover",declineReason:"Reason for declining (required)",absentGroup:"Patient not present when called",absent:"Patient not present",absentReason:"Reason (required)",absentHint:"Returns the case to the waiting queue, paused, with the reason recorded."}},
+   decline:"Decline handover",declineReason:"Reason for declining (required)",absentGroup:"Patient not present when called",absent:"Patient not present",absentReason:"Reason (required)",absentHint:"Returns the case to the waiting queue, paused, with the reason recorded.",
+   handoffNav:"Direct patient handoffs",toQueue:"Triage queue",toAssess:"Assessment",toChart:"Consultation chart",toBeds:"Bed board"}},
  fr:{language:"Langue",patient:"Identifiant du patient pour les commandes",kase:"Identifiant du dossier pour les commandes",load:"Ouvrir le patient",reload:"Actualiser",
   hint:"Identifiants explicites du patient et du dossier uniquement ; aucune recherche libre de patients. Chaque commande est revérifiée par le serveur (étape, rôle, révision).",
   state:"État du dossier",stage:"Étape",revision:"Révision",wait:"Attente depuis l'arrivée",priority:"Priorité enregistrée",due:"Réévaluation due",overdue:"Réévaluation en retard",none:"Non enregistrée",
@@ -65,7 +71,8 @@ const dict={
    stepRequest:"Demandée",stepAccept:"Acceptée",stepAck:"Accusé de réception",stepFinal:"Finalisée",pending:"En attente",at:"à",by:"Membre du personnel",ref:"réf.",
    unaccepted:"Transmission demandée et pas encore acceptée par le clinicien destinataire.",receiver:"Clinicien destinataire",
    requestGroup:"Demander la transmission",receiveGroup:"Étapes du clinicien destinataire",finalGroup:"Terminer la transmission",
-   decline:"Refuser la transmission",declineReason:"Motif du refus (obligatoire)",absentGroup:"Patient absent à l'appel",absent:"Patient absent",absentReason:"Motif (obligatoire)",absentHint:"Remet le dossier en file d'attente, en pause, avec le motif enregistré."}}
+   decline:"Refuser la transmission",declineReason:"Motif du refus (obligatoire)",absentGroup:"Patient absent à l'appel",absent:"Patient absent",absentReason:"Motif (obligatoire)",absentHint:"Remet le dossier en file d'attente, en pause, avec le motif enregistré.",
+   handoffNav:"Orientations directes du patient",toQueue:"File de triage",toAssess:"Évaluation",toChart:"Dossier consultation",toBeds:"Tableau des lits"}}
 } as const;
 /** Plain EN/FR names for triage stages and recorded triage operations. Unlisted codes fall back to stateLabel. */
 const TRIAGE_WORDS:Record<string,[string,string]>={
@@ -109,6 +116,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [f,setF]=useState({symptoms:"",obsCode:"",obsValue:"",obsUnit:"",obsTime:"",priority:"",reason:"",findings:"",reviseReason:"",clinician:"",destination:"",note:"",declineReason:"",absentReason:""});
  const ids=useRef(new Map<string,string>());
+ const autoLoaded=useRef(false);
  useFacilityProfile();
  const statusRef=useRef<HTMLDivElement>(null);
  const [events,setEvents]=useState<Event[]|null>(null);
@@ -131,7 +139,17 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
   }catch{setQueue([]);setListState("failed");}
  }
  useEffect(()=>{if(isS05)void loadQueue();},[isS05]);// eslint-disable-line react-hooks/exhaustive-deps
- useEffect(()=>{if(isS05&&kase)void load();},[isS05,kase]);// eslint-disable-line react-hooks/exhaustive-deps
+ useEffect(()=>{
+  if(autoLoaded.current||typeof window==="undefined")return;
+  autoLoaded.current=true;
+  const params=new URLSearchParams(window.location.search);
+  const p=(params.get("patient")??"").trim().toLowerCase();
+  const c=(params.get("case")??"").trim().toLowerCase();
+  if(UUID.test(p)&&UUID.test(c)){
+   setPatient(p);setKase(c);
+  }
+ },[]);
+ useEffect(()=>{if(UUID.test(patient)&&UUID.test(kase)&&!info)void load();},[patient,kase]);// eslint-disable-line react-hooks/exhaustive-deps
  const pick=(row:{patientId:string;caseId:string}|null)=>{setPatient(row?.patientId??"");setKase(row?.caseId??"");setInfo(null);setEvents(null);setBefore(null);setReceiverRef("");setNotice("");};
  const set=(k:keyof typeof f)=>(v:string)=>setF(s=>({...s,[k]:v}));
  const fail=(s:number,code?:unknown)=>s===409&&code==="maker_checker_required"?t.eMaker:s===401?t.e401:s===404||s===403?t.e404:s===409?t.e409:s===412?t.e412:s===422?t.e422:t.e503;
@@ -217,7 +235,11 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const overdue=!!info&&(info.overdue||(!!info.reassessmentDueAt&&Date.parse(info.reassessmentDueAt)<Date.now()));
  const prog=events?deriveProgress(events):null;
  const when=(iso:string|null)=>iso?showTime(iso):t.x.pending;
- const who=usePatientIdentities(queue.map(r=>r.patientId));
+ const whoIds=[...new Set([...queue.map(r=>r.patientId),...(UUID.test(patient)?[patient]:[])])];
+ const who=usePatientIdentities(whoIds);
+ const allergy=usePatientAllergyStatus(UUID.test(patient)?patient:null,lang);
+ const handoff=(pid:string)=>(e:MouseEvent<HTMLAnchorElement>)=>{if(isEncounterNavigation(e))setPatientHandoff(pid);};
+ const caseQs=UUID.test(patient)&&UUID.test(kase)?new URLSearchParams({patient,case:kase}).toString():"";
  const ListIcon=listState==="loading"?LoaderCircle:listState==="empty"?Inbox:listState==="signin"?LogIn:listState==="denied"?Lock:CircleAlert;
  const shortRef=(id:string)=>id?t.x.by+" · "+t.x.ref+" "+id.slice(0,8):t.x.by;
  return <section className={styles.root+" "+cx.cmd} lang={lang} aria-label={title} data-m03-command-screen={screen}>
@@ -241,6 +263,23 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
    <div className={styles.actions}><button type="submit" disabled={busy}>{info?<RefreshCw size={20} aria-hidden="true"/>:<FolderOpen size={20} aria-hidden="true"/>}{info?t.reload:t.load}</button></div>
   </form>}
   <div aria-live="polite" ref={statusRef} tabIndex={-1}>{busy&&<p className={styles.notice}>{t.busy}</p>}{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {info&&isS05&&UUID.test(patient)&&(
+   <div className={styles.panel}>
+    <PatientBanner
+     name={patientLabel(who[patient],lang)}
+     identifier={kase.slice(0,8).toUpperCase()}
+     location={triageWord(info.stage,lang)}
+     allergy={allergy}
+     lang={lang}
+    />
+    <nav className={styles.actions} aria-label={t.x.handoffNav}>
+     <Link className={cx.secondary} href={`${screenPath("M03-S01")}?${caseQs}`} onClick={handoff(patient)}><ListOrdered size={16} aria-hidden="true"/>{t.x.toQueue}</Link>
+     <Link className={cx.secondary} href={`${screenPath("M03-S03")}?${caseQs}`} onClick={handoff(patient)}><ClipboardCheck size={16} aria-hidden="true"/>{t.x.toAssess}</Link>
+     <Link className={cx.secondary} href={`${screenPath("M05-S01")}?${new URLSearchParams({patientId:patient}).toString()}`} onClick={handoff(patient)}><FileText size={16} aria-hidden="true"/>{t.x.toChart}</Link>
+     <Link className={cx.secondary} href={`${screenPath("M04-S04")}?${new URLSearchParams({patientId:patient}).toString()}`} onClick={handoff(patient)}><BedDouble size={16} aria-hidden="true"/>{t.x.toBeds}</Link>
+    </nav>
+   </div>
+  )}
   {info&&<div className={styles.panel}><h3>{t.state}</h3><dl>
    <dt>{t.stage}</dt><dd>{triageWord(info.stage,lang)}</dd>
    <dt>{t.wait}</dt><dd>{info.waitSeconds===null?"—":info.waitSeconds+" "+t.seconds}</dd>

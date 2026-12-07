@@ -48,3 +48,7 @@
 
 /* v2.2 triage evidence: preserve recorded acuity and refusal semantics. */
 .syn-audit h1{font-weight:600}.syn-audit-summary>div{border-radius:var(--radius-card)}.syn-audit-scroll{overscroll-behavior-inline:contain}.syn-audit-scroll td{font-size:1rem;line-height:1.5}.syn-audit-scroll th{font-size:.875rem}@media(max-width:767px){.syn-audit{padding:16px}.syn-audit-header,.syn-audit-panel{padding:16px}.syn-audit h1{font-size:1.5rem;line-height:1.333}.syn-audit-language{flex-wrap:wrap}}
+.syn-audit-context{display:grid;gap:10px;margin:12px 0 16px}
+.syn-audit-handoff{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.syn-audit-handoff a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border:1px solid var(--control-border,#64748b);border-radius:6px;background:#fff;color:#073656;font-size:.875rem;font-weight:600;text-decoration:none}
+.syn-audit-handoff a:hover{background:#eaf2ff;border-color:#073656}

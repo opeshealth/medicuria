@@ -1,5 +1,6 @@
 "use client";
-import {History,Ban,ChevronRight,ClipboardCheck,LayoutGrid,List,RefreshCw,Save,ScanBarcode,Send,Syringe,UserCheck} from "lucide-react";
+import {Activity,AlertTriangle,BedDouble,ClipboardList,FileText,History,Ban,ChevronRight,ClipboardCheck,LayoutGrid,List,MessagesSquare,RefreshCw,Save,ScanBarcode,Send,Syringe,UserCheck} from "lucide-react";
+import Link from "next/link";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -9,6 +10,9 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,facilityInputToIso,getFacilityZoneLabel,useConfirmDialog} from "../dashboards/kit";
 import {PatientPicker} from "../shared-pickers/pickers";
+import {isEncounterNavigation,setEncounterContext,takeEncounterContext} from "../encounters/encounter-context";
+import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
+import {handoffToObservationCapture} from "../../lib/m05/observation-handoff";
 import actions from "../shared-pickers/actions.module.css";
 import {UnreadList} from "../app-shell/ListRead";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -18,6 +22,7 @@ import {medicationCall} from "../../lib/dose-administration/client";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {dict,errorText,type Lang,type Key} from "./dose-administration-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import marCss from "./mar.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 
 type Due={doseId:string;patientId:string;medicationDisplay:string|null;scheduledAt:string|null;overdue:boolean};
@@ -32,7 +37,7 @@ type Mar={patientId:string;doses:Dose[];safety:{revision:number;complete:boolean
 type Hist={record:Record<string,unknown>;corrections:Record<string,unknown>[]};
 const NAV_ICONS={"M09-S01":List,"M09-S02":ClipboardCheck,"M09-S03":Syringe,"M09-S04":Ban,"M09-S05":History} as const;
 const SCREENS:{id:DoseAdministrationScreen;key:Key}[]=[{id:"M09-S01",key:"s01"},{id:"M09-S02",key:"s02"},{id:"M09-S03",key:"s03"},{id:"M09-S04",key:"s04"},{id:"M09-S05",key:"s05"}];
-const MAR_SLOTS=[{id:"00",label:"00:00–05:59",from:0,to:5},{id:"06",label:"06:00–11:59",from:6,to:11},{id:"12",label:"12:00–17:59",from:12,to:17},{id:"18",label:"18:00–23:59",from:18,to:23}] as const;
+const MAR_SLOTS=[{id:"00",label:"00:00–05:59",en:"Night",fr:"Nuit",from:0,to:5},{id:"06",label:"06:00–11:59",en:"Morning",fr:"Matin",from:6,to:11},{id:"12",label:"12:00–17:59",en:"Afternoon",fr:"Après-midi",from:12,to:17},{id:"18",label:"18:00–23:59",en:"Evening",fr:"Soir",from:18,to:23}] as const;
 const EMPTY={patient:"",dose:"",orderVersion:"",safetyRev:"",identityMethod:"",scanRef:"",scanReason:"",medSystem:"",medCode:"",doseValue:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",siteSystem:"",siteCode:"",checkId:"",attestationId:"",occurredAt:"",entryMode:"",lateReason:"",downtimeRef:"",outcome:"",reasonCode:"",escalationRef:"",reviewAt:"",kind:"",purpose:""};
 type Form=typeof EMPTY;
 const clean=(o:Record<string,unknown>)=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==""&&v!==undefined&&v!==null));
@@ -64,11 +69,14 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[refusal,setRefusal]=useState("");
  const [mar,setMar]=useState<Mar|null>(null),[hist,setHist]=useState<Hist|null>(null),[witnessInfo,setWitnessInfo]=useState<boolean|null>(null);
  const [marView,setMarView]=useState<"grid"|"table">("grid");
+ const [marStatusFilter,setMarStatusFilter]=useState<"all"|"due"|"overdue"|"given"|"held">("all");
  const [bcmaWristband,setBcmaWristband]=useState(""),[bcmaMedCode,setBcmaMedCode]=useState("");
+ const [encounterId,setEncounterId]=useState("");
+ const [workQuery,setWorkQuery]=useState(""),[overdueOnly,setOverdueOnly]=useState(false);
  const changeLang=(l:Lang)=>{setLang(l);};
  const [work,setWork]=useState<Worklist|null>(null),[workFail,setWorkFail]=useState<{status:number;code:string}|null>(null),[reading,setReading]=useState(false);
  const [marFail,setMarFail]=useState<{status:number;code:string}|null>(null);
- const name=usePatientNames([...(work?.items??[]).map(d=>d.patientId),mar?.patientId]);
+ const name=usePatientNames([...(work?.items??[]).map(d=>d.patientId),mar?.patientId,f.patient]);
  // A command id survives a lost response, so a retry replays instead of recording twice.
  const pending=useRef<Record<string,string>>({});
  const fail=(code:string)=>{setNotice("");if(isRefusalCode(code)){setRefusal(code);return;}setError(t("denied")+(errorText(lang,code)===code.replaceAll("_"," ")?serverMessage(code,lang):errorText(lang,code)));};
@@ -102,16 +110,22 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   setBusy(false);if(r.ok)setHist(r.data);else{setHist(null);fail(r.error);}
  }
  /** Another patient or dose: nothing entered for the previous one travels with the new one. */
- const choosePatient=(patient:string)=>{setF({...EMPTY,patient});setMar(null);setMarFail(null);setHist(null);setWitnessInfo(null);setNotice("");setError("");if(patient)void loadMar(patient);};
+ const choosePatient=(patient:string)=>{if(patient.toLowerCase()!==f.patient.toLowerCase())setEncounterId("");setF({...EMPTY,patient});setMar(null);setMarFail(null);setHist(null);setWitnessInfo(null);setNotice("");setError("");if(patient)void loadMar(patient);};
  const splitCoded=(v:string|null|undefined):[string,string]=>v&&v.includes(" | ")?[v.slice(0,v.indexOf(" | ")),v.slice(v.indexOf(" | ")+3)]:["",v??""];
  const chooseDose=(doseId:string)=>{const d=mar?.doses.find(x=>x.doseId===doseId);const [ms,mc]=splitCoded(d?.medication);const [us,uc]=splitCoded(d?.unit);const [rs,rc]=splitCoded(d?.route);setF(x=>({...EMPTY,patient:x.patient,dose:doseId,orderVersion:d?String(d.orderVersion):"",medSystem:ms,medCode:mc,doseValue:d?.doseValue??"",unitSystem:us,unitCode:uc,routeSystem:rs,routeCode:rc}));setHist(null);setWitnessInfo(null);if(screen==="M09-S05"&&d?.record)void loadHistory(doseId);};
- const carry=()=>handOff({patient:f.patient,dose:f.dose,orderVersion:f.orderVersion,checkId:f.checkId,safetyRev:f.safetyRev});
+ const carry=()=>{handOff({patient:f.patient,dose:f.dose,orderVersion:f.orderVersion,checkId:f.checkId,safetyRev:f.safetyRev});if(f.patient&&encounterId)setEncounterContext({patient:f.patient,encounter:encounterId});else if(f.patient)setPatientHandoff(f.patient);};
  useEffect(()=>{
   const q=new URLSearchParams(location.search);
   const qPatient=q.get("patientId")??q.get("patient")??undefined;
-  if(q.has("patientId")||q.has("patient"))history.replaceState(history.state,"",location.pathname);
-  const c=takeContext()??(qPatient&&uuid.test(qPatient)?{patient:qPatient}:null);
-  if(c?.patient){setF(x=>({...x,patient:c.patient??"",dose:c.dose??"",orderVersion:c.orderVersion??"",checkId:c.checkId??"",safetyRev:c.safetyRev??""}));void loadMar(c.patient);}
+  const qEncounter=q.get("encounterId")??q.get("encounter")??undefined;
+  if(q.has("patientId")||q.has("patient")||q.has("encounterId")||q.has("encounter"))history.replaceState(history.state,"",location.pathname);
+  const encCtx=takeEncounterContext();
+  const handoffPat=takePatientHandoff();
+  const taskCtx=takeContext();
+  const pat=taskCtx?.patient??(qPatient&&uuid.test(qPatient)?qPatient.toLowerCase():undefined)??encCtx?.patient??handoffPat??undefined;
+  const enc=(qEncounter&&uuid.test(qEncounter)?qEncounter.toLowerCase():undefined)??encCtx?.encounter??"";
+  if(enc)setEncounterId(enc);
+  if(pat){setF(x=>({...x,patient:pat,dose:taskCtx?.dose??"",orderVersion:taskCtx?.orderVersion??"",checkId:taskCtx?.checkId??"",safetyRev:taskCtx?.safetyRev??""}));void loadMar(pat);}
   if(screen==="M09-S01")void loadWork();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
@@ -157,7 +171,16 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const codeOf=(v:string|null|undefined)=>v?(v.includes(" | ")?v.slice(v.lastIndexOf(" | ")+3):v):"";
  const doseLabel=(d:Dose)=>[d.medicationDisplay??d.medication,d.doseValue&&d.doseValue+" "+codeOf(d.unit),codeOf(d.route),d.scheduledAt&&showTime(d.scheduledAt),statusText(d.status)].filter(Boolean).join(" · ");
  const selected=mar?.doses.find(d=>d.doseId===f.dose);
- const marByMed=(mar?.doses??[]).reduce<Record<string,Dose[]>>((acc,d)=>{const key=d.medicationDisplay??codeOf(d.medication);(acc[key]??=[]).push(d);return acc;},{});
+ const nowHour=new Date().getHours();
+ const activeMarSlot=MAR_SLOTS.find(sl=>nowHour>=sl.from&&nowHour<=sl.to)?.id??"06";
+ const filteredMarDoses=(mar?.doses??[]).filter(d=>{
+  if(marStatusFilter==="due")return d.status==="DUE"||d.status==="CHECKED";
+  if(marStatusFilter==="overdue")return d.late;
+  if(marStatusFilter==="given")return d.status==="ADMINISTERED";
+  if(marStatusFilter==="held")return d.status==="HELD"||d.status==="REFUSED"||d.status==="OMITTED";
+  return true;
+ });
+ const marByMed=filteredMarDoses.reduce<Record<string,Dose[]>>((acc,d)=>{const key=d.medicationDisplay??codeOf(d.medication);(acc[key]??=[]).push(d);return acc;},{});
  const slotOf=(iso:string|null)=>{if(!iso)return "06";const dt=new Date(iso);const h=Number.isNaN(dt.getTime())?8:dt.getHours();return MAR_SLOTS.find(sl=>h>=sl.from&&h<=sl.to)?.id??"06";};
  const applyBcmaScan=()=>{
   const wb=bcmaWristband.trim(),mc=bcmaMedCode.trim();
@@ -182,6 +205,37 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const siteFields=<>{txt("m09-ss","siteSystem","siteSystem")}{txt("m09-sc","siteCode","siteCode")}</>;
  const heading=SCREENS.find(s=>s.id===screen)!;
  const allergyStatus=usePatientAllergyStatus(f.patient,lang);
+ const filteredWork=(work?.items??[]).filter(d=>{
+  if(overdueOnly&&!d.overdue)return false;
+  const q=workQuery.trim().toLowerCase();
+  if(!q)return true;
+  return name(d.patientId).toLowerCase().includes(q)||(d.medicationDisplay??"").toLowerCase().includes(q)||d.patientId.toLowerCase().includes(q);
+ });
+ const marCounts=mar?{
+  all:mar.doses.length,
+  due:mar.doses.filter(d=>d.status==="DUE"||d.status==="CHECKED").length,
+  overdue:mar.doses.filter(d=>d.late).length,
+  given:mar.doses.filter(d=>d.status==="ADMINISTERED").length,
+  held:mar.doses.filter(d=>d.status==="HELD"||d.status==="REFUSED"||d.status==="OMITTED").length,
+ }:null;
+ const nurseNavLink=(target:string,label:ReactNode,primary=false)=>{
+  const q=new URLSearchParams();
+  if(f.patient&&uuid.test(f.patient))q.set("patientId",f.patient.toLowerCase());
+  if(encounterId&&uuid.test(encounterId))q.set("encounterId",encounterId.toLowerCase());
+  const href=q.size?`${screenPath(target)}?${q.toString()}`:screenPath(target);
+  return <Link key={target} href={href} className={primary?"button":actions.secondary} style={{textDecoration:"none",display:"inline-flex",alignItems:"center",gap:"0.35rem",padding:"0.4rem 0.7rem",fontSize:"0.84rem"}} onClick={e=>{
+   if(!isEncounterNavigation(e)||!f.patient||!uuid.test(f.patient))return;
+   setPatientHandoff(f.patient);
+   if(encounterId&&uuid.test(encounterId)){
+    setEncounterContext({patient:f.patient,encounter:encounterId});
+    if(target==="M06-S01")handoffToObservationCapture({patient:f.patient,encounter:encounterId});
+   }
+  }}>{label}</Link>;
+ };
+ const allergyWarning=allergyStatus.status==="present"?<div role="alert" className={marCss.allergyAlert}>
+  <AlertTriangle size={18} aria-hidden="true"/>
+  <span>{lang==="fr"?"Alerte allergies patient : vérifiez la compatibilité médicamenteuse avant toute administration.":"Active patient allergies on file: verify drug compatibility before administration."}{allergyStatus.summary?` (${allergyStatus.summary})`:""}</span>
+ </div>:null;
  const taskLink=(target:DoseAdministrationScreen,text:string,go:()=>void)=><a href={screenPath(target)} onClick={go}><ChevronRight className="icon-sm" aria-hidden="true"/>{text}</a>;
  const field=(label:Key,value:ReactNode)=><div><dt>{t(label)}</dt><dd>{value||"-"}</dd></div>;
  return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
@@ -191,21 +245,43 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   <p role="note" className={styles.muted}>{t("banner")}</p>
   <div aria-live="polite" role="status">{busy?t("loading"):notice}</div>
   {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}<div role="alert">{error}</div>
-  {f.patient&&uuid.test(f.patient)&&<PatientBanner name={name(f.patient)} identifier={short(f.patient)} demographics={mar?(mar.safety.complete?t("safetyComplete"):t("safetyIncomplete"))+" · "+t("safetyRevision")+" "+mar.safety.revision:undefined} location={selected?doseLabel(selected):undefined} allergy={allergyStatus} lang={lang}/>}
+  {f.patient&&uuid.test(f.patient)&&<>
+   <PatientBanner name={name(f.patient)} identifier={short(f.patient)} demographics={mar?(mar.safety.complete?t("safetyComplete"):t("safetyIncomplete"))+" · "+t("safetyRevision")+" "+mar.safety.revision:undefined} location={selected?doseLabel(selected):undefined} allergy={allergyStatus} lang={lang}/>
+   <div className={styles.actions} aria-label={lang==="fr"?"Actions cliniques du séjour":"Closed-loop nursing actions"} style={{margin:"0.6rem 0 0.85rem"}}>
+    {nurseNavLink("M05-S01",<><FileText size={15} aria-hidden="true"/>{lang==="fr"?"Dossier patient":"Patient chart"}</>,true)}
+    {nurseNavLink("M06-S01",<><Activity size={15} aria-hidden="true"/>{lang==="fr"?"Constantes / NEWS2":"Vitals / NEWS2"}</>)}
+    {nurseNavLink("M04-S04",<><BedDouble size={15} aria-hidden="true"/>{lang==="fr"?"Tableau des lits":"Bed board"}</>)}
+    {nurseNavLink("M10-S01",<><ClipboardList size={15} aria-hidden="true"/>{lang==="fr"?"Tâches infirmières":"Nursing tasks"}</>)}
+    {nurseNavLink("M10-S04",<><MessagesSquare size={15} aria-hidden="true"/>{lang==="fr"?"Transmission SBAR":"SBAR handover"}</>)}
+   </div>
+  </>}
   {screen==="M09-S01"&&<>
    <section className={styles.panel} aria-labelledby="m09-due"><h2 id="m09-due">{t("dueHeading")}</h2>
-    <div className={styles.actions}><button className={actions.secondary} type="button" disabled={reading} onClick={()=>void loadWork()}><RefreshCw aria-hidden="true"/>{t("load")}</button></div>
+    <div className={styles.actions} style={{alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:"0.6rem"}}>
+     <button className={actions.secondary} type="button" disabled={reading} onClick={()=>void loadWork()}><RefreshCw aria-hidden="true"/>{t("load")}</button>
+     {work&&work.items.length>0&&<div style={{display:"flex",alignItems:"center",gap:"0.6rem",flexWrap:"wrap"}}>
+      <input type="search" aria-label={lang==="fr"?"Filtrer par patient ou médicament":"Filter by patient or medication"} placeholder={lang==="fr"?"Rechercher patient ou médicament…":"Search patient or medication…"} value={workQuery} onChange={e=>setWorkQuery(e.target.value)} style={{minHeight:"40px",padding:"0.35rem 0.65rem",border:"1px solid var(--border-strong,#CBD5E1)",borderRadius:"6px",minWidth:"220px"}}/>
+      <label style={{display:"inline-flex",alignItems:"center",gap:"0.4rem",fontSize:"0.875rem",fontWeight:600}}><input type="checkbox" checked={overdueOnly} onChange={e=>setOverdueOnly(e.target.checked)}/>{lang==="fr"?"En retard uniquement":"Overdue only"} ({work.overdue})</label>
+     </div>}
+    </div>
     {!work?<UnreadList reading={reading} failure={workFail}/>:work.items.length===0?<p role="status">{t("noDue")}</p>:<>
      <p>{t("dueTotal")}: {work.total} · {t("late")}: {work.overdue}{work.total>work.items.length?" · "+t("moreDue"):""}</p>
-     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{t("dueHeading")}</caption><thead><tr><th scope="col">{t("patient")}</th><th scope="col">{t("colMedication")}</th><th scope="col">{t("colScheduled")}</th><th scope="col">{t("colMarkers")}</th></tr></thead>
-      <tbody>{work.items.map(d=><tr key={d.doseId}><td>{name(d.patientId)}</td><td>{d.medicationDisplay??"-"}</td><td>{when(d.scheduledAt)}</td><td>{d.overdue?t("late")+" · ":""}<button className={actions.secondary} type="button" onClick={()=>choosePatient(d.patientId)}><List aria-hidden="true"/>{t("openRecord")}</button></td></tr>)}</tbody></table></div></>}
+     {filteredWork.length===0?<p role="status">{lang==="fr"?"Aucune dose ne correspond au filtre.":"No doses match the active filter."}</p>:<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{t("dueHeading")}</caption><thead><tr><th scope="col">{t("patient")}</th><th scope="col">{t("colMedication")}</th><th scope="col">{t("colScheduled")}</th><th scope="col">{t("colMarkers")}</th></tr></thead>
+      <tbody>{filteredWork.map(d=><tr key={d.doseId}><td>{name(d.patientId)}</td><td>{d.medicationDisplay??"-"}</td><td>{when(d.scheduledAt)}</td><td><div className={marCss.rowActions}>{d.overdue&&<strong>{t("late")} · </strong>}<button className={actions.secondary} type="button" onClick={()=>choosePatient(d.patientId)}><List aria-hidden="true"/>{t("openRecord")}</button><a className="button" href={`${screenPath("M09-S02")}?patientId=${encodeURIComponent(d.patientId.toLowerCase())}`} style={{textDecoration:"none",minHeight:"36px",padding:"0.35rem 0.65rem",fontSize:"0.82rem"}} onClick={()=>handOff({patient:d.patientId,dose:d.doseId})}><ClipboardCheck size={14} aria-hidden="true"/>{lang==="fr"?"Contrôler & donner":"Check & Give"}</a></div></td></tr>)}</tbody></table></div>}</>}
    </section>
    <section className={styles.panel}><Form lang={lang} onSubmit={()=>void loadMar()}>
      <FormSection legend={t("patient")}><PatientPicker id="m09-pat" value={f.patient} onChange={choosePatient} lang={lang} label={t("patient")}/></FormSection>
      <FormActions primary={t("load")} icon={<RefreshCw aria-hidden="true"/>} busy={busy} disabled={!f.patient}/></Form>
     {f.patient&&!mar&&<UnreadList reading={busy} failure={marFail}/>}
     {mar&&<>
-     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"0.75rem"}}>
+     {allergyWarning}
+     {marCounts&&<dl className={marCss.kpiRow}>
+      <div className={marCss.kpiCard}><dt>{lang==="fr"?"Doses dues":"Due doses"}</dt><dd>{marCounts.due}</dd></div>
+      <div className={marCss.kpiCard} data-urgent={marCounts.overdue>0||undefined}><dt>{t("late")}</dt><dd>{marCounts.overdue}</dd></div>
+      <div className={marCss.kpiCard} data-tone="good"><dt>{lang==="fr"?"Administrées":"Administered"}</dt><dd>{marCounts.given}</dd></div>
+      <div className={marCss.kpiCard} data-tone="warn"><dt>{lang==="fr"?"Suspendues / Refusées":"Held / Refused"}</dt><dd>{marCounts.held}</dd></div>
+     </dl>}
+     <div className={marCss.marHeader}>
       <div>
        <h2>{t("safetyHeading")}</h2>
        <p data-safety-complete={String(mar.safety.complete)}>{mar.safety.complete?t("safetyComplete"):t("safetyIncomplete")} · {t("safetyRevision")} {mar.safety.revision}{mar.safety.missingInputIds.length?" · "+t("missing")+": "+mar.safety.missingInputIds.join(", "):""}{mar.safety.staleInputIds.length?" · "+t("stale")+": "+mar.safety.staleInputIds.join(", "):""}</p>
@@ -216,19 +292,27 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
        <button type="button" className={actions.secondary} onClick={()=>window.print()}>{lang==="fr"?"Imprimer la feuille MAR":"Print MAR sheet"}</button>
       </div>
      </div>
-     {mar.doses.length===0?<p>{t("noDoses")}</p>:marView==="grid"?<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{lang==="fr"?"Feuille d’administration 24 h (MAR)":"24-Hour Medication Administration Record (MAR)"}: {name(mar.patientId)}</caption>
-      <thead><tr><th scope="col">{t("colMedication")}</th>{MAR_SLOTS.map(sl=><th scope="col" key={sl.id}>{sl.label}</th>)}</tr></thead>
+     {marCounts&&mar.doses.length>0&&<div className={marCss.filterBar} role="group" aria-label={lang==="fr"?"Filtrer les doses MAR":"Filter MAR doses"}>
+      {([
+       ["all",lang==="fr"?"Toutes":"All",marCounts.all],
+       ["due",lang==="fr"?"Dues":"Due",marCounts.due],
+       ["overdue",t("late"),marCounts.overdue],
+       ["given",lang==="fr"?"Administrées":"Administered",marCounts.given],
+       ["held",lang==="fr"?"Suspendues / Refusées":"Held / Refused",marCounts.held],
+      ] as const).map(([k,label,cnt])=><button key={k} type="button" className={marCss.filterBtn} aria-pressed={marStatusFilter===k} onClick={()=>setMarStatusFilter(k)}>{label} ({cnt})</button>)}
+     </div>}
+     {mar.doses.length===0?<p>{t("noDoses")}</p>:filteredMarDoses.length===0?<p role="status">{lang==="fr"?"Aucune dose ne correspond à ce filtre MAR.":"No MAR doses match the active status filter."}</p>:marView==="grid"?<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{lang==="fr"?"Feuille d’administration 24 h (MAR)":"24-Hour Medication Administration Record (MAR)"}: {name(mar.patientId)}</caption>
+      <thead><tr><th scope="col">{t("colMedication")}</th>{MAR_SLOTS.map(sl=><th scope="col" key={sl.id} className={sl.id===activeMarSlot?marCss.currentColHead:undefined}><div className={marCss.shiftHead}><span>{sl[lang]} · {sl.label}</span>{sl.id===activeMarSlot&&<span className={marCss.shiftNow}>{lang==="fr"?"Poste actuel":"Current shift"}</span>}</div></th>)}</tr></thead>
       <tbody>{Object.entries(marByMed).map(([medName,doses])=><tr key={medName}>
        <td><strong>{medName}</strong><br/><small className={styles.muted}>{doses[0].doseValue} {codeOf(doses[0].unit)} · {codeOf(doses[0].route)}</small></td>
        {MAR_SLOTS.map(sl=>{
         const cellDoses=doses.filter(d=>slotOf(d.scheduledAt)===sl.id);
-        return <td key={sl.id} style={{verticalAlign:"top",minWidth:"150px"}}>{cellDoses.length===0?<span className={styles.muted}>—</span>:cellDoses.map(d=>{
+        return <td key={sl.id} className={sl.id===activeMarSlot?marCss.currentColCell:undefined} style={{verticalAlign:"top",minWidth:"150px"}}>{cellDoses.length===0?<span className={styles.muted}>—</span>:cellDoses.map(d=>{
          const go=()=>handOff({patient:mar.patientId,dose:d.doseId,orderVersion:String(d.orderVersion)});
-         const bg=d.late?"var(--danger-bg-v3,#FDECEC)":d.status==="ADMINISTERED"?"var(--success-bg-v3,#EAF6ED)":d.status==="HELD"||d.status==="REFUSED"?"var(--warning-bg-v3,#FFF4D8)":"var(--canvas,#F7F5F0)";
-         const bd=d.late?"var(--danger-border,#C47B7B)":d.status==="ADMINISTERED"?"var(--success-border,#72A483)":d.status==="HELD"||d.status==="REFUSED"?"var(--warning-border,#B28A48)":"var(--divider,#D9E0E7)";
-         return <div key={d.doseId} data-dose-status={d.status} style={{border:`1px solid ${bd}`,background:bg,borderRadius:"6px",padding:"0.45rem 0.55rem",marginBottom:"0.35rem",fontSize:"0.84rem"}}>
-          <div style={{fontWeight:600,fontVariantNumeric:"tabular-nums"}}>{when(d.scheduledAt)} · {statusText(d.status)}{d.late?` (${t("late")})`:""}</div>
-          <div style={{display:"flex",gap:"0.5rem",flexWrap:"wrap",marginTop:"0.25rem"}}>
+         const tone=d.late?"overdue":d.status==="ADMINISTERED"?"given":d.status==="HELD"||d.status==="REFUSED"?"held":undefined;
+         return <div key={d.doseId} data-dose-status={d.status} data-tone={tone} className={marCss.doseCard}>
+          <div className={marCss.doseCardTime}>{when(d.scheduledAt)} · {statusText(d.status)}{d.late?` (${t("late")})`:""}</div>
+          <div className={marCss.doseCardLinks}>
            {(d.status==="DUE"||d.status==="CHECKED")&&<>{taskLink("M09-S02",t("open"),go)}{taskLink("M09-S04",t("s04"),go)}</>}
            {d.record&&taskLink("M09-S05",t("s05"),go)}
           </div>
@@ -237,13 +321,13 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
        })}
       </tr>)}</tbody></table></div>:<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{t("s01")+": "+name(mar.patientId)}</caption>
       <thead><tr><th scope="col">{t("colMedication")}</th><th scope="col">{t("colDoseUnit")}</th><th scope="col">{t("colRoute")}</th><th scope="col">{t("colScheduled")}</th><th scope="col">{t("colActual")}</th><th scope="col">{t("colStatus")}</th><th scope="col">{t("colMarkers")}</th></tr></thead>
-      <tbody>{mar.doses.map(d=>{const go=()=>handOff({patient:mar.patientId,dose:d.doseId,orderVersion:String(d.orderVersion)});return <tr key={d.doseId}><td>{d.medicationDisplay??codeOf(d.medication)}</td><td>{d.doseValue} {codeOf(d.unit)}</td><td>{codeOf(d.route)}</td><td>{when(d.scheduledAt)}</td><td>{when(d.record?.occurredAt)}</td><td data-dose-status={d.status}>{statusText(d.status)}</td><td>{d.late?t("late"):d.status==="HELD"?t("held"):"-"}{(d.status==="DUE"||d.status==="CHECKED")&&<><br/>{taskLink("M09-S02",t("open"),go)}<br/>{taskLink("M09-S04",t("s04"),go)}</>}{d.record&&<><br/>{taskLink("M09-S05",t("s05"),go)}</>}</td></tr>;})}</tbody></table></div>}
+      <tbody>{filteredMarDoses.map(d=>{const go=()=>handOff({patient:mar.patientId,dose:d.doseId,orderVersion:String(d.orderVersion)});return <tr key={d.doseId}><td>{d.medicationDisplay??codeOf(d.medication)}</td><td>{d.doseValue} {codeOf(d.unit)}</td><td>{codeOf(d.route)}</td><td>{when(d.scheduledAt)}</td><td>{when(d.record?.occurredAt)}</td><td data-dose-status={d.status}>{statusText(d.status)}</td><td>{d.late?t("late"):d.status==="HELD"?t("held"):"-"}{(d.status==="DUE"||d.status==="CHECKED")&&<><br/>{taskLink("M09-S02",t("open"),go)}<br/>{taskLink("M09-S04",t("s04"),go)}</>}{d.record&&<><br/>{taskLink("M09-S05",t("s05"),go)}</>}</td></tr>;})}</tbody></table></div>}
     </>}
    </section></>}
-  {screen==="M09-S02"&&<section className={styles.panel}><p className={styles.muted}>{t("checkHint")}</p><p className={styles.muted}>{t("manualHint")}</p>
-   <div style={{border:"1px solid var(--divider,#D9E0E7)",background:"var(--canvas,#F7F5F0)",borderRadius:"var(--radius-card,8px)",padding:"0.85rem 1rem",marginBottom:"1rem"}}>
-    <div style={{display:"flex",alignItems:"center",gap:"0.5rem",fontWeight:600,marginBottom:"0.5rem",color:"var(--brand,#073656)"}}><ScanBarcode className="icon-md" aria-hidden="true"/>{lang==="fr"?"Vérification par code-barres au chevet (BCMA)":"Bedside Barcode Verification (BCMA)"}</div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:"0.75rem",alignItems:"end"}}>
+  {screen==="M09-S02"&&<section className={styles.panel}>{allergyWarning}<p className={styles.muted}>{t("checkHint")}</p><p className={styles.muted}>{t("manualHint")}</p>
+   <div className={marCss.bcmaBox}>
+    <div className={marCss.bcmaTitle}><ScanBarcode className="icon-md" aria-hidden="true"/>{lang==="fr"?"Vérification par code-barres au chevet (BCMA)":"Bedside Barcode Verification (BCMA)"}</div>
+    <div className={marCss.bcmaGrid}>
      <Field label={lang==="fr"?"Code-barres bracelet patient":"Patient wristband barcode"} lang={lang}><input id="m09-bcma-wb" value={bcmaWristband} onChange={e=>setBcmaWristband(e.target.value)} placeholder="WB-..." autoComplete="off"/></Field>
      <Field label={lang==="fr"?"Code-barres produit / médicament":"Medication unit-dose barcode"} lang={lang}><input id="m09-bcma-med" value={bcmaMedCode} onChange={e=>setBcmaMedCode(e.target.value)} placeholder="NDC / GTIN / Code" autoComplete="off"/></Field>
      <button type="button" className={actions.secondary} onClick={applyBcmaScan}><ScanBarcode className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Appliquer le scan":"Apply barcode scan"}</button>
@@ -260,7 +344,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
     <FormActions primary={t("attest")} icon={<UserCheck aria-hidden="true"/>} busy={busy} disabled={!f.purpose||!f.dose}/></Form>
    {f.attestationId&&<p role="status">{t("attestationId")}: {f.attestationId}</p>}
   </section>}
-  {screen==="M09-S03"&&<section className={styles.panel}><Form lang={lang} onSubmit={()=>void record()}>{picker}
+  {screen==="M09-S03"&&<section className={styles.panel}>{allergyWarning}<Form lang={lang} onSubmit={()=>void record()}>{picker}
     <FormSection legend={t("checkLegend")} columns={2}>{txt("m09-chk","checkId","checkId")}{txt("m09-sr","safetyRev","safetyRev",{required:true,numeric:true})}</FormSection>
     {givenFields}
     <FormSection legend={t("whenLegend")} columns={2} note={t("actorNote")}>{siteFields}<FacilityDateTimeInput id="m09-at" label={t("occurredAt")} lang={lang} required value={f.occurredAt} onChange={up("occurredAt")}/>

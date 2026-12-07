@@ -2,13 +2,15 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
-import {ArrowRightLeft,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,Footprints,Hourglass,List,Save,Send,Siren,UserPlus,type LucideIcon} from "lucide-react";
+import {ArrowRightLeft,BedDouble,CalendarCheck,CalendarDays,CalendarX,ClipboardCheck,FileText,Footprints,Hourglass,List,Save,Send,Siren,UserPlus,type LucideIcon} from "lucide-react";
 import styles from "./EmergencyIntakeWorkbench.module.css";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
 import act from "../shared-pickers/actions.module.css";
 import {useConfirmDialog} from "../dashboards/kit";
+import {setPatientHandoff} from "../encounters/patient-handoff";
+import {isEncounterNavigation} from "../encounters/encounter-context";
 type Locale="en"|"fr";
 /** Same closed set as TriageIntakeService.ARRIVAL_CHANNELS; the server refuses anything else; add modes there first. */
 const ARRIVAL=["WALK_IN","APPOINTMENT","REFERRAL","TRANSFER"] as const;
@@ -20,6 +22,10 @@ type FieldError="dob"|"age"|"name";
 type Notice="invalid"|"ok"|"replay"|"e401"|"e404"|"e503"|"reconcile";
 const ARRIVAL_ICON:Record<Arrival,LucideIcon>={WALK_IN:Footprints,APPOINTMENT:CalendarCheck,REFERRAL:Send,TRANSFER:ArrowRightLeft};
 const BIRTH_ICON:Record<Birth,LucideIcon>={UNKNOWN:CalendarX,ESTIMATED_AGE:Hourglass,KNOWN:CalendarDays};
+const CONCERN_PRESETS:Record<Locale,readonly string[]>={
+ en:["Chest pain","Shortness of breath","Trauma / injury","Fever / suspected sepsis","Altered mental status","Severe abdominal pain"],
+ fr:["Douleur thoracique","Détresse respiratoire","Traumatisme / blessure","Fièvre / suspicion de sepsis","Altération de la conscience","Douleur abdominale aiguë"],
+};
 const emptyArrival=()=>({arrival:"WALK_IN" as Arrival,birth:"UNKNOWN" as Birth,name:"",dob:"",age:"",lang:"en" as Locale});
 const dict={
  en:{title:"Emergency intake",language:"Language",
@@ -29,8 +35,8 @@ const dict={
   submit:"Register emergency arrival",sending:"Registering…",
   invalid:"Check the date of birth or estimated age.",ok:"Emergency arrival registered.",replay:"This arrival was already registered; the original result is shown.",
   resultTitle:"Arrival registered",provisional:"Provisional identity",sumName:"Patient",unknownName:"Name not known",sumArrival:"Arrival mode",sumAt:"Registered at",
-  assess:"Start triage assessment",assessHint:"The new case opens in the triage assessment screen.",another:"Register another arrival",toQueue:"Triage queue",
-  concern:"Presenting concern",concernHint:"Why the patient came. Up to 500 characters.",concernSave:"Save presenting concern",concernSaved:"Presenting concern saved on this case.",concernFail:"The presenting concern was not saved. Try again, or record it in the triage assessment.",
+  assess:"Start triage assessment",assessHint:"The new case opens directly with patient context preserved.",another:"Register another arrival",toQueue:"Open in triage queue",toBeds:"Place in bed",toChart:"Patient chart",
+  concern:"Presenting concern",concernHint:"Why the patient came. Tap a quick concern or type up to 500 characters.",concernQuick:"Common ED concerns",concernSave:"Save presenting concern",concernSaved:"Presenting concern saved on this case.",concernFail:"The presenting concern was not saved. Try again, or record it in the triage assessment.",
   errDob:"Enter a real date as YYYY-MM-DD, not in the future.",errAge:"Enter a whole number of years from 0 to 130.",errName:"Use 200 characters or fewer.",
   retry:"Retry the original registration",next:"Register a different patient",reconcile:"Check the previous arrival with the intake team before entering that person again.",
   e401:"Your session has ended. Sign in again.",e404:"You do not have access to emergency intake.",e503:"Registration is unconfirmed. Retry the original request to finish this arrival."},
@@ -41,8 +47,8 @@ const dict={
   submit:"Enregistrer l’arrivée en urgence",sending:"Enregistrement…",
   invalid:"Vérifiez la date de naissance ou l’âge estimé.",ok:"Arrivée en urgence enregistrée.",replay:"Cette arrivée était déjà enregistrée ; le résultat initial est affiché.",
   resultTitle:"Arrivée enregistrée",provisional:"Identité provisoire",sumName:"Patient",unknownName:"Nom inconnu",sumArrival:"Mode d’arrivée",sumAt:"Enregistrée à",
-  assess:"Commencer l’évaluation de triage",assessHint:"Le nouveau dossier s’ouvre dans l’écran d’évaluation de triage.",another:"Enregistrer une autre arrivée",toQueue:"File de triage",
-  concern:"Motif d’arrivée",concernHint:"Pourquoi le patient est venu. 500 caractères maximum.",concernSave:"Enregistrer le motif d’arrivée",concernSaved:"Motif d’arrivée enregistré sur ce dossier.",concernFail:"Le motif d’arrivée n’a pas été enregistré. Réessayez ou saisissez-le dans l’évaluation de triage.",
+  assess:"Commencer l’évaluation de triage",assessHint:"Le nouveau dossier s’ouvre directement avec le contexte patient conservé.",another:"Enregistrer une autre arrivée",toQueue:"Ouvrir dans la file",toBeds:"Attribuer un lit",toChart:"Dossier patient",
+  concern:"Motif d’arrivée",concernHint:"Pourquoi le patient est venu. Touchez un motif rapide ou saisissez jusqu'à 500 caractères.",concernQuick:"Motifs fréquents aux urgences",concernSave:"Enregistrer le motif d’arrivée",concernSaved:"Motif d’arrivée enregistré sur ce dossier.",concernFail:"Le motif d’arrivée n’a pas été enregistré. Réessayez ou saisissez-le dans l’évaluation de triage.",
   errDob:"Saisissez une date réelle au format AAAA-MM-JJ, non future.",errAge:"Saisissez un nombre entier d’années entre 0 et 130.",errName:"200 caractères au maximum.",
   retry:"Renvoyer la demande initiale",next:"Enregistrer un autre patient",reconcile:"Vérifiez l’arrivée précédente auprès de l’équipe d’accueil avant de réinscrire cette personne.",
   e401:"Votre session a expiré. Reconnectez-vous.",e404:"Vous n’avez pas accès à l’admission en urgence.",e503:"L’enregistrement reste à confirmer. Renvoyez la demande initiale pour terminer l’enregistrement de cette arrivée."}
@@ -117,6 +123,17 @@ export function EmergencyIntakeWorkbench(){
    setConcernState(res.status===200?"ok":"fail");
   }catch{setConcernState("fail");}
  };
+ const appendConcern=(preset:string)=>{
+  if(concernState==="busy"||concernState==="ok")return;
+  setConcern(prev=>{
+   const clean=prev.trim();
+   if(!clean)return preset;
+   if(clean.toLowerCase().includes(preset.toLowerCase()))return prev;
+   const next=`${clean}; ${preset}`;
+   return next.length<=500?next:prev;
+  });
+  setConcernState("");
+ };
  const nextPatient=async()=>{
   if(sending.current)return;
   if(pending){
@@ -125,8 +142,13 @@ export function EmergencyIntakeWorkbench(){
   }
   setPending(null);setDone(null);setNotice(null);setTouched(false);setF(emptyArrival());setConcern("");setConcernState("");concernId.current=null;
  };
- /** M03-S03 hand-off: the assessment screen selects the case from these two query parameters. */
- const assessHref=(d:Done)=>screenPath("M03-S03")+"?"+new URLSearchParams({patient:d.patientId,case:d.caseId}).toString();
+ /** Hand-offs preserve both URL query params and in-memory patient handoff context. */
+ const caseParams=(d:Done)=>new URLSearchParams({patient:d.patientId,case:d.caseId}).toString();
+ const assessHref=(d:Done)=>screenPath("M03-S03")+"?"+caseParams(d);
+ const queueHref=(d:Done)=>screenPath("M03-S01")+"?"+caseParams(d);
+ const bedHref=(d:Done)=>screenPath("M04-S04")+"?"+new URLSearchParams({patientId:d.patientId}).toString();
+ const chartHref=(d:Done)=>screenPath("M05-S01")+"?"+new URLSearchParams({patientId:d.patientId}).toString();
+ const handoff=(patientId:string)=>(e:MouseEvent<HTMLAnchorElement>)=>{if(isEncounterNavigation(e))setPatientHandoff(patientId);};
  const clock=(iso:string)=>new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit"}).format(new Date(iso));
  const isError=notice!==null&&ERRORS.has(notice);
  return <section className={styles.root} lang={lang} data-screen-id="M03-S02">
@@ -161,15 +183,20 @@ export function EmergencyIntakeWorkbench(){
     <div><dt>{t.sumArrival}</dt><dd>{t.arrivalNames[done.arrival]}</dd></div>
     <div><dt>{t.sumAt}</dt><dd>{clock(done.at)}</dd></div>
    </dl>
+   <div className={styles.presets} role="group" aria-label={t.concernQuick}>
+    {CONCERN_PRESETS[lang].map(preset=><button key={preset} type="button" className={styles.presetChip} disabled={concernState==="busy"||concernState==="ok"} onClick={()=>appendConcern(preset)}>+ {preset}</button>)}
+   </div>
    <label className={styles.field} htmlFor="ei-concern">{t.concern} <span className={styles.hint}>{t.concernHint}</span>
     <textarea id="ei-concern" rows={2} maxLength={500} value={concern} disabled={concernState==="busy"||concernState==="ok"} onChange={e=>{setConcern(e.target.value);setConcernState("");}}/></label>
    {concernState!=="ok"&&<div className={styles.actions}><button className={act.secondary} type="button" disabled={concernState==="busy"||!concern.trim()} onClick={()=>void saveConcern()}><Save aria-hidden="true"/>{t.concernSave}</button></div>}
    <div aria-live="polite">{concernState==="ok"&&<p className={styles.notice}>{t.concernSaved}</p>}{concernState==="fail"&&<p className={`${styles.notice} ${styles.error}`} role="alert">{t.concernFail}</p>}</div>
    <p className={styles.hint}>{t.assessHint}</p>
    <div className={styles.actions}>
-    <Link className={styles.linkPrimary} href={assessHref(done)}><ClipboardCheck aria-hidden="true"/>{t.assess}</Link>
-    <button className={act.secondary} type="button" onClick={()=>void nextPatient()}>{t.another}</button>
-    <Link className={styles.linkSecondary} href={screenPath("M03-S01")}><List aria-hidden="true"/>{t.toQueue}</Link>
+    <Link className={styles.linkPrimary} href={assessHref(done)} onClick={handoff(done.patientId)}><ClipboardCheck aria-hidden="true"/>{t.assess}</Link>
+    <Link className={styles.linkSecondary} href={queueHref(done)} onClick={handoff(done.patientId)}><List aria-hidden="true"/>{t.toQueue}</Link>
+    <Link className={styles.linkSecondary} href={bedHref(done)} onClick={handoff(done.patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link>
+    <Link className={styles.linkSecondary} href={chartHref(done)} onClick={handoff(done.patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link>
+    <button className={act.secondary} type="button" onClick={()=>void nextPatient()}><UserPlus aria-hidden="true"/>{t.another}</button>
    </div>
   </section>}
   {dialog}

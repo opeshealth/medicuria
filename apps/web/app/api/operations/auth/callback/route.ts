@@ -1,7 +1,7 @@
 import {operationsSignInError} from "../../../../../lib/auth-navigation-error.mjs";
 import {NextRequest,NextResponse} from "next/server";
-import {OPS_COOKIE,opsCallback,opsConfig,opsCookieDefaults,
- opsDiscovery,opsEqual,opsRandom} from "../../../../../lib/operations-auth";
+import {OPS_COOKIE,opsCallback,opsConfig,opsCookieOptions,
+ opsDiscovery,opsEqual,opsRandom,opsRequestOrigin} from "../../../../../lib/operations-auth";
 import {demoLoginEnabled,demoRole} from "../../../../../lib/demo-login.mjs";
 import {patientCookieName} from "../../../../../lib/m18/patient-policy";
 import {serviceBearer} from "../../../../../lib/service-token";
@@ -16,6 +16,7 @@ export async function GET(request:NextRequest){
  const verifier=request.cookies.get(OPS_COOKIE.verifier)?.value||"";
  try{
   const config=opsConfig();
+  const redirectBase=opsRequestOrigin(request,config);
   if(!state||!stored||!opsEqual(state,stored)||!code||code.length>4096||
     !/^[A-Za-z0-9_~-]{40,128}$/.test(verifier))
    return operationsSignInError(request,400,"invalid_oauth_callback",FLOW_COOKIES);
@@ -41,26 +42,22 @@ export async function GET(request:NextRequest){
   // A scanned consultation-point check-in resumes after sign-in; only the point token is remembered.
   const back=checkInPath(request.cookies.get(CHECKIN_RETURN_COOKIE)?.value);
   const clear=(target:NextResponse)=>{
-   target.cookies.set(CHECKIN_RETURN_COOKIE,"",{...opsCookieDefaults,maxAge:0});
+   target.cookies.set(CHECKIN_RETURN_COOKIE,"",opsCookieOptions({maxAge:0}));
    for(const name of FLOW_COOKIES)
-    target.cookies.set(name,"",{...opsCookieDefaults,maxAge:0});
+    target.cookies.set(name,"",opsCookieOptions({maxAge:0}));
    return target;
   };
   if(demo?.portal){
    // A patient gets only a portal-audience token and no staff session cookies.
    const cookieName=patientCookieName(),portal=await serviceBearer(result.access_token,"portal");
-   if(!cookieName||!portal.ok)return clear(NextResponse.redirect(config.webOrigin+"/login?error=demo",303));
-   const landing=clear(NextResponse.redirect(config.webOrigin+(back??demo.home),303));
-   landing.cookies.set(cookieName,portal.token,{...opsCookieDefaults,maxAge});
+   if(!cookieName||!portal.ok)return clear(NextResponse.redirect(redirectBase+"/login?error=demo",303));
+   const landing=clear(NextResponse.redirect(redirectBase+(back??demo.home),303));
+   landing.cookies.set(cookieName,portal.token,opsCookieOptions({maxAge}));
    return landing;
   }
-  const response=clear(NextResponse.redirect(config.webOrigin+(back??demo?.home??"/workforce"),303));
-  response.cookies.set(OPS_COOKIE.token,result.access_token,{
-   ...opsCookieDefaults,sameSite:"strict",maxAge
-  });
-  response.cookies.set(OPS_COOKIE.csrf,opsRandom(),{
-   path:"/",secure:true,sameSite:"strict",httpOnly:false,maxAge
-  });
+  const response=clear(NextResponse.redirect(redirectBase+(back??demo?.home??"/workforce"),303));
+  response.cookies.set(OPS_COOKIE.token,result.access_token,opsCookieOptions({sameSite:"strict",maxAge}));
+  response.cookies.set(OPS_COOKIE.csrf,opsRandom(),opsCookieOptions({sameSite:"strict",httpOnly:false,maxAge}));
   return response;
  }catch{return operationsSignInError(request,503,"operations_identity_unavailable",FLOW_COOKIES);}
 }

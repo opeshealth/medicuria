@@ -3,8 +3,10 @@
   "version": "0.63.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build"
+    "dev": "next dev -p 3000 -H 0.0.0.0",
+    "build": "next build",
+    "start": "next start -p 3000 -H 0.0.0.0",
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
     "@medicuria/ux-core": "0.63.0",

@@ -6,6 +6,8 @@
  */
 export async function register():Promise<void>{
  if(process.env.NEXT_RUNTIME!=="nodejs")return;
+ const {installSyntheticPreviewFetch}=await import("./lib/synthetic-preview/install.mjs");
+ installSyntheticPreviewFetch();
  const {initializeProductionStaffIdentity}=await import("./lib/staff-identity-production-startup.mjs");
  await initializeProductionStaffIdentity();
 }

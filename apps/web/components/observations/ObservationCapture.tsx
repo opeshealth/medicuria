@@ -1,12 +1,18 @@
 "use client";
-import {Activity,Eraser,Languages,List,RefreshCw,Save} from "lucide-react";
+import {Activity,BedDouble,ClipboardList,Eraser,FileText,Languages,List,MessagesSquare,Pill,RefreshCw,Save} from "lucide-react";
+import Link from "next/link";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {isEncounterNavigation,setEncounterContext,takeEncounterContext} from "../encounters/encounter-context";
+import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
-import {FacilityDateTimeInput,calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,getFacilityZoneLabel,useConfirmDialog,type AvpuLevel} from "../dashboards/kit";
+import {FacilityDateTimeInput,PatientBanner,calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,useConfirmDialog,type AvpuLevel} from "../dashboards/kit";
 import "./observation-governance.css";
 import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/m05/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -58,11 +64,13 @@ type Listed={id:string;code:string;value:string;unit:string;measuredAt:string;st
 /** What the stored record and the alert register answered after a capture. null: not asked. A failed read is "UNREADABLE", never "normal" or "alerted". */
 type Outcome={meaning:string;alert:string;route:string};
 type ListPhase="idle"|"loading"|"ready"|"login"|"denied"|"unavailable";
-const BLANK_VITALS={rr:"",spo2:"",onO2:false,sbp:"",dbp:"",hr:"",temp:"",avpu:"A" as AvpuLevel,scale:"NEWS2" as "NEWS2"|"PEWS"};
+const BLANK_VITALS={rr:"",spo2:"",onO2:false,spo2Scale2:false,sbp:"",dbp:"",hr:"",temp:"",avpu:"A" as AvpuLevel,scale:"NEWS2" as "NEWS2"|"PEWS",pewsBehavior:0 as 0|1|2|3,pewsCardio:0 as 0|1|2|3,pewsResp:0 as 0|1|2|3,pewsPersistent:false};
 export default function ObservationCapture(){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
  const {ask,dialog}=useConfirmDialog(lang);
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState("");
+ const nameOf=usePatientNames([patient]);
+ const allergyStatus=usePatientAllergyStatus(patient,lang);
  const [revision,setRevision]=useState<number|null>(null);
  const [mode,setMode]=useState<"single"|"vitals">("vitals");
  const [vitals,setVitals]=useState(BLANK_VITALS);
@@ -89,10 +97,30 @@ export default function ObservationCapture(){
   handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current=nextPatient+"/"+nextEncounter;setPatient(nextPatient);setEncounter(nextEncounter);setPhase("idle");
  },[ask,clearPrivate,dirty,lang]);
  const deny=useCallback((status:number)=>{handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current="/";setPatient("");setEncounter("");setPhase(status===401?"login":"denied");},[clearPrivate]);
- useEffect(()=>{handoff.current=takeObservationCaptureHandoff()??handoff.current;const seed=handoff.current;if(seed){handoffBoundary.current??=continuityBoundary();setPatient(seed.patient);setEncounter(seed.encounter);setSeedLoad(true);}return()=>{epoch.current++;listEpoch.current++;};},[]);
+ useEffect(()=>{
+  handoff.current=takeObservationCaptureHandoff()??handoff.current;
+  const obsSeed=handoff.current;
+  const q=new URLSearchParams(window.location.search);
+  const qPat=q.get("patientId")??q.get("patient");
+  const qEnc=q.get("encounterId")??q.get("encounter");
+  if(q.has("patientId")||q.has("patient")||q.has("encounterId")||q.has("encounter"))window.history.replaceState(window.history.state,"",window.location.pathname);
+  const encCtx=takeEncounterContext();
+  const patHandoff=takePatientHandoff();
+  const pat=obsSeed?.patient??(qPat&&uuid.test(qPat)?qPat.toLowerCase():undefined)??encCtx?.patient??patHandoff??"";
+  const enc=obsSeed?.encounter??(qEnc&&uuid.test(qEnc)?qEnc.toLowerCase():undefined)??encCtx?.encounter??"";
+  if(obsSeed)handoffBoundary.current??=continuityBoundary();
+  if(pat){
+   setPatient(pat);
+   if(enc){setEncounter(enc);setSeedLoad(true);}
+  }
+  return()=>{epoch.current++;listEpoch.current++;};
+ },[]);
  useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty||pending.current){event.preventDefault();event.returnValue="";}};window.addEventListener("beforeunload",unload);return()=>{window.removeEventListener("beforeunload",unload);};},[dirty]);
  const liveScore=useMemo(()=>{
-  const input={respiratoryRate:vitals.rr?Number(vitals.rr):undefined,spo2:vitals.spo2?Number(vitals.spo2):undefined,onSupplementalOxygen:vitals.onO2,systolicBp:vitals.sbp?Number(vitals.sbp):undefined,heartRate:vitals.hr?Number(vitals.hr):undefined,temperatureC:vitals.temp?Number(vitals.temp):undefined,avpu:vitals.avpu};
+  if(vitals.scale==="PEWS"){
+   return calculatePews({behaviorScore:vitals.pewsBehavior,cardiovascularScore:vitals.pewsCardio,respiratoryScore:vitals.pewsResp,persistentNebsOrVomiting:vitals.pewsPersistent});
+  }
+  const input={respiratoryRate:vitals.rr?Number(vitals.rr):undefined,spo2:vitals.spo2?Number(vitals.spo2):undefined,onSupplementalOxygen:vitals.onO2,spo2Scale2:vitals.spo2Scale2,systolicBp:vitals.sbp?Number(vitals.sbp):undefined,heartRate:vitals.hr?Number(vitals.hr):undefined,temperatureC:vitals.temp?Number(vitals.temp):undefined,avpu:vitals.avpu};
   return calculateNews2(input);
  },[vitals]);
  const loaded=loadedFor===scope&&revision!==null;
@@ -232,11 +260,38 @@ export default function ObservationCapture(){
  },[base,listCode,loaded,scope,deny]);
  const status=phase==="done"?x.done+" "+message:phase==="ready"?x.ready:x[phase];
  const bandColor=liveScore.band==="high"?"#B91C1C":liveScore.band==="medium"?"#B45309":liveScore.band==="low-medium"?"#0369A1":"#15803D";
+ const bedsideLink=(target:string,label:ReactNode,primary=false)=>{
+  const q=new URLSearchParams();
+  if(uuid.test(patient))q.set("patientId",patient.toLowerCase());
+  if(uuid.test(encounter))q.set("encounterId",encounter.toLowerCase());
+  const href=q.size?`${screenPath(target)}?${q.toString()}`:screenPath(target);
+  return <Link key={target} href={href} style={{display:"inline-flex",alignItems:"center",gap:"0.35rem",padding:"0.42rem 0.72rem",minHeight:"40px",borderRadius:"6px",border:primary?"1px solid var(--navy,#073656)":"1px solid var(--border-strong,#CBD5E1)",background:primary?"var(--navy,#073656)":"#FFFFFF",color:primary?"#FFFFFF":"var(--navy,#073656)",fontSize:"0.84rem",fontWeight:600,textDecoration:"none"}} onClick={e=>{
+   if(!isEncounterNavigation(e)||!uuid.test(patient))return;
+   setPatientHandoff(patient);
+   if(uuid.test(encounter))setEncounterContext({patient,encounter});
+  }}>{label}</Link>;
+ };
  return <section className="syn-m06" lang={lang} data-real-screen-id="M06-S01">
   <WorkspaceHomeLink lang={lang}/>
   <header><h1>{x.title}</h1>
    <OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.note}</p>
+  {uuid.test(patient)&&<>
+   <PatientBanner
+    name={nameOf(patient)}
+    identifier={patient.slice(0,8)}
+    demographics={loaded&&revision!==null?(lang==="fr"?`Séjour chargé · rév. ${revision}`:`Encounter loaded · rev. ${revision}`):undefined}
+    allergy={allergyStatus}
+    lang={lang}
+   />
+   <div className="syn-m06-actions" aria-label={lang==="fr"?"Actions cliniques au chevet":"Closed-loop bedside actions"} style={{margin:"0.6rem 0 0.9rem",flexWrap:"wrap"}}>
+    {bedsideLink("M05-S01",<><FileText size={15} aria-hidden="true"/>{lang==="fr"?"Dossier patient":"Patient chart"}</>,true)}
+    {bedsideLink("M09-S01",<><Pill size={15} aria-hidden="true"/>{lang==="fr"?"Feuille MAR 24 h":"24-Hr MAR"}</>)}
+    {bedsideLink("M04-S04",<><BedDouble size={15} aria-hidden="true"/>{lang==="fr"?"Tableau des lits":"Bed board"}</>)}
+    {bedsideLink("M10-S02",<><ClipboardList size={15} aria-hidden="true"/>{lang==="fr"?"Plan de soins":"Care plan"}</>)}
+    {bedsideLink("M10-S04",<><MessagesSquare size={15} aria-hidden="true"/>{lang==="fr"?"Transmission SBAR":"SBAR handover"}</>)}
+   </div>
+  </>}
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>
    <PatientPicker id="obs-patient" lang={lang} value={patient} onChange={id=>{void changeContext(id,"");}}/>
@@ -254,24 +309,36 @@ export default function ObservationCapture(){
    <button type="button" role="tab" aria-selected={mode==="single"} onClick={()=>setMode("single")}>{lang==="fr"?"Observation unique":"Single Observation"}</button>
   </div>}
   {loaded&&mode==="vitals"&&<form className="syn-m06-capture" noValidate onSubmit={e=>{e.preventDefault();void submitVitalsBatch();}} aria-label={lang==="fr"?"Jeu de constantes":"Multiparameter Vitals Set"}>
-   <div className="syn-m06-wide" style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"0.75rem",padding:"0.75rem 1rem",border:`1px solid ${bandColor}`,borderRadius:"8px",background:"#FFFFFF"}}>
-    <div>
-     <strong style={{color:bandColor,fontVariantNumeric:"tabular-nums"}}>{vitals.scale} {lang==="fr"?"Score":"Score"}: {liveScore.total} — {liveScore.band}</strong>
-     <div style={{fontSize:"0.84rem",color:"#475569"}}>{liveScore.clinicalResponse[lang]}</div>
+   <div className="syn-m06-wide" style={{display:"flex",flexDirection:"column",gap:"0.55rem",padding:"0.8rem 1rem",border:`1px solid ${bandColor}`,borderRadius:"8px",background:liveScore.band==="high"?"#FDECEC":liveScore.band==="medium"?"#FFF4D8":"#FFFFFF"}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"0.75rem"}}>
+     <div>
+      <strong style={{color:bandColor,fontVariantNumeric:"tabular-nums"}}>{vitals.scale} {lang==="fr"?"Score":"Score"}: {liveScore.total} — {liveScore.band.toUpperCase()}</strong>
+      <div style={{fontSize:"0.84rem",color:"#334155"}}>{liveScore.clinicalResponse[lang]}</div>
+     </div>
+     <label style={{display:"inline-flex",alignItems:"center",gap:"0.4rem",fontSize:"0.84rem"}}>
+      <span>{lang==="fr"?"Échelle":"Scale"}</span>
+      <select value={vitals.scale} onChange={e=>setVitals(v=>({...v,scale:e.target.value as "NEWS2"|"PEWS"}))}><option value="NEWS2">NEWS2 ({lang==="fr"?"Adulte":"Adult"})</option><option value="PEWS">PEWS ({lang==="fr"?"Pédiatrique":"Paediatric"})</option></select>
+     </label>
     </div>
-    <label style={{display:"inline-flex",alignItems:"center",gap:"0.4rem",fontSize:"0.84rem"}}>
-     <span>{lang==="fr"?"Échelle":"Scale"}</span>
-     <select value={vitals.scale} onChange={e=>setVitals(v=>({...v,scale:e.target.value as "NEWS2"|"PEWS"}))}><option value="NEWS2">NEWS2 ({lang==="fr"?"Adulte":"Adult"})</option><option value="PEWS">PEWS ({lang==="fr"?"Pédiatrique":"Paediatric"})</option></select>
-    </label>
+    {liveScore.breakdown.some(b=>b.score>0)&&<div style={{display:"flex",flexWrap:"wrap",gap:"0.35rem",fontSize:"0.78rem",fontVariantNumeric:"tabular-nums"}}>
+     {liveScore.breakdown.filter(b=>b.score>0).map(b=><span key={b.parameter} style={{padding:"0.15rem 0.5rem",borderRadius:"4px",border:`1px solid ${b.score>=3?"#B91C1C":"#CBD5E1"}`,background:b.score>=3?"#FEE2E2":"#FFFFFF",color:b.score>=3?"#991B1B":"#073656",fontWeight:600}}>{b.parameter}: {b.value} (+{b.score})</span>)}
+    </div>}
    </div>
    <label>{lang==="fr"?"Fréquence respiratoire (/min)":"Respiratory Rate (/min)"}<input type="number" inputMode="decimal" value={vitals.rr} onChange={e=>setVitals(v=>({...v,rr:e.target.value}))} placeholder="12–20"/></label>
-   <label>{lang==="fr"?"SpO2 (%)":"SpO2 (%)"}<input type="number" inputMode="decimal" value={vitals.spo2} onChange={e=>setVitals(v=>({...v,spo2:e.target.value}))} placeholder="96–100"/></label>
+   <label>{lang==="fr"?"SpO2 (%)":"SpO2 (%)"}<input type="number" inputMode="decimal" value={vitals.spo2} onChange={e=>setVitals(v=>({...v,spo2:e.target.value}))} placeholder={vitals.spo2Scale2?"88–92":"96–100"}/></label>
    <label style={{display:"flex",alignItems:"center",gap:"0.45rem"}}><input type="checkbox" checked={vitals.onO2} onChange={e=>setVitals(v=>({...v,onO2:e.target.checked}))}/>{lang==="fr"?"Sous oxygène supplémentaire":"On supplemental O₂"}</label>
+   {vitals.scale==="NEWS2"&&<label style={{display:"flex",alignItems:"center",gap:"0.45rem"}}><input type="checkbox" checked={vitals.spo2Scale2} onChange={e=>setVitals(v=>({...v,spo2Scale2:e.target.checked}))}/>{lang==="fr"?"Échelle 2 SpO₂ (BPCO / cible 88–92 %)":"SpO₂ Scale 2 (hypercapnic 88–92%)"}</label>}
    <label>{lang==="fr"?"PA Systolique (mmHg)":"Systolic BP (mmHg)"}<input type="number" inputMode="decimal" value={vitals.sbp} onChange={e=>setVitals(v=>({...v,sbp:e.target.value}))} placeholder="115"/></label>
    <label>{lang==="fr"?"PA Diastolique (mmHg)":"Diastolic BP (mmHg)"}<input type="number" inputMode="decimal" value={vitals.dbp} onChange={e=>setVitals(v=>({...v,dbp:e.target.value}))} placeholder="75"/></label>
    <label>{lang==="fr"?"Pouls / FC (/min)":"Heart Rate (/min)"}<input type="number" inputMode="decimal" value={vitals.hr} onChange={e=>setVitals(v=>({...v,hr:e.target.value}))} placeholder="72"/></label>
    <label>{lang==="fr"?"Température (°C)":"Temperature (°C)"}<input type="number" step="0.1" inputMode="decimal" value={vitals.temp} onChange={e=>setVitals(v=>({...v,temp:e.target.value}))} placeholder="36.8"/></label>
    <label>{lang==="fr"?"Conscience (AVPU)":"Consciousness (AVPU)"}<select value={vitals.avpu} onChange={e=>setVitals(v=>({...v,avpu:e.target.value as AvpuLevel}))}><option value="A">A — Alert</option><option value="C">C — New Confusion</option><option value="V">V — Voice</option><option value="P">P — Pain</option><option value="U">U — Unresponsive</option></select></label>
+   {vitals.scale==="PEWS"&&<>
+    <label>{lang==="fr"?"PEWS Comportement (0–3)":"PEWS Behaviour (0–3)"}<select value={vitals.pewsBehavior} onChange={e=>setVitals(v=>({...v,pewsBehavior:Number(e.target.value) as 0|1|2|3}))}><option value={0}>0 — {lang==="fr"?"Normal / joueur":"Playing / appropriate"}</option><option value={1}>1 — {lang==="fr"?"Somnolent":"Sleeping"}</option><option value={2}>2 — {lang==="fr"?"Irritable":"Irritable"}</option><option value={3}>3 — {lang==="fr"?"Léthargique / confus":"Lethargic / confused"}</option></select></label>
+    <label>{lang==="fr"?"PEWS Cardiovasculaire (0–3)":"PEWS Cardiovascular (0–3)"}<select value={vitals.pewsCardio} onChange={e=>setVitals(v=>({...v,pewsCardio:Number(e.target.value) as 0|1|2|3}))}><option value={0}>0 — {lang==="fr"?"Rose / TRC 1–2 s":"Pink / CRT 1–2s"}</option><option value={1}>1 — {lang==="fr"?"Pâle / TRC 3 s":"Pale / CRT 3s"}</option><option value={2}>2 — {lang==="fr"?"Gris / TRC 4 s":"Grey / CRT 4s"}</option><option value={3}>3 — {lang==="fr"?"Gris marbré / TRC ≥ 5 s":"Grey mottled / CRT ≥5s"}</option></select></label>
+    <label>{lang==="fr"?"PEWS Respiratoire (0–3)":"PEWS Respiratory (0–3)"}<select value={vitals.pewsResp} onChange={e=>setVitals(v=>({...v,pewsResp:Number(e.target.value) as 0|1|2|3}))}><option value={0}>0 — {lang==="fr"?"Normal":"Normal"}</option><option value={1}>1 — {lang==="fr"?"FR > 10 au-dessus / O₂":"RR >10 above / O₂"}</option><option value={2}>2 — {lang==="fr"?"FR > 20 / tirage":"RR >20 / retractions"}</option><option value={3}>3 — {lang==="fr"?"Détresse / apnée":"Distress / apnea"}</option></select></label>
+    <label style={{display:"flex",alignItems:"center",gap:"0.45rem"}}><input type="checkbox" checked={vitals.pewsPersistent} onChange={e=>setVitals(v=>({...v,pewsPersistent:e.target.checked}))}/>{lang==="fr"?"Aérosols q15min ou vomissements persistants (+2)":"Persistent q15min nebs / vomiting (+2)"}</label>
+   </>}
    <FacilityDateTimeInput label={x.at} lang={lang} value={at} onChange={setAt}/>
    <button type="submit" disabled={busy||!vitalsDirty}><Save aria-hidden="true"/>{lang==="fr"?"Enregistrer le jeu de constantes":"Record Vitals Set"}</button>
   </form>}

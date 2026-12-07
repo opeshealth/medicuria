@@ -1,0 +1,35 @@
+/* 24-Hour MAR & Medication Administration styling — Medicuria v2.2 tokens */
+.allergyAlert{display:flex;align-items:center;gap:10px;padding:12px 14px;margin-bottom:14px;border:1px solid var(--danger,#B91C1C);border-radius:8px;background:var(--danger-bg-v3,#FDECEC);color:var(--danger,#991B1B);font-weight:600;font-size:.9rem}
+.kpiRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0 0 14px}
+.kpiCard{border:1px solid var(--divider,#D9E0E7);border-radius:8px;padding:10px 12px;background:#fff}
+.kpiCard[data-urgent="true"]{border-color:var(--danger,#B91C1C);background:var(--danger-bg-v3,#FDECEC)}
+.kpiCard dt{font-size:.78rem;font-weight:600;color:var(--muted,#526174)}
+.kpiCard[data-urgent="true"] dt{color:var(--danger,#991B1B)}
+.kpiCard dd{margin:2px 0 0;font-size:1.3rem;font-weight:700;color:var(--navy,#073656);font-variant-numeric:tabular-nums}
+.kpiCard[data-urgent="true"] dd{color:var(--danger,#991B1B)}
+.kpiCard[data-tone="good"] dd{color:#166534}
+.kpiCard[data-tone="warn"] dd{color:#92400E}
+
+.marHeader{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:10px}
+.filterBar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;align-items:center}
+.filterBtn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:5px 11px;border:1px solid var(--border-strong,#CBD5E1);border-radius:6px;background:#fff;color:var(--navy,#073656);font:inherit;font-size:.82rem;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
+.filterBtn:hover{background:var(--surface-hover,#F1F5F9)}
+.filterBtn[aria-pressed="true"]{background:var(--navy,#073656);border-color:var(--navy,#073656);color:#fff}
+
+.shiftHead{display:grid;gap:2px}
+.shiftNow{font-size:.72rem;font-weight:700;color:var(--link,#1664D4)}
+.currentColHead{background:var(--surface-hover,#EEF4FB)!important;box-shadow:inset 0 -2px 0 var(--link,#1664D4)}
+.currentColCell{background:rgba(22,100,212,.03)}
+.doseCard{border:1px solid var(--divider,#D9E0E7);background:var(--canvas,#F7F5F0);border-radius:6px;padding:8px 10px;margin-bottom:6px;font-size:.84rem}
+.doseCard:last-child{margin-bottom:0}
+.doseCard[data-tone="overdue"]{border-color:var(--danger-border,#C47B7B);background:var(--danger-bg-v3,#FDECEC)}
+.doseCard[data-tone="given"]{border-color:var(--success-border,#72A483);background:var(--success-bg-v3,#EAF6ED)}
+.doseCard[data-tone="held"]{border-color:var(--warning-border,#B28A48);background:var(--warning-bg-v3,#FFF4D8)}
+.doseCardTime{font-weight:600;font-variant-numeric:tabular-nums}
+.doseCardLinks{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px}
+.rowActions{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bcmaBox{border:1px solid var(--divider,#D9E0E7);background:var(--canvas,#F7F5F0);border-radius:var(--radius-card,8px);padding:14px 16px;margin-bottom:16px}
+.bcmaTitle{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:10px;color:var(--navy,#073656)}
+.bcmaGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end}
+
+@media(forced-colors:active){.allergyAlert,.kpiCard,.filterBtn,.doseCard,.bcmaBox{border-color:CanvasText}}

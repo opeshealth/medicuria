@@ -1,5 +1,7 @@
 import {createHash, randomBytes, timingSafeEqual} from "node:crypto";
 import {NextResponse,type NextRequest} from "next/server";
+import {demoLoginEnabled} from "./demo-login.mjs";
+import {installSyntheticPreviewFetch} from "./synthetic-preview/install.mjs";
 
 export const OPS_COOKIE={
   token:"__Host-synq_ops_access",
@@ -16,6 +18,7 @@ function secureOrigin(value:string):string{
  return url.origin;
 }
 export function opsConfig():OpsConfig{
+ installSyntheticPreviewFetch();
  const issuer=process.env.MEDICURIA_OPS_OIDC_ISSUER?.replace(/\/$/,"");
  const clientId=process.env.MEDICURIA_OPS_OIDC_CLIENT_ID;
  const web=process.env.MEDICURIA_OPS_WEB_ORIGIN;
@@ -41,6 +44,7 @@ export function opsCallback(config:OpsConfig){
 }
 export type OidcDiscovery={issuer:string;authorization_endpoint:string;token_endpoint:string};
 export async function opsDiscovery(config:OpsConfig):Promise<OidcDiscovery>{
+ installSyntheticPreviewFetch();
  const endpoint=config.issuer+"/.well-known/openid-configuration";
  const response=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(6000)});
  if(!response.ok)throw new Error("operations_oidc_unavailable");
@@ -53,9 +57,22 @@ export async function opsDiscovery(config:OpsConfig):Promise<OidcDiscovery>{
  if(json.issuer!==config.issuer)throw new Error("operations_oidc_issuer_mismatch");
  return json as OidcDiscovery;
 }
+export function opsRequestOrigin(request:NextRequest,config:OpsConfig):string{
+ if(!demoLoginEnabled(process.env))return config.webOrigin;
+ const proto=request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim()||request.nextUrl.protocol.replace(/:$/,"");
+ const host=request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()||request.headers.get("host")?.trim();
+ if(host&&(proto==="https"||proto==="http"))return `${proto}://${host}`;
+ return request.nextUrl.origin||config.webOrigin;
+}
 export function opsCheckOrigin(request:NextRequest,config:OpsConfig){
  const origin=request.headers.get("origin");
- return origin===config.webOrigin;
+ if(origin===config.webOrigin)return true;
+ if(demoLoginEnabled(process.env)&&origin){
+  if(origin===opsRequestOrigin(request,config))return true;
+  const host=request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()||request.headers.get("host")?.trim();
+  try{if(host&&new URL(origin).host===host)return true;}catch{/* invalid origin */}
+ }
+ return false;
 }
 export function opsCheckCsrf(request:NextRequest){
  const cookie=request.cookies.get(OPS_COOKIE.csrf)?.value;
@@ -63,6 +80,12 @@ export function opsCheckCsrf(request:NextRequest){
  return !!cookie&&!!header&&opsEqual(cookie,header)&&cookie.length>=32;
 }
 export const opsCookieDefaults={secure:true,httpOnly:true,path:"/",sameSite:"lax" as const};
+export function opsCookieOptions(extra:Record<string,unknown>={}){
+ if(demoLoginEnabled(process.env)){
+  return {...opsCookieDefaults,...extra,secure:true,sameSite:"none" as const};
+ }
+ return {...opsCookieDefaults,...extra};
+}
 /** Sets the state and PKCE cookies and redirects to the issuer. loginHint is added only by the gated demo route. */
 export async function opsBeginLogin(loginHint?:string):Promise<NextResponse>{
  const config=opsConfig(),discovery=await opsDiscovery(config);
@@ -76,7 +99,7 @@ export async function opsBeginLogin(loginHint?:string):Promise<NextResponse>{
  if(loginHint)entries.login_hint=loginHint;
  for(const [name,value] of Object.entries(entries))url.searchParams.set(name,value);
  const response=NextResponse.redirect(url,loginHint?303:302);
- response.cookies.set(OPS_COOKIE.state,state,{...opsCookieDefaults,maxAge:300});
- response.cookies.set(OPS_COOKIE.verifier,verifier,{...opsCookieDefaults,maxAge:300});
+ response.cookies.set(OPS_COOKIE.state,state,opsCookieOptions({maxAge:300}));
+ response.cookies.set(OPS_COOKIE.verifier,verifier,opsCookieOptions({maxAge:300}));
  return response;
 }

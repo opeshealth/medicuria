@@ -11,6 +11,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {bff,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
+import bb from "./bed-board.module.css";
 type Locale="en"|"fr";
 type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfService:number;occupied:number;free:number;occupancyPercent:number;longestStayHours:number;averageStayHours:number};
 type Census={asOf:string;wards:Ward[];facility:{bedsInService:number;occupied:number;free:number;occupancyPercent:number}};
@@ -69,10 +70,33 @@ export function CensusPanel({lang}:{lang:Locale}){
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&census&&th&&los&&<div aria-live="polite">
    <p role="status">{t.readAt} {showTime(census.asOf,{seconds:true})}</p>
+   <dl className={bb.kpiStrip} aria-label={t.facility}>
+    <div className={bb.kpiTile} data-tone={census.facility.free===0&&census.facility.bedsInService>0?"urgent":census.facility.occupancyPercent>=85?"warn":undefined}>
+     <dt>{t.facility} · {t.rate}</dt>
+     <dd>{Math.round(census.facility.occupancyPercent)}%</dd>
+     <span className={bb.kpiSub}>{census.facility.occupied} / {census.facility.bedsInService} {t.inService.toLowerCase()} · {census.facility.free} {t.free.toLowerCase()}</span>
+     <div className={bb.meter} aria-hidden="true"><span style={{width:`${Math.min(100,Math.round(census.facility.occupancyPercent))}%`}} data-pressure={census.facility.free===0&&census.facility.bedsInService>0?"full":census.facility.occupancyPercent>=85?"high":"ok"}/></div>
+    </div>
+    <div className={bb.kpiTile}>
+     <dt>{t.admissions}</dt>
+     <dd>{th.facility.admissions}</dd>
+     <span className={bb.kpiSub}>{days} d</span>
+    </div>
+    <div className={bb.kpiTile}>
+     <dt>{t.discharged}</dt>
+     <dd>{th.facility.discharged}</dd>
+     <span className={bb.kpiSub}>{t.transfers}: {th.facility.transfersOut}</span>
+    </div>
+    <div className={bb.kpiTile}>
+     <dt>{t.mean} (h)</dt>
+     <dd>{n(los.facility.meanHours)}</dd>
+     <span className={bb.kpiSub}>{t.encounters}: {los.facility.encounters}</span>
+    </div>
+   </dl>
    <div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.ward}</th><th>{t.inService}</th><th>{t.occupied}</th><th>{t.free}</th><th>{t.rate}</th><th>{t.longest}</th><th>{t.average}</th></tr></thead>
-    <tbody>{census.wards.map(w=><tr key={w.wardId}><td>{w.ward}</td><td>{w.bedsInService}</td><td>{w.occupied}</td><td>{w.free}</td><td>{w.occupancyPercent}</td><td>{w.longestStayHours}</td><td>{w.averageStayHours}</td></tr>)}
-     <tr><th scope="row">{t.facility}</th><td>{census.facility.bedsInService}</td><td>{census.facility.occupied}</td><td>{census.facility.free}</td><td>{census.facility.occupancyPercent}</td><td colSpan={2}/></tr></tbody></table></div>
+    <tbody>{census.wards.map(w=>{const pct=Math.round(w.occupancyPercent);const pressure=w.bedsInService>0&&w.free===0?"full":pct>=85?"high":"ok";return <tr key={w.wardId}><td><strong>{w.ward}</strong>{w.name?` — ${w.name}`:""}</td><td>{w.bedsInService}</td><td>{w.occupied}</td><td>{w.free}</td><td><div className={bb.censusBarCell}><span>{pct}%</span><div className={bb.censusBarTrack} aria-hidden="true"><span style={{width:`${Math.min(100,pct)}%`}} data-pressure={pressure}/></div></div></td><td>{w.longestStayHours}</td><td>{w.averageStayHours}</td></tr>;})}
+     <tr><th scope="row">{t.facility}</th><td>{census.facility.bedsInService}</td><td>{census.facility.occupied}</td><td>{census.facility.free}</td><td>{Math.round(census.facility.occupancyPercent)}%</td><td colSpan={2}/></tr></tbody></table></div>
    <div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.admissions}</th><th>{t.discharged}</th><th>{t.deceased}</th><th>{t.transfers}</th><th>{t.inError}</th></tr></thead>
     <tbody><tr><td>{th.facility.admissions}</td><td>{th.facility.discharged}</td><td>{th.facility.deceased}</td><td>{th.facility.transfersOut}</td><td>{th.facility.releasedInError}</td></tr></tbody></table></div>

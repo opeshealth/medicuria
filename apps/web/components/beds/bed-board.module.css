@@ -1,0 +1,59 @@
+/* Visual Bed Board & Ward Census styling — Medicuria v2.2 light mode tokens, tabular numerals, bedside touch targets */
+.barHeader{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.viewSwitch{display:inline-flex;border:1px solid var(--border-strong,#CBD5E1);border-radius:var(--radius-control,8px);overflow:hidden;background:var(--surface,#fff)}
+.viewBtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border:0;background:transparent;color:var(--navy,#073656);font:inherit;font-size:.84rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.viewBtn+.viewBtn{border-left:1px solid var(--border-strong,#CBD5E1)}
+.viewBtn[aria-selected="true"]{background:var(--navy,#073656);color:#fff}
+
+.kpiStrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:0 0 14px}
+.kpiTile{display:grid;gap:4px;padding:10px 14px;border:1px solid var(--border,#D9E0E7);border-radius:8px;background:var(--surface,#fff)}
+.kpiTile[data-tone="warn"]{border-color:var(--warning,#B45309);background:var(--warning-bg,#FFF4D8)}
+.kpiTile[data-tone="urgent"]{border-color:var(--danger,#B91C1C);background:var(--danger-bg,#FDECEC)}
+.kpiTile dt{font-size:.78rem;font-weight:600;color:var(--muted,#526174)}
+.kpiTile dd{margin:0;font-size:1.35rem;font-weight:700;color:var(--navy,#073656);font-variant-numeric:tabular-nums;line-height:1.25}
+.kpiSub{font-size:.75rem;color:var(--muted,#526174);font-variant-numeric:tabular-nums}
+.meter{height:6px;width:100%;border-radius:999px;background:var(--border,#D9E0E7);overflow:hidden;margin-top:4px}
+.meter span{display:block;height:100%;border-radius:999px;background:var(--navy,#073656)}
+.meter span[data-pressure="high"]{background:var(--warning,#B45309)}
+.meter span[data-pressure="full"]{background:var(--danger,#B91C1C)}
+
+.floorplanGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:12px}
+.bedTile{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--border-strong,#CBD5E1);border-radius:var(--radius-card,8px);background:var(--surface,#fff);align-content:start}
+.bedTile[data-kind="occupied"]{border-color:var(--info-fg,#174B83);background:var(--info-bg-v3,#EAF2FB)}
+.bedTile[data-kind="free"]{border-color:var(--success-fg,#166534);background:var(--success-bg-v3,#EAF6ED)}
+.bedTile[data-kind="out"]{border-style:dashed;border-color:var(--neutral-border,#8897A8);background:var(--canvas,#F7F5F0)}
+.bedTile[data-selected="true"]{box-shadow:0 0 0 2px var(--navy,#073656);border-color:var(--navy,#073656)}
+
+.bedTileHead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bedSelectBtn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:4px 10px;border:1px solid var(--border-strong,#CBD5E1);border-radius:6px;background:var(--surface,#fff);color:var(--navy,#073656);font:inherit;font-size:.9rem;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
+.bedSelectBtn[aria-pressed="true"]{background:var(--navy,#073656);border-color:var(--navy,#073656);color:#fff}
+.bedStateLabel{font-size:.75rem;font-weight:700;color:var(--navy,#073656)}
+.bedStateLabel[data-kind="free"]{color:var(--success-fg,#166534)}
+.bedStateLabel[data-kind="out"]{color:var(--muted,#526174)}
+.bedOccupant{font-size:.9375rem;font-weight:600;color:var(--text,#172B4D)}
+.bedSince{font-size:.78rem;color:var(--muted,#526174);font-variant-numeric:tabular-nums}
+
+.flagRow{display:flex;flex-wrap:wrap;gap:6px;font-size:.75rem;font-weight:600}
+.flagItem{padding:2px 7px;border-radius:4px;border:1px solid var(--border-strong,#CBD5E1);background:#fff;color:var(--navy,#073656)}
+.flagItem[data-tone="urgent"]{border-color:#B91C1C;background:#FDECEC;color:#991B1B}
+.flagItem[data-tone="warn"]{border-color:#B45309;background:#FFF4D8;color:#92400E}
+
+.metaControls{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:8px;border-top:1px solid rgba(15,23,42,.1);font-size:.75rem}
+.metaControls label{display:flex;flex-direction:column;gap:2px;color:var(--muted,#475569);font-weight:600}
+.metaControls select{min-height:34px;padding:3px 6px;border:1px solid var(--border-strong,#CBD5E1);border-radius:6px;background:#fff;color:var(--text,#172B4D);font:inherit;font-size:.78rem}
+.dischargeRow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.75rem;font-weight:600;color:var(--muted,#475569)}
+.dischargeRow input{min-height:34px;padding:3px 6px;border:1px solid var(--border-strong,#CBD5E1);border-radius:6px;background:#fff;color:var(--text,#172B4D);font:inherit;font-size:.78rem;font-variant-numeric:tabular-nums}
+
+.bedsideBar{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px;border-top:1px solid rgba(15,23,42,.1)}
+.bedsideChip{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:4px 9px;border:1px solid var(--border-strong,#CBD5E1);border-radius:6px;background:#fff;color:var(--navy,#073656);font-size:.8rem;font-weight:600;text-decoration:none;white-space:nowrap}
+.bedsideChip:hover{background:var(--surface-hover,#F1F5F9);border-color:var(--navy,#073656)}
+.bedsideChipPrimary{background:var(--navy,#073656);border-color:var(--navy,#073656);color:#fff}
+.bedsideChipPrimary:hover{background:var(--nav-hover,#0A4A75);color:#fff}
+
+.censusBarCell{display:flex;align-items:center;gap:8px;min-width:110px;font-variant-numeric:tabular-nums}
+.censusBarTrack{flex:1;height:6px;border-radius:999px;background:var(--border,#D9E0E7);overflow:hidden}
+.censusBarTrack span{display:block;height:100%;border-radius:999px;background:var(--navy,#073656)}
+.censusBarTrack span[data-pressure="high"]{background:var(--warning,#B45309)}
+.censusBarTrack span[data-pressure="full"]{background:var(--danger,#B91C1C)}
+
+@media(forced-colors:active){.kpiTile,.bedTile,.bedSelectBtn,.bedsideChip,.flagItem{border-color:CanvasText}}

@@ -150,7 +150,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   const q=new URLSearchParams(location.search);
   const qp=(k:string)=>{const raw=q.get(k)?.trim().toLowerCase()??"";return uuid.test(raw)?raw:null;};
   const up=qp("patientId"),ue=qp("encounterId");
-  if(q.has("patientId")||q.has("encounterId"))history.replaceState(history.state,"",location.pathname);
+  if(q.has("patientId")||q.has("encounterId"))window.history.replaceState(window.history.state,"",location.pathname);
   const enc=takeEncounterContext();
   const pat=!enc&&!up?takePatientHandoff():null;
   const patientRef=enc?.patient??up??pat;

@@ -240,7 +240,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   const q=new URLSearchParams(location.search);
   const urlRaw=q.get("patientId")?.trim().toLowerCase()??"";
   const urlPatient=uuid.test(urlRaw)?urlRaw:null;
-  if(q.has("patientId"))history.replaceState(history.state,"",location.pathname);
+  if(q.has("patientId"))window.history.replaceState(window.history.state,"",location.pathname);
   const enc=takeEncounterContext();
   const pat=!enc&&!urlPatient?takePatientHandoff():null;
   const handed=enc?.patient??urlPatient??pat;

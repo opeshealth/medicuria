@@ -434,6 +434,38 @@ FINANCE.visuals=[
   build:(d,ctx)=>{const l=items(d,"invoices");const disputed=l.filter(r=>r.disputeOpen).length;
    return {segments:[{key:"ok",label:L("Not disputed","Non contestées")[ctx.lang],value:l.length-disputed,tone:"info"},{key:"dp",label:L("Disputed","Contestées")[ctx.lang],value:disputed,tone:"warning"}]};}},
 ];
+RECEPTION.visuals=[
+ {id:"checkinFlow",from:["day"],kind:"distribution",span:12,title:L("Today’s check-in flow","Flux d’accueil du jour"),empty:L("No appointments booked for today.","Aucun rendez-vous prévu aujourd’hui."),
+  build:(d,ctx)=>{const rows=items(d,"day");const c=at(d,"day").statusCounts??{};
+   const late=rows.filter(r=>is("REQUESTED","CONFIRMED")(r)&&time(r.startsAt)!==null&&time(r.startsAt)<ctx.now.getTime()).length;
+   const expected=Math.max(0,(n(c.REQUESTED)??0)+(n(c.CONFIRMED)??0)-late);
+   const arrived=(n(c.ARRIVED)??0)+(n(c.FULFILLED)??0);
+   const noshow=n(c.NO_SHOW)??0;
+   return {segments:[
+    {key:"arrived",label:L("Arrived / seen","Arrivés / vus")[ctx.lang],value:arrived,tone:"good"},
+    {key:"expected",label:L("Still expected","Encore attendus")[ctx.lang],value:expected,tone:"info"},
+    {key:"late",label:L("Late for check-in","En retard à l’accueil")[ctx.lang],value:late,tone:"warning"},
+    {key:"noshow",label:L("Did not attend","Absents")[ctx.lang],value:noshow,tone:"urgent"},
+   ]};}},
+];
+STORES.visuals=[
+ {id:"procurementFlow",from:["procurement"],kind:"distribution",span:6,title:L("Purchasing pipeline","Suivi des achats"),empty:L("No active requisition or purchase order.","Aucune demande ni commande en cours."),
+  build:(d,ctx)=>{const reqs=items(d,"procurement").filter(r=>r.recordType==="REQUISITION");
+   return {segments:[
+    {key:"submitted",label:statusText("SUBMITTED",ctx.lang),value:reqs.filter(is("SUBMITTED")).length,tone:"warning"},
+    {key:"approved",label:statusText("APPROVED",ctx.lang),value:reqs.filter(is("APPROVED")).length,tone:"info"},
+    {key:"ordered",label:statusText("ORDERED",ctx.lang),value:reqs.filter(is("ORDERED")).length,tone:"info"},
+    {key:"received",label:statusText("RECEIVED",ctx.lang),value:reqs.filter(is("RECEIVED")).length,tone:"good"},
+   ]};}},
+ {id:"assetStatus",from:["assets"],kind:"distribution",span:6,title:L("Maintenance and asset state","Maintenance et état des équipements"),empty:L("No open maintenance item.","Aucun élément de maintenance en cours."),
+  build:(d,ctx)=>{const list=items(d,"assets");
+   return {segments:[
+    {key:"open",label:statusText("WORK_OPEN",ctx.lang),value:list.filter(is("WORK_OPEN")).length,tone:"warning"},
+    {key:"assigned",label:statusText("WORK_ASSIGNED",ctx.lang),value:list.filter(is("WORK_ASSIGNED")).length,tone:"info"},
+    {key:"verify",label:statusText("WORK_COMPLETE_PENDING_VERIFICATION",ctx.lang),value:list.filter(is("WORK_COMPLETE_PENDING_VERIFICATION")).length,tone:"good"},
+    {key:"down",label:statusText("MAINTENANCE",ctx.lang),value:list.filter(is("MAINTENANCE")).length,tone:"urgent"},
+   ]};}},
+];
 
 export const OFFICE_DASHBOARDS=Object.freeze({reception:RECEPTION,finance:FINANCE,hr:HR,stores:STORES,management:MANAGEMENT,sysadmin:SYSADMIN});
 

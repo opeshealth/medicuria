@@ -41,7 +41,7 @@ const staffTitle=(raw:string|null,lang:string)=>{const name=raw??"";return lang=
 // Role menus from the design specification: labels and candidate destinations only. They grant nothing; a destination is offered
 // only when the server-derived status lets this session open its work area, and every page still re-authorises.
 const ROLE_AREAS=roleNav.areas as Record<string,string>;
-const ROLE_MENUS=roleNav.roles as Record<string,{name:string;groups:{en:string;fr:string;ids:string[]}[]}>;
+const ROLE_MENUS=roleNav.roles as unknown as Record<string,{name?:string;en?:string;fr?:string;groups:{en:string;fr:string;ids:string[]}[]}>;
 const SCREEN_INDEX=new Map<string,{route:string;module:string;en:string;fr:string}>([...catalog.shared.screens.map(s=>[s.id,{route:s.route,module:"SHARED",en:s.en,fr:s.fr}] as const),
  ...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>[s.id,{route:s.route,module:m.id,en:s.en,fr:s.fr}] as const)))]);
 const ROLE_KEY="medicuria.roleHome";

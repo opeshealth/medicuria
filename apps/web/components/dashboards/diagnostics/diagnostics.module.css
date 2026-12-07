@@ -1,54 +1,97 @@
-/* Diagnostics role homes. Layout and panels come from the shared kit; this file only adds the header, urgent strip and count lists. Tokens only. */
+/* Diagnostics role homes. Medicuria v2.2 clean clinical light mode; tokens from apps/web/app/globals.css only. */
 .home{margin-bottom:clamp(28px,3vw,44px);min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
 .header{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin:0 0 20px}
 .header h2{margin:0;font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);color:var(--navy)}
 @media(max-width:767px){.header h2{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
 .header p{margin:4px 0 0;color:var(--muted);font-size:.875rem;line-height:1.43}
 .headerActions{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
-.headerActions .readAt{margin:0}
+.headerActions .readAt{margin:0;font-variant-numeric:tabular-nums}
 
 .urgent{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
 .urgent li{min-width:0}
 .urgent a,.urgent li>span{display:grid;grid-template-columns:24px auto minmax(0,1fr) 20px;align-items:center;gap:12px;min-height:56px;padding:12px 16px;
- border:1px solid var(--border);border-inline-start:4px solid var(--danger);border-radius:8px;background:var(--surface);color:var(--danger);text-decoration:none;font-size:.875rem;line-height:1.43;font-weight:600}
-.urgent li[data-tone="warning"] a,.urgent li[data-tone="warning"]>span{border-inline-start-color:var(--warning);color:var(--warning)}
+ border:1px solid var(--danger);border-radius:8px;background:var(--surface);color:var(--danger);text-decoration:none;font-size:.875rem;line-height:1.43;font-weight:600}
+.urgent li[data-tone="warning"] a,.urgent li[data-tone="warning"]>span{border-color:var(--warning);color:var(--warning)}
 .urgent strong{font-size:1.25rem;line-height:1.4;font-variant-numeric:tabular-nums}
 .urgent svg{width:var(--icon-md);height:var(--icon-md);fill:none;flex-shrink:0}
+.urgent a:hover{background:var(--surface-hover)}
 .urgent a:hover span{text-decoration:underline;text-underline-offset:4px}
 .urgent a:focus-visible,.open:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
-.open{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--link);font-weight:600;font-size:.875rem;text-underline-offset:4px}
+.open{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--link);font-weight:600;font-size:.875rem;text-underline-offset:4px;white-space:nowrap}
 .open svg{width:20px;height:20px;fill:none}
-.more{font-size:.875rem;margin:8px 0 0;display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;color:var(--muted)}
+.more{font-size:.875rem;margin:10px 0 0;display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;color:var(--muted);font-variant-numeric:tabular-nums}
+.moreActions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.expandBtn{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.expandBtn:hover{background:var(--surface-hover);border-color:var(--navy)}
+.expandBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
 .sub{margin-top:20px}
 .cell{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mono{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.waitValue{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.waitValue[data-tone="warning"]{color:var(--warning)}
+.waitValue[data-tone="urgent"]{color:var(--danger);font-weight:700}
+
 /* Priority and type words stay on one line; the table frame scrolls instead. */
 @media(min-width:601px){.home td:first-child>span{white-space:nowrap}}
 
 .gap{margin-top:16px;padding:12px 16px;border-radius:8px;background:var(--subtle);font-size:.875rem;line-height:1.43}
 .gap p{margin:0}.gap strong{display:block;margin-bottom:8px;color:var(--navy)}
 
-.countRow{display:flex;flex-wrap:wrap;gap:16px 32px;margin:0 0 16px}
-.counts{min-width:0;margin:0 0 16px}
+/* Interactive filter chips & search toolbar */
+.countRow{display:flex;flex-wrap:wrap;gap:14px 28px;margin:0 0 12px}
+.counts{min-width:0;margin:0 0 12px}
 .countRow .counts{margin:0}
-.counts h4{margin:0 0 8px;font-size:.875rem;font-weight:600;color:var(--muted)}
-.counts ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.counts li{display:inline-flex;align-items:baseline;gap:8px;padding:4px 12px;border:1px solid var(--border);border-radius:8px;background:var(--subtle)}
-.counts li strong{font-variant-numeric:tabular-nums;color:var(--navy)}
+.counts h4{margin:0 0 6px;font-size:.8125rem;font-weight:600;color:var(--muted)}
+.chipRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.filterChip,.filterChipActive,.clearChip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:6px;font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.filterChip{border:1px solid var(--border-strong);background:var(--surface);color:var(--text)}
+.filterChip:hover{background:var(--surface-hover);border-color:var(--navy)}
+.filterChip[data-low]{border-color:var(--warning);background:var(--warning-bg);color:var(--warning)}
+.filterChip strong,.filterChipActive strong{font-variant-numeric:tabular-nums}
+.filterChipActive{border:1px solid var(--navy);background:var(--navy);color:var(--surface)}
+.clearChip{border:1px solid transparent;background:transparent;color:var(--link);text-decoration:underline;text-underline-offset:3px}
+.filterChip:focus-visible,.filterChipActive:focus-visible,.clearChip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;margin:0 0 14px}
+.searchBox{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--control-border);border-radius:var(--radius-sm,6px);background:var(--surface);flex:1 1 240px;max-width:380px;min-width:0}
+.searchBox:focus-within{border-color:var(--focus);outline:2px solid var(--focus);outline-offset:1px}
+.searchBox svg{width:18px;height:18px;color:var(--muted);flex-shrink:0;fill:none}
+.searchBox input{border:0;background:transparent;font:inherit;font-size:.9375rem;color:var(--text);width:100%;min-width:0;min-height:42px;outline:none}
+.searchClear{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;padding:0;border:0;background:none;color:var(--muted);cursor:pointer}
+.searchClear:hover{color:var(--navy)}
+.toolbarFilters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.toggleChip,.toggleChipActive{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:6px;font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.toggleChip{border:1px solid var(--border-strong);background:var(--surface);color:var(--navy)}
+.toggleChip:hover{background:var(--surface-hover);border-color:var(--navy)}
+.toggleChipActive{border:1px solid var(--navy);background:var(--navy);color:var(--surface)}
+.toggleChip svg,.toggleChipActive svg{width:16px;height:16px;flex-shrink:0;fill:none}
+.toggleChip:focus-visible,.toggleChipActive:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* Direct per-row workbench action chips */
+.rowActions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.chipPrimary,.chipUrgent,.chipAction{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:4px 10px;border-radius:6px;font-size:.8125rem;font-weight:600;text-decoration:none;white-space:nowrap}
+.chipPrimary{border:1px solid var(--navy);background:var(--navy);color:var(--surface)}
+.chipPrimary:hover{background:var(--nav-hover)}
+.chipUrgent{border:1px solid var(--danger);background:var(--danger);color:var(--surface)}
+.chipUrgent:hover{filter:brightness(0.92)}
+.chipAction{border:1px solid var(--border-strong);background:var(--surface);color:var(--navy)}
+.chipAction:hover{background:var(--surface-hover);border-color:var(--navy)}
+.chipPrimary svg,.chipUrgent svg,.chipAction svg{width:15px;height:15px;flex-shrink:0;fill:none}
+.chipPrimary:focus-visible,.chipUrgent:focus-visible,.chipAction:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
 @media(max-width:600px){
  .header{align-items:flex-start}
  .headerActions{width:100%}
  .urgent a,.urgent li>span{grid-template-columns:22px auto minmax(0,1fr)}
  .urgent a>svg:last-child{display:none}
+ .searchBox{max-width:100%}
 }
-@media(forced-colors:active){.urgent a,.urgent li>span,.counts li,.gap{border-color:CanvasText}}
+@media(forced-colors:active){.urgent a,.urgent li>span,.filterChip,.filterChipActive,.toggleChip,.toggleChipActive,.chipPrimary,.chipUrgent,.chipAction,.gap{border-color:CanvasText}}
 
-/* v2.2: clinical urgency and primary worklists follow DOM order, including keyboard navigation. */
 .calm{margin:0}
-@media(max-width:767px){.open{min-height:48px}}
-
-/* My work: page title with the area and date, a slim urgent banner, large actions, then one tabbed card of work lists with a second panel beside it. */
+@media(max-width:767px){.open,.chipPrimary,.chipUrgent,.chipAction,.toggleChip,.toggleChipActive,.expandBtn{min-height:48px}}
 
 .header .area{margin:2px 0 0;font-size:1rem;line-height:1.5;max-width:80ch}
 .date{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-control);color:var(--navy);font-size:.875rem;font-weight:500;white-space:nowrap}
@@ -77,7 +120,7 @@
 /* The selected tab already names the list. */
 .queue section>div:first-child h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0 -4px}
-.tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px}
+.tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px;white-space:nowrap}
 .tabs button:hover{color:var(--navy);background:var(--surface-hover)}
 .tabs button:is([aria-selected="true"],[aria-pressed="true"]){color:var(--link);border-bottom-color:var(--link);font-weight:700}
 .tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
@@ -86,9 +129,10 @@
 /* Beside the work lists a panel of figures reads as one quiet list, not a wall of cards. */
 @media(min-width:1200px){
  .side section>ul{grid-template-columns:minmax(0,1fr);gap:0}
- .side section>ul>li{border-block:0;border-inline-end:0;border-radius:0;padding:12px 0}
- .side section>ul>li:not([data-tone="urgent"],[data-tone="warning"]){border-inline-start:0}
- .side section>ul>li:is([data-tone="urgent"],[data-tone="warning"]){padding-inline-start:12px}
+ .side section>ul>li{border:0;border-radius:0;padding:12px 0;background:transparent}
+ .side section>ul>li:is([data-tone="urgent"],[data-tone="warning"]){padding:12px 10px;border-radius:6px;margin-block:4px}
+ .side section>ul>li[data-tone="urgent"]{background:var(--danger-bg)}
+ .side section>ul>li[data-tone="warning"]{background:var(--warning-bg)}
  .side section>ul>li+li{border-block-start:1px solid var(--border)}
  .side section>ul>li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 16px}
  .side section>ul>li>*{grid-column:1/-1;justify-self:start}
@@ -104,7 +148,7 @@
 .qcRow[data-ok]{background:var(--good-bg)}
 .qcRowMain{display:flex;align-items:center;gap:8px}
 .qcShift{color:var(--muted);font-size:.75rem}
-.qcSummary{margin:4px 0 0;font-size:.75rem;color:var(--muted)}
+.qcSummary{margin:4px 0 0;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
 
 @media(max-width:600px){
  .date{width:100%;justify-content:center}

@@ -1,4 +1,4 @@
-/* Office role homes. Tokens from apps/web/app/globals.css only; flat surfaces and a 16px body text. */
+/* Office role homes. Medicuria v2.2 clean clinical light mode; tokens from apps/web/app/globals.css only. */
 .office{display:grid;gap:var(--space-5);min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
 .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
@@ -8,11 +8,11 @@
 .refresh:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .head h2{margin:0;font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);color:var(--navy)}
 @media(max-width:767px){.head h2{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
-.quiet{margin:4px 0 0;font-size:.875rem;line-height:1.43;color:var(--muted)}
+.quiet{margin:4px 0 0;font-size:.875rem;line-height:1.43;color:var(--muted);font-variant-numeric:tabular-nums}
 .sub{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .atLeast{font-size:1rem;font-weight:600}
 
-.urgent{border:1px solid var(--danger);border-inline-start-width:4px;border-radius:var(--radius);background:var(--danger-bg);padding:var(--card-padding-compact) var(--card-padding);min-width:0}
+.urgent{border:1px solid var(--danger);border-radius:var(--radius);background:var(--danger-bg);padding:var(--card-padding-compact) var(--card-padding);min-width:0}
 /* Nothing urgent is one quiet line, not a card. */
 .urgent[data-count="0"]{border:0;padding:0;background:none;margin:0}
 .urgent[data-count="0"] h3{display:none}
@@ -29,13 +29,48 @@
 .calm svg{width:20px;height:20px;flex-shrink:0;fill:none}
 
 .actions ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.actions a{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;line-height:1.43;border:1px solid var(--navy);border-radius:var(--radius-control);background:var(--navy);color:var(--surface);font-size:.875rem;font-weight:600;text-align:center;text-decoration:none}
+.actions a{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;line-height:1.43;border:1px solid var(--navy);border-radius:var(--radius-control);background:var(--navy);color:var(--surface);font-size:.875rem;font-weight:600;text-align:center;text-decoration:none;white-space:nowrap}
 .actions li:not(:first-child) a{background:var(--surface);color:var(--navy);border-color:var(--border-strong)}
 .actions li:first-child a:hover{background:var(--nav-hover)}
 .actions li:not(:first-child) a:hover{background:var(--surface-hover)}
 .actions a svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
 .actions a:hover{text-decoration:underline;text-underline-offset:4px}
 .actions a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* Panel live search, attention filter & expandable controls */
+.panelToolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;margin:0 0 12px}
+.searchBox{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--control-border);border-radius:var(--radius-sm,6px);background:var(--surface);flex:1 1 220px;max-width:360px;min-width:0}
+.searchBox:focus-within{border-color:var(--focus);outline:2px solid var(--focus);outline-offset:1px}
+.searchBox svg{width:18px;height:18px;color:var(--muted);flex-shrink:0;fill:none}
+.searchBox input{border:0;background:transparent;font:inherit;font-size:.9375rem;color:var(--text);width:100%;min-width:0;min-height:42px;outline:none}
+.searchClear{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;padding:0;border:0;background:none;color:var(--muted);cursor:pointer}
+.searchClear:hover{color:var(--navy)}
+
+.toggleChip,.toggleChipActive{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:6px;font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.toggleChip{border:1px solid var(--border-strong);background:var(--surface);color:var(--navy)}
+.toggleChip:hover{background:var(--surface-hover);border-color:var(--navy)}
+.toggleChipActive{border:1px solid var(--navy);background:var(--navy);color:var(--surface)}
+.toggleChip svg,.toggleChipActive svg{width:16px;height:16px;flex-shrink:0;fill:none}
+.toggleChip:focus-visible,.toggleChipActive:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+.patientCell{display:inline-flex;flex-direction:column;gap:2px;min-width:0}
+
+/* 1-click contextual row actions */
+.rowActions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.chipPrimary,.chipUrgent,.chipAction{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:4px 10px;border-radius:6px;font-size:.8125rem;font-weight:600;text-decoration:none;white-space:nowrap}
+.chipPrimary{border:1px solid var(--navy);background:var(--navy);color:var(--surface)}
+.chipPrimary:hover{background:var(--nav-hover)}
+.chipUrgent{border:1px solid var(--danger);background:var(--danger);color:var(--surface)}
+.chipUrgent:hover{filter:brightness(0.92)}
+.chipAction{border:1px solid var(--border-strong);background:var(--surface);color:var(--navy)}
+.chipAction:hover{background:var(--surface-hover);border-color:var(--navy)}
+.chipPrimary svg,.chipUrgent svg,.chipAction svg{width:15px;height:15px;flex-shrink:0;fill:none}
+.chipPrimary:focus-visible,.chipUrgent:focus-visible,.chipAction:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+.expandRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:10px}
+.expandBtn{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.expandBtn:hover{background:var(--surface-hover);border-color:var(--navy)}
+.expandBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
 .figures{min-width:0}
 /* Each panel already names its table, so the caption stays for screen readers only. Words wrap whole. */
@@ -50,12 +85,11 @@
  .refresh{inline-size:100%;justify-content:center}
  .actions ul{display:grid;grid-template-columns:minmax(0,1fr)}
  .actions a{justify-content:space-between;inline-size:100%}
+ .searchBox{max-width:100%}
 }
-@media(forced-colors:active){.urgent,.urgent li a,.meter{border-color:CanvasText}.meter>span{background:Highlight}}
+@media(forced-colors:active){.urgent,.urgent li a,.meter,.toggleChip,.toggleChipActive,.chipPrimary,.chipUrgent,.chipAction,.expandBtn{border-color:CanvasText}.meter>span{background:Highlight}}
 
-@media(max-width:767px){.actions a,.refresh{min-height:48px;overflow-wrap:anywhere;white-space:normal}}
-
-/* My work: page title with the role area and date, a slim urgent banner, large actions, then one tabbed card of work lists with figures or a second list beside it. */
+@media(max-width:767px){.actions a,.refresh,.chipPrimary,.chipUrgent,.chipAction,.toggleChip,.toggleChipActive,.expandBtn{min-height:48px}.actions a,.refresh{overflow-wrap:anywhere;white-space:normal}}
 
 .area{margin:2px 0 0;color:var(--muted);font-size:1rem;line-height:1.5}
 .date{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-control);color:var(--navy);font-size:.875rem;font-weight:500;white-space:nowrap}
@@ -69,11 +103,11 @@
 /* The selected tab already names the list. */
 .queue[data-tabbed] section h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0 -4px}
-.tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px}
+.tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px;white-space:nowrap}
 .tabs button:hover{color:var(--navy);background:var(--surface-hover)}
 .tabs button:is([aria-selected="true"],[aria-pressed="true"]){color:var(--link);border-bottom-color:var(--link);font-weight:700}
 .tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
-.queue table td[data-numeric]{white-space:nowrap}
+.queue table td[data-numeric]{white-space:nowrap;font-variant-numeric:tabular-nums}
 
 .side{display:grid;gap:var(--space-5);align-content:start;align-self:start;min-width:0}
 .side section{padding:var(--card-padding)}
@@ -82,9 +116,10 @@
 /* Beside the work lists the figures read as one quiet list, not a wall of cards. */
 @media(min-width:1200px){
  .figures[data-place="side"] ul{grid-template-columns:minmax(0,1fr);gap:0}
- .figures[data-place="side"] li{border-block:0;border-inline-end:0;border-radius:0;padding:12px 0}
- .figures[data-place="side"] li:not([data-tone="urgent"],[data-tone="warning"]){border-inline-start:0}
- .figures[data-place="side"] li:is([data-tone="urgent"],[data-tone="warning"]){padding-inline-start:12px}
+ .figures[data-place="side"] li{border:0;border-radius:0;padding:12px 0;background:transparent}
+ .figures[data-place="side"] li:is([data-tone="urgent"],[data-tone="warning"]){padding:12px 10px;border-radius:6px;margin-block:4px}
+ .figures[data-place="side"] li[data-tone="urgent"]{background:var(--danger-bg)}
+ .figures[data-place="side"] li[data-tone="warning"]{background:var(--warning-bg)}
  .figures[data-place="side"] li+li{border-block-start:1px solid var(--border)}
  .figures[data-place="side"] li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 16px}
  .figures[data-place="side"] li>*{grid-column:1/-1;justify-self:start}

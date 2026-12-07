@@ -11,10 +11,15 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
-import {FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import Link from "next/link";
+import {FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,facilityInputToIso} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities,WardPicker} from "../shared-pickers/pickers";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {isEncounterNavigation,setEncounterContext,takeEncounterContext} from "../encounters/encounter-context";
+import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
+import {handoffToObservationCapture} from "../../lib/m05/observation-handoff";
 import actions from "../shared-pickers/actions.module.css";
-import {ArrowLeft,ClipboardList,ChevronRight,Ban,Check,ClipboardCheck,CircleCheck,Eraser,FilePen,Inbox,Pencil,Plus,Undo2,RefreshCw,Save,Send,Trash2,User,UserPlus,X} from "lucide-react";
+import {Activity,ArrowLeft,BedDouble,ClipboardList,ChevronRight,Ban,Check,ClipboardCheck,CircleCheck,Eraser,FilePen,FileText,Inbox,Pencil,Pill,Plus,Undo2,RefreshCw,Save,Send,Trash2,User,UserPlus,X} from "lucide-react";
 import styles from "./nursing-workspace.module.css";
 /**
  * M10 nursing screens M10-S01..S05 on the EXISTING canonical routes (GATED BUILD, Issue #71: disabled by default, fail closed).
@@ -187,12 +192,37 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const [tasks,setTasks]=useState<Json[]>([]),[planDoc,setPlanDoc]=useState<Json|null>(null),[taskDoc,setTaskDoc]=useState<Json|null>(null);
  const [readFailure,setReadFailure]=useState<ReadFailure|null>(null);
+ const [workQuery,setWorkQuery]=useState(""),[overdueOnly,setOverdueOnly]=useState(false),[criticalOnly,setCriticalOnly]=useState(false);
+ const [focusHandoverId,setFocusHandoverId]=useState("");
+ const [hoChecks,setHoChecks]=useState({allergies:false,mar:false,vitals:false,tasks:false});
  const pending=useRef<Record<string,string>>({});
  /** A command id is kept until the action succeeds, so a retry after a lost response is an idempotent replay, not a second action. */
  const commandId=(key:string)=>(pending.current[key]??=crypto.randomUUID());
  useEffect(()=>{
-  // Accept the earlier one-use encounter handoff for compatibility; the current worklist keeps context in memory.
-  try{const h=window.sessionStorage.getItem(HANDOFF)||"";window.sessionStorage.removeItem(HANDOFF);if(UUID.test(h)&&screen==="M10-S02")setF(s=>({...s,encounter:h.toLowerCase()}));}catch{/* ignore */}
+  // Hydrate patient, encounter, task, handover, and ward from URL query params, in-memory handoffs, or legacy M10 handoff without marking drafts dirty.
+  const q=new URLSearchParams(window.location.search);
+  const qPat=q.get("patientId")??q.get("patient")??"";
+  const qEnc=q.get("encounterId")??q.get("encounter")??"";
+  const qTask=q.get("taskId")??q.get("task")??"";
+  const qHo=q.get("handoverId")??q.get("handover")??"";
+  const qWard=q.get("ward")??"";
+  if(q.has("patientId")||q.has("patient")||q.has("encounterId")||q.has("encounter")||q.has("taskId")||q.has("task")||q.has("handoverId")||q.has("handover")||q.has("ward")){
+   window.history.replaceState(window.history.state,"",window.location.pathname);
+  }
+  const encCtx=takeEncounterContext();
+  const patHandoff=takePatientHandoff();
+  let legacyEnc="";
+  try{const h=window.sessionStorage.getItem(HANDOFF)||"";window.sessionStorage.removeItem(HANDOFF);if(UUID.test(h))legacyEnc=h.toLowerCase();}catch{/* ignore */}
+  let savedWard="";
+  try{const w=window.localStorage.getItem("medicuria.nurse.ward")||"";if(UUID.test(w))savedWard=w.toLowerCase();}catch{/* ignore */}
+  const pat=(UUID.test(qPat)?qPat.toLowerCase():"")||encCtx?.patient||patHandoff||"";
+  const enc=(UUID.test(qEnc)?qEnc.toLowerCase():"")||encCtx?.encounter||(screen==="M10-S02"?legacyEnc:"");
+  const tsk=UUID.test(qTask)?qTask.toLowerCase():"";
+  const wrd=(UUID.test(qWard)?qWard.toLowerCase():"")||savedWard;
+  if(UUID.test(qHo))setFocusHandoverId(qHo.toLowerCase());
+  if(pat||enc||tsk||wrd){
+   setF(s=>({...s,patient:s.patient||pat,encounter:s.encounter||enc,task:s.task||tsk,ward:s.ward||wrd}));
+  }
  },[screen]);
  const fail=useCallback((r:{error:string;status:number})=>{
   if(r.error==="module_not_authorized"){setState("gated");return;}
@@ -247,7 +277,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const contentOk=()=>f.title.trim().length>0&&f.title.length<=200;
 
  const toVerify=useList(view==="M10-S01"||view==="M10-S03"?"tasks-to-verify":null,"tasks",tick,fail,"limit=100");
- const planList=useList((view==="M10-S02"||view==="M10-S05")&&ok(f.encounter)?"encounters/"+f.encounter.toLowerCase()+"/care-plans":null,"carePlans",tick,fail);
+ const planList=useList((view==="M10-S02"||view==="M10-S04"||view==="M10-S05")&&ok(f.encounter)?"encounters/"+f.encounter.toLowerCase()+"/care-plans":null,"carePlans",tick,fail);
  const reviewQueue=useList(view==="M10-S05"?"care-plans-to-review":null,"carePlans",tick,fail);
  const policies=useList(view==="M10-S02"&&ok(f.encounter)?"policies":null,"policies",tick,fail);
  const stayTasks=useList(view==="M10-S04"&&ok(f.encounter)?"encounters/"+f.encounter.toLowerCase()+"/tasks":null,"tasks",tick,fail,"limit=100");
@@ -255,8 +285,16 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const received=useList(view==="M10-S04"?"my-handovers":null,"handovers",tick,fail);
  // Names of staff for the receiving-nurse list. A failed lookup falls back to the typed reference; it is never shown as "nobody".
  const staff=useStaffDirectory();
+ const allergyStatus=usePatientAllergyStatus(f.patient,lang);
  const who=usePatientIdentities([f.patient,...[...tasks,...(toVerify.rows??[]),...(reviewQueue.rows??[]),...(received.rows??[])].map(r=>str(r.patientId))].filter(id=>UUID.test(id)));
  const patientName=(id:unknown)=>patientLabel(who[str(id)],lang);
+ const filteredTasks=tasks.filter(r=>{
+  if(overdueOnly&&r.overdue!==true)return false;
+  if(criticalOnly&&r.critical!==true)return false;
+  const q=workQuery.trim().toLowerCase();
+  if(!q)return true;
+  return patientName(r.patientId).toLowerCase().includes(q)||str(r.categoryDisplay).toLowerCase().includes(q)||str(r.description).toLowerCase().includes(q);
+ });
  const when=(value:unknown)=>str(value)?showTime(str(value)):"—";
  const side=(list:Listing,empty:string,body:(rows:Json[])=>ReactNode)=>list.failure?<UnreadList failure={list.failure} reading={false}/>:!list.rows?<p role="status">{t.loading}</p>:!list.rows.length?<p role="status">{empty}</p>:body(list.rows);
 
@@ -300,7 +338,33 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    <button type="button" disabled={busy} aria-current={view==="M10-S01"?"page":undefined} onClick={()=>askLeave(()=>navigate("M10-S01"))}><ArrowLeft size={20} aria-hidden="true"/>{t.back}</button>
    {([["M10-S02",t.care],["M10-S03",t.work],["M10-S04",t.handover],["M10-S05",t.review]] as const).map(([target,label])=><button key={target} type="button" disabled={busy||locked} aria-current={view===target?"page":undefined} onClick={()=>askLeave(()=>navigate(target))}>{label}<ChevronRight size={20} aria-hidden="true"/></button>)}
   </nav>
-  {!locked?<section className={styles.context} aria-label={t.context}><h2>{t.context}</h2>{f.patient?<p id="nw-pat" data-patient={f.patient}><strong>{patientName(f.patient)}</strong></p>:<p>{t.noContext}</p>}</section>:null}
+  {!locked?<section className={styles.context} aria-label={t.context}>
+   <h2>{t.context}</h2>
+   {f.patient&&ok(f.patient)?<>
+    <div id="nw-pat" data-patient={f.patient}>
+     <PatientBanner name={patientName(f.patient)} identifier={f.patient.slice(0,8)} location={f.encounter?`${t.encounter} ${f.encounter.slice(0,8)}`:undefined} allergy={allergyStatus} lang={lang}/>
+    </div>
+    <div className={styles.actions} aria-label={lang==="fr"?"Actions cliniques au chevet":"Closed-loop bedside actions"} style={{marginTop:"0.55rem"}}>
+     {([
+      ["M05-S01",<><FileText size={15} aria-hidden="true"/>{lang==="fr"?"Dossier patient":"Patient chart"}</>,true],
+      ["M06-S01",<><Activity size={15} aria-hidden="true"/>{lang==="fr"?"Constantes / NEWS2":"Vitals / NEWS2"}</>,false],
+      ["M09-S01",<><Pill size={15} aria-hidden="true"/>{lang==="fr"?"Feuille MAR 24 h":"24-Hr MAR"}</>,false],
+      ["M04-S04",<><BedDouble size={15} aria-hidden="true"/>{lang==="fr"?"Tableau des lits":"Bed board"}</>,false],
+     ] as const).map(([target,label,primary])=>{
+      const q=new URLSearchParams({patientId:f.patient.toLowerCase()});
+      if(ok(f.encounter))q.set("encounterId",f.encounter.toLowerCase());
+      return <Link key={target} href={`${screenPath(target)}?${q.toString()}`} className={primary?styles.primaryAction:actions.secondary} style={{textDecoration:"none",display:"inline-flex",alignItems:"center",gap:"0.35rem",padding:"0.4rem 0.72rem",minHeight:"40px",borderRadius:"6px",fontWeight:600,fontSize:"0.84rem"}} onClick={e=>{
+       if(!isEncounterNavigation(e))return;
+       setPatientHandoff(f.patient);
+       if(ok(f.encounter)){
+        setEncounterContext({patient:f.patient,encounter:f.encounter});
+        if(target==="M06-S01")handoffToObservationCapture({patient:f.patient,encounter:f.encounter});
+       }
+      }}>{label}</Link>;
+     })}
+    </div>
+   </>:<p>{t.noContext}</p>}
+  </section>:null}
   {dirty&&<div className={styles.notice}><p role="status">{t.unsaved}</p><button type="button" disabled={busy} onClick={()=>askLeave(clearDrafts)}><Eraser aria-hidden="true"/>{t.clear}</button></div>}
   <dialog onKeyDown={containDialogFocus} ref={dialog} aria-labelledby="nursing-leave-title" onCancel={event=>{event.preventDefault();setConfirmLeave(false);leaveAction.current=null;}}><h2 id="nursing-leave-title">{t.discardTitle}</h2><p>{t.unsaved}</p><div className={styles.actions}><button type="button" onClick={()=>{setConfirmLeave(false);leaveAction.current=null;}}><Pencil aria-hidden="true"/>{t.keep}</button><button type="button" onClick={()=>{const action=leaveAction.current;leaveAction.current=null;clearDrafts();setConfirmLeave(false);action?.();}}><Trash2 aria-hidden="true"/>{t.discard}</button></div></dialog>
   <fieldset disabled={busy} className={styles.work} aria-busy={busy}>
@@ -309,7 +373,12 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    <div className={"form-stack "+styles.picker}><WardPicker id="nw-ward" value={f.ward} onChange={ward=>{set("ward")(ward);if(ward)void loadWard(ward);}} lang={lang} label={t.ward}/></div>
    <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy||!ok(f.ward)} onClick={()=>void loadWard()}><RefreshCw aria-hidden="true"/>{t.load}</button>
     <button type="button" disabled={busy} onClick={()=>void loadMine()}><User aria-hidden="true"/>{t.mine}</button><button type="button" disabled={busy} onClick={()=>void loadVerify()}><ClipboardCheck aria-hidden="true"/>{t.toVerify}</button></div>
-   {loading?<p role="status">{t.loading}</p>:readFailure?<UnreadList failure={readFailure} reading={false}/>:state==="ready"?taskTable(tasks,row=>openContext(row,"M10-S02")):<p className={styles.muted}>{t.notLoaded}</p>}
+   {state==="ready"&&tasks.length>0&&<div className={styles.actions} style={{alignItems:"center",flexWrap:"wrap",gap:"0.6rem",marginBottom:"0.75rem"}}>
+    <input type="search" aria-label={lang==="fr"?"Filtrer par patient ou tâche":"Search patient or task"} placeholder={lang==="fr"?"Rechercher patient, catégorie ou tâche…":"Search patient, category, or task…"} value={workQuery} onChange={e=>setWorkQuery(e.target.value)} style={{minHeight:"40px",padding:"0.35rem 0.65rem",border:"1px solid var(--border-strong,#CBD5E1)",borderRadius:"6px",minWidth:"230px"}}/>
+    <label className={styles.check}><input type="checkbox" checked={overdueOnly} onChange={e=>setOverdueOnly(e.target.checked)}/><span>{t.overdue} ({tasks.filter(r=>r.overdue===true).length})</span></label>
+    <label className={styles.check}><input type="checkbox" checked={criticalOnly} onChange={e=>setCriticalOnly(e.target.checked)}/><span>{t.critical} ({tasks.filter(r=>r.critical===true).length})</span></label>
+   </div>}
+   {loading?<p role="status">{t.loading}</p>:readFailure?<UnreadList failure={readFailure} reading={false}/>:state==="ready"?taskTable(filteredTasks,row=>openContext(row,"M10-S02")):<p className={styles.muted}>{t.notLoaded}</p>}
    <h2>{t.toVerify}</h2>
    {side(toVerify,t.empty,rows=>taskTable(rows,row=>openContext(row,"M10-S03"),t.openTask))}
   </div>}
@@ -339,7 +408,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
     <ul>{revs.map(r=><li key={String(r.revision)}>#{String(r.revision)} · {display(r.status)} · {str((r.content as Json|undefined)?.title)}</li>)}</ul>
     {revs.length>0&&<section className={styles.revision}><h2>{t.currentContent} #{String(revs[revs.length-1].revision)}</h2>{planContent(revs[revs.length-1].content as Json|undefined)}</section>}</>}
    {f.encounter?<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();const policy=activePolicies.find(p=>p.policyId===f.policy);if(!taskReady||!policy)return;
-     void act("task-create","encounters/"+f.encounter.toLowerCase()+"/tasks",{patientId:f.patient.toLowerCase(),categorySystem:str(policy.categorySystem),categoryCode:str(policy.categoryCode),categoryDisplay:f.categoryName.trim(),description:f.taskDescription.trim(),priority:f.priority,dueAt:new Date(f.dueAt).toISOString(),...(f.taskPlan?{carePlanId:f.taskPlan}:{})},
+     void act("task-create","encounters/"+f.encounter.toLowerCase()+"/tasks",{patientId:f.patient.toLowerCase(),categorySystem:str(policy.categorySystem),categoryCode:str(policy.categoryCode),categoryDisplay:f.categoryName.trim(),description:f.taskDescription.trim(),priority:f.priority,dueAt:facilityInputToIso(f.dueAt)||new Date(f.dueAt).toISOString(),...(f.taskPlan?{carePlanId:f.taskPlan}:{})},
       async()=>{baseline.current=JSON.stringify(draftKeys.map(()=>""));setF(previous=>({...previous,policy:"",categoryName:"",taskDescription:"",priority:"",dueAt:"",taskPlan:""}));});}}>
     <h2>{t.newTask}</h2>
     {side(policies,t.noPolicy,()=>!activePolicies.length?<p role="status">{t.noPolicy}</p>:<>
@@ -391,14 +460,26 @@ export function NursingWorkbench({screen}:{screen:Screen}){
 
   {view==="M10-S04"&&!locked&&<div className={styles.panel}>
    <p role="note">{t.handoverNote}</p>
-   <h2>{t.inbox}</h2>
-   {side(received,t.noHandovers,rows=><ul className={styles.cards}>{rows.map(h=><li className={styles.revision} key={str(h.handoverId)}><h3><Inbox size={18} aria-hidden="true"/> {patientName(h.patientId)}</h3><p>{t.submittedAt} {when(h.submittedAt)}</p>{sbar(h)}
-    <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void act("ho-ack-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/acknowledge",{})}><Check aria-hidden="true"/>{t.acknowledge}</button>
-     <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:f.reason})}><X aria-hidden="true"/>{t.reject}</button>
-     <button type="button" onClick={()=>window.print()}>{lang==="fr"?"Imprimer SBAR":"Print SBAR"}</button></div></li>)}</ul>)}
+   <h2>{t.inbox}{received.rows?` (${received.rows.length})`:""}</h2>
+   {side(received,t.noHandovers,rows=><ul className={styles.cards}>{rows.map(h=>{
+    const focused=focusHandoverId&&str(h.handoverId).toLowerCase()===focusHandoverId;
+    const hPat=str(h.patientId),hEnc=str(h.encounterId);
+    const chartHref=ok(hPat)?`${screenPath("M05-S01")}?patientId=${encodeURIComponent(hPat.toLowerCase())}${ok(hEnc)?`&encounterId=${encodeURIComponent(hEnc.toLowerCase())}`:""}`:null;
+    return <li className={styles.revision} key={str(h.handoverId)} data-focused={focused||undefined}>
+     <h3><Inbox size={18} aria-hidden="true"/> {patientName(h.patientId)}</h3>
+     <p>{t.submittedAt} {when(h.submittedAt)}{Array.isArray(h.outstandingTaskIds)&&h.outstandingTaskIds.length>0?` · ${h.outstandingTaskIds.length} ${t.openTasks.toLowerCase()}`:""}</p>
+     {sbar(h)}
+     <div className={styles.actions}>
+      <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void act("ho-ack-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/acknowledge",{})}><Check aria-hidden="true"/>{t.acknowledge}</button>
+      <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:f.reason})}><X aria-hidden="true"/>{t.reject}</button>
+      {chartHref&&<Link href={chartHref} className={actions.secondary} style={{textDecoration:"none",display:"inline-flex",alignItems:"center",gap:"0.4rem",padding:"0.55rem 0.9rem",borderRadius:"8px",fontWeight:600}} onClick={e=>{if(!isEncounterNavigation(e))return;setPatientHandoff(hPat);if(ok(hEnc))setEncounterContext({patient:hPat,encounter:hEnc});}}><FileText size={16} aria-hidden="true"/>{lang==="fr"?"Dossier patient":"Patient chart"}</Link>}
+      <button type="button" onClick={()=>window.print()}>{lang==="fr"?"Imprimer SBAR":"Print SBAR"}</button>
+     </div>
+    </li>;
+   })}</ul>)}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!handoverReady)return;
      void act("ho-submit","encounters/"+f.encounter.toLowerCase()+"/handovers",{patientId:f.patient.toLowerCase(),receiverId:f.receiver.toLowerCase(),situation:f.situation.trim(),background:f.background.trim(),assessment:f.assessment.trim(),recommendation:f.recommendation.trim(),outstandingTaskIds:f.outstanding.split(",").filter(ok)},
-      async()=>{baseline.current=JSON.stringify(draftKeys.map(()=>""));setF(previous=>({...previous,situation:"",background:"",assessment:"",recommendation:"",outstanding:"",receiver:"",reason:""}));});}}>
+      async()=>{baseline.current=JSON.stringify(draftKeys.map(()=>""));setHoChecks({allergies:false,mar:false,vitals:false,tasks:false});setF(previous=>({...previous,situation:"",background:"",assessment:"",recommendation:"",outstanding:"",receiver:"",reason:""}));});}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.patient} columns={2}>
      {stayPicker}
@@ -406,11 +487,56 @@ export function NursingWorkbench({screen}:{screen:Screen}){
       ?<Field lang={lang} label={t.receiver} required><select id="nw-rcv" value={f.receiver} onChange={e=>set("receiver")(e.target.value)}><option value="">{lang==="fr"?"Choisir un collègue":"Choose a colleague"}</option>{staff.entries.filter(e=>e.userRef).map(e=><option key={e.userRef} value={e.userRef!}>{e.displayName+" - "+e.role}</option>)}</select></Field>
       :<Field lang={lang} label={t.receiver} required hint={t.refHint}><input id="nw-rcv" value={f.receiver} autoComplete="off" spellCheck={false} onChange={e=>set("receiver")(e.target.value.trim())}/></Field>}
     </FormSection>
+    {f.encounter&&<div className={styles.hoHelperBar}>
+     <div>
+      <strong>{lang==="fr"?"Aide à la rédaction SBAR depuis le séjour":"Draft SBAR from live stay context"}</strong>
+      <p className={styles.muted} style={{margin:"2px 0 0",fontSize:"0.875rem"}}>{lang==="fr"?"Pré-remplit les champs SBAR vides uniquement avec les données réelles chargées (allergies, plans de soins actifs et tâches ouvertes).":"Pre-fills empty SBAR fields using only loaded stay data (allergies, active care plans, and open nursing tasks)."}</p>
+     </div>
+     <button type="button" className={actions.secondary} onClick={()=>{
+      const open=(stayTasks.rows??[]).filter(r=>r.status==="PLANNED"||r.status==="ASSIGNED");
+      const overdueCount=open.filter(r=>r.overdue===true).length;
+      const criticalCount=open.filter(r=>r.critical===true).length;
+      const activePlans=(planList.rows??[]).filter(p=>p.status==="ACTIVE"||p.status==="REVISED");
+      const allergyLine=allergyStatus.status==="present"?(lang==="fr"?`Allergies connues : ${allergyStatus.summary||"oui"}`:`Known allergies: ${allergyStatus.summary||"yes"}`):allergyStatus.status==="none"?(lang==="fr"?"Aucune allergie connue (NKDA)":"No known allergies (NKDA)"):(lang==="fr"?"Allergies à vérifier dans le dossier":"Allergies: verify in chart");
+      setF(prev=>({
+       ...prev,
+       situation:prev.situation.trim()?prev.situation:(lang==="fr"?`${patientName(f.patient)} — Relève de poste. ${allergyLine}.`:`${patientName(f.patient)} — Shift handover. ${allergyLine}.`),
+       background:prev.background.trim()?prev.background:(activePlans.length?(lang==="fr"?`Plans de soins actifs (${activePlans.length}) : ${activePlans.map(p=>str(p.title)||display(p.status)).join("; ")}.`:`Active care plans (${activePlans.length}): ${activePlans.map(p=>str(p.title)||display(p.status)).join("; ")}.`):(lang==="fr"?"Aucun plan de soins actif enregistré pour ce séjour.":"No active care plan recorded for this stay.")),
+       assessment:prev.assessment.trim()?prev.assessment:(lang==="fr"?`${open.length} tâche(s) infirmière(s) ouverte(s)${overdueCount?`, dont ${overdueCount} en retard`:""}${criticalCount?` et ${criticalCount} critique(s)`:""}. Constantes / NEWS2 à vérifier selon protocole.`:`${open.length} open nursing task(s)${overdueCount?` (${overdueCount} overdue)`:""}${criticalCount?`, ${criticalCount} critical`:""}. Review latest vitals/NEWS2 per ward protocol.`),
+       recommendation:prev.recommendation.trim()?prev.recommendation:(open.length?open.map(r=>`- ${str(r.categoryDisplay)}: ${str(r.description)} (${when(r.dueAt)})`).join("\n").slice(0,950):(lang==="fr"?"Poursuivre la surveillance habituelle du service.":"Continue routine ward monitoring and scheduled MAR round.")),
+       outstanding:prev.outstanding.trim()?prev.outstanding:open.map(r=>str(r.taskId)).filter(Boolean).join(","),
+      }));
+     }}><ClipboardCheck size={16} aria-hidden="true"/>{lang==="fr"?"Pré-remplir le SBAR":"Draft SBAR from stay"}</button>
+    </div>}
     <FormSection legend="SBAR" columns={2}>
      {(["situation","background","assessment","recommendation"] as const).map(key=><Field key={key} lang={lang} label={t[key]} required><textarea id={"nw-"+key} rows={4} maxLength={1000} value={f[key]} onChange={e=>set(key)(e.target.value)}/></Field>)}
     </FormSection>
+    <div className={styles.hoChecklist} role="group" aria-label={lang==="fr"?"Liste de contrôle de sécurité de relève":"Shift handover safety checklist"}>
+     <div className={styles.hoCheckHead}>
+      <strong>{lang==="fr"?"Contrôle de sécurité au chevet avant transmission":"Bedside handover safety check"}</strong>
+      <span>{Object.values(hoChecks).filter(Boolean).length} / 4</span>
+     </div>
+     <div className={styles.hoCheckGrid}>
+      <label className={styles.check}><input type="checkbox" checked={hoChecks.allergies} onChange={e=>setHoChecks(c=>({...c,allergies:e.target.checked}))}/><span>{lang==="fr"?"Allergies et bracelet patient vérifiés":"Patient ID & allergies verified"}</span></label>
+      <label className={styles.check}><input type="checkbox" checked={hoChecks.mar} onChange={e=>setHoChecks(c=>({...c,mar:e.target.checked}))}/><span>{lang==="fr"?"Doses MAR 24 h dues / en retard vérifiées":"24-Hr MAR due / overdue doses reviewed"}</span></label>
+      <label className={styles.check}><input type="checkbox" checked={hoChecks.vitals} onChange={e=>setHoChecks(c=>({...c,vitals:e.target.checked}))}/><span>{lang==="fr"?"Dernières constantes & NEWS2 vérifiés":"Latest bedside vitals & NEWS2 reviewed"}</span></label>
+      <label className={styles.check}><input type="checkbox" checked={hoChecks.tasks} onChange={e=>setHoChecks(c=>({...c,tasks:e.target.checked}))}/><span>{lang==="fr"?"Tâches en cours jointes à la relève":"Outstanding care tasks attached"}</span></label>
+     </div>
+    </div>
     {f.encounter?<FormSection legend={t.openTasks}>
-     {side(stayTasks,t.noOpenTasks,rows=>{const open=rows.filter(r=>r.status==="PLANNED"||r.status==="ASSIGNED"),chosen=f.outstanding.split(",").filter(Boolean);return !open.length?<p role="status">{t.noOpenTasks}</p>:<>{open.map(r=>{const id=str(r.taskId);return <label className={styles.check} key={id} htmlFor={"nw-out-"+id}><input id={"nw-out-"+id} type="checkbox" checked={chosen.includes(id)} onChange={e=>set("outstanding")((e.target.checked?[...chosen,id]:chosen.filter(x=>x!==id)).join(","))}/><span>{str(r.categoryDisplay)} · {str(r.description)} · {when(r.dueAt)}</span></label>;})}</>;})}
+     {side(stayTasks,t.noOpenTasks,rows=>{const open=rows.filter(r=>r.status==="PLANNED"||r.status==="ASSIGNED"),chosen=f.outstanding.split(",").filter(Boolean);return !open.length?<p role="status">{t.noOpenTasks}</p>:<>
+      <div className={styles.actions} style={{marginBottom:"0.5rem"}}>
+       <button type="button" className={actions.secondary} onClick={()=>{
+        const allIds=open.map(r=>str(r.taskId)).filter(Boolean);
+        set("outstanding")(allIds.join(","));
+        if(!f.recommendation.trim()){
+         const summary=open.map(r=>`- ${str(r.categoryDisplay)}: ${str(r.description)} (${when(r.dueAt)})`).join("\n").slice(0,950);
+         set("recommendation")(summary);
+        }
+       }}><ClipboardCheck size={15} aria-hidden="true"/>{lang==="fr"?"Joindre toutes les tâches ouvertes au SBAR":"Attach all open tasks to SBAR"}</button>
+      </div>
+      {open.map(r=>{const id=str(r.taskId);return <label className={styles.check} key={id} htmlFor={"nw-out-"+id}><input id={"nw-out-"+id} type="checkbox" checked={chosen.includes(id)} onChange={e=>set("outstanding")((e.target.checked?[...chosen,id]:chosen.filter(x=>x!==id)).join(","))}/><span>{str(r.categoryDisplay)} · {str(r.description)} · {when(r.dueAt)}</span></label>;})}
+     </>;})}
     </FormSection>:null}
     <FormActions primary={t.submit} icon={<Send aria-hidden="true"/>} primaryClassName={styles.primaryAction} busy={busy} disabled={!handoverReady}/>
     <FormSection legend={t.reject+" / "+t.withdraw}>{reasonField}</FormSection>

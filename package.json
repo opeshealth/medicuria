@@ -4,13 +4,19 @@
   "version": "0.63.0",
   "packageManager": "npm@10.9.2",
   "workspaces": [
+    "apps/deployment-manager",
     "apps/web",
-    "apps/staff-mobile",
-    "apps/patient-mobile",
-    "packages/ux-core",
-    "packages/image-size-adapter"
+    "packages/ux-core"
   ],
   "scripts": {
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=apps/web",
+    "start": "npm run start --workspace=apps/web",
+    "lint": "npm run lint --workspace=apps/web",
+    "dev:deployment-manager": "npm run dev --workspace=apps/deployment-manager",
+    "build:deployment-manager": "npm run build --workspace=apps/deployment-manager",
+    "start:deployment-manager": "npm run start --workspace=apps/deployment-manager",
+    "lint:deployment-manager": "npm run lint --workspace=apps/deployment-manager",
     "check:ux": "tsc -p packages/ux-core/tsconfig.json && node --test packages/ux-core/tests/*.test.cjs",
     "check:registers": "python tests/test_baseline.py && python tests/test_navigation_contract.py && python tests/test_v240_checkpoint.py",
     "check": "npm run check:ux && npm run check:registers",
@@ -26,9 +32,6 @@
     "test:navigation:plain:browser": "node tests/human_readable_workforce_routes.browser.mjs"
   },
   "overrides": {
-    "postcss": "^8.5.23",
-    "metro": {
-      "image-size": "2.3.0-medicuria.1"
-    }
+    "postcss": "^8.5.23"
   }
 }
