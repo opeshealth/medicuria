@@ -381,7 +381,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     {btn(x.error,()=>{void send("note.entered_in_error",{...nid,reason});},reason.trim().length>0&&(status==="SIGNED"||status==="AMENDED"),Ban)}
    </>}
   </section>}
-  <M05TaskLinks from={screen} lang={lang} dirty={false}
+  <M05TaskLinks from={screen} lang={lang} dirty={editorDirty}
    ctx={!busy&&loadedCurrent&&note&&loadedFor&&loadedFor.note===note.id&&loadedFor.patient===patient&&loadedFor.encounter===encounter&&phase!=="denied"&&phase!=="login"?loadedFor:null}
    targets={["M05-S01","M05-S02","M05-S03","M05-S04","M05-S05"]}/>
   {dialog}

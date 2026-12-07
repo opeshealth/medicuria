@@ -72,6 +72,7 @@ function Inner(){
       <ActionButton icon={X} label={t("pa.reject")} tone="secondary" reason={why(["SUBMITTED"])} onClick={()=>{setMode({kind:"reject"});setNote("");}}/>
       <ActionButton icon={Undo2} label={t("pa.reverse")} tone="danger" reason={why(["APPROVED"])} onClick={()=>{setMode({kind:"reverse"});setNote("");}}/>
       <ActionButton icon={Upload} label={t("pa.export")} tone="secondary" busy={busy} reason={why(["APPROVED","RECONCILED"])} onClick={()=>void run<any>(()=>call("POST",`runs/${r.id}/export`,{body:{}}),d=>{setExported(d);setDone(t("pa.exportDone"));})}/>
+      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>window.print()}>{lang==="fr"?"Imprimer les bulletins":"Print payslips"}</button>
      </div>
      {exported&&<p><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>download(exported.filename,exported.content)}><Download aria-hidden="true" className="icon-md"/>{t("pa.download")}: {exported.filename}</button></p>}
      {mode&&<div className={styles.formGrid} style={{marginTop:12}}>

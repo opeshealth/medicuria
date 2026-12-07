@@ -4,6 +4,7 @@ import Link from "next/link";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
 import type {ReactNode} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
+import {OutsideShell} from "../app-shell/ShellControls";
 import type {Locale,Strings} from "../../lib/m29/hierarchy";
 
 export type LoadState="loading"|"authorized"|"signin"|"forbidden"|"unavailable";
@@ -15,9 +16,9 @@ export function M29ScreenFrame({screenId,name,nameFr,locale,setLocale,t,state,no
    <div>
     <h1 id="m29-heading">{locale==="fr"?nameFr:name}</h1></div>
    <div className={styles.opsToolbar}>
-    <label className={styles.opsField}><span>EN / FR</span>
+    <OutsideShell><label className={styles.opsField}><span>EN / FR</span>
      <select value={locale} onChange={e=>setLocale(e.target.value as Locale)} aria-label="Language / Langue">
-      <option value="en">English</option><option value="fr">Français</option></select></label>
+      <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
     <button type="button" onClick={onRefresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
    </div>
   </div>

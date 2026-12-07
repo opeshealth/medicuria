@@ -3,6 +3,7 @@ import {useEffect,useId,useMemo,useRef,useState,type KeyboardEvent} from "react"
 import {useRouter} from "next/navigation";
 import {ArrowRight,LayoutGrid,Search,UserRound,X} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {csrfHeader} from "../../lib/clinical-bff";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import styles from "./app-shell.module.css";
 
@@ -101,10 +102,12 @@ export function GlobalSearchModal({
   const timer = setTimeout(async () => {
    setLoading(true);
    try {
-    const res = await fetch(`/api/registry/proxy/patients/search?q=${encodeURIComponent(q)}&limit=6`, {
-     headers: { Accept: "application/json" },
+    const res = await fetch("/api/registry/proxy/search", {
+     method: "POST",
+     headers: { Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID(), ...csrfHeader() },
      credentials: "same-origin",
      cache: "no-store",
+     body: JSON.stringify({ query: q, legalName: q, limit: 6 }),
      signal: ctrl.signal,
     });
     if (!res.ok) {
@@ -228,6 +231,9 @@ export function GlobalSearchModal({
     <input
      ref={inputRef}
      type="search"
+     role="combobox"
+     aria-expanded={allResults.length > 0}
+     aria-autocomplete="list"
      value={query}
      onChange={(e) => setQuery(e.target.value)}
      onKeyDown={onKeyDown}
@@ -248,7 +254,7 @@ export function GlobalSearchModal({
        {patientResults.map((item) => {
         const idx = allResults.indexOf(item);
         return (
-         <li key={item.key}>
+         <li key={item.key} role="option" aria-selected={idx === activeIndex}>
           <button
            type="button"
            className={styles.searchItem}
@@ -276,7 +282,7 @@ export function GlobalSearchModal({
        {screenResults.map((item) => {
         const idx = allResults.indexOf(item);
         return (
-         <li key={item.key}>
+         <li key={item.key} role="option" aria-selected={idx === activeIndex}>
           <button
            type="button"
            className={styles.searchItem}
@@ -310,7 +316,7 @@ export function GlobalSearchModal({
       onClick={() => go(query.trim() ? `${patientSearchHref}?q=${encodeURIComponent(query.trim())}` : patientSearchHref)}
      >
       <span>{t.fullSearch}</span>
-      <ArrowRight size={15} aria-hidden="true" />
+      <ArrowRight size={16} aria-hidden="true" />
      </button>
     )}
    </div>

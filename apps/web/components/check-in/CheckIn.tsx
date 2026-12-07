@@ -75,7 +75,7 @@ export function CheckIn({lang,token,patientSession}:{lang:Lang;token:string|null
   {phase.kind==="invalid"&&notice(t.badTitle,t.bad)}
   {phase.kind==="failed"&&notice(t.title,t.failed,retry)}
   {phase.kind==="forbidden"&&notice(t.noRole,t.noRoleBody,signIn)}
-  {phase.kind==="signedOut"&&(patientSession?notice(t.patientTitle,t.patient,signIn):notice(t.outTitle,t.out,signIn))}
+  {phase.kind==="signedOut"&&(patientSession?notice(t.patientTitle,t.patient):notice(t.outTitle,t.out,signIn))}
   {phase.kind==="staff"&&token&&<>
    <p><strong>{lang==="fr"?phase.point.nameFr:phase.point.nameEn}</strong>{phase.point.department?" · "+phase.point.department:""}</p>
    {phase.point.active?<StaffCheckIn lang={lang} token={token} pointId={phase.point.pointId} signIn={signIn}/>:notice(t.closedTitle,t.closed)}

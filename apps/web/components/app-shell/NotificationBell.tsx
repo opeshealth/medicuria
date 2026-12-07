@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowRight,Bell,Check,CircleAlert} from "lucide-react";
+import {csrfHeader} from "../../lib/clinical-bff";
 import styles from "./app-shell.module.css";
 
 type NotificationItem = {
@@ -59,7 +60,7 @@ export function NotificationBell({
     cache: "no-store",
    });
    if (res.status === 404) {
-    res = await fetch("/api/operations/proxy/M37/notifications?limit=8", {
+    res = await fetch("/api/operations/proxy/connectors/M37/queue", {
      headers: { Accept: "application/json" },
      credentials: "same-origin",
      cache: "no-store",
@@ -78,12 +79,12 @@ export function NotificationBell({
     .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
     .slice(0, 8)
     .map((x, idx) => ({
-     id: String(x.notificationId ?? x.id ?? `n-${idx}`),
-     title: String(x.title ?? x.subject ?? x.templateKey ?? x.message ?? "Hospital notification"),
-     body: typeof x.body === "string" ? x.body : typeof x.summary === "string" ? x.summary : undefined,
+     id: String(x.item_id ?? x.notificationId ?? x.id ?? `n-${idx}`),
+     title: String(x.title ?? x.subject ?? x.template_ref ?? x.templateKey ?? x.message ?? "Hospital notification"),
+     body: typeof x.body === "string" ? x.body : typeof x.summary === "string" ? x.summary : typeof x.reference === "string" ? x.reference : undefined,
      severity: typeof x.severity === "string" ? x.severity : typeof x.priority === "string" ? x.priority : undefined,
-     createdAt: typeof x.createdAt === "string" ? x.createdAt : typeof x.sentAt === "string" ? x.sentAt : undefined,
-     read: x.acknowledged === true || x.read === true || x.status === "ACKNOWLEDGED" || x.status === "READ",
+     createdAt: typeof x.created_at === "string" ? x.created_at : typeof x.createdAt === "string" ? x.createdAt : typeof x.sentAt === "string" ? x.sentAt : undefined,
+     read: x.acknowledged === true || x.read === true || x.state === "ACKNOWLEDGED" || x.status === "ACKNOWLEDGED" || x.status === "READ",
     }));
    setItems(mapped);
   } catch {
@@ -120,12 +121,25 @@ export function NotificationBell({
 
  const unreadCount = items.filter((i) => !i.read).length;
 
+ const ackRemote = (id: string) => {
+  if (!id || id.startsWith("n-")) return;
+  void fetch(`/api/operations/proxy/connectors/M37/${encodeURIComponent(id)}/acknowledge`, {
+   method: "POST",
+   headers: { Accept: "application/json", "Content-Type": "application/json", ...csrfHeader() },
+   credentials: "same-origin",
+   body: JSON.stringify({}),
+  }).catch(() => {});
+ };
+
  const markOne = (id: string) => {
   setItems((prev) => prev.map((item) => (item.id === id ? { ...item, read: true } : item)));
+  ackRemote(id);
  };
 
  const markAll = () => {
+  const unread = items.filter((item) => !item.read);
   setItems((prev) => prev.map((item) => ({ ...item, read: true })));
+  for (const item of unread) ackRemote(item.id);
  };
 
  return (

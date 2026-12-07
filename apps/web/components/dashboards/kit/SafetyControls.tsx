@@ -563,12 +563,12 @@ export function RefreshNotice({
    </span>
    <div className={styles.refreshBannerActions}>
     <button type="button" onClick={onRefresh} className={styles.refreshBtn}>
-     <RefreshCw size={15} aria-hidden="true" />
+     <RefreshCw size={16} aria-hidden="true" />
      <span>{fr ? "Actualiser" : "Refresh"}</span>
     </button>
     {onDismiss && (
      <button type="button" onClick={onDismiss} className={styles.refreshDismiss} aria-label={fr ? "Ignorer" : "Dismiss"}>
-      <X size={15} aria-hidden="true" />
+      <X size={16} aria-hidden="true" />
      </button>
     )}
    </div>
@@ -670,7 +670,7 @@ export function StaffPicker({
 
  return (
   <div className="field">
-   <label htmlFor={inputId}>{label}{required ? " *" : ""}</label>
+   <label htmlFor={inputId} data-required-marker="managed">{label}{required ? <span className="form-required" aria-hidden="true"> *</span> : null}</label>
    <input
     id={inputId}
     list={listId}
@@ -692,7 +692,7 @@ export function StaffPicker({
     }}
    />
    {statusHint && <small id={hintId} className="text-helper">{statusHint}</small>}
-   {error && <small id={errId} role="alert" style={{ color: "var(--danger-fg, #991B1B)" }}>{error}</small>}
+   {error && <small id={errId} role="alert" className="field-error">{error}</small>}
    <datalist id={listId}>
     {options.map((s) => (
      <option key={s.id} value={s.role ? `${s.name} (${s.role})` : s.name}>

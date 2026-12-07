@@ -5,6 +5,7 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {api as insurance} from "../../lib/insurance/client";
@@ -201,8 +202,8 @@ export function UhcWorkspace({slug}:{slug:UhcSlug}){
   <header className={styles.header}><div className={styles.headerText}>
    <p className={styles.eyebrow} data-programme-page={page.id}>{c.w("uhcEyebrow")}</p>
    <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{programmeDisplayText(lang==="fr"?page.introFr:page.introEn,lang)}</p></div>
-   <div className={styles.langBox}><label htmlFor="u-lang">{c.w("language")}</label>
-    <select id="u-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></header>
+   <OutsideShell><div className={styles.langBox}><label htmlFor="u-lang">{c.w("language")}</label>
+    <select id="u-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></OutsideShell></header>
   <nav aria-label={c.w("uhcNav")}><ul className={styles.nav}>{UHC_PAGES.map(p=><li key={p.slug}><Link href={"/workforce/programmes/uhc/"+p.slug} aria-current={p.slug===slug?"page":undefined}><PageIcon slug={p.slug}/>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>
   <section id="content" tabIndex={-1}><Body c={c}/></section>
  </div></div>;

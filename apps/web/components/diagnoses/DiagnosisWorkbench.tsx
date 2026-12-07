@@ -161,7 +161,7 @@ export function DiagnosisWorkbench(){
    </fieldset>
   </form>
   <M05TaskLinks from="M05-S03" lang={lang} targets={["M05-S02","M05-S04","M05-S05"]}
-   dirty={false}
+   dirty={Boolean(f.code.trim()||f.display.trim())}
    ctx={loaded&&loadedFor===currentScope&&state==="ready"&&uuid.test(f.patient)&&uuid.test(f.encounter)?{patient:f.patient.toLowerCase(),encounter:f.encounter.toLowerCase(),...(handed?.note&&handed.encounter===f.encounter.toLowerCase()?{note:handed.note}:{})}:null}/>
   <p className={styles.footer}>{t.notCertified}</p>
  </section>;

@@ -394,7 +394,8 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    <h2>{t.inbox}</h2>
    {side(received,t.noHandovers,rows=><ul className={styles.cards}>{rows.map(h=><li className={styles.revision} key={str(h.handoverId)}><h3><Inbox size={18} aria-hidden="true"/> {patientName(h.patientId)}</h3><p>{t.submittedAt} {when(h.submittedAt)}</p>{sbar(h)}
     <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void act("ho-ack-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/acknowledge",{})}><Check aria-hidden="true"/>{t.acknowledge}</button>
-     <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:f.reason})}><X aria-hidden="true"/>{t.reject}</button></div></li>)}</ul>)}
+     <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:f.reason})}><X aria-hidden="true"/>{t.reject}</button>
+     <button type="button" onClick={()=>window.print()}>{lang==="fr"?"Imprimer SBAR":"Print SBAR"}</button></div></li>)}</ul>)}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!handoverReady)return;
      void act("ho-submit","encounters/"+f.encounter.toLowerCase()+"/handovers",{patientId:f.patient.toLowerCase(),receiverId:f.receiver.toLowerCase(),situation:f.situation.trim(),background:f.background.trim(),assessment:f.assessment.trim(),recommendation:f.recommendation.trim(),outstandingTaskIds:f.outstanding.split(",").filter(ok)},
       async()=>{baseline.current=JSON.stringify(draftKeys.map(()=>""));setF(previous=>({...previous,situation:"",background:"",assessment:"",recommendation:"",outstanding:"",receiver:"",reason:""}));});}}>

@@ -133,7 +133,7 @@ export function EmergencyIntakeWorkbench(){
   <div className={styles.head}><h1>{t.title}</h1>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {!done&&<form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}} noValidate aria-busy={busy}>
-   <fieldset disabled={locked} className="border-0 p-0 m-0 min-w-0">
+   <fieldset disabled={locked} className={styles.fieldsetReset}>
     <fieldset className={styles.group}><legend>{t.arrival}</legend><div className={styles.choices}>
      {ARRIVAL_ORDER.map(x=><label key={x} className={styles.choice}><input type="radio" name="ei-arrival" value={x} checked={f.arrival===x} onChange={()=>set("arrival")(x)}/><span>{(()=>{const I=ARRIVAL_ICON[x];return <I aria-hidden="true"/>;})()}{t.arrivalNames[x]}</span></label>)}
     </div></fieldset>
@@ -141,10 +141,10 @@ export function EmergencyIntakeWorkbench(){
      <label className={styles.field} htmlFor="ei-name">{t.name} <span className={styles.hint}>{t.nameHint}</span><input id="ei-name" value={f.name} maxLength={200} spellCheck={false} autoComplete="off" aria-invalid={err==="name"} aria-describedby={err==="name"?"ei-name-err":undefined} onChange={e=>set("name")(e.target.value)}/>{err==="name"&&<span id="ei-name-err" className={styles.fieldError}>{errText.name}</span>}</label>
      <label className={styles.field} htmlFor="ei-lang">{t.lang2}<select id="ei-lang" value={f.lang} onChange={e=>set("lang")(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label>
     </div>
-    <fieldset className={`${styles.group} mt-4`}><legend>{t.birth}</legend><div className={styles.choices}>
+    <fieldset className={`${styles.group} ${styles.groupSpaced}`}><legend>{t.birth}</legend><div className={styles.choices}>
      {BIRTH.map(x=><label key={x} className={styles.choice}><input type="radio" name="ei-birth" value={x} checked={f.birth===x} onChange={()=>set("birth")(x)}/><span>{(()=>{const I=BIRTH_ICON[x];return <I aria-hidden="true"/>;})()}{t.birthNames[x]}</span></label>)}
     </div></fieldset>
-    {f.birth==="KNOWN"&&<div className={styles.grid}><label className={styles.field} htmlFor="ei-dob">{t.dob} <span className={styles.hint}>{t.dobHint}</span><input id="ei-dob" value={f.dob} inputMode="numeric" autoComplete="off" placeholder={t.dobHint} aria-invalid={err==="dob"} aria-describedby={err==="dob"?"ei-dob-err":undefined} onChange={e=>set("dob")(e.target.value)}/>{err==="dob"&&<span id="ei-dob-err" className={styles.fieldError}>{errText.dob}</span>}</label></div>}
+    {f.birth==="KNOWN"&&<div className={styles.grid}><label className={styles.field} htmlFor="ei-dob">{t.dob} <span className={styles.hint}>{t.dobHint}</span><input id="ei-dob" type="date" value={f.dob} autoComplete="off" aria-invalid={err==="dob"} aria-describedby={err==="dob"?"ei-dob-err":undefined} onChange={e=>set("dob")(e.target.value)}/>{err==="dob"&&<span id="ei-dob-err" className={styles.fieldError}>{errText.dob}</span>}</label></div>}
     {f.birth==="ESTIMATED_AGE"&&<div className={styles.grid}><label className={styles.field} htmlFor="ei-age">{t.age}<input id="ei-age" value={f.age} inputMode="numeric" autoComplete="off" aria-invalid={err==="age"} aria-describedby={err==="age"?"ei-age-err":undefined} onChange={e=>set("age")(e.target.value)}/>{err==="age"&&<span id="ei-age-err" className={styles.fieldError}>{errText.age}</span>}</label></div>}
    </fieldset>
    <div className={styles.actions}>

@@ -43,7 +43,7 @@ const ROLE_CONFIGS:Record<string,RoleWidgetConfig>={
   subtitle:{en:"Active therapeutic diet orders with NPO holds and food-allergy safety alerts.",fr:"Prescriptions diététiques actives avec mises à jeun (NPO) et alertes allergies."},
   primaryScreen:"M26-S01",primaryAction:{en:"Open nutrition orders",fr:"Ouvrir les régimes"},
   secondaryScreen:"M26-S02",secondaryAction:{en:"Meal tray distribution",fr:"Distribution plateaux"},
-  endpoint:"/api/operations/proxy/M26/items?limit=40",
+  endpoint:"/api/nutrition/proxy/worklist",
  },
  M27:{
   area:"M27",icon:Snowflake,mode:"mortuary",
@@ -51,7 +51,7 @@ const ROLE_CONFIGS:Record<string,RoleWidgetConfig>={
   subtitle:{en:"Cold-storage bay assignments, identity verification, and release readiness.",fr:"Occupation des cases réfrigérées, vérifications d’identité et autorisations de levée."},
   primaryScreen:"M27-S01",primaryAction:{en:"Open mortuary register",fr:"Ouvrir le registre"},
   secondaryScreen:"M27-S03",secondaryAction:{en:"Release & handover",fr:"Levée de corps"},
-  endpoint:"/api/mortuary/proxy/cases?limit=40",
+  endpoint:"/api/operations/proxy/M27/cases?limit=40",
  },
  M34:{
   area:"M34",icon:ShieldAlert,mode:"audit",
@@ -67,15 +67,15 @@ const ROLE_CONFIGS:Record<string,RoleWidgetConfig>={
   subtitle:{en:"Notifiable disease alerts, UHC coverage cohorts, and programme financing progress.",fr:"Alertes maladies à déclaration obligatoire, cohortes CSU et suivi financier."},
   primaryScreen:"/workforce/programmes/sur",primaryAction:{en:"Open surveillance workspace",fr:"Ouvrir la surveillance"},
   secondaryScreen:"/workforce/programmes/uhc",secondaryAction:{en:"Coverage & UHC",fr:"Couverture CSU"},
-  endpoint:"/api/programmes/proxy/surveillance/alerts?limit=30",
+  endpoint:"/api/programmes/proxy/sur/signals?status=OPEN&page=0&size=25",
  },
  M18:{
   area:"M18",icon:UserCheck,mode:"portal",
   title:{en:"Patient Portal Onboarding & Verification Console",fr:"Console d’activation et vérification portail patient"},
   subtitle:{en:"Pending portal invitations, in-person identity verifications, and proxy access grants.",fr:"Invitations en attente, vérifications d’identité au guichet et mandataires."},
-  primaryScreen:"M18-S01",primaryAction:{en:"Open portal operations",fr:"Ouvrir le portail"},
-  secondaryScreen:"M18-S04",secondaryAction:{en:"Proxy access requests",fr:"Demandes mandataires"},
-  endpoint:"/api/portal/proxy/staff/invitations?limit=30",
+  primaryScreen:"M18-S07",primaryAction:{en:"Manage proxy & portal access",fr:"Gérer les accès et procurations"},
+  secondaryScreen:"M01-S01",secondaryAction:{en:"Patient directory",fr:"Répertoire patients"},
+  endpoint:"/api/m18/proxy/accounts",
  },
  M30:{
   area:"M30",icon:BookOpenCheck,mode:"content",
@@ -104,14 +104,14 @@ const ROLE_CONFIGS:Record<string,RoleWidgetConfig>={
   title:{en:"Connected Systems & Integration Health Board",fr:"Santé des systèmes connectés et intégrations"},
   subtitle:{en:"HL7/FHIR endpoints, dead-letter queue volume, and message delivery status.",fr:"Connecteurs HL7/FHIR, file de messages en erreur et état des échanges."},
   primaryScreen:"M35-S01",primaryAction:{en:"Open integration monitor",fr:"Ouvrir les intégrations"},
-  endpoint:"/api/integrations/proxy/endpoints?limit=30",
+  endpoint:"/api/integrations/proxy/messages?limit=30",
  },
  M36:{
   area:"M36",icon:Cpu,mode:"devices",
   title:{en:"Medical Device & Calibration Verification Queue",fr:"File des dispositifs médicaux et étalonnages"},
   subtitle:{en:"Connected bedside monitors, telemetry gateways, and pending calibration checks.",fr:"Moniteurs connectés, passerelles de télémétrie et vérifications d’étalonnage."},
   primaryScreen:"M36-S01",primaryAction:{en:"Open device registry",fr:"Ouvrir les dispositifs"},
-  endpoint:"/api/operations/proxy/M36/items?limit=30",
+  endpoint:"/api/m36/proxy/devices?limit=30",
  },
  M38:{
   area:"M38",icon:WifiOff,mode:"offline",
@@ -119,7 +119,7 @@ const ROLE_CONFIGS:Record<string,RoleWidgetConfig>={
   subtitle:{en:"Queued edge transactions, conflict flags, and device transfer checkpoints.",fr:"Transactions locales en attente, conflits à arbitrer et transferts d’appareils."},
   primaryScreen:"M38-S01",primaryAction:{en:"Open offline status",fr:"Ouvrir l’état hors ligne"},
   secondaryScreen:"M38-S03",secondaryAction:{en:"Resolve conflicts",fr:"Résoudre les conflits"},
-  endpoint:"/api/offline/proxy/queue?limit=30",
+  endpoint:"/api/offline/proxy/commands?limit=30",
  },
 };
 
@@ -291,6 +291,7 @@ export function FallbackRoleWidgets({workArea,state,lang}:{workArea?:string;stat
 
    {phase==="loading"?<div className={styles.empty} role="status">{lang==="fr"?"Chargement des données du service…":"Loading live workspace queue…"}</div>
     :phase==="denied"?<div className={styles.empty} role="status">{lang==="fr"?"Accès restreint : ouvrez l’écran principal pour vérifier vos habilitations.":"Scoped access: open the primary screen to verify permissions."}</div>
+    :phase==="unavailable"?<div className={styles.empty} role="alert">{lang==="fr"?"Service temporairement indisponible : impossible de vérifier la file en direct. Ne supposez pas qu’elle est vide.":"Service temporarily unavailable: live queue could not be loaded. Do not assume zero pending items."}</div>
     :filtered.length===0?<div className={styles.empty} role="status">
       {rows.length===0
        ?(lang==="fr"?"Aucun élément en attente pour cette garde. Utilisez les actions ci-dessus pour ouvrir le registre complet.":"No pending items in this shift queue. Use the actions above to open the full register.")
@@ -298,14 +299,15 @@ export function FallbackRoleWidgets({workArea,state,lang}:{workArea?:string;stat
      </div>
     :<div className={styles.tableWrap}>
      <table className={styles.table}>
+      <caption className="visually-hidden">{config.title[lang]}</caption>
       <thead>
        <tr>
-        <th>{lang==="fr"?"Référence / Libellé":"Reference / Item"}</th>
-        {config.mode==="dietetics"&&<th>{lang==="fr"?"Sécurité NPO / Allergie":"NPO / Allergy Safety"}</th>}
-        {config.mode==="transport"&&<th>{lang==="fr"?"Origine → Destination":"Origin → Destination"}</th>}
-        <th>{lang==="fr"?"Statut":"Status"}</th>
-        <th>{lang==="fr"?"Horodatage":"Updated"}</th>
-        <th>{lang==="fr"?"Action":"Action"}</th>
+        <th scope="col">{lang==="fr"?"Référence / Libellé":"Reference / Item"}</th>
+        {config.mode==="dietetics"&&<th scope="col">{lang==="fr"?"Sécurité NPO / Allergie":"NPO / Allergy Safety"}</th>}
+        {config.mode==="transport"&&<th scope="col">{lang==="fr"?"Origine → Destination":"Origin → Destination"}</th>}
+        <th scope="col">{lang==="fr"?"Statut":"Status"}</th>
+        <th scope="col">{lang==="fr"?"Horodatage":"Updated"}</th>
+        <th scope="col">{lang==="fr"?"Action":"Action"}</th>
        </tr>
       </thead>
       <tbody>
@@ -333,7 +335,7 @@ export function FallbackRoleWidgets({workArea,state,lang}:{workArea?:string;stat
          <td>{formatWhen(whenVal,lang)}</td>
          <td>
           <Link href={primaryHref} className={styles.rowAction} onClick={e=>workspaceNavigationIntent(e,primaryHref)}>
-           {lang==="fr"?"Ouvrir":"Open"}<ArrowRight size={13} aria-hidden="true"/>
+           {lang==="fr"?"Ouvrir":"Open"}<ArrowRight size={16} aria-hidden="true"/>
           </Link>
          </td>
         </tr>;

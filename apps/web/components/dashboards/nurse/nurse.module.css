@@ -70,8 +70,24 @@
 .figures dd{margin:0;font-size:1.5rem;line-height:1.333;font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums}
 .nowrap{white-space:nowrap}
 
-@media(forced-colors:active){.note,.figures>div,.quickTasks a,.refresh,.date,.strip[data-hot]{border-color:CanvasText}}
-@media(max-width:767px){.queue{padding:4px 16px 16px}.side section{padding:16px}}
+.news2Card{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--subtle);display:grid;gap:10px}
+.news2Head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.news2Title{font-size:.875rem;color:var(--navy)}
+.news2Badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.news2TargetRow{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+.news2TargetLabel{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;min-width:220px;flex:1 1 220px}
+.news2Select{min-height:44px;padding:6px 10px;border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit}
+.news2Grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;font-size:.8125rem}
+.news2Field{display:flex;flex-direction:column;gap:4px}
+.news2Field input,.news2Field select{min-height:40px;padding:4px 8px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit}
+.news2Check{display:flex;align-items:center;gap:6px;padding-top:18px;min-height:40px}
+.news2Alert{margin:0;padding:8px 12px;border-radius:var(--radius-control);border:1px solid var(--danger);background:var(--danger-bg);color:var(--danger);font-size:.8125rem;font-weight:600}
+.news2Status{margin:0;font-size:.8125rem;font-weight:600;color:var(--danger)}
+.news2Status[data-kind="ok"]{color:var(--good)}
+.news2Hint{margin:0;font-size:.8125rem;color:var(--muted)}
+
+@media(forced-colors:active){.note,.figures>div,.quickTasks a,.refresh,.date,.strip[data-hot],.news2Card{border-color:CanvasText}}
+@media(max-width:767px){.queue{padding:4px 16px 16px}.side section{padding:16px}.tabs button{min-height:48px}}
 @media(max-width:600px){
  .controls,.wardPick{width:100%}
  .wardPick select{flex:1 1 auto;min-width:0}

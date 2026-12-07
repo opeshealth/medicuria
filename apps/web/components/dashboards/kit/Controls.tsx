@@ -327,9 +327,11 @@ export function confirmAccessible(
   dlg.className = styles.dialog;
   dlg.setAttribute("aria-modal", "true");
 
+  const headEl = document.createElement("div");
+  headEl.className = styles.dialogHead;
   const titleEl = document.createElement("h2");
-  titleEl.className = styles.dialogTitle;
   titleEl.textContent = options?.title ?? (lang === "fr" ? "Modifications non enregistrées" : "Unsaved changes");
+  headEl.append(titleEl);
 
   const bodyEl = document.createElement("p");
   bodyEl.className = styles.dialogBody;
@@ -345,7 +347,8 @@ export function confirmAccessible(
 
   const confirmBtn = document.createElement("button");
   confirmBtn.type = "button";
-  confirmBtn.className = (options?.tone ?? "danger") === "danger" ? styles.dialogDanger : styles.dialogPrimary;
+  confirmBtn.className = styles.dialogConfirm;
+  confirmBtn.dataset.tone = options?.tone ?? "danger";
   confirmBtn.textContent = options?.confirmLabel ?? (lang === "fr" ? "Abandonner et continuer" : "Discard and continue");
 
   let settled = false;
@@ -363,7 +366,7 @@ export function confirmAccessible(
   dlg.addEventListener("click", (e) => { if (e.target === dlg) finish(false); });
 
   actionsEl.append(cancelBtn, confirmBtn);
-  dlg.append(titleEl, bodyEl, actionsEl);
+  dlg.append(headEl, bodyEl, actionsEl);
   document.body.appendChild(dlg);
   try {
    if (typeof dlg.showModal === "function") dlg.showModal();

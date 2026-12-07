@@ -53,7 +53,7 @@ export function useDoctorData(state:ShellState):DoctorData{
     const {status,body}=await getJson(sourceUrl(source,now),signal);
     const rows=status>=200&&status<300?source.parse(body):null;
     const phase=readPhase(status,rows);
-    if(!signal.aborted){setPhases(p=>({...p,[source.id]:phase}));setData(d=>({...d,[source.id]:rows??undefined}));}
+    if(!signal.aborted){setPhases(p=>({...p,[source.id]:phase}));if(rows!==null)setData(d=>({...d,[source.id]:rows}));}
     return [source.id,rows] as const;
    }));
    if(signal.aborted)return;

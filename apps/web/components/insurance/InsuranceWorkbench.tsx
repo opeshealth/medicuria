@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -179,6 +180,9 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
    <h1>{current[lang]}</h1>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’assurance":"Insurance tasks"}>
+   {screens.map(s=><Link key={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}
+  </nav>
   <p className={styles.notice} role="note">{t.warning}</p>
   <div className={styles.head}><h2>{t.work}{state==="ready"&&first.length>0?" · "+t.waiting+(lang==="fr"?" : ":": ")+waiting:""}</h2><PanelAction onClick={()=>{if(!busy){void refresh();setStamp(s=>s+1);}}} icon={RefreshCw}>{t.refresh}</PanelAction></div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}

@@ -1,5 +1,6 @@
 "use client";
 import {screenPath,screenLabel,moduleLabel,specificationLabel,homePath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {OutsideShell} from "../../../components/app-shell/ShellControls";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
@@ -96,7 +97,7 @@ export default function UnintegratedScreen({screen,detail,peers,flowPaths,docume
     <header className="syn-route-header">
      <nav className="syn-route-breadcrumb"><Link href={homePath(screen.module)}>{t.home}</Link><span>/</span><span>{moduleLabel(screen.module,locale)}</span><span>/</span><strong>{screenLabel(screen.id,locale)}</strong></nav>
      <div className="syn-route-title"><div><p>{moduleLabel(screen.module,locale)} · {locale==="fr"?definition.fr:definition.en}</p><h1>{screenLabel(screen.id,locale)}</h1><p>{specificationLabel(detail?.authorityWorkflow||t.ready,locale,screen.module)}</p></div><Glyph size={32} strokeWidth={2} aria-hidden="true"/></div>
-     <LocaleToggle locale={locale} onChange={setLocale}/>
+     <OutsideShell><LocaleToggle locale={locale} onChange={setLocale}/></OutsideShell>
     </header>
     <section className="syn-route-alert" aria-label={t.notCertified} role="status"><ShieldAlert size={24} aria-hidden="true"/><div><strong>{t.notCertified}</strong><p>{t.warning}</p></div></section>
     <section className="syn-route-status" aria-label={t.scope}><div><h2>{t.scope}</h2><p aria-live="polite" data-staff-status={staff}>{scopeMsg}</p></div><button type="button" disabled={staff==="checking"} onClick={()=>void checkStaff()}><RefreshCcw size={20} aria-hidden="true"/>{staff==="not-checked"?t.check:t.refresh}</button></section>

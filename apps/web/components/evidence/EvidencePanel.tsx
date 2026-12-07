@@ -3,6 +3,7 @@ import {Ban,Check,RefreshCw,RotateCw,Send,X} from "lucide-react";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {SPECS,STATES,buildClaim,decideEvidence,listEvidence,requestEvidence,revokeEvidence,type EvidenceRow,type Lang,type Module} from "../../lib/evidence/client";
 import {FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
+import {sha256Hex} from "../../lib/ui/sha256";
 import secondary from "../shared-pickers/actions.module.css";
 import styles from "../settings/settings.module.css";
 
@@ -83,8 +84,9 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
         <option value="">—</option>{f.choices!.map(c=><option key={c} value={c}>{words(c)}</option>)}</select>
       :f.kind==="instant"
        ?<FacilityDateTimeInput lang={lang} disabled={busy} value={values[f.key]??""} onChange={val=>setValues(v=>({...v,[f.key]:val}))}/>
-       :<input type="text" inputMode={f.kind==="integer"?"numeric":undefined} spellCheck={false} autoComplete="off"
-        value={values[f.key]??""} disabled={busy} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>}</Field>)}
+       :<><input type="text" inputMode={f.kind==="integer"?"numeric":undefined} spellCheck={false} autoComplete="off"
+        value={values[f.key]??""} disabled={busy} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>
+        {/sha256|digest/i.test(f.key)&&<button type="button" className={secondary.secondary} disabled={busy} onClick={()=>void sha256Hex([module,f.key,JSON.stringify(values),new Date().toISOString()].join("|")).then(h=>setValues(v=>({...v,[f.key]:h})))}>{lang==="fr"?"Calculer l'empreinte":"Auto-generate digest"}</button>}</>}</Field>)}
    </FormSection>
    <FormError message={invalid.length>0?t.invalid+": "+invalid.map(label).join(", "):null}/>
    <FormActions primary={t.submit} icon={<Send aria-hidden="true"/>} busy={busy}/>

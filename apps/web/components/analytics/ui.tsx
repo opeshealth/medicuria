@@ -48,6 +48,7 @@ export function AnFrame({active,title,intro,children}:{active:string;title:Key;i
    <div className={styles.shell}>
     <header className={styles.header}>
      <div className={styles.headerText} data-screen-id={NAV.find(n=>n.key===`nav.${active}`)?.id} data-title={t(title)}>
+      <h1>{t(title)}</h1>
       <p className={styles.intro}>{t(intro)}</p>
      </div>
      <OutsideShell><div className={styles.langBox}>
@@ -57,6 +58,9 @@ export function AnFrame({active,title,intro,children}:{active:string;title:Key;i
       </select>
      </div></OutsideShell>
     </header>
+    <nav className={styles.nav} aria-label={lang==="fr"?"Vues analytiques":"Analytics views"}>
+     {NAV.map(n=><a key={n.id} href={n.href} className={styles.tab} aria-current={n.key===`nav.${active}`?"page":undefined}>{t(n.key)}</a>)}
+    </nav>
     {!online&&<StateMessage kind="unavailable" message={t("state.offline")}/>}
     <section id="content" tabIndex={-1}>{children}</section>
    </div>

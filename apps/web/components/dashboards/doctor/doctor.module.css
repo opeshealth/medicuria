@@ -34,6 +34,9 @@
 .more{margin:12px 0 0;font-size:1rem}
 .more a{color:var(--link);display:inline-flex;align-items:center;min-height:44px}
 .more a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.rowActions{display:inline-flex;flex-wrap:wrap;gap:10px;align-items:center}
+.rowActionLink{display:inline-flex;align-items:center;min-height:44px;color:var(--link);font-size:.875rem;font-weight:600;text-underline-offset:4px}
+.rowActionLink:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .home table td{overflow-wrap:break-word}
 .note{margin:0;color:var(--muted);font-size:.875rem;line-height:1.43}
 
@@ -45,7 +48,7 @@
 }
 @media(forced-colors:active){.quickAction,.button{border-color:CanvasText}}
 
-@media(max-width:767px){.quickAction,.button,.more a{min-height:48px}.quickAction{white-space:normal;overflow-wrap:anywhere;min-width:0}}
+@media(max-width:767px){.quickAction,.button,.more a,.tabs button,.rowActionLink{min-height:48px}.quickAction{white-space:normal;overflow-wrap:anywhere;min-width:0}}
 @media(max-width:359px){.actions ul{grid-template-columns:minmax(0,1fr)}}
 
 /* My work: page title, date, a slim urgent banner, quick actions, one tabbed patient card with results and signatures beside it. */

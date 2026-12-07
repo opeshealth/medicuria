@@ -158,7 +158,7 @@ export default function ConsultationOverview({patientId,encounterId,locale,onWri
    <div>
     <h3 className="cvw-h"><ClipboardList size={20} aria-hidden="true"/>{t.notes}</h3>
     {notes===null?(done?null:<p className="cvw-empty" role="status">{t.loading}</p>):notes.length===0?<p className="cvw-empty">{t.noNotes}</p>:
-     <ul className="cvw-notes">{notes.slice(0,5).map(n=><li key={n.id}><span className="cvw-note-title">{n.confidential&&<Lock size={20} aria-label={t.confidential}/>}{n.title||"—"}</span><span className="cvw-tag">{stateLabel(n.status,locale)}</span></li>)}</ul>}
+     <ul className="cvw-notes">{notes.slice(0,5).map(n=><li key={n.id}><Link href={screenPath(n.status==="DRAFT"?"M05-S02":"M05-S04")} onClick={()=>setPatientHandoff(patientId)} className="cvw-note-title">{n.confidential&&<Lock size={20} aria-label={t.confidential}/>}{n.title||"—"}</Link><span className="cvw-tag">{stateLabel(n.status,locale)}</span></li>)}</ul>}
    </div>
    {actions.length>0&&<div>
     <h3 className="cvw-h">{t.actions}</h3>

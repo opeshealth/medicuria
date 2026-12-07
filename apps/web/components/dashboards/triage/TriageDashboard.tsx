@@ -218,7 +218,7 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
        {key:"wait",label:t.wait,numeric:true,render:r=>durationText(waitMinutes(r.arrivedAt,now),lang)},
        {key:"stage",label:t.stage,render:r=>t["stage_"+r.stage]??r.stage},
        {key:"point",label:t.edPoint,render:r=>r.consultationPoint??t.edNoPoint},
-       {key:"go",label:t.open,render:r=><Go href={caseRoute(r.caseId,r.patientId)}>{t.open}</Go>},
+       {key:"go",label:t.open,render:r=><Go href={["ARRIVED","WAITING"].includes(r.stage)?screenRoute(SCREENS.queue):caseRoute(r.caseId,r.patientId)}>{t.open}</Go>},
       ]}/>
     </div>
    </div>
@@ -244,7 +244,7 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
        {key:"wait",label:t.wait,numeric:true,render:r=>durationText(waitMinutes(r.arrivedAt,now),lang)},
        {key:"stage",label:t.stage,render:r=>t["stage_"+r.stage]??r.stage},
        {key:"status",label:t.status,render:r=><span className={styles.pill}><StatusPill r={r} t={t}/></span>},
-       {key:"go",label:t.open,render:r=><Go href={caseRoute(r.caseId,r.patientId)}>{t.open}</Go>},
+       {key:"go",label:t.open,render:r=><Go href={["ARRIVED","WAITING"].includes(r.stage)?screenRoute(SCREENS.queue):caseRoute(r.caseId,r.patientId)}>{t.open}</Go>},
       ]}/>
      {hasRows(loaded.queue)&&loaded.queue!.more&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.truncated}</p>}
      {filteredQueue.length>QUEUE_ROWS&&<p className={styles.muted}>{t.shownOf.replace("{n}",String(QUEUE_ROWS)).replace("{t}",String(filteredQueue.length))}</p>}
@@ -284,7 +284,7 @@ function SmallList({read,caption,screen,t,lang,now,pos,names}:{read:Read|undefin
    columns={[
     {key:"pos",label:t.patient,render:r=><span className={styles.cellStack}><strong>{names[r.patientId]??t.nameUnknown}</strong>{pos.has(r.caseId)&&<span className={styles.ref}>{queueLabel(pos.get(r.caseId)!,lang)}</span>}</span>},
     {key:"wait",label:t.wait,numeric:true,render:r=>durationText(waitMinutes(r.arrivedAt,now),lang)},
-    {key:"go",label:t.open,render:()=><Go screen={screen}>{t.open}</Go>},
+    {key:"go",label:t.open,render:r=><Go href={`${screenRoute(screen)}?patient=${encodeURIComponent(r.patientId)}&case=${encodeURIComponent(r.caseId)}`}>{t.open}</Go>},
    ]}/>
   {rows.length>PANEL_ROWS&&<p className={styles.muted}>{t.shownOf.replace("{n}",String(PANEL_ROWS)).replace("{t}",(read?.more?t.more:"")+rows.length)}</p>}
  </>;

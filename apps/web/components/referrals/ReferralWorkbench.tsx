@@ -19,6 +19,7 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {api as schedulingApi,type Row as AppointmentRow} from "../../lib/scheduling/client";
 import {EvidenceProofPicker} from "./EvidenceProofPicker";
+import {sha256Hex} from "../../lib/ui/sha256";
 const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+local.root,primaryAction:local.primaryAction};
 export type Screen="M16-S01"|"M16-S02"|"M16-S03"|"M16-S04"|"M16-S05";
 type Locale="en"|"fr";
@@ -335,7 +336,10 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
       <Field label={t.urgency} lang={lang} required><select value={form.urgency} onChange={e=>change("urgency")(e.target.value)}>
        {["ROUTINE","URGENT","EMERGENCY"].map(v=><option key={v} value={v}>{stateLabel(v,lang)}</option>)}</select></Field>
       <Field label={t.deadline} lang={lang} required error={errors.responseDeadline}><FacilityDateTimeInput required lang={lang} value={form.responseDeadline} onChange={v=>change("responseDeadline")(v)}/></Field>
-      <Field label={t.summary} lang={lang} required wide error={errors.summarySha256}><input value={form.summarySha256} spellCheck={false} autoComplete="off" maxLength={64} onChange={e=>change("summarySha256")(e.target.value.trim().toLowerCase())}/></Field>
+      <Field label={t.summary} lang={lang} required wide error={errors.summarySha256}>
+       <input value={form.summarySha256} spellCheck={false} autoComplete="off" maxLength={64} onChange={e=>change("summarySha256")(e.target.value.trim().toLowerCase())}/>
+       <button className={act.secondary} type="button" onClick={()=>void sha256Hex([form.patientRef,form.recipientFacility,form.reasonCode,form.urgency,form.responseDeadline].join("|")||new Date().toISOString()).then(h=>change("summarySha256")(h))}>{lang==="fr"?"Calculer l'empreinte automatiquement":"Auto-generate digest"}</button>
+      </Field>
      </FormSection>
      <FormSection legend={t.attachments} columns={2}>
       {attachments.map((x,i)=><FormSection key={i} legend={t.attachments+" "+(i+1)}>
@@ -357,6 +361,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
       onClick={()=>action("send")}><Send aria-hidden="true"/>{t.send}</button>}
      {selected&&["DRAFT","AUTHORIZED"].includes(selected.status)&&
       <button type="button" disabled={busy} onClick={()=>action("cancel")}><Ban aria-hidden="true"/>{t.cancel}</button>}
+     {selected&&<button className={act.secondary} type="button" onClick={()=>window.print()}>{lang==="fr"?"Imprimer la lettre de référence":"Print referral letter"}</button>}
     </div>
     {selected?.status==="REJECTED"&&<div className="form-stack"><p role="status">{t.returned}</p>
      {text("reopenReason",t.reopenReason,true)}
@@ -418,7 +423,10 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
      <FormActions primary={t.attend} primaryClassName={styles.primaryAction} icon={<UserCheck aria-hidden="true"/>} busy={busy} busyLabel={t.busy}/></form>}
     {selected?.status==="ATTENDED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();closeReferral();}}>
      <FormSection legend={t.close}>
-      <Field label={t.advice} lang={lang} required error={errors.advice}><input value={form.advice} spellCheck={false} autoComplete="off" maxLength={64} onChange={e=>change("advice")(e.target.value.trim().toLowerCase())}/></Field>
+      <Field label={t.advice} lang={lang} required error={errors.advice}>
+       <input value={form.advice} spellCheck={false} autoComplete="off" maxLength={64} onChange={e=>change("advice")(e.target.value.trim().toLowerCase())}/>
+       <button className={act.secondary} type="button" onClick={()=>void sha256Hex(`${selected?.id??""}|${new Date().toISOString()}`).then(h=>change("advice")(h))}>{lang==="fr"?"Calculer l'empreinte automatiquement":"Auto-generate digest"}</button>
+      </Field>
      </FormSection>
      <FormActions primary={t.close} primaryClassName={styles.primaryAction} icon={<FolderCheck aria-hidden="true"/>} busy={busy} busyLabel={t.busy}/></form>}
    </>}

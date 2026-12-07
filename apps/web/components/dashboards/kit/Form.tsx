@@ -51,6 +51,6 @@ export function FormError({message}:{message?:string|null}){
 }
 
 /** Action bar: primary first in reading, keyboard and visual order on every screen. Primary shows a busy state. */
-export function FormActions({primary,icon,busy,busyLabel,disabled,secondary,primaryClassName}:{primary:string;icon?:ReactNode;primaryClassName?:string;busy?:boolean;busyLabel?:string;disabled?:boolean;secondary?:ReactNode}){
- return <div className="form-actions"><button type="submit" className={primaryClassName} disabled={disabled||busy} aria-busy={busy||undefined}>{icon}{busy?(busyLabel??primary):primary}</button>{secondary}</div>;
+export function FormActions({primary,icon,busy,busyLabel,disabled,secondary,primaryClassName,sticky}:{primary:string;icon?:ReactNode;primaryClassName?:string;busy?:boolean;busyLabel?:string;disabled?:boolean;secondary?:ReactNode;sticky?:boolean}){
+ return <div className="form-actions" data-sticky={sticky?"":undefined}><button type="submit" className={primaryClassName} disabled={disabled||busy} aria-busy={busy||undefined}>{icon}{busy?(busyLabel??primary):primary}</button>{secondary}</div>;
 }

@@ -201,8 +201,8 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   setNotice(t("ok"));await after();
  };
  // Same-app navigation that hands the patient or allergy to the next screen in memory (no URL query, no browser storage).
- const go=(s:AllergyScreen,ctx:AllergyContext,children:ReactNode,extra?:{key?:string;label?:string;current?:boolean})=>
-  <Link key={extra?.key} className={extra?.key?"button":undefined} href={screenPath(s)} aria-label={extra?.label} aria-current={extra?.current?"page":undefined} onClick={()=>setAllergyContext(ctx)}>{children}</Link>;
+ const go=(s:AllergyScreen,ctx:AllergyContext,children:ReactNode,extra?:{key?:string;label?:string;current?:boolean;className?:string})=>
+  <Link key={extra?.key} className={extra?.className??(extra?.key?"button":undefined)} href={screenPath(s)} aria-label={extra?.label} aria-current={extra?.current?"page":undefined} onClick={()=>setAllergyContext(ctx)}>{children}</Link>;
  const live=summary?.entries.filter(e=>e.clinicalStatus==="active"&&e.verificationStatus!=="refuted")??[];
  const st=summary?.assessmentState??"NOT_ASSESSED";
  const titleKey=SCREENS.find(s=>s.id===screen)!.key;
@@ -242,7 +242,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
     {summary.entries.length?<EntryTable who={who} items={summary.entries} lang={lang} t={t} detail={(id,l,c)=>go("M07-S04",{patient,allergy:id},c,{label:l})}/>:<p role="status" className={styles.muted}>{t("noEntries")}</p>}
     <div className={styles.actions}>
      {live.length===0&&st!=="NO_KNOWN_ALLERGIES"&&<button type="button" disabled={busy||!patientOk} onClick={()=>void run(()=>postThen("assess/"+patient.toLowerCase(),{commandId:crypto.randomUUID(),kind:"NO_KNOWN_ALLERGIES",sourceType:"CLINICIAN"},loadSummary))} className="button"><Check className="icon-md" aria-hidden="true"/>{lang==="fr"?"Confirmer : aucune allergie connue (NKA)":"Confirm No Known Allergies (NKA)"}</button>}
-     {go("M07-S03",{patient},<button type="button" className="button"><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("startReconciliation")}</button>)}{go("M07-S02",{patient},<button type="button" className="button"><FilePlus2 className="icon-md" aria-hidden="true"/>{t("recordAllergy")}</button>)}
+     {go("M07-S03",{patient},<><ClipboardCheck className="icon-md" aria-hidden="true"/>{t("startReconciliation")}</>,{className:"button"})}{go("M07-S02",{patient},<><FilePlus2 className="icon-md" aria-hidden="true"/>{t("recordAllergy")}</>,{className:"button"})}
     </div></section>}
    {summary&&<section className={styles.panel} aria-labelledby="al-assess"><h2 id="al-assess">{t("assessHeading")}</h2>
     {live.length>0&&<p className={styles.warning} role="note">{t("assessBlocked")}</p>}

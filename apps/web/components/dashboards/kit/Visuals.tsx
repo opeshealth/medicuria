@@ -41,7 +41,7 @@ export function TrendChart({label,points,unit,minLabel,notEnough,state,quiet}:{q
  const last=points[points.length-1];
  return <figure className={styles.trend}>
   <figcaption className={quiet?styles.sr:styles.title}>{label}</figcaption>
-  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label+": "+points.map(p=>p.label+" "+p.value).join(", ")} preserveAspectRatio="none">
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label+": "+points.map(p=>p.label+" "+p.value).join(", ")}>
    <line className={styles.base} x1={PX} x2={W-PX} y1={H-PY} y2={H-PY}/>
    <path className={styles.fill} d={area}/><path className={styles.line} d={line}/>
    {points.map((p,i)=><circle key={p.label+i} className={styles.dot} cx={x(i)} cy={y(p.value)} r="3"/>)}

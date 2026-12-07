@@ -76,4 +76,4 @@ export const approvedTextPairs: readonly (readonly [string, string])[] = [
 ];
 
 /** UIUX v2.2 shared geometry; no changes to workflow or authorization. */
-export const geometry = Object.freeze({ panelRadius: 12, controlRadius: 8, statusRadius: 4, sidebarWidth: 248, railWidth: 72, headerMin: 64, navItemMin: 48, iconDefault: 20, iconNav: 22, iconProminent: 24, iconStroke: 2, focusWidth: 2, tabMin: 48, tabActiveUnderline: 3, formMax: 960, dialogSimpleMax: 560, dialogReviewMax: 960, textareaMin: 120 });
+export const geometry = Object.freeze({ panelRadius: 8, controlRadius: 6, statusRadius: 4, sidebarWidth: 248, railWidth: 72, headerMin: 64, navItemMin: 48, iconDefault: 20, iconNav: 22, iconProminent: 24, iconStroke: 2, focusWidth: 2, tabMin: 48, tabActiveUnderline: 3, formMax: 960, dialogSimpleMax: 560, dialogReviewMax: 960, textareaMin: 120 });

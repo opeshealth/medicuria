@@ -27,13 +27,18 @@ const stayText=(t:T,stay:Stay|null)=>stay?fill(stay.unit==="h"?t.h:t.d,stay.valu
 /** Waiting time from an instant, for result and note rows. */
 const waited=(t:T,iso:string|null,now:Date)=>{if(!iso)return "—";const ms=now.getTime()-Date.parse(iso);if(!(ms>=0))return "—";const h=Math.floor(ms/3600000);return h<24?fill(t.h,h):fill(t.d,Math.floor(h/24));};
 
-function ScreenLink({screen,children,className,context,patientId}:{screen:string;children:ReactNode;className?:string;context?:EncounterContext;patientId?:string}){
+function ScreenLink({screen,children,className,context,patientId,caseId}:{screen:string;children:ReactNode;className?:string;context?:EncounterContext;patientId?:string;caseId?:string}){
  const base=routes.get(screen);
  if(!base)return <>{children}</>;
  const params=new URLSearchParams();
  const pid=context?.patient??patientId;
- if(pid)params.set("patientId",pid);
- if(context?.encounter)params.set("encounterId",context.encounter);
+ if(screen==="M03-S03"&&pid){
+  params.set("patient",pid);
+  if(caseId)params.set("case",caseId);
+ }else{
+  if(pid)params.set("patientId",pid);
+  if(context?.encounter)params.set("encounterId",context.encounter);
+ }
  const href=params.size?`${base}?${params.toString()}`:base;
  return <Link className={className} href={href} onClick={e=>{if(isEncounterNavigation(e)){if(context)setEncounterContext(context);else if(patientId)setPatientHandoff(patientId);}workspaceNavigationIntent(e,base);}}>{children}</Link>;
 }
@@ -52,11 +57,11 @@ function stateOf(phase:Loaded,t:T):StateProps|undefined{
  return {kind:phase,message:t[phase]};
 }
 
-function PatientCell({id,data,t,screen,encounter}:{id:string|null;data:DoctorData;t:T;screen:string;encounter?:string}){
+function PatientCell({id,data,t,screen,encounter,caseId}:{id:string|null;data:DoctorData;t:T;screen:string;encounter?:string;caseId?:string}){
  if(!id)return <span className={styles.muted}>{t.nameUnavailable}</span>;
  const n=data.names[id],name=typeof n==="object"?n.name:null;
  return <span className={styles.patient}>
-  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined} patientId={id}>{name??(n===undefined&&data.namesConnected?t.loading:t.nameUnavailable)}</ScreenLink>
+  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined} patientId={id} caseId={caseId}>{name??(n===undefined&&data.namesConnected?t.loading:t.nameUnavailable)}</ScreenLink>
   <span className={styles.ref}>{t.ref} {shortRef(id)}</span>
   {typeof n==="object"&&n.provisional&&<Badge tone="warning">{t.provisional}</Badge>}
  </span>;
@@ -150,6 +155,10 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"stay",label:t.stay,numeric:true,render:p=>stayText(t,p.stay)},
     {key:"status",label:t.status,render:p=><Badge tone={p.stage==="DISCHARGE_PLANNED"?"info":undefined}>{codeLabel(p.stage,lang)}</Badge>},
     {key:"flags",label:t.flags,render:p=><Flags p={p} data={data} t={t}/>},
+    {key:"act",label:t.open,render:p=><span className={styles.rowActions}>
+     <ScreenLink screen="M05-S02" className={styles.rowActionLink} context={{patient:p.patientId,encounter:p.encounterId}}>{lang==="fr"?"Note":"Note"}</ScreenLink>
+     <ScreenLink screen="M08-S03" className={styles.rowActionLink} context={{patient:p.patientId,encounter:p.encounterId}}>{lang==="fr"?"Prescrire":"Rx"}</ScreenLink>
+    </span>},
    ]}/>,
   clinic:<ListPanel key="clinic" id="clinic" span={span("clinic")} title={t.clinic} hint={t.clinicHint} icon={CalendarClock} screen="M02-S01" t={t} phase={ph("clinic")} rows={clinic} rowKey={a=>a.id}
    columns={[
@@ -199,8 +208,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
   triage:<ListPanel key="triage" id="triage" span={span("triage")} title={t.triage} hint={t.triageHint} icon={Siren} screen="M03-S01" t={t} phase={ph("triage")} rows={triage} rowKey={c=>c.id}
    rowTone={c=>c.emergency||c.safetyHold||c.escalated?"urgent":undefined}
    columns={[
-    {key:"arrived",label:t.arrived,render:c=><ScreenLink screen="M03-S03">{clock(c.arrivedAt)}</ScreenLink>},
-    {key:"patient",label:t.patient,render:c=><PatientCell id={c.patientId} data={data} t={t} screen="M03-S03"/>},
+    {key:"arrived",label:t.arrived,render:c=><ScreenLink screen="M03-S03" patientId={c.patientId??undefined} caseId={c.id}>{clock(c.arrivedAt)}</ScreenLink>},
+    {key:"patient",label:t.patient,render:c=><PatientCell id={c.patientId} data={data} t={t} screen="M03-S03" caseId={c.id}/>},
     {key:"stage",label:t.stage,render:c=><span className={styles.flags}><Badge>{codeLabel(c.stage,lang)}</Badge>{c.emergency&&<Badge tone="urgent">{t.emergency}</Badge>}{c.safetyHold&&<Badge tone="urgent">{t.safetyHold}</Badge>}{c.escalated&&<Badge tone="urgent">{t.escalated}</Badge>}{c.paused&&<Badge tone="warning">{t.paused}</Badge>}</span>},
     {key:"waiting",label:t.waiting,numeric:true,render:c=>waited(t,c.arrivedAt,now)},
    ]}/>,

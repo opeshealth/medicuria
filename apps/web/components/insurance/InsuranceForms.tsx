@@ -5,6 +5,7 @@ import {hex,ident,parseEvidence,parseServices,uuid,type Row} from "../../lib/ins
 import {insuranceCodeLabel} from "../../lib/insurance/settings";
 import {CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
 import {PatientPicker} from "../shared-pickers/pickers";
+import {sha256Hex} from "../../lib/ui/sha256";
 import actions from "../shared-pickers/actions.module.css";
 import {Lines,ListNote,VisitField,text,useInsuranceList,type Lang,type Line} from "./InsuranceShared";
 import styles from "./insurance.module.css";
@@ -84,7 +85,10 @@ export function EligibilityForm({x,coverage}:{x:FormContext;coverage:Row}){
   <p>{coverageLabel(coverage,x)}</p>
   <FormSection legend={t.payerAnswer} columns={2}>
    <Field label={t.responseRef} lang={lang} required error={f.errors.responseRef}><input value={v.responseRef} maxLength={120} autoComplete="off" onChange={f.set("responseRef")}/></Field>
-   <Field label={t.responseSha} lang={lang} required hint={t.shaHint} error={f.errors.responseSha}><input value={v.responseSha} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("responseSha")}/></Field>
+   <Field label={t.responseSha} lang={lang} required hint={t.shaHint} error={f.errors.responseSha}>
+    <input value={v.responseSha} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("responseSha")}/>
+    <button type="button" className={actions.secondary} onClick={()=>void sha256Hex([coverage.id,v.responseRef.trim(),v.decision,new Date().toISOString()].join("|")).then(h=>f.put("responseSha",h))}>{lang==="fr"?"Calculer l'empreinte":"Auto-generate digest"}</button>
+   </Field>
    <Field label={t.decision} lang={lang} required error={f.errors.decision}><select value={v.decision} onChange={f.set("decision")}><option value="">{t.choose}</option>
     {["ELIGIBLE","NOT_ELIGIBLE","INCONCLUSIVE"].map(k=><option key={k} value={k}>{insuranceCodeLabel(k,lang)}</option>)}</select></Field>
    <Field label={t.validUntil} lang={lang} required error={f.errors.validUntil}><FacilityDateTimeInput required lang={lang} value={v.validUntil} onChange={val=>f.put("validUntil",val)}/></Field>

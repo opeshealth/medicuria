@@ -103,7 +103,8 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  }
  /** Another patient or dose: nothing entered for the previous one travels with the new one. */
  const choosePatient=(patient:string)=>{setF({...EMPTY,patient});setMar(null);setMarFail(null);setHist(null);setWitnessInfo(null);setNotice("");setError("");if(patient)void loadMar(patient);};
- const chooseDose=(doseId:string)=>{const d=mar?.doses.find(x=>x.doseId===doseId);setF(x=>({...EMPTY,patient:x.patient,dose:doseId,orderVersion:d?String(d.orderVersion):""}));setHist(null);setWitnessInfo(null);if(screen==="M09-S05"&&d?.record)void loadHistory(doseId);};
+ const splitCoded=(v:string|null|undefined):[string,string]=>v&&v.includes(" | ")?[v.slice(0,v.indexOf(" | ")),v.slice(v.indexOf(" | ")+3)]:["",v??""];
+ const chooseDose=(doseId:string)=>{const d=mar?.doses.find(x=>x.doseId===doseId);const [ms,mc]=splitCoded(d?.medication);const [us,uc]=splitCoded(d?.unit);const [rs,rc]=splitCoded(d?.route);setF(x=>({...EMPTY,patient:x.patient,dose:doseId,orderVersion:d?String(d.orderVersion):"",medSystem:ms,medCode:mc,doseValue:d?.doseValue??"",unitSystem:us,unitCode:uc,routeSystem:rs,routeCode:rc}));setHist(null);setWitnessInfo(null);if(screen==="M09-S05"&&d?.record)void loadHistory(doseId);};
  const carry=()=>handOff({patient:f.patient,dose:f.dose,orderVersion:f.orderVersion,checkId:f.checkId,safetyRev:f.safetyRev});
  useEffect(()=>{
   const q=new URLSearchParams(location.search);
@@ -178,7 +179,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
   <h1>{t(heading.key)}</h1>
   <div className={styles.actions}><OutsideShell><label className={styles.field} htmlFor="m09-lang">{t("language")}<select id="m09-lang" value={lang} onChange={e=>changeLang(e.target.value as Lang)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=><a key={s.id} href={screenPath(s.id)} onClick={carry} aria-current={s.id===screen?"page":undefined} className="gap-2"><NavIcon id={s.id}/>{t(s.key)}</a>)}</nav>
+  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=><a key={s.id} href={screenPath(s.id)} onClick={carry} aria-current={s.id===screen?"page":undefined}><NavIcon id={s.id}/>{t(s.key)}</a>)}</nav>
   <p role="note" className={styles.muted}>{t("banner")}</p>
   <div aria-live="polite" role="status">{busy?t("loading"):notice}</div>
   {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}<div role="alert">{error}</div>
@@ -201,9 +202,10 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
        <h2>{t("safetyHeading")}</h2>
        <p data-safety-complete={String(mar.safety.complete)}>{mar.safety.complete?t("safetyComplete"):t("safetyIncomplete")} · {t("safetyRevision")} {mar.safety.revision}{mar.safety.missingInputIds.length?" · "+t("missing")+": "+mar.safety.missingInputIds.join(", "):""}{mar.safety.staleInputIds.length?" · "+t("stale")+": "+mar.safety.staleInputIds.join(", "):""}</p>
       </div>
-      <div role="tablist" aria-label={lang==="fr"?"Vue MAR":"MAR layout"} style={{display:"flex",gap:"0.4rem"}}>
+      <div role="tablist" aria-label={lang==="fr"?"Vue MAR":"MAR layout"} style={{display:"flex",gap:"0.4rem",flexWrap:"wrap"}}>
        <button type="button" role="tab" aria-selected={marView==="grid"} className={marView==="grid"?"button":actions.secondary} onClick={()=>setMarView("grid")}><LayoutGrid aria-hidden="true" className="icon-sm"/>{lang==="fr"?"Grille 24 h":"24-Hour Grid"}</button>
        <button type="button" role="tab" aria-selected={marView==="table"} className={marView==="table"?"button":actions.secondary} onClick={()=>setMarView("table")}><List aria-hidden="true" className="icon-sm"/>{lang==="fr"?"Liste détaillée":"Table list"}</button>
+       <button type="button" className={actions.secondary} onClick={()=>window.print()}>{lang==="fr"?"Imprimer la feuille MAR":"Print MAR sheet"}</button>
       </div>
      </div>
      {mar.doses.length===0?<p>{t("noDoses")}</p>:marView==="grid"?<div className={styles.tableWrap}><table className={styles.table}><caption className={styles.muted}>{lang==="fr"?"Feuille d’administration 24 h (MAR)":"24-Hour Medication Administration Record (MAR)"}: {name(mar.patientId)}</caption>

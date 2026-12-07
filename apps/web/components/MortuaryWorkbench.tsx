@@ -7,6 +7,7 @@ import {ModuleSettingsPanel} from "./settings/ModuleSettingsPanel";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
+import {OutsideShell} from "./app-shell/ShellControls";
 import {RefusalState} from "./app-shell/RefusalState";
 import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import styles from "../app/workforce/mortuary/mortuary.module.css";
@@ -462,7 +463,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
     </p>
    </div>
    <div className={styles.controls}>
-    <OpsLangSwitch lang={language} change={setLanguage}/>
+    <OutsideShell><OpsLangSwitch lang={language} change={setLanguage}/></OutsideShell>
     <button type="button" onClick={()=>load().catch(err=>setNotice(message(err,language)))}
      disabled={busy} className={actions.secondary+" "+styles.quiet}><RefreshCw size={18} aria-hidden="true"/>{say("Refresh","Actualiser")}</button>
    </div>

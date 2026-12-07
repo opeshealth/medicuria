@@ -69,11 +69,21 @@
 @media(prefers-reduced-motion:reduce){.syn-doc-app *{animation:none!important;transition:none!important}}
 @media(forced-colors:active){.syn-doc-safety,.syn-doc-sample-ribbon,.syn-doc-section h2{border:1px solid CanvasText}}
 @page{size:A4;margin:12mm 10mm 15mm}
+@page syn-doc-receipt{size:80mm auto;margin:4mm}
+@page syn-doc-receipt-58{size:58mm auto;margin:3mm}
+@page syn-doc-label{size:70mm 40mm;margin:2mm}
+@page syn-doc-a5{size:A5 portrait;margin:8mm}
+@page syn-doc-card{size:86mm 54mm;margin:2mm}
 @media print{
  html,body{margin:0!important;padding:0!important;background:#fff!important;color:#000!important}
  .syn-doc-app{margin:0!important;padding:0!important;background:#fff!important;font-size:12px!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .syn-doc-toolbar,.syn-doc-meta,.syn-doc-outside-nav,.syn-doc-skip{display:none!important}
  .syn-doc-paper{width:100%!important;min-height:0!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;background:white!important}
+ .syn-doc-paper[data-media="receipt"]{page:syn-doc-receipt;font-size:9pt!important}
+ .syn-doc-paper[data-media="receipt-58"]{page:syn-doc-receipt-58;font-size:8pt!important}
+ .syn-doc-paper[data-media="label"]{page:syn-doc-label;font-size:8pt!important}
+ .syn-doc-paper[data-media="a5"]{page:syn-doc-a5;font-size:10pt!important}
+ .syn-doc-paper[data-media="card"]{page:syn-doc-card;font-size:8pt!important}
  .syn-doc-field-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
  .syn-doc-section h2,.syn-doc-field,.syn-doc-sheet-footer,.syn-doc-safety{break-inside:avoid;page-break-inside:avoid}
  .syn-doc-section h2{break-after:avoid;page-break-after:avoid}

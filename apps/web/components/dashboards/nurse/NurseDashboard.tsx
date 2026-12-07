@@ -384,7 +384,7 @@ function boardColumns(t:T):Column<BoardRow>[]{
   :late?<span className={styles.nowrap}><Badge tone="urgent">{unit.late.replace("{n}",String(late))}</Badge></span>:n?unit.open.replace("{n}",String(n)):<span className={styles.muted}>0</span>;
  return [
   {key:"bed",label:t.bed,render:r=><span className={styles.cellStack}><strong>{r.bed}</strong>{!r.occupied&&<Badge tone={r.status==="IN_SERVICE"?"good":"warning"}>{r.status==="IN_SERVICE"?t.free:t.outOfService}</Badge>}</span>},
-  {key:"patient",label:t.patient,render:r=>r.occupied?<Ref id={r.patientId}/>:<span className={styles.muted}>—</span>},
+  {key:"patient",label:t.patient,render:r=>r.occupied?<Go screen={SCREENS.tasks} patientId={r.patientId}><Ref id={r.patientId}/></Go>:<span className={styles.muted}>—</span>},
   {key:"since",label:t.since,render:r=>r.occupied?clock(r.assignedAt):"—"},
   {key:"allergy",label:t.allergies,render:r=>{
    const a=r.allergy;if(!a)return "—";
@@ -442,6 +442,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds}:{lang:Lang;recordLabel:s
   if(sbp.trim())entries.push(["BP_SYSTOLIC",sbp.trim(),"mmHg"]);
   if(hr.trim())entries.push(["HEART_RATE",hr.trim(),"/min"]);
   if(temp.trim())entries.push(["BODY_TEMPERATURE",temp.trim(),"°C"]);
+  if(avpu)entries.push(["CONSCIOUSNESS_AVPU",avpu,"{AVPU}"]);
   if(!entries.length)return;
   setSaving(true);setSaveMsg(null);
   try{
@@ -479,36 +480,36 @@ function News2QuickCard({lang,recordLabel,occupiedBeds}:{lang:Lang;recordLabel:s
   }finally{setSaving(false);}
  };
 
- return <div className={styles.news2Card} style={{marginTop:"0.75rem",padding:"0.75rem",border:"1px solid var(--divider,#D9E0E7)",borderRadius:"var(--radius-card,8px)",background:"var(--surface-subtle,#F3F5F7)"}}>
-  <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:"0.5rem",marginBottom:"0.5rem"}}>
-   <strong style={{fontSize:"0.875rem"}}>{lang==="fr"?"Calculateur rapide NEWS2 (Score d'alerte précoce)":"Bedside NEWS2 Quick-Score"}</strong>
-   <div style={{display:"flex",alignItems:"center",gap:"0.5rem",flexWrap:"wrap"}}>
+ return <div className={styles.news2Card}>
+  <div className={styles.news2Head}>
+   <strong className={styles.news2Title}>{lang==="fr"?"Calculateur rapide NEWS2 (Score d'alerte précoce)":"Bedside NEWS2 Quick-Score"}</strong>
+   <div className={styles.news2Badges}>
     <Badge tone={complete?tone:"info"}>{complete?`NEWS2: ${res.total} · ${bandLabel}`:(lang==="fr"?"NEWS2 : saisie incomplète":"NEWS2: enter all readings")}</Badge>
-    <Link href={screenRoute(SCREENS.capture)} className={styles.go} onClick={e=>{if(target)handoffToObservationCapture({patient:target.patientId,encounter:target.encounterId});workspaceNavigationIntent(e,screenRoute(SCREENS.capture));}}>{recordLabel}<ArrowRight aria-hidden="true"/></Link>
+    <Link href={screenRoute(SCREENS.capture)} className={styles.rowLink} onClick={e=>{if(target)handoffToObservationCapture({patient:target.patientId,encounter:target.encounterId});workspaceNavigationIntent(e,screenRoute(SCREENS.capture));}}>{recordLabel}<ArrowRight aria-hidden="true"/></Link>
    </div>
   </div>
-  <div style={{display:"flex",flexWrap:"wrap",alignItems:"end",gap:"0.5rem",marginBottom:"0.5rem"}}>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px",fontSize:"0.8125rem",minWidth:"220px",flex:"1 1 220px"}}>
+  <div className={styles.news2TargetRow}>
+   <label className={styles.news2TargetLabel}>
     <span>{lang==="fr"?"Patient / Lit (pour enregistrement)":"Ward patient / bed (to record)"}</span>
-    <select value={selectedBedKey} onChange={e=>{setSelectedBedKey(e.target.value);setSaveMsg(null);}} style={{padding:"6px 8px",border:"1px solid var(--control-border,#64748B)",borderRadius:"var(--radius-sm,6px)",background:"var(--surface,#fff)"}}>
+    <select className={styles.news2Select} value={selectedBedKey} onChange={e=>{setSelectedBedKey(e.target.value);setSaveMsg(null);}}>
      <option value="">{occupiedBeds.length?(lang==="fr"?"Choisir un patient hospitalisé…":"Select occupied bed…"):(lang==="fr"?"Aucun lit occupé chargé":"No occupied beds loaded")}</option>
      {occupiedBeds.map(b=><option key={`${b.patientId}:${b.encounterId}`} value={`${b.patientId}:${b.encounterId}`}>{b.bed} · {b.patientId.slice(0,8)}</option>)}
     </select>
    </label>
-   <button type="button" className="button" disabled={!target||saving||!complete} onClick={()=>void saveToObservations()}>{saving?(lang==="fr"?"Enregistrement…":"Saving…"):(lang==="fr"?"Enregistrer dans M06":"Save NEWS2 to Chart")}</button>
+   <button type="button" className="button" disabled={!target||saving||!complete} onClick={()=>void saveToObservations()}>{saving?(lang==="fr"?"Enregistrement…":"Saving…"):(lang==="fr"?"Enregistrer les constantes":"Save NEWS2 to Chart")}</button>
   </div>
-  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(88px,1fr))",gap:"0.5rem",fontSize:"0.8125rem"}}>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"FR /min":"RR /min"}</span><input type="number" value={rr} onChange={e=>setRr(e.target.value)} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}/></label>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>SpO₂ %</span><input type="number" value={spo2} onChange={e=>setSpo2(e.target.value)} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}/></label>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"PAS mmHg":"SBP mmHg"}</span><input type="number" value={sbp} onChange={e=>setSbp(e.target.value)} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}/></label>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"FC bpm":"HR bpm"}</span><input type="number" value={hr} onChange={e=>setHr(e.target.value)} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}/></label>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"Temp °C":"Temp °C"}</span><input type="number" step="0.1" value={temp} onChange={e=>setTemp(e.target.value)} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}/></label>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>AVPU</span><select value={avpu} onChange={e=>setAvpu(e.target.value as "A"|"C"|"V"|"P"|"U")} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}><option value="A">A</option><option value="C">C</option><option value="V">V</option><option value="P">P</option><option value="U">U</option></select></label>
-   <label style={{display:"flex",alignItems:"center",gap:"4px",paddingTop:"16px"}}><input type="checkbox" checked={o2} onChange={e=>setO2(e.target.checked)}/><span>{lang==="fr"?"Sous O₂":"On O₂"}</span></label>
+  <div className={styles.news2Grid}>
+   <label className={styles.news2Field}><span>{lang==="fr"?"FR /min":"RR /min"}</span><input type="number" value={rr} onChange={e=>setRr(e.target.value)}/></label>
+   <label className={styles.news2Field}><span>SpO₂ %</span><input type="number" value={spo2} onChange={e=>setSpo2(e.target.value)}/></label>
+   <label className={styles.news2Field}><span>{lang==="fr"?"PAS mmHg":"SBP mmHg"}</span><input type="number" value={sbp} onChange={e=>setSbp(e.target.value)}/></label>
+   <label className={styles.news2Field}><span>{lang==="fr"?"FC bpm":"HR bpm"}</span><input type="number" value={hr} onChange={e=>setHr(e.target.value)}/></label>
+   <label className={styles.news2Field}><span>{lang==="fr"?"Temp °C":"Temp °C"}</span><input type="number" step="0.1" value={temp} onChange={e=>setTemp(e.target.value)}/></label>
+   <label className={styles.news2Field}><span>AVPU</span><select value={avpu} onChange={e=>setAvpu(e.target.value as "A"|"C"|"V"|"P"|"U")}><option value="A">A</option><option value="C">C</option><option value="V">V</option><option value="P">P</option><option value="U">U</option></select></label>
+   <label className={styles.news2Check}><input type="checkbox" checked={o2} onChange={e=>setO2(e.target.checked)}/><span>{lang==="fr"?"Sous O₂":"On O₂"}</span></label>
   </div>
-  {complete&&res.total>=5&&<p role="alert" style={{margin:"0.5rem 0 0",padding:"0.45rem 0.65rem",borderRadius:"var(--radius-sm,6px)",border:"1px solid var(--danger-border,#C47B7B)",background:"var(--danger-bg-v3,#FDECEC)",color:"var(--danger-fg,#991B1B)",fontSize:"0.8125rem",fontWeight:600}}>{res.total>=7?(lang==="fr"?"Alerte critique NEWS2 ≥ 7 : évaluation médicale d'urgence immédiate et surveillance continue requises.":"Critical NEWS2 ≥ 7: Immediate emergency clinical review & continuous monitoring required."):(lang==="fr"?"Alerte NEWS2 ≥ 5 : revue médicale urgente recommandée.":"Elevated NEWS2 ≥ 5: Urgent clinician review recommended.")}</p>}
-  {saveMsg&&<p role="status" aria-live="polite" style={{margin:"0.45rem 0 0",fontSize:"0.8125rem",fontWeight:600,color:saveMsg.kind==="ok"?"var(--success-fg,#166534)":"var(--danger-fg,#991B1B)"}}>{saveMsg.text}</p>}
-  {complete&&<p style={{margin:"0.5rem 0 0",fontSize:"0.8125rem",color:"var(--text-muted,#526174)"}}>{res.clinicalResponse[lang]}</p>}
+  {complete&&res.total>=5&&<p role="alert" className={styles.news2Alert}>{res.total>=7?(lang==="fr"?"Alerte critique NEWS2 ≥ 7 : évaluation médicale d'urgence immédiate et surveillance continue requises.":"Critical NEWS2 ≥ 7: Immediate emergency clinical review & continuous monitoring required."):(lang==="fr"?"Alerte NEWS2 ≥ 5 : revue médicale urgente recommandée.":"Elevated NEWS2 ≥ 5: Urgent clinician review recommended.")}</p>}
+  {saveMsg&&<p role="status" aria-live="polite" className={styles.news2Status} data-kind={saveMsg.kind}>{saveMsg.text}</p>}
+  {complete&&<p className={styles.news2Hint}>{res.clinicalResponse[lang]}</p>}
  </div>;
 }
 function Adt({loaded,t}:{loaded:Loaded;t:T}){

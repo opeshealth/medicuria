@@ -8,7 +8,7 @@ import {useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import cx from "../../app/workforce/clinical/triage-review.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {FacilityDateTimeInput} from "../dashboards/kit";
+import {FacilityDateTimeInput,StaffPicker} from "../dashboards/kit";
 import {csrfHeader} from "../../lib/clinical-bff";
 type Locale="en"|"fr";
 export type TriageCommandScreen="M03-S03"|"M03-S04"|"M03-S05";
@@ -313,7 +313,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
    {(stage==="PRIORITIZED"||stage==="ASSIGNED"&&(!prog||!prog.handover.requested))&&<div className={cx.group}><h3>{t.x.requestGroup}</h3>
     {denied.has("handover")?<p className={styles.warning} role="note">{t.x.noRole}</p>:<>
     <div className={styles.grid}>
-     <label className={styles.field} htmlFor="s05-cl">{t.s05.clinician}<input id="s05-cl" value={f.clinician} maxLength={36} autoComplete="off" spellCheck={false} onChange={e=>set("clinician")(e.target.value.trim().toLowerCase())}/></label>
+     <StaffPicker id="s05-cl" label={t.s05.clinician} value={f.clinician} onChange={v=>set("clinician")(v.trim().toLowerCase())} lang={lang} required/>
      <label className={styles.field} htmlFor="s05-dest">{t.s05.destination}<input id="s05-dest" value={f.destination} maxLength={128} autoComplete="off" onChange={e=>set("destination")(e.target.value)}/></label>
      <label className={styles.field} htmlFor="s05-note">{t.s05.note}<input id="s05-note" value={f.note} maxLength={2000} autoComplete="off" onChange={e=>set("note")(e.target.value)}/></label>
     </div>

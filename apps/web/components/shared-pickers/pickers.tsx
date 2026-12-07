@@ -16,13 +16,13 @@ export type EncounterRow={patientId:string;encounterId:string;stage:string;revis
 export type WardRow={wardId:string;ward:string;name:string;free?:number};
 export type TriageRow={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean};
 const text={
- en:{patient:"Patient",encounter:"Encounter",ward:"Ward",triageCase:"Triage case",none:"Select",name:"Legal name",dob:"Date of birth (required with a name)",needDob:"Enter the date of birth: name search needs both the name and the date of birth.",search:"Search by name",list:"Patients",unnamed:"Name not shown",ref:"Ref",
+ en:{patient:"Patient",encounter:"Encounter",ward:"Ward",triageCase:"Triage case",none:"Select",name:"Legal name",dob:"Date of birth (optional)",needDob:"Enter a name or date of birth to search.",search:"Search by name",list:"Patients",unnamed:"Name not shown",ref:"Ref",
   noSearch:"Name search is not configured for this facility. Choose from the facility list.",cannotSearch:"Your role cannot search patients by name. Choose from the facility list.",noResults:"No patient matched. Absence of a match is not proof that the patient is absent.",
   searchFail:"Name search is unavailable.",listSignin:"Hospital sign-in required.",listDenied:"Your role cannot list patients.",listFail:"Patient list unavailable.",listEmpty:"No patients in your facility list.",selected:"Selected",
   encPick:"Select a patient first.",encEmpty:"No encounter is visible for this patient in your care scope.",encDenied:"Your role cannot list encounters, or the patient is outside your care scope.",encFail:"Encounter list unavailable.",started:"started",notStarted:"not started",
   wardDenied:"Your role cannot list wards.",wardFail:"Ward list unavailable.",wardEmpty:"No wards in your facility.",free:"free",
   caseEmpty:"No triage cases are visible in your care scope.",caseDenied:"Your role cannot view the triage queue.",caseFail:"Triage queue unavailable.",caseTrunc:"The list was truncated by the service; not every case is shown.",arrived:"arrived"},
- fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom légal",dob:"Date de naissance (obligatoire avec un nom)",needDob:"Saisissez la date de naissance : la recherche par nom exige le nom et la date de naissance.",search:"Rechercher par nom",list:"Patients",unnamed:"Nom non affiché",ref:"Réf",
+ fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom légal",dob:"Date de naissance (facultative)",needDob:"Saisissez un nom ou une date de naissance pour rechercher.",search:"Rechercher par nom",list:"Patients",unnamed:"Nom non affiché",ref:"Réf",
   noSearch:"La recherche par nom n'est pas configurée pour cet établissement. Choisissez dans la liste.",cannotSearch:"Votre rôle ne permet pas de rechercher un patient par nom. Choisissez dans la liste.",noResults:"Aucun patient trouvé. L'absence de résultat ne prouve pas que le patient est absent.",
   searchFail:"Recherche par nom indisponible.",listSignin:"Connexion hospitalière requise.",listDenied:"Votre rôle ne permet pas de lister les patients.",listFail:"Liste des patients indisponible.",listEmpty:"Aucun patient dans la liste de votre établissement.",selected:"Sélection",
   encPick:"Choisissez d'abord un patient.",encEmpty:"Aucune consultation visible pour ce patient dans votre périmètre de soins.",encDenied:"Votre rôle ne permet pas de lister les consultations, ou le patient est hors de votre périmètre.",encFail:"Liste des consultations indisponible.",started:"début",notStarted:"non démarrée",
@@ -49,10 +49,9 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
  useEffect(()=>{let live=true;setDetail(null);if(value)void (async()=>{const r=await bff<Detail>("registry","GET","read/"+value);if(live&&r.ok)setDetail({patient:value,data:r.data});})();return()=>{live=false;};},[value]);
  const search=async()=>{
   if(!name.trim()||busy)return;
-  if(!dob){setNote(t.needDob);return;}
   setBusy(true);setNote("");
   try{
-   const r=await bff<Search>("registry","POST","search",{body:{legalName:name.trim(),dateOfBirth:dob}});
+   const r=await bff<Search>("registry","POST","search",{body:{legalName:name.trim(),...(dob?{dateOfBirth:dob}:{})}});
    if(r.ok){setRows(r.data.items);setNote(r.data.items.length?"":t.noResults);}
    else setNote(r.error==="search_not_configured"?t.noSearch:r.status===403||r.status===404?t.cannotSearch:r.status===401?t.listSignin:t.searchFail);
   }finally{setBusy(false);}
@@ -74,7 +73,7 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
   <div style={{display:"flex",gap:"0.4rem",flexWrap:"wrap",alignItems:"end"}}>
    <label htmlFor={id+"-name"} style={box}>{t.name}<input id={id+"-name"} value={name} maxLength={200} autoComplete="off" onChange={e=>setName(e.target.value)}/></label>
    <label htmlFor={id+"-dob"} style={box}>{t.dob}<input id={id+"-dob"} type="date" value={dob} onChange={e=>setDob(e.target.value)}/></label>
-   <button type="button" disabled={busy||!name.trim()||!dob} onClick={()=>void search()} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:"var(--space-2)"}}><SearchIcon size={20} aria-hidden="true"/>{t.search}</button>
+   <button type="button" disabled={busy||!name.trim()} onClick={()=>void search()} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:"var(--space-2)"}}><SearchIcon size={20} aria-hidden="true"/>{t.search}</button>
   </div>
   {note&&<p role="status" aria-live="polite">{note}</p>}
   <label htmlFor={id} style={box}>{t.list}

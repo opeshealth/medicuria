@@ -12,25 +12,28 @@
 .sub{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .atLeast{font-size:1rem;font-weight:600}
 
-.urgent{border:1px solid var(--border);border-inline-start:4px solid var(--danger);border-radius:var(--radius);background:var(--surface);padding:var(--card-padding);min-width:0}
+.urgent{border:1px solid var(--danger);border-inline-start-width:4px;border-radius:var(--radius);background:var(--danger-bg);padding:var(--card-padding-compact) var(--card-padding);min-width:0}
 /* Nothing urgent is one quiet line, not a card. */
 .urgent[data-count="0"]{border:0;padding:0;background:none;margin:0}
 .urgent[data-count="0"] h3{display:none}
-.urgent h3{display:flex;gap:10px;align-items:center;margin:0 0 12px;font-size:1rem;line-height:1.4;font-weight:600;color:var(--danger)}
-.urgent[data-count="0"] h3{color:var(--navy)}
-.urgent h3 svg{width:24px;height:24px;flex-shrink:0;fill:none}
-.urgent ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
-.urgent li a,.urgent li>span{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:12px 16px;border:1px solid var(--danger);border-radius:8px;background:var(--surface);color:var(--danger);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.urgent h3{display:flex;gap:10px;align-items:center;margin:0 0 10px;font-size:1.0625rem;line-height:1.4;font-weight:700;color:var(--danger)}
+.urgent h3 svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
+.urgent ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px 12px}
+.urgent li a,.urgent li>span{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:8px 16px;border:1px solid var(--danger);border-radius:var(--radius);background:var(--surface);color:var(--danger);font-size:.9375rem;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
 .urgent li a svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
 .urgent li a:hover{background:var(--surface-hover);text-decoration:underline}
 .urgent li a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.urgent .quiet{color:var(--danger)}
+.urgent[data-count="0"] .quiet{color:var(--muted)}
 .calm{display:flex;gap:8px;align-items:center;margin:0;color:var(--muted);font-size:.875rem}
 .calm svg{width:20px;height:20px;flex-shrink:0;fill:none}
 
 .actions ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.actions a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;line-height:1.43;border:1px solid var(--button-fill,var(--navy));border-radius:var(--radius-control);background:var(--button-fill,var(--navy));color:var(--button-label,var(--surface));font-size:.875rem;font-weight:600;text-decoration:none}
-.actions li:not(:first-child) a{background:var(--surface);color:var(--navy);border-color:var(--control-border)}
-.actions a svg{width:20px;height:20px;flex-shrink:0;fill:none}
+.actions a{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;line-height:1.43;border:1px solid var(--navy);border-radius:var(--radius-control);background:var(--navy);color:var(--surface);font-size:.875rem;font-weight:600;text-align:center;text-decoration:none}
+.actions li:not(:first-child) a{background:var(--surface);color:var(--navy);border-color:var(--border-strong)}
+.actions li:first-child a:hover{background:var(--nav-hover)}
+.actions li:not(:first-child) a:hover{background:var(--surface-hover)}
+.actions a svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
 .actions a:hover{text-decoration:underline;text-underline-offset:4px}
 .actions a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
@@ -57,21 +60,6 @@
 .area{margin:2px 0 0;color:var(--muted);font-size:1rem;line-height:1.5}
 .date{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-control);color:var(--navy);font-size:.875rem;font-weight:500;white-space:nowrap}
 .date svg{width:20px;height:20px;fill:none;flex-shrink:0}
-
-.urgent{border:1px solid var(--danger);border-inline-start-width:4px;border-radius:var(--radius);background:var(--danger-bg);padding:var(--card-padding-compact) var(--card-padding)}
-.urgent h3{margin:0 0 10px;font-size:1.0625rem;font-weight:700}
-.urgent h3 svg{width:var(--icon-md);height:var(--icon-md)}
-.urgent ul{gap:8px 12px}
-.urgent li a,.urgent li>span{min-height:48px;padding:8px 16px;font-size:.9375rem}
-.urgent .quiet{color:var(--danger)}
-.urgent[data-count="0"] .quiet{color:var(--muted)}
-
-
-.actions a{justify-content:center;border-color:var(--navy);background:var(--navy);color:var(--surface);text-align:center}
-.actions li:not(:first-child) a{border-color:var(--border-strong)}
-.actions li:first-child a:hover{background:var(--nav-hover)}
-.actions li:not(:first-child) a:hover{background:var(--surface-hover)}
-.actions a svg{width:var(--icon-md);height:var(--icon-md)}
 
 .board{min-width:0}
 /* Below the wide layout the card and the column beside it stack at full width. */

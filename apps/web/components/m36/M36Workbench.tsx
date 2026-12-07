@@ -4,6 +4,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList} from "../app-shell/ListRead";
 import {FacilityDateTimeInput,Field as KitField,FormActions,FormSection,RequiredNote,useConfirmDialog} from "../dashboards/kit";
+import {PatientPicker} from "../shared-pickers/pickers";
 import actionStyles from "../shared-pickers/actions.module.css";
 import {stateWord} from "../reliability/state-words";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -295,7 +296,7 @@ function Associations({t,lang}:{t:Dict;lang:Locale}){
      <FormSection legend={t.assocNew} columns={2}>
       <KitField lang={lang} label={t.device} required><select value={devId} onChange={e=>setDevId(e.target.value)}>
        <option value="">{t.select}</option>{devs.rows.map(d=><option key={String(d.device_id)} value={String(d.device_id)}>{str(d.serial_ref)}</option>)}</select></KitField>
-      <Field lang={lang} label={t.patient} value={patient} onChange={setPatient} required/>
+      <div className="field-wide"><PatientPicker id="m36-patient" lang={lang} value={patient} onChange={setPatient} label={t.patient}/></div>
       <Field lang={lang} label={t.location} value={loc} onChange={setLoc} required/>
       <Field lang={lang} label={t.startsAt} type="datetime-local" value={start} onChange={setStart} required/></FormSection>
      <FormActions primary={t.assocNew} icon={<Link2 aria-hidden="true"/>} busy={r.busy}/></form>}</Gate></div>

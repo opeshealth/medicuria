@@ -1,6 +1,7 @@
 "use client";
-import {useRef,useState,type ReactNode} from "react";
+import {useState,type ReactNode} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {TabList,TabPanel} from "../dashboards/kit/Controls";
 
 export interface StackedTab {
  id:string;
@@ -11,7 +12,7 @@ export interface StackedTab {
 
 /**
  * Unstacks multi-panel clinical/operations screens into accessible WAI-ARIA tabs
- * while preserving every underlying component, permission gate, and stable route.
+ * using the shared v3.0 kit TabList/TabPanel (44/48px touch targets, semantic tokens).
  */
 export function TabbedScreenStack({tabs,ariaLabelEn="Workspace sections",ariaLabelFr="Sections de l’espace"}:{
  tabs:StackedTab[];
@@ -20,55 +21,20 @@ export function TabbedScreenStack({tabs,ariaLabelEn="Workspace sections",ariaLab
 }){
  const [lang]=useShellLanguage();
  const [active,setActive]=useState(tabs[0]?.id??"");
- const refs=useRef<(HTMLButtonElement|null)[]>([]);
  if(!tabs.length)return null;
  const current=tabs.some(t=>t.id===active)?active:tabs[0].id;
- const move=(idx:number)=>{
-  const next=tabs[idx];
-  if(!next)return;
-  setActive(next.id);
-  refs.current[idx]?.focus();
- };
- return <div data-tabbed-screen-stack style={{display:"grid",gap:"16px"}}>
-  <div role="tablist" aria-label={lang==="fr"?ariaLabelFr:ariaLabelEn}
-   style={{display:"flex",flexWrap:"wrap",gap:"6px",borderBottom:"1px solid #CBD5E1",paddingBottom:"8px",background:"transparent"}}>
-   {tabs.map((tab,i)=>{
-    const selected=tab.id===current;
-    return <button
-     key={tab.id}
-     ref={el=>{refs.current[i]=el;}}
-     type="button"
-     role="tab"
-     id={`stack-tab-${tab.id}`}
-     aria-selected={selected}
-     aria-controls={`stack-panel-${tab.id}`}
-     tabIndex={selected?0:-1}
-     onClick={()=>setActive(tab.id)}
-     onKeyDown={e=>{
-      if(e.key==="ArrowRight"){e.preventDefault();move((i+1)%tabs.length);}
-      else if(e.key==="ArrowLeft"){e.preventDefault();move((i-1+tabs.length)%tabs.length);}
-      else if(e.key==="Home"){e.preventDefault();move(0);}
-      else if(e.key==="End"){e.preventDefault();move(tabs.length-1);}
-     }}
-     style={{
-      padding:"8px 14px",
-      minHeight:"40px",
-      borderRadius:"7px",
-      border:selected?"1px solid #073656":"1px solid #CBD5E1",
-      background:selected?"#073656":"#FFFFFF",
-      color:selected?"#FFFFFF":"#0F2940",
-      fontSize:"0.875rem",
-      fontWeight:600,
-      cursor:"pointer",
-     }}>
-     {lang==="fr"?tab.labelFr:tab.labelEn}
-    </button>;
-   })}
-  </div>
+ return <div data-tabbed-screen-stack style={{display:"grid",gap:"var(--space-4, 16px)"}}>
+  <TabList
+   idPrefix="stack"
+   label={lang==="fr"?ariaLabelFr:ariaLabelEn}
+   active={current}
+   onChange={setActive}
+   tabs={tabs.map(t=>({id:t.id,label:lang==="fr"?t.labelFr:t.labelEn}))}
+  />
   {tabs.map(tab=>(
-   <div key={tab.id} role="tabpanel" id={`stack-panel-${tab.id}`} aria-labelledby={`stack-tab-${tab.id}`} hidden={tab.id!==current}>
+   <TabPanel key={tab.id} idPrefix="stack" id={tab.id} active={current}>
     {tab.content}
-   </div>
+   </TabPanel>
   ))}
  </div>;
 }

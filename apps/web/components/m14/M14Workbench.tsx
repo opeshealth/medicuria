@@ -3,6 +3,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OperativeSummary} from "../signing/OperativeSummary";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import workstationCatalog from "../../lib/app-shell/catalog.json";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -171,8 +172,8 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
 
  return <section className={styles.opsPanel} lang={locale} aria-labelledby="m14-h" data-real-screen-id={screen} data-workstation-state={phase}>
   <div className={styles.opsHeader}>{heading}
-   <label className={styles.opsField}><span>{t.lang}</span>
-    <select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label>
+   <OutsideShell><label className={styles.opsField}><span>{t.lang}</span>
+    <select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
    <button className="button" type="button" onClick={()=>void loadAll()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
   <p className={styles.caption}>{t.banner}</p>
   {missing.length>0&&<div role="alert" className={styles.opsAlert}><p>{t.notConfigured}</p><ul>{missing.map(m=><li key={m}>{m.replace("CHECKLIST_","CHECKLIST ")}</li>)}</ul></div>}
@@ -371,7 +372,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       <FormSection legend={details.handoverRequest?t.reassign:t.handover} columns={2} note={receivers===null?<span role="alert">{t.forbidden}</span>:receivers.length===0?<span role="alert">{t.noReceivers}</span>:undefined}>
        {field(t.destination,<select name="dest" required>{choose}{activeOf(config,"DESTINATION").map(c=><option key={c.code} value={c.code}>{configLabel(c,locale)}</option>)}</select>)}
        {field(t.receiver,<input name="receiver" type="text" required maxLength={200} autoComplete="off"/>)}
-       {field(t.receiverId,<select name="rid" required>{choose}{(receivers??[]).map(r=><option key={String(r.receiverId)} value={String(r.receiverId)}>{staff(r.receiverId)} ({t.shiftUntil} {when(r.shiftUntil)})</option>)}</select>,undefined,true)}
+       {field(t.receiverId,<select name="rid" required onChange={e=>{const rid=e.target.value;const inp=e.currentTarget.form?.elements.namedItem("receiver") as HTMLInputElement|null;if(inp&&rid)inp.value=staff(rid);}}>{choose}{(receivers??[]).map(r=><option key={String(r.receiverId)} value={String(r.receiverId)}>{staff(r.receiverId)} ({t.shiftUntil} {when(r.shiftUntil)})</option>)}</select>,undefined,true)}
        {SBAR.map(p=><KitField key={p} label={t[p]} lang={locale} wide><textarea name={p} required maxLength={1000} rows={3}/></KitField>)}
        {details.handoverRequest&&field(t.reassignReason,<input name="reassign" type="text" required minLength={8} maxLength={500} autoComplete="off"/>,undefined,true)}
       </FormSection>

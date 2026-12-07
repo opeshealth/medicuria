@@ -22,7 +22,7 @@ import {GlobalSearchModal,type SearchableScreen} from "./GlobalSearchModal";
 import {NotificationBell} from "./NotificationBell";
 import {MODULE_ICONS} from "./module-icons.mjs";
 // Modules whose screens carry their own complete page navigator; the sidebar lists the module, not each page.
-const DOMAIN_TASK_NAV_MODULES=new Set(["M02","M07","M08","M09","M10","M15","M16","M19","M20","M24","M26","M28","M30","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
+const DOMAIN_TASK_NAV_MODULES=new Set(["M01","M02","M04","M07","M08","M09","M10","M15","M16","M17","M19","M20","M24","M26","M28","M30","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
 
 type Lang="en"|"fr";
 const T={
@@ -125,7 +125,7 @@ const router=useRouter();
  const menuButton=useRef<HTMLButtonElement>(null);
  const firstLink=useRef<HTMLAnchorElement>(null);
  useEffect(()=>{
-  const mobile=window.matchMedia("(max-width:1199px)");
+  const mobile=window.matchMedia("(max-width:1023px)");
   let focused=document.activeElement;
   const track=(event:FocusEvent)=>{if(event.target instanceof Element)focused=event.target;};
   const update=()=>{
@@ -313,7 +313,7 @@ const router=useRouter();
   </header>
   <div className={styles.body}>
    {open&&<div className={styles.backdrop} onClick={()=>{setOpen(false);menuButton.current?.focus();}} aria-hidden="true"/>}
-   <aside id="app-sidebar" className={styles.sidebar} data-open={open||undefined} aria-label={t.nav}>
+   <aside id="app-sidebar" className={styles.sidebar} data-open={open||undefined} aria-label={lang==="fr"?"Barre latérale de navigation":"Sidebar navigation"}>
     <div className={styles.sideBrand} aria-hidden="true"><Logo height={34} reversed/></div>
     {state.signedIn&&<button type="button" className={styles.railToggle} aria-expanded={railExpanded} aria-label={railExpanded?t.collapseRail:t.expandRail} title={railExpanded?t.collapseRail:t.expandRail} onClick={()=>setRailExpanded(v=>!v)}>{railExpanded?<ChevronLeft size={20} aria-hidden="true"/>:<ChevronRight size={20} aria-hidden="true"/>}<span>{railExpanded?t.collapseRail:t.expandRail}</span></button>}
     {state.signedIn&&<nav aria-label={t.nav}>
@@ -321,7 +321,7 @@ const router=useRouter();
      {useRoleMenu&&<div data-role-menu={ROLE_AREAS[roleArea!]}><p className={styles.sideLabel}>{t.workspace}</p>
       {roleMenu.map(item=><div key={item.key}><Link className={styles.areaLink} href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link>
        {item.active&&item.items.length>1&&<ul className={styles.sideTasks} aria-label={item.label}>{item.items.map(sub=><li key={sub.id}><Link href={sub.href} onClick={event=>navigateIntent(event,sub.href)} title={sub.label} aria-current={sub.active?"page":undefined}><sub.icon size={18} aria-hidden="true"/><span>{sub.label}</span></Link></li>)}</ul>}</div>)}</div>}
-     {useRoleMenu&&workAreas.length>0&&<button type="button" className={styles.railToggle} aria-expanded={allAreasOpen} onClick={()=>setAllAreasOpen(v=>!v)}><span>{allAreasOpen?(lang==="fr"?"Masquer tous les espaces":"Hide all work areas"):t.allAreas}</span></button>}
+     {useRoleMenu&&workAreas.length>0&&<button type="button" className={styles.railToggle} aria-expanded={allAreasOpen} title={allAreasOpen?(lang==="fr"?"Masquer tous les espaces":"Hide all work areas"):t.allAreas} onClick={()=>setAllAreasOpen(v=>!v)}><LayoutGrid size={18} aria-hidden="true"/><span>{allAreasOpen?(lang==="fr"?"Masquer tous les espaces":"Hide all work areas"):t.allAreas}</span></button>}
      {(!useRoleMenu||allAreasOpen)&&workAreas.length>0&&<p className={styles.sideLabel}>{useRoleMenu?t.allAreas:t.areas}</p>}
      {(!useRoleMenu||allAreasOpen)&&workAreas.map(group=>{
       const Icon=AREA_ICONS[group.id]??LayoutGrid;
@@ -354,10 +354,10 @@ const router=useRouter();
      <ol><li><Link href={home} onClick={event=>navigateIntent(event,home)}>{t.home}</Link></li>{trail.map((c,i)=><li key={i}>{i===trail.length-1?<span aria-current="page">{c.label}</span>:c.href?<Link href={c.href} onClick={event=>navigateIntent(event,c.href!)}>{c.label}</Link>:<span>{c.label}</span>}</li>)}</ol>
     </nav>}
     {/* One page frame: breadcrumb, then the screen's own title and content. The sidebar is the only workspace and task navigation. */}
-    {shell==="workforce"&&programmes&&currentArea?.id==="analytics"&&<nav className={styles.areaNav} aria-label={lang==="fr"?"Programmes de santé":"Health programmes"}>
+    {shell==="workforce"&&programmes&&(currentArea?.id==="analytics"||inProgrammes)&&<nav className={styles.areaNav} aria-label={lang==="fr"?"Programmes de santé":"Health programmes"}>
      <ul><li><Link href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} aria-current={inProgrammes?"page":undefined}><LayoutGrid size={20} aria-hidden="true"/><span>{lang==="fr"?"Programmes de santé":"Health programmes"}</span></Link></li></ul>
     </nav>}
-    <SidebarRoutes.Provider value={useRoleMenu?roleMenu.map(item=>item.href):[]}><div id="app-content" tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</div></SidebarRoutes.Provider>
+    <SidebarRoutes.Provider value={useRoleMenu?roleMenu.map(item=>item.href):[]}><main id="app-content" tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</main></SidebarRoutes.Provider>
    </div>
   </div>
   {state.signedIn&&<GlobalSearchModal open={searchOpen} onClose={()=>setSearchOpen(false)} screens={searchableScreens} patientSearchHref={searchHref} canSearchPatients={Boolean(searchHref)} lang={lang}/>}

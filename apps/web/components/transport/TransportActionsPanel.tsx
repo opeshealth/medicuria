@@ -100,9 +100,19 @@ function Message({notice}:{notice:Notice}){
  return notice.kind==="error"?<p role="alert">{notice.text}</p>:<p role="status">{notice.text}</p>;
 }
 function TripField({id,value,onChange}:{id:string;value:string;onChange:(v:string)=>void}){
- const {t}=useT();const L=useLabels(L_K);
+ const {t,lang}=useT();const L=useLabels(L_K);
+ const [trips,setTrips]=useState<{id:string;label:string}[]>([]);
+ useEffect(()=>{let live=true;void call<{items?:Record<string,unknown>[]}|Record<string,unknown>[]>("board?limit=30").then(res=>{
+  if(!live)return;
+  const rows=Array.isArray(res)?res:Array.isArray(res?.items)?res.items:[];
+  setTrips(rows.map(r=>{const tid=String(r.trip_id??r.tripId??r.id??"");const st=String(r.state??r.status??"");const dest=String(r.destination??r.origin??"");return tid?{id:tid,label:[tid.slice(0,8),st,dest].filter(Boolean).join(" · ")}:null;}).filter((x):x is {id:string;label:string}=>x!==null));
+ }).catch(()=>{});return()=>{live=false;};},[]);
  const ok=value===""||uuid.test(value.trim());
  return <label className={styles.opsField} htmlFor={id}><span>{L.trip}</span>
+  {trips.length>0&&<select aria-label={L.trip} value={trips.some(tr=>tr.id===value)?value:""} onChange={e=>{if(e.target.value)onChange(e.target.value);}}>
+   <option value="">{lang==="fr"?"Choisir un trajet actif…":"Select active trip…"}</option>
+   {trips.map(tr=><option key={tr.id} value={tr.id}>{tr.label}</option>)}
+  </select>}
   <input id={id} name="tripId" type="text" value={value} onChange={e=>onChange(e.target.value)} aria-invalid={!ok} autoComplete="off"/></label>;
 }
 

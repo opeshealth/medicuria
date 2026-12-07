@@ -7,7 +7,7 @@ import {fetchIssuerJwks} from "./lib/verified-oidc-session.mjs";
 import {verifiedClaims} from "./lib/app-shell/verified-claims.mjs";
 
 // Staff pages and forms. A layout redirect still streams the page body, so a visitor without a verified session is stopped here, before anything is rendered.
-const STAFF_PAGES=/^[/](workforce|platform|documents|hospital-documents|ui|portal[/]documents)([/]|$)/;
+const STAFF_PAGES=/^[/](workforce|platform|documents|hospital-documents|ui)([/]|$)/;
 async function signedOut(request:NextRequest){
   let config:ReturnType<typeof opsConfig>;
   try{config=opsConfig();}catch{return false;/* no operations identity here: the P03 sign-in and the services decide */}

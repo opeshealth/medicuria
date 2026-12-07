@@ -127,6 +127,7 @@ function Inner(){
      <ActionButton icon={CookingPot} label={t("pr.prepared")} tone="secondary" onClick={()=>void step("prepared")} reason={need(["RELEASED"])} busy={busy}/>
      <ActionButton icon={ShieldCheck} label={t("pr.dispatch")} tone="secondary" onClick={()=>void step("dispatch-approval")} reason={need(["PREPARED"])} busy={busy}/>
      <ActionButton icon={X} label={t("pr.cancel")} tone="danger" onClick={()=>void step("cancel")} reason={need(["DRAFT","RELEASED","PREPARED"])} busy={busy}/>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>window.print()}>{lang==="fr"?"Imprimer la fiche cuisine":"Print kitchen sheet"}</button>
     </div>
     {b.status==="PREPARED"&&<p className={styles.actionNote}>{t("pr.independent")}</p>}
     <ActionError failure={failure} onReload={()=>{detail.reload();setFailure(null);}}/>

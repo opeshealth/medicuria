@@ -14,7 +14,7 @@
 :root{
  --surface-subtle:#F3F5F7;--secondary:#475569;--text-muted:#526174;--brand:#073656;--on-brand:#FFFFFF;
  --action:#073656;--on-action:#FFFFFF;--action-hover:#0D456A;--divider:#D9E0E7;--control-border-v3:#77879A;
- --selected:#E7F0F7;--selected-text:#073656;--disabled-bg:#E9EDF1;--disabled-text:#526174;--overlay:rgba(15,23,42,.48);
+ --selected:#E7F0F7;--selected-text:#073656;--disabled-bg:#E9EDF1;--disabled-text:#526174;--action-disabled:#E9EDF1;--on-action-disabled:#526174;--overlay:rgba(15,23,42,.48);
  --info-fg:#174B83;--info-bg-v3:#EAF2FB;--info-border:#759BC6;
  --success-fg:#166534;--success-bg-v3:#EAF6ED;--success-border:#72A483;
  --warning-fg:#854D0E;--warning-bg-v3:#FFF4D8;--warning-border:#B28A48;
@@ -254,7 +254,7 @@ html body dialog:modal :is(h2,h3){font-size:1.25rem;line-height:1.4;margin-top:0
 /* Responsive forms and tables (shared, form/table fixes only). Zero-specificity defaults except where noted. */
 /* Tables without a kit wrapper scroll inside their own block, not the page, up to tablet width. */
 @media(max-width:1023px){
- .shell :is(.content,main) table:not([class*="table" i] table,[class*="Table"] table){display:block;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+ .shell :is(.content,main) table:not([class*="table" i] table,[class*="Table"] table){max-width:100%;overflow-wrap:break-word}
 }
 /* Card-like containers never let a child table widen the page. */
 :where(.card,.panel,[class*="card" i],[class*="panel" i]){min-width:0}

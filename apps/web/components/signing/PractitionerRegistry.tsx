@@ -8,7 +8,7 @@ import {say} from "../../lib/signing/strings";
 import {SigningError,clinical} from "../../lib/signing/client";
 import {useSigning} from "./Signatures";
 import actions from "../shared-pickers/actions.module.css";
-import {FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote,StaffPicker} from "../dashboards/kit";
 
 type Person={practitionerId:string;displayName:string;professionCode:string};
 type Credential={credentialId:string;credentialCode:string;issuingBody:string;number:string;validFrom:string;validUntil:string|null;status:string};
@@ -23,6 +23,7 @@ export function PractitionerRegistry(){
  const [people,setPeople]=useState<Person[]|null>(null);
  const [refused,setRefused]=useState("");
  const [selected,setSelected]=useState("");
+ const [regStaffId,setRegStaffId]=useState("");
  const [detail,setDetail]=useState<Details|null>(null);
  const load=useCallback(async()=>{
   try{setPeople((await clinical<{practitioners:Person[]}>("practitioners/all")).practitioners??[]);setRefused("");}
@@ -57,7 +58,7 @@ export function PractitionerRegistry(){
   {people&&<><Field label={t.practitioners} lang={locale}><select value={selected} disabled={busy} onChange={e=>{setNotice("");void open(e.target.value);}}><option value="">{people.length?t.select:t.noPractitioners}</option>
     {people.map(p=><option key={p.practitionerId} value={p.practitionerId}>{p.displayName} · {say(t,p.professionCode)}</option>)}</select></Field>
    <details><summary>{t.register}</summary><form className="form-stack" onSubmit={send("register/new",f=>text(f,"practitionerId","displayName","professionCode"))}><RequiredNote lang={locale}/><FormSection legend={t.register} columns={2}>
-    {input("practitionerId",t.practitionerId,{pattern:"[0-9a-f\\-]{36}",disabled:busy})}{input("displayName",t.name,{maxLength:200,disabled:busy})}{input("professionCode",t.profession,{...code,disabled:busy})}</FormSection><FormActions primary={t.register} busyLabel={t.busy} busy={busy} icon={<UserPlus aria-hidden="true"/>}/></form></details></>}
+    <div><StaffPicker id="pr-staff-id" label={t.practitionerId} lang={locale} required value={regStaffId} onChange={setRegStaffId}/><input type="hidden" name="practitionerId" value={regStaffId}/></div>{input("displayName",t.name,{maxLength:200,disabled:busy})}{input("professionCode",t.profession,{...code,disabled:busy})}</FormSection><FormActions primary={t.register} busyLabel={t.busy} busy={busy} icon={<UserPlus aria-hidden="true"/>}/></form></details></>}
   {detail&&<><h3>{detail.displayName}</h3>
    <h4>{t.credentials}</h4>{detail.credentials.length===0&&<p>{t.none}</p>}
    <ul>{detail.credentials.map(c=><li key={c.credentialId}>{c.credentialCode} · {c.issuingBody} · {c.number} · {when(c.validFrom)} – {when(c.validUntil)} · <strong>{say(t,c.status)}</strong>

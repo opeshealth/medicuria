@@ -431,6 +431,6 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <h2>{detail.accessionNumber} · {detail.procedureDisplay}</h2>{requestFacts}
     {detail.reports.filter(r=>r.versionId===verifying.versionId).map(reportText)}
     <Field label={t.returnReason} lang={lang} hint={t.codeHint} error={need("return",reason.test(f.reasonCode))}><input id="im-vr" value={f.reasonCode} maxLength={64} autoComplete="off" spellCheck={false} onChange={e=>set("reasonCode")(e.target.value.toUpperCase())}/></Field>
-    <FormActions primary={t.s07a} primaryClassName={primary} icon={<ShieldCheck {...I}/>} busy={busy} disabled={!detail.reports.some(r=>r.versionId===verifying.versionId)} secondary={<button type="button" className={secondary} disabled={busy} onClick={()=>returnIt(verifying)}><Undo2 {...I}/>{t.returnReport}</button>}/></form>}</>}
+    <FormActions primary={t.s07a} primaryClassName={primary} icon={<ShieldCheck {...I}/>} busy={busy} disabled={!detail.reports.some(r=>r.versionId===verifying.versionId)} secondary={<><button type="button" className={secondary} disabled={busy} onClick={()=>returnIt(verifying)}><Undo2 {...I}/>{t.returnReport}</button><button type="button" className={secondary} onClick={()=>window.print()}>{lang==="fr"?"Imprimer le compte rendu":"Print report"}</button></>}/></form>}</>}
  </fieldset></section>;
 }

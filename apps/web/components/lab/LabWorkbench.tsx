@@ -14,6 +14,7 @@ import {createContext,useCallback,useContext,useEffect,useRef,useState} from "re
 import type {ReactNode} from "react";
 import {bff,uuid,reason} from "../../lib/clinical-bff";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {sha256Hex} from "../../lib/ui/sha256";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
@@ -318,10 +319,11 @@ function Receipt({t,get,post,busy,setNotice}:Props){
  const chosen=specimens.some(row=>s(row.specimenId)===spec);
  const reset=()=>{setSpec("");setRb("");setOk(false);setWhy("");setNote("");};
  const pick=(value:string)=>{setOrderId(value);reset();if(value)void load(value);};
+ const allergyStatus=usePatientAllergyStatus(s(order?.patientId)||null,lang);
  return <><TaskReturn t={t} order={orderId}/><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!chosen||!ok)return;void post("specimens/"+spec+"/receive",{labelReadback:rb,conditionAcceptable:true}).then(d=>{if(d){reset();void load();}});}}>
   <RequiredNote lang={lang}/>
   <FormSection legend={t.order}><OrderPicker id="lp-ord" t={t} get={get} statuses={TO_COLLECT} value={orderId} onChange={pick}/></FormSection>
-  {order&&<PatientBanner name={patientName(order.patientId)} identifier={s(order.patientId).slice(0,8)} location={stateLabel(order.status,lang)} allergy={{status:"unknown"}} lang={lang}/>}
+  {order&&<PatientBanner name={patientName(order.patientId)} identifier={s(order.patientId).slice(0,8)} location={stateLabel(order.status,lang)} allergy={allergyStatus} lang={lang}/>}
   <Table head={[t.accession,t.type,t.collected,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),when(x.collectedAt),stateLabel(x.status,lang)])}/>
   <FormSection legend={t.receive}>
    <Input id="lp-rb" label={t.readback} required maxLength={13} value={rb} onChange={v=>setRb(v.toUpperCase())}/>
@@ -380,11 +382,12 @@ function Entry({t,get,post,busy,setNotice}:Props){
  const valid=()=>order&&s(order.orderId)===orderId.toLowerCase()&&((order.specimens??[]) as Row[]).some(row=>s(row.specimenId)===spec)&&uuid.test(spec)&&f.test.trim()&&analytes.includes(f.analyte.trim())&&f.value.trim()&&!Number.isNaN(Date.parse(f.at))&&(f.kind!=="QUANTITY"||f.unit.trim());
  const lang=langOf(t);
  const patientName=usePatientNames([s(order?.patientId)]);
+ const allergyStatus=usePatientAllergyStatus(s(order?.patientId)||null,lang);
  const received=((order?.specimens??[]) as Row[]).filter(row=>row.status==="RECEIVED");
  const pickOrder=(value:string)=>{handedContext.current=null;sequence.current++;setOrderId(value);setOrder(null);setResults([]);setSel(-1);setSpec("");setF(x=>({...x,test:"",analyte:"",value:"",unit:""}));if(value)void load(value);};
  const send=(path:string)=>{if(!valid()){setNotice(t.invalid);return;}void post(path,body()).then(ok=>{if(ok){set("value")("");void load();}});};
  return <><TaskReturn t={t} order={orderId}/>
-  {order&&<PatientBanner name={patientName(order.patientId)} identifier={s(order.patientId).slice(0,8)} location={stateLabel(order.status,lang)} allergy={{status:"unknown"}} lang={lang}/>}
+  {order&&<PatientBanner name={patientName(order.patientId)} identifier={s(order.patientId).slice(0,8)} location={stateLabel(order.status,lang)} allergy={allergyStatus} lang={lang}/>}
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();send("specimens/"+spec+"/results");}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.specimen} columns={2}>
@@ -434,9 +437,10 @@ function Verification({t,get,post,busy,setNotice}:Props){
  const lang=langOf(t);
  const pick=(value:string)=>{handedContext.current=null;sequence.current++;setOrderId(value);setOrder(null);setResults([]);setSel(-1);setNote("");setM31({id:"",version:"",digest:""});if(value)void load(value);};
  const patientName=usePatientNames([s(order?.patientId)]);
+ const allergyStatus=usePatientAllergyStatus(s(order?.patientId)||null,lang);
  return <><TaskReturn t={t} order={orderId}/>
   <div className="form-stack"><FormSection legend={t.order}><OrderPicker id="lv-ord" t={t} get={get} statuses="PROCESSED,VERIFIED,RECEIVED" value={orderId} onChange={pick}/></FormSection></div>
-  {order&&<PatientBanner name={patientName(order.patientId)} identifier={s(order.patientId).slice(0,8)} location={stateLabel(order.status,lang)} allergy={{status:"unknown"}} lang={lang}/>}
+  {order&&<PatientBanner name={patientName(order.patientId)} identifier={s(order.patientId).slice(0,8)} location={stateLabel(order.status,lang)} allergy={allergyStatus} lang={lang}/>}
   <ResultsTable t={t} read={!!order} results={results} order={order} sel={sel} setSel={setSel}/>
   {order&&<Table head={[t.test,"v",t.panelRequired,t.panelPending]} empty={t.panelMissing}
    rows={panels.map(p=>[s(p.testCode),s(p.version),Array.isArray(p.requiredAnalytes)?p.requiredAnalytes.join(", "):t.panelMissing,
@@ -448,7 +452,8 @@ function Verification({t,get,post,busy,setNotice}:Props){
   </form>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(m31.id.trim()&&(!uuid.test(m31.id.trim())||!/^\d+$/.test(m31.version)||!/^[0-9a-f]{64}$/.test(m31.digest.trim()))){setNotice(t.invalid);return;}void post("orders/"+orderId.toLowerCase()+"/report",link()).then(ok=>{if(ok)void load();});}}>
    <FormSection legend={t.lineage} columns={2}><Input id="lv-m31" label={t.m31} value={m31.id} onChange={v=>setM31(x=>({...x,id:v}))}/><Input id="lv-m31v" label={t.m31v} value={m31.version} onChange={v=>setM31(x=>({...x,version:v}))}/><Input id="lv-m31d" label={t.m31d} value={m31.digest} onChange={v=>setM31(x=>({...x,digest:v}))}/></FormSection>
-   <FormActions primary={t.release} primaryClassName={workspace.primaryAction} icon={<FileCheck2 {...I}/>} busy={busy} disabled={order?.status!=="VERIFIED"||!panelReady||results.some(r=>r.status==="ENTERED")}/>
+   <FormActions primary={t.release} primaryClassName={workspace.primaryAction} icon={<FileCheck2 {...I}/>} busy={busy} disabled={order?.status!=="VERIFIED"||!panelReady||results.some(r=>r.status==="ENTERED")}
+    secondary={m31.id.trim()?<button className={actions.secondary} type="button" onClick={()=>void sha256Hex(`${orderId}|${m31.id.trim()}|${m31.version.trim()||"1"}`).then(h=>setM31(x=>({...x,digest:h})))}>{lang==="fr"?"Générer l'empreinte":"Generate digest"}</button>:undefined}/>
   </form>
   {order&&<div className={workspace.links}><TaskLink screen="M11-S06" context={{order:orderId}}>{t.names["M11-S06"]}</TaskLink><TaskLink screen="M11-S09" context={{order:orderId}}>{t.names["M11-S09"]}</TaskLink></div>}
  </>;
@@ -501,7 +506,7 @@ function ReportScreen({t,get,post,busy,setNotice}:Props){
  const chosen=sel>=0?results[sel]:null;
  return <><TaskReturn t={t} order={orderId}/>
   <div className="form-stack"><FormSection legend={t.order}><OrderPicker id="lm-ord" t={t} get={get} statuses="VERIFIED" value={orderId} onChange={pick}/></FormSection></div>
-  <div className={styles.panel}><h2>{t.reports}</h2>
+  <div className={styles.panel}><div className={styles.actions}><h2>{t.reports}</h2>{read&&reports.length>0&&<button className={actions.secondary} type="button" onClick={()=>window.print()}><Printer {...I}/>{langOf(t)==="fr"?"Imprimer le rapport":"Print lab report"}</button>}</div>
    <Table head={["v",t.released,t.reasonCode,t.note,t.reportResults,t.m31]} empty={t.empty} rows={!read?undefined:reports.map(r=>[s(r.reportVersion),when(r.releasedAt),s(r.amendmentReasonCode)||"—",s(r.amendmentNote)||"—",Array.isArray(r.resultIds)?String(r.resultIds.length):"—",s(r.m31DocumentId)?"v"+s(r.m31DocumentVersion):"—"])}/>
    <p>{t.original}</p></div>
   <div className={styles.panel}><h2>{t.results}</h2>

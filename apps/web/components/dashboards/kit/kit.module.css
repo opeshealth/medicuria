@@ -112,7 +112,7 @@
 .tabCount{display:inline-flex;align-items:center;justify-content:center;min-width:22px;padding:1px 6px;border-radius:4px;font-size:.75rem;line-height:1.33;font-weight:700;font-variant-numeric:tabular-nums;background:var(--surface-subtle);color:var(--navy)}
 .tab[aria-selected="true"] .tabCount{background:rgba(255,255,255,.18);color:var(--surface)}
 .tabCount[data-urgent="true"]{background:var(--danger-bg);color:var(--danger)}
-.tab[aria-selected="true"] .tabCount[data-urgent="true"]{background:var(--danger);color:#fff}
+.tab[aria-selected="true"] .tabCount[data-urgent="true"]{background:var(--danger);color:var(--surface)}
 .tabPanel{min-width:0}
 .tabPanel:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--radius-sm)}
 @media(max-width:767px){.tab{min-height:48px}}
@@ -131,8 +131,9 @@
 .dialogCancel{background:var(--surface);color:var(--navy);border:1px solid var(--border-strong)}
 .dialogCancel:hover{background:var(--surface-hover)}
 .dialogConfirm{background:var(--navy);color:var(--surface);border:1px solid var(--navy)}
-.dialogConfirm[data-tone="danger"]{background:var(--danger);border-color:var(--danger);color:#fff}
+.dialogConfirm[data-tone="danger"]{background:var(--danger);border-color:var(--danger);color:var(--surface)}
 .dialogCancel:focus-visible,.dialogConfirm:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:767px){.dialogCancel,.dialogConfirm{min-height:48px}}
 
 /* Persistent clinical PatientBanner */
 .patientBanner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;padding:12px 16px;border:1px solid var(--border-strong);border-radius:var(--radius-card);background:var(--surface);color:var(--text);min-width:0}
@@ -173,7 +174,7 @@
 .searchInputWrap{position:relative;flex:1 1 240px;display:flex;align-items:center;min-width:0}
 .searchIcon{position:absolute;left:12px;color:var(--muted);pointer-events:none}
 .searchInput{width:100%;min-height:44px;padding:8px 36px 8px 38px;border:1px solid var(--control-border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-size:.9375rem}
-.searchClear{position:absolute;right:4px;min-width:36px;min-height:36px;padding:0;border:0;background:none;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.searchClear{position:absolute;right:2px;min-width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .searchClear:hover{color:var(--navy)}
 .searchFilterWrap{flex:0 1 200px;min-width:150px}
 .searchSelect{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--control-border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-size:.875rem}
@@ -188,7 +189,8 @@
 /* Non-destructive RefreshNotice banner */
 .refreshBanner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid var(--info-border);border-radius:var(--radius-card);background:var(--info-bg-v3);color:var(--info-fg);font-size:.875rem;font-weight:500}
 .refreshBannerActions{display:flex;align-items:center;gap:8px}
-.refreshBtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border:1px solid var(--info-fg);border-radius:var(--radius-sm);background:var(--surface);color:var(--info-fg);font-size:.8125rem;font-weight:600;cursor:pointer}
-.refreshDismiss{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;padding:0;border:0;background:none;color:var(--info-fg);cursor:pointer}
+.refreshBtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border:1px solid var(--info-fg);border-radius:var(--radius-sm);background:var(--surface);color:var(--info-fg);font-size:.875rem;font-weight:600;cursor:pointer}
+.refreshDismiss{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--info-fg);cursor:pointer}
+@media(max-width:767px){.searchClear,.refreshBtn,.refreshDismiss{min-height:48px;min-width:48px}}
 
 

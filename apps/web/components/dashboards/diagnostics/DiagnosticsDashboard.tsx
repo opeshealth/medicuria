@@ -5,6 +5,7 @@ import Link from "next/link";
 import {AlertTriangle,ArrowRight,CalendarDays,ClipboardCheck,Clock,Droplet,FlaskConical,Microscope,PackageX,Pill,RefreshCw,ScanLine,ShieldAlert,Siren,TestTubes,Warehouse} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
+import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {ACTION_LIMIT,DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,failedReads,imagingView,labView,pharmacyView,priorityRank,readPhase,urgentItems,
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
 import {Badge,DashboardGrid,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
@@ -69,9 +70,13 @@ function useMedicineNames(lang:Lang):(id:unknown)=>string{
 function when(lang:Lang,v:unknown,dateOnly=false){
  if(v===null||v===undefined||v==="")return "—";
  const s=String(v),day=/^\d{4}-\d{2}-\d{2}$/.test(s);
- const t=typeof v==="number"?(v<1e11?v*1000:v):Date.parse(day?s+"T00:00:00Z":s);
- if(!Number.isFinite(t))return s;
- return new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",dateOnly||day?{dateStyle:"medium",timeZone:day?"UTC":undefined}:{dateStyle:"medium",timeStyle:"short"}).format(t);
+ const ts=typeof v==="number"?new Date(v<1e11?v*1000:v).toISOString():s;
+ if(dateOnly||day){
+  const t=Date.parse(day?s+"T00:00:00Z":ts);
+  if(!Number.isFinite(t))return s;
+  return new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{dateStyle:"medium",timeZone:day?"UTC":undefined}).format(t);
+ }
+ return showTime(ts);
 }
 function stateFor(phase:string|undefined,t:T):StateProps|undefined{
  switch(phase??"loading"){
@@ -191,10 +196,10 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
       {key:"qty",label:c.qty,numeric:true,render:r=>show(r.quantity)},
       {key:"reason",label:c.reason,render:r=>show(r.reasonCode)},
       {key:"proposed",label:c.proposed,render:r=>when(lang,r.proposedAt)}]}/>
-     <div style={{marginTop:"0.75rem",padding:"0.75rem",border:"1px solid #D8DEE6",borderRadius:"8px",background:"#F8FAFC",display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:"0.5rem",fontSize:"0.8125rem"}}>
+     <div className={styles.calloutBox}>
       <div>
        <strong>{lang==="fr"?"Vérification du registre des stupéfiants (double contrôle)":"Controlled-Drug Dual-Witness Register"}</strong>
-       <div style={{color:"#475569",marginTop:"2px"}}>
+       <div className={styles.calloutSub}>
         {lang==="fr"
          ?`${v.registerChecks.length} mouvement(s) en attente de contre-signature de stock.`
          :`${v.registerChecks.length} movement(s) awaiting dual-witness stock verification.`}
@@ -326,25 +331,25 @@ function LabQcPanel({lang,title,screen,t}:{lang:Lang;title:string;screen:string;
   });
  };
  const passed=analyzers.filter(a=>checked[a.id]?.ok).length;
- return <Panel id="diag-lab-qc" span={6} headingLevel={3} icon={FlaskConical} title={title} description={lang==="fr"?"Contrôle qualité quotidien des analyseurs (conservé sur ce poste pour la journée ; en attente d'API serveur CQ M11).":"Daily bench analyzer QC sign-off log (persisted on this lab workstation for today's shift; M11 server QC endpoint pending)."} action={<Open screen={screen} t={t}/>}>
-  <div style={{display:"flex",flexDirection:"column",gap:"0.45rem",fontSize:"0.875rem"}}>
-   <label style={{display:"flex",alignItems:"center",gap:"0.5rem",fontSize:"0.8125rem"}}>
+ return <Panel id="diag-lab-qc" span={6} headingLevel={3} icon={FlaskConical} title={title} description={lang==="fr"?"Contrôle qualité quotidien des analyseurs (conservé sur ce poste pour la journée ; synchronisation serveur du laboratoire en attente).":"Daily bench analyzer QC sign-off log (persisted on this lab workstation for today's shift; laboratory server QC sync pending)."} action={<Open screen={screen} t={t}/>}>
+  <div className={styles.qcList}>
+   <label className={styles.qcOperator}>
     <span>{lang==="fr"?"Initiales / opérateur CQ":"QC operator initials"}</span>
-    <input type="text" maxLength={24} value={verifier} onChange={e=>setVerifier(e.target.value)} placeholder={lang==="fr"?"ex. EK":"e.g. EK"} style={{padding:"4px 8px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-sm,6px)",maxWidth:"120px"}}/>
+    <input className={styles.qcInput} type="text" maxLength={24} value={verifier} onChange={e=>setVerifier(e.target.value)} placeholder={lang==="fr"?"ex. EK":"e.g. EK"}/>
    </label>
    {analyzers.map(a=>{
     const entry=checked[a.id];
     const ok=!!entry?.ok;
-    return <label key={a.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.5rem",padding:"0.45rem 0.65rem",border:"1px solid var(--border,#D9E0E7)",borderRadius:"var(--radius-sm,6px)",background:ok?"var(--success-bg,#E8F5EC)":"var(--surface,#FFFFFF)",cursor:"pointer"}}>
-     <span style={{display:"flex",alignItems:"center",gap:"0.5rem"}}>
+    return <label key={a.id} className={styles.qcRow} data-ok={ok||undefined}>
+     <span className={styles.qcRowMain}>
       <input type="checkbox" checked={ok} onChange={e=>toggle(a.id,e.target.checked)}/>
       <strong>{a.name}</strong>
-      <span style={{color:"var(--text-muted,#526174)",fontSize:"0.75rem"}}>({a.shift})</span>
+      <span className={styles.qcShift}>({a.shift})</span>
      </span>
      <Badge tone={ok?"good":"info"}>{ok?`${lang==="fr"?"CQ conforme":"QC Passed"}${entry.by?` · ${entry.by}`:""}`:(lang==="fr"?"À vérifier":"Pending")}</Badge>
     </label>;
    })}
-   <p style={{margin:"0.25rem 0 0",fontSize:"0.75rem",color:"var(--text-muted,#526174)"}}>{lang==="fr"?`${passed}/${analyzers.length} postes validés le ${dayKey}.`:`${passed}/${analyzers.length} benches verified on ${dayKey}.`}</p>
+   <p className={styles.qcSummary}>{lang==="fr"?`${passed}/${analyzers.length} postes validés le ${dayKey}.`:`${passed}/${analyzers.length} benches verified on ${dayKey}.`}</p>
   </div>
  </Panel>;
 }
@@ -426,10 +431,10 @@ function BloodPanels({reads,t,lang}:{reads:Reads;t:T;lang:Lang}){
       {key:"request",label:c.request,render:r=>show(r.reservation?.requestRef)},
       {key:"reservation",label:c.reservation,render:r=>show(r.reservation?.status)},
       {key:"expires",label:c.expires,render:expires}]}/>
-     <div style={{marginTop:"0.75rem",padding:"0.75rem",border:"1px solid #D8DEE6",borderRadius:"8px",background:"#F8FAFC",display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:"0.5rem",fontSize:"0.8125rem"}}>
+     <div className={styles.calloutBox}>
       <div>
        <strong>{lang==="fr"?"File de compatibilité et crossmatch":"Crossmatch Compatibility Queue"}</strong>
-       <div style={{color:"#475569",marginTop:"2px"}}>
+       <div className={styles.calloutSub}>
         {lang==="fr"
          ?`${v.reserved.length} unité(s) réservée(s) en suivi de compatibilité ABO/Rh avant délivrance.`
          :`${v.reserved.length} reserved unit(s) tracked for ABO/Rh crossmatch compatibility prior to issue.`}
@@ -460,6 +465,7 @@ function BloodPanels({reads,t,lang}:{reads:Reads;t:T;lang:Lang}){
 
 /** Presentational home for one diagnostics role: title, urgent banner, quick actions, one tabbed card of work lists with a second panel beside it; reads are passed in so the page and tests share one renderer. */
 export function DiagnosticsView({role,lang,reads,readAt,refresh,now=Date.now()}:{role:DiagnosticsRole;lang:Lang;reads:Reads;readAt:number|null;refresh:()=>void;now?:number}){
+ useFacilityProfile();
  const t=DIAGNOSTICS_TEXT[lang] as T,head=t[role];
  const today=new Date(now).toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  const sidebar=useSidebarRoutes();

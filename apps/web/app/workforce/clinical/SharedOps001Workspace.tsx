@@ -1,6 +1,7 @@
 "use client";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {OutsideShell} from "../../../components/app-shell/ShellControls";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import Link from "next/link";
@@ -380,10 +381,10 @@ export default function SharedOps001Workspace({screenId,sessions={staff:false,op
      <h1><Glyph size={24} strokeWidth={2} aria-hidden="true"/>{t(locale,def.en,def.fr)}</h1>
      <p>{t(locale,def.summaryEn,def.summaryFr)}</p>
     </div>
-    <fieldset className="ops001-locales"><legend>{t(locale,"Language","Langue")}</legend>
+    <OutsideShell><fieldset className="ops001-locales"><legend>{t(locale,"Language","Langue")}</legend>
      <button type="button" aria-pressed={locale==="en"} onClick={()=>changeLocale("en")}>EN</button>
      <button type="button" aria-pressed={locale==="fr"} onClick={()=>changeLocale("fr")}>FR</button>
-    </fieldset>
+    </fieldset></OutsideShell>
    </header>
    <details className="ops001-task-nav">
     <summary>{t(locale,"Shared workspace tasks","Tâches de l’espace partagé")}</summary>

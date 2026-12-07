@@ -16,7 +16,8 @@ import styles from "./pharmacy.module.css";
 import {PharmacySettings} from "./PharmacySettings";
 import {LabelSheet,ManifestSheet,PRINT_TEXT} from "./PharmacyPrints";
 import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {FacilityDateTimeInput,PatientBanner,useConfirmDialog} from "../dashboards/kit";
+import {FacilityDateTimeInput,PatientBanner,StaffPicker,useConfirmDialog} from "../dashboards/kit";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import actions from "../shared-pickers/actions.module.css";
 import {ArrowLeftRight,ArrowRight,Check,CheckCheck,ClipboardCheck,FilePlus,HandHelping,KeyRound,Lock,LockOpen,MousePointerClick,Package,PackageCheck,PackagePlus,Printer,RefreshCw,RotateCw,Search,Send,ShieldCheck,Tag,TriangleAlert,Undo2,X} from "lucide-react";
 const I={size:20,"aria-hidden":true} as const;
@@ -342,10 +343,11 @@ function Workbench({t,get,post,busy,setNotice}:Props){
  };
  const decide=(approve:boolean)=>{if(!uuid.test(f.subId)){check({subId:t.fieldRequired});return;}void post("substitutions/"+f.subId.toLowerCase()+"/decision",{approve}).then(done);};
  const selected=queue?.find(r=>s(r.orderRef).toLowerCase()===f.order.toLowerCase());
+ const allergyStatus=usePatientAllergyStatus(s(selected?.patientRef)||null,lang);
  const subOptions=(status:string)=>!f.order?[]:subs?.filter(r=>r.status===status).map(r=>({value:s(r.substitutionId),label:s(r.substituteProductCode)+" · "+s(r.reason)}))??null;
  const picked=f.checks.split(/\s+/).filter(Boolean);
  return <>
-  {selected&&<PatientBanner name={orderName(selected,patientName)} identifier={s(selected.patientRef).slice(0,8)} demographics={med(selected.productCode)+" · "+s(selected.quantity)+" "+s(selected.unit)} location={stateLabel(selected.priority,lang)+" · "+(selected.latestDispenseStatus?label(t,selected.latestDispenseStatus):t.none)} allergy={{status:"unknown"}} lang={lang}/>}
+  {selected&&<PatientBanner name={orderName(selected,patientName)} identifier={s(selected.patientRef).slice(0,8)} demographics={med(selected.productCode)+" · "+s(selected.quantity)+" "+s(selected.unit)} location={stateLabel(selected.priority,lang)+" · "+(selected.latestDispenseStatus?label(t,selected.latestDispenseStatus):t.none)} allergy={allergyStatus} lang={lang}/>}
   <form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();reserve();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.orderSection} columns={2}>
@@ -395,6 +397,7 @@ function Release({t,get,post,busy,setNotice}:Props){
  const {id,setId,d,load}=useDispense(get);
  const [options,reload]=useDispenseOptions(t,get);
  const patientName=usePatientNames([d?s(d.patientRef):""]);const med=useMedicineNames(t);
+ const allergyStatus=usePatientAllergyStatus(s(d?.patientRef)||null,langOfT(t));
  const tickets=(d?.tickets as Row[]|undefined)??[];const decision=((d?.decision as Row[]|undefined)??[])[0];
  const live=tickets.find(x=>x.status!=="EXPIRED")??tickets[0];
  const act=(path:string)=>{if(!uuid.test(id)){setNotice(t.invalid);return;}void post("dispenses/"+id+"/"+path,{}).then(()=>{void load();void reload();});};
@@ -402,7 +405,7 @@ function Release({t,get,post,busy,setNotice}:Props){
   <form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();void load();void reload();}}>
    <Pick t={t} id="pr-id" label={t.dispense} value={id} onChange={setId} options={options}/>
    <div className={styles.actions}><button type="submit" className={actions.secondary} disabled={busy}><RefreshCw {...I}/>{t.load}</button></div></form>
-  {d&&<PatientBanner name={patientName(d.patientRef)} identifier={s(d.patientRef).slice(0,8)} demographics={med(d.productCode)+" · "+s(d.quantity)+" "+s(d.unit)} location={label(t,d.status)} allergy={{status:"unknown"}} lang={langOfT(t)}/>}
+  {d&&<PatientBanner name={patientName(d.patientRef)} identifier={s(d.patientRef).slice(0,8)} demographics={med(d.productCode)+" · "+s(d.quantity)+" "+s(d.unit)} location={label(t,d.status)} allergy={allergyStatus} lang={langOfT(t)}/>}
   {d&&<div className={styles.panel}>
    <dl><dt>{t.dispense}</dt><dd>{t.ref} {s(d.dispenseId).slice(0,8)}</dd><dt>{t.patient}</dt><dd>{patientName(d.patientRef)}</dd><dt>{t.product}</dt><dd>{med(d.productCode)} · {s(d.quantity)} {s(d.unit)}</dd><dt>{t.batch}</dt><dd>{s(d.batchNo)||"—"} · {t.expiry} {s(d.expiryDate)||"—"}</dd><dt>{t.orderVersion}</dt><dd>{s(d.orderVersion)}</dd><dt>{t.safety}</dt><dd>{live?s(live.safetyRevision):t.none}</dd><dt>{t.ticketExpiry}</dt><dd>{live&&live.expiresAt?showTime(String(live.expiresAt)):t.none}</dd><dt>{t.decision}</dt><dd>{decision?label(t,decision.outcome):label(t,d.status)}</dd>{Boolean(decision?.denialCode)&&<><dt>{t.denial}</dt><dd>{codeText(t,decision?.denialCode)}</dd></>}</dl>
    <div className={styles.actions}><Link href={screenPath("M13-S01")}>{t.backToQueue}</Link>{["AUTHORIZED","HANDED_OVER"].includes(s(d.status))&&<Link href={screenPath("M13-S04")} onClick={()=>stashDispense(id)}><ArrowRight {...I}/>{t.handoverLink}</Link>}<Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}><TriangleAlert {...I}/>{t.exceptionsLink}</Link></div>
@@ -423,7 +426,8 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
  const [f,setF]=useState({recipient:"",check:"",quantity:"",witness:"",occurred:localNow()});const [ack,setAck]=useState(false),[errors,setErrors]=useState<Err>({});
  const set=(k:keyof typeof f)=>(v:string)=>{setErrors(x=>({...x,[k]:""}));setF(x=>({...x,[k]:v}));};
  const [labelOpen,setLabelOpen]=useState(false);
- useEffect(()=>{setF({recipient:"",check:"",quantity:"",witness:"",occurred:localNow()});setAck(false);setErrors({});setLabelOpen(false);},[id]);
+ const allergyStatus=usePatientAllergyStatus(s(d?.patientRef)||null,lang);
+ useEffect(()=>{setF({recipient:"",check:"",quantity:s(d?.quantity)||"",witness:"",occurred:localNow()});setAck(false);setErrors({});setLabelOpen(false);},[id,d?.quantity]);
  const decision=((d?.decision as Row[]|undefined)??[])[0];
  const witnessRequired=Boolean(d?.witnessRequired);
  const refresh=()=>{void load();void reload();};
@@ -450,7 +454,7 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
  };
  return <>
   <div className={"form-stack "+styles.panel}><Pick t={t} id="ph-id" label={t.dispense} value={id} options={options} onChange={value=>void switchDispense(value)}/><div className={styles.actions}><button type="button" className={actions.secondary} disabled={busy} onClick={refresh}><RefreshCw {...I}/>{t.load}</button></div></div>
-  {d&&<PatientBanner name={patientName(d.patientRef)} identifier={s(d.patientRef).slice(0,8)} demographics={med(d.productCode)+" · "+s(d.quantity)+" "+s(d.unit)+" · "+t.batch+" "+(s(d.batchNo)||"—")} location={label(t,d.status)} allergy={{status:"unknown"}} lang={lang}/>}
+  {d&&<PatientBanner name={patientName(d.patientRef)} identifier={s(d.patientRef).slice(0,8)} demographics={med(d.productCode)+" · "+s(d.quantity)+" "+s(d.unit)+" · "+t.batch+" "+(s(d.batchNo)||"—")} location={label(t,d.status)} allergy={allergyStatus} lang={lang}/>}
   {d&&<form className={"form-stack "+styles.panel} noValidate onSubmit={e=>{e.preventDefault();void confirm();}}>
    <div className={styles.actions}><Link href={screenPath("M13-S01")}>{t.backToQueue}</Link><Link href={screenPath("M13-S05")} onClick={()=>stashDispense(id)}><TriangleAlert {...I}/>{t.exceptionsLink}</Link></div>
    <p>{patientName(d.patientRef)} · {med(d.productCode)} · {s(d.quantity)} {s(d.unit)} · {t.batch} {s(d.batchNo)||"—"}</p>
@@ -461,7 +465,7 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
     <Input t={t} id="ph-r" label={t.recipient} required error={errors.recipient} value={f.recipient} onChange={set("recipient")}/>
     <Pick t={t} id="ph-c" label={t.recipientCheck} required error={errors.check} value={f.check} onChange={set("check")} options={codes?.map(c=>({value:c,label:codeText(t,c)}))??null} hint={codes&&!codes.length?t.noChecks:undefined}/>
     <Input t={t} id="ph-q" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")} hint={t.prescribed+": "+s(d.quantity)+" "+s(d.unit)}/>
-    <Input t={t} id="ph-w" label={t.witness} required={witnessRequired} error={errors.witness} value={f.witness} onChange={set("witness")}/>
+    <StaffPicker id="ph-w" label={t.witness} lang={lang} required={witnessRequired} error={errors.witness} value={f.witness} onChange={set("witness")}/>
     <FacilityDateTimeInput id="ph-o" label={t.occurred} lang={lang} required value={f.occurred} onChange={set("occurred")}/>
    </FormSection>
    <CheckField id="ph-a" lang={lang} label={t.instructions} required error={errors.ack} checked={ack} onChange={setAck}/>

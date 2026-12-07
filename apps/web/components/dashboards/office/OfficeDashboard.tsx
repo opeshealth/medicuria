@@ -68,6 +68,7 @@ function UrgentStrip({board,loaded,ctx,statuses}:{board:Board;loaded:Loaded;ctx:
   {hits.length>0?<ul>{hits.map(({u,c})=>{const href=route(u.target);const text=(c.n===1&&!c.more&&u.one?u.one:u.text)[ctx.lang].replace("{n}",(c.more?t.more+" ":"")+c.n);
    return <li key={u.id} data-urgent={u.id}>{href?<Link href={href} onClick={e=>workspaceNavigationIntent(e,href)}><span>{text}</span><ArrowRight aria-hidden="true"/></Link>:<span>{text}</span>}</li>;})}</ul>
    :pending?<p role="status" className={styles.quiet}>{t.loading}</p>
+   :failed>0?null
    :<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.nothingUrgent}</p>}
   {failed>0&&!pending&&<p role="status" className={styles.quiet} data-urgent-unavailable>{t.urgentUnavailable.replace("{n}",String(failed))}</p>}
  </section>;

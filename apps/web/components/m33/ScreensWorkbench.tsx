@@ -1,6 +1,7 @@
 "use client";
 import {Ban,Check,ClipboardCheck,KeyRound,LogIn,MonitorSmartphone,RefreshCw,Send,ShieldAlert,Stethoscope,UserCheck,UserPlus,Users,X,type LucideIcon} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
@@ -217,8 +218,8 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  return <section className={styles.root}>
   <header className={styles.head}>
    <div><h1 data-module-id="M33" data-screen-id={screen} data-shared-screen-id={screen==="M33-S07"?"G-S09":undefined}>{t.title}: {label[lang]}</h1></div>
-   <label className={styles.lang}>{t.language}
-    <select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label>
+   <OutsideShell><label className={styles.lang}>{t.language}
+    <select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
   </header>
   <p className={styles.notice}>{t.note}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de gestion des accès":"Access management tasks"}>
