@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-07T19:50:34+00:00",
-  "mainShaInspected": "810755ce8f4c79154aa5ba89ca938c436866dea8",
+  "generatedAtUtc": "2026-12-07T20:54:29+00:00",
+  "mainShaInspected": "bb9f50e92eb31832e65387e6d31cdbb3d535cd1f",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 8
+    "openPrs": 1
   },
   "activeWork": {
     "claude": {
@@ -227,68 +227,12 @@
   },
   "openPullRequests": [
     {
-      "number": 536,
-      "title": "Add 500-patient PostgreSQL hospital demo with linked clinical and financial scenarios",
-      "head": "5033d3a87ebfe55aa124b834fb7ede3aca73723b",
-      "branch": "work/chatgpt-hospital-demo-500-2026-12-05",
+      "number": 544,
+      "title": "chore(deps): bump actions/setup-node from 7.1.0 to 7.2.0 in the actions group",
+      "head": "a2257dff8c8026c3d16eac854a610cd3ba77f4d6",
+      "branch": "dependabot/github_actions/actions-321546ba53",
       "base": "main",
       "draft": false
-    },
-    {
-      "number": 537,
-      "title": "Repair referral recovery after a lost submission reply",
-      "head": "283fb8eaf8ccbbf43b77072b2bb56f5919b66fa9",
-      "branch": "repair/referral-uncertain-submission",
-      "base": "main",
-      "draft": true
-    },
-    {
-      "number": 538,
-      "title": "Restore the routine triage journey regression with independent staff",
-      "head": "736b0f851ad5d654c148abd1b327eede623b9652",
-      "branch": "test/triage-independent-clinician-journey",
-      "base": "main",
-      "draft": true
-    },
-    {
-      "number": 539,
-      "title": "Track missing laboratory reports across accepted clinical handoffs",
-      "head": "a84d93b89e0ce1daa200d796c962634bb079b0a3",
-      "branch": "repair/expected-result-obligations",
-      "base": "main",
-      "draft": true
-    },
-    {
-      "number": 540,
-      "title": "Return unanswered consultation calls to waiting for recall",
-      "head": "37747139e4f9a2d149e0365632b5ccbe3142aa36",
-      "branch": "repair/consultation-missed-call-recall",
-      "base": "main",
-      "draft": true
-    },
-    {
-      "number": 541,
-      "title": "Restore high-priority and scoped patients to the consultation worklist at high census",
-      "head": "b7dea33a56771a22b0c0ec47ad820b7ab84ce897",
-      "branch": "fix/consultation-rank-before-limit",
-      "base": "main",
-      "draft": true
-    },
-    {
-      "number": 542,
-      "title": "Reconnect emergency intake and governed triage workflows to the clinical cell",
-      "head": "8b3d2f9711f6498d074dc672c605339e235104c5",
-      "branch": "repair/restore-clinical-triage-bff",
-      "base": "main",
-      "draft": true
-    },
-    {
-      "number": 543,
-      "title": "Restore specialty follow-up calendar dates on the receiving worklist",
-      "head": "2ce319e5668d4e34614477e2815e1b5057ad9412",
-      "branch": "fix/specialty-followup-calendar-worklist",
-      "base": "main",
-      "draft": true
     }
   ],
   "modules": [
@@ -511,7 +455,7 @@
     },
     {
       "id": "M11",
-      "codeSignals": 12,
+      "codeSignals": 14,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V090__m11_lab_governed_configuration_and_audit.sql",
         "services/clinical-core/db/migration/V091__m11_lab_orders_and_specimens.sql",
@@ -519,12 +463,12 @@
         "services/clinical-core/db/migration/V093__m11_lab_critical_results_and_reports.sql",
         "services/clinical-core/db/migration/V143__m11_pinned_analyte_panel.sql",
         "services/clinical-core/db/migration/V185__m11_lab_alert_first_start.sql",
+        "services/clinical-core/db/migration/V452__m11_expected_result_actions.sql",
         "services/clinical-core/db/runtime-authority/R090__m11_lab_config_audit_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R091__m11_lab_orders_specimens_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R092__m11_lab_results_verification_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R093__m11_lab_critical_reports_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R143__m11_pinned_analyte_panel.sql",
-        "services/clinical-core/db/runtime-authority/R185__m11_lab_alert_first_start.sql"
+        "services/clinical-core/db/runtime-authority/R143__m11_pinned_analyte_panel.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
