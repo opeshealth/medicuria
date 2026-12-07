@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-06T22:23:12+00:00",
-  "mainShaInspected": "34ff356d22ef217e1cd0371dfd3f379431e09ef4",
+  "generatedAtUtc": "2026-12-07T00:09:34+00:00",
+  "mainShaInspected": "fed1b3b6eb1ec4b003227e21295209c56e4401f7",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 7
+    "openPrs": 8
   },
   "activeWork": {
     "claude": {
@@ -279,6 +279,14 @@
       "title": "Reconnect emergency intake and governed triage workflows to the clinical cell",
       "head": "8b3d2f9711f6498d074dc672c605339e235104c5",
       "branch": "repair/restore-clinical-triage-bff",
+      "base": "main",
+      "draft": true
+    },
+    {
+      "number": 543,
+      "title": "Restore specialty follow-up calendar dates on the receiving worklist",
+      "head": "2ce319e5668d4e34614477e2815e1b5057ad9412",
+      "branch": "fix/specialty-followup-calendar-worklist",
       "base": "main",
       "draft": true
     }
