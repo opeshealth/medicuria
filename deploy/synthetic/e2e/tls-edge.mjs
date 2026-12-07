@@ -54,3 +54,11 @@ const listener = (port) => https.createServer(
 );
 // 443 serves the private cell origin: the BFF requires an https origin with no port.
 for (const port of [8443, 443]) listener(port).listen(port, () => console.log(`SYNTHETIC tls edge on ${port}`));
+// Plain HTTP is never served: a request that arrives without TLS is sent to the https address of the web host, and nothing else is answered.
+const PUBLIC_PORT = /^[0-9]{2,5}$/.test(process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "") ? process.env.MEDICURIA_SYNTHETIC_WEB_PORT : "13443";
+http.createServer((req, res) => {
+  const host = (req.headers.host || "").split(":")[0].toLowerCase();
+  if (host !== WEB_HOST || !(req.url || "").startsWith("/") || (req.url || "").startsWith("//")) { res.statusCode = 421; res.end(); return; }
+  res.writeHead(308, { Location: `https://${WEB_HOST}${PUBLIC_PORT === "443" ? "" : ":" + PUBLIC_PORT}${req.url}`, "Content-Length": "0" });
+  res.end();
+}).listen(8080, () => console.log("SYNTHETIC http redirect on 8080"));
