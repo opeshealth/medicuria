@@ -26,7 +26,9 @@ p{max-width:62ch}
 
 .page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page;background:#fff;padding:var(--s4) var(--s4) 14mm}
 .page.mist{background:var(--mist)}
-.page.navy{background:var(--navy);color:#fff}
+.page.navy{background:var(--navy);color:#fff;isolation:isolate}
+/* Opes Health Systems watermark: opt-in with class wm (cover only), flat image at low opacity, behind all content */
+.page.navy.wm::before{content:'';position:absolute;z-index:-1;left:50%;top:62%;width:170mm;height:170mm;margin:-85mm 0 0 -85mm;background:url('brand/opes-watermark-white.png') center/contain no-repeat;opacity:.09;pointer-events:none}
 .page.navy h1,.page.navy h2,.page.navy h3{color:#fff}
 .page.navy .muted{color:#B9C8D6}
 

@@ -18,6 +18,7 @@ def shadow_css(css, base):
     css = re.sub(r"(^|\})\s*html\s*,\s*body\s*\{", r"\1:host{", css)
     css = re.sub(r"(^|\})\s*(html|body)\s*\{", r"\1:host{", css)
     # Relative urls inside the shared css must still resolve from the combined file.
+    css = css.replace("url('brand/", "url('shared/brand/")
     css = css.replace("url('../../../../", "url('" + base)
     return css
 

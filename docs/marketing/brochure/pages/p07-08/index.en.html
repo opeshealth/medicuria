@@ -51,7 +51,9 @@
 .hero .logo{width:60mm;height:auto;display:block}
 .hero h1{font-size:var(--t-2xl);line-height:1.12;color:#fff}
 .hero .url{font-size:var(--t-xl);font-family:var(--serif);color:#fff;border-top:1mm solid var(--teal);padding-top:var(--s2);display:inline-block}
-.hero .by{font-size:var(--t-md);color:#B9C8D6;margin-top:var(--s3)}
+.hero .byrow{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s3)}
+.hero .opes{width:18mm;height:18mm;display:block;flex:none}
+.hero .by{font-size:var(--t-md);color:#B9C8D6}
 .hero .url small{display:block;font-family:var(--sans);font-size:var(--t-md);color:#B9C8D6;margin-bottom:1mm}
 .hero .seal{width:90mm;height:90mm;display:block}
 .honest{background:#fff;border-radius:var(--radius);padding:var(--s4) var(--s4) var(--s3);margin-top:auto;margin-bottom:var(--s3)}
@@ -130,7 +132,7 @@
       <!-- src: apps/web/app/login/page.tsx (tagline EN and FR), docs/authority architecture v2.1 (official tagline) -->
       <h1>Africa medical intelligence synchronized</h1>
       <p class="url"><small>To learn more, visit</small>medicuria.com</p>
-      <p class="by">Developed by Opes Health Systems</p>
+      <div class="byrow"><img class="opes" src="../../shared/brand/opes-logo.png" alt="Opes Health Systems"><p class="by">Developed by Opes Health Systems</p></div>
     </div>
     <img class="seal" src="../../shared/brand/medicuria-seal-reversed.svg" alt="" aria-hidden="true">
   </div>

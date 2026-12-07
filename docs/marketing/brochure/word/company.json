@@ -1,7 +1,7 @@
 {
   "name": "Opes Health Systems",
   "role": { "en": "Developed by", "fr": "Développé par" },
-  "logo": "",
+  "logo": "../shared/brand/opes-logo.png",
   "address": "",
   "phone": "",
   "email": "",
