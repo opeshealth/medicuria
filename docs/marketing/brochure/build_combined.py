@@ -5,7 +5,7 @@ Run:  python build_combined.py   (needs Google Chrome; set CHROME to override th
 """
 import os, re, subprocess, sys, html
 HERE = os.path.dirname(os.path.abspath(__file__))
-PARTS = ["p01-02", "p03-04", "p05-06", "p07-08-modules", "p07-08"]
+PARTS = ["p01-02", "p03-04", "p05-06", "p07-08-modules", "p09-10-extra", "p07-08"]
 CHROME = os.environ.get("CHROME", r"C:\Program Files\Google\Chrome\Application\chrome.exe")
 
 def read(path):
