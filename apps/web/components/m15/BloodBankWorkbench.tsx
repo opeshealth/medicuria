@@ -10,9 +10,10 @@ import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {Activity,Boxes,Check,CheckCheck,ClipboardCheck,Droplet,Eye,FlaskConical,PackagePlus,Play,Plus,RefreshCw,ScanBarcode,Send,ShieldAlert,Trash2,Undo2,Unlock} from "lucide-react";
 import {api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus} from "../../lib/m15/client";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import styles from "./blood-bank.module.css";
 import {BloodPolicySettings} from "./BloodPolicySettings";
-import {Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,facilityInputToIso,useConfirmDialog} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,facilityInputToIso,useConfirmDialog} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import actions from "../shared-pickers/actions.module.css";
@@ -136,11 +137,11 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
   setForm(s=>({...s,results:next.filter(r=>r.testCode.trim()&&r.resultCode.trim()).map(r=>`${r.testCode.trim()}=${r.resultCode.trim()}`).join("\n")}));
  };
  const expiryBadge=(expiresAt:string,expired:boolean)=>{
-  if(expired)return {label:t.expired,bg:"#FDECEC",color:"#B91C1C",border:"#C83A3A"};
+  if(expired)return {label:t.expired,bg:"var(--danger-bg-v3,#FDECEC)",color:"var(--danger-fg,#991B1B)",border:"var(--danger-border,#C47B7B)"};
   const hrs=(new Date(expiresAt).getTime()-Date.now())/3600000;
   if(!Number.isFinite(hrs))return null;
-  if(hrs<=72)return {label:lang==="fr"?`Expire < ${Math.max(1,Math.ceil(hrs))}h`:`Expires in ${Math.max(1,Math.ceil(hrs))}h`,bg:"#FDECEC",color:"#B91C1C",border:"#C83A3A"};
-  if(hrs<=168)return {label:lang==="fr"?`Expire dans ${Math.ceil(hrs/24)}j`:`Expires in ${Math.ceil(hrs/24)}d`,bg:"#FFF5E5",color:"#B45309",border:"#C07A16"};
+  if(hrs<=72)return {label:lang==="fr"?`Expire < ${Math.max(1,Math.ceil(hrs))}h`:`Expires in ${Math.max(1,Math.ceil(hrs))}h`,bg:"var(--danger-bg-v3,#FDECEC)",color:"var(--danger-fg,#991B1B)",border:"var(--danger-border,#C47B7B)"};
+  if(hrs<=168)return {label:lang==="fr"?`Expire dans ${Math.ceil(hrs/24)}j`:`Expires in ${Math.ceil(hrs/24)}d`,bg:"var(--warning-bg-v3,#FFF4D8)",color:"var(--warning-fg,#854D0E)",border:"var(--warning-border,#B28A48)"};
   return null;
  };
  const change=(k:keyof Form)=>(v:string)=>setForm(s=>({...s,[k]:v}));
@@ -213,6 +214,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  };
  const sel=selected;
  const res=sel?.reservation;
+ const allergyStatus=usePatientAllergyStatus(res?.patientRef,lang);
  const who=usePatientIdentities([...units.map(u=>u.reservation?.patientRef??""),res?.patientRef??""].filter(Boolean));
  const patientName=(id:string)=>who[id]?.name?patientLabel(who[id],lang):t.patientShort+" "+id.slice(0,8);
  const loaded=!!sel&&detailFor===sel.unitId;
@@ -233,7 +235,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&!policy&&<p role="alert">{t.policyUnread}</p>}
   {state==="ready"&&blocked.length>0&&<p className={styles.warning} role="status">{t.notConfigured}{blocked.join(", ")}</p>}
-  {state==="ready"&&(screen==="M15-S02"||screen==="M15-S03")&&<div role="tablist" aria-label={current[lang]} style={{display:"flex",gap:"0.5rem",marginBottom:"0.75rem",borderBottom:"1px solid #d7d2c8",paddingBottom:"0.5rem"}}>
+  {state==="ready"&&(screen==="M15-S02"||screen==="M15-S03")&&<div role="tablist" aria-label={current[lang]} style={{display:"flex",gap:"0.5rem",marginBottom:"0.75rem",borderBottom:"1px solid var(--divider,#D9E0E7)",paddingBottom:"0.5rem"}}>
    <button type="button" role="tab" aria-selected={bbTab==="work"} className={bbTab==="work"?styles.primaryAction:actions.secondary} onClick={()=>setBbTab("work")}>{current[lang]}</button>
    <button type="button" role="tab" aria-selected={bbTab==="policy"} className={bbTab==="policy"?styles.primaryAction:actions.secondary} onClick={()=>setBbTab("policy")}>{lang==="fr"?"Règles & politique transfusionnelle":"Transfusion Policy Settings"}</button>
   </div>}
@@ -254,7 +256,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
   </div>}
   {state==="ready"&&bbTab==="work"&&sel&&<div className={styles.panel}>
    <h2>{sel.unitRef} - {stateLabel(sel.state,lang)} (v{sel.version})</h2>
-   {res?.patientRef&&<PatientBanner name={patientName(res.patientRef)} identifier={res.patientRef.slice(0,8)} location={`${sel.unitRef} · ${sel.productCode} (${sel.groupCode})`} demographics={`${t.reservation}: ${stateLabel(res.status,lang)} · ${t.checks}: ${res.bedsideChecksPassed}/2${res.reactionOpen?" · "+t.reactionOpen:""}`} allergy={{status:"unknown"}} lang={lang}/>}
+   {res?.patientRef&&<PatientBanner name={patientName(res.patientRef)} identifier={res.patientRef.slice(0,8)} location={`${sel.unitRef} · ${sel.productCode} (${sel.groupCode})`} demographics={`${t.reservation}: ${stateLabel(res.status,lang)} · ${t.checks}: ${res.bedsideChecksPassed}/2${res.reactionOpen?" · "+t.reactionOpen:""}`} allergy={allergyStatus} lang={lang}/>}
    {res&&<p className={styles.muted}>{patientName(res.patientRef)} · {t.reservation}: {stateLabel(res.status,lang)}; {t.checks}: {res.bedsideChecksPassed}/2{res.reactionOpen?" - "+t.reactionOpen:""}</p>}
    {screen==="M15-S01"&&<>
     {["RECEIVED","QUARANTINED","AVAILABLE","RETURNED"].includes(sel.state)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(form.reason)){invalid();return;}act("DISCARD",{reasonCode:form.reason},t.confirmDiscard);}}>
@@ -323,16 +325,16 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
      {submit(t.returnReview,<ClipboardCheck aria-hidden="true"/>)}</form>}
    </>}
    {screen==="M15-S05"&&sel.state==="ISSUED"&&<>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:"0.75rem",padding:"0.85rem 1rem",border:"1px solid #073656",background:"#F4F8FB",borderRadius:"8px",marginBottom:"0.85rem"}}>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:"0.75rem",padding:"0.85rem 1rem",border:"1px solid var(--brand,#073656)",background:"var(--info-bg-v3,#EAF2FB)",borderRadius:"var(--radius-card,8px)",marginBottom:"0.85rem"}}>
      <div>
-      <div style={{fontSize:"0.74rem",textTransform:"uppercase",fontWeight:600,color:"#073656",display:"flex",alignItems:"center",gap:"0.35rem"}}><ScanBarcode className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Vérification visuelle / code-barres au chevet":"Bedside Dual-Person Visual/Barcode Check"}</div>
+      <div style={{fontSize:"0.74rem",textTransform:"uppercase",fontWeight:600,color:"var(--brand,#073656)",display:"flex",alignItems:"center",gap:"0.35rem"}}><ScanBarcode className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Vérification visuelle / code-barres au chevet":"Bedside Dual-Person Visual/Barcode Check"}</div>
       <div style={{fontSize:"0.95rem",fontWeight:700,marginTop:"0.25rem"}}>{sel.unitRef} · {sel.groupCode} ({sel.productCode})</div>
-      <div style={{fontSize:"0.82rem",color:"#475569"}}>{t.needTwo}</div>
+      <div style={{fontSize:"0.82rem",color:"var(--secondary,#475569)"}}>{t.needTwo}</div>
      </div>
      <div style={{display:"flex",alignItems:"center",gap:"0.6rem"}}>
-      {[1,2].map(n=>{const done=(res?.bedsideChecksPassed??0)>=n;return <div key={n} style={{flex:1,border:`1px solid ${done?"#2B7A4B":"#CBD5E1"}`,background:done?"#ECF6EF":"#FFFFFF",borderRadius:"6px",padding:"0.5rem 0.65rem",textAlign:"center"}}>
-       <div style={{fontSize:"0.72rem",textTransform:"uppercase",color:"#64748B"}}>{lang==="fr"?`Contrôle #${n}`:`Verifier #${n}`}</div>
-       <strong style={{color:done?"#15803D":"#64748B"}}>{done?(lang==="fr"?"Validé":"Verified"):(lang==="fr"?"En attente":"Pending")}</strong>
+      {[1,2].map(n=>{const done=(res?.bedsideChecksPassed??0)>=n;return <div key={n} style={{flex:1,border:`1px solid ${done?"var(--success-border,#72A483)":"var(--border-strong,#CBD2D5)"}`,background:done?"var(--success-bg-v3,#EAF6ED)":"var(--surface,#FFFFFF)",borderRadius:"var(--radius-sm,6px)",padding:"0.5rem 0.65rem",textAlign:"center"}}>
+       <div style={{fontSize:"0.72rem",textTransform:"uppercase",color:"var(--text-muted,#526174)"}}>{lang==="fr"?`Contrôle #${n}`:`Verifier #${n}`}</div>
+       <strong style={{color:done?"var(--success-fg,#166534)":"var(--text-muted,#526174)"}}>{done?(lang==="fr"?"Validé":"Verified"):(lang==="fr"?"En attente":"Pending")}</strong>
       </div>;})}
      </div>
     </div>
@@ -366,7 +368,8 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
      {text(t.unitRef,"unitRef")}{text(t.productCode,"productCode")}
      {field(t.groupCode,<select value={form.groupCode} required onChange={e=>change("groupCode")(e.target.value)}><option value="">{t.choose}</option>{ABO_RH_GROUPS.map(g=><option key={g} value={g}>{g}</option>)}</select>)}
      {text(t.origin,"origin")}
-     {text(t.collected,"collected",false,"datetime-local")}{text(t.expires,"expires",true,"datetime-local")}
+     <FacilityDateTimeInput label={t.collected} lang={lang} value={form.collected} onChange={change("collected")}/>
+     <FacilityDateTimeInput label={t.expires} lang={lang} required value={form.expires} onChange={change("expires")}/>
      <div className="field-wide" style={{display:"flex",flexDirection:"column",gap:"0.45rem"}}>
       <div style={{fontSize:"0.84rem",fontWeight:600}}>{lang==="fr"?"Résultats de dépistage initiaux (optionnel)":"Initial Screening Results (optional)"}</div>
       {screenRows.map((row,idx)=><div key={idx} style={{display:"grid",gridTemplateColumns:"1fr 1fr auto",gap:"0.5rem",alignItems:"end"}}>

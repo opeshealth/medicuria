@@ -8,7 +8,7 @@ import Link from "next/link";
 import {call,uuid,type RequestRow,type GrantRow,type AuditRow,type ProfileRow} from "../../lib/m33/client";
 import {stateWord} from "../reliability/state-words";
 import {UnreadList} from "../app-shell/ListRead";
-import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
 import actions from "../shared-pickers/actions.module.css";
 import {StaffField} from "./StaffField";
 import {showTime} from "../../lib/facility-profile";
@@ -177,9 +177,9 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
          {profiles.filter(p=>p.category===c&&p.active&&p.usable).map(p=><option key={p.profile_code} value={p.profile_code}>{lang==="fr"?p.name_fr:p.name_en}</option>)}</optgroup>)}
        </select></Field>}
       <Field lang={lang} label={t.perms} required wide><input value={f.perms} onChange={e=>setF({...f,perms:e.target.value})} autoComplete="off" spellCheck={false}/></Field>
-      <Field lang={lang} label={t.from} required><input type="datetime-local" value={f.from} onChange={e=>setF({...f,from:e.target.value})}/></Field>
-      <Field lang={lang} label={t.until} required><input type="datetime-local" value={f.until} onChange={e=>setF({...f,until:e.target.value})}/></Field>
-      <Field lang={lang} label={t.valid} required><input type="datetime-local" value={f.valid} onChange={e=>setF({...f,valid:e.target.value})}/></Field>
+      <FacilityDateTimeInput lang={lang} label={t.from} required value={f.from} onChange={v=>setF({...f,from:v})}/>
+      <FacilityDateTimeInput lang={lang} label={t.until} required value={f.until} onChange={v=>setF({...f,until:v})}/>
+      <FacilityDateTimeInput lang={lang} label={t.valid} required value={f.valid} onChange={v=>setF({...f,valid:v})}/>
      </FormSection>
      {profiles.length>0&&<p id="profile-note" className={styles.notice}>{t.profileNote}{profile&&<> {t.audiences}{profiles.find(p=>p.profile_code===profile)?.audiences.join(", ")}.</>}</p>}
      <FormActions primary={t.submit} primaryClassName={v.primary} icon={<Send aria-hidden="true"/>} busy={busy}/>

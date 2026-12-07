@@ -3,7 +3,7 @@ import {useEffect,useState,type FormEvent,type ReactNode} from "react";
 import {Ban,Banknote,CalendarX,Check,CheckCheck,ClipboardCheck,FilePlus2,Gavel,PencilLine,Send,ShieldPlus,TimerOff} from "lucide-react";
 import {hex,ident,parseEvidence,parseServices,uuid,type Row} from "../../lib/insurance/client";
 import {insuranceCodeLabel} from "../../lib/insurance/settings";
-import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
 import {PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {Lines,ListNote,VisitField,text,useInsuranceList,type Lang,type Line} from "./InsuranceShared";
@@ -87,7 +87,7 @@ export function EligibilityForm({x,coverage}:{x:FormContext;coverage:Row}){
    <Field label={t.responseSha} lang={lang} required hint={t.shaHint} error={f.errors.responseSha}><input value={v.responseSha} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("responseSha")}/></Field>
    <Field label={t.decision} lang={lang} required error={f.errors.decision}><select value={v.decision} onChange={f.set("decision")}><option value="">{t.choose}</option>
     {["ELIGIBLE","NOT_ELIGIBLE","INCONCLUSIVE"].map(k=><option key={k} value={k}>{insuranceCodeLabel(k,lang)}</option>)}</select></Field>
-   <Field label={t.validUntil} lang={lang} required error={f.errors.validUntil}><input type="datetime-local" value={v.validUntil} onChange={f.set("validUntil")}/></Field>
+   <Field label={t.validUntil} lang={lang} required error={f.errors.validUntil}><FacilityDateTimeInput required lang={lang} value={v.validUntil} onChange={val=>f.put("validUntil",val)}/></Field>
    <Field label={t.confirmedFrom} lang={lang} required={eligible} error={f.errors.confirmedFrom}><input type="date" value={v.confirmedFrom} onChange={f.set("confirmedFrom")}/></Field>
    <Field label={t.confirmedTo} lang={lang} error={f.errors.confirmedTo}><input type="date" value={v.confirmedTo} onChange={f.set("confirmedTo")}/></Field>
    <Field label={t.exclusions} lang={lang} wide><textarea rows={3} maxLength={1000} value={v.exclusions} onChange={f.set("exclusions")}/></Field>
@@ -163,7 +163,7 @@ export function AuthorizationForm({x}:{x:FormContext}){
   <FormSection legend={t.supportGroup} columns={2}>
    <Field label={t.support} lang={lang} required error={f.errors.supportRef}><input value={v.supportRef} maxLength={120} autoComplete="off" onChange={f.set("supportRef")}/></Field>
    <Field label={t.supportSha} lang={lang} required hint={t.shaHint} error={f.errors.supportSha}><input value={v.supportSha} maxLength={64} spellCheck={false} autoComplete="off" onChange={f.set("supportSha")}/></Field>
-   <Field label={t.due} lang={lang} error={f.errors.due}><input type="datetime-local" value={v.due} onChange={f.set("due")}/></Field>
+   <Field label={t.due} lang={lang} error={f.errors.due}><FacilityDateTimeInput lang={lang} value={v.due} onChange={val=>f.put("due",val)}/></Field>
   </FormSection>
   <FormError message={f.refusal}/>
   <FormActions primary={t.createAuth} icon={<FilePlus2 size={18} aria-hidden="true"/>} busy={x.busy}/>
@@ -203,7 +203,7 @@ export function AuthorizationDecisionForm({x,record}:{x:FormContext;record:Row})
    {approved&&<>
     <Field label={t.approved} lang={lang} required error={f.errors.approved}><input inputMode="numeric" value={v.approved} maxLength={15} onChange={f.set("approved")}/></Field>
     <Field label={t.limitUnits} lang={lang} error={f.errors.limitUnits}><input inputMode="numeric" value={v.limitUnits} maxLength={9} onChange={f.set("limitUnits")}/></Field>
-    <Field label={t.validUntil} lang={lang} required error={f.errors.validUntil}><input type="datetime-local" value={v.validUntil} onChange={f.set("validUntil")}/></Field></>}
+    <Field label={t.validUntil} lang={lang} required error={f.errors.validUntil}><FacilityDateTimeInput required lang={lang} value={v.validUntil} onChange={val=>f.put("validUntil",val)}/></Field></>}
    {denied&&<Field label={t.denialReason} lang={lang} required hint={t.codeHint} error={f.errors.denialReason}><input value={v.denialReason} maxLength={64} autoComplete="off" onChange={f.set("denialReason")}/></Field>}
   </FormSection>
   <FormError message={f.refusal}/>

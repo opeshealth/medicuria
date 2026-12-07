@@ -245,6 +245,7 @@ const router=useRouter();
  const notificationsHref=state.signedIn&&isNavigableStatus(state.statuses.M37)?catalog.groups.flatMap(g=>g.modules).find(m=>m.id==="M37")?.screens[0]?.route??null:null;
  const preferencesHref=SCREEN_INDEX.get("G-S06")?.route??null;
  const helpHref=SCREEN_INDEX.get("G-S11")?.route??null;
+ const [allAreasOpen,setAllAreasOpen]=useState(false);
  const roleMenu=shell==="workforce"&&state.signedIn&&roleArea&&ROLE_MENUS[ROLE_AREAS[roleArea]]?ROLE_MENUS[ROLE_AREAS[roleArea]].groups.flatMap(group=>{
   if(group.ids.includes("G-S04"))return [];
   const open=group.ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).filter((x):x is {id:string;screen:{route:string;module:string}}=>!!x.screen&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||canOpen(x.screen.module)));
@@ -252,7 +253,14 @@ const router=useRouter();
   const first=open.find(x=>x.screen.module==="SHARED"||state.statuses[x.screen.module]==="available")??open[0];
   const current=open.find(x=>x.id===activeScreenId);
   const shown=current??first;
-  return [{key:group.en,label:group[lang],href:shown.screen.route,active:!!current,icon:roleItemIcon(group.en)??MODULE_ICONS[shown.screen.module]??LayoutGrid}];
+  return [{
+   key:group.en,
+   label:group[lang],
+   href:shown.screen.route,
+   active:!!current,
+   icon:roleItemIcon(group.en)??MODULE_ICONS[shown.screen.module]??LayoutGrid,
+   items:open.map(o=>({id:o.id,label:SCREEN_INDEX.get(o.id)![lang],href:o.screen.route,active:o.id===activeScreenId,icon:roleItemIcon(SCREEN_INDEX.get(o.id)!.en)??MODULE_ICONS[o.screen.module]??LayoutGrid})),
+  }];
  }):[];
  const useRoleMenu=roleMenu.length>=1;
  const signOut=async()=>{
@@ -311,9 +319,11 @@ const router=useRouter();
     {state.signedIn&&<nav aria-label={t.nav}>
      <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={useRoleMenu?t.myWork:t.home} aria-current={pathname===homePath||homeArea(pathname)?"page":undefined}><Home size={20} aria-hidden="true"/><span>{useRoleMenu?t.myWork:t.home}</span></Link>
      {useRoleMenu&&<div data-role-menu={ROLE_AREAS[roleArea!]}><p className={styles.sideLabel}>{t.workspace}</p>
-      {roleMenu.map(item=><Link key={item.key} className={styles.areaLink} href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link>)}</div>}
-     {workAreas.length>0&&<p className={styles.sideLabel}>{useRoleMenu?t.allAreas:t.areas}</p>}
-     {workAreas.map(group=>{
+      {roleMenu.map(item=><div key={item.key}><Link className={styles.areaLink} href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link>
+       {item.active&&item.items.length>1&&<ul className={styles.sideTasks} aria-label={item.label}>{item.items.map(sub=><li key={sub.id}><Link href={sub.href} onClick={event=>navigateIntent(event,sub.href)} title={sub.label} aria-current={sub.active?"page":undefined}><sub.icon size={18} aria-hidden="true"/><span>{sub.label}</span></Link></li>)}</ul>}</div>)}</div>}
+     {useRoleMenu&&workAreas.length>0&&<button type="button" className={styles.railToggle} aria-expanded={allAreasOpen} onClick={()=>setAllAreasOpen(v=>!v)}><span>{allAreasOpen?(lang==="fr"?"Masquer tous les espaces":"Hide all work areas"):t.allAreas}</span></button>}
+     {(!useRoleMenu||allAreasOpen)&&workAreas.length>0&&<p className={styles.sideLabel}>{useRoleMenu?t.allAreas:t.areas}</p>}
+     {(!useRoleMenu||allAreasOpen)&&workAreas.map(group=>{
       const Icon=AREA_ICONS[group.id]??LayoutGrid;
       const active=currentArea?.id===group.id;
       const confirmed=group.modules.filter(module=>state.statuses[module.id]==="available");

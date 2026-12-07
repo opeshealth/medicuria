@@ -172,6 +172,8 @@ const QUICK_ROLES = [
  "patient",
 ];
 
+ const CHECKER_ROLE_RE = /(?:checker|verifier|approver|requester|issuer|reviewer|activator|maker|witness|authorizer)$/i;
+
 export function LoginRolePicker({
  roles,
  locale,
@@ -186,9 +188,16 @@ export function LoginRolePicker({
  const fr = locale === "fr";
  const [query, setQuery] = useState("");
  const [dept, setDept] = useState<DeptId | "all">("all");
+ const [showAdvanced, setShowAdvanced] = useState(false);
 
  const quickList = useMemo(
   () => QUICK_ROLES.map((id) => roles.find((r) => r.id === id)).filter((r): r is DemoRoleEntry => !!r),
+  [roles],
+ );
+
+ const searchingOrFiltered = Boolean(query.trim()) || dept !== "all";
+ const hiddenCheckerCount = useMemo(
+  () => roles.filter((r) => CHECKER_ROLE_RE.test(r.id)).length,
   [roles],
  );
 
@@ -197,10 +206,11 @@ export function LoginRolePicker({
   return roles.filter((r) => {
    const d = ROLE_DEPT[r.id] ?? "operations";
    if (dept !== "all" && d !== dept) return false;
+   if (!searchingOrFiltered && !showAdvanced && CHECKER_ROLE_RE.test(r.id)) return false;
    if (!q) return true;
    return r.en.toLowerCase().includes(q) || r.fr.toLowerCase().includes(q) || r.id.toLowerCase().includes(q);
   });
- }, [roles, query, dept]);
+ }, [roles, query, dept, searchingOrFiltered, showAdvanced]);
 
  const grouped = useMemo(() => {
   return DEPT_ORDER.map((d) => ({
@@ -296,6 +306,21 @@ export function LoginRolePicker({
       <ul className={styles.roles}>{g.items.map(renderRoleButton)}</ul>
      </div>
     ))
+   )}
+
+   {!searchingOrFiltered && hiddenCheckerCount > 0 && (
+    <div className={styles.deptGroup}>
+     <button
+      type="button"
+      className={styles.deptTab}
+      aria-expanded={showAdvanced}
+      onClick={() => setShowAdvanced((v) => !v)}
+     >
+      {showAdvanced
+       ? (fr ? `Masquer les rôles avancés / vérificateurs (${hiddenCheckerCount})` : `Hide advanced / checker & verifier roles (${hiddenCheckerCount})`)
+       : (fr ? `Afficher les rôles avancés / vérificateurs (${hiddenCheckerCount})` : `Show advanced / checker & verifier roles (${hiddenCheckerCount})`)}
+     </button>
+    </div>
    )}
   </div>
  );

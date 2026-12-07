@@ -103,10 +103,21 @@ function TimelineView(){
  const {t}=useT();const L=useLabels(L_K);
  const [input,setInput]=useState("");
  const [trip,setTrip]=useState<string|null>(null);
+ const board=useRead<Board>("board?limit=30");
  const {phase,data,failure,reload}=useRead<Row[]>(trip===null?null:"trips/"+trip+"/timeline?limit=200");
  const valid=uuid.test(input.trim());
+ const trips=board.data?.trips??[];
  return <section className={styles.opsPanel} aria-labelledby="m25-timeline-h">
   <div className={styles.opsHeader}><h3 id="m25-timeline-h">{L.timeline}</h3></div>
+  {board.phase==="ready"&&trips.length>0&&<div className={styles.opsTableWrap} role="region" aria-label={L.trips} tabIndex={0}>
+   <table className={styles.opsTable}>
+    <thead><tr><th scope="col">{t("board.trip")}</th><th scope="col">{t("board.state")}</th><th scope="col">{t("board.route")}</th><th scope="col">{L.show}</th></tr></thead>
+    <tbody>{trips.map(r=>{const id=text(r.trip_id);const selected=trip===id;return <tr key={id}>
+     <td>{text(r.title)}</td><td>{codeLabel(t,text(r.status))}</td><td>{text(r.origin_ref)} → {text(r.destination_ref)}</td>
+     <td><button type="button" className="button" aria-pressed={selected} onClick={()=>{setInput(id);setTrip(id);}}><History aria-hidden="true"/>{L.show}</button></td>
+    </tr>;})}</tbody>
+   </table>
+  </div>}
   <form onSubmit={e=>{e.preventDefault();if(valid)setTrip(input.trim());}}>
    <label className={styles.opsField} htmlFor="m25-timeline-trip"><span>{L.tripId}</span>
     <input id="m25-timeline-trip" name="tripId" type="text" value={input} onChange={e=>setInput(e.target.value)} aria-invalid={input!==""&&!valid} autoComplete="off"/></label>

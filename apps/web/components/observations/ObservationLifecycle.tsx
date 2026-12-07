@@ -9,7 +9,7 @@ import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {observationReason} from "../../lib/observations/source-reasons.mjs";
-import {confirmAccessible} from "../dashboards/kit";
+import {FacilityDateTimeInput,confirmAccessible} from "../dashboards/kit";
 
 /**
  * M06-S03 Observation verification and M06-S05 Observation correction. Writes only through the strict lifecycle BFF
@@ -226,7 +226,7 @@ export function ObservationCorrection(props:ObservationPaneProps={}){
    {original&&<form noValidate onSubmit={ev=>{ev.preventDefault();void submit();}} aria-label={x.cTitle}>
     <dl><dt>{x.code}</dt><dd>{original.code}</dd><dt>{x.unit}</dt><dd>{original.unit}</dd><dt>{x.value}</dt><dd>{original.value}</dd></dl>
     <label>{x.corrected}<input value={value} maxLength={256} inputMode="decimal" onChange={ev=>setValue(ev.target.value)} autoComplete="off"/></label>
-    <label>{x.at}<input type="datetime-local" value={at} onChange={ev=>setAt(ev.target.value)}/></label>
+    <FacilityDateTimeInput label={x.at} lang={lang} value={at} onChange={setAt}/>
     <label>{x.correctionReason}<input value={why} maxLength={512} onChange={ev=>setWhy(ev.target.value)} autoComplete="off"/></label>
     <button type="submit" disabled={busy||!complete}><Send aria-hidden="true"/>{x.submit}</button>
    </form>}

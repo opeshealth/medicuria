@@ -5,7 +5,7 @@ import {Badge,Empty,Field,FailureView,Loading,Pager,RlFrame,fmtTime,styles,toneF
 import {call} from "../../lib/reliability/client";
 import type {Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
-import {StructuredInspector} from "../dashboards/kit";
+import {FacilityDateTimeInput,StructuredInspector} from "../dashboards/kit";
 
 type Ev={id:string;correlationId:string;traceId:string|null;serviceKey:string|null;level:string;eventType:string;message:string;attributes:Record<string,unknown>;redactions:number;occurredAt:string};
 type Acc={id:string;actorId:string;querySummary:Record<string,string>;returned:number;accessedAt:string};
@@ -29,8 +29,8 @@ function Body(){
     <Field id="tl-c" label={t("tl.correlation")} hint={bad?t("err.invalid_query"):undefined}><input id="tl-c" className={`${styles.input} ${styles.mono}`} value={corr} onChange={e=>setCorr(e.target.value.trim())}/></Field>
     <Field id="tl-s" label={t("common.service")}><select id="tl-s" className={styles.input} value={svc} onChange={e=>setSvc(e.target.value)}><option value="">{t("common.any")}</option>{(board.data?.services??[]).map(x=><option key={x.serviceKey} value={x.serviceKey}>{x.name}</option>)}</select></Field>
     <Field id="tl-l" label={t("tl.level")}><select id="tl-l" className={styles.input} value={level} onChange={e=>setLevel(e.target.value)}><option value="">{t("common.any")}</option>{["DEBUG","INFO","WARN","ERROR"].map(x=><option key={x} value={x}>{enumLabel(lang,"level",x)}</option>)}</select></Field>
-    <Field id="tl-f" label={t("common.from")}><input id="tl-f" type="datetime-local" className={styles.input} value={from} onChange={e=>setFrom(e.target.value)}/></Field>
-    <Field id="tl-t" label={t("common.to")}><input id="tl-t" type="datetime-local" className={styles.input} value={to} onChange={e=>setTo(e.target.value)}/></Field>
+    <Field id="tl-f" label={t("common.from")}><FacilityDateTimeInput id="tl-f" lang={lang} value={from} onChange={setFrom}/></Field>
+    <Field id="tl-t" label={t("common.to")}><FacilityDateTimeInput id="tl-t" lang={lang} value={to} onChange={setTo}/></Field>
     <button type="button" className={styles.btn} disabled={bad} onClick={search}><Search aria-hidden="true"/>{t("tl.search")}</button>
    </div>
   </section>

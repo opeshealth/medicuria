@@ -5,6 +5,7 @@ import {call,contentChecksum,newKey,parseConceptCsv} from "../../lib/content/cli
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel,safetyLabel} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
+import {FacilityDateTimeInput} from "../dashboards/kit";
 import {ConceptPicker} from "./pickers";
 
 type Sys={id:string;systemUri:string;name:string;licensingClass:string;rejectedImports:number;effectiveVersion:null|{id:string;versionLabel:string;conceptCount:number}};
@@ -135,7 +136,7 @@ function Inner(){
      {sys&&<form onSubmit={e=>e.preventDefault()} noValidate>
       <div className={styles.formGrid}>
        <Field id="im-l" label={t("tm.versionLabel")}><input id="im-l" className={styles.input} value={imp.label} maxLength={64} onChange={e=>{setImp({...imp,label:e.target.value.trim()});impKey.current=newKey();}}/></Field>
-       <Field id="im-f" label={t("tm.effectiveFrom")}><input id="im-f" type="datetime-local" className={styles.input} value={imp.from} onChange={e=>{setImp({...imp,from:e.target.value});impKey.current=newKey();}}/></Field>
+       <FacilityDateTimeInput id="im-f" label={t("tm.effectiveFrom")} lang={lang} value={imp.from} onChange={v=>{setImp({...imp,from:v});impKey.current=newKey();}}/>
        <Field id="im-p" label={t("tm.provenance")} wide><input id="im-p" className={styles.input} value={imp.provenance} maxLength={500} onChange={e=>{setImp({...imp,provenance:e.target.value});impKey.current=newKey();}}/></Field>
        <Field id="im-c" label={t("tm.csv")} wide><textarea id="im-c" className={`${styles.input} ${styles.mono}`} rows={8} value={imp.csv} onChange={e=>{setImp({...imp,csv:e.target.value});impKey.current=newKey();}}/></Field>
       </div>

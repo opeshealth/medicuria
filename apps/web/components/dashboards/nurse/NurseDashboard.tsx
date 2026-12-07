@@ -7,6 +7,9 @@ import {ArrowLeftRight,ArrowRight,BedDouble,BellRing,CalendarDays,ClipboardCheck
 import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps} from "../kit/index";
 import {calculateNews2} from "../kit/clinical-scores";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
+import {setPatientHandoff} from "../../encounters/patient-handoff";
+import {csrfHeader} from "../../../lib/clinical-bff";
+import {handoffToObservationCapture} from "../../../lib/m05/observation-handoff";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {
@@ -141,8 +144,7 @@ const stateOf=(phase:Phase|undefined,t:T):StateProps=>{
 };
 function Go({screen,patientId,children}:{screen:string;patientId?:string|null;children:ReactNode}){
  const base=screenRoute(screen);
- const href=patientId?`${base}?patientId=${encodeURIComponent(patientId)}`:base;
- return <Link className={styles.rowLink} href={href} onClick={e=>workspaceNavigationIntent(e,base)}>{children}<ArrowRight aria-hidden="true"/></Link>;
+ return <Link className={styles.rowLink} href={base} onClick={e=>{if(patientId)setPatientHandoff(patientId);workspaceNavigationIntent(e,base);}}>{children}<ArrowRight aria-hidden="true"/></Link>;
 }
 function OpenAll({screen,t}:{screen:string;t:T}){
  const href=screenRoute(screen);
@@ -304,7 +306,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
       {key:"ack",label:t.status,render:a=>a.acknowledged?t.ack:<strong>{t.notAck}</strong>},
       {key:"go",label:t.open,render:a=><Go screen={SCREENS.observations} patientId={a.patientId}>{t.open}</Go>},
      ]}/>
-    <News2QuickCard lang={lang} recordLabel={t.recordObs}/>
+    <News2QuickCard lang={lang} recordLabel={t.recordObs} occupiedBeds={boardRows.filter((r):r is BoardRow&{patientId:string;encounterId:string}=>r.occupied&&!!r.patientId&&!!r.encounterId)}/>
    </Panel>
    </div>}
 
@@ -405,7 +407,8 @@ function taskColumns(t:T,lang:Lang,screen:string):Column<Task>[]{
   {key:"go",label:t.open,render:x=><Go screen={screen} patientId={x.patientId}>{t.open}</Go>},
  ];
 }
-function News2QuickCard({lang,recordLabel}:{lang:Lang;recordLabel:string}){
+function News2QuickCard({lang,recordLabel,occupiedBeds}:{lang:Lang;recordLabel:string;occupiedBeds:(BoardRow&{patientId:string;encounterId:string})[]}){
+ const [selectedBedKey,setSelectedBedKey]=useState("");
  const [rr,setRr]=useState("16");
  const [spo2,setSpo2]=useState("97");
  const [sbp,setSbp]=useState("120");
@@ -413,6 +416,9 @@ function News2QuickCard({lang,recordLabel}:{lang:Lang;recordLabel:string}){
  const [temp,setTemp]=useState("36.8");
  const [o2,setO2]=useState(false);
  const [avpu,setAvpu]=useState<"A"|"C"|"V"|"P"|"U">("A");
+ const [saving,setSaving]=useState(false);
+ const [saveMsg,setSaveMsg]=useState<{kind:"ok"|"err";text:string}|null>(null);
+ const target=occupiedBeds.find(b=>`${b.patientId}:${b.encounterId}`===selectedBedKey)??null;
  const res=calculateNews2({
   respiratoryRate:Number(rr)||undefined,
   spo2:Number(spo2)||undefined,
@@ -424,24 +430,82 @@ function News2QuickCard({lang,recordLabel}:{lang:Lang;recordLabel:string}){
  });
  const tone=res.band==="high"?"urgent":res.band==="medium"||res.band==="low-medium"?"warning":"good";
  const bandLabel=res.band==="high"?(lang==="fr"?"Risque élevé":"High risk"):res.band==="medium"?(lang==="fr"?"Risque moyen":"Medium risk"):res.band==="low-medium"?(lang==="fr"?"Alerte paramètre":"Single extreme"):(lang==="fr"?"Risque faible":"Low risk");
- return <div style={{marginTop:"0.75rem",padding:"0.75rem",border:"1px solid var(--border,#D8DEE6)",borderRadius:"8px",background:"var(--surface-muted,#F8FAFC)"}}>
+
+ const saveToObservations=async()=>{
+  if(!target||saving)return;
+  const entries:[string,string,string][]=[];
+  if(rr.trim())entries.push(["RESPIRATORY_RATE",rr.trim(),"/min"]);
+  if(spo2.trim())entries.push([o2?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",spo2.trim(),"%"]);
+  if(sbp.trim())entries.push(["BP_SYSTOLIC",sbp.trim(),"mmHg"]);
+  if(hr.trim())entries.push(["HEART_RATE",hr.trim(),"/min"]);
+  if(temp.trim())entries.push(["BODY_TEMPERATURE",temp.trim(),"°C"]);
+  if(!entries.length)return;
+  setSaving(true);setSaveMsg(null);
+  try{
+   const base=`/api/clinical/longitudinal/${encodeURIComponent(target.patientId)}/${encodeURIComponent(target.encounterId)}`;
+   const sumRes=await fetch(`${base}/summary`,{credentials:"same-origin",cache:"no-store",redirect:"error"});
+   if(!sumRes.ok){setSaveMsg({kind:"err",text:lang==="fr"?"Impossible de lire le dossier de consultation (statut "+sumRes.status+").":"Unable to load encounter summary (HTTP "+sumRes.status+")."});return;}
+   const sumJson=await sumRes.json();
+   let rev=sumJson?.data?.revision;
+   if(!Number.isSafeInteger(rev)){setSaveMsg({kind:"err",text:lang==="fr"?"Révision de consultation invalide.":"Invalid encounter revision."});return;}
+   const measuredAt=new Date().toISOString();
+   let savedCount=0;
+   for(const [code,value,unit] of entries){
+    const observationId=crypto.randomUUID();
+    const steps=[
+     {operation:"observation.capture_numeric",inputs:{observationId,code,unit,value,measuredAt}},
+     {operation:"observation.attach_source",inputs:{observationId,source:`MANUAL_ENTRY:NEWS2=${res.total}`}},
+     {operation:"observation.request_verification",inputs:{observationId}},
+    ];
+    for(const st of steps){
+     const r=await fetch(`${base}/observation-commands`,{
+      method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+      headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
+      body:JSON.stringify({...st,commandId:crypto.randomUUID(),expectedRevision:rev}),
+     });
+     if(!r.ok){setSaveMsg({kind:"err",text:lang==="fr"?`Échec d’enregistrement après ${savedCount} constante(s) (HTTP ${r.status}).`:`Save refused after ${savedCount} vital(s) (HTTP ${r.status}).`});return;}
+     const j=await r.json();
+     if(!Number.isSafeInteger(j?.revision)){setSaveMsg({kind:"err",text:lang==="fr"?"Réponse serveur inattendue.":"Unexpected server revision response."});return;}
+     rev=j.revision;
+    }
+    savedCount++;
+   }
+   setSaveMsg({kind:"ok",text:lang==="fr"?`${savedCount} constantes NEWS2 (${res.total}) enregistrées (rév. ${rev}).`:`Saved ${savedCount} NEWS2 vitals (score ${res.total}) at rev. ${rev}.`});
+  }catch{
+   setSaveMsg({kind:"err",text:lang==="fr"?"Service d’observations indisponible.":"Observations service unavailable."});
+  }finally{setSaving(false);}
+ };
+
+ return <div className={styles.news2Card} style={{marginTop:"0.75rem",padding:"0.75rem",border:"1px solid var(--divider,#D9E0E7)",borderRadius:"var(--radius-card,8px)",background:"var(--surface-subtle,#F3F5F7)"}}>
   <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:"0.5rem",marginBottom:"0.5rem"}}>
    <strong style={{fontSize:"0.875rem"}}>{lang==="fr"?"Calculateur rapide NEWS2 (Score d'alerte précoce)":"Bedside NEWS2 Quick-Score"}</strong>
-   <div style={{display:"flex",alignItems:"center",gap:"0.5rem"}}>
+   <div style={{display:"flex",alignItems:"center",gap:"0.5rem",flexWrap:"wrap"}}>
     <Badge tone={tone}>NEWS2: {res.total} · {bandLabel}</Badge>
-    <Go screen={SCREENS.capture}>{recordLabel}</Go>
+    <Link href={screenRoute(SCREENS.capture)} className={styles.go} onClick={e=>{if(target)handoffToObservationCapture({patient:target.patientId,encounter:target.encounterId});workspaceNavigationIntent(e,screenRoute(SCREENS.capture));}}>{recordLabel}<ArrowRight aria-hidden="true"/></Link>
    </div>
   </div>
+  <div style={{display:"flex",flexWrap:"wrap",alignItems:"end",gap:"0.5rem",marginBottom:"0.5rem"}}>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px",fontSize:"0.8125rem",minWidth:"220px",flex:"1 1 220px"}}>
+    <span>{lang==="fr"?"Patient / Lit (pour enregistrement)":"Ward patient / bed (to record)"}</span>
+    <select value={selectedBedKey} onChange={e=>{setSelectedBedKey(e.target.value);setSaveMsg(null);}} style={{padding:"6px 8px",border:"1px solid var(--control-border,#64748B)",borderRadius:"var(--radius-sm,6px)",background:"var(--surface,#fff)"}}>
+     <option value="">{occupiedBeds.length?(lang==="fr"?"Choisir un patient hospitalisé…":"Select occupied bed…"):(lang==="fr"?"Aucun lit occupé chargé":"No occupied beds loaded")}</option>
+     {occupiedBeds.map(b=><option key={`${b.patientId}:${b.encounterId}`} value={`${b.patientId}:${b.encounterId}`}>{b.bed} · {b.patientId.slice(0,8)}</option>)}
+    </select>
+   </label>
+   <button type="button" className="button" disabled={!target||saving} onClick={()=>void saveToObservations()}>{saving?(lang==="fr"?"Enregistrement…":"Saving…"):(lang==="fr"?"Enregistrer dans M06":"Save NEWS2 to Chart")}</button>
+  </div>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(88px,1fr))",gap:"0.5rem",fontSize:"0.8125rem"}}>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"FR /min":"RR /min"}</span><input type="number" value={rr} onChange={e=>setRr(e.target.value)} style={{padding:"4px 6px",border:"1px solid #CBD5E1",borderRadius:"4px",background:"#fff"}}/></label>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>SpO₂ %</span><input type="number" value={spo2} onChange={e=>setSpo2(e.target.value)} style={{padding:"4px 6px",border:"1px solid #CBD5E1",borderRadius:"4px",background:"#fff"}}/></label>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"PAS mmHg":"SBP mmHg"}</span><input type="number" value={sbp} onChange={e=>setSbp(e.target.value)} style={{padding:"4px 6px",border:"1px solid #CBD5E1",borderRadius:"4px",background:"#fff"}}/></label>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"FC bpm":"HR bpm"}</span><input type="number" value={hr} onChange={e=>setHr(e.target.value)} style={{padding:"4px 6px",border:"1px solid #CBD5E1",borderRadius:"4px",background:"#fff"}}/></label>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"Temp °C":"Temp °C"}</span><input type="number" step="0.1" value={temp} onChange={e=>setTemp(e.target.value)} style={{padding:"4px 6px",border:"1px solid #CBD5E1",borderRadius:"4px",background:"#fff"}}/></label>
-   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>AVPU</span><select value={avpu} onChange={e=>setAvpu(e.target.value as "A"|"C"|"V"|"P"|"U")} style={{padding:"4px 6px",border:"1px solid #CBD5E1",borderRadius:"4px",background:"#fff"}}><option value="A">A</option><option value="C">C</option><option value="V">V</option><option value="P">P</option><option value="U">U</option></select></label>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"FR /min":"RR /min"}</span><input type="number" value={rr} onChange={e=>setRr(e.target.value)} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}/></label>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>SpO₂ %</span><input type="number" value={spo2} onChange={e=>setSpo2(e.target.value)} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}/></label>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"PAS mmHg":"SBP mmHg"}</span><input type="number" value={sbp} onChange={e=>setSbp(e.target.value)} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}/></label>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"FC bpm":"HR bpm"}</span><input type="number" value={hr} onChange={e=>setHr(e.target.value)} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}/></label>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"Temp °C":"Temp °C"}</span><input type="number" step="0.1" value={temp} onChange={e=>setTemp(e.target.value)} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}/></label>
+   <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>AVPU</span><select value={avpu} onChange={e=>setAvpu(e.target.value as "A"|"C"|"V"|"P"|"U")} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}><option value="A">A</option><option value="C">C</option><option value="V">V</option><option value="P">P</option><option value="U">U</option></select></label>
    <label style={{display:"flex",alignItems:"center",gap:"4px",paddingTop:"16px"}}><input type="checkbox" checked={o2} onChange={e=>setO2(e.target.checked)}/><span>{lang==="fr"?"Sous O₂":"On O₂"}</span></label>
   </div>
-  <p style={{margin:"0.5rem 0 0",fontSize:"0.8125rem",color:"var(--ink-muted,#475569)"}}>{res.clinicalResponse[lang]}</p>
+  {res.total>=5&&<p role="alert" style={{margin:"0.5rem 0 0",padding:"0.45rem 0.65rem",borderRadius:"var(--radius-sm,6px)",border:"1px solid var(--danger-border,#C47B7B)",background:"var(--danger-bg-v3,#FDECEC)",color:"var(--danger-fg,#991B1B)",fontSize:"0.8125rem",fontWeight:600}}>{res.total>=7?(lang==="fr"?"Alerte critique NEWS2 ≥ 7 : évaluation médicale d'urgence immédiate et surveillance continue requises.":"Critical NEWS2 ≥ 7: Immediate emergency clinical review & continuous monitoring required."):(lang==="fr"?"Alerte NEWS2 ≥ 5 : revue médicale urgente recommandée.":"Elevated NEWS2 ≥ 5: Urgent clinician review recommended.")}</p>}
+  {saveMsg&&<p role="status" aria-live="polite" style={{margin:"0.45rem 0 0",fontSize:"0.8125rem",fontWeight:600,color:saveMsg.kind==="ok"?"var(--success-fg,#166534)":"var(--danger-fg,#991B1B)"}}>{saveMsg.text}</p>}
+  <p style={{margin:"0.5rem 0 0",fontSize:"0.8125rem",color:"var(--text-muted,#526174)"}}>{res.clinicalResponse[lang]}</p>
  </div>;
 }
 function Adt({loaded,t}:{loaded:Loaded;t:T}){

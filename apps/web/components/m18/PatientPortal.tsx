@@ -10,7 +10,7 @@ import {pdict,type Locale} from "../../lib/m18/patient-i18n";
 import {portalTime,portalZone,wallToInstant} from "../../lib/m18/portal-time.mjs";
 import styles from "./patient-portal.module.css";
 import actions from "../shared-pickers/actions.module.css";
-import {ConfirmDialog,StructuredInspector,isoToFacilityInput} from "../dashboards/kit";
+import {ConfirmDialog,FacilityDateTimeInput,StructuredInspector,isoToFacilityInput} from "../dashboards/kit";
 import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {humanize,statusWord,toCode} from "../../lib/m18/words";
 import {ArrowRight,Ban,CalendarClock,CalendarDays,Check,CheckCheck,ChevronDown,CreditCard,Eye,FileText,Home as HomeIcon,MailOpen,MessagesSquare,Printer,RefreshCw,Save,Search,Send,Settings,UserCheck,Wallet} from "lucide-react";
@@ -150,7 +150,7 @@ function S02({c}:{c:Ctx}){
      <h3 style={{margin:0,color:"var(--navy,#073656)"}}>{humanize(opened.resourceRef)}</h3>
      <p className={styles.hint} style={{margin:"4px 0 0"}}>{t.provenance}: {opened.releasedAt?portalTime(opened.releasedAt,lang,c.zone):"—"}</p>
     </div>
-    <div style={{display:"flex",gap:"8px",flexWrap:"wrap"}}>
+    <div className={styles.subjectActions}>
      <button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer size={15} aria-hidden="true"/>{lang==="fr"?"Imprimer":"Print summary"}</button>
      <button type="button" className={actions.secondary} onClick={()=>setOpened(null)}>{lang==="fr"?"Fermer":"Close"}</button>
     </div>
@@ -252,8 +252,8 @@ function S03({c}:{c:Ctx}){
     <button type="button" className={actions.secondary} onClick={()=>applyPreset(1,7)}>{lang==="fr"?"7 prochains jours":"Next 7 days"}</button>
     <button type="button" className={actions.secondary} onClick={()=>applyPreset(1,30)}>{lang==="fr"?"30 prochains jours":"Next 30 days"}</button>
    </div>
-   <Field label={t.window1} lang={lang} error={errors.from}><input type="datetime-local" required value={f.from} onChange={e=>{setSelectedSlotIso("");set("from")(e.target.value);}}/></Field>
-   <Field label={t.window2} lang={lang} error={errors.to}><input type="datetime-local" required value={f.to} onChange={e=>{setSelectedSlotIso("");set("to")(e.target.value);}}/></Field>
+   <Field label={t.window1} lang={lang} error={errors.from}><FacilityDateTimeInput required lang={lang} timeZone={c.zone??undefined} value={f.from} onChange={v=>{setSelectedSlotIso("");set("from")(v);}}/></Field>
+   <Field label={t.window2} lang={lang} error={errors.to}><FacilityDateTimeInput required lang={lang} timeZone={c.zone??undefined} value={f.to} onChange={v=>{setSelectedSlotIso("");set("to")(v);}}/></Field>
   </FormSection>
   <FormSection legend={t.contact} columns={2}>
    <Field label={t.location} lang={lang} hint={t.locationHint} error={errors.location}><input value={f.location} maxLength={160} autoComplete="off" onChange={e=>set("location")(e.target.value)}/></Field>
@@ -304,6 +304,7 @@ function S04({c}:{c:Ctx}){
      if(await c.act("appointments/"+d.id+"/check-in",{expectedVersion:d.version},{subject:c.subject||undefined}))reloadAll();}}><Check aria-hidden="true"/>{t.checkin}</button>
     {!d.checkinEligible&&<p role="note">{t.checkinNo}</p>}
     {["REQUESTED","CONFIRMED"].includes(d.status)&&<>
+     <button type="button" className={actions.secondary} disabled={c.busy||c.offline} onClick={()=>c.go("S03")}><CalendarDays aria-hidden="true"/>{lang==="fr"?"Reprogrammer":"Reschedule"}</button>
      <Field label={t.cancelReason} lang={lang} hint={t.cancelHint} error={reasonError}><input value={reason} maxLength={64} autoComplete="off" onChange={e=>{setReason(e.target.value);setReasonError("");}}/></Field>
      <button type="button" className={styles.danger} disabled={c.busy||c.offline}
       onClick={()=>{
@@ -457,25 +458,25 @@ function S09({c}:{c:Ctx}){
      <Field label={t.lang} lang={lang} required error={errors.lang}><select value={prefLang} onChange={e=>setPrefLang(e.target.value)}>
       <option value="">{t.choose}</option><option value="en">English</option><option value="fr">Français</option>
       {stored&&stored!=="en"&&stored!=="fr"&&<option value={stored}>{stored}</option>}</select></Field>
-     <fieldset style={{border:"1px solid var(--border,#d8d3c9)",borderRadius:"8px",padding:"12px 14px",margin:0,display:"grid",gap:"8px"}}>
-      <legend style={{fontWeight:650,padding:"0 6px"}}>{t.channels}</legend>
+     <fieldset className={styles.prefFieldset}>
+      <legend className={styles.prefLegend}>{t.channels}</legend>
       {[...CHANNEL_OPTIONS,...extraChannels.map(code=>({code,en:humanize(code),fr:humanize(code)}))].map(opt=>(
-       <label key={opt.code} style={{display:"flex",alignItems:"center",gap:"10px",minHeight:"40px",cursor:"pointer"}}>
+       <label key={opt.code} className={styles.prefOption}>
         <input type="checkbox" checked={channels.includes(opt.code)} onChange={e=>toggleItem(channels,setChannels,opt.code,e.target.checked)}/>
         <span>{opt[lang]}</span>
        </label>
       ))}
-      {errors.channels&&<p role="alert" style={{margin:0}}>{errors.channels}</p>}
+      {errors.channels&&<p role="alert" className={styles.prefError}>{errors.channels}</p>}
      </fieldset>
-     <fieldset style={{border:"1px solid var(--border,#d8d3c9)",borderRadius:"8px",padding:"12px 14px",margin:0,display:"grid",gap:"8px"}}>
-      <legend style={{fontWeight:650,padding:"0 6px"}}>{t.privacy}</legend>
+     <fieldset className={styles.prefFieldset}>
+      <legend className={styles.prefLegend}>{t.privacy}</legend>
       {[...PRIVACY_OPTIONS,...extraPrivacy.map(code=>({code,en:humanize(code),fr:humanize(code)}))].map(opt=>(
-       <label key={opt.code} style={{display:"flex",alignItems:"center",gap:"10px",minHeight:"40px",cursor:"pointer"}}>
+       <label key={opt.code} className={styles.prefOption}>
         <input type="checkbox" checked={privacyFlags.includes(opt.code)} onChange={e=>toggleItem(privacyFlags,setPrivacyFlags,opt.code,e.target.checked)}/>
         <span>{opt[lang]}</span>
        </label>
       ))}
-      {errors.privacy&&<p role="alert" style={{margin:0}}>{errors.privacy}</p>}
+      {errors.privacy&&<p role="alert" className={styles.prefError}>{errors.privacy}</p>}
      </fieldset>
     </FormSection>
     <FormActions primary={c.busy?t.busy:t.save} icon={<Save aria-hidden="true"/>} busy={c.busy} disabled={c.offline}/>
@@ -621,7 +622,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   <form className={styles.subject} onSubmit={e=>{e.preventDefault();applySubject();}}>
    <div className={styles.subjectRow}>
     <p role="status" className={subject?styles.safety:undefined}><UserCheck aria-hidden="true"/> {t.actingFor}: <strong>{subject?`${lang==="fr"?"Dossier représenté":"Represented patient"} (${subject.slice(0,8)}…)`:t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
-    <div style={{display:"flex",gap:"8px",flexWrap:"wrap"}}>
+    <div className={styles.subjectActions}>
      <button type="button" className={subject?actions.secondary:undefined} aria-pressed={!subject} disabled={busy} onClick={()=>applySubject("")}>{t.myself}</button>
      {subject&&<button type="button" aria-pressed={true} disabled={busy} onClick={()=>applySubject(subject)}>{lang==="fr"?"Dossier représenté":"Represented"} · {subject.slice(0,8)}</button>}
     </div>

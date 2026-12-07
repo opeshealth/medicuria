@@ -12,7 +12,7 @@ import {ArrowRightLeft,Ban,CalendarCheck,CheckCheck,ChevronRight,ChevronsDown,Ci
 import {api,uuid,code,hex,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import local from "./referral-workspace.module.css";
-import {Field,FormSection,FormActions,RequiredNote} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote} from "../dashboards/kit";
 import {PatientPicker,EncounterPicker} from "../shared-pickers/pickers";
 import act from "../shared-pickers/actions.module.css";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -334,7 +334,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
       {text("reasonCode",t.reason,true)}
       <Field label={t.urgency} lang={lang} required><select value={form.urgency} onChange={e=>change("urgency")(e.target.value)}>
        {["ROUTINE","URGENT","EMERGENCY"].map(v=><option key={v} value={v}>{stateLabel(v,lang)}</option>)}</select></Field>
-      <Field label={t.deadline} lang={lang} required error={errors.responseDeadline}><input type="datetime-local" value={form.responseDeadline} onChange={e=>change("responseDeadline")(e.target.value)}/></Field>
+      <Field label={t.deadline} lang={lang} required error={errors.responseDeadline}><FacilityDateTimeInput required lang={lang} value={form.responseDeadline} onChange={v=>change("responseDeadline")(v)}/></Field>
       <Field label={t.summary} lang={lang} required wide error={errors.summarySha256}><input value={form.summarySha256} spellCheck={false} autoComplete="off" maxLength={64} onChange={e=>change("summarySha256")(e.target.value.trim().toLowerCase())}/></Field>
      </FormSection>
      <FormSection legend={t.attachments} columns={2}>

@@ -126,3 +126,8 @@
 @media(min-width:1280px){.nav li{min-width:min-content}}
 /* Icon and label sit on one line; :where keeps existing button display rules in charge. */
 .workbench :where(button){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}.tools a{gap:var(--space-2)}
+.subjectActions{display:flex;gap:8px;flex-wrap:wrap}
+.prefFieldset{border:1px solid var(--border,#dedcd5);border-radius:8px;padding:12px 14px;margin:0;display:grid;gap:8px}
+.prefLegend{font-weight:650;padding:0 6px}
+.prefOption{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer}
+.prefError{margin:0;color:var(--danger,#b42318)}

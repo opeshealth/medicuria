@@ -3,7 +3,7 @@ import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
-import {CheckField,Field,FormActions,FormError,FormSection,PatientBanner,RequiredNote,StateMessage,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,PatientBanner,RequiredNote,StateMessage,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {isOutage,ListReadContext,UnreadList,useListReads} from "../app-shell/ListRead";
@@ -13,6 +13,7 @@ import Link from "next/link";
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {bff,uuid,reason} from "../../lib/clinical-bff";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
@@ -180,6 +181,7 @@ function Orders({t,get,post,busy,setNotice}:Props){
  },[get,status,detail]);
  useAutoRefresh(refreshRows,!busy);
  const patientName=usePatientNames(rows.map(r=>s(r.patientId)));
+ const detailAllergy=usePatientAllergyStatus(detail?s(detail.patientId):null,lang);
  const open=async(i:number)=>{const id=s(rows[i]?.orderId);if(!uuid.test(id)||busy)return;const request=++sequence.current;setSel(i);setDetail(null);setCancel("");const d=await get<Row>("orders/"+id);if(request===sequence.current&&d&&s(d.orderId)===id)setDetail(d);};
  const id=detail?s(detail.orderId):"";
  return <>
@@ -188,7 +190,7 @@ function Orders({t,get,post,busy,setNotice}:Props){
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}><RefreshCw {...I}/>{t.load}</button><TaskLink screen="M11-S02">{t.openRequest}</TaskLink></div></div>
   <Table head={[t.patient,t.tests,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>void open(i)} empty={t.empty} rows={!read?undefined:rows.map(r=>[patientName(r.patientId),label(r.testCodes),stateLabel(r.priority,langOf(t)),stateLabel(r.status,langOf(t))])}/>
   {detail&&<div className={styles.panel}><h2>{t.names["M11-S02"]}</h2>
-   <PatientBanner name={patientName(detail.patientId)} identifier={s(detail.patientId).slice(0,8)} demographics={`${label(detail.tests)} · ${stateLabel(detail.priority,lang)}`} location={stateLabel(detail.status,lang)} allergy={{status:"unknown"}} lang={lang}/>
+   <PatientBanner name={patientName(detail.patientId)} identifier={s(detail.patientId).slice(0,8)} demographics={`${label(detail.tests)} · ${stateLabel(detail.priority,lang)}`} location={stateLabel(detail.status,lang)} allergy={detailAllergy} lang={lang}/>
    <p>{t.patient}: {patientName(detail.patientId)} · {t.priority}: {stateLabel(detail.priority,langOf(t))} · {t.status}: {stateLabel(detail.status,langOf(t))}</p><p>{t.tests}: {label(detail.tests)}</p>{s(detail.indication)&&<p>{t.indication}: {s(detail.indication)}</p>}{s(detail.collectionConstraints)&&<p>{t.constraints}: {s(detail.collectionConstraints)}</p>}
    <Table head={[t.accession,t.type,t.status]} empty={t.empty} rows={((detail.specimens??[]) as Row[]).map(x=>[s(x.accessionNo),s(x.specimenTypeCode),stateLabel(x.status,langOf(t))])}/>
    <div className={workspace.links}>
@@ -284,10 +286,11 @@ function Collection({t,get,post,busy}:Props){
   void post("specimens/"+spec+"/collect",{identifiersVerified:ids,labelReadback:rb,containerCode:cont.trim(),collectedAt:new Date(at).toISOString()}).then(ok=>{if(ok){setSpec("");setIds([]);setRb("");setCont("");void load();}});
  };
  const pick=(value:string)=>{setOrderId(value);setSpec("");setIds([]);setRb("");setCont("");setError("");if(value)void load(value);};
+ const collectAllergy=usePatientAllergyStatus(order?s(order.patientId):null,lang);
  return <><TaskReturn t={t} order={orderId}/><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();submit();}}>
   <RequiredNote lang={lang}/>
   <FormSection legend={t.order}><OrderPicker id="lc-ord" t={t} get={get} statuses={TO_COLLECT} value={orderId} onChange={pick}/></FormSection>
-  {order&&<PatientBanner name={patientName(order.patientId)} identifier={s(order.patientId).slice(0,8)} demographics={testNames(order.tests)} location={stateLabel(order.status,lang)} allergy={{status:"unknown"}} lang={lang}/>}
+  {order&&<PatientBanner name={patientName(order.patientId)} identifier={s(order.patientId).slice(0,8)} demographics={testNames(order.tests)} location={stateLabel(order.status,lang)} allergy={collectAllergy} lang={lang}/>}
   <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),x.replacesSpecimenId?t.recollectOf+(rejectedReason(x)?" ("+t.rejectedBecause+": "+rejectedReason(x)+")":""):stateLabel(x.status,lang)])}/>
   <FormSection legend={t.identifiers+" *"} columns={2}>
    {(["NAME","BIRTH_DATE","HOSPITAL_NUMBER","NATIONAL_ID"] as const).map(code=><CheckField key={code} lang={lang} label={t[`ID_${code}`]} checked={ids.includes(code)} onChange={on=>setIds(x=>on?[...x,code]:x.filter(y=>y!==code))}/>)}
@@ -295,7 +298,7 @@ function Collection({t,get,post,busy}:Props){
   <FormSection legend={t.specimen} columns={2} note={t.collector+" "+t.labelNote}>
    <Input id="lc-rb" label={t.readback} required maxLength={13} value={rb} onChange={v=>setRb(v.toUpperCase())}/>
    <Input id="lc-cont" label={t.container} required maxLength={64} value={cont} onChange={setCont}/>
-   <Input id="lc-at" type="datetime-local" label={t.collectedAt} required value={at} onChange={setAt}/>
+   <FacilityDateTimeInput id="lc-at" label={t.collectedAt} lang={lang} required value={at} onChange={setAt}/>
   </FormSection>
   <FormError message={error}/>
   <FormActions primary={t.collect} primaryClassName={workspace.primaryAction} icon={<TestTube {...I}/>} busy={busy} disabled={!chosen}
@@ -345,6 +348,7 @@ function Worklist({t,get}:{t:T;get:Props["get"]}){
  },[get,rows,sel]);
  useAutoRefresh(refreshRows);
  const patientName=usePatientNames(rows.map(r=>s(r.patientId)));
+ const detailAllergy=usePatientAllergyStatus(detail?s(detail.patientId):null,lang);
  return <><TaskReturn t={t} order={context.current?.order}/><div className={styles.panel}><h2>{t.worklist}</h2>
   {read&&rows.length>0&&<div className={workspace.tally} role="status">{[[t.priority,Object.entries(rows.reduce<Record<string,number>>((a,r)=>{const k=s(r["priority"]);if(k)a[k]=(a[k]??0)+1;return a;},{}))],[t.status,Object.entries(rows.reduce<Record<string,number>>((a,r)=>{const k=s(r["orderStatus"]);if(k)a[k]=(a[k]??0)+1;return a;},{}))]].map(([h,list])=><span key={h as string} className={workspace.tallyGroup}><strong>{h as string}</strong>{(list as [string,number][]).map(([k,n])=><span key={k} className={workspace.tallyChip}>{stateLabel(k,langOf(t))}<b>{n}</b></span>)}</span>)}</div>}
   <Table head={[t.accession,t.patient,t.tests,t.type,t.received,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>{sequence.current++;setSel(i);}} empty={t.empty} rows={!read?undefined:rows.map(r=>[s(r.accessionNo),patientName(r.patientId),testNames(r.testCodes),s(r.specimenTypeCode),when(r.receivedAt),stateLabel(r.priority,langOf(t)),stateLabel(r.orderStatus,langOf(t))])}/>
@@ -396,7 +400,7 @@ function Entry({t,get,post,busy,setNotice}:Props){
     <Input id="le-val" label={t.value} required value={f.value} onChange={v=>set("value")(f.kind==="NOT_PERFORMED"?asCode(v):v)} hint={f.kind==="NOT_PERFORMED"?t.codeHint:undefined}/>
     {f.kind==="QUANTITY"&&<Input id="le-unit" label={t.unit} required maxLength={64} value={f.unit} onChange={set("unit")}/>}
     <Input id="le-meth" label={t.method} maxLength={64} value={f.method} onChange={set("method")}/>
-    <Input id="le-at" type="datetime-local" label={t.observed} required value={f.at} onChange={set("at")}/>
+    <FacilityDateTimeInput id="le-at" label={t.observed} lang={lang} required value={f.at} onChange={set("at")}/>
    </FormSection>
    <FormActions primary={t.enter} primaryClassName={workspace.primaryAction} icon={<Send {...I}/>} busy={busy}
     secondary={<button className={actions.secondary} type="button" disabled={busy||sel<0||results[sel]?.status!=="ENTERED"} onClick={()=>send("results/"+s(results[sel].resultId)+"/supersede")}><Pencil {...I}/>{t.correct}</button>}/>
@@ -458,6 +462,7 @@ function Critical({t,get,post,busy,setNotice}:Props){
  // Background refresh keeps the chosen notification; a failed read keeps the rows.
  useAutoRefresh(async()=>{const r=await get<{notifications:Row[]}>("critical/open");if(!r||!Array.isArray(r.notifications))return;setRows(r.notifications);setRead(true);setSel(id?r.notifications.findIndex(row=>s(row.notificationId)===id):-1);},!busy);
  const patientName=usePatientNames(rows.map(r=>s(r.patientId)));
+ const detailAllergy=usePatientAllergyStatus(detail?s(detail.patientId):null,lang);
  const finding=(r:Row)=>[s(r.testCode),s(r.analyteCode),s(r.value),s(r.unit)].filter(Boolean).join(" ")||"—";
  return <>
   <div className={styles.panel}><h2>{t.critical}</h2>

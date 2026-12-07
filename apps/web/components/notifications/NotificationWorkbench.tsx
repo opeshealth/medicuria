@@ -14,7 +14,7 @@ import {DeliveryLimits,ProviderShare} from "./ProviderShare";
 import {RoleRoutes} from "./RoleRoutes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./v24.module.css";
-import {CheckField,Field as KitField,FormSection,useConfirmDialog} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field as KitField,FormSection,useConfirmDialog} from "../dashboards/kit";
 export type Screen="M37-S01"|"M37-S02"|"M37-S03"|"M37-S04";
 type Locale="en"|"fr";
 type Job={item_id:string;channel:string;state:string;template_ref:string|null;delivery_attempts:number;max_attempts:number;next_attempt_at:string|null;
@@ -196,7 +196,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
    <h3>{t.receiptsTitle}</h3>{unread.receipts?<UnreadList failure={unread.receipts}/>:!receipts.length?<p className={styles.muted}>{t.none}</p>:<ul>{receipts.map(r=><li key={r.receipt_id}>{r.event_type} · {r.provider} · {r.applied?t.applied:t.ignored} · {showTime(r.received_at)}</li>)}</ul>}
    {(screen==="M37-S02"||screen==="M37-S04")&&<div className={styles.actions}><button type="button" className={v24.primary} disabled={busy||!["DELIVERED","ESCALATED"].includes(sel.state)} onClick={ack}><Check className="icon-md" aria-hidden="true"/>{t.ack}</button></div>}
    {screen==="M37-S02"&&sel.state==="QUEUED"&&<div className={styles.grid}>
-    <label className={styles.field} htmlFor="sch-at">{t.scheduleAt}<input id="sch-at" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/></label>
+    <FacilityDateTimeInput id="sch-at" label={t.scheduleAt} lang={lang} value={when} onChange={setWhen}/>
     <div className={styles.actions}><button type="button" className={v24.primary} disabled={busy||!when} onClick={()=>void scheduleIt()}><CalendarClock className="icon-md" aria-hidden="true"/>{t.schedule}</button></div></div>}
   </div>}
   {screen==="M37-S04"&&<div className={styles.panel}><div className={styles.actions}>

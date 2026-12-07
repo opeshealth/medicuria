@@ -3,7 +3,7 @@ import {useCallback,useEffect,useState} from "react";
 import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import {codeLabel,useT} from "./OpsLang";
 import {Check,Send,X} from "lucide-react";
-import {Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote} from "./dashboards/kit";
 import secondary from "./shared-pickers/actions.module.css";
 import styles from "../app/workforce/operations/operations.module.css";
 
@@ -86,8 +86,8 @@ export function EvidencePanel({call,moduleId,itemId,status,version,steps}:{call:
     <Field label={L.ref} lang={lang} required><input value={form.ref} maxLength={160} onChange={set("ref")}/></Field>
     <Field label={L.issuer} lang={lang} required><input value={form.issuer} maxLength={160} onChange={set("issuer")}/></Field>
     <Field label={L.digest} lang={lang} required wide><input value={form.digest} maxLength={64} spellCheck={false} onChange={set("digest")}/></Field>
-    <Field label={L.from} lang={lang} required><input type="datetime-local" value={form.from} onChange={set("from")}/></Field>
-    <Field label={L.until} lang={lang} required><input type="datetime-local" value={form.until} onChange={set("until")}/></Field>
+    <Field label={L.from} lang={lang} required><FacilityDateTimeInput required lang={lang} value={form.from} onChange={val=>setForm(f=>({...f,from:val}))}/></Field>
+    <Field label={L.until} lang={lang} required><FacilityDateTimeInput required lang={lang} value={form.until} onChange={val=>setForm(f=>({...f,until:val}))}/></Field>
    </FormSection>
    <FormActions primary={L.request} icon={<Send aria-hidden="true"/>} busy={busy}/>
   </form>}

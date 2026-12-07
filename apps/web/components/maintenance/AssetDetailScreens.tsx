@@ -7,7 +7,7 @@ import styles from "../../app/workforce/operations/operations.module.css";
 import {codeLabel,useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
-import {Field as KitField,RequiredNote} from "../dashboards/kit/Form";
+import {FacilityDateTimeInput,Field as KitField,RequiredNote} from "../dashboards/kit";
 
 /**
  * Dedicated EN/FR detail screens for the EXISTING canonical screens M23-S02 (asset detail and commissioning),
@@ -103,6 +103,7 @@ function Field({id,label,value,onChange,type="text",options,required,hint}:{id:s
  return <KitField label={label} lang={lang} required={required} hint={hint} wide={type==="textarea"}>
   {options?<select id={id} value={value} onChange={e=>onChange(e.target.value)} required={required}>
    <option value="">—</option>{options.map(o=>typeof o==="string"?<option key={o} value={o}>{codeLabel(t,o)}</option>:<option key={o.code} value={o.code}>{o.label}</option>)}</select>:
+   type==="datetime-local"?<FacilityDateTimeInput id={id} lang={lang} required={required} value={value} onChange={onChange}/>:
    type==="textarea"?<textarea id={id} rows={4} value={value} onChange={e=>onChange(e.target.value.replace(/[\r\n\t]+/g," "))} maxLength={2048} required={required}/>:
    <input id={id} type={type} value={value} onChange={e=>onChange(e.target.value)} maxLength={160} autoComplete="off" required={required}/>}
  </KitField>;

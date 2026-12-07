@@ -14,7 +14,7 @@ import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
 import {EvidencePanel,EVIDENCE_MODULES} from "./EvidencePanel";
 import {RequiredNote} from "./dashboards/kit/Form";
-import {confirmAccessible} from "./dashboards/kit";
+import {FacilityDateTimeInput,confirmAccessible} from "./dashboards/kit";
 // ===== import slot M21 begin =====
 import {ProcurementPanel} from "./ProcurementPanel";
 import {ProcurementReportPanel,RequisitionExtPanel,SupplierDocumentsPanel} from "./ProcurementExtPanel";
@@ -639,14 +639,15 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   }
   return <label className={styles.opsField} htmlFor={id} key={field.key}>
    <span>{fieldLabel(field)}{prefix==="create"&&field.required&&<span aria-hidden="true"> *</span>}</span>
+   {field.kind==="datetime"?<FacilityDateTimeInput id={id} lang={lang} required={prefix==="create"&&field.required} disabled={locked} value={value} onChange={val=>handler(field.key,val)}/>:
    <input id={id} name={field.key} required={prefix==="create"&&field.required} disabled={locked} type={field.kind==="number"?"number":
-    field.kind==="datetime"?"datetime-local":field.kind==="email"?"email":"text"}
+    field.kind==="email"?"email":"text"}
     min={field.kind==="number"?"0":undefined}
     list={moduleId==="M21"&&field.key.endsWith("Code")?"m21-codes-"+field.key:undefined}
     step={field.kind==="number"?"1":undefined}
     value={value} onChange={e=>handler(field.key,e.target.value)}
     maxLength={field.kind==="number"?undefined:2048} autoComplete="off"
-    placeholder={field.kind==="text"?t("wb.enter",{label:fieldLabel(field).toLowerCase()}):undefined}/>
+    placeholder={field.kind==="text"?t("wb.enter",{label:fieldLabel(field).toLowerCase()}):undefined}/>}
   </label>;
  };
  const safetyRequirement=codeLabel(t,flow.safety,"gate.");

@@ -17,7 +17,7 @@ import {GovernanceTabs,GovernancePanel,RetentionPolicies,LegalHolds,ErasureReque
  DisclosureAccounting,useConfirm,type GovView} from "./GovernancePanels";
 import styles from "../../app/workforce/privacy/privacy.module.css";
 import actions from "../shared-pickers/actions.module.css";
-import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {listEvidence,type EvidenceRow} from "../../lib/evidence/client";
 import {SubjectPicker} from "./SubjectPicker";
@@ -350,8 +350,8 @@ function PrivacyContent({screen}:{screen:Screen}){
     <FormSection legend={t.patient}><SubjectPicker id="m32-directive-subject" lang={lang} value={form.subjectRef} onChange={change("subjectRef")} error={subjectError}/></FormSection>
     <FormSection legend={t.scope} columns={2}>{codeInput("purpose",t.purposeName)}{codeInput("recipient",t.recipientName)}{codeInput("operation",t.operationName)}</FormSection>
     <FormSection legend={t.validity} columns={2}>
-     <Field label={t.from} lang={lang} required error={tried&&!windowOk?t.windowError:null}><input type="datetime-local" value={form.effectiveAt} onChange={e=>change("effectiveAt")(e.target.value)}/></Field>
-     <Field label={t.until} lang={lang} required error={tried&&!windowOk?t.windowError:null}><input type="datetime-local" value={form.expiresAt} onChange={e=>change("expiresAt")(e.target.value)}/></Field>
+     <Field label={t.from} lang={lang} required error={tried&&!windowOk?t.windowError:null}><FacilityDateTimeInput required lang={lang} value={form.effectiveAt} onChange={v=>change("effectiveAt")(v)}/></Field>
+     <Field label={t.until} lang={lang} required error={tried&&!windowOk?t.windowError:null}><FacilityDateTimeInput required lang={lang} value={form.expiresAt} onChange={v=>change("expiresAt")(v)}/></Field>
     </FormSection>
     <FormSection legend={t.evidence} columns={2}>{refInput("evidenceRef",t.evidenceRef)}{refInput("interpreterRef",t.interpreterRef)}{refInput("withdrawalRef",t.withdrawalRef)}</FormSection>
     <FormActions primary={t.submit} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>

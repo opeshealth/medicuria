@@ -3,7 +3,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList} from "../app-shell/ListRead";
-import {Field as KitField,FormActions,FormSection,RequiredNote,useConfirmDialog} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field as KitField,FormActions,FormSection,RequiredNote,useConfirmDialog} from "../dashboards/kit";
 import actionStyles from "../shared-pickers/actions.module.css";
 import {stateWord} from "../reliability/state-words";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -104,6 +104,7 @@ type Dict=Record<keyof (typeof T)["en"],string>;
 
 function loadState(status:number):Load{return status===401?"signin":status===403?"forbidden":"error";}
 function Field({lang,label,value,onChange,type="text",required=false}:{lang:Locale;label:string;value:string;onChange:(v:string)=>void;type?:string;required?:boolean}){
+ if(type==="datetime-local")return <KitField lang={lang} label={label} required={required}><FacilityDateTimeInput lang={lang} required={required} value={value} onChange={onChange}/></KitField>;
  return <KitField lang={lang} label={label} required={required}><input autoComplete="off" spellCheck={false} type={type}
   value={value} onChange={e=>onChange(e.target.value)}/></KitField>;
 }

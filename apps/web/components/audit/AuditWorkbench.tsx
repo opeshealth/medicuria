@@ -13,7 +13,7 @@ import {call,uuid,code,type EventRow,type RequestRow,type HoldRow,
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import styles from "../../app/workforce/audit/audit.module.css";
 import actions from "../shared-pickers/actions.module.css";
-import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {SubjectPicker} from "../privacy/SubjectPicker";
 
@@ -119,6 +119,9 @@ const initial:Fields={streamId:"",subject:"",filter:"",purpose:"AUDIT_REVIEW",re
  fromSequence:"1",toSequence:"1",expiresAt:"",policy:"REVIEW_REQUIRED",reason:"AUDIT_REQUEST",authorityRef:"",provSubject:"",patient:"",actor:"",action:"",outcome:"",after:"",before:"",rescindReason:"AUDIT_REQUEST"};
 function Input({label,value,onChange,lang,type="text",hint,error,required=true}:{label:string;value:string;
  onChange:(text:string)=>void;lang:Locale;type?:string;hint?:string;error?:string|null;required?:boolean}){
+ if(type==="datetime-local"){
+  return <Field label={label} lang={lang} required={required} hint={hint} error={error}><FacilityDateTimeInput lang={lang} required={required} value={value} onChange={onChange}/></Field>;
+ }
  return <Field label={label} lang={lang} required={required} hint={hint} error={error}><input value={value} type={type}
   onChange={event=>onChange(event.target.value)} autoComplete="off" spellCheck={false}/></Field>;
 }

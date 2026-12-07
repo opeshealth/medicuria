@@ -1,4 +1,5 @@
 "use client";
+import {FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
 import {FormSection,RequiredNote,CheckField} from "../dashboards/kit/Form";
 import {CalendarDays,CalendarPlus,Check,Clock,MessageSquareWarning,Pencil,Plus,Send,Undo2,Wallet,X} from "lucide-react";
 import {StaffPicker} from "./StaffPicker";
@@ -115,8 +116,8 @@ function Inner(){
     </div>
     {fix&&<div className={styles.formGrid} style={{marginTop:12}}>
      <Field id="fx-n" required label={t("at.noteReq")} wide><input id="fx-n" className={styles.input} autoFocus maxLength={300} value={fixNote} onChange={e=>setFixNote(e.target.value)}/></Field>
-     {fix.mode==="correct"&&<><Field id="fx-i" required label={t("at.in")}><input id="fx-i" type="datetime-local" className={styles.input} value={fixIn} onChange={e=>setFixIn(e.target.value)}/></Field>
-      <Field id="fx-o" required label={t("at.out")}><input id="fx-o" type="datetime-local" className={styles.input} value={fixOut} onChange={e=>setFixOut(e.target.value)}/></Field></>}
+     {fix.mode==="correct"&&<><Field id="fx-i" required label={t("at.in")}><FacilityDateTimeInput id="fx-i" required lang={lang} value={fixIn} onChange={setFixIn}/></Field>
+      <Field id="fx-o" required label={t("at.out")}><FacilityDateTimeInput id="fx-o" required lang={lang} value={fixOut} onChange={setFixOut}/></Field></>}
      <div className={styles.actions}>
       <ActionButton icon={fix.mode==="return"?Undo2:fix.mode==="dispute"?MessageSquareWarning:Pencil} label={fix.mode==="return"?t("at.return"):fix.mode==="dispute"?t("at.dispute"):t("at.correct")} busy={busy} reason={!fixNote.trim()?t("err.reason_required"):fix.mode==="correct"&&(!fixIn||!fixOut||fixOut<=fixIn)?t("disabled.input"):null}
        onClick={()=>void run(()=>fix.mode==="return"?call("POST",`attendance/${fix.id}/decision`,{body:{expectedVersion:fix.version,approve:false,note:fixNote.trim()}}):fix.mode==="dispute"?call("POST",`attendance/${fix.id}/dispute`,{body:{expectedVersion:fix.version,note:fixNote.trim()}}):call("POST",`attendance/${fix.id}/correction`,{body:{expectedVersion:fix.version,clockIn:iso(fixIn),clockOut:iso(fixOut),note:fixNote.trim()}}),()=>{setFix(null);setDone(t("common.updated"));})}/>
@@ -126,8 +127,8 @@ function Inner(){
     {!cap.staff&&<p className={styles.hint}>{t("at.pickStaff")}</p>}
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.capture")} columns={2}>
      <Field id="ca-d" required label={t("common.date")}><input id="ca-d" disabled={busy} type="date" className={styles.input} value={cap.date} onChange={e=>{if(capturePending.current)return;setCap({...cap,date:e.target.value});k1.current=newKey();}}/></Field>
-     <Field id="ca-i" required label={t("at.in")}><input id="ca-i" disabled={busy} type="datetime-local" className={styles.input} value={cap.inn} onChange={e=>{if(capturePending.current)return;setCap({...cap,inn:e.target.value});k1.current=newKey();}}/></Field>
-     <Field id="ca-o" label={t("at.out")}><input id="ca-o" disabled={busy} type="datetime-local" className={styles.input} value={cap.out} onChange={e=>{if(capturePending.current)return;setCap({...cap,out:e.target.value});k1.current=newKey();}}/></Field>
+     <Field id="ca-i" required label={t("at.in")}><FacilityDateTimeInput id="ca-i" disabled={busy} required lang={lang} value={cap.inn} onChange={val=>{if(capturePending.current)return;setCap({...cap,inn:val});k1.current=newKey();}}/></Field>
+     <Field id="ca-o" label={t("at.out")}><FacilityDateTimeInput id="ca-o" disabled={busy} lang={lang} value={cap.out} onChange={val=>{if(capturePending.current)return;setCap({...cap,out:val});k1.current=newKey();}}/></Field>
     </FormSection>
     <div className={styles.actions}><ActionButton icon={Clock} label={t("at.capture")} reason={capReason} busy={busy}
      onClick={()=>void capture()}/></div></form>

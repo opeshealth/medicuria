@@ -12,7 +12,7 @@ import {api,uuid,code,type Row} from "../../lib/scheduling/client";
 import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
 import act from "../shared-pickers/actions.module.css";
-import {Field,FormSection,FormActions,RequiredNote,confirmAccessible} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote,confirmAccessible} from "../dashboards/kit";
 import {EncounterPicker} from "../shared-pickers/pickers";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -626,8 +626,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
       <Field label={t.priority} lang={lang} required error={errors.priority}><select value={form.priority} onChange={e=>change("priority")(e.target.value)}>
        {[1,2,3,4,5,6,7,8,9].map(v=><option key={v} value={String(v)}>{v}</option>)}</select></Field>
-      <Field label={t.prefFrom} lang={lang} error={errors.prefFrom}><input type="datetime-local" value={form.prefFrom} onChange={e=>change("prefFrom")(e.target.value)}/></Field>
-      <Field label={t.prefUntil} lang={lang} error={errors.prefUntil}><input type="datetime-local" value={form.prefUntil} onChange={e=>change("prefUntil")(e.target.value)}/></Field>
+      <FacilityDateTimeInput label={t.prefFrom} lang={lang} value={form.prefFrom} onChange={change("prefFrom")}/>
+      <FacilityDateTimeInput label={t.prefUntil} lang={lang} value={form.prefUntil} onChange={change("prefUntil")}/>
      </FormSection>
      <FormActions primary={t.createWait} icon={<Hourglass aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
     {selected?.resource_id&&<p><Link href={screenPath("M02-S05")}
@@ -643,7 +643,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <p role="status">{t.chooseRow}</p>}
     {selected?.status==="WAITING"&&<div className="form-stack"><FormSection legend={t.offer} columns={2}>
      <SlotSelect label={t.slot} lang={lang} resource={selected.resource_id??""} value={form.offeredSlotId} onChange={change("offeredSlotId")} when={when} required error={errors.offeredSlotId} version={version}/>
-     <Field label={t.offerExpiry} lang={lang} error={errors.offerExpiry}><input type="datetime-local" value={form.offerExpiry} onChange={e=>change("offerExpiry")(e.target.value)}/></Field>
+     <FacilityDateTimeInput label={t.offerExpiry} lang={lang} value={form.offerExpiry} onChange={change("offerExpiry")}/>
     </FormSection></div>}
     <div className={styles.actions}>
      {selected?.status==="WAITING"&&<button type="button" disabled={locked}
@@ -691,8 +691,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <h2>{t.publish}</h2>
      <FormSection legend={t.publish} columns={2}>
       <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
-      <Field label={t.start} lang={lang} required error={errors.startsAt}><input type="datetime-local" value={form.startsAt} onChange={e=>change("startsAt")(e.target.value)}/></Field>
-      <Field label={t.end} lang={lang} required error={errors.endsAt}><input type="datetime-local" value={form.endsAt} onChange={e=>change("endsAt")(e.target.value)}/></Field>
+      <FacilityDateTimeInput label={t.start} lang={lang} required value={form.startsAt} onChange={change("startsAt")}/>
+      <FacilityDateTimeInput label={t.end} lang={lang} required value={form.endsAt} onChange={change("endsAt")}/>
      </FormSection>
      <FormActions primary={t.publish} icon={<CalendarPlus aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();expand();}}>
@@ -710,8 +710,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <h2>{t.availability}</h2>
      <FormSection legend={t.availability} columns={2}>
       <ResourceSelect label={t.resource} lang={lang} list={resources} required value={form.resourceId} onChange={change("resourceId")} error={errors.resourceId}/>
-      <Field label={t.windowFrom} lang={lang} error={errors.availFrom}><input type="datetime-local" value={form.availFrom} onChange={e=>change("availFrom")(e.target.value)}/></Field>
-      <Field label={t.windowTo} lang={lang} error={errors.availTo}><input type="datetime-local" value={form.availTo} onChange={e=>change("availTo")(e.target.value)}/></Field>
+      <FacilityDateTimeInput label={t.windowFrom} lang={lang} value={form.availFrom} onChange={change("availFrom")}/>
+      <FacilityDateTimeInput label={t.windowTo} lang={lang} value={form.availTo} onChange={change("availTo")}/>
      </FormSection>
      <FormActions primary={t.checkAvailability} icon={<CalendarSearch aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!online}/></form>
     {open&&(open.slots.length?<div className={styles.tableWrap}><table className={styles.table}>

@@ -4,7 +4,7 @@ import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader} from "../../lib/clinical-bff";
-import {Badge} from "../dashboards/kit";
+import {Badge,FacilityDateTimeInput} from "../dashboards/kit";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {Activity,CircleAlert,CircleCheck,ClipboardList,HeartPulse,Info,LoaderCircle,Lock,LogIn,PenLine,Play,RefreshCw,Save,Stethoscope,Users} from "lucide-react";
 import {VITAL_FIELDS,AVPU,bodyMassIndex,buildObservations,readDeepLink} from "../../lib/triage-vitals.mjs";
@@ -117,7 +117,12 @@ export function TriageAssessmentWorkspace(){
   const open=await loadQueue();
   // Deep link from queue, intake and home: ?patient=<uuid>&case=<uuid>. Anything that is not a UUID is ignored.
   const q=readDeepLink(typeof window==="undefined"?"":window.location.search);
-  if(q&&open?.some(r=>r.caseId===q.caseId&&r.patientId===q.patientId))setCaseId(q.caseId);
+  if(q&&open?.some(r=>r.caseId===q.caseId&&r.patientId===q.patientId)){
+   setCaseId(q.caseId);
+   if(typeof window!=="undefined"&&window.location.search){
+    window.history.replaceState(null,"",window.location.pathname);
+   }
+  }
  })();},[loadQueue]);
 
  useAutoRefresh(loadQueue,!busy);
@@ -214,7 +219,7 @@ export function TriageAssessmentWorkspace(){
      <div className={styles.card}><h2><Activity aria-hidden="true"/>{t.vitalsHeading}</h2><p className={styles.hint}>{t.vitalsHint}</p>
       <div className={styles.grid}>
        <div className={styles.field}><label htmlFor="m03-s03-time">{t.takenAt}</label>
-        <input id="m03-s03-time" type="datetime-local" value={form.takenAt} onChange={set("takenAt")} aria-invalid={errors.takenAt?true:undefined} aria-describedby={"m03-s03-time-hint"+(errors.takenAt?" m03-s03-time-err":"")}/>
+        <FacilityDateTimeInput id="m03-s03-time" lang={lang} value={form.takenAt} onChange={v=>setForm(prev=>({...prev,takenAt:v}))}/>
         <span id="m03-s03-time-hint" className={styles.hint}>{t.takenAtHint}</span>{errors.takenAt&&<span id="m03-s03-time-err" className={styles.error}>{errText(t,errors.takenAt)}</span>}</div>
       </div>
       <fieldset className={styles.group}><legend><HeartPulse aria-hidden="true"/>{t.groupCirculation}</legend><div className={styles.grid}>

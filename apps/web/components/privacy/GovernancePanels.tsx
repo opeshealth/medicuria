@@ -13,7 +13,7 @@ import {gov,failureText,type Locale} from "../../lib/privacy/strings";
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import styles from "../../app/workforce/privacy/privacy.module.css";
 import actions from "../shared-pickers/actions.module.css";
-import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {SubjectPicker} from "./SubjectPicker";
 
@@ -129,6 +129,9 @@ function Pager({page,more,setPage,lang,disabled}:{page:number;more:boolean;setPa
 }
 function Input({label,value,onChange,invalid,hint,lang,type="text",required=true,min,max}:{label:string;value:string;
  onChange:(v:string)=>void;invalid:boolean;hint:string;lang:Locale;type?:string;required?:boolean;min?:number;max?:number}){
+ if(type==="datetime-local"){
+  return <Field label={label} lang={lang} required={required} error={invalid?hint:null}><FacilityDateTimeInput lang={lang} required={required} value={value} onChange={onChange}/></Field>;
+ }
  return <Field label={label} lang={lang} required={required} error={invalid?hint:null}>
   <input value={value} type={type} required={required} min={min} max={max} aria-invalid={invalid||undefined}
    onChange={e=>onChange(e.target.value)} spellCheck={false} autoComplete="off"/>

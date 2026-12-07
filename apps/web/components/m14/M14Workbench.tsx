@@ -8,7 +8,7 @@ import workstationCatalog from "../../lib/app-shell/catalog.json";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FolderOpen,Play,RefreshCw,Send,ShieldAlert,ShieldCheck,X} from "lucide-react";
 import type {FormEvent,ReactNode} from "react";
-import {CheckField,Field as KitField,FormActions,FormSection,RequiredNote,StaffPicker,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,RequiredNote,StaffPicker,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {uuid} from "../../lib/clinical-bff";
@@ -210,8 +210,8 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       act("cases/"+selected+"/schedule",{roomCode:f.get("room"),scheduledStart:a,scheduledEnd:b,expectedVersion:V});})}>
      <FormSection legend={t.schedule} columns={2} note={getFacilityZoneLabel(locale)}>
       {field(t.room,<select name="room" required>{choose}{rooms.map(c=><option key={c.code} value={c.code}>{configLabel(c,locale)}</option>)}</select>,undefined,true)}
-      {field(t.start,<input name="start" type="datetime-local" required/>)}
-      {field(t.end,<input name="end" type="datetime-local" required/>)}
+      <FacilityDateTimeInput name="start" label={t.start} lang={locale} required/>
+      <FacilityDateTimeInput name="end" label={t.end} lang={locale} required/>
      </FormSection>
      {submit(t.schedule,<CalendarCheck aria-hidden="true"/>,disabled)}</form>}
     {["PROPOSED","BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<form className="form-stack" noValidate onSubmit={form((f,reset)=>{
@@ -231,10 +231,10 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
      {(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map((ph,idx)=>{
       const st=details.phaseStatus[ph];
       const ok=st==="COMPLETE";
-      return <div key={ph} style={{border:`1px solid ${ok?"#2B7A4B":"#D7D2C8"}`,background:ok?"#ECF6EF":"#F7F5F0",borderRadius:"6px",padding:"0.55rem 0.75rem"}}>
-       <div style={{fontSize:"0.72rem",fontWeight:600,textTransform:"uppercase",color:"#475569"}}>WHO Phase {idx+1}</div>
-       <div style={{fontWeight:600,color:"#073656"}}>{t["phase"+ph]}</div>
-       <div style={{fontSize:"0.8rem",color:ok?"#15803D":"#64748B"}}>{t["status"+st]||st}</div>
+      return <div key={ph} style={{border:`1px solid ${ok?"var(--success-border,#72A483)":"var(--divider,#D9E0E7)"}`,background:ok?"var(--success-bg-v3,#EAF6ED)":"var(--canvas,#F7F5F0)",borderRadius:"var(--radius-sm,6px)",padding:"0.55rem 0.75rem"}}>
+       <div style={{fontSize:"0.72rem",fontWeight:600,textTransform:"uppercase",color:"var(--text-muted,#526174)"}}>WHO Phase {idx+1}</div>
+       <div style={{fontWeight:600,color:"var(--brand,#073656)"}}>{t["phase"+ph]}</div>
+       <div style={{fontSize:"0.8rem",color:ok?"var(--success-fg,#166534)":"var(--secondary,#475569)"}}>{t["status"+st]||st}</div>
       </div>;
      })}
     </div>
@@ -284,7 +284,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       {field(t.entryKind,<select name="kind"><option value="ASSESSMENT">{t.ASSESSMENT}</option><option value="RECORD">{t.RECORD}</option></select>)}
       {field(t.field,<select name="field" required>{choose}{activeOf(config,"MONITORING_FIELD").map(c=><option key={c.code} value={c.code}>{configLabel(c,locale)}</option>)}</select>)}
       {field(t.value,<input name="value" type="text" required maxLength={500} autoComplete="off"/>)}
-      {field(t.observedAt,<input name="at" type="datetime-local" required/>)}
+      <FacilityDateTimeInput name="at" label={t.observedAt} lang={locale} required/>
       {field(t.correctionOf,<select name="corr"><option value="">—</option>{details.anaesthesia.map(a=><option key={String(a.entryId)} value={String(a.entryId)}>{label("MONITORING_FIELD",a.fieldCode)} · {when(a.observedAt)}</option>)}</select>,undefined,true)}
      </FormSection>
      {submit(t.recordAnaesthesia,<Check aria-hidden="true"/>,disabled)}</form></>}</>}
@@ -332,7 +332,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
        const at=facilityInputToIso(String(f.get("at")||""))||toInstant(String(f.get("at")||""));if(!at){setNotice({kind:"error",text:errorText("invalid_time",locale)});return;}
        ask(t.outcomeTitle,t.outcomeBody,()=>act("cases/"+selected+"/outcome",{completedAt:at,summary:f.get("summary"),expectedVersion:V},reset));})}>
       <FormSection legend={t.outcome} note={getFacilityZoneLabel(locale)}>
-       {field(t.completedAt,<input name="at" type="datetime-local" required/>)}
+       <FacilityDateTimeInput name="at" label={t.completedAt} lang={locale} required/>
        {field(t.summary,<textarea name="summary" required maxLength={2000} rows={4}/>)}
       </FormSection>
       {submit(t.recordOutcome,<ClipboardCheck aria-hidden="true"/>,disabled||mismatches.length>0)}</form></>}

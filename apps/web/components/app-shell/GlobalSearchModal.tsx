@@ -2,6 +2,8 @@
 import {useEffect,useId,useMemo,useRef,useState,type KeyboardEvent} from "react";
 import {useRouter} from "next/navigation";
 import {ArrowRight,LayoutGrid,Search,UserRound,X} from "lucide-react";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {setPatientHandoff} from "../encounters/patient-handoff";
 import styles from "./app-shell.module.css";
 
 export type SearchableScreen = {
@@ -20,7 +22,7 @@ type PatientHit = {
 };
 
 type ResultItem =
- | { kind: "patient"; key: string; title: string; subtitle: string; href: string }
+ | { kind: "patient"; key: string; title: string; subtitle: string; href: string; patientId: string }
  | { kind: "screen"; key: string; title: string; subtitle: string; href: string };
 
 const T = {
@@ -151,6 +153,11 @@ export function GlobalSearchModal({
 
  const allResults = useMemo<ResultItem[]>(() => {
   const out: ResultItem[] = [];
+  const patientTarget =
+   screens.find((s) => s.id === "M05-S01")?.route ??
+   screens.find((s) => s.id === "M01-S03")?.route ??
+   patientSearchHref ??
+   screenPath("M01-S03");
   for (const p of patients) {
    const meta = [p.mrn && `MRN ${p.mrn}`, p.dob, p.phone].filter(Boolean).join(" · ");
    out.push({
@@ -158,7 +165,8 @@ export function GlobalSearchModal({
     key: `p-${p.id}`,
     title: p.name,
     subtitle: meta || p.id.slice(0, 8).toUpperCase(),
-    href: `/workforce/clinical/M05-S01?patientId=${encodeURIComponent(p.id)}`,
+    href: patientTarget,
+    patientId: p.id,
    });
   }
   for (const s of matchingScreens) {
@@ -171,13 +179,14 @@ export function GlobalSearchModal({
    });
   }
   return out;
- }, [patients, matchingScreens]);
+ }, [patients, matchingScreens, screens, patientSearchHref]);
 
  useEffect(() => {
   setActiveIndex(0);
  }, [query, patients.length]);
 
- const go = (href: string) => {
+ const go = (href: string, patientId?: string) => {
+  if (patientId) setPatientHandoff(patientId);
   onClose();
   setQuery("");
   router.push(href);
@@ -192,7 +201,8 @@ export function GlobalSearchModal({
    if (allResults.length) setActiveIndex((i) => (i - 1 + allResults.length) % allResults.length);
   } else if (e.key === "Enter" && allResults[activeIndex]) {
    e.preventDefault();
-   go(allResults[activeIndex].href);
+   const item = allResults[activeIndex];
+   go(item.href, item.kind === "patient" ? item.patientId : undefined);
   }
  };
 
@@ -244,7 +254,7 @@ export function GlobalSearchModal({
            className={styles.searchItem}
            data-active={idx === activeIndex ? "true" : undefined}
            onMouseEnter={() => setActiveIndex(idx)}
-           onClick={() => go(item.href)}
+           onClick={() => go(item.href, item.kind === "patient" ? item.patientId : undefined)}
           >
            <UserRound size={18} aria-hidden="true" />
            <span>
@@ -272,7 +282,7 @@ export function GlobalSearchModal({
            className={styles.searchItem}
            data-active={idx === activeIndex ? "true" : undefined}
            onMouseEnter={() => setActiveIndex(idx)}
-           onClick={() => go(item.href)}
+           onClick={() => go(item.href, item.kind === "patient" ? item.patientId : undefined)}
           >
            <LayoutGrid size={18} aria-hidden="true" />
            <span>

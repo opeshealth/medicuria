@@ -1,6 +1,7 @@
 "use client";
 import {Ban,KeyRound,MousePointerClick,Play,Plus} from "lucide-react";
 import {useState} from "react";
+import {FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call,newKey} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
@@ -47,8 +48,8 @@ function Body(){
     <Field id="rc-sc" label={t("rc.scenario")}><select id="rc-sc" className={styles.input} value={scenario} onChange={e=>setScenario(e.target.value)}>{SCENARIOS.map(x=><option key={x} value={x}>{enumLabel(lang,"scenario",x)}</option>)}</select></Field>
     <Field id="rc-bs" label={t("rc.base")}><select id="rc-bs" className={styles.input} value={base} onChange={e=>setBase(e.target.value)}><option value="">{t("common.none")}</option>{(bases.data?.items??[]).map(x=><option key={x.id} value={x.id}>{x.snapshotId} · {x.walEnd}</option>)}</select></Field>
     <Field id="rc-ls" label={t("rc.targetLsn")}><input id="rc-ls" inputMode="numeric" className={styles.input} value={lsn} onChange={e=>setLsn(e.target.value)}/></Field>
-    <Field id="rc-tt" label={t("rc.targetTime")}><input id="rc-tt" type="datetime-local" className={styles.input} value={tt} onChange={e=>setTt(e.target.value)}/></Field>
-    <Field id="rc-ou" label={t("rc.outage")}><input id="rc-ou" type="datetime-local" className={styles.input} value={outage} onChange={e=>setOutage(e.target.value)}/></Field>
+    <Field id="rc-tt" label={t("rc.targetTime")}><FacilityDateTimeInput id="rc-tt" lang={lang} value={tt} onChange={setTt}/></Field>
+    <Field id="rc-ou" label={t("rc.outage")}><FacilityDateTimeInput id="rc-ou" lang={lang} value={outage} onChange={setOutage}/></Field>
     <label className={styles.checkRow}><input type="checkbox" checked={exercise} onChange={e=>setExercise(e.target.checked)}/> {t("rc.exercise")}</label>
    </div>
    <div className={styles.actions}><ActionButton label={t("rc.planAction")} icon={Plus} busy={busy} reason={planWhy} onClick={plan}/></div>
@@ -77,7 +78,7 @@ function Body(){
      <label className={styles.checkRow}><input type="checkbox" checked={egress} onChange={e=>setEgress(e.target.checked)}/> {t("rc.egress")}</label>
      <label className={styles.checkRow}><input type="checkbox" checked={writers} onChange={e=>setWriters(e.target.checked)}/> {t("rc.writers")}</label>
      <Field id="rc-rl" label={t("rc.restoredLsn")}><input id="rc-rl" inputMode="numeric" className={styles.input} value={rl} onChange={e=>setRl(e.target.value)}/></Field>
-     <Field id="rc-lt" label={t("rc.lastTx")} hint={t("rc.lastTxHint")}><input id="rc-lt" type="datetime-local" step="0.001" className={styles.input} value={lastTx} onChange={e=>setLastTx(e.target.value)}/></Field>
+     <Field id="rc-lt" label={t("rc.lastTx")} hint={t("rc.lastTxHint")}><FacilityDateTimeInput id="rc-lt" lang={lang} step="0.001" value={lastTx} onChange={setLastTx}/></Field>
      <Field id="rc-ms" label={t("rc.missing")}><input id="rc-ms" inputMode="numeric" className={styles.input} value={missing} onChange={e=>setMissing(e.target.value)}/></Field>
      <Field id="rc-ad" label={t("rc.auditDigest")} wide><input id="rc-ad" className={`${styles.input} ${styles.mono}`} value={digest} onChange={e=>setDigest(e.target.value.trim().toLowerCase())}/></Field>
      <Field id="rc-pe" label={t("rc.pending")}><input id="rc-pe" inputMode="numeric" className={styles.input} value={pending} onChange={e=>setPending(e.target.value)}/></Field>

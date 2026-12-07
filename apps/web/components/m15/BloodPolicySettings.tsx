@@ -4,7 +4,7 @@ import {useCallback,useEffect,useState} from "react";
 import {Check,Send,Trash2,X} from "lucide-react";
 import {api} from "../../lib/m15/client";
 import styles from "./blood-bank.module.css";
-import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
 import actions from "../shared-pickers/actions.module.css";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 /**
@@ -60,7 +60,7 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  const decide=(p:Proposal,approve:boolean)=>{if(!approve&&note.trim().length<3){setNotice(t.invalid);return;}
   void send("policy-decision/"+p.proposalId,{expectedVersion:p.version,approve,note:approve?null:note.trim()});};
  const set=(k:string)=>(e:{target:{value:string}})=>setF(x=>({...x,[k]:e.target.value}));
- const input=(k:string,type="text")=><Field key={k} label={t[k as keyof typeof t] as string} lang={lang} required={k!=="crossmatchAcceptedResult"||f.crossmatchRequired==="true"}><input type={type} value={f[k]??""} onChange={set(k)} autoComplete="off" spellCheck={false}/></Field>;
+ const input=(k:string,type="text")=><Field key={k} label={t[k as keyof typeof t] as string} lang={lang} required={k!=="crossmatchAcceptedResult"||f.crossmatchRequired==="true"}>{type==="datetime-local"?<FacilityDateTimeInput lang={lang} required value={f[k]??""} onChange={val=>setF(x=>({...x,[k]:val}))}/>:<input type={type} value={f[k]??""} onChange={set(k)} autoComplete="off" spellCheck={false}/>}</Field>;
  return <section className={styles.panel} aria-labelledby="m15-settings">
   <h2 id="m15-settings">{t.title}</h2><p>{t.intro}</p>
   <div aria-live="polite">{notice&&<p role="status">{notice}</p>}</div>

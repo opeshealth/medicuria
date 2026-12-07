@@ -6,11 +6,12 @@ import {call,newKey,parseCodes,validCodes} from "../../lib/nutrition/client";
 import type {Batch,Failure,Page} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import {Check,CookingPot,Play,Plus,RefreshCw,Repeat,ShieldCheck,X} from "lucide-react";
+import {FacilityDateTimeInput,isoToFacilityInput} from "../dashboards/kit";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,useWardPatients} from "./ui";
 
 const MEALS=["BREAKFAST","LUNCH","DINNER","SNACK"];
 const today=()=>new Date().toISOString().slice(0,10);
-function localInput(d:Date){const p=(n:number)=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;}
+function localInput(d:Date){return isoToFacilityInput(d);}
 
 function Inner(){
  const {t,lang}=useNutrition();
@@ -86,7 +87,7 @@ function Inner(){
       <Field id="pr-meal" label={t("pr.meal")}><select id="pr-meal" className={styles.input} value={form.meal} onChange={e=>editForm({meal:e.target.value})}>
        {MEALS.map(m=><option key={m} value={m}>{enumLabel(lang,"meal",m)}</option>)}</select></Field>
       <Field id="pr-date" label={t("pr.date")}><input id="pr-date" type="date" className={styles.input} value={form.date} onChange={e=>editForm({date:e.target.value})}/></Field>
-      <Field id="pr-cutoff" label={t("pr.cutoff")}><input id="pr-cutoff" type="datetime-local" className={styles.input} value={cutoff} onChange={e=>editForm({cutoff:e.target.value})}/></Field>
+      <Field id="pr-cutoff" label={t("pr.cutoff")}><FacilityDateTimeInput id="pr-cutoff" lang={lang} value={cutoff} onChange={val=>editForm({cutoff:val})}/></Field>
      </div>
      <div className={styles.actions}><ActionButton icon={Plus} label={t("pr.create")} onClick={()=>void create()} reason={createReason} busy={busy}/></div>
     </form>

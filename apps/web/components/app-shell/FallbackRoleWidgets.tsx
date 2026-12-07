@@ -65,8 +65,8 @@ const ROLE_CONFIGS:Record<string,RoleWidgetConfig>={
   area:"programmes",icon:Globe2,mode:"programmes",
   title:{en:"Public Health Surveillance & Programme Operations",fr:"Surveillance de santé publique et programmes"},
   subtitle:{en:"Notifiable disease alerts, UHC coverage cohorts, and programme financing progress.",fr:"Alertes maladies à déclaration obligatoire, cohortes CSU et suivi financier."},
-  primaryScreen:"/workforce/programmes/surveillance",primaryAction:{en:"Open surveillance workspace",fr:"Ouvrir la surveillance"},
-  secondaryScreen:"/workforce/programmes/coverage",secondaryAction:{en:"Coverage & UHC",fr:"Couverture CSU"},
+  primaryScreen:"/workforce/programmes/sur",primaryAction:{en:"Open surveillance workspace",fr:"Ouvrir la surveillance"},
+  secondaryScreen:"/workforce/programmes/uhc",secondaryAction:{en:"Coverage & UHC",fr:"Couverture CSU"},
   endpoint:"/api/programmes/proxy/surveillance/alerts?limit=30",
  },
  M18:{
@@ -241,31 +241,33 @@ export function FallbackRoleWidgets({workArea,state,lang}:{workArea?:string;stat
    </div>
   </div>
 
-  {config.mode==="mortuary"&&<div className={styles.board}>
-   <div className={styles.boardTop}>
-    <h4>{lang==="fr"?"Plan d’occupation des cases réfrigérées (Bays 1–8)":"Cold-Storage Bay Occupancy Map (Bays 1–8)"}</h4>
-    <Link href={primaryHref} className={styles.rowAction} onClick={e=>workspaceNavigationIntent(e,primaryHref)}>
-     {lang==="fr"?"Gérer les cases":"Manage bays"}<ArrowRight size={14} aria-hidden="true"/>
-    </Link>
-   </div>
-   <div className={styles.bayGrid}>
-    {Array.from({length:8},(_,i)=>{
-     const bayCode=`BAY-0${i+1}`;
-     const match=rows.find(r=>String(r.bayCode??r.storageBay??(r.fields as Row|undefined)?.bayCode??"").toUpperCase().includes(bayCode)||(!r.bayCode&&i<rows.length&&rows[i]&&String(rows[i].status??"").toUpperCase()!=="RELEASED"));
-     const occupant=match??(i<rows.length&&String(rows[i].status??"").toUpperCase()!=="RELEASED"?rows[i]:undefined);
-     const releasePending=occupant&&/READY|RELEASE|PENDING/.test(String(occupant.status??"").toUpperCase());
-     return <div key={bayCode} className={styles.bayCard} data-occupied={!!occupant} data-alert={!!releasePending}>
-      <div className={styles.bayTitle}>
-       <span>{bayCode}</span>
-       <span className={styles.badge} data-tone={occupant?(releasePending?"warning":"info"):"good"}>
-        {occupant?(releasePending?(lang==="fr"?"Levée prête":"Release ready"):(lang==="fr"?"Occupée":"Occupied")):(lang==="fr"?"Libre":"Available")}
-       </span>
-      </div>
-      <div>{occupant?str(occupant.caseNumber??occupant.reference??occupant.id):(lang==="fr"?"Temp. nominale 2–4 °C":"Nominal 2–4 °C")}</div>
-     </div>;
-    })}
-   </div>
-  </div>}
+  {config.mode==="mortuary"&&(()=>{
+   const bayRows=rows.filter(r=>String(r.status??"").toUpperCase()!=="RELEASED");
+   const bayCodes=[...new Set(bayRows.map(r=>String(r.bayCode??r.storageBay??(r.fields as Row|undefined)?.bayCode??"").trim()).filter(Boolean))];
+   return <div className={styles.board}>
+    <div className={styles.boardTop}>
+     <h4>{lang==="fr"?"Occupation des cases réfrigérées":"Cold-Storage Bay Occupancy"}</h4>
+     <Link href={primaryHref} className={styles.rowAction} onClick={e=>workspaceNavigationIntent(e,primaryHref)}>
+      {lang==="fr"?"Gérer les cases":"Manage bays"}<ArrowRight size={14} aria-hidden="true"/>
+     </Link>
+    </div>
+    {bayRows.length===0?<div className={styles.empty} role="status">{lang==="fr"?"Aucune case réfrigérée occupée actuellement.":"No cold-storage bays currently occupied."}</div>:<div className={styles.bayGrid}>
+     {(bayCodes.length?bayCodes:bayRows.map((r,i)=>String(r.caseNumber??r.reference??r.id??`Case ${i+1}`))).map((bayCode,i)=>{
+      const occupant=bayCodes.length?bayRows.find(r=>String(r.bayCode??r.storageBay??(r.fields as Row|undefined)?.bayCode??"").trim()===bayCode):bayRows[i];
+      const releasePending=occupant&&/READY|RELEASE|PENDING/.test(String(occupant.status??"").toUpperCase());
+      return <div key={bayCode} className={styles.bayCard} data-occupied={!!occupant} data-alert={!!releasePending}>
+       <div className={styles.bayTitle}>
+        <span>{bayCode}</span>
+        <span className={styles.badge} data-tone={occupant?(releasePending?"warning":"info"):"good"}>
+         {occupant?(releasePending?(lang==="fr"?"Levée prête":"Release ready"):(lang==="fr"?"Occupée":"Occupied")):(lang==="fr"?"Libre":"Available")}
+        </span>
+       </div>
+       <div>{occupant?str(occupant.caseNumber??occupant.reference??occupant.id):(lang==="fr"?"Disponible":"Available")}</div>
+      </div>;
+     })}
+    </div>
+   </div>;
+  })()}
 
   <div className={styles.board}>
    <div className={styles.boardTop}>
@@ -311,8 +313,10 @@ export function FallbackRoleWidgets({workArea,state,lang}:{workArea?:string;stat
         const fields=(row.fields&&typeof row.fields==="object"?row.fields:{}) as Row;
         const label=str(row.title??row.reference??row.caseNumber??row.eventType??row.productDisplayEn??row.name??fields.title??fields.dietOrder??fields.tripRef??row.id??`#${idx+1}`);
         const status=str(row.status??row.state??fields.status??"OPEN");
-        const isNpo=/NPO|FAST|JEUN/.test(JSON.stringify(row).toUpperCase());
-        const hasAllergy=/ALLERG/.test(JSON.stringify(row).toUpperCase());
+        const dietCode=String(fields.dietCode??fields.dietOrder??row.dietCode??row.diet??"").toUpperCase();
+        const isNpo=fields.fasting===true||row.fasting===true||fields.npo===true||row.npo===true||/\b(NPO|FASTING|A_JEUN)\b/.test(dietCode);
+        const allergyVal=fields.allergies??row.allergies??fields.foodAllergies??row.foodAllergies;
+        const hasAllergy=Array.isArray(allergyVal)?allergyVal.length>0:Boolean(fields.hasAllergy??row.hasAllergy??(typeof allergyVal==="string"&&allergyVal.trim()&&!/^(NONE|NO_KNOWN|NKA|-|—)$/i.test(allergyVal.trim())));
         const origin=str(fields.origin??row.origin??fields.pickupWard??"");
         const dest=str(fields.destination??row.destination??fields.dropoffWard??"");
         const urgent=/URGENT|STAT|EMERGENCY|CRITICAL|CONFLICT|FAILED|BREAK_GLASS/.test(status.toUpperCase()+" "+str(row.priority??row.severity??fields.priority).toUpperCase());

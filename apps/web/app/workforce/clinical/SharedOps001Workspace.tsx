@@ -5,6 +5,7 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import Link from "next/link";
 import {csrfHeader} from "../../../lib/clinical-bff";
+import {setPatientHandoff} from "../../../components/encounters/patient-handoff";
 import {ArrowRight,BriefcaseMedical,ClipboardList,KeyRound,LockKeyhole,
  LogOut,RefreshCcw,Send,ShieldAlert,ShieldCheck,UserRoundPlus,UserRoundSearch,X} from "lucide-react";
 import {RefreshNotice,useSafeVisibilityRefresh} from "../../../components/dashboards/kit/SafetyControls";
@@ -160,7 +161,7 @@ function PatientLookup({locale}:{locale:Locale}){
  const [status,setStatus]=useState<"idle"|"loading"|"invalid"|"denied"|"unavailable"|"ready">("idle");
  const ctrl=useRef<AbortController|null>(null);
  const erase=useCallback(()=>{ctrl.current?.abort();setPatient(null);setMatches([]);setQuery("");setDob("");setPhone("");setStatus("idle");},[]);
- const {stale,clearStale}=useSafeVisibilityRefresh({dirty:!!(query||dob||phone||patient||matches.length),onRefresh:()=>{void verify();}});
+ const {stale,dismiss}=useSafeVisibilityRefresh({isDirty:!!(query||dob||phone||patient||matches.length),onPassiveRefresh:()=>{void verify();}});
  useEffect(()=>{
   const onReset=()=>erase();
   window.addEventListener("medicuria:session-reset",onReset);
@@ -216,7 +217,7 @@ function PatientLookup({locale}:{locale:Locale}){
  }
  return <div className="ops001-stack">
   <FacilityGate locale={locale} scope={scope} verify={verify}/>
-  {stale&&<RefreshNotice lang={locale} onRefresh={()=>{clearStale();void verify();}} onDismiss={clearStale}/>}
+  <RefreshNotice visible={stale} lang={locale} onRefresh={()=>{dismiss();void verify();}} onDismiss={dismiss}/>
   <section className="ops001-card">
    <h2>{t(locale,"Patient search (Name, MRN, DOB, Phone, or ID)","Recherche patient (Nom, IPP, Date de naissance, Téléphone ou ID)")}</h2>
    <p className="ops001-note">{t(locale,"Search authorized patients within your facility using name, MRN, date of birth, phone, or exact patient UUID.",
@@ -265,7 +266,7 @@ function PatientLookup({locale}:{locale:Locale}){
       <td style={{padding:"8px",borderBottom:"1px solid #E2E8F0"}}>{m.mrn??"—"}</td>
       <td style={{padding:"8px",borderBottom:"1px solid #E2E8F0"}}>{m.birthDate??"—"}</td>
       <td style={{padding:"8px",borderBottom:"1px solid #E2E8F0"}}>{m.status?stateLabel(m.status,locale):"—"}</td>
-      <td style={{padding:"8px",borderBottom:"1px solid #E2E8F0"}}><Link href={`${screenPath("M01-S03")}?patientId=${encodeURIComponent(m.id)}`}>{t(locale,"Open chart","Ouvrir dossier")}</Link></td>
+      <td style={{padding:"8px",borderBottom:"1px solid var(--border-subtle,#E2E8F0)"}}><Link href={screenPath("M01-S03")} onClick={()=>setPatientHandoff(m.id)}>{t(locale,"Open chart","Ouvrir dossier")}</Link></td>
      </tr>)}</tbody>
     </table>
    </div>:null}

@@ -6,7 +6,7 @@ import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
-import {calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,getFacilityZoneLabel,useConfirmDialog,type AvpuLevel} from "../dashboards/kit";
+import {FacilityDateTimeInput,calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,getFacilityZoneLabel,useConfirmDialog,type AvpuLevel} from "../dashboards/kit";
 import "./observation-governance.css";
 import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/m05/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -272,7 +272,7 @@ export default function ObservationCapture(){
    <label>{lang==="fr"?"Pouls / FC (/min)":"Heart Rate (/min)"}<input type="number" inputMode="decimal" value={vitals.hr} onChange={e=>setVitals(v=>({...v,hr:e.target.value}))} placeholder="72"/></label>
    <label>{lang==="fr"?"Température (°C)":"Temperature (°C)"}<input type="number" step="0.1" inputMode="decimal" value={vitals.temp} onChange={e=>setVitals(v=>({...v,temp:e.target.value}))} placeholder="36.8"/></label>
    <label>{lang==="fr"?"Conscience (AVPU)":"Consciousness (AVPU)"}<select value={vitals.avpu} onChange={e=>setVitals(v=>({...v,avpu:e.target.value as AvpuLevel}))}><option value="A">A — Alert</option><option value="C">C — New Confusion</option><option value="V">V — Voice</option><option value="P">P — Pain</option><option value="U">U — Unresponsive</option></select></label>
-   <label>{x.at} ({getFacilityZoneLabel(lang)})<input type="datetime-local" value={at} onChange={e=>setAt(e.target.value)}/></label>
+   <FacilityDateTimeInput label={x.at} lang={lang} value={at} onChange={setAt}/>
    <button type="submit" disabled={busy||!vitalsDirty}><Save aria-hidden="true"/>{lang==="fr"?"Enregistrer le jeu de constantes":"Record Vitals Set"}</button>
   </form>}
   {loaded&&mode==="single"&&<form className="syn-m06-capture" noValidate onSubmit={e=>{e.preventDefault();void submit();}} aria-label={x.title}>
@@ -284,7 +284,7 @@ export default function ObservationCapture(){
     <option value="numeric">{x.numeric}</option><option value="text">{x.text}</option><option value="categorical">{x.categorical}</option></select></label>
    <label>{x.value}<input value={value} maxLength={256} inputMode={kind==="numeric"?"decimal":"text"} onChange={e=>setValue(e.target.value)} autoComplete="off"/></label>
    <label>{x.unit}<input value={unit} maxLength={64} onChange={e=>setUnit(e.target.value)} autoComplete="off"/></label>
-   <label>{x.at} ({getFacilityZoneLabel(lang)})<input type="datetime-local" value={at} onChange={e=>setAt(e.target.value)}/></label>
+   <FacilityDateTimeInput label={x.at} lang={lang} value={at} onChange={setAt}/>
    <label>{x.method}<input value={method} maxLength={256} onChange={e=>setMethod(e.target.value)} autoComplete="off"/></label>
    <label>{x.source}<select value={source} onChange={e=>setSource(e.target.value as (typeof SOURCES)[number])}>
     {SOURCES.map(s=><option key={s} value={s}>{x[s]}</option>)}</select></label>

@@ -12,7 +12,7 @@ import {call,type Failure,type Result} from "../../lib/programmes/client";
 import {PAGES,errorText,word,type Lang,type Slug} from "../../lib/programmes/pages";
 import {cellText,codeLabel} from "../../lib/programmes/codes";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
-import {StructuredInspector} from "../dashboards/kit";
+import {FacilityDateTimeInput,StructuredInspector} from "../dashboards/kit";
 
 /** One icon per programme page, shared by the page navigators of every programme. */
 const PAGE_ICONS:Record<string,LucideIcon>={connection:PlugZap,policy:ShieldCheck,mapping:ArrowLeftRight,outbox:Send,exceptions:TriangleAlert,inbox:InboxIcon,reconciliation:Scale,identity:IdCard,
@@ -67,6 +67,10 @@ export function useCommand(c:Ctx,after:()=>void){
  return {run,busy,view};
 }
 export function Text({id,label,value,set,area,type="text",hint}:{id:string;label:string;value:string;set:(v:string)=>void;area?:boolean;type?:string;hint?:string}){
+ const [lang]=useShellLanguage();
+ if(type==="datetime-local"){
+  return <div className={`${styles.field} ${area?styles.wide:""}`}><FacilityDateTimeInput id={id} label={label} value={value} onChange={set} lang={lang}/>{hint&&<span className={styles.hint}>{hint}</span>}</div>;
+ }
  return <div className={`${styles.field} ${area?styles.wide:""}`}><label htmlFor={id}>{label}</label>
   {area?<textarea id={id} className={styles.input} value={value} onChange={e=>set(e.target.value)}/>:<input id={id} className={styles.input} type={type} value={value} onChange={e=>set(e.target.value)} autoComplete="off"/>}
   {hint&&<span className={styles.hint}>{hint}</span>}</div>;

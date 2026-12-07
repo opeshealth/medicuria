@@ -311,13 +311,13 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"0.75rem",marginBottom:"0.75rem"}}>
     <dl style={{margin:0}}><dt>{x.status}</dt><dd>{stateLabel(status,lang)}</dd><dt>{x.author}</dt><dd>{staffName(staff,note.author,lang)}</dd></dl>
     {screen==="M05-S02"&&status==="DRAFT"&&<div style={{display:"flex",alignItems:"center",gap:"0.5rem",flexWrap:"wrap"}}>
-     <span style={{fontSize:"0.82rem",fontWeight:600,color:editorDirty?"#B45309":"#15803D"}}>{editorDirty?(lang==="fr"?"Modifications en attente":"Unsaved edits"):(lang==="fr"?"Brouillon synchronisé":"Draft saved")}</span>
+     <span style={{fontSize:"0.82rem",fontWeight:600,color:editorDirty?"var(--warning-fg,#854D0E)":"var(--success-fg,#166534)"}}>{editorDirty?(lang==="fr"?"Modifications en attente":"Unsaved edits"):(lang==="fr"?"Brouillon synchronisé":"Draft saved")}</span>
      {btn(lang==="fr"?"Tout enregistrer":"Save all draft changes",()=>{void saveAllDraft();},status==="DRAFT"&&editorDirty,Save,true)}
     </div>}
    </div>
    {screen==="M05-S02"&&<>
-    {status==="DRAFT"&&<div style={{display:"flex",alignItems:"center",gap:"0.5rem",flexWrap:"wrap",padding:"0.6rem 0.75rem",border:"1px solid #d7d2c8",borderRadius:"8px",background:"#F7F5F0",marginBottom:"0.75rem"}}>
-     <span style={{fontSize:"0.82rem",fontWeight:600,color:"#073656",display:"inline-flex",alignItems:"center",gap:"0.3rem"}}><FileText className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Modèles SOAP :":"SOAP Templates:"}</span>
+    {status==="DRAFT"&&<div style={{display:"flex",alignItems:"center",gap:"0.5rem",flexWrap:"wrap",padding:"0.6rem 0.75rem",border:"1px solid var(--divider,#D9E0E7)",borderRadius:"var(--radius-card,8px)",background:"var(--canvas,#F7F5F0)",marginBottom:"0.75rem"}}>
+     <span style={{fontSize:"0.82rem",fontWeight:600,color:"var(--brand,#073656)",display:"inline-flex",alignItems:"center",gap:"0.3rem"}}><FileText className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Modèles SOAP :":"SOAP Templates:"}</span>
      <button type="button" className={actions.secondary} onClick={()=>applySoapTemplate("progress")}>{lang==="fr"?"Évolution":"Progress Note"}</button>
      <button type="button" className={actions.secondary} onClick={()=>applySoapTemplate("admission")}>{lang==="fr"?"Admission (H&P)":"Admission H&P"}</button>
      <button type="button" className={actions.secondary} onClick={()=>applySoapTemplate("discharge")}>{lang==="fr"?"Sortie":"Discharge Summary"}</button>
@@ -351,7 +351,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
      </div>)}
     </>}
    </>}
-   {(screen==="M05-S04"||screen==="M05-S02")&&<section aria-label={x.diagnoses} style={{marginTop:"1rem",padding:"0.75rem 1rem",border:"1px solid #d7d2c8",borderRadius:"8px",background:"#FFFFFF"}}>
+   {(screen==="M05-S04"||screen==="M05-S02")&&<section aria-label={x.diagnoses} style={{marginTop:"1rem",padding:"0.75rem 1rem",border:"1px solid var(--divider,#D9E0E7)",borderRadius:"var(--radius-card,8px)",background:"var(--surface,#FFFFFF)"}}>
     <h2>{x.diagnoses}</h2>
     <p role="status" aria-live="polite" data-diagnosis-status={dx.state}>{dx.state==="loading"?x.dxLoading:dx.state==="signin"?x.dxSignin:dx.state==="denied"?x.dxDenied:dx.state==="unavailable"?x.dxUnavailable:dx.state==="ok"&&active.length===0?x.dxNone:""}</p>
     {active.length>0&&<div className="syn-note-table"><table>

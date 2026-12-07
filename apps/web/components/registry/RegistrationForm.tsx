@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useRef,useState,type FormEvent} from "react";
-import {Link2,UserPlus,X} from "lucide-react";
+import {CalendarPlus,Link2,Siren,UserCheck,UserPlus,X} from "lucide-react";
 import {bff,uuid} from "../../lib/clinical-bff";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {setPatientHandoff} from "../encounters/patient-handoff";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {EMPTY_FORM,activeCodes,attributeBody,type AttributeForm,type AttributeKind,type GovernedCode} from "../../lib/registry/attributes";
 import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
@@ -25,7 +27,7 @@ const dict={
   duplicates:"Duplicate check",duplicatesNote:"Search for the patient above before registering.",cleared:"I have reviewed possible duplicates and none matches",
   submit:"Register provisional patient",busy:"Registering…",clear:"Clear form",
   required:"This field is required.",badDate:"Enter a date that is not in the future.",badAge:"Enter a whole number from 0 to 130.",needAddress:"Enter address line 1 or the town.",check:"Check the marked fields. Nothing was sent.",
-  registered:"Registered. The identity stays provisional until another staff member verifies it. Reference: ",refused:"Action refused: ",unconfirmed:"Registration not confirmed. Keep these values and try again.",
+  registered:"Registered. The identity stays provisional until another staff member verifies it. Reference: ",openProfile:"Open patient profile",bookAppt:"Book appointment",triageIntake:"Emergency triage intake",refused:"Action refused: ",unconfirmed:"Registration not confirmed. Keep these values and try again.",
   partial:"The patient is registered, but these details were not saved. Add them in the attributes section below, without registering again: "},
  fr:{person:"Nom et naissance",name:"Nom légal complet",nameHint:"Tel qu'écrit sur la pièce d'identité. Laissez vide s'il est inconnu.",alias:"Autre nom (alias)",birth:"Information de naissance",known:"Connue",estimated:"Âge estimé",unknown:"Inconnue",dob:"Date de naissance",age:"Âge estimé (années)",
   sex:"Sexe administratif",male:"Masculin",female:"Féminin",other:"Autre",sexUnknown:"Inconnu",lang:"Langue préférée",
@@ -37,7 +39,7 @@ const dict={
   duplicates:"Contrôle des doublons",duplicatesNote:"Recherchez le patient ci-dessus avant de l'enregistrer.",cleared:"J'ai vérifié les doublons possibles et aucun ne correspond",
   submit:"Enregistrer un patient provisoire",busy:"Enregistrement…",clear:"Effacer le formulaire",
   required:"Ce champ est obligatoire.",badDate:"Saisissez une date non future.",badAge:"Saisissez un nombre entier de 0 à 130.",needAddress:"Saisissez la ligne d'adresse 1 ou la ville.",check:"Vérifiez les champs signalés. Rien n'a été envoyé.",
-  registered:"Enregistré. L'identité reste provisoire jusqu'à sa vérification par un autre membre du personnel. Référence : ",refused:"Action refusée : ",unconfirmed:"Enregistrement non confirmé. Conservez ces valeurs et réessayez.",
+  registered:"Enregistré. L'identité reste provisoire jusqu'à sa vérification par un autre membre du personnel. Référence : ",openProfile:"Ouvrir le dossier patient",bookAppt:"Prendre rendez-vous",triageIntake:"Accueil triage urgence",refused:"Action refusée : ",unconfirmed:"Enregistrement non confirmé. Conservez ces valeurs et réessayez.",
   partial:"Le patient est enregistré, mais ces informations ne l'ont pas été. Ajoutez-les dans la section des attributs ci-dessous, sans réenregistrer : "}
 } as const;
 const EMPTY={name:"",alias:"",birth:"KNOWN" as RegistrationBody["birthInformation"],dob:"",age:"",sex:"unknown",language:"",
@@ -48,13 +50,13 @@ type Extra={label:string;shown:string;body:Record<string,string>};
 
 export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;register:(body:RegistrationBody)=>Promise<Answer>;guard:(proceed:()=>void)=>void;onRegistered:(patientId:string)=>void}){
  const t=dict[lang];
- const [v,setV]=useState<Values>(EMPTY),[errors,setErrors]=useState<Errors>({}),[failure,setFailure]=useState(""),[done,setDone]=useState("");
+ const [v,setV]=useState<Values>(EMPTY),[errors,setErrors]=useState<Errors>({}),[failure,setFailure]=useState(""),[done,setDone]=useState(""),[lastPatientId,setLastPatientId]=useState("");
  const [busy,setBusy]=useState(false),[codes,setCodes]=useState<GovernedCode[]|null|undefined>(undefined);
  const pending=useRef(false),command=useRef<{key:string;id:string}|null>(null),form=useRef<HTMLFormElement>(null);
  useEffect(()=>{let live=true;void bff<{items:GovernedCode[]}>("registry","GET","attribute-codes").then(r=>{if(live)setCodes(r.ok&&Array.isArray(r.data?.items)?r.data.items:null);});return()=>{live=false;};},[]);
  const dirty=JSON.stringify(v)!==JSON.stringify(EMPTY);
  useEffect(()=>{if(!dirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[dirty]);
- const set=<K extends keyof Values>(k:K)=>(value:Values[K])=>{setV(s=>({...s,[k]:value}));setErrors(e=>({...e,[k]:undefined}));setDone("");};
+ const set=<K extends keyof Values>(k:K)=>(value:Values[K])=>{setV(s=>({...s,[k]:value}));setErrors(e=>({...e,[k]:undefined}));setDone("");setLastPatientId("");};
  const idCodes=activeCodes(codes??[],"IDENTIFIER"),useCodes=activeCodes(codes??[],"CONTACT");
  const issuerRequired=!!idCodes.find(c=>c.code===v.idCode)?.issuerRequired;
  const hasId=!!(v.idCode||v.issuer.trim()||v.idValue.trim()),hasContact=!!(v.use||v.contact.trim());
@@ -103,7 +105,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
     if(!saved.ok)missed.push(extra.label+": "+extra.shown+" ("+serverMessage(saved.error,lang)+")");
    }
    command.current=null;setV(EMPTY);setErrors({});
-   setDone(t.registered+id.slice(0,8));
+   setDone(t.registered+id.slice(0,8));setLastPatientId(id);
    if(missed.length)setFailure(t.partial+missed.join("; "));
    onRegistered(id);
   }finally{pending.current=false;setBusy(false);}
@@ -150,7 +152,13 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   <FormSection legend={t.duplicates} note={t.duplicatesNote}>
    <CheckField id="rg-cleared" label={t.cleared} lang={lang} required checked={v.cleared} onChange={set("cleared")} error={errors.cleared}/>
   </FormSection>
-  <div role="status" aria-live="polite">{done&&<p>{done}</p>}</div>
+  <div role="status" aria-live="polite">{done&&<p>{done}</p>}
+   {done&&lastPatientId&&<div className={act.row}>
+    <Link className={act.secondary} href={screenPath("M01-S03")} onClick={()=>setPatientHandoff(lastPatientId)}><UserCheck size={18} aria-hidden="true"/>{t.openProfile}</Link>
+    <Link className={act.secondary} href={screenPath("M02-S02")} onClick={()=>setPatientHandoff(lastPatientId)}><CalendarPlus size={18} aria-hidden="true"/>{t.bookAppt}</Link>
+    <Link className={act.secondary} href={screenPath("M03-S02")} onClick={()=>setPatientHandoff(lastPatientId)}><Siren size={18} aria-hidden="true"/>{t.triageIntake}</Link>
+   </div>}
+  </div>
   <FormError message={failure}/>
   <FormActions primary={t.submit} primaryClassName={ps.primary} icon={<UserPlus size={20} aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!v.cleared}
    secondary={<button type="button" className={act.secondary} disabled={busy||!dirty} onClick={()=>{setV(EMPTY);setErrors({});setFailure("");setDone("");command.current=null;}}><X size={20} aria-hidden="true"/>{t.clear}</button>}/>

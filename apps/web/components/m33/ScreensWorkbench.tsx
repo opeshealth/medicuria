@@ -8,7 +8,7 @@ import Link from "next/link";
 import {call,uuid,SCREENS} from "../../lib/m33/client";
 import {stateWord} from "../reliability/state-words";
 import {showTime} from "../../lib/facility-profile";
-import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
 import actions from "../shared-pickers/actions.module.css";
 import {StaffField} from "./StaffField";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
@@ -192,7 +192,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  const label=M33_NAV.find(x=>x.id===screen)!;
  const toggle=(code:string)=>setPicked(p=>p.includes(code)?p.filter(x=>x!==code):[...p,code]);
  const field=(k:string,l:string,type="text",required=true,wide=false)=><Field lang={lang} label={l} required={required} wide={wide}>
-  <input type={type} value={f[k]||""} onChange={set(k)} autoComplete="off" spellCheck={false}/></Field>;
+  {type==="datetime-local"?<FacilityDateTimeInput lang={lang} required={required} value={f[k]||""} onChange={val=>setF(prev=>({...prev,[k]:val}))}/>:<input type={type} value={f[k]||""} onChange={set(k)} autoComplete="off" spellCheck={false}/>}</Field>;
  const checks=(list:string[],empty:string)=>list.length===0?<p role="note">{empty}</p>:
   <FormSection legend={screen==="M33-S07"?t.bgPerms:t.roles} columns={2}>
    {list.map(c=><CheckField key={c} lang={lang} label={c} checked={picked.includes(c)} onChange={()=>toggle(c)}/>)}</FormSection>;

@@ -8,7 +8,7 @@ import {useCallback,useEffect,useState} from "react";
 import {Ban,Eye,FilePlus,Play,RefreshCw,ShieldCheck} from "lucide-react";
 import {call,code,uuid,type GrantRow} from "../../lib/m18/client";
 import styles from "./m18.module.css";
-import {ConfirmDialog,Field,FormActions,FormSection,RequiredNote,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
+import {ConfirmDialog,FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -163,8 +163,8 @@ export function ProxyAccessWorkbench(){
      <Field label={t.relationship} lang={lang} required><select value={form.relationship} onChange={e=>set("relationship")(e.target.value)}><option value="">{t.choose}</option>
       {relationships.map(c=><option key={c.code} value={c.code}>{stateLabel(c.code,lang)}</option>)}</select></Field>
      {input(t.evidence,"evidence")}
-     {input(`${t.from} (${getFacilityZoneLabel()})`,"from","datetime-local")}
-     {input(`${t.until} (${getFacilityZoneLabel()})`,"until","datetime-local")}
+     <FacilityDateTimeInput label={t.from} lang={lang} required value={form.from} onChange={set("from")}/>
+     <FacilityDateTimeInput label={t.until} lang={lang} required value={form.until} onChange={set("until")}/>
     </FormSection>
     <FormSection legend={t.scopes} columns={2}>
      {scopeCodes.map(c=><div className="field-check" key={c.code}><label><input type="checkbox" checked={form.scopes.includes(c.code)} onChange={e=>toggle(c.code,e.target.checked)}/><span>{stateLabel(c.code,lang)}</span></label></div>)}

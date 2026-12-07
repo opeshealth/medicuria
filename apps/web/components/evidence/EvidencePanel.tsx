@@ -2,7 +2,7 @@
 import {Ban,Check,RefreshCw,RotateCw,Send,X} from "lucide-react";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {SPECS,STATES,buildClaim,decideEvidence,listEvidence,requestEvidence,revokeEvidence,type EvidenceRow,type Lang,type Module} from "../../lib/evidence/client";
-import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
 import secondary from "../shared-pickers/actions.module.css";
 import styles from "../settings/settings.module.css";
 
@@ -81,7 +81,9 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
     {spec.fields.map(f=><Field key={f.key} label={f[lang]} lang={lang} required={!f.optional} error={invalid.includes(f.key)?t.invalid:null}>{f.kind==="choice"
       ?<select value={values[f.key]??""} disabled={busy} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}>
         <option value="">—</option>{f.choices!.map(c=><option key={c} value={c}>{words(c)}</option>)}</select>
-      :<input type={f.kind==="instant"?"datetime-local":"text"} inputMode={f.kind==="integer"?"numeric":undefined} spellCheck={false} autoComplete="off"
+      :f.kind==="instant"
+       ?<FacilityDateTimeInput lang={lang} disabled={busy} value={values[f.key]??""} onChange={val=>setValues(v=>({...v,[f.key]:val}))}/>
+       :<input type="text" inputMode={f.kind==="integer"?"numeric":undefined} spellCheck={false} autoComplete="off"
         value={values[f.key]??""} disabled={busy} onChange={e=>setValues(v=>({...v,[f.key]:e.target.value}))}/>}</Field>)}
    </FormSection>
    <FormError message={invalid.length>0?t.invalid+": "+invalid.map(label).join(", "):null}/>

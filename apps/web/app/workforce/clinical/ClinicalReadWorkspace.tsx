@@ -63,7 +63,7 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
   }catch{if(!abort.signal.aborted)setStatus("unavailable");}
  },[caseId,info.mode,lang,patientId]);
  const clear=useCallback(()=>{current.current?.abort();current.current=null;setPatientId("");setCaseId("");setData(null);setCheckedAt("");setStatus("idle");},[]);
- const {stale,clearStale}=useSafeVisibilityRefresh({dirty:!!(patientId||caseId||data),onRefresh:()=>{if(status==="ready")void run();}});
+ const {stale,dismiss}=useSafeVisibilityRefresh({isDirty:!!(patientId||caseId||data),onPassiveRefresh:()=>{if(status==="ready")void run();}});
  useEffect(()=>{
   window.addEventListener("medicuria:session-reset",clear);
   return()=>{current.current?.abort();window.removeEventListener("medicuria:session-reset",clear);};
@@ -80,7 +80,7 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
  return <div className="syn-live-workspace" lang={lang} data-real-screen-id={screenId}>
   <a className="syn-live-skip" href="#syn-live-content">{lang==="fr"?"Aller au contenu principal":"Skip to main content"}</a>
   <WorkspaceHomeLink lang={lang}/>
-  {stale&&<RefreshNotice lang={lang} onRefresh={()=>{clearStale();void run();}} onDismiss={clearStale}/>}
+  <RefreshNotice visible={stale} lang={lang} onRefresh={()=>{dismiss();void run();}} onDismiss={dismiss}/>
   <header className="syn-live-header"><h1>{lang==="fr"?info.fr:info.en}</h1><p>{lang==="fr"?info.limitsFr:info.limitsEn}</p><OutsideShell><div className="syn-live-languages"><button type="button" aria-pressed={lang==="en"} onClick={()=>setLang("en")}>English</button><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang("fr")}>Français</button></div></OutsideShell></header>
   <section id="syn-live-content" className="syn-live-panel"><h2>{t.source}</h2><p>{t.noInput}</p>
    {(info.mode==="patient"||info.mode==="triage")&&<form onSubmit={e=>{e.preventDefault();void run();}} className="syn-live-form">

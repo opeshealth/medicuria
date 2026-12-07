@@ -8,7 +8,7 @@ import {say} from "../../lib/signing/strings";
 import {SigningError,clinical} from "../../lib/signing/client";
 import {useSigning} from "./Signatures";
 import actions from "../shared-pickers/actions.module.css";
-import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
 
 type Person={practitionerId:string;displayName:string;professionCode:string};
 type Credential={credentialId:string;credentialCode:string;issuingBody:string;number:string;validFrom:string;validUntil:string|null;status:string};
@@ -45,7 +45,10 @@ export function PractitionerRegistry(){
  };
  const input=(name:string,label:string,more:Record<string,unknown>={})=><Field label={label} lang={locale}><input name={name} required autoComplete="off" {...more}/></Field>;
  const code={pattern:"[A-Z][A-Z0-9_]{2,63}",maxLength:64};
- const period=<>{input("validFrom",t.validFrom,{type:"datetime-local"})}{input("validUntil",t.validUntil,{type:"datetime-local",required:false})}</>;
+ const period=<>
+  <Field label={t.validFrom} lang={locale} required><FacilityDateTimeInput name="validFrom" required lang={locale}/></Field>
+  <Field label={t.validUntil} lang={locale}><FacilityDateTimeInput name="validUntil" lang={locale}/></Field>
+ </>;
  const when=(v:string|null)=>v?showTime(v):"—";
  const usable=detail?.credentials.filter(c=>c.status==="VERIFIED")??[];
  return <section className={styles.opsPanel} aria-labelledby="practitioner-registry" lang={locale}><h2 id="practitioner-registry">{t.registry}</h2><p>{t.registryIntro}</p>

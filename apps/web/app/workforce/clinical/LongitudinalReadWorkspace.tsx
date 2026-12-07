@@ -8,7 +8,8 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ClipboardList,LockKeyhole,RefreshCcw,ShieldAlert,Search,FileCheck2,Activity,X,ArrowRight,FilePlus2,ChevronDown} from "lucide-react";
-import {PatientBanner,StateMessage,type StateKind} from "../../../components/dashboards/kit";
+import {FacilityDateTimeInput,PatientBanner,StateMessage,type StateKind} from "../../../components/dashboards/kit";
+import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
 import VitalsTrendChart from "../../../components/observations/VitalsTrendChart";
@@ -178,6 +179,7 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatientId(handed);
  const showReplaces=lines!==null||isTrend,showSource=lines!==null||observations!==null,columns=7+(showReplaces?1:0)+(showSource?1:0)+(lines?2:0);
  const label=(s?:SourceType)=>s?t.sources[s]:"—";
  const patientName=usePatientNames(result?[result.patientId]:[]);
+ const allergyState=usePatientAllergyStatus(result?.patientId,locale);
  const showStandaloneBanner=phase==="ready"&&Boolean(result)&&!(summary&&screenId==="M05-S01"&&!contextLocked);
  return <section className="syn-long" data-real-screen-id={screenId} lang={locale}>
   <div className="syn-long-header-actions">
@@ -205,7 +207,7 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatientId(handed);
      identifier={result.patientId.slice(0,8)}
      demographics={`${t.encounter}: ${result.encounterId.slice(0,8)}`}
      location={`${t.facility}: ${result.facilityId.slice(0,8)}`}
-     allergy={{status:"unknown"}}
+     allergy={allergyState}
      lang={locale}
     />}
     {summary&&screenId==="M05-S01"&&!contextLocked&&<ConsultationOverview patientId={patientId} encounterId={encounterId} locale={locale} onWriteNote={sendNoteContext}/>}
@@ -213,7 +215,7 @@ useEffect(()=>{const handed=takePatientHandoff();if(handed)setPatientId(handed);
     {verifiedEntry&&!contextLocked&&<p><Link className="syn-long-entry-action" href={CLINICAL_WORKSPACE_ROUTE} onClick={event=>{if(isEncounterNavigation(event))sendClinicalEntry();}}>{locale==="fr"?"Ouvrir l’espace clinique":"Open clinical workspace"}<ArrowRight size={20} aria-hidden="true"/></Link></p>}
     {summary&&!contextLocked&&screenId==="M05-S01"&&<p><Link href={screenPath("M05-S02")} onClick={event=>{if(isEncounterNavigation(event))sendNoteContext();}}><FilePlus2 size={20} aria-hidden="true"/>{locale==="fr"?"Commencer une note clinique":"Start clinical note"}</Link></p>}
     {note&&<section className="syn-long-note"><h3>{t.title}: {note.title}</h3><dl className="syn-long-grid"><Field name={t.noteStatus} value={stateLabel(note.status,locale)}/><Field name={t.author} value={note.author.slice(0,8)}/><Field name={t.confidential} value={note.confidential} yes={t.yes} no={t.no}/></dl><h4>{t.body}</h4><div className="syn-long-note-body">{note.body}</div></section>}
-    {isTrend&&<><div className="syn-long-form"><label>{t.rangeFrom}<input type="datetime-local" value={rangeFrom} onChange={e=>setRangeFrom(e.target.value)} aria-label={t.rangeFrom}/></label><label>{t.rangeTo}<input type="datetime-local" value={rangeTo} onChange={e=>setRangeTo(e.target.value)} aria-label={t.rangeTo}/></label></div><p className="syn-long-facility">{t.rangeScope} {t.corrections}: {ranged.rows.filter(r=>r.replaces).length}</p>{ranged.invalid&&<p className="syn-long-status" role="alert">{t.rangeInvalid}</p>}<VitalsTrendChart rows={ranged.rows} locale={locale}/></>}
+    {isTrend&&<><div className="syn-long-form"><FacilityDateTimeInput label={t.rangeFrom} lang={locale} value={rangeFrom} onChange={setRangeFrom}/><FacilityDateTimeInput label={t.rangeTo} lang={locale} value={rangeTo} onChange={setRangeTo}/></div><p className="syn-long-facility">{t.rangeScope} {t.corrections}: {ranged.rows.filter(r=>r.replaces).length}</p>{ranged.invalid&&<p className="syn-long-status" role="alert">{t.rangeInvalid}</p>}<VitalsTrendChart rows={ranged.rows} locale={locale}/></>}
     {(lines||observations)&&<><label className="syn-long-search"><Search size={20} aria-hidden="true"/>{t.filter}<input type="search" maxLength={80} autoComplete="off" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="syn-long-table-wrap"><table><caption>{t.observations}: {measures.length}</caption><thead><tr><th scope="col">{t.member}</th><th scope="col">{t.code}</th><th scope="col">{t.value}</th><th scope="col">{t.unit}</th><th scope="col">{t.measured}</th><th scope="col">{t.status}</th><th scope="col">{t.interpretation}</th>{showSource&&<th scope="col">{t.sourceType}</th>}{showReplaces&&<th scope="col">{t.replaces}</th>}{lines&&<th scope="col">{t.verifier}</th>}{lines&&<th scope="col">{t.device}</th>}</tr></thead><tbody>{measures.map(m=><tr key={m.id}><td>{m.id.slice(0,8)}</td><td>{m.code}</td><td>{m.value}</td><td>{m.unit}</td><td>{showTime(m.measuredAt)}</td><td>{stateLabel(m.status,locale)}</td><td>{interpretationText(m.interpretation,locale)}</td>{showSource&&<td>{label(m.sourceType)}</td>}{showReplaces&&<td>{m.replaces??"—"}</td>}{lines&&<td>{m.verifier??"—"}</td>}{lines&&<td>{m.device??"—"}</td>}</tr>)}</tbody></table></div>{measures.length===0&&<StateMessage kind="empty" message={t.noData}/>}
      {observations&&nextCursor&&<div className="syn-long-actions"><p role="status">{t.moreAvailable}</p><button type="button" onClick={()=>{void load(nextCursor);}}><ChevronDown size={20} aria-hidden="true"/>{t.loadMore}</button></div>}</>}
    </>}

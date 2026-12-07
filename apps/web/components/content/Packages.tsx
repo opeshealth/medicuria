@@ -5,7 +5,7 @@ import {call,newKey,parseJsonObject} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel} from "../../lib/content/i18n";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,humanize,severityWord,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
-import {StructuredInspector} from "../dashboards/kit";
+import {FacilityDateTimeInput,StructuredInspector,facilityNowInput} from "../dashboards/kit";
 
 type Pkg={id:string;packageKey:string;versionNo:number;status:string;definitionHash:string;sourceAttribution:string;effectiveFrom:string;effectiveTo:string|null;
  previousId:string|null;authorId:string;version:number;updatedAt:string;definition?:any;goldenCases?:any[]};
@@ -19,7 +19,7 @@ function Inner(){
  const {t,lang}=useContent();
  const [status,setStatus]=useState("");const [keyQ,setKeyQ]=useState("");const [page,setPage]=useState(0);
  const [sel,setSel]=useState<string|null>(null);
- const [f,setF]=useState({key:"",source:"",from:new Date().toISOString().slice(0,16),to:"",def:EXAMPLE_DEFINITION,golden:EXAMPLE_GOLDEN,deps:""});
+ const [f,setF]=useState({key:"",source:"",from:facilityNowInput(),to:"",def:EXAMPLE_DEFINITION,golden:EXAMPLE_GOLDEN,deps:""});
  const [facts,setFacts]=useState('{\n "patient": {"age_years": 80}\n}');
  const [evalOut,setEvalOut]=useState<any>(null);
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
@@ -67,8 +67,8 @@ function Inner(){
     <div className={styles.formGrid}>
      <Field id="pn-k" label={t("pk.key")}><input id="pn-k" className={styles.input} maxLength={64} value={f.key} onChange={e=>edit({key:e.target.value.trim()})}/></Field>
      <Field id="pn-s" label={t("pk.source")}><input id="pn-s" className={styles.input} maxLength={500} value={f.source} onChange={e=>edit({source:e.target.value})}/></Field>
-     <Field id="pn-f" label={t("pk.from")}><input id="pn-f" type="datetime-local" className={styles.input} value={f.from} onChange={e=>edit({from:e.target.value})}/></Field>
-     <Field id="pn-t" label={t("pk.to")}><input id="pn-t" type="datetime-local" className={styles.input} value={f.to} onChange={e=>edit({to:e.target.value})}/></Field>
+     <Field id="pn-f" label={t("pk.from")}><FacilityDateTimeInput id="pn-f" lang={lang} value={f.from} onChange={val=>edit({from:val})}/></Field>
+     <Field id="pn-t" label={t("pk.to")}><FacilityDateTimeInput id="pn-t" lang={lang} value={f.to} onChange={val=>edit({to:val})}/></Field>
      <Field id="pn-d" label={t("pk.definition")} wide><textarea id="pn-d" className={`${styles.input} ${styles.mono}`} rows={10} value={f.def} onChange={e=>edit({def:e.target.value})}/></Field>
      <Field id="pn-g" label={t("pk.golden")} wide><textarea id="pn-g" className={`${styles.input} ${styles.mono}`} rows={6} value={f.golden} onChange={e=>edit({golden:e.target.value})}/></Field>
      <Field id="pn-p" label={t("pk.dependsOn")} wide><textarea id="pn-p" className={`${styles.input} ${styles.mono}`} rows={2} value={f.deps} onChange={e=>edit({deps:e.target.value})}/></Field>

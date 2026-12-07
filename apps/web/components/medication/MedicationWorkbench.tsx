@@ -8,6 +8,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/medication/client";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {dict,errorText,label,type Lang,type Key} from "./medication-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -15,7 +16,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {MedicationSettings} from "./MedicationSettings";
 import {FormularyPicker} from "./FormularyPicker";
 import {TerminologyPicker} from "./TerminologyPicker";
-import {CheckField,ConfirmDialog,Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
+import {CheckField,ConfirmDialog,FacilityDateTimeInput,Field as KitField,FormActions,FormSection,PatientBanner,RequiredNote,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -141,6 +142,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   handOff(ctx);
  };
  const latest=detail?.assessments[0]??null;
+ const allergyStatus=usePatientAllergyStatus(screen==="M08-S03"?editor.patient:detail?.patientId,lang==="fr"?"fr":"en");
  const set=(k:keyof Editor)=>(v:string)=>setEditor(e=>({...e,[k]:v}));
  const setLine=(i:number,patch:Partial<Line>)=>setLines(ls=>ls.map((l,n)=>n===i?{...l,...patch}:l));
 /** Another patient: nothing read or entered for the previous one stays on screen. */
@@ -154,7 +156,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   identifier={short(detail.patientId)}
   demographics={`${t("encounter")}: ${short(detail.encounterId)} · ${detail.fhir.medicationReference.display}${detail.highAlert?" ("+t("highAlert")+")":""}`}
   location={`${t("status")}: ${label(lang,"st",detail.status)} · v${detail.version}`}
-  allergy={{status:"unknown"}}
+  allergy={allergyStatus}
   lang={lang==="fr"?"fr":"en"}
  />;
  const orderSummary=detail&&<>{orderPatientBanner}<dl className={styles.grid}>
@@ -218,7 +220,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
      <Field id={"l-r"+i} lang={lang} label={t("reported")} value={l.reportedText} onChange={v=>setLine(i,{reportedText:v})}/>
      <FormularyPicker id={"l-f"+i} lang={lang} entry={l.formularyEntryId} version={l.formularyVersion} onChange={(entry,version)=>setLine(i,{formularyEntryId:entry,formularyVersion:version})}/>
      <Field id={"l-d"+i} lang={lang} label={t("doseText")} value={l.doseText} onChange={v=>setLine(i,{doseText:v})}/>
-     <Field id={"l-t"+i} lang={lang} type="datetime-local" label={t("lastDose")} value={l.lastDoseAt} onChange={v=>setLine(i,{lastDoseAt:v})}/>
+     <FacilityDateTimeInput id={"l-t"+i} lang={lang==="fr"?"fr":"en"} label={t("lastDose")} value={l.lastDoseAt} onChange={v=>setLine(i,{lastDoseAt:v})}/>
      <Field id={"l-src"+i} lang={lang} label={t("sourceRef")} value={l.sourceRef} onChange={v=>setLine(i,{sourceRef:v})}/>
      <Select id={"l-p"+i} lang={lang} required label={t("disposition")} value={l.disposition} options={["UNRESOLVED","CONTINUE","CHANGE","STOP"]} show={v=>label(lang,"dis",v)} onChange={v=>setLine(i,{disposition:v})}/>
      <CheckField id={"l-x"+i} lang={lang} label={t("discrepancy")} checked={l.discrepancy} onChange={v=>setLine(i,{discrepancy:v})}/>
@@ -227,13 +229,13 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     <FormActions primary={t("prepare")} icon={<Send aria-hidden="true"/>} busy={busy} secondary={<button className={actions.secondary} type="button" disabled={lines.length>=50} onClick={()=>setLines(ls=>[...ls,blankLine()])}><Plus aria-hidden="true"/>{t("addLine")}</button>}/></form></section></>}
 
   {screen==="M08-S03"&&<section className={styles.panel} aria-labelledby="md-ed"><h2 id="md-ed">{t("s03")}</h2>
-   {editor.patient&&uuid.test(editor.patient)&&<PatientBanner name={name(editor.patient)} identifier={short(editor.patient)} demographics={editor.weight?`${t("weight")}: ${editor.weight} ${editor.weightUnit||"kg"}`:undefined} location={editor.priority?stateLabel(editor.priority,lang):undefined} allergy={{status:"unknown"}} lang={lang}/>}
-   {(editor.dose||editor.routeCode||editor.freqCode||editor.duration)&&<div role="status" aria-live="polite" style={{border:"1px solid #073656",background:"#F4F8FB",borderRadius:"8px",padding:"0.75rem 1rem",marginBottom:"1rem"}}>
-    <div style={{fontSize:"0.75rem",textTransform:"uppercase",letterSpacing:"0.04em",fontWeight:600,color:"#073656",marginBottom:"0.25rem"}}>{lang==="fr"?"Aperçu de posologie (Sig)":"Live Prescription Sig Preview"}</div>
-    <div style={{fontSize:"1rem",fontWeight:600,color:"#0f172a",overflowWrap:"anywhere"}}>
+   {editor.patient&&uuid.test(editor.patient)&&<PatientBanner name={name(editor.patient)} identifier={short(editor.patient)} demographics={editor.weight?`${t("weight")}: ${editor.weight} ${editor.weightUnit||"kg"}`:undefined} location={editor.priority?stateLabel(editor.priority,lang):undefined} allergy={allergyStatus} lang={lang}/>}
+   {(editor.dose||editor.routeCode||editor.freqCode||editor.duration)&&<div role="status" aria-live="polite" style={{border:"1px solid var(--brand,#073656)",background:"var(--info-bg-v3,#EAF2FB)",borderRadius:"var(--radius-card,8px)",padding:"0.75rem 1rem",marginBottom:"1rem"}}>
+    <div style={{fontSize:"0.75rem",textTransform:"uppercase",letterSpacing:"0.04em",fontWeight:600,color:"var(--brand,#073656)",marginBottom:"0.25rem"}}>{lang==="fr"?"Aperçu de posologie (Sig)":"Live Prescription Sig Preview"}</div>
+    <div style={{fontSize:"1rem",fontWeight:600,color:"var(--text,#172B4D)",overflowWrap:"anywhere"}}>
      {[editor.dose&&`${editor.dose} ${editor.unitCode}`.trim(),editor.routeCode&&`${lang==="fr"?"Voie":"Route"}: ${editor.routeCode}`,editor.freqCode&&`${lang==="fr"?"Fréquence":"Freq"}: ${editor.freqCode}`,editor.asNeeded?(lang==="fr"?"si besoin (PRN)":"as needed (PRN)"):null,editor.duration&&`${lang==="fr"?"pendant":"for"} ${editor.duration} ${editor.durationUnit}`.trim(),editor.indication&&`— ${editor.indication}`].filter(Boolean).join(" · ")}
     </div>
-    {Number(editor.dose)>0&&Number(editor.weight)>0&&<div style={{fontSize:"0.82rem",color:"#334155",marginTop:"0.25rem",fontVariantNumeric:"tabular-nums"}}>{lang==="fr"?"Dose pondérale estimée : ":"Calculated weight-based ratio: "}<strong>{(Number(editor.dose)/Number(editor.weight)).toFixed(2)} {editor.unitCode||"units"}/{editor.weightUnit||"kg"}</strong> {lang==="fr"?"par prise (informatif — la validation serveur fait foi).":"per dose (informational — server rules remain authoritative)."}</div>}
+    {Number(editor.dose)>0&&Number(editor.weight)>0&&<div style={{fontSize:"0.82rem",color:"var(--secondary,#475569)",marginTop:"0.25rem",fontVariantNumeric:"tabular-nums"}}>{lang==="fr"?"Dose pondérale estimée : ":"Calculated weight-based ratio: "}<strong>{(Number(editor.dose)/Number(editor.weight)).toFixed(2)} {editor.unitCode||"units"}/{editor.weightUnit||"kg"}</strong> {lang==="fr"?"par prise (informatif — la validation serveur fait foi).":"per dose (informational — server rules remain authoritative)."}</div>}
    </div>}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void run(async()=>{const b=orderBody(editor);if(!b)return setError(t("invalid"));const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));}});}}><RequiredNote lang={lang}/>
     <FormSection legend={t("whoLegend")}>
@@ -278,9 +280,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
      if(times.some(x=>!x)||new Set(times).size!==times.length){setError(t("needTimes"));return;}
      void run(async()=>{if(await send("doses-"+detail.orderId+detail.version+doseTimes.join(","),"doses/"+detail.orderId,{ifVersion:detail.version,scheduledTimes:times})){setDoseTimes([""]);setStatus(t("dosesIssued"));await loadDetail(detail.orderId);}});}}>
     <p className={styles.muted}>{t("issueHint")} · {getFacilityZoneLabel(lang)}</p>
-    <FormSection legend={t("issueDoses")} columns={2}>{doseTimes.map((v,i)=><KitField key={i} label={t("doseTime")+" "+(i+1)} lang={lang} required>
-      <span style={{display:"flex",gap:"0.5rem",alignItems:"center"}}><input id={"md-dose-"+i} type="datetime-local" value={v} onChange={e=>setDoseTimes(ts=>ts.map((x,n)=>n===i?e.target.value:x))}/>
-       {doseTimes.length>1&&<button className={actions.secondary} type="button" aria-label={t("removeTime")} title={t("removeTime")} onClick={()=>setDoseTimes(ts=>ts.filter((_,n)=>n!==i))}><X aria-hidden="true"/></button>}</span></KitField>)}</FormSection>
+    <FormSection legend={t("issueDoses")} columns={2}>{doseTimes.map((v,i)=><div key={i} style={{display:"flex",gap:"0.5rem",alignItems:"end"}}><FacilityDateTimeInput id={"md-dose-"+i} label={t("doseTime")+" "+(i+1)} lang={lang==="fr"?"fr":"en"} required value={v} onChange={val=>setDoseTimes(ts=>ts.map((x,n)=>n===i?val:x))}/>
+      {doseTimes.length>1&&<button className={actions.secondary} type="button" aria-label={t("removeTime")} title={t("removeTime")} onClick={()=>setDoseTimes(ts=>ts.filter((_,n)=>n!==i))}><X aria-hidden="true"/></button>}</div>)}</FormSection>
     <div className={styles.actions}>
      {doseTimes.length<100&&<button className={actions.secondary} type="button" disabled={busy} onClick={()=>setDoseTimes(ts=>[...ts,""])}><Plus aria-hidden="true"/>{t("addTime")}</button>}
      <button className="button" type="submit" disabled={busy}><Send aria-hidden="true"/>{t("issueSubmit")}</button></div></form>}</section>}
@@ -292,7 +293,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   {screen==="M08-S06"&&<>{orderPicker}{detail&&<section className={styles.panel} aria-labelledby="md-hold"><h2 id="md-hold">{t("s06")}</h2>{orderSummary}
    <h3>{t("pendingDispensing")}</h3>{detail.fulfilment.filter(f=>!f.decision).length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment.filter(f=>!f.decision))}
    <h3>{t("releasedDoses")}</h3>{detail.fulfilment.filter(f=>f.decision==="AUTHORIZED_FOR_HANDOVER").length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment.filter(f=>f.decision==="AUTHORIZED_FOR_HANDOVER"))}
-   <div className="form-stack"><RequiredNote lang={lang}/><FormSection legend={t("action")} columns={2}><Select id="md-act" lang={lang} required label={t("action")} value={action} options={["HOLD","CANCEL","DISCONTINUE","COMPLETE"]} show={v=>label(lang,"act",v)} onChange={setAction}/><Field id="md-rc" lang={lang} required label={t("reasonCode")} value={reasonCode} onChange={setReasonCode}/><Field id="md-eff" lang={lang} required type="datetime-local" label={t("effectiveAt")} value={effectiveAt} onChange={setEffectiveAt}/></FormSection></div>
+   <div className="form-stack"><RequiredNote lang={lang}/><FormSection legend={t("action")} columns={2}><Select id="md-act" lang={lang} required label={t("action")} value={action} options={["HOLD","CANCEL","DISCONTINUE","COMPLETE"]} show={v=>label(lang,"act",v)} onChange={setAction}/><Field id="md-rc" lang={lang} required label={t("reasonCode")} value={reasonCode} onChange={setReasonCode}/><FacilityDateTimeInput id="md-eff" lang={lang==="fr"?"fr":"en"} required label={t("effectiveAt")} value={effectiveAt} onChange={setEffectiveAt}/></FormSection></div>
    <div className={styles.actions}><button className="button" type="button" disabled={busy||!reasonPattern.test(reasonCode.trim())||!effectiveAt} onClick={()=>{const iso=facilityInputToIso(effectiveAt);if(!iso){setError(t("invalid"));return;}setPendingTransition({orderId:detail.orderId,version:detail.version,action,reasonCode:reasonCode.trim(),effectiveIso:iso,medication:detail.fhir.medicationReference.display,patientName:name(detail.patientId)});}}><Send aria-hidden="true"/>{t("submitChange")}</button></div></section>}</>}
   <ConfirmDialog
    open={Boolean(pendingTransition)}

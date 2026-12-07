@@ -1,5 +1,6 @@
 "use client";
 import {FormActions} from "../dashboards/kit/Form";
+import {FacilityDateTimeInput} from "../dashboards/kit";
 import {Ban,Banknote,Check,ChevronLeft,ChevronRight,CircleCheck,Eye,FileCheck,Flag,Lock,Percent,Printer,RefreshCw,Search,Send,ShieldCheck,Trash2,Undo2,X} from "lucide-react";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -150,7 +151,7 @@ function Clearance({account,patient,open}:{account:string;patient:string;open:bo
     <Field id="clr-k" label={t("clr.kind")}><select id="clr-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);act.fresh();}}><option value="CREDIT">{t("clr.kind.CREDIT")}</option><option value="EXEMPTION">{t("clr.kind.EXEMPTION")}</option></select></Field>
     {kind==="CREDIT"&&<AmountField id="clr-l" label={`${t("clr.limit")} ${cur}`.trim()} value={limit} onChange={v=>{setLimit(v);act.fresh();}} amount={lim} error={minor!==null&&minor<=0?t("amount.positive"):null}/>}
     <Field id="clr-b" label={t("clr.basis")} hint={n.need(basis)}><input id="clr-b" className={styles.input} value={basis} maxLength={160} onChange={e=>{setBasis(e.target.value);act.fresh();}} required/></Field>
-    <Field id="clr-u" label={t("clr.until")} hint={n.empty(until)}><input id="clr-u" type="datetime-local" className={styles.input} value={until} onChange={e=>{setUntil(e.target.value);act.fresh();}} required/></Field>
+    <FacilityDateTimeInput id="clr-u" label={t("clr.until")} lang={lang} required value={until} onChange={v=>{setUntil(v);act.fresh();}}/>
     <FormActions primary={t("clr.request")} disabled={bad||act.busy} busy={act.busy} busyLabel={t("common.working")} primaryClassName={styles.btn}/></form>}
   </Listing>
   {!dlg&&<Status a={act}/>}

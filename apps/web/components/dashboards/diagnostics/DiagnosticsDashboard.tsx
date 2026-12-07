@@ -301,26 +301,50 @@ function LabTatPanel({bench,critical,now,lang,title}:{bench:Row[];critical:Row[]
  </Panel>;
 }
 
+type QcState=Record<string,{ok:boolean;at:string;by:string}>;
 function LabQcPanel({lang,title,screen,t}:{lang:Lang;title:string;screen:string;t:T}){
  const analyzers=lang==="fr"
   ?[{id:"hem",name:"Hématologie (CBC)",shift:"Matin"},{id:"chem",name:"Biochimie clinique",shift:"Matin"},{id:"coag",name:"Hémostase / Coagulation",shift:"Matin"},{id:"micro",name:"Microbiologie / Incubateurs",shift:"Continu"}]
   :[{id:"hem",name:"Haematology (CBC)",shift:"Morning"},{id:"chem",name:"Clinical Chemistry",shift:"Morning"},{id:"coag",name:"Coagulation / Haemostasis",shift:"Morning"},{id:"micro",name:"Microbiology / Incubators",shift:"Continuous"}];
- const [checked,setChecked]=useState<Record<string,boolean>>({});
- const passed=Object.values(checked).filter(Boolean).length;
- return <Panel id="diag-lab-qc" span={6} headingLevel={3} icon={FlaskConical} title={title} description={lang==="fr"?"Contrôle qualité quotidien des analyseurs de garde (validation locale de poste).":"Daily bench analyzer QC sign-off checklist for current shift."} action={<Open screen={screen} t={t}/>}>
-  <div style={{display:"flex",flexDirection:"column",gap:"0.4rem",fontSize:"0.875rem"}}>
+ const dayKey=new Date().toISOString().slice(0,10);
+ const storageKey=`medicuria.lab.qc.v1.${dayKey}`;
+ const [checked,setChecked]=useState<QcState>({});
+ const [verifier,setVerifier]=useState("");
+ useEffect(()=>{
+  try{
+   const raw=window.localStorage.getItem(storageKey);
+   if(raw)setChecked(JSON.parse(raw) as QcState);
+  }catch{/* storage unavailable */}
+ },[storageKey]);
+ const toggle=(id:string,ok:boolean)=>{
+  setChecked(prev=>{
+   const next:QcState={...prev};
+   if(ok)next[id]={ok:true,at:new Date().toISOString(),by:verifier.trim()||(lang==="fr"?"Poste labo":"Bench tech")};
+   else delete next[id];
+   try{window.localStorage.setItem(storageKey,JSON.stringify(next));}catch{/* storage unavailable */}
+   return next;
+  });
+ };
+ const passed=analyzers.filter(a=>checked[a.id]?.ok).length;
+ return <Panel id="diag-lab-qc" span={6} headingLevel={3} icon={FlaskConical} title={title} description={lang==="fr"?"Contrôle qualité quotidien des analyseurs (conservé sur ce poste pour la journée ; en attente d'API serveur CQ M11).":"Daily bench analyzer QC sign-off log (persisted on this lab workstation for today's shift; M11 server QC endpoint pending)."} action={<Open screen={screen} t={t}/>}>
+  <div style={{display:"flex",flexDirection:"column",gap:"0.45rem",fontSize:"0.875rem"}}>
+   <label style={{display:"flex",alignItems:"center",gap:"0.5rem",fontSize:"0.8125rem"}}>
+    <span>{lang==="fr"?"Initiales / opérateur CQ":"QC operator initials"}</span>
+    <input type="text" maxLength={24} value={verifier} onChange={e=>setVerifier(e.target.value)} placeholder={lang==="fr"?"ex. EK":"e.g. EK"} style={{padding:"4px 8px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-sm,6px)",maxWidth:"120px"}}/>
+   </label>
    {analyzers.map(a=>{
-    const ok=!!checked[a.id];
-    return <label key={a.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.5rem",padding:"0.45rem 0.65rem",border:"1px solid #E2E8F0",borderRadius:"6px",background:ok?"#F0FDF4":"#FFFFFF",cursor:"pointer"}}>
+    const entry=checked[a.id];
+    const ok=!!entry?.ok;
+    return <label key={a.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.5rem",padding:"0.45rem 0.65rem",border:"1px solid var(--border,#D9E0E7)",borderRadius:"var(--radius-sm,6px)",background:ok?"var(--success-bg,#E8F5EC)":"var(--surface,#FFFFFF)",cursor:"pointer"}}>
      <span style={{display:"flex",alignItems:"center",gap:"0.5rem"}}>
-      <input type="checkbox" checked={ok} onChange={e=>setChecked(prev=>({...prev,[a.id]:e.target.checked}))}/>
+      <input type="checkbox" checked={ok} onChange={e=>toggle(a.id,e.target.checked)}/>
       <strong>{a.name}</strong>
-      <span style={{color:"#64748B",fontSize:"0.75rem"}}>({a.shift})</span>
+      <span style={{color:"var(--text-muted,#526174)",fontSize:"0.75rem"}}>({a.shift})</span>
      </span>
-     <Badge tone={ok?"good":"info"}>{ok?(lang==="fr"?"CQ conforme":"QC Passed"):(lang==="fr"?"À vérifier":"Pending")}</Badge>
+     <Badge tone={ok?"good":"info"}>{ok?`${lang==="fr"?"CQ conforme":"QC Passed"}${entry.by?` · ${entry.by}`:""}`:(lang==="fr"?"À vérifier":"Pending")}</Badge>
     </label>;
    })}
-   <p style={{margin:"0.25rem 0 0",fontSize:"0.75rem",color:"#475569"}}>{lang==="fr"?`${passed}/${analyzers.length} postes validés pour l'équipe en cours.`:`${passed}/${analyzers.length} benches verified for current shift.`}</p>
+   <p style={{margin:"0.25rem 0 0",fontSize:"0.75rem",color:"var(--text-muted,#526174)"}}>{lang==="fr"?`${passed}/${analyzers.length} postes validés le ${dayKey}.`:`${passed}/${analyzers.length} benches verified on ${dayKey}.`}</p>
   </div>
  </Panel>;
 }

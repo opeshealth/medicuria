@@ -14,6 +14,7 @@ import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import Link from "next/link";
 import {bff,uuid} from "../../lib/clinical-bff";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {projectionNotice,readNotice,type BedProjection} from "../../lib/beds/projection-status";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {CensusPanel,DispositionPanel} from "./AdtPanel";
@@ -61,9 +62,13 @@ export function BedBoard({screen}:{screen:Screen}){
  const [bedFilter,setBedFilter]=useState<BedFilter>("all");
  const [bedQuery,setBedQuery]=useState("");
  const [bedView,setBedView]=useState<"grid"|"table">("grid");
- const [evsMeta,setEvsMeta]=useState<Record<string,{evs:"CLEAN"|"DIRTY"|"IN_PROGRESS";iso:"NONE"|"CONTACT"|"DROPLET"|"AIRBORNE";cohort:"ANY"|"F"|"M";acuity:"STANDARD"|"HIGH"|"CRITICAL";expectedDischarge:string}>>({});
+ type BedMeta={evs:"CLEAN"|"DIRTY"|"IN_PROGRESS";iso:"NONE"|"CONTACT"|"DROPLET"|"AIRBORNE";cohort:"ANY"|"F"|"M";acuity:"STANDARD"|"HIGH"|"CRITICAL";expectedDischarge:string};
+ const BED_META_KEY=(w:string)=>`medicuria.bedboard.meta.v1.${w||"default"}`;
+ const readBedMeta=(w:string):Record<string,BedMeta>=>{try{const raw=window.localStorage.getItem(BED_META_KEY(w));return raw?JSON.parse(raw) as Record<string,BedMeta>:{};}catch{return {};}};
+ const [evsMeta,setEvsMeta]=useState<Record<string,BedMeta>>({});
+ useEffect(()=>{if(ward)setEvsMeta(readBedMeta(ward));},[ward]);
  const metaOf=(id:string)=>evsMeta[id]??{evs:"CLEAN",iso:"NONE",cohort:"ANY",acuity:"STANDARD",expectedDischarge:""};
- const setMeta=(id:string,patch:Partial<{evs:"CLEAN"|"DIRTY"|"IN_PROGRESS";iso:"NONE"|"CONTACT"|"DROPLET"|"AIRBORNE";cohort:"ANY"|"F"|"M";acuity:"STANDARD"|"HIGH"|"CRITICAL";expectedDischarge:string}>)=>setEvsMeta(m=>({...m,[id]:{...metaOf(id),...patch}}));
+ const setMeta=(id:string,patch:Partial<BedMeta>)=>setEvsMeta(m=>{const next={...m,[id]:{...(m[id]??{evs:"CLEAN",iso:"NONE",cohort:"ANY",acuity:"STANDARD",expectedDischarge:""}),...patch}};try{if(ward)window.localStorage.setItem(BED_META_KEY(ward),JSON.stringify(next));}catch{/* storage disabled */}return next;});
  const [confirmRelease,setConfirmRelease]=useState(false);
  const current=screens.find(x=>x.id===screen)!;
  const loadBeds=useCallback(async(id:string)=>{
@@ -87,6 +92,7 @@ export function BedBoard({screen}:{screen:Screen}){
  const opened=useRef(false);
  useEffect(()=>{if(opened.current||state!=="ready"||!wards.length)return;opened.current=true;setWard(wards[0].wardId);void loadBeds(wards[0].wardId);},[state,wards,loadBeds]);
  const who=usePatientIdentities(beds.flatMap(b=>b.patientId?[b.patientId]:[]));
+ const bedAllergy=usePatientAllergyStatus(bed?.patientId,lang);
  const occupantOf=(b:Bed)=>b.patientId?patientLabel(who[b.patientId],lang):"—";
  const stateOf=(b:Bed)=>b.status==="OUT_OF_SERVICE"?t.outOfService:b.assignmentId?t.occupied:t.free;
  const run=async(route:string,body:object)=>{
@@ -139,7 +145,7 @@ export function BedBoard({screen}:{screen:Screen}){
    identifier={bed.patientId.slice(0,8)}
    location={`${activeWard?activeWard.ward+" · ":""}${t.bed} ${bed.bed}`}
    demographics={bed.assignedAt?`${t.since}: ${showTime(bed.assignedAt)}`:undefined}
-   allergy={{status:"unknown"}}
+   allergy={bedAllergy}
    lang={lang}
   />}
  </>;
@@ -186,15 +192,15 @@ export function BedBoard({screen}:{screen:Screen}){
    {!beds.length?<p role="status">{t.noBeds}</p>:!visibleBeds.length?<p role="status">{t.noMatchingBeds}</p>:bedView==="grid"?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(240px,1fr))",gap:"0.75rem",marginTop:"0.75rem"}}>
     {visibleBeds.map(b=>{
      const kind=bedKind(b),m=metaOf(b.bedId),isSel=bed?.bedId===b.bedId;
-     const toneBg=kind==="out"?"#F5F3EE":kind==="occupied"?"#F4F8FB":"#F2F9F4";
-     const toneBorder=isSel?"#073656":kind==="out"?"#A69F92":kind==="occupied"?"#2563EB":"#2B7A4B";
-     return <div key={b.bedId} style={{border:`${isSel?2:1}px solid ${toneBorder}`,background:toneBg,borderRadius:"8px",padding:"0.75rem",display:"flex",flexDirection:"column",gap:"0.45rem"}}>
+     const toneBg=kind==="out"?"var(--canvas,#F7F5F0)":kind==="occupied"?"var(--info-bg-v3,#EAF2FB)":"var(--success-bg-v3,#EAF6ED)";
+     const toneBorder=isSel?"var(--brand,#073656)":kind==="out"?"var(--neutral-border,#8897A8)":kind==="occupied"?"var(--info-fg,#174B83)":"var(--success-fg,#166534)";
+     return <div key={b.bedId} style={{border:`${isSel?2:1}px solid ${toneBorder}`,background:toneBg,borderRadius:"var(--radius-card,8px)",padding:"0.75rem",display:"flex",flexDirection:"column",gap:"0.45rem"}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"0.5rem"}}>
        <button className={act.secondary+" button"} type="button" aria-pressed={isSel} onClick={()=>setBed(b)} style={{padding:"0.3rem 0.6rem"}}><BedSingle aria-hidden="true"/><strong>{b.bed}</strong></button>
        <span style={{fontSize:"0.75rem",fontWeight:600,textTransform:"uppercase",color:toneBorder}}>{stateOf(b)}</span>
       </div>
-      <div style={{fontSize:"0.9rem",fontWeight:b.patientId?600:400,color:"#0f172a"}}>{occupantOf(b)}</div>
-      {b.assignedAt&&<div style={{fontSize:"0.78rem",color:"#475569",fontVariantNumeric:"tabular-nums"}}>{t.since}: {showTime(b.assignedAt)}</div>}
+      <div style={{fontSize:"0.9rem",fontWeight:b.patientId?600:400,color:"var(--text,#172B4D)"}}>{occupantOf(b)}</div>
+      {b.assignedAt&&<div style={{fontSize:"0.78rem",color:"var(--secondary,#475569)",fontVariantNumeric:"tabular-nums"}}>{t.since}: {showTime(b.assignedAt)}</div>}
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0.35rem",fontSize:"0.76rem",borderTop:"1px solid rgba(0,0,0,0.08)",paddingTop:"0.45rem"}}>
        <label style={{display:"flex",flexDirection:"column",gap:"0.15rem"}}><span>EVS</span>
         <select aria-label={`${b.bed} EVS`} value={m.evs} onChange={e=>setMeta(b.bedId,{evs:e.target.value as "CLEAN"|"DIRTY"|"IN_PROGRESS"})} style={{fontSize:"0.76rem",padding:"0.2rem"}}>

@@ -63,10 +63,10 @@ export default function TriageReassessmentReview(){
    setNext(page.nextAfterRevision);setPhase("ready");requestAnimationFrame(()=>statusRef.current?.focus());
   }catch{if(!controller.signal.aborted){setRecords([]);setPhase("unavailable");}}
  },[patientId,caseId]);
- const {stale,clearStale}=useSafeVisibilityRefresh({dirty:!!(patientId||caseId||records.length),onRefresh:()=>{if(patientId&&caseId)void read(0);}});
+ const {stale,dismiss}=useSafeVisibilityRefresh({isDirty:!!(patientId||caseId||records.length),onPassiveRefresh:()=>{if(patientId&&caseId)void read(0);}});
  return <section className="syn-audit" data-real-screen-id="M03-S04" lang={locale} aria-label={t.history}>
   <div id="audit-content" className="syn-audit-panel">
-   {stale&&<RefreshNotice lang={locale} onRefresh={()=>{clearStale();if(patientId&&caseId)void read(0);}} onDismiss={clearStale}/>}
+   <RefreshNotice visible={stale} lang={locale} onRefresh={()=>{dismiss();if(patientId&&caseId)void read(0);}} onDismiss={dismiss}/>
    <p>{t.intro}</p>
    <form noValidate onSubmit={e=>{e.preventDefault();setRecords([]);setNext(null);void read(0);}} className="syn-audit-form">
     <TriageCasePicker id="tr-case" lang={locale} value={caseId} onChange={r=>{setPatientId(r?.patientId??"");setCaseId(r?.caseId??"");}}/>

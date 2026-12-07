@@ -4,6 +4,7 @@ import {call,dietProblem,newKey,parseCodes,validCodes} from "../../lib/nutrition
 import type {AuditEvent,Failure,Order,Page} from "../../lib/nutrition/client";
 import {enumLabel,errorKey,safetyLabel} from "../../lib/nutrition/i18n";
 import {Ban,Check,Pencil,RefreshCw,Send,X} from "lucide-react";
+import {FacilityDateTimeInput,facilityNowInput,isoToFacilityInput} from "../dashboards/kit";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carriedPatient,PatientSelect,staffShort,useWardPatients} from "./ui";
 
 const DIETS=["REGULAR","DIABETIC","RENAL","CARDIAC","LOW_SODIUM","HIGH_PROTEIN","CLEAR_LIQUID","FULL_LIQUID","PUREED","NIL_BY_MOUTH"];
@@ -14,9 +15,7 @@ const STATUSES=["PRESCRIBED","APPROVED","SUPERSEDED","CANCELLED","REVOKED","EXPI
 type Form={patientRef:string;clinicalOrderRef:string;diet:string;texture:string;restrictions:string;excludedAllergens:string;
  mealTiming:string[];specialInstructions:string;effectiveFrom:string;effectiveTo:string;reason:string};
 function localInput(iso?:string|null){
- const d=iso?new Date(iso):new Date();
- const p=(n:number)=>String(n).padStart(2,"0");
- return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+ return iso?isoToFacilityInput(iso):facilityNowInput();
 }
 function blank(patient=""):Form{
  return {patientRef:patient,clinicalOrderRef:"",diet:"REGULAR",texture:"NORMAL",restrictions:"",excludedAllergens:"",
@@ -134,8 +133,8 @@ function Inner(){
        <div className={styles.checkRow}>{MEALS.map(m=><label key={m} className={styles.check}>
         <input type="checkbox" checked={form.mealTiming.includes(m)} disabled={form.diet==="NIL_BY_MOUTH"}
          onChange={e=>edit("mealTiming",e.target.checked?[...form.mealTiming,m]:form.mealTiming.filter(x=>x!==m))}/>{enumLabel(lang,"meal",m)}</label>)}</div></fieldset>
-      <Field id="of-from" label={t("or.form.from")}><input id="of-from" type="datetime-local" className={styles.input} value={form.effectiveFrom} onChange={e=>edit("effectiveFrom",e.target.value)}/></Field>
-      <Field id="of-to" label={t("or.form.to")}><input id="of-to" type="datetime-local" className={styles.input} value={form.effectiveTo} onChange={e=>edit("effectiveTo",e.target.value)}/></Field>
+      <Field id="of-from" label={t("or.form.from")}><FacilityDateTimeInput id="of-from" lang={lang} value={form.effectiveFrom} onChange={val=>edit("effectiveFrom",val)}/></Field>
+      <Field id="of-to" label={t("or.form.to")}><FacilityDateTimeInput id="of-to" lang={lang} value={form.effectiveTo} onChange={val=>edit("effectiveTo",val)}/></Field>
       <Field id="of-instr" label={t("or.form.instructions")} wide><textarea id="of-instr" className={styles.input} maxLength={500} value={form.specialInstructions} onChange={e=>edit("specialInstructions",e.target.value)}/></Field>
       {mode==="amend"&&<Field id="of-reason" label={t("or.form.reason")} wide><input id="of-reason" className={styles.input} maxLength={300} value={form.reason} onChange={e=>edit("reason",e.target.value)}/></Field>}
      </div>

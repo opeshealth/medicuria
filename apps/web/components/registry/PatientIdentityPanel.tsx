@@ -6,6 +6,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {PencilLine,Users,RefreshCw} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
+import {takePatientHandoff} from "../encounters/patient-handoff";
 import {canRequestCorrection,duplicatePanelMode,duplicateFlag,DUPLICATE_CANDIDATE_ROUTE_CONNECTED,type DuplicateFlag,type Row} from "../../lib/registry/patient-filter";
 import {ageYears,sexLabel,recordNumber,OPEN_PATIENT_KEY} from "../../lib/registry/patient-search";
 import {PatientAttributesPanel,type AttributeLeaveGuard} from "./PatientAttributes";
@@ -49,7 +50,8 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
  },[screen,t]);
  useEffect(()=>{
   if(screen!=="M01-S03")return;
-  let id="";try{id=sessionStorage.getItem(OPEN_PATIENT_KEY)??"";sessionStorage.removeItem(OPEN_PATIENT_KEY);}catch{}
+  let id=takePatientHandoff()??"";
+  if(!id){try{id=sessionStorage.getItem(OPEN_PATIENT_KEY)??"";sessionStorage.removeItem(OPEN_PATIENT_KEY);}catch{}}
   if(/^[a-f0-9-]{36}$/i.test(id))void open(id);
  },[screen,open]);
  if(screen==="M01-S01")return <section data-m01-panel={screen} lang={lang}><PatientSearch lang={lang}/></section>;

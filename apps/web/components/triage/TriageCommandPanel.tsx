@@ -8,6 +8,7 @@ import {useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import cx from "../../app/workforce/clinical/triage-review.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {FacilityDateTimeInput} from "../dashboards/kit";
 import {csrfHeader} from "../../lib/clinical-bff";
 type Locale="en"|"fr";
 export type TriageCommandScreen="M03-S03"|"M03-S04"|"M03-S05";
@@ -255,7 +256,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
     <label className={styles.field} htmlFor="s03-oc">{t.s03.obsCode}<input id="s03-oc" value={f.obsCode} maxLength={64} autoComplete="off" onChange={e=>set("obsCode")(e.target.value)}/></label>
     <label className={styles.field} htmlFor="s03-ov">{t.s03.obsValue}<input id="s03-ov" value={f.obsValue} maxLength={256} autoComplete="off" onChange={e=>set("obsValue")(e.target.value)}/></label>
     <label className={styles.field} htmlFor="s03-ou">{t.s03.obsUnit}<input id="s03-ou" value={f.obsUnit} maxLength={48} autoComplete="off" onChange={e=>set("obsUnit")(e.target.value)}/></label>
-    <label className={styles.field} htmlFor="s03-ot">{t.s03.obsTime}<input id="s03-ot" type="datetime-local" value={f.obsTime} onChange={e=>set("obsTime")(e.target.value)}/></label>
+    <FacilityDateTimeInput id="s03-ot" label={t.s03.obsTime} lang={lang} value={f.obsTime} onChange={v=>set("obsTime")(v)}/>
    </div>
    <div className={styles.actions}><button type="button" disabled={busy||stage!=="ASSESSING"||!need(f.obsCode,f.obsValue,f.obsUnit)} onClick={()=>{const at=isoOrNow(f.obsTime);if(!at){setNotice(t.invalid);return;}void run([{action:"OBSERVATION_RECORD",extra:{observation:{id:crypto.randomUUID(),code:f.obsCode,value:f.obsValue,unit:f.obsUnit,takenAt:at}}}]);}}><Save size={20} aria-hidden="true"/>{t.s03.addObs}</button></div>
    <p className={styles.footer}>{t.s03.scores}</p>

@@ -11,7 +11,7 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
-import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities,WardPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {ArrowLeft,ClipboardList,ChevronRight,Ban,Check,ClipboardCheck,CircleCheck,Eraser,FilePen,Inbox,Pencil,Plus,Undo2,RefreshCw,Save,Send,Trash2,User,UserPlus,X} from "lucide-react";
@@ -348,7 +348,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
       <Field lang={lang} label={t.categoryName} required><input id="nw-tcat" value={f.categoryName} maxLength={200} onChange={e=>set("categoryName")(e.target.value)}/></Field>
       <Field lang={lang} label={t.taskDescription} required wide><textarea id="nw-tdesc" rows={3} maxLength={500} value={f.taskDescription} onChange={e=>set("taskDescription")(e.target.value)}/></Field>
       <Field lang={lang} label={t.priority} required><select id="nw-tpri" value={f.priority} onChange={e=>set("priority")(e.target.value)}><option value="">{t.select}</option><option value="ROUTINE">{t.routine}</option><option value="URGENT">{t.urgent}</option><option value="ASAP">{t.asap}</option><option value="STAT">{t.stat}</option></select></Field>
-      <Field lang={lang} label={t.dueAt} required><input type="datetime-local" id="nw-tdue" value={f.dueAt} onChange={e=>set("dueAt")(e.target.value)}/></Field>
+      <FacilityDateTimeInput id="nw-tdue" lang={lang} label={t.dueAt} required value={f.dueAt} onChange={set("dueAt")}/>
       <Field lang={lang} label={t.carePlanLink}><select id="nw-tplan" value={f.taskPlan} onChange={e=>set("taskPlan")(e.target.value)}><option value="">{t.select}</option>{(planList.rows??[]).filter(p=>p.status==="ACTIVE"||p.status==="REVISED").map(planOption)}</select></Field>
      </FormSection>
      <FormActions primary={t.createTask} icon={<Plus aria-hidden="true"/>} primaryClassName={styles.primaryAction} busy={busy} disabled={!taskReady}/></>)}

@@ -1,5 +1,6 @@
 'use client';
 import {stateLabel} from "../lib/clinical/server-message";
+import {screenPath} from "../lib/app-shell/workforce-routes.mjs";
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {showTime,useFacilityProfile} from '../lib/facility-profile';
 import {TriageCaseSession,TriageAuditPager,triageAction,type CaseSessionView,type TriageAuditRecord} from '@medicuria/ux-core';
@@ -150,7 +151,7 @@ export function TriageCaseWorkspace({session,patientId,caseId,locale='en',grante
    <ol className={styles.steps}>
     <li className={styles.step} data-done={reached(stage,'CALLED')}><h3>1. {t.s1}</h3><p>{t.s1h}</p>{stepState(reached(stage,'CALLED'))}</li>
     <li className={styles.step}><h3>2. {t.s2}</h3><p>{t.s2h}</p>
-     <div className={styles.actions}><a className={styles.link} href="/workforce/clinical/M06-S01">{t.s2link}</a></div></li>
+     <div className={styles.actions}><a className={styles.link} href={screenPath("M06-S01")}>{t.s2link}</a></div></li>
     <li className={styles.step} data-done={reached(stage,'ASSESSED')}><h3>3. {t.s3}</h3><p>{t.s3h}</p><p className={styles.stepState}>{t.priority}</p>
      {stepState(reached(stage,'ASSESSED'))}{group(['REASSESSMENT_REQUESTED'])}</li>
     <li className={styles.step} data-done={reached(stage,'ASSESSED')}><h3>4. {t.s4}</h3><p>{t.s4h}</p>{stepState(reached(stage,'ASSESSED'))}

@@ -9,6 +9,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useCallback,useEffect,useState} from "react";
 import {api,type Row} from "../../lib/insurance/client";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import styles from "./insurance.module.css";
 import actions from "../shared-pickers/actions.module.css";
 import {PayerSettings} from "./PayerSettings";
@@ -139,6 +140,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
  const checks=useInsuranceList(screen==="M20-S01"&&selected?"eligibility/"+selected.id:null,"limit=50",stamp);
  const payers=useInsuranceList("payers","limit=100",stamp);
  const patientName=usePatientNames(rows.map(r=>String(r.patient_ref??"")));
+ const allergyStatus=usePatientAllergyStatus(selected?.patient_ref?String(selected.patient_ref):null,lang);
  const payerName=(id:unknown)=>String(payers.rows.find(p=>p.id===id)?.name??(lang==="fr"?"Payeur non lu":"Payer not read"));
  const run:Run=async(path,body,confirmText)=>{
   if(busy)return {saved:false,refusal:null};
@@ -174,6 +176,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
  const usable=state==="ready"||state==="error";
  return <section className={styles.root}>
   <div className={styles.head} data-module-id="M20" data-screen-id={screen} data-title={current[lang]}>
+   <h1>{current[lang]}</h1>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.notice} role="note">{t.warning}</p>
@@ -197,7 +200,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
    </table></div>}
    {selected&&<details className={styles.details} open key={selected.id}>
     <summary>{t.detail}</summary>
-    {Boolean(selected.patient_ref)&&<PatientBanner name={patientName(selected.patient_ref)} identifier={String(selected.patient_ref).slice(0,8)} demographics={`${payerName(selected.payer_id)} · ${name(selected.status)}`} allergy={{status:"unknown"}} lang={lang}/>}
+    {Boolean(selected.patient_ref)&&<PatientBanner name={patientName(selected.patient_ref)} identifier={String(selected.patient_ref).slice(0,8)} demographics={`${payerName(selected.payer_id)} · ${name(selected.status)}`} allergy={allergyStatus} lang={lang}/>}
     {detailFailed&&<p role="alert">{insuranceRefusal(detailFailed,lang)}</p>}
     <InsuranceRecord x={x} record={full??selected}/>
    </details>}

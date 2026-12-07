@@ -1,4 +1,5 @@
 "use client";
+import {FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
 import {CheckField} from "../dashboards/kit/Form";
 import {BadgeCheck,Check,Download,RefreshCw,Scale,Send,Undo2,Upload,X} from "lucide-react";
 import {useRef,useState} from "react";
@@ -126,7 +127,7 @@ function Inner(){
       <Field id="cf-r" required label={t("pa.providerRef")}><input id="cf-r" autoComplete="off" className={`${styles.input} ${styles.mono}`} value={conf.ref} onChange={e=>{setConf({...conf,ref:e.target.value.trim()});key.current=newKey();}}/></Field>
       <Field id="cf-a" required label={t("pa.confirmedAmount")}><input id="cf-a" inputMode="decimal" className={`${styles.input} ${styles.mono}`} value={conf.amount} onChange={e=>{setConf({...conf,amount:e.target.value.trim()});key.current=newKey();}}/></Field>
       <Field id="cf-c" required label={t("pa.confirmCurrency")} hint={t("pa.confirmCurrencyHint")}><input id="cf-c" className={styles.input} maxLength={3} value={conf.currency} onChange={e=>setConf({...conf,currency:e.target.value.trim().toUpperCase()})}/></Field>
-      <Field id="cf-t" required label={t("pa.confirmAt")}><input id="cf-t" type="datetime-local" className={styles.input} value={conf.at} onChange={e=>setConf({...conf,at:e.target.value})}/></Field></>
+      <Field id="cf-t" required label={t("pa.confirmAt")}><FacilityDateTimeInput id="cf-t" required lang={lang} value={conf.at} onChange={val=>setConf({...conf,at:val})}/></Field></>
       :<Field id="cf-f" required label={t("pa.failReason")} wide><input id="cf-f" className={styles.input} maxLength={300} value={conf.reason} onChange={e=>setConf({...conf,reason:e.target.value})}/></Field>}
      <div className={styles.actions}><ActionButton icon={conf.fail?X:BadgeCheck} label={conf.fail?t("pa.fail"):t("pa.confirm")} busy={busy} reason={confReason}
       onClick={()=>void run(()=>call("POST",`payments/${conf.id}/confirmation`,{key:key.current,body:conf.fail?{success:false,failureReason:conf.reason.trim()}:{success:true,providerRef:conf.ref,amount:conf.amount,currency:conf.currency,confirmedAt:new Date(conf.at).toISOString()}}),()=>{setConf(null);key.current=newKey();setDone(t("common.updated"));})}/>

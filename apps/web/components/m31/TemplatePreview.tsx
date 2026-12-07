@@ -4,7 +4,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {PrintMark} from "../print-marks/PrintMark";
-import {CheckField,Field} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field} from "../dashboards/kit";
 import {UnreadList} from "../app-shell/ListRead";
 import {PREVIEW_MODES,accessibilityChecks,canApprove,nextAction,previewWidth} from "../../lib/m31/template-designer";
 import type {Item,PreviewMode,Strings,StoredDefinition,TemplateField} from "../../lib/m31/template-designer";
@@ -16,7 +16,8 @@ export function PreviewField({field,lang,value,onChange,idPrefix}:{field:Templat
  return <Field lang={lang} label={label} required={required} wide={field.type==="textarea"}>
   {field.type==="select"?<select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value=""></option>{(field.options||[]).map(o=><option key={o.value} value={o.value}>{o.label[lang]}</option>)}</select>:
    field.type==="textarea"?<textarea id={id} rows={3} value={value} onChange={e=>onChange(e.target.value)}/>:
-   <input id={id} type={field.type==="datetime"?"datetime-local":field.type} value={value} autoComplete="off" onChange={e=>onChange(e.target.value)}/>}
+   field.type==="datetime"?<FacilityDateTimeInput id={id} lang={lang} required={required} value={value} onChange={onChange}/>:
+   <input id={id} type={field.type} value={value} autoComplete="off" onChange={e=>onChange(e.target.value)}/>}
  </Field>;
 }
 /** M31-S03: desktop, mobile and print previews of the saved definition, followed by the approval decisions. */

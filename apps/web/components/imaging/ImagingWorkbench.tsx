@@ -12,7 +12,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import type {FormEvent,ReactNode} from "react";
-import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote,confirmAccessible} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote,confirmAccessible} from "../dashboards/kit";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {api} from "../../lib/scheduling/client";
@@ -334,7 +334,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <Field label={t.modality} lang={lang} required error={need("acquire",/^[A-Z]{1,4}$/.test(f.modality))}><input id="im-mod" value={f.modality} maxLength={4} autoComplete="off" onChange={e=>set("modality")(e.target.value.toUpperCase())}/></Field>
     <Field label={t.series} lang={lang} required><input id="im-ser" type="number" min={0} max={10000} inputMode="numeric" value={f.series} onChange={e=>set("series")(e.target.value)}/></Field>
     <Field label={t.instances} lang={lang} required><input id="im-ins" type="number" min={0} max={1000000} inputMode="numeric" value={f.instances} onChange={e=>set("instances")(e.target.value)}/></Field>
-    <Field label={t.performed} lang={lang} required error={need("acquire",!!f.performed)}><input id="im-at" type="datetime-local" value={f.performed} onChange={e=>set("performed")(e.target.value)}/></Field>
+    <FacilityDateTimeInput id="im-at" label={t.performed} lang={lang} required value={f.performed} onChange={set("performed")}/>
    </FormSection>
    <CheckField id="im-id" label={t.identity} lang={lang} required checked={f.identity} onChange={set("identity")} error={need("acquire",f.identity)}/>
    <FormActions primary={t.s04a} primaryClassName={primary} icon={<CheckCheck {...I}/>} busy={busy} secondary={<button type="button" className={secondary} onClick={resetTarget}><X {...I}/>{t.close}</button>}/></form>}

@@ -4,6 +4,7 @@ import {useCallback,useEffect,useState} from "react";
 import type {FormEvent} from "react";
 import {Check,CircleCheck,Plus,RefreshCw,Send,TriangleAlert,X} from "lucide-react";
 import styles from "../../app/workforce/operations/operations.module.css";
+import {FacilityDateTimeInput} from "../dashboards/kit";
 import {useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
@@ -140,7 +141,7 @@ function DispatchResponse(){
 }
 
 function TripEvent(){
- const {t}=useT();const L=useLabels(L_K);const EVENTS=useLabels(EVENTS_K);
+ const {t,lang}=useT();const L=useLabels(L_K);const EVENTS=useLabels(EVENTS_K);
  const [trip,setTrip]=useState("");
  const [type,setType]=useState("PICKUP");
  const [at,setAt]=useState("");
@@ -170,8 +171,7 @@ function TripEvent(){
     <label className={styles.opsField} htmlFor="m25-event-type"><span>{L.eventType}</span>
      <select id="m25-event-type" value={type} onChange={e=>setType(e.target.value)}>
       {Object.entries(EVENTS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-    <label className={styles.opsField} htmlFor="m25-event-at"><span>{L.occurred}</span>
-     <input id="m25-event-at" type="datetime-local" value={at} onChange={e=>setAt(e.target.value)} aria-invalid={!atOk}/></label>
+    <FacilityDateTimeInput id="m25-event-at" label={L.occurred} lang={lang} value={at} onChange={setAt}/>
     <label className={styles.opsField} htmlFor="m25-event-lat"><span>{L.lat}</span>
      <input id="m25-event-lat" type="text" inputMode="decimal" value={lat} onChange={e=>setLat(e.target.value)} autoComplete="off"/></label>
     <label className={styles.opsField} htmlFor="m25-event-lon"><span>{L.lon}</span>

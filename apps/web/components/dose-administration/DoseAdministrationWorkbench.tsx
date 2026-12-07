@@ -7,7 +7,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {Field,FormActions,FormSection,PatientBanner,RequiredNote,facilityInputToIso,getFacilityZoneLabel,useConfirmDialog} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,facilityInputToIso,getFacilityZoneLabel,useConfirmDialog} from "../dashboards/kit";
 import {PatientPicker} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
 import {UnreadList} from "../app-shell/ListRead";
@@ -15,6 +15,7 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {handOff,takeContext} from "../../lib/dose-administration/task-context";
 import {uuid} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/dose-administration/client";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {dict,errorText,type Lang,type Key} from "./dose-administration-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -44,7 +45,8 @@ function codedOf(system:string,code:string){return system.trim()||code.trim()?{s
 
 function NavIcon({id}:{id:DoseAdministrationScreen}){const Icon=NAV_ICONS[id];return <Icon className="icon-md" aria-hidden="true"/>;}
 function Text({id,text,value,set,lang,required,type,numeric,hint}:{id:string;text:string;value:string;set:(v:string)=>void;lang:Lang;required?:boolean;type?:string;numeric?:boolean;hint?:string}){
- return <Field label={text} lang={lang} required={required} hint={hint}><input id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} step={type==="datetime-local"?1:undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>set(e.target.value)}/></Field>;
+ if(type==="datetime-local")return <Field label={text} lang={lang} required={required} hint={hint}><FacilityDateTimeInput id={id} lang={lang} required={required} step={1} value={value} onChange={set}/></Field>;
+ return <Field label={text} lang={lang} required={required} hint={hint}><input id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>set(e.target.value)}/></Field>;
 }
 function Choice({id,text,value,set,options,render,empty,lang,required}:{id:string;text:string;value:string;set:(v:string)=>void;options:readonly string[];render:(v:string)=>string;empty:string;lang:Lang;required?:boolean}){
  return <Field label={text} lang={lang} required={required}><select id={id} value={value} onChange={e=>set(e.target.value)}><option value="">{empty}</option>{options.map(o=><option key={o} value={o}>{render(o)}</option>)}</select></Field>;
@@ -170,6 +172,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  </FormSection>;
  const siteFields=<>{txt("m09-ss","siteSystem","siteSystem")}{txt("m09-sc","siteCode","siteCode")}</>;
  const heading=SCREENS.find(s=>s.id===screen)!;
+ const allergyStatus=usePatientAllergyStatus(f.patient,lang);
  const taskLink=(target:DoseAdministrationScreen,text:string,go:()=>void)=><a href={screenPath(target)} onClick={go}><ChevronRight className="icon-sm" aria-hidden="true"/>{text}</a>;
  const field=(label:Key,value:ReactNode)=><div><dt>{t(label)}</dt><dd>{value||"-"}</dd></div>;
  return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
@@ -179,7 +182,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   <p role="note" className={styles.muted}>{t("banner")}</p>
   <div aria-live="polite" role="status">{busy?t("loading"):notice}</div>
   {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}<div role="alert">{error}</div>
-  {f.patient&&uuid.test(f.patient)&&<PatientBanner name={name(f.patient)} identifier={short(f.patient)} demographics={mar?(mar.safety.complete?t("safetyComplete"):t("safetyIncomplete"))+" · "+t("safetyRevision")+" "+mar.safety.revision:undefined} location={selected?doseLabel(selected):undefined} allergy={{status:"unknown"}} lang={lang}/>}
+  {f.patient&&uuid.test(f.patient)&&<PatientBanner name={name(f.patient)} identifier={short(f.patient)} demographics={mar?(mar.safety.complete?t("safetyComplete"):t("safetyIncomplete"))+" · "+t("safetyRevision")+" "+mar.safety.revision:undefined} location={selected?doseLabel(selected):undefined} allergy={allergyStatus} lang={lang}/>}
   {screen==="M09-S01"&&<>
    <section className={styles.panel} aria-labelledby="m09-due"><h2 id="m09-due">{t("dueHeading")}</h2>
     <div className={styles.actions}><button className={actions.secondary} type="button" disabled={reading} onClick={()=>void loadWork()}><RefreshCw aria-hidden="true"/>{t("load")}</button></div>
@@ -211,8 +214,8 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
         const cellDoses=doses.filter(d=>slotOf(d.scheduledAt)===sl.id);
         return <td key={sl.id} style={{verticalAlign:"top",minWidth:"150px"}}>{cellDoses.length===0?<span className={styles.muted}>—</span>:cellDoses.map(d=>{
          const go=()=>handOff({patient:mar.patientId,dose:d.doseId,orderVersion:String(d.orderVersion)});
-         const bg=d.late?"#FDECEC":d.status==="ADMINISTERED"?"#ECF6EF":d.status==="HELD"||d.status==="REFUSED"?"#FFF5E5":"#F7F5F0";
-         const bd=d.late?"#C83A3A":d.status==="ADMINISTERED"?"#2B7A4B":d.status==="HELD"||d.status==="REFUSED"?"#C07A16":"#D7D2C8";
+         const bg=d.late?"var(--danger-bg-v3,#FDECEC)":d.status==="ADMINISTERED"?"var(--success-bg-v3,#EAF6ED)":d.status==="HELD"||d.status==="REFUSED"?"var(--warning-bg-v3,#FFF4D8)":"var(--canvas,#F7F5F0)";
+         const bd=d.late?"var(--danger-border,#C47B7B)":d.status==="ADMINISTERED"?"var(--success-border,#72A483)":d.status==="HELD"||d.status==="REFUSED"?"var(--warning-border,#B28A48)":"var(--divider,#D9E0E7)";
          return <div key={d.doseId} data-dose-status={d.status} style={{border:`1px solid ${bd}`,background:bg,borderRadius:"6px",padding:"0.45rem 0.55rem",marginBottom:"0.35rem",fontSize:"0.84rem"}}>
           <div style={{fontWeight:600,fontVariantNumeric:"tabular-nums"}}>{when(d.scheduledAt)} · {statusText(d.status)}{d.late?` (${t("late")})`:""}</div>
           <div style={{display:"flex",gap:"0.5rem",flexWrap:"wrap",marginTop:"0.25rem"}}>
@@ -228,8 +231,8 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
     </>}
    </section></>}
   {screen==="M09-S02"&&<section className={styles.panel}><p className={styles.muted}>{t("checkHint")}</p><p className={styles.muted}>{t("manualHint")}</p>
-   <div style={{border:"1px solid var(--border-subtle,#d7d2c8)",background:"#F7F5F0",borderRadius:"8px",padding:"0.85rem 1rem",marginBottom:"1rem"}}>
-    <div style={{display:"flex",alignItems:"center",gap:"0.5rem",fontWeight:600,marginBottom:"0.5rem",color:"#073656"}}><ScanBarcode className="icon-md" aria-hidden="true"/>{lang==="fr"?"Vérification par code-barres au chevet (BCMA)":"Bedside Barcode Verification (BCMA)"}</div>
+   <div style={{border:"1px solid var(--divider,#D9E0E7)",background:"var(--canvas,#F7F5F0)",borderRadius:"var(--radius-card,8px)",padding:"0.85rem 1rem",marginBottom:"1rem"}}>
+    <div style={{display:"flex",alignItems:"center",gap:"0.5rem",fontWeight:600,marginBottom:"0.5rem",color:"var(--brand,#073656)"}}><ScanBarcode className="icon-md" aria-hidden="true"/>{lang==="fr"?"Vérification par code-barres au chevet (BCMA)":"Bedside Barcode Verification (BCMA)"}</div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:"0.75rem",alignItems:"end"}}>
      <Field label={lang==="fr"?"Code-barres bracelet patient":"Patient wristband barcode"} lang={lang}><input id="m09-bcma-wb" value={bcmaWristband} onChange={e=>setBcmaWristband(e.target.value)} placeholder="WB-..." autoComplete="off"/></Field>
      <Field label={lang==="fr"?"Code-barres produit / médicament":"Medication unit-dose barcode"} lang={lang}><input id="m09-bcma-med" value={bcmaMedCode} onChange={e=>setBcmaMedCode(e.target.value)} placeholder="NDC / GTIN / Code" autoComplete="off"/></Field>
@@ -250,12 +253,12 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   {screen==="M09-S03"&&<section className={styles.panel}><Form lang={lang} onSubmit={()=>void record()}>{picker}
     <FormSection legend={t("checkLegend")} columns={2}>{txt("m09-chk","checkId","checkId")}{txt("m09-sr","safetyRev","safetyRev",{required:true,numeric:true})}</FormSection>
     {givenFields}
-    <FormSection legend={t("whenLegend")} columns={2} note={t("actorNote")}>{siteFields}{txt("m09-at","occurredAt","occurredAt",{required:true,type:"datetime-local"})}
+    <FormSection legend={t("whenLegend")} columns={2} note={t("actorNote")}>{siteFields}<FacilityDateTimeInput id="m09-at" label={t("occurredAt")} lang={lang} required value={f.occurredAt} onChange={up("occurredAt")}/>
      <Choice id="m09-mode" text={t("entryMode")} value={f.entryMode} set={v=>setF(x=>({...x,entryMode:v,lateReason:"",downtimeRef:""}))} options={["REALTIME","LATE","DOWNTIME"]} render={v=>t(("mode_"+v) as Key)} empty={t("select")} lang={lang} required/>
      {(f.entryMode==="LATE"||f.entryMode==="DOWNTIME")&&txt("m09-lr","lateReason","lateReason",{required:true})}{f.entryMode==="DOWNTIME"&&txt("m09-dt","downtimeRef","downtimeRef",{required:true})}{txt("m09-att","attestationId","attestationId")}</FormSection>
     <FormActions primary={t("record")} icon={<Save aria-hidden="true"/>} busy={busy}/></Form></section>}
   {screen==="M09-S04"&&<section className={styles.panel}><Form lang={lang} onSubmit={()=>void recordOutcome()}>{picker}
-    <FormSection legend={t("s04")} columns={2}><Choice id="m09-out" text={t("outcome")} value={f.outcome} set={up("outcome")} options={["OMITTED","REFUSED","HELD"]} render={v=>t(("outcome_"+v) as Key)} empty={t("select")} lang={lang} required/>{txt("m09-rc2","reasonCode","reasonCode",{required:true})}{txt("m09-at","outcomeAt","occurredAt",{required:true,type:"datetime-local"})}{txt("m09-esc","escalationRef","escalationRef")}{txt("m09-rev","reviewAt","reviewAt",{type:"datetime-local"})}</FormSection>
+    <FormSection legend={t("s04")} columns={2}><Choice id="m09-out" text={t("outcome")} value={f.outcome} set={up("outcome")} options={["OMITTED","REFUSED","HELD"]} render={v=>t(("outcome_"+v) as Key)} empty={t("select")} lang={lang} required/>{txt("m09-rc2","reasonCode","reasonCode",{required:true})}<FacilityDateTimeInput id="m09-at" label={t("outcomeAt")} lang={lang} required value={f.occurredAt} onChange={up("occurredAt")}/>{txt("m09-esc","escalationRef","escalationRef")}<FacilityDateTimeInput id="m09-rev" label={t("reviewAt")} lang={lang} value={f.reviewAt} onChange={up("reviewAt")}/></FormSection>
     <FormActions primary={t("recordOutcome")} icon={<Save aria-hidden="true"/>} busy={busy}/></Form></section>}
   {screen==="M09-S05"&&<section className={styles.panel}><Form lang={lang} onSubmit={()=>void correct()}>{picker}
     <div className={styles.actions}><button className={actions.secondary} type="button" disabled={busy||!f.dose} onClick={()=>void loadHistory()}><RefreshCw aria-hidden="true"/>{t("load")}</button></div>
@@ -266,7 +269,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
       {field("actor",short(hist.record.actorId))}{hist.record.witnessId?field("witness",short(hist.record.witnessId)):null}</dl>
      <h2>{t("corrections")}</h2>{hist.corrections.length===0?<p>{t("noCorrections")}</p>:<ol>{hist.corrections.map(c=><li key={String(c.correctionId)}>{stateLabel(String(c.kind),lang)} · {String(c.reasonCode)} · {t("actor")} {short(c.actorId)}{c.witnessId?" · "+t("witness")+" "+short(c.witnessId):""} · {t("recordedAt")} {showTime(String(c.recordedAt))}</li>)}</ol>}</div>}
     <FormSection legend={t("correctionLegend")} columns={2} note={t("correctionNote")}><Choice id="m09-kind" text={t("kind")} value={f.kind} set={up("kind")} options={["AMEND","ENTERED_IN_ERROR"]} render={v=>t(("kind_"+v) as Key)} empty={t("select")} lang={lang} required/>{txt("m09-rc2","reasonCode","reasonCode",{required:true})}
-     {f.kind==="AMEND"&&<>{txt("m09-dv","doseValue","doseValue",{numeric:true})}{txt("m09-us","unitSystem","unitSystem")}{txt("m09-uc","unitCode","unitCode")}{txt("m09-rs","routeSystem","routeSystem")}{txt("m09-rcd","routeCode","routeCode")}{siteFields}{txt("m09-at","occurredAt","occurredAt",{type:"datetime-local"})}</>}
+     {f.kind==="AMEND"&&<>{txt("m09-dv","doseValue","doseValue",{numeric:true})}{txt("m09-us","unitSystem","unitSystem")}{txt("m09-uc","unitCode","unitCode")}{txt("m09-rs","routeSystem","routeSystem")}{txt("m09-rcd","routeCode","routeCode")}{siteFields}<FacilityDateTimeInput id="m09-at" label={t("occurredAt")} lang={lang} value={f.occurredAt} onChange={up("occurredAt")}/></>}
      {txt("m09-att","attestationId","attestationId")}</FormSection>
     <FormActions primary={t("submitCorrection")} icon={<Send aria-hidden="true"/>} busy={busy} disabled={!hist}/></Form></section>}
   <p className={styles.muted}>{t("footer")}</p>

@@ -16,7 +16,7 @@ import styles from "./pharmacy.module.css";
 import {PharmacySettings} from "./PharmacySettings";
 import {LabelSheet,ManifestSheet,PRINT_TEXT} from "./PharmacyPrints";
 import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {PatientBanner,useConfirmDialog} from "../dashboards/kit";
+import {FacilityDateTimeInput,PatientBanner,useConfirmDialog} from "../dashboards/kit";
 import actions from "../shared-pickers/actions.module.css";
 import {ArrowLeftRight,ArrowRight,Check,CheckCheck,ClipboardCheck,FilePlus,HandHelping,KeyRound,Lock,LockOpen,MousePointerClick,Package,PackageCheck,PackagePlus,Printer,RefreshCw,RotateCw,Search,Send,ShieldCheck,Tag,TriangleAlert,Undo2,X} from "lucide-react";
 const I={size:20,"aria-hidden":true} as const;
@@ -462,7 +462,7 @@ function HandoverScreen({t,get,post,busy,setNotice}:Props){
     <Pick t={t} id="ph-c" label={t.recipientCheck} required error={errors.check} value={f.check} onChange={set("check")} options={codes?.map(c=>({value:c,label:codeText(t,c)}))??null} hint={codes&&!codes.length?t.noChecks:undefined}/>
     <Input t={t} id="ph-q" label={t.quantity} required error={errors.quantity} value={f.quantity} onChange={set("quantity")} hint={t.prescribed+": "+s(d.quantity)+" "+s(d.unit)}/>
     <Input t={t} id="ph-w" label={t.witness} required={witnessRequired} error={errors.witness} value={f.witness} onChange={set("witness")}/>
-    <Input t={t} id="ph-o" type="datetime-local" label={t.occurred} required error={errors.occurred} value={f.occurred} onChange={set("occurred")}/>
+    <FacilityDateTimeInput id="ph-o" label={t.occurred} lang={lang} required value={f.occurred} onChange={set("occurred")}/>
    </FormSection>
    <CheckField id="ph-a" lang={lang} label={t.instructions} required error={errors.ack} checked={ack} onChange={setAck}/>
    <FormActions primary={t.handover} icon={<HandHelping {...I}/>} primaryClassName={styles.primaryAction} disabled={busy||d.status!=="AUTHORIZED"||Boolean(d.stopRequested)}

@@ -1,5 +1,6 @@
 "use client";
 import {Building2,Plus,UserCheck} from "lucide-react";
+import {FacilityDateTimeInput} from "../dashboards/kit/SafetyControls";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {useState} from "react";
@@ -70,7 +71,7 @@ export function WardAdminPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
    <FormSection legend={t.grantSection} columns={2}>
     <Field label={t.staff} lang={lang} required hint={t.staffHint}><input id="wa-staff" value={staff} maxLength={36} spellCheck={false} autoComplete="off" onChange={e=>setStaff(e.target.value.trim())}/></Field>
     <Field label={t.privilege} lang={lang} required><select id="wa-priv" value={privilege} onChange={e=>setPrivilege(e.target.value as typeof PRIVILEGES[number])}>{PRIVILEGES.map(p=><option key={p} value={p}>{stateLabel(p,lang)}</option>)}</select></Field>
-    <Field label={t.until} lang={lang}><input id="wa-until" type="datetime-local" value={until} onChange={e=>setUntil(e.target.value)}/></Field>
+    <Field label={t.until} lang={lang}><FacilityDateTimeInput id="wa-until" lang={lang} value={until} onChange={setUntil}/></Field>
    </FormSection>
    <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(grantWhy)} aria-describedby={grantWhy?"wa-grant-why":undefined}><UserCheck aria-hidden="true"/>{t.grant}</button></div>
    {grantWhy&&<small id="wa-grant-why">{grantWhy}</small>}

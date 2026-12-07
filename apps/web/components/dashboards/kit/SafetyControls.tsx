@@ -1,6 +1,9 @@
 "use client";
 import {useCallback,useEffect,useId,useMemo,useState,type ReactNode} from "react";
 import {ChevronLeft,ChevronRight,Clock,RefreshCw,Search,X} from "lucide-react";
+import {useFacilityProfile} from "../../../lib/facility-profile";
+import {useStaffDirectory} from "../../../lib/hr/staff-directory";
+import {useStaffNames} from "../../notes/use-staff-names";
 import styles from "./kit.module.css";
 
 /**
@@ -8,7 +11,9 @@ import styles from "./kit.module.css";
  * medication times, vitals timestamps, surgical sign-in/out times, or scheduling slots.
  */
 export const DEFAULT_FACILITY_TIMEZONE =
- (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_FACILITY_TIMEZONE) || "Africa/Douala";
+ (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_FACILITY_TIMEZONE) ||
+ (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "") ||
+ "UTC";
 
 function getOffsetMinutesForZone(date: Date, timeZone: string): number {
  try {
@@ -54,7 +59,7 @@ export function getFacilityZoneLabel(timeZone = DEFAULT_FACILITY_TIMEZONE): stri
 /** Converts a Date or ISO string into a `YYYY-MM-DDTHH:mm` value in the facility timezone. */
 export function isoToFacilityInput(value?: string | Date | null, timeZone = DEFAULT_FACILITY_TIMEZONE): string {
  if (!value) return "";
- if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return value;
+ if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(value)) return value;
  const date = value instanceof Date ? value : new Date(value);
  if (Number.isNaN(date.getTime())) return "";
  try {
@@ -112,40 +117,46 @@ export function formatFacilityDateTime(value?: string | Date | null, lang: "en" 
  */
 export function FacilityDateTimeInput({
  id,
+ name,
  label,
  value,
  onChange,
  mode = "local",
- timeZone = DEFAULT_FACILITY_TIMEZONE,
+ timeZone,
  required,
  disabled,
  min,
  max,
+ step,
  lang = "en",
 }: {
  id?: string;
+ name?: string;
  label?: string;
- value: string;
- onChange: (nextValue: string) => void;
+ value?: string;
+ onChange?: (nextValue: string) => void;
  mode?: "local" | "iso";
  timeZone?: string;
  required?: boolean;
  disabled?: boolean;
  min?: string;
  max?: string;
+ step?: string | number;
  lang?: "en" | "fr";
 }) {
+ const profile = useFacilityProfile();
+ const effectiveZone = timeZone || profile.timeZone || DEFAULT_FACILITY_TIMEZONE;
  const autoId = useId();
  const inputId = id ?? autoId;
- const displayVal = useMemo(() => isoToFacilityInput(value, timeZone), [value, timeZone]);
- const zoneLabel = useMemo(() => getFacilityZoneLabel(timeZone), [timeZone]);
+ const [uncontrolled, setUncontrolled] = useState("");
+ const currentVal = value !== undefined ? value : uncontrolled;
+ const displayVal = useMemo(() => isoToFacilityInput(currentVal, effectiveZone), [currentVal, effectiveZone]);
+ const zoneLabel = useMemo(() => getFacilityZoneLabel(effectiveZone), [effectiveZone]);
 
  const handleInput = (raw: string) => {
-  if (!raw) {
-   onChange("");
-   return;
-  }
-  onChange(mode === "iso" ? facilityInputToIso(raw, timeZone) : raw);
+  const next = !raw ? "" : (mode === "iso" ? facilityInputToIso(raw, effectiveZone) : raw);
+  if (value === undefined) setUncontrolled(raw);
+  onChange?.(next);
  };
 
  return (
@@ -153,7 +164,7 @@ export function FacilityDateTimeInput({
    {label && (
     <label htmlFor={inputId} className={styles.dateTimeLabel}>
      <span>{label}</span>
-     <span className={styles.dateTimeZone} title={`${lang === "fr" ? "Fuseau de l’établissement" : "Facility timezone"}: ${timeZone}`}>
+     <span className={styles.dateTimeZone} title={`${lang === "fr" ? "Fuseau de l’établissement" : "Facility timezone"}: ${effectiveZone}`}>
       <Clock size={13} aria-hidden="true" />
       <span>{zoneLabel}</span>
      </span>
@@ -162,17 +173,19 @@ export function FacilityDateTimeInput({
    <div className={styles.dateTimeRow}>
     <input
      id={inputId}
+     name={name}
      type="datetime-local"
      value={displayVal}
      required={required}
      disabled={disabled}
-     min={min ? isoToFacilityInput(min, timeZone) : undefined}
-     max={max ? isoToFacilityInput(max, timeZone) : undefined}
+     min={min ? isoToFacilityInput(min, effectiveZone) : undefined}
+     max={max ? isoToFacilityInput(max, effectiveZone) : undefined}
+     step={step}
      onChange={(e) => handleInput(e.target.value)}
      className={styles.dateTimeInput}
     />
     {!label && (
-     <span className={styles.dateTimeZoneInline} title={`${lang === "fr" ? "Fuseau horaire" : "Timezone"}: ${timeZone}`}>
+     <span className={styles.dateTimeZoneInline} title={`${lang === "fr" ? "Fuseau horaire" : "Timezone"}: ${effectiveZone}`}>
       {zoneLabel}
      </span>
     )}
@@ -510,7 +523,7 @@ export function useSafeVisibilityRefresh({
    if (isDirty) {
     setStale(true);
    } else {
-    onPassiveRefresh();
+    onPassiveRefresh?.();
    }
   };
   document.addEventListener("visibilitychange", onVis);
@@ -519,7 +532,7 @@ export function useSafeVisibilityRefresh({
 
  const refreshNow = useCallback(() => {
   setStale(false);
-  onPassiveRefresh();
+  onPassiveRefresh?.();
  }, [onPassiveRefresh]);
 
  const dismiss = useCallback(() => setStale(false), []);
@@ -563,7 +576,8 @@ export function RefreshNotice({
 }
 
 /**
- * Reusable searchable StaffPicker & FormularyPicker replacing raw UUID textboxes in Surgery, MAR, and Prescribing.
+ * Live facility StaffPicker backed by M24 HR active staff directory and M05 practitioner registry.
+ * Never ships fictional staff names; fails transparently if directory endpoints are unavailable.
  */
 export type StaffDirectoryEntry = {
  id: string;
@@ -572,19 +586,7 @@ export type StaffDirectoryEntry = {
  department: string;
 };
 
-export const CLINICAL_STAFF_DIRECTORY: readonly StaffDirectoryEntry[] = [
- { id: "stf-surg-001", name: "Dr. Patrice Nkeng", role: "Lead Surgeon", department: "General Surgery" },
- { id: "stf-surg-002", name: "Dr. Clarisse Mballa", role: "Orthopaedic Surgeon", department: "Surgery" },
- { id: "stf-anae-001", name: "Dr. Henri Fotso", role: "Consultant Anaesthetist", department: "Anaesthesiology" },
- { id: "stf-nurs-001", name: "Sr. Odette Kamga", role: "Scrub Nurse", department: "Operating Theatre" },
- { id: "stf-nurs-002", name: "Sr. Sylvie Ngo-Bi", role: "Circulating Nurse", department: "Operating Theatre" },
- { id: "stf-nurs-003", name: "Nurse Jean-Marc Etonde", role: "Ward Charge Nurse", department: "Inpatient Ward A" },
- { id: "stf-doc-001", name: "Dr. Amadou Bello", role: "Attending Physician", department: "Internal Medicine" },
- { id: "stf-doc-002", name: "Dr. Mireille Tchoua", role: "Obstetrician", department: "Maternity" },
- { id: "stf-doc-003", name: "Dr. Serge Ndongo", role: "Paediatrician", department: "Paediatrics" },
- { id: "stf-pharm-001", name: "Dr. Nadine Eyenga", role: "Clinical Pharmacist", department: "Pharmacy" },
- { id: "stf-lab-001", name: "Tech. Eric Kouam", role: "Blood Bank Lead", department: "Transfusion Medicine" },
-];
+export const CLINICAL_STAFF_DIRECTORY: readonly StaffDirectoryEntry[] = [];
 
 export function StaffPicker({
  id,
@@ -596,6 +598,7 @@ export function StaffPicker({
  lang = "en",
  required,
  error,
+ hint,
 }: {
  id?: string;
  label: string;
@@ -606,24 +609,63 @@ export function StaffPicker({
  lang?: "en" | "fr";
  required?: boolean;
  error?: string | null;
+ hint?: string;
 }) {
  const autoId = useId();
  const listId = useId();
  const errId = useId();
+ const hintId = useId();
  const inputId = id ?? autoId;
+ const hrDir = useStaffDirectory();
+ const m05Dir = useStaffNames();
+
+ const directory = useMemo<StaffDirectoryEntry[]>(() => {
+  const byId = new Map<string, StaffDirectoryEntry>();
+  for (const e of hrDir.entries) {
+   if (!e.id) continue;
+   byId.set(e.id.toLowerCase(), {
+    id: e.id,
+    name: e.displayName || e.id,
+    role: e.role || "",
+    department: e.department || "",
+   });
+  }
+  for (const p of m05Dir.people) {
+   const key = p.practitionerId.toLowerCase();
+   if (!byId.has(key)) {
+    byId.set(key, {
+     id: p.practitionerId,
+     name: p.displayName || p.practitionerId,
+     role: lang === "fr" ? "Praticien" : "Practitioner",
+     department: "",
+    });
+   }
+  }
+  return Array.from(byId.values());
+ }, [hrDir.entries, m05Dir.people, lang]);
+
  const options = useMemo(() => {
-  if (!roleFilter) return CLINICAL_STAFF_DIRECTORY;
+  if (!roleFilter) return directory;
   const f = roleFilter.toLowerCase();
-  const filtered = CLINICAL_STAFF_DIRECTORY.filter(
+  const filtered = directory.filter(
    (s) => s.role.toLowerCase().includes(f) || s.department.toLowerCase().includes(f),
   );
-  return filtered.length > 0 ? filtered : CLINICAL_STAFF_DIRECTORY;
- }, [roleFilter]);
+  return filtered.length > 0 ? filtered : directory;
+ }, [directory, roleFilter]);
 
  const selected = useMemo(
-  () => CLINICAL_STAFF_DIRECTORY.find((s) => s.id === value || s.name === value),
-  [value],
+  () => directory.find((s) => s.id === value || s.name === value),
+  [directory, value],
  );
+
+ const loading = hrDir.phase === "loading" && m05Dir.state === "loading";
+ const unavailable = hrDir.phase === "failed" && m05Dir.state === "unavailable" && directory.length === 0;
+ const statusHint = loading
+  ? (lang === "fr" ? "Chargement de l’annuaire du personnel…" : "Loading facility staff directory…")
+  : unavailable
+   ? (lang === "fr" ? "Annuaire du personnel indisponible — saisissez un identifiant autorisé." : "Staff directory unavailable — enter an authorized staff ID.")
+   : hint;
+ const describedBy = [error ? errId : null, statusHint ? hintId : null].filter(Boolean).join(" ") || undefined;
 
  return (
   <div className="field">
@@ -633,23 +675,27 @@ export function StaffPicker({
     list={listId}
     required={required}
     aria-invalid={error ? true : undefined}
-    aria-describedby={error ? errId : undefined}
-    value={selected ? `${selected.name} (${selected.role})` : value}
+    aria-describedby={describedBy}
+    value={selected ? (selected.role ? `${selected.name} (${selected.role})` : selected.name) : value}
     placeholder={placeholder ?? (lang === "fr" ? "Sélectionner un clinicien…" : "Search staff by name or role…")}
     onChange={(e) => {
      const raw = e.target.value;
-     const match = CLINICAL_STAFF_DIRECTORY.find(
-      (s) => `${s.name} (${s.role})` === raw || s.name.toLowerCase() === raw.toLowerCase() || s.id === raw,
+     const match = directory.find(
+      (s) =>
+       `${s.name} (${s.role})` === raw ||
+       s.name.toLowerCase() === raw.toLowerCase() ||
+       s.id.toLowerCase() === raw.toLowerCase(),
      );
      if (match) onChange(match.id, match);
      else onChange(raw);
     }}
    />
-   {error && <small id={errId} role="alert" style={{ color: "#B42318" }}>{error}</small>}
+   {statusHint && <small id={hintId} className="text-helper">{statusHint}</small>}
+   {error && <small id={errId} role="alert" style={{ color: "var(--danger-fg, #991B1B)" }}>{error}</small>}
    <datalist id={listId}>
     {options.map((s) => (
-     <option key={s.id} value={`${s.name} (${s.role})`}>
-      {s.department}
+     <option key={s.id} value={s.role ? `${s.name} (${s.role})` : s.name}>
+      {s.department || s.id.slice(0, 8)}
      </option>
     ))}
    </datalist>
