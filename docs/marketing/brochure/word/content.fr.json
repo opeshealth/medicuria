@@ -62,7 +62,7 @@
     "t": "title",
     "r": [
      {
-      "x": "Les soins ralentissent quand les dossiers restent sur papier ou dans des systèmes séparés.",
+      "x": "Papier et silos freinent les soins.",
       "b": false
      }
     ]
@@ -327,7 +327,7 @@
     "t": "title",
     "r": [
      {
-      "x": "Un patient, un dossier, de l'accueil jusqu'au service",
+      "x": "Un patient. Un dossier.",
       "b": false
      }
     ]
@@ -706,7 +706,7 @@
     "t": "title",
     "r": [
      {
-      "x": "Au lit du patient, les contrôles font partie du flux",
+      "x": "Les contrôles font partie du flux",
       "b": false
      }
     ]
@@ -1340,6 +1340,54 @@
     "t": "h3",
     "r": [
      {
+      "x": "Diagnostics et pharmacie",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "5 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Laboratoire",
+      "9 écrans"
+     ],
+     [
+      "Imagerie et radiologie",
+      "7 écrans"
+     ],
+     [
+      "Dispensation en pharmacie",
+      "7 écrans"
+     ],
+     [
+      "Banque de sang",
+      "6 écrans"
+     ],
+     [
+      "Appareils et passerelles",
+      "5 écrans"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
       "x": "Soins cliniques",
       "b": false
      }
@@ -1404,7 +1452,7 @@
     "t": "h3",
     "r": [
      {
-      "x": "Diagnostics et pharmacie",
+      "x": "Personnel",
       "b": false
      }
     ]
@@ -1413,7 +1461,7 @@
     "t": "note",
     "r": [
      {
-      "x": "5 modules",
+      "x": "2 modules",
       "b": false
      }
     ]
@@ -1422,24 +1470,12 @@
     "t": "table",
     "rows": [
      [
-      "Laboratoire",
-      "9 écrans"
-     ],
-     [
-      "Imagerie et radiologie",
-      "7 écrans"
-     ],
-     [
-      "Dispensation en pharmacie",
-      "7 écrans"
-     ],
-     [
-      "Banque de sang",
+      "Ressources humaines et paie",
       "6 écrans"
      ],
      [
-      "Appareils et passerelles",
-      "5 écrans"
+      "Identités et accès",
+      "7 écrans"
      ]
     ],
     "cols": [
@@ -1447,6 +1483,39 @@
      22
     ],
     "plain": true
+   }
+  ]
+ },
+ {
+  "page": "p07-08-modules",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "La plateforme",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "La plateforme, suite",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Les finances, les équipes et les services communs qui font tourner chaque espace de travail.",
+      "b": false
+     }
+    ]
    },
    {
     "t": "h3",
@@ -1503,39 +1572,6 @@
      22
     ],
     "plain": true
-   }
-  ]
- },
- {
-  "page": "p07-08-modules",
-  "dark": false,
-  "blocks": [
-   {
-    "t": "eyebrow",
-    "r": [
-     {
-      "x": "La plateforme",
-      "b": false
-     }
-    ]
-   },
-   {
-    "t": "title",
-    "r": [
-     {
-      "x": "La plateforme, suite",
-      "b": false
-     }
-    ]
-   },
-   {
-    "t": "lead",
-    "r": [
-     {
-      "x": "Les finances, les équipes et les services communs qui font tourner chaque espace de travail.",
-      "b": false
-     }
-    ]
    },
    {
     "t": "h3",
@@ -1565,42 +1601,6 @@
      [
       "Assurance et remboursements",
       "6 écrans"
-     ]
-    ],
-    "cols": [
-     78,
-     22
-    ],
-    "plain": true
-   },
-   {
-    "t": "h3",
-    "r": [
-     {
-      "x": "Personnel",
-      "b": false
-     }
-    ]
-   },
-   {
-    "t": "note",
-    "r": [
-     {
-      "x": "2 modules",
-      "b": false
-     }
-    ]
-   },
-   {
-    "t": "table",
-    "rows": [
-     [
-      "Ressources humaines et paie",
-      "6 écrans"
-     ],
-     [
-      "Identités et accès",
-      "7 écrans"
      ]
     ],
     "cols": [
@@ -2071,6 +2071,42 @@
     "t": "h3",
     "r": [
      {
+      "x": "Dans chaque en-tête",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Recherche de patient",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Bascule EN | FR",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "État de la connexion",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
       "x": "Votre rôle décide de ce que vous voyez",
       "b": false
      }
@@ -2089,7 +2125,7 @@
     "t": "note",
     "r": [
      {
-      "x": "Source : les écrans communs du catalogue de l’application, et les faits d’accès et d’audit énoncés page 6.",
+      "x": "Source : les écrans communs du catalogue de l’application, l’en-tête de l’application, et les faits d’accès et d’audit énoncés page 6.",
       "b": false
      }
     ]
@@ -2444,6 +2480,15 @@
     "r": [
      {
       "x": "Pour en savoir plus, rendez-vous sur medicuria.com",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Développé par Opes Health Systems",
       "b": false
      }
     ]

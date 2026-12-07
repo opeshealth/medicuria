@@ -62,7 +62,7 @@
     "t": "title",
     "r": [
      {
-      "x": "Care slows down where records sit on paper or stay locked in separate systems.",
+      "x": "Paper and silos slow care down.",
       "b": false
      }
     ]
@@ -327,7 +327,7 @@
     "t": "title",
     "r": [
      {
-      "x": "One patient, one record, from the front desk to the ward",
+      "x": "One patient. One record.",
       "b": false
      }
     ]
@@ -706,7 +706,7 @@
     "t": "title",
     "r": [
      {
-      "x": "At the bedside, the checks stay in the workflow",
+      "x": "Bedside checks stay in the workflow",
       "b": false
      }
     ]
@@ -1340,6 +1340,54 @@
     "t": "h3",
     "r": [
      {
+      "x": "Diagnostics and pharmacy",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "5 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Laboratory",
+      "9 screens"
+     ],
+     [
+      "Imaging and radiology",
+      "7 screens"
+     ],
+     [
+      "Pharmacy dispensing",
+      "7 screens"
+     ],
+     [
+      "Blood bank",
+      "6 screens"
+     ],
+     [
+      "Devices and gateways",
+      "5 screens"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
       "x": "Clinical",
       "b": false
      }
@@ -1404,7 +1452,7 @@
     "t": "h3",
     "r": [
      {
-      "x": "Diagnostics and pharmacy",
+      "x": "Workforce",
       "b": false
      }
     ]
@@ -1413,7 +1461,7 @@
     "t": "note",
     "r": [
      {
-      "x": "5 modules",
+      "x": "2 modules",
       "b": false
      }
     ]
@@ -1422,24 +1470,12 @@
     "t": "table",
     "rows": [
      [
-      "Laboratory",
-      "9 screens"
-     ],
-     [
-      "Imaging and radiology",
-      "7 screens"
-     ],
-     [
-      "Pharmacy dispensing",
-      "7 screens"
-     ],
-     [
-      "Blood bank",
+      "Human resources and payroll",
       "6 screens"
      ],
      [
-      "Devices and gateways",
-      "5 screens"
+      "Identity and access",
+      "7 screens"
      ]
     ],
     "cols": [
@@ -1447,6 +1483,39 @@
      22
     ],
     "plain": true
+   }
+  ]
+ },
+ {
+  "page": "p07-08-modules",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "The platform",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "The platform, continued",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Money, people and the shared services that keep every workspace running.",
+      "b": false
+     }
+    ]
    },
    {
     "t": "h3",
@@ -1503,39 +1572,6 @@
      22
     ],
     "plain": true
-   }
-  ]
- },
- {
-  "page": "p07-08-modules",
-  "dark": false,
-  "blocks": [
-   {
-    "t": "eyebrow",
-    "r": [
-     {
-      "x": "The platform",
-      "b": false
-     }
-    ]
-   },
-   {
-    "t": "title",
-    "r": [
-     {
-      "x": "The platform, continued",
-      "b": false
-     }
-    ]
-   },
-   {
-    "t": "lead",
-    "r": [
-     {
-      "x": "Money, people and the shared services that keep every workspace running.",
-      "b": false
-     }
-    ]
    },
    {
     "t": "h3",
@@ -1565,42 +1601,6 @@
      [
       "Insurance and claims",
       "6 screens"
-     ]
-    ],
-    "cols": [
-     78,
-     22
-    ],
-    "plain": true
-   },
-   {
-    "t": "h3",
-    "r": [
-     {
-      "x": "Workforce",
-      "b": false
-     }
-    ]
-   },
-   {
-    "t": "note",
-    "r": [
-     {
-      "x": "2 modules",
-      "b": false
-     }
-    ]
-   },
-   {
-    "t": "table",
-    "rows": [
-     [
-      "Human resources and payroll",
-      "6 screens"
-     ],
-     [
-      "Identity and access",
-      "7 screens"
      ]
     ],
     "cols": [
@@ -2071,6 +2071,42 @@
     "t": "h3",
     "r": [
      {
+      "x": "In every header",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Patient search",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "English | French switch",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Connection status",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
       "x": "Your role decides what you see",
       "b": false
      }
@@ -2089,7 +2125,7 @@
     "t": "note",
     "r": [
      {
-      "x": "Source: the shared screens in the app catalogue, and the access-control and audit facts stated on page 6.",
+      "x": "Source: the shared screens in the app catalogue, the app header, and the access-control and audit facts stated on page 6.",
       "b": false
      }
     ]
@@ -2444,6 +2480,15 @@
     "r": [
      {
       "x": "To learn more, visit medicuria.com",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Developed by Opes Health Systems",
       "b": false
      }
     ]

@@ -43,6 +43,7 @@ UI = {
  "id": '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.500 1.700-2 3-2s2.500.5 3 2M14 10h4M14 13h3"/>',
  "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
  "check": '<path d="M5 12l5 5L20 7"/>',
+ "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.500 3 14.500 0 18M12 3c-3 3.500-3 14.500 0 18"/>',
 }
 SHARED_ICON = ["key", "shield", "id", "home", "search", "gear", "lock", "deny", "alert", "wifi", "help", "page"]
 # shared screens keyed by id order in the catalogue (G-S01..G-S12)
@@ -67,8 +68,9 @@ TXT = {
   l2="Twelve shared screens carry the same safeguards for every role, whichever module a person works in.",
   gh={"in": "Getting in", "work": "Finding and working", "wrong": "When something goes wrong"},
   band_h="Your role decides what you see", band="Each role has a fixed list of permitted actions, kept on the server. A refused request opens its own screen and is recorded in the audit trail.",
-  src2="Source: the shared screens in the app catalogue, and the access-control and audit facts stated on page 6.",
-  fo=lambda n: "Medicuria | medicuria.com | %d" % n),
+  src2="Source: the shared screens in the app catalogue, the app header, and the access-control and audit facts stated on page 6.",
+  hdr_h="In every header", hdr=["Patient search", "English | French switch", "Connection status"],
+  fo=lambda n: "medicuria.com | %d" % n),
  "fr": dict(
   e1="Soins spécialisés", h1="Huit spécialités, un seul dossier",
   l1="Chaque spécialité a ses écrans d’évaluation, de traitement et de suivi, dans le même dossier.",
@@ -81,8 +83,9 @@ TXT = {
   l2="Douze écrans communs offrent les mêmes garde-fous à chaque rôle, quel que soit le module utilisé.",
   gh={"in": "Se connecter", "work": "Trouver et travailler", "wrong": "Quand quelque chose ne va pas"},
   band_h="Votre rôle décide de ce que vous voyez", band="Chaque rôle a une liste fixe d’actions permises, conservée sur le serveur. Une demande refusée ouvre son propre écran et est consignée dans la piste d’audit.",
-  src2="Source : les écrans communs du catalogue de l’application, et les faits d’accès et d’audit énoncés page 6.",
-  fo=lambda n: "Medicuria | medicuria.com | %d" % n),
+  src2="Source : les écrans communs du catalogue de l’application, l’en-tête de l’application, et les faits d’accès et d’audit énoncés page 6.",
+  hdr_h="Dans chaque en-tête", hdr=["Recherche de patient", "Bascule EN | FR", "État de la connexion"],
+  fo=lambda n: "medicuria.com | %d" % n),
 }
 STYLE = """
 .x .eyebrow{margin-bottom:var(--s1)}
@@ -112,6 +115,10 @@ STYLE = """
 .sgrp ul{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:0 var(--s4)}
 .sgrp li{display:flex;align-items:center;gap:var(--s2);padding:4.6mm 0;border-bottom:.3mm solid var(--line);font-size:var(--t-md);font-weight:600;color:var(--navy);line-height:1.25}
 .sgrp li .id{font-weight:400;font-size:var(--t-xs);color:var(--muted)}
+.hdr{margin-top:var(--s3);border-top:.3mm solid var(--line);padding-top:var(--s2)}
+.hdr h3{font-family:var(--serif);font-weight:400;font-size:var(--t-lg);color:var(--navy);margin-bottom:var(--s2)}
+.hdr ul{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2)}
+.hdr li{display:flex;align-items:center;gap:var(--s2);font-size:var(--t-md);font-weight:600;color:var(--navy)}
 .band{margin-top:var(--s3);background:var(--navy);border-radius:var(--radius);padding:var(--s3);display:grid;grid-template-columns:9mm 1fr;gap:var(--s2);align-items:start}
 .band .icon{background:none;color:#fff}
 .band h3{font-family:var(--serif);font-weight:400;font-size:var(--t-lg);color:#fff;margin-bottom:1mm}
@@ -126,7 +133,7 @@ def page9(lang):
         "".join("<dt>%s</dt><dd>%s</dd>" % (t["st"][i], html.escape(p[key][k])) for i, key in enumerate(("assessmentGroups", "treatmentGroups", "followupGroups"))))
         for p in packages)
     steps = "".join('<div class="step"><b>%d</b>%s</div>' % (i + 1, html.escape(s)) for i, s in enumerate(t["flow"]))
-    return ('<section class="page x"><div class="eyebrow">%s</div><h1>%s</h1><p class="lead">%s</p><div class="pk">%s</div>'
+    return ('<section class="page x"><div class="rule-t"></div><div class="eyebrow">%s</div><h1>%s</h1><p class="lead">%s</p><div class="pk">%s</div>'
             '<div class="gate">%s<div><b>%s</b><p>%s</p></div></div><p class="src">%s</p>%s</section>') % (
             t["e1"], t["h1"], t["l1"], cards, icon(UI["shield"]), t["gate_h"], t["gate"], t["src1"], folio(lang, 9))
 def page10(lang):
@@ -135,7 +142,8 @@ def page10(lang):
     for gid, ids in GROUPS:
         lis = "".join('<li>%s<span>%s<br><span class="id">%s</span></span></li>' % (icon(UI[SH_ICON[i]], True), html.escape(SH[i][lang]), "") for i in ids)
         blocks += '<section class="sgrp"><h2>%s</h2><ul>%s</ul></section>' % (t["gh"][gid], lis)
-    return ('<section class="page x mist"><div class="eyebrow">%s</div><h1>%s</h1><p class="lead">%s</p><div class="sg">%s</div>'
+    hdr = '<div class="hdr"><h3>%s</h3><ul>%s</ul></div>' % (t["hdr_h"], "".join('<li>%s<span>%s</span></li>' % (icon(UI[k], True), html.escape(x)) for k, x in zip(("search", "globe", "wifi"), t["hdr"])))
+    return ('<section class="page x mist"><div class="rule-t"></div><div class="eyebrow">%s</div><h1>%s</h1><p class="lead">%s</p><div class="sg">%s</div>' + hdr +
             '<div class="band">%s<div><h3>%s</h3><p>%s</p></div></div><p class="src">%s</p>%s</section>') % (
             t["e2"], t["h2"], t["l2"], blocks, icon(UI["lock"]), t["band_h"], t["band"], t["src2"], folio(lang, 10))
 out = os.path.join(HERE, "pages", "p09-10-extra")

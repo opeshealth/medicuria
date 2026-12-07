@@ -51,6 +51,7 @@
 .hero .logo{width:60mm;height:auto;display:block}
 .hero h1{font-size:var(--t-2xl);line-height:1.12;color:#fff}
 .hero .url{font-size:var(--t-xl);font-family:var(--serif);color:#fff;border-top:1mm solid var(--teal);padding-top:var(--s2);display:inline-block}
+.hero .by{font-size:var(--t-md);color:#B9C8D6;margin-top:var(--s3)}
 .hero .url small{display:block;font-family:var(--sans);font-size:var(--t-md);color:#B9C8D6;margin-bottom:1mm}
 .hero .seal{width:90mm;height:90mm;display:block}
 .honest{background:#fff;border-radius:var(--radius);padding:var(--s4) var(--s4) var(--s3);margin-top:auto;margin-bottom:var(--s3)}
@@ -71,6 +72,7 @@
 
 <section class="page p9">
   <header class="head">
+    <div class="rule-t"></div>
     <p class="eyebrow">From first look to your own servers</p>
     <h2>Getting started</h2>
     <p class="lead">It runs on your own servers and installs in approved steps.</p>
@@ -117,7 +119,7 @@
     <div class="prep"><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg></span><p><b>Servers.</b> Ubuntu Server 24.04 LTS on x86-64. No minimum size is published; an inventory does not prove capacity.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg></span><p><b>Platform and database.</b> Kubernetes 1.29 or newer, and PostgreSQL 18.6 over verified TLS.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.7-2 3-2s2.5.5 3 2M15 10h4M15 14h4"/></svg></span><p><b>Sign-in.</b> Your own OpenID Connect service over HTTPS.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2 2"/></svg></span><p><b>Keys and names.</b> Key custody, a TLS certificate and DNS names.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 12H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1zM6 16h.01M10 16h.01"/></svg></span><p><b>Backup.</b> A backup destination and a rehearsed restore.</p></div><div class="pi"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5m-9 6 2 2 3-3"/></svg></span><p><b>People.</b> Facility settings, a named installer and a separate approver.</p></div></div>
   </div>
   <p class="foot">Evaluation and planning guidance. Hospital production use is not yet released: see the back cover.</p>
-  <footer class="folio"><img src="../../shared/brand/medicuria-logo.svg" alt="Medicuria"><span>11 · Getting started</span></footer>
+  <footer class="folio"><img src="../../shared/brand/medicuria-logo.svg" alt="Medicuria"><span>medicuria.com &nbsp;|&nbsp; 11</span></footer>
 </section>
 
 
@@ -128,6 +130,7 @@
       <!-- src: apps/web/app/login/page.tsx (tagline EN and FR), docs/authority architecture v2.1 (official tagline) -->
       <h1>Africa medical intelligence synchronized</h1>
       <p class="url"><small>To learn more, visit</small>medicuria.com</p>
+      <p class="by">Developed by Opes Health Systems</p>
     </div>
     <img class="seal" src="../../shared/brand/medicuria-seal-reversed.svg" alt="" aria-hidden="true">
   </div>
@@ -138,7 +141,7 @@
     <div class="hrow"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><div><div class="top"><h3>The demo</h3><span class="pill">Available to evaluate</span></div><p>English and French workspaces with synthetic records, on a desktop computer.</p></div></div><div class="hrow"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg></span><div><div class="top"><h3>The installation manager</h3><span class="pill">Available to evaluate</span></div><p>Build and run it in a lab to inventory a site, save an installation plan and verify signed offline packages.</p></div></div><div class="hrow"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M10 21v-5h4v5M12 8v4M10 10h4"/></svg></span><div><div class="top"><h3>Use in a hospital</h3><span class="pill solid">Not yet released</span></div><p>Hospital production use is not released. Independent engineering acceptance is not yet complete for any of the 40 modules, and each hospital must finish its own identity, installation, recovery and clinical acceptance steps. Until then, use the demo and the manager to evaluate and plan.</p></div></div>
     <p class="src">Status as published in the project README, 29 November 2026.</p>
   </div>
-  <footer class="folio"><img src="../../shared/brand/medicuria-logo-reversed.svg" alt="Medicuria"><span>12 · Back cover</span></footer>
+  <footer class="folio"><img src="../../shared/brand/medicuria-logo-reversed.svg" alt="Medicuria"><span>medicuria.com &nbsp;|&nbsp; 12</span></footer>
 </section>
 
 </body>
