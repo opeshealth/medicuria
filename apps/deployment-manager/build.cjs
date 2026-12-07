@@ -27,7 +27,9 @@ webpack({
   if (fs.existsSync(interDir)) {
     fs.cpSync(interDir, path.join(output, "assets/fonts/inter"), {recursive: true});
   }
-  const styles = ["../../packages/ux-core/src/action-colors.css", "src/styles.css"];
-  fs.writeFileSync(path.join(output, "assets/styles.css"), styles.map(file => fs.readFileSync(path.join(root, file), "utf8")).join("\n"));
+  const styles = ["../../packages/ux-core/src/action-colors.css", "src/styles.css"]
+    .map(file => path.join(root, file))
+    .filter(filePath => fs.existsSync(filePath));
+  fs.writeFileSync(path.join(output, "assets/styles.css"), styles.map(filePath => fs.readFileSync(filePath, "utf8")).join("\n"));
   process.stdout.write(stats.toString({all: false, assets: true}) + "\n");
 });
