@@ -651,7 +651,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
     step={field.kind==="number"?"1":undefined}
     value={value} onChange={e=>handler(field.key,e.target.value)}
     maxLength={field.kind==="number"?undefined:2048} autoComplete="off"
-    placeholder={field.kind==="text"?t("wb.enter",{label:fieldLabel(field).toLowerCase()}):undefined}/>}
+    placeholder={field.kind==="text"?t("wb.enter",{label:fieldLabel(field).toLowerCase()}):undefined}/>
   </label>;
  };
  const safetyRequirement=codeLabel(t,flow.safety,"gate.");
