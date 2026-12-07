@@ -180,10 +180,10 @@ export function urgentItems(role,reads,now=Date.now()){
 }
 
 const EN={
- myWork:"My work",lists:"Work lists",quickActions:"Quick actions",refresh:"Refresh",open:"Open",loading:"Loading…",updated:"Read at {t}",showing:"Showing {n} of {m}",atLeast:"at least {n}",
+ lists:"Work lists",open:"Open",loading:"Loading…",updated:"Read at {t}",showing:"Showing {n} of {m}",atLeast:"at least {n}",
  empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",
  off:"This module is not switched on for this hospital yet.",unavailable:"Unavailable. This list could not be read, so this does not mean there is nothing waiting.",
- service:"{n} of your work lists could not be read. Their figures are not shown.",urgentTitle:"Needs attention now",noUrgent:"No urgent exceptions in the lists that could be read.",
+ urgentTitle:"Needs attention now",noUrgent:"No urgent exceptions in the lists that could be read.",
  notConnected:"Not connected",attention:"Needs attention",check:"To check",
  priority:{STAT:"STAT",ASAP:"ASAP",URGENT:"Urgent",ROUTINE:"Routine"},
  pharmacy:{actions:{queue:"Open the dispensing queue",workbench:"Prepare dispensing",release:"Review a clinical release",exceptions:"Review dispensing exceptions",stock:"Check medicine stock"},title:"Pharmacy",subtitle:"Prescriptions, interventions, register checks and stock alerts",
@@ -233,10 +233,10 @@ const EN={
   transfusionReactions:"Transfusion reactions open",expiredUnits:"Expired units still held"},
 };
 const FR={
- myWork:"Mon travail",lists:"Listes de travail",quickActions:"Actions rapides",refresh:"Actualiser",open:"Ouvrir",loading:"Chargement…",updated:"Lu à {t}",showing:"{n} affichés sur {m}",atLeast:"au moins {n}",
+ lists:"Listes de travail",open:"Ouvrir",loading:"Chargement…",updated:"Lu à {t}",showing:"{n} affichés sur {m}",atLeast:"au moins {n}",
  empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",
  off:"Ce module n’est pas encore activé pour cet hôpital.",unavailable:"Indisponible. Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",
- service:"{n} de vos listes de travail n’ont pas pu être lues. Leurs chiffres ne sont pas affichés.",urgentTitle:"À traiter maintenant",noUrgent:"Aucune urgence dans les listes qui ont pu être lues.",
+ urgentTitle:"À traiter maintenant",noUrgent:"Aucune urgence dans les listes qui ont pu être lues.",
  notConnected:"Non connecté",attention:"À traiter",check:"À vérifier",
  priority:{STAT:"STAT",ASAP:"Dès que possible",URGENT:"Urgent",ROUTINE:"Routine"},
  pharmacy:{actions:{queue:"Ouvrir la file de dispensation",workbench:"Préparer la dispensation",release:"Examiner une libération clinique",exceptions:"Examiner les exceptions de dispensation",stock:"Vérifier le stock de médicaments"},title:"Pharmacie",subtitle:"Prescriptions, interventions, contrôles du registre et alertes de stock",

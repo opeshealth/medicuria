@@ -7,18 +7,18 @@ export const metadata={title:"Medicuria patient portal",robots:{index:false,foll
 
 const copy={
  en:{
-  title:"Patient portal", body:"Open your record, request an appointment or read messages from your care team.",
-  access:"Patient access", note:"Use your verified patient session to open your own record or that of a dependent you are authorised to represent.",
-  enter:"Open patient portal", documents:"Blank document samples",
-  samples:"View the hospital’s blank templates. They contain no patient information.",
-  browse:"Browse document samples", home:"Back to Medicuria"
+  title:"Patient portal", body:"See your appointments, your results and your documents, and read messages from your care team.",
+  access:"Your record", note:"Sign in to open your own record, or the record of someone you look after and are allowed to act for.",
+  enter:"Sign in", documents:"Hospital forms",
+  samples:"See the hospital’s blank forms before your visit. They contain no personal information.",
+  browse:"See the forms", home:"Hospital home page"
  },
  fr:{
-  title:"Portail patient", body:"Consultez votre dossier, demandez un rendez-vous ou lisez les messages de votre équipe soignante.",
-  access:"Accès patient", note:"Une session patient vérifiée vous permet d’ouvrir votre dossier ou celui d’une personne que vous êtes autorisé à représenter.",
-  enter:"Ouvrir le portail patient", documents:"Modèles de documents vierges",
-  samples:"Consultez les modèles vierges de l’hôpital. Ils ne contiennent aucune information patient.",
-  browse:"Consulter les modèles", home:"Retour à Medicuria"
+  title:"Portail patient", body:"Consultez vos rendez-vous, vos résultats et vos documents, et lisez les messages de votre équipe soignante.",
+  access:"Votre dossier", note:"Connectez-vous pour ouvrir votre dossier, ou celui d’une personne dont vous vous occupez et que vous pouvez représenter.",
+  enter:"Se connecter", documents:"Formulaires de l’hôpital",
+  samples:"Consultez les formulaires vierges de l’hôpital avant votre visite. Ils ne contiennent aucune information personnelle.",
+  browse:"Voir les formulaires", home:"Page d’accueil de l’hôpital"
  }
 };
 
@@ -34,11 +34,11 @@ export default async function PortalEntry({searchParams}:{searchParams:Promise<{
   <div className={styles.cards}>
    <section className={styles.card}>
     <UserRound aria-hidden="true"/><h2>{t.access}</h2><p>{t.note}</p>
-    <Link href={"/portal/patient?lang="+locale} style={{gap:"var(--space-2)"}}><LogIn aria-hidden="true" style={{width:"var(--icon-sm)",height:"var(--icon-sm)"}}/>{t.enter}</Link>
+    <Link href={"/portal/patient?lang="+locale} style={{gap:"var(--space-2)"}}><LogIn aria-hidden="true" className="icon-sm"/>{t.enter}</Link>
    </section>
    <section className={styles.card}>
     <Files aria-hidden="true"/><h2>{t.documents}</h2><p>{t.samples}</p>
-    <Link href={"/portal/documents?lang="+locale} style={{gap:"var(--space-2)"}}><ArrowRight aria-hidden="true" style={{width:"var(--icon-sm)",height:"var(--icon-sm)"}}/>{t.browse}</Link>
+    <Link href={"/portal/documents?lang="+locale} style={{gap:"var(--space-2)"}}><ArrowRight aria-hidden="true" className="icon-sm"/>{t.browse}</Link>
    </section>
   </div>
  </main>;

@@ -3,7 +3,7 @@ import {useState,type ReactNode} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {TabList,TabPanel} from "../dashboards/kit/Controls";
 
-export interface StackedTab {
+interface StackedTab {
  id:string;
  labelEn:string;
  labelFr:string;
@@ -23,7 +23,7 @@ export function TabbedScreenStack({tabs,ariaLabelEn="Workspace sections",ariaLab
  const [active,setActive]=useState(tabs[0]?.id??"");
  if(!tabs.length)return null;
  const current=tabs.some(t=>t.id===active)?active:tabs[0].id;
- return <div data-tabbed-screen-stack style={{display:"grid",gap:"var(--space-4, 16px)"}}>
+ return <div data-tabbed-screen-stack style={{display:"grid",gap:"var(--space-4)"}}>
   <TabList
    idPrefix="stack"
    label={lang==="fr"?ariaLabelFr:ariaLabelEn}

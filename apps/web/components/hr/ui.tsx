@@ -1,38 +1,37 @@
 "use client";
 import {Field as KitField} from "../dashboards/kit/Form";
-import {BadgeCheck,Calculator,CalendarDays,ChevronLeft,ChevronRight,Clock,IdCard,LogIn,RefreshCw,RotateCw,Users,type LucideIcon} from "lucide-react";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {Badge as KitBadge,StateMessage,useConfirmDialog} from "../dashboards/kit";
+import type {Tone as KitTone} from "../dashboards/kit";
+import {ChevronLeft,ChevronRight,LogIn,RefreshCw,type LucideIcon} from "lucide-react";
+import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import Link from "next/link";
+import {useStaffNames} from "../notes/use-staff-names";
 import {cloneElement,createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactElement,ReactNode} from "react";
 import styles from "./hr.module.css";
-import {dictionaries,errorKey,safetyLabel,translate} from "../../lib/hr/i18n";
+import {errorKey,safetyLabel,translate} from "../../lib/hr/i18n";
 import type {Key,Lang} from "../../lib/hr/i18n";
-import type {Failure,Result} from "../../lib/hr/client";
+import {call} from "../../lib/hr/client";
+import type {Failure,Page,Result} from "../../lib/hr/client";
 
-type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean};
-const HrContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true});
+type Ask=ReturnType<typeof useConfirmDialog>["ask"];
+type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean;
+ /** The name of the member of staff behind a recorded action; null when no one has acted yet. Never an identifier. */
+ who:(id:string|null|undefined)=>string|null;ask:Ask};
+const HrContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,who:()=>null,ask:()=>Promise.resolve(false)});
 export function useHr(){return useContext(HrContext);}
 
-// Canonical workstation routes only: the /workforce/hr/* paths are legacy redirects and would add a hop to history.
-const NAV:{href:string;key:Key;id:string;slug:string}[]=[
- {href:screenPath("M24-S01"),key:"nav.directory",id:"M24-S01",slug:"directory"},
- {href:screenPath("M24-S02"),key:"nav.employment",id:"M24-S02",slug:"employment"},
- {href:screenPath("M24-S03"),key:"nav.roster",id:"M24-S03",slug:"roster"},
- {href:screenPath("M24-S04"),key:"nav.attendance",id:"M24-S04",slug:"attendance"},
- {href:screenPath("M24-S05"),key:"nav.preparation",id:"M24-S05",slug:"preparation"},
- {href:screenPath("M24-S06"),key:"nav.approval",id:"M24-S06",slug:"approval"}
-];
-export {NAV};
-const NAV_ICONS:Record<string,LucideIcon>={directory:Users,employment:IdCard,roster:CalendarDays,attendance:Clock,preparation:Calculator,approval:BadgeCheck};
+export type HrScreen="M24-S01"|"M24-S02"|"M24-S03"|"M24-S04"|"M24-S05"|"M24-S06";
 
-export function HrFrame({active,title,intro,children}:{active:string;title:Key;intro:Key;children:ReactNode}){
+/** Page frame of the HR screens: the title the menu shows, one line of description, then the screen. The shell owns padding, menu and language. */
+export function HrFrame({screen,intro,children}:{screen:HrScreen;intro:Key;children:ReactNode}){
  const [lang,setLang]=useShellLanguage();
  useFacilityProfile();
- const current=NAV.find(n=>n.slug===active)??null;
+ const staff=useStaffNames();
+ const {ask,dialog}=useConfirmDialog(lang);
  const [online,setOnline]=useState(true);
  useEffect(()=>{
   setOnline(navigator.onLine);
@@ -42,78 +41,56 @@ export function HrFrame({active,title,intro,children}:{active:string;title:Key;i
  },[]);
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const t=useCallback((k:Key,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
+ const who=useCallback((id:string|null|undefined)=>{
+  if(!id)return null;
+  const found=staff.people.find(p=>p.practitionerId.toLowerCase()===String(id).toLowerCase());
+  return found?.displayName??(lang==="fr"?"Nom non disponible":"Name not available");
+ },[staff,lang]);
  const change=(value:string)=>{
   const next:Lang=value==="fr"?"fr":"en";setLang(next);
  };
- return <HrContext.Provider value={{lang,t,online}}>
-  <div className={styles.root}>
-   <a className={styles.skip} href="#content">{t("skip")}</a>
-   <div className={styles.shell}>
-    <header className={styles.header}>
-     <div className={styles.headerText}>
-      <OutsideShell><p className={styles.eyebrow} data-screen-id={current?.id}>{t("app.subtitle")}</p></OutsideShell>
-      <h1 className={styles.title}>{t(title)}</h1>
-      <p className={styles.intro}>{t(intro)}</p>
-     </div>
-     <OutsideShell><div className={styles.langBox}>
-      <label htmlFor="m24-lang">{t("lang.label")}</label>
-      <select id="m24-lang" className={styles.input} value={lang} onChange={e=>change(e.target.value)}>
-       <option value="en">English</option><option value="fr">Français</option>
-      </select>
-     </div></OutsideShell>
-    </header>
-    <nav aria-label={t("nav.label")}>
-     <ul className={styles.nav}>
-      {NAV.map(n=>{const Icon=NAV_ICONS[n.slug];return <li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={current?.id===n.id?"page":undefined}>
-       <Icon aria-hidden="true" className="icon-md"/>{t(n.key)}</Link></li>;})}
-     </ul>
-    </nav>
-    {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
-    <section id="content" tabIndex={-1} data-real-screen-id={current?.id}>{children}</section>
+ return <HrContext.Provider value={{lang,t,online,who,ask}}>
+  <section className={styles.page} aria-labelledby="hr-heading" lang={lang} data-screen-id={screen}>
+   <div className={styles.head}>
+    <div><h1 id="hr-heading">{screenLabel(screen,lang)}</h1><p className={styles.lead}>{t(intro)}</p></div>
+    <OutsideShell><select id="m24-lang" value={lang} onChange={e=>change(e.target.value)} aria-label="Language / Langue">
+     <option value="en">English</option><option value="fr">Français</option></select></OutsideShell>
    </div>
-  </div>
+   {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
+   {children}
+   {dialog}
+  </section>
  </HrContext.Provider>;
 }
 
 export function Loading(){
  const {t}=useHr();
- return <div className={styles.state} role="status" aria-live="polite"><h3>{t("state.loading")}</h3></div>;
+ return <StateMessage kind="loading" message={t("state.loading")}/>;
 }
-export function Empty({hint=true,message}:{hint?:boolean;message?:Key}){
+/** A read that succeeded and found nothing: quiet words, never an alarm. */
+export function Empty({message}:{message?:Key}){
  const {t}=useHr();
- return <div className={styles.state} role="status"><h3>{t(message??"state.empty")}</h3>{hint&&<p>{t("state.emptyHint")}</p>}</div>;
+ return <StateMessage kind="empty" message={t(message??"state.empty")}/>;
 }
-/** Full-panel failure state for a failed load. */
+/** What a list shows when its read failed: sign in, not permitted, or the failure with "Try again". Never zero. */
 export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void}){
- const {t}=useHr();
- const tone=failure.kind==="unauthorized"||failure.kind==="forbidden"?styles.bannerWarn:styles.bannerDanger;
- let title:Key="state.error",hint:Key="state.errorHint";
- if(failure.kind==="unauthorized"){title="state.unauthorized";hint="state.unauthorizedHint";}
- else if(failure.kind==="forbidden"){title="state.forbidden";hint="state.forbiddenHint";}
- else if(failure.kind==="notfound"){title="state.notFound";hint="state.emptyHint";}
- else if(failure.kind==="offline"){title="state.offline";hint="state.errorHint";}
- else if(failure.kind==="notconfigured"){title="state.notConfigured";hint="state.errorHint";}
- return <div className={`${styles.banner} ${tone}`} role="alert">
-  <strong>{t(title)}</strong><p>{t(hint)}</p>
-  <div className={styles.actions}>
-   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/login?workspace=operations"><LogIn aria-hidden="true" className="icon-md"/>{t("state.signIn")}</a>}
-   {onRetry&&failure.kind!=="unauthorized"&&failure.kind!=="forbidden"&&
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}><RotateCw aria-hidden="true" className="icon-md"/>{t("common.retry")}</button>}
-  </div>
- </div>;
+ const {t,lang}=useHr();
+ if(failure.kind==="unauthorized")return <StateMessage kind="login" title={t("state.unauthorized")} message={t("state.unauthorizedHint")}
+  action={<a className="button-primary" href="/login?workspace=operations"><LogIn aria-hidden="true"/>{t("state.signIn")}</a>}/>;
+ if(failure.kind==="forbidden")return <StateMessage kind="denied" title={t("state.forbidden")} message={t("state.forbiddenHint")}/>;
+ const title:Key=failure.kind==="notfound"?"state.notFound":failure.kind==="offline"?"state.offline":failure.kind==="notconfigured"?"state.notConfigured":"state.error";
+ return <StateMessage kind="error" lang={lang} title={t(title)} message={t(failure.kind==="notfound"?"state.emptyHint":"state.errorHint")} onRetry={onRetry} retryLabel={t("common.retry")}/>;
 }
-/** Inline result of a failed action (409/422/403…). Safety codes are listed in plain words. */
+/** Result of a refused action, shown next to the form it belongs to. Safety reasons are listed in plain words. */
 export function ActionError({failure,onReload}:{failure:Failure|null;onReload?:()=>void}){
  const {t,lang}=useHr();
  if(!failure)return null;
  if(failure.kind==="unauthorized")return <FailureView failure={failure}/>;
- const key=errorKey(failure.code);
- const msg=key==="err.generic"?t("err.generic",{code:failure.code}):t(key);
  const stale=failure.code==="stale_version";
  return <div className={`${styles.banner} ${failure.kind==="conflict"||failure.kind==="invalid"?styles.bannerDanger:styles.bannerWarn}`} role="alert">
-  <strong>{msg}</strong>
+  <strong>{t(errorKey(failure.code))}</strong>
   {failure.details.length>0&&<p>{failure.details.map(d=>safetyLabel(lang,d)).join(" · ")}</p>}
-  {stale&&onReload&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onReload}><RefreshCw aria-hidden="true" className="icon-md"/>{t("common.reload")}</button></div>}
+  {stale&&onReload&&<div className={styles.actions}><button type="button" className="button-secondary" onClick={onReload}><RefreshCw aria-hidden="true"/>{t("common.reload")}</button></div>}
  </div>;
 }
 export function Notice({children}:{children:ReactNode}){
@@ -121,9 +98,10 @@ export function Notice({children}:{children:ReactNode}){
 }
 
 type Tone="info"|"ok"|"warn"|"danger"|"neutral";
+const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warning",danger:"urgent",neutral:undefined};
+/** A status word with its colour; the word carries the meaning. */
 export function Badge({tone,children}:{tone:Tone;children:ReactNode}){
- const cls={info:styles.bInfo,ok:styles.bOk,warn:styles.bWarn,danger:styles.bDanger,neutral:styles.bNeutral}[tone];
- return <span className={`${styles.badge} ${cls}`}>{children}</span>;
+ return <KitBadge tone={KIT_TONE[tone]}>{children}</KitBadge>;
 }
 export function toneFor(status:string|null|undefined):Tone{
  switch(status){
@@ -135,8 +113,9 @@ export function toneFor(status:string|null|undefined):Tone{
  }
 }
 
-/** Loads a resource, discarding stale async results when inputs change or the screen unmounts. */
-export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:unknown[]){
+/** Loads a resource, discarding stale async results when inputs change or the screen unmounts. With `refresh` it reads again
+ * every 30 seconds and on return to the page, keeping the rows on screen while it reads. */
+export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:unknown[],refresh=false){
  const [state,setState]=useState<{phase:"loading"|"ready"|"failed";data?:T;failure?:Failure}>({phase:"loading"});
  const [tick,setTick]=useState(0);
  const latest=useRef(0);
@@ -151,7 +130,26 @@ export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[...deps,tick]);
  const reload=useCallback(()=>setTick(x=>x+1),[]);
+ useAutoRefresh(reload,refresh);
  return {...state,reload};
+}
+/** How many records wait in each status of a worklist, for the status tabs. A status whose count could not be read shows no number. */
+export function useStatusCounts(route:string,statuses:readonly string[],query:Record<string,string|undefined>,deps:unknown[]):Record<string,number|undefined>{
+ const [counts,setCounts]=useState<Record<string,number|undefined>>({});
+ const [tick,setTick]=useState(0);
+ useEffect(()=>{
+  const ctl=new AbortController();
+  void Promise.all(statuses.map(status=>call<Page<unknown>>("GET",route,{signal:ctl.signal,query:{...query,status,page:0,size:1}}))).then(results=>{
+   if(ctl.signal.aborted)return;
+   const next:Record<string,number|undefined>={};
+   results.forEach((r,i)=>{next[statuses[i]]=r.ok&&typeof r.data?.total==="number"?r.data.total:undefined;});
+   setCounts(next);
+  });
+  return()=>ctl.abort();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[...deps,tick]);
+ useAutoRefresh(()=>setTick(x=>x+1));
+ return counts;
 }
 
 /** The shared kit field (required mark, hint and error wiring) keyed by the control id used across HR. */
@@ -164,21 +162,25 @@ export function Pager({page,size,total,onPage}:{page:number;size:number;total:nu
  const pages=Math.max(1,Math.ceil(total/size));
  return <div className={styles.pager}>
   <span role="status">{t("common.total",{total})} · {t("common.page",{page:page+1,pages})}</span>
-  <span className={styles.actions} style={{marginTop:0}}>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page<=0} onClick={()=>onPage(page-1)}><ChevronLeft aria-hidden="true" className="icon-md"/>{t("common.previous")}</button>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page+1>=pages} onClick={()=>onPage(page+1)}>{t("common.next")}<ChevronRight aria-hidden="true" className="icon-md"/></button>
-  </span>
+  {pages>1&&<span className={styles.actions}>
+   <button type="button" className="button-secondary" disabled={page<=0} onClick={()=>onPage(page-1)}><ChevronLeft aria-hidden="true"/>{t("common.previous")}</button>
+   <button type="button" className="button-secondary" disabled={page+1>=pages} onClick={()=>onPage(page+1)}><ChevronRight aria-hidden="true"/>{t("common.next")}</button>
+  </span>}
  </div>;
 }
-/** A button that is either wired to an action or disabled WITH a visible reason. */
-export function ActionButton({label,icon:Icon,onClick,reason,tone="primary",busy}:{label:string;icon:LucideIcon;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean}){
- const {online,t}=useHr();
+/** A button that is either wired to an action or disabled WITH a visible reason. `confirmFor` names the person or record the action
+ * commits to and asks in a dialog first. One primary per form or view; everything else is secondary. */
+export function ActionButton({label,icon:Icon,onClick,reason,tone="secondary",busy,confirmFor}:{label:string;icon:LucideIcon;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean;confirmFor?:string}){
+ const {online,t,lang,ask}=useHr();
  const why=reason??(!online?t("disabled.offline"):null);
- const cls=tone==="danger"?styles.btnDanger:tone==="secondary"?styles.btnSecondary:"";
  const id=`why-${label.replace(/\W+/g,"-")}`;
- return <span>
-  <button type="button" className={`${styles.btn} ${cls}`} disabled={!!why||busy} aria-describedby={why?id:undefined} onClick={onClick}><Icon aria-hidden="true" className="icon-md"/>{label}</button>
-  {why&&<span id={id} className={styles.actionNote} style={{display:"block"}}>{why}</span>}
+ const act=async()=>{
+  if(confirmFor&&!(await ask({title:label,message:lang==="fr"?`${label} : ${confirmFor}. Confirmez pour continuer.`:`${label}: ${confirmFor}. Confirm to continue.`,confirmLabel:label,tone:tone==="danger"?"danger":"primary"})))return;
+  onClick();
+ };
+ return <span className={styles.action}>
+  <button type="button" className={`button-${tone}`} disabled={!!why||busy} aria-describedby={why?id:undefined} onClick={()=>void act()}><Icon aria-hidden="true"/>{label}</button>
+  {why&&<span id={id} className={styles.actionNote}>{why}</span>}
  </span>;
 }
 export function fmtTime(_lang:Lang,iso:string|null|undefined):string{return iso?showTime(iso):"—";}
@@ -187,8 +189,4 @@ export function fmtDay(day:string|null|undefined):string{
  if(!day)return "—";
  return /^\d{4}-\d{2}-\d{2}$/.test(day)?showTime(day+"T12:00:00Z",{utc:true}).split(" ")[0]:day;
 }
-/** A user identifier shown to people: "Staff member" plus a short ID (no name is loaded for these fields). */
-export function staffWho(t:Ctx["t"],id:string|null|undefined):string|null{
- if(!id)return null;const s=String(id).trim();return t("common.staffMember",{id:s.length>8?s.slice(0,8):s});
-}
-export {styles,dictionaries};
+export {styles};

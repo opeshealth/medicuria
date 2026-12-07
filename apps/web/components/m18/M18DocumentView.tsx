@@ -8,6 +8,7 @@ import {resolveTemplate} from "../../app/documents/document-runtime.mjs";
 import type {DocumentTemplate} from "../../app/documents/DocumentRenderer";
 import {DOC_STRINGS,configuredText,m18ReleaseGate,type Locale,type M18DocId} from "../../lib/m18/documents";
 import {PrintMark,PrintText,frenchText} from "../print-marks/PrintMark";
+import {humanize} from "../../lib/m18/words";
 import "../../app/documents/document-print.css";
 
 /** Server component: read-only, no inputs, no actions. */
@@ -32,7 +33,7 @@ export function M18DocumentView({docId,locale}:{docId:M18DocId;locale:Locale}){
    {intro?<p>{intro}</p>:<p><small>{t.notConfigured}</small></p>}
    <section aria-labelledby="gate-h"><h2 id="gate-h">{t.gate}</h2>
     <p>{t.blockers}:</p>
-    <ul>{gate.blockers.map(b=><li key={b}><code>{b}</code></li>)}</ul></section>
+    <ul>{gate.blockers.map(b=><li key={b}>{humanize(b)}</li>)}</ul></section>
    {tpl.sections.map((s,i)=><section className="syn-doc-section" key={s.id} aria-labelledby={"s-"+i}>
     <h2 id={"s-"+i}><PrintText text={s.title} locale={locale}/></h2>
     <ul>{s.fields.map(f=><li key={f.id}><PrintText text={f.label} locale={locale}/> <span aria-label={t.blank}>______</span></li>)}</ul>

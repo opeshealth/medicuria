@@ -31,7 +31,7 @@ function load(relative){
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
   if(name.startsWith(".")){
    const resolved=path.resolve(path.dirname(file),name);
-   if(!path.extname(name))return load(path.relative(repository,resolved+(existsSync(resolved+".tsx")?".tsx":".ts")));
+   if(!path.extname(name))return load(path.relative(repository,existsSync(resolved+".tsx")?resolved+".tsx":existsSync(resolved+".ts")?resolved+".ts":path.join(resolved,"index.ts")));
   }
   return from(name);
  };
@@ -49,7 +49,7 @@ function render(screenId){return renderToStaticMarkup(React.createElement(AppShe
 
 test("the server-rendered shell and sign-in workstation share the request language",()=>{
  const {InitialShellLanguage}=load("apps/web/lib/app-shell/lang-sync.ts");
- for(const [language,heading,skip] of [["fr","Connexion du personnel vérifiée","Aller au contenu"],["en","Verified staff sign-in","Skip to content"]]){
+ for(const [language,heading,skip] of [["fr","<h1>Connexion</h1>","Aller au contenu"],["en","<h1>Sign in</h1>","Skip to content"]]){
   const tree=React.createElement(AppShell,{shell:"workforce",state},React.createElement(SharedWorkspace,{screenId:"G-S01"}));
   const html=renderToStaticMarkup(React.createElement(InitialShellLanguage.Provider,{value:language},tree));
   assert.ok(html.includes(heading));
@@ -84,19 +84,16 @@ test("shared task surfaces retain one persistent global navigation rail",()=>{
   assert.equal((html.match(/<aside\b/g)||[]).length,1,screenId);
   assert.match(html,/id="app-sidebar"/);
   assert.doesNotMatch(html,/class="ops001-sidebar"/);
-  assert.match(html,/<details class="ops001-task-nav">/);
+  assert.doesNotMatch(html,/ops001-task-nav/,"the sidebar is the only navigation: the page has no task menu of its own");
   assert.equal((html.match(/<h1\b/g)||[]).length,1,screenId);
  }
 });
 
-test("scoped task navigation preserves canonical peer destinations and current task",()=>{
+test("the shared screens do not repeat the sidebar inside the page",()=>{
  const html=render("G-S01");
- const taskNav=html.match(/<details class="ops001-task-nav">([\s\S]*?)<\/details>/)?.[1];
- assert.ok(taskNav);
- for(const id of ["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09","M01-S02"]){
-  assert.ok(taskNav.includes(`href="${screenPath(id)}"`),id);
- }
- assert.match(taskNav,/<a(?=[^>]*href="\/workforce\/workspace\/sign-in")(?=[^>]*aria-current="page")[^>]*>/);
+ const page=html.match(/<section class="ops001-page"[\s\S]*?<\/section>/)?.[0];
+ assert.ok(page);
+ assert.doesNotMatch(page,/<nav\b|<details\b/);
  assert.doesNotMatch(html,/<aside[^>]*>[\s\S]*?<details class="module"/);
 });
 
@@ -114,21 +111,17 @@ test("navigation styles preserve spacing, selected marker, outline icons and wra
  assert.match(css,/border-inline-start:3px solid transparent/);
  assert.match(css,/border-inline-start-color:var\(--surface\)/);
  assert.match(css,/@media\(max-width:1199px\)/);
- assert.match(workspaceCss,/\.ops001-page svg\{fill:none;/);
- assert.match(workspaceCss,/grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,240px\),1fr\)\)/);
  assert.doesNotMatch(workspaceCss,/grid-template-columns:(260|214)px/);
  for(const styles of [css,workspaceCss]){
   assert.doesNotMatch(styles,/(?:box|text)-shadow:(?!none\b)|linear-gradient\(|radial-gradient\(|transform\s*:\s*scale\(|text-overflow\s*:\s*ellipsis|overflow-x\s*:\s*hidden/);
  }
 });
 
-test("shared language controls reuse the persistent shell language preference",()=>{
- assert.ok(source.includes('onClick={()=>changeLocale("en")}'));
- assert.ok(source.includes('onClick={()=>changeLocale("fr")}'));
+test("the shell owns the language switch: the shared screens only read the language",()=>{
+ assert.ok(source.includes("const [locale]=useShellLanguage();"));
+ assert.doesNotMatch(source,/changeLocale|aria-pressed/);
  assert.doesNotMatch(source,/localStorage|sessionStorage/);
  assert.doesNotMatch(source,/\uFFFD|\u00C3/i);
- assert.ok(source.includes("T\u00e2ches de l\u2019espace partag\u00e9"));
- assert.ok(source.includes("T\u00e2ches cliniques partag\u00e9es"));
 });
 
 

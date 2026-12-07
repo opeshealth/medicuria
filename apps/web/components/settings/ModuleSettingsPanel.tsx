@@ -2,8 +2,7 @@
 import {Plus,RefreshCw,Save,Trash2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {parseCodes,readSettings,saveSetting,showCodes,type Code,type Setting,type SettingsView} from "../../lib/settings/client";
-import {Field,FormActions,FormError,FormSection} from "../dashboards/kit";
-import actions from "../shared-pickers/actions.module.css";
+import {Badge,ConfirmDialog,Field,FormActions,FormError,FormSection,StateMessage} from "../dashboards/kit";
 import styles from "./settings.module.css";
 
 type Lang="en"|"fr";
@@ -12,13 +11,13 @@ const TEXT={
   retry:"Try again",unavailable:"Settings are not available now.",denied:"Your role cannot view these settings.",readOnly:"Your role can view these settings, not change them.",
   shipped:"Default",range:"Allowed",list:"Codes use capital letters, digits and underscores. Both names are required.",locked:"These codes must stay",code:"Code",en:"Name in English",fr:"Name in French",add:"Add entry",remove:"Remove",entry:"Entry",
   badCode:"Use capital letters, digits or underscores, starting with a letter, with no duplicate.",badName:"Enter a name without the | sign.",badNumber:"Enter a whole number in the allowed range.",badReason:"Give a reason of at least 5 characters.",reason:"Reason for the change (5 to 300 characters)",
-  save:"Save",saved:"Saved.",invalid:"Check the value and the reason.",stale:"Another person changed this setting. The latest value is shown; check it and save again.",
+  save:"Save",saved:"Saved.",changed:"Changed, not saved",confirm:"Save this change?",confirmBody:"{name}: {from} → {to}. It applies to this hospital at once and is recorded with your name and reason.",cancel:"Cancel",invalid:"Check the value and the reason.",stale:"Another person changed this setting. The latest value is shown; check it and save again.",
   order:"The warning or first value must not be higher than the critical or longest value.",failed:"Not saved. You can try again."},
  fr:{title:"Paramètres de l'hôpital",intro:"Chaque modification s'applique aussitôt à cet hôpital et est enregistrée avec votre nom et le motif.",loading:"Chargement des paramètres",
   retry:"Réessayer",unavailable:"Les paramètres ne sont pas disponibles.",denied:"Votre rôle ne permet pas de voir ces paramètres.",readOnly:"Votre rôle permet de voir ces paramètres, pas de les modifier.",
   shipped:"Valeur par défaut",range:"Autorisé",list:"Les codes utilisent des majuscules, des chiffres et le tiret bas. Les deux noms sont obligatoires.",locked:"Ces codes doivent rester",code:"Code",en:"Nom en anglais",fr:"Nom en français",add:"Ajouter une entrée",remove:"Retirer",entry:"Entrée",
   badCode:"Utilisez des majuscules, des chiffres ou le tiret bas, en commençant par une lettre, sans doublon.",badName:"Saisissez un nom sans le signe |.",badNumber:"Saisissez un nombre entier dans la plage autorisée.",badReason:"Indiquez un motif d’au moins 5 caractères.",reason:"Motif de la modification (5 à 300 caractères)",
-  save:"Enregistrer",saved:"Enregistré.",invalid:"Vérifiez la valeur et le motif.",stale:"Une autre personne a modifié ce paramètre. La dernière valeur est affichée ; vérifiez-la puis enregistrez.",
+  save:"Enregistrer",saved:"Enregistré.",changed:"Modifié, non enregistré",confirm:"Enregistrer cette modification ?",confirmBody:"{name} : {from} → {to}. Elle s'applique aussitôt à cet hôpital et est enregistrée avec votre nom et le motif.",cancel:"Annuler",invalid:"Vérifiez la valeur et le motif.",stale:"Une autre personne a modifié ce paramètre. La dernière valeur est affichée ; vérifiez-la puis enregistrez.",
   order:"La valeur d'alerte ou la première valeur ne doit pas dépasser la valeur critique ou maximale.",failed:"Non enregistré. Vous pouvez réessayer."}
 } as const;
 
@@ -37,9 +36,9 @@ export function ModuleSettingsPanel({base,lang}:{base:string;lang:Lang}){
  return <details className={styles.panel} lang={lang} onToggle={e=>setOpen(e.currentTarget.open)}>
   <summary>{t.title}</summary>
   <p className={styles.hint}>{t.intro}</p>
-  {problem==="denied"&&<p role="alert">{t.denied}</p>}
-  {problem==="unavailable"&&<p role="alert">{t.unavailable} <button type="button" className={actions.secondary+" secondary"} onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button></p>}
-  {!problem&&!view&&<p role="status">{t.loading}…</p>}
+  {problem==="denied"&&<StateMessage kind="denied" message={t.denied}/>}
+  {problem==="unavailable"&&<StateMessage kind="error" message={t.unavailable} action={<button type="button" className="button-secondary" onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>}
+  {!problem&&!view&&<StateMessage kind="loading" message={t.loading+"…"}/>}
   {!problem&&view&&<>
    {!view.canEdit&&<p className={styles.hint}>{t.readOnly}</p>}
    {view.settings.map(s=><Row key={s.key+"@"+s.version} base={base} lang={lang} setting={s} canEdit={view.canEdit} onView={setView} reload={load}
@@ -54,7 +53,7 @@ function Row({base,lang,setting:s,canEdit,onView,reload,notice,setNotice}:{base:
  const [number,setNumber]=useState(list?"":String(s.value));
  const [entries,setEntries]=useState<Code[]>(list?s.value as Code[]:[]);
  const [reason,setReason]=useState("");
- const [busy,setBusy]=useState(false);const [tried,setTried]=useState(false);
+ const [busy,setBusy]=useState(false);const [tried,setTried]=useState(false);const [asking,setAsking]=useState(false);
  const attempt=useRef<{content:string;id:string}|null>(null);
  const label=lang==="fr"?s.labelFr:s.labelEn;
  const dirty=list?showCodes(entries)!==showCodes(s.value as Code[]):number!==String(s.value);
@@ -65,9 +64,14 @@ function Row({base,lang,setting:s,canEdit,onView,reload,notice,setNotice}:{base:
   entries.every((x,i)=>!codeError(x,i)&&!nameError(x.en)&&!nameError(x.fr))&&s.locked.every(c=>value.some(x=>x.code===c)));
  const reasonOk=reason.trim().length>=5;
  const change=(i:number,part:Partial<Code>)=>setEntries(old=>old.map((x,n)=>n===i?{...x,...part}:x));
- const save=async()=>{
+ const ask=()=>{
   setTried(true);
   if(value===null||!valueOk||!reasonOk){setNotice(t.invalid);return;}
+  setNotice("");setAsking(true);
+ };
+ const save=async()=>{
+  setAsking(false);
+  if(value===null||!valueOk||!reasonOk)return;
   const content=JSON.stringify([value,s.version,reason.trim()]);
   if(attempt.current?.content!==content)attempt.current={content,id:crypto.randomUUID()};
   setBusy(true);setNotice("");
@@ -80,23 +84,27 @@ function Row({base,lang,setting:s,canEdit,onView,reload,notice,setNotice}:{base:
  const off=!canEdit||busy;
  const standard=t.shipped+": "+shown(s.default,lang)+". "+(list?t.list+(s.locked.length?" "+t.locked+": "+s.locked.join(", ")+".":""):t.range+": "+s.min+" – "+s.max+".");
  const saved=notice===t.saved||notice===t.stale;
- return <form className={"form-stack "+styles.row} noValidate onSubmit={e=>{e.preventDefault();void save();}}>
+ return <form className={"form-stack "+styles.row} noValidate onSubmit={e=>{e.preventDefault();ask();}}>
   <FormSection legend={label} note={standard}>
-   {!list&&<Field label={label} lang={lang} required error={tried&&!valueOk?t.badNumber:null}>
-    <input inputMode="numeric" value={number} disabled={off} onChange={e=>setNumber(e.target.value)}/></Field>}
+   {!list&&<Field label={label} lang={lang} required hint={t.range+": "+s.min+" – "+s.max} error={tried&&!valueOk?t.badNumber:null}>
+    <input type="text" inputMode="numeric" autoComplete="off" value={number} disabled={off} onChange={e=>setNumber(e.target.value)}/></Field>}
    {list&&entries.map((x,i)=><div key={i} className={styles.entry} role="group" aria-label={t.entry+" "+(i+1)}>
     <Field label={t.code} lang={lang} required error={tried?codeError(x,i):null}>
      <input value={x.code} maxLength={s.max} disabled={off} readOnly={s.locked.includes(x.code)&&(s.value as Code[]).some(y=>y.code===x.code)} autoComplete="off" spellCheck={false} onChange={e=>change(i,{code:e.target.value.toUpperCase()})}/></Field>
     <Field label={t.en} lang={lang} required error={tried?nameError(x.en):null}><input value={x.en} maxLength={80} disabled={off} onChange={e=>change(i,{en:e.target.value})}/></Field>
     <Field label={t.fr} lang={lang} required error={tried?nameError(x.fr):null}><input value={x.fr} maxLength={80} disabled={off} onChange={e=>change(i,{fr:e.target.value})}/></Field>
-    {canEdit&&!s.locked.includes(x.code)&&<button type="button" className={actions.secondary+" secondary "+styles.remove} disabled={busy||entries.length<2} aria-label={t.remove+": "+(x.code||t.entry+" "+(i+1))} onClick={()=>setEntries(old=>old.filter((_,n)=>n!==i))}><Trash2 aria-hidden="true"/>{t.remove}</button>}
+    {canEdit&&!s.locked.includes(x.code)&&<button type="button" className={"button-secondary "+styles.remove} disabled={busy||entries.length<2} aria-label={t.remove+": "+(x.code||t.entry+" "+(i+1))} onClick={()=>setEntries(old=>old.filter((_,n)=>n!==i))}><Trash2 aria-hidden="true"/>{t.remove}</button>}
    </div>)}
-   {list&&canEdit&&entries.length<40&&<button type="button" className={actions.secondary+" secondary "+styles.add} disabled={busy} onClick={()=>setEntries(old=>[...old,{code:"",en:"",fr:""}])}><Plus aria-hidden="true"/>{t.add}</button>}
+   {list&&canEdit&&entries.length<40&&<button type="button" className={"button-secondary "+styles.add} disabled={busy} onClick={()=>setEntries(old=>[...old,{code:"",en:"",fr:""}])}><Plus aria-hidden="true"/>{t.add}</button>}
    {canEdit&&dirty&&<Field label={t.reason} lang={lang} required wide error={tried&&!reasonOk?t.badReason:null}>
     <input value={reason} maxLength={300} disabled={busy} onChange={e=>setReason(e.target.value)}/></Field>}
   </FormSection>
   <FormError message={notice&&!saved?notice:null}/>
+  {canEdit&&dirty&&<Badge tone="warning">{t.changed}</Badge>}
   {canEdit&&dirty&&<FormActions primary={t.save} icon={<Save aria-hidden="true"/>} busy={busy}/>}
+  <ConfirmDialog open={asking} lang={lang} tone="primary" title={t.confirm} confirmLabel={t.save} cancelLabel={t.cancel}
+   message={t.confirmBody.replace("{name}",label).replace("{from}",shown(s.value,lang)).replace("{to}",list?shown(entries,lang):number)}
+   onConfirm={()=>void save()} onCancel={()=>setAsking(false)}/>
   <p className={styles.notice} role="status" aria-live="polite">{saved?notice:""}</p>
  </form>;
 }

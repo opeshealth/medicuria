@@ -16,8 +16,8 @@ test("M18 proxy route enforces auth, csrf, origin, idempotency and no redirects"
 });
 test("M18-S07 workbench is bilingual, has all states and confirms revocation, no mock data",()=>{
  const ui=read(root+"components/m18/ProxyAccessWorkbench.tsx");
- for(const x of ["loading","empty","forbidden","unavailable","offline","confirmRevoke","window.confirm",
-   'lang={lang}','role="status"','role="alert"',"fr:{","en:{"])assert.ok(ui.includes(x),x);
+ for(const x of ["loading","empty","forbidden","unavailable","offline","confirmRevoke","ConfirmDialog",
+   'lang={lang}','StateMessage','role="alert"',"fr:{","en:{"])assert.ok(ui.includes(x),x);
  for(const bad of ["mockData","fakePatient","setInterval","localStorage"])assert.ok(!ui.includes(bad),bad);
  assert.ok(ui.includes('call<GrantRow[]>("GET","proxy-grants"'));
 });

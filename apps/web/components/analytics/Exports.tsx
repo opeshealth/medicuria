@@ -88,5 +88,5 @@ function Body(){
 }
 function Settings(){const {lang}=useAn();return <ModuleSettingsPanel base="/api/analytics/proxy/facility-settings" lang={lang}/>;}
 export default function Exports(){
- return <AnFrame active="exports" title="ex.title" intro="ex.intro"><Body/><SuppressionPolicies/><Settings/></AnFrame>;
+ return <AnFrame active="exports" intro="ex.intro"><Body/><SuppressionPolicies/><Settings/></AnFrame>;
 }

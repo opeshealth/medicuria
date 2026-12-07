@@ -8,7 +8,7 @@ import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import act from "../shared-pickers/actions.module.css";
 
-/** M04-S04 ward creation, bed creation and ward privilege grant for the selected ward, through the existing BFF routes. The server stays authoritative for bed:manage and for the staff member named. */
+/** M04-S04 ward creation, bed creation and ward privilege grant for the selected ward, through the existing routes. The record service stays authoritative for bed:manage and for the staff member named. */
 type Locale="en"|"fr";
 type Phase="idle"|"saving"|"done"|"exists"|"signin"|"denied"|"conflict"|"invalid"|"unavailable";
 const PRIVILEGES=["ADMIT","TRANSFER","DISCHARGE"] as const;

@@ -145,7 +145,7 @@ test("routes are method-limited and the screens are wired on the existing canoni
  const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register;
  for(const [id,name] of [["M03-S03","Triage assessment"],["M03-S04","Triage reassessment"],["M03-S05","Queue assignment and handover"]])assert.ok(canon.some(s=>s.id===id&&s.name===name),id);
  const ui=read("apps/web/components/triage/TriageCommandPanel.tsx");
- for(const m of ["Français",'aria-live="polite"','role="status"',"htmlFor=","lang={lang}","Évaluation de triage","Submit triage assessment","Record reassessment","Assign and request handover","crypto.randomUUID()","/api/clinical/triage/commands/","/api/clinical/triage/annotations/"])assert.ok(ui.includes(m),m);
+ for(const m of ["Français",'aria-live="polite"','role="status"',"htmlFor=","lang={lang}","Record reassessment","Assign and request handover","crypto.randomUUID()","/api/clinical/triage/commands/","/api/clinical/triage/annotations/"])assert.ok(ui.includes(m),m);
  assert.ok(!/tenantId|facilityId|actorId|localStorage|sessionStorage/.test(ui),"no scope sent or stored by the browser");
  assert.ok(!/["'`](red|orange|yellow|green|blue|immediate|emergent|urgent)["'`]/i.test(ui),"no hard-coded acuity label");
  const q=read("apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx");
@@ -169,7 +169,7 @@ test("M03-S01 queue: auto-loads and refreshes, keeps server order, hides revisio
  for(const f of ["t.fStation","t.fUrgency","t.fLook","t.fReassess","t.fReady"])assert.ok(q.includes(f),f);
  assert.ok(q.includes("noteRef.current?.focus()"),"focus moves to the command result");
  const css=read("apps/web/app/workforce/clinical/triage-queue.module.css");
- assert.ok(/@media \(max-width:767px\)\{[^}]*\.table\{display:none\}[^}]*\.cards\{display:grid\}/.test(css)&&css.includes("min-height:48px")&&css.includes("min-height:44px"),"cards and bedside controls on phones");
+ assert.ok(/@media \(max-width:767px\)\{[^}]*\.table\{display:none\}[^}]*\.cards\{display:grid\}/.test(css)&&css.includes("min-height:var(--control-height)"),"cards and bedside controls on phones");
 });
 
 test("disconnected synthetic display has no governed policy; clinical writes still require the real cell",async()=>{

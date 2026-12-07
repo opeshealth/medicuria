@@ -1,182 +1,88 @@
-/* Generic role home ("My work") and platform home. Tokens from apps/web/app/globals.css only; flat surfaces, 16px body text.
-   Page order: title and work area, urgent banner, compact quick actions, work lists (8 of 12 columns) with the overview beside them (4 of 12), then help panels. */
-.workspace{color:var(--text);background:var(--canvas);font-size:1rem;line-height:1.5;padding:0;width:100%;max-width:1600px;margin-inline:auto;min-width:0;overflow-wrap:anywhere}
+/* The one role home template ("My work") and the platform home. docs/ui/UI_RULES.md: flat surfaces, 1px borders, tokens from app/globals.css only.
+   Order on every role home: header (h1, role line, date, Refresh), page actions, needs attention, main worklist, secondary lists. */
+.workspace{color:var(--text);font-size:var(--type-body);line-height:var(--lh-body);width:100%;max-width:var(--content-dashboard-max);margin-inline:auto;min-width:0}
 .workspace *{box-sizing:border-box}
-.workspace h1,.workspace h2,.workspace h3,.workspace p{margin:0}
-.workspace h2{font-size:1.25rem;line-height:1.4;font-weight:600;color:var(--navy)}
+.workspace :is(h1,h2,p){margin:0}
 
-/* Page title 28/36 with the work area under it. */
-.heading{margin-bottom:20px;min-width:0}
-.heading h1,.workspace .pageTitle{font-size:1.75rem;line-height:1.286;font-weight:600;color:var(--navy)}
-.area{margin-top:2px;font-size:1rem;line-height:1.5;color:var(--muted)}
-/* "My work" is the visible title of the role home; the workspace title stays as the single h1 for the outline. */
-.workspace[data-my-work] .heading h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Frame shared by every role home: same gaps and card sizes for every role. */
+.home{display:grid;gap:var(--space-5);min-width:0;color:var(--text)}
+.homeHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3) var(--space-5);min-width:0}
+.homeTitle{min-width:0}
+.homeTitle h1,.heading h1,.refusal h1{margin:0;font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);color:var(--navy)}
+.homeRole{margin:0;color:var(--muted);font-size:var(--type-body);line-height:var(--lh-body)}
+.homeNote{margin:0;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.homeTools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-width:0}
+.homeDate{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);margin:0;color:var(--muted);font-size:var(--type-label);white-space:nowrap}
+.homeActions{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--space-2)}
+/* Secondary button; the first page action is the one primary of the view. One icon, on the left. */
+.homeButton,.homeRetry,.signin{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font:inherit;font-size:var(--type-label);font-weight:600;text-decoration:none;cursor:pointer;max-width:100%}
+.homeButton:hover,.homeRetry:hover{background:var(--surface-hover)}
+.homeButton[data-primary],.signin{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label)}
+.homeButton[data-primary]:hover,.signin:hover{background:var(--action-hover)}
+/* Default icon size of the frame; :where keeps it below any size a list component sets for its own icons. */
+.home :where(svg),.workspace :where(svg){width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
+.homeButton[aria-busy] svg{animation:homeSpin 1.2s linear infinite}
+@keyframes homeSpin{to{rotate:360deg}}
+.home :is(a,button):focus-visible,.workspace :is(a,button):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
-.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:24px 20px;align-items:start}
-.tasks{min-width:0}
-.sectionHeading{min-width:0}
-.sectionHeading p{font-size:.875rem;line-height:1.43;color:var(--muted)}
-.description,.check{display:block;font-size:.875rem;line-height:1.43;color:var(--muted);margin-top:4px}
-.check{font-style:italic}
+/* Tables on every role home wrap long words and keep figures on one line. */
+.home table td{overflow-wrap:break-word}
+.home table td[data-numeric]{white-space:nowrap;font-variant-numeric:tabular-nums}
 
-/* Quick actions: one compact row of buttons, the first one primary. The heading and group names stay for screen readers. */
-.tasks>.sectionHeading h2,.taskGroup h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.tasks>.sectionHeading p{margin:0 0 12px}
-.quick,.taskList{display:flex;flex-wrap:wrap;gap:12px;min-width:0}
-.taskList{list-style:none;margin:0;padding:0}
-.quick .taskGroup,.quick .taskList{display:contents}
-.taskList li{min-width:0}
-.task{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-sm);text-decoration:none;color:var(--navy);min-width:0;max-width:100%}
-.task>svg{width:var(--icon-md);height:var(--icon-md);fill:none;flex-shrink:0}
-.task>span{min-width:0}
-.task strong{display:block;font-size:.875rem;line-height:1.43;font-weight:600}
-.task .description{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
-.task .arrow{display:none}
-.task:hover{border-color:var(--navy);background:var(--surface-hover)}
-.quick>.taskGroup:first-child li:first-child .task{background:var(--navy);border-color:var(--navy);color:var(--surface)}
-.quick>.taskGroup:first-child li:first-child .task:hover{background:var(--nav-hover)}
-.task:focus-visible,.aside a:focus-visible,.signin:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.platformStart{margin:0 0 12px!important}
+/* A list that failed to load: inline words and "Try again", never an alarm box and never zero. */
+.homeFailed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin:0;color:var(--warning);font-size:var(--type-label);line-height:var(--lh-small)}
+.homeRetry{border-color:transparent;background:none;color:var(--link);padding-inline:var(--space-2)}
+/* One loading placeholder per panel. */
+.homeSkeleton{display:grid;gap:var(--space-2)}
+.homeSkeleton>span[aria-hidden]{display:block;height:var(--control-height);border-radius:var(--radius-control);background:var(--surface-subtle);border:1px solid var(--divider)}
+.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-.moreStarts{margin-top:12px}
-.moreStarts>summary{min-height:44px;padding:10px 0;font-size:1rem;line-height:1.5;color:var(--link);cursor:pointer;font-weight:600}
-.moreStarts>summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.moreStarts>p{margin:4px 0 12px}
-.moreStarts>ul{margin:8px 0 4px}
+/* Panels of the generic home: needs attention, then the role's lists as compact status rows. */
+.attention,.panel{display:grid;gap:var(--card-gap);min-width:0;background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius-card);padding:var(--card-padding)}
+.attention h2,.panel h2,.privacy h2{display:flex;align-items:center;gap:var(--space-2);margin:0;font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title);color:var(--navy)}
+.attention[data-urgent]{border-color:var(--danger)}
+.attention[data-urgent] h2{color:var(--danger)}
+.calm{display:flex;align-items:center;gap:var(--space-2);margin:0;color:var(--muted);font-size:var(--type-label);line-height:var(--lh-small)}
+.rows{list-style:none;margin:0;padding:0;display:grid;min-width:0}
+.rows li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);min-height:var(--table-row-height);padding:var(--space-1) 0;min-width:0}
+.rows li+li{border-top:1px solid var(--divider)}
+.rows li>svg{color:var(--muted)}
+.rowLabel{flex:1 1 200px;min-width:0;font-size:var(--type-label);font-weight:600;color:var(--text);overflow-wrap:anywhere}
+.rows strong{font-size:var(--type-card-title);font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums}
+.rowQuiet{color:var(--muted);font-size:var(--type-label)}
+.rowBadge{display:inline-flex;align-items:center;min-height:var(--badge-height);padding:0 var(--space-2);border-radius:var(--radius-tag);background:var(--danger-bg);color:var(--danger);font-size:var(--type-label);font-weight:600}
+.rows li[data-alert]>svg,.rows li[data-alert] strong{color:var(--danger)}
+.rowOpen{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--control-height);padding:0 var(--space-1);color:var(--link);font-size:var(--type-label);font-weight:600;text-underline-offset:3px}
 
-.empty,.refusal{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);padding:24px}
-.empty h3{font-size:1.125rem;line-height:1.4;color:var(--navy)}
-.empty p,.refusal p{font-size:1rem;margin-top:8px;color:var(--muted)}
-.refusal{display:grid;grid-template-columns:var(--icon-lg) minmax(0,1fr);gap:20px;max-width:960px}
-.refusal>svg{width:var(--icon-lg);height:var(--icon-lg);fill:none;color:var(--navy)}
-.signin{display:inline-flex;align-items:center;gap:12px;min-height:48px;border:1px solid var(--button-fill);border-radius:var(--radius-sm);padding:10px 18px;color:var(--button-label);background:var(--button-fill);font-size:1rem;font-weight:600;margin-top:20px;text-decoration:none}
-.signin svg{width:var(--icon-md);height:var(--icon-md);fill:none}
-.platformStart .signin{margin-top:0}
+/* Sign-in and set-up refusals, and the platform home. */
+.heading{margin-bottom:var(--space-5);min-width:0}
+.refusal{display:flex;align-items:flex-start;gap:var(--space-4);max-width:var(--content-form-max);background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius-card);padding:var(--space-5)}
+.refusal>svg{color:var(--navy)}
+.refusal p{margin-top:var(--space-2);color:var(--muted)}
+.signin{margin-top:var(--space-4)}
+.taskList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:var(--space-3)}
+.task{display:flex;align-items:flex-start;gap:var(--space-3);min-height:var(--control-height);padding:var(--space-3) var(--space-4);border:1px solid var(--divider);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);text-decoration:none;min-width:0}
+.task:hover{background:var(--surface-hover);border-color:var(--navy)}
+.task>span{display:grid;min-width:0}
+.task strong{font-size:var(--type-label);font-weight:600}
+.task span span{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
 
-/* Help panels: plain cards under the work, not a footer band. */
-.aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;margin-top:24px;align-items:start}
+/* Under the home: the attendance panel (workforce) or the privacy reminder (platform). */
+.aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:var(--space-5);margin-top:var(--space-5);align-items:start}
 .aside section{min-width:0}
-/* The attendance panel shares this row and keeps the sizes it already had. */
-.aside svg{width:28px;height:28px;fill:none;color:var(--navy);margin-bottom:12px}
-.aside h2{font-size:1.25rem;line-height:1.35}
-.aside p{font-size:1rem;line-height:1.6;color:var(--muted);margin-top:12px}
-.support,.privacy{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
-.support h2,.privacy h2{font-size:1.125rem;line-height:1.4}
-.privacy p{line-height:1.5;margin-top:8px}
-.support h2{margin-bottom:8px}
-.support a{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:1rem;line-height:1.5;min-height:48px;padding:10px 0;color:var(--link);font-weight:600;text-decoration:none}
-.support a+a{border-top:1px solid var(--border)}
-.support a:hover{text-decoration:underline;text-underline-offset:4px}
-.support a svg{width:20px;height:20px;margin:0;flex-shrink:0;color:inherit}
-.privacy{display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 12px;align-items:start}
-.privacy>svg{width:24px;height:24px;grid-row:1/span 2;margin:2px 0 0}
-.privacy>h2,.privacy>p{grid-column:2}
+.privacy{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-1) var(--space-3);align-items:start;background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius-card);padding:var(--card-padding)}
+.privacy>svg{grid-row:1/span 2;color:var(--navy)}
+.privacy>p{grid-column:2;color:var(--muted);font-size:var(--type-label)}
 
-/* Overview beside the work lists: secondary panels. */
-.overview{min-width:0}
-.overviewHeading{display:flex;align-items:center;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;margin-bottom:12px;min-width:0}
-.overviewHeading h2{display:flex;align-items:center;gap:10px;font-size:1.125rem;line-height:1.4;font-weight:700}
-.overviewHeading h2 svg{width:var(--icon-md);height:var(--icon-md);fill:none;flex-shrink:0}
-.overviewHeading button{display:inline-flex;align-items:center;gap:8px;min-height:44px;font:inherit;font-size:.875rem;font-weight:600;color:var(--navy);background:var(--surface);border:1px solid var(--control-border);border-radius:var(--radius-sm);padding:10px 16px;cursor:pointer}
-.overviewHeading button:hover{background:var(--surface-hover)}
-.overviewHeading button svg{width:18px;height:18px;fill:none}
-.overviewHeading button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.overviewGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
-.overviewPanel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;min-width:0}
-.overviewPanel h3{font-size:1.125rem;color:var(--navy);line-height:1.4;font-weight:700;margin:0 0 4px}
-.overviewPanel p{font-size:1rem;line-height:1.5;margin:8px 0 0}
-.overviewPanel p.description{font-size:.875rem;line-height:1.43;margin-top:4px}
-.pageCounts{margin:12px 0 8px;display:grid}
-.pageCounts>div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:10px 0}
-.pageCounts>div+div{border-top:1px solid var(--border)}
-.pageCounts dt{font-size:1rem;color:var(--muted)}
-.pageCounts dd{font-size:1.5rem;line-height:1.333;font-weight:600;margin:0;color:var(--navy);font-variant-numeric:tabular-nums}
-.overviewLink{display:inline-flex;align-items:center;min-height:44px;color:var(--link);font-size:1rem;font-weight:600;text-underline-offset:4px}
-.indicatorList{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:16px}
-.indicatorList li+li{padding-top:16px;border-top:1px solid var(--border)}
-.indicatorList h4{font-size:1rem;line-height:1.4;margin:0 0 4px;font-weight:600}
-.figure{font-size:1.5rem;line-height:1.333;font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums}
-
-@media (min-width: 1200px) {
-  .layout[data-overview] {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  }
+@media(max-width:767px){
+ .homeTitle h1,.heading h1,.refusal h1{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}
+ .homeButton,.homeRetry,.signin,.rowOpen{min-height:var(--control-height-touch)}
 }
-
-/* Work lists: one card of count tiles. */
-.dashboard{margin-bottom:20px;min-width:0}
-.dashboard[data-role-dashboard]{margin:20px 0 0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px 24px}
-.dashboard[data-role-dashboard] .sectionHeading{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
-.dashboard[data-role-dashboard] .sectionHeading p{margin:0}
-.dashFilter{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--control-border);border-radius:var(--radius-sm);background:var(--surface);min-width:min(100%,220px);flex:0 1 280px}
-.dashFilter:focus-within{border-color:var(--focus);outline:2px solid var(--focus);outline-offset:1px}
-.dashFilter svg{width:18px;height:18px;color:var(--muted);flex-shrink:0;fill:none}
-.dashFilter input{border:0;background:transparent;font:inherit;font-size:.9375rem;color:var(--text);width:100%;min-width:0;min-height:42px;outline:none}
-.dashEmptyFilter{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:16px 0 0;padding:12px 16px;border:1px dashed var(--border-strong);border-radius:var(--radius-sm);color:var(--muted);font-size:.9375rem}
-.dashEmptyFilter button{min-height:40px;padding:6px 12px;font:inherit;font-size:.875rem;font-weight:600;color:var(--navy);background:var(--surface);border:1px solid var(--control-border);border-radius:var(--radius-sm);cursor:pointer}
-.dashGrid{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
-.dashGrid:empty{display:none}
-.dashCard{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;min-width:0;display:flex;flex-direction:column;gap:8px;min-height:136px}
-.dashCard:focus-within{border-color:var(--navy)}
-.dashCard h3{display:flex;gap:10px;align-items:flex-start;font-size:1rem;line-height:1.4;font-weight:600;color:var(--navy);margin:0;overflow-wrap:anywhere}
-.dashCard h3 svg{width:20px;height:20px;flex-shrink:0;color:var(--muted);fill:none;margin-top:1px}
-.dashCount{display:flex;align-items:baseline;gap:8px 12px;flex-wrap:wrap}
-.dashCount strong{font-size:1.75rem;line-height:1.286;font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums}
-.dashAlert{display:inline-flex;align-items:center;font-size:.875rem;line-height:1.43;font-weight:700;color:var(--danger);background:var(--danger-bg);border:1px solid var(--danger);border-radius:var(--radius-status,4px);padding:2px 10px}
-.dashState{display:flex;gap:8px;align-items:flex-start;font-size:1rem;line-height:1.5;color:var(--muted)}
-.dashState svg{width:20px;height:20px;flex-shrink:0;fill:none;margin-top:2px}
-.dashNotice{font-size:1rem;line-height:1.5;color:var(--warning);background:var(--warning-bg);border:1px solid var(--warning);border-inline-start-width:4px;border-radius:var(--radius-sm);padding:12px 16px;margin:0 0 12px}
-/* States never rely on colour alone: each also has an icon and its own words. */
-.dashCard[data-alert]{border-color:var(--danger);border-inline-start-width:4px;background:var(--danger-bg)}
-.dashCard[data-alert] h3,.dashCard[data-alert] h3 svg,.dashCard[data-alert] .dashCount strong{color:var(--danger)}
-.dashCard[data-phase="empty"] .dashState{color:var(--success)}
-.dashCard[data-phase="unavailable"]{border-style:dashed;border-color:var(--warning)}
-.dashCard[data-phase="unavailable"] .dashState{color:var(--warning)}
-.dashCard:is([data-phase="denied"],[data-phase="login"]){background:var(--subtle)}
-.dashCard[data-phase="loading"] .dashState svg{animation:dashSpin 1.2s linear infinite}
-@keyframes dashSpin{to{rotate:360deg}}
-.dashCard .overviewLink{margin-top:auto;gap:8px;align-self:flex-start;min-height:44px}
-.dashCard .overviewLink svg{width:18px;height:18px;fill:none}
-.dashCard .overviewLink:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.dashCard:has(.overviewLink):hover{border-color:var(--navy)}
-
-/* Urgent lists: a slim red banner only when a list returned something; otherwise a quiet block, or one line when every urgent list is empty. */
-.dashboard[data-role-alerts] .dashGrid{margin-top:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px 12px}
-.dashboard[data-role-alerts] .dashCard{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 16px;min-height:48px;padding:8px 16px}
-.dashboard[data-role-alerts] .dashCard h3{flex:1 1 180px;align-items:center}
-.dashboard[data-role-alerts] .dashCard h3 svg{margin-top:0}
-.dashboard[data-role-alerts] .dashCount strong{font-size:1.25rem;line-height:1.4}
-.dashboard[data-role-alerts] .dashCard .overviewLink{margin-top:0;align-self:center}
-.dashboard[data-urgent]{background:var(--danger-bg);border:1px solid var(--danger);border-inline-start-width:4px;border-radius:var(--radius);padding:14px 20px}
-.dashboard[data-urgent] .overviewHeading h2{color:var(--danger)}
-.dashboard[data-urgent] .dashCard[data-alert]{background:var(--surface)}
-.dashboard[data-calm]{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px}
-.dashboard[data-calm] .overviewHeading{order:2;margin:0}
-.dashboard[data-calm] .overviewHeading h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.dashboard[data-calm] .dashGrid{display:none}
-.calm{display:flex;gap:8px;align-items:center;font-size:.875rem;line-height:1.43;color:var(--muted)}
-.calm svg{width:20px;height:20px;flex-shrink:0;fill:none}
-
-@media(prefers-reduced-motion:reduce){.dashCard[data-phase="loading"] .dashState svg{animation:none}}
-@media(forced-colors:active){.dashCard[data-alert],.dashboard[data-urgent]{border-color:CanvasText}.dashAlert{border-color:CanvasText}.quick>.taskGroup:first-child li:first-child .task{border-color:Highlight}}
-@media(max-width:600px){.dashGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}.dashCard{padding:16px;min-height:0}.dashCount strong{font-size:1.5rem}}
-@media(max-width:420px){.dashGrid{grid-template-columns:minmax(0,1fr)}}
-
-/* Role dashboard home: the dashboard is the page. Compact frame, spec body size, page title kept for the outline only. */
-.workspace[data-dash]{font-size:1rem}
-.workspace[data-dash] .heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.workspace[data-dash] .aside:empty{display:none}
-
-/* Narrower screens: gutters 24 then 16, title 24/32, everything in one column, full-width actions on phones. */
-
-@media(max-width:767px){.heading h1,.workspace .pageTitle{font-size:1.5rem;line-height:1.333}.dashCount strong,.figure{font-size:1.5rem;line-height:1.333}.dashboard[data-role-dashboard]{padding:16px}}
 @media(max-width:600px){
- .quick,.taskList{display:grid;grid-template-columns:minmax(0,1fr)}
- .task{display:flex;width:100%}
- .refusal{padding:20px;grid-template-columns:minmax(0,1fr)}
- .overviewPanel,.support,.privacy{padding:16px}
- .overviewHeading button{width:100%;justify-content:center}
- .dashboard[data-calm] .overviewHeading{width:100%}
- .dashboard[data-urgent]{padding:12px 16px}
+ .homeTools,.homeTools>.homeButton{width:100%}
+ .homeActions{display:grid;grid-template-columns:minmax(0,1fr)}
+ .homeActions .homeButton{width:100%}
+ .refusal{flex-direction:column}
 }
-@media(max-width:767px){.task{min-height:48px}}
+@media(prefers-reduced-motion:reduce){.homeButton[aria-busy] svg{animation:none}}
+@media(forced-colors:active){.attention,.panel,.refusal,.task,.privacy,.homeButton,.homeSkeleton>span{border-color:CanvasText}.homeButton[data-primary]{border-color:Highlight}}

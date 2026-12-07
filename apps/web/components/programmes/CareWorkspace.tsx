@@ -4,6 +4,7 @@ import {screenPath,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
+import {StateMessage} from "../dashboards/kit";
 import {PatientPicker} from "../shared-pickers/pickers";
 import type {MalSlug} from "../../lib/programmes/pages";
 import {Badge,Decide,Loaded,Pick,Table,Text,lines,s,useCommand,useData,when,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
@@ -29,7 +30,7 @@ const SCREENS:Record<string,[string,string]>={
 /** The canonical screens of the owner modules. A programme page never repeats them. */
 export function OwnerScreens({c,ids}:{c:Ctx;ids:string[]}){
  return <section className={styles.panel}><h2>{c.w("ownerScreens")}</h2><ul>{ids.map(id=><li key={id}>
-  <a className={styles.link} style={{gap:"var(--space-2)"}} href={screenPath(id)}><ArrowRight size={20} aria-hidden="true"/>{L(c,...(SCREENS[id]??[screenLabel(id,"en"),screenLabel(id,"fr")]))}</a></li>)}</ul></section>;
+  <a className={styles.link} href={screenPath(id)}><ArrowRight size={20} aria-hidden="true"/>{L(c,...(SCREENS[id]??[screenLabel(id,"en"),screenLabel(id,"fr")]))}</a></li>)}</ul></section>;
 }
 /** A page whose owner, adapter or approved definition does not exist yet: it says why and changes nothing. */
 export function Unavailable({c,en,fr}:{c:Ctx;en:string;fr:string}){
@@ -49,7 +50,7 @@ export function CodeLists({c,programme,purpose,pairs}:{c:Ctx;programme:"MAL"|"UH
    <Text id={"cl-codes-"+purpose} label={c.w(pairs?"crosswalk":"codes")} value={f.codes??""} set={v=>setF({...f,codes:v})} area/>
    <Text id={"cl-ref-"+purpose} label={c.w("approvalRef")} value={f.ref??""} set={v=>setF({...f,ref:v})}/>
    <Text id={"cl-reason-"+purpose} label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("code-lists",{programme,purpose,codes:lines(f.codes??""),approvalRef:f.ref,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</details>
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("code-lists",{programme,purpose,codes:lines(f.codes??""),approvalRef:f.ref,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</details>
  </section>;
 }
 
@@ -79,7 +80,7 @@ function CareLinks({c,page,kinds,test}:{c:Ctx;page:string;kinds:string[];test?:b
     <Text id={"m-version-"+page} label={c.w("targetVersion")} value={f.version??""} set={v=>setF({...f,version:v})} type="number"/>
     {test&&<Text id={"m-test-"+page} label={c.w("testCode")} value={f.test??""} set={v=>setF({...f,test:v})}/>}
     <Text id={"m-reason-"+page} label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||!patient||(!kase&&page!=="MAL-F-P02")}
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!patient||(!kase&&page!=="MAL-F-P02")}
     onClick={()=>void cmd.run("mal/links",{pageId:page,caseId:kase||null,patientRef:patient,kind:f.kind??kinds[0],targetRef:f.target,targetVersion:f.version?Number(f.version):null,testCode:test?f.test:null,reason:f.reason})}><Link2 aria-hidden="true"/>{c.w("link")}</button></div>
    {cmd.view}</section></>;
 }
@@ -89,7 +90,7 @@ function Overview({c}:{c:Ctx}){
  const {r,reload}=useData<Row>("mal/overview");
  return <Loaded c={c} r={r} reload={reload}>{d=><>
   {d.indicatorsBlockedBy?<div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">{c.w("indicatorsBlocked")}</div>:null}
-  {d.configured===false?<div className={styles.state} role="status"><h3>{c.w("noCondition")}</h3></div>:<section className={styles.panel}>
+  {d.configured===false?<StateMessage kind="empty" message={c.w("noCondition")}/>:<section className={styles.panel}>
    <p>{L(c,"Open signals","Signaux ouverts")}: <strong>{s(d.openSignals)}</strong> · {c.w("overdue")}: <strong>{s(d.notificationOverdue)}</strong> · {L(c,"Outcomes waiting for review","Issues en attente de revue")}: <strong>{s(d.outcomesWaitingReview)}</strong> · {c.w("links")}: <strong>{s(d.activeCareLinks)}</strong></p>
    <Table c={c} rows={(d.casesByState as Row[])??[]} cols={[["state","State","État"],["n","Cases","Cas"]]}/>
    <Table c={c} rows={(d.approvedCodeLists as Row[])??[]} cols={[["purpose","List","Liste"],["revision","Revision","Révision"],["status","Status","Statut"]]}/></section>}
@@ -121,7 +122,7 @@ function CaseOutcome({c,id}:{c:Ctx;id:string}){
    <Text id="o-date" label={c.w("outcomeDate")} value={f.date??""} set={v=>setF({...f,date:v})} type="date"/>
    <Text id="o-source" label={c.w("sourceRef")} value={f.source??""} set={v=>setF({...f,source:v})}/>
    <Text id="o-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run(`mal/cases/${id}/outcomes`,{outcome:f.outcome,attribution:f.attribution,outcomeDate:f.date||null,sourceRef:f.source||null,reason:f.reason})}><Send aria-hidden="true"/>{c.w("propose")}</button></div>{cmd.view}</section></>;
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run(`mal/cases/${id}/outcomes`,{outcome:f.outcome,attribution:f.attribution,outcomeDate:f.date||null,sourceRef:f.source||null,reason:f.reason})}><Send aria-hidden="true"/>{c.w("propose")}</button></div>{cmd.view}</section></>;
 }
 // ---- MAL-F-P10 and P12
 function Deliveries({c,kind}:{c:Ctx;kind:"ANTENATAL"|"CAMPAIGN"}){
@@ -146,7 +147,7 @@ function Deliveries({c,kind}:{c:Ctx;kind:"ANTENATAL"|"CAMPAIGN"}){
     <Text id="i-policy" label={c.w("policyVersion")} value={f.policy??""} set={v=>setF({...f,policy:v})}/>
     <Text id="i-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
    <label className={styles.check}><input type="checkbox" checked={synthetic} onChange={e=>setSynthetic(e.target.checked)}/>{c.w("synthetic")}</label>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||!f.at||(anc&&!patient)} onClick={()=>void cmd.run("mal/interventions",{kind,patientRef:anc?patient:null,
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!f.at||(anc&&!patient)} onClick={()=>void cmd.run("mal/interventions",{kind,patientRef:anc?patient:null,
     obstetricEpisodeRef:anc?f.episode:null,campaignRound:anc?null:f.round,productCode:f.product,quantity:f.qty,unit:f.unit,deliveryStatus:f.status,notDeliveredReason:f.status==="NOT_DELIVERED"?f.why:null,
     deliveredAt:f.at?new Date(f.at).toISOString():null,policyVersion:f.policy,synthetic,reason:f.reason})}><Save aria-hidden="true"/>{c.w("record")}</button></div>{cmd.view}</section></>;
 }
@@ -170,7 +171,7 @@ function Commodities({c}:{c:Ctx}){
    :<Table c={c} rows={d.items} cols={[["code","Code","Code"],["status","Status","Statut"],["pharmacyAvailable","Pharmacy available","Disponible pharmacie"],["pharmacyUnit","Unit","Unité"],
      ["nearestExpiry","Nearest expiry","Péremption la plus proche"],["daysToNearestExpiry","Days to expiry","Jours avant péremption"],["heldOnHand","Quarantined or recalled","En quarantaine ou rappelé"],
      ["expiredOnHand","Expired on hand","Périmé en stock"],["storesUsable","Stores usable","Utilisable magasins"],["storesReorderPoint","Reorder point","Seuil de réapprovisionnement"]]}/>}
-   <p><button type="button" className={styles.btn} onClick={reload}><RefreshCw aria-hidden="true"/>{L(c,"Read again","Relire")}</button></p></>}</Loaded></section>;
+   <p><button type="button" className="button-primary" onClick={reload}><RefreshCw aria-hidden="true"/>{L(c,"Read again","Relire")}</button></p></>}</Loaded></section>;
 }
 export const MAL_CARE:Record<Exclude<MalSlug,"cases"|"case-review"|"report">,(p:{c:Ctx})=>ReactNode>={
  dashboard:Overview,

@@ -1,137 +1,107 @@
-/* Patient portal (M18). Colours and shapes come from apps/web/app/globals.css: flat surfaces, 1px borders, 16px body text, controls 44px or taller.
+/* Patient portal. Written for a phone first (375px), then widened. Flat: 1px borders and spacing only.
+   Every colour, size, radius and control height is a token of app/globals.css, so dark mode follows without rules here.
    The page is a three-column grid: the brand bar and the menu span the full width, everything else sits in the centre column. */
-.workbench{display:grid;grid-template-columns:minmax(32px,1fr) minmax(0,72rem) minmax(32px,1fr);align-content:start;padding:0 0 40px;margin:0;font-size:1rem;line-height:1.5;min-width:0;overflow-wrap:anywhere;color:var(--text,#172b4d);background:var(--canvas,#f7f5f0)}
-.workbench *{box-sizing:border-box}
-.workbench>*{grid-column:2;min-width:0;margin-top:20px}
-.workbench h1{font-size:1.75rem;line-height:1.286;font-weight:700;margin:0;color:var(--navy,#073656)}
-.workbench h2{font-size:1.25rem;line-height:1.4;font-weight:600;margin:0;color:var(--navy,#073656)}
-.workbench input,.workbench select,.workbench textarea{max-width:100%;min-width:0;font:inherit}
-.workbench ul{padding-inline-start:1.25em}
-.workbench svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor}
+.workbench{display:grid;grid-template-columns:var(--space-4) minmax(0,1fr) var(--space-4);align-content:start;padding-bottom:var(--space-6);min-width:0;overflow-wrap:anywhere;color:var(--text);background:var(--canvas)}
+.workbench>:not(dialog){grid-column:2;min-width:0;margin-top:var(--space-4);margin-bottom:0}
 
 /* Brand bar. Also used by the sign-in-required page, which has no portal section around it. */
-.header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap;min-height:64px;margin:0;padding:8px 32px;background:var(--surface,#fff);border-bottom:1px solid var(--border,#dedcd5);min-width:0}
+.header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);min-width:0;margin:0;padding:var(--space-2) var(--space-4);background:var(--surface);border-bottom:1px solid var(--border)}
 .workbench>.header{grid-column:1/-1;margin-top:0}
-.brand{display:flex;align-items:center;gap:12px;min-width:0}
-.brand a{display:inline-flex;align-items:center;min-height:44px;border-radius:8px}
-.brand a:focus-visible,.tools a:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
+.brand{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.brand a{display:inline-flex;align-items:center;min-height:var(--control-height);border-radius:var(--radius-control)}
+.brand a:focus-visible,.tools a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .brand img{display:block;max-width:100%;height:auto}
-.portalName{font-size:1rem;line-height:1.5;font-weight:600;color:var(--navy,#073656)}
-.brand a+.portalName{padding-inline-start:12px;border-inline-start:1px solid var(--border-strong,#cbd2d5)}
-.tools{display:flex;align-items:center;gap:8px;margin-inline-start:auto;min-width:0}
-.tools a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--control-border,#64748b);border-radius:8px;background:var(--surface,#fff);color:var(--navy,#073656);font-weight:600;text-decoration:none}
-/* Sign out: outlined, on the right of the brand bar. */
-.workbench .tools button.signOut{min-height:44px;padding:8px 14px;border:1px solid var(--control-border,#64748b);border-radius:8px;background:var(--surface,#fff);color:var(--navy,#073656);font-weight:600;white-space:nowrap}
-.workbench .tools button.signOut:hover:enabled{background:var(--surface-hover,#f5f7fa);border-color:var(--navy,#073656)}
-.lang{display:flex;align-items:center;gap:8px;font-size:1rem}
+.portalName{font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:var(--weight-title);color:var(--navy)}
+.tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space-2);margin-inline-start:auto;min-width:0}
+.tools a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font-weight:600;text-decoration:none}
 /* The language list names itself ("English", "Français"); its label stays for screen readers. */
+.lang{display:flex;align-items:center}
 .lang>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.lang select{min-height:44px;padding:8px 12px;font-size:1rem;border:1px solid var(--control-border,#64748b);border-radius:8px;background:var(--surface,#fff);color:var(--text,#172b4d)}
-.eyebrow{font-size:.875rem;letter-spacing:.04em;opacity:.7;margin:0}
 
-/* Menu: two columns on phones, four on tablets, one row on wide screens. Labels wrap inside their button and are never cut. */
-.workbench>nav{grid-column:1/-1;margin-top:0;padding:12px 16px;background:var(--surface,#fff);border-bottom:1px solid var(--border,#dedcd5)}
-.nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:0}
-.workbench ul.nav{padding:0}
-.nav li{min-width:0;max-width:100%;display:flex}
-.nav button{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;max-width:100%;min-height:48px;padding:6px 12px;white-space:normal;text-align:start;font-size:.875rem;line-height:1.3;font-weight:600;background:var(--surface,#fff);color:var(--navy,#073656);border:1px solid var(--border-strong,#cbd2d5);border-radius:8px}
-.nav button>span{min-width:0}
-.nav button:hover:enabled{background:var(--surface-hover,#f5f7fa)}
-.nav button[aria-current="page"],.nav button[aria-current="page"]:hover:enabled{background:var(--selected-bg,#e8f0fe);color:var(--selected-fg,#0b4aa2);border-color:var(--selected-fg,#0b4aa2);font-weight:700}
+/* Menu. On a phone it is closed behind one "Menu" button so the page content comes first; from tablet width it is always open. */
+.menuBar{grid-column:1/-1;display:flex;margin-top:0;padding:var(--space-2) var(--space-4);background:var(--surface);border-bottom:1px solid var(--border)}
+.menuBar button{flex:1 1 auto;justify-content:flex-start}
+.workbench>nav{grid-column:1/-1;margin-top:0;padding:var(--space-2) var(--space-4) var(--space-3);background:var(--surface);border-bottom:1px solid var(--border)}
+.workbench>nav[data-open="false"]{display:none}
+.nav{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2);list-style:none;margin:0;padding:0}
+.nav li{display:flex;min-width:0}
+.navItem{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-2);width:100%;text-align:start;font-weight:600;cursor:pointer}
+.navItem>span{min-width:0;overflow-wrap:normal}
+.navItem[aria-current="page"]:not(:disabled){background:var(--selected-bg);color:var(--selected-fg);border-color:var(--selected-fg)}
 
-/* Page title and the "whose records" card. */
-.title{margin-top:28px}
-.subject{display:grid;gap:12px;padding:16px 20px;background:var(--surface,#fff);border:1px solid var(--border,#dedcd5);border-radius:var(--radius,12px)}
-.subject>p{margin:0}
-.subjectRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-.subjectRow>p{margin:0;flex:1 1 260px}
-.proxyDetails{border-top:1px solid var(--border,#dedcd5);padding-top:10px}
-.proxySummary{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:.9375rem;font-weight:600;color:var(--link,#0b4aa2);cursor:pointer;list-style:none}
+/* Page title, then the "whose records" card. */
+.workbench>h1{margin-bottom:0;color:var(--navy)}
+.subject{display:grid;gap:var(--space-3);padding:var(--card-padding);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card)}
+.subjectRow{display:grid;gap:var(--space-3);min-width:0}
+.who{display:flex;align-items:flex-start;gap:var(--space-2);margin:0;min-width:0}
+.who svg{flex:none;width:var(--icon-md);height:var(--icon-md);margin-top:var(--space-1)}
+.buttons{display:flex;flex-wrap:wrap;gap:var(--space-2);min-width:0}
+.buttons>button,.buttons>a{flex:1 1 100%}
+.proxyDetails{border-top:1px solid var(--border);padding-top:var(--space-2)}
+.proxySummary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);font-weight:600;color:var(--link);cursor:pointer;list-style:none}
 .proxySummary::-webkit-details-marker{display:none}
-.proxySummary:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px;border-radius:6px}
-.proxyFieldset{border:0;padding:12px 0 0;margin:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
-@media(max-width:767px){.proxyFieldset{grid-template-columns:minmax(0,1fr)}}
-.hint{margin:0;font-size:.875rem;line-height:1.43;color:var(--muted,#475569)}
+.proxySummary:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--radius-control)}
+.proxySummary svg{flex:none;width:var(--icon-md);height:var(--icon-md)}
+.proxyFieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3);align-items:end;min-width:0;margin:0;padding:var(--space-3) 0 0;border:0}
+.hint{margin:0;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
 
-/* Messages of the page itself: offline is an alert, the outcome of an action is a status. */
-.workbench>p{margin-bottom:0;padding:12px 16px;border:1px solid var(--info,#174ea6);border-radius:8px;background:var(--info-bg,#eaf2ff);color:var(--info,#174ea6)}
-.workbench>p[role="alert"]{border-color:var(--danger,#b42318);background:var(--danger-bg,#fdecec);color:var(--danger,#b42318)}
-.workbench>.body{display:block;border:0;padding:0;margin:20px 0 0;min-width:0}
-.notice{display:grid;gap:12px;justify-items:start;padding:16px;border:1px solid var(--warning,#854d0e);border-radius:8px;background:var(--warning-bg,#fff4d6);color:var(--text,#172b4d);min-width:0}
-.notice p{margin:0}
-.safety{border:1px solid var(--info,#174ea6);border-radius:8px;background:var(--info-bg,#eaf2ff);color:var(--info,#174ea6);padding:12px 16px;margin:0}
+/* Messages of the page itself: information, an outcome, or a failure. Each carries its own words. */
+.banner{margin-bottom:0;padding:var(--space-3) var(--space-4);border:1px solid var(--info-border);border-radius:var(--radius-control);background:var(--info-bg);color:var(--info)}
+.banner[data-tone="danger"]{border-color:var(--danger-border);background:var(--danger-bg);color:var(--danger)}
+.banner[data-tone="good"]{border-color:var(--success-border);background:var(--success-bg);color:var(--success)}
+.note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);margin:0;padding:var(--space-3) var(--space-4);border:1px solid var(--info-border);border-radius:var(--radius-control);background:var(--info-bg);color:var(--info)}
+.workbench>.body{display:block;min-width:0;margin-inline:0;padding:0;border:0}
 
-/* Home: shortcuts, then the summary card. */
-.home{display:grid;gap:20px;min-width:0}
-.quick{display:flex;flex-wrap:wrap;gap:12px;min-width:0}
-.workbench button.quickAction{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 16px;font-weight:600;text-align:start;border:1px solid var(--border-strong,#cbd2d5);border-radius:8px;max-width:100%}
-.workbench button.quickAction:first-child{background:var(--button-fill,#073656);color:var(--button-label,#fff);border-color:var(--button-fill,#073656)}
-.workbench button.quickAction:not(:first-child):hover{background:var(--surface-hover,#f5f7fa);border-color:var(--navy,#073656)}
-
-.bar{display:flex;gap:.75rem;flex-wrap:wrap;align-items:end;min-width:0}
-.bar .field{flex:1 1 16rem;min-width:0}
-.bar button{max-width:100%;white-space:normal}
-.tableWrap{overflow-x:auto;max-width:100%;min-width:0;overscroll-behavior-inline:contain}
-.table{border-collapse:collapse;width:100%}
-.table th,.table td{text-align:left;padding:12px;border-bottom:1px solid var(--border,#dedcd5);font-size:1rem;line-height:1.5}
-.table thead th{font-size:.875rem;font-weight:600;color:var(--muted,#475569);background:var(--subtle,#f0eee7)}
-.table tbody th{font-weight:600}
-.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}
-.panel{display:grid;gap:12px;align-content:start;min-width:0;border:1px solid var(--border,#dedcd5);border-radius:var(--radius,12px);padding:24px;background:var(--surface,#fff)}
-.panel>p{margin:0}
-.panel>button{justify-self:start}
-.field{min-width:0;display:grid;gap:8px;font-size:.875rem;font-weight:600}
-.field input,.field select,.field textarea{font-size:1rem;font-weight:400;line-height:1.5;min-height:44px;border-radius:8px;border:1px solid var(--control-border,#64748b);padding:8px 12px;color:var(--text,#172b4d);background:var(--surface,#fff)}
-.field textarea{min-height:120px;resize:vertical}
-.danger{border:2px solid currentColor;font-weight:700}
-.workbench button{min-height:44px;padding:8px 16px;font:inherit;cursor:pointer;border-radius:8px}
-.workbench .nav button{font-size:.875rem;line-height:1.3;font-weight:600;padding:6px 12px;min-height:48px}
-.workbench .nav button[aria-current="page"]{font-weight:700}
-.workbench button.quickAction{font-weight:600}
-.workbench button:disabled{cursor:not-allowed;background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
-.workbench button:focus-visible,.workbench input:focus-visible,.workbench select:focus-visible,.workbench textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.workbench button.danger:enabled{background:#b42318;color:#fff;border-color:#b42318}
+/* Page content: stacked blocks, cards and lists of rows. */
+.stack{display:grid;gap:var(--space-4);min-width:0}
+.stack>*{margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4);align-items:start;min-width:0}
+.panel{display:grid;gap:var(--space-3);align-content:start;min-width:0;padding:var(--card-padding);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}
+.panel>*{margin:0}
+.panel h2,.panel h3{color:var(--navy)}
+.panel[data-quiet]{background:var(--surface-subtle)}
+.rows{display:grid;gap:var(--space-2);list-style:none;margin:0;padding:0}
+.row{display:grid;gap:var(--space-3);align-items:center;min-width:0;padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}
+.row[data-selected]{border-color:var(--selected-fg);background:var(--selected-bg)}
+.rowMain{display:grid;gap:var(--space-1);min-width:0}
+.rowTitle{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);font-weight:600}
+.rowMeta{font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
+.row>button{width:100%}
+.facts{display:grid;gap:var(--space-2);margin:0}
+.facts dt{font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
+.facts dd{margin:0}
+.thread{display:grid;gap:var(--space-3);list-style:none;margin:0;padding:0}
+.thread li{display:grid;gap:var(--space-1);padding-inline-start:var(--space-3);border-inline-start:1px solid var(--border-strong)}
+.thread p{margin:0;white-space:pre-wrap}
+.pre{white-space:pre-wrap}
+.slots{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2)}
+.slot{display:grid;gap:var(--space-2);padding:var(--space-3) var(--space-4);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}
+.slot[data-selected]{border-color:var(--selected-fg);background:var(--selected-bg)}
 
 @media(min-width:768px){
- .workbench>nav{padding:12px 32px}
+ .workbench{grid-template-columns:minmax(var(--space-6),1fr) minmax(0,var(--content-form-max)) minmax(var(--space-6),1fr)}
+ .header,.workbench>nav{padding-inline:var(--space-6)}
+ .brand{flex-direction:row;align-items:center;gap:var(--space-3)}
+ .brand a+.portalName{padding-inline-start:var(--space-3);border-inline-start:1px solid var(--border-strong);font-size:var(--type-body);line-height:var(--lh-body)}
+ .menuBar{display:none}
+ .workbench>nav[data-open="false"]{display:block}
+ .workbench>nav{padding-top:var(--space-3)}
  .nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .subjectRow{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ .buttons>button,.buttons>a{flex:0 1 auto}
+ .proxyFieldset{grid-template-columns:minmax(0,1fr) auto}
+ .row{grid-template-columns:minmax(0,1fr) auto}
+ .row>button{width:auto}
+ .facts{grid-template-columns:minmax(0,12rem) minmax(0,1fr)}
+ .slots{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
 }
-/* Wide screens: one row of tabs under the brand bar, the open page marked by a bottom line. */
-@media(min-width:1280px){
- .workbench>nav{padding:0 32px}
- .nav{display:flex;flex-wrap:nowrap;gap:2px}
- .nav li{flex:1 1 auto}
- .workbench .nav button{justify-content:center;text-align:center;min-height:56px;padding:6px 10px;border:0;border-bottom:3px solid transparent;border-radius:0}
- .workbench .nav button[aria-current="page"]{border-bottom-color:var(--selected-fg,#0b4aa2)}
+@media(min-width:1024px){
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:767px){
- .workbench{grid-template-columns:16px minmax(0,1fr) 16px;padding-bottom:24px}
- .workbench h1{font-size:1.5rem;line-height:1.333}
- .header{padding:8px 16px}
- .title{margin-top:20px}
- .panel{padding:16px}
- .subject{grid-template-columns:minmax(0,1fr);padding:16px}
- .subject button{width:100%}
- .workbench button,.field input,.field select,.lang select{min-height:48px}
- .grid{grid-template-columns:minmax(0,1fr)}
- .quick{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(hover:hover) and (pointer:fine){
+ .navItem:hover:not(:disabled){background:var(--surface-hover);border-color:var(--navy)}
 }
-/* Narrow phones: the portal name goes under the logo so the language list stays on the same line. */
-@media(max-width:479px){
- .brand{flex-direction:column;align-items:flex-start;gap:0}
- .brand a+.portalName{padding-inline-start:0;border-inline-start:0;font-size:.875rem}
-}
-/* Tab labels wrap between words only, never inside a word. */
-.workbench .nav button>span{overflow-wrap:normal;word-break:normal;hyphens:none}
-@media(min-width:1280px){.nav li{min-width:min-content}}
-/* Icon and label sit on one line; :where keeps existing button display rules in charge. */
-.workbench :where(button){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}.tools a{gap:var(--space-2)}
-.subjectActions{display:flex;gap:8px;flex-wrap:wrap}
-.prefFieldset{border:1px solid var(--border,#dedcd5);border-radius:8px;padding:12px 14px;margin:0;display:grid;gap:8px}
-.prefLegend{font-weight:650;padding:0 6px}
-.prefOption{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
-.prefError{margin:0;color:var(--danger,#b42318)}
 @media print{
- .nav,.tools,.subjectActions,.prefFieldset{display:none!important}
- .workbench{padding:0!important;max-width:none!important}
+ .header,.menuBar,.workbench>nav,.subject,.buttons{display:none}
+ .workbench{display:block;padding:0;background:none}
 }

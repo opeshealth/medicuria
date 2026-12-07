@@ -5,7 +5,7 @@ import {useState} from "react";
 import {call} from "../../lib/content/client";
 import type {Failure,Page,Result} from "../../lib/content/client";
 import {enumLabel} from "../../lib/content/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,staffRef,Loading,Notice,Pager,styles,useContent,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,StaffName,Loading,Notice,Pager,styles,useContent,useLoad} from "./ui";
 
 /** M30-S04: reviews of the gated modules. No field starts as an approval: the reviewer chooses the decision and writes the reasons. */
 type Standing={moduleId:string;workflow:string|null;submissionId:string|null;versionLabel:string|null;review:string;conditions:string[];expiresAt:string|null};
@@ -63,12 +63,12 @@ export function GovernancePanel(){
    {x.conditions.map(c=><p key={c}>{c}</p>)}</li>)}</ul>}
   {sel&&detail.phase==="failed"&&detail.failure&&<FailureView failure={detail.failure} onRetry={detail.reload}/>}
   {d&&<div className={styles.card}><h3>{moduleLabel(d.moduleId,lang)} {specificationLabel(d.workflow??"",lang)} {d.versionLabel}</h3>
-   <p>{d.changeSummary}</p><p>{t("gv.risk")}: {d.riskAssessmentRef}</p><p className={styles.mono}>{d.materialDigest}</p><p className={styles.hint}>{t("gv.author")}: <span>{staffRef(lang,d.authorId)}</span></p>
+   <p>{d.changeSummary}</p><p>{t("gv.risk")}: {d.riskAssessmentRef}</p><p className={styles.mono}>{d.materialDigest}</p><p className={styles.hint}>{t("gv.author")}: <span><StaffName id={d.authorId}/></span></p>
    <ul>{d.evidenceRefs.map(e=><li key={e}>{e}</li>)}</ul>
    <h4>{t("gv.decisions")}</h4>{d.decisions.length===0?<p>{t("common.none")}</p>:<ul className={styles.list}>{d.decisions.map(x=><li key={x.id} className={styles.card}>
     <Badge tone={!x.revokedAt&&x.decision==="APPROVE"?"ok":"danger"}>{x.revokedAt?t("ap.revoked"):x.decision==="APPROVE"?t("ap.approve"):t("ap.reject")}</Badge> {x.qualification} · {x.registrationRef}
     <div>{x.rationale}</div>{x.conditions&&<div>{t("gv.conditions")}: {x.conditions}</div>}<div>{x.evidenceRefs.join(" · ")}</div>
-    <div className={styles.hint}><span>{staffRef(lang,x.reviewerId)}</span> · {t("gv.verifiedBy")} <span>{staffRef(lang,x.competencyVerifiedBy)}</span> · {fmtTime(lang,x.decidedAt)}{x.expiresAt&&<> · {t("ap.expires")} {fmtTime(lang,x.expiresAt)}</>}</div>
+    <div className={styles.hint}><span><StaffName id={x.reviewerId}/></span> · {t("gv.verifiedBy")} <span><StaffName id={x.competencyVerifiedBy}/></span> · {fmtTime(lang,x.decidedAt)}{x.expiresAt&&<> · {t("ap.expires")} {fmtTime(lang,x.expiresAt)}</>}</div>
     {!x.revokedAt&&<div className={styles.actions}><ActionButton icon={ShieldX} label={t("gv.revokeDecision")} tone="danger" busy={busy} reason={why.trim()?null:t("err.reason_required")} onClick={()=>void run(`governance/decisions/${x.id}/revoke`,{reason:why.trim()},()=>{})}/></div>}</li>)}</ul>}
    <h4>{t("gv.decide")}</h4>
    <div className={styles.formGrid}>
@@ -89,7 +89,7 @@ export function GovernancePanel(){
   {people.data&&people.data.items.length===0&&<Empty hint={false}/>}
   {line("gr-w",t("ap.revokeReason"),why,setWhy,500)}
   {people.data&&people.data.items.length>0&&<><ul className={styles.list}>{people.data.items.map(c=><li key={c.id} className={styles.card}><strong>{moduleLabel(c.moduleId,lang)}</strong> {c.qualification} · {c.registrationRef} {c.revokedAt&&<Badge tone="danger">{t("ap.revoked")}</Badge>}
-   <div className={styles.hint}><span>{staffRef(lang,c.reviewerId)}</span> · {t("gv.verifiedBy")} <span>{staffRef(lang,c.verifiedBy)}</span> · {t("ap.expires")} {fmtTime(lang,c.validUntil)}</div>
+   <div className={styles.hint}><span><StaffName id={c.reviewerId}/></span> · {t("gv.verifiedBy")} <span><StaffName id={c.verifiedBy}/></span> · {t("ap.expires")} {fmtTime(lang,c.validUntil)}</div>
    {!c.revokedAt&&<div className={styles.actions}><ActionButton icon={ShieldX} label={t("gv.revokeCompetency")} tone="danger" busy={busy} reason={why.trim()?null:t("err.reason_required")} onClick={()=>void run(`governance/competencies/${c.id}/revoke`,{reason:why.trim()},()=>{})}/></div>}</li>)}</ul>
    <Pager page={people.data.page} size={people.data.size} total={people.data.total} onPage={setPage}/></>}
   <div className={styles.formGrid}>{moduleSelect("gc-m",comp.moduleId,v=>setComp({...comp,moduleId:v}))}{line("gc-r",t("gv.reviewer"),comp.reviewerId,v=>setComp({...comp,reviewerId:v}),36)}{line("gc-q",t("gv.qualification"),comp.qualification,v=>setComp({...comp,qualification:v}),200)}

@@ -10,18 +10,26 @@ export const roleHomes=Object.freeze({...Object.fromEntries(modules.map(m=>[m.id
 const byHome=new Map(Object.entries(roleHomes).map(([id,path])=>[path,id]));
 // All role-home paths are distinct; the legacy management choice remains a separate home.
 
-export const billingSettingsPath="/workforce/billing/settings";
+const billingSettingsPath="/workforce/billing/settings";
 export function screenPath(id){const found=byId.get(id);if(!found)throw new Error("Unknown workstation identifier");return found.route;}
 export function screenLabel(id,lang="en"){return byId.get(id)?.[lang==="fr"?"fr":"en"]??(lang==="fr"?"Espace de travail":"Workspace");}
 export function moduleLabel(id,lang="en"){return (id==="SHARED"?catalog.shared:modules.find(m=>m.id===id))?.[lang==="fr"?"fr":"en"]??(lang==="fr"?"Espace de travail":"Workspace");}
 export function homePath(area){return Object.hasOwn(roleHomes,area??"")?roleHomes[area]:"/workforce";}
 export function homeArea(path){return byHome.get(path)??null;}
+// The role menu a browser last showed for this person. Presentation only: it grants nothing and every page re-authorises.
+export const ROLE_HINT_COOKIE="medicuria_role_home";
+export function roleHintValue(area,person){return Object.hasOwn(roleHomes,area??"")&&/^[a-f0-9]{16}$/.test(person??"")?area+"."+person:null;}
+/** The remembered role area, or null when the value is malformed, names no role home or belongs to another person. */
+export function roleHintArea(value,person){
+ const [area,owner,...rest]=typeof value==="string"?value.split("."):[];
+ return area&&owner&&!rest.length&&owner===person&&roleHintValue(area,person)?area:null;
+}
 export function moduleAnchor(id){return id==="SHARED"?"shared-workspace":homePath(id).replace(/^\/workforce\//,"");}
-export function pathScreenId(path){return byPath.get(path)?.id??null;}
+function pathScreenId(path){return byPath.get(path)?.id??null;}
 // Compatibility for the existing alias pages, not permission grants or new screens.
 const codedModuleAliases=new Map([["scheduling","M02"],["referrals","M16"],["privacy","M32"],["audit","M34"],["integrations","M35"]]);
 const operationsModules=new Set(["M21","M22","M23","M25","M29","M31","M37"]);
-export function legacyScreenId(path){
+function legacyScreenId(path){
  const direct=path.match(/^\/(?:workforce\/)?((?:M\d{2}(?:-P\d{2})?|G)-S\d{2})$/);
  if(direct&&byId.has(direct[1]))return direct[1];
  if(path.startsWith("/workforce/clinical/")){const id=path.slice("/workforce/clinical/".length);return byId.has(id)?id:null;}

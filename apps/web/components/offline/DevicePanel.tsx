@@ -17,7 +17,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 
 /** Operational view of THIS device's offline queue, mounted on the existing synchronization-status screen (no new route). */
 export default function DevicePanel(){
- const {t,lang,online}=useOf();
+ const {t,lang,online,who}=useOf();
  const [session,setSession]=useState<Session|null>(null);
  const [blocked,setBlocked]=useState(false);
  const [binding,setBinding]=useState<DeviceBinding|null>(null);
@@ -108,10 +108,10 @@ export default function DevicePanel(){
   <ConnectionIndicator/>
   <h3>{t("dv.session")}</h3>
   {blocked&&<p className={`${styles.banner} ${styles.bannerWarn}`} role="alert">{t("dv.identityBlocked")}</p>}
-  {session?<dl className={styles.kv}><dt>{t("dv.user")}</dt><dd className={styles.mono}>{session.userId.slice(0,8)}</dd><dt>{t("dv.scope")}</dt><dd className={styles.mono}>{session.scope.split("/").map(x=>x.slice(0,8)).join(" / ")}</dd>
+  {session?<dl className={styles.kv}><dt>{t("dv.user")}</dt><dd>{who(session.userId)}</dd>
    <dt>{t("dv.expires")}</dt><dd>{fmtTime(lang,new Date(session.expiresAt).toISOString())}</dd></dl>:<p className={styles.hint}>{t("dv.noSession")}</p>}
   <h3>{t("dv.binding")}</h3>
-  {binding?<p><Badge tone="ok">{t("dv.bound")}</Badge> <span className={styles.mono}>{binding.deviceId.slice(0,8)}</span></p>:<p className={styles.hint}>{t("dv.notBound")}</p>}
+  {binding?<p><Badge tone="ok">{t("dv.bound")}</Badge></p>:<p className={styles.hint}>{t("dv.notBound")}</p>}
   {!binding&&<><Field id="dv-id" label={t("dv.deviceId")}><input id="dv-id" className={`${styles.input} ${styles.mono}`} value={deviceId} onChange={e=>setDeviceId(e.target.value.trim())}/></Field>
    <div className={styles.actions}><ActionButton label={t("dv.verify")} icon={Link2} busy={busy} reason={!session?t("dv.noSession"):!UUID.test(deviceId)?t("disabled.input"):null} onClick={bind}/></div></>}
   {suspended&&<p className={`${styles.banner} ${styles.bannerWarn}`} role="status">{t("dv.suspended",{reason:suspended})}</p>}

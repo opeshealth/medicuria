@@ -1,53 +1,47 @@
-/* M03-S03..S05 command panel additions: stepper, comparison, one primary per group. Layered on referrals.module.css. */
-.cmd button{min-height:44px;display:inline-flex;align-items:center;gap:8px;border-radius:6px}
+/* Triage reassessment and handover panels (components/triage/TriageCommandPanel): steps, comparison, case list. Layered on referrals.module.css.
+   Colours, sizes and spacing are the tokens of app/globals.css. */
+.cmd button{display:inline-flex;align-items:center;gap:var(--space-2)}
 .cmd button svg{flex-shrink:0}
-.cmd button.secondary{background:var(--surface,#fff);color:var(--navy,#073656);border:1px solid var(--control-border,#64748b);font-weight:650}
-.cmd button.secondary:disabled{background:var(--action-disabled);color:var(--on-action-disabled,#475569)}
-.cmd :is(button,input,select,textarea,[tabindex="-1"]):focus-visible{outline:3px solid var(--focus,#1664D4);outline-offset:2px}
-.group{border-top:1px solid var(--border);padding-top:16px;margin-top:16px}
+.cmd button.secondary{background:var(--surface);color:var(--navy);border:1px solid var(--control-border);font-weight:600;cursor:pointer}
+.cmd button.secondary:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong);cursor:not-allowed}
+.group{border-top:1px solid var(--border);padding-top:var(--space-4);margin-top:var(--space-4)}
 .group:first-of-type{border-top:0;padding-top:0;margin-top:0}
-.group h3{margin:0 0 8px;font-size:1rem}
-.statusLine{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0}
-.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-strong,#64748b);border-radius:999px;padding:4px 12px;font-weight:700;font-size:.875rem}
-.overdue{border-color:var(--danger,#B42318);color:var(--danger,#B42318);background:var(--danger-bg,#FEF3F2)}
-.compare{width:100%;border-collapse:collapse;margin:8px 0}
-.compare caption{text-align:left;font-weight:750;padding:0 0 8px}
-.compare th,.compare td{border-bottom:1px solid var(--border);padding:10px 8px;text-align:left;vertical-align:top;font-size:1rem}
-.compare thead th{font-size:.875rem;background:var(--surface-muted,#F1F5F9)}
-.changed{font-weight:750}
-.changed::after{content:" \25CF";color:var(--navy,#073656)}
-.stepper{list-style:none;margin:8px 0 16px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;counter-reset:step}
-.step{border:1px solid var(--border);border-radius:8px;padding:12px;display:grid;gap:4px;min-width:0;counter-increment:step}
+.group h3{margin:0 0 var(--space-2);font-size:var(--type-card-title);line-height:var(--lh-card-title)}
+.statusLine{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4);align-items:center;margin:var(--space-2) 0}
+.pill{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--badge-height);border:1px solid var(--neutral-border);border-radius:var(--radius-tag);padding:0 var(--space-2);font-weight:600;font-size:var(--type-helper);line-height:var(--lh-helper)}
+.overdue{border-color:var(--danger-border);color:var(--danger);background:var(--danger-bg)}
+.compare{width:100%;border-collapse:collapse;margin:var(--space-2) 0}
+.compare caption{text-align:start;font-weight:600;padding:0 0 var(--space-2)}
+.compare th,.compare td{border-bottom:1px solid var(--border);padding:var(--space-3) var(--space-2);text-align:start;vertical-align:top;font-size:var(--type-body)}
+.compare thead th{font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted);background:var(--surface-subtle)}
+.changed{font-weight:600}
+.changed::after{content:" CF";color:var(--navy)}
+.stepper{list-style:none;margin:var(--space-2) 0 var(--space-4);padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2);counter-reset:step}
+.step{border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--space-3);display:grid;gap:var(--space-1);min-width:0;counter-increment:step}
 .step strong::before{content:counter(step) ". "}
-.step span{font-size:.875rem;color:var(--text-muted,#475569)}
-.stepDone{border-color:var(--success,#067647);background:var(--success-bg,#ECFDF3)}
-.stepCurrent{border:2px solid var(--navy,#073656)}
-.alert{border:2px solid var(--warning,#B54708);background:var(--warning-bg,#FFFAEB);color:var(--warning,#B54708);border-radius:8px;padding:12px 16px;font-weight:700;margin:8px 0}
-.note{color:var(--text-muted,#475569);font-size:.875rem;margin:4px 0}
+.step span{font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
+.stepDone{border-color:var(--success-border);background:var(--success-bg)}
+.stepCurrent{border-color:var(--navy);outline:1px solid var(--navy);outline-offset:-2px}
+.alert{border:1px solid var(--warning);background:var(--warning-bg);color:var(--warning);border-radius:var(--radius-card);padding:var(--space-3) var(--space-4);font-weight:600;margin:var(--space-2) 0}
+.note{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);margin:var(--space-1) 0}
 @media(max-width:767px){
  .stepper{grid-template-columns:1fr}
  .cmd [class*="actions"] button{flex:1 1 100%;width:100%}
  .compare thead{position:absolute;left:-9999px}
- .compare tr{display:grid;border-bottom:1px solid var(--border);padding:8px 0}
- .compare th,.compare td{border:0;padding:4px 0}
- .compare td::before{content:attr(data-label) ": ";font-weight:650;font-size:.875rem}
+ .compare tr{display:grid;border-bottom:1px solid var(--border);padding:var(--space-2) 0}
+ .compare th,.compare td{border:0;padding:var(--space-1) 0}
+ .compare td::before{content:attr(data-label) ": ";font-weight:600;font-size:var(--type-helper)}
 }
-/* M03-S05 handover list: one list of waiting cases; a selected row opens its steps in place. Dashboard-kit card look. */
-.lead{margin:4px 0 0;color:var(--text-muted,#475569);font-size:1rem;line-height:1.5}
-.listCard{background:var(--surface,#fff);border:1px solid var(--border,#cbd5e1);border-radius:8px;padding:16px;margin:16px 0}
-.listHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:12px}
-.listHead h3{margin:0;font-size:1.125rem}
-.cmd button.secondary{min-height:44px;padding:10px 16px;border-radius:8px;font-size:1rem;cursor:pointer}
-.caseList{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.caseRow{border:1px solid var(--border,#cbd5e1);border-radius:8px;background:var(--surface,#fff)}
-.caseOpen{border:2px solid var(--action,#073656);background:var(--selected,#E7F0F7)}
-.cmd .caseButton{all:unset;box-sizing:border-box;width:100%;min-height:72px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 16px;align-items:center;cursor:pointer;font-size:1rem;color:var(--text,#0f172a);border-radius:8px}
-.cmd .caseButton:focus-visible{outline:3px solid var(--focus,#1664D4);outline-offset:2px}
-.caseMain{display:flex;flex-wrap:wrap;gap:4px 12px;min-width:0}
-.caseMeta{color:var(--text-muted,#475569);font-size:.9375rem}
-.caseAction{display:inline-flex;align-items:center;gap:8px;color:var(--action,#073656);font-weight:600}
-.cmd [class*="panel"] dd,.cmd [class*="panel"] dt{font-size:1rem}
+/* Handover list: one list of waiting cases; a selected row opens its steps in place. */
+.lead{margin:var(--space-1) 0 0;color:var(--muted);font-size:var(--type-body);line-height:var(--lh-body)}
+.listCard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--card-padding);margin:var(--space-4) 0}
+.caseList{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
+.caseRow{border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}
+.caseOpen{border-color:var(--selected-fg);background:var(--selected-bg)}
+.cmd .caseButton{all:unset;box-sizing:border-box;width:100%;min-height:var(--table-row-clinical);padding:var(--space-3);display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--space-2) var(--space-4);align-items:center;cursor:pointer;font-size:var(--type-body);color:var(--text);border-radius:var(--radius-card)}
+.cmd .caseButton:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.caseMain{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-3);min-width:0}
+.caseMeta{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.caseAction{display:inline-flex;align-items:center;gap:var(--space-2);color:var(--link);font-weight:600}
+.cmd [class*="panel"] dd,.cmd [class*="panel"] dt{font-size:var(--type-body)}
 @media(max-width:767px){.cmd .caseButton{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){.cmd *{transition:none!important}}
-.calm{display:flex;align-items:center;gap:8px;margin:0;color:var(--secondary,#475569);line-height:1.5rem}
-.calm svg{flex-shrink:0}

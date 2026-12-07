@@ -41,7 +41,7 @@ test("Workstations access real authorized events, manifest and retention evidenc
 });
 test("M34 sends the localized sign-in action to the operations login screen",()=>{
  const ui=read(root+"components/audit/AuditWorkbench.tsx");
- const prompt=ui.match(/state==="signin"&&<p role="alert"><a href="([^"]+)">\{t\.signIn\}<\/a>/);
+ const prompt=ui.match(/state==="signin"&&<StateMessage kind="login".*<a href="([^"]+)">.*\{t\.signIn\}<\/a>/);
  assert.ok(prompt,"the signed-out workstation exposes its localized sign-in action");
  const login=new URL(prompt[1],"https://medicuria.example");
  assert.equal(login.origin,"https://medicuria.example");

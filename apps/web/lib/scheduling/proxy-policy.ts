@@ -25,6 +25,8 @@ const GET_ROUTES = [
 
 const POST_ROUTES = [
   "patient-selection",
+  // Reception presents a patient's booking proof. Exact match only: the revocations route below it is service-to-service.
+  "patient-proofs",
   "appointments",
   `appointments/${UUID}/(?:links|reschedule|confirm|arrive|fulfil|cancel|no-show)`,
   "slots",
@@ -65,3 +67,6 @@ export function scopedQuery(method: "GET" | "POST", search: URLSearchParams): UR
   }
   return out;
 }
+
+/** Same check under the name the other proxy policies use. */
+export const allowed = policy;

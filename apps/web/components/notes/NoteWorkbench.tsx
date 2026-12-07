@@ -1,13 +1,13 @@
 "use client";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
+import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {OutsideShell} from "../app-shell/ShellControls";
-import {EncounterPicker,NotePicker,PatientPicker} from "../shared-pickers/pickers";
-import {takePatientHandoff} from "../encounters/patient-handoff";
-import {takeEncounterContext} from "../encounters/encounter-context";
+import {NotePicker} from "../shared-pickers/pickers";
+import {PatientContextBar,takeHandedPatient} from "../encounters/PatientContext";
 import {StartVisit} from "./StartVisit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import "./note-workbench.css";
 import actions from "../shared-pickers/actions.module.css";
@@ -16,8 +16,8 @@ import {takeContext,dropContext} from "../../lib/m05/task-context";
 import {useUnsavedNavigation} from "./use-unsaved-navigation";
 import {M05TaskLinks,M05_LEAVE_PROMPT} from "./M05TaskLinks";
 import {noteDraftChanged,reconcileNoteDraft,savedNotePart,type EditorDraft,type SavedNotePart} from "../../lib/m05/note-editor-state";
-import {useConfirmDialog} from "../dashboards/kit";
-import {Ban,ClipboardCheck,FilePlus2,FileText,Languages,PenLine,Printer,RefreshCcw,Save,Send,Trash2,Undo2,UserRoundCheck,UserRoundPlus,X,type LucideIcon} from "lucide-react";
+import {Badge,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
+import {Ban,ClipboardCheck,FilePlus2,FileText,Languages,PenLine,Printer,RefreshCcw,Save,Send,Trash2,Undo2,UserRoundCheck,UserRoundPlus,type LucideIcon} from "lucide-react";
 
 export type NoteScreen="M05-S02"|"M05-S04"|"M05-S05";
 type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;sections:Record<string,string>};
@@ -28,28 +28,25 @@ const SECTION_KEYS=["history","examination","assessment","plan"] as const;
 type PendingNoteCommand={fingerprint:string;commandId:string;patient:string;encounter:string;note:string;screen:NoteScreen;operation:string;inputs:Record<string,string>;revision:number};
 type Phase="idle"|"loading"|"ready"|"saving"|"login"|"denied"|"unavailable"|"invalid"|"conflict";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
-const names={
- "M05-S02":{en:"Note editor",fr:"Éditeur de note"},
- "M05-S04":{en:"Note signing review",fr:"Révision de signature de note"},
- "M05-S05":{en:"Signed note and amendments",fr:"Note signée et amendements"}
-} as const;
 const t={
- en:{patient:"Patient",encounter:"Encounter",note:"Clinical note",load:"Load authorized record",clear:"Clear patient context",title:"Title",body:"Note text",status:"Status",author:"Author",
-  reviewer:"Reviewer",chooseReviewer:"Select a staff member",staffUnavailable:"The staff list is not available to your role. Enter the reviewer's staff identifier.",staffId:"Reviewer staff identifier",reason:"Reason",saveDraft:"Save draft",saveTitle:"Save title",saveText:"Save text",requestReview:"Request review",ready:"Mark ready to sign",revise:"Return for revision",sign:"Sign note",
-  print:"Print note",printOnlySigned:"Only a signed or amended note can be printed.",cosignReq:"Request co-signature",cosign:"Co-sign",amend:"Create linked amendment",amendText:"Amendment text",saveAmend:"Save amendment",signAmend:"Sign amendment",error:"Mark entered in error",
-  idle:"No record loaded",loading:"Loading",ready_:"Record loaded",saving:"Submitting command",login:"Staff authentication required",denied:"Not found or access denied",
-  unavailable:"The clinical source is unavailable or returned an invalid record. Review the reported command outcome before retrying.",invalid:"Enter valid identifiers",conflict:"The step was refused: the note changed, or this step is not allowed in its current state or for you (for example, you cannot co-sign a note you wrote). Reload and check.",
-  start:"Start new draft",sections:"Note sections",history:"History",examination:"Examination",assessment:"Assessment",plan:"Plan",saveSection:"Save section",removeSection:"Remove section",unsaved:"Unsaved changes",saveFirst:"Save your note changes before review or signature.",reloadRequired:"The command was accepted. Reload its authorized readback before another command.",encounterLabel:"Encounter",
-  diagnoses:"Active diagnoses for this encounter",dxLoading:"Loading diagnoses",dxNone:"No active diagnosis is recorded for this encounter.",dxSignin:"Hospital sign-in is required to read diagnoses. This is not a statement that none exist.",dxDenied:"Diagnoses could not be disclosed to this role. This is not a statement that none exist.",dxUnavailable:"Diagnoses are unavailable. This is not a statement that none exist.",dxCode:"Code",dxDisplay:"Display text",dxCertainty:"Certainty",dxRole:"Role",
-  done:"Command accepted at revision",note_:"The server decides who may act. Signing, review and co-signature need a second person where required; nothing here is clinical approval.",lang:"Français"},
- fr:{patient:"Patient",encounter:"Consultation",note:"Note",load:"Charger le dossier autorisé",clear:"Effacer le contexte patient",title:"Titre",body:"Texte de la note",status:"Statut",author:"Auteur",
-  reviewer:"Réviseur",chooseReviewer:"Choisir un membre du personnel",staffUnavailable:"La liste du personnel n’est pas accessible à votre rôle. Saisissez l’identifiant du réviseur.",staffId:"Identifiant du réviseur",reason:"Motif",saveDraft:"Enregistrer l’ébauche",saveTitle:"Enregistrer le titre",saveText:"Enregistrer le texte",requestReview:"Demander une révision",ready:"Prête à signer",revise:"Renvoyer pour correction",sign:"Signer la note",
-  print:"Imprimer la note",printOnlySigned:"Seule une note signée ou amendée peut être imprimée.",cosignReq:"Demander une cosignature",cosign:"Cosigner",amend:"Créer un amendement lié",amendText:"Texte de l’amendement",saveAmend:"Enregistrer l’amendement",signAmend:"Signer l’amendement",error:"Marquer comme erreur",
-  idle:"Aucun dossier chargé",loading:"Chargement",ready_:"Dossier chargé",saving:"Envoi de la commande",login:"Authentification du personnel requise",denied:"Introuvable ou accès refusé",
-  unavailable:"La source clinique est indisponible ou le dossier est invalide. Vérifiez le résultat de la commande avant de réessayer.",invalid:"Saisir des identifiants valides",conflict:"L’étape a été refusée : la note a changé, ou cette étape n’est pas permise dans son état actuel ou pour vous (par exemple, vous ne pouvez pas cosigner votre propre note). Rechargez et vérifiez.",
-  start:"Commencer une ébauche",sections:"Sections de la note",history:"Anamnèse",examination:"Examen",assessment:"Évaluation",plan:"Plan",saveSection:"Enregistrer la section",removeSection:"Retirer la section",unsaved:"Modifications non enregistrées",saveFirst:"Enregistrez les modifications de la note avant la révision ou la signature.",reloadRequired:"La commande a été acceptée. Rechargez son résultat autorisé avant une autre commande.",encounterLabel:"Consultation",
-  diagnoses:"Diagnostics actifs de cette consultation",dxLoading:"Chargement des diagnostics",dxNone:"Aucun diagnostic actif n’est enregistré pour cette consultation.",dxSignin:"Connexion hospitalière requise pour lire les diagnostics. Cela ne signifie pas qu’il n’y en a aucun.",dxDenied:"Les diagnostics ne peuvent pas être communiqués à ce rôle. Cela ne signifie pas qu’il n’y en a aucun.",dxUnavailable:"Diagnostics indisponibles. Cela ne signifie pas qu’il n’y en a aucun.",dxCode:"Code",dxDisplay:"Libellé",dxCertainty:"Certitude",dxRole:"Rôle",
-  done:"Commande acceptée à la révision",note_:"Le serveur décide qui peut agir. Signature, révision et cosignature exigent une seconde personne le cas échéant ; aucune approbation clinique ici.",lang:"English"}
+ en:{note:"Note",title:"Title",body:"Note text",status:"Status",author:"Written by",
+  reviewer:"Reviewer",chooseReviewer:"Choose a colleague",staffUnavailable:"The staff list could not be loaded. Enter the reviewer's staff reference.",staffId:"Reviewer's staff reference",reason:"Reason",saveAll:"Save all changes",saveTitle:"Save title",saveText:"Save text",requestReview:"Request review",ready:"Mark ready to sign",revise:"Return for revision",sign:"Sign note",
+  print:"Print note",cosignReq:"Request co-signature",cosign:"Co-sign",amend:"Add an amendment",amendText:"Amendment text",saveAmend:"Save amendment",signAmend:"Sign amendment",error:"Mark as entered in error",
+  loading:"Opening the note.",saving:"Saving.",login:"Your session has ended. Sign in again to continue.",denied:"This note is not in your care, or your role cannot open it.",
+  unavailable:"The note could not be loaded, or the last step could not be confirmed. Try again before you continue.",invalid:"Choose a patient, a visit and a note first.",conflict:"This step was not accepted: the note has changed, or the step is not allowed now or for you (for example, you cannot co-sign a note you wrote). Open the note again and check.",
+  retry:"Try again",start:"Start a new note",noNotes:"No note has been written for this visit yet.",noteSection:"Note",sections:"Note sections",reviewSection:"Review",history:"History",examination:"Examination",assessment:"Assessment",plan:"Plan",saveSection:"Save section",removeSection:"Remove section",unsaved:"Not saved",allSaved:"All changes saved",saveFirst:"Save your changes before asking for a review or signing.",reloadRequired:"Open the note again before the next step.",
+  templates:"Start from a template",tplProgress:"Progress note",tplAdmission:"Admission note",tplDischarge:"Discharge note",
+  diagnoses:"Active diagnoses for this visit",dxLoading:"Loading the diagnoses.",dxNone:"No active diagnosis is recorded for this visit.",dxSignin:"Sign in again to see the diagnoses. This is not a statement that none exist.",dxDenied:"Your role cannot see the diagnoses. This is not a statement that none exist.",dxUnavailable:"The diagnoses could not be loaded. This is not a statement that none exist.",dxCode:"Code",dxDisplay:"Diagnosis",dxCertainty:"Certainty",dxRole:"Role",
+  done:"Saved.",confirmFor:"Patient",confirmFinal:"This cannot be undone.",unsavedTitle:"Unsaved changes",lang:"Français"},
+ fr:{note:"Note",title:"Titre",body:"Texte de la note",status:"Statut",author:"Rédigée par",
+  reviewer:"Réviseur",chooseReviewer:"Choisir un collègue",staffUnavailable:"La liste du personnel n’a pas pu être chargée. Saisissez la référence du réviseur.",staffId:"Référence du réviseur",reason:"Motif",saveAll:"Tout enregistrer",saveTitle:"Enregistrer le titre",saveText:"Enregistrer le texte",requestReview:"Demander une révision",ready:"Prête à signer",revise:"Renvoyer pour correction",sign:"Signer la note",
+  print:"Imprimer la note",cosignReq:"Demander une cosignature",cosign:"Cosigner",amend:"Ajouter un amendement",amendText:"Texte de l’amendement",saveAmend:"Enregistrer l’amendement",signAmend:"Signer l’amendement",error:"Marquer comme saisie par erreur",
+  loading:"Ouverture de la note.",saving:"Enregistrement.",login:"Votre session est terminée. Reconnectez-vous pour continuer.",denied:"Cette note n’est pas dans vos soins, ou votre rôle ne permet pas de l’ouvrir.",
+  unavailable:"La note n’a pas pu être chargée, ou la dernière étape n’a pas pu être confirmée. Réessayez avant de poursuivre.",invalid:"Choisissez d’abord un patient, une consultation et une note.",conflict:"Cette étape n’a pas été acceptée : la note a changé, ou l’étape n’est pas permise maintenant ou pour vous (par exemple, vous ne pouvez pas cosigner votre propre note). Rouvrez la note et vérifiez.",
+  retry:"Réessayer",start:"Commencer une nouvelle note",noNotes:"Aucune note n’a encore été rédigée pour cette consultation.",noteSection:"Note",sections:"Sections de la note",reviewSection:"Révision",history:"Anamnèse",examination:"Examen",assessment:"Évaluation",plan:"Plan",saveSection:"Enregistrer la section",removeSection:"Retirer la section",unsaved:"Non enregistré",allSaved:"Toutes les modifications sont enregistrées",saveFirst:"Enregistrez vos modifications avant de demander une révision ou de signer.",reloadRequired:"Rouvrez la note avant l’étape suivante.",
+  templates:"Partir d’un modèle",tplProgress:"Note d’évolution",tplAdmission:"Note d’admission",tplDischarge:"Note de sortie",
+  diagnoses:"Diagnostics actifs de cette consultation",dxLoading:"Chargement des diagnostics.",dxNone:"Aucun diagnostic actif n’est enregistré pour cette consultation.",dxSignin:"Reconnectez-vous pour voir les diagnostics. Cela ne signifie pas qu’il n’y en a aucun.",dxDenied:"Votre rôle ne permet pas de voir les diagnostics. Cela ne signifie pas qu’il n’y en a aucun.",dxUnavailable:"Les diagnostics n’ont pas pu être chargés. Cela ne signifie pas qu’il n’y en a aucun.",dxCode:"Code",dxDisplay:"Diagnostic",dxCertainty:"Certitude",dxRole:"Rôle",
+  done:"Enregistré.",confirmFor:"Patient",confirmFinal:"Cette action est définitive.",unsavedTitle:"Modifications non enregistrées",lang:"English"}
 };
 export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
@@ -59,7 +56,8 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const [edits,setEdits]=useState<Record<string,string>>({}),[dx,setDx]=useState<DxState>({state:"idle",rows:[]});
  const dxRequest=useRef(0);
  const consumedHandoff=useRef<{screen:NoteScreen;value:{patient:string;encounter:string;note?:string}|null}|null>(null);
- const [noVisits,setNoVisits]=useState(false),[visitsEpoch,setVisitsEpoch]=useState(0);
+ const [noVisits,setNoVisits]=useState(false),[visitsEpoch,setVisitsEpoch]=useState(0),[noNotes,setNoNotes]=useState(false);
+ const patientName=usePatientNames([patient]);
  const onVisitsLoaded=useCallback((rows:unknown[],listed?:boolean)=>setNoVisits(listed===true&&rows.length===0),[]);
  const [autoLoad,setAutoLoad]=useState(false),[loadedFor,setLoadedFor]=useState<{patient:string;encounter:string;note:string;screen:NoteScreen}|null>(null);
  const [title,setTitle]=useState(""),[body,setBody]=useState(""),[reviewer,setReviewer]=useState(""),[reason,setReason]=useState("");
@@ -80,17 +78,21 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const dirty=editorDirty||loadedCurrent&&(reviewer.length>0||reason.length>0);
  const confirmDiscard=useCallback(async():Promise<boolean>=>{
   if(!dirty)return true;
-  return ask({title:lang==="fr"?"Modifications non enregistrées":"Unsaved changes",message:M05_LEAVE_PROMPT[lang],tone:"danger"});
- },[ask,dirty,lang]);
+  return ask({title:x.unsavedTitle,message:M05_LEAVE_PROMPT[lang],tone:"danger"});
+ },[ask,dirty,lang,x.unsavedTitle]);
+ /** Signing, co-signing and marking in error are final: the dialog names the patient and the action. */
+ const confirmCommit=(action:string)=>ask({title:action,message:x.confirmFor+": "+patientName(patient)+". "+x.confirmFinal,confirmLabel:action,tone:"danger"});
  const invalidateRecord=useCallback(()=>{
   recordRequest.current++;dxRequest.current++;recordAbort.current?.abort();recordAbort.current=null;retryCommand.current=null;acceptedReadbackPending.current=false;
-  setAutoLoad(false);setNote(null);setLoadedFor(null);setLoadedRevision(0);setTitle("");setBody("");setEdits({});setReviewer("");setReason("");
+  setAutoLoad(false);setNoNotes(false);setNote(null);setLoadedFor(null);setLoadedRevision(0);setTitle("");setBody("");setEdits({});setReviewer("");setReason("");
   setAmendId("");setAmendBody("");setDx({state:"idle",rows:[]});setPhase("idle");setMessage("");
  },[]);
  const changeContext=useCallback(async(next:{patient:string;encounter:string;note:string})=>{
   if(commandPending.current||!(await confirmDiscard()))return;
   dropContext();invalidateRecord();activeScope.current={...next,screen};
   setPatient(next.patient);setEncounter(next.encounter);setNoteId(next.note);
+  // The note opens as soon as the visit is known: no separate "load" step.
+  setAutoLoad(!!(next.patient&&next.encounter));
  },[confirmDiscard,invalidateRecord,screen]);
  const scrubDenied=useCallback((status:number)=>{
   dropContext();invalidateRecord();activeScope.current={patient:"",encounter:"",note:"",screen};
@@ -99,15 +101,8 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  useEffect(()=>{
   // One-use task hand-off. Clinical text is never put in browser storage.
   if(!consumedHandoff.current||consumedHandoff.current.screen!==screen){
-   const q=new URLSearchParams(location.search);
-   const qp=(k:string)=>{const raw=q.get(k)?.trim().toLowerCase()??"";return uuid.test(raw)?raw:"";};
-   const up=qp("patientId"),ue=qp("encounterId"),un=qp("noteId");
-   if(q.has("patientId")||q.has("encounterId")||q.has("noteId"))history.replaceState(history.state,"",location.pathname);
-   const m05=takeContext();
-   const enc=m05?null:takeEncounterContext();
-   const fromUrl=!m05&&!enc&&(up||ue||un)?{patient:up,encounter:ue,...(un?{note:un}:{})}:null;
-   const pat=!m05&&!enc&&!fromUrl?takePatientHandoff():null;
-   const resolved=m05??enc??fromUrl??(pat?{patient:pat,encounter:""}:null);
+   const m05=takeContext(),handed=takeHandedPatient();
+   const resolved=m05??(handed?{patient:handed.patient,encounter:handed.encounter,...(handed.note?{note:handed.note}:{})}:null);
    consumedHandoff.current={screen,value:resolved};
   }
   const v=consumedHandoff.current.value;
@@ -197,14 +192,14 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    if(!current())return false;
    if(!Number.isSafeInteger(j.revision)||j.revision!==revision+1){setPhase("unavailable");return false;}
    acceptedReadbackPending.current=true;
-   setLoadedRevision(j.revision);setMessage(x.done+" "+String(j.revision));
+   setLoadedRevision(j.revision);setMessage(x.done);
    const target=afterId??noteId;
    if(target!==noteId){activeScope.current={patient,encounter,note:target,screen};setNoteId(target);setNote(null);setLoadedFor(null);setTitle("");setBody("");setEdits({});setAmendBody("");}
    if(operation==="note.start_amendment")setAmendId(target);
    if(operation==="note.request_review"||operation==="note.request_cosign")setReviewer("");
    if(operation==="note.entered_in_error")setReason("");
    const refreshed=await readNote(target,previous&&previous.id===target?{previous,draft:values,saved:savedNotePart(operation,inputs)}:undefined);
-   if(!refreshed&&activeScope.current.patient===patient&&activeScope.current.encounter===encounter&&activeScope.current.note===target)setMessage(x.done+" "+String(j.revision)+". "+x.reloadRequired);
+   if(!refreshed&&activeScope.current.patient===patient&&activeScope.current.encounter===encounter&&activeScope.current.note===target)setMessage(x.done+" "+x.reloadRequired);
    return true;
   }catch{if(current())setPhase("unavailable");return false;}
   finally{commandPending.current=false;}
@@ -299,15 +294,15 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     const r=await fetch(base+"/note-index",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
     if(!live||r.status!==200)return;
     const j=await r.json() as {patientId?:string;encounterId?:string;data?:{notes?:{id:string;status:string}[]}};
-    if(!live||j?.patientId!==patient||j?.encounterId!==encounter||!Array.isArray(j.data?.notes)||!j.data.notes.length)return;
+    if(!live||j?.patientId!==patient||j?.encounterId!==encounter||!Array.isArray(j.data?.notes))return;
     const notes=j.data.notes.filter(n=>n&&uuid.test(n.id));
-    if(!notes.length)return;
+    if(!notes.length){setNoNotes(true);return;}
     const preferred=screen==="M05-S02"?notes.find(n=>n.status==="DRAFT"):screen==="M05-S04"?notes.find(n=>n.status==="REVIEW"||n.status==="READY"):notes.find(n=>n.status==="SIGNED"||n.status==="AMENDED");
     const pick=preferred??notes[0];
     if(activeScope.current.patient!==patient||activeScope.current.encounter!==encounter||activeScope.current.screen!==screen)return;
     activeScope.current={patient,encounter,note:pick.id,screen};
     setNoteId(pick.id);setPhase("loading");void readNote(pick.id);
-   }catch{/* user can pick or start a draft manually */}
+   }catch{/* the note list below still lets the user pick or start a note */}
   })();
   return()=>{live=false;};
  },[autoLoad,ids,noteId,readNote,base,patient,encounter,screen]);
@@ -321,60 +316,65 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const reviewerField=staff.state==="unavailable"
   ?<div><label>{x.staffId}<input value={reviewer} maxLength={36} disabled={busy} onChange={e=>reviewerChange(e.target.value)}/></label><p>{x.staffUnavailable}</p></div>
   :<label>{x.reviewer}<select value={reviewer} disabled={busy||staff.state==="loading"} onChange={e=>reviewerChange(e.target.value)}><option value="">{x.chooseReviewer}</option>{staff.people.filter(p=>p.practitionerId.toLowerCase()!==note?.author.toLowerCase()).map(p=><option key={p.practitionerId} value={p.practitionerId.toLowerCase()}>{p.displayName}</option>)}</select></label>;
+ const retryButton=<button type="button" className={actions.secondary} disabled={busy} onClick={()=>{void load();}}><RefreshCcw className="icon-md" aria-hidden="true"/>{x.retry}</button>;
  return <section className="syn-note" lang={lang} data-real-screen-id={screen}>
-  <WorkspaceHomeLink lang={lang}/>
-  <header><h1>{names[screen][lang]}</h1>
-   <OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages className="icon-md" aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
-  <p role="note">{x.note_}</p>
-  <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>
-   <fieldset disabled={busy} className="syn-note-context">
-   <PatientPicker id="note-patient" lang={lang} value={patient} onChange={id=>{void changeContext({patient:id,encounter:"",note:""});}}/>
-   <EncounterPicker key={patient+":"+visitsEpoch} id="note-encounter" lang={lang} patient={patient} value={encounter} onChange={id=>{void changeContext({patient,encounter:id,note:""});}} onLoaded={onVisitsLoaded}/>
+  <header><h1>{screenLabel(screen,lang)}</h1>
+   <OutsideShell><button type="button" className={actions.secondary} aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages className="icon-md" aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
+  <PatientContextBar idPrefix="note" lang={lang} patient={patient} encounter={encounter} disabled={busy} visitListKey={String(visitsEpoch)} onVisitsLoaded={onVisitsLoaded} onChange={next=>{void changeContext({...next,note:""});}}>
    {noVisits&&!encounter&&<StartVisit patient={patient} lang={lang} onStarted={id=>{setVisitsEpoch(n=>n+1);void changeContext({patient,encounter:id,note:""});}}/>}
-   <NotePicker id="note-id" lang={lang} patient={patient} encounter={encounter} value={noteId} onChange={id=>{void changeContext({patient,encounter,note:id});}}/>
-   <div className="syn-note-actions">
-   <button type="submit" disabled={busy}><RefreshCcw className="icon-md" aria-hidden="true"/>{x.load}</button>
-   {screen==="M05-S02"&&<button type="button" className={actions.secondary} disabled={busy||!ids} onClick={()=>{void startDraft();}}><FilePlus2 className="icon-md" aria-hidden="true"/>{x.start}</button>}
-   </div>
-   </fieldset>
-   <div className="syn-note-actions"><button type="button" className={actions.secondary} disabled={phase==="saving"} onClick={()=>{void changeContext({patient:"",encounter:"",note:""});}}><X className="icon-md" aria-hidden="true"/>{x.clear}</button></div>
-  </form>
-  <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"?x.ready_:x[phase]}{message&&<span> {message}</span>}</div>
+  </PatientContextBar>
+  {ids&&<fieldset disabled={busy} className="syn-note-context syn-note-noprint">
+   <NotePicker id="note-id" lang={lang} label={x.note} patient={patient} encounter={encounter} value={noteId} onChange={id=>{void changeContext({patient,encounter,note:id});}}/>
+   {screen==="M05-S02"&&<div className="syn-note-actions"><button type="button" className={note?actions.secondary:undefined} disabled={busy} onClick={()=>{void startDraft();}}><FilePlus2 className="icon-md" aria-hidden="true"/>{x.start}</button></div>}
+  </fieldset>}
+  <div className="syn-note-noprint" data-clinical-status={phase}>
+   {phase==="loading"&&<StateMessage kind="loading" message={x.loading}/>}
+   {phase==="saving"&&<StateMessage kind="loading" message={x.saving}/>}
+   {phase==="login"&&<StateMessage kind="login" message={x.login}/>}
+   {phase==="denied"&&<StateMessage kind="denied" message={x.denied}/>}
+   {phase==="invalid"&&<StateMessage kind="error" message={x.invalid}/>}
+   {phase==="conflict"&&<StateMessage kind="error" message={x.conflict} action={retryButton}/>}
+   {phase==="unavailable"&&<StateMessage kind="unavailable" message={x.unavailable} action={retryButton}/>}
+   {phase==="idle"&&noNotes&&!note&&<StateMessage kind="empty" message={x.noNotes}/>}
+   <div role="status" aria-live="polite">{message}</div>
+  </div>
   {note&&loadedCurrent&&<section aria-label={x.status}>
-   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"0.75rem",marginBottom:"0.75rem"}}>
-    <dl style={{margin:0}}><dt>{x.status}</dt><dd>{stateLabel(status,lang)}</dd><dt>{x.author}</dt><dd>{staffName(staff,note.author,lang)}</dd></dl>
-    {screen==="M05-S02"&&status==="DRAFT"&&<div style={{display:"flex",alignItems:"center",gap:"0.5rem",flexWrap:"wrap"}}>
-     <span style={{fontSize:"0.82rem",fontWeight:600,color:editorDirty?"var(--warning-fg,#854D0E)":"var(--success-fg,#166534)"}}>{editorDirty?(lang==="fr"?"Modifications en attente":"Unsaved edits"):(lang==="fr"?"Brouillon synchronisé":"Draft saved")}</span>
-     {btn(lang==="fr"?"Tout enregistrer":"Save all draft changes",()=>{void saveAllDraft();},status==="DRAFT"&&editorDirty,Save,true)}
+   <div className="syn-note-head">
+    <dl><div><dt>{x.status}</dt><dd><Badge tone={status==="SIGNED"||status==="AMENDED"?"good":undefined}>{stateLabel(status,lang)}</Badge></dd></div><div><dt>{x.author}</dt><dd>{staffName(staff,note.author,lang)}</dd></div></dl>
+    {screen==="M05-S02"&&status==="DRAFT"&&<div className="syn-note-actions">
+     <Badge tone={editorDirty?"warning":"good"}>{editorDirty?x.unsaved:x.allSaved}</Badge>
+     {btn(x.saveAll,()=>{void saveAllDraft();},status==="DRAFT"&&editorDirty,Save,true)}
     </div>}
    </div>
    {screen==="M05-S02"&&<>
-    {status==="DRAFT"&&<div style={{display:"flex",alignItems:"center",gap:"0.5rem",flexWrap:"wrap",padding:"0.6rem 0.75rem",border:"1px solid var(--divider,#D9E0E7)",borderRadius:"var(--radius-card,8px)",background:"var(--canvas,#F7F5F0)",marginBottom:"0.75rem"}}>
-     <span style={{fontSize:"0.82rem",fontWeight:600,color:"var(--brand,#073656)",display:"inline-flex",alignItems:"center",gap:"0.3rem"}}><FileText className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Modèles SOAP :":"SOAP Templates:"}</span>
-     <button type="button" className={actions.secondary} onClick={()=>applySoapTemplate("progress")}>{lang==="fr"?"Évolution":"Progress Note"}</button>
-     <button type="button" className={actions.secondary} onClick={()=>applySoapTemplate("admission")}>{lang==="fr"?"Admission (H&P)":"Admission H&P"}</button>
-     <button type="button" className={actions.secondary} onClick={()=>applySoapTemplate("discharge")}>{lang==="fr"?"Sortie":"Discharge Summary"}</button>
+    {status==="DRAFT"&&<div className="syn-note-actions" role="group" aria-label={x.templates}>
+     <span className="syn-note-label">{x.templates}</span>
+     {([["progress",x.tplProgress],["admission",x.tplAdmission],["discharge",x.tplDischarge]] as const).map(([key,label])=><button key={key} type="button" className={actions.secondary} disabled={busy} onClick={()=>applySoapTemplate(key)}><FileText className="icon-md" aria-hidden="true"/>{label}</button>)}
     </div>}
+    <FormSection legend={x.noteSection}>
     <label>{x.title}<input value={title} maxLength={160} onChange={e=>{if(!commandPending.current)setTitle(e.target.value);}} disabled={busy||status!=="DRAFT"}/></label>
     <label>{x.body}<textarea value={body} maxLength={8192} rows={10} onChange={e=>{if(!commandPending.current)setBody(e.target.value);}} disabled={busy||status!=="DRAFT"}/></label>
     <div className="syn-note-actions">
      {btn(x.saveTitle,()=>{void send("note.title_draft",{...nid,title});},status==="DRAFT"&&title.trim().length>0,Save)}
-     {btn(x.saveText,()=>{void send("note.write_draft",{...nid,body});},status==="DRAFT"&&body.trim().length>0,Save,true)}
+     {btn(x.saveText,()=>{void send("note.write_draft",{...nid,body});},status==="DRAFT"&&body.trim().length>0,Save)}
     </div>
-    {editorDirty&&<p role="note">{x.saveFirst}</p>}
-    <h2>{x.sections}</h2>
+    </FormSection>
+    <FormSection legend={x.sections}>
     {SECTION_KEYS.map(key=>{
      const stored=note.sections[key]??"",value=edits[key]??stored,changed=value!==stored;
      return <div key={key} className="syn-note-section">
       <label>{x[key]}<textarea value={value} maxLength={4096} rows={4} onChange={e=>{if(commandPending.current)return;const v=e.target.value;setEdits(d=>({...d,[key]:v}));}} disabled={busy||status!=="DRAFT"}/></label>
       <div className="syn-note-actions">
        {btn(value.trim().length>0||!stored?x.saveSection:x.removeSection,()=>{void saveSection(key,value);},status==="DRAFT"&&changed&&(value.trim().length>0||stored.length>0),value.trim().length>0||!stored?Save:Trash2)}
-       {changed&&<span>{x.unsaved}</span>}
+       {changed&&<Badge tone="warning">{x.unsaved}</Badge>}
       </div>
      </div>;
     })}
+    </FormSection>
+    <FormSection legend={x.reviewSection} note={editorDirty?x.saveFirst:undefined}>
     {reviewerField}
-    {btn(x.requestReview,()=>{void send("note.request_review",{...nid,reviewerId:reviewer});},status==="DRAFT"&&uuid.test(reviewer)&&!editorDirty,Send)}
+    <div className="syn-note-actions">{btn(x.requestReview,()=>{void send("note.request_review",{...nid,reviewerId:reviewer});},status==="DRAFT"&&uuid.test(reviewer)&&!editorDirty,Send)}</div>
+    </FormSection>
    </>}
    {screen!=="M05-S02"&&(status==="SIGNED"||status==="AMENDED")&&<div className="syn-note-actions syn-note-noprint"><button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer className="icon-md" aria-hidden="true"/>{x.print}</button></div>}
    {screen!=="M05-S02"&&<><h2>{x.body}</h2><pre className="syn-note-body">{note.body}</pre>
@@ -384,9 +384,15 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
      </div>)}
     </>}
    </>}
-   {(screen==="M05-S04"||screen==="M05-S02")&&<section aria-label={x.diagnoses} style={{marginTop:"1rem",padding:"0.75rem 1rem",border:"1px solid var(--divider,#D9E0E7)",borderRadius:"var(--radius-card,8px)",background:"var(--surface,#FFFFFF)"}}>
+   {(screen==="M05-S04"||screen==="M05-S02")&&<section aria-label={x.diagnoses} className="syn-note-card">
     <h2>{x.diagnoses}</h2>
-    <p role="status" aria-live="polite" data-diagnosis-status={dx.state}>{dx.state==="loading"?x.dxLoading:dx.state==="signin"?x.dxSignin:dx.state==="denied"?x.dxDenied:dx.state==="unavailable"?x.dxUnavailable:dx.state==="ok"&&active.length===0?x.dxNone:""}</p>
+    <div data-diagnosis-status={dx.state}>
+     {dx.state==="loading"&&<StateMessage kind="loading" message={x.dxLoading}/>}
+     {dx.state==="signin"&&<StateMessage kind="login" message={x.dxSignin}/>}
+     {dx.state==="denied"&&<StateMessage kind="denied" message={x.dxDenied}/>}
+     {dx.state==="unavailable"&&<StateMessage kind="unavailable" message={x.dxUnavailable} action={<button type="button" className={actions.secondary} onClick={()=>{void loadDiagnoses();}}><RefreshCcw className="icon-md" aria-hidden="true"/>{x.retry}</button>}/>}
+     {dx.state==="ok"&&active.length===0&&<StateMessage kind="empty" message={x.dxNone}/>}
+    </div>
     {active.length>0&&<div className="syn-note-table"><table>
      <thead><tr><th scope="col">{x.dxCode}</th><th scope="col">{x.dxDisplay}</th><th scope="col">{x.dxCertainty}</th><th scope="col">{x.dxRole}</th></tr></thead>
      <tbody>{active.map(d=><tr key={d.diagnosisId}><td>{d.codeSystem} {d.code}</td><td>{d.display}</td><td>{stateLabel(d.certainty,lang)}</td><td>{stateLabel(d.role,lang)}</td></tr>)}</tbody>
@@ -395,23 +401,23 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    {screen==="M05-S04"&&<div className="syn-note-actions">
     {btn(x.ready,()=>{void send("note.ready_to_sign",nid);},status==="REVIEW"&&!editorDirty,ClipboardCheck)}
     {btn(x.revise,()=>{void send("note.request_revision",nid);},status==="REVIEW"&&!editorDirty,Undo2)}
-    {btn(x.sign,()=>{void send("note.sign",nid);},status==="READY"&&!editorDirty,PenLine,true)}
+    {btn(x.sign,()=>{void confirmCommit(x.sign).then(ok=>{if(ok)void send("note.sign",nid);});},status==="READY"&&!editorDirty,PenLine,true)}
    </div>}
    {screen==="M05-S05"&&<>
     <div className="syn-note-actions">
      {reviewerField}
      {btn(x.cosignReq,()=>{void send("note.request_cosign",{...nid,reviewerId:reviewer});},status==="SIGNED"&&uuid.test(reviewer),UserRoundPlus)}
-     {btn(x.cosign,()=>{void send("note.cosign",nid);},status==="SIGNED",UserRoundCheck)}
+     {btn(x.cosign,()=>{void confirmCommit(x.cosign).then(ok=>{if(ok)void send("note.cosign",nid);});},status==="SIGNED",UserRoundCheck)}
     </div>
     <h2>{x.amend}</h2>
     {btn(x.amend,()=>{void (async()=>{if(!(await confirmDiscard()))return;const pending=retryCommand.current;const retry=pending?.operation==="note.start_amendment"&&pending.patient===patient&&pending.encounter===encounter&&pending.note===noteId&&pending.screen===screen;const id=retry?pending.inputs.noteId:crypto.randomUUID();void send("note.start_amendment",{noteId:id,parentId:noteId},id,retry?pending.revision:loadedRevision);})();},status==="SIGNED"||status==="AMENDED",FilePlus2)}
     {status==="DRAFT"&&amendId===noteId&&<>
      <label>{x.amendText}<textarea value={amendBody} maxLength={8192} rows={6} disabled={busy} onChange={e=>{if(!commandPending.current)setAmendBody(e.target.value);}}/></label>
      {btn(x.saveAmend,()=>{void send("note.update_amendment",{...nid,body:amendBody});},amendBody.trim().length>0,Save)}
-     {btn(x.signAmend,()=>{void send("note.sign_amendment",nid);},!editorDirty,PenLine)}
+     {btn(x.signAmend,()=>{void confirmCommit(x.signAmend).then(ok=>{if(ok)void send("note.sign_amendment",nid);});},!editorDirty,PenLine)}
     </>}
     <label>{x.reason}<input value={reason} maxLength={1024} disabled={busy} onChange={e=>{if(!commandPending.current)setReason(e.target.value);}}/></label>
-    {btn(x.error,()=>{void send("note.entered_in_error",{...nid,reason});},reason.trim().length>0&&(status==="SIGNED"||status==="AMENDED"),Ban)}
+    {btn(x.error,()=>{void confirmCommit(x.error).then(ok=>{if(ok)void send("note.entered_in_error",{...nid,reason});});},reason.trim().length>0&&(status==="SIGNED"||status==="AMENDED"),Ban)}
    </>}
   </section>}
   <M05TaskLinks from={screen} lang={lang} dirty={editorDirty}

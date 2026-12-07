@@ -81,13 +81,15 @@ test("S01 queue opens S02 with the selected order held in memory (never in the U
  assert.ok(!/href=\{?[`"'][^`"']*M13-S02\?/.test(ui),"no order or patient identifier in the S02 URL");
  assert.ok(!ui.includes('<a key="o" href='),"no full-page reload from the queue");
  assert.match(ui,/function takeOrder\(\)[^\n]*handoff=null/,"the hand-off is read once");
- assert.ok(ui.includes('<Link href={screenPath("M13-S01")}>{t.backToQueue}</Link>'));
- assert.ok(ui.includes("Back to the dispensing queue")&&ui.includes("Retour à la file de dispensation"));
+ assert.ok(!ui.includes('href={screenPath("M13-S01")}'),"the queue is reached from the sidebar and the breadcrumb; no page button repeats it");
+ for(const gone of ["Refresh queue","Review stock","Receipts and returns","not yet enabled"])assert.ok(!ui.includes(gone),gone);
+ for(const tab of ["To verify","To prepare","Awaiting second check","Ready to hand over","Exceptions","À vérifier","Prêt à remettre"])assert.ok(ui.includes(tab),tab);
+ assert.ok(ui.includes("useAutoRefresh(load,!busy)")&&ui.includes('<StateMessage kind="loading" message={t.queueLoading}/>'),"the queue loads and refreshes by itself and says it is loading");
 });
 
 test("M13-S03 carries the bilingual settings form; values are built exactly as the service validates and nothing is pre-filled",async()=>{
  const ui=read(root+"components/pharmacy/PharmacySettings.tsx");
- assert.ok(read(root+"components/pharmacy/PharmacyWorkbench.tsx").includes('num==="S03"&&<><Release {...p}/><PharmacySettings'));
+ assert.ok(read(root+"components/pharmacy/PharmacyWorkbench.tsx").includes('<TabPanel idPrefix="pharmacy-s03" tabKey="settings" active={s03Tab==="settings"}><PharmacySettings'));
  for(const needed of ["Pharmacy settings","Paramètres de la pharmacie","config/versions/","/review","sourceCitation"])assert.ok(ui.includes(needed),needed);
  const {pharmacySettingBody}=await import("../apps/web/lib/pharmacy/settings.ts");
  assert.deepEqual(pharmacySettingBody("RELEASE_TIMING",{unconfirmed:"300",escalation:"900"}),{unconfirmedExceptionSeconds:300,escalationSeconds:900});

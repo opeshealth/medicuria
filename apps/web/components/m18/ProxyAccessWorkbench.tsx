@@ -2,59 +2,68 @@
 
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
-import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
-import {Ban,Eye,FilePlus,Play,RefreshCw,ShieldCheck} from "lucide-react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {Ban,Eye,FilePlus,LogIn,Play,RefreshCw,ShieldCheck} from "lucide-react";
 import {call,code,uuid,type GrantRow} from "../../lib/m18/client";
+import {toCode} from "../../lib/m18/words";
 import styles from "./m18.module.css";
-import {ConfirmDialog,FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
+import {Badge,Button,CheckField,ConfirmDialog,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,type Column,type Tone} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import actions from "../shared-pickers/actions.module.css";
 import {stateLabel} from "../../lib/clinical/server-message";
 
 type Locale="en"|"fr";
 type Phase="loading"|"ready"|"error"|"signin"|"forbidden";
+type Tab="TODO"|"ACTIVE"|"ENDED"|"ALL";
 const dict={
  en:{
-  title:"Proxy access management",screen:"M18-S07",
-  warning:"A proxy grant is independent of consent and age. It needs verified relationship evidence, an independent verifier and an independent approver. Access ends at expiry or revocation.",
-  refresh:"Refresh",loading:"Loading proxy grants",empty:"No proxy grants in this facility.",
-  signIn:"Sign in using your hospital account",forbidden:"You are not permitted to view or change proxy grants.",
-  unavailable:"The portal service is unavailable or not configured.",offline:"Offline. Changes are unavailable.",
-  newGrant:"Record proxy grant",subject:"Patient (the person represented)",proxy:"Proxy portal account",
-  relationship:"Relationship",scopes:"Access scopes",choose:"Select…",patientShort:"Patient",account:"account",
-  noConfig:"No active relationship type or access scope is configured. A portal administrator must add them first.",
-  accountsFail:"Portal accounts could not be read, so a grant cannot be recorded now.",configFail:"The portal configuration could not be read, so a grant cannot be recorded now.",noAccounts:"No open portal account exists.",
-  evidence:"Relationship evidence reference",from:"Effective from",until:"Expires at",submit:"Create draft grant",
-  verifyRef:"Independent verification reference",verify:"Verify (independent)",activate:"Activate (independent approver)",
-  revoke:"Revoke access",revokeReason:"Revocation reason code",confirmRevoke:"Revoke this proxy grant now? The proxy loses access immediately.",
-  select:"Select",status:"Status",expires:"Expires",version:"Version",selected:"Selected grant",none:"Select a grant first.",
-  invalid:"Check IDs, codes, evidence references and dates.",failure:"The server rejected this action: ",ok:"The server accepted the action.",
-  language:"Language",busy:"Processing"
+  intro:"Let one person see and manage the portal record of another, for example a parent for a child.",
+  warning:"Access for another person needs proof of the relationship, one member of staff to check it and a different one to approve it. It ends on its end date or when it is withdrawn.",
+  refresh:"Refresh",loading:"Loading access records",empty:"No one has been given access to another person’s record yet.",noMatch:"No access record matches this search or tab.",
+  signIn:"Sign in with your hospital account to see this page.",signInAction:"Sign in",forbidden:"Your role does not allow you to see or change access for another person.",
+  unavailable:"The access records could not be loaded. Nothing was changed.",offline:"You are offline. Changes cannot be saved until the connection is back.",
+  list:"Access records",search:"Search by patient name",filter:"Access records by state",todo:"To check or approve",active:"Active",ended:"Ended",all:"All",
+  newGrant:"Give a person access",subject:"Patient whose record is opened",proxy:"Portal account of the person who will act for the patient",
+  relationship:"Relationship to the patient",scopes:"What this person may do",choose:"Select",noName:"Name not available",
+  noConfig:"No relationship type or permission has been set up yet. A portal administrator must add them first.",
+  accountsFail:"The portal accounts could not be loaded, so access cannot be recorded now.",configFail:"The portal settings could not be loaded, so access cannot be recorded now.",noAccounts:"No open portal account exists yet.",
+  evidence:"Reference of the proof of relationship",from:"Starts on",until:"Ends on",submit:"Save as draft",
+  verifyRef:"Reference of the independent check",verify:"Confirm the check",activate:"Approve and start access",checkTitle:"Check and approve",
+  revoke:"Withdraw access",revokeReason:"Reason for withdrawing access",revokeHint:"A few words, for example: request of the patient.",confirmRevoke:"This person will lose access to the patient’s record straight away.",
+  select:"Open",patient:"Patient",status:"State",expires:"Ends on",open:"Action",selected:"Selected access record",none:"Open an access record from the list first.",
+  invalid:"Check the patient, the account, the relationship, the references and the dates.",needRef:"Enter a reference of at least 3 characters.",needReason:"Give the reason in a few plain words.",
+  failure:"The request was refused: ",ok:"Saved. The access record is now: ",
+  language:"Language",busy:"Saving"
  },
  fr:{
-  title:"Gestion des accès par procuration",screen:"M18-S07",
-  warning:"Une procuration est indépendante du consentement et de l'âge. Elle exige une preuve de relation vérifiée, un vérificateur et un approbateur indépendants. L'accès cesse à l'expiration ou à la révocation.",
-  refresh:"Actualiser",loading:"Chargement des procurations",empty:"Aucune procuration dans cet établissement.",
-  signIn:"Connexion avec le compte hospitalier",forbidden:"Vous n'êtes pas autorisé à consulter ou modifier les procurations.",
-  unavailable:"Le service du portail est indisponible ou non configuré.",offline:"Hors connexion. Modifications indisponibles.",
-  newGrant:"Enregistrer une procuration",subject:"Patient (personne représentée)",proxy:"Compte portail du mandataire",
-  relationship:"Relation",scopes:"Portées d’accès",choose:"Choisir…",patientShort:"Patient",account:"compte",
-  noConfig:"Aucun type de relation ni portée active n’est configuré. Un administrateur du portail doit d’abord les ajouter.",
-  accountsFail:"Les comptes du portail sont illisibles : aucune procuration ne peut être enregistrée pour le moment.",configFail:"La configuration du portail est illisible : aucune procuration ne peut être enregistrée pour le moment.",noAccounts:"Aucun compte portail ouvert.",
-  evidence:"Référence de la preuve de relation",from:"Début de validité",until:"Expiration",submit:"Créer le brouillon",
-  verifyRef:"Référence de vérification indépendante",verify:"Vérifier (indépendant)",activate:"Activer (approbateur indépendant)",
-  revoke:"Révoquer l'accès",revokeReason:"Code du motif de révocation",confirmRevoke:"Révoquer cette procuration maintenant ? Le mandataire perd l'accès immédiatement.",
-  select:"Sélectionner",status:"État",expires:"Expire",version:"Version",selected:"Procuration sélectionnée",none:"Sélectionnez d'abord une procuration.",
-  invalid:"Vérifiez les identifiants, codes, références de preuve et dates.",failure:"Action refusée par le serveur : ",ok:"Action acceptée par le serveur.",
-  language:"Langue",busy:"Traitement"
+  intro:"Permettre à une personne de consulter et de gérer le dossier du portail d’une autre, par exemple un parent pour son enfant.",
+  warning:"L’accès au dossier d’une autre personne exige une preuve du lien, un membre du personnel pour la vérifier et un autre pour l’approuver. Il prend fin à sa date de fin ou lorsqu’il est retiré.",
+  refresh:"Actualiser",loading:"Chargement des accès",empty:"Personne n’a encore reçu l’accès au dossier d’une autre personne.",noMatch:"Aucun accès ne correspond à cette recherche ou à cet onglet.",
+  signIn:"Connectez-vous avec votre compte hospitalier pour voir cette page.",signInAction:"Se connecter",forbidden:"Votre rôle ne vous permet pas de consulter ni de modifier l’accès pour une autre personne.",
+  unavailable:"Les accès n’ont pas pu être chargés. Rien n’a été modifié.",offline:"Vous êtes hors connexion. Les modifications ne peuvent pas être enregistrées avant le retour de la connexion.",
+  list:"Accès enregistrés",search:"Rechercher par nom de patient",filter:"Accès par état",todo:"À vérifier ou approuver",active:"Actifs",ended:"Terminés",all:"Tous",
+  newGrant:"Donner l’accès à une personne",subject:"Patient dont le dossier est ouvert",proxy:"Compte portail de la personne qui agira pour le patient",
+  relationship:"Lien avec le patient",scopes:"Ce que cette personne peut faire",choose:"Choisir",noName:"Nom non disponible",
+  noConfig:"Aucun type de lien ni aucune permission n’a encore été configuré. Un administrateur du portail doit d’abord les ajouter.",
+  accountsFail:"Les comptes du portail n’ont pas pu être chargés : l’accès ne peut pas être enregistré pour le moment.",configFail:"Les paramètres du portail n’ont pas pu être chargés : l’accès ne peut pas être enregistré pour le moment.",noAccounts:"Aucun compte portail ouvert pour le moment.",
+  evidence:"Référence de la preuve du lien",from:"Début",until:"Fin",submit:"Enregistrer comme brouillon",
+  verifyRef:"Référence de la vérification indépendante",verify:"Confirmer la vérification",activate:"Approuver et ouvrir l’accès",checkTitle:"Vérifier et approuver",
+  revoke:"Retirer l’accès",revokeReason:"Motif du retrait de l’accès",revokeHint:"Quelques mots, par exemple : demande du patient.",confirmRevoke:"Cette personne perdra immédiatement l’accès au dossier du patient.",
+  select:"Ouvrir",patient:"Patient",status:"État",expires:"Fin",open:"Action",selected:"Accès sélectionné",none:"Ouvrez d’abord un accès dans la liste.",
+  invalid:"Vérifiez le patient, le compte, le lien, les références et les dates.",needRef:"Saisissez une référence d’au moins 3 caractères.",needReason:"Indiquez le motif en quelques mots simples.",
+  failure:"Demande refusée : ",ok:"Enregistré. L’accès est maintenant : ",
+  language:"Langue",busy:"Enregistrement"
  }
 } as const;
 const blank={subject:"",proxy:"",relationship:"",scopes:[] as string[],evidence:"",from:"",until:"",verifyRef:"",reason:""};
 type Form=typeof blank;
 type Account={id:string;subject_ref:string;status:string};
 type Config={kind:string;code:string;active:boolean};
+const TODO=["DRAFT","VERIFIED"];
+const tabOf=(status:string):Exclude<Tab,"ALL">=>TODO.includes(status)?"TODO":status==="ACTIVE"?"ACTIVE":"ENDED";
+const toneOf=(status:string):Tone|undefined=>status==="ACTIVE"?"good":status==="VERIFIED"?"info":status==="DRAFT"?"warning":undefined;
 export function ProxyAccessWorkbench(){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();
@@ -63,30 +72,41 @@ export function ProxyAccessWorkbench(){
  const [rows,setRows]=useState<GrantRow[]>([]);
  const [selected,setSelected]=useState<GrantRow|null>(null);
  const [phase,setPhase]=useState<Phase>("loading");
- const [message,setMessage]=useState("");
+ const [message,setMessage]=useState<{text:string;good:boolean}|null>(null);
  const [busy,setBusy]=useState(false);
  const [confirmRevokeOpen,setConfirmRevokeOpen]=useState(false);
+ const [tab,setTab]=useState<Tab>("TODO");const [query,setQuery]=useState("");
+ const [offline,setOffline]=useState(false);
+ const shown=useRef(false);
  const set=(k:Exclude<keyof Form,"scopes">)=>(v:string)=>setForm(f=>({...f,[k]:v}));
  // undefined: still reading; null: the read failed. A failed read is never shown as an empty list.
  const [accounts,setAccounts]=useState<Account[]|null|undefined>(undefined);
  const [config,setConfig]=useState<Config[]|null|undefined>(undefined);
- const refresh=useCallback(async()=>{
+ /** quiet: the timed refresh. It keeps the list and the selection on screen and ignores a passing failure. */
+ const refresh=useCallback(async(quiet=false)=>{
   const [r,a,c]=await Promise.all([call<GrantRow[]>("GET","proxy-grants",{query:{limit:50}}),
    call<Account[]>("GET","accounts",{query:{limit:100}}),call<Config[]>("GET","config",{query:{limit:100}})]);
+  if(quiet&&shown.current&&!r.ok&&r.status!==401&&r.status!==403)return;
   setAccounts(a.ok?a.data:null);setConfig(c.ok?c.data:null);
-  if(r.ok){setRows(r.data);setSelected(p=>r.data.find(x=>x.id===p?.id)||null);setPhase("ready");}
-  else{setRows([]);setSelected(null);
+  if(r.ok){shown.current=true;setRows(r.data);setSelected(p=>r.data.find(x=>x.id===p?.id)||null);setPhase("ready");}
+  else{shown.current=false;setRows([]);setSelected(null);
    setPhase(r.status===401?"signin":r.status===403?"forbidden":"error");}
  },[]);
  useEffect(()=>{void refresh();},[refresh]);
- const fail=(c:string)=>setMessage(t.failure+c.replaceAll("_"," "));
+ useAutoRefresh(()=>refresh(true),!busy);
+ useEffect(()=>{
+  const sync=()=>setOffline(navigator.onLine===false);
+  sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);
+  return()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);};
+ },[]);
+ const fail=(text:string)=>setMessage({text,good:false});
  const run=async(route:string,body:object)=>{
   if(busy)return;
-  setBusy(true);setMessage("");
+  setBusy(true);setMessage(null);
   try{
    const r=await call<{status:string}>("POST",route,{body});
-   if(!r.ok){fail(r.code);return;}
-   if(route==="proxy-grants")setForm(blank);await refresh();setMessage(t.ok+" ["+stateLabel(r.data.status,lang)+"]");
+   if(!r.ok){fail(t.failure+r.code.replaceAll("_"," "));return;}
+   if(route==="proxy-grants")setForm(blank);await refresh(true);setMessage({text:t.ok+stateLabel(r.data.status,lang).toLowerCase()+".",good:true});
   }finally{setBusy(false);}
  };
  const create=()=>{
@@ -104,88 +124,99 @@ export function ProxyAccessWorkbench(){
   if(!selected){fail(t.none);return;}
   const path="proxy-grants/"+selected.id+"/"+action;
   if(action==="verify"){
-   if(form.verifyRef.trim().length<3){fail(t.invalid);return;}
+   if(form.verifyRef.trim().length<3){fail(t.needRef);return;}
    void run(path,{expectedVersion:selected.version,evidenceRef:form.verifyRef.trim()});
   }else if(action==="revoke"){
-   if(!code.test(form.reason)){fail(t.invalid);return;}
+   if(!code.test(toCode(form.reason))){fail(t.needReason);return;}
    setConfirmRevokeOpen(true);
   }else void run(path,{expectedVersion:selected.version});
  };
  const executeRevoke=()=>{
   setConfirmRevokeOpen(false);
   if(!selected)return;
-  void run("proxy-grants/"+selected.id+"/revoke",{expectedVersion:selected.version,reason:form.reason});
+  void run("proxy-grants/"+selected.id+"/revoke",{expectedVersion:selected.version,reason:toCode(form.reason)});
  };
- const offline=typeof navigator!=="undefined"&&navigator.onLine===false;
  const ids=[...rows.map(r=>r.subject_ref),...(accounts??[]).map(a=>a.subject_ref),selected?.subject_ref??""].filter(Boolean);
  const who=usePatientIdentities(ids);
- const name=(id:string)=>who[id]?.name?patientLabel(who[id],lang):t.patientShort+" "+id.slice(0,8);
+ const name=(id:string)=>who[id]?.name?patientLabel(who[id],lang):t.noName;
  const relationships=(config??[]).filter(c=>c.active&&c.kind==="RELATIONSHIP"),scopeCodes=(config??[]).filter(c=>c.active&&c.kind==="SCOPE");
  const openAccounts=(accounts??[]).filter(a=>a.status!=="CLOSED"&&a.subject_ref!==form.subject);
  const toggle=(scope:string,on:boolean)=>setForm(f=>({...f,scopes:on?[...f.scopes,scope]:f.scopes.filter(s=>s!==scope)}));
- const input=(label:string,key:Exclude<keyof Form,"scopes">,type="text",wide?:boolean)=><Field label={label} lang={lang} required wide={wide}><input value={form[key]} type={type} onChange={e=>set(key)(e.target.value)} spellCheck={false} autoComplete="off"/></Field>;
- return <section className={styles.workbench} aria-label={t.title} lang={lang} data-screen-id={t.screen}>
-  <div className={styles.header}>
-   <div><h1>{t.title}</h1></div>
-   <OutsideShell><label className={styles.lang}>{t.language}
-    <select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
-     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
+ const q=query.trim().toLowerCase();
+ // Records waiting for a check or an approval come first, then the ones that end soonest.
+ const visible=rows.filter(r=>(tab==="ALL"||tabOf(r.status)===tab)&&(!q||name(r.subject_ref).toLowerCase().includes(q)))
+  .sort((a,b)=>Number(TODO.includes(b.status))-Number(TODO.includes(a.status))||String(a.expires_at).localeCompare(String(b.expires_at)));
+ const count=(k:Tab)=>rows.filter(r=>k==="ALL"||tabOf(r.status)===k).length;
+ const tabs=[{key:"TODO" as const,label:t.todo,count:count("TODO")},{key:"ACTIVE" as const,label:t.active,count:count("ACTIVE")},{key:"ENDED" as const,label:t.ended,count:count("ENDED")},{key:"ALL" as const,label:t.all,count:count("ALL")}];
+ const columns:Column<GrantRow>[]=[
+  {key:"patient",label:t.patient,render:r=><strong>{name(r.subject_ref)}</strong>},
+  {key:"status",label:t.status,render:r=><Badge tone={toneOf(r.status)}>{stateLabel(r.status,lang)}</Badge>},
+  {key:"relationship",label:t.relationship,render:r=>stateLabel(r.relationship_code,lang)},
+  {key:"scopes",label:t.scopes,render:r=>r.scopes.map(x=>stateLabel(x,lang)).join(", ")||"—"},
+  {key:"expires",label:t.expires,render:r=>showTime(r.expires_at)},
+  {key:"open",label:t.open,render:r=><button type="button" aria-pressed={selected?.id===r.id} aria-label={t.select+": "+name(r.subject_ref)} onClick={()=>{setSelected(r);setForm(f=>({...f,verifyRef:"",reason:""}));}}><Eye aria-hidden="true"/>{t.select}</button>},
+ ];
+ return <div className={styles.workbench} lang={lang} data-screen-id="M18-S07">
+  <div className={styles.head}>
+   <div><h1>{screenLabel("M18-S07",lang)}</h1><p className="text-helper">{t.intro}</p></div>
+   <OutsideShell><Field label={t.language} lang={lang}><select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
+    <option value="en">English</option><option value="fr">Français</option></select></Field></OutsideShell>
+   <Button icon={RefreshCw} onClick={()=>void refresh()} disabled={busy}>{t.refresh}</Button>
   </div>
-  <p className={styles.safety} role="note">{t.warning}</p>
-  {offline&&<p role="alert">{t.offline}</p>}
-  <div className={styles.bar}>
-   <button type="button" onClick={()=>void refresh()} disabled={busy}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
-  {phase==="loading"&&<p role="status">{t.loading}</p>}
-  {phase==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
-  {phase==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {phase==="error"&&<div role="alert"><RefusalState kind="unreachable"/></div>}
-  {phase==="ready"&&(rows.length===0?<p role="status">{t.empty}</p>:
-   <div className={styles.tableWrap}><table className={styles.table}><thead><tr>
-    <th scope="col">{t.subject}</th><th scope="col">{t.status}</th><th scope="col">{t.relationship}</th>
-    <th scope="col">{t.expires}</th><th scope="col">{t.version}</th></tr></thead>
-    <tbody>{rows.map(r=><tr key={r.id}>
-     <td><button className={actions.secondary} type="button" aria-pressed={selected?.id===r.id} onClick={()=>{setSelected(r);setForm(f=>({...f,verifyRef:"",reason:""}));}}><Eye aria-hidden="true"/>{name(r.subject_ref)}</button></td>
-     <td><strong>{stateLabel(r.status,lang)}</strong></td><td>{stateLabel(r.relationship_code,lang)} · {r.scopes.map(x=>stateLabel(x,lang)).join(", ")}</td>
-     <td>{showTime(r.expires_at,{seconds:true})}</td><td>{r.version}</td></tr>)}</tbody></table></div>)}
-  {message&&<p role="status" aria-live="polite">{message}</p>}
+  <p className={styles.note} role="note">{t.warning}</p>
+  {offline&&<p role="alert" className={styles.banner} data-tone="danger">{t.offline}</p>}
+  {message&&<p role={message.good?"status":"alert"} aria-live="polite" className={styles.banner} data-tone={message.good?"good":"danger"}>{message.text}</p>}
+  {phase==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
+  {phase==="signin"&&<StateMessage kind="login" lang={lang} message={t.signIn} action={<Button href="/login" icon={LogIn}>{t.signInAction}</Button>}/>}
+  {phase==="forbidden"&&<StateMessage kind="denied" lang={lang} message={t.forbidden}/>}
+  {phase==="error"&&<StateMessage kind="unavailable" lang={lang} message={t.unavailable} onRetry={()=>void refresh()}/>}
   {phase==="ready"&&<>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();create();}}>
-    <h2>{t.newGrant}</h2>
-    {accounts===null&&<p role="alert">{t.accountsFail}</p>}
-    {config===null&&<p role="alert">{t.configFail}</p>}
-    {config&&(!relationships.length||!scopeCodes.length)&&<p role="status">{t.noConfig}</p>}
-    {accounts&&!accounts.some(a=>a.status!=="CLOSED")&&<p role="status">{t.noAccounts}</p>}
-    <RequiredNote lang={lang}/>
-    <FormSection legend={t.newGrant} columns={2}>
-     <div className="field-wide"><PatientPicker id="m18-subject" lang={lang} label={t.subject} value={form.subject} onChange={set("subject")}/></div>
-     <Field label={t.proxy} lang={lang} required wide><select value={form.proxy} onChange={e=>set("proxy")(e.target.value)}><option value="">{t.choose}</option>
-      {openAccounts.map(a=><option key={a.id} value={a.id}>{name(a.subject_ref)} · {t.account} {a.id.slice(0,8)} · {stateLabel(a.status,lang)}</option>)}</select></Field>
-     <Field label={t.relationship} lang={lang} required><select value={form.relationship} onChange={e=>set("relationship")(e.target.value)}><option value="">{t.choose}</option>
-      {relationships.map(c=><option key={c.code} value={c.code}>{stateLabel(c.code,lang)}</option>)}</select></Field>
-     {input(t.evidence,"evidence")}
-     <FacilityDateTimeInput label={t.from} lang={lang} required value={form.from} onChange={set("from")}/>
-     <FacilityDateTimeInput label={t.until} lang={lang} required value={form.until} onChange={set("until")}/>
-    </FormSection>
-    <FormSection legend={t.scopes} columns={2}>
-     {scopeCodes.map(c=><div className="field-check" key={c.code}><label><input type="checkbox" checked={form.scopes.includes(c.code)} onChange={e=>toggle(c.code,e.target.checked)}/><span>{stateLabel(c.code,lang)}</span></label></div>)}
-    </FormSection>
-    <FormActions primary={t.submit} icon={<FilePlus aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={offline||!accounts||!config}/>
-   </form>
-   <div className="form-stack">
-    <h2>{t.selected}: {selected?name(selected.subject_ref):"—"}</h2>
-    {!selected&&<p role="status">{t.none}</p>}
-    {selected&&<>
-     <FormSection legend={t.verify}>
-      {input(t.verifyRef,"verifyRef")}
-      <div className="form-actions"><button className={actions.secondary} type="button" disabled={busy||offline||selected.status!=="DRAFT"} onClick={()=>act("verify")}><ShieldCheck aria-hidden="true"/>{t.verify}</button>
-       <button className={actions.secondary} type="button" disabled={busy||offline||selected.status!=="VERIFIED"} onClick={()=>act("activate")}><Play aria-hidden="true"/>{t.activate}</button></div>
+   <Panel title={t.list}>
+    {rows.length===0?<StateMessage kind="empty" message={t.empty}/>:<div className={styles.tools}>
+     <Field label={t.search} lang={lang}><input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></Field>
+     <TabList tabs={tabs} active={tab} onChange={setTab} label={t.filter} idPrefix="m18-proxy"/>
+     <TabPanel idPrefix="m18-proxy" tabKey={tab} active>
+      <WorklistTable caption={t.list} columns={columns} rows={visible} rowKey={r=>r.id} state={visible.length?undefined:{kind:"empty",message:t.noMatch}}/>
+     </TabPanel>
+    </div>}
+   </Panel>
+   <Panel title={t.selected+(selected?": "+name(selected.subject_ref):"")}>
+    {!selected?<StateMessage kind="empty" message={t.none}/>:<div className="form-stack">
+     <FormSection legend={t.checkTitle}>
+      <Field label={t.verifyRef} lang={lang}><input value={form.verifyRef} onChange={e=>set("verifyRef")(e.target.value)} spellCheck={false} autoComplete="off"/></Field>
+      <div className="form-actions">
+       <Button icon={ShieldCheck} disabled={busy||offline||selected.status!=="DRAFT"} onClick={()=>act("verify")}>{t.verify}</Button>
+       <Button icon={Play} disabled={busy||offline||selected.status!=="VERIFIED"} onClick={()=>act("activate")}>{t.activate}</Button>
+      </div>
      </FormSection>
      <FormSection legend={t.revoke}>
-      {input(t.revokeReason,"reason")}
-      <div className="form-actions"><button type="button" className={styles.danger} disabled={busy||offline||selected.status==="REVOKED"} onClick={()=>act("revoke")}><Ban aria-hidden="true"/>{t.revoke}</button></div>
+      <Field label={t.revokeReason} lang={lang} hint={t.revokeHint}><input value={form.reason} maxLength={64} onChange={e=>set("reason")(e.target.value)} autoComplete="off"/></Field>
+      <div className="form-actions"><Button variant="danger" icon={Ban} disabled={busy||offline||selected.status==="REVOKED"} onClick={()=>act("revoke")}>{t.revoke}</Button></div>
      </FormSection>
-    </>}
-   </div>
+    </div>}
+   </Panel>
+   <Panel title={t.newGrant}>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();create();}}>
+     <FormError message={accounts===null?t.accountsFail:config===null?t.configFail:null}/>
+     {config&&(!relationships.length||!scopeCodes.length)&&<StateMessage kind="empty" message={t.noConfig}/>}
+     {accounts&&!accounts.some(a=>a.status!=="CLOSED")&&<StateMessage kind="empty" message={t.noAccounts}/>}
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.newGrant} columns={2}>
+      <div className="field-wide"><PatientPicker id="m18-subject" lang={lang} label={t.subject} value={form.subject} onChange={set("subject")}/></div>
+      <Field label={t.proxy} lang={lang} required wide><select value={form.proxy} onChange={e=>set("proxy")(e.target.value)}><option value="">{t.choose}</option>
+       {openAccounts.map(a=><option key={a.id} value={a.id}>{name(a.subject_ref)} · {stateLabel(a.status,lang)}</option>)}</select></Field>
+      <Field label={t.relationship} lang={lang} required><select value={form.relationship} onChange={e=>set("relationship")(e.target.value)}><option value="">{t.choose}</option>
+       {relationships.map(c=><option key={c.code} value={c.code}>{stateLabel(c.code,lang)}</option>)}</select></Field>
+      <Field label={t.evidence} lang={lang} required><input value={form.evidence} onChange={e=>set("evidence")(e.target.value)} spellCheck={false} autoComplete="off"/></Field>
+      <FacilityDateTimeInput label={t.from} lang={lang} required value={form.from} onChange={set("from")}/>
+      <FacilityDateTimeInput label={t.until} lang={lang} required value={form.until} onChange={set("until")}/>
+     </FormSection>
+     <FormSection legend={t.scopes} columns={2}>
+      {scopeCodes.map(c=><CheckField key={c.code} label={stateLabel(c.code,lang)} lang={lang} checked={form.scopes.includes(c.code)} onChange={on=>toggle(c.code,on)}/>)}
+     </FormSection>
+     <FormActions primary={t.submit} icon={<FilePlus aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={offline||!accounts||!config}/>
+    </form>
+   </Panel>
   </>}
   <ConfirmDialog
    open={confirmRevokeOpen&&Boolean(selected)}
@@ -193,10 +224,11 @@ export function ProxyAccessWorkbench(){
    tone="danger"
    busy={busy}
    title={t.revoke}
+   patientName={selected?name(selected.subject_ref):undefined}
    message={t.confirmRevoke}
    confirmLabel={t.revoke}
    onCancel={()=>setConfirmRevokeOpen(false)}
    onConfirm={executeRevoke}
   />
- </section>;
+ </div>;
 }

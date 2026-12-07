@@ -1,203 +1,168 @@
 "use client";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {EvidencePanel} from "../evidence/EvidencePanel";
-
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {OutsideShell} from "../app-shell/ShellControls";
-import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useRef,useState} from "react";
-import Link from "next/link";
-import {Ban,Check,CircleCheck,FileCheck2,FolderCheck,LayoutDashboard,LogIn,MessageSquareWarning,Power,RefreshCw,Send,Share2,ShieldCheck,TimerOff,X} from "lucide-react";
+import {Ban,Check,CircleCheck,Eye,FolderCheck,LogIn,Power,RefreshCw,Send,TimerOff,X} from "lucide-react";
 import {code,uuid,type RecordRow} from "../../lib/privacy/client";
 import {PrivacySessionExpired,usePrivacyRequest} from "./session-access";
 import {gov,failureText} from "../../lib/privacy/strings";
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
-import {GovernanceTabs,GovernancePanel,RetentionPolicies,LegalHolds,ErasureRequests,
- DisclosureAccounting,useConfirm,type GovView} from "./GovernancePanels";
+import {RetentionPolicies,LegalHolds,ErasureRequests,DisclosureAccounting,statusTone} from "./GovernancePanels";
 import styles from "../../app/workforce/privacy/privacy.module.css";
-import actions from "../shared-pickers/actions.module.css";
-import {FacilityDateTimeInput,Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
-import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
+ TabList,TabPanel,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
 import {listEvidence,type EvidenceRow} from "../../lib/evidence/client";
 import {SubjectPicker} from "./SubjectPicker";
+import {toCode,usePatientLabel} from "./people";
 
 export type Screen="M32-S01"|"M32-S02"|"M32-S03"|"M32-S04"|"M32-S05";
-type Locale="en"|"fr";
-const screens:{id:Screen;en:string;fr:string}[]=[
- {id:"M32-S01",en:"Consent and privacy overview",fr:"Vue d'ensemble des consentements et de la confidentialité"},
- {id:"M32-S02",en:"Consent directive capture",fr:"Saisie des directives de consentement"},
- {id:"M32-S03",en:"Consent verification and revocation",fr:"Vérification et révocation des consentements"},
- {id:"M32-S04",en:"Disclosure request review",fr:"Examen des demandes de divulgation"},
- {id:"M32-S05",en:"Privacy requests and incidents",fr:"Demandes de confidentialité et incidents"}
-];
+type GovView="cases"|"erasure"|"policies"|"holds";
 const dict={
  en:{
-  refresh:"Refresh",newRecord:"New record",subject:"Verified subject ID",purpose:"Purpose code",
-  recipient:"Recipient code",operation:"Operation code",from:"Effective from",until:"Expires at",
-  source:"External proof ID",submit:"Submit",select:"Select",verify:"Verify independent proof",
-  activate:"Activate independently",revoke:"Revoke consent",disclosure:"Request scoped disclosure",
-  review:"Approve authorization",deny:"Deny request",recordClass:"Record class code",
+  refresh:"Refresh",newRecord:"New consent directive",from:"Effective from",until:"Expires at",
+  submit:"Submit",verify:"Verify with the issued proof",
+  activate:"Activate",revoke:"Revoke consent",disclosure:"Request a limited disclosure",
+  review:"Approve",deny:"Deny",approveTitle:"Approve this disclosure request",denyTitle:"Deny this disclosure request",
   evidenceRef:"Evidence reference",interpreterRef:"Interpreter reference (when used)",withdrawalRef:"Withdrawal information reference",expireDue:"Mark expired directives",
-  directive:"Directive ID",reason:"Reason code",category:"Request category",close:"Close case",
-  status:"Status",version:"Version",empty:"No authorized records were returned.",
-  offline:"Offline. State-changing actions are unavailable.",
-  loading:"Loading scoped records",notConfigured:"The privacy service is unavailable or not configured.",
+  category:"Request category",
+  status:"Status",statusTabs:"Filter by status",allTab:"All",search:"Search by patient or details",empty:"Nothing is recorded here.",noMatch:"No record matches.",
+  loading:"Loading the records…",notConfigured:"The records could not be loaded. Nothing was changed.",
   forbidden:"You are not permitted to view or update these records.",
-  signIn:"Sign in using your hospital account",success:"Saved.",
+  signInNeeded:"Your session has ended. Sign in to continue.",signIn:"Sign in using your hospital account",success:"Saved.",
   warning:"Consent must be verified by an independent authority. This module does not release clinical records. Institutional legal acceptance remains outstanding.",
-  selected:"Selected record",noSelection:"Select a record before applying a decision.",
-  data:"Current hospital and facility records",date:"Created",authorization:"Consent authorization only",
+  noSelection:"Select a record in the list to decide on it.",
+  data:"Records of this hospital",date:"Created",authorization:"These screens record consent and authorization only",
   noClinical:"An approved disclosure request does not itself export patient records.",
-  logout:"Sign in",language:"Language",busy:"Processing",invalid:"Check the identifiers, dates and codes.",
-  view:"View details",all:"All statuses",patient:"Subject reference",open:"Open privacy case",
-  closed:"Mark reviewed case closed",details:"Record details",retry:"Retry",unknown:"No active selection",
-  action:"Action",failure:"The server rejected this action: ",
+  busy:"Saving",invalid:"Check the fields marked below.",
+  patient:"Patient",open:"Open a privacy case",
+  closed:"Close the reviewed case",details:"Record details",
   recipientName:"Recipient",operationName:"Operation",purposeName:"Purpose",categoryName:"Category",reasonName:"Reason",recordClassName:"Record class",
-  scope:"Scope of the directive",validity:"Validity",evidence:"Evidence and communication",codeHint:"Upper-case code, for example CARE or READ_ONLY.",
-  codeError:"Enter an upper-case code (letters, digits, underscore).",refError:"Use 3 to 160 characters, or leave it empty.",
-  subjectError:"Choose the patient.",windowError:"Enter a start and a later end.",proofError:"Choose or enter the issued proof.",
+  scope:"Scope of the directive",validity:"Validity",evidence:"Evidence and communication",codeHint:"A few plain words, for example: Care.",
+  codeError:"Enter a few words, starting with a letter.",refError:"Use 3 to 160 characters, or leave it empty.",
+  subjectError:"Choose the patient.",windowError:"Enter a start and a later end.",proofError:"Choose the issued proof.",
   proof:"Issued authority proof",proofNone:"No issued proof matches this patient, purpose, recipient and operation. Record it under Authority evidence below.",
-  proofManual:"Proof reference",proofUnread:"Issued proofs could not be read. Enter the proof reference.",
-  directivePick:"Active consent directive",directiveNone:"No active consent directive for this patient is in the list, so a disclosure cannot be requested.",
+  proofUnread:"Issued proofs could not be read, so this directive cannot be verified now. Refresh and try again.",
+  directivePick:"Active consent directive",directiveNone:"There is no active consent directive for this patient, so a disclosure cannot be requested.",
   directiveUnread:"Consent directives could not be read. This does not mean there are none.",directiveError:"Choose an active directive.",
-  conflicts:"Another active directive has the same scope. Activating this one supersedes it.",
+  conflicts:"Another active directive covers the same records. Activating this one replaces it.",activateConfirm:"The directive becomes active for its validity period.",
   revokeEffect:"Revoking takes effect at once. Authorized disclosures under this directive go back to review.",
-  expiry:"Expires",decide:"Decision",expireHelp:"Marks directives whose end date has passed.",choose:"Select",
-  ACCESS:"Access request",CORRECTION:"Correction request",COMPLAINT:"Complaint",INCIDENT:"Incident"
+  expiry:"Expires",decide:"Decision",expireHelp:"Marks every directive whose end date has passed as expired.",choose:"Select",
+  ACCESS:"Access request",CORRECTION:"Correction request",COMPLAINT:"Complaint",INCIDENT:"Incident",
+  s01:"Consent directives recorded for patients of this hospital.",s02:"Record a new consent directive for a patient.",
+  s03:"Verify, activate or revoke a consent directive.",s04:"Request and decide limited disclosures, and report them to the patient.",
+  s05:"Privacy cases, erasure requests, retention policies and legal holds."
  },
  fr:{
-  refresh:"Actualiser",newRecord:"Nouvel enregistrement",subject:"Identifiant du sujet vérifié",purpose:"Code de finalité",
-  recipient:"Code du destinataire",operation:"Code de l'opération",from:"Début de validité",until:"Expiration",
-  source:"Identifiant de la preuve externe",submit:"Soumettre",select:"Sélectionner",verify:"Vérifier la preuve indépendante",
-  activate:"Activer indépendamment",revoke:"Révoquer le consentement",disclosure:"Demander la divulgation ciblée",
-  review:"Approuver l'autorisation",deny:"Refuser la demande",recordClass:"Code de catégorie des dossiers",
+  refresh:"Actualiser",newRecord:"Nouvelle directive de consentement",from:"Début de validité",until:"Expiration",
+  submit:"Soumettre",verify:"Vérifier avec la preuve émise",
+  activate:"Activer",revoke:"Révoquer le consentement",disclosure:"Demander une divulgation ciblée",
+  review:"Approuver",deny:"Refuser",approveTitle:"Approuver cette demande de divulgation",denyTitle:"Refuser cette demande de divulgation",
   evidenceRef:"Référence de la preuve",interpreterRef:"Référence de l’interprète (le cas échéant)",withdrawalRef:"Référence de l’information sur le retrait",expireDue:"Marquer les directives expirées",
-  directive:"Identifiant de la directive",reason:"Code du motif",category:"Catégorie de la demande",close:"Clore le dossier",
-  status:"État",version:"Version",empty:"Aucun enregistrement autorisé retourné.",
-  offline:"Hors connexion. Les modifications sont indisponibles.",
-  loading:"Chargement des enregistrements autorisés",notConfigured:"Le service de confidentialité est indisponible ou non configuré.",
+  category:"Catégorie de la demande",
+  status:"État",statusTabs:"Filtrer par état",allTab:"Tous",search:"Rechercher par patient ou détails",empty:"Rien n'est enregistré ici.",noMatch:"Aucun enregistrement ne correspond.",
+  loading:"Chargement des enregistrements…",notConfigured:"Les enregistrements n'ont pas pu être chargés. Rien n'a été modifié.",
   forbidden:"Vous n'êtes pas autorisé à consulter ou modifier ces dossiers.",
-  signIn:"Connexion avec le compte hospitalier",success:"Enregistré.",
+  signInNeeded:"Votre session est terminée. Connectez-vous pour continuer.",signIn:"Connexion avec le compte hospitalier",success:"Enregistré.",
   warning:"Tout consentement doit être vérifié par une autorité indépendante. Ce module ne divulgue pas de données cliniques. La validation juridique institutionnelle reste en attente.",
-  selected:"Enregistrement sélectionné",noSelection:"Sélectionnez un enregistrement avant toute décision.",
-  data:"Enregistrements actuels de cet hôpital et établissement",date:"Créé le",authorization:"Autorisation de consentement uniquement",
+  noSelection:"Sélectionnez un enregistrement dans la liste pour décider.",
+  data:"Enregistrements de cet hôpital",date:"Créé le",authorization:"Ces écrans consignent uniquement le consentement et l'autorisation",
   noClinical:"Une divulgation approuvée ne transfère aucune donnée patient.",
-  logout:"Se connecter",language:"Langue",busy:"Traitement",invalid:"Vérifiez les identifiants, les dates et les codes.",
-  view:"Voir les détails",all:"Tous les états",patient:"Référence du sujet",open:"Ouvrir un dossier de confidentialité",
-  closed:"Marquer le dossier examiné comme clos",details:"Détails de l'enregistrement",retry:"Réessayer",unknown:"Aucune sélection",
-  action:"Action",failure:"Action refusée par le serveur : ",
+  busy:"Enregistrement",invalid:"Vérifiez les champs signalés ci-dessous.",
+  patient:"Patient",open:"Ouvrir un dossier de confidentialité",
+  closed:"Clore le dossier examiné",details:"Détails de l'enregistrement",
   recipientName:"Destinataire",operationName:"Opération",purposeName:"Finalité",categoryName:"Catégorie",reasonName:"Motif",recordClassName:"Catégorie des dossiers",
-  scope:"Portée de la directive",validity:"Validité",evidence:"Preuve et communication",codeHint:"Code en majuscules, par exemple CARE ou READ_ONLY.",
-  codeError:"Saisissez un code en majuscules (lettres, chiffres, tiret bas).",refError:"Entre 3 et 160 caractères, ou laissez vide.",
-  subjectError:"Choisissez le patient.",windowError:"Saisissez un début puis une fin postérieure.",proofError:"Choisissez ou saisissez la preuve émise.",
+  scope:"Portée de la directive",validity:"Validité",evidence:"Preuve et communication",codeHint:"Quelques mots simples, par exemple : Care.",
+  codeError:"Saisissez quelques mots, en commençant par une lettre.",refError:"Entre 3 et 160 caractères, ou laissez vide.",
+  subjectError:"Choisissez le patient.",windowError:"Saisissez un début puis une fin postérieure.",proofError:"Choisissez la preuve émise.",
   proof:"Preuve d’autorité émise",proofNone:"Aucune preuve émise ne correspond à ce patient, cette finalité, ce destinataire et cette opération. Enregistrez-la sous Preuves d’autorité ci-dessous.",
-  proofManual:"Référence de la preuve",proofUnread:"Les preuves émises n’ont pas pu être lues. Saisissez la référence.",
-  directivePick:"Directive de consentement active",directiveNone:"La liste ne contient aucune directive active pour ce patient ; aucune divulgation ne peut être demandée.",
+  proofUnread:"Les preuves émises n’ont pas pu être lues ; cette directive ne peut pas être vérifiée pour le moment. Actualisez puis réessayez.",
+  directivePick:"Directive de consentement active",directiveNone:"Il n'y a aucune directive active pour ce patient ; aucune divulgation ne peut être demandée.",
   directiveUnread:"Les directives n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune.",directiveError:"Choisissez une directive active.",
-  conflicts:"Une autre directive active a la même portée. L’activation de celle-ci la remplace.",
+  conflicts:"Une autre directive active a la même portée. L’activation de celle-ci la remplace.",activateConfirm:"La directive devient active pour sa période de validité.",
   revokeEffect:"La révocation est immédiate. Les divulgations autorisées sous cette directive retournent à l’examen.",
-  expiry:"Expiration",decide:"Décision",expireHelp:"Marque les directives dont la date de fin est dépassée.",choose:"Choisir",
-  ACCESS:"Demande d’accès",CORRECTION:"Demande de correction",COMPLAINT:"Réclamation",INCIDENT:"Incident"
+  expiry:"Expiration",decide:"Décision",expireHelp:"Marque comme expirée chaque directive dont la date de fin est dépassée.",choose:"Choisir",
+  ACCESS:"Demande d’accès",CORRECTION:"Demande de correction",COMPLAINT:"Réclamation",INCIDENT:"Incident",
+  s01:"Directives de consentement enregistrées pour les patients de cet hôpital.",s02:"Enregistrez une nouvelle directive de consentement pour un patient.",
+  s03:"Vérifiez, activez ou révoquez une directive de consentement.",s04:"Demandez et décidez des divulgations ciblées, et rendez-en compte au patient.",
+  s05:"Dossiers de confidentialité, demandes d'effacement, politiques de conservation et gels juridiques."
  }
 } as const;
+const LEAD={"M32-S01":"s01","M32-S02":"s02","M32-S03":"s03","M32-S04":"s04","M32-S05":"s05"} as const;
 
-const blank={subjectRef:"",purpose:"CARE",recipient:"HOSPITAL",operation:"READ",
- effectiveAt:"",expiresAt:"",evidenceId:"",directiveId:"",recordClass:"CLINICAL_SUMMARY",
+// Purpose, recipient, operation, record class and reason are typed as plain words and sent in the stored form (see toCode).
+const blank={subjectRef:"",purpose:"Care",recipient:"Hospital",operation:"Read",
+ effectiveAt:"",expiresAt:"",evidenceId:"",directiveId:"",recordClass:"Clinical summary",
  evidenceRef:"",interpreterRef:"",withdrawalRef:"",
- category:"ACCESS",reason:"PRIVACY_REVIEW"};
+ category:"ACCESS",reason:"Privacy review"};
 type Form=typeof blank;
-const screenIcons={"M32-S01":LayoutDashboard,"M32-S02":FileCheck2,"M32-S03":ShieldCheck,"M32-S04":Share2,"M32-S05":MessageSquareWarning};
+type Notice={kind:"ok"|"err";text:string}|null;
+const CATEGORIES=["ACCESS","CORRECTION","COMPLAINT","INCIDENT"] as const;
 const uuidValid=(v:string)=>uuid.test(v.trim());
+const wordsOk=(v:string)=>code.test(toCode(v));
 const OPEN_STATES=["DRAFT","VERIFIED","PENDING","REVIEW_REQUIRED","OPEN"];
 const when=(v:string|null|undefined)=>v?showTime(v):"—";
-function Table({rows,selected,onSelect,lang,collection}:{rows:RecordRow[];selected:RecordRow|null;
- onSelect:(r:RecordRow)=>void;lang:Locale;collection:string}){
- const t=dict[lang];
- const name=usePatientNames(rows.map(r=>r.subject_ref));
- if(!rows.length)return <p className={styles.muted} role="status">{t.empty}</p>;
- const about=(r:RecordRow)=>collection==="cases"?[r.category?t[r.category as "ACCESS"]:"",r.reason?codeLabel(r.reason,lang):""]
-  :collection==="disclosures"?[codeLabel(r.purpose,lang),codeLabel(r.recipient,lang),codeLabel(r.record_class,lang)]
-  :[codeLabel(r.purpose,lang),codeLabel(r.recipient,lang),codeLabel(r.operation,lang)];
- return <div className={styles.tableWrap}><table className={styles.table}>
-  <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.details}</th><th scope="col">{t.status}</th>
-   {collection==="directives"&&<th scope="col">{t.expiry}</th>}<th scope="col">{t.date}</th></tr></thead>
-  <tbody>{rows.map(row=><tr key={row.id}>
-   <td><button className={actions.secondary} type="button" aria-pressed={selected?.id===row.id}
-     onClick={()=>onSelect(row)}>{name(row.subject_ref)}</button></td>
-   <td>{about(row).filter(Boolean).join(" · ")}</td><td><strong>{codeLabel(row.status,lang)}</strong></td>
-   {collection==="directives"&&<td>{when(row.expires_at)}</td>}<td>{when(row.created_at)}</td>
-  </tr>)}</tbody>
- </table></div>;
-}
-function Details({row,lang}:{row:RecordRow;lang:Locale}){
- const t=dict[lang];
- const name=usePatientNames([row.subject_ref]);
- const extra=row as RecordRow&{evidence_ref?:string;interpreter_ref?:string;withdrawal_ref?:string;close_reason?:string};
- const facts:[string,string|undefined|null][]=[[t.patient,name(row.subject_ref)],[t.status,codeLabel(row.status,lang)],
-  [t.categoryName,row.category&&t[row.category as "ACCESS"]],[t.purposeName,row.purpose&&codeLabel(row.purpose,lang)],
-  [t.recipientName,row.recipient&&codeLabel(row.recipient,lang)],[t.operationName,row.operation&&codeLabel(row.operation,lang)],
-  [t.recordClassName,row.record_class&&codeLabel(row.record_class,lang)],[t.reasonName,row.reason&&codeLabel(row.reason,lang)],
-  [t.reasonName,extra.close_reason&&codeLabel(extra.close_reason,lang)],
-  [t.from,row.effective_at&&when(row.effective_at)],[t.until,row.expires_at&&when(row.expires_at)],
-  [t.evidenceRef,extra.evidence_ref],[t.interpreterRef,extra.interpreter_ref],[t.withdrawalRef,extra.withdrawal_ref],
-  [t.date,when(row.created_at)],[t.version,String(row.version)]];
- return <section className={styles.details}><h3>{t.details}</h3>
-  <dl>{facts.filter(([,v])=>v).map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>;
-}
+
 export function PrivacyWorkbench({screen}:{screen:Screen}){
  const [expired,setExpired]=useState(false);
  useFacilityProfile();
  const [lang]=useShellLanguage();
  const expire=useCallback(()=>setExpired(true),[]);
  if(expired){
-  const label=screens.find(item=>item.id===screen)!;
-  return <section className={styles.workbench} lang={lang} aria-labelledby="privacy-expired-title">
-   <h1 id="privacy-expired-title" data-module-id="M32" data-screen-id={screen}>{label[lang]}</h1>
-   <p role="alert"><a href={"/login?workspace=operations&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/> {dict[lang].signIn}</a></p>
+  const t=dict[lang];
+  return <section className={styles.page} lang={lang} aria-labelledby="m32-heading" data-module-id="M32" data-screen-id={screen}>
+   <div className={styles.head}><div><h1 id="m32-heading">{screenLabel(screen,lang)}</h1></div></div>
+   <StateMessage kind="login" message={t.signInNeeded}
+    action={<a href={"/login?workspace=operations&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/> {t.signIn}</a>}/>
   </section>;
  }
  return <PrivacySessionExpired.Provider value={expire}><PrivacyContent screen={screen}/></PrivacySessionExpired.Provider>;
 }
 function PrivacyContent({screen}:{screen:Screen}){
  const call=usePrivacyRequest();
- useFacilityProfile();
- const [lang,setLang]=useShellLanguage();
+ const [lang]=useShellLanguage();
  const t=dict[lang];
  const [form,setForm]=useState<Form>(blank);
  const [rows,setRows]=useState<RecordRow[]>([]);
  const [selected,setSelected]=useState<RecordRow|null>(null);
  const [status,setStatus]=useState<"loading"|"ready"|"error"|"signin"|"forbidden">("loading");
- const [message,setMessage]=useState("");
+ const [notice,setNotice]=useState<Notice>(null);
  const [busy,setBusy]=useState(false);
- const [filter,setFilter]=useState("");
+ const [tab,setTab]=useState("all");
+ const [search,setSearch]=useState("");
  const [view,setView]=useState<GovView>("cases");
- const {ask,dialog}=useConfirm(lang);
+ const {ask,dialog}=useConfirmDialog(lang);
  const [tried,setTried]=useState(false);
  const [proofs,setProofs]=useState<EvidenceRow[]|null>(null);
  const [proofFailed,setProofFailed]=useState(false);
  const [active,setActive]=useState<RecordRow[]|null>(null);
  const [activeFailed,setActiveFailed]=useState(false);
- const [reasonError,setReasonError]=useState(false);
+ const [decisionTried,setDecisionTried]=useState(false);
+ const name=usePatientLabel(rows.map(r=>r.subject_ref),lang);
  const collection=screen==="M32-S04"?"disclosures":screen==="M32-S05"?"cases":"directives";
  const change=(key:keyof Form)=>(value:string)=>setForm(f=>({...f,[key]:value}));
  const latest=useRef(0);
+ const shown=useRef(false);
  const refresh=useCallback(async()=>{
   const request=++latest.current;
-  setStatus("loading");
+  if(!shown.current)setStatus("loading");
   const result=await call<RecordRow[]>("GET",collection,{query:{limit:50}});
   if(request!==latest.current)return;
   if(result.ok){
+   shown.current=true;
    setRows(result.data);setSelected(previous=>result.data.find(r=>r.id===previous?.id)||null);
-   setStatus("ready");setMessage("");
+   setStatus("ready");
   }else{
+   shown.current=false;
    setRows([]);setSelected(null);
    setStatus(result.status===401?"signin":result.status===403?"forbidden":"error");
-   setMessage(result.code);
   }
  },[call,collection]);
  useEffect(()=>{void refresh();return ()=>{latest.current++;};},[refresh]);
- const setError=(error:string)=>setMessage(failureText(lang,error));
+ useAutoRefresh(refresh,!busy);
+ const setError=(text:string)=>setNotice({kind:"err",text});
  useEffect(()=>{
   if(screen!=="M32-S03"||selected?.status!=="DRAFT")return;
   let live=true;
@@ -216,183 +181,200 @@ function PrivacyContent({screen}:{screen:Screen}){
  },[call,needsActive,selected?.id,rows]);
  const run=async(route:string,body:object)=>{
   if(busy)return;
-  setBusy(true);setMessage("");
+  setBusy(true);setNotice(null);
   try{
    const result=await call<{id:string;status:string;version:number}>("POST",route,{body});
    if(!result.ok){
     if(result.status===403)await refresh();
-    setError(result.code);return;
+    setError(failureText(lang,result.code));return;
    }
    await refresh();
    if(route==="directives"||route==="disclosures"||route==="cases"){setForm(blank);setTried(false);}
-   setMessage(t.success+(result.data.status?" ("+codeLabel(result.data.status,lang)+")":""));
+   setDecisionTried(false);
+   setNotice({kind:"ok",text:t.success+(result.data.status?" "+t.status+": "+codeLabel(result.data.status,lang)+".":"")});
   }finally{setBusy(false);}
  };
  const refOk=(v:string)=>!v.trim()||(v.trim().length>=3&&v.length<=160);
  const windowOk=!!form.effectiveAt&&!!form.expiresAt&&Date.parse(form.expiresAt)>Date.parse(form.effectiveAt);
- const valid=(keys:(keyof Form)[])=>keys.every(k=>k.endsWith("Id")||k==="subjectRef"
-  ?uuidValid(form[k]):code.test(form[k]));
  const directives=()=>{
   setTried(true);
-  if(!valid(["subjectRef","purpose","recipient","operation"])||!windowOk||
+  if(!uuidValid(form.subjectRef)||!wordsOk(form.purpose)||!wordsOk(form.recipient)||!wordsOk(form.operation)||!windowOk||
    !refOk(form.evidenceRef)||!refOk(form.interpreterRef)||!refOk(form.withdrawalRef)){setError(t.invalid);return;}
-  void run("directives",{subjectRef:form.subjectRef.trim(),purpose:form.purpose,
-   recipient:form.recipient,operation:form.operation,
+  void run("directives",{subjectRef:form.subjectRef.trim(),purpose:toCode(form.purpose),
+   recipient:toCode(form.recipient),operation:toCode(form.operation),
    effectiveAt:new Date(form.effectiveAt).toISOString(),
    expiresAt:new Date(form.expiresAt).toISOString(),
    evidenceRef:form.evidenceRef.trim()||undefined,interpreterRef:form.interpreterRef.trim()||undefined,withdrawalRef:form.withdrawalRef.trim()||undefined});
  };
- const stateAction=(action:"verify"|"activate"|"revoke"|"review"|"close",approve=true)=>{
+ const conflicting=!!selected&&!!active?.some(d=>d.id!==selected.id&&d.subject_ref===selected.subject_ref&&d.purpose===selected.purpose&&
+  d.recipient===selected.recipient&&d.operation===selected.operation);
+ const stateAction=async(action:"verify"|"activate"|"revoke"|"review"|"close",approve=true)=>{
   if(!selected){setError(t.noSelection);return;}
+  setDecisionTried(true);
+  if(action==="verify"&&!uuidValid(form.evidenceId)){setError(t.invalid);return;}
+  const needsReason=action==="close"||(action==="review"&&!approve);
+  if(needsReason&&!wordsOk(form.reason)){setError(t.invalid);return;}
   const body=action==="verify"
    ?{expectedVersion:selected.version,evidenceId:form.evidenceId.trim()}
    :action==="review"||action==="close"
-    ?{expectedVersion:selected.version,approve,reason:approve?"AUTHORIZED":form.reason}
+    ?{expectedVersion:selected.version,approve,reason:needsReason?toCode(form.reason):"AUTHORIZED"}
     :{expectedVersion:selected.version};
-  if(action==="verify"&&!uuidValid(form.evidenceId)){setReasonError(true);setError(t.invalid);return;}
-  if((action==="close"||(action==="review"&&!approve))&&!code.test(form.reason)){
-   setReasonError(true);setError(t.invalid);return;
-  }
-  if(action==="close")body.reason=form.reason;
-  const proceed=()=>void run(collection+"/"+selected.id+"/"+action,body);
-  if(action==="revoke")ask(gov[lang].revokeConfirm,proceed);
-  else if(action==="close")ask(gov[lang].closeCaseConfirm,proceed);
-  else proceed();
+  const patientName=name(selected.subject_ref);
+  const confirmed=action==="verify"||await ask(
+   action==="revoke"?{title:gov[lang].revokeTitle,patientName,message:gov[lang].revokeConfirm,confirmLabel:t.revoke,tone:"danger"}
+   :action==="close"?{title:gov[lang].closeCaseTitle,patientName,message:gov[lang].closeCaseConfirm,confirmLabel:t.closed,tone:"danger"}
+   :action==="activate"?{title:t.activate,patientName,message:conflicting?t.conflicts:t.activateConfirm,confirmLabel:t.activate,tone:"primary"}
+   :approve?{title:t.approveTitle,patientName,message:t.noClinical,confirmLabel:t.review,tone:"primary"}
+   :{title:t.denyTitle,patientName,message:t.reasonName+": "+form.reason.trim()+".",confirmLabel:t.deny,tone:"danger"});
+  if(confirmed)void run(collection+"/"+selected.id+"/"+action,body);
+ };
+ const expireDue=async()=>{
+  if(await ask({title:t.expireDue,message:t.expireHelp,confirmLabel:t.expireDue,tone:"primary"}))void run("directives/expire-due",{});
  };
  const directive=active?.find(d=>d.id===form.directiveId&&d.subject_ref===form.subjectRef);
  const disclosure=()=>{
   setTried(true);
-  if(!uuidValid(form.subjectRef)||!directive?.purpose||!code.test(form.recordClass)){setError(t.invalid);return;}
+  if(!uuidValid(form.subjectRef)||!directive?.purpose||!wordsOk(form.recordClass)){setError(t.invalid);return;}
   void run("disclosures",{subjectRef:form.subjectRef,directiveId:directive.id,
    purpose:directive.purpose,recipient:directive.recipient,
-   operation:directive.operation,recordClass:form.recordClass});
+   operation:directive.operation,recordClass:toCode(form.recordClass)});
  };
  const openCase=()=>{
   setTried(true);
-  if(!valid(["subjectRef","reason"])||!["ACCESS","CORRECTION","COMPLAINT","INCIDENT"].includes(form.category)){
+  if(!uuidValid(form.subjectRef)||!wordsOk(form.reason)||!(CATEGORIES as readonly string[]).includes(form.category)){
    setError(t.invalid);return;
   }
-  void run("cases",{subjectRef:form.subjectRef,category:form.category,reason:form.reason});
+  void run("cases",{subjectRef:form.subjectRef,category:form.category,reason:toCode(form.reason)});
  };
- // pending work first; within each group the service order (newest first) is kept
- const filtered=rows.filter(x=>filter===""||x.status===filter)
-  .sort((a,b)=>Number(OPEN_STATES.includes(b.status))-Number(OPEN_STATES.includes(a.status)));
+ const categoryLabel=(c:string)=>(CATEGORIES as readonly string[]).includes(c)?t[c as "ACCESS"]:codeLabel(c,lang);
+ const about=(r:RecordRow)=>(collection==="cases"?[r.category?categoryLabel(r.category):"",r.reason?codeLabel(r.reason,lang):""]
+  :collection==="disclosures"?[codeLabel(r.purpose,lang),codeLabel(r.recipient,lang),codeLabel(r.record_class,lang)]
+  :[codeLabel(r.purpose,lang),codeLabel(r.recipient,lang),codeLabel(r.operation,lang)]).filter(Boolean).join(" · ");
+ const needle=search.trim().toLowerCase();
+ const searched=rows.filter(r=>!needle||(name(r.subject_ref)+" "+about(r)).toLowerCase().includes(needle));
+ // work that waits for a decision first, then the longest waiting
+ const statuses=[...new Set(searched.map(r=>r.status))].sort((a,b)=>Number(OPEN_STATES.includes(b))-Number(OPEN_STATES.includes(a)));
+ const tabs=[{key:"all",label:t.allTab,count:searched.length},...statuses.map(s=>({key:s,label:codeLabel(s,lang),count:searched.filter(r=>r.status===s).length}))];
+ const activeTab=tabs.some(x=>x.key===tab)?tab:"all";
+ const filtered=searched.filter(r=>activeTab==="all"||r.status===activeTab)
+  .sort((a,b)=>Number(OPEN_STATES.includes(b.status))-Number(OPEN_STATES.includes(a.status))||Date.parse(a.created_at)-Date.parse(b.created_at));
  const subjectError=tried&&!uuidValid(form.subjectRef)?t.subjectError:null;
- const codeError=(v:string)=>tried&&!code.test(v)?t.codeError:null;
- const choose=(row:RecordRow)=>{setSelected(row);setReasonError(false);setForm(f=>({...f,evidenceId:""}));};
+ const choose=(row:RecordRow)=>{setSelected(row);setDecisionTried(false);setForm(f=>({...f,evidenceId:""}));};
  const matching=(proofs??[]).filter(p=>p.proof_id&&p.subject_ref===selected?.subject_ref&&p.claim?.purpose===selected?.purpose&&
   p.claim?.recipient===selected?.recipient&&p.claim?.operation===selected?.operation);
- const conflicting=!!selected&&!!active?.some(d=>d.id!==selected.id&&d.subject_ref===selected.subject_ref&&d.purpose===selected.purpose&&
-  d.recipient===selected.recipient&&d.operation===selected.operation);
  const codeInput=(key:"purpose"|"recipient"|"operation"|"recordClass"|"reason",label:string)=>
-  <Field label={label} lang={lang} required hint={t.codeHint} error={codeError(form[key])}>
-   <input value={form[key]} maxLength={64} autoComplete="off" spellCheck={false} onChange={e=>change(key)(e.target.value.toUpperCase())}/></Field>;
+  <Field label={label} lang={lang} required hint={t.codeHint} error={tried&&!wordsOk(form[key])?t.codeError:null}>
+   <input value={form[key]} maxLength={64} autoComplete="off" onChange={e=>change(key)(e.target.value)}/></Field>;
  const refInput=(key:"evidenceRef"|"interpreterRef"|"withdrawalRef",label:string)=>
-  <Field label={label} lang={lang} error={tried&&!refOk(form[key])?t.refError:null}>
+  <Field label={label} lang={lang} optional error={tried&&!refOk(form[key])?t.refError:null}>
    <input value={form[key]} maxLength={160} autoComplete="off" onChange={e=>change(key)(e.target.value)}/></Field>;
- const reasonInput=<Field label={t.reasonName} lang={lang} required hint={t.codeHint} error={reasonError&&!code.test(form.reason)?t.codeError:null}>
-  <input value={form.reason} maxLength={64} autoComplete="off" spellCheck={false} onChange={e=>change("reason")(e.target.value.toUpperCase())}/></Field>;
+ const reasonInput=<Field label={t.reasonName} lang={lang} required hint={t.codeHint} error={decisionTried&&!wordsOk(form.reason)?t.codeError:null}>
+  <input value={form.reason} maxLength={64} autoComplete="off" onChange={e=>change("reason")(e.target.value)}/></Field>;
+ const columns:Column<RecordRow>[]=[
+  {key:"patient",label:t.patient,render:r=><button className="button-secondary" type="button" aria-pressed={selected?.id===r.id}
+   onClick={()=>choose(r)}><Eye aria-hidden="true"/>{name(r.subject_ref)}</button>},
+  {key:"details",label:t.details,render:r=>about(r)},
+  {key:"status",label:t.status,render:r=><Badge tone={statusTone(r.status)}>{codeLabel(r.status,lang)}</Badge>},
+  ...(collection==="directives"?[{key:"expiry",label:t.expiry,render:(r:RecordRow)=>when(r.expires_at)}]:[]),
+  {key:"date",label:t.date,render:r=>when(r.created_at)}
+ ];
+ const extra=selected as (RecordRow&{evidence_ref?:string;interpreter_ref?:string;withdrawal_ref?:string;close_reason?:string})|null;
+ const facts:[string,string|undefined|null|false][]=selected&&extra?[[t.patient,name(selected.subject_ref)],[t.status,codeLabel(selected.status,lang)],
+  [t.categoryName,selected.category&&categoryLabel(selected.category)],[t.purposeName,selected.purpose&&codeLabel(selected.purpose,lang)],
+  [t.recipientName,selected.recipient&&codeLabel(selected.recipient,lang)],[t.operationName,selected.operation&&codeLabel(selected.operation,lang)],
+  [t.recordClassName,selected.record_class&&codeLabel(selected.record_class,lang)],[t.reasonName,selected.reason&&codeLabel(selected.reason,lang)],
+  [t.reasonName,extra.close_reason&&codeLabel(extra.close_reason,lang)],
+  [t.from,selected.effective_at&&when(selected.effective_at)],[t.until,selected.expires_at&&when(selected.expires_at)],
+  [t.evidenceRef,extra.evidence_ref],[t.interpreterRef,extra.interpreter_ref],[t.withdrawalRef,extra.withdrawal_ref],
+  [t.date,when(selected.created_at)]]:[];
 
- const label=screens.find(x=>x.id===screen)!;
- const chrome=<>
-  <div className={styles.header}>
-   <div>
-    <h1 data-module-id="M32" data-screen-id={screen}>{label[lang]}</h1></div>
-   <OutsideShell><label className={styles.lang}>{t.language}
-    <select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
-     <option value="en">English</option><option value="fr">Français</option>
-    </select>
-   </label></OutsideShell>
+ const govern=screen==="M32-S05"&&view!=="cases";
+ return <section className={styles.page} aria-labelledby="m32-heading" lang={lang} data-module-id="M32" data-screen-id={screen}>
+  <div className={styles.head}>
+   <div><h1 id="m32-heading">{screenLabel(screen,lang)}</h1><p className={styles.lead}>{t[LEAD[screen]]}</p></div>
+   {status==="ready"&&!govern&&<Button icon={RefreshCw} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</Button>}
   </div>
-  <p className={styles.safety} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de confidentialité":"Privacy tasks"}>{screens.map(s=>{const Icon=screenIcons[s.id];return <Link data-screen-id={s.id} key={s.id} aria-current={screen===s.id?"page":undefined}
-    href={screenPath(s.id)}><Icon className="icon-md" aria-hidden="true"/>{s[lang]}</Link>;})}</nav>
-  {screen==="M32-S05"&&<GovernanceTabs view={view} onChange={setView} lang={lang}/>}
- </>;
- if(screen==="M32-S05"&&view!=="cases"){
-  return <section className={styles.workbench} aria-label={label[lang]}>
-   {chrome}
-   <GovernancePanel view={view} lang={lang}>
-    {view==="erasure"&&<ErasureRequests lang={lang}/>}
-    {view==="policies"&&<RetentionPolicies lang={lang}/>}
-    {view==="holds"&&<LegalHolds lang={lang}/>}
-   </GovernancePanel>
-   <p className={styles.footer}>{t.noClinical}</p>
-  </section>;
- }
- // Note: `dialog` (confirmation for revoke/close) is rendered by the case/consent view below.
- return <section className={styles.workbench} aria-label={label[lang]}>
-  {chrome}
-  <div role={screen==="M32-S05"?"tabpanel":undefined} id={screen==="M32-S05"?"gov-panel":undefined}
-   aria-labelledby={screen==="M32-S05"?"gov-tab-cases":undefined}>
-  <div className={styles.bar}><h2>{t.data}</h2>
-   <button type="button" onClick={()=>void refresh()} disabled={busy}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
-  {status==="loading"&&<p role="status">{t.loading}</p>}
-  {status==="signin"&&<p role="alert"><a href={"/login?workspace=operations&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/> {t.signIn}</a></p>}
-  {status==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {status==="error"&&<p role="alert">{t.notConfigured} <button type="button" onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.retry}</button></p>}
-  {status==="ready"&&<>
-   <label className={styles.filter}>{t.status}
-    <select value={filter} onChange={e=>setFilter(e.target.value)}>
-     <option value="">{t.all}</option>
-     {[...new Set(rows.map(x=>x.status))].map(st=><option key={st} value={st}>{codeLabel(st,lang)}</option>)}
-    </select>
-   </label>
-   <Table rows={filtered} selected={selected} onSelect={choose} lang={lang} collection={collection}/>
-  </>}
-  {selected&&status==="ready"&&<Details key={selected.id} row={selected} lang={lang}/>}
-  {status==="ready"&&<div className={styles.decision}>
-   {screen==="M32-S01"&&<p className={styles.muted}>
-    {t.authorization}. {t.noClinical}
-   </p>}
-   {screen==="M32-S02"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();directives();}}>
-    <h2>{t.newRecord}</h2><RequiredNote lang={lang}/>
-    <FormSection legend={t.patient}><SubjectPicker id="m32-directive-subject" lang={lang} value={form.subjectRef} onChange={change("subjectRef")} error={subjectError}/></FormSection>
-    <FormSection legend={t.scope} columns={2}>{codeInput("purpose",t.purposeName)}{codeInput("recipient",t.recipientName)}{codeInput("operation",t.operationName)}</FormSection>
-    <FormSection legend={t.validity} columns={2}>
-     <Field label={t.from} lang={lang} required error={tried&&!windowOk?t.windowError:null}><FacilityDateTimeInput required lang={lang} value={form.effectiveAt} onChange={v=>change("effectiveAt")(v)}/></Field>
-     <Field label={t.until} lang={lang} required error={tried&&!windowOk?t.windowError:null}><FacilityDateTimeInput required lang={lang} value={form.expiresAt} onChange={v=>change("expiresAt")(v)}/></Field>
-    </FormSection>
-    <FormSection legend={t.evidence} columns={2}>{refInput("evidenceRef",t.evidenceRef)}{refInput("interpreterRef",t.interpreterRef)}{refInput("withdrawalRef",t.withdrawalRef)}</FormSection>
-    <FormActions primary={t.submit} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
-   </form>}
-   {screen==="M32-S03"&&<div className="form-stack">
-    <h2>{t.decide}</h2>{!selected&&<p className={styles.muted}>{t.noSelection}</p>}
-    {selected?.status==="DRAFT"&&<>
-     {proofFailed?<><p role="alert">{t.proofUnread}</p>
-       <Field label={t.proofManual} lang={lang} required error={reasonError&&!uuidValid(form.evidenceId)?t.proofError:null}>
-        <input value={form.evidenceId} autoComplete="off" spellCheck={false} onChange={e=>change("evidenceId")(e.target.value.trim())}/></Field></>
-      :matching.length===0?<p role="status">{proofs===null?t.loading:t.proofNone}</p>
-      :<Field label={t.proof} lang={lang} required error={reasonError&&!uuidValid(form.evidenceId)?t.proofError:null}>
+  <p className={styles.note} role="note">{t.warning}</p>
+  {screen==="M32-S05"&&<TabList idPrefix="gov" label={gov[lang].tabsLabel} active={view} onChange={setView}
+   tabs={[{key:"cases",label:gov[lang].tabCases},{key:"erasure",label:gov[lang].tabErasure},{key:"policies",label:gov[lang].tabPolicies},{key:"holds",label:gov[lang].tabHolds}]}/>}
+  {govern&&<TabPanel idPrefix="gov" tabKey={view} active>
+   {view==="erasure"&&<ErasureRequests lang={lang}/>}
+   {view==="policies"&&<RetentionPolicies lang={lang}/>}
+   {view==="holds"&&<LegalHolds lang={lang}/>}
+  </TabPanel>}
+  {!govern&&<>
+   {status==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
+   {status==="signin"&&<StateMessage kind="login" message={t.signInNeeded}
+    action={<a href={"/login?workspace=operations&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/> {t.signIn}</a>}/>}
+   {status==="forbidden"&&<StateMessage kind="denied" message={t.forbidden}/>}
+   {status==="error"&&<StateMessage kind="error" message={t.notConfigured} onRetry={()=>void refresh()} lang={lang}/>}
+   {notice&&status==="ready"&&(notice.kind==="ok"
+    ?<p className={styles.result} role="status" aria-live="polite">{notice.text}</p>
+    :<FormError message={notice.text}/>)}
+   {status==="ready"&&<Panel title={t.data} description={screen==="M32-S01"?t.authorization+". "+t.noClinical:undefined}>
+    <div className={styles.stack}>
+     <Field label={t.search} lang={lang}><input type="search" value={search} maxLength={80} autoComplete="off" onChange={e=>setSearch(e.target.value)}/></Field>
+     <TabList idPrefix="m32-list" label={t.statusTabs} tabs={tabs} active={activeTab} onChange={setTab}/>
+     <TabPanel idPrefix="m32-list" tabKey={activeTab} active>
+      <WorklistTable caption={t.data} columns={columns} rows={filtered} rowKey={r=>r.id}
+       state={filtered.length?undefined:{kind:"empty",message:rows.length?t.noMatch:t.empty}}/>
+     </TabPanel>
+    </div>
+   </Panel>}
+   {selected&&status==="ready"&&<Panel title={t.details}>
+    <dl className={styles.facts}>{facts.filter(([,v])=>v).map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+   </Panel>}
+   {status==="ready"&&screen==="M32-S02"&&<Panel title={t.newRecord}>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();directives();}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.patient}><SubjectPicker id="m32-directive-subject" lang={lang} value={form.subjectRef} onChange={change("subjectRef")} error={subjectError}/></FormSection>
+     <FormSection legend={t.scope} columns={2}>{codeInput("purpose",t.purposeName)}{codeInput("recipient",t.recipientName)}{codeInput("operation",t.operationName)}</FormSection>
+     <FormSection legend={t.validity} columns={2}>
+      <Field label={t.from} lang={lang} required error={tried&&!windowOk?t.windowError:null}><FacilityDateTimeInput required lang={lang} value={form.effectiveAt} onChange={v=>change("effectiveAt")(v)}/></Field>
+      <Field label={t.until} lang={lang} required error={tried&&!windowOk?t.windowError:null}><FacilityDateTimeInput required lang={lang} value={form.expiresAt} onChange={v=>change("expiresAt")(v)}/></Field>
+     </FormSection>
+     <FormSection legend={t.evidence} columns={2}>{refInput("evidenceRef",t.evidenceRef)}{refInput("interpreterRef",t.interpreterRef)}{refInput("withdrawalRef",t.withdrawalRef)}</FormSection>
+     <FormActions primary={t.submit} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
+    </form>
+   </Panel>}
+   {status==="ready"&&screen==="M32-S03"&&<Panel title={t.decide}>
+    <div className="form-stack">
+     {!selected&&<p className={styles.muted}>{t.noSelection}</p>}
+     {selected?.status==="DRAFT"&&(proofFailed?<FormError message={t.proofUnread}/>
+      :matching.length===0?<StateMessage kind={proofs===null?"loading":"empty"} message={proofs===null?t.loading:t.proofNone}/>
+      :<Field label={t.proof} lang={lang} required error={decisionTried&&!uuidValid(form.evidenceId)?t.proofError:null}>
         <select value={form.evidenceId} onChange={e=>change("evidenceId")(e.target.value)}><option value="">{t.choose}</option>
-         {matching.map(p=><option key={p.proof_id!} value={p.proof_id!}>{String(p.claim.source_ref??"")} · {t.until} {when(String(p.claim.valid_until??""))}</option>)}</select></Field>}
-    </>}
-    {selected?.status==="VERIFIED"&&conflicting&&<p className={styles.notice}>{t.conflicts}</p>}
-    {selected?.status==="ACTIVE"&&<p className={styles.notice}>{t.revokeEffect}</p>}
-    <div className={styles.actions}>
-     {selected?.status==="DRAFT"&&<button type="button" disabled={busy}
-      onClick={()=>stateAction("verify")}><CircleCheck aria-hidden="true"/>{t.verify}</button>}
-     {selected?.status==="VERIFIED"&&<button type="button" disabled={busy}
-      onClick={()=>stateAction("activate")}><Power aria-hidden="true"/>{t.activate}</button>}
-     {selected?.status==="ACTIVE"&&<button type="button" disabled={busy}
-      onClick={()=>stateAction("revoke")}><Ban aria-hidden="true"/>{t.revoke}</button>}
-     <button type="button" className={actions.secondary} disabled={busy} title={t.expireHelp} onClick={()=>void run("directives/expire-due",{})}><TimerOff aria-hidden="true"/>{t.expireDue}</button>
-    </div></div>}
-   {screen==="M32-S03"&&<EvidencePanel module="M32" lang={lang}/>}
-   {screen==="M32-S04"&&<>
-    {(selected?.status==="PENDING"||selected?.status==="REVIEW_REQUIRED")&&<div className="form-stack">
-     <h2>{t.decide}</h2>{reasonInput}
+         {matching.map(p=><option key={p.proof_id!} value={p.proof_id!}>{String(p.claim.source_ref??"")} · {t.until} {when(String(p.claim.valid_until??""))}</option>)}</select></Field>)}
+     {selected?.status==="VERIFIED"&&conflicting&&<p className={styles.note}>{t.conflicts}</p>}
+     {selected?.status==="ACTIVE"&&<p className={styles.note}>{t.revokeEffect}</p>}
      <div className={styles.actions}>
-      <button type="button" disabled={busy} onClick={()=>stateAction("review",true)}><Check aria-hidden="true"/>{t.review}</button>
-      <button type="button" className={actions.secondary} disabled={busy} onClick={()=>stateAction("review",false)}><X aria-hidden="true"/>{t.deny}</button>
+      {selected?.status==="DRAFT"&&<Button variant="primary" icon={CircleCheck} disabled={busy||proofFailed||matching.length===0}
+       onClick={()=>void stateAction("verify")}>{t.verify}</Button>}
+      {selected?.status==="VERIFIED"&&<Button variant="primary" icon={Power} disabled={busy}
+       onClick={()=>void stateAction("activate")}>{t.activate}</Button>}
+      {selected?.status==="ACTIVE"&&<Button variant="danger" icon={Ban} disabled={busy}
+       onClick={()=>void stateAction("revoke")}>{t.revoke}</Button>}
+      <Button icon={TimerOff} disabled={busy} onClick={()=>void expireDue()}>{t.expireDue}</Button>
      </div>
-    </div>}
+    </div>
+   </Panel>}
+   {status==="ready"&&screen==="M32-S03"&&<EvidencePanel module="M32" lang={lang}/>}
+   {status==="ready"&&screen==="M32-S04"&&(selected?.status==="PENDING"||selected?.status==="REVIEW_REQUIRED")&&<Panel title={t.decide}>
+    <div className="form-stack">
+     {reasonInput}
+     <div className={styles.actions}>
+      <Button icon={Check} disabled={busy} onClick={()=>void stateAction("review",true)}>{t.review}</Button>
+      <Button icon={X} disabled={busy} onClick={()=>void stateAction("review",false)}>{t.deny}</Button>
+     </div>
+    </div>
+   </Panel>}
+   {status==="ready"&&screen==="M32-S04"&&<Panel title={t.disclosure} description={t.noClinical}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();disclosure();}}>
-     <h2>{t.disclosure}</h2><p className={styles.muted}>{t.noClinical}</p><RequiredNote lang={lang}/>
+     <RequiredNote lang={lang}/>
      <FormSection legend={t.patient}><SubjectPicker id="m32-disclosure-subject" lang={lang} value={form.subjectRef} onChange={v=>setForm(f=>({...f,subjectRef:v,directiveId:""}))} error={subjectError}/></FormSection>
      <FormSection legend={t.scope}>
       {activeFailed&&<FormError message={t.directiveUnread}/>}
-      {active&&form.subjectRef&&!active.some(d=>d.subject_ref===form.subjectRef)&&<p role="status">{t.directiveNone}</p>}
+      {active&&form.subjectRef&&!active.some(d=>d.subject_ref===form.subjectRef)&&<StateMessage kind="empty" message={t.directiveNone}/>}
       <Field label={t.directivePick} lang={lang} required error={tried&&!directive?t.directiveError:null}>
        <select value={directive?.id??""} onChange={e=>change("directiveId")(e.target.value)}><option value="">{t.choose}</option>
         {(active??[]).filter(d=>d.subject_ref===form.subjectRef).map(d=><option key={d.id} value={d.id}>{codeLabel(d.purpose,lang)} · {codeLabel(d.recipient,lang)} · {codeLabel(d.operation,lang)} · {t.until} {when(d.expires_at)}</option>)}</select></Field>
@@ -400,28 +382,27 @@ function PrivacyContent({screen}:{screen:Screen}){
      </FormSection>
      <FormActions primary={t.submit} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
     </form>
-   </>}
-   {screen==="M32-S05"&&<>
-    {selected?.status==="OPEN"&&<div className="form-stack">
-     <h2>{t.decide}</h2>{reasonInput}
-     <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>stateAction("close",true)}><FolderCheck aria-hidden="true"/>{t.closed}</button></div>
-    </div>}
+   </Panel>}
+   {status==="ready"&&screen==="M32-S05"&&selected?.status==="OPEN"&&<Panel title={t.decide}>
+    <div className="form-stack">
+     {reasonInput}
+     <div className={styles.actions}><Button icon={FolderCheck} disabled={busy} onClick={()=>void stateAction("close",true)}>{t.closed}</Button></div>
+    </div>
+   </Panel>}
+   {status==="ready"&&screen==="M32-S05"&&<Panel title={t.open}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();openCase();}}>
-     <h2>{t.open}</h2><RequiredNote lang={lang}/>
+     <RequiredNote lang={lang}/>
      <FormSection legend={t.patient}><SubjectPicker id="m32-case-subject" lang={lang} value={form.subjectRef} onChange={change("subjectRef")} error={subjectError}/></FormSection>
      <FormSection legend={t.details} columns={2}>
       <Field label={t.category} lang={lang} required><select value={form.category} onChange={e=>change("category")(e.target.value)}>
-       {(["ACCESS","CORRECTION","COMPLAINT","INCIDENT"] as const).map(v=><option key={v} value={v}>{t[v]}</option>)}</select></Field>
+       {CATEGORIES.map(v=><option key={v} value={v}>{t[v]}</option>)}</select></Field>
       {codeInput("reason",t.reasonName)}
      </FormSection>
      <FormActions primary={t.submit} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
     </form>
-   </>}
-  </div>}
-  {message&&status==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
-  {screen==="M32-S04"&&<DisclosureAccounting lang={lang}/>}
-  </div>
+   </Panel>}
+   {screen==="M32-S04"&&status==="ready"&&<DisclosureAccounting lang={lang}/>}
+  </>}
   {dialog}
-  <p className={styles.footer}>{t.noClinical}</p>
  </section>;
 }

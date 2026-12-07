@@ -6,20 +6,20 @@ import {screenPath,screenIdForHref} from "../../lib/app-shell/workforce-routes.m
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState,refusalTitle} from "../app-shell/RefusalState";
 import {isOutage,UnreadList,type ReadFailure} from "../app-shell/ListRead";
-import {MyWorkday} from "../hr/MyWorkday";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import Link from "next/link";
-import {FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,facilityInputToIso} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,facilityInputToIso,useConfirmDialog} from "../dashboards/kit";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {patientLabel,usePatientIdentities,WardPicker} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {isEncounterNavigation,setEncounterContext,takeEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 import {handoffToObservationCapture} from "../../lib/m05/observation-handoff";
 import actions from "../shared-pickers/actions.module.css";
-import {Activity,ArrowLeft,BedDouble,ClipboardList,ChevronRight,Ban,Check,ClipboardCheck,CircleCheck,Eraser,FilePen,FileText,Inbox,Pencil,Pill,Plus,Undo2,RefreshCw,Save,Send,Trash2,User,UserPlus,X} from "lucide-react";
+import {Activity,ChevronRight,Ban,Check,ClipboardCheck,CircleCheck,Eraser,FilePen,FileText,Inbox,Pencil,Pill,Plus,Printer,Undo2,RefreshCw,Save,Send,Trash2,UserPlus,X} from "lucide-react";
 import styles from "./nursing-workspace.module.css";
 /**
  * M10 nursing screens M10-S01..S05 on the EXISTING canonical routes (GATED BUILD, Issue #71: disabled by default, fail closed).
@@ -33,40 +33,40 @@ const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]
 const HANDOFF="synq.m10.worklist.encounter";
 const REASON=/^[A-Z][A-Z0-9_]{2,63}$/;
 const dict={
- en:{workspace:"Nursing workspace",back:"Back to worklist",care:"Care plan",work:"Care tasks",handover:"Handover",review:"Plan review",openTask:"Open task",context:"Current care context",start:"Your open tasks are listed. Choose a ward to see its worklist.",loading:"Loading nursing work…",unsaved:"You have unsaved changes. Use the action for this form to save them before leaving.",discardTitle:"Leave these changes?",keep:"Keep editing",discard:"Discard changes and continue",clear:"Clear form",noContext:"Select a task from the worklist to carry its patient and encounter into care.",notLoaded:"Load a nursing worklist to begin.",language:"Language",gated:"Clinical use is not certified. Nursing actions require independent hospital authorization.",notAuthorized:"This module is not authorized for use. No action is available.",
-  notIntegrated:"The clinical cell is not integrated for this module yet.",signin:"Hospital sign-in required.",forbidden:"Your role cannot do this.",ok:"The server accepted the action.",refused:"Action refused: ",invalid:"Check the entered values.",
-  load:"Load",ward:"Ward",encounter:"Stay",patient:"Patient",plan:"Care plan",task:"Care task",assignee:"Assigned nurse reference",receiver:"Receiving nurse reference",
-  empty:"Nothing to show.",overdue:"Overdue",onTime:"on time",due:"Due",status:"Status",priority:"Priority",assigned:"Assigned to",category:"Category",open:"Open care plan",
+ en:{openTask:"Open task",context:"Selected patient",start:"Tasks are listed most urgent first. Open a task to carry its patient into the care plan or the task.",loading:"Loading…",unsaved:"You have unsaved changes. Use the action for this form to save them before leaving.",discardTitle:"Leave these changes?",keep:"Keep editing",discard:"Discard changes and continue",clear:"Clear form",noContext:"No patient is selected. Open a task from the worklist, or choose the patient below.",language:"Language",gated:"Clinical use is not certified. Nursing actions require independent hospital authorization.",
+  ok:"Saved.",refused:"Action refused: ",invalid:"Check the entered values.",
+  ward:"Ward",patient:"Patient",task:"Care task",assignee:"Assigned nurse",receiver:"Receiving nurse",
+  empty:"No task is waiting.",overdue:"Overdue",onTime:"on time",due:"Due",status:"Status",priority:"Priority",assigned:"Assigned to",category:"Category",open:"Open care plan",
   s01:"Ward nursing worklist",s02:"Nursing care plan",s03:"Nursing task execution",s04:"Shift handover",s05:"Care plan review",
   title:"Title",goals:"Goals (one per line)",activities:"Interventions (one per line, entered by the nurse)",frequency:"Frequency (text)",reviewDate:"Review date",
-  createDraft:"Create draft",publish:"Publish care plan",proposeRevision:"Propose revision",version:"Version",revisions:"Revision history (nothing is overwritten)",
-  perform:"Record task outcome",note:"Note (optional)",notDone:"Mark not done",reasonCode:"Reason code",verify:"Verify (independent)",assign:"Assign",cancel:"Cancel task",events:"Task ledger",
-  mine:"My open tasks",toVerify:"Awaiting verification",situation:"Situation",background:"Background",assessment:"Assessment",recommendation:"Recommendation",outstanding:"Outstanding task references (comma separated)",
+  createDraft:"Create draft",publish:"Publish care plan",proposeRevision:"Propose revision",revisions:"Revision history (nothing is overwritten)",
+  perform:"Record task outcome",note:"Note (optional)",notDone:"Mark not done",reasonCode:"Reason code",verify:"Verify (independent)",assign:"Assign",cancel:"Cancel task",events:"Task history",
+  mine:"My open tasks",toVerify:"Awaiting verification",situation:"Situation",background:"Background",assessment:"Assessment",recommendation:"Recommendation",
   submit:"Submit handover",inbox:"My handover inbox",acknowledge:"Acknowledge handover",reject:"Reject",handoverNote:"A handover is complete only after the designated receiving nurse acknowledges it.",
   pickInpatient:"Patient in a bed on this ward",select:"Select",chooseWard:"Choose a ward, then the patient.",noInpatient:"No patient holds a bed on this ward.",bed:"Bed",patientName:"Patient",chosenPatient:"Patient from the worklist",chosenTask:"Task from the worklist",chooseTask:"Choose a task",
   plans:"Care plans of this stay",noPlans:"No care plan for this stay yet.",choosePlan:"Choose a care plan",saveDraft:"Save draft changes",planDetails:"Care plan content",targetDate:"Target date for these goals",currentContent:"Plan content",created:"created",
-  newTask:"New care task",taskPolicy:"Task category (governed policy)",categoryName:"Category name",taskDescription:"Task description",dueAt:"Due date and time",carePlanLink:"Care plan (optional)",createTask:"Create task",noPolicy:"No active task policy. Tasks cannot be created until one is approved.",
+  newTask:"New care task",taskPolicy:"Task category",categoryName:"Category name",taskDescription:"Task description",dueAt:"Due date and time",carePlanLink:"Care plan (optional)",createTask:"Create task",noPolicy:"The hospital has not set up task categories yet, so tasks cannot be created. Ask the administrator.",
   routine:"Routine",urgent:"Urgent",asap:"As soon as possible",stat:"Immediate",outcome:"Outcome",assignment:"Assignment and cancellation",unassigned:"Not assigned",isAssigned:"Assigned",critical:"Critical",needsCheck:"Needs independent verification",escalated:"Escalated",
-  refHint:"Reference issued by the hospital. Staff names cannot be listed here yet.",reasonHint:"Capital letters, digits and underscores.",openTasks:"Outstanding tasks to hand over",noOpenTasks:"No open task for this stay.",sent:"Handovers of this stay",noHandovers:"No handover is waiting for you.",noSent:"No handover recorded for this stay.",withdraw:"Withdraw",submittedAt:"Submitted",
+  refHint:"The staff list could not be loaded. Enter the staff reference issued by the hospital.",reasonHint:"Capital letters, digits and underscores.",openTasks:"Outstanding tasks to hand over",noOpenTasks:"No open task for this stay.",sent:"Handovers of this stay",noHandovers:"No handover is waiting for you.",noSent:"No handover recorded for this stay.",withdraw:"Withdraw",submittedAt:"Submitted",
   reviewQueue:"Plans waiting for publication or review",noReview:"No plan is waiting.",openPlan:"Open plan",closePlan:"Close the care plan",complete:"Complete plan",cancelPlan:"Cancel plan",
-  approve:"Approve revised plan",pending:"Pending revision",decisionReason:"Decision reason",noPending:"No revision is waiting for review."},
- fr:{workspace:"Espace infirmier",back:"Retour à la liste de travail",care:"Plan de soins",work:"Tâches de soins",handover:"Transmission",review:"Revue du plan",openTask:"Ouvrir la tâche",context:"Contexte de soins actuel",start:"Vos tâches ouvertes sont affichées. Choisissez un service pour voir sa liste de travail.",loading:"Chargement du travail infirmier…",unsaved:"Des modifications ne sont pas enregistrées. Utilisez l’action du formulaire pour les enregistrer avant de quitter.",discardTitle:"Quitter ces modifications ?",keep:"Continuer la saisie",discard:"Abandonner et continuer",clear:"Effacer le formulaire",noContext:"Sélectionnez une tâche dans la liste pour conserver son patient et son séjour dans les soins.",notLoaded:"Chargez une liste de travail infirmière pour commencer.",language:"Langue",gated:"L’utilisation clinique n’est pas certifiée. Les actions infirmières nécessitent une autorisation hospitalière indépendante.",notAuthorized:"Ce module n'est pas autorisé. Aucune action n'est disponible.",
-  notIntegrated:"La cellule clinique n'est pas encore intégrée pour ce module.",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cette action.",ok:"Action acceptée par le serveur.",refused:"Action refusée : ",invalid:"Vérifiez les valeurs saisies.",
-  load:"Charger",ward:"Service",encounter:"Séjour",patient:"Patient",plan:"Plan de soins",task:"Tâche de soins",assignee:"Référence de l'infirmier assigné",receiver:"Référence de l'infirmier destinataire",
-  empty:"Rien à afficher.",overdue:"En retard",onTime:"dans les temps",due:"Échéance",status:"État",priority:"Priorité",assigned:"Assigné à",category:"Catégorie",open:"Ouvrir le plan de soins",
+  approve:"Approve revised plan",pending:"Pending revision",decisionReason:"Decision reason",noPending:"No revision is waiting for review.",retry:"Try again",confirm:"{action} for {name}?",badAnswer:"The answer could not be read. Check the list before trying again.",tabs:"Task lists",tabWard:"Ward tasks",noVerify:"No task is waiting for verification.",wardFirst:"Choose a ward to see its tasks.",search:"Search patient, category or task",openFor:"Open for this patient",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",print:"Print handover",colleague:"Choose a colleague"},
+ fr:{openTask:"Ouvrir la tâche",context:"Patient sélectionné",start:"Les tâches sont classées de la plus urgente à la moins urgente. Ouvrez une tâche pour emporter son patient vers le plan de soins ou la tâche.",loading:"Chargement…",unsaved:"Des modifications ne sont pas enregistrées. Utilisez l’action du formulaire pour les enregistrer avant de quitter.",discardTitle:"Quitter ces modifications ?",keep:"Continuer la saisie",discard:"Abandonner et continuer",clear:"Effacer le formulaire",noContext:"Aucun patient n’est sélectionné. Ouvrez une tâche de la liste ou choisissez le patient ci-dessous.",language:"Langue",gated:"L’utilisation clinique n’est pas certifiée. Les actions infirmières nécessitent une autorisation hospitalière indépendante.",
+  ok:"Enregistré.",refused:"Action refusée : ",invalid:"Vérifiez les valeurs saisies.",
+  ward:"Service",patient:"Patient",task:"Tâche de soins",assignee:"Infirmier assigné",receiver:"Infirmier destinataire",
+  empty:"Aucune tâche en attente.",overdue:"En retard",onTime:"dans les temps",due:"Échéance",status:"État",priority:"Priorité",assigned:"Assigné à",category:"Catégorie",open:"Ouvrir le plan de soins",
   s01:"Liste de travail infirmière du service",s02:"Plan de soins infirmiers",s03:"Exécution des tâches infirmières",s04:"Transmission de relève",s05:"Revue du plan de soins",
   title:"Titre",goals:"Objectifs (un par ligne)",activities:"Interventions (une par ligne, saisies par l'infirmier)",frequency:"Fréquence (texte)",reviewDate:"Date de revue",
-  createDraft:"Créer un brouillon",publish:"Publier le plan de soins",proposeRevision:"Proposer une révision",version:"Version",revisions:"Historique des révisions (rien n'est écrasé)",
-  perform:"Enregistrer le résultat de la tâche",note:"Note (facultative)",notDone:"Marquer non réalisée",reasonCode:"Code du motif",verify:"Vérifier (indépendant)",assign:"Assigner",cancel:"Annuler la tâche",events:"Journal de la tâche",
-  mine:"Mes tâches ouvertes",toVerify:"En attente de vérification",situation:"Situation",background:"Contexte",assessment:"Évaluation",recommendation:"Recommandation",outstanding:"Références des tâches en cours (séparées par des virgules)",
+  createDraft:"Créer un brouillon",publish:"Publier le plan de soins",proposeRevision:"Proposer une révision",revisions:"Historique des révisions (rien n'est écrasé)",
+  perform:"Enregistrer le résultat de la tâche",note:"Note (facultative)",notDone:"Marquer non réalisée",reasonCode:"Code du motif",verify:"Vérifier (indépendant)",assign:"Assigner",cancel:"Annuler la tâche",events:"Historique de la tâche",
+  mine:"Mes tâches ouvertes",toVerify:"En attente de vérification",situation:"Situation",background:"Contexte",assessment:"Évaluation",recommendation:"Recommandation",
   submit:"Soumettre la transmission",inbox:"Ma boîte de transmissions",acknowledge:"Accuser réception",reject:"Rejeter",handoverNote:"Une transmission n'est terminée qu'après l'accusé de réception de l'infirmier destinataire désigné.",
   pickInpatient:"Patient alité dans ce service",select:"Choisir",chooseWard:"Choisissez un service, puis le patient.",noInpatient:"Aucun patient n’occupe un lit dans ce service.",bed:"Lit",patientName:"Patient",chosenPatient:"Patient de la liste de travail",chosenTask:"Tâche de la liste de travail",chooseTask:"Choisir une tâche",
   plans:"Plans de soins de ce séjour",noPlans:"Aucun plan de soins pour ce séjour.",choosePlan:"Choisir un plan de soins",saveDraft:"Enregistrer le brouillon",planDetails:"Contenu du plan de soins",targetDate:"Date cible de ces objectifs",currentContent:"Contenu du plan",created:"créé",
-  newTask:"Nouvelle tâche de soins",taskPolicy:"Catégorie de tâche (politique approuvée)",categoryName:"Nom de la catégorie",taskDescription:"Description de la tâche",dueAt:"Date et heure d’échéance",carePlanLink:"Plan de soins (facultatif)",createTask:"Créer la tâche",noPolicy:"Aucune politique de tâche active. Aucune tâche ne peut être créée avant approbation.",
+  newTask:"Nouvelle tâche de soins",taskPolicy:"Catégorie de tâche",categoryName:"Nom de la catégorie",taskDescription:"Description de la tâche",dueAt:"Date et heure d’échéance",carePlanLink:"Plan de soins (facultatif)",createTask:"Créer la tâche",noPolicy:"L’hôpital n’a pas encore défini de catégories de tâches ; aucune tâche ne peut être créée. Contactez l’administrateur.",
   routine:"Courante",urgent:"Urgente",asap:"Dès que possible",stat:"Immédiate",outcome:"Résultat",assignment:"Assignation et annulation",unassigned:"Non assignée",isAssigned:"Assignée",critical:"Critique",needsCheck:"Vérification indépendante requise",escalated:"Escaladée",
-  refHint:"Référence délivrée par l’hôpital. Les noms du personnel ne peuvent pas encore être listés ici.",reasonHint:"Majuscules, chiffres et traits de soulignement.",openTasks:"Tâches en cours à transmettre",noOpenTasks:"Aucune tâche en cours pour ce séjour.",sent:"Transmissions de ce séjour",noHandovers:"Aucune transmission ne vous attend.",noSent:"Aucune transmission pour ce séjour.",withdraw:"Retirer",submittedAt:"Envoyée",
+  refHint:"La liste du personnel n’a pas pu être chargée. Saisissez la référence délivrée par l’hôpital.",reasonHint:"Majuscules, chiffres et traits de soulignement.",openTasks:"Tâches en cours à transmettre",noOpenTasks:"Aucune tâche en cours pour ce séjour.",sent:"Transmissions de ce séjour",noHandovers:"Aucune transmission ne vous attend.",noSent:"Aucune transmission pour ce séjour.",withdraw:"Retirer",submittedAt:"Envoyée",
   reviewQueue:"Plans en attente de publication ou de revue",noReview:"Aucun plan en attente.",openPlan:"Ouvrir le plan",closePlan:"Clôturer le plan de soins",complete:"Terminer le plan",cancelPlan:"Annuler le plan",
-  approve:"Approuver le plan révisé",pending:"Révision en attente",decisionReason:"Motif de la décision",noPending:"Aucune révision n'attend de revue."}
+  approve:"Approuver le plan révisé",pending:"Révision en attente",decisionReason:"Motif de la décision",noPending:"Aucune révision n'attend de revue.",retry:"Réessayer",confirm:"{action} pour {name} ?",badAnswer:"La réponse n’a pas pu être lue. Vérifiez la liste avant de réessayer.",tabs:"Listes de tâches",tabWard:"Tâches du service",noVerify:"Aucune tâche n’attend de vérification.",wardFirst:"Choisissez un service pour voir ses tâches.",search:"Rechercher patient, catégorie ou tâche",openFor:"Ouvrir pour ce patient",chart:"Dossier patient",vitals:"Signes vitaux",mar:"Feuille d’administration",print:"Imprimer la transmission",colleague:"Choisir un collègue"}
 } as const;
 type Json=Record<string,unknown>;
 type Res={ok:true;data:Json;status:number}|{ok:false;error:string;status:number};
@@ -192,6 +192,9 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const [tasks,setTasks]=useState<Json[]>([]),[planDoc,setPlanDoc]=useState<Json|null>(null),[taskDoc,setTaskDoc]=useState<Json|null>(null);
  const [readFailure,setReadFailure]=useState<ReadFailure|null>(null);
+ /** Which task list the worklist shows. Each list loads when its tab opens; nothing needs a "Load" click. */
+ const [source,setSource]=useState<"mine"|"ward"|"verify">("mine");
+ const {ask,dialog:confirmDialog}=useConfirmDialog(lang);
  const [workQuery,setWorkQuery]=useState(""),[overdueOnly,setOverdueOnly]=useState(false),[criticalOnly,setCriticalOnly]=useState(false);
  const [focusHandoverId,setFocusHandoverId]=useState("");
  const [hoChecks,setHoChecks]=useState({allergies:false,mar:false,vitals:false,tasks:false});
@@ -220,6 +223,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   const tsk=UUID.test(qTask)?qTask.toLowerCase():"";
   const wrd=(UUID.test(qWard)?qWard.toLowerCase():"")||savedWard;
   if(UUID.test(qHo))setFocusHandoverId(qHo.toLowerCase());
+  if(wrd)setSource("ward");
   if(pat||enc||tsk||wrd){
    setF(s=>({...s,patient:s.patient||pat,encounter:s.encounter||enc,task:s.task||tsk,ward:s.ward||wrd}));
   }
@@ -245,17 +249,19 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    if(!r.ok){fail(r);if(r.status!==0&&r.status!==503)delete pending.current[key+JSON.stringify(body)];return;}
    const identity=route.includes("care-plans")?"planId":route.startsWith("tasks/")||route.endsWith("/tasks")?"taskId":"handoverId";
    const expected=route.match(/^(?:care-plans|tasks|handovers)\/([a-f0-9-]{36})(?:\/|$)/)?.[1];
-   if(!UUID.test(str(r.data[identity]))||expected&&r.data[identity]!==expected||typeof r.data.status!=="string"||identity!=="handoverId"&&(typeof r.data.version!=="number"||!Number.isSafeInteger(r.data.version)||r.data.version<1)){setNotice(t.refused+"invalid response");return;}
+   if(!UUID.test(str(r.data[identity]))||expected&&r.data[identity]!==expected||typeof r.data.status!=="string"||identity!=="handoverId"&&(typeof r.data.version!=="number"||!Number.isSafeInteger(r.data.version)||r.data.version<1)){setNotice(t.badAnswer);return;}
    delete pending.current[key+JSON.stringify(body)];baseline.current=draftValue;setState("ready");if(after)await after(r.data);setTick(n=>n+1);setNotice(current=>current||t.ok);
   }finally{writing.current=false;setBusy(false);}
  };
  const ok=(v:string)=>UUID.test(v);
  const version=(d:Json|null)=>typeof d?.version==="number"?d.version:0;
 
- const loadTasks=async(route:string,query="limit=100")=>{const epoch=++taskListEpoch.current;setLoading(true);setTasks([]);const data=await read(route,query);if(epoch!==taskListEpoch.current)return;if(data&&Array.isArray(data.tasks))setTasks(arr(data.tasks));else if(data)setNotice(t.refused+"invalid response");setLoading(false);};
- const loadWard=async(ward=f.ward)=>{if(!ok(ward)){setNotice(t.invalid);return;}await loadTasks("wards/"+ward.toLowerCase()+"/tasks");};
- const loadMine=async()=>{await loadTasks("my-tasks");};
- const loadVerify=async()=>{await loadTasks("tasks-to-verify");};
+ /** A quiet reload (auto-refresh) keeps the rows on screen while it reads. */
+ const loadTasks=async(route:string,query="limit=100",quiet=false)=>{const epoch=++taskListEpoch.current;if(!quiet){setLoading(true);setTasks([]);}const data=await read(route,query);if(epoch!==taskListEpoch.current)return;if(data&&Array.isArray(data.tasks))setTasks(arr(data.tasks));else if(data)setNotice(t.badAnswer);setLoading(false);};
+ const reload=async(quiet=false)=>{
+  if(view==="M10-S03"||view==="M10-S01"&&source==="mine")await loadTasks("my-tasks","limit=100",quiet);
+  else if(view==="M10-S01"&&source==="ward"&&ok(f.ward))await loadTasks("wards/"+f.ward.toLowerCase()+"/tasks","limit=100",quiet);
+ };
  const loadPlan=async(id=f.plan)=>{setPlanDoc(null);if(!ok(id)){setNotice(t.invalid);return;}const d=await read("care-plans/"+id.toLowerCase());if(!d)return;if(str(d.planId)!==id.toLowerCase()||context.current.patient&&d.patientId!==context.current.patient||context.current.encounter&&d.encounterId!==context.current.encounter){setNotice(t.invalid);return;}setPlanDoc(d);};
  const loadPlans=async()=>{
   if(!ok(f.encounter)){setNotice(t.invalid);return;}
@@ -266,7 +272,9 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  };
  const loadTask=async(id=f.task)=>{setTaskDoc(null);if(!ok(id)){setNotice(t.invalid);return;}const d=await read("tasks/"+id.toLowerCase());if(!d)return;if(str(d.taskId)!==id.toLowerCase()||!ok(str(d.patientId))||!ok(str(d.encounterId))||context.current.patient&&d.patientId!==context.current.patient||context.current.encounter&&d.encounterId!==context.current.encounter){setNotice(t.invalid);return;}setTaskDoc(d);setF(previous=>({...previous,patient:str(d.patientId),encounter:str(d.encounterId)}));};
 
- useEffect(()=>{if(view==="M10-S01"||view==="M10-S03")void loadMine();},[view]);
+ useEffect(()=>{void reload();},[view,source,f.ward]);
+ // The worklist and the handover inbox refresh themselves; a form being filled in is never disturbed.
+ useAutoRefresh(()=>{void reload(true);setTick(n=>n+1);},(view==="M10-S01"||view==="M10-S04")&&!busy&&!dirty&&state!=="gated"&&state!=="integrated"&&state!=="signin"&&state!=="forbidden");
  useEffect(()=>{if(view==="M10-S02"&&ok(f.encounter))void loadPlans();},[view,f.encounter]);
  useEffect(()=>{if(view==="M10-S03"&&ok(f.task))void loadTask(f.task);},[view,f.task]);
 
@@ -288,24 +296,28 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const allergyStatus=usePatientAllergyStatus(f.patient,lang);
  const who=usePatientIdentities([f.patient,...[...tasks,...(toVerify.rows??[]),...(reviewQueue.rows??[]),...(received.rows??[])].map(r=>str(r.patientId))].filter(id=>UUID.test(id)));
  const patientName=(id:unknown)=>patientLabel(who[str(id)],lang);
+ const urgency=(r:Json)=>(r.overdue===true?0:2)+(r.critical===true?0:1);
  const filteredTasks=tasks.filter(r=>{
   if(overdueOnly&&r.overdue!==true)return false;
   if(criticalOnly&&r.critical!==true)return false;
   const q=workQuery.trim().toLowerCase();
   if(!q)return true;
   return patientName(r.patientId).toLowerCase().includes(q)||str(r.categoryDisplay).toLowerCase().includes(q)||str(r.description).toLowerCase().includes(q);
- });
+ }).sort((a,b)=>urgency(a)-urgency(b)||str(a.dueAt).localeCompare(str(b.dueAt)));
+ /** A step that changes the patient's record is confirmed in a dialog that names the patient. */
+ const sure=async(label:string,patientId:unknown,run:()=>void,danger=false)=>{if(await ask({title:label,message:t.confirm.replace("{action}",label).replace("{name}",patientName(patientId)),confirmLabel:label,tone:danger?"danger":"primary"}))run();};
+ const unread=(failure:ReadFailure,again:()=>void)=><div className={styles.unread}><UnreadList failure={failure} reading={false}/><button type="button" className={actions.secondary} onClick={again}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>;
  const when=(value:unknown)=>str(value)?showTime(str(value)):"—";
- const side=(list:Listing,empty:string,body:(rows:Json[])=>ReactNode)=>list.failure?<UnreadList failure={list.failure} reading={false}/>:!list.rows?<p role="status">{t.loading}</p>:!list.rows.length?<p role="status">{empty}</p>:body(list.rows);
+ const side=(list:Listing,empty:string,body:(rows:Json[])=>ReactNode)=>list.failure?unread(list.failure,()=>setTick(n=>n+1)):!list.rows?<StateMessage kind="loading" message={t.loading}/>:!list.rows.length?<StateMessage kind="empty" message={empty}/>:body(list.rows);
 
- const taskTable=(rows:Json[],open:(row:Json)=>void,label:string=t.open)=>!rows.length?<p role="status">{t.empty}</p>:
+ const taskTable=(rows:Json[],open:(row:Json)=>void,label:string=t.open)=>!rows.length?<StateMessage kind="empty" message={t.empty}/>:
   <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.patientName}</th><th>{t.category}</th><th>{t.priority}</th><th>{t.due}</th><th>{t.status}</th><th>{t.assigned}</th><th></th></tr></thead>
    <tbody>{rows.map(r=><tr key={str(r.taskId)}><td data-label={t.patientName}>{patientName(r.patientId)}</td><td data-label={t.category}>{str(r.categoryDisplay)}<br/><span className={styles.muted}>{str(r.description)}</span></td><td data-label={t.priority}>{display(r.priority)}{r.critical===true?" · "+t.critical:""}</td><td data-label={t.due}>{when(r.dueAt)}</td>
     <td data-label={t.status}>{display(r.status)}{r.verificationPending===true?" · "+t.toVerify:""}{" "}<strong>{r.overdue===true?t.overdue:r.overdue===false?t.onTime:""}</strong></td><td data-label={t.assigned}>{str(r.assignedTo)?t.isAssigned:t.unassigned}</td>
     <td><button type="button" disabled={busy||loading} onClick={()=>open(r)}><ChevronRight size={20} aria-hidden="true"/>{label}</button></td></tr>)}</tbody></table></div>;
 
  const head=<>
-  <div className={styles.head}><div><p className={styles.eyebrow}><ClipboardList size={24} aria-hidden="true"/>{t.workspace}</p><h1>{t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"s03":view==="M10-S04"?"s04":"s05"]}</h1></div>
+  <div className={styles.head}><div><h1>{t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"s03":view==="M10-S04"?"s04":"s05"]}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.gated}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
@@ -333,54 +345,49 @@ export function NursingWorkbench({screen}:{screen:Screen}){
 
  return <section className={styles.root} lang={lang} data-real-screen-id={view}>
   {head}
-  {view==="M10-S01"&&<section className={styles.panel}><MyWorkday lang={lang}/></section>}
-  <nav className={styles.nav} aria-label={t.workspace}>
-   <button type="button" disabled={busy} aria-current={view==="M10-S01"?"page":undefined} onClick={()=>askLeave(()=>navigate("M10-S01"))}><ArrowLeft size={20} aria-hidden="true"/>{t.back}</button>
-   {([["M10-S02",t.care],["M10-S03",t.work],["M10-S04",t.handover],["M10-S05",t.review]] as const).map(([target,label])=><button key={target} type="button" disabled={busy||locked} aria-current={view===target?"page":undefined} onClick={()=>askLeave(()=>navigate(target))}>{label}<ChevronRight size={20} aria-hidden="true"/></button>)}
-  </nav>
   {!locked?<section className={styles.context} aria-label={t.context}>
-   <h2>{t.context}</h2>
    {f.patient&&ok(f.patient)?<>
     <div id="nw-pat" data-patient={f.patient}>
-     <PatientBanner name={patientName(f.patient)} identifier={f.patient.slice(0,8)} location={f.encounter?`${t.encounter} ${f.encounter.slice(0,8)}`:undefined} allergy={allergyStatus} lang={lang}/>
+     <PatientBanner name={patientName(f.patient)} allergy={allergyStatus} lang={lang}/>
     </div>
-    <div className={styles.actions} aria-label={lang==="fr"?"Actions cliniques au chevet":"Closed-loop bedside actions"} style={{marginTop:"0.55rem"}}>
-     {([
-      ["M05-S01",<><FileText size={15} aria-hidden="true"/>{lang==="fr"?"Dossier patient":"Patient chart"}</>,true],
-      ["M06-S01",<><Activity size={15} aria-hidden="true"/>{lang==="fr"?"Constantes / NEWS2":"Vitals / NEWS2"}</>,false],
-      ["M09-S01",<><Pill size={15} aria-hidden="true"/>{lang==="fr"?"Feuille MAR 24 h":"24-Hr MAR"}</>,false],
-      ["M04-S04",<><BedDouble size={15} aria-hidden="true"/>{lang==="fr"?"Tableau des lits":"Bed board"}</>,false],
-     ] as const).map(([target,label,primary])=>{
+    <div className={styles.actions} aria-label={t.openFor}>
+     {([["M05-S01",FileText,t.chart],["M06-S01",Activity,t.vitals],["M09-S01",Pill,t.mar]] as const).map(([target,Icon,label])=>{
       const q=new URLSearchParams({patientId:f.patient.toLowerCase()});
       if(ok(f.encounter))q.set("encounterId",f.encounter.toLowerCase());
-      return <Link key={target} href={`${screenPath(target)}?${q.toString()}`} className={primary?styles.primaryAction:actions.secondary} style={{textDecoration:"none",display:"inline-flex",alignItems:"center",gap:"0.35rem",padding:"0.4rem 0.72rem",minHeight:"40px",borderRadius:"6px",fontWeight:600,fontSize:"0.84rem"}} onClick={e=>{
+      return <Link key={target} href={`${screenPath(target)}?${q.toString()}`} className={styles.linkAction} onClick={e=>{
        if(!isEncounterNavigation(e))return;
        setPatientHandoff(f.patient);
        if(ok(f.encounter)){
         setEncounterContext({patient:f.patient,encounter:f.encounter});
         if(target==="M06-S01")handoffToObservationCapture({patient:f.patient,encounter:f.encounter});
        }
-      }}>{label}</Link>;
+      }}><Icon aria-hidden="true"/>{label}</Link>;
      })}
     </div>
-   </>:<p>{t.noContext}</p>}
+   </>:<StateMessage kind="empty" message={t.noContext}/>}
   </section>:null}
   {dirty&&<div className={styles.notice}><p role="status">{t.unsaved}</p><button type="button" disabled={busy} onClick={()=>askLeave(clearDrafts)}><Eraser aria-hidden="true"/>{t.clear}</button></div>}
   <dialog onKeyDown={containDialogFocus} ref={dialog} aria-labelledby="nursing-leave-title" onCancel={event=>{event.preventDefault();setConfirmLeave(false);leaveAction.current=null;}}><h2 id="nursing-leave-title">{t.discardTitle}</h2><p>{t.unsaved}</p><div className={styles.actions}><button type="button" onClick={()=>{setConfirmLeave(false);leaveAction.current=null;}}><Pencil aria-hidden="true"/>{t.keep}</button><button type="button" onClick={()=>{const action=leaveAction.current;leaveAction.current=null;clearDrafts();setConfirmLeave(false);action?.();}}><Trash2 aria-hidden="true"/>{t.discard}</button></div></dialog>
   <fieldset disabled={busy} className={styles.work} aria-busy={busy}>
   {view==="M10-S01"&&!locked&&<div className={styles.panel}>
    <p>{t.start}</p>
-   <div className={"form-stack "+styles.picker}><WardPicker id="nw-ward" value={f.ward} onChange={ward=>{set("ward")(ward);if(ward)void loadWard(ward);}} lang={lang} label={t.ward}/></div>
-   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy||!ok(f.ward)} onClick={()=>void loadWard()}><RefreshCw aria-hidden="true"/>{t.load}</button>
-    <button type="button" disabled={busy} onClick={()=>void loadMine()}><User aria-hidden="true"/>{t.mine}</button><button type="button" disabled={busy} onClick={()=>void loadVerify()}><ClipboardCheck aria-hidden="true"/>{t.toVerify}</button></div>
-   {state==="ready"&&tasks.length>0&&<div className={styles.actions} style={{alignItems:"center",flexWrap:"wrap",gap:"0.6rem",marginBottom:"0.75rem"}}>
-    <input type="search" aria-label={lang==="fr"?"Filtrer par patient ou tâche":"Search patient or task"} placeholder={lang==="fr"?"Rechercher patient, catégorie ou tâche…":"Search patient, category, or task…"} value={workQuery} onChange={e=>setWorkQuery(e.target.value)} style={{minHeight:"40px",padding:"0.35rem 0.65rem",border:"1px solid var(--border-strong,#CBD5E1)",borderRadius:"6px",minWidth:"230px"}}/>
-    <label className={styles.check}><input type="checkbox" checked={overdueOnly} onChange={e=>setOverdueOnly(e.target.checked)}/><span>{t.overdue} ({tasks.filter(r=>r.overdue===true).length})</span></label>
-    <label className={styles.check}><input type="checkbox" checked={criticalOnly} onChange={e=>setCriticalOnly(e.target.checked)}/><span>{t.critical} ({tasks.filter(r=>r.critical===true).length})</span></label>
-   </div>}
-   {loading?<p role="status">{t.loading}</p>:readFailure?<UnreadList failure={readFailure} reading={false}/>:state==="ready"?taskTable(filteredTasks,row=>openContext(row,"M10-S02")):<p className={styles.muted}>{t.notLoaded}</p>}
-   <h2>{t.toVerify}</h2>
-   {side(toVerify,t.empty,rows=>taskTable(rows,row=>openContext(row,"M10-S03"),t.openTask))}
+   <TabList idPrefix="nw-list" label={t.tabs} active={source} onChange={setSource} tabs={[
+    {key:"mine",label:t.mine,count:source==="mine"&&state==="ready"&&!loading?tasks.length:undefined},
+    {key:"ward",label:t.tabWard,count:source==="ward"&&ok(f.ward)&&state==="ready"&&!loading?tasks.length:undefined},
+    {key:"verify",label:t.toVerify,count:toVerify.rows?.length,urgent:!!toVerify.rows?.length}]}/>
+   <TabPanel idPrefix="nw-list" tabKey={source} active>
+   {source==="verify"?side(toVerify,t.noVerify,rows=>taskTable(rows,row=>openContext(row,"M10-S03"),t.openTask)):<>
+    {source==="ward"&&<div className={"form-stack "+styles.picker}><WardPicker id="nw-ward" value={f.ward} onChange={set("ward")} lang={lang} label={t.ward}/></div>}
+    {source==="ward"&&!ok(f.ward)?<StateMessage kind="empty" message={t.wardFirst}/>:<>
+     {state==="ready"&&tasks.length>0&&<div className={styles.filters}>
+      <input type="search" className={styles.search} aria-label={t.search} placeholder={t.search} value={workQuery} onChange={e=>setWorkQuery(e.target.value)}/>
+      <label className={styles.check}><input type="checkbox" checked={overdueOnly} onChange={e=>setOverdueOnly(e.target.checked)}/><span>{t.overdue} ({tasks.filter(r=>r.overdue===true).length})</span></label>
+      <label className={styles.check}><input type="checkbox" checked={criticalOnly} onChange={e=>setCriticalOnly(e.target.checked)}/><span>{t.critical} ({tasks.filter(r=>r.critical===true).length})</span></label>
+     </div>}
+     {loading?<StateMessage kind="loading" message={t.loading}/>:readFailure?unread(readFailure,()=>void reload()):state==="ready"?taskTable(filteredTasks,row=>openContext(row,"M10-S02")):null}
+    </>}
+   </>}
+   </TabPanel>
   </div>}
 
   {view==="M10-S02"&&!locked&&<div className={styles.panel}>
@@ -401,10 +408,10 @@ export function NursingWorkbench({screen}:{screen:Screen}){
     <div className={styles.actions}>
      <button className={planDoc?.status==="DRAFT"?undefined:styles.primaryAction} type="button" disabled={busy||!ok(f.encounter)||!ok(f.patient)||!contentOk()} onClick={()=>void act("plan-create","encounters/"+f.encounter.toLowerCase()+"/care-plans",{patientId:f.patient.toLowerCase(),content:content()},async data=>{setF(previous=>({...previous,plan:str(data.planId)}));await loadPlan(str(data.planId));})}><Save aria-hidden="true"/>{t.createDraft}</button>
      {planDoc?.status==="DRAFT"&&<button type="button" disabled={busy||!contentOk()} onClick={()=>void act("plan-draft-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/draft-revision",{expectedVersion:version(planDoc),content:content()},()=>loadPlan())}><Pencil aria-hidden="true"/>{t.saveDraft}</button>}
-     <button className={planDoc?.status==="DRAFT"?styles.primaryAction:undefined} type="button" disabled={busy||!planDoc||planDoc.status!=="DRAFT"} onClick={()=>void act("plan-publish-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/publish",{expectedVersion:version(planDoc)},()=>loadPlan())}><Send aria-hidden="true"/>{t.publish}</button>
+     <button className={planDoc?.status==="DRAFT"?styles.primaryAction:undefined} type="button" disabled={busy||!planDoc||planDoc.status!=="DRAFT"} onClick={()=>void sure(t.publish,f.patient,()=>void act("plan-publish-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/publish",{expectedVersion:version(planDoc)},()=>loadPlan()))}><Send aria-hidden="true"/>{t.publish}</button>
      <button type="button" disabled={busy||!planDoc||planDoc.status!=="ACTIVE"||!contentOk()} onClick={()=>void act("plan-revise-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/revisions",{expectedVersion:version(planDoc),baseRevision:typeof planDoc?.approvedRevision==="number"?planDoc.approvedRevision:1,content:content()},()=>loadPlan())}><FilePen aria-hidden="true"/>{t.proposeRevision}</button></div>
    </form>
-   {planDoc&&<><h2>{t.revisions}</h2><p>{display(planDoc.status)} · {t.version} {version(planDoc)}</p>
+   {planDoc&&<><h2>{t.revisions}</h2><p>{display(planDoc.status)}</p>
     <ul>{revs.map(r=><li key={String(r.revision)}>#{String(r.revision)} · {display(r.status)} · {str((r.content as Json|undefined)?.title)}</li>)}</ul>
     {revs.length>0&&<section className={styles.revision}><h2>{t.currentContent} #{String(revs[revs.length-1].revision)}</h2>{planContent(revs[revs.length-1].content as Json|undefined)}</section>}</>}
    {f.encounter?<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();const policy=activePolicies.find(p=>p.policyId===f.policy);if(!taskReady||!policy)return;
@@ -431,29 +438,28 @@ export function NursingWorkbench({screen}:{screen:Screen}){
       <option value="">{t.select}</option>
       {f.task&&!taskOptions.some(r=>r.taskId===f.task)&&<option value={f.task}>{taskDoc?taskLabel(taskDoc):t.chosenTask}</option>}
       {taskOptions.map(r=><option key={str(r.taskId)} value={str(r.taskId)}>{taskLabel(r)}</option>)}</select></Field>
-     <div className={styles.actions}><button className={taskDoc?actions.secondary:styles.primaryAction} type="button" disabled={busy||!ok(f.task)} onClick={()=>void loadTask()}><RefreshCw aria-hidden="true"/>{t.load}</button><button type="button" disabled={busy} onClick={()=>void loadMine()}><User aria-hidden="true"/>{t.mine}</button></div>
     </FormSection>
-    {loading?<p role="status">{t.loading}</p>:readFailure?<UnreadList failure={readFailure} reading={false}/>:state==="ready"&&!taskOptions.length&&!f.task?<p role="status">{t.empty}</p>:null}
-    {toVerify.failure&&<UnreadList failure={toVerify.failure} reading={false}/>}
+    {loading?<StateMessage kind="loading" message={t.loading}/>:readFailure?unread(readFailure,()=>void (ok(f.task)?loadTask():reload())):state==="ready"&&!taskOptions.length&&!f.task?<StateMessage kind="empty" message={t.empty}/>:null}
+    {toVerify.failure&&unread(toVerify.failure,()=>setTick(n=>n+1))}
     {taskDoc&&<>
      <p><strong>{patientName(taskDoc.patientId)}</strong> · {str(taskDoc.categoryDisplay)} · {str(taskDoc.description)}</p>
-     <p>{display(taskDoc.status)} · {display(taskDoc.priority)} · {t.due} {when(taskDoc.dueAt)} · <strong>{taskDoc.overdue===true?t.overdue:t.onTime}</strong>{taskDoc.critical===true?" · "+t.critical:""}{taskDoc.requiresVerification===true?" · "+t.needsCheck:""}{str(taskDoc.escalatedAt)?" · "+t.escalated+" "+when(taskDoc.escalatedAt):""} · {t.version} {version(taskDoc)}</p>
+     <p>{display(taskDoc.status)} · {display(taskDoc.priority)} · {t.due} {when(taskDoc.dueAt)} · <strong>{taskDoc.overdue===true?t.overdue:t.onTime}</strong>{taskDoc.critical===true?" · "+t.critical:""}{taskDoc.requiresVerification===true?" · "+t.needsCheck:""}{str(taskDoc.escalatedAt)?" · "+t.escalated+" "+when(taskDoc.escalatedAt):""}</p>
      <FormSection legend={t.outcome} columns={2}>
       <Field lang={lang} label={t.note} wide><textarea id="nw-note" rows={3} maxLength={500} value={f.note} onChange={e=>set("note")(e.target.value)}/></Field>
       {reasonField}
      </FormSection>
      <div className={styles.actions}>
-      <button className={taskDoc.status==="PERFORMED"?undefined:styles.primaryAction} type="button" disabled={busy||taskDoc.status!=="ASSIGNED"} onClick={()=>void act("perform-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/perform",{expectedVersion:version(taskDoc),...(f.note.trim()?{note:f.note.trim()}:{})},()=>loadTask())}><ClipboardCheck aria-hidden="true"/>{t.perform}</button>
-      <button type="button" disabled={busy||taskDoc.status!=="ASSIGNED"||!REASON.test(f.reason)} onClick={()=>void act("notdone-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/not-done",{expectedVersion:version(taskDoc),reasonCode:f.reason,...(f.note.trim()?{note:f.note.trim()}:{})},()=>loadTask())}><Ban aria-hidden="true"/>{t.notDone}</button>
-      <button className={taskDoc.status==="PERFORMED"?styles.primaryAction:undefined} type="button" disabled={busy||taskDoc.status!=="PERFORMED"||taskDoc.requiresVerification!==true} onClick={()=>void act("verify-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/verify",{expectedVersion:version(taskDoc)},()=>loadTask())}><Check aria-hidden="true"/>{t.verify}</button></div>
+      <button className={taskDoc.status==="PERFORMED"?undefined:styles.primaryAction} type="button" disabled={busy||taskDoc.status!=="ASSIGNED"} onClick={()=>void sure(t.perform,f.patient,()=>void act("perform-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/perform",{expectedVersion:version(taskDoc),...(f.note.trim()?{note:f.note.trim()}:{})},()=>loadTask()))}><ClipboardCheck aria-hidden="true"/>{t.perform}</button>
+      <button type="button" disabled={busy||taskDoc.status!=="ASSIGNED"||!REASON.test(f.reason)} onClick={()=>void sure(t.notDone,f.patient,()=>void act("notdone-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/not-done",{expectedVersion:version(taskDoc),reasonCode:f.reason,...(f.note.trim()?{note:f.note.trim()}:{})},()=>loadTask()),true)}><Ban aria-hidden="true"/>{t.notDone}</button>
+      <button className={taskDoc.status==="PERFORMED"?styles.primaryAction:undefined} type="button" disabled={busy||taskDoc.status!=="PERFORMED"||taskDoc.requiresVerification!==true} onClick={()=>void sure(t.verify,f.patient,()=>void act("verify-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/verify",{expectedVersion:version(taskDoc)},()=>loadTask()))}><Check aria-hidden="true"/>{t.verify}</button></div>
      <FormSection legend={t.assignment}>
       {staff.phase==="ready"&&staff.entries.some(e=>e.userRef)
-       ?<Field lang={lang} label={t.assignee}><select id="nw-asg" value={f.assignee} onChange={e=>set("assignee")(e.target.value)}><option value="">{lang==="fr"?"Choisir un collègue":"Choose a colleague"}</option>{staff.entries.filter(e=>e.userRef).map(e=><option key={e.userRef} value={e.userRef!}>{e.displayName+" - "+e.role}</option>)}</select></Field>
+       ?<Field lang={lang} label={t.assignee}><select id="nw-asg" value={f.assignee} onChange={e=>set("assignee")(e.target.value)}><option value="">{t.colleague}</option>{staff.entries.filter(e=>e.userRef).map(e=><option key={e.userRef} value={e.userRef!}>{e.displayName+" - "+e.role}</option>)}</select></Field>
        :<Field lang={lang} label={t.assignee} hint={t.refHint}><input id="nw-asg" value={f.assignee} autoComplete="off" spellCheck={false} onChange={e=>set("assignee")(e.target.value.trim())}/></Field>}
      </FormSection>
      <div className={styles.actions}>
       <button type="button" disabled={busy||!ok(f.assignee)||(taskDoc.status!=="PLANNED"&&taskDoc.status!=="ASSIGNED")} onClick={()=>void act("assign-"+f.task+version(taskDoc)+f.assignee,"tasks/"+f.task.toLowerCase()+"/assign",{expectedVersion:version(taskDoc),assigneeId:f.assignee.toLowerCase()},()=>loadTask())}><UserPlus aria-hidden="true"/>{t.assign}</button>
-      <button type="button" disabled={busy||!REASON.test(f.reason)||(taskDoc.status!=="PLANNED"&&taskDoc.status!=="ASSIGNED")} onClick={()=>void act("cancel-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/cancel",{expectedVersion:version(taskDoc),reasonCode:f.reason},()=>loadTask())}><X aria-hidden="true"/>{t.cancel}</button></div>
+      <button type="button" disabled={busy||!REASON.test(f.reason)||(taskDoc.status!=="PLANNED"&&taskDoc.status!=="ASSIGNED")} onClick={()=>void sure(t.cancel,f.patient,()=>void act("cancel-"+f.task+version(taskDoc),"tasks/"+f.task.toLowerCase()+"/cancel",{expectedVersion:version(taskDoc),reasonCode:f.reason},()=>loadTask()),true)}><X aria-hidden="true"/>{t.cancel}</button></div>
      <h2>{t.events}</h2><ol>{arr(taskDoc.events).map(e=><li key={String(e.seq)}>{display(e.type)} · {when(e.at)}</li>)}</ol></>}
    </form>
   </div>}
@@ -466,31 +472,31 @@ export function NursingWorkbench({screen}:{screen:Screen}){
     const hPat=str(h.patientId),hEnc=str(h.encounterId);
     const chartHref=ok(hPat)?`${screenPath("M05-S01")}?patientId=${encodeURIComponent(hPat.toLowerCase())}${ok(hEnc)?`&encounterId=${encodeURIComponent(hEnc.toLowerCase())}`:""}`:null;
     return <li className={styles.revision} key={str(h.handoverId)} data-focused={focused||undefined}>
-     <h3><Inbox size={18} aria-hidden="true"/> {patientName(h.patientId)}</h3>
+     <h3><Inbox aria-hidden="true"/> {patientName(h.patientId)}</h3>
      <p>{t.submittedAt} {when(h.submittedAt)}{Array.isArray(h.outstandingTaskIds)&&h.outstandingTaskIds.length>0?` · ${h.outstandingTaskIds.length} ${t.openTasks.toLowerCase()}`:""}</p>
      {sbar(h)}
      <div className={styles.actions}>
-      <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void act("ho-ack-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/acknowledge",{})}><Check aria-hidden="true"/>{t.acknowledge}</button>
-      <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:f.reason})}><X aria-hidden="true"/>{t.reject}</button>
-      {chartHref&&<Link href={chartHref} className={actions.secondary} style={{textDecoration:"none",display:"inline-flex",alignItems:"center",gap:"0.4rem",padding:"0.55rem 0.9rem",borderRadius:"8px",fontWeight:600}} onClick={e=>{if(!isEncounterNavigation(e))return;setPatientHandoff(hPat);if(ok(hEnc))setEncounterContext({patient:hPat,encounter:hEnc});}}><FileText size={16} aria-hidden="true"/>{lang==="fr"?"Dossier patient":"Patient chart"}</Link>}
-      <button type="button" onClick={()=>window.print()}>{lang==="fr"?"Imprimer SBAR":"Print SBAR"}</button>
+      <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void sure(t.acknowledge,h.patientId,()=>void act("ho-ack-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/acknowledge",{}))}><Check aria-hidden="true"/>{t.acknowledge}</button>
+      <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void sure(t.reject,h.patientId,()=>void act("ho-rej-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/reject",{reasonCode:f.reason}),true)}><X aria-hidden="true"/>{t.reject}</button>
+      {chartHref&&<Link href={chartHref} className={styles.linkAction} onClick={e=>{if(!isEncounterNavigation(e))return;setPatientHandoff(hPat);if(ok(hEnc))setEncounterContext({patient:hPat,encounter:hEnc});}}><FileText aria-hidden="true"/>{t.chart}</Link>}
+      <button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button>
      </div>
     </li>;
    })}</ul>)}
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!handoverReady)return;
-     void act("ho-submit","encounters/"+f.encounter.toLowerCase()+"/handovers",{patientId:f.patient.toLowerCase(),receiverId:f.receiver.toLowerCase(),situation:f.situation.trim(),background:f.background.trim(),assessment:f.assessment.trim(),recommendation:f.recommendation.trim(),outstandingTaskIds:f.outstanding.split(",").filter(ok)},
-      async()=>{baseline.current=JSON.stringify(draftKeys.map(()=>""));setHoChecks({allergies:false,mar:false,vitals:false,tasks:false});setF(previous=>({...previous,situation:"",background:"",assessment:"",recommendation:"",outstanding:"",receiver:"",reason:""}));});}}>
+     void sure(t.submit,f.patient,()=>void act("ho-submit","encounters/"+f.encounter.toLowerCase()+"/handovers",{patientId:f.patient.toLowerCase(),receiverId:f.receiver.toLowerCase(),situation:f.situation.trim(),background:f.background.trim(),assessment:f.assessment.trim(),recommendation:f.recommendation.trim(),outstandingTaskIds:f.outstanding.split(",").filter(ok)},
+      async()=>{baseline.current=JSON.stringify(draftKeys.map(()=>""));setHoChecks({allergies:false,mar:false,vitals:false,tasks:false});setF(previous=>({...previous,situation:"",background:"",assessment:"",recommendation:"",outstanding:"",receiver:"",reason:""}));}));}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.patient} columns={2}>
      {stayPicker}
      {staff.phase==="ready"&&staff.entries.some(e=>e.userRef)
-      ?<Field lang={lang} label={t.receiver} required><select id="nw-rcv" value={f.receiver} onChange={e=>set("receiver")(e.target.value)}><option value="">{lang==="fr"?"Choisir un collègue":"Choose a colleague"}</option>{staff.entries.filter(e=>e.userRef).map(e=><option key={e.userRef} value={e.userRef!}>{e.displayName+" - "+e.role}</option>)}</select></Field>
+      ?<Field lang={lang} label={t.receiver} required><select id="nw-rcv" value={f.receiver} onChange={e=>set("receiver")(e.target.value)}><option value="">{t.colleague}</option>{staff.entries.filter(e=>e.userRef).map(e=><option key={e.userRef} value={e.userRef!}>{e.displayName+" - "+e.role}</option>)}</select></Field>
       :<Field lang={lang} label={t.receiver} required hint={t.refHint}><input id="nw-rcv" value={f.receiver} autoComplete="off" spellCheck={false} onChange={e=>set("receiver")(e.target.value.trim())}/></Field>}
     </FormSection>
     {f.encounter&&<div className={styles.hoHelperBar}>
      <div>
       <strong>{lang==="fr"?"Aide à la rédaction SBAR depuis le séjour":"Draft SBAR from live stay context"}</strong>
-      <p className={styles.muted} style={{margin:"2px 0 0",fontSize:"0.875rem"}}>{lang==="fr"?"Pré-remplit les champs SBAR vides uniquement avec les données réelles chargées (allergies, plans de soins actifs et tâches ouvertes).":"Pre-fills empty SBAR fields using only loaded stay data (allergies, active care plans, and open nursing tasks)."}</p>
+      <p className={styles.muted}>{lang==="fr"?"Pré-remplit les champs SBAR vides uniquement avec les données réelles chargées (allergies, plans de soins actifs et tâches ouvertes).":"Pre-fills empty SBAR fields using only loaded stay data (allergies, active care plans, and open nursing tasks)."}</p>
      </div>
      <button type="button" className={actions.secondary} onClick={()=>{
       const open=(stayTasks.rows??[]).filter(r=>r.status==="PLANNED"||r.status==="ASSIGNED");
@@ -506,7 +512,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
        recommendation:prev.recommendation.trim()?prev.recommendation:(open.length?open.map(r=>`- ${str(r.categoryDisplay)}: ${str(r.description)} (${when(r.dueAt)})`).join("\n").slice(0,950):(lang==="fr"?"Poursuivre la surveillance habituelle du service.":"Continue routine ward monitoring and scheduled MAR round.")),
        outstanding:prev.outstanding.trim()?prev.outstanding:open.map(r=>str(r.taskId)).filter(Boolean).join(","),
       }));
-     }}><ClipboardCheck size={16} aria-hidden="true"/>{lang==="fr"?"Pré-remplir le SBAR":"Draft SBAR from stay"}</button>
+     }}><ClipboardCheck aria-hidden="true"/>{lang==="fr"?"Pré-remplir le SBAR":"Draft SBAR from stay"}</button>
     </div>}
     <FormSection legend="SBAR" columns={2}>
      {(["situation","background","assessment","recommendation"] as const).map(key=><Field key={key} lang={lang} label={t[key]} required><textarea id={"nw-"+key} rows={4} maxLength={1000} value={f[key]} onChange={e=>set(key)(e.target.value)}/></Field>)}
@@ -525,7 +531,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
     </div>
     {f.encounter?<FormSection legend={t.openTasks}>
      {side(stayTasks,t.noOpenTasks,rows=>{const open=rows.filter(r=>r.status==="PLANNED"||r.status==="ASSIGNED"),chosen=f.outstanding.split(",").filter(Boolean);return !open.length?<p role="status">{t.noOpenTasks}</p>:<>
-      <div className={styles.actions} style={{marginBottom:"0.5rem"}}>
+      <div className={styles.actions}>
        <button type="button" className={actions.secondary} onClick={()=>{
         const allIds=open.map(r=>str(r.taskId)).filter(Boolean);
         set("outstanding")(allIds.join(","));
@@ -533,7 +539,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
          const summary=open.map(r=>`- ${str(r.categoryDisplay)}: ${str(r.description)} (${when(r.dueAt)})`).join("\n").slice(0,950);
          set("recommendation")(summary);
         }
-       }}><ClipboardCheck size={15} aria-hidden="true"/>{lang==="fr"?"Joindre toutes les tâches ouvertes au SBAR":"Attach all open tasks to SBAR"}</button>
+       }}><ClipboardCheck aria-hidden="true"/>{lang==="fr"?"Joindre toutes les tâches ouvertes au SBAR":"Attach all open tasks to SBAR"}</button>
       </div>
       {open.map(r=>{const id=str(r.taskId);return <label className={styles.check} key={id} htmlFor={"nw-out-"+id}><input id={"nw-out-"+id} type="checkbox" checked={chosen.includes(id)} onChange={e=>set("outstanding")((e.target.checked?[...chosen,id]:chosen.filter(x=>x!==id)).join(","))}/><span>{str(r.categoryDisplay)} · {str(r.description)} · {when(r.dueAt)}</span></label>;})}
      </>;})}
@@ -542,7 +548,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
     <FormSection legend={t.reject+" / "+t.withdraw}>{reasonField}</FormSection>
    </form>
    {f.encounter?<><h2>{t.sent}</h2>{side(stayHandovers,t.noSent,rows=><ul className={styles.cards}>{rows.map(h=><li className={styles.revision} key={str(h.handoverId)}><p>{display(h.status)} · {t.submittedAt} {when(h.submittedAt)}</p>{sbar(h)}
-    {h.status==="SUBMITTED"&&<div className={styles.actions}><button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void act("ho-withdraw-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/withdraw",{reasonCode:f.reason})}><Undo2 aria-hidden="true"/>{t.withdraw}</button></div>}</li>)}</ul>)}</>:null}
+    {h.status==="SUBMITTED"&&<div className={styles.actions}><button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void sure(t.withdraw,f.patient,()=>void act("ho-withdraw-"+str(h.handoverId),"handovers/"+str(h.handoverId)+"/withdraw",{reasonCode:f.reason}),true)}><Undo2 aria-hidden="true"/>{t.withdraw}</button></div>}</li>)}</ul>)}</>:null}
   </div>}
 
   {view==="M10-S05"&&!locked&&<div className={styles.panel}>
@@ -554,21 +560,21 @@ export function NursingWorkbench({screen}:{screen:Screen}){
      {stayPicker}
      {f.encounter?side(planList,t.noPlans,rows=><Field lang={lang} label={t.choosePlan}><select id="nw-plan" value={f.plan} onChange={e=>{const id=e.target.value;set("plan")(id);if(id)void loadPlan(id);}}><option value="">{t.select}</option>{rows.map(planOption)}</select></Field>):null}
     </FormSection>
-    <div className={styles.actions}><button className={planDoc?actions.secondary:styles.primaryAction} type="button" disabled={busy||!ok(f.plan)} onClick={()=>void loadPlan()}><RefreshCw aria-hidden="true"/>{t.load}</button></div>
-    {planDoc&&<><p><strong>{patientName(planDoc.patientId)}</strong> · {display(planDoc.status)} · {t.version} {version(planDoc)}</p>
+    {planDoc&&<><p><strong>{patientName(planDoc.patientId)}</strong> · {display(planDoc.status)}</p>
      {revs.filter(r=>r.revision===planDoc.approvedRevision).map(r=><section className={styles.revision} key="approved"><h2>{t.currentContent} #{String(r.revision)}</h2>{planContent(r.content as Json|undefined)}</section>)}
      {pendingRev?<><h2>{t.pending} #{String(pendingRev.revision)}</h2><section className={styles.revision}>{planContent(pendingRev.content as Json|undefined)}</section></>:<p role="status">{t.noPending}</p>}
-     {planDoc.status==="DRAFT"&&<div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void act("plan-publish-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/publish",{expectedVersion:version(planDoc)},()=>loadPlan())}><Send aria-hidden="true"/>{t.publish}</button></div>}
+     {planDoc.status==="DRAFT"&&<div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void sure(t.publish,f.patient,()=>void act("plan-publish-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/publish",{expectedVersion:version(planDoc)},()=>loadPlan()))}><Send aria-hidden="true"/>{t.publish}</button></div>}
      <FormSection legend={t.decisionReason}>{reasonField}</FormSection>
      {planDoc.status==="REVISED"&&pendingRev&&<div className={styles.actions}>
-      <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void act("plan-approve-"+f.plan+String(pendingRev.revision),"care-plans/"+f.plan.toLowerCase()+"/revisions/"+String(pendingRev.revision)+"/decision",{expectedVersion:version(planDoc),decision:"APPROVE"},()=>loadPlan())}><Check aria-hidden="true"/>{t.approve}</button>
-      <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void act("plan-reject-"+f.plan+String(pendingRev.revision),"care-plans/"+f.plan.toLowerCase()+"/revisions/"+String(pendingRev.revision)+"/decision",{expectedVersion:version(planDoc),decision:"REJECT",reasonCode:f.reason},()=>loadPlan())}><X aria-hidden="true"/>{t.reject}</button></div>}
+      <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void sure(t.approve,f.patient,()=>void act("plan-approve-"+f.plan+String(pendingRev.revision),"care-plans/"+f.plan.toLowerCase()+"/revisions/"+String(pendingRev.revision)+"/decision",{expectedVersion:version(planDoc),decision:"APPROVE"},()=>loadPlan()))}><Check aria-hidden="true"/>{t.approve}</button>
+      <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void sure(t.reject,f.patient,()=>void act("plan-reject-"+f.plan+String(pendingRev.revision),"care-plans/"+f.plan.toLowerCase()+"/revisions/"+String(pendingRev.revision)+"/decision",{expectedVersion:version(planDoc),decision:"REJECT",reasonCode:f.reason},()=>loadPlan()),true)}><X aria-hidden="true"/>{t.reject}</button></div>}
      {["DRAFT","ACTIVE","REVISED"].includes(str(planDoc.status))&&<><h2>{t.closePlan}</h2><div className={styles.actions}>
-      <button type="button" disabled={busy||planDoc.status!=="ACTIVE"||!REASON.test(f.reason)} onClick={()=>void act("plan-complete-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/close",{expectedVersion:version(planDoc),outcome:"COMPLETE",reasonCode:f.reason},()=>loadPlan())}><CircleCheck aria-hidden="true"/>{t.complete}</button>
-      <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void act("plan-cancel-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/close",{expectedVersion:version(planDoc),outcome:"CANCEL",reasonCode:f.reason},()=>loadPlan())}><Ban aria-hidden="true"/>{t.cancelPlan}</button></div></>}
+      <button type="button" disabled={busy||planDoc.status!=="ACTIVE"||!REASON.test(f.reason)} onClick={()=>void sure(t.complete,f.patient,()=>void act("plan-complete-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/close",{expectedVersion:version(planDoc),outcome:"COMPLETE",reasonCode:f.reason},()=>loadPlan()))}><CircleCheck aria-hidden="true"/>{t.complete}</button>
+      <button type="button" disabled={busy||!REASON.test(f.reason)} onClick={()=>void sure(t.cancelPlan,f.patient,()=>void act("plan-cancel-"+f.plan+version(planDoc),"care-plans/"+f.plan.toLowerCase()+"/close",{expectedVersion:version(planDoc),outcome:"CANCEL",reasonCode:f.reason},()=>loadPlan()),true)}><Ban aria-hidden="true"/>{t.cancelPlan}</button></div></>}
     </>}
    </form>
   </div>}
   </fieldset>
+  {confirmDialog}
  </section>;
 }

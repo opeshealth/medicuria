@@ -1,20 +1,20 @@
 "use client";
 import {stateWord} from "../reliability/state-words";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
-import Link from "next/link";
-import {AlarmClock,BellRing,CalendarClock,Check,ChevronDown,CircleCheckBig,Eye,FilePlus,FileText,Inbox,RefreshCw,RotateCcw,Save,Send,TriangleAlert} from "lucide-react";
+import {AlarmClock,BellRing,CalendarClock,Check,CheckCheck,ChevronDown,Eye,FilePlus,RefreshCw,RotateCcw,Save,Send} from "lucide-react";
 import {PersonalInbox} from "./PersonalInbox";
 import {DeliveryLimits,ProviderShare} from "./ProviderShare";
 import {RoleRoutes} from "./RoleRoutes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import v24 from "./v24.module.css";
-import {CheckField,FacilityDateTimeInput,Field as KitField,FormSection,useConfirmDialog} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field as KitField,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
 export type Screen="M37-S01"|"M37-S02"|"M37-S03"|"M37-S04";
 type Locale="en"|"fr";
 type Job={item_id:string;channel:string;state:string;template_ref:string|null;delivery_attempts:number;max_attempts:number;next_attempt_at:string|null;
@@ -22,12 +22,6 @@ type Job={item_id:string;channel:string;state:string;template_ref:string|null;de
 type Attempt={attempt_id:string;attempt_no:number;provider:string;outcome:string;error_code:string|null;created_at:string};
 type Settings={internal:boolean;email:boolean;sms:boolean;push:boolean;locale:string;ack:number;receipt:number;revision:number};
 type Receipt={receipt_id:string;provider:string;event_type:string;occurred_at:string;applied:boolean;received_at:string};
-const screenIcons={"M37-S01":Inbox,"M37-S02":CircleCheckBig,"M37-S03":FileText,"M37-S04":TriangleAlert} as const;
-const screens:{id:Screen;en:string;fr:string}[]=[
- {id:"M37-S01",en:"Notification inbox",fr:"Boîte de notifications"},
- {id:"M37-S02",en:"Notification detail and acknowledgement",fr:"Détail et accusé de réception"},
- {id:"M37-S03",en:"Communication template and routing",fr:"Modèles de communication et routage"},
- {id:"M37-S04",en:"Delivery failures and escalation",fr:"Échecs de livraison et escalade"}];
 // Exactly the notification_jobs.state CHECK in operations-core migration V014 (a test compares them); BOUNCED is a receipt event, not a state.
 const STATES=["QUEUED","SENT","DELIVERED","ACKNOWLEDGED","FAILED","RETRYING","ESCALATED","DEAD_LETTERED"] as const;
 const FAILURE_STATES=["FAILED","RETRYING","ESCALATED","DEAD_LETTERED"] as const;
@@ -36,28 +30,28 @@ const CHANNELS=["internal","email","sms","push"] as const;
 const dict={
  en:{language:"Language",refresh:"Refresh",loading:"Loading",state:"State",all:"All states",channel:"Channel",template:"Template",attempts:"Attempts",created:"Created",select:"Select",
   signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",unavailable:"Notification service unavailable.",empty:"No notifications in this view.",
-  more:"Load more",ok:"The server accepted the action.",refused:"Action refused: ",noSelection:"Select a notification first.",invalid:"Check the entered values.",
-  warning:"SENT means a provider accepted the message; DELIVERED needs a verified provider receipt, or for an internal message a place in the inbox of the person; ACKNOWLEDGED needs a person. None of these is clinical review.",
+  more:"Show more",ok:"Done.",refused:"Action refused: ",noSelection:"Select a notification first.",invalid:"Check the entered values.",
+  warning:"Sent means the delivery service accepted the message. Delivered means the delivery service confirmed it, or an internal message reached the inbox of the person. Acknowledged means a person confirmed reading it. None of these is a clinical review.",
   attemptsTitle:"Delivery attempts",receiptsTitle:"Provider receipts",none:"None recorded.",ack:"Acknowledge (I have read and will act)",
   deadline:"Acknowledge by",error:"Last error",applied:"applied",ignored:"recorded, not applied",
-  tplRef:"Template reference",tplLocale:"Locale",tplBody:"Template body (no patient data)",register:"Register template version",tplVersion:"Version to activate",activate:"Activate version (a different person than the author)",
+  tplRef:"Template name",tplLocale:"Language",tplBody:"Template body (no patient data)",register:"Register template version",tplVersion:"Version to activate",activate:"Activate version (a different person than the author)",
   prefTitle:"Recipient channel consent",recipient:"Recipient reference",optedIn:"Recipient opted in",restricted:"Allow restricted content",scope:"Consent scope",savePref:"Save preference",
-  sweepEsc:"Escalate overdue acknowledgements",sweepUnc:"Retry unconfirmed sends",dispatch:"Dispatch due notifications",escalated:"Escalated",retried:"Retried",dead:"Dead-lettered: needs a person",
-  redrive:"Re-queue this dead-lettered notification",reason:"Reason for re-queue (8-200 characters, no patient data)",settingsTitle:"Hospital delivery channels and timing",chInternal:"Internal channel enabled",chEmail:"E-mail channel enabled",chSms:"SMS channel enabled",chPush:"Push channel enabled",ackWin:"Acknowledgement window (minutes)",rcptWin:"Receipt wait (minutes)",saveSettings:"Save settings",revision:"Settings revision",settingsNote:"External channels stay off until a hospital enables them here AND a provider is configured.",
-  retrying:"Retrying",failuresTitle:"Failed, retrying, escalated and dead-lettered",sent:"Sent",nextAttempt:"Next attempt",scheduleAt:"Send at (your local time, within 30 days)",schedule:"Schedule this queued notification",scheduleInvalid:"Choose a time in the future and within 30 days.",scheduleConfirm:"Schedule this notification for ",confirmRedrive:"Re-queue this dead-lettered notification? It will be checked again for consent, channel and template before any send.",confirmDispatch:"Dispatch all due notifications now?",confirmSweep:"Run this sweep now?",notCertified:"Not clinically certified; no live provider is connected unless configured.",
-  selectAll:"Select all pending",ackSelected:"Acknowledge selected",batchDone:"Acknowledged",batchPartial:"acknowledged, failed"},
+  sweepEsc:"Escalate overdue acknowledgements",sweepUnc:"Retry unconfirmed sends",dispatch:"Send due notifications",escalated:"Escalated",retried:"Retried",dead:"Stopped: needs a person",
+  redrive:"Send this stopped notification again",reason:"Reason for sending again (8 to 200 characters, no patient data)",settingsTitle:"Hospital delivery channels and timing",chInternal:"Internal channel enabled",chEmail:"E-mail channel enabled",chSms:"SMS channel enabled",chPush:"Push channel enabled",ackWin:"Acknowledgement window (minutes)",rcptWin:"Receipt wait (minutes)",saveSettings:"Save settings",revision:"Times these settings were changed",settingsNote:"External channels stay off until a hospital enables them here AND a provider is configured.",
+  retrying:"Retrying",failuresTitle:"Failed, retrying, escalated and stopped",sent:"Sent",nextAttempt:"Next attempt",scheduleAt:"Send at (your local time, within 30 days)",schedule:"Schedule this waiting notification",scheduleInvalid:"Choose a time in the future and within 30 days.",scheduleConfirm:"Schedule this notification for ",confirmRedrive:"Send this stopped notification again? Consent, channel and template are checked again before anything is sent.",confirmDispatch:"Send all due notifications now?",confirmSweep:"Run this check now?",notCertified:"Not clinically certified; no live provider is connected unless configured.",
+  selectAll:"Select all waiting",ackSelected:"Acknowledge selected",batchDone:"Acknowledged",batchPartial:"acknowledged, failed",open:"Open",noTemplate:"No template"},
  fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",state:"État",all:"Tous les états",channel:"Canal",template:"Modèle",attempts:"Tentatives",created:"Créé",select:"Sélectionner",
   signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",unavailable:"Service de notifications indisponible.",empty:"Aucune notification dans cette vue.",
-  more:"Charger la suite",ok:"Action acceptée par le serveur.",refused:"Action refusée : ",noSelection:"Sélectionnez d'abord une notification.",invalid:"Vérifiez les valeurs saisies.",
-  warning:"ENVOYÉ signifie qu'un fournisseur a accepté le message ; LIVRÉ exige un accusé vérifié du fournisseur ou, pour un message interne, une place dans la boîte de la personne ; ACQUITTÉ exige une personne. Aucun n'équivaut à une revue clinique.",
+  more:"Charger la suite",ok:"C'est fait.",refused:"Action refusée : ",noSelection:"Sélectionnez d'abord une notification.",invalid:"Vérifiez les valeurs saisies.",
+  warning:"Envoyé signifie que le service d'envoi a accepté le message. Livré signifie que le service d'envoi l'a confirmé ou, pour un message interne, qu'il est arrivé dans la boîte de la personne. Acquitté signifie qu'une personne a confirmé l'avoir lu. Aucun n'équivaut à une revue clinique.",
   attemptsTitle:"Tentatives de livraison",receiptsTitle:"Accusés du fournisseur",none:"Aucun enregistrement.",ack:"Acquitter (j'ai lu et j'agirai)",
   deadline:"À acquitter avant",error:"Dernière erreur",applied:"appliqué",ignored:"enregistré, non appliqué",
-  tplRef:"Référence du modèle",tplLocale:"Langue",tplBody:"Corps du modèle (sans données patient)",register:"Enregistrer une version du modèle",tplVersion:"Version à activer",activate:"Activer la version (une autre personne que l'auteur)",
+  tplRef:"Nom du modèle",tplLocale:"Langue",tplBody:"Corps du modèle (sans données patient)",register:"Enregistrer une version du modèle",tplVersion:"Version à activer",activate:"Activer la version (une autre personne que l'auteur)",
   prefTitle:"Consentement canal du destinataire",recipient:"Référence du destinataire",optedIn:"Le destinataire a accepté",restricted:"Autoriser le contenu restreint",scope:"Portée du consentement",savePref:"Enregistrer la préférence",
-  sweepEsc:"Escalader les accusés en retard",sweepUnc:"Relancer les envois non confirmés",dispatch:"Expédier les notifications dues",escalated:"Escaladées",retried:"Relancées",dead:"Abandonnées : une personne doit agir",
-  redrive:"Remettre en file cette notification abandonnée",reason:"Motif de la remise en file (8 à 200 caractères, sans donnée patient)",settingsTitle:"Canaux et délais de livraison de l'hôpital",chInternal:"Canal interne activé",chEmail:"Canal courriel activé",chSms:"Canal SMS activé",chPush:"Canal notification push activé",ackWin:"Délai d'accusé de réception (minutes)",rcptWin:"Attente d'accusé fournisseur (minutes)",saveSettings:"Enregistrer les paramètres",revision:"Révision des paramètres",settingsNote:"Les canaux externes restent désactivés tant que l'hôpital ne les active pas ici ET qu'un fournisseur n'est pas configuré.",
-  retrying:"Nouvel essai",failuresTitle:"Échecs, essais, escalades et abandons",sent:"Envoyé",nextAttempt:"Prochaine tentative",scheduleAt:"Envoyer le (heure locale, dans les 30 jours)",schedule:"Planifier cette notification en file",scheduleInvalid:"Choisissez une heure future, dans les 30 jours.",scheduleConfirm:"Planifier cette notification pour le ",confirmRedrive:"Remettre en file cette notification abandonnée ? Le consentement, le canal et le modèle seront revérifiés avant tout envoi.",confirmDispatch:"Expédier maintenant toutes les notifications dues ?",confirmSweep:"Lancer ce balayage maintenant ?",notCertified:"Non certifié cliniquement ; aucun fournisseur réel n'est connecté sauf configuration.",
-  selectAll:"Tout sélectionner (en attente)",ackSelected:"Acquitter la sélection",batchDone:"Acquittées",batchPartial:"acquittées, échecs"}
+  sweepEsc:"Escalader les accusés en retard",sweepUnc:"Relancer les envois non confirmés",dispatch:"Envoyer les notifications dues",escalated:"Escaladées",retried:"Relancées",dead:"Arrêtée : une personne doit agir",
+  redrive:"Envoyer de nouveau cette notification arrêtée",reason:"Motif du nouvel envoi (8 à 200 caractères, sans donnée patient)",settingsTitle:"Canaux et délais de livraison de l'hôpital",chInternal:"Canal interne activé",chEmail:"Canal courriel activé",chSms:"Canal SMS activé",chPush:"Canal notification push activé",ackWin:"Délai d'accusé de réception (minutes)",rcptWin:"Attente d'accusé fournisseur (minutes)",saveSettings:"Enregistrer les paramètres",revision:"Nombre de modifications de ces paramètres",settingsNote:"Les canaux externes restent désactivés tant que l'hôpital ne les active pas ici ET qu'un fournisseur n'est pas configuré.",
+  retrying:"Nouvel essai",failuresTitle:"Échecs, nouveaux essais, escalades et arrêts",sent:"Envoyé",nextAttempt:"Prochaine tentative",scheduleAt:"Envoyer le (heure locale, dans les 30 jours)",schedule:"Planifier cette notification en attente",scheduleInvalid:"Choisissez une heure future, dans les 30 jours.",scheduleConfirm:"Planifier cette notification pour le ",confirmRedrive:"Envoyer de nouveau cette notification arrêtée ? Le consentement, le canal et le modèle seront revérifiés avant tout envoi.",confirmDispatch:"Envoyer maintenant toutes les notifications dues ?",confirmSweep:"Lancer cette vérification maintenant ?",notCertified:"Non certifié cliniquement ; aucun fournisseur réel n'est connecté sauf configuration.",
+  selectAll:"Tout sélectionner (en attente)",ackSelected:"Acquitter la sélection",batchDone:"Acquittées",batchPartial:"acquittées, échecs",open:"Ouvrir",noTemplate:"Sans modèle"}
 } as const;
 function csrf(){
  if(typeof document==="undefined")return "";
@@ -95,17 +89,18 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
  const [cfg,setCfg]=useState<Settings|null>(null),[reason,setReason]=useState("");
  const [f,setF]=useState({ref:"",locale:"en",body:"",version:"",recipient:"",channel:"internal",opted:true,restricted:false,scope:"operational-notifications"});
  const [checkedIds,setCheckedIds]=useState<string[]>([]);
- const current=screens.find(x=>x.id===screen)!;
  // the filter is always valid for the current screen: the failures view offers only failure states and defaults to the one needing a person
  const eff=failuresView?((FAILURE_STATES as readonly string[]).includes(filter)?filter:"DEAD_LETTERED"):((STATES as readonly string[]).includes(filter)?filter:"");
- const load=useCallback(async(after?:Job)=>{
+ const load=useCallback(async(after?:Job,quiet=false)=>{
   const q:Record<string,string|number>={limit:25};
   if(eff)q.state=eff;
   if(after){q.afterAt=new Date(after.created_at).toISOString();q.afterId=after.item_id;}
   const r=await api<Job[]>("GET","connectors/M37/queue",undefined,q);
   if(r.ok){setRows(p=>after?[...p,...r.data]:r.data);setState("ready");if(!after)setCheckedIds([]);}
-  else{setRows([]);setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+  else if(!quiet||r.status===401||r.status===403){setRows([]);setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
  },[eff]);
+ // The list keeps itself fresh. A timed read never drops ticked rows or pages already shown, and a passing failure leaves the list as it is.
+ useAutoRefresh(()=>load(undefined,true),screen!=="M37-S03"&&state==="ready"&&!busy&&checkedIds.length===0&&rows.length<=25);
  const loadSettings=useCallback(async()=>{
   const r=await api<Settings>("GET","connectors/M37/settings");
   if(r.ok){setCfg(r.data);setState("ready");}
@@ -180,42 +175,41 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
  const label=(s:string)=>stateWord(lang,s);
  const shown=rows;
  return <section className={styles.root} lang={lang}>
-  <div className={styles.head}><div><h1 data-module-id="M37" data-screen-id={screen}>{current[lang]}</h1></div>
+  <div className={styles.head}><div><h1 data-module-id="M37" data-screen-id={screen}>{screenLabel(screen,lang)}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
-  <nav className={`${styles.nav} ${v24.iconLinks}`} aria-label={lang==="fr"?"Tâches de notification":"Notification tasks"}>{screens.map(s=>{const ScreenIcon=screenIcons[s.id];return <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}><ScreenIcon className="icon-md" aria-hidden="true"/>{s[lang]}</Link>;})}</nav>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {state==="loading"&&<p role="status">{t.loading}</p>}
+  {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {personal&&<PersonalInbox api={api} lang={lang} onAvailable={setInbox}/>}
   {state==="forbidden"&&!(personal&&inbox)&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&screen!=="M37-S03"&&<div className={styles.panel}>
-   <div className={styles.head}><h2>{failuresView?t.failuresTitle:current[lang]}</h2>
+   <div className={styles.head}><h2>{failuresView?t.failuresTitle:"Notifications"}</h2>
     <div className={styles.actions}>
-     {rows.some(j=>["DELIVERED","ESCALATED"].includes(j.state))&&<button type="button" className={v24.secondary} disabled={busy} onClick={()=>{const ackIds=rows.filter(j=>["DELIVERED","ESCALATED"].includes(j.state)).map(j=>j.item_id);const all=ackIds.every(id=>checkedIds.includes(id));setCheckedIds(all?[]:ackIds);}}>{t.selectAll}</button>}
+     {rows.some(j=>["DELIVERED","ESCALATED"].includes(j.state))&&<button type="button" className={v24.secondary} disabled={busy} onClick={()=>{const ackIds=rows.filter(j=>["DELIVERED","ESCALATED"].includes(j.state)).map(j=>j.item_id);const all=ackIds.every(id=>checkedIds.includes(id));setCheckedIds(all?[]:ackIds);}}><CheckCheck className="icon-md" aria-hidden="true"/>{t.selectAll}</button>}
      {checkedIds.length>0&&<button type="button" className={v24.primary} disabled={busy} onClick={()=>void ackSelected()}><Check className="icon-md" aria-hidden="true"/>{t.ackSelected} ({checkedIds.length})</button>}
      <button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load()}><RefreshCw className="icon-md" aria-hidden="true"/>{t.refresh}</button>
     </div>
    </div>
    <label className={styles.field} htmlFor="n-filter">{t.state}<select id="n-filter" value={eff} onChange={e=>setFilter(e.target.value)}>{!failuresView&&<option value="">{t.all}</option>}{(failuresView?FAILURE_STATES:STATES).map(s=><option key={s} value={s}>{label(s)}</option>)}</select></label>
-   {!shown.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th></th><th>{t.select}</th><th>{t.state}</th><th>{t.channel}</th><th>{t.template}</th><th>{t.attempts}</th><th>{t.sent}</th><th>{t.created}</th></tr></thead>
+   {!shown.length?<StateMessage kind="empty" message={t.empty}/>:<div className={styles.tableWrap}><table className={styles.table}>
+    <thead><tr><th><span className="visually-hidden">{t.select}</span></th><th>{t.open}</th><th>{t.state}</th><th>{t.channel}</th><th>{t.template}</th><th>{t.attempts}</th><th>{t.sent}</th><th>{t.created}</th></tr></thead>
     <tbody>{shown.map(j=>{const ackable=["DELIVERED","ESCALATED"].includes(j.state);return <tr key={j.item_id}>
-     <td><input type="checkbox" aria-label={t.select+" "+j.item_id.slice(0,8)} disabled={!ackable||busy} checked={checkedIds.includes(j.item_id)} onChange={e=>setCheckedIds(prev=>e.target.checked?[...prev,j.item_id]:prev.filter(x=>x!==j.item_id))}/></td>
-     <td><button type="button" className={v24.secondary} aria-pressed={sel?.item_id===j.item_id} onClick={()=>void pick(j)}><Eye className="icon-md" aria-hidden="true"/>{j.item_id.slice(0,8)}</button></td>
+     <td><input type="checkbox" aria-label={t.select+": "+(j.template_ref||t.noTemplate)+", "+showTime(j.created_at)} disabled={!ackable||busy} checked={checkedIds.includes(j.item_id)} onChange={e=>setCheckedIds(prev=>e.target.checked?[...prev,j.item_id]:prev.filter(x=>x!==j.item_id))}/></td>
+     <td><button type="button" className={v24.secondary} aria-pressed={sel?.item_id===j.item_id} onClick={()=>void pick(j)}><Eye className="icon-md" aria-hidden="true"/>{t.open}<span className="visually-hidden">: {j.template_ref||t.noTemplate}, {showTime(j.created_at)}</span></button></td>
      <td>{label(j.state)}</td><td>{stateWord(lang,j.channel)}</td><td>{j.template_ref||"—"}</td><td>{j.delivery_attempts}/{j.max_attempts}</td><td>{j.sent_at?showTime(j.sent_at):"—"}</td><td>{showTime(j.created_at)}</td></tr>;})}</tbody></table></div>}
    {rows.length>=25&&<div className={styles.actions}><button type="button" className={v24.secondary} disabled={busy} onClick={()=>void load(rows[rows.length-1])}><ChevronDown className="icon-md" aria-hidden="true"/>{t.more}</button></div>}
   </div>}
   {sel&&screen!=="M37-S03"&&<div className={styles.details}><dl>
-    <div><dt>{lang==="fr"?"Référence":"Reference"}</dt><dd><small className={v24.ref}>{sel.item_id.slice(0,8)}</small></dd></div><div><dt>{t.state}</dt><dd>{label(sel.state)}</dd></div>
+    <div><dt>{t.template}</dt><dd>{sel.template_ref||t.noTemplate}</dd></div><div><dt>{t.created}</dt><dd>{showTime(sel.created_at)}</dd></div><div><dt>{t.state}</dt><dd>{label(sel.state)}</dd></div>
     {sel.next_attempt_at&&<div><dt>{t.nextAttempt}</dt><dd>{showTime(sel.next_attempt_at)}</dd></div>}
     {sel.ack_deadline_at&&<div><dt>{t.deadline}</dt><dd>{showTime(sel.ack_deadline_at)}</dd></div>}
     {sel.last_error_class&&<div><dt>{t.error}</dt><dd>{stateWord(lang,sel.last_error_class)}{sel.last_error_code?" · "+stateWord(lang,sel.last_error_code):""}</dd></div>}
     {sel.state==="DEAD_LETTERED"&&<div><dt>{t.dead}</dt><dd>{sel.dead_lettered_at?showTime(sel.dead_lettered_at):""}</dd></div>}
    </dl>
    <h3>{t.attemptsTitle}</h3>{unread.attempts?<UnreadList failure={unread.attempts}/>:!attempts.length?<p className={styles.muted}>{t.none}</p>:<ul>{attempts.map(a=><li key={a.attempt_id}>#{a.attempt_no} · {a.provider} · {label(a.outcome)}{a.error_code?" · "+label(a.error_code):""} · {showTime(a.created_at)}</li>)}</ul>}
-   <h3>{t.receiptsTitle}</h3>{unread.receipts?<UnreadList failure={unread.receipts}/>:!receipts.length?<p className={styles.muted}>{t.none}</p>:<ul>{receipts.map(r=><li key={r.receipt_id}>{r.event_type} · {r.provider} · {r.applied?t.applied:t.ignored} · {showTime(r.received_at)}</li>)}</ul>}
+   <h3>{t.receiptsTitle}</h3>{unread.receipts?<UnreadList failure={unread.receipts}/>:!receipts.length?<p className={styles.muted}>{t.none}</p>:<ul>{receipts.map(r=><li key={r.receipt_id}>{label(r.event_type)} · {r.provider} · {r.applied?t.applied:t.ignored} · {showTime(r.received_at)}</li>)}</ul>}
    {(screen==="M37-S02"||screen==="M37-S04")&&<div className={styles.actions}><button type="button" className={v24.primary} disabled={busy||!["DELIVERED","ESCALATED"].includes(sel.state)} onClick={ack}><Check className="icon-md" aria-hidden="true"/>{t.ack}</button></div>}
    {screen==="M37-S02"&&sel.state==="QUEUED"&&<div className={styles.grid}>
     <FacilityDateTimeInput id="sch-at" label={t.scheduleAt} lang={lang} value={when} onChange={setWhen}/>

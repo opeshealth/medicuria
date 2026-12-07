@@ -1,66 +1,48 @@
-/* M03-S01 triage queue. Presentation only; every rule and grant stays on the server. */
-.heading{margin:0 0 4px;font-size:20px;color:var(--navy,#073656)}
-.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.open{display:inline-flex;align-items:center;min-height:44px;font-weight:750;color:var(--navy,#073656);text-decoration:underline}
-.dialog{border:1px solid var(--border,#cbd5e1);border-radius:var(--radius-card);padding:20px;max-width:min(520px,calc(100vw - 32px));font-size:15px}
-.dialog h2{margin:0 0 14px;font-size:18px}
-.dialog .field{margin:0 0 14px}
-.dialog::backdrop{background:rgb(15 23 42 / .45)}
-.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:8px 0 14px;font-size:14px}
-.updated{font-weight:700;color:var(--navy,#073656)}
-.warn{border:2px solid #b45309;background:#fff7ed;color:#7c2d12;border-radius:8px;padding:10px 14px;margin:8px 0;font-weight:650}
-.offline{border:2px solid #b91c1c;background:#fef2f2;color:#7f1d1d;border-radius:8px;padding:10px 14px;margin:8px 0;font-weight:700}
-.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}
-.filters label,.field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
-.filters select,.field select,.field input{min-height:44px;font:inherit;padding:8px 10px;border:1px solid var(--control-border,#64748b);border-radius:6px;background:#fff}
-.note{outline:none;font-weight:650;min-height:1.5em}
-.note:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
-.hold{display:block;border:1px solid var(--danger-border,#C47B7B);background:#fef2f2;color:#7f1d1d;font-weight:750;padding:6px 10px;margin:0 0 6px;border-radius:6px}
-.flag{display:block;border:1px solid var(--warning-border,#B28A48);background:#fff7ed;color:#7c2d12;font-weight:700;padding:5px 10px;margin:0 0 6px;border-radius:6px}
-.badge{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:0 8px;font-size:14px;font-weight:700;margin-left:6px}
-.actions{display:flex;flex-wrap:wrap;gap:8px}
-.actions button{min-height:44px}
-.primary.primary{background:var(--button-fill,#073656);border-color:var(--button-fill,#073656);color:var(--button-label,#fff);font-weight:750}
-.table{display:block;overflow-x:auto}
-/* Never split a word: headings stay on one line, cells wrap only between words; the list scrolls sideways if the screen is too narrow. */
-.table :is(th,td){word-break:normal;overflow-wrap:normal;hyphens:manual}
-.table th{white-space:nowrap}
-.cards{display:none;list-style:none;padding:0;margin:0;gap:12px}
-.card{border:1px solid var(--border,#cbd5e1);border-radius:var(--radius-card);padding:14px;background:#fff}
-.card dl{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:4px 10px;margin:8px 0 12px}
-.card dt{color:var(--muted,#475569);font-size:14px}
+/* Triage queue (TriageQueueWorkspace). Layout only: colours, sizes and spacing are the tokens of app/globals.css; states, badges, tiles and
+   buttons come from the kit. The shell pads the page. Every rule and permission stays with the triage service. */
+.page{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4);min-width:0}
+.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3) var(--space-4)}
+.head h1{margin:0}
+.headActions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
+.updated{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.focusedWrap{display:grid;gap:var(--space-2)}
+.nextSteps{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.arrival{border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);padding:0 var(--card-padding)}
+.arrival[open]{padding-bottom:var(--card-padding)}
+.arrival summary{display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);cursor:pointer;color:var(--navy);font-weight:var(--weight-title)}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:var(--space-3)}
+.filters label,.field{display:flex;flex-direction:column;gap:var(--space-2);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;min-width:0}
+.filters :is(input,select),.field :is(input,select){width:100%;font-size:var(--type-body)}
+.note{margin:0;font-weight:600}
+.note:empty{display:none}
+/* The list scrolls sideways inside its frame when it is too wide; words are never split. */
+.table{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}
+.table table{width:100%;border-collapse:collapse}
+.table :is(th,td){padding:var(--space-3);text-align:start;vertical-align:top;border-bottom:1px solid var(--border);word-break:normal;overflow-wrap:normal;hyphens:manual}
+.table thead th{white-space:nowrap;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;background:var(--surface-subtle)}
+.table tbody tr:last-child>*{border-bottom:0}
+.table tbody tr:hover{background:var(--surface-hover)}
+.table tbody th{font-weight:400}
+.table td:nth-child(2){white-space:nowrap}
+.table td:last-child{min-width:12rem}
+.table tr[data-emergency]>:first-child{border-inline-start:2px solid var(--danger)}
+.table tr[data-focused="true"]{background:var(--selected-bg)}
+.open{display:inline-flex;align-items:center;min-height:var(--control-height);font-weight:600;color:var(--link)}
+.sub{display:block;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper);white-space:nowrap}
+.hold{display:block;border:1px solid var(--danger-border);background:var(--danger-bg);color:var(--danger);font-weight:600;padding:var(--space-2) var(--space-3);margin:0 0 var(--space-2);border-radius:var(--radius-control)}
+.flags{display:flex;flex-wrap:wrap;gap:var(--space-1);margin:0 0 var(--space-2)}
+.actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.actions :is(button,a){word-break:normal;overflow-wrap:normal;hyphens:manual}
+.cards{display:none;list-style:none;padding:0;margin:0;gap:var(--card-gap)}
+.card{border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--card-padding);background:var(--surface)}
+.card h2{margin:0 0 var(--space-2);font-size:var(--type-card-title);line-height:var(--lh-card-title)}
+.card dl{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:var(--space-1) var(--space-3);margin:var(--space-2) 0 var(--space-3)}
+.card dt{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
 .card dd{margin:0;font-weight:600}
-.card h3{margin:0 0 6px}
+.card[data-emergency]{border-color:var(--danger)}
+.card[data-focused="true"]{border-color:var(--selected-fg);background:var(--selected-bg)}
 @media (max-width:767px){
  .table{display:none}
  .cards{display:grid}
- .actions button{min-height:48px;width:100%}
+ .actions :is(button,a),.nextSteps a{min-height:var(--control-height);width:100%}
 }
-/* Row actions keep whole words: the column grows to fit its buttons; dates and times never split. */
-.table td:last-child{min-width:12rem}
-.actions button{white-space:normal;word-break:normal;overflow-wrap:normal;hyphens:manual}
-.table td:nth-child(2){white-space:nowrap}
-.sub{display:block;font-size:14px;color:var(--muted,#475569);white-space:nowrap}
-
-/* Shown in the add-to-queue dialog when no triage station is configured for the facility. */
-.stationsEmpty{margin:0;padding:12px;border:1px solid var(--color-border, #d0d7de);border-radius:6px;font-size:14px;line-height:1.4}
-.bar button,.actions button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
-
-/* Queue board: summary tiles, wait chip, emergency edge. Flat tokens only. */
-.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
-.summary>div{border:1px solid var(--divider,#D9E0E7);border-radius:var(--radius-card,8px);padding:8px 12px;background:var(--surface-subtle,#F3F5F7)}
-.summary dt{font-size:14px;color:var(--text-muted,#526174)}
-.summary dd{margin:0;font-size:20px;font-weight:750}
-.summary>div[data-tone="danger"]{background:var(--danger-bg-v3,#FDECEC);border-color:var(--danger-border,#C47B7B);color:var(--danger-fg,#991B1B)}
-.summary>div[data-tone="warning"]{background:var(--warning-bg-v3,#FFF4D8);border-color:var(--warning-border,#B28A48);color:var(--warning-fg,#854D0E)}
-.chip{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:0 8px;border:1px solid var(--divider,#D9E0E7);border-radius:var(--radius-tag,4px);background:var(--surface-subtle,#F3F5F7);font-weight:650;white-space:nowrap}
-.table tr[data-emergency]>:first-child{box-shadow:inset 2px 0 0 var(--danger-fg,#991B1B)}
-.card[data-emergency]{border-color:var(--danger-border,#C47B7B);background:#FFFBFB}
-.filters input{min-height:44px;font:inherit;padding:8px 10px;border:1px solid var(--control-border,#64748b);border-radius:6px;background:#fff}
-.topNav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
-.quickLink{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border:1px solid var(--control-border,#64748b);border-radius:6px;background:var(--surface,#fff);color:var(--navy,#073656);font-size:14px;font-weight:650;text-decoration:none;white-space:nowrap}
-.quickLink:hover{background:#eaf2ff;border-color:var(--navy,#073656)}
-.quickLink:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
-.focusedWrap{display:grid;gap:8px;margin:10px 0 14px}
-.table tr[data-focused="true"]{background:#eaf2ff}
-.card[data-focused="true"]{border-color:#1664d4;box-shadow:inset 0 0 0 1px #1664d4;background:#f5f9ff}

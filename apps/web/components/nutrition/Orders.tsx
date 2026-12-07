@@ -3,9 +3,9 @@ import {useEffect,useRef,useState} from "react";
 import {call,dietProblem,newKey,parseCodes,validCodes} from "../../lib/nutrition/client";
 import type {AuditEvent,Failure,Order,Page} from "../../lib/nutrition/client";
 import {enumLabel,errorKey,safetyLabel} from "../../lib/nutrition/i18n";
-import {Ban,Check,Pencil,RefreshCw,Send,X} from "lucide-react";
+import {Ban,Check,Pencil,Send,X} from "lucide-react";
 import {FacilityDateTimeInput,facilityNowInput,isoToFacilityInput} from "../dashboards/kit";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carriedPatient,PatientSelect,staffShort,useWardPatients} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carriedPatient,PatientSelect,useStaffLabel,useWardPatients} from "./ui";
 
 const DIETS=["REGULAR","DIABETIC","RENAL","CARDIAC","LOW_SODIUM","HIGH_PROTEIN","CLEAR_LIQUID","FULL_LIQUID","PUREED","NIL_BY_MOUTH"];
 const TEXTURES=["NORMAL","SOFT_BITE_SIZED","MINCED_MOIST","PUREED","LIQUIDISED","NONE"];
@@ -24,7 +24,7 @@ function blank(patient=""):Form{
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function Inner(){
- const {t,lang,online}=useNutrition();
+ const {t,lang,online}=useNutrition(),staff=useStaffLabel();
  const [status,setStatus]=useState("");
  const [patient,setPatient]=useState("");
  const [page,setPage]=useState(0);
@@ -99,8 +99,7 @@ function Inner(){
       <option value="">{t("common.any")}</option>{STATUSES.map(s=><option key={s} value={s}>{enumLabel(lang,"order",s)}</option>)}</select></Field>
     <PatientSelect id="or-patient" label={t("or.filterPatient")} any value={patient} onChange={v=>{setPatient(v);setPage(0);}}/>
    </div>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
-   <div aria-busy={list.phase==="loading"} style={{marginTop:12}}>
+   <div className={styles.listBody} aria-busy={list.phase==="loading"}>
     {list.phase==="loading"&&!list.data&&<Loading/>}
     {list.phase==="failed"&&list.failure&&<FailureView failure={list.failure} onRetry={list.reload}/>}
     {list.data&&list.data.items.length===0&&list.phase!=="failed"&&<Empty/>}
@@ -161,10 +160,10 @@ function Inner(){
       <dt>{t("or.field.timing")}</dt><dd>{order.mealTiming.map(m=>enumLabel(lang,"meal",m)).join(", ")||t("common.none")}</dd>
       <dt>{t("or.field.instructions")}</dt><dd>{order.specialInstructions||t("common.none")}</dd>
       <dt>{t("or.field.effective")}</dt><dd>{fmtTime(lang,order.effectiveFrom)} → {order.effectiveTo?fmtTime(lang,order.effectiveTo):"∞"}</dd>
-      <dt>{t("or.field.prescriber")}</dt><dd>{staffShort(lang,order.prescriberId)}</dd>
-      <dt>{t("or.field.approver")}</dt><dd>{staffShort(lang,order.approverId)}</dd>
+      <dt>{t("or.field.prescriber")}</dt><dd>{staff(order.prescriberId)}</dd>
+      <dt>{t("or.field.approver")}</dt><dd>{staff(order.approverId)}</dd>
       <dt>{t("or.field.allergyVersion")}</dt><dd>{order.reconciledAllergyVersion??"—"}</dd>
-      {order.supersedesId&&<><dt>{t("or.field.supersedes")}</dt><dd>{order.supersedesId.slice(0,8)}</dd></>}
+      {order.supersedesId&&<><dt>{t("or.field.supersedes")}</dt><dd>{lang==="fr"?"Oui":"Yes"}</dd></>}
       {order.statusReason&&<><dt>{t("common.reason")}</dt><dd>{order.statusReason}</dd></>}
       <dt>{t("common.version")}</dt><dd>{order.version}</dd>
      </dl>
@@ -174,7 +173,7 @@ function Inner(){
       <ActionButton icon={X} label={t("or.cancel")} tone="secondary" onClick={()=>{setPending("cancel");setReason("");}} reason={why(["PRESCRIBED","APPROVED"])}/>
       <ActionButton icon={Ban} label={t("or.revoke")} tone="danger" onClick={()=>{setPending("revoke");setReason("");}} reason={why(["APPROVED"])}/>
      </div>
-     {pending&&<form className={styles.formGrid} style={{marginTop:12}} onSubmit={e=>{e.preventDefault();void act(pending);}}>
+     {pending&&<form className={styles.formGrid+" "+styles.listBody} onSubmit={e=>{e.preventDefault();void act(pending);}}>
       <Field id="or-reason" label={t("or.reasonPrompt")} wide><input id="or-reason" className={styles.input} autoFocus maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></Field>
       <div className={styles.actions}>
        <ActionButton icon={Check} label={t("or.confirm")} tone={pending==="revoke"?"danger":"primary"} onClick={()=>void act(pending)} reason={reason.trim()?null:t(errorKey("reason_required"))} busy={busy}/>
@@ -185,7 +184,7 @@ function Inner(){
      {history.data&&history.data.length===0&&<p>{t("or.noHistory")}</p>}
      {history.data&&history.data.length>0&&<ol className={styles.timeline}>{history.data.map(h=><li key={h.eventId}>
       <strong>{h.action.replaceAll("_"," ")}</strong> {h.fromStatus?`${enumLabel(lang,"order",h.fromStatus)} → `:""}{enumLabel(lang,"order",h.toStatus)} · v{h.aggregateVersion}
-      <div className={styles.hint}>{fmtTime(lang,h.occurredAt)} · <span>{staffShort(lang,h.actorId)}</span></div></li>)}</ol>}
+      <div className={styles.hint}>{fmtTime(lang,h.occurredAt)} · <span>{staff(h.actorId)}</span></div></li>)}</ol>}
     </>}
    </section>
   </div>

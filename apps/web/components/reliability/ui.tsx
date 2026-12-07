@@ -1,36 +1,33 @@
 "use client";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {Activity,ArchiveRestore,ChevronLeft,ChevronRight,ClipboardCheck,DatabaseBackup,LogIn,RefreshCw,RotateCw,ScrollText,ShieldCheck,Siren} from "lucide-react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {ChevronLeft,ChevronRight,LogIn} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
-import Link from "next/link";
+import {Badge as KitBadge,Button,StateMessage} from "../dashboards/kit";
+import type {StateKind,Tone as KitTone} from "../dashboards/kit";
+import {useStaffNames} from "../notes/use-staff-names";
 import {createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "./reliability.module.css";
-import {dictionaries,errorKey,safetyLabel,translate} from "../../lib/reliability/i18n";
+import {errorKey,safetyLabel,translate} from "../../lib/reliability/i18n";
 import type {Key,Lang} from "../../lib/reliability/i18n";
 import type {Failure,Result} from "../../lib/reliability/client";
 
-type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean};
-const RlContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true});
+type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean;who:(id:string|null|undefined)=>string};
+const RlContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,who:()=>"—"});
 export function useRl(){return useContext(RlContext);}
 
-const NAV:{href:string;slug:string;key:Key;id:string;icon:LucideIcon}[]=[
- {href:screenPath("M40-S01"),slug:"health",key:"nav.health",id:"M40-S01",icon:Activity},
- {href:screenPath("M40-S02"),slug:"incidents",key:"nav.incidents",id:"M40-S02",icon:Siren},
- {href:screenPath("M40-S03"),slug:"backups",key:"nav.backups",id:"M40-S03",icon:DatabaseBackup},
- {href:screenPath("M40-S04"),slug:"recovery",key:"nav.recovery",id:"M40-S04",icon:ArchiveRestore},
- {href:screenPath("M40-S05"),slug:"validation",key:"nav.validation",id:"M40-S05",icon:ClipboardCheck},
- {href:screenPath("M40-S06"),slug:"telemetry",key:"nav.telemetry",id:"M40-S06",icon:ScrollText},
- {href:"/workforce/reliability/posture",slug:"posture",key:"nav.posture",id:"M40-S07",icon:ShieldCheck}
-];
-export {NAV};
+const SCREEN:Record<string,string>={health:"M40-S01",incidents:"M40-S02",backups:"M40-S03",recovery:"M40-S04",validation:"M40-S05",telemetry:"M40-S06",posture:"M40-S07"};
 
-export function RlFrame({active,title,intro,children}:{active:string;title:Key;intro:Key;children:ReactNode}){
- useFacilityProfile();
+/** Page frame of these screens: the page title (the same words as the menu), a one-line description, then the task.
+ * The shell gives the padding and the menu; moving between these screens is the menu's job. */
+export function RlFrame({active,intro,children}:{active:string;intro:Key;children:ReactNode}){
  const [lang,setLang]=useShellLanguage();
+ useFacilityProfile();
+ const staff=useStaffNames();
  const [online,setOnline]=useState(true);
  useEffect(()=>{
   setOnline(navigator.onLine);
@@ -40,88 +37,74 @@ export function RlFrame({active,title,intro,children}:{active:string;title:Key;i
  },[]);
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const t=useCallback((k:Key,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
- const change=(value:string)=>{
-  const next:Lang=value==="fr"?"fr":"en";setLang(next);
- };
- return <RlContext.Provider value={{lang,t,online}}>
-  <div className={styles.root}>
-   <a className={styles.skip} href="#content">{t("skip")}</a>
-   <div className={styles.shell}>
-    <header className={styles.header}>
-     <div className={styles.headerText}>
-      <p className={styles.eyebrow} data-screen-id={NAV.find(n=>n.slug===active)?.id}>{t("app.subtitle")}</p>
-      <h1 className={styles.title}>{t(title)}</h1>
-      <p className={styles.intro}>{t(intro)}</p>
-     </div>
-     <OutsideShell><div className={styles.langBox}>
-      <label htmlFor="m40-lang">{t("lang.label")}</label>
-      <select id="m40-lang" className={styles.input} value={lang} onChange={e=>change(e.target.value)}>
-       <option value="en">English</option><option value="fr">Français</option>
-      </select>
-     </div></OutsideShell>
-    </header>
-    <nav aria-label={t("nav.label")}>
-     <ul className={styles.nav}>
-      {NAV.map(n=><li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={n.slug===active?"page":undefined}>
-       <n.icon className="icon-md" aria-hidden="true"/>{t(n.key)}</Link></li>)}
-     </ul>
-    </nav>
-    {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
-    <section id="content" tabIndex={-1}>{children}</section>
-   </div>
+ // People are shown by name. When the staff list cannot be read, or the person is not in it, the screen says so in words.
+ const who=useCallback((id:string|null|undefined)=>{
+  if(!id)return "—";
+  const hit=staff.people.find(p=>p.practitionerId.toLowerCase()===id.toLowerCase());
+  return hit?hit.displayName:lang==="fr"?"Nom non disponible":"Name not available";
+ },[staff,lang]);
+ return <RlContext.Provider value={{lang,t,online,who}}>
+  <div className={styles.root} data-screen-id={SCREEN[active]}>
+   <header className={styles.header}>
+    <div className={styles.headerText}>
+     <h1>{screenLabel(SCREEN[active],lang)}</h1>
+     <p className={styles.intro}>{t(intro)}</p>
+    </div>
+    <OutsideShell><div className={styles.langBox}>
+     <label htmlFor="m40-lang">{t("lang.label")}</label>
+     <select id="m40-lang" value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}>
+      <option value="en">English</option><option value="fr">Français</option>
+     </select>
+    </div></OutsideShell>
+   </header>
+   {!online&&<StateMessage kind="unavailable" message={t("state.offline")}/>}
+   {children}
   </div>
  </RlContext.Provider>;
 }
 
 export function Loading(){
  const {t}=useRl();
- return <div className={styles.state} role="status" aria-live="polite"><h3>{t("state.loading")}</h3></div>;
+ return <StateMessage kind="loading" message={t("state.loading")}/>;
 }
 export function Empty({hint=true,message}:{hint?:boolean;message?:Key}){
  const {t}=useRl();
- return <div className={styles.state} role="status"><h3>{t(message??"state.empty")}</h3>{hint&&<p>{t("state.emptyHint")}</p>}</div>;
+ return hint?<StateMessage kind="empty" title={t(message??"state.empty")} message={t("state.emptyHint")}/>:<StateMessage kind="empty" message={t(message??"state.empty")}/>;
 }
-/** Full-panel failure state for a failed load. */
+/** What a list shows when its read failed: what happened, what to do, and "Try again" where trying again can help. */
 export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void}){
- const {t}=useRl();
- const tone=failure.kind==="unauthorized"||failure.kind==="forbidden"?styles.bannerWarn:styles.bannerDanger;
+ const {t,lang}=useRl();
+ const kind:StateKind=failure.kind==="unauthorized"?"login":failure.kind==="forbidden"?"denied":failure.kind==="offline"||failure.kind==="notconfigured"?"unavailable":failure.kind==="notfound"?"empty":"error";
  let title:Key="state.error",hint:Key="state.errorHint";
  if(failure.kind==="unauthorized"){title="state.unauthorized";hint="state.unauthorizedHint";}
  else if(failure.kind==="forbidden"){title="state.forbidden";hint="state.forbiddenHint";}
  else if(failure.kind==="notfound"){title="state.notFound";hint="state.emptyHint";}
  else if(failure.kind==="offline"){title="state.offline";hint="state.errorHint";}
  else if(failure.kind==="notconfigured"){title="state.notConfigured";hint="state.errorHint";}
- return <div className={`${styles.banner} ${tone}`} role="alert">
-  <strong>{t(title)}</strong><p>{t(hint)}</p>
-  <div className={styles.actions}>
-   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/login?workspace=operations"><LogIn aria-hidden="true"/>{t("state.signIn")}</a>}
-   {onRetry&&failure.kind!=="unauthorized"&&failure.kind!=="forbidden"&&
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}><RotateCw aria-hidden="true"/>{t("common.retry")}</button>}
-  </div>
- </div>;
+ const canRetry=onRetry&&failure.kind!=="unauthorized"&&failure.kind!=="forbidden";
+ return <StateMessage kind={kind} lang={lang} title={t(title)} message={t(hint)} onRetry={canRetry?onRetry:undefined} retryLabel={t("common.retry")}
+  action={failure.kind==="unauthorized"?<Button href={"/login?workspace=operations"} icon={LogIn}>{t("state.signIn")}</Button>:undefined}/>;
 }
-/** Inline result of a failed action (409/422/403…). Safety codes are listed in plain words. */
+/** Result of a failed action, shown next to the action. Safety reasons are listed in plain words. */
 export function ActionError({failure,onReload}:{failure:Failure|null;onReload?:()=>void}){
  const {t,lang}=useRl();
  if(!failure)return null;
  if(failure.kind==="unauthorized")return <FailureView failure={failure}/>;
  const key=errorKey(failure.code);
- const msg=key==="err.generic"?t("err.generic",{code:failure.code}):t(key);
+ const msg=key==="err.generic"?t("err.generic",{code:failure.code.replace(/[_.\-]+/g," ")}):t(key);
  const stale=failure.code==="stale_version";
- return <div className={`${styles.banner} ${failure.kind==="conflict"||failure.kind==="invalid"?styles.bannerDanger:styles.bannerWarn}`} role="alert">
-  <strong>{msg}</strong>
-  {failure.details.length>0&&<p>{failure.details.map(d=>safetyLabel(lang,d)).join(" · ")}</p>}
-  {stale&&onReload&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onReload}><RefreshCw aria-hidden="true"/>{t("common.reload")}</button></div>}
- </div>;
+ return <div role="alert"><StateMessage kind={failure.kind==="forbidden"?"denied":"error"} lang={lang} title={msg} message={failure.details.map(d=>safetyLabel(lang,d)).join(" · ")}
+  onRetry={stale?onReload:undefined} retryLabel={t("common.reload")}/></div>;
 }
 export function Notice({children}:{children:ReactNode}){
  return <div className={`${styles.banner} ${styles.bannerOk}`} role="status">{children}</div>;
 }
 
 type Tone="info"|"ok"|"warn"|"danger"|"neutral";
+const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warning",danger:"urgent",neutral:undefined};
+/** A state in words; the colour only supports the word. */
 export function Badge({tone,children}:{tone:Tone;children:ReactNode}){
- const cls={info:styles.bInfo,ok:styles.bOk,warn:styles.bWarn,danger:styles.bDanger,neutral:styles.bNeutral}[tone];
- return <span className={`${styles.badge} ${cls}`}>{children}</span>;
+ return <KitBadge tone={KIT_TONE[tone]}>{children}</KitBadge>;
 }
 export function toneFor(status:string|null|undefined):Tone{
  switch(status){
@@ -133,22 +116,32 @@ export function toneFor(status:string|null|undefined):Tone{
  }
 }
 
-/** Loads a resource, discarding stale async results when inputs change or the screen unmounts. */
-export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:unknown[]){
+/**
+ * Loads a resource when the screen opens and keeps it fresh: it is read again every 30 seconds, when the page becomes visible and when the
+ * connection returns. A timed read keeps what is on screen and never interrupts typing; pass live=false for a read that fills a form.
+ * Results of an older request are discarded when inputs change or the screen unmounts.
+ */
+export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:unknown[],live=true){
  const [state,setState]=useState<{phase:"loading"|"ready"|"failed";data?:T;failure?:Failure}>({phase:"loading"});
  const [tick,setTick]=useState(0);
- const latest=useRef(0);
+ const latest=useRef(0),quiet=useRef(false),phase=useRef(state.phase);phase.current=state.phase;
  useEffect(()=>{
   const id=++latest.current;const ctl=new AbortController();
-  setState(s=>({phase:"loading",data:s.data}));
+  const silent=quiet.current&&phase.current==="ready";quiet.current=false;
+  if(!silent)setState(s=>({phase:"loading",data:s.data}));
   loader(ctl.signal).then(r=>{
    if(id!==latest.current)return;
-   setState(r.ok?{phase:"ready",data:r.data}:{phase:"failed",failure:r});
+   if(r.ok)setState({phase:"ready",data:r.data});
+   else if(!silent)setState({phase:"failed",failure:r});
   });
   return()=>ctl.abort();
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[...deps,tick]);
  const reload=useCallback(()=>setTick(x=>x+1),[]);
+ useAutoRefresh(()=>{
+  if(phase.current!=="ready"||document.activeElement?.matches("input,textarea,select"))return;
+  quiet.current=true;setTick(x=>x+1);
+ },live);
  return {...state,reload};
 }
 
@@ -162,26 +155,26 @@ export function Pager({page,size,total,onPage}:{page:number;size:number;total:nu
  const pages=Math.max(1,Math.ceil(total/size));
  return <div className={styles.pager}>
   <span role="status">{t("common.total",{total})} · {t("common.page",{page:page+1,pages})}</span>
-  <span className={styles.actions} style={{marginTop:0}}>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={page<=0} onClick={()=>onPage(page-1)}><ChevronLeft aria-hidden="true"/>{t("common.previous")}</button>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={pages<=page+1} onClick={()=>onPage(page+1)}>{t("common.next")}<ChevronRight aria-hidden="true"/></button>
+  <span className={styles.actions}>
+   <Button icon={ChevronLeft} disabled={page<=0} onClick={()=>onPage(page-1)}>{t("common.previous")}</Button>
+   <Button icon={ChevronRight} disabled={pages<=page+1} onClick={()=>onPage(page+1)}>{t("common.next")}</Button>
   </span>
  </div>;
 }
-/** A button that is either wired to an action or disabled WITH a visible reason. */
-export function ActionButton({label,onClick,reason,tone="primary",busy,icon:Icon}:{icon?:LucideIcon;label:string;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean}){
+/** A button that is either wired to an action or disabled with the reason written under it. */
+export function ActionButton({label,icon,onClick,reason,tone="primary",busy}:{label:string;icon?:LucideIcon;onClick:()=>void;reason?:string|null;tone?:"primary"|"secondary"|"danger";busy?:boolean}){
  const {online,t}=useRl();
  const why=reason??(!online?t("disabled.offline"):null);
- const cls=tone==="danger"?styles.btnDanger:tone==="secondary"?styles.btnSecondary:"";
  const id=useId();
- return <span>
-  <button type="button" className={`${styles.btn} ${cls}`} disabled={!!why||busy} aria-describedby={why?id:undefined} onClick={onClick}>{Icon&&<Icon aria-hidden="true"/>}{label}</button>
-  {why&&<span id={id} className={styles.actionNote} style={{display:"block"}}>{why}</span>}
+ return <span className={styles.action}>
+  <Button variant={tone} icon={icon} disabled={!!why} busy={busy} aria-describedby={why?id:undefined} onClick={onClick}>{label}</Button>
+  {why&&<span id={id} className={styles.actionNote}>{why}</span>}
  </span>;
 }
-export function fmtTime(lang:Lang,iso:string|null|undefined):string{
+export function fmtTime(_lang:Lang,iso:string|null|undefined):string{
  if(!iso)return "—";
- const d=new Date(iso);
- return Number.isNaN(d.getTime())?"—":showTime(d);
+ return Number.isNaN(new Date(iso).getTime())?"—":showTime(iso);
 }
-export {styles,dictionaries};
+/** A readable form of an internal key ("WARD_GROUP" → "Ward group"); used only when no proper label exists. */
+export function humanize(key:string|null|undefined):string{if(!key)return "—";const s=String(key).replace(/[_.\-:]+/g," ").replace(/([a-z])([A-Z])/g,"$1 $2").trim().toLowerCase();return s.charAt(0).toUpperCase()+s.slice(1);}
+export {styles};

@@ -1,31 +1,35 @@
 "use client";
+/**
+ * Laboratory settings: tests, reference ranges, critical limits, specimen rejection reasons and the critical result escalation timer.
+ * A new value is a proposal; it applies only after a DIFFERENT authorised person activates it (the laboratory service refuses the proposer
+ * and checks the permissions). Nothing is suggested here: every value and its source come from the hospital.
+ */
 import {useCallback,useEffect,useState} from "react";
-import {LAB_REFERENCE_SYSTEM,OfferedLabPicker} from "./OfferedLabPicker";
 import type {ReactNode} from "react";
-import {Archive,Check,Send,X} from "lucide-react";
-import {Field,FormActions,FormError,FormSection,RequiredNote,StateMessage,WorklistTable} from "../dashboards/kit";
-import {UnreadList} from "../app-shell/ListRead";
+import {Archive,Check,RotateCw,Send,X} from "lucide-react";
+import {Badge,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,TabList,TabPanel,WorklistTable,type ConfirmRequest} from "../dashboards/kit";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {labSettingBody,LAB_SETTING_KINDS,type LabSettingKind} from "../../lib/lab/settings";
-const I={size:20,"aria-hidden":true} as const;
-/**
- * M11 laboratory settings (governed configuration): test catalogue, reference intervals, critical limits, rejection reasons and the critical-result
- * escalation timer. A proposal is used only after a DIFFERENT person activates it (the service refuses the proposer and checks the permissions).
- * Nothing is pre-filled or suggested: every value and its source come from the hospital.
- */
+import {LAB_REFERENCE_SYSTEM,OfferedLabPicker} from "./OfferedLabPicker";
+import css from "./lab-workspace.module.css";
+
 type Row=Record<string,unknown>;
 type Locale="en"|"fr";
 const text={
- en:{title:"Laboratory settings",intro:"A new value is a proposal. It applies only after a different authorised person activates it. Clinical values come from the hospital's approved source.",
-  kind:"Setting group",kinds:{TEST:"Tests",REFERENCE_INTERVAL:"Reference intervals",CRITICAL_LIMIT:"Critical limits",REJECTION_REASON:"Specimen rejection reasons",ESCALATION_TIMER:"Critical result escalation timer"} as Record<LabSettingKind,string>,
-  labels:{testCode:"Test code",display:"Name shown to staff",terminologySystem:"Terminology system",terminologyCode:"Terminology code",specimenTypeCode:"Specimen type code",requiredAnalytes:"Required analyte codes, separated by commas",analyteCode:"Analyte code",unit:"Unit",lowerBound:"Lower limit",upperBound:"Upper limit",reasonCode:"Reason code",timerSeconds:"Seconds before escalation",escalateToRoleCode:"Role code to escalate to",sourceRef:"Source of the value (document, committee decision)"} as Record<string,string>,
-  propose:"Propose",activate:"Activate",reject:"Reject",retire:"Retire",note:"Reason for rejecting",value:"Value",version:"Version",status:"Status",source:"Source",action:"Action",none:"No version yet.",
-  invalid:"Check the values. Each required field and the source must be filled; a limit needs at least one bound.",noteRequired:"Enter the reason for rejecting."},
- fr:{title:"Paramètres du laboratoire",intro:"Une nouvelle valeur est une proposition. Elle s’applique seulement après son activation par une autre personne autorisée. Les valeurs cliniques viennent de la source approuvée de l’hôpital.",
-  kind:"Groupe de paramètres",kinds:{TEST:"Examens",REFERENCE_INTERVAL:"Intervalles de référence",CRITICAL_LIMIT:"Limites critiques",REJECTION_REASON:"Motifs de rejet d’échantillon",ESCALATION_TIMER:"Délai d’escalade des résultats critiques"} as Record<LabSettingKind,string>,
-  labels:{testCode:"Code de l’examen",display:"Nom affiché au personnel",terminologySystem:"Système terminologique",terminologyCode:"Code terminologique",specimenTypeCode:"Code du type d’échantillon",requiredAnalytes:"Codes des analytes requis, séparés par des virgules",analyteCode:"Code de l’analyte",unit:"Unité",lowerBound:"Limite inférieure",upperBound:"Limite supérieure",reasonCode:"Code du motif",timerSeconds:"Secondes avant escalade",escalateToRoleCode:"Code du rôle destinataire de l’escalade",sourceRef:"Source de la valeur (document, décision du comité)"} as Record<string,string>,
-  propose:"Proposer",activate:"Activer",reject:"Rejeter",retire:"Retirer",note:"Motif du rejet",value:"Valeur",version:"Version",status:"État",source:"Source",action:"Action",none:"Aucune version pour l’instant.",
-  invalid:"Vérifiez les valeurs. Chaque champ requis et la source doivent être remplis ; une limite exige au moins une borne.",noteRequired:"Saisissez le motif du rejet."},
+ en:{intro:"A new value is a proposal. It applies only after a different authorised person activates it. Clinical values come from the hospital's approved source.",
+  groups:"Setting groups",kinds:{TEST:"Tests",REFERENCE_INTERVAL:"Reference ranges",CRITICAL_LIMIT:"Critical limits",REJECTION_REASON:"Rejection reasons",ESCALATION_TIMER:"Escalation timer"} as Record<LabSettingKind,string>,
+  labels:{testCode:"Test code",display:"Name shown to staff",terminologySystem:"Terminology system",terminologyCode:"Terminology code",specimenTypeCode:"Specimen type code",requiredAnalytes:"Analyte codes, separated by commas",analyteCode:"Analyte code",unit:"Unit",lowerBound:"Lower limit",upperBound:"Upper limit",reasonCode:"Reason code",timerSeconds:"Seconds before escalation",escalateToRoleCode:"Role to escalate to",sourceRef:"Source of the value (document or committee decision)"} as Record<string,string>,
+  boundHint:"Fill in at least one of the two limits.",proposeSection:"Propose a new value",propose:"Propose",current:"Values",activate:"Activate",reject:"Reject",retire:"Retire",note:"Reason for rejecting a proposal",
+  value:"Value",version:"Version",state:"Status",source:"Source",action:"Action",none:"No value yet.",loading:"Loading…",failed:"The settings could not be loaded. Nothing was changed.",retry:"Try again",
+  invalid:"Fill in every required field and the source. A range or limit needs at least one bound.",noteRequired:"Give the reason for rejecting.",
+  confirmActivate:"Activate this value? It applies to the laboratory at once.",confirmReject:"Reject this proposal?",confirmRetire:"Retire this value? The laboratory stops using it at once."},
+ fr:{intro:"Une nouvelle valeur est une proposition. Elle s’applique seulement après son activation par une autre personne autorisée. Les valeurs cliniques viennent de la source approuvée de l’hôpital.",
+  groups:"Groupes de paramètres",kinds:{TEST:"Examens",REFERENCE_INTERVAL:"Intervalles de référence",CRITICAL_LIMIT:"Limites critiques",REJECTION_REASON:"Motifs de rejet",ESCALATION_TIMER:"Délai d’escalade"} as Record<LabSettingKind,string>,
+  labels:{testCode:"Code de l’examen",display:"Nom affiché au personnel",terminologySystem:"Système terminologique",terminologyCode:"Code terminologique",specimenTypeCode:"Code du type d’échantillon",requiredAnalytes:"Codes des analytes, séparés par des virgules",analyteCode:"Code de l’analyte",unit:"Unité",lowerBound:"Limite inférieure",upperBound:"Limite supérieure",reasonCode:"Code du motif",timerSeconds:"Secondes avant escalade",escalateToRoleCode:"Rôle destinataire de l’escalade",sourceRef:"Source de la valeur (document ou décision du comité)"} as Record<string,string>,
+  boundHint:"Renseignez au moins une des deux limites.",proposeSection:"Proposer une nouvelle valeur",propose:"Proposer",current:"Valeurs",activate:"Activer",reject:"Rejeter",retire:"Retirer",note:"Motif du rejet d’une proposition",
+  value:"Valeur",version:"Version",state:"État",source:"Source",action:"Action",none:"Aucune valeur pour l’instant.",loading:"Chargement…",failed:"Les paramètres n’ont pas pu être chargés. Rien n’a été modifié.",retry:"Réessayer",
+  invalid:"Renseignez chaque champ obligatoire et la source. Un intervalle ou une limite exige au moins une borne.",noteRequired:"Indiquez le motif du rejet.",
+  confirmActivate:"Activer cette valeur ? Elle s’applique aussitôt au laboratoire.",confirmReject:"Rejeter cette proposition ?",confirmRetire:"Retirer cette valeur ? Le laboratoire cesse aussitôt de l’utiliser."},
 };
 const FIELDS:Record<LabSettingKind,string[]>={
  TEST:["testCode","display","terminologySystem","terminologyCode","specimenTypeCode","requiredAnalytes"],
@@ -35,45 +39,67 @@ const FIELDS:Record<LabSettingKind,string[]>={
  ESCALATION_TIMER:["timerSeconds","escalateToRoleCode"],
 };
 const s=(v:unknown)=>v==null?"":String(v);
-export function LabSettings({lang,get,post,busy}:{lang:Locale;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<boolean>;busy:boolean}){
+const isBound=(k:string)=>k==="lowerBound"||k==="upperBound";
+type Lists=Record<LabSettingKind,Row[]|null>;
+const NOTHING=Object.fromEntries(LAB_SETTING_KINDS.map(k=>[k,null])) as Lists;
+
+export function LabSettings({lang,get,post,busy,confirm}:{lang:Locale;get:<X,>(route:string,optional?:boolean)=>Promise<X|null>;post:(route:string,body?:Record<string,unknown>)=>Promise<boolean>;busy:boolean;confirm:(request:ConfirmRequest)=>Promise<boolean>}){
  const t=text[lang];
- const [open,setOpen]=useState(false);
- const [kind,setKind]=useState<LabSettingKind>("TEST"),[rows,setRows]=useState<Row[]|null>(null);
- const [f,setF]=useState<Record<string,string>>({}),[note,setNote]=useState(""),[error,setError]=useState("");
- const load=useCallback(async()=>{setRows(null);const r=await get<{versions:Row[]}>("config/"+kind);setRows(r&&Array.isArray(r.versions)?r.versions:null);},[get,kind]);
- useEffect(()=>{if(open)void load();},[load,open]);
- const propose=()=>{
+ const [kind,setKind]=useState<LabSettingKind>("TEST"),[lists,setLists]=useState<Lists>(NOTHING),[failed,setFailed]=useState(false);
+ const [f,setF]=useState<Record<string,string>>({}),[note,setNote]=useState(""),[error,setError]=useState(""),[noteError,setNoteError]=useState("");
+ // Every group is read on open so each tab can show how many proposals wait for a decision.
+ const load=useCallback(async()=>{
+  const found=await Promise.all(LAB_SETTING_KINDS.map(k=>get<{versions:Row[]}>("config/"+k,true)));
+  setLists(Object.fromEntries(LAB_SETTING_KINDS.map((k,i)=>[k,found[i]&&Array.isArray(found[i]?.versions)?found[i]!.versions:null])) as Lists);
+  setFailed(found.some(r=>!r));
+ },[get]);
+ useEffect(()=>{void load();},[load]);
+ const versions=lists[kind];
+ const propose=async()=>{
   const body=labSettingBody(kind,f);
   if(!body){setError(t.invalid);return;}
   setError("");
-  void post("config/"+kind,body).then(ok=>{if(ok){setF({});void load();}});
- };
- const review=(id:string,decision:"ACTIVATE"|"REJECT")=>{
-  if(decision==="REJECT"&&!note.trim()){setError(t.noteRequired);return;}
-  setError("");
-  void post("config/versions/"+id+"/review",{decision,...(decision==="REJECT"?{note:note.trim()}:{})}).then(ok=>{if(ok)void load();});
+  if(await post("config/"+kind,body)){setF({});void load();}
  };
  const value=(r:Row):string=>[s(r.display),s(r.testCode),s(r.analyteCode),Array.isArray(r.requiredAnalytes)?r.requiredAnalytes.join(", "):"",s(r.specimenTypeCode),
   r.lowerBound!=null||r.upperBound!=null?s(r.lowerBound??"…")+" – "+s(r.upperBound??"…"):"",s(r.unit),s(r.reasonCode),r.timerSeconds!=null?s(r.timerSeconds)+" s":"",s(r.escalateToRoleCode)].filter(Boolean).join(" · ");
- const actionsFor=(r:Row):ReactNode=>r.status==="PROPOSED"?<><button type="button" disabled={busy} onClick={()=>review(s(r.configId),"ACTIVATE")}><Check {...I}/>{t.activate}</button><button type="button" disabled={busy} onClick={()=>review(s(r.configId),"REJECT")}><X {...I}/>{t.reject}</button></>
-  :r.status==="ACTIVE"?<button type="button" disabled={busy} onClick={()=>void post("config/versions/"+s(r.configId)+"/retire",{}).then(ok=>{if(ok)void load();})}><Archive {...I}/>{t.retire}</button>:null;
- return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>{t.title}</summary>
-  {open&&<><p>{t.intro}</p>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
+ const decide=async(r:Row,decision:"ACTIVATE"|"REJECT")=>{
+  if(decision==="REJECT"&&!note.trim()){setNoteError(t.noteRequired);return;}
+  setNoteError("");
+  if(!await confirm({title:decision==="ACTIVATE"?t.activate:t.reject,message:`${decision==="ACTIVATE"?t.confirmActivate:t.confirmReject} ${t.kinds[kind]}: ${value(r)}`,confirmLabel:decision==="ACTIVATE"?t.activate:t.reject,tone:decision==="ACTIVATE"?"primary":"danger"}))return;
+  if(await post("config/versions/"+s(r.configId)+"/review",{decision,...(decision==="REJECT"?{note:note.trim()}:{})})){setNote("");void load();}
+ };
+ const retire=async(r:Row)=>{
+  if(!await confirm({title:t.retire,message:`${t.confirmRetire} ${t.kinds[kind]}: ${value(r)}`,confirmLabel:t.retire,tone:"danger"}))return;
+  if(await post("config/versions/"+s(r.configId)+"/retire"))void load();
+ };
+ const actionsFor=(r:Row):ReactNode=>r.status==="PROPOSED"?<div className={css.rowActions}>
+   <button type="button" className={css.secondary} disabled={busy} onClick={()=>void decide(r,"ACTIVATE")}><Check aria-hidden="true"/>{t.activate}</button>
+   <button type="button" className={css.danger} disabled={busy} onClick={()=>void decide(r,"REJECT")}><X aria-hidden="true"/>{t.reject}</button></div>
+  :r.status==="ACTIVE"?<button type="button" className={css.danger} disabled={busy} onClick={()=>void retire(r)}><Archive aria-hidden="true"/>{t.retire}</button>:"—";
+ return <div className={css.stack}>
+  <p className={css.helper}>{t.intro}</p>
+  <TabList tabs={LAB_SETTING_KINDS.map(k=>({key:k,label:t.kinds[k],count:lists[k]?.filter(r=>r.status==="PROPOSED").length}))} active={kind} onChange={next=>{setKind(next);setF({});setError("");setNoteError("");}} label={t.groups} idPrefix="lab-settings"/>
+  <TabPanel idPrefix="lab-settings" tabKey={kind} active className={css.stack}>
+   <Panel title={t.current+" · "+t.kinds[kind]}>
+    {!versions?(failed?<StateMessage kind="error" message={t.failed} action={<button type="button" className={css.secondary} onClick={()=>void load()}><RotateCw aria-hidden="true"/>{t.retry}</button>}/>:<StateMessage kind="loading" message={t.loading}/>)
+     :!versions.length?<StateMessage kind="empty" message={t.none}/>:<>
+      {versions.some(r=>r.status==="PROPOSED")&&<div className="form-stack"><Field lang={lang} label={t.note} error={noteError}><input id="m11set-note" value={note} maxLength={300} onChange={e=>setNote(e.target.value)}/></Field></div>}
+      <WorklistTable caption={t.kinds[kind]} rows={versions} rowKey={r=>s(r.configId)} columns={[
+       {key:"value",label:t.value,render:value},{key:"version",label:t.version,numeric:true,render:r=>s(r.version)},{key:"source",label:t.source,render:r=>s(r.sourceRef)},
+       {key:"status",label:t.state,render:r=><Badge tone={r.status==="ACTIVE"?"good":r.status==="PROPOSED"?"warning":undefined}>{stateLabel(r.status,lang)}</Badge>},
+       {key:"action",label:t.action,render:actionsFor}]}/>
+     </>}
+   </Panel>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void propose();}}>
     <RequiredNote lang={lang}/>
-    <FormSection legend={t.kinds[kind]} columns={2}>
-     <Field lang={lang} label={t.kind}><select id="m11set-kind" value={kind} onChange={e=>{setKind(e.target.value as LabSettingKind);setF({});setError("");}}>{LAB_SETTING_KINDS.map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></Field>
+    <FormSection legend={t.proposeSection+" · "+t.kinds[kind]} columns={2}>
      {kind==="TEST"&&<OfferedLabPicker lang={lang} value={f.terminologySystem===LAB_REFERENCE_SYSTEM?f.terminologyCode??"":""} onPick={(x,display)=>setF(v=>({...v,testCode:x.refCode,display,terminologySystem:LAB_REFERENCE_SYSTEM,terminologyCode:x.refCode,sourceRef:"Cameroon national laboratory reference CM-2026-12-06 ("+x.refCode+")"}))}/>}
-     {[...FIELDS[kind],"sourceRef"].map(k=><Field key={k} lang={lang} label={t.labels[k]} required={k!=="lowerBound"&&k!=="upperBound"}><input id={"m11set-"+k} type={k==="timerSeconds"?"number":"text"} min={k==="timerSeconds"?1:undefined} step={k==="timerSeconds"?1:undefined} inputMode={k==="lowerBound"||k==="upperBound"?"decimal":k==="timerSeconds"?"numeric":undefined} value={f[k]??""} autoComplete="off" spellCheck={false} onChange={e=>setF(x=>({...x,[k]:e.target.value}))}/></Field>)}
+     {[...FIELDS[kind],"sourceRef"].map(k=><Field key={k} lang={lang} label={t.labels[k]} required={!isBound(k)} hint={isBound(k)?t.boundHint:undefined}><input id={"m11set-"+k} type={k==="timerSeconds"?"number":"text"} min={k==="timerSeconds"?1:undefined} step={k==="timerSeconds"?1:undefined} inputMode={isBound(k)?"decimal":k==="timerSeconds"?"numeric":undefined} value={f[k]??""} autoComplete="off" spellCheck={false} onChange={e=>setF(x=>({...x,[k]:e.target.value}))}/></Field>)}
     </FormSection>
     <FormError message={error}/>
-    <FormActions primary={t.propose} icon={<Send {...I}/>} busy={busy}/>
+    <FormActions primary={t.propose} primaryClassName={css.primary} icon={<Send aria-hidden="true"/>} busy={busy}/>
    </form>
-   {!rows?<UnreadList/>:!rows.length?<StateMessage kind="empty" message={t.none}/>:<>
-    {rows.some(r=>r.status==="PROPOSED")&&<div className="form-stack"><Field lang={lang} label={t.note}><input id="m11set-note" value={note} maxLength={300} onChange={e=>setNote(e.target.value)}/></Field></div>}
-    <WorklistTable caption={t.kinds[kind]} rows={rows} rowKey={r=>s(r.configId)} columns={[
-     {key:"value",label:t.value,render:value},{key:"version",label:t.version,render:(r:Row)=>s(r.version)},{key:"source",label:t.source,render:(r:Row)=>s(r.sourceRef)},
-     {key:"status",label:t.status,render:(r:Row)=>stateLabel(r.status,lang)},{key:"action",label:t.action,render:actionsFor}]}/></>}
-  </>}
- </details>;
+  </TabPanel>
+ </div>;
 }

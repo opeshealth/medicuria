@@ -1,9 +1,15 @@
-.gatePanel{max-width:100%;margin:12px 0;font-size:1rem;line-height:1.5;overflow-wrap:anywhere}
-.gatePanel summary{cursor:pointer;min-height:44px;font-weight:600}
-.gatePanel .actions{display:flex;flex-wrap:wrap;gap:10px}
-.gatePanel .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;min-height:44px;padding:8px 14px;border:1px solid #64748b;border-radius:8px;background:#fff;color:#073656;cursor:pointer}
-.gatePanel .btn:focus-visible,.gatePanel summary:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
-.gatePanel .btn:disabled{cursor:wait}
-.gatePreview{display:block;width:min(100%,32rem);height:auto;max-height:60vh;object-fit:contain;background:#172b4d;margin-block:12px}
-
-@media(max-width:767px){.gatePanel summary,.gatePanel .btn{min-height:48px}}
+/* Gate scanning shown on a staff home page. Tokens from app/globals.css only. */
+.gatePanel{min-width:0;border:1px solid var(--border);border-radius:var(--radius-control);padding:var(--space-2) var(--space-3);overflow-wrap:anywhere}
+.gatePanel>*{margin:0}.gatePanel>*+*{margin-top:var(--space-3)}
+.gatePanel summary{cursor:pointer;min-height:var(--control-height);display:flex;align-items:center;font-weight:600;color:var(--navy)}
+.gatePanel summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.gatePreview{display:block;width:100%;max-width:var(--content-form-max);height:auto;max-height:60vh;object-fit:contain;background:var(--navy);border-radius:var(--radius-control)}
+.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3);min-width:0}
+.stack>*{margin:0}
+.inline{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9)*3)),1fr));gap:var(--space-3);align-items:end}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:var(--space-1) var(--space-3);margin:0}
+.kv>div{display:contents}
+.kv dt{font-weight:600;color:var(--muted)}.kv dd{margin:0}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
+.list li{border:1px solid var(--border);border-radius:var(--radius-control);padding:var(--space-2) var(--space-3);background:var(--surface)}

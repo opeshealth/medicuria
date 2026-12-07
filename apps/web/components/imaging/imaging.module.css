@@ -1,9 +1,24 @@
-/* v2.4 layout: one navy primary per action group, other buttons secondary (white, navy text); 44px+ targets; visible focus; tables scroll inside their frame at 375px. Composed over the shared referrals.module.css root. */
-.root button{background:var(--surface,#fff);border:1px solid var(--control-border,#64748b);color:var(--navy,#073656);min-height:48px;border-radius:8px}
-.root button.primaryAction{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label)}
-.root button:disabled,.root button.primaryAction:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
-.root button[aria-pressed="true"]{color:var(--selected-fg);background:var(--selected-bg);border-color:var(--navy,#073656)}
-.root button:focus-visible,.root a:focus-visible,.root input:focus-visible,.root select:focus-visible,.root textarea:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
-/* Action icons: one size and gap; cards use the shared card radius. */
-.root button,.root a{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}.root a svg,.root button svg{width:var(--icon-md);height:var(--icon-md);flex:none}
-.root .panel{border-radius:var(--radius-card)}
+/* Imaging screens: flat layout on the shared tokens only. Buttons, fields, tabs, tables and states come from globals.css and the dashboard kit. */
+.root{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);min-width:0;color:var(--text)}
+.head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-3)}
+.head h1{margin:0}
+.lang{display:flex;flex-direction:column;gap:var(--space-2);font-size:var(--type-label);font-weight:var(--weight-label)}
+.scope{display:contents;border:0;padding:0;margin:0;min-width:0}
+.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4);min-width:0}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.actions a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);font-weight:var(--weight-label)}
+.actions a svg{width:var(--icon-md);height:var(--icon-md);flex:none}
+.search{display:flex;flex-direction:column;gap:var(--space-2);max-width:var(--content-reading-max)}
+.notice{margin:0;padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--subtle);overflow-wrap:anywhere}
+.helper{margin:0;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9)*3)),1fr));gap:var(--space-3);margin:0}
+.facts dt{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.facts dd{margin:0;overflow-wrap:anywhere}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
+.list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);padding:var(--space-3);border:1px solid var(--divider);border-radius:var(--radius-card);min-width:0}
+.list li>span{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-width:0;overflow-wrap:anywhere}
+.version{display:grid;gap:var(--space-3);padding:var(--space-3);border:1px solid var(--divider);border-radius:var(--radius-card)}
+.version h3{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:0}
+.version dd{white-space:pre-wrap}
+.wide{grid-column:1/-1}
+@media print{.actions,.search{display:none}}

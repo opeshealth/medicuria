@@ -1,10 +1,11 @@
 "use client";
-import {Check,RefreshCw,Save,Search,Send,Undo2} from "lucide-react";
+import {Check,Save,Search,Send,Undo2} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useState} from "react";
+import {StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -22,26 +23,26 @@ type Pending=Outcome&{encounterId:string;patientId:string;ownProposal:boolean};
 type Consent={decision:string;basis:string;recordedAt:string};
 const OUTCOMES=["DISCHARGED","LEFT_AGAINST_ADVICE","DECEASED","ADMISSION_CANCELLED"] as const;
 const dict={
- en:{census:"Census and throughput",readAt:"Read from the placement ledger at",window:"Window (days)",refresh:"Refresh",ward:"Ward",inService:"In service",occupied:"Occupied",free:"Free",rate:"Occupancy %",longest:"Longest stay (h)",average:"Average stay (h)",
+ en:{census:"Census and throughput",readAt:"Figures as recorded at",window:"Window (days)",ward:"Ward",inService:"In service",occupied:"Occupied",free:"Free",rate:"Occupancy %",longest:"Longest stay (h)",average:"Average stay (h)",
   facility:"Facility total",admissions:"Admissions",discharged:"Discharged",deceased:"Deceased",transfers:"Transfers out",inError:"Released in error",los:"Length of stay of closed encounters (hours)",
   encounters:"Encounters",mean:"Mean",median:"Median",min:"Min",max:"Max",none:"No closed encounter in the window.",
-  note:"Counts come from the bed ledger of your facility only. No patient identifiers are shown.",
-  signin:"Hospital sign-in required.",forbidden:"Your role cannot access these figures.",unavailable:"ADT service unavailable.",
-  disposition:"Outcome and admission consent",outcome:"Outcome",reason:"Reason (3 to 500 characters)",pending:"Outcomes waiting for confirmation",noPending:"No outcome is waiting for confirmation.",review:"Review",yours:"Your proposal: another person must confirm it.",proposedAt:"Proposed",patient:"Patient",action:"Action",more:"Only the 100 oldest proposals are shown.",consentTitle:"Admission consent evidence",lastConsent:"Latest consent evidence",noConsent:"No consent evidence recorded for this encounter.",consentUnread:"Consent evidence could not be read.",needStay:"Choose the patient and the encounter.",needReason:"Enter a reason of at least 3 characters.",needEvidence:"Enter the consent record reference.",GRANTED:"Granted",REFUSED:"Refused",WITHDRAWN:"Withdrawn",PATIENT:"Patient",LEGAL_REPRESENTATIVE:"Legal representative",propose:"Propose outcome",
-  lookup:"Show outcome",confirm:"Confirm outcome",withdraw:"Withdraw proposal",
+  note:"Counts cover the beds of your hospital only. No patient is named.",
+  signin:"Hospital sign-in required.",forbidden:"Your role cannot access these figures.",unavailable:"The figures could not be loaded.",
+  disposition:"Outcome and admission consent",outcome:"Outcome",reason:"Reason (3 to 500 characters)",pending:"Outcomes waiting for confirmation",noPending:"No outcome is waiting for confirmation.",review:"Review",yours:"Your proposal: another person must confirm it.",proposedAt:"Proposed",patient:"Patient",action:"Action",more:"Only the 100 oldest proposals are shown.",consentTitle:"Admission consent evidence",lastConsent:"Latest consent evidence",noConsent:"No consent evidence recorded for this encounter.",consentUnread:"Consent evidence could not be read.",needStay:"Choose the patient and the stay.",needReason:"Enter a reason of at least 3 characters.",needEvidence:"Enter the consent record reference.",GRANTED:"Granted",REFUSED:"Refused",WITHDRAWN:"Withdrawn",PATIENT:"Patient",LEGAL_REPRESENTATIVE:"Legal representative",propose:"Propose outcome",
+  confirm:"Confirm outcome",withdraw:"Withdraw proposal",
   makerChecker:"An outcome is proposed by one person and confirmed by a different person; a death needs its own confirmation right. Confirmation ends the bed stay.",
   consentDecision:"Consent decision",consentBasis:"Consent basis",evidence:"Consent record reference",recordConsent:"Record consent evidence",
-  denied:"Action refused: ",success:"The server accepted the action.",invalid:"Check the entered values.",current:"Current outcome",noOutcome:"No outcome recorded for this encounter."},
- fr:{census:"Recensement et débit",readAt:"Lu dans le registre des placements à",window:"Fenêtre (jours)",refresh:"Actualiser",ward:"Service",inService:"En service",occupied:"Occupés",free:"Libres",rate:"Occupation %",longest:"Séjour le plus long (h)",average:"Séjour moyen (h)",
+  denied:"Action refused: ",success:"Saved.",invalid:"Check the entered values.",current:"Current outcome",noOutcome:"No outcome recorded for this stay.",loading:"Loading…",confirmFor:"for",yes:"Confirm"},
+ fr:{census:"Recensement et débit",readAt:"Chiffres enregistrés à",window:"Fenêtre (jours)",ward:"Service",inService:"En service",occupied:"Occupés",free:"Libres",rate:"Occupation %",longest:"Séjour le plus long (h)",average:"Séjour moyen (h)",
   facility:"Total de l'établissement",admissions:"Admissions",discharged:"Sorties",deceased:"Décès",transfers:"Transferts sortants",inError:"Libérés par erreur",los:"Durée de séjour des séjours clos (heures)",
   encounters:"Séjours",mean:"Moyenne",median:"Médiane",min:"Min",max:"Max",none:"Aucun séjour clos dans la fenêtre.",
-  note:"Les chiffres proviennent uniquement du registre des lits de votre établissement. Aucun identifiant de patient n'est affiché.",
-  signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas de voir ces chiffres.",unavailable:"Service ADT indisponible.",
+  note:"Les chiffres portent uniquement sur les lits de votre hôpital. Aucun patient n'est nommé.",
+  signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas de voir ces chiffres.",unavailable:"Les chiffres n'ont pas pu être chargés.",
   disposition:"Issue du séjour et consentement à l'admission",outcome:"Issue",reason:"Motif (3 à 500 caractères)",pending:"Issues en attente de confirmation",noPending:"Aucune issue n'attend de confirmation.",review:"Examiner",yours:"Votre proposition : une autre personne doit la confirmer.",proposedAt:"Proposée",patient:"Patient",action:"Action",more:"Seules les 100 propositions les plus anciennes sont affichées.",consentTitle:"Preuve de consentement à l'admission",lastConsent:"Dernière preuve de consentement",noConsent:"Aucune preuve de consentement enregistrée pour ce séjour.",consentUnread:"La preuve de consentement n'a pas pu être lue.",needStay:"Choisissez le patient et le séjour.",needReason:"Saisissez un motif d'au moins 3 caractères.",needEvidence:"Saisissez la référence du dossier de consentement.",GRANTED:"Accordé",REFUSED:"Refusé",WITHDRAWN:"Retiré",PATIENT:"Patient",LEGAL_REPRESENTATIVE:"Représentant légal",propose:"Proposer l'issue",
-  lookup:"Afficher l'issue",confirm:"Confirmer l'issue",withdraw:"Retirer la proposition",
+  confirm:"Confirmer l'issue",withdraw:"Retirer la proposition",
   makerChecker:"Une issue est proposée par une personne et confirmée par une autre ; un décès exige un droit de confirmation distinct. La confirmation met fin au séjour en lit.",
   consentDecision:"Décision de consentement",consentBasis:"Fondement du consentement",evidence:"Référence du dossier de consentement",recordConsent:"Enregistrer la preuve de consentement",
-  denied:"Action refusée : ",success:"Action acceptée par le serveur.",invalid:"Vérifiez les valeurs saisies.",current:"Issue actuelle",noOutcome:"Aucune issue enregistrée pour ce séjour."}
+  denied:"Action refusée : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",current:"Issue actuelle",noOutcome:"Aucune issue enregistrée pour ce séjour.",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer"}
 } as const;
 const n=(v:number|undefined)=>v===undefined||v===null?"—":String(v);
 
@@ -59,15 +60,15 @@ export function CensusPanel({lang}:{lang:Locale}){
   setNotice(serverMessage(f.error,lang));setState(f.status===401?"signin":f.status===403?"forbidden":"error");
  },[days]);
  useEffect(()=>{void load();},[load]);
+ useAutoRefresh(load,state==="ready");
  return <div className={styles.panel}>
   <div className={styles.head}><h2>{t.census}</h2>
-   <label className={styles.field} htmlFor="adt-days">{t.window}<select id="adt-days" value={days} onChange={e=>setDays(e.target.value)}><option>1</option><option>7</option><option>30</option><option>90</option></select></label>
-   <button className={act.secondary+" button"} type="button" onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
+   <label className={styles.field} htmlFor="adt-days">{t.window}<select id="adt-days" value={days} onChange={e=>setDays(e.target.value)}><option>1</option><option>7</option><option>30</option><option>90</option></select></label></div>
   <p className={styles.warning} role="note">{t.note}</p>
-  {state==="loading"&&<p role="status">Loading / Chargement</p>}
+  {state==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
+  {state==="error"&&<StateMessage kind="error" message={t.unavailable+(notice?" "+notice:"")} onRetry={()=>void load()} lang={lang}/>}
   {state==="ready"&&census&&th&&los&&<div aria-live="polite">
    <p role="status">{t.readAt} {showTime(census.asOf,{seconds:true})}</p>
    <dl className={bb.kpiStrip} aria-label={t.facility}>
@@ -108,7 +109,7 @@ export function CensusPanel({lang}:{lang:Locale}){
  </div>;
 }
 
-/** Outcome (discharged / left against advice / deceased / admission cancelled) and admission-consent evidence (M04-S05). Maker-checker is enforced by the server. */
+/** Outcome (discharged / left against advice / deceased / admission cancelled) and admission-consent evidence (M04-S05). A different person must confirm; the record service enforces it. */
 export function DispositionPanel({lang}:{lang:Locale}){
  useFacilityProfile();
  const t=dict[lang];
@@ -116,7 +117,10 @@ export function DispositionPanel({lang}:{lang:Locale}){
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[current,setCurrent]=useState<Outcome|null>(null);
  const [pending,setPending]=useState<{items:Pending[];truncated:boolean}|null>(null),[failed,setFailed]=useState<ReadFailure|null>(null),[reading,setReading]=useState(true);
  const [consentNow,setConsentNow]=useState("");
- const who=usePatientIdentities((pending?.items??[]).map(x=>x.patientId));
+ const who=usePatientIdentities([...(pending?.items??[]).map(x=>x.patientId),...(uuid.test(f.patient)?[f.patient]:[])]);
+ const {ask,dialog}=useConfirmDialog(lang);
+ /** Proposing or confirming how a stay ended names the patient and the outcome first. */
+ const sure=(label:string,outcome:string,danger=false)=>ask({title:label,message:label+" ("+stateLabel(outcome,lang)+") "+t.confirmFor+" "+patientLabel(who[f.patient],lang)+(lang==="fr"?" ?":"?"),confirmLabel:t.yes,tone:danger?"danger":"primary"});
  const loadPending=useCallback(async()=>{
   const r=await bff<{items:Pending[];truncated:boolean}>("beds","GET","outcomes-pending");
   if(r.ok&&Array.isArray(r.data.items)){setPending(r.data);setFailed(null);}
@@ -147,16 +151,14 @@ export function DispositionPanel({lang}:{lang:Locale}){
  const chosen=uuid.test(f.encounter)&&uuid.test(f.patient);
  const proposeWhy=!chosen?t.needStay:f.reason.trim().length<3?t.needReason:"";
  const consentWhy=!chosen?t.needStay:f.evidence.trim().length<3?t.needEvidence:"";
- const lookup=async()=>{
-  if(!uuid.test(f.encounter)){setNotice(t.invalid);return;}
-  setNotice("");await readOutcome(f.encounter);
- };
  const propose=async()=>{
   if(proposeWhy){setNotice(proposeWhy);return;}
+  if(!await sure(t.propose,f.outcome,f.outcome==="DECEASED"))return;
   if(await run("outcome/"+f.encounter.toLowerCase(),{commandId:crypto.randomUUID(),patientId:f.patient.toLowerCase(),outcome:f.outcome,reason:f.reason.trim()}))await readOutcome(f.encounter);
  };
  const settle=async(kind:"outcome-confirm"|"outcome-withdraw")=>{
   if(!current){setNotice(t.invalid);return;}
+  if(kind==="outcome-confirm"&&!await sure(t.confirm,current.outcome,current.outcome==="DECEASED"))return;
   if(await run(kind+"/"+current.outcomeId,kind==="outcome-confirm"?{commandId:crypto.randomUUID()}:{}))await readOutcome(f.encounter);
  };
  const consent=async()=>{
@@ -183,7 +185,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
     <Field label={t.outcome} lang={lang} required><select id="dp-out" value={f.outcome} onChange={e=>setF(s=>({...s,outcome:e.target.value as typeof OUTCOMES[number]}))}>{OUTCOMES.map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
     <Field label={t.reason} lang={lang} required wide><textarea id="dp-reason" rows={3} maxLength={500} value={f.reason} onChange={e=>setF(s=>({...s,reason:e.target.value}))}/></Field>
    </FormSection>
-   <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(proposeWhy)} aria-describedby={proposeWhy?"dp-propose-why":undefined}><Send aria-hidden="true"/>{t.propose}</button><button className={act.secondary+" button"} type="button" disabled={busy||!uuid.test(f.encounter)} onClick={()=>void lookup()}><Search aria-hidden="true"/>{t.lookup}</button>
+   <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(proposeWhy)} aria-describedby={proposeWhy?"dp-propose-why":undefined}><Send aria-hidden="true"/>{t.propose}</button>
     <button className={act.secondary+" button"} type="button" disabled={busy||!current||current.status!=="PROPOSED"} onClick={()=>void settle("outcome-confirm")}><Check aria-hidden="true"/>{t.confirm}</button>
     <button className={act.secondary+" button"} type="button" disabled={busy||!current||current.status!=="PROPOSED"} onClick={()=>void settle("outcome-withdraw")}><Undo2 aria-hidden="true"/>{t.withdraw}</button></div>
    {proposeWhy&&<small id="dp-propose-why">{proposeWhy}</small>}
@@ -198,5 +200,6 @@ export function DispositionPanel({lang}:{lang:Locale}){
    <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(consentWhy)} aria-describedby={consentWhy?"dp-consent-why":undefined}><Save aria-hidden="true"/>{t.recordConsent}</button></div>
    {consentWhy&&<small id="dp-consent-why">{consentWhy}</small>}
   </form>
+  {dialog}
  </div>;
 }

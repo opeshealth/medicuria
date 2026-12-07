@@ -6,7 +6,7 @@ import {call} from "../../lib/nutrition/client";
 import type {Page,WorklistRow} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
 import type {Key} from "../../lib/nutrition/i18n";
-import {ArrowRight,ChevronDown,ChevronUp,FilterX,RefreshCw} from "lucide-react";
+import {ArrowRight,ChevronDown,ChevronUp,FilterX} from "lucide-react";
 import {Badge,Empty,FailureView,Field,fmtTime,Loading,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carryPatient} from "./ui";
 
 type Filters={q:string;ward:string;mealStatus:string;orderStatus:string;allergy:boolean;fasting:boolean;exception:boolean;
@@ -38,7 +38,7 @@ function Inner(){
    {al===null?<Badge tone="warn">{t("wl.allergyUnknown")}</Badge>
     :al.length===0?<span>{t("wl.noAllergy")}</span>
     :<span className={styles.badges}>{al.map(a=><Badge key={a} tone="danger">{a}</Badge>)}</span>}
-   {(r.restrictions??[]).length>0&&<div className={styles.badges} style={{marginTop:6}}>{r.restrictions!.map(x=><Badge key={x} tone="neutral">{x}</Badge>)}</div>}
+   {(r.restrictions??[]).length>0&&<div className={styles.badges+" "+styles.gapTop}>{r.restrictions!.map(x=><Badge key={x} tone="neutral">{x}</Badge>)}</div>}
    {r.allergyVerifiedAt&&<div className={styles.hint}>{t("wl.verified",{time:fmtTime(lang,r.allergyVerifiedAt)})}</div>}
   </>;
  }
@@ -98,7 +98,6 @@ function Inner(){
    </form>
    <div className={styles.actions}>
     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setF(INITIAL);setPage(0);}}><FilterX aria-hidden="true"/>{t("wl.clear")}</button>
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={res.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
    </div>
   </section>
 
@@ -109,7 +108,7 @@ function Inner(){
    {res.data&&res.data.items.length>0&&res.phase!=="failed"&&<>
     <div className={styles.tableWrap}>
      <table className={styles.table}>
-      <caption className="sr-only" style={{position:"absolute",left:-9999}}>{t("wl.title")}</caption>
+      <caption className="visually-hidden">{t("wl.title")}</caption>
       <thead><tr>
        <th scope="col">{t("wl.col.patient")}</th><th scope="col">{t("wl.col.diet")}</th><th scope="col">{t("wl.col.allergies")}</th>
        <th scope="col">{t("wl.col.fasting")}</th><th scope="col">{t("wl.col.meal")}</th><th scope="col">{t("wl.col.exceptions")}</th>
@@ -145,7 +144,7 @@ function WorklistTableRow({r,open,toggle,cells}:{r:WorklistRow;open:boolean;togg
    <th scope="row"><strong>{r.patientLabel}</strong><div className={styles.hint}>{r.wardCode} · {r.bedCode}</div></th>
    <td>{cells.dietCell(r)}</td><td>{cells.allergyCell(r)}</td><td>{cells.fastingCell(r)}</td><td>{cells.mealCell(r)}</td>
    <td>{cells.exceptionCell(r)}</td>
-   <td>{cells.openOrder(r)}<br/><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} style={{marginTop:6}} aria-expanded={open} onClick={toggle}>
+   <td>{cells.openOrder(r)}<br/><button type="button" className={`${styles.btn} ${styles.btnSecondary} ${styles.gapTop}`} aria-expanded={open} onClick={toggle}>
     {open?<ChevronUp aria-hidden="true"/>:<ChevronDown aria-hidden="true"/>}{open?t("common.hideDetails"):t("common.details")}</button></td>
   </tr>
   {open&&<tr><td colSpan={7}><PatientDetail patientRef={r.patientRef}/></td></tr>}

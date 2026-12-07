@@ -21,7 +21,8 @@ test("v2.2 shared geometry and warm clinical tokens remain aligned",()=>{
  ["surface-pressed","surfacePressed","#E2E8F0"],["success-bg","successBackground","#E8F5EC"],
  ["link","link","#0B4AA2"],["focus","focus","#1664D4"]
  ]){assert.equal(cssToken(css),value,css);assert.equal(tsToken(ts),value,ts)}
- for(const [name,value] of [["radius","8px"],["radius-sm","6px"],["radius-status","4px"]])assert.equal(cssToken(name),value);
+ // One radius scale; the older names are aliases of it.
+ for(const [name,value] of [["radius-card","8px"],["radius-control","6px"],["radius-tag","4px"],["radius","var(--radius-card)"],["radius-sm","var(--radius-control)"],["radius-status","var(--radius-tag)"]])assert.equal(cssToken(name),value);
  for(const [name,value] of [["bodyPx",16],["labelPx",14],["desktopTitlePx",28],["mobileTitlePx",24],["minimumTouchPx",44],["bedsideTouchPx",48],["clinicalTablePx",16],["sidebarWidth",248]])assert.match(tokens,new RegExp("\\b"+name+"\\s*:\\s*"+value+"\\b"));
 });
 test("light-theme semantic text pairs retain 4.5:1 contrast",()=>{
@@ -30,14 +31,20 @@ test("light-theme semantic text pairs retain 4.5:1 contrast",()=>{
  }
 });
 test("shared shell and dashboard styles retain the v2.2 baseline",()=>{
- assert.match(shell,/\.body\{[^}]*grid-template-columns:248px minmax\(0,1fr\)/);
- assert.match(shell,/\.sidebar a\{[^}]*min-height:48px[^}]*font-size:\.875rem/);
+ // UI rules 4.2: shell sizes come from tokens; the token values are the baseline.
+ assert.match(shell,/\.body\{[^}]*grid-template-columns:var\(--side-width\) minmax\(0,1fr\)/);
+ assert.match(shell,/\.shell\{[^}]*--side-width:\d+px/);
+ assert.match(shell,/\.sidebar a\{[^}]*min-height:var\(--control-height\)[^}]*font-size:var\(--type-small\)/);
+ assert.equal(cssToken("control-height"),"44px");assert.equal(cssToken("type-small"),"var(--type-helper)");assert.equal(cssToken("type-helper"),".875rem");
  assert.doesNotMatch(shell,/font-size:\s*20px\s*!important/);
- assert.match(kit,/\.panel\{[^}]*padding:(24px|var(--card-padding))/);
- assert.match(kit,/\.panel\{padding:16px\}/);
- assert.match(kit,/\.tileValue\{[^}]*font-size:1\.75rem/);
- assert.match(kit,/\.tileValue\{font-size:1\.5rem/);
- assert.match(home,/\.workspace\{[^}]*font-size:1rem/);
+ // Kit sizes come from the tokens; the token values are the baseline.
+ assert.match(kit,/\.panel\{[^}]*padding:var\(--card-padding\)/);
+ assert.equal(cssToken("card-padding"),"16px");
+ assert.match(kit,/\.tileValue\{[^}]*font-size:var\(--type-page-title\)/);
+ assert.match(kit,/\.tileValue\{font-size:var\(--type-page-title-mobile\)/);
+ assert.equal(cssToken("type-page-title"),"1.75rem");assert.equal(cssToken("type-page-title-mobile"),"1.5rem");
+ assert.doesNotMatch(kit,/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
+ assert.match(home,/\.workspace\{[^}]*font-size:var\(--type-body\)/);assert.equal(cssToken("type-body"),"1rem");
  for(const css of [shell,kit,home])assert.doesNotMatch(css,/(?:box|text)-shadow:\s*(?!none\b)[^;}]+|(?:linear|radial|conic)-gradient\(/);
  assert.doesNotMatch(kit,/\.panelDescription\s*\{[^}]*display:\s*none/);
 });

@@ -2,7 +2,8 @@
 import {useEffect,useMemo,useRef,useState,type MouseEvent} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
-import {AlertTriangle,ArrowRight,CalendarDays,CircleCheck,Filter,RefreshCw,Search,X} from "lucide-react";
+import {AlertTriangle,ArrowRight,CircleCheck,ClipboardList,Filter,Search,X} from "lucide-react";
+import type {LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
@@ -10,11 +11,12 @@ import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
 import {showTime as hospitalTime,useFacilityProfile} from "../../../lib/facility-profile";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
-import {ACTION_LIMIT,OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemState,officeActions,officeRoleFor,plannedSources,readSource,visible,
+import {OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemState,officeActions,officeRoleFor,plannedSources,readSource,visible,
  type Lang,type Loaded,type OfficeCell,type OfficeCtx,type OfficeDashboard as Board,type OfficeVisual,type OfficePanel,type OfficeTile,type OfficeUrgent,type SourceState} from "../../../lib/dashboards/office.mjs";
 import {Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
 import styles from "./office.module.css";
-import {useSidebarRoutes} from "../../app-shell/ShellControls";
+import {MODULE_ICONS} from "../../app-shell/module-icons.mjs";
+import {HomeFailed,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
 const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
 /** The registered address of a screen; next.config rewrites it to the canonical /workforce/clinical/<screen> renderer (coded paths are redirected here). */
@@ -140,7 +142,7 @@ function actionsForOfficeRow(boardId:string,panelId:string,row:Record<string,unk
  return out;
 }
 
-function UrgentStrip({board,loaded,ctx,statuses}:{board:Board;loaded:Loaded;ctx:OfficeCtx;statuses:ShellState["statuses"]}){
+function UrgentStrip({board,loaded,ctx,statuses,refresh}:{board:Board;loaded:Loaded;ctx:OfficeCtx;statuses:ShellState["statuses"];refresh:()=>void}){
  const t=OFFICE_TEXT[ctx.lang];
  const shown=board.urgent.filter(u=>visible(u,board,statuses));
  const results=shown.map(u=>({u,s:itemState(u,loaded)}));
@@ -153,13 +155,13 @@ function UrgentStrip({board,loaded,ctx,statuses}:{board:Board;loaded:Loaded;ctx:
  const failed=results.filter(r=>["unavailable","login"].includes(r.s.phase)).length;
  if(!shown.length)return null;
  return <section className={styles.urgent} aria-labelledby="office-urgent" data-office-urgent data-count={hits.length}>
-  <h3 id="office-urgent"><AlertTriangle aria-hidden="true"/>{t.urgent}</h3>
+  <h2 id="office-urgent"><AlertTriangle aria-hidden="true"/>{t.urgent}</h2>
   {hits.length>0?<ul>{hits.map(({u,c})=>{const href=route(u.target);const text=(c.n===1&&!c.more&&u.one?u.one:u.text)[ctx.lang].replace("{n}",(c.more?t.more+" ":"")+c.n);
    return <li key={u.id} data-urgent={u.id}>{href?<Link href={href} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,href)}><span>{text}</span><ArrowRight aria-hidden="true"/></Link>:<span>{text}</span>}</li>;})}</ul>
-   :pending?<p role="status" className={styles.quiet}>{t.loading}</p>
+   :pending?<HomeSkeleton lang={ctx.lang} rows={1}/>
    :failed>0?null
    :<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.nothingUrgent}</p>}
-  {failed>0&&!pending&&<p role="status" className={styles.quiet} data-urgent-unavailable>{t.urgentUnavailable.replace("{n}",String(failed))}</p>}
+  {failed>0&&!pending&&<div data-urgent-unavailable><HomeFailed lang={ctx.lang} onRetry={refresh}/></div>}
  </section>;
 }
 
@@ -285,7 +287,7 @@ function OfficePanelView({boardId,panel,loaded,ctx,index,statuses,resolvePatient
    )}
   </>;
  }
- return <Panel id={id} title={panel.title[ctx.lang]} description={panel.description?.[ctx.lang]} span={panel.span??6} action={action} headingLevel={3}>
+ return <Panel id={id} title={panel.title[ctx.lang]} description={panel.description?.[ctx.lang]} span={panel.span??6} action={action}>
   <div data-office-panel={panel.id} data-phase={s.phase} data-index={index}>{body}</div>
  </Panel>;
 }
@@ -324,7 +326,7 @@ function VisualView({visual,loaded,ctx}:{visual:OfficeVisual;loaded:Loaded;ctx:O
  const state=s.phase!=="ready"?{kind:STATE_KIND[s.phase],message:t[s.phase]}:undefined;
  const built=s.phase==="ready"?derive(visual.build,s.data,ctx) as ReturnType<OfficeVisual["build"]>:null;
  const down=state??(built?undefined:{kind:"unavailable" as StateKind,message:t.unavailable});
- return <Panel title={title} span={visual.span??6} headingLevel={3}>
+ return <Panel title={title} span={visual.span??6}>
   {built&&"segments" in built?<DistributionBar quiet label={title} segments={built.segments} state={down} empty={visual.empty?.[ctx.lang]??t.empty}/>
    :built&&"value" in built?<RadialGauge quiet label={title} value={built.value} centerText={built.centerText} caption={built.caption}/>
    :<StateMessage {...(down??{kind:"unavailable" as StateKind,message:t.unavailable})}/>}
@@ -334,12 +336,16 @@ function VisualView({visual,loaded,ctx}:{visual:OfficeVisual;loaded:Loaded;ctx:O
 /** Presentation only: everything shown comes from the loaded source states. */
 export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,connected,refresh}:{board:Board;statuses:ShellState["statuses"];workArea?:string;loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void}){
  useFacilityProfile();
- const sidebar=useSidebarRoutes();
  const ctx:OfficeCtx={lang,now:at??new Date(),digits:loaded.currencies?.phase==="ready"?configuredDigits(loaded.currencies.body):{},when:hospitalWhen};
  const t=OFFICE_TEXT[lang];
- const actions=officeActions(board,statuses,workArea).filter(a=>{const to=route(a.screen);return !!to&&!sidebar.includes(to);}).slice(0,ACTION_LIMIT);
- const tiles=board.tiles.filter(x=>visible(x,board,statuses));
+ // Page actions: RoleHome leaves out what the role menu already offers and keeps at most three.
+ const actions:HomeAction[]=officeActions(board,statuses,workArea).flatMap(a=>{const href=route(a.screen);
+  return href?[{key:a.screen,href,label:a[lang],icon:(MODULE_ICONS as Record<string,LucideIcon>)[a.screen.split("-")[0]]??ClipboardList}]:[];});
  const panels=board.panels.filter(x=>visible(x,board,statuses));
+ // A figure that only counts a list shown on this page is left out: the list and its tab count already say it (a count appears once).
+ const tiles=board.tiles.filter(x=>visible(x,board,statuses)&&!panels.some(p=>p.id===x.id));
+ // One loading placeholder for the figures, not a spinner per tile.
+ const tilesLoading=tiles.some(x=>itemState(x,loaded).phase==="loading");
  const visuals=(board.visuals??[]).filter(x=>visible(x,board,statuses));
  const lead=board.id==="management"||board.id==="sysadmin";
  const sideIds=SIDE_PANELS[board.id]??[];
@@ -348,7 +354,6 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
  const tabRefs=useRef<(HTMLButtonElement|null)[]>([]);
  const tab=main.some(p=>p.id===picked)?picked:main[0]?.id;
  const hasSide=aside.length>0||(!lead&&tiles.length>0);
- const today=ctx.now.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 
  // Batch-resolve patient names across reception/finance panels when rows expose patient UUIDs.
  const patientIds=useMemo(()=>{
@@ -370,23 +375,14 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
  const resolvePatientName=usePatientNames(patientIds);
 
  // Management and system administration lead with their figures; the other roles keep them beside the work lists.
- const figures=(place:"lead"|"side")=>tiles.length>0&&<section aria-labelledby="office-figures" className={styles.figures} data-place={place}><h3 id="office-figures" className={place==="lead"?styles.sub:styles.sideTitle}>{t.figures}</h3>
-  <TileList>{tiles.map(x=><Tile key={x.id} tile={x} loaded={loaded} ctx={ctx}/>)}</TileList></section>;
- return <section className={styles.office} aria-labelledby="office-title" data-office-dashboard={board.id} lang={lang}>
-  <div className={styles.head}>
-   <div><h2 id="office-title">{t.myWork}</h2><p className={styles.area}>{board.title[lang]}</p>
-    {at&&<p className={styles.quiet}>{t.asOf.replace("{t}",hospitalWhen(at.toISOString(),"time"))}</p>}</div>
-   <div className={styles.toolbar}>
-    <p className={styles.date} suppressHydrationWarning><CalendarDays aria-hidden="true"/>{today}</p>
-    {connected&&<button type="button" className={styles.refresh} onClick={refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>}
-   </div>
-  </div>
+ const figures=(place:"lead"|"side")=>tiles.length>0&&<section aria-labelledby="office-figures" className={styles.figures} data-place={place}><h2 id="office-figures" className={place==="lead"?styles.sub:styles.sideTitle}>{t.figures}</h2>
+  {tilesLoading?<HomeSkeleton lang={lang} rows={2}/>:<TileList>{tiles.map(x=><Tile key={x.id} tile={x} loaded={loaded} ctx={ctx}/>)}</TileList>}</section>;
+ return <RoleHome lang={lang} now={ctx.now} role={board.title[lang]} note={at?t.asOf.replace("{t}",hospitalWhen(at.toISOString(),"time")):undefined} actions={connected?actions:[]} onRefresh={connected?refresh:undefined}
+  attributes={{"data-office-dashboard":board.id}}>
   {!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>
-   <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses}/>
-   {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}><ul>{actions.map(a=>{const href=route(a.screen)!;
-    return <li key={a.screen}><Link href={href} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,href)}>{a[lang]}<ArrowRight aria-hidden="true"/></Link></li>;})}</ul></nav>}
+   <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses} refresh={refresh}/>
    {lead&&figures("lead")}
-   {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h3 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h3><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}
+   {visuals.length>0&&<section aria-labelledby="office-overview" className={styles.figures}><h2 id="office-overview" className={styles.sub}>{lang==="fr"?"Aperçu":"Overview"}</h2><DashboardGrid>{visuals.map(v=><VisualView key={v.id} visual={v} loaded={loaded} ctx={ctx}/>)}</DashboardGrid></section>}
    {(main.length>0||hasSide)&&<div className={styles.board}><DashboardGrid>
     {main.length>0&&<div className={styles.queue} data-span={hasSide?8:12} data-office-queue data-tabbed={main.length>1||undefined}>
      {main.length>1&&<div className={styles.tabs} role="tablist" aria-label={t.lists}>{main.map((p,i)=>{const n=tabCount(p,loaded,ctx);const selected=p.id===tab;
@@ -405,5 +401,5 @@ export function OfficeDashboardView({board,statuses,workArea,loaded,at,lang,conn
     </div>}
    </DashboardGrid></div>}
   </>}
- </section>;
+ </RoleHome>;
 }

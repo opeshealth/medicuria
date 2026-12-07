@@ -3,7 +3,7 @@ import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import Link from "next/link";
-import {Activity,ArrowLeftRight,ArrowRight,BedDouble,BellRing,Building2,CalendarDays,ClipboardCheck,ClipboardList,Clock,FileText,HeartPulse,Info,LayoutGrid,List,ListChecks,Lock,MessagesSquare,Pill,Plus,RefreshCw,RotateCcw,Search,ShieldAlert,TriangleAlert,Users} from "lucide-react";
+import {Activity,ArrowLeftRight,ArrowRight,BedDouble,BellRing,Building2,ClipboardCheck,ClipboardList,Clock,FileText,HeartPulse,Info,LayoutGrid,List,ListChecks,Lock,MessagesSquare,Pill,Plus,RotateCcw,Search,ShieldAlert,TriangleAlert,Users} from "lucide-react";
 import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps} from "../kit/index";
 import {calculateNews2} from "../kit/clinical-scores";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -22,7 +22,7 @@ import {
  type Roster,type Shift,type Task,type Throughput,type Ward,
 } from "../../../lib/dashboards/nurse.mjs";
 import styles from "./nurse.module.css";
-import {useSidebarRoutes} from "../../app-shell/ShellControls";
+import {HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
 export {isNursingArea} from "../../../lib/dashboards/nurse.mjs";
 type Lang="en"|"fr";
@@ -238,7 +238,6 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  const tabRefs=useRef<(HTMLButtonElement|null)[]>([]);
  const news2Ref=useRef<HTMLDivElement|null>(null);
  const home=useNurseHome(state,workArea,state.signedIn&&state.identityReady);
- const sidebar=useSidebarRoutes();
  const {loaded}=home;
 
  useEffect(()=>{
@@ -364,10 +363,11 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  const QUICK:Record<string,{screen:string;Icon:typeof Pill}>={board:{screen:SCREENS.board,Icon:BedDouble},qVitals:{screen:SCREENS.capture,Icon:HeartPulse},qDose:{screen:SCREENS.doses,Icon:Pill},
   qRecordTask:{screen:SCREENS.recordTask,Icon:ClipboardList},qHandover:{screen:SCREENS.handovers,Icon:MessagesSquare},qOverdue:{screen:SCREENS.tasks,Icon:ClipboardList},
   qCarePlan:{screen:SCREENS.carePlan,Icon:ClipboardCheck},qReviewHandover:{screen:SCREENS.handovers,Icon:MessagesSquare}};
- const quickTasks=quickActionKeys(charge).map(k=>({...QUICK[k],key:k,label:k==="board"?t.board:t[k]})).filter(task=>state.statuses[task.screen.split("-")[0]]==="available"&&!sidebar.includes(screenRoute(task.screen)));
+ // Page actions: RoleHome leaves out what the role menu already offers and keeps at most three.
+ const quickTasks:HomeAction[]=quickActionKeys(charge).map(k=>({...QUICK[k],key:k,label:k==="board"?t.board:t[k]})).filter(task=>state.statuses[task.screen.split("-")[0]]==="available")
+  .map(({key,screen,label,Icon})=>({key,label,icon:Icon,href:screen===SCREENS.board&&currentWard?`${screenRoute(screen)}?ward=${encodeURIComponent(currentWard.wardId)}`:screenRoute(screen)}));
  // A list this role may not read is left out of the top row; a failed, loading or switched-off list always stays in it.
  const view=urgentView(figures);
- const needsUrgentAttention=view.shown.some(f=>f.count===undefined||(f.count??0)>0);
  const wardTiles=wardFigures(currentWard);
  const hot=figures.some(f=>(f.count??0)>0);
  const tabs:Record<Tab,{label:string;count:string|null;late:boolean}>={
@@ -385,7 +385,6 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
  const sideParts=readableParts([{key:"handovers",phase:loaded.handovers?.phase},{key:"duty",phase:loaded.duty?.phase},{key:"adt",phase:adtPhase},
   ...(charge?[{key:"staffing",phase:home.staffing.phase as Phase},{key:"capacity",phase:loaded.census?.phase}]:[])]);
  const side=(k:string)=>sideParts.shown.includes(k);
- const today=home.asOf?new Date(home.asOf).toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):null;
 
  // Facility-wide census totals across all visible wards
  const censusTotals=useMemo(()=>{
@@ -398,36 +397,30 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   return {inService,occupied,free,out,pct};
  },[home.wards]);
 
+ // Needs attention: only what is waiting or could not be loaded. A zero is one quiet line, not a row of tiles.
+ const attention=view.shown.filter(f=>f.count===undefined?["unavailable","login"].includes(f.phase??"loading"):f.count>0);
  const urgentStrip=(
   <section className={styles.strip} aria-labelledby="nurse-urgent" data-nurse-urgent data-hot={hot||undefined} data-locked={view.allLocked||undefined}>
    <h2 id="nurse-urgent"><TriangleAlert aria-hidden="true"/>{t.urgent}</h2>
    {view.allLocked?<p className={styles.note} role="status" data-nurse-locked><Lock aria-hidden="true"/>{t.deniedAll}</p>
-   :<TileList label={t.urgent}>
-    {view.shown.map(f=>{
-     const label=t["u_"+f.key],href=screenRoute(f.screen),late=(f.count??0)>0;
+   :attention.length?<TileList label={t.urgent}>{attention.map(f=>{
+     const label=t["u_"+f.key],href=screenRoute(f.screen);
      return f.count===undefined
-      ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={stateOf(f.phase,t)} href={href} linkLabel={t.open}/>
-      :<StatTile key={f.key} label={label} icon={ICONS[f.key]} value={(f.more?t.more:"")+f.count} tone={late?"urgent":"good"} badge={late?t.attention:t.clear} href={href} linkLabel={t.open}/>;
-    })}
-   </TileList>}
+      ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={{...stateOf(f.phase,t),action:<HomeRetry lang={lang} onRetry={home.refresh}/>}}/>
+      :<StatTile key={f.key} label={label} icon={ICONS[f.key]} value={(f.more?t.more:"")+f.count} tone="urgent" badge={t.attention} href={href} linkLabel={t.open}/>;
+    })}</TileList>
+   :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?<HomeSkeleton lang={lang} rows={1}/>
+   :<StateMessage kind="empty" message={t.clear}/>}
   </section>
  );
 
- return <section className={styles.home} aria-labelledby="nurse-home" data-nurse-home={charge?"charge":"ward"}>
-  <div className={styles.head}>
-   <div><h2 id="nurse-home">{t.home}</h2><p className={styles.area}>{t.title}</p><p className={styles.sub}>{charge?t.chargeSubtitle:t.subtitle}</p></div>
-   <div className={styles.controls}>
-    {home.wards.length>0&&<div className={styles.wardPick}><label htmlFor="nurse-ward">{t.ward}</label>
-     <select id="nurse-ward" value={home.ward??""} onChange={e=>home.choose(e.target.value)}>
-      {home.wards.map(w=><option key={w.wardId} value={w.wardId}>{w.ward}{w.name?" — "+w.name:""}</option>)}
-     </select></div>}
-    {today&&<p className={styles.date}><CalendarDays aria-hidden="true"/>{today}</p>}
-    <button type="button" className={styles.refresh} onClick={home.refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
-   </div>
-  </div>
-  {home.asOf&&<p className={styles.asOf} role="status">{t.asOf.replace("{t}",clock(new Date(home.asOf).toISOString()))}</p>}
-
-  {needsUrgentAttention&&urgentStrip}
+ return <RoleHome lang={lang} role={t.title} note={home.asOf?t.asOf.replace("{t}",clock(new Date(home.asOf).toISOString())):undefined} actions={quickTasks} onRefresh={home.refresh}
+  attributes={{"data-nurse-home":charge?"charge":"ward"}}
+  controls={home.wards.length>0?<div className={styles.wardPick}><label htmlFor="nurse-ward">{t.ward}</label>
+   <select id="nurse-ward" value={home.ward??""} onChange={e=>home.choose(e.target.value)}>
+    {home.wards.map(w=><option key={w.wardId} value={w.wardId}>{w.ward}{w.name?" — "+w.name:""}</option>)}
+   </select></div>:undefined}>
+  {urgentStrip}
 
   {/* Multi-Ward Census Overview Strip: click any ward to inspect its live bed board */}
   {home.wards.length>1&&censusTotals&&<section className={styles.censusSection} aria-labelledby="nurse-ward-census" data-ward-census>
@@ -473,7 +466,6 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
    </TileList>
   </section>}
 
-  {quickTasks.length>0&&<nav className={styles.quickTasks} aria-label={lang==="fr"?"Actions rapides":"Quick actions"}><ul>{quickTasks.map(({key,screen,label,Icon})=><li key={key}><Link href={screen===SCREENS.board&&currentWard?`${screenRoute(screen)}?ward=${encodeURIComponent(currentWard.wardId)}`:screenRoute(screen)} onClick={e=>workspaceNavigationIntent(e,screenRoute(screen))}><Icon aria-hidden="true"/>{label}</Link></li>)}</ul></nav>}
 
   <div className={styles.board}>
    <div className={styles.queue} data-nurse-queue>
@@ -739,8 +731,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
    </Panel>}
    </div>
   </div>
-  {!needsUrgentAttention&&urgentStrip}
- </section>;
+ </RoleHome>;
 }
 
 function renderAllergyBadge(r:BoardRow,t:T){

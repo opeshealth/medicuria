@@ -7,12 +7,12 @@ import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {ArrowLeft,ArrowRight,Ban,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Hourglass,LayoutGrid,Link2,List,Lock,LockOpen,PackagePlus,RefreshCw,Repeat,ShieldCheck,TimerOff,UserCheck,UserX} from "lucide-react";
+import {X,ArrowLeft,ArrowRight,Ban,Boxes,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,CalendarSearch,CheckCheck,ChevronRight,ChevronsDown,CircleCheck,Clock,FileText,Hourglass,LayoutGrid,Link2,List,Lock,LockOpen,PackagePlus,RefreshCw,Repeat,ShieldCheck,TimerOff,UserCheck,UserX} from "lucide-react";
 import {api,uuid,code,type Row} from "../../lib/scheduling/client";
 import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
 import act from "../shared-pickers/actions.module.css";
-import {FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote,confirmAccessible} from "../dashboards/kit";
+import {FacilityDateTimeInput,Field,FormSection,FormActions,RequiredNote,StateMessage,TabList,confirmAccessible} from "../dashboards/kit";
 import {EncounterPicker} from "../shared-pickers/pickers";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -33,20 +33,19 @@ const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M02-S05",en:"Resource availability",fr:"Disponibilité des ressources"}
 ];
 const dict={
- en:{language:"Language",reload:"Refresh",subject:"Verified patient",proof:"Patient proof reference",
+ en:{language:"Language",subject:"Verified patient",proof:"Patient proof reference",
   resource:"Resource",resourceCode:"Resource code",resourceType:"Resource type",slot:"Open slot",
   start:"Start time",end:"End time",book:"Book appointment",publish:"Publish availability",
   addResource:"Register resource",createWait:"Add to waitlist",offer:"Offer replacement slot",
   accept:"Accept slot offer",move:"Reschedule selected appointment",
   actions:"Lifecycle actions",confirm:"Confirm",arrive:"Mark arrived",fulfil:"Fulfil",cancel:"Cancel",
-  noShow:"No-show",selected:"Selected record",select:"Select",status:"Status",date:"Scheduled/created",
-  records:"Live hospital-scoped records",empty:"No authorized records found.",invalid:"Check the marked fields.",
-  error:"Request denied: ",done:"Action accepted by the service.",busy:"Saving",session:"Hospital sign-in required.",
-  forbidden:"Your assigned role cannot access these records.",unavailable:"Scheduling service unavailable.",
-  warning:"Appointments require separately issued patient-identity evidence. No patient identity or consent is created by scheduling.",
+  noShow:"No-show",select:"Select",status:"Status",date:"Scheduled/created",
+  empty:"Nothing in this list yet.",invalid:"Check the marked fields.",allStatuses:"All",statusTabs:"Filter by status",loading:"Loading…",retry:"Try again",
+  error:"Not saved: ",done:"Saved.",busy:"Saving",
+  unavailable:"The appointments could not be read.",
   details:"Record details",offline:"Offline: commands unavailable.",resources:"Published resources and slots",
-  work:"Select a row to inspect permitted actions",guidance:"No mock appointment data are displayed.",
-  notCertified:"Institutional patient identity and scheduling release approval are outstanding.",
+  
+  
   loadMore:"Load more records",extraSlots:"Room, ward or equipment slot to co-book (optional, up to 4)",
   facilityZone:"Facility time zone",facilityZoneHelp:"Times are stored in UTC and shown in the facility time zone.",
   zoneNotSet:"Not configured: set the facility time zone before using recurrence rules.",setZone:"Save time zone",
@@ -68,7 +67,7 @@ const dict={
   historyTime:"Time",historyActor:"Staff reference",
   governance:"Overrides and reminders are disabled until clinical governance and the notification service are connected.",
   conflict:"This record was changed by someone else. The list has been refreshed; review the record and try again.",
-  unknown:"Outcome unknown: the service did not confirm this action. Refresh and check the record before trying again.",
+  unknown:"We could not confirm that this was saved. Check the list before trying again.",
   expired:"Your session has expired. Sign in again; unsaved entries on this screen are not sent.",
   leave:"You have unsaved entries on this screen. Leave without saving?",
   openDetail:"Open appointment detail",nextRecord:"Next record",backCalendar:"Back to appointment calendar",
@@ -78,22 +77,21 @@ const dict={
   slotsTitle:"Slots",appointmentsTitle:"Appointments",waitTitle:"Waiting list",resourcesTitle:"Resources",moveHere:"Move to the chosen slot",moveEmpty:"No requested or confirmed appointment to move.",
   moveSlot:"New slot",moveResource:"Resource of the new slot",serviceDetail:"Resource",duration:"Duration",minutes:"min",zoneLabel:"Time zone",slotDetail:"Chosen slot",closure:"Closure reason",
   linked:"Linked",none:"None",addSlot:"Add",removeSlot:"Remove",extraResource:"Co-booked resource",required:"This field is required.",badCode:"Use capital letters, digits and underscores.",
-  badRange:"The end must be after the start.",chooseRow:"Select a row in the list to see its actions.",referralsFail:"The referral list could not be read.",handedContext:"Follow-up patient context",clearContext:"Clear",
+  badRange:"The end must be after the start.",chooseRow:"Select a row in the list to see its actions.",referralsFail:"The referral list could not be read.",handedContext:"Patient",clearContext:"Remove",
   nextClinical:"Next clinical steps",sendTriage:"Send to triage",openEncounter:"Open encounter",openChart:"Clinical chart"},
- fr:{language:"Langue",reload:"Actualiser",subject:"Patient vérifié",proof:"Référence de la preuve du patient",
+ fr:{language:"Langue",subject:"Patient vérifié",proof:"Référence de la preuve du patient",
   resource:"Ressource",resourceCode:"Code de ressource",resourceType:"Type de ressource",slot:"Créneau ouvert",
   start:"Début du créneau",end:"Fin du créneau",book:"Réserver le rendez-vous",publish:"Publier la disponibilité",
   addResource:"Ajouter une ressource",createWait:"Ajouter à la liste d'attente",offer:"Proposer un autre créneau",
   accept:"Accepter le créneau proposé",move:"Reprogrammer le rendez-vous sélectionné",
   actions:"Actions de cycle",confirm:"Confirmer",arrive:"Marquer arrivé",fulfil:"Clore la consultation",cancel:"Annuler",
-  noShow:"Absence",selected:"Élément sélectionné",select:"Sélectionner",status:"État",date:"Planifié/créé",
-  records:"Enregistrements autorisés de l'hôpital",empty:"Aucun enregistrement autorisé.",invalid:"Vérifiez les champs signalés.",
-  error:"Requête refusée : ",done:"Action acceptée par le service.",busy:"Enregistrement",session:"Connexion hospitalière nécessaire.",
-  forbidden:"Votre rôle ne permet pas l'accès à ces données.",unavailable:"Service de planification indisponible.",
-  warning:"Les rendez-vous exigent une preuve d'identité patient délivrée séparément. Ce module ne crée ni identité ni consentement.",
+  noShow:"Absence",select:"Sélectionner",status:"État",date:"Planifié/créé",
+  empty:"Rien dans cette liste pour le moment.",invalid:"Vérifiez les champs signalés.",allStatuses:"Tous",statusTabs:"Filtrer par état",loading:"Chargement…",retry:"Réessayer",
+  error:"Non enregistré : ",done:"Enregistré.",busy:"Enregistrement",
+  unavailable:"Les rendez-vous n'ont pas pu être lus.",
   details:"Détails",offline:"Hors connexion : modifications indisponibles.",resources:"Ressources et créneaux publiés",
-  work:"Choisissez une ligne pour consulter les actions autorisées",guidance:"Aucune donnée fictive n'est affichée.",
-  notCertified:"L'identité patient institutionnelle et l'acceptation opérationnelle restent en attente.",
+  
+  
   loadMore:"Charger plus d'enregistrements",extraSlots:"Créneau de salle, unité ou équipement à co-réserver (facultatif, 4 au plus)",
   facilityZone:"Fuseau horaire de l'établissement",facilityZoneHelp:"Les heures sont stockées en UTC et affichées dans le fuseau de l'établissement.",
   zoneNotSet:"Non configuré : définissez le fuseau horaire avant d'utiliser les règles de récurrence.",setZone:"Enregistrer le fuseau horaire",
@@ -115,7 +113,7 @@ const dict={
   historyTime:"Heure",historyActor:"Référence du personnel",
   governance:"Les dérogations et les rappels restent désactivés tant que la gouvernance clinique et le service de notification ne sont pas connectés.",
   conflict:"Cet enregistrement a été modifié par quelqu'un d'autre. La liste a été actualisée ; vérifiez l'enregistrement et réessayez.",
-  unknown:"Résultat inconnu : le service n'a pas confirmé cette action. Actualisez et vérifiez l'enregistrement avant de réessayer.",
+  unknown:"L'enregistrement n'a pas pu être confirmé. Vérifiez la liste avant de réessayer.",
   expired:"Votre session a expiré. Reconnectez-vous ; les saisies non enregistrées de cet écran ne sont pas envoyées.",
   leave:"Des saisies de cet écran ne sont pas enregistrées. Quitter sans enregistrer ?",
   openDetail:"Ouvrir le détail du rendez-vous",nextRecord:"Enregistrement suivant",backCalendar:"Retour au calendrier des rendez-vous",
@@ -125,7 +123,7 @@ const dict={
   slotsTitle:"Créneaux",appointmentsTitle:"Rendez-vous",waitTitle:"Liste d'attente",resourcesTitle:"Ressources",moveHere:"Déplacer vers le créneau choisi",moveEmpty:"Aucun rendez-vous demandé ou confirmé à déplacer.",
   moveSlot:"Nouveau créneau",moveResource:"Ressource du nouveau créneau",serviceDetail:"Ressource",duration:"Durée",minutes:"min",zoneLabel:"Fuseau horaire",slotDetail:"Créneau choisi",closure:"Motif de clôture",
   linked:"Lié",none:"Aucun",addSlot:"Ajouter",removeSlot:"Retirer",extraResource:"Ressource co-réservée",required:"Ce champ est obligatoire.",badCode:"Utilisez des majuscules, des chiffres et des tirets bas.",
-  badRange:"La fin doit suivre le début.",chooseRow:"Choisissez une ligne de la liste pour voir ses actions.",referralsFail:"La liste des orientations n'a pas pu être lue.",handedContext:"Contexte patient (suivi)",clearContext:"Effacer",
+  badRange:"La fin doit suivre le début.",chooseRow:"Choisissez une ligne de la liste pour voir ses actions.",referralsFail:"La liste des orientations n'a pas pu être lue.",handedContext:"Patient",clearContext:"Retirer",
   nextClinical:"Suite du parcours clinique",sendTriage:"Envoyer au triage",openEncounter:"Ouvrir la consultation",openChart:"Dossier clinique"}
 } as const;
 type Form={patientRef:string;proofId:string;resourceId:string;slotId:string;resourceCode:string;
@@ -153,7 +151,7 @@ function PatientProofPicker({id,lang,purpose,proofId,patientRef,onChange}:{id:st
  const generation=useRef(0);
  const [status,setStatus]=useState<"idle"|"checking"|"denied"|"unavailable">("idle");
  useEffect(()=>()=>{generation.current++;},[]);
- const t=dict[lang];
+ const t=dict[lang],names=usePatientNames([patientRef||undefined]);
  const verify=async()=>{
   const request=++generation.current;
   setStatus("checking");
@@ -173,7 +171,7 @@ function PatientProofPicker({id,lang,purpose,proofId,patientRef,onChange}:{id:st
   <button type="button" disabled={!uuid.test(proofId)||status==="checking"} onClick={()=>void verify()}>
    <ShieldCheck aria-hidden="true"/>{lang==="fr"?"Vérifier le patient":"Verify patient"}
   </button></details>
-  <output id={id} aria-live="polite">{patientRef?t.subject+" · "+patientRef.slice(0,8):
+  <output id={id} aria-live="polite">{patientRef?t.subject+" · "+names(patientRef):
    status==="checking"?(lang==="fr"?"Vérification en cours…":"Verifying…"):
    status==="denied"?(lang==="fr"?"Cette preuve ne permet pas de sélectionner le patient pour cette action.":"This proof could not be used to select a patient for this action."):
    status==="unavailable"?(lang==="fr"?"Le service de vérification est indisponible.":"Verification is unavailable."):""}</output>
@@ -336,6 +334,13 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const slotOf=(id:string|undefined)=>slotRows.find(x=>x.id===id);
  const slotTime=(id:string|undefined)=>{const slot=slotOf(id);return slot?.starts_at?when(slot.starts_at):"—";};
  const slotResource=(id:string|undefined)=>resourceName(resourceOf(slotOf(id)?.resource_id),lang);
+ // Status tabs with counts over the rows on screen; a status that no longer has rows falls back to "All".
+ const statusCounts=new Map<string,number>();
+ for(const row of rows)statusCounts.set(row.status,(statusCounts.get(row.status)??0)+1);
+ const statusTabs=[{key:"ALL",label:t.allStatuses,count:rows.length},...[...statusCounts].map(([key,count])=>({key,label:stateLabel(key,lang),count}))];
+ const [statusTab,setStatusTab]=useState("ALL");
+ const activeStatus=statusCounts.has(statusTab)?statusTab:"ALL";
+ const shownRows=activeStatus==="ALL"?rows:rows.filter(row=>row.status===activeStatus);
  const loadMore=async()=>{
   if(busy||!cursor)return;
   setBusy(true);
@@ -500,21 +505,19 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang}
     onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <p className={styles.warning}>{t.warning}</p>
-  <nav className={styles.nav} aria-label={t.workflow}>{screens.map(x=>
+  {/* The role menu already lists these pages; the strip is only for a page opened outside the menu frame. */}
+  <OutsideShell><nav className={styles.nav} aria-label={t.workflow}>{screens.map(x=>
    <Link key={x.id} data-screen-id={x.id} href={screenPath(x.id)} aria-current={screen===x.id?"page":undefined} onClick={guard}>
-    {(()=>{const NavIcon=SCREEN_ICONS[x.id];return <NavIcon aria-hidden="true"/>;})()}{x[lang]}</Link>)}</nav>
-  {handedPatient&&<div role="status" className={styles.notice} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"0.75rem",flexWrap:"wrap"}}>
+    {(()=>{const NavIcon=SCREEN_ICONS[x.id];return <NavIcon aria-hidden="true"/>;})()}{x[lang]}</Link>)}</nav></OutsideShell>
+  {handedPatient&&<div role="status" className={styles.notice+" "+styles.context}>
    <span><strong>{t.handedContext}:</strong> {names(handedPatient)}</span>
-   <button type="button" className={act.secondary} onClick={()=>{setHandedPatient("");setForm(f=>f.proofId?f:{...f,patientRef:""});}}>{t.clearContext}</button>
+   <button type="button" className={act.secondary} onClick={()=>{setHandedPatient("");setForm(f=>f.proofId?f:{...f,patientRef:""});}}><X aria-hidden="true"/>{t.clearContext}</button>
   </div>}
-  <div className={styles.head}><h2>{t.records}</h2>
-   <button className={act.secondary} type="button" disabled={locked} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.reload}</button></div>
-  {state==="loading"&&<p role="status">{lang==="fr"?"Chargement":"Loading"}</p>}
+  {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {!online&&<p role="alert" className={styles.warning}>{t.offline}</p>}
   {state==="signin"&&<div role="alert">{message===t.expired&&<p>{t.expired}</p>}<RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<p role="alert">{t.unavailable} {message}</p>}
+  {state==="error"&&<StateMessage kind="error" message={t.unavailable} action={<button className={act.secondary} type="button" onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>}
   {state==="ready"&&screen==="M02-S01"&&<div className={styles.panel}>
    <h2>{t.day}</h2>
    <div className={styles.dayToolbar}>
@@ -527,7 +530,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    {!day?<UnreadList failure={dayFailure} reading={!dayFailure}/>:dayView==="table"?(!day.items.length?<p role="status">{t.dayEmpty}</p>:
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.status}</th><th>{t.openDetail}</th></tr></thead>
-     <tbody>{day.items.map(x=><tr key={x.appointmentId} style={handedPatient&&x.patientRef?.toLowerCase()===handedPatient?{background:"var(--info-bg-v3,#EAF2FB)",fontWeight:600}:undefined}><td>{when(x.startsAt)}</td><td>{names(x.patientRef)}</td>
+     <tbody>{day.items.map(x=><tr key={x.appointmentId} data-handed={handedPatient&&x.patientRef?.toLowerCase()===handedPatient||undefined}><td>{when(x.startsAt)}</td><td>{names(x.patientRef)}</td>
       <td>{x.resourceCode} · {kindName(x.resourceType,lang)}</td><td>{stateLabel(x.status,lang)}</td>
       <td><Link href={screenPath("M02-S03")} onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({appointmentId:x.appointmentId});}}><ArrowRight aria-hidden="true"/>{t.openDetail}</Link></td></tr>)}</tbody></table></div>)
    :(()=>{
@@ -569,14 +572,15 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {state==="ready"&&<div className={styles.panel}>
    <h2>{({slots:t.slotsTitle,appointments:t.appointmentsTitle,waitlist:t.waitTitle,resources:t.resourcesTitle})[table]}</h2>
    <p className={styles.muted}>{t.facilityZone}: {zone||t.zoneNotSet}. {zone&&t.facilityZoneHelp}</p>
-   {!rows.length?<p role="status">{t.empty}</p>:
+   {statusTabs.length>2&&<TabList idPrefix="m02-status" label={t.statusTabs} tabs={statusTabs} active={activeStatus} onChange={setStatusTab}/>}
+   {!rows.length?<StateMessage kind="empty" message={t.empty}/>:
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.select}</th>{table==="slots"&&<><th>{t.start}</th><th>{t.end}</th><th>{t.serviceDetail}</th></>}
       {table==="appointments"&&<><th>{t.time}</th><th>{t.patient}</th><th>{t.serviceDetail}</th></>}
       {table==="waitlist"&&<><th>{t.patient}</th><th>{t.serviceDetail}</th><th>{t.priority}</th></>}
       {table==="resources"&&<><th>{t.resourceCode}</th><th>{t.kind}</th><th>{t.rosterRequired}</th></>}
       <th>{t.status}</th></tr></thead>
-     <tbody>{rows.map(row=><tr key={row.id} style={handedPatient&&row.patient_ref?.toLowerCase()===handedPatient?{background:"var(--info-bg-v3,#EAF2FB)",fontWeight:600}:undefined}>
+     <tbody>{shownRows.map(row=><tr key={row.id} data-handed={handedPatient&&row.patient_ref?.toLowerCase()===handedPatient||undefined}>
       <td><button type="button" className={act.secondary} aria-pressed={selected?.id===row.id}
        onClick={()=>{setSelected(row);setErrors({});if(table==="slots")pick("slotId",row.id);
         if(table==="resources")pick("resourceId",row.id);else if(row.resource_id)pick("resourceId",row.resource_id);}}>
@@ -667,8 +671,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      history?<p className={styles.muted} role="status">{t.historyEmpty}</p>:<UnreadList failure={historyFailure} reading={!historyFailure}/>}
     <h2>{t.links}</h2>
     {linksRead!=="ready"?<UnreadList failure={linksRead} reading={!linksRead}/>:links?<dl>
-      <div><dt>{t.encounter}</dt><dd>{links.encounterRef?t.linked+" · "+links.encounterRef.slice(0,8):t.none}</dd></div>
-      <div><dt>{t.referral}</dt><dd>{links.referralRef?t.linked+" · "+links.referralRef.slice(0,8):t.none}</dd></div>
+      <div><dt>{t.encounter}</dt><dd>{links.encounterRef?t.linked:t.none}</dd></div>
+      <div><dt>{t.referral}</dt><dd>{links.referralRef?t.linked:t.none}</dd></div>
       <div><dt>{t.linkedAt}</dt><dd>{when(links.linkedAt)}</dd></div></dl>:
      <>
       <p className={styles.muted}>{t.noLinks}</p>
@@ -807,6 +811,5 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {alternatives&&state==="ready"&&<div className={styles.panel} data-booking-alternatives={alternatives.resourceId}><p role="status">{t.alternatives}</p>
    <ul>{alternatives.slots.map(a=><li key={a.slotId}>{when(a.startsAt)} – {when(a.endsAt)} <button type="button" onClick={()=>{change("slotId")(a.slotId);setAlternatives(null);}}><CalendarCheck aria-hidden="true"/>{t.useSlot}</button></li>)}</ul></div>}
   {message&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
-  <p className={styles.footer}>{t.guidance} {t.notCertified}</p>
  </section>;
 }

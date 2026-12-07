@@ -37,7 +37,7 @@ const holds=(permissions,prefixes)=>permissions.some(p=>prefixes.some(prefix=>p.
  * Parts of a module that need more than the module itself (one list, one quick action). Same rule, finer grain:
  * [service, permission prefixes, any of which is enough].
  */
-export const FEATURES=Object.freeze({
+const FEATURES=Object.freeze({
  "M21.approve":["operations",["m21:approve"]],
  "M21.order":["operations",["m21:order"]],
  "M21.match":["operations",["m21:match"]],

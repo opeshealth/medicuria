@@ -1,10 +1,12 @@
 "use client";
-import {Building2,Check,ListChecks,Pencil,Pill,FlaskConical,ScanLine,RefreshCw,Save,Send,Undo2,X} from "lucide-react";
+import {Check,Pencil,Save,Send,Undo2,X} from "lucide-react";
+import {TabList,TabPanel} from "../dashboards/kit";
 import {useRef,useState} from "react";
 import {call,newKey} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel} from "../../lib/content/i18n";
-import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,staffRef,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
+import type {Key} from "../../lib/content/i18n";
+import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,humanize,StaffName,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
 import {ConceptPicker} from "./pickers";
 import {StockList} from "./StockList";
 import {LabList} from "./LabList";
@@ -15,13 +17,18 @@ type Entry={id:string;entryKey:string;versionNo:number;productVersionId:string;p
  restrictions:string[];status:string;supersedesId:string|null;authorId:string;approverId:string|null;decisionNote:string|null;version:number;updatedAt:string;history?:any[]};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STATUSES=["DRAFT","SUBMITTED","APPROVED","REJECTED","SUPERSEDED","WITHDRAWN"];
+/** Wording of the route field. The stored value is the short route name the terminology list uses; it is shown to staff in ordinary letters. */
+const ROUTE={
+ label:{en:"Route of administration",fr:"Voie d'administration"},
+ hint:{en:"Short route name from your terminology list, without spaces. It is saved in capital letters.",fr:"Nom court de la voie dans votre liste de terminologie, sans espace. Il est enregistré en majuscules."},
+} as const;
 
 function Inner(){
  const {t,lang}=useContent();
  const [status,setStatus]=useState("");const [q,setQ]=useState("");const [page,setPage]=useState(0);
  const [sel,setSel]=useState<string|null>(null);
  const [mode,setMode]=useState<"new"|"edit">("new");
- const blank={key:"",pv:"",pc:"",form:"",route:"ORAL",use:"",restr:""};
+ const blank={key:"",pv:"",pc:"",form:"",route:"",use:"",restr:""};
  const [f,setF]=useState(blank);
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const [rejecting,setRejecting]=useState(false);const [note,setNote]=useState("");
@@ -55,8 +62,7 @@ function Inner(){
     <Field id="fm-s" label={t("tm.status")}><select id="fm-s" className={styles.input} value={status} onChange={ev=>{setStatus(ev.target.value);setPage(0);}}>
      <option value="">{t("common.any")}</option>{STATUSES.map(s=><option key={s} value={s}>{enumLabel(lang,"formulary",s)}</option>)}</select></Field>
    </div>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
-   <div aria-busy={list.phase==="loading"} style={{marginTop:12}}>
+   <div aria-busy={list.phase==="loading"}>
     {list.phase==="loading"&&!list.data&&<Loading/>}
     {list.phase==="failed"&&list.failure&&<FailureView failure={list.failure} onRetry={list.reload}/>}
     {list.data&&list.data.items.length===0&&list.phase!=="failed"&&<Empty/>}
@@ -64,7 +70,7 @@ function Inner(){
      <ul className={styles.list}>{list.data.items.map(x=><li key={x.id}>
       <button type="button" className={styles.row} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setFailure(null);setRejecting(false);}}>
        <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"formulary",x.status)}</Badge> <strong>{x.entryKey}</strong> v{x.versionNo}</span>
-       <span>{x.productDisplayEn} · {x.formulation} · {x.route}</span>
+       <span>{[x.productDisplayEn??x.productCode,x.formulation,humanize(x.route)].join(" · ")}</span>
       </button></li>)}</ul>
      <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
    </div>
@@ -78,12 +84,12 @@ function Inner(){
       <Field id="ff-k" label={t("fm.key")}><input id="ff-k" className={styles.input} disabled={mode==="edit"} value={f.key} onChange={ev=>edit({key:ev.target.value.trim()})}/></Field>
       <ConceptPicker id="ff-pv" label={t("fm.product")} disabled={mode==="edit"} versionId={f.pv} code={f.pc} onChange={(pv,pc)=>edit({pv,pc})}/>
       <Field id="ff-f" label={t("fm.formulation")}><input id="ff-f" className={styles.input} maxLength={80} value={f.form} onChange={ev=>edit({form:ev.target.value})}/></Field>
-      <Field id="ff-r" label={t("fm.route")}><input id="ff-r" className={styles.input} maxLength={40} value={f.route} onChange={ev=>edit({route:ev.target.value.trim().toUpperCase()})}/></Field>
+      <Field id="ff-r" label={ROUTE.label[lang]} hint={ROUTE.hint[lang]}><input id="ff-r" className={styles.input} maxLength={40} aria-describedby="ff-r-hint" value={f.route} onChange={ev=>edit({route:ev.target.value.trim().toUpperCase()})}/></Field>
       <Field id="ff-u" label={t("fm.use")} wide><textarea id="ff-u" className={styles.input} maxLength={500} value={f.use} onChange={ev=>edit({use:ev.target.value})}/></Field>
       <Field id="ff-x" label={t("fm.restrictions")} wide><textarea id="ff-x" className={styles.input} value={f.restr} onChange={ev=>edit({restr:ev.target.value})}/></Field>
      </div>
      <div className={styles.actions}>
-      <ActionButton icon={Save} label={mode==="new"?t("fm.create"):t("fm.save")} reason={formReason} busy={busy} onClick={()=>void submitForm()}/>
+      <ActionButton icon={Save} label={mode==="new"?t("fm.create"):t("fm.save")} tone={sel&&mode==="new"?"secondary":"primary"} reason={formReason} busy={busy} onClick={()=>void submitForm()}/>
       {mode==="edit"&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setMode("new");setF(blank);}}><X aria-hidden="true"/>{t("common.cancel")}</button>}
      </div>
     </form>
@@ -99,12 +105,11 @@ function Inner(){
      <h2><Badge tone={toneFor(e.status)}>{enumLabel(lang,"formulary",e.status)}</Badge> {e.entryKey} v{e.versionNo}</h2>
      <dl className={styles.kv}>
       <dt>{t("fm.product")}</dt><dd><span className={styles.mono}>{e.productCode}</span> {e.productDisplayEn}</dd>
-      <dt>{t("fm.formulation")}</dt><dd>{e.formulation}</dd><dt>{t("fm.route")}</dt><dd>{e.route}</dd><dt>{t("fm.use")}</dt><dd>{e.permittedUse}</dd>
+      <dt>{t("fm.formulation")}</dt><dd>{e.formulation}</dd><dt>{ROUTE.label[lang]}</dt><dd>{humanize(e.route)}</dd><dt>{t("fm.use")}</dt><dd>{e.permittedUse}</dd>
       <dt>{t("fm.restrictions")}</dt><dd>{e.restrictions.join("; ")||t("common.none")}</dd>
-      <dt>{t("fm.authoredBy")}</dt><dd>{staffRef(lang,e.authorId)}</dd><dt>{t("fm.approvedBy")}</dt><dd>{staffRef(lang,e.approverId)}</dd>
-      {e.supersedesId&&<><dt>{t("fm.supersedes")}</dt><dd>{e.supersedesId.slice(0,8)}</dd></>}
+      <dt>{t("fm.authoredBy")}</dt><dd><StaffName id={e.authorId}/></dd><dt>{t("fm.approvedBy")}</dt><dd><StaffName id={e.approverId}/></dd>
+      {e.supersedesId&&e.versionNo>1&&<><dt>{t("fm.supersedes")}</dt><dd>{e.entryKey} v{e.versionNo-1}</dd></>}
       {e.decisionNote&&<><dt>{t("common.note")}</dt><dd>{e.decisionNote}</dd></>}
-      <dt>{t("common.version")}</dt><dd>{e.version}</dd>
      </dl>
      <div className={styles.actions}>
       <ActionButton icon={Send} label={t("fm.submit")} tone={e.status==="DRAFT"?"primary":"secondary"} reason={why(["DRAFT"])} busy={busy} onClick={()=>void step("submit",{expectedVersion:e.version})}/>
@@ -113,32 +118,32 @@ function Inner(){
       <ActionButton icon={Undo2} label={t("fm.withdraw")} tone="secondary" reason={why(["DRAFT","APPROVED"])} busy={busy} onClick={()=>void step("withdraw",{expectedVersion:e.version})}/>
       <ActionButton icon={X} label={t("fm.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
      </div>
-     {rejecting&&<div className={styles.formGrid} style={{marginTop:12}}>
+     {rejecting&&<div className={styles.formGrid}>
       <Field id="fm-note" label={t("fm.rejectReason")} wide><input id="fm-note" className={styles.input} autoFocus maxLength={300} value={note} onChange={ev=>setNote(ev.target.value)}/></Field>
       <div className={styles.actions}><ActionButton icon={X} label={t("fm.reject")} tone="danger" busy={busy} reason={note.trim()?null:t("err.reason_required")} onClick={()=>void step("decision",{expectedVersion:e.version,approve:false,note:note.trim()})}/>
        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRejecting(false)}><X aria-hidden="true"/>{t("common.cancel")}</button></div>
      </div>}
      <h3>{t("fm.history")}</h3>
-     <ol className={styles.timeline}>{(e.history??[]).map((h:any)=><li key={h.eventId}><strong>{h.action}</strong> {h.fromStatus?`${h.fromStatus} → `:""}{h.toStatus}
-      <div className={styles.hint}>{fmtTime(lang,h.occurredAt)} · <span>{staffRef(lang,h.actorId)}</span></div></li>)}</ol>
+     <ol className={styles.timeline}>{(e.history??[]).map((h:any)=><li key={h.eventId}><strong>{humanize(h.action)}</strong> {h.fromStatus?enumLabel(lang,"formulary",h.fromStatus)+" → ":""}{enumLabel(lang,"formulary",h.toStatus)}
+      <div className={styles.hint}>{fmtTime(lang,h.occurredAt)} · <span><StaffName id={h.actorId}/></span></div></li>)}</ol>
     </>}
    </section>
   </div>
  </div>;
 }
+const TABS=["entries","stock","imaging","lab","operations"] as const;
+type Tab=(typeof TABS)[number];
+const TAB_LABEL:Record<Tab,Key>={entries:"sl.tabEntries",stock:"sl.tab",imaging:"im.tab",lab:"lb.tab",operations:"op.tab"};
 function Tabs(){
  const {t}=useContent();
- const [tab,setTab]=useState<"entries"|"stock"|"imaging"|"lab"|"operations">("entries");
+ const [tab,setTab]=useState<Tab>("entries");
  // a facility administrator may hold only the stock-list grant: open on the tab they can use
  const probe=useLoad<Page<Entry>>(s=>call("GET","formulary",{signal:s,query:{page:0,size:1}}),[]);
  const entriesDenied=probe.phase==="failed"&&probe.failure?.kind==="forbidden";
- const current=entriesDenied&&tab==="entries"?"stock":tab;
+ const current:Tab=entriesDenied&&tab==="entries"?"stock":tab;
  return <>
-  <div className={styles.actions} role="tablist" aria-label={t("fm.title")}>
-   {(["entries","stock","imaging","lab","operations"] as const).map(k=><button key={k} type="button" role="tab" aria-selected={current===k}
-    className={`${styles.btn} ${current===k?"":styles.btnSecondary}`} onClick={()=>setTab(k)}>{k==="entries"?<Pill aria-hidden="true"/>:k==="stock"?<ListChecks aria-hidden="true"/>:k==="imaging"?<ScanLine aria-hidden="true"/>:k==="lab"?<FlaskConical aria-hidden="true"/>:<Building2 aria-hidden="true"/>}{t(k==="entries"?"sl.tabEntries":k==="stock"?"sl.tab":k==="imaging"?"im.tab":k==="lab"?"lb.tab":"op.tab")}</button>)}
-  </div>
-  <div role="tabpanel" style={{marginTop:12}}>{current==="stock"?<StockList/>:current==="imaging"?<ImagingList/>:current==="lab"?<LabList/>:current==="operations"?<OperationsList/>:<Inner/>}</div>
+  <TabList idPrefix="fm-tabs" label={t("fm.title")} active={current} onChange={setTab} tabs={TABS.map(k=>({key:k,label:t(TAB_LABEL[k])}))}/>
+  <TabPanel idPrefix="fm-tabs" tabKey={current} active>{current==="stock"?<StockList/>:current==="imaging"?<ImagingList/>:current==="lab"?<LabList/>:current==="operations"?<OperationsList/>:<Inner/>}</TabPanel>
  </>;
 }
 export function Formulary(){return <ContentFrame active="formulary" title="fm.title" intro="fm.intro"><Tabs/></ContentFrame>;}

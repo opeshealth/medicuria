@@ -1,5 +1,7 @@
-/* UI v2.4: one navy primary per action group; the other actions in the group are outlined secondaries. Presentation only. */
-button.secondary.secondary{background:var(--surface,#fff);color:var(--navy,#073656);border:1px solid var(--control-border,#64748b);min-height:44px;font-weight:600}
-button.secondary.secondary[aria-pressed="true"]{background:#eaf2ff;color:#174ea6;border-color:#1664d4}
-button.secondary.secondary:disabled{background:var(--action-disabled,#edf2f7);color:#475569;border-color:var(--border-strong,#94a3b8)}
-button.secondary.secondary:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
+/* Outlined secondary button for an action group that already has its one primary. Same look as the global .button-secondary
+   (apps/web/app/globals.css); kept as a module class because workbenches import it as styles.secondary. Tokens only. */
+button.secondary.secondary{background:var(--surface);color:var(--navy);border:1px solid var(--control-border);min-height:var(--control-height);font-weight:600}
+button.secondary.secondary:hover:not(:disabled){background:var(--surface-hover);border-color:var(--navy)}
+button.secondary.secondary[aria-pressed="true"]{background:var(--selected-bg);color:var(--selected-fg);border-color:var(--selected-fg)}
+button.secondary.secondary:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong)}
+button.secondary.secondary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}

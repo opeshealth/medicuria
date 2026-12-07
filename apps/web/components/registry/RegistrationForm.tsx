@@ -1,62 +1,85 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useRef,useState,type FormEvent} from "react";
-import {CalendarPlus,Link2,Siren,UserCheck,UserPlus,X} from "lucide-react";
+import {CalendarPlus,FolderOpen,Link2,ScanSearch,UserCheck,UserPlus,X} from "lucide-react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {EMPTY_FORM,activeCodes,attributeBody,type AttributeForm,type AttributeKind,type GovernedCode} from "../../lib/registry/attributes";
-import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
+import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage} from "../dashboards/kit";
+import {ageYears,recordNumber,sexLabel} from "../../lib/registry/patient-search";
 import ps from "./patient-search.module.css";
 import act from "../shared-pickers/actions.module.css";
 
-/** M01-S02 provisional registration. Demographics go to the register command; identifier, contact, address and other name are then
- *  saved as governed, encrypted patient attributes of the new record. Scope, authority and validation stay with the server. */
+/** New patient registration. The duplicate check runs against the patient list before anything is created; identifier, contact, address
+ *  and other name are then saved on the new record. The identity stays provisional until a second person verifies it. */
 type Lang="en"|"fr";
 export type RegistrationBody={commandId:string;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:"KNOWN"|"ESTIMATED_AGE"|"UNKNOWN";language:string;administrativeSex:string;duplicateReviewCleared:boolean};
 type Answer={ok:true;data:{patientId:string}}|{ok:false;error:string;status:number};
 const dict={
- en:{person:"Name and birth",name:"Full legal name",nameHint:"As written on the identity document. Leave empty if unknown.",alias:"Other name (alias)",birth:"Birth information",known:"Known",estimated:"Estimated age",unknown:"Unknown",dob:"Date of birth",age:"Estimated age (years)",
+ en:{person:"Identity",name:"Full legal name",nameHint:"As written on the identity document. Leave empty if unknown.",alias:"Other name (alias)",birth:"Birth information",known:"Known",estimated:"Estimated age",unknown:"Unknown",dob:"Date of birth",age:"Estimated age (years)",
   sex:"Administrative sex",male:"Male",female:"Female",other:"Other",sexUnknown:"Unknown",lang:"Preferred language",
-  identifier:"Identifier (optional)",idCode:"Identifier type",issuer:"Issuer",idValue:"Identifier number",contact:"Contact (optional)",use:"Contact use",contactValue:"Phone number or address",
+  identifier:"Identity document (optional)",idCode:"Document type",issuer:"Issued by",idValue:"Document number",contact:"Contact (optional)",use:"Whose contact this is",contactValue:"Phone number or email",contactHint:"For a next of kin, choose the matching contact type.",
   address:"Address (optional)",line1:"Address line 1",line2:"Address line 2",locality:"Town or city",region:"Region",postal:"Postal code",country:"Country",choose:"Choose",
-  noIdCodes:"No identifier type is active for this hospital, so no identifier can be recorded yet. Propose one on the merge approval page; a second staff member must approve it.",noUseCodes:"No contact use is active for this hospital, so no contact can be recorded yet. Propose one on the merge approval page; a second staff member must approve it.",
-  noAttributes:"Identifiers, contacts, address and other names are not available here: your role cannot access them, or they are not set up. You can still register the patient.",loading:"Loading the identifier and contact types…",
-  health:"OHN Health ID",healthNote:"OHN issues the Health ID. Medicuria never creates one. After registration, link it on the patient identity links page.",healthLink:"Open patient identity links",
-  duplicates:"Duplicate check",duplicatesNote:"Search for the patient above before registering.",cleared:"I have reviewed possible duplicates and none matches",
-  submit:"Register provisional patient",busy:"Registering…",clear:"Clear form",
+  noIdCodes:"This hospital has not approved any document type yet, so no identity document can be recorded here. An administrator adds them in the patient identity settings.",noUseCodes:"This hospital has not approved any contact type yet, so no contact can be recorded here. An administrator adds them in the patient identity settings.",
+  noAttributes:"Identity documents, contacts, address and other names cannot be recorded here: your role does not allow it, or they are not set up. You can still register the patient.",loading:"Loading the document and contact types…",
+  health:"National Health ID",healthNote:"The national health network (OHN) issues the Health ID; it is never created here. After registration, link the patient's existing Health ID.",healthLink:"Link a Health ID",
+  duplicates:"Duplicate check",duplicatesNote:"Before a new record is created, the name and date of birth are compared with the patients already registered.",cleared:"None of these is the same person",clearedNone:"I have asked the patient and they are not registered yet",runCheck:"Check for an existing record",checking:"Checking the patient list…",dupNone:"No registered patient has this name and date of birth.",dupFound:"Patients with this name already exist. Open the record if it is the same person.",dupNoName:"Without a name the list cannot be compared. Ask the patient or the person with them whether a record exists.",dupFailed:"The patient list could not be checked. Use the patient search before you register.",dupFirst:"Run the duplicate check first.",openRecord:"Open record",years:"y",
+  submit:"Register patient",busy:"Registering…",clear:"Clear form",
   required:"This field is required.",badDate:"Enter a date that is not in the future.",badAge:"Enter a whole number from 0 to 130.",needAddress:"Enter address line 1 or the town.",check:"Check the marked fields. Nothing was sent.",
-  registered:"Registered. The identity stays provisional until another staff member verifies it. Reference: ",openProfile:"Open patient profile",bookAppt:"Book appointment",triageIntake:"Emergency triage intake",refused:"Action refused: ",unconfirmed:"Registration not confirmed. Keep these values and try again.",
-  partial:"The patient is registered, but these details were not saved. Add them in the attributes section below, without registering again: "},
- fr:{person:"Nom et naissance",name:"Nom légal complet",nameHint:"Tel qu'écrit sur la pièce d'identité. Laissez vide s'il est inconnu.",alias:"Autre nom (alias)",birth:"Information de naissance",known:"Connue",estimated:"Âge estimé",unknown:"Inconnue",dob:"Date de naissance",age:"Âge estimé (années)",
+  registeredTitle:"Patient registered",registered:"The identity stays provisional until a second staff member verifies it. Record no. ",unnamed:"Patient without a recorded name",openProfile:"Open record",bookAppt:"Book appointment",checkIn:"Check in",refused:"Not saved: ",unconfirmed:"The registration was not confirmed. Keep these values and try again.",
+  partial:"The patient is registered, but these details were not saved. Add them in the contact details below, without registering again: "},
+ fr:{person:"Identité",name:"Nom légal complet",nameHint:"Tel qu'écrit sur la pièce d'identité. Laissez vide s'il est inconnu.",alias:"Autre nom (alias)",birth:"Information de naissance",known:"Connue",estimated:"Âge estimé",unknown:"Inconnue",dob:"Date de naissance",age:"Âge estimé (années)",
   sex:"Sexe administratif",male:"Masculin",female:"Féminin",other:"Autre",sexUnknown:"Inconnu",lang:"Langue préférée",
-  identifier:"Identifiant (facultatif)",idCode:"Type d'identifiant",issuer:"Émetteur",idValue:"Numéro d'identifiant",contact:"Contact (facultatif)",use:"Usage du contact",contactValue:"Numéro de téléphone ou adresse",
+  identifier:"Pièce d'identité (facultatif)",idCode:"Type de pièce",issuer:"Délivrée par",idValue:"Numéro de la pièce",contact:"Contact (facultatif)",use:"À qui appartient ce contact",contactValue:"Numéro de téléphone ou courriel",contactHint:"Pour un proche à prévenir, choisissez le type de contact correspondant.",
   address:"Adresse (facultatif)",line1:"Adresse, ligne 1",line2:"Adresse, ligne 2",locality:"Ville",region:"Région",postal:"Code postal",country:"Pays",choose:"Choisir",
-  noIdCodes:"Aucun type d'identifiant n'est actif pour cet hôpital : aucun identifiant ne peut encore être enregistré. Proposez-en un sur la page d'approbation des fusions ; un second membre du personnel doit l'approuver.",noUseCodes:"Aucun usage de contact n'est actif pour cet hôpital : aucun contact ne peut encore être enregistré. Proposez-en un sur la page d'approbation des fusions ; un second membre du personnel doit l'approuver.",
-  noAttributes:"Identifiants, contacts, adresse et autres noms sont indisponibles ici : votre rôle ne le permet pas ou ils ne sont pas configurés. Vous pouvez quand même enregistrer le patient.",loading:"Chargement des types d'identifiant et de contact…",
-  health:"Identifiant de santé OHN",healthNote:"L'OHN délivre l'identifiant de santé. Medicuria n'en crée jamais. Après l'enregistrement, liez-le sur la page des liens d'identité des patients.",healthLink:"Ouvrir les liens d'identité des patients",
-  duplicates:"Contrôle des doublons",duplicatesNote:"Recherchez le patient ci-dessus avant de l'enregistrer.",cleared:"J'ai vérifié les doublons possibles et aucun ne correspond",
-  submit:"Enregistrer un patient provisoire",busy:"Enregistrement…",clear:"Effacer le formulaire",
+  noIdCodes:"Cet hôpital n'a encore approuvé aucun type de pièce : aucune pièce d'identité ne peut être enregistrée ici. Un administrateur les ajoute dans les paramètres d'identité des patients.",noUseCodes:"Cet hôpital n'a encore approuvé aucun type de contact : aucun contact ne peut être enregistré ici. Un administrateur les ajoute dans les paramètres d'identité des patients.",
+  noAttributes:"Pièces d'identité, contacts, adresse et autres noms ne peuvent pas être enregistrés ici : votre rôle ne le permet pas ou ils ne sont pas configurés. Vous pouvez quand même enregistrer le patient.",loading:"Chargement des types de pièce et de contact…",
+  health:"Identifiant national de santé",healthNote:"Le réseau national de santé (OHN) délivre l'identifiant de santé ; il n'est jamais créé ici. Après l'enregistrement, liez l'identifiant de santé existant du patient.",healthLink:"Lier un identifiant de santé",
+  duplicates:"Contrôle des doublons",duplicatesNote:"Avant de créer un dossier, le nom et la date de naissance sont comparés aux patients déjà enregistrés.",cleared:"Aucun de ces patients n'est la même personne",clearedNone:"J'ai demandé au patient : il n'est pas encore enregistré",runCheck:"Vérifier s'il existe déjà un dossier",checking:"Vérification de la liste des patients…",dupNone:"Aucun patient enregistré ne porte ce nom avec cette date de naissance.",dupFound:"Des patients portent déjà ce nom. Ouvrez le dossier s'il s'agit de la même personne.",dupNoName:"Sans nom, la liste ne peut pas être comparée. Demandez au patient ou à son accompagnant si un dossier existe.",dupFailed:"La liste des patients n'a pas pu être vérifiée. Utilisez la recherche de patients avant d'enregistrer.",dupFirst:"Lancez d'abord le contrôle des doublons.",openRecord:"Ouvrir le dossier",years:"ans",
+  submit:"Enregistrer le patient",busy:"Enregistrement…",clear:"Effacer le formulaire",
   required:"Ce champ est obligatoire.",badDate:"Saisissez une date non future.",badAge:"Saisissez un nombre entier de 0 à 130.",needAddress:"Saisissez la ligne d'adresse 1 ou la ville.",check:"Vérifiez les champs signalés. Rien n'a été envoyé.",
-  registered:"Enregistré. L'identité reste provisoire jusqu'à sa vérification par un autre membre du personnel. Référence : ",openProfile:"Ouvrir le dossier patient",bookAppt:"Prendre rendez-vous",triageIntake:"Accueil triage urgence",refused:"Action refusée : ",unconfirmed:"Enregistrement non confirmé. Conservez ces valeurs et réessayez.",
-  partial:"Le patient est enregistré, mais ces informations ne l'ont pas été. Ajoutez-les dans la section des attributs ci-dessous, sans réenregistrer : "}
+  registeredTitle:"Patient enregistré",registered:"L'identité reste provisoire jusqu'à sa vérification par un second membre du personnel. N° de dossier ",unnamed:"Patient sans nom renseigné",openProfile:"Ouvrir le dossier",bookAppt:"Prendre rendez-vous",checkIn:"Enregistrer l'arrivée",refused:"Non enregistré : ",unconfirmed:"L'enregistrement n'a pas été confirmé. Conservez ces valeurs et réessayez.",
+  partial:"Le patient est enregistré, mais ces informations ne l'ont pas été. Ajoutez-les dans les coordonnées ci-dessous, sans réenregistrer : "}
 } as const;
 const EMPTY={name:"",alias:"",birth:"KNOWN" as RegistrationBody["birthInformation"],dob:"",age:"",sex:"unknown",language:"",
  idCode:"",issuer:"",idValue:"",use:"",contact:"",line1:"",line2:"",locality:"",region:"",postalCode:"",country:"",cleared:false};
 type Values=typeof EMPTY;
 type Errors=Partial<Record<keyof Values,string>>;
 type Extra={label:string;shown:string;body:Record<string,string>};
+type Match={patientId:string;name:string|null;dob:string|null;sex:string|null};
+/** null: not run for the values on screen. A changed name or birth date always sets it back to null. */
+type DupCheck=null|"checking"|"failed"|"noName"|Match[];
 
 export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;register:(body:RegistrationBody)=>Promise<Answer>;guard:(proceed:()=>void)=>void;onRegistered:(patientId:string)=>void}){
  const t=dict[lang];
- const [v,setV]=useState<Values>(EMPTY),[errors,setErrors]=useState<Errors>({}),[failure,setFailure]=useState(""),[done,setDone]=useState(""),[lastPatientId,setLastPatientId]=useState("");
+ const [v,setV]=useState<Values>(EMPTY),[errors,setErrors]=useState<Errors>({}),[failure,setFailure]=useState(""),[done,setDone]=useState<{id:string;name:string}|null>(null),[dup,setDup]=useState<DupCheck>(null);
  const [busy,setBusy]=useState(false),[codes,setCodes]=useState<GovernedCode[]|null|undefined>(undefined);
- const pending=useRef(false),command=useRef<{key:string;id:string}|null>(null),form=useRef<HTMLFormElement>(null);
+ const pending=useRef(false),command=useRef<{key:string;id:string}|null>(null),form=useRef<HTMLFormElement>(null),dupRun=useRef(0);
  useEffect(()=>{let live=true;void bff<{items:GovernedCode[]}>("registry","GET","attribute-codes").then(r=>{if(live)setCodes(r.ok&&Array.isArray(r.data?.items)?r.data.items:null);});return()=>{live=false;};},[]);
  const dirty=JSON.stringify(v)!==JSON.stringify(EMPTY);
  useEffect(()=>{if(!dirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[dirty]);
- const set=<K extends keyof Values>(k:K)=>(value:Values[K])=>{setV(s=>({...s,[k]:value}));setErrors(e=>({...e,[k]:undefined}));setDone("");setLastPatientId("");};
+ const set=<K extends keyof Values>(k:K)=>(value:Values[K])=>{
+  // The duplicate check answers for one name and birth date only: changing either asks for it again.
+  const identity=k==="name"||k==="dob"||k==="birth";
+  if(identity){dupRun.current++;setDup(null);}
+  setV(s=>({...s,[k]:value,...(identity?{cleared:false}:{})}));setErrors(e=>({...e,[k]:undefined}));setDone(null);
+ };
+ const checkDuplicates=async()=>{
+  const name=v.name.trim();
+  if(name.length<2||/\d/.test(name)){setDup("noName");return;}
+  const run=++dupRun.current;setDup("checking");
+  const dob=v.birth==="KNOWN"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dob)?v.dob:"";
+  const r=await bff<{items:{patientId:string}[]}>("registry","POST","search",{body:dob?{legalName:name,dateOfBirth:dob}:{legalName:name}});
+  if(run!==dupRun.current)return;
+  if(!r.ok||!Array.isArray(r.data?.items)){setDup("failed");return;}
+  const found=await Promise.all(r.data.items.slice(0,10).map(async hit=>{
+   const d=await bff<{patientId:string;legalName:string|null;dateOfBirth:string|null;administrativeSex?:string|null}>("registry","GET","read/"+hit.patientId);
+   return {patientId:hit.patientId,name:d.ok?d.data.legalName:null,dob:d.ok?d.data.dateOfBirth:null,sex:d.ok?d.data.administrativeSex??null:null};
+  }));
+  if(run===dupRun.current)setDup(found);
+ };
  const idCodes=activeCodes(codes??[],"IDENTIFIER"),useCodes=activeCodes(codes??[],"CONTACT");
  const issuerRequired=!!idCodes.find(c=>c.code===v.idCode)?.issuerRequired;
  const hasId=!!(v.idCode||v.issuer.trim()||v.idValue.trim()),hasContact=!!(v.use||v.contact.trim());
@@ -69,7 +92,6 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   if(hasId){if(!v.idCode)e.idCode=t.required;if(!v.idValue.trim())e.idValue=t.required;if(issuerRequired&&!v.issuer.trim())e.issuer=t.required;}
   if(hasContact){if(!v.use)e.use=t.required;if(!v.contact.trim())e.contact=t.required;}
   if(hasAddress&&!v.line1.trim()&&!v.locality.trim())e.line1=t.needAddress;
-  if(!v.cleared)e.cleared=t.required;
   return e;
  };
  const extras=():Extra[]=>{
@@ -93,7 +115,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   const key=JSON.stringify(payload);
   if(command.current?.key!==key)command.current={key,id:crypto.randomUUID()};
   const details=extras();
-  pending.current=true;setBusy(true);setFailure("");setDone("");
+  pending.current=true;setBusy(true);setFailure("");setDone(null);
   try{
    const r=await register({commandId:command.current.id,...payload});
    if(!r.ok){setFailure(t.refused+serverMessage(r.error,lang));return;}
@@ -104,8 +126,8 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
     const saved=await bff("registry","POST","attributes/"+id,{body:{...extra.body,commandId:crypto.randomUUID()}});
     if(!saved.ok)missed.push(extra.label+": "+extra.shown+" ("+serverMessage(saved.error,lang)+")");
    }
-   command.current=null;setV(EMPTY);setErrors({});
-   setDone(t.registered+id.slice(0,8));setLastPatientId(id);
+   command.current=null;dupRun.current++;setDup(null);setV(EMPTY);setErrors({});
+   setDone({id,name:payload.legalName??t.unnamed});
    if(missed.length)setFailure(t.partial+missed.join("; "));
    onRegistered(id);
   }finally{pending.current=false;setBusy(false);}
@@ -113,7 +135,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
  const submit=(event:FormEvent)=>{
   event.preventDefault();
   const found=validate();setErrors(found);
-  if(Object.keys(found).length){setDone("");setFailure(t.check);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());return;}
+  if(Object.keys(found).length){setDone(null);setFailure(t.check);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());return;}
   guard(()=>void send());
  };
  const text=(k:Exclude<keyof Values,"birth"|"cleared">,label:string,opts:{required?:boolean;max?:number;type?:string;hint?:string;wide?:boolean}={})=>
@@ -140,7 +162,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
     {idCodes.length>0&&<>{choice("idCode",t.idCode,idCodes,hasId)}{text("idValue",t.idValue,{required:hasId,max:120})}{text("issuer",t.issuer,{required:issuerRequired,max:120})}</>}
    </FormSection>
    <FormSection legend={t.contact} columns={2} note={useCodes.length?undefined:t.noUseCodes}>
-    {useCodes.length>0&&<>{choice("use",t.use,useCodes,hasContact)}{text("contact",t.contactValue,{required:hasContact})}</>}
+    {useCodes.length>0&&<>{choice("use",t.use,useCodes,hasContact)}{text("contact",t.contactValue,{required:hasContact,hint:t.contactHint})}</>}
    </FormSection>
    <FormSection legend={t.address} columns={2}>
     {text("line1",t.line1,{wide:true})}{text("line2",t.line2,{wide:true})}{text("locality",t.locality)}{text("region",t.region)}{text("postalCode",t.postal)}{text("country",t.country)}
@@ -150,17 +172,26 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
    <div><Link className={ps.secondary} href="/workforce/programmes/exchange/identity"><Link2 size={20} aria-hidden="true"/>{t.healthLink}</Link></div>
   </FormSection>
   <FormSection legend={t.duplicates} note={t.duplicatesNote}>
-   <CheckField id="rg-cleared" label={t.cleared} lang={lang} required checked={v.cleared} onChange={set("cleared")} error={errors.cleared}/>
+   <div><button type="button" className={ps.secondary} disabled={busy||dup==="checking"} aria-busy={dup==="checking"||undefined} onClick={()=>void checkDuplicates()}><ScanSearch size={20} aria-hidden="true"/>{t.runCheck}</button></div>
+   <div aria-live="polite">
+    {dup==="checking"&&<StateMessage kind="loading" message={t.checking}/>}
+    {dup==="failed"&&<StateMessage kind="error" message={t.dupFailed}/>}
+    {dup==="noName"&&<p className="form-note" role="note">{t.dupNoName}</p>}
+    {Array.isArray(dup)&&(dup.length===0?<StateMessage kind="empty" message={t.dupNone}/>:<><p className="form-note" role="note">{t.dupFound}</p>
+     <ul className={ps.matches}>{dup.map(m=>{const age=ageYears(m.dob);return <li key={m.patientId}>
+      <span><strong>{m.name??t.unnamed}</strong><small>{[age===null?"":age+" "+t.years,sexLabel(m.sex,lang),m.dob??"",recordNumber(m.patientId)].filter(x=>x&&x!=="—").join(" · ")}</small></span>
+      <Link className={ps.secondary} href={screenPath("M01-S03")} onClick={()=>setPatientHandoff(m.patientId)}><FolderOpen size={20} aria-hidden="true"/>{t.openRecord}</Link></li>;})}</ul></>)}
+   </div>
+   {dup!==null&&dup!=="checking"&&<CheckField id="rg-cleared" label={Array.isArray(dup)&&dup.length>0?t.cleared:t.clearedNone} lang={lang} required checked={v.cleared} onChange={set("cleared")}/>}
   </FormSection>
-  <div role="status" aria-live="polite">{done&&<p>{done}</p>}
-   {done&&lastPatientId&&<div className={act.row}>
-    <Link className={act.secondary} href={screenPath("M01-S03")} onClick={()=>setPatientHandoff(lastPatientId)}><UserCheck size={18} aria-hidden="true"/>{t.openProfile}</Link>
-    <Link className={act.secondary} href={screenPath("M02-S02")} onClick={()=>setPatientHandoff(lastPatientId)}><CalendarPlus size={18} aria-hidden="true"/>{t.bookAppt}</Link>
-    <Link className={act.secondary} href={screenPath("M03-S02")} onClick={()=>setPatientHandoff(lastPatientId)}><Siren size={18} aria-hidden="true"/>{t.triageIntake}</Link>
-   </div>}
-  </div>
+  <div role="status" aria-live="polite">{done&&<StateMessage kind="empty" title={t.registeredTitle+": "+done.name} message={t.registered+recordNumber(done.id)} action={<span className={ps.actions}>
+    <Link className={ps.secondary} href={screenPath("M01-S03")} onClick={()=>setPatientHandoff(done.id)}><FolderOpen size={20} aria-hidden="true"/>{t.openProfile}</Link>
+    <Link className={ps.secondary} href={screenPath("M03-S01")} onClick={()=>setPatientHandoff(done.id)}><UserCheck size={20} aria-hidden="true"/>{t.checkIn}</Link>
+    <Link className={ps.secondary} href={screenPath("M02-S02")} onClick={()=>setPatientHandoff(done.id)}><CalendarPlus size={20} aria-hidden="true"/>{t.bookAppt}</Link>
+   </span>}/>}</div>
   <FormError message={failure}/>
+  {dup===null&&!done&&<p className="form-note" role="note">{t.dupFirst}</p>}
   <FormActions primary={t.submit} primaryClassName={ps.primary} icon={<UserPlus size={20} aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!v.cleared}
-   secondary={<button type="button" className={act.secondary} disabled={busy||!dirty} onClick={()=>{setV(EMPTY);setErrors({});setFailure("");setDone("");command.current=null;}}><X size={20} aria-hidden="true"/>{t.clear}</button>}/>
+   secondary={<button type="button" className={act.secondary} disabled={busy||!dirty} onClick={()=>{dupRun.current++;setDup(null);setV(EMPTY);setErrors({});setFailure("");setDone(null);command.current=null;}}><X size={20} aria-hidden="true"/>{t.clear}</button>}/>
  </form>;
 }

@@ -1,53 +1,40 @@
-.page {
-  box-sizing: border-box;
-  max-width: 64rem;
-  min-width: 0;
-  margin: 0 auto;
-  padding: clamp(1rem, 4vw, 2.5rem);
-  font-size: 1rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  color: var(--text, #172b4d);
-  background: var(--surface, #fff);
+/* Public pages of the patient portal: the start page, the forms list, the sign-in notice and the read-only form view.
+   Phone first; colours, sizes and radii are the tokens of app/globals.css. */
+.page{box-sizing:border-box;max-width:var(--content-form-max);min-width:0;margin:0 auto;padding:var(--space-4);overflow-wrap:anywhere;color:var(--text);background:var(--surface)}
+.page a{color:var(--link);text-underline-offset:.2em}
+.page a:focus-visible,.foot a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.nav{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4)}
+.nav a,.card a,.page li a,.page p a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height)}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4);margin:var(--space-5) 0}
+.card{display:grid;gap:var(--space-2);justify-items:start;min-width:0;padding:var(--card-padding);border:1px solid var(--border);border-radius:var(--radius-card)}
+.card>*{margin:0}
+.card svg{width:var(--icon-xl);height:var(--icon-xl);flex:none}
+.card a svg{width:var(--icon-md);height:var(--icon-md)}
+
+/* Frame of /portal/patient: full height, the brand bar on top, the forms link at the foot. */
+.shell{display:flex;flex-direction:column;min-height:100dvh;min-width:0;overflow-wrap:anywhere;color:var(--text);background:var(--canvas)}
+.shell>section{flex:0 0 auto}
+.gate{display:grid;gap:var(--space-3);justify-items:start;width:auto;margin:var(--space-5) var(--space-4);padding:var(--card-padding);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card)}
+.gate>*{margin:0}
+.gate h1{color:var(--navy)}
+.foot{margin:auto 0 0;padding:var(--space-2) var(--space-4);border-top:1px solid var(--border);background:var(--surface);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.foot a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);color:var(--link);text-underline-offset:.2em}
+
+/* Read-only form view: the paper keeps its own print rules; on screen it wraps and never scrolls sideways. */
+@media screen{
+ .document{overflow-wrap:anywhere}
+ .document :global(.syn-doc-toolbar){gap:var(--space-4);flex-wrap:wrap;padding:var(--space-4)}
+ .document :global(.syn-doc-toolbar)>div{min-width:0;max-width:100%}
+ .document :global(.syn-doc-paper){box-sizing:border-box;min-width:0;max-width:100%;margin:0;padding:var(--space-4)}
+/* The paper is set in small print type; on screen nothing is smaller than the helper size. */
+ .document :global(.syn-doc-paper){font-size:var(--type-body);line-height:var(--lh-body)}
+ .document :global(.syn-doc-sample-ribbon),.document small,.document code{font-size:var(--type-helper);line-height:var(--lh-helper)}
+ .document nav a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height)}
 }
-.page * { box-sizing: border-box; }
-.page h1 { font-size: 1.75rem; line-height: 1.286; font-weight: 600; }
-.page h2 { font-size: 1.25rem; line-height: 1.4; }
-.page a { color: var(--navy, #073656); text-underline-offset: .2em; }
-.page a:focus-visible { outline: 2px solid var(--focus, #1664d4); outline-offset: 2px; }
-.nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
-.nav a, .card a { display: inline-flex; align-items: center; min-height: 48px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.25rem; margin: 2rem 0; }
-.card { min-width: 0; padding: 1.25rem; border: 1px solid var(--border, #dedcd5); border-radius: 12px; }
-.card svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2; }
-
-
-/* Frame of /portal/patient: full width, the brand bar on top, the samples link at the foot. */
-.shell { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; min-width: 0; font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; color: var(--text, #172b4d); background: var(--canvas, #f7f5f0); }
-.shell * { box-sizing: border-box; }
-.shell > section { flex: 0 0 auto; }
-.gate { width: min(100% - 32px, 40rem); margin: 48px auto 24px; padding: 24px; background: var(--surface, #fff); border: 1px solid var(--border, #dedcd5); border-radius: var(--radius, 12px); }
-.gate h1 { margin: 0; font-size: 1.75rem; line-height: 1.286; font-weight: 700; color: var(--navy, #073656); }
-.gate p { margin: 12px 0 0; }
-.foot { margin: auto 0 0; padding: 8px 32px; border-top: 1px solid var(--border, #dedcd5); background: var(--surface, #fff); font-size: .875rem; }
-.foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link, #0b4aa2); text-underline-offset: .2em; }
-.foot a:focus-visible { outline: 2px solid var(--focus, #1664d4); outline-offset: 2px; }
-@media screen and (max-width:767px){.gate{margin-top:24px;padding:16px}.gate h1{font-size:1.5rem;line-height:1.333}.foot{padding:8px 16px}}
-
-@media screen and (max-width:767px){.page{padding:16px}.page h1{font-size:1.5rem;line-height:1.333}.cards{grid-template-columns:minmax(0,1fr)}.card{padding:16px}}
-
-/* Printed documents use the existing paper and type rules. */
-@media screen {
-  .document { font-size: 20px; overflow-wrap: anywhere; }
-  .document :global(.syn-doc-toolbar) { gap: 1rem; flex-wrap: wrap; }
-  .document :global(.syn-doc-toolbar) > div { min-width: 0; max-width: 100%; }
-  .document :global(.syn-doc-paper) { box-sizing: border-box; min-width: 0; max-width: 100%; font-size: 20px; }
-  .document :global(.syn-doc-sample-ribbon), .document small, .document code,
-  .document li, .document p, .document a { font-size: 20px; }
+@media screen and (min-width:768px){
+ .page{padding:var(--space-6)}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .gate{width:min(100% - var(--space-6),var(--content-reading-max));margin:var(--space-8) auto var(--space-5);padding:var(--space-5)}
+ .foot{padding-inline:var(--space-6)}
+ .document :global(.syn-doc-paper){margin:var(--space-5) auto;padding:var(--space-6)}
 }
-@media screen and (max-width: 480px) {
-  .document :global(.syn-doc-paper) { padding: 1rem; margin: 0; }
-  .document :global(.syn-doc-toolbar), .page { padding: 1rem; }
-}
-/* Icon and label sit on one line; :where keeps existing button display rules in charge. */
-.foot a,.document nav a{display:inline-flex;align-items:center;gap:var(--space-2)}

@@ -1,18 +1,19 @@
 "use client";
-import {useEffect,useMemo,useRef,useState,type MouseEvent,type ReactNode} from "react";
+import {createContext,useContext,useEffect,useMemo,useRef,useState,type MouseEvent,type ReactNode} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import Link from "next/link";
-import {AlertTriangle,ArrowRight,CalendarDays,CheckCircle2,ClipboardCheck,Clock,Droplet,FileCheck2,FlaskConical,Microscope,PackageX,Pill,RefreshCw,ScanLine,Search,ShieldAlert,Siren,TestTubes,Warehouse,X} from "lucide-react";
+import {plainCode} from "../../../lib/dashboards/plain-code";
+import {AlertTriangle,ArrowRight,CheckCircle2,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,FileCheck2,FlaskConical,Microscope,PackageX,Pill,ScanLine,Search,ShieldAlert,Siren,TestTubes,Warehouse,X} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
-import {ACTION_LIMIT,DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,failedReads,imagingView,labView,pharmacyView,priorityRank,readPhase,urgentItems,
+import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,failedReads,imagingView,labView,pharmacyView,priorityRank,readPhase,urgentItems,
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
-import {Badge,DashboardGrid,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
+import {Badge,DashboardGrid,Panel,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import styles from "./diagnostics.module.css";
-import {useSidebarRoutes} from "../../app-shell/ShellControls";
+import {HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
 type Lang="en"|"fr";
 type T=typeof DIAGNOSTICS_TEXT.en;
@@ -105,14 +106,16 @@ function formatDuration(mins:number,lang:Lang){
  const m=Math.abs(Math.round(mins)),h=Math.floor(m/60),r=m%60;
  return h>0?(lang==="fr"?`${h} h ${String(r).padStart(2,"0")}`:`${h} h ${r} min`):`${r} min`;
 }
-function stateFor(phase:string|undefined,t:T):StateProps|undefined{
+/** Refresh of the home, for the "Try again" of a list that failed to load. */
+const Retry=createContext<{refresh:()=>void;lang:Lang}>({refresh:()=>{},lang:"en"});
+function stateFor(phase:string|undefined,t:T,action?:ReactNode):StateProps|undefined{
  switch(phase??"loading"){
   case "loading":return {kind:"loading",message:t.loading};
   case "empty":return {kind:"empty",message:t.empty};
   case "denied":return {kind:"denied",message:t.denied};
   case "login":return {kind:"login",message:t.login};
   case "off":return {kind:"unavailable",message:t.off};
-  case "unavailable":return {kind:"unavailable",message:t.unavailable};
+  case "unavailable":return {kind:"unavailable",message:t.unavailable,action};
   default:return undefined;
  }
 }
@@ -183,7 +186,9 @@ function Rows({caption,columns,rows,rowKey,rowTone,phase,capped,t,screen,lang,fi
 }){
  const [expanded,setExpanded]=useState(false);
  const fr=lang==="fr";
- if(phase!=="ready"&&phase!=="empty")return <StateMessage {...stateFor(phase,t)!}/>;
+ const retry=useContext(Retry);
+ if((phase??"loading")==="loading")return <HomeSkeleton lang={lang}/>;
+ if(phase!=="ready"&&phase!=="empty")return <StateMessage {...stateFor(phase,t,<HomeRetry lang={lang} onRetry={retry.refresh}/>)!}/>;
  if(!rows.length)return <StateMessage kind="empty" message={filteredEmpty?(fr?"Aucun élément ne correspond au filtre actif.":"No records match the active filter."):t.empty}/>;
  const shown=expanded?rows:rows.slice(0,ROW_LIMIT);
  const total=capped?fill(t.atLeast,{n:rows.length}):String(rows.length);
@@ -193,8 +198,8 @@ function Rows({caption,columns,rows,rowKey,rowTone,phase,capped,t,screen,lang,fi
    <span>{fill(t.showing,{n:shown.length,m:total})}</span>
    <div className={styles.moreActions}>
     {rows.length>ROW_LIMIT&&(
-     <button type="button" className={styles.expandBtn} onClick={()=>setExpanded(v=>!v)}>
-      {expanded?(fr?`Réduire (${ROW_LIMIT})`:`Show top ${ROW_LIMIT}`):(fr?`Afficher tout (${rows.length})`:`Show all (${rows.length})`)}
+     <button type="button" className={styles.expandBtn} onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>
+      {expanded?<ChevronsDownUp aria-hidden="true"/>:<ChevronsUpDown aria-hidden="true"/>}{expanded?(fr?`Réduire (${ROW_LIMIT})`:`Show top ${ROW_LIMIT}`):(fr?`Afficher tout (${rows.length})`:`Show all (${rows.length})`)}
      </button>
     )}
     <Open screen={screen} t={t}/>
@@ -204,6 +209,21 @@ function Rows({caption,columns,rows,rowKey,rowTone,phase,capped,t,screen,lang,fi
 }
 
 const countText=(t:T,count:number|null,capped:boolean)=>count===null?"—":capped?fill(t.atLeast,{n:count}):String(count);
+
+type StatusRow={key:string;label:string;phase:string|undefined;count:number|null;capped?:boolean;tone?:Tone;badge?:string;target?:string|null};
+/** Counts by status as one compact list: quiet at zero, one placeholder while reading, "Try again" when a read failed. Never a tile per status. */
+function StatusRows({label,rows,t}:{label:string;rows:StatusRow[];t:T}){
+ const retry=useContext(Retry);
+ const shown=rows.filter(r=>r.phase!=="denied"&&r.phase!=="off");
+ if(shown.some(r=>(r.phase??"loading")==="loading"))return <HomeSkeleton lang={retry.lang}/>;
+ if(shown.some(r=>r.phase!=="ready"&&r.phase!=="empty"))return <HomeFailed lang={retry.lang} onRetry={retry.refresh}/>;
+ return <ul className={styles.statusRows} aria-label={label} data-status-rows>{shown.map(r=><li key={r.key} data-zero={!r.count||undefined}>
+  <span>{r.label}</span>
+  {r.count?<><strong>{countText(t,r.count,!!r.capped)}</strong>{r.badge&&<Badge tone={r.tone}>{r.badge}</Badge>}
+   {r.target&&<Link className={styles.open} href={r.target} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,r.target!)}>{t.open}<ArrowRight aria-hidden="true"/></Link>}</>
+   :<span className={styles.statusQuiet}>{t.empty}</span>}
+ </li>)}</ul>;
+}
 
 // ---------------- main card and the column beside it ----------------
 type Tab={id:string;label:string;phase:string;count?:number;capped?:boolean;node:ReactNode};
@@ -232,19 +252,20 @@ function Board({tabs,side,t}:{tabs:Tab[];side:ReactNode;t:T}){
 
 // ---------------- urgent strip ----------------
 function UrgentStrip({role,reads,t,now}:{role:DiagnosticsRole;reads:Reads;t:T;now:number}){
+ const retry=useContext(Retry);
  const items=urgentItems(role,reads,now),down=failedReads(role,reads);
  const loading=SOURCES[role].some(s=>!reads[s.id]);
  // Nothing urgent is one quiet line above the worklist, not a card.
- if(!items.length&&!down)return <div data-span={12} data-calm className={styles.calm}><StateMessage kind={loading?"loading":"empty"} message={loading?t.loading:t.noUrgent}/></div>;
- return <div className={styles.banner} data-span={12} data-alert={items.length>0||undefined}><Panel id="diag-urgent" headingLevel={3} title={t.urgentTitle} icon={Siren} tone={items.length?"urgent":undefined}>
-  {down>0&&<StateMessage kind="unavailable" message={fill(t.service,{n:down})}/>}
+ if(!items.length&&!down)return <div data-span={12} data-calm className={styles.calm}>{loading?<HomeSkeleton lang={retry.lang} rows={1}/>:<StateMessage kind="empty" message={t.noUrgent}/>}</div>;
+ return <div className={styles.banner} data-span={12} data-alert={items.length>0||undefined}><Panel id="diag-urgent" title={t.urgentTitle} icon={Siren} tone={items.length?"urgent":undefined}>
+  {down>0&&<HomeFailed lang={retry.lang} onRetry={retry.refresh}/>}
   {items.length>0?<ul className={styles.urgent} data-urgent-strip>{items.map(item=>{const target=href(item.target);
    return <li key={item.id} data-tone={item.tone} data-urgent={item.id}>
     {target?<Link href={target} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,target)}>
      <AlertTriangle aria-hidden="true"/><strong>{item.capped?fill(t.atLeast,{n:item.count}):item.count}</strong><span>{(t.urgent as Record<string,string>)[item.id]}</span><ArrowRight aria-hidden="true"/>
     </Link>:<span>{item.count} {(t.urgent as Record<string,string>)[item.id]}</span>}
    </li>;})}</ul>
-   :loading?<StateMessage kind="loading" message={t.loading}/>:down===0?<StateMessage kind="empty" message={t.noUrgent}/>:null}
+   :loading?<HomeSkeleton lang={retry.lang} rows={1}/>:down===0?<StateMessage kind="empty" message={t.noUrgent}/>:null}
  </Panel></div>;
 }
 
@@ -284,10 +305,6 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
  const stockTile=(label:string,list:Row[],src:string,screen:string,tone:Tone)=>{const ph=combinedPhase(reads,[src]);
   return ph==="ready"||ph==="empty"?<StatTile label={label} value={countText(t,list.length,!!(reads[src] as Read)?.capped)} tone={list.length?tone:undefined}
    badge={list.length?(tone==="urgent"?t.attention:t.check):undefined} href={href(screen)} linkLabel={t.open}/>:ph==="denied"?null:<StatTile label={label} state={stateFor(ph,t)}/>;};
- const kpi=(label:string,n:number,screen:string,tone?:Tone)=>qPhase==="ready"||qPhase==="empty"
-  ?<StatTile label={label} value={countText(t,n,!!(reads.queue as Read)?.capped)} tone={n&&tone?tone:undefined} href={href(screen)} linkLabel={t.open}/>
-  :<StatTile label={label} state={stateFor(qPhase,t)}/>;
- const exPhase=combinedPhase(reads,["exceptions"]);
 
  const pharmacyAction=(r:Row)=>{
   const ref=r.orderRef?String(r.orderRef):undefined;
@@ -318,7 +335,7 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
  return <>
   <Board t={t} tabs={[
    {id:"queue",label:p.queue,phase:qPhase,count:v.queue.length,capped:!!(reads.queue as Read)?.capped,node:
-    <Panel id="diag-queue" span={8} headingLevel={3} icon={Pill} title={p.queue} description={p.queueDesc} action={<Open screen={g.queue} t={t}/>}>
+    <Panel id="diag-queue" span={8} icon={Pill} title={p.queue} description={p.queueDesc} action={<Open screen={g.queue} t={t}/>}>
      {qPhase==="ready"&&v.queue.length>0&&<>
       <FilterChips label={p.stageCounts} items={stageItems} active={stageFilter} onSelect={setStageFilter} lang={lang}/>
       <WorklistToolbar query={qSearch} onQuery={setQSearch} lang={lang} placeholder={fr?"Rechercher patient, médicament ou étape…":"Search patient, medicine, or stage…"}>
@@ -338,7 +355,7 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
       {key:"act",label:fr?"Action":"Action",render:pharmacyAction}]}/>
     </Panel>},
    {id:"register",label:p.register,phase:combinedPhase(reads,["movements"]),count:v.registerChecks.length,capped:!!(reads.movements as Read)?.capped,node:
-    <Panel id="diag-register" span={6} headingLevel={3} icon={ClipboardCheck} title={p.register} description={p.registerDesc} action={<Open screen={g.register} t={t}/>}>
+    <Panel id="diag-register" span={6} icon={ClipboardCheck} title={p.register} description={p.registerDesc} action={<Open screen={g.register} t={t}/>}>
      {v.registerChecks.length>0&&<WorklistToolbar query={regSearch} onQuery={setRegSearch} lang={lang} placeholder={fr?"Rechercher mouvement, emplacement ou motif…":"Search movement, location, or reason…"}/>}
      <Rows t={t} lang={lang} screen={g.register} phase={combinedPhase(reads,["movements"])} capped={(reads.movements as Read)?.capped} caption={p.register} rows={filteredRegister}
       filteredEmpty={v.registerChecks.length>0&&filteredRegister.length===0} rowKey={r=>show(r.movementId)} columns={[
@@ -360,7 +377,7 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
      </div>
     </Panel>},
    {id:"stock",label:p.stockAlerts,phase:"ready",node:
-    <Panel id="diag-stock" span={6} headingLevel={3} icon={PackageX} title={p.stockAlerts} description={p.stockDesc} action={<Open screen={g.stock} t={t}/>}>
+    <Panel id="diag-stock" span={6} icon={PackageX} title={p.stockAlerts} description={p.stockDesc} action={<Open screen={g.stock} t={t}/>}>
      <TileList label={p.stockAlerts}>
       {stockTile(p.expired,v.expired,"stock",g.stock,"urgent")}
       {stockTile(p.blocked,v.blocked,"stock",g.stock,"warning")}
@@ -388,20 +405,17 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
       {key:"act",label:fr?"Action":"Action",render:()=><RowChip screen={g.stock} variant="urgent">{fr?"Quarantaine":"Quarantine"}<ArrowRight aria-hidden="true"/></RowChip>}]}/></div>}
     </Panel>},
   ]} side={
-   <Panel id="diag-interventions" span={4} headingLevel={3} icon={ShieldAlert} title={p.interventions} description={p.interventionsDesc} action={<Open screen={g.exceptions} t={t}/>}>
+   <Panel id="diag-interventions" span={4} icon={ShieldAlert} title={p.interventions} description={p.interventionsDesc} action={<Open screen={g.exceptions} t={t}/>}>
     <Rows t={t} lang={lang} screen={g.exceptions} phase={combinedPhase(reads,["exceptions"])} capped={(reads.exceptions as Read)?.capped} caption={p.interventions} rows={v.exceptions}
      rowKey={r=>show(r.exceptionId)} rowTone={r=>r.kind==="STOP_REQUESTED"?"urgent":undefined} columns={[
      {key:"kind",label:c.kind,render:r=><Badge tone={r.kind==="STOP_REQUESTED"?"urgent":"warning"}>{(p.kind as Record<string,string>)[r.kind]??show(r.kind)}</Badge>},
      {key:"opened",label:c.opened,render:r=>when(lang,r.openedAt)},
      {key:"act",label:fr?"Action":"Action",render:r=><RowChip screen={g.exceptions} params={{exception:r.exceptionId?String(r.exceptionId):undefined}} variant={r.kind==="STOP_REQUESTED"?"urgent":"primary"}>{r.kind==="STOP_REQUESTED"?(fr?"Confirmer arrêt":"Confirm stop"):(fr?"Traiter":"Resolve")}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
    </Panel>}/>
-  <div data-span={12} data-kpi-row><TileList label={p.kpis}>
-   {kpi(p.inQueue,v.queue.length,g.queue)}
-   {kpi(stage("verify"),v.toVerify.length,g.queue)}
-   {kpi(stage("release"),v.inRelease.length,g.queue)}
-   {kpi(stage("handover"),v.toHandOver.length,g.queue)}
-   {exPhase==="ready"||exPhase==="empty"?<StatTile label={p.interventions} value={countText(t,v.exceptions.length,!!(reads.exceptions as Read)?.capped)} tone={v.exceptions.length?"warning":undefined} href={href(g.exceptions)} linkLabel={t.open}/>:<StatTile label={p.interventions} state={stateFor(exPhase,t)}/>}
-  </TileList></div>
+  <Panel id="diag-stages" icon={Pill} title={p.kpis}>
+   <div data-kpi-row><StatusRows label={p.kpis} t={t} rows={([["verify",v.toVerify.length],["release",v.inRelease.length],["handover",v.toHandOver.length]] as const).map(([k,n])=>(
+    {key:k,label:stage(k),phase:qPhase,count:n,capped:!!(reads.queue as Read)?.capped,target:href(g.queue)}))}/></div>
+  </Panel>
  </>;
 }
 
@@ -421,7 +435,7 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
   return v.critical.filter(r=>{
    if(overdueOnly&&!r.overdue)return false;
    if(!term)return true;
-   return [show(r.interpretation),show(r.status),show(r.accessionNo)].join(" ").toLowerCase().includes(term);
+   return [plainCode(r.interpretation,lang),plainCode(r.status,lang),show(r.accessionNo)].join(" ").toLowerCase().includes(term);
   });
  },[v.critical,critSearch,overdueOnly]);
 
@@ -440,7 +454,7 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
  return <>
   <Board t={t} tabs={[
    {id:"critical",label:l.critical,phase:combinedPhase(reads,["critical"]),count:v.critical.length,capped:!!(reads.critical as Read)?.capped,node:
-    <Panel id="diag-lab-critical" span={6} headingLevel={3} icon={AlertTriangle} tone={v.critical.length?"urgent":undefined} title={l.critical} description={l.criticalDesc} action={<Open screen={g.critical} t={t}/>}>
+    <Panel id="diag-lab-critical" span={6} icon={AlertTriangle} tone={v.critical.length?"urgent":undefined} title={l.critical} description={l.criticalDesc} action={<Open screen={g.critical} t={t}/>}>
      {v.critical.length>0&&<WorklistToolbar query={critSearch} onQuery={setCritSearch} lang={lang} placeholder={fr?"Rechercher résultat critique ou statut…":"Search critical finding or state…"}>
       <button type="button" className={overdueOnly?styles.toggleChipActive:styles.toggleChip} aria-pressed={overdueOnly} onClick={()=>setOverdueOnly(o=>!o)}>
        <Clock aria-hidden="true"/>{fr?`En retard (${v.overdue.length})`:`Overdue (${v.overdue.length})`}
@@ -448,7 +462,7 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
      </WorklistToolbar>}
      <Rows t={t} lang={lang} screen={g.critical} phase={combinedPhase(reads,["critical"])} capped={(reads.critical as Read)?.capped} caption={l.critical} rows={filteredCritical}
       filteredEmpty={v.critical.length>0&&filteredCritical.length===0} rowKey={r=>show(r.notificationId)} rowTone={r=>r.overdue?"urgent":undefined} columns={[
-      {key:"interpretation",label:c.interpretation,render:r=><strong>{show(r.interpretation)}</strong>},
+      {key:"interpretation",label:c.interpretation,render:r=><strong>{plainCode(r.interpretation,lang)}</strong>},
       {key:"raised",label:c.raised,render:r=>when(lang,r.createdAt)},
       {key:"due",label:c.due,render:r=>{
        const dueMs=parseMs(r.dueAt);
@@ -459,12 +473,11 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
          :diffMins!==null&&diffMins<=15?<Badge tone="warning">{fr?`Dans ${formatDuration(diffMins,lang)}`:`Due in ${formatDuration(diffMins,lang)}`}</Badge>:null}
        </span>;
       }},
-      {key:"attempts",label:c.attempts,numeric:true,render:r=>show(r.attempts)},
-      {key:"state",label:c.state,render:r=>r.escalatedAt?<Badge tone="warning">{l.escalated}</Badge>:show(r.status)},
+      {key:"state",label:c.state,render:r=>r.escalatedAt?<Badge tone="warning">{l.escalated}</Badge>:plainCode(r.status,lang)},
       {key:"act",label:fr?"Action":"Action",render:r=><RowChip screen={g.critical} params={{notification:r.notificationId?String(r.notificationId):undefined}} variant="urgent">{fr?"Acquitter":"Acknowledge"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
     </Panel>},
    {id:"bench",label:l.bench,phase:combinedPhase(reads,["bench"]),count:v.bench.length,capped:!!(reads.bench as Read)?.capped,node:
-    <Panel id="diag-lab-bench" span={6} headingLevel={3} icon={Microscope} title={l.bench} description={l.benchDesc} action={<Open screen={g.bench} t={t}/>}>
+    <Panel id="diag-lab-bench" span={6} icon={Microscope} title={l.bench} description={l.benchDesc} action={<Open screen={g.bench} t={t}/>}>
      {v.bench.length>0&&<WorklistToolbar query={benchSearch} onQuery={setBenchSearch} lang={lang} placeholder={fr?"Rechercher n° d'enregistrement ou échantillon…":"Search accession # or specimen type…"}>
       <button type="button" className={statOnly?styles.toggleChipActive:styles.toggleChip} aria-pressed={statOnly} onClick={()=>setStatOnly(s=>!s)}>
        <Siren aria-hidden="true"/>{fr?`STAT / Urgent (${v.statBench.length})`:`STAT / ASAP (${v.statBench.length})`}
@@ -498,12 +511,10 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       }}]}/>
     </Panel>},
   ]} side={
-   <Panel id="diag-lab-status" headingLevel={3} icon={TestTubes} title={l.statusTitle} description={l.statusDesc} action={<Open screen={g.orders} t={t}/>}>
-    <TileList label={l.statusTitle}>{v.statuses.map(s=>{const label=(l.status as Record<string,string>)[s.status]??s.status;
-     return s.phase==="ready"||s.phase==="empty"?<StatTile key={s.status} label={label} value={countText(t,s.count,s.capped)}
-      tone={s.stat?"urgent":s.status==="RECOLLECT_REQUIRED"&&s.count?"warning":undefined} badge={s.stat?fill(l.statCount,{n:s.stat}):s.status==="RECOLLECT_REQUIRED"&&s.count?t.check:undefined}
-      href={href(s.status==="RECEIVED"||s.status==="PROCESSED"?g.bench:g.orders)} linkLabel={t.open}/>
-      :<StatTile key={s.status} label={label} state={stateFor(s.phase,t)}/>;})}</TileList>
+   <Panel id="diag-lab-status" icon={TestTubes} title={l.statusTitle} description={l.statusDesc} action={<Open screen={g.orders} t={t}/>}>
+    <StatusRows label={l.statusTitle} t={t} rows={v.statuses.map(x=>({key:x.status,label:(l.status as Record<string,string>)[x.status]??x.status,phase:x.phase,count:x.count,capped:x.capped,
+     tone:x.stat?"urgent" as const:x.status==="RECOLLECT_REQUIRED"?"warning" as const:undefined,badge:x.stat?fill(l.statCount,{n:x.stat}):x.status==="RECOLLECT_REQUIRED"?t.check:undefined,
+     target:href(x.status==="RECEIVED"||x.status==="PROCESSED"?g.bench:g.orders)}))}/>
    </Panel>}/>
   <LabTatPanel bench={v.bench} critical={v.critical} now={now} lang={lang} title={l.tat}/>
   <LabQcPanel lang={lang} title={l.qc} screen={g.bench} t={t}/>
@@ -515,7 +526,7 @@ function LabTatPanel({bench,critical,now,lang,title}:{bench:Row[];critical:Row[]
  const median=elapsedMins.length?elapsedMins[Math.floor(elapsedMins.length/2)]:null;
  const oldest=elapsedMins.length?elapsedMins[elapsedMins.length-1]:null;
  const statOver=bench.filter(r=>{const m=elapsedMinutes(r.receivedAt,now);return priorityRank(r.priority)<=1&&m!==null&&m>60;}).length;
- return <Panel id="diag-lab-tat" span={6} headingLevel={3} icon={Clock} title={title} description={lang==="fr"?"Délais en cours calculés depuis la réception des échantillons (cible STAT ≤ 60 min).":"Live elapsed turnaround from specimen receipt (STAT target ≤ 60 min)."}>
+ return <Panel id="diag-lab-tat" span={6} icon={Clock} title={title} description={lang==="fr"?"Délais en cours calculés depuis la réception des échantillons (cible STAT ≤ 60 min).":"Live elapsed turnaround from specimen receipt (STAT target ≤ 60 min)."}>
   <TileList label={title}>
    <StatTile label={lang==="fr"?"Temps médian sur paillasse":"Median bench wait"} value={median===null?"—":`${median} min`} tone={median!==null&&median>90?"warning":"good"}/>
    <StatTile label={lang==="fr"?"Échantillon le plus ancien":"Oldest active specimen"} value={oldest===null?"—":`${oldest} min`} tone={oldest!==null&&oldest>120?"urgent":undefined}/>
@@ -550,7 +561,7 @@ function LabQcPanel({lang,title,screen,t}:{lang:Lang;title:string;screen:string;
   });
  };
  const passed=analyzers.filter(a=>checked[a.id]?.ok).length;
- return <Panel id="diag-lab-qc" span={6} headingLevel={3} icon={FlaskConical} title={title} description={lang==="fr"?"Contrôle qualité quotidien des analyseurs (conservé sur ce poste pour la journée ; synchronisation serveur du laboratoire en attente).":"Daily bench analyzer QC sign-off log (persisted on this lab workstation for today's shift; laboratory server QC sync pending)."} action={<Open screen={screen} t={t}/>}>
+ return <Panel id="diag-lab-qc" span={6} icon={FlaskConical} title={title} description={lang==="fr"?"Contrôle qualité quotidien des analyseurs (conservé sur ce poste pour la journée ; synchronisation serveur du laboratoire en attente).":"Daily bench analyzer QC sign-off log (persisted on this lab workstation for today's shift; laboratory server QC sync pending)."} action={<Open screen={screen} t={t}/>}>
   <div className={styles.qcList}>
    <label className={styles.qcOperator}>
     <span>{lang==="fr"?"Initiales / opérateur CQ":"QC operator initials"}</span>
@@ -632,7 +643,7 @@ function ImagingPanels({reads,t,lang}:{reads:Reads;t:T;lang:Lang}){
  return <>
   <Board t={t} tabs={[
    {id:"worklist",label:m.worklist,phase:rPhase,count:v.open.length,capped:v.requestsCapped,node:
-    <Panel id="diag-img-worklist" span={8} headingLevel={3} icon={ScanLine} title={m.worklist} description={fill(m.worklistDesc,{n:200})} action={<Open screen={g.requests} t={t}/>}>
+    <Panel id="diag-img-worklist" span={8} icon={ScanLine} title={m.worklist} description={fill(m.worklistDesc,{n:200})} action={<Open screen={g.requests} t={t}/>}>
      {rPhase==="ready"&&v.open.length>0&&<>
       <div className={styles.countRow}>
        <FilterChips label={m.byModality} items={v.byModality} active={modalityFilter} onSelect={setModalityFilter} lang={lang}/>
@@ -644,22 +655,22 @@ function ImagingPanels({reads,t,lang}:{reads:Reads;t:T;lang:Lang}){
       filteredEmpty={v.open.length>0&&filteredOpen.length===0} rowKey={r=>show(r.requestId)} rowTone={urgentRow} columns={requestCols}/>
     </Panel>},
    {id:"report",label:m.toReport,phase:rPhase,count:v.toReport.length,capped:v.requestsCapped,node:
-    <Panel id="diag-img-report" span={6} headingLevel={3} icon={ClipboardCheck} title={m.toReport} description={m.toReportDesc} action={<Open screen={g.report} t={t}/>}>
+    <Panel id="diag-img-report" span={6} icon={ClipboardCheck} title={m.toReport} description={m.toReportDesc} action={<Open screen={g.report} t={t}/>}>
      <Rows t={t} lang={lang} screen={g.report} phase={rPhase} capped={v.requestsCapped} caption={m.toReport} rows={v.toReport} rowKey={r=>show(r.requestId)} rowTone={urgentRow}
       columns={requestCols.filter(x=>x.key!=="state")}/>
     </Panel>},
    {id:"verify",label:m.toVerify,phase:vPhase,count:v.verification.length,capped:!!(reads.verification as Read)?.capped,node:
-    <Panel id="diag-img-verify" span={6} headingLevel={3} icon={ShieldAlert} title={m.toVerify} description={m.toVerifyDesc} action={<Open screen={g.verify} t={t}/>}>
+    <Panel id="diag-img-verify" span={6} icon={ShieldAlert} title={m.toVerify} description={m.toVerifyDesc} action={<Open screen={g.verify} t={t}/>}>
      <Rows t={t} lang={lang} screen={g.verify} phase={vPhase} capped={(reads.verification as Read)?.capped} caption={m.toVerify} rows={v.verification} rowKey={r=>show(r.versionId)}
       rowTone={r=>r.criticalFinding?"urgent":undefined} columns={reportCols}/>
     </Panel>},
    {id:"acquisition",label:m.acquisition,phase:combinedPhase(reads,["acquisition"]),count:v.acquisition.length,capped:!!(reads.acquisition as Read)?.capped,node:
-    <Panel id="diag-img-acquisition" headingLevel={3} icon={Clock} title={m.acquisition} description={m.acquisitionDesc} action={<Open screen={g.acquisition} t={t}/>}>
+    <Panel id="diag-img-acquisition" icon={Clock} title={m.acquisition} description={m.acquisitionDesc} action={<Open screen={g.acquisition} t={t}/>}>
      <Rows t={t} lang={lang} screen={g.acquisition} phase={combinedPhase(reads,["acquisition"])} capped={(reads.acquisition as Read)?.capped} caption={m.acquisition} rows={v.acquisition}
       rowKey={r=>show(r.requestId)} rowTone={urgentRow} columns={requestCols.filter(x=>x.key!=="state")}/>
     </Panel>},
   ]} side={
-   <Panel id="diag-img-critical" span={4} headingLevel={3} icon={AlertTriangle} tone={v.critical.length?"urgent":undefined} title={m.critical} description={m.criticalDesc} action={<Open screen={g.verify} t={t}/>}>
+   <Panel id="diag-img-critical" span={4} icon={AlertTriangle} tone={v.critical.length?"urgent":undefined} title={m.critical} description={m.criticalDesc} action={<Open screen={g.verify} t={t}/>}>
     <Rows t={t} lang={lang} screen={g.verify} phase={vPhase} caption={m.critical} rows={v.critical} rowKey={r=>show(r.versionId)} rowTone={()=>"urgent"} columns={[
      reportCols[0]!,reportCols[1]!,reportCols[4]!,
     ]}/>
@@ -708,7 +719,7 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
  return <>
   <Board t={t} tabs={[
    {id:"expiry",label:b.expiry,phase:combinedPhase(reads,["units-AVAILABLE"]),count:v.available.length,capped:!!(reads["units-AVAILABLE"] as Read)?.capped,node:
-    <Panel id="diag-blood-expiry" headingLevel={3} icon={Clock} title={b.expiry} description={b.expiryDesc} action={<Open screen={g.inventory} t={t}/>}>
+    <Panel id="diag-blood-expiry" icon={Clock} title={b.expiry} description={b.expiryDesc} action={<Open screen={g.inventory} t={t}/>}>
      {combinedPhase(reads,["units-AVAILABLE"])==="ready"&&v.available.length>0&&<>
       <FilterChips label={b.byGroup} items={v.byGroup} active={groupFilter} onSelect={setGroupFilter} lang={lang} lowThreshold={2}/>
       <WorklistToolbar query={bloodSearch} onQuery={setBloodSearch} lang={lang} placeholder={fr?"Rechercher n° d'unité, produit, groupe ou stockage…":"Search unit ref, product, blood group, or storage…"}>
@@ -729,7 +740,7 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
        :<RowChip screen={g.reservation} params={{unit:r.unitId?String(r.unitId):undefined}} variant="primary">{fr?"Réserver / Crossmatch":"Reserve / Crossmatch"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
     </Panel>},
    {id:"reserved",label:b.reserved,phase:combinedPhase(reads,["units-RESERVED"]),count:v.reserved.length,capped:!!(reads["units-RESERVED"] as Read)?.capped,node:
-    <Panel id="diag-blood-reserved" span={6} headingLevel={3} icon={ClipboardCheck} title={b.reserved} description={b.reservedDesc} action={<Open screen={g.reservation} t={t}/>}>
+    <Panel id="diag-blood-reserved" span={6} icon={ClipboardCheck} title={b.reserved} description={b.reservedDesc} action={<Open screen={g.reservation} t={t}/>}>
      <Rows t={t} lang={lang} screen={g.reservation} phase={combinedPhase(reads,["units-RESERVED"])} capped={(reads["units-RESERVED"] as Read)?.capped} caption={b.reserved} rows={v.reserved}
       rowKey={r=>show(r.unitId)} rowTone={r=>r.expired===true?"urgent":undefined} columns={[
       {key:"unit",label:c.unit,render:r=><span className={styles.mono}>{show(r.unitRef)}</span>},
@@ -753,7 +764,7 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
      </div>
     </Panel>},
    {id:"quarantine",label:b.quarantine,phase:combinedPhase(reads,["units-QUARANTINED","units-RECEIVED"]),count:v.quarantine.length,node:
-    <Panel id="diag-blood-quarantine" span={6} headingLevel={3} icon={Warehouse} title={b.quarantine} description={b.quarantineDesc} action={<Open screen={g.intake} t={t}/>}>
+    <Panel id="diag-blood-quarantine" span={6} icon={Warehouse} title={b.quarantine} description={b.quarantineDesc} action={<Open screen={g.intake} t={t}/>}>
      <Rows t={t} lang={lang} screen={g.intake} phase={combinedPhase(reads,["units-QUARANTINED","units-RECEIVED"])} caption={b.quarantine} rows={v.quarantine}
       rowKey={r=>show(r.unitId)} rowTone={r=>r.expired===true?"urgent":undefined} columns={[
       {key:"unit",label:c.unit,render:r=><span className={styles.mono}>{show(r.unitRef)}</span>},
@@ -764,11 +775,10 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       {key:"act",label:fr?"Dépistage":"Screening",render:r=><RowChip screen={g.intake} params={{unit:r.unitId?String(r.unitId):undefined}} variant="primary">{fr?"Contrôler":"Screen"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
     </Panel>},
   ]} side={
-   <Panel id="diag-blood-states" headingLevel={3} icon={Droplet} title={b.states} description={fill(b.statesDesc,{n:200})} action={<Open screen={g.inventory} t={t}/>}>
-    <TileList label={b.states}>{v.counts.map(s=>s.phase==="ready"||s.phase==="empty"
-     ?<StatTile key={s.state} label={state(s.state)} value={countText(t,s.count,s.capped)} tone={s.state==="QUARANTINED"&&s.count?"warning":undefined} badge={s.state==="QUARANTINED"&&s.count?t.check:undefined}
-       href={href(s.state==="RESERVED"?g.reservation:s.state==="ISSUED"?g.issue:s.state==="AVAILABLE"?g.inventory:g.intake)} linkLabel={t.open}/>
-     :<StatTile key={s.state} label={state(s.state)} state={stateFor(s.phase,t)}/>)}</TileList>
+   <Panel id="diag-blood-states" icon={Droplet} title={b.states} description={fill(b.statesDesc,{n:200})} action={<Open screen={g.inventory} t={t}/>}>
+    <StatusRows label={b.states} t={t} rows={v.counts.map(x=>({key:x.state,label:state(x.state),phase:x.phase,count:x.count,capped:x.capped,
+     tone:x.state==="QUARANTINED"?"warning" as const:undefined,badge:x.state==="QUARANTINED"?t.check:undefined,
+     target:href(x.state==="RESERVED"?g.reservation:x.state==="ISSUED"?g.issue:x.state==="AVAILABLE"?g.inventory:g.intake)}))}/>
    </Panel>}/>
   <div data-span={12} data-kpi-row>
    <TileList label={fr?"Sécurité transfusionnelle et hémovigilance":"Transfusion safety and haemovigilance"}>
@@ -782,32 +792,22 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
 }
 
 /** Presentational home for one diagnostics role: title, urgent banner, quick actions, one tabbed card of work lists with a second panel beside it; reads are passed in so the page and tests share one renderer. */
+const ROLE_ICON:Record<DiagnosticsRole,typeof Pill>={pharmacy:Pill,laboratory:FlaskConical,imaging:ScanLine,bloodbank:Droplet};
 export function DiagnosticsView({role,lang,reads,readAt,refresh,now=Date.now()}:{role:DiagnosticsRole;lang:Lang;reads:Reads;readAt:number|null;refresh:()=>void;now?:number}){
  useFacilityProfile();
  const t=DIAGNOSTICS_TEXT[lang] as T,head=t[role];
- const today=new Date(now).toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
- const sidebar=useSidebarRoutes();
- // Quick actions open catalogued screens of this home's own department, which the server already lets the session open; one row of at most ACTION_LIMIT.
- const actions=Object.entries((head.actions??{}) as Record<string,string>).flatMap(([key,label])=>{const target=href(TARGETS[role][key]);return target&&!sidebar.includes(target)?[{key,label,target}]:[];}).slice(0,ACTION_LIMIT);
- return <section className={styles.home} aria-labelledby="diag-title" data-diagnostics-home={role}>
-  <header className={styles.header}>
-   <div><h2 id="diag-title">{t.myWork}</h2><p className={styles.area}>{head.title} · {head.subtitle}</p></div>
-   <div className={styles.headerActions}>
-    {readAt!==null&&<p className={styles.readAt} role="status">{fill(t.updated,{t:when(lang,readAt)})}</p>}
-    <span className={styles.date} suppressHydrationWarning><CalendarDays aria-hidden="true"/>{today}</span>
-    <PanelAction icon={RefreshCw} onClick={refresh}>{t.refresh}</PanelAction>
-   </div>
-  </header>
-  <DashboardGrid>
+ // Page actions: RoleHome leaves out what the role menu already offers and keeps at most three.
+ const actions:HomeAction[]=Object.entries((head.actions??{}) as Record<string,string>).flatMap(([key,label])=>{const target=href(TARGETS[role][key]);return target?[{key,label,href:target,icon:ROLE_ICON[role]}]:[];});
+ return <RoleHome lang={lang} now={new Date(now)} role={`${head.title} · ${head.subtitle}`} note={readAt!==null?fill(t.updated,{t:when(lang,readAt)}):undefined} actions={actions} onRefresh={refresh}
+  attributes={{"data-diagnostics-home":role}}>
+  <Retry.Provider value={{refresh,lang}}><DashboardGrid>
    <UrgentStrip role={role} reads={reads} t={t} now={now}/>
-   {actions.length>0&&<nav className={styles.actions} aria-label={t.quickActions} data-span={12}><ul>{actions.map(a=><li key={a.key}>
-    <Link href={a.target} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,a.target)}>{a.label}<ArrowRight aria-hidden="true"/></Link></li>)}</ul></nav>}
    {role==="pharmacy"?<PharmacyPanels reads={reads} t={t} lang={lang} now={now}/>
     :role==="laboratory"?<LabPanels reads={reads} t={t} lang={lang} now={now}/>
     :role==="imaging"?<ImagingPanels reads={reads} t={t} lang={lang}/>
     :<BloodPanels reads={reads} t={t} lang={lang} now={now}/>}
-  </DashboardGrid>
- </section>;
+  </DashboardGrid></Retry.Provider>
+ </RoleHome>;
 }
 
 export function DiagnosticsDashboard({role,lang,sessionKey,closed}:{role:DiagnosticsRole;lang:Lang;sessionKey:string;closed?:readonly string[]}){

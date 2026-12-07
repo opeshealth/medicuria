@@ -1,8 +1,8 @@
 "use client";
 import {useEffect,useMemo,useRef,useState,type MouseEvent,type ReactNode} from "react";
 import Link from "next/link";
-import {Activity,ArrowRight,BedDouble,CheckCircle2,ClipboardCheck,Clock,FileText,Info,LayoutGrid,List,ListOrdered,Lock,MessagesSquare,PauseCircle,RefreshCw,RotateCcw,Search,ShieldAlert,Siren,Stethoscope,TriangleAlert,WifiOff} from "lucide-react";
-import {Badge,DistributionBar,Panel,PanelAction,StatTile,TabList,TileList,WorklistTable,type StateProps,type TabItem} from "../kit/index";
+import {Activity,ArrowRight,BedDouble,CheckCircle2,ClipboardCheck,Clock,FileText,Info,LayoutGrid,List,ListOrdered,Lock,MessagesSquare,PauseCircle,RotateCcw,Search,ShieldAlert,Siren,Stethoscope,TriangleAlert,WifiOff} from "lucide-react";
+import {Badge,DistributionBar,Panel,PanelAction,StatTile,StateMessage,TabList,TileList,WorklistTable,type StateProps,type TabItem} from "../kit/index";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
@@ -15,6 +15,7 @@ import {
  type AcuityLabel,type EdRow,type Phase,type QueueRow,type Read,type RefreshState,type SourceKey,
 } from "../../../lib/dashboards/triage.mjs";
 import styles from "./triage.module.css";
+import {HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
 export {isTriageArea} from "../../../lib/dashboards/triage.mjs";
 type Lang="en"|"fr";
@@ -161,7 +162,6 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
  const allowedQuick=quickActions(state.statuses);
  const intake=allowedQuick.find(a=>a.key==="qIntake");
  const intakeHref=intake?screenRoute(intake.screen):"";
- const canM03=navigable(state.statuses.M03);
  const canBeds=navigable(state.statuses.M04);
  const canConsult=navigable(state.statuses.M05);
  const queue=rowsOf(loaded.queue);
@@ -256,38 +256,25 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
   </div>;
  };
 
+ // Needs attention: only what is waiting or could not be loaded. A zero is one quiet line, not a row of tiles.
+ const attention=view.shown.filter(f=>f.count===undefined?["unavailable","login"].includes(f.phase??"loading"):f.count>0);
  const strip=<section className={styles.strip} aria-labelledby="triage-urgent" data-triage-urgent data-hot={view.hot||undefined}>
   <h2 id="triage-urgent"><TriangleAlert aria-hidden="true"/>{t.urgent}</h2>
   {view.allLocked?<p className={styles.note} role="status"><Lock aria-hidden="true"/>{t.deniedAll}</p>
-  :<TileList label={t.urgent}>{view.shown.map(f=>{
-   const label=t["u_"+f.key],href=screenRoute(f.screen),late=(f.count??0)>0;
-   return f.count===undefined
-    ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={stateOf(f.phase,t)} href={href} linkLabel={t.open}/>
-    :<StatTile key={f.key} label={label} icon={ICONS[f.key]} value={(f.more?t.more:"")+f.count} tone={late?"urgent":"good"} badge={late?t.attention:t.clear} href={href} linkLabel={t.open}/>;
-  })}</TileList>}
+   :attention.length?<TileList label={t.urgent}>{attention.map(f=>{
+     const label=t["u_"+f.key],href=screenRoute(f.screen);
+     return f.count===undefined
+      ?<StatTile key={f.key} label={label} icon={ICONS[f.key]} state={{...stateOf(f.phase,t),action:<HomeRetry lang={lang} onRetry={home.reload}/>}}/>
+      :<StatTile key={f.key} label={label} icon={ICONS[f.key]} value={(f.more?t.more:"")+f.count} tone="urgent" badge={t.attention} href={href} linkLabel={t.open}/>;
+    })}</TileList>
+   :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?<HomeSkeleton lang={lang} rows={1}/>
+   :<StateMessage kind="empty" message={t.clear}/>}
  </section>;
 
- return <section className={styles.home} aria-labelledby="triage-home" data-triage-home>
-  <div className={styles.head}>
-   <div><h2 id="triage-home">{t.home}</h2><p className={styles.area}>{t.title}</p><p className={styles.sub}>{t.subtitle}</p></div>
-   <div className={styles.controls}>
-    {intake&&<Link className={styles.primary} href={intakeHref} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,intakeHref)} data-triage-quick><Siren aria-hidden="true"/>{t.qIntake}</Link>}
-    <button type="button" className={styles.refresh} onClick={home.reload}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
-   </div>
-  </div>
-  <p className={styles.asOf} role="status" data-triage-updated>{home.refresh.lastOk?t.asOf.replace("{t}",clockOnly(home.refresh.lastOk)):t.never}</p>
-  {(canM03||canBeds||canConsult)&&(
-   <nav className={styles.quickNav} aria-label={t.quick}>
-    {canM03&&<Link className={styles.quickBtn} href={screenRoute(SCREENS.queue)} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,screenRoute(SCREENS.queue))}><ListOrdered aria-hidden="true"/>{t.queue}</Link>}
-    {allowedQuick.filter(a=>a.key!=="qIntake").map(a=>{
-     const href=screenRoute(a.screen);
-     const Icon=a.key==="qAssess"?ClipboardCheck:a.key==="qReassess"?RotateCcw:MessagesSquare;
-     return <Link key={a.key} className={styles.quickBtn} href={href} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,href)}><Icon aria-hidden="true"/>{t[a.key]}</Link>;
-    })}
-    {canConsult&&<Link className={styles.quickBtn} href={screenRoute("M05-S01")} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,screenRoute("M05-S01"))}><Stethoscope aria-hidden="true"/>{fr?"Consultations":"Consultations"}</Link>}
-    {canBeds&&<Link className={styles.quickBtn} href={screenRoute("M04-S04")} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,screenRoute("M04-S04"))}><BedDouble aria-hidden="true"/>{fr?"Tableau des lits":"Bed board"}</Link>}
-   </nav>
-  )}
+ // Page actions, emergency intake first: RoleHome leaves out what the role menu already offers and keeps at most three.
+ const ACTION_ICONS:Record<string,typeof Siren>={qIntake:Siren,qAssess:ClipboardCheck,qReassess:RotateCcw};
+ const actions:HomeAction[]=[...(intake?[intake]:[]),...allowedQuick.filter(a=>a.key!=="qIntake")].map(a=>({key:a.key,href:a.key==="qIntake"?intakeHref:screenRoute(a.screen),label:t[a.key],icon:ACTION_ICONS[a.key]??MessagesSquare}));
+ return <RoleHome lang={lang} role={t.title} note={<span data-triage-updated>{home.refresh.lastOk?t.asOf.replace("{t}",clockOnly(home.refresh.lastOk)):t.never}</span>} actions={actions} onRefresh={home.reload} attributes={{"data-triage-home":true}}>
   {!home.online&&<p className={styles.warn} role="alert" data-triage-offline><WifiOff aria-hidden="true"/>{t.offline}</p>}
   {failed.length>0&&!home.stale&&home.online&&<p className={styles.warn} role="alert" data-triage-read-failed><TriangleAlert aria-hidden="true"/>{t.readFailed.replace("{l}",failed.map(k=>t["s_"+k]).join(", "))}</p>}
   {home.stale&&<p className={styles.warn} role="alert" data-triage-stale><TriangleAlert aria-hidden="true"/>{t.stale}</p>}
@@ -436,7 +423,7 @@ export function TriageDashboard({state,lang}:{state:ShellState;lang:Lang;workAre
     </Panel>}
    </div>
   </div>
- </section>;
+ </RoleHome>;
 }
 
 /** One status per row, most serious first: hold, escalation, pause, then first look and payment. Always icon + text. */

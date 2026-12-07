@@ -30,7 +30,7 @@ test("the signer is never offered a priority action",()=>{
 });
 
 test("no UUIDs or demo text are rendered",()=>{
- assert.doesNotMatch(src,/\.slice\(0,8\)|synthetic|demo|developer/i);
+ assert.doesNotMatch(src,/\.slice\(0,8\)|synthetic|\bdemo\b|developer/i);
 });
 
 test("vitals validate ranges and map to accepted OBSERVATION_RECORD bodies",()=>{
@@ -55,8 +55,8 @@ test("deep link ?patient=&case= is read, validated and pre-selects the case",()=
  assert.deepEqual(readDeepLink(`?patient=${p}&case=${c}`),{patientId:p,caseId:c});
  assert.equal(readDeepLink(`?patient=${p}&case=nope`),null);
  assert.equal(readDeepLink(`?case=${c}`),null);
- assert.match(src,/readDeepLink\(typeof window==="undefined"\?"":window\.location\.search\)/);
- assert.match(src,/setCaseId\(q\.caseId\)/);
+ assert.match(src,/readDeepLink\(search\)/);
+ assert.match(src,/setCaseId\(matched\.caseId\)/);
 });
 
 test("height, oxygen flow and BMI: carried as observations; BMI is display arithmetic only",()=>{

@@ -3,14 +3,14 @@ import {useRef,useState} from "react";
 import {call,newKey} from "../../lib/nutrition/client";
 import type {AwaitingMeal,Failure,Incident,Page,Tray} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
-import {CheckCheck,CircleArrowUp,CircleCheck,ClipboardCheck,PackageCheck,PackagePlus,RefreshCw,TriangleAlert,Truck,Undo2} from "lucide-react";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,staffShort} from "./ui";
+import {CheckCheck,CircleArrowUp,CircleCheck,ClipboardCheck,PackageCheck,PackagePlus,TriangleAlert,Truck,Undo2} from "lucide-react";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,useStaffLabel} from "./ui";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Tab="trays"|"load"|"incidents";
 
 function Inner(){
- const {t,lang}=useNutrition();
+ const {t,lang}=useNutrition(),staff=useStaffLabel();
  const [tab,setTab]=useState<Tab>("trays");
  const [ward,setWard]=useState("");
  const [status,setStatus]=useState("");
@@ -50,11 +50,10 @@ function Inner(){
 
  return <>
   <div className={styles.tabs}>
-  <div role="tablist" aria-label={t("app.title")} style={{display:"contents"}}>
+  <div role="tablist" aria-label={t("app.title")} className={styles.contents}>
    {([["trays","dl.tab.trays",ClipboardCheck],["load","dl.tab.load",PackagePlus],["incidents","dl.tab.incidents",TriangleAlert]] as const).map(([id,k,Icon])=>
     <button key={id} role="tab" id={`dl-tab-${id}`} aria-selected={tab===id} aria-controls={`dl-panel-${id}`} className={styles.tab} type="button" onClick={()=>setTab(id)}><Icon aria-hidden="true"/>{t(k)}</button>)}
   </div>
-   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={refreshAll}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
   </div>
   <ActionError failure={failure} onReload={()=>{refreshAll();setFailure(null);}}/>
   {done&&<Notice>{done}</Notice>}
@@ -66,7 +65,7 @@ function Inner(){
      <Field id="dl-status" label={t("dl.status")}><select id="dl-status" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}>
       <option value="">{t("common.any")}</option>{["LOADED","IN_TRANSIT","DELIVERED","ACKNOWLEDGED","EXCEPTION","RETURNED"].map(s=><option key={s} value={s}>{enumLabel(lang,"tray",s)}</option>)}</select></Field>
     </div>
-    <div aria-busy={trays.phase==="loading"} style={{marginTop:12}}>
+    <div className={styles.listBody} aria-busy={trays.phase==="loading"}>
      {trays.phase==="loading"&&!trays.data&&<Loading/>}
      {trays.phase==="failed"&&trays.failure&&<FailureView failure={trays.failure} onRetry={trays.reload}/>}
      {trays.data&&trays.data.items.length===0&&trays.phase!=="failed"&&<Empty message="dl.noTrays"/>}
@@ -90,7 +89,7 @@ function Inner(){
       <dt>{t("pr.ward")}</dt><dd>{tray.wardCode} · {tray.bedCode}</dd>
       <dt>{t("dl.trayCode")}</dt><dd className={styles.mono}>{tray.trayCode}</dd>
       <dt>{t("pr.meal")}</dt><dd>{enumLabel(lang,"meal",tray.mealType)} · {enumLabel(lang,"diet",tray.dietCategory)} · {enumLabel(lang,"texture",tray.texture)}</dd>
-      <dt>{t("dl.responsible")}</dt><dd><span>{[tray.loadedBy,tray.dispatchedBy,tray.deliveredBy,tray.acknowledgedBy].filter(Boolean).map(x=>staffShort(lang,x)).join(" → ")||"—"}</span></dd>
+      <dt>{t("dl.responsible")}</dt><dd><span>{[tray.loadedBy,tray.dispatchedBy,tray.deliveredBy,tray.acknowledgedBy].filter(Boolean).map(x=>staff(x)).join(" → ")||"—"}</span></dd>
       <dt>{t("dl.delivered")}</dt><dd>{fmtTime(lang,tray.deliveredAt)} {tray.identityMethod?`· ${enumLabel(lang,"identity",tray.identityMethod)}`:""}</dd>
       <dt>{t("common.version")}</dt><dd>{tray.version}</dd>
      </dl>
@@ -125,7 +124,7 @@ function Inner(){
       <div className={styles.hint}>{i.description}</div></li>)}</ul></>}
      <h3>{t("dl.events")}</h3>
      <ol className={styles.timeline}>{(tray.events??[]).map(ev=><li key={ev.eventId}><strong>{ev.action.replaceAll("_"," ")}</strong> → {enumLabel(lang,"tray",ev.toStatus)}
-      <div className={styles.hint}>{fmtTime(lang,ev.occurredAt)} · <span>{staffShort(lang,ev.actorId)}</span></div></li>)}</ol>
+      <div className={styles.hint}>{fmtTime(lang,ev.occurredAt)} · <span>{staff(ev.actorId)}</span></div></li>)}</ol>
     </>}
    </section>
   </div>}
@@ -151,7 +150,7 @@ function Inner(){
     <Field id="di-status" label={t("or.filterStatus")}><select id="di-status" className={styles.input} value={incStatus} onChange={e=>{setIncStatus(e.target.value);setIncPage(0);}}>
      <option value="">{t("common.any")}</option>{["OPEN","ESCALATED","RESOLVED"].map(s=><option key={s} value={s}>{enumLabel(lang,"incident",s)}</option>)}</select></Field>
    </div>
-   <div aria-busy={incidents.phase==="loading"} style={{marginTop:12}}>
+   <div className={styles.listBody} aria-busy={incidents.phase==="loading"}>
     {incidents.phase==="loading"&&!incidents.data&&<Loading/>}
     {incidents.phase==="failed"&&incidents.failure&&<FailureView failure={incidents.failure} onRetry={incidents.reload}/>}
     {incidents.data&&incidents.data.items.length===0&&incidents.phase!=="failed"&&<Empty message="dl.noIncidents" hint={false}/>}
@@ -164,7 +163,7 @@ function Inner(){
        <Badge tone={toneFor(i.severity)}>{enumLabel(lang,"severity",i.severity)}</Badge> <Badge tone={toneFor(i.status)}>{enumLabel(lang,"incident",i.status)}</Badge> <strong>{enumLabel(lang,"incidentType",i.incidentType)}</strong>
        <div>{i.description}</div>
        <div className={styles.hint}>{fmtTime(lang,i.createdAt)}{i.escalatedToRole?` · ${i.escalatedToRole}`:""}</div>
-       {i.status!=="RESOLVED"&&<div className={styles.formGrid} style={{marginTop:8}}>
+       {i.status!=="RESOLVED"&&<div className={styles.formGrid+" "+styles.listBody}>
         <Field id={`inc-${i.id}`} label={`${t("dl.escalateTo")} / ${t("dl.resolveNote")}`} wide><input id={`inc-${i.id}`} className={styles.input} maxLength={500} value={f} onChange={e=>setIncForm({...incForm,[i.id]:e.target.value})}/></Field>
        </div>}
        <div className={styles.actions}>

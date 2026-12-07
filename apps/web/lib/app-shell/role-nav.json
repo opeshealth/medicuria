@@ -1440,8 +1440,8 @@
      ]
     },
     {
-     "en": "Proxy access review",
-     "fr": "Revue des procurations",
+     "en": "Family and carer access review",
+     "fr": "Revue des accès des proches et aidants",
      "ids": [
       "M18-S07"
      ]
@@ -1551,8 +1551,8 @@
      ]
     },
     {
-     "en": "Mappings and quarantine",
-     "fr": "Correspondances et quarantaine",
+     "en": "Code mappings and held messages",
+     "fr": "Correspondances et messages retenus",
      "ids": [
       "M35-S05",
       "M35-S06"
@@ -1649,8 +1649,8 @@
      ]
     },
     {
-     "en": "Cell lifecycle",
-     "fr": "Cycle des cellules",
+     "en": "Hospital systems",
+     "fr": "Systèmes hospitaliers",
      "ids": [
       "M39-S02",
       "M39-S03",
@@ -1862,8 +1862,8 @@
      ]
     },
     {
-     "en": "Proxy & portal access",
-     "fr": "Accès portail et procurations",
+     "en": "Portal, family and carer access",
+     "fr": "Accès au portail, proches et aidants",
      "ids": [
       "M18-S07"
      ]

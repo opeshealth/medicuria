@@ -1,7 +1,7 @@
 "use client";
 import {AlertTriangle,Clock,Cpu,Database,HardDrive,MemoryStick,RefreshCw,Server} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
-import {Badge,Empty,FailureView,Loading,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
+import {Badge,Empty,FailureView,Loading,fmtTime,styles,toneFor,useLoad,useRl,humanize} from "./ui";
 import {call} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
 import type {Key} from "../../lib/reliability/i18n";
@@ -55,7 +55,7 @@ export function ServerPanel(){
  return <section className={styles.panel} aria-labelledby="sh-h">
   <h2 id="sh-h">{t("sh.title")}</h2>
   <p className={styles.hint}>{t("sh.intro")} {fmtTime(lang,d.serverTime)}</p>
-  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={v.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
+  <div className={styles.actions}><button type="button" className="button-secondary" onClick={v.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
   <ul className={styles.hub}>
    {tiles.map(x=><li key={x.label} className={styles.card}>
     <h3><x.icon aria-hidden="true" size={18}/> {t(x.label)}</h3>
@@ -80,6 +80,6 @@ export function ServerPanel(){
   <ul className={styles.hub}>{counts.map(([k,n])=><li key={k} className={styles.card}><h3>{t(k)}</h3><strong className={styles.mono}>{n}</strong> </li>)}</ul>
   <h3>{t("sh.recent")}</h3>
   {e.recent.length===0?<p className={styles.hint}>{t("sh.noRecent")}</p>:
-   <ul className={styles.list}>{e.recent.map((r,i)=><li key={i}><Badge tone={toneFor(r.level==="ERROR"?"DOWN":"DEGRADED")}>{r.level}</Badge> {fmtTime(lang,r.occurredAt)} <span className={styles.mono}>{r.eventType}</span> — {r.message}</li>)}</ul>}
+   <ul className={styles.list}>{e.recent.map((r,i)=><li key={i}><Badge tone={toneFor(r.level==="ERROR"?"DOWN":"DEGRADED")}>{enumLabel(lang,"level",r.level)}</Badge> {fmtTime(lang,r.occurredAt)} <span>{humanize(r.eventType)}</span> — {r.message}</li>)}</ul>}
  </section>;
 }

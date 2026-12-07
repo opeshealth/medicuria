@@ -26,7 +26,7 @@ test("nurse layout has readable labels and one responsive work surface",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/nursing/nursing-workspace.module.css"),"utf8");
  assert.ok(source.includes('./nursing-workspace.module.css'));
  assert.doesNotMatch(source,/MEDICURIA · M10|<pre>|label=.*UUID/);
- assert.doesNotMatch(css,/font-size:21px/);assert.match(css,/font-size:1rem/);assert.match(css,/@media\(max-width:700px\)/);
+ assert.doesNotMatch(css,/font-size:21px/);assert.match(css,/font-size:var\(--type-body\)/);assert.match(css,/@media\(max-width:700px\)/);
  assert.doesNotMatch(css,/box-shadow|text-shadow|linear-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
 });
 test("nursing context changes invalidate old details and unsaved transitions require a choice",()=>{

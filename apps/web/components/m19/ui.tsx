@@ -16,13 +16,19 @@ import type {AmountProblem,DecimalsListState,DecimalsMap} from "../../lib/m19/am
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 
 import {Field as SharedField} from "../dashboards/kit/Form";
+import {StateMessage} from "../dashboards/kit";
+import {OutsideShell} from "../app-shell/ShellControls";
 export {styles};
 /** digits: decimal places per approved currency, from the hospital's currency list only. digitsState says whether that list has been read; reloadDigits reads it again. */
-type Ctx={lang:Lang;t:(k:string,v?:Record<string,string|number>)=>string;online:boolean;digits:DecimalsMap;digitsState:DecimalsListState;reloadDigits:()=>void};
-const BillingContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,digits:{},digitsState:"loading",reloadDigits:()=>{}});
+type Ctx={lang:Lang;setLang:(l:string)=>void;t:(k:string,v?:Record<string,string|number>)=>string;online:boolean;digits:DecimalsMap;digitsState:DecimalsListState;reloadDigits:()=>void};
+const BillingContext=createContext<Ctx>({lang:"en",setLang:()=>{},t:(k,v)=>translate("en",k,v),online:true,digits:{},digitsState:"loading",reloadDigits:()=>{}});
 export function useBilling(){return useContext(BillingContext);}
+/** What one billing step hands to the next: the invoice to pay, then the payment to print. Held in memory only. */
+export type Carry={invoiceId?:string;paymentId?:string};
+export const BillingFlow=createContext<{carry:Carry;go:(tab:string,carry?:Carry)=>void}>({carry:{},go:()=>{}});
+export function useBillingFlow(){return useContext(BillingFlow);}
 
-export function Frame({children,header}:{children:ReactNode;header:(lang:Lang,setLang:(l:string)=>void)=>ReactNode}){
+export function Frame({children}:{children:ReactNode}){
  const [lang,setLang]=useShellLanguage();
  const [online,setOnline]=useState(true);
  const [digits,setDigits]=useState<DecimalsMap>({});
@@ -49,11 +55,11 @@ export function Frame({children,header}:{children:ReactNode;header:(lang:Lang,se
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const t=useCallback((k:string,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
  const change=(v:string)=>{const n:Lang=v==="fr"?"fr":"en";setLang(n);};
- return <BillingContext.Provider value={{lang,t,online,digits,digitsState,reloadDigits}}>
-  <div className={styles.root}><a className={styles.skip} href="#content">{t("skip")}</a>
-   <div className={styles.shell}>{header(lang,change)}
+ return <BillingContext.Provider value={{lang,setLang:change,t,online,digits,digitsState,reloadDigits}}>
+  <div className={styles.root}><OutsideShell><a className={styles.skip} href="#content">{t("skip")}</a></OutsideShell>
+   <div className={styles.shell}>
     {!online&&<p role="alert" className={`${styles.notice} ${styles.noticeWarn}`}>{t("state.offline")}</p>}
-    <section id="content" tabIndex={-1}>{children}</section></div></div>
+    <div id="content" className={styles.stack} tabIndex={-1}>{children}</div></div></div>
  </BillingContext.Provider>;
 }
 
@@ -77,7 +83,7 @@ export function useOptionLabel(){
 }
 export function Badge({status}:{status:string}){
  const {t}=useBilling();
- return <span className={`${styles.badge} ${styles[STATUS_TONE[status]??"info"]}`}>{t("status."+status)}</span>;
+ return <span className={`${styles.badge} ${styles[STATUS_TONE[status]??"info"]}`}>{dictionaries.en["status."+status]?t("status."+status):status.replaceAll("_"," ").toLowerCase()}</span>;
 }
 /** hint: what is still missing. error: what is wrong with the value typed. Both are shown under the field and read with it. */
 export function Field({id,label,hint,error,children}:{id:string;label:string;hint?:string;error?:string|null;children:ReactElement<Record<string,unknown>>}){
@@ -127,8 +133,8 @@ export function useLoad<T>(fetcher:(s:AbortSignal)=>Promise<Result<T>>,deps:unkn
  },[...deps,tick]);
  return {...state,reload:()=>setTick(x=>x+1)};
 }
-export function Loading(){const {t}=useBilling();return <p role="status" aria-live="polite">{t("state.loading")}</p>;}
-export function Empty({text}:{text?:string}){const {t}=useBilling();return <p className={styles.hint}>{text??t("state.empty")}</p>;}
+export function Loading(){const {t}=useBilling();return <StateMessage kind="loading" message={t("state.loading")}/>;}
+export function Empty(){const {t}=useBilling();return <StateMessage kind="empty" message={t("state.empty")}/>;}
 
 /** Native modal dialog (focus trapped, Escape closes). Dangerous actions always go through this. */
 export function Confirm({open,title,body,confirmLabel,danger,busy,children,onConfirm,onCancel,disabled}:{

@@ -1,5 +1,5 @@
 "use client";
-import {Activity,BedDouble,ClipboardList,Eraser,FileText,Languages,List,MessagesSquare,Pill,RefreshCw,Save} from "lucide-react";
+import {ClipboardList,Eraser,FileText,Languages,Pill,Save} from "lucide-react";
 import Link from "next/link";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -11,20 +11,20 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {isEncounterNavigation,setEncounterContext,takeEncounterContext} from "../encounters/encounter-context";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
-import {FacilityDateTimeInput,PatientBanner,calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,useConfirmDialog,type AvpuLevel} from "../dashboards/kit";
+import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,PatientBanner,RequiredNote,StateMessage,TabList,TabPanel,calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,useConfirmDialog,type AvpuLevel} from "../dashboards/kit";
 import "./observation-governance.css";
 import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/m05/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {handoffText,interpretationText,observationReason} from "../../lib/observations/source-reasons.mjs";
 
-/** M06-S01 Observation capture. Writes only through the strict BFF; the backend decides admission, quarantine and escalation.
+/** M06-S01 Vital signs and observations. The record service decides admission, quarantine and escalation.
  * No clinical threshold, unit list or default policy exists in this component. */
 type Phase="idle"|"loading"|"ready"|"saving"|"done"|"login"|"denied"|"held"|"refused"|"unavailable"|"invalid"|"uncertain"|"partial";
 type Kind="numeric"|"text"|"categorical";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
-/** Shortcuts that only fill the code and unit, using the same names as the triage form. Both stay editable; the server's reviewed policies decide. */
-const PRESETS=[
+/** Shortcuts that only fill the code and unit, using the same names as the triage form. Both stay editable; the hospital's reviewed rules decide. */
+export const PRESETS=[
  ["BODY_TEMPERATURE","°C","Temperature","Température"],["HEART_RATE","/min","Pulse / heart rate","Pouls / fréquence cardiaque"],["RESPIRATORY_RATE","/min","Respiratory rate","Fréquence respiratoire"],
  ["BP_SYSTOLIC","mmHg","Blood pressure, systolic","Pression artérielle systolique"],["BP_DIASTOLIC","mmHg","Blood pressure, diastolic","Pression artérielle diastolique"],
  ["SPO2_ROOM_AIR","%","SpO2 on room air","SpO2 à l’air ambiant"],["SPO2_ON_OXYGEN","%","SpO2 on oxygen","SpO2 sous oxygène"],["OXYGEN_FLOW_RATE","L/min","Oxygen flow rate","Débit d’oxygène"],
@@ -33,30 +33,30 @@ const PRESETS=[
 ] as const;
 const SOURCES=["MANUAL_ENTRY","PATIENT_REPORTED","DEVICE_VERIFIED"] as const;
 const t={
- en:{title:"Observation capture",patient:"Patient ID",encounter:"Encounter ID",load:"Load encounter",clear:"Clear patient context",code:"Observation code",
-  kind:"Value type",numeric:"Numeric",text:"Text",categorical:"Categorical",value:"Value",unit:"Unit",at:"Measurement time",method:"Method / context",
-  source:"Source",MANUAL_ENTRY:"Manual entry",PATIENT_REPORTED:"Patient reported",DEVICE_VERIFIED:"Device verified",detail:"Source detail (optional)",device:"Device identifier",
-  submit:"Record observation",idle:"No encounter loaded",loading:"Loading",ready:"Encounter loaded. A second person verifies before the value is relied on.",saving:"Submitting",
-  done:"Observation recorded and sent for verification at revision",login:"Staff authentication required",denied:"Not found, or your role is not permitted",
-  held:"Not recorded: the value was held for second-person review or the record changed. Reload before retrying.",refused:"The server refused this observation. Nothing was recorded.",
-  unavailable:"The clinical record could not be loaded.",invalid:"Enter valid identifiers and complete every required field",
-  uncertain:"The service has not confirmed the last step. Retry this submission to check its receipt and continue.",retry:"Retry this submission",
+ en:{title:"Vital signs and observations",clear:"Clear patient",code:"Measurement code",
+  kind:"Value type",numeric:"Numeric",text:"Text",categorical:"Categorical",value:"Value",unit:"Unit",at:"Measurement time",method:"Method or context",
+  source:"Source",MANUAL_ENTRY:"Manual entry",PATIENT_REPORTED:"Patient reported",DEVICE_VERIFIED:"Device verified",detail:"Source detail",device:"Device identifier",
+  submit:"Record observation",idle:"Choose a patient and a visit to record measurements.",loading:"Loading…",ready:"Visit loaded. A second person verifies each value before it is relied on.",saving:"Saving…",
+  done:"Recorded and sent for verification.",login:"Sign in to continue.",denied:"Not found, or your role does not allow this.",
+  held:"Not recorded: the value is held for review by a second person, or the record changed. Choose the visit again before retrying.",refused:"This observation was not accepted. Nothing was recorded.",
+  unavailable:"The patient record could not be loaded.",invalid:"Complete every required field with a valid value.",
+  uncertain:"The last step has not been confirmed. Retry to check whether it was received.",retry:"Retry this submission",
   partial:"The observation was recorded. A later step was declined. Review the recorded observation before continuing.",
   meaning:"Interpretation",meaningNone:"Interpretation unavailable: the stored result could not be read. Do not assume the value is normal.",alertNone:"No alert was raised for this value.",alertUnknown:"The alert status could not be read. Do not assume that anyone was alerted.",alertTeam:"No clinician is named on this encounter: the alert is with the on-duty team on the “Observation review” screen.",
-  listTitle:"Recorded observations",listCode:"Code to list",listShow:"Show recorded observations",listNeed:"Enter the code to list.",listIdle:"No list requested.",listEmpty:"No observation recorded for this code.",listMore:"More rows exist; the first page is shown. Open “Longitudinal measurements” for the full series.",status:"Status",
-  note:"The server decides admission, plausibility and quarantine from reviewed policies. Nothing here is clinical approval.",lang:"Français",preset:"Common measurement",presetNone:"Other (type the code)",missing:"Still required:"},
- fr:{title:"Saisie d’observation",patient:"Identifiant du patient",encounter:"Identifiant de la consultation",load:"Charger la consultation",clear:"Effacer le contexte patient",code:"Code d’observation",
-  kind:"Type de valeur",numeric:"Numérique",text:"Texte",categorical:"Catégoriel",value:"Valeur",unit:"Unité",at:"Heure de mesure",method:"Méthode / contexte",
-  source:"Source",MANUAL_ENTRY:"Saisie manuelle",PATIENT_REPORTED:"Déclarée par le patient",DEVICE_VERIFIED:"Appareil vérifié",detail:"Détail de la source (facultatif)",device:"Identifiant de l’appareil",
-  submit:"Enregistrer l’observation",idle:"Aucune consultation chargée",loading:"Chargement",ready:"Consultation chargée. Une seconde personne vérifie avant que la valeur soit utilisée.",saving:"Envoi",
-  done:"Observation enregistrée et envoyée en vérification à la révision",login:"Authentification du personnel requise",denied:"Introuvable, ou votre rôle n’est pas autorisé",
-  held:"Non enregistrée : la valeur est retenue pour revue par une seconde personne ou le dossier a changé. Rechargez avant de réessayer.",refused:"Le serveur a refusé cette observation. Rien n’a été enregistré.",
-  unavailable:"Le dossier clinique n’a pas pu être chargé.",invalid:"Saisir des identifiants valides et tous les champs requis",
-  uncertain:"Le service n’a pas confirmé la dernière étape. Réessayez cet envoi pour vérifier son accusé de réception et continuer.",retry:"Réessayez cet envoi",
+  listTitle:"Recorded observations",listCode:"Measurement to show",listEmpty:"No value recorded for this measurement.",listMore:"More rows exist; the first page is shown. Open “Longitudinal measurements” for the full series.",status:"Status",
+  note:"Each value is checked against the hospital's reviewed rules. Nothing here is clinical approval.",lang:"Français",preset:"Common measurement",presetNone:"Other (type the code)",missing:"Still required:",listFailed:"The recorded values could not be loaded.",listPick:"Choose a measurement",measure:"Measurement",openFor:"Open for this patient",chart:"Patient chart",mar:"Medication chart",tasks:"Care tasks",confirmTitle:"Record measurements",confirmFor:"Record these measurements for",confirmYes:"Record",modeLabel:"What to record",modeVitals:"Set of vital signs",modeSingle:"One observation",scale:"Score",adult:"adult",child:"child",scoreParts:"What adds to the score",band_low:"Low","band_low-medium":"Low to medium",band_medium:"Medium",band_high:"High",secBreathing:"Breathing",secCirculation:"Circulation",secNeuro:"Temperature and consciousness",secPews:"Paediatric score",secTime:"Time of measurement",timeNote:"Leave empty to use the current time.",secMeasure:"Measurement",secSource:"Source",rr:"Respiratory rate (/min)",spo2:"SpO₂ (%)",onO2:"On supplemental oxygen",scale2:"SpO₂ scale 2 (target 88–92 %, hypercapnic respiratory failure)",sbp:"Systolic blood pressure (mmHg)",dbp:"Diastolic blood pressure (mmHg)",hr:"Heart rate (/min)",temp:"Temperature (°C)",avpu:"Consciousness (AVPU)",avpuA:"Alert",avpuC:"New confusion",avpuV:"Responds to voice",avpuP:"Responds to pain",avpuU:"Unresponsive",pewsBehavior:"Behaviour (0–3)",pewsCardio:"Cardiovascular (0–3)",pewsResp:"Respiratory (0–3)",pewsPersistent:"Nebulisers every 15 minutes, or persistent vomiting (+2)",recordSet:"Record vital signs"},
+ fr:{title:"Signes vitaux et observations",clear:"Effacer le patient",code:"Code de la mesure",
+  kind:"Type de valeur",numeric:"Numérique",text:"Texte",categorical:"Catégoriel",value:"Valeur",unit:"Unité",at:"Heure de mesure",method:"Méthode ou contexte",
+  source:"Source",MANUAL_ENTRY:"Saisie manuelle",PATIENT_REPORTED:"Déclarée par le patient",DEVICE_VERIFIED:"Appareil vérifié",detail:"Détail de la source",device:"Identifiant de l’appareil",
+  submit:"Enregistrer l’observation",idle:"Choisissez un patient et un séjour pour enregistrer des mesures.",loading:"Chargement…",ready:"Séjour chargé. Une seconde personne vérifie chaque valeur avant qu’elle soit utilisée.",saving:"Enregistrement…",
+  done:"Enregistré et envoyé en vérification.",login:"Connectez-vous pour continuer.",denied:"Introuvable, ou votre rôle ne le permet pas.",
+  held:"Non enregistrée : la valeur est retenue pour revue par une seconde personne, ou le dossier a changé. Choisissez de nouveau le séjour avant de réessayer.",refused:"Cette observation n’a pas été acceptée. Rien n’a été enregistré.",
+  unavailable:"Le dossier du patient n’a pas pu être chargé.",invalid:"Renseignez chaque champ obligatoire avec une valeur valide.",
+  uncertain:"La dernière étape n’a pas été confirmée. Réessayez pour vérifier si elle a été reçue.",retry:"Réessayez cet envoi",
   partial:"L’observation a été enregistrée. Une étape suivante a été refusée. Consultez l’observation enregistrée avant de continuer.",
   meaning:"Interprétation",meaningNone:"Interprétation indisponible : le résultat enregistré n’a pas pu être lu. Ne supposez pas que la valeur est normale.",alertNone:"Aucune alerte n’a été émise pour cette valeur.",alertUnknown:"L’état de l’alerte n’a pas pu être lu. Ne supposez pas que quelqu’un a été alerté.",alertTeam:"Aucun clinicien n’est désigné pour cette consultation : l’alerte est confiée à l’équipe de garde sur l’écran « Revue des observations ».",
-  listTitle:"Observations enregistrées",listCode:"Code à afficher",listShow:"Afficher les observations enregistrées",listNeed:"Saisissez le code à afficher.",listIdle:"Aucune liste demandée.",listEmpty:"Aucune observation enregistrée pour ce code.",listMore:"D’autres lignes existent ; la première page est affichée. Ouvrez « Mesures longitudinales » pour la série complète.",status:"Statut",
-  note:"Le serveur décide de l’admission, de la plausibilité et de la mise en quarantaine selon des politiques révisées. Aucune approbation clinique ici.",lang:"English",preset:"Mesure courante",presetNone:"Autre (saisir le code)",missing:"Encore obligatoire :"}
+  listTitle:"Observations enregistrées",listCode:"Mesure à afficher",listEmpty:"Aucune valeur enregistrée pour cette mesure.",listMore:"D’autres lignes existent ; la première page est affichée. Ouvrez « Mesures longitudinales » pour la série complète.",status:"Statut",
+  note:"Chaque valeur est comparée aux règles validées de l’hôpital. Aucune approbation clinique ici.",lang:"English",preset:"Mesure courante",presetNone:"Autre (saisir le code)",missing:"Encore obligatoire :",listFailed:"Les valeurs enregistrées n’ont pas pu être chargées.",listPick:"Choisir une mesure",measure:"Mesure",openFor:"Ouvrir pour ce patient",chart:"Dossier patient",mar:"Feuille d’administration",tasks:"Tâches de soins",confirmTitle:"Enregistrer les mesures",confirmFor:"Enregistrer ces mesures pour",confirmYes:"Enregistrer",modeLabel:"Ce qu’il faut enregistrer",modeVitals:"Série de signes vitaux",modeSingle:"Une observation",scale:"Score",adult:"adulte",child:"enfant",scoreParts:"Ce qui augmente le score",band_low:"Faible","band_low-medium":"Faible à moyen",band_medium:"Moyen",band_high:"Élevé",secBreathing:"Respiration",secCirculation:"Circulation",secNeuro:"Température et conscience",secPews:"Score pédiatrique",secTime:"Heure de la mesure",timeNote:"Laissez vide pour utiliser l’heure actuelle.",secMeasure:"Mesure",secSource:"Source",rr:"Fréquence respiratoire (/min)",spo2:"SpO₂ (%)",onO2:"Sous oxygène",scale2:"Échelle 2 de SpO₂ (cible 88–92 %, insuffisance respiratoire hypercapnique)",sbp:"Pression artérielle systolique (mmHg)",dbp:"Pression artérielle diastolique (mmHg)",hr:"Fréquence cardiaque (/min)",temp:"Température (°C)",avpu:"Conscience (AVPU)",avpuA:"Alerte",avpuC:"Confusion nouvelle",avpuV:"Réagit à la voix",avpuP:"Réagit à la douleur",avpuU:"Aucune réaction",pewsBehavior:"Comportement (0–3)",pewsCardio:"Cardiovasculaire (0–3)",pewsResp:"Respiratoire (0–3)",pewsPersistent:"Aérosols toutes les 15 minutes, ou vomissements persistants (+2)",recordSet:"Enregistrer les signes vitaux"}
 };
 type Step={operation:string;inputs:Record<string,string>};
 type CaptureAttempt={scope:string;boundary:string|null;next:number;commands:(Step&{commandId:string;expectedRevision:number})[]};
@@ -68,6 +68,7 @@ const BLANK_VITALS={rr:"",spo2:"",onO2:false,spo2Scale2:false,sbp:"",dbp:"",hr:"
 export default function ObservationCapture(){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
  const {ask,dialog}=useConfirmDialog(lang);
+ useFacilityProfile();
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState("");
  const nameOf=usePatientNames([patient]);
  const allergyStatus=usePatientAllergyStatus(patient,lang);
@@ -80,7 +81,7 @@ export default function ObservationCapture(){
  const [listCode,setListCode]=useState(""),[listed,setListed]=useState<Listed[]>([]),[listPhase,setListPhase]=useState<ListPhase>("idle"),[listMore,setListMore]=useState(false);
  const [outcome,setOutcome]=useState<Outcome|null>(null);
  const handoffBoundary=useRef<string|null>(null);
- const handoff=useRef<ObservationCaptureHandoff|null>(null),[seedLoad,setSeedLoad]=useState(false);
+ const handoff=useRef<ObservationCaptureHandoff|null>(null);
  const epoch=useRef(0),listEpoch=useRef(0),pending=useRef(false),activeScope=useRef("");
  const attempt=useRef<CaptureAttempt|null>(null);
  const scope=patient+"/"+encounter;activeScope.current=scope;
@@ -94,9 +95,9 @@ export default function ObservationCapture(){
    const ok=await ask({title:lang==="fr"?"Modifications non enregistrées":"Unsaved changes",message:lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?",tone:"danger"});
    if(!ok)return;
   }
-  handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current=nextPatient+"/"+nextEncounter;setPatient(nextPatient);setEncounter(nextEncounter);setPhase("idle");
+  handoff.current=null;handoffBoundary.current=null;clearPrivate();activeScope.current=nextPatient+"/"+nextEncounter;setPatient(nextPatient);setEncounter(nextEncounter);setPhase("idle");
  },[ask,clearPrivate,dirty,lang]);
- const deny=useCallback((status:number)=>{handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current="/";setPatient("");setEncounter("");setPhase(status===401?"login":"denied");},[clearPrivate]);
+ const deny=useCallback((status:number)=>{handoff.current=null;handoffBoundary.current=null;clearPrivate();activeScope.current="/";setPatient("");setEncounter("");setPhase(status===401?"login":"denied");},[clearPrivate]);
  useEffect(()=>{
   handoff.current=takeObservationCaptureHandoff()??handoff.current;
   const obsSeed=handoff.current;
@@ -111,7 +112,7 @@ export default function ObservationCapture(){
   if(obsSeed)handoffBoundary.current??=continuityBoundary();
   if(pat){
    setPatient(pat);
-   if(enc){setEncounter(enc);setSeedLoad(true);}
+   if(enc)setEncounter(enc);
   }
   return()=>{epoch.current++;listEpoch.current++;};
  },[]);
@@ -147,7 +148,8 @@ export default function ObservationCapture(){
    handoff.current=null;handoffBoundary.current=null;setRevision(j.data.revision);setLoadedFor(requested);setPhase(attempt.current?"uncertain":"ready");
   }catch{if(ticket===epoch.current&&activeScope.current===requested)setPhase("unavailable");}
  },[base,ids,patient,encounter,scope,deny]);
- useEffect(()=>{if(seedLoad&&ids){setSeedLoad(false);void load();}},[seedLoad,ids,load]);
+ // The visit loads as soon as a patient and a visit are chosen; a failed load is retried from its message.
+ useEffect(()=>{if(ids&&phase==="idle"&&loadedFor!==scope)void load();},[ids,phase,loadedFor,scope,load]);
  const complete=ids&&loaded&&code.trim()&&value.trim()&&unit.trim()&&at&&(source!=="DEVICE_VERIFIED"||device.trim());
  const missing=([[code,x.code],[value,x.value],[unit,x.unit],[at,x.at],...(source==="DEVICE_VERIFIED"?[[device,x.device]]:[])] as [string,string][]).filter(([v])=>!v.trim()).map(([,label])=>label);
  const explain=useCallback(async(observationId:string,ofCode:string,still:()=>boolean)=>{
@@ -203,7 +205,7 @@ export default function ObservationCapture(){
     }
     recorded++;
    }
-   setVitals(BLANK_VITALS);setPhase("done");setMessage(`${rev} (${recorded} ${lang==="fr"?"paramètres":"vitals"})`);
+   setVitals(BLANK_VITALS);setPhase("done");setMessage(`(${recorded} ${lang==="fr"?"mesures":"measurements"})`);
   }catch{setPhase("uncertain");}
   finally{pending.current=false;}
  },[at,base,deny,detail,lang,loadedFor,revision,scope,source,vitals]);
@@ -253,7 +255,7 @@ export default function ObservationCapture(){
     draft.next++;setRevision(j.revision);
    }
    const measured0=draft.commands[0].inputs;void explain(measured0.observationId,measured0.code,()=>epoch.current===ticket&&activeScope.current===scope);
-   attempt.current=null;setValue("");setPhase("done");setMessage(String(draft.commands[draft.commands.length-1].expectedRevision+1));
+   attempt.current=null;setValue("");setPhase("done");setMessage("");
   }catch{if(current())setPhase("uncertain");}
   finally{pending.current=false;}
  },[complete,revision,at,kind,code,unit,value,source,device,detail,method,base,loadedFor,scope,deny,lang,explain]);
@@ -272,115 +274,123 @@ export default function ObservationCapture(){
    setListed(j.data.observations);setListMore(Boolean(j.data.nextCursor));setListPhase("ready");
   }catch{if(ticket===listEpoch.current&&activeScope.current===requested)setListPhase("unavailable");}
  },[base,listCode,loaded,scope,deny]);
- const status=phase==="done"?x.done+" "+message:phase==="ready"?x.ready:x[phase];
- const bandColor=liveScore.band==="high"?"#B91C1C":liveScore.band==="medium"?"#B45309":liveScore.band==="low-medium"?"#0369A1":"#15803D";
- const bedsideLink=(target:string,label:ReactNode,primary=false)=>{
+ const settled=phase==="done"||phase==="partial";
+ // The list follows the chosen measurement and is read again after each recording.
+ useEffect(()=>{if(loaded&&listCode.trim())void list();},[loaded,listCode,list,settled]);
+ const status=phase==="done"?x.done+(message?" "+message:""):phase==="ready"?x.ready:x[phase];
+ const who=nameOf(patient);
+ const stated=phase==="loading"||phase==="unavailable"||phase==="login"||phase==="denied";
+ /** Recording is a clinical commit: the nurse confirms the patient by name first. */
+ const confirmed=async(run:()=>Promise<void>)=>{if(await ask({title:x.confirmTitle,message:x.confirmFor+" "+who+(lang==="fr"?" ?":"?"),confirmLabel:x.confirmYes,tone:"primary"}))await run();};
+ const measureName=(c:string)=>{const p=PRESETS.find(q=>q[0]===c);return p?(lang==="fr"?p[3]:p[2]):c;};
+ const bedsideLink=(target:string,label:ReactNode)=>{
   const q=new URLSearchParams();
   if(uuid.test(patient))q.set("patientId",patient.toLowerCase());
   if(uuid.test(encounter))q.set("encounterId",encounter.toLowerCase());
   const href=q.size?`${screenPath(target)}?${q.toString()}`:screenPath(target);
-  return <Link key={target} href={href} style={{display:"inline-flex",alignItems:"center",gap:"0.35rem",padding:"0.42rem 0.72rem",minHeight:"40px",borderRadius:"6px",border:primary?"1px solid var(--navy,#073656)":"1px solid var(--border-strong,#CBD5E1)",background:primary?"var(--navy,#073656)":"#FFFFFF",color:primary?"#FFFFFF":"var(--navy,#073656)",fontSize:"0.84rem",fontWeight:600,textDecoration:"none"}} onClick={e=>{
+  return <Link key={target} href={href} className="button button-secondary" onClick={e=>{
    if(!isEncounterNavigation(e)||!uuid.test(patient))return;
    setPatientHandoff(patient);
    if(uuid.test(encounter))setEncounterContext({patient,encounter});
   }}>{label}</Link>;
  };
  return <section className="syn-m06" lang={lang} data-real-screen-id="M06-S01">
-  <WorkspaceHomeLink lang={lang}/>
-  <header><h1>{x.title}</h1>
-   <OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
-  <p role="note">{x.note}</p>
+  <header><h1 className="page-title">{x.title}</h1>
+   <OutsideShell><button type="button" className="button button-secondary" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
+  <p role="note" className="text-helper">{x.note}</p>
   {uuid.test(patient)&&<>
-   <PatientBanner
-    name={nameOf(patient)}
-    identifier={patient.slice(0,8)}
-    demographics={loaded&&revision!==null?(lang==="fr"?`Séjour chargé · rév. ${revision}`:`Encounter loaded · rev. ${revision}`):undefined}
-    allergy={allergyStatus}
-    lang={lang}
-   />
-   <div className="syn-m06-actions" aria-label={lang==="fr"?"Actions cliniques au chevet":"Closed-loop bedside actions"} style={{margin:"0.6rem 0 0.9rem",flexWrap:"wrap"}}>
-    {bedsideLink("M05-S01",<><FileText size={15} aria-hidden="true"/>{lang==="fr"?"Dossier patient":"Patient chart"}</>,true)}
-    {bedsideLink("M09-S01",<><Pill size={15} aria-hidden="true"/>{lang==="fr"?"Feuille MAR 24 h":"24-Hr MAR"}</>)}
-    {bedsideLink("M04-S04",<><BedDouble size={15} aria-hidden="true"/>{lang==="fr"?"Tableau des lits":"Bed board"}</>)}
-    {bedsideLink("M10-S02",<><ClipboardList size={15} aria-hidden="true"/>{lang==="fr"?"Plan de soins":"Care plan"}</>)}
-    {bedsideLink("M10-S04",<><MessagesSquare size={15} aria-hidden="true"/>{lang==="fr"?"Transmission SBAR":"SBAR handover"}</>)}
-   </div>
+   <PatientBanner name={who} allergy={allergyStatus} lang={lang}/>
+   <nav className="syn-m06-actions" aria-label={x.openFor}>
+    {bedsideLink("M05-S01",<><FileText aria-hidden="true"/>{x.chart}</>)}
+    {bedsideLink("M09-S01",<><Pill aria-hidden="true"/>{x.mar}</>)}
+    {bedsideLink("M10-S01",<><ClipboardList aria-hidden="true"/>{x.tasks}</>)}
+   </nav>
   </>}
-  <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
-  <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>
+  <fieldset className="syn-m06-plain" disabled={busy}>
+  <div className="syn-m06-context">
    <PatientPicker id="obs-patient" lang={lang} value={patient} onChange={id=>{void changeContext(id,"");}}/>
    <EncounterPicker id="obs-encounter" lang={lang} patient={patient} value={encounter} onChange={id=>{void changeContext(patient,id);}}/>
-   <div className="syn-m06-actions">
-    <button type="submit" disabled={busy}><RefreshCw aria-hidden="true"/>{x.load}</button>
-    <button type="button" onClick={()=>{void changeContext("","");}}><Eraser aria-hidden="true"/>{x.clear}</button>
-   </div>
-  </form>
-  <div role="status" aria-live="polite" data-clinical-status={phase}>{status}{phase!=="done"&&message&&<span> {message}</span>}</div>
+   {(patient||encounter)&&<div className="syn-m06-actions"><button type="button" className="button button-secondary" onClick={()=>{void changeContext("","");}}><Eraser aria-hidden="true"/>{x.clear}</button></div>}
+  </div>
+  {phase==="loading"&&<StateMessage kind="loading" message={x.loading} lang={lang}/>}
+  {phase==="unavailable"&&<StateMessage kind="error" message={x.unavailable} onRetry={()=>void load()} lang={lang}/>}
+  {(phase==="login"||phase==="denied")&&<StateMessage kind={phase} message={x[phase]} lang={lang}/>}
+  <div role="status" aria-live="polite" data-clinical-status={phase}>{!stated&&<>{status}{phase!=="done"&&message&&<span> {message}</span>}</>}</div>
   {outcome&&<div role="alert" data-observation-outcome={outcome.meaning} data-observation-alert={outcome.alert}><p><strong>{x.meaning}:</strong> {outcome.meaning==="UNREADABLE"?x.meaningNone:interpretationText(outcome.meaning,lang)}</p>
    <p>{outcome.alert==="UNREADABLE"?x.alertUnknown:outcome.alert==="NONE"?x.alertNone:handoffText(outcome.alert,lang)}{outcome.route==="ON_DUTY_TEAM"&&<> {x.alertTeam}</>}</p></div>}
-  {loaded&&<div role="tablist" aria-label={lang==="fr"?"Mode de saisie":"Capture mode"} style={{display:"flex",gap:"0.5rem",margin:"0.75rem 0"}}>
-   <button type="button" role="tab" aria-selected={mode==="vitals"} onClick={()=>setMode("vitals")}><Activity aria-hidden="true"/>{lang==="fr"?"Jeu de constantes (NEWS2/PEWS)":"Multiparameter Vitals Set (NEWS2/PEWS)"}</button>
-   <button type="button" role="tab" aria-selected={mode==="single"} onClick={()=>setMode("single")}>{lang==="fr"?"Observation unique":"Single Observation"}</button>
-  </div>}
-  {loaded&&mode==="vitals"&&<form className="syn-m06-capture" noValidate onSubmit={e=>{e.preventDefault();void submitVitalsBatch();}} aria-label={lang==="fr"?"Jeu de constantes":"Multiparameter Vitals Set"}>
-   <div className="syn-m06-wide" style={{display:"flex",flexDirection:"column",gap:"0.55rem",padding:"0.8rem 1rem",border:`1px solid ${bandColor}`,borderRadius:"8px",background:liveScore.band==="high"?"#FDECEC":liveScore.band==="medium"?"#FFF4D8":"#FFFFFF"}}>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"0.75rem"}}>
-     <div>
-      <strong style={{color:bandColor,fontVariantNumeric:"tabular-nums"}}>{vitals.scale} {lang==="fr"?"Score":"Score"}: {liveScore.total} — {liveScore.band.toUpperCase()}</strong>
-      <div style={{fontSize:"0.84rem",color:"#334155"}}>{liveScore.clinicalResponse[lang]}</div>
-     </div>
-     <label style={{display:"inline-flex",alignItems:"center",gap:"0.4rem",fontSize:"0.84rem"}}>
-      <span>{lang==="fr"?"Échelle":"Scale"}</span>
-      <select value={vitals.scale} onChange={e=>setVitals(v=>({...v,scale:e.target.value as "NEWS2"|"PEWS"}))}><option value="NEWS2">NEWS2 ({lang==="fr"?"Adulte":"Adult"})</option><option value="PEWS">PEWS ({lang==="fr"?"Pédiatrique":"Paediatric"})</option></select>
-     </label>
+  {loaded&&<TabList tabs={[{key:"vitals",label:x.modeVitals},{key:"single",label:x.modeSingle}]} active={mode} onChange={k=>setMode(k as "single"|"vitals")} label={x.modeLabel} idPrefix="obs-mode"/>}
+  {loaded&&<TabPanel idPrefix="obs-mode" tabKey="vitals" active={mode==="vitals"}>
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void confirmed(submitVitalsBatch);}} aria-label={x.modeVitals}>
+   <div className="syn-m06-score" data-band={liveScore.band}>
+    <div className="syn-m06-score-head">
+     <div><strong>{vitals.scale}{lang==="fr"?" : ":": "}{liveScore.total} — {x["band_"+liveScore.band as "band_low"]}</strong>
+      <p className="text-helper">{liveScore.clinicalResponse[lang]}</p></div>
+     <Field label={x.scale} lang={lang}><select value={vitals.scale} onChange={e=>setVitals(v=>({...v,scale:e.target.value as "NEWS2"|"PEWS"}))}><option value="NEWS2">NEWS2 ({x.adult})</option><option value="PEWS">PEWS ({x.child})</option></select></Field>
     </div>
-    {liveScore.breakdown.some(b=>b.score>0)&&<div style={{display:"flex",flexWrap:"wrap",gap:"0.35rem",fontSize:"0.78rem",fontVariantNumeric:"tabular-nums"}}>
-     {liveScore.breakdown.filter(b=>b.score>0).map(b=><span key={b.parameter} style={{padding:"0.15rem 0.5rem",borderRadius:"4px",border:`1px solid ${b.score>=3?"#B91C1C":"#CBD5E1"}`,background:b.score>=3?"#FEE2E2":"#FFFFFF",color:b.score>=3?"#991B1B":"#073656",fontWeight:600}}>{b.parameter}: {b.value} (+{b.score})</span>)}
-    </div>}
+    {liveScore.breakdown.some(b=>b.score>0)&&<ul className="syn-m06-chips" aria-label={x.scoreParts}>
+     {liveScore.breakdown.filter(b=>b.score>0).map(b=><li key={b.parameter} data-high={b.score>=3||undefined}>{b.parameter}{lang==="fr"?" : ":": "}{b.value} (+{b.score})</li>)}
+    </ul>}
    </div>
-   <label>{lang==="fr"?"Fréquence respiratoire (/min)":"Respiratory Rate (/min)"}<input type="number" min={0} max={120} step={1} inputMode="numeric" value={vitals.rr} onChange={e=>setVitals(v=>({...v,rr:e.target.value}))} placeholder="12–20"/></label>
-   <label>{lang==="fr"?"SpO2 (%)":"SpO2 (%)"}<input type="number" min={0} max={100} step="0.1" inputMode="decimal" value={vitals.spo2} onChange={e=>setVitals(v=>({...v,spo2:e.target.value}))} placeholder={vitals.spo2Scale2?"88–92":"96–100"}/></label>
-   <label style={{display:"flex",alignItems:"center",gap:"0.45rem"}}><input type="checkbox" checked={vitals.onO2} onChange={e=>setVitals(v=>({...v,onO2:e.target.checked}))}/>{lang==="fr"?"Sous oxygène supplémentaire":"On supplemental O₂"}</label>
-   {vitals.scale==="NEWS2"&&<label style={{display:"flex",alignItems:"center",gap:"0.45rem"}}><input type="checkbox" checked={vitals.spo2Scale2} onChange={e=>setVitals(v=>({...v,spo2Scale2:e.target.checked}))}/>{lang==="fr"?"Échelle 2 SpO₂ (BPCO / cible 88–92 %)":"SpO₂ Scale 2 (hypercapnic 88–92%)"}</label>}
-   <label>{lang==="fr"?"PA Systolique (mmHg)":"Systolic BP (mmHg)"}<input type="number" min={20} max={300} step={1} inputMode="numeric" value={vitals.sbp} onChange={e=>setVitals(v=>({...v,sbp:e.target.value}))} placeholder="115"/></label>
-   <label>{lang==="fr"?"PA Diastolique (mmHg)":"Diastolic BP (mmHg)"}<input type="number" min={10} max={220} step={1} inputMode="numeric" value={vitals.dbp} onChange={e=>setVitals(v=>({...v,dbp:e.target.value}))} placeholder="75"/></label>
-   <label>{lang==="fr"?"Pouls / FC (/min)":"Heart Rate (/min)"}<input type="number" min={0} max={300} step={1} inputMode="numeric" value={vitals.hr} onChange={e=>setVitals(v=>({...v,hr:e.target.value}))} placeholder="72"/></label>
-   <label>{lang==="fr"?"Température (°C)":"Temperature (°C)"}<input type="number" min={25} max={46} step="0.1" inputMode="decimal" value={vitals.temp} onChange={e=>setVitals(v=>({...v,temp:e.target.value}))} placeholder="36.8"/></label>
-   <label>{lang==="fr"?"Conscience (AVPU)":"Consciousness (AVPU)"}<select value={vitals.avpu} onChange={e=>setVitals(v=>({...v,avpu:e.target.value as AvpuLevel}))}><option value="A">A — Alert</option><option value="C">C — New Confusion</option><option value="V">V — Voice</option><option value="P">P — Pain</option><option value="U">U — Unresponsive</option></select></label>
-   {vitals.scale==="PEWS"&&<>
-    <label>{lang==="fr"?"PEWS Comportement (0–3)":"PEWS Behaviour (0–3)"}<select value={vitals.pewsBehavior} onChange={e=>setVitals(v=>({...v,pewsBehavior:Number(e.target.value) as 0|1|2|3}))}><option value={0}>0 — {lang==="fr"?"Normal / joueur":"Playing / appropriate"}</option><option value={1}>1 — {lang==="fr"?"Somnolent":"Sleeping"}</option><option value={2}>2 — {lang==="fr"?"Irritable":"Irritable"}</option><option value={3}>3 — {lang==="fr"?"Léthargique / confus":"Lethargic / confused"}</option></select></label>
-    <label>{lang==="fr"?"PEWS Cardiovasculaire (0–3)":"PEWS Cardiovascular (0–3)"}<select value={vitals.pewsCardio} onChange={e=>setVitals(v=>({...v,pewsCardio:Number(e.target.value) as 0|1|2|3}))}><option value={0}>0 — {lang==="fr"?"Rose / TRC 1–2 s":"Pink / CRT 1–2s"}</option><option value={1}>1 — {lang==="fr"?"Pâle / TRC 3 s":"Pale / CRT 3s"}</option><option value={2}>2 — {lang==="fr"?"Gris / TRC 4 s":"Grey / CRT 4s"}</option><option value={3}>3 — {lang==="fr"?"Gris marbré / TRC ≥ 5 s":"Grey mottled / CRT ≥5s"}</option></select></label>
-    <label>{lang==="fr"?"PEWS Respiratoire (0–3)":"PEWS Respiratory (0–3)"}<select value={vitals.pewsResp} onChange={e=>setVitals(v=>({...v,pewsResp:Number(e.target.value) as 0|1|2|3}))}><option value={0}>0 — {lang==="fr"?"Normal":"Normal"}</option><option value={1}>1 — {lang==="fr"?"FR > 10 au-dessus / O₂":"RR >10 above / O₂"}</option><option value={2}>2 — {lang==="fr"?"FR > 20 / tirage":"RR >20 / retractions"}</option><option value={3}>3 — {lang==="fr"?"Détresse / apnée":"Distress / apnea"}</option></select></label>
-    <label style={{display:"flex",alignItems:"center",gap:"0.45rem"}}><input type="checkbox" checked={vitals.pewsPersistent} onChange={e=>setVitals(v=>({...v,pewsPersistent:e.target.checked}))}/>{lang==="fr"?"Aérosols q15min ou vomissements persistants (+2)":"Persistent q15min nebs / vomiting (+2)"}</label>
-   </>}
-   <FacilityDateTimeInput label={x.at} lang={lang} value={at} onChange={setAt}/>
-   <button type="submit" disabled={busy||!vitalsDirty}><Save aria-hidden="true"/>{lang==="fr"?"Enregistrer le jeu de constantes":"Record Vitals Set"}</button>
-  </form>}
-  {loaded&&mode==="single"&&<form className="syn-m06-capture" noValidate onSubmit={e=>{e.preventDefault();void submit();}} aria-label={x.title}>
-   <fieldset disabled={attempt.current!==null} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}>
-   <label>{x.preset}<select value={PRESETS.some(p=>p[0]===code)?code:""} onChange={e=>{const p=PRESETS.find(q=>q[0]===e.target.value);setCode(p?p[0]:"");setUnit(p?p[1]:"");if(p)setKind("numeric");}}>
-    <option value="">{x.presetNone}</option>{PRESETS.map(p=><option key={p[0]} value={p[0]}>{lang==="fr"?p[3]:p[2]} ({p[1]})</option>)}</select></label>
-   <label>{x.code}<input value={code} maxLength={128} onChange={e=>setCode(e.target.value)} autoComplete="off"/></label>
-   <label>{x.kind}<select value={kind} onChange={e=>setKind(e.target.value as Kind)}>
-    <option value="numeric">{x.numeric}</option><option value="text">{x.text}</option><option value="categorical">{x.categorical}</option></select></label>
-   <label>{x.value}<input value={value} maxLength={256} inputMode={kind==="numeric"?"decimal":"text"} onChange={e=>setValue(e.target.value)} autoComplete="off"/></label>
-   <label>{x.unit}<input value={unit} maxLength={64} onChange={e=>setUnit(e.target.value)} autoComplete="off"/></label>
-   <FacilityDateTimeInput label={x.at} lang={lang} value={at} onChange={setAt}/>
-   <label>{x.method}<input value={method} maxLength={256} onChange={e=>setMethod(e.target.value)} autoComplete="off"/></label>
-   <label>{x.source}<select value={source} onChange={e=>setSource(e.target.value as (typeof SOURCES)[number])}>
-    {SOURCES.map(s=><option key={s} value={s}>{x[s]}</option>)}</select></label>
-   {source==="DEVICE_VERIFIED"&&<label>{x.device}<input value={device} maxLength={128} onChange={e=>setDevice(e.target.value)} autoComplete="off"/></label>}
-   <label>{x.detail}<input value={detail} maxLength={100} onChange={e=>setDetail(e.target.value)} autoComplete="off"/></label>
+   <FormSection legend={x.secBreathing} columns={3}>
+    <Field label={x.rr} lang={lang}><input type="number" min={0} max={120} step={1} inputMode="numeric" value={vitals.rr} onChange={e=>setVitals(v=>({...v,rr:e.target.value}))}/></Field>
+    <Field label={x.spo2} lang={lang}><input type="number" min={0} max={100} step="0.1" inputMode="decimal" value={vitals.spo2} onChange={e=>setVitals(v=>({...v,spo2:e.target.value}))}/></Field>
+    <CheckField label={x.onO2} lang={lang} checked={vitals.onO2} onChange={on=>setVitals(v=>({...v,onO2:on}))}/>
+    {vitals.scale==="NEWS2"&&<CheckField label={x.scale2} lang={lang} checked={vitals.spo2Scale2} onChange={on=>setVitals(v=>({...v,spo2Scale2:on}))}/>}
+   </FormSection>
+   <FormSection legend={x.secCirculation} columns={3}>
+    <Field label={x.sbp} lang={lang}><input type="number" min={20} max={300} step={1} inputMode="numeric" value={vitals.sbp} onChange={e=>setVitals(v=>({...v,sbp:e.target.value}))}/></Field>
+    <Field label={x.dbp} lang={lang}><input type="number" min={10} max={220} step={1} inputMode="numeric" value={vitals.dbp} onChange={e=>setVitals(v=>({...v,dbp:e.target.value}))}/></Field>
+    <Field label={x.hr} lang={lang}><input type="number" min={0} max={300} step={1} inputMode="numeric" value={vitals.hr} onChange={e=>setVitals(v=>({...v,hr:e.target.value}))}/></Field>
+   </FormSection>
+   <FormSection legend={x.secNeuro} columns={3}>
+    <Field label={x.temp} lang={lang}><input type="number" min={25} max={46} step="0.1" inputMode="decimal" value={vitals.temp} onChange={e=>setVitals(v=>({...v,temp:e.target.value}))}/></Field>
+    <Field label={x.avpu} lang={lang}><select value={vitals.avpu} onChange={e=>setVitals(v=>({...v,avpu:e.target.value as AvpuLevel}))}><option value="A">A — {x.avpuA}</option><option value="C">C — {x.avpuC}</option><option value="V">V — {x.avpuV}</option><option value="P">P — {x.avpuP}</option><option value="U">U — {x.avpuU}</option></select></Field>
+   </FormSection>
+   {vitals.scale==="PEWS"&&<FormSection legend={x.secPews} columns={3}>
+    <Field label={x.pewsBehavior} lang={lang}><select value={vitals.pewsBehavior} onChange={e=>setVitals(v=>({...v,pewsBehavior:Number(e.target.value) as 0|1|2|3}))}><option value={0}>0 — {lang==="fr"?"Normal, joue":"Playing, appropriate"}</option><option value={1}>1 — {lang==="fr"?"Somnolent":"Sleeping"}</option><option value={2}>2 — {lang==="fr"?"Irritable":"Irritable"}</option><option value={3}>3 — {lang==="fr"?"Léthargique ou confus":"Lethargic or confused"}</option></select></Field>
+    <Field label={x.pewsCardio} lang={lang}><select value={vitals.pewsCardio} onChange={e=>setVitals(v=>({...v,pewsCardio:Number(e.target.value) as 0|1|2|3}))}><option value={0}>0 — {lang==="fr"?"Rose, recoloration 1 à 2 s":"Pink, capillary refill 1 to 2 s"}</option><option value={1}>1 — {lang==="fr"?"Pâle, recoloration 3 s":"Pale, capillary refill 3 s"}</option><option value={2}>2 — {lang==="fr"?"Gris, recoloration 4 s":"Grey, capillary refill 4 s"}</option><option value={3}>3 — {lang==="fr"?"Gris marbré, recoloration 5 s ou plus":"Grey and mottled, capillary refill 5 s or more"}</option></select></Field>
+    <Field label={x.pewsResp} lang={lang}><select value={vitals.pewsResp} onChange={e=>setVitals(v=>({...v,pewsResp:Number(e.target.value) as 0|1|2|3}))}><option value={0}>0 — {lang==="fr"?"Normal":"Normal"}</option><option value={1}>1 — {lang==="fr"?"Fréquence plus de 10 au-dessus de la normale, ou oxygène":"Rate more than 10 above normal, or oxygen"}</option><option value={2}>2 — {lang==="fr"?"Fréquence plus de 20 au-dessus de la normale, ou tirage":"Rate more than 20 above normal, or retractions"}</option><option value={3}>3 — {lang==="fr"?"Détresse ou apnée":"Distress or apnoea"}</option></select></Field>
+    <CheckField label={x.pewsPersistent} lang={lang} checked={vitals.pewsPersistent} onChange={on=>setVitals(v=>({...v,pewsPersistent:on}))}/>
+   </FormSection>}
+   <FormSection legend={x.secTime} note={x.timeNote}>
+    <FacilityDateTimeInput label={x.at} lang={lang} value={at} onChange={setAt}/>
+   </FormSection>
+   <FormActions primary={x.recordSet} icon={<Save aria-hidden="true"/>} busy={phase==="saving"} busyLabel={x.saving} disabled={busy||!vitalsDirty}/>
+  </form></TabPanel>}
+  {loaded&&<TabPanel idPrefix="obs-mode" tabKey="single" active={mode==="single"}>
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void (attempt.current?submit():confirmed(submit));}} aria-label={x.modeSingle}>
+   <RequiredNote lang={lang}/>
+   <fieldset className="syn-m06-plain" disabled={attempt.current!==null}>
+   <FormSection legend={x.secMeasure} columns={2}>
+    <Field label={x.preset} lang={lang}><select value={PRESETS.some(p=>p[0]===code)?code:""} onChange={e=>{const p=PRESETS.find(q=>q[0]===e.target.value);setCode(p?p[0]:"");setUnit(p?p[1]:"");if(p)setKind("numeric");}}>
+     <option value="">{x.presetNone}</option>{PRESETS.map(p=><option key={p[0]} value={p[0]}>{lang==="fr"?p[3]:p[2]} ({p[1]})</option>)}</select></Field>
+    <Field label={x.code} lang={lang} required><input value={code} maxLength={128} onChange={e=>setCode(e.target.value)} autoComplete="off"/></Field>
+    <Field label={x.kind} lang={lang}><select value={kind} onChange={e=>setKind(e.target.value as Kind)}>
+     <option value="numeric">{x.numeric}</option><option value="text">{x.text}</option><option value="categorical">{x.categorical}</option></select></Field>
+    <Field label={x.value} lang={lang} required><input value={value} maxLength={256} inputMode={kind==="numeric"?"decimal":"text"} onChange={e=>setValue(e.target.value)} autoComplete="off"/></Field>
+    <Field label={x.unit} lang={lang} required><input value={unit} maxLength={64} onChange={e=>setUnit(e.target.value)} autoComplete="off"/></Field>
+    <FacilityDateTimeInput label={x.at} lang={lang} value={at} onChange={setAt}/>
+   </FormSection>
+   <FormSection legend={x.secSource} columns={2}>
+    <Field label={x.source} lang={lang}><select value={source} onChange={e=>setSource(e.target.value as (typeof SOURCES)[number])}>
+     {SOURCES.map(s=><option key={s} value={s}>{x[s]}</option>)}</select></Field>
+    {source==="DEVICE_VERIFIED"&&<Field label={x.device} lang={lang} required><input value={device} maxLength={128} onChange={e=>setDevice(e.target.value)} autoComplete="off"/></Field>}
+    <Field label={x.detail} lang={lang} optional><input value={detail} maxLength={100} onChange={e=>setDetail(e.target.value)} autoComplete="off"/></Field>
+    <Field label={x.method} lang={lang} optional><input value={method} maxLength={256} onChange={e=>setMethod(e.target.value)} autoComplete="off"/></Field>
+   </FormSection>
    </fieldset>
-   {missing.length>0&&attempt.current===null&&<p className="syn-m06-wide">{x.missing} {missing.join(", ")}</p>}
-   <button type="submit" disabled={busy||!complete}><Save aria-hidden="true"/>{attempt.current?x.retry:x.submit}</button>
-  </form>}
-  {loaded&&<section aria-label={x.listTitle}><h2>{x.listTitle}</h2>
-   <label>{x.listCode}<input id="ob-list-code" value={listCode} maxLength={128} onChange={e=>setListCode(e.target.value)} autoComplete="off"/></label>
-   <div className="syn-m06-actions"><button type="button" disabled={listPhase==="loading"||!listCode.trim()} aria-describedby={listCode.trim()?undefined:"ob-list-need"} onClick={()=>void list()}><List aria-hidden="true"/>{x.listShow}</button>{!listCode.trim()&&<small id="ob-list-need"> {x.listNeed}</small>}</div>
-   <div role="status" aria-live="polite" data-list-status={listPhase}>{listPhase==="idle"?x.listIdle:listPhase==="ready"?(listed.length?listMore?x.listMore:"":x.listEmpty):x[listPhase]}</div>
-   {listed.length>0&&<div className="syn-m06-scroll"><table><thead><tr><th>{x.code}</th><th>{x.value}</th><th>{x.unit}</th><th>{x.at}</th><th>{x.status}</th><th>{x.meaning}</th></tr></thead>
-    <tbody>{listed.map(o=><tr key={o.id} data-observation-id={o.id}><td>{o.code}</td><td>{o.value}</td><td>{o.unit}</td><td>{o.measuredAt}</td><td>{stateLabel(o.status,lang)}</td><td>{interpretationText(o.interpretation,lang)}</td></tr>)}</tbody></table></div>}
+   {missing.length>0&&attempt.current===null&&<p className="text-helper">{x.missing} {missing.join(", ")}</p>}
+   <FormActions primary={attempt.current?x.retry:x.submit} icon={<Save aria-hidden="true"/>} busy={phase==="saving"} busyLabel={x.saving} disabled={busy||!complete}/>
+  </form></TabPanel>}
+  {loaded&&<section aria-labelledby="obs-list-title"><h2 id="obs-list-title">{x.listTitle}</h2>
+   <Field label={x.listCode} lang={lang}><select id="ob-list-code" value={listCode} onChange={e=>setListCode(e.target.value)}>
+    <option value="">{x.listPick}</option>{PRESETS.map(p=><option key={p[0]} value={p[0]}>{lang==="fr"?p[3]:p[2]}</option>)}{listCode&&!PRESETS.some(p=>p[0]===listCode)&&<option value={listCode}>{listCode}</option>}</select></Field>
+   {listPhase==="loading"&&<StateMessage kind="loading" message={x.loading} lang={lang}/>}
+   {listPhase==="unavailable"&&<StateMessage kind="error" message={x.listFailed} onRetry={()=>void list()} lang={lang}/>}
+   {listPhase==="ready"&&listed.length===0&&<StateMessage kind="empty" message={x.listEmpty} lang={lang}/>}
+   <div role="status" aria-live="polite" data-list-status={listPhase}>{listPhase==="ready"&&listed.length>0&&listMore?x.listMore:""}</div>
+   {listed.length>0&&<div className="syn-m06-scroll"><table><thead><tr><th scope="col">{x.measure}</th><th scope="col">{x.value}</th><th scope="col">{x.unit}</th><th scope="col">{x.at}</th><th scope="col">{x.status}</th><th scope="col">{x.meaning}</th></tr></thead>
+    <tbody>{listed.map(o=><tr key={o.id} data-observation-id={o.id}><td>{measureName(o.code)}</td><td>{o.value}</td><td>{o.unit}</td><td>{showTime(o.measuredAt)}</td><td>{stateLabel(o.status,lang)}</td><td>{interpretationText(o.interpretation,lang)}</td></tr>)}</tbody></table></div>}
   </section>}
   </fieldset>
   {dialog}

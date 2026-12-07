@@ -1,14 +1,13 @@
-.panel{border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--text);padding:16px;margin:18px 0;min-width:0}
-.panel summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
-.panel summary:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
-.row{margin-top:16px;min-width:0}
+/* Settings of one work area, inside its own screen. Tokens from app/globals.css only. */
+.panel{border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface);color:var(--text);padding:var(--card-padding);margin:var(--space-5) 0;min-width:0}
+.panel summary{cursor:pointer;font-weight:var(--weight-title);min-height:var(--control-height);display:flex;align-items:center}
+.panel summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.row{margin-top:var(--space-4);min-width:0}
 /* One list entry: code and both names side by side when they fit, stacked on a phone. */
-.entry{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;align-items:start;padding-bottom:12px;border-bottom:1px solid var(--border);min-width:0}
+.entry{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9)*3)),1fr));gap:var(--space-3);align-items:start;padding-bottom:var(--space-3);border-bottom:1px solid var(--divider);min-width:0}
 .entry>*{min-width:0}
 .remove{justify-self:start;align-self:end}
 .add{justify-self:start}
-.hint{color:var(--muted);font-size:14px;margin:0;overflow-wrap:anywhere;font-weight:400}
-.notice{font-weight:600;margin:8px 0}
-.panel button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);max-width:100%;overflow-wrap:anywhere}
-.panel button[type="button"]{border-radius:var(--radius-control);padding:8px 16px;cursor:pointer;font:inherit;font-weight:600}
-@media(max-width:767px){.panel summary,.panel button{min-height:48px}}
+.hint{color:var(--secondary);font-size:var(--type-helper);line-height:var(--lh-helper);margin:0;overflow-wrap:anywhere}
+.notice{font-weight:var(--weight-label);margin:var(--space-2) 0}
+.panel button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);max-width:100%;overflow-wrap:anywhere;cursor:pointer}

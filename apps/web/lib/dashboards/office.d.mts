@@ -40,8 +40,8 @@ export function visible(item:{from:string[]},dashboard:OfficeDashboard,statuses?
 export function itemState(item:{from:string[]},loaded:Loaded,opts?:{partial?:boolean}):{phase:"loading"|"login"|"denied"|"unavailable"}|{phase:"ready";data:Data};
 export function derive<T>(fn:(...args:any[])=>T,data:any,ctx:OfficeCtx):T|null;
 export function configuredDigits(body:unknown):Record<string,number>;
-type T={myWork:string;lists:string;refresh:string;urgent:string;nothingUrgent:string;actions:string;figures:string;open:string;openList:string;loading:string;empty:string;denied:string;login:string;unavailable:string;
- notConnected:string;more:string;firstRows:string;asOf:string;urgentUnavailable:string;dashboardLabel:string};
+type T={lists:string;urgent:string;nothingUrgent:string;figures:string;open:string;openList:string;loading:string;empty:string;denied:string;login:string;unavailable:string;
+ notConnected:string;more:string;firstRows:string;asOf:string;dashboardLabel:string};
 export const OFFICE_TEXT:{en:T;fr:T};
 export function readOne(fetchImpl:typeof fetch,url:string,signal?:AbortSignal):Promise<SourceState>;
 export function readSource(source:OfficeSource,parent:SourceState|undefined,fetchImpl:typeof fetch,signal?:AbortSignal,now?:Date):Promise<SourceState>;

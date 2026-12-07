@@ -92,4 +92,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Configuration(){return <FlFrame active="configuration" title="cf.title" intro="cf.intro"><Body/></FlFrame>;}
+export default function Configuration(){return <FlFrame active="configuration" intro="cf.intro"><Body/></FlFrame>;}

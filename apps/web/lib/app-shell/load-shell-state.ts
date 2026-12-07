@@ -7,13 +7,15 @@ import {fetchIssuerJwks} from "../verified-oidc-session.mjs";
 import {verifiedClaims,type VerifiedClaims} from "./verified-claims.mjs";
 import {featureStatuses,moduleStatus,type ExchangeResult,type ModuleStatus} from "./module-status.mjs";
 import catalog from "./catalog.json";
-import {workspaceScopeKey} from "./scope-key.mjs";
+import {sessionTag,workspaceScopeKey} from "./scope-key.mjs";
 
 export type ShellState={
  signedIn:boolean;identityReady:boolean;
  user:string|null;facility:string|null;
  statuses:Record<string,ModuleStatus>;
  scopeKey?:string|null;
+ /** One-way tag of this sign-in. It only says whose remembered role menu the browser holds. */
+ sessionTag?:string|null;
 };
 
 const short=(value:unknown)=>typeof value==="string"&&value?value.slice(0,8):null;
@@ -83,5 +85,5 @@ export const loadShellState=cache(async():Promise<ShellState>=>{
  }
  // Fail closed: a module whose access could not be decided ("check") is not offered in any menu, action or dashboard.
  const statuses={...Object.fromEntries(modules.map(m=>{const status=moduleStatus(m,process.env,{signedIn,identityReady},exchanges);return [m.id,status==="check"?"unreachable" as const:status];})),...featureStatuses(exchanges)};
- return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey};
+ return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat)};
 });

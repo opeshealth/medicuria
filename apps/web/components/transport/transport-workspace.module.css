@@ -1,7 +1,7 @@
-.workspace{font-size:1rem;line-height:1.5;min-width:0;overflow-wrap:anywhere}
+.workspace{font-size:var(--type-body);line-height:1.5;min-width:0;overflow-wrap:anywhere}
 /* M25: preserve the operations workbench hierarchy without blanket typography overrides. */
-.workspace :is(input,select,textarea){font-family:inherit;font-size:1rem;min-height:44px;max-width:100%;min-width:0}
+.workspace :is(input,select,textarea){font-family:inherit;font-size:var(--type-body);min-height:var(--control-height);max-width:100%;min-width:0}
 .workspace :is(button,a){overflow-wrap:anywhere}
 .workspace :is(h3,h4){line-height:1.4}
 .workspace textarea{min-height:120px;resize:vertical}
-@media(max-width:767px){.workspace :is(button,input,select,textarea){min-height:48px}}
+@media(max-width:767px){.workspace :is(button,input,select,textarea){min-height:var(--control-height-touch)}}

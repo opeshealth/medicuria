@@ -1,5 +1,5 @@
-export {DashboardGrid,Panel,PanelAction,TileList,StatTile,Badge,WorklistTable,StateMessage,Meter,PriorityList} from "./Kit";
-export type {Tone,Span,Column,StateKind,StateProps,PriorityItem} from "./Kit";
+export {DashboardGrid,Panel,PanelAction,Button,TileList,StatTile,Badge,WorklistTable,StateMessage,Meter,PriorityList} from "./Kit";
+export type {Tone,Span,Column,StateKind,StateProps,PriorityItem,ButtonVariant} from "./Kit";
 export {FormSection,Field,CheckField,RequiredNote,FormError,FormActions} from "./Form";
 export {RadialGauge,TrendChart,DistributionBar,QuickActionStrip} from "./Visuals";
 export type {TrendPoint,Segment,QuickAction} from "./Visuals";
@@ -25,5 +25,3 @@ export {
 export type {StaffDirectoryEntry} from "./SafetyControls";
 export {calculateNews2,calculatePews} from "./clinical-scores";
 export type {AvpuLevel,VitalsInput,ScoreBand,ClinicalScoreResult} from "./clinical-scores";
-
-

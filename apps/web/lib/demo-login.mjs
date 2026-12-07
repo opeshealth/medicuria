@@ -51,7 +51,7 @@ export const DEMO_ROLES=Object.freeze([
  role("transfusion-nurse","transfusionnurse",home("M15"),"Transfusion nurse","Infirmier ou infirmière de transfusion"),
  role("transfusion-physician","transfusionphysician",home("M15"),"Transfusion reaction reviewer","Réviseur des réactions transfusionnelles"),
  role("mortuary","mortuary",home("M27"),"Mortuary","Morgue"),
- role("hospital-director","itadmin",home("management"),"Hospital director","Directeur de l’hôpital"),
+ role("hospital-director","analyticsviewer",home("management"),"Hospital director","Directeur de l’hôpital"),
  role("facility-admin","orgeditor",home("M29"),"Facility administrator (settings)","Administrateur de l’établissement (paramètres)"),
  role("facility-approver","orgreviewer",home("M29"),"Facility settings approver","Approbateur des paramètres de l’établissement"),
  role("evidence-requester","evidencerequester",home("M29"),"Change evidence requester (settings)","Demandeur de preuves de changement (paramètres)"),

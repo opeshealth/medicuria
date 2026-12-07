@@ -1,43 +1,40 @@
-/* M01 patient registration screens. Tokens only (Master Styling v3.0): controls radius 6, cards radius 8, flat surfaces only. */
-.root{display:grid;gap:16px;min-inline-size:0;color:var(--text)}
-.form{display:grid;grid-template-columns:minmax(min(100%,200px),2fr) minmax(min(100%,180px),1fr) auto;gap:12px 16px;align-items:end;
- background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius-card,8px);padding:16px}
-.field,.dob{display:grid;gap:8px;min-inline-size:0;font-size:var(--type-label);font-weight:var(--weight-label)}
-.field input,.dob input{min-block-size:var(--control-height,44px);padding:10px 12px;border:1px solid var(--control-border);border-radius:var(--radius-control,6px);
- background:var(--surface);color:var(--text);font-size:var(--type-body);inline-size:100%}
-.field input{min-inline-size:200px}
-.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* Patient search, registration and identity screens. Tokens only: flat surfaces, 1px borders, one control height. */
+.root{display:grid;gap:var(--space-4);min-inline-size:0;color:var(--text);container-type:inline-size}
+.pageHead{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-3) var(--space-4)}
+.pageHead h1{margin:0}
+.pageHead p{margin:var(--space-1) 0 0;color:var(--muted);font-size:var(--type-body);max-inline-size:var(--content-form-max)}
+.form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:var(--space-3) var(--space-4);align-items:end;
+ background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius-card);padding:var(--card-padding)}
+.field,.dob{display:grid;gap:var(--space-2);min-inline-size:0;font-size:var(--type-label);font-weight:var(--weight-label)}
+.field input,.dob input{min-block-size:var(--control-height);padding:var(--space-2) var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);
+ background:var(--surface);color:var(--text);font-size:var(--type-body);inline-size:100%;min-inline-size:0}
+.actions{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+.results{display:grid;gap:var(--space-3);min-inline-size:0}
 .hint{grid-column:1/-1;margin:0;color:var(--muted);font-size:var(--type-helper)}
 .error{grid-column:1/-1;margin:0;color:var(--danger-fg);font-size:var(--type-helper)}
-.primary,.secondary{min-block-size:var(--control-height,44px);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 16px;
- border-radius:var(--radius-control,6px);font-size:var(--type-body);font-weight:var(--weight-label);cursor:pointer;text-decoration:none;white-space:normal}
+.primary,.secondary,.quiet{min-block-size:var(--control-height);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);padding:var(--space-2) var(--space-4);
+ border-radius:var(--radius-control);font-size:var(--type-body);font-weight:var(--weight-label);cursor:pointer;text-decoration:none;white-space:normal}
 .primary{background:var(--action);color:var(--on-action);border:1px solid var(--action)}
 .primary:hover{background:var(--action-hover);border-color:var(--action-hover)}
 .secondary{background:var(--surface);color:var(--action);border:1px solid var(--control-border)}
-.secondary:hover{background:var(--surface-hover)}
+.quiet{background:none;color:var(--action);border:1px solid transparent}
+.secondary:hover,.quiet:hover{background:var(--surface-hover)}
 .primary:disabled,.secondary:disabled{background:var(--disabled-bg);color:var(--disabled-text);border-color:var(--disabled-bg);cursor:not-allowed}
-.primary svg,.secondary svg{inline-size:20px;block-size:20px;flex:none}
-.primary:focus-visible,.secondary:focus-visible,.field input:focus-visible,.dob input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.sub{display:block;color:var(--muted);font-size:var(--type-small)}
-.mono{font-variant-numeric:tabular-nums;letter-spacing:.02em}
-.profile{display:grid;gap:12px}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px 16px;margin:0}
-.facts div{display:grid;gap:4px;min-inline-size:0}
+.quiet:disabled{background:none;color:var(--disabled-text);cursor:not-allowed}
+.primary svg,.secondary svg,.quiet svg{inline-size:var(--icon-md);block-size:var(--icon-md);flex:none}
+.primary:focus-visible,.secondary:focus-visible,.quiet:focus-visible,.field input:focus-visible,.dob input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.name{overflow-wrap:anywhere}
+.mono{font-variant-numeric:tabular-nums}
+.profile{display:grid;gap:var(--space-3)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12.5rem),1fr));gap:var(--space-3) var(--space-4);margin:0}
+.facts div{display:grid;gap:var(--space-1);min-inline-size:0}
 .facts dt{color:var(--muted);font-size:var(--type-label)}
 .facts dd{margin:0;font-size:var(--type-body);overflow-wrap:anywhere}
-.icon{vertical-align:middle;margin-inline-end:8px}
-.list{margin:0;padding-inline-start:20px;display:grid;gap:4px}
-@media (max-width:767px){.form{grid-template-columns:1fr}.field input{min-inline-size:0}}
-/* The search form also sits in half-width columns: stack by its own width, not only the screen's. */
-.root{container-type:inline-size}
-@container (max-width:600px){.form{grid-template-columns:minmax(0,1fr)}.field input{min-inline-size:0}}
-
-/* Patient result cards: flat, tokens only. */
-.cards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.card{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:12px 16px;background:var(--surface);border:1px solid var(--divider);border-radius:var(--radius-card,8px)}
-.card:hover{background:var(--surface-hover)}
-.avatar{inline-size:40px;block-size:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--selected-bg);color:var(--selected-fg);font-size:var(--type-label);font-weight:var(--weight-title)}
-.cardBody{display:grid;gap:2px;min-inline-size:0}
-.cardName{font-size:var(--type-body);overflow-wrap:anywhere}
-.cardMeta{color:var(--muted);font-size:var(--type-small)}
-@media (max-width:767px){.card{grid-template-columns:auto minmax(0,1fr)}.card>button,.card>span:last-of-type{grid-column:1/-1}}
+.icon{vertical-align:middle;margin-inline-end:var(--space-2)}
+.list{margin:0;padding-inline-start:var(--space-5);display:grid;gap:var(--space-1)}
+.matches{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
+.matches li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);padding:var(--space-3);border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface)}
+.matches li>span{display:grid;gap:var(--space-1);min-inline-size:0}
+.matches small{color:var(--muted);font-size:var(--type-helper)}
+/* The search form also sits in half-width columns: it stacks by its own width, not only the screen's. */
+@container (max-width:600px){.form{grid-template-columns:minmax(0,1fr)}.actions>.primary{flex:1}}

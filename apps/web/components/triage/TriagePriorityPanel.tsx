@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {CircleAlert,CircleCheck,ShieldCheck} from "lucide-react";
+import {CircleAlert,CircleCheck,RefreshCw,ShieldCheck} from "lucide-react";
+import {StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -16,11 +17,13 @@ type Row={patientId:string;caseId:string;stage:string;revision:number;arrivedAt:
 type Label={code:string;labelEn:string;labelFr:string};
 const TEXT={
  en:{title:"Set priority (second clinician)",hint:"Signed assessments that have no priority yet.",patient:"Signed assessment",priority:"Priority",none:"Select",set:"Set priority",
-  empty:"No signed assessment is waiting for a priority.",noPolicy:"No active acuity policy: the hospital must publish its priority labels before a priority can be set.",failed:"The list of signed assessments could not be loaded.",
-  truncated:"The list was shortened by the service; not every case is shown.",done:"Priority recorded.",maker:"The clinician who signed this assessment cannot set its priority.",refused:"The priority was not recorded. Refresh and try again.",arrived:"arrived"},
+  empty:"No signed assessment is waiting for a priority.",noPolicy:"The hospital has not published its priority levels yet, so no priority can be set. Ask the administrator.",failed:"The list of signed assessments could not be loaded. This does not mean none is waiting.",
+  loading:"Loading signed assessments…",retry:"Try again",confirm:"Set the priority of {name} to {priority}?",
+  truncated:"The list is long; not every case is shown.",done:"Priority recorded.",maker:"The clinician who signed this assessment cannot set its priority.",refused:"The priority was not recorded. Refresh and try again.",arrived:"arrived"},
  fr:{title:"Définir la priorité (second clinicien)",hint:"Évaluations signées sans priorité.",patient:"Évaluation signée",priority:"Priorité",none:"Sélectionner",set:"Définir la priorité",
-  empty:"Aucune évaluation signée n'attend de priorité.",noPolicy:"Aucune politique d'acuité active : l'hôpital doit publier ses niveaux de priorité avant de pouvoir en définir une.",failed:"La liste des évaluations signées n'a pas pu être chargée.",
-  truncated:"La liste a été raccourcie par le service ; tous les dossiers ne sont pas affichés.",done:"Priorité enregistrée.",maker:"Le clinicien qui a signé cette évaluation ne peut pas en définir la priorité.",refused:"La priorité n'a pas été enregistrée. Actualisez et réessayez.",arrived:"arrivé"}
+  empty:"Aucune évaluation signée n'attend de priorité.",noPolicy:"L'hôpital n'a pas encore publié ses niveaux de priorité ; aucune priorité ne peut être définie. Contactez l'administrateur.",failed:"La liste des évaluations signées n'a pas pu être chargée. Cela ne signifie pas qu'aucune n'attend.",
+  loading:"Chargement des évaluations signées…",retry:"Réessayer",confirm:"Définir la priorité de {name} sur {priority} ?",
+  truncated:"La liste est longue ; tous les dossiers ne sont pas affichés.",done:"Priorité enregistrée.",maker:"Le clinicien qui a signé cette évaluation ne peut pas en définir la priorité.",refused:"La priorité n'a pas été enregistrée. Actualisez et réessayez.",arrived:"arrivé"}
 } as const;
 const get=(url:string)=>fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
 
@@ -31,6 +34,7 @@ export function SecondClinicianStep({lang,refreshKey,onChanged}:{lang:"en"|"fr";
  const [caseId,setCaseId]=useState(""),[priority,setPriority]=useState(""),[busy,setBusy]=useState(false);
  const [notice,setNotice]=useState<""|"done"|"maker"|"refused">("");
  const commands=useRef(new Map<string,string>());
+ const {ask,dialog}=useConfirmDialog(lang);
 
  useEffect(()=>{let live=true;void (async()=>{
   try{
@@ -57,6 +61,8 @@ export function SecondClinicianStep({lang,refreshKey,onChanged}:{lang:"en"|"fr";
  async function submit(e:React.FormEvent){
   e.preventDefault();
   if(!row||!priority||busy)return;
+  const chosen=(labels??[]).find(l=>l.code===priority);
+  if(!await ask({title:t.set,message:t.confirm.replace("{name}",patientLabel(who[row.patientId],lang)).replace("{priority}",chosen?(lang==="fr"?chosen.labelFr:chosen.labelEn):t.priority),confirmLabel:t.set,tone:"primary"}))return;
   setBusy(true);setNotice("");
   const key=[row.caseId,row.revision,priority].join("|");
   const commandId=commands.current.get(key)??crypto.randomUUID();commands.current.set(key,commandId);
@@ -72,11 +78,12 @@ export function SecondClinicianStep({lang,refreshKey,onChanged}:{lang:"en"|"fr";
  }
 
  if(!allowed)return null;
- return <form className={styles.card} onSubmit={e=>void submit(e)} noValidate aria-label={t.title}>
+ return <><form className={styles.card} onSubmit={e=>void submit(e)} noValidate aria-label={t.title}>
   <h2><ShieldCheck aria-hidden="true"/>{t.title}</h2><p className={styles.hint}>{t.hint}</p>
-  {labels===null?<p className={styles.note} role="note"><CircleAlert aria-hidden="true"/>{t.noPolicy}</p>:
-   state==="failed"?<p className={styles.calm} role="alert"><CircleAlert aria-hidden="true"/>{t.failed}</p>:
-   state==="ready"&&rows.length===0?<p className={styles.calm} role="status"><CircleCheck aria-hidden="true"/>{t.empty}</p>:
+  {labels===null?<StateMessage kind="unavailable" message={t.noPolicy}/>:
+   state==="loading"?<StateMessage kind="loading" message={t.loading}/>:
+   state==="failed"?<StateMessage kind="error" message={t.failed} action={<button type="button" className={styles.secondary} onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>:
+   rows.length===0?<StateMessage kind="empty" message={t.empty}/>:
    <><div className={styles.grid}>
      <div className={styles.field}><label htmlFor="m03-s03-signed">{t.patient}</label>
       <select id="m03-s03-signed" value={caseId} onChange={e=>{setCaseId(e.target.value);setPriority("");setNotice("");}}><option value="">{t.none}</option>
@@ -86,7 +93,7 @@ export function SecondClinicianStep({lang,refreshKey,onChanged}:{lang:"en"|"fr";
        {(labels??[]).map(l=><option key={l.code} value={l.code}>{lang==="fr"?l.labelFr:l.labelEn}</option>)}</select></div>
     </div>
     {truncated&&<p className={styles.hint} role="note">{t.truncated}</p>}
-    <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||!row||!priority}><ShieldCheck aria-hidden="true"/>{t.set}</button></div></>}
+    <div className={styles.actions}><button type="submit" className={styles.secondary} disabled={busy||!row||!priority}><ShieldCheck aria-hidden="true"/>{t.set}</button></div></>}
   <div aria-live="polite">{notice&&<p className={notice==="done"?styles.ok:styles.alert} role={notice==="done"?"status":"alert"}>{notice==="done"?<CircleCheck aria-hidden="true"/>:<CircleAlert aria-hidden="true"/>}{t[notice]}</p>}</div>
- </form>;
+ </form>{dialog}</>;
 }

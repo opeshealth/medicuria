@@ -1,7 +1,8 @@
 "use client";
 import {useCallback,useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
-import {BedDouble,CircleAlert,CircleCheck,FileText,MessagesSquare,Send} from "lucide-react";
+import {BedDouble,CircleAlert,CircleCheck,FileText,MessagesSquare,RefreshCw,Send} from "lucide-react";
+import {StateMessage} from "../dashboards/kit";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -22,13 +23,13 @@ const TEXT={
   empty:"No signed assessment is waiting for a consultation point.",noPoint:"No active consultation point. Ask the administrator to create one.",failed:"The list of patients or consultation points could not be loaded. This does not mean nobody is waiting.",
   emergency:"Emergency",arrived:"arrived",doctors:"Doctors",noDoctor:"No doctor is assigned to this point yet. Ask the administrator to assign one.",unranked:"No priority is recorded yet. The patient is not held back for that.",
   needPatient:"Select the patient to send.",needPoint:"Select a consultation point.",
-  truncated:"The list was shortened by the service; not every case is shown.",done:"Patient added to the consultation queue.",held:"Not in the queue yet: vital signs or payment are still missing. The patient joins automatically once both are done.",already:"The patient was already in that queue; it has been updated.",refused:"The patient was not added. Refresh and try again.",
+  retry:"Try again",truncated:"The list is long; not every case is shown.",done:"Patient added to the consultation queue.",held:"Not in the queue yet: vital signs or payment are still missing. The patient joins automatically once both are done.",already:"The patient was already in that queue; it has been updated.",refused:"The patient was not added. Check the updated list and try again.",
   toHandover:"Open handover",toChart:"Open consultation chart",toBeds:"Open bed board"},
  fr:{title:"Orienter vers un point de consultation",hint:"Évaluations signées pas encore orientées. Le patient rejoint la file du médecin de ce point dès que les signes vitaux et le paiement le permettent ; une urgence la rejoint aussitôt.",patient:"Patient en attente",point:"Point de consultation",none:"Sélectionner",send:"Envoyer au point de consultation",
   empty:"Aucune évaluation signée n'attend un point de consultation.",noPoint:"Aucun point de consultation actif. Demandez à l'administrateur d'en créer un.",failed:"La liste des patients ou des points de consultation n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",
   emergency:"Urgence",arrived:"arrivé",doctors:"Médecins",noDoctor:"Aucun médecin n'est affecté à ce point. Demandez à l'administrateur d'en affecter un.",unranked:"Aucune priorité n'est encore enregistrée. Le patient n'est pas retenu pour autant.",
   needPatient:"Sélectionnez le patient à orienter.",needPoint:"Sélectionnez un point de consultation.",
-  truncated:"La liste a été raccourcie par le service ; tous les dossiers ne sont pas affichés.",done:"Patient ajouté à la file de consultation.",held:"Pas encore dans la file : les signes vitaux ou le paiement manquent. Le patient la rejoindra automatiquement.",already:"Le patient était déjà dans cette file ; elle a été mise à jour.",refused:"Le patient n'a pas été ajouté. Actualisez et réessayez.",
+  retry:"Réessayer",truncated:"La liste est longue ; tous les dossiers ne sont pas affichés.",done:"Patient ajouté à la file de consultation.",held:"Pas encore dans la file : les signes vitaux ou le paiement manquent. Le patient la rejoindra automatiquement.",already:"Le patient était déjà dans cette file ; elle a été mise à jour.",refused:"Le patient n'a pas été ajouté. Vérifiez la liste mise à jour et réessayez.",
   toHandover:"Ouvrir la transmission",toChart:"Ouvrir le dossier consultation",toBeds:"Ouvrir le tableau des lits"}
 } as const;
 const get=(url:string)=>fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
@@ -91,9 +92,9 @@ export function ConsultationAssignStep({lang,refreshKey}:{lang:"en"|"fr";refresh
  if(state==="hidden"||state==="loading")return null;
  return <form className={styles.card} onSubmit={e=>void submit(e)} noValidate aria-label={t.title}>
   <h2><Send aria-hidden="true"/>{t.title}</h2><p className={styles.hint}>{t.hint}</p>
-  {state==="failed"?<p className={styles.alert} role="alert"><CircleAlert aria-hidden="true"/>{t.failed}</p>:
-   rows.length===0?<p className={styles.calm} role="status"><CircleCheck aria-hidden="true"/>{t.empty}</p>:
-   points.length===0?<p className={styles.note} role="note"><CircleAlert aria-hidden="true"/>{t.noPoint}</p>:
+  {state==="failed"?<StateMessage kind="error" message={t.failed} action={<button type="button" className={styles.secondary} onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>:
+   rows.length===0?<StateMessage kind="empty" message={t.empty}/>:
+   points.length===0?<StateMessage kind="unavailable" message={t.noPoint}/>:
    <><div className={styles.grid}>
      <div className={styles.field}><label htmlFor="m03-s03-waiting">{t.patient}</label>
       <select id="m03-s03-waiting" value={caseId} aria-invalid={missing&&!row?true:undefined} onChange={e=>{setCaseId(e.target.value);setNotice("");}}><option value="">{t.none}</option>
@@ -108,7 +109,7 @@ export function ConsultationAssignStep({lang,refreshKey}:{lang:"en"|"fr";refresh
     {point&&doctors.length===0&&<p className={styles.note} role="note"><CircleAlert aria-hidden="true"/>{t.noDoctor}</p>}
     {row&&!row.priorityCode&&<p className={styles.hint} role="note">{t.unranked}</p>}
     {truncated&&<p className={styles.hint} role="note">{t.truncated}</p>}
-    <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy}><Send aria-hidden="true"/>{t.send}</button></div></>}
+    <div className={styles.actions}><button type="submit" className={styles.secondary} disabled={busy}><Send aria-hidden="true"/>{t.send}</button></div></>}
   <div aria-live="polite">{notice&&<p className={notice==="refused"?styles.alert:styles.ok} role={notice==="refused"?"alert":"status"}>{notice==="refused"?<CircleAlert aria-hidden="true"/>:<CircleCheck aria-hidden="true"/>}{t[notice]}</p>}</div>
   {lastSent&&notice&&notice!=="refused"&&(
    <nav className={styles.handoffBar} aria-label={t.title}>

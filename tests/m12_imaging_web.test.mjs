@@ -113,14 +113,14 @@ test("EN and FR dictionaries of the M12 workbench have identical keys", () => {
  assert.deepEqual([...frk].filter(k=>!en.has(k)),[]);
 });
 
-test("scanner worklist and PACS patient numbers use the documented routes, inside S03, S04 and S05, in both languages",async()=>{
+test("the scanner worklist stays on S03 and S04, the PACS settings sit on their own administrator tab of S05, with the documented routes, in both languages",async()=>{
  const p=await import("../apps/web/lib/imaging/proxy-policy.ts"),id="00000000-0000-4000-8000-000000000001";
  for(const r of ["worklists/modality-worklist","worklists/patient-identifiers"])assert.ok(p.policy("GET",r),r);
  for(const r of ["modality-worklist/sync","patient-identifiers","patient-identifiers/"+id+"/approve","patient-identifiers/"+id+"/retire"])assert.ok(p.policy("POST",r),r);
  for(const r of ["patient-identifiers/"+id+"/delete","modality-worklist","viewer-gate/redeem","viewer-gate/check"])assert.ok(!p.policy("POST",r)&&!p.policy("GET",r),r);
  const {readFileSync}=await import("node:fs");
  const part=readFileSync(new URL("../apps/web/components/imaging/ImagingCommissioning.tsx",import.meta.url),"utf8"),bench=readFileSync(new URL("../apps/web/components/imaging/ImagingWorkbench.tsx",import.meta.url),"utf8");
- assert.match(bench,/M12-S03"\|\|screen==="M12-S04"\)&&<ScannerWorklist/);assert.match(bench,/M12-S05"&&<><PacsPatientNumbers lang={lang}\/><PacsConnection/);
+ assert.match(bench,/M12-S03"\|\|screen==="M12-S04"\)&&<ScannerWorklist/);assert.match(bench,/M12-S05"&&activeTab==="settings"&&<TabPanel idPrefix="im-list" tabKey="settings" active><ImagingSettings lang={lang}\/>/);assert.match(part,/export function ImagingSettings\(\{lang\}:\{lang:Lang\}\)\{\s*return <div className=\{styles\.stack\}><PacsConnection lang=\{lang\}\/><PacsPatientNumbers lang=\{lang\}\/>/);assert.match(bench,/settingsAllowed\?\[\{key:"settings"/);
  const block=part.slice(part.indexOf("const dict="),part.indexOf("} as const")),keys=s=>[...s.matchAll(/(?:^|[{,\s])([A-Za-z_]+):["{]/g)].map(x=>x[1]).sort();
  const cut=block.indexOf("\n fr:{");assert.deepEqual(keys(block.slice(block.indexOf("en:{")+4,cut)),keys(block.slice(cut+5)));
 });

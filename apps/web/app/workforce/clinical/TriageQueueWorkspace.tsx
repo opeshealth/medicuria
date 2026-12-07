@@ -1,25 +1,20 @@
 "use client";
 import {stateLabel} from "../../../lib/clinical/server-message";
-import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
-import {OutsideShell} from "../../../components/app-shell/ShellControls";
+import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
-import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
-import "./clinical-read.css";
 import q from "./triage-queue.module.css";
-import act from "../../../components/shared-pickers/actions.module.css";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {PatientSearch} from "../../../components/registry/PatientSearch";
 import {RecordArrival} from "../../../components/triage/RecordArrival";
-import {PatientBanner} from "../../../components/dashboards/kit";
+import {Badge,PatientBanner,StatTile,StateMessage,TileList} from "../../../components/dashboards/kit";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff,takePatientHandoff} from "../../../components/encounters/patient-handoff";
 import {isEncounterNavigation} from "../../../components/encounters/encounter-context";
-import {Activity,BedDouble,Check,ClipboardCheck,Clock,CreditCard,FileText,ListPlus,MessagesSquare,PhoneCall,Play,RefreshCcw,RotateCcw,Siren,UserRoundCheck,X} from "lucide-react";
+import {BedDouble,Check,ClipboardCheck,Clock,CreditCard,FileText,ListPlus,MessagesSquare,PhoneCall,Play,RefreshCcw,RotateCcw,Siren,UserRoundCheck,UserRoundPlus,X} from "lucide-react";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
-type View="FACILITY_QUEUE"|"PENDING_HANDOVERS";
 /** Revision is kept for the expectedRevision fence on commands; it is never displayed. */
 type Row={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean;emergency:boolean;firstLook:string|null;paymentState:string|null;paymentCheckedAt:string|null};
 type Ann={caseId:string;waitSeconds:number|null;priority:null|{code:string;labelEn:string|null;labelFr:string|null};overdue:boolean;reassessmentDueAt:string|null};
@@ -36,37 +31,34 @@ const routine={
 } as const;
 type Phase="loading"|"ready"|"login"|"denied"|"unavailable";
 const text={
- en:{handoverTitle:"Queue assignment and handover review",handoverSubtitle:"Cases waiting for handover in your care scope. Handover commands are in the panel below.",title:"Triage queue",subtitle:"Patients in your care scope, in the order set by the triage service. The list refreshes every 30 seconds while this page is open.",
-  refresh:"Refresh now",loading:"Loading the triage queue",ready:"Triage queue",login:"Hospital sign-in required",denied:"Your role cannot view the triage queue",unavailable:"Triage service unavailable. No local copy is shown.",noRows:"No patients in the queue",noMatch:"No patient matches these filters",
+ en:{refresh:"Refresh",loading:"Loading the triage queue.",ready:"Triage queue",login:"Your session has ended. Sign in again to continue.",denied:"Your role cannot see the triage queue. Ask the administrator if you need it.",unavailable:"The triage queue could not be loaded. Check the connection and try again.",noRows:"No patients in the queue",noMatch:"No patient matches these filters",
   updated:"Updated",stale:"This list may be out of date: the last refresh did not succeed.",offline:"This device is offline. The list is not being updated.",
-  patient:"Patient",position:"No.",verified:"Identity verified",provisional:"Provisional identity",merged:"Record merged",nameNote:"Names come from the patient registry",unnamed:"Name not known",years:"yrs",
+  patient:"Patient",position:"No.",verified:"Identity verified",provisional:"Provisional identity",merged:"Record merged",unnamed:"Name not known",years:"yrs",
   stage:"Stage",arrived:"Arrival",firstLook:"First look",acuity:"Acuity",reassess:"Reassessment due",station:"Station",assigned:"Assigned",actions:"Actions",
   unnamedStation:"Unnamed station",noStation:"No station",yes:"Assigned",noneAssigned:"Not assigned",
   hold:"Safety hold: do not call or move this patient until the hold is cleared.",paused:"Paused",escalated:"Manual escalation",
   fSearch:"Search patient",fSearchPlaceholder:"Name, queue no. or stage…",
   fStation:"Station",fUrgency:"Urgency",fLook:"First look",fReassess:"Reassessment",fReady:"Ready or held",all:"All",lookNeeded:"Needed",lookNone:"No emergency signs",lookEmergency:"Emergency",due:"Due",overdue:"Overdue",notDue:"Not due",ready_:"Ready",held:"Held or paused",
-  enqueueStation:"Station",noStations:"No triage stations configured — ask your administrator",stationsLoading:"Loading stations…",pickStation:"Choose a station",results:"patients shown",back:"Workforce",
+  enqueueStation:"Station",noStations:"No triage station is set up. Ask your administrator.",stationsLoading:"Loading stations…",pickStation:"Choose a station",results:"patients shown",truncated:"This list is long: not every patient is shown. Use the filters to narrow it.",arrival:"Record the arrival of a registered patient",already:"This patient is already in the queue below.",
   open:"Open case",confirm:"Confirm",cancel:"Cancel",dialogLook:"Record an emergency first look",dialogEnq:"Add to queue",changed:"This case changed since the list was loaded. The list has been refreshed; review it and try again.",
-  toAssess:"Assess",toReassess:"Reassess",toHandover:"Handover",toChart:"Chart",toBeds:"Bed board",clearFocus:"Clear selection",handoffNav:"Direct patient handoffs"},
- fr:{handoverTitle:"Affectation et transmission du triage",handoverSubtitle:"Dossiers en attente de transmission dans votre périmètre de soins. Les commandes de transmission sont dans le panneau ci-dessous.",title:"File de triage",subtitle:"Patients de votre périmètre de soins, dans l'ordre fixé par le service de triage. La liste s'actualise toutes les 30 secondes tant que la page est ouverte.",
-  refresh:"Actualiser",loading:"Chargement de la file de triage",ready:"File de triage",login:"Connexion hospitalière requise",denied:"Votre rôle ne permet pas de voir la file de triage",unavailable:"Service de triage indisponible. Aucune copie locale n'est affichée.",noRows:"Aucun patient dans la file",noMatch:"Aucun patient ne correspond à ces filtres",
+  toAssess:"Assess",toReassess:"Reassess",toHandover:"Handover",toChart:"Chart",toBeds:"Bed board",clearFocus:"Clear selection",handoffNav:"Next steps for this patient"},
+ fr:{refresh:"Actualiser",loading:"Chargement de la file de triage.",ready:"File de triage",login:"Votre session est terminée. Reconnectez-vous pour continuer.",denied:"Votre rôle ne permet pas de voir la file de triage. Adressez-vous à l'administrateur si nécessaire.",unavailable:"La file de triage n'a pas pu être chargée. Vérifiez la connexion et réessayez.",noRows:"Aucun patient dans la file",noMatch:"Aucun patient ne correspond à ces filtres",
   updated:"Mis à jour",stale:"Cette liste peut être périmée : la dernière actualisation a échoué.",offline:"Cet appareil est hors ligne. La liste n'est plus mise à jour.",
-  patient:"Patient",position:"N°",verified:"Identité vérifiée",provisional:"Identité provisoire",merged:"Dossier fusionné",nameNote:"Les noms viennent du registre des patients",unnamed:"Nom inconnu",years:"ans",
+  patient:"Patient",position:"N°",verified:"Identité vérifiée",provisional:"Identité provisoire",merged:"Dossier fusionné",unnamed:"Nom inconnu",years:"ans",
   stage:"Étape",arrived:"Arrivée",firstLook:"Premier regard",acuity:"Gravité",reassess:"Réévaluation prévue",station:"Poste",assigned:"Affecté",actions:"Actions",
   unnamedStation:"Poste sans nom",noStation:"Aucun poste",yes:"Affecté",noneAssigned:"Non attribué",
   hold:"Blocage de sécurité : ne pas appeler ni déplacer ce patient avant la levée du blocage.",paused:"Suspendu",escalated:"Escalade manuelle",
   fSearch:"Rechercher un patient",fSearchPlaceholder:"Nom, rang ou étape…",
   fStation:"Poste",fUrgency:"Urgence",fLook:"Premier regard",fReassess:"Réévaluation",fReady:"Prêt ou bloqué",all:"Tous",lookNeeded:"À faire",lookNone:"Aucun signe d'urgence",lookEmergency:"Urgence",due:"Prévue",overdue:"En retard",notDue:"Non prévue",ready_:"Prêt",held:"Bloqué ou suspendu",
-  enqueueStation:"Poste",noStations:"Aucun poste de triage configuré — contactez votre administrateur",stationsLoading:"Chargement des postes…",pickStation:"Choisir un poste",results:"patients affichés",back:"Personnel",
+  enqueueStation:"Poste",noStations:"Aucun poste de triage n'est configuré. Contactez votre administrateur.",stationsLoading:"Chargement des postes…",pickStation:"Choisir un poste",results:"patients affichés",truncated:"Cette liste est longue : tous les patients ne sont pas affichés. Utilisez les filtres pour la réduire.",arrival:"Enregistrer l'arrivée d'un patient enregistré",already:"Ce patient est déjà dans la file ci-dessous.",
   open:"Ouvrir le dossier",confirm:"Confirmer",cancel:"Annuler",dialogLook:"Enregistrer un premier regard d'urgence",dialogEnq:"Ajouter à la file",changed:"Ce dossier a changé depuis le chargement. La liste a été actualisée ; vérifiez-la puis réessayez.",
-  toAssess:"Évaluer",toReassess:"Réévaluer",toHandover:"Transmettre",toChart:"Dossier",toBeds:"Tableau des lits",clearFocus:"Effacer la sélection",handoffNav:"Orientations directes du patient"}
+  toAssess:"Évaluer",toReassess:"Réévaluer",toHandover:"Transmettre",toChart:"Dossier",toBeds:"Tableau des lits",clearFocus:"Effacer la sélection",handoffNav:"Étapes suivantes pour ce patient"}
 };
 const actionIcons:Record<string,typeof Check>={start:Play,call:PhoneCall,look:UserRoundCheck,lookE:Siren,enq:ListPlus,pay:CreditCard};
 const fetchOpts={credentials:"same-origin" as const,cache:"no-store" as const,redirect:"error" as const};
-export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FACILITY_QUEUE",fixedView=false}:{screenId?:"M03-S01"|"M03-S05";initialView?:View;fixedView?:boolean}={}){
- const [locale,setLocale]=useShellLanguage();
+export default function TriageQueueWorkspace(){
+ const [locale]=useShellLanguage();
  useFacilityProfile();
- const view=initialView,s1=screenId==="M03-S01";
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("loading"),[truncated,setTruncated]=useState(false);
  const [lastOk,setLastOk]=useState<number|null>(null),[failed,setFailed]=useState(false),[online,setOnline]=useState(true),[now,setNow]=useState(()=>Date.now());
  const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null);
@@ -123,7 +115,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   abort.current?.abort();const controller=new AbortController();abort.current=controller;
   if(!background)setPhase(p=>p==="ready"?p:"loading");
   try{
-   const r=await fetch("/api/clinical/triage/facility-queue?"+new URLSearchParams({view}).toString(),{headers:{Accept:"application/json"},...fetchOpts,signal:controller.signal});
+   const r=await fetch("/api/clinical/triage/facility-queue?"+new URLSearchParams({view:"FACILITY_QUEUE"}).toString(),{headers:{Accept:"application/json"},...fetchOpts,signal:controller.signal});
    if(controller.signal.aborted)return;
    if(r.status===401||r.status===403||r.status===404){setRows([]);setPhase(r.status===401?"login":"denied");return;}
    if(r.status!==200||!r.headers.get("content-type")?.includes("application/json")){setFailed(true);setPhase(p=>p==="ready"?p:"unavailable");return;}
@@ -142,10 +134,10 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
     if(match)setFocusedCaseId(match.caseId);
    }
    void annotate(result,controller);void identify(result,controller);
-   if(s1&&result.length&&!probed.current){probed.current=true;void probeAssess(result[0],controller);}
+   if(result.length&&!probed.current){probed.current=true;void probeAssess(result[0],controller);}
   }catch{if(!controller.signal.aborted){setFailed(true);setPhase(p=>p==="ready"?p:"unavailable");}}
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[view,s1]);
+ },[]);
  useEffect(()=>{
   setOnline(navigator.onLine);
   void load();
@@ -213,14 +205,13 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   return true;
  });// server order is kept: no client re-sort
  const position=(r:Row)=>rows.indexOf(r)+1;
- const wait=(a:Ann|undefined)=>a&&a.waitSeconds!==null?<span className={q.chip}><Clock className="icon-md" aria-hidden="true"/>{Math.floor(a.waitSeconds/60)+" min"}</span>:x2.notAnnotated;
+ const wait=(a:Ann|undefined)=>a&&a.waitSeconds!==null?<Badge icon={Clock}>{Math.floor(a.waitSeconds/60)+" min"}</Badge>:x2.notAnnotated;
  const look=(r:Row)=>r.firstLook===null?c.pending:r.firstLook==="EMERGENCY"?c.lookEmergency:c.look;
  const payment=(r:Row)=>r.emergency?c.emergency:r.firstLook===null?c.pending:r.paymentState===null?c.unchecked:say(r.paymentState)+(r.paymentCheckedAt?" ("+c.checked+" "+showTime(r.paymentCheckedAt)+")":"");
  const due=(a:Ann|undefined)=>!a?x2.notAnnotated:a.reassessmentDueAt?showTime(a.reassessmentDueAt)+(a.overdue?" · "+t.overdue:""):a.overdue?t.overdue:"—";
  const idLabel=(r:Row)=>{const s=identity[r.patientId]?.status;return s==="provisional"?t.provisional:s==="verified"?t.verified:s==="merged"?t.merged:null;};
- /** One navy primary per row: the next step for the current stage. Only actions the user's grants allow are rendered. */
+ /** The next step for the current stage comes first. Only actions the user is allowed to take are shown. */
  function rowActions(r:Row){
-  if(!s1)return null;
   const held=r.safetyHold||r.paused;
   const list:{key:string;label:string;run:()=>void;disabled?:boolean}[]=[];
   const early=["ARRIVED","WAITING"].includes(r.stage);
@@ -231,27 +222,31 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   if(early&&!r.emergency)list.push({key:"pay",label:c.check,run:()=>void send(r,"PAYMENT_CHECK")});
   if(r.stage==="ARRIVED"&&r.firstLook===null&&canAssess){const i=list.findIndex(a=>a.key==="look");if(i>0)list.unshift(...list.splice(i,1));}
   return <div className={q.actions} role="group" aria-label={t.actions}>
-   {list.map((a,i)=>{const Icon=actionIcons[a.key]??Check;return <button key={a.key} type="button" disabled={a.disabled} className={i===0?q.primary:act.secondary} onClick={a.run}><Icon className="icon-md" aria-hidden="true"/>{a.label}</button>;})}
-   <Link className={q.quickLink} href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck className="icon-md" aria-hidden="true"/>{t.toAssess}</Link>
-   <Link className={q.quickLink} href={`${screenPath("M03-S05")}?${caseQs(r)}`} onClick={handoff(r.patientId)}><MessagesSquare className="icon-md" aria-hidden="true"/>{t.toHandover}</Link>
+   {list.map(a=>{const Icon=actionIcons[a.key]??Check;return <button key={a.key} type="button" disabled={a.disabled} className="button-secondary" onClick={a.run}><Icon aria-hidden="true"/>{a.label}</button>;})}
+   <Link className="button-quiet" href={caseHref(r)} onClick={handoff(r.patientId)}><ClipboardCheck aria-hidden="true"/>{t.toAssess}</Link>
+   <Link className="button-quiet" href={`${screenPath("M03-S05")}?${caseQs(r)}`} onClick={handoff(r.patientId)}><MessagesSquare aria-hidden="true"/>{t.toHandover}</Link>
   </div>;
  }
  function banners(r:Row){
-  return <>{r.safetyHold&&<strong className={q.hold} role="note">{t.hold}</strong>}{r.paused&&<span className={q.flag}>{t.paused}</span>}{r.manualEscalation&&<span className={q.flag}>{t.escalated}</span>}</>;
+  return <>{r.safetyHold&&<strong className={q.hold} role="note">{t.hold}</strong>}{(r.paused||r.manualEscalation)&&<span className={q.flags}>{r.paused&&<Badge tone="warning">{t.paused}</Badge>}{r.manualEscalation&&<Badge tone="warning">{t.escalated}</Badge>}</span>}</>;
  }
- const who=(r:Row)=><><Link className={q.open} href={caseHref(r)} onClick={handoff(r.patientId)} aria-label={t.open+" · "+(identity[r.patientId]?.name??t.unnamed)+" · "+t.position+" "+position(r)}>{identity[r.patientId]?.name??t.unnamed}</Link><span className={q.sub}>{t.position} {position(r)}{identity[r.patientId]?.age!=null?" · "+identity[r.patientId]!.age+" "+t.years:""}</span>{idLabel(r)&&<span className={q.badge}>{idLabel(r)}</span>}</>;
+ const who=(r:Row)=><><Link className={q.open} href={caseHref(r)} onClick={handoff(r.patientId)} aria-label={t.open+" · "+(identity[r.patientId]?.name??t.unnamed)+" · "+t.position+" "+position(r)}>{identity[r.patientId]?.name??t.unnamed}</Link><span className={q.sub}>{t.position} {position(r)}{identity[r.patientId]?.age!=null?" · "+identity[r.patientId]!.age+" "+t.years:""}</span>{idLabel(r)&&<Badge>{idLabel(r)}</Badge>}</>;
  const stale=phase==="ready"&&(failed||(lastOk!==null&&now-lastOk>STALE_MS));
- const statusText=phase==="ready"?t.ready:t[phase];
  const sel=(label:string,value:string,set:(v:string)=>void,opts:[string,string][])=><label>{label}<select value={value} onChange={e=>set(e.target.value)}><option value="all">{t.all}</option>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>;
- return <section className="syn-live-workspace" data-real-screen-id={screenId} lang={locale}>
-  <WorkspaceHomeLink lang={locale}/>
-  <header className="syn-live-header"><h1>{fixedView?t.handoverTitle:t.title}</h1><p>{fixedView?t.handoverSubtitle:t.subtitle}</p><OutsideShell><div className="syn-live-languages"><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></div></OutsideShell></header>
-  {s1&&<nav className={q.topNav} aria-label={t.handoffNav}>
-   <Link className={q.quickLink} href={screenPath("M03-S02")}><Siren className="icon-md" aria-hidden="true"/>{locale==="fr"?"Admission en urgence":"Emergency intake"}</Link>
-   <Link className={q.quickLink} href={screenPath("M03-S04")}><Activity className="icon-md" aria-hidden="true"/>{t.toReassess}</Link>
-   <Link className={q.quickLink} href={screenPath("M03-S05")}><MessagesSquare className="icon-md" aria-hidden="true"/>{t.toHandover}</Link>
-   <Link className={q.quickLink} href={screenPath("M04-S04")}><BedDouble className="icon-md" aria-hidden="true"/>{t.toBeds}</Link>
-  </nav>}
+ const emergencies=rows.filter(r=>r.emergency||r.firstLook==="EMERGENCY").length,overdueCount=Object.values(ann).filter(a=>a.overdue).length,heldCount=rows.filter(r=>r.safetyHold||r.paused).length;
+ const longest=Object.values(ann).some(a=>a.waitSeconds!==null)?Math.floor(Math.max(...Object.values(ann).map(a=>a.waitSeconds??0))/60)+" min":"—";
+ const pendingName=pending?identity[pending.row.patientId]?.name??t.unnamed:"";
+ return <section className={q.page} data-real-screen-id="M03-S01" data-triage-queue-status={phase} lang={locale}>
+  <header className={q.head}><h1>{screenLabel("M03-S01",locale)}</h1>
+   <div className={q.headActions}>{lastOk!==null&&<span className={q.updated}>{t.updated} {showTime(lastOk)}</span>}
+    <button type="button" className="button-secondary" onClick={()=>void load(true)}><RefreshCcw aria-hidden="true"/>{t.refresh}</button></div>
+  </header>
+  {!online&&<StateMessage kind="unavailable" message={t.offline}/>}
+  {online&&stale&&<StateMessage kind="unavailable" message={t.stale} onRetry={()=>void load(true)} lang={locale}/>}
+  {phase==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
+  {phase==="login"&&<StateMessage kind="login" message={t.login}/>}
+  {phase==="denied"&&<StateMessage kind="denied" message={t.denied}/>}
+  {phase==="unavailable"&&<StateMessage kind="unavailable" message={t.unavailable} onRetry={()=>void load()} lang={locale}/>}
   {focusedRow&&(
    <section className={q.focusedWrap} aria-label={t.handoffNav}>
     <PatientBanner
@@ -261,64 +256,56 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
      location={`${stateLabel(focusedRow.stage,locale)} · ${stationName(focusedRow.station)}`}
      allergy={focusedAllergy}
      lang={locale}
-     action={<button type="button" className={act.secondary} onClick={()=>setFocusedCaseId("")}><X className="icon-md" aria-hidden="true"/>{t.clearFocus}</button>}
+     action={<button type="button" className="button-secondary" onClick={()=>setFocusedCaseId("")}><X aria-hidden="true"/>{t.clearFocus}</button>}
     />
-    <nav className={q.topNav} aria-label={t.handoffNav}>
-     <Link className={q.quickLink} href={caseHref(focusedRow)} onClick={handoff(focusedRow.patientId)}><ClipboardCheck className="icon-md" aria-hidden="true"/>{t.toAssess}</Link>
-     <Link className={q.quickLink} href={`${screenPath("M03-S04")}?${caseQs(focusedRow)}`} onClick={handoff(focusedRow.patientId)}><RotateCcw className="icon-md" aria-hidden="true"/>{t.toReassess}</Link>
-     <Link className={q.quickLink} href={`${screenPath("M03-S05")}?${caseQs(focusedRow)}`} onClick={handoff(focusedRow.patientId)}><MessagesSquare className="icon-md" aria-hidden="true"/>{t.toHandover}</Link>
-     <Link className={q.quickLink} href={`${screenPath("M05-S01")}?${new URLSearchParams({patientId:focusedRow.patientId}).toString()}`} onClick={handoff(focusedRow.patientId)}><FileText className="icon-md" aria-hidden="true"/>{t.toChart}</Link>
-     <Link className={q.quickLink} href={`${screenPath("M04-S04")}?${new URLSearchParams({patientId:focusedRow.patientId}).toString()}`} onClick={handoff(focusedRow.patientId)}><BedDouble className="icon-md" aria-hidden="true"/>{t.toBeds}</Link>
+    <nav className={q.nextSteps} aria-label={t.handoffNav}>
+     <Link className="button-secondary" href={caseHref(focusedRow)} onClick={handoff(focusedRow.patientId)}><ClipboardCheck aria-hidden="true"/>{t.toAssess}</Link>
+     <Link className="button-secondary" href={`${screenPath("M03-S04")}?${caseQs(focusedRow)}`} onClick={handoff(focusedRow.patientId)}><RotateCcw aria-hidden="true"/>{t.toReassess}</Link>
+     <Link className="button-secondary" href={`${screenPath("M03-S05")}?${caseQs(focusedRow)}`} onClick={handoff(focusedRow.patientId)}><MessagesSquare aria-hidden="true"/>{t.toHandover}</Link>
+     <Link className="button-secondary" href={screenPath("M05-S01")} onClick={handoff(focusedRow.patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link>
+     <Link className="button-secondary" href={screenPath("M04-S04")} onClick={handoff(focusedRow.patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link>
     </nav>
    </section>
   )}
-  {s1&&phase==="ready"&&<details className="syn-live-panel" onToggle={e=>{setArrivalOpen(e.currentTarget.open);if(!e.currentTarget.open)setArriving(null);}}>
-   <summary>{locale==="fr"?"Enregistrer l'arrivée d'un patient enregistré":"Record the arrival of a registered patient"}</summary>
-   {arrivalOpen&&<PatientSearch lang={locale} showRegister={false} onPick={p=>setArriving(p.patientId)}/>}
-   {arriving&&(rows.some(r=>r.patientId===arriving)?<p role="status">{locale==="fr"?"Ce patient est déjà dans la file ci-dessous.":"This patient is already in the queue below."}</p>:<RecordArrival key={arriving} patientId={arriving} lang={locale} onRecorded={()=>void load(true)}/>)}
-  </details>}
-  <section className="syn-live-panel" aria-labelledby="triage-queue-list">
-   <h2 id="triage-queue-list" className={q.heading}>{fixedView?t.handoverTitle:t.title}</h2>
-   <div className={q.bar}>
-    {phase!=="ready"&&<span role="status" aria-live="polite" className="syn-live-status" data-triage-queue-status={phase}>{statusText}</span>}
-    {lastOk!==null&&<span className={q.updated}>{t.updated} {showTime(lastOk)}</span>}
-    <button type="button" className={act.secondary} onClick={()=>void load(true)}><RefreshCcw className="icon-md" aria-hidden="true"/>{t.refresh}</button>
+  {phase==="ready"&&<>
+   <details className={q.arrival} onToggle={e=>{setArrivalOpen(e.currentTarget.open);if(!e.currentTarget.open)setArriving(null);}}>
+    <summary><UserRoundPlus className="icon-md" aria-hidden="true"/>{t.arrival}</summary>
+    {arrivalOpen&&<PatientSearch lang={locale} showRegister={false} onPick={p=>setArriving(p.patientId)}/>}
+    {arriving&&(rows.some(r=>r.patientId===arriving)?<StateMessage kind="empty" message={t.already}/>:<RecordArrival key={arriving} patientId={arriving} lang={locale} onRecorded={()=>void load(true)}/>)}
+   </details>
+   {truncated&&<p role="note" className="form-note">{t.truncated}</p>}
+   <TileList label={t.ready}>
+    <StatTile label={x2.sWaiting} value={rows.length}/>
+    <StatTile label={x2.sEmergency} value={emergencies}/>
+    <StatTile label={x2.sOverdue} value={overdueCount}/>
+    <StatTile label={x2.sHeld} value={heldCount}/>
+    <StatTile label={x2.sLongest} value={longest}/>
+   </TileList>
+   <div className={q.filters}>
+    <label>{t.fSearch}<input type="search" value={fSearch} onChange={e=>setFSearch(e.target.value)} placeholder={t.fSearchPlaceholder} autoComplete="off"/></label>
+    {sel(t.fStation,fStation,setFStation,[...stations.map(s=>[s,stationName(s)] as [string,string]),["__none",t.noStation]])}
+    {sel(t.fUrgency,fUrgency,setFUrgency,urgencies.map(u=>{const a=Object.values(ann).find(x=>(x.priority?.code??"__none")===u);return [u,u==="__none"?x2.unassessed:((locale==="fr"?a?.priority?.labelFr:a?.priority?.labelEn)??u)] as [string,string];}))}
+    {sel(t.fLook,fLook,setFLook,[["needed",t.lookNeeded],["none",t.lookNone],["emergency",t.lookEmergency]])}
+    {sel(t.fReassess,fReassess,setFReassess,[["due",t.due],["overdue",t.overdue],["none",t.notDue]])}
+    {sel(t.fReady,fReady,setFReady,[["ready",t.ready_],["held",t.held]])}
    </div>
-   {!online&&<p className={q.offline} role="alert">{t.offline}</p>}
-   {online&&stale&&<p className={q.warn} role="alert">{t.stale}</p>}
-   {phase==="ready"&&<>
-    {truncated&&<p role="note" className={q.warn}>{locale==="fr"?"Le service a tronqué cette liste : tous les dossiers ne sont pas affichés.":"The service truncated this list: not every case is shown."}</p>}
-    <div className={q.filters}>
-     <label>{t.fSearch}<input type="search" value={fSearch} onChange={e=>setFSearch(e.target.value)} placeholder={t.fSearchPlaceholder} autoComplete="off"/></label>
-     {sel(t.fStation,fStation,setFStation,[...stations.map(s=>[s,stationName(s)] as [string,string]),["__none",t.noStation]])}
-     {sel(t.fUrgency,fUrgency,setFUrgency,urgencies.map(u=>{const a=Object.values(ann).find(x=>(x.priority?.code??"__none")===u);return [u,u==="__none"?x2.unassessed:((locale==="fr"?a?.priority?.labelFr:a?.priority?.labelEn)??u)] as [string,string];}))}
-     {sel(t.fLook,fLook,setFLook,[["needed",t.lookNeeded],["none",t.lookNone],["emergency",t.lookEmergency]])}
-     {sel(t.fReassess,fReassess,setFReassess,[["due",t.due],["overdue",t.overdue],["none",t.notDue]])}
-     {sel(t.fReady,fReady,setFReady,[["ready",t.ready_],["held",t.held]])}
-    </div>
-    <dl className={q.summary} aria-label={t.ready}>
-     <div><dt>{x2.sWaiting}</dt><dd>{rows.length}</dd></div>
-     <div data-tone={rows.some(r=>r.emergency||r.firstLook==="EMERGENCY")?"danger":undefined}><dt>{x2.sEmergency}</dt><dd>{rows.filter(r=>r.emergency||r.firstLook==="EMERGENCY").length}</dd></div>
-     <div data-tone={Object.values(ann).some(a=>a.overdue)?"warning":undefined}><dt>{x2.sOverdue}</dt><dd>{Object.values(ann).filter(a=>a.overdue).length}</dd></div>
-     <div data-tone={rows.some(r=>r.safetyHold||r.paused)?"warning":undefined}><dt>{x2.sHeld}</dt><dd>{rows.filter(r=>r.safetyHold||r.paused).length}</dd></div>
-     <div><dt>{x2.sLongest}</dt><dd>{Object.values(ann).some(a=>a.waitSeconds!==null)?Math.floor(Math.max(...Object.values(ann).map(a=>a.waitSeconds??0))/60)+" min":"—"}</dd></div>
-    </dl>
-    <p ref={noteRef} tabIndex={-1} role="status" aria-live="polite" className={q.note}>{note}</p>
-    <p className="syn-live-status">{visible.length} {t.results} · {t.nameNote}</p>
-    <div className={q.table}><div className="syn-live-table-scroll"><table><caption className={q.srOnly}>{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.arrived}</th><th scope="col">{t.firstLook}</th><th scope="col">{c.column}</th><th scope="col">{t.acuity}</th><th scope="col">{extra[locale].wait}</th><th scope="col">{t.reassess}</th><th scope="col">{t.stage}</th><th scope="col">{t.station}</th><th scope="col">{t.assigned}</th>{s1&&<th scope="col">{t.actions}</th>}</tr></thead>
-     <tbody>{visible.length?visible.map(r=><tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-focused={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><th scope="row">{banners(r)}{who(r)}</th><td><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></td><td>{look(r)}</td><td>{payment(r)}</td><td>{priorityOf(r)??x2.notAnnotated}</td><td>{wait(ann[r.caseId])}</td><td>{due(ann[r.caseId])}</td><td>{stateLabel(r.stage,locale)}</td><td>{stationName(r.station)}</td><td>{r.assignee?t.yes:t.noneAssigned}</td>{s1&&<td>{rowActions(r)}</td>}</tr>):<tr><td colSpan={s1?11:10}>{rows.length?t.noMatch:t.noRows}</td></tr>}</tbody></table></div></div>
-    <ul className={q.cards} aria-label={t.ready}>{visible.length?visible.map(r=><li key={r.caseId} className={q.card} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-focused={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}>{banners(r)}<h3>{who(r)}</h3><dl>
-     <dt>{t.acuity}</dt><dd>{priorityOf(r)??x2.notAnnotated}</dd><dt>{extra[locale].wait}</dt><dd>{wait(ann[r.caseId])}</dd><dt>{t.arrived}</dt><dd><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></dd>
-     <dt>{t.firstLook}</dt><dd>{look(r)}</dd><dt>{c.column}</dt><dd>{payment(r)}</dd><dt>{t.reassess}</dt><dd>{due(ann[r.caseId])}</dd><dt>{t.stage}</dt><dd>{stateLabel(r.stage,locale)}</dd><dt>{t.station}</dt><dd>{stationName(r.station)}</dd><dt>{t.assigned}</dt><dd>{r.assignee?t.yes:t.noneAssigned}</dd></dl>{rowActions(r)}</li>):<li>{rows.length?t.noMatch:t.noRows}</li>}</ul>
+   <p ref={noteRef} tabIndex={-1} role="status" aria-live="polite" className={q.note}>{note}</p>
+   {visible.length===0?<StateMessage kind="empty" message={rows.length?t.noMatch:t.noRows}/>:<>
+    <p className="form-note">{visible.length} {t.results}</p>
+    <div className={q.table}><table><caption className="visually-hidden">{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.arrived}</th><th scope="col">{t.firstLook}</th><th scope="col">{c.column}</th><th scope="col">{t.acuity}</th><th scope="col">{x2.wait}</th><th scope="col">{t.reassess}</th><th scope="col">{t.stage}</th><th scope="col">{t.station}</th><th scope="col">{t.assigned}</th><th scope="col">{t.actions}</th></tr></thead>
+     <tbody>{visible.map(r=><tr key={r.caseId} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-focused={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}><th scope="row">{banners(r)}{who(r)}</th><td><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></td><td>{look(r)}</td><td>{payment(r)}</td><td>{priorityOf(r)??x2.notAnnotated}</td><td>{wait(ann[r.caseId])}</td><td>{due(ann[r.caseId])}</td><td>{stateLabel(r.stage,locale)}</td><td>{stationName(r.station)}</td><td>{r.assignee?t.yes:t.noneAssigned}</td><td>{rowActions(r)}</td></tr>)}</tbody></table></div>
+    <ul className={q.cards} aria-label={t.ready}>{visible.map(r=><li key={r.caseId} className={q.card} data-emergency={r.emergency||r.firstLook==="EMERGENCY"||undefined} data-focused={focusedCaseId===r.caseId||undefined} onClick={()=>setFocusedCaseId(r.caseId)}>{banners(r)}<h2>{who(r)}</h2><dl>
+     <dt>{t.acuity}</dt><dd>{priorityOf(r)??x2.notAnnotated}</dd><dt>{x2.wait}</dt><dd>{wait(ann[r.caseId])}</dd><dt>{t.arrived}</dt><dd><time dateTime={r.arrivedAt}>{showTime(r.arrivedAt)}</time></dd>
+     <dt>{t.firstLook}</dt><dd>{look(r)}</dd><dt>{c.column}</dt><dd>{payment(r)}</dd><dt>{t.reassess}</dt><dd>{due(ann[r.caseId])}</dd><dt>{t.stage}</dt><dd>{stateLabel(r.stage,locale)}</dd><dt>{t.station}</dt><dd>{stationName(r.station)}</dd><dt>{t.assigned}</dt><dd>{r.assignee?t.yes:t.noneAssigned}</dd></dl>{rowActions(r)}</li>)}</ul>
    </>}
-   {s1&&<dialog ref={dialogRef} className={q.dialog} aria-labelledby="triage-row-dialog" onClose={()=>setPending(null)}>
-    {pending&&<form method="dialog" onSubmit={e=>{e.preventDefault();confirmPending();}}>
-     <h2 id="triage-row-dialog">{pending.kind==="lookE"?t.dialogLook:t.dialogEnq} · {t.position} {position(pending.row)}</h2>
-     {pending.kind==="lookE"&&<label className={q.field}>{c.reason}<input type="text" required maxLength={500} autoComplete="off" value={reason} onChange={e=>setReason(e.target.value)}/></label>}
-     {pending.kind==="enq"&&(stationsState==="ready"?<label className={q.field}>{t.enqueueStation}<select required value={queueStation} onChange={e=>setQueueStation(e.target.value)}><option value="">{t.pickStation}</option>{stationList.map(s=><option key={s.id} value={s.id}>{stationName(s.id)}</option>)}</select></label>:<p className={q.stationsEmpty} role="status">{stationsState==="loading"?t.stationsLoading:t.noStations}</p>)}
-     <div className={q.actions}><button type="submit" className={q.primary} disabled={pending.kind==="lookE"?!reason.trim():!uuid.test(enqueueTo)}><Check className="icon-md" aria-hidden="true"/>{t.confirm}</button><button type="button" className={act.secondary} onClick={()=>setPending(null)}><X className="icon-md" aria-hidden="true"/>{t.cancel}</button></div>
-    </form>}
-   </dialog>}
-  </section>
+  </>}
+  <dialog ref={dialogRef} aria-labelledby="triage-row-dialog" onClose={()=>setPending(null)}>
+   {pending&&<form method="dialog" className="form-stack" onSubmit={e=>{e.preventDefault();confirmPending();}}>
+    <h2 id="triage-row-dialog">{pending.kind==="lookE"?t.dialogLook:t.dialogEnq} · {pendingName}</h2>
+    {pending.kind==="lookE"&&<label className={q.field}>{c.reason}<input type="text" required maxLength={500} autoComplete="off" value={reason} onChange={e=>setReason(e.target.value)}/></label>}
+    {pending.kind==="enq"&&(stationsState==="ready"?<label className={q.field}>{t.enqueueStation}<select required value={queueStation} onChange={e=>setQueueStation(e.target.value)}><option value="">{t.pickStation}</option>{stationList.map(s=><option key={s.id} value={s.id}>{stationName(s.id)}</option>)}</select></label>:<StateMessage kind={stationsState==="loading"?"loading":"empty"} message={stationsState==="loading"?t.stationsLoading:t.noStations}/>)}
+    <div className="form-actions"><button type="submit" className="button-primary" disabled={pending.kind==="lookE"?!reason.trim():!uuid.test(enqueueTo)}><Check aria-hidden="true"/>{t.confirm}</button><button type="button" className="button-secondary" onClick={()=>setPending(null)}><X aria-hidden="true"/>{t.cancel}</button></div>
+   </form>}
+  </dialog>
  </section>;
 }

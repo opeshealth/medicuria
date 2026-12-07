@@ -1,13 +1,13 @@
 "use client";
-import {useRef,useState} from "react";
-import {useRouter} from "next/navigation";
+import {useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {Search,X,FolderOpen,UserPlus} from "lucide-react";
+import {Search,X,FolderOpen,UserPlus,UserCheck,CalendarPlus,Check,RefreshCw} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {classifyQuery,validBirthDate,searchRequest,phoneSearchRequest,ageYears,sexLabel,recordNumber,OPEN_PATIENT_KEY} from "../../lib/registry/patient-search";
-import {Panel,Badge,StateMessage,type StateProps,type Tone} from "../dashboards/kit";
+import {classifyQuery,validBirthDate,searchRequest,phoneSearchRequest,ageYears,sexLabel,recordNumber} from "../../lib/registry/patient-search";
+import {setPatientHandoff} from "../encounters/patient-handoff";
+import {Badge,StateMessage,WorklistTable,type Column,type StateProps,type Tone} from "../dashboards/kit";
 import s from "./patient-search.module.css";
 
 type Lang="en"|"fr";
@@ -16,29 +16,31 @@ type Detail={patientId:string;identityStatus:string;legalName:string|null;dateOf
 export type FoundPatient={patientId:string;identityStatus:string;name:string|null;dob:string|null;age:number|null;sex:string|null};
 const MAX_ROWS=20;
 const dict={
- en:{query:"Name, record reference or phone",queryHint:"Search by first or last name (e.g. Amadou or Marie Ngono), phone number (6+ digits), or paste a patient reference. Date of birth is optional.",dob:"Date of birth",search:"Search",clear:"Clear",
-  results:"Patients found",name:"Name",sex:"Sex",age:"Age / date of birth",record:"Record no.",identity:"Identity",open:"Open",years:"y",unknownName:"Name not available",
-  idle:"Search for the patient before registering a new one.",loading:"Searching…",empty:"No patient matches this search. Check the spelling or phone number, or register a new patient.",
-  short:"Enter at least 2 letters of the patient's name (no digits), a phone number (6+ digits), or a record reference.",phone:"Search by phone number is not available on this connection.",needDob:"Enter the date of birth.",badDob:"Enter a valid date of birth that is not in the future.",
-  notConfigured:"Name search is not switched on for this hospital yet. Ask your system administrator.",login:"Sign in to search patients.",denied:"Your role cannot search patients.",limited:"Too many searches in a short time. Wait a minute and try again.",unavailable:"The patient registry is not responding. Try again in a moment.",
-  newPatient:"Register new patient",more:"More than 20 patients matched; only the first 20 are shown. Add a date of birth to narrow the search."},
- fr:{query:"Nom, référence de dossier ou téléphone",queryHint:"Recherchez par prénom ou nom (ex. Amadou ou Marie Ngono), numéro de téléphone (6+ chiffres) ou référence patient. La date de naissance est facultative.",dob:"Date de naissance",search:"Rechercher",clear:"Effacer",
-  results:"Patients trouvés",name:"Nom",sex:"Sexe",age:"Âge / date de naissance",record:"N° de dossier",identity:"Identité",open:"Ouvrir",years:"ans",unknownName:"Nom non disponible",
-  idle:"Recherchez le patient avant d'enregistrer un nouveau patient.",loading:"Recherche…",empty:"Aucun patient ne correspond à cette recherche. Vérifiez l'orthographe ou le téléphone, ou enregistrez un nouveau patient.",
-  short:"Saisissez au moins 2 lettres du nom (sans chiffres), un téléphone (6+ chiffres) ou une référence dossier.",phone:"La recherche par téléphone n'est pas disponible sur cette connexion.",needDob:"Saisissez la date de naissance.",badDob:"Saisissez une date de naissance valide, non future.",
-  notConfigured:"La recherche par nom n'est pas encore activée pour cet hôpital. Contactez l'administrateur.",login:"Connectez-vous pour rechercher des patients.",denied:"Votre rôle ne permet pas de rechercher des patients.",limited:"Trop de recherches en peu de temps. Patientez une minute puis réessayez.",unavailable:"Le registre des patients ne répond pas. Réessayez dans un instant.",
-  newPatient:"Enregistrer un nouveau patient",more:"Plus de 20 patients correspondent ; seuls les 20 premiers sont affichés. Ajoutez la date de naissance pour affiner."}
+ en:{query:"Name or phone number",queryHint:"Type a first or last name, or a phone number of 6 digits or more.",dob:"Date of birth (optional)",search:"Search",clear:"Clear",
+  results:"Patients found",name:"Name",sex:"Sex",age:"Age",born:"Date of birth",record:"Record no.",identity:"Identity",actions:"Actions",years:"y",unknownName:"Name not recorded",
+  open:"Open record",checkIn:"Check in",book:"Book appointment",select:"Select",
+  loading:"Searching…",empty:"No patient matches this search. Check the spelling or the phone number. If the patient is new, register them.",
+  short:"Enter at least 2 letters of the name, or a phone number of 6 digits or more.",badDob:"Enter a valid date of birth that is not in the future.",
+  notConfigured:"Search by name is not switched on for this hospital yet. Ask your administrator.",login:"Sign in to search patients.",denied:"Your role cannot search patients.",limited:"Too many searches in a short time. Wait a minute and try again.",unavailable:"The patient list could not be read. Try again in a moment.",
+  retry:"Try again",newPatient:"Register new patient",more:"More than 20 patients matched; only the first 20 are shown. Add a date of birth to narrow the search."},
+ fr:{query:"Nom ou numéro de téléphone",queryHint:"Saisissez un prénom ou un nom, ou un numéro de téléphone de 6 chiffres ou plus.",dob:"Date de naissance (facultatif)",search:"Rechercher",clear:"Effacer",
+  results:"Patients trouvés",name:"Nom",sex:"Sexe",age:"Âge",born:"Date de naissance",record:"N° de dossier",identity:"Identité",actions:"Actions",years:"ans",unknownName:"Nom non renseigné",
+  open:"Ouvrir le dossier",checkIn:"Enregistrer l'arrivée",book:"Prendre rendez-vous",select:"Choisir",
+  loading:"Recherche…",empty:"Aucun patient ne correspond à cette recherche. Vérifiez l'orthographe ou le téléphone. Si le patient est nouveau, enregistrez-le.",
+  short:"Saisissez au moins 2 lettres du nom, ou un téléphone de 6 chiffres ou plus.",badDob:"Saisissez une date de naissance valide, non future.",
+  notConfigured:"La recherche par nom n'est pas encore activée pour cet hôpital. Contactez l'administrateur.",login:"Connectez-vous pour rechercher des patients.",denied:"Votre rôle ne permet pas de rechercher des patients.",limited:"Trop de recherches en peu de temps. Patientez une minute puis réessayez.",unavailable:"La liste des patients n'a pas pu être lue. Réessayez dans un instant.",
+  retry:"Réessayer",newPatient:"Enregistrer un nouveau patient",more:"Plus de 20 patients correspondent ; seuls les 20 premiers sont affichés. Ajoutez la date de naissance pour affiner."}
 } as const;
 const tone=(status:string):Tone|undefined=>status==="VERIFIED"?"good":status==="PROVISIONAL"?"warning":status==="MERGED"?"info":undefined;
 
-/** Reception patient search (M01-S01). With onPick, the row action selects the patient in place instead of opening the profile. */
+/** The one patient search (M01-S01). Each result carries the patient onward: open the record, check in or book. With onPick, a result is chosen in place instead. */
 export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?:(patient:FoundPatient)=>void;showRegister?:boolean}){
- const t=dict[lang];const router=useRouter();
+ const t=dict[lang];
  const [query,setQuery]=useState(""),[dob,setDob]=useState("");
- const [rows,setRows]=useState<FoundPatient[]|null>(null),[state,setState]=useState<StateProps|null>({kind:"empty",message:t.idle});
+ const [rows,setRows]=useState<FoundPatient[]|null>(null),[state,setState]=useState<StateProps|null>(null);
  const [inputError,setInputError]=useState(""),[busy,setBusy]=useState(false),[truncated,setTruncated]=useState(false);
  const generation=useRef(0);
- const fail=(status:number,error:string):StateProps=>error==="search_not_configured"?{kind:"unavailable",message:t.notConfigured}:status===401?{kind:"login",message:t.login}:status===403?{kind:"denied",message:t.denied}:status===429?{kind:"unavailable",message:t.limited}:{kind:"unavailable",message:t.unavailable};
+ const fail=(status:number,error:string):StateProps=>error==="search_not_configured"?{kind:"unavailable",message:t.notConfigured}:status===401?{kind:"login",message:t.login}:status===403?{kind:"denied",message:t.denied}:status===429?{kind:"unavailable",message:t.limited}:{kind:"error",message:t.unavailable};
  const detail=async(id:string):Promise<FoundPatient|null>=>{
   const r=await bff<Detail>("registry","GET","read/"+id);
   if(!r.ok||r.data?.patientId!==id)return null;
@@ -69,26 +71,26 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
     found=read;
    }
    setRows(found);setState(found.length?null:{kind:"empty",message:t.empty});
-  }catch{if(epoch===generation.current)setState({kind:"unavailable",message:t.unavailable});}
+  }catch{if(epoch===generation.current)setState({kind:"error",message:t.unavailable});}
   finally{if(epoch===generation.current)setBusy(false);}
  };
- const clear=()=>{generation.current++;setQuery("");setDob("");setRows(null);setInputError("");setTruncated(false);setBusy(false);setState({kind:"empty",message:t.idle});};
- const open=(p:FoundPatient)=>{
-  if(onPick){onPick(p);return;}
-  try{sessionStorage.setItem(OPEN_PATIENT_KEY,p.patientId);}catch{}
-  router.push(screenPath("M01-S03"));
- };
- const initials=(n:string|null)=>{const w=(n??"").trim().split(/\s+/).filter(Boolean);return w.length?((w[0][0]??"")+(w.length>1?w[w.length-1][0]:"")).toUpperCase():"?";};
- const card=(p:FoundPatient)=><li key={p.patientId} className={s.card}>
-  <span className={s.avatar} aria-hidden="true">{initials(p.name)}</span>
-  <div className={s.cardBody}>
-   <strong className={s.cardName}>{p.name??t.unknownName}</strong>
-   <span className={s.cardMeta}>{[sexLabel(p.sex,lang),p.age!==null?p.age+" "+t.years:"",p.dob??""].filter(x=>x&&x!=="—").join(" · ")||"—"}</span>
-   <span className={s.cardMeta}>{t.record} <span className={s.mono}>{recordNumber(p.patientId)}</span></span>
-  </div>
-  <Badge tone={tone(p.identityStatus)}>{stateLabel(p.identityStatus,lang)}</Badge>
-  <button type="button" className={s.secondary} onClick={()=>open(p)}><FolderOpen size={20} aria-hidden="true"/>{t.open}</button>
- </li>;
+ const clear=()=>{generation.current++;setQuery("");setDob("");setRows(null);setInputError("");setTruncated(false);setBusy(false);setState(null);};
+ const who=(p:FoundPatient)=>p.name??recordNumber(p.patientId);
+ const onward=(p:FoundPatient,screen:string,label:string,icon:ReactNode)=>
+  <Link className={s.secondary} href={screenPath(screen)} onClick={()=>setPatientHandoff(p.patientId)} aria-label={label+": "+who(p)}>{icon}{label}</Link>;
+ const columns:Column<FoundPatient>[]=[
+  {key:"name",label:t.name,render:p=><strong className={s.name}>{p.name??t.unknownName}</strong>},
+  {key:"age",label:t.age,render:p=>p.age===null?"—":p.age+" "+t.years},
+  {key:"sex",label:t.sex,render:p=>sexLabel(p.sex,lang)},
+  {key:"born",label:t.born,render:p=>p.dob??"—"},
+  {key:"record",label:t.record,render:p=><span className={s.mono}>{recordNumber(p.patientId)}</span>},
+  {key:"identity",label:t.identity,render:p=><Badge tone={tone(p.identityStatus)}>{stateLabel(p.identityStatus,lang)}</Badge>},
+  {key:"actions",label:t.actions,render:p=><span className={s.actions}>{onPick
+   ?<button type="button" className={s.secondary} onClick={()=>onPick(p)} aria-label={t.select+": "+who(p)}><Check size={20} aria-hidden="true"/>{t.select}</button>
+   :<>{onward(p,"M01-S03",t.open,<FolderOpen size={20} aria-hidden="true"/>)}
+     {p.identityStatus!=="MERGED"&&onward(p,"M03-S01",t.checkIn,<UserCheck size={20} aria-hidden="true"/>)}
+     {p.identityStatus!=="MERGED"&&onward(p,"M02-S02",t.book,<CalendarPlus size={20} aria-hidden="true"/>)}</>}</span>}
+ ];
  const errId="m01-search-error",hintId="m01-search-hint";
  return <div className={s.root} lang={lang} data-m01-search="">
   <form className={s.form} role="search" onSubmit={e=>{e.preventDefault();void run();}}>
@@ -98,14 +100,16 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
     <input id="m01-dob" type="date" value={dob} max={new Date().toISOString().slice(0,10)} onChange={e=>setDob(e.target.value)}/></label>
    <div className={s.actions}>
     <button type="submit" className={s.primary} disabled={busy} aria-busy={busy||undefined}><Search size={20} aria-hidden="true"/>{t.search}</button>
-    <button type="button" className={s.secondary} onClick={clear}><X size={20} aria-hidden="true"/>{t.clear}</button>
+    <button type="button" className={s.quiet} disabled={!query&&!dob&&!rows&&!state} onClick={clear}><X size={20} aria-hidden="true"/>{t.clear}</button>
    </div>
    <p id={hintId} className={s.hint}>{t.queryHint}</p>
    {inputError&&<p id={errId} className={s.error} role="alert">{inputError}</p>}
   </form>
-  <Panel title={t.results} headingLevel={3} action={showRegister?<Link className={s.secondary} href={screenPath("M01-S02")}><UserPlus size={20} aria-hidden="true"/>{t.newPatient}</Link>:undefined}>
-   {state?<StateMessage {...state}/>:<ul className={s.cards} aria-label={t.results}>{(rows??[]).map(card)}</ul>}
+  <div className={s.results} aria-live="polite">
+   {state&&<StateMessage {...state} action={state.kind==="error"?<button type="button" className={s.secondary} onClick={()=>void run()}><RefreshCw size={20} aria-hidden="true"/>{t.retry}</button>
+    :state.kind==="empty"&&showRegister?<Link className={s.secondary} href={screenPath("M01-S02")}><UserPlus size={20} aria-hidden="true"/>{t.newPatient}</Link>:undefined}/>}
+   {!state&&rows&&<WorklistTable caption={t.results+" ("+rows.length+")"} columns={columns} rows={rows} rowKey={p=>p.patientId}/>}
    {truncated&&<p className={s.hint} role="note">{t.more}</p>}
-  </Panel>
+  </div>
  </div>;
 }

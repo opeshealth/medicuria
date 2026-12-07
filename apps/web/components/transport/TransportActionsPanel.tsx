@@ -2,19 +2,20 @@
 import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import type {FormEvent} from "react";
-import {Check,CircleCheck,Plus,RefreshCw,Send,TriangleAlert,X} from "lucide-react";
+import {Check,CircleCheck,Plus,Send,TriangleAlert,X} from "lucide-react";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {FacilityDateTimeInput} from "../dashboards/kit";
-import {useLabels,useT,type TFn} from "../OpsLang";
+import {FacilityDateTimeInput,StateMessage} from "../dashboards/kit";
+import {codeLabel,useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
 
 /**
  * M25 execution and exception actions mounted on the EXISTING canonical screens (no new route):
  * M25-S03 driver dispatch response, M25-S04 trip event log, M25-S05 trip exceptions (raise, independent resolution, list).
- * Every call is a same-origin request through the allow-listed operations proxy; tenant, facility and actor come from the verified session
- * on the server, never from this page. The service decides every outcome: this panel never moves a trip between states, never waives a proof
- * and never decides clinical priority. A refusal is shown as the server stated it.
+ * Every call is a same-origin request to the allow-listed operations routes; hospital and staff member come from the verified session,
+ * never from this page. The service decides every outcome: this panel never moves a trip between states, never waives a proof
+ * and never decides clinical priority. A refusal is shown as the service stated it.
  */
 type Row=Record<string,string|number|boolean|null>;
 type Notice={kind:"ok"|"error";text:string}|null;
@@ -33,7 +34,7 @@ const L_K:Record<string,Key>={
  exTitle:"trans.tripExceptions",raise:"trans.raiseException",
  kind:"trans.exceptionKind",delay:"trans.delayInMinutesDelayOnly",
  detail:"trans.operationalDescription5300Characters",
- filter:"trans.show",refresh:"trans.refresh",none:"trans.noExceptions",
+ filter:"trans.show",none:"trans.noExceptions",
  resolve:"trans.resolve",outcome:"trans.outcome",note:"trans.resolutionNote5300Characters",
  resolved:"trans.resolved",dismissed:"trans.dismissed",open:"trans.open",
  independence:"trans.anExceptionMustBeResolved",
@@ -101,19 +102,26 @@ function Message({notice}:{notice:Notice}){
 }
 function TripField({id,value,onChange}:{id:string;value:string;onChange:(v:string)=>void}){
  const {t,lang}=useT();const L=useLabels(L_K);
- const [trips,setTrips]=useState<{id:string;label:string}[]>([]);
- useEffect(()=>{let live=true;void call<{items?:Record<string,unknown>[]}|Record<string,unknown>[]>("board?limit=30").then(res=>{
+ const [trips,setTrips]=useState<{id:string;label:string}[]|null>(null),[failed,setFailed]=useState(false),[turn,setTurn]=useState(0);
+ // The trip is picked from the active trips of the dispatch board, by its name and route: nobody types a trip reference.
+ useEffect(()=>{let live=true;void call<{trips?:Record<string,unknown>[]}>("board?limit=30").then(res=>{
   if(!live)return;
-  const rows=Array.isArray(res)?res:Array.isArray(res?.items)?res.items:[];
-  setTrips(rows.map(r=>{const tid=String(r.trip_id??r.tripId??r.id??"");const st=String(r.state??r.status??"");const dest=String(r.destination??r.origin??"");return tid?{id:tid,label:[tid.slice(0,8),st,dest].filter(Boolean).join(" · ")}:null;}).filter((x):x is {id:string;label:string}=>x!==null));
- }).catch(()=>{});return()=>{live=false;};},[]);
- const ok=value===""||uuid.test(value.trim());
- return <label className={styles.opsField} htmlFor={id}><span>{L.trip}</span>
-  {trips.length>0&&<select aria-label={L.trip} value={trips.some(tr=>tr.id===value)?value:""} onChange={e=>{if(e.target.value)onChange(e.target.value);}}>
-   <option value="">{lang==="fr"?"Choisir un trajet actif…":"Select active trip…"}</option>
-   {trips.map(tr=><option key={tr.id} value={tr.id}>{tr.label}</option>)}
-  </select>}
-  <input id={id} name="tripId" type="text" value={value} onChange={e=>onChange(e.target.value)} aria-invalid={!ok} autoComplete="off"/></label>;
+  const rows=Array.isArray(res?.trips)?res.trips:[];
+  const word=(v:unknown)=>typeof v==="string"&&v?v:"";
+  setFailed(false);
+  setTrips(rows.flatMap(r=>{const tid=word(r.trip_id);const route=[word(r.origin_ref),word(r.destination_ref)].filter(Boolean).join(" → ");
+   return tid?[{id:tid,label:[word(r.title),route,word(r.status)?codeLabel(t,word(r.status)):""].filter(Boolean).join(" · ")||(lang==="fr"?"Trajet":"Trip")}]:[];}));
+ }).catch(()=>{if(live)setFailed(true);});return()=>{live=false;};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[turn,lang]);
+ return <><label className={styles.opsField} htmlFor={id}><span>{L.trip}</span>
+  <select id={id} name="tripId" value={trips?.some(tr=>tr.id===value)?value:""} disabled={!trips?.length} onChange={e=>onChange(e.target.value)}>
+   <option value="">{lang==="fr"?"Choisir un trajet actif…":"Choose an active trip…"}</option>
+   {(trips??[]).map(tr=><option key={tr.id} value={tr.id}>{tr.label}</option>)}
+  </select></label>
+  {failed&&<StateMessage kind="error" message={lang==="fr"?"Les trajets actifs n’ont pas pu être chargés.":"The active trips could not be loaded."} onRetry={()=>setTurn(n=>n+1)} lang={lang}/>}
+  {!failed&&trips?.length===0&&<span className="text-helper">{lang==="fr"?"Aucun trajet actif.":"No active trip."}</span>}
+ </>;
 }
 
 function DispatchResponse(){
@@ -218,6 +226,7 @@ function Exceptions(){
    .catch(e=>{if(current){setRows(null);setPhase(e instanceof Error&&e.message==="capability_denied"?"denied":"unavailable");}});
   return ()=>{current=false;};
  },[state,tick]);
+ useAutoRefresh(reload,phase==="ready"&&!busy&&target===null);
  const delayOk=kind==="DELAY"?/^\d{1,4}$/.test(delay)&&Number(delay)>=1&&Number(delay)<=1440:true;
  const raiseValid=uuid.test(trip.trim())&&delayOk&&detail.trim().length>=5;
  async function raise(e:FormEvent){
@@ -239,7 +248,7 @@ function Exceptions(){
   finally{setBusy(false);}
  }
  return <section className={styles.opsPanel} aria-labelledby="m25-exc-h">
-  <div className={styles.opsHeader}><h3 id="m25-exc-h">{L.exTitle}</h3><button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button></div>
+  <div className={styles.opsHeader}><h3 id="m25-exc-h">{L.exTitle}</h3></div>
   <p role="note">{L.independence}</p>
   <form onSubmit={raise} aria-label={L.raise}>
    <div className={styles.opsFields}>

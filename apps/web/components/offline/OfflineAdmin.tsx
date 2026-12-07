@@ -2,7 +2,7 @@
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {useState} from "react";
 import {Check,Clock,Eraser,FilePlus,LogOut,Replace,Upload,X} from "lucide-react";
-import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,fmtTime,styles,toneFor,useOf,useLoad} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,fmtTime,styles,toneFor,useOf,useLoad,humanize} from "./ui";
 import {call,newKey,UUID_RE} from "../../lib/offline/client";
 import type {Failure} from "../../lib/offline/client";
 import {enumLabel} from "../../lib/offline/i18n";
@@ -54,7 +54,7 @@ export default function OfflineAdmin(){
    contracts.data.length===0?<Empty message="ad.noContracts" hint={false}/>:
    <div className={`${styles.tableWrap} ${styles.tableKeep}`}><table className={styles.table}>
     <thead><tr><th>{t("ad.operation")}</th><th>{t("ad.recordType")}</th><th>{t("ad.domain")}</th><th>{t("common.status")}</th><th>{t("common.actions")}</th></tr></thead>
-    <tbody>{contracts.data.map(c=><tr key={c.id}><td className={styles.mono}>{c.operationType}</td><td>{c.recordType}</td><td>{c.ownerDomain}</td>
+    <tbody>{contracts.data.map(c=><tr key={c.id}><td>{humanize(c.operationType)}</td><td>{humanize(c.recordType)}</td><td>{humanize(c.ownerDomain)}</td>
      <td><Badge tone={toneFor(c.status)}>{enumLabel(lang,"contract",c.status)}</Badge></td>
      <td>{c.status==="DRAFT"&&<span className={styles.actions}><ActionButton label={t("ad.approve")} icon={Check} busy={busy} onClick={()=>decide(c,true)}/><ActionButton label={t("ad.reject")} icon={X} tone="danger" busy={busy} onClick={()=>decide(c,false)}/></span>}</td></tr>)}</tbody>
    </table></div>}

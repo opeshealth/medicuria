@@ -44,7 +44,7 @@ export async function signIn(persona) {
     async call(method, path, body, extraHeaders = {}) {
       const headers = {cookie: cookie(), accept: "application/json", ...extraHeaders};
       let payload;
-      if (method === "POST") {
+      if (method === "POST" || method === "PUT") {
         payload = JSON.stringify(body ?? {});
         Object.assign(headers, {origin: WEB, "x-synq-ops-csrf": jar.get("__Host-synq_ops_csrf"), "content-type": "application/json",
           "content-length": Buffer.byteLength(payload), "idempotency-key": extraHeaders["idempotency-key"] || body?.commandId || randomUUID()});
@@ -55,6 +55,7 @@ export async function signIn(persona) {
     },
     get(path) { return this.call("GET", path); },
     post(path, body, headers) { return this.call("POST", path, body, headers); },
+    put(path, body, headers) { return this.call("PUT", path, body, headers); },
   };
   sessions.set(persona, session);
   return session;

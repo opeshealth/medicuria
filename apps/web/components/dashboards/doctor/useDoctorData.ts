@@ -12,6 +12,8 @@ export type DoctorData={
  phases:Record<SourceId,Loaded>;data:Data;
  names:Record<string,Detail<PatientName>>;namesConnected:boolean;
  placements:Record<string,Placement|null|"unavailable">;allergies:Record<string,Detail<Allergy>>;allergiesConnected:boolean;
+ /** True once the name, bed and allergy lookups of the current read have all answered: a detail still missing then falls back, it is not "loading". */
+ settled:boolean;
  updatedAt:Date|null;refresh:()=>void;
 };
 
@@ -40,6 +42,7 @@ export function useDoctorData(state:ShellState):DoctorData{
  const [placements,setPlacements]=useState<Record<string,Placement|null|"unavailable">>({});
  const [allergies,setAllergies]=useState<Record<string,Detail<Allergy>>>({});
  const [updatedAt,setUpdatedAt]=useState<Date|null>(null);
+ const [settled,setSettled]=useState(false);
  const [tick,setTick]=useState(0);
  const namesConnected=navigable(state.statuses.M01),allergiesConnected=navigable(state.statuses.M07);
  const shown=useRef("");
@@ -47,7 +50,7 @@ export function useDoctorData(state:ShellState):DoctorData{
  useEffect(()=>{
   const controller=new AbortController(),signal=controller.signal,now=new Date();
   // A refresh of the same session keeps what is on screen until each new answer arrives; a new session starts empty.
-  if(shown.current!==key){shown.current=key;setPhases(offPhases());setData({});setNames({});setPlacements({});setAllergies({});}
+  if(shown.current!==key){shown.current=key;setPhases(offPhases());setData({});setNames({});setPlacements({});setAllergies({});setSettled(false);}
   void (async()=>{
    const results=await Promise.all(sources.map(async source=>{
     const {status,body}=await getJson(sourceUrl(source,now),signal);
@@ -83,9 +86,10 @@ export function useDoctorData(state:ShellState):DoctorData{
     }));
    }
    await Promise.all(jobs);
+   if(!signal.aborted)setSettled(true);
   })();
   return ()=>controller.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[key,tick]);
- return {phases,data,names,namesConnected,placements,allergies,allergiesConnected,updatedAt,refresh:()=>setTick(n=>n+1)};
+ return {phases,data,names,namesConnected,placements,allergies,allergiesConnected,settled,updatedAt,refresh:()=>setTick(n=>n+1)};
 }

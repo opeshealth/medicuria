@@ -1,30 +1,17 @@
-/* M26 — Warm Clinical tokens from Medicuria UI/UX Master v2.2 §§3–4. No glow, no transform scaling,
-   no fixed-height text clipping; grids use minmax(0,1fr); forms collapse to one column before labels collide. */
-.root{--navy:#073656;--link:#0b4aa2;
- --canvas:#f7f5f0;--surface:#fff;--subtle:#f0eee7;--text:#172b4d;--muted:#475569;--border:var(--divider,#D9E0E7);--decor:#dedcd5;
- --hover:#f5f7fa;--pressed:#e2e8f0;--selected-bg:#e8f0fe;--selected-fg:#0b4aa2;
- --info-bg:#eaf2ff;--info-fg:#174ea6;--ok-bg:#e8f5ec;--ok-fg:#166534;--warn-bg:#fff4d6;--warn-fg:#854d0e;
- --danger-bg:#fdecec;--danger-fg:#b42318;--danger-hover:#912018;--neutral-bg:#edf2f7;--neutral-fg:#475569;
- background:var(--canvas);color:var(--text);min-height:100vh;font-size:16px;line-height:1.5;overflow-wrap:anywhere}
-.shell{max-width:1440px;margin:0 auto;padding:clamp(14px,2.5vw,32px)}
-.skip{position:absolute;left:-9999px;top:0;background:var(--surface);color:var(--link);padding:12px;z-index:30;border:2px solid var(--action)}
-.skip:focus{left:12px;top:12px}
+/* Clinical content screens (terminology, formulary, rule packages, approval, activation). Flat: borders and spacing only; colours are the shared tokens of app/globals.css,
+   so light and dark mode follow the rest of the application. Grids use minmax(0,1fr); forms collapse to one column before labels collide. */
+.root{--decor:var(--border);--hover:var(--surface-hover);--pressed:var(--surface-pressed);--ok-bg:var(--success-bg);--ok-fg:var(--success);--warn-bg:var(--warning-bg);--warn-fg:var(--warning);
+ background:var(--canvas);color:var(--text);font-size:16px;line-height:1.5;overflow-wrap:anywhere}
+.shell{max-width:1440px;margin:0}
 .header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
 .headerText{flex:1 1 320px;min-width:0}
-.eyebrow{font-size:14px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0}
 .title{font-size:1.75rem;line-height:1.286;margin:4px 0 8px;color:var(--navy)}
 .intro{max-width:78ch;color:var(--muted);margin:0}
 .langBox{display:flex;align-items:center;gap:8px;flex:0 0 auto}
-.nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;padding:0;list-style:none}
-.nav a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--border);border-radius:8px;
- background:var(--surface);color:var(--link);text-decoration:underline;font-weight:600}
-.nav a:hover{background:var(--hover)}
-.nav a[aria-current="page"]{background:var(--selected-bg);color:var(--selected-fg);border-color:var(--selected-fg);text-decoration:none}
-.nav a:focus-visible,.btn:focus-visible,.input:focus-visible,.link:focus-visible,.row:focus-visible,.tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.btn:focus-visible,.input:focus-visible,.row:focus-visible,.tab:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .banner{border:1px solid;border-radius:8px;padding:12px 16px;margin:0 0 16px}
 .bannerWarn{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn-fg)}
 .bannerDanger{background:var(--danger-bg);color:var(--danger-fg);border-color:var(--danger-fg)}
-.bannerInfo{background:var(--info-bg);color:var(--info-fg);border-color:var(--info-fg)}
 .bannerOk{background:var(--ok-bg);color:var(--ok-fg);border-color:var(--ok-fg)}
 .banner p{margin:4px 0 0}
 .panel{background:var(--surface);border:1px solid var(--decor);border-radius:var(--radius-card);padding:var(--card-padding);min-width:0;margin-bottom:16px}
@@ -38,9 +25,6 @@
 textarea.input{min-height:120px;resize:vertical}
 .check{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:600;font-size:14px}
 .check input{width:20px;height:20px;accent-color:var(--action)}
-.fieldset{border:1px solid var(--decor);border-radius:8px;padding:10px 12px;min-width:0;margin:0}
-.fieldset legend{font-weight:600;font-size:14px;padding:0 6px}
-.checkRow{display:flex;flex-wrap:wrap;gap:4px 16px}
 .formGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(280px,calc((100% - 24px)/2))),1fr));gap:16px}
 .formGrid .wide{grid-column:1/-1}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:44px;padding:8px 16px;border-radius:8px;font:inherit;font-weight:650;cursor:pointer;
@@ -52,12 +36,6 @@ textarea.input{min-height:120px;resize:vertical}
 .btn:disabled{cursor:not-allowed;background:var(--neutral-bg);color:var(--neutral-fg);border-color:var(--border)}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .actionNote{font-size:14px;color:var(--muted);margin:6px 0 0}
-.tableWrap{width:100%;overflow-x:auto}
-.table{width:100%;border-collapse:collapse;min-width:0}
-.table th{background:var(--subtle);color:var(--navy);text-align:left;font-size:.875rem;padding:10px;border-bottom:1px solid var(--border);vertical-align:bottom}
-.table td{padding:10px;border-bottom:1px solid var(--decor);vertical-align:top;min-width:0}
-.table tr.sel td{background:var(--selected-bg)}
-.cards{display:none;list-style:none;margin:0;padding:0;gap:10px}
 .card{border:1px solid var(--decor);border-radius:var(--radius-card);padding:var(--card-padding-compact);background:var(--surface)}
 .card dl{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr);gap:4px 10px;margin:8px 0}
 .card dt{font-weight:600;color:var(--muted);font-size:.875rem}.card dd{margin:0}
@@ -78,18 +56,13 @@ textarea.input{min-height:120px;resize:vertical}
 .kv dt{font-weight:600;color:var(--muted)}.kv dd{margin:0}.kv dd .btn{margin:0 var(--space-2) var(--space-2) 0}
 .timeline{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .timeline li{border-left:2px solid var(--border);padding:2px 0 2px 12px}
-.state{border:1px dashed var(--border);border-radius:var(--radius-card);padding:var(--card-padding);text-align:center;background:var(--surface)}
-.state h3{margin:0 0 6px;color:var(--navy)}.state p{margin:4px 0;color:var(--muted)}
-.hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
-.link{color:var(--link);text-decoration:underline;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
 @media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:720px){.formGrid{grid-template-columns:minmax(0,1fr)}.tableWrap:has(~ .cards){display:none}.cards{display:grid}.kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}
+@media(max-width:720px){.formGrid{grid-template-columns:minmax(0,1fr)}.kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}
  .actions .btn,.actions>span{flex:1 1 100%}.actions>span>.btn{width:100%}}
 @media(prefers-reduced-motion:reduce){.root *{animation:none!important;transition:none!important}}
 
-.pre{white-space:pre-wrap;word-break:break-word;background:var(--subtle);border:1px solid var(--decor);border-radius:8px;padding:12px;max-height:320px;overflow:auto;margin:0}
 
 /* v2.2: independent keyboard focus and selected markers, visible wrap, aligned form geometry. */
-.title{font-weight:600}.input{font-size:1rem;line-height:1.5}.tab{border-bottom:3px solid transparent}.tab[aria-selected="true"]{border-bottom-color:var(--selected-fg)}.table td{font-size:.875rem;line-height:1.43}.card dd,.kv dd{font-size:1rem;line-height:1.5}.tableWrap{min-width:0;overscroll-behavior-inline:contain}.btn,.tab,.nav a{max-width:100%;overflow-wrap:anywhere}
-@media(max-width:767px){.shell{padding:16px}.title{font-size:1.5rem;line-height:1.333}.panel{padding:var(--card-padding)}.input,.btn,.row,.link,.nav a{min-height:48px}.formGrid{grid-template-columns:minmax(0,1fr)}}
+.title{font-weight:600}.input{font-size:1rem;line-height:1.5}.tab{border-bottom:3px solid transparent}.tab[aria-selected="true"]{border-bottom-color:var(--selected-fg)}.card dd,.kv dd{font-size:1rem;line-height:1.5}.btn,.tab{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:767px){.shell{}.title{font-size:1.5rem;line-height:1.333}.panel{padding:var(--card-padding)}.input,.btn,.row{min-height:48px}.formGrid{grid-template-columns:minmax(0,1fr)}}

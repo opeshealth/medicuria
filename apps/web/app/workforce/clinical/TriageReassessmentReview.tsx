@@ -3,12 +3,13 @@ import {TriageCasePicker,usePatientIdentities,patientLabel} from "../../../compo
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
-import {BedDouble,ChevronRight,ClipboardCheck,Eraser,FileText,History,ListOrdered,MessagesSquare} from "lucide-react";
+import {BedDouble,ChevronDown,ClipboardCheck,FileText,ListOrdered,MessagesSquare} from "lucide-react";
 import {triageWord} from "../../../components/triage/TriageCommandPanel";
 import "./triage-review.css";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
-import {PatientBanner,RefreshNotice,useSafeVisibilityRefresh} from "../../../components/dashboards/kit";
+import {Button,PatientBanner,RefreshNotice,StateMessage,WorklistTable,useSafeVisibilityRefresh,type Column,type StateProps} from "../../../components/dashboards/kit";
+import {recordNumber} from "../../../lib/registry/patient-search";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff} from "../../../components/encounters/patient-handoff";
 import {isEncounterNavigation} from "../../../components/encounters/encounter-context";
@@ -16,12 +17,12 @@ import {isEncounterNavigation} from "../../../components/encounters/encounter-co
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 type RecordEntry={revision:number;operation:string;occurredAt:string;digest:string};
 type Page={patientId:string;caseId:string;facilityId:string;currentCaseRevision:number;history:RecordEntry[];nextAfterRevision:number|null};
-type Phase="idle"|"invalid"|"loading"|"ready"|"login"|"denied"|"unavailable";
+type Phase="idle"|"loading"|"ready"|"login"|"denied"|"unavailable";
 const strings={
- en:{load:"Show case timeline",more:"Show earlier events",clear:"Clear",intro:"What was recorded on this triage case. Record the reassessment in the panel below.",idle:"Choose a patient to see the case timeline.",invalid:"Choose a patient first.",loading:"Loading the case timeline…",ready:"Case timeline loaded.",login:"Your session has ended. Sign in again.",denied:"You cannot view this patient's timeline.",unavailable:"The case timeline is unavailable. Try again.",history:"Case timeline",operation:"Event",occurred:"Time",empty:"No events recorded yet.",total:"Events shown",complete:"All events are shown.",
-  handoffNav:"Direct patient handoffs",toQueue:"Triage queue",toAssess:"Assessment",toHandover:"Handover",toChart:"Consultation chart",toBeds:"Bed board"},
- fr:{load:"Afficher la chronologie du dossier",more:"Afficher les événements suivants",clear:"Effacer",intro:"Ce qui a été enregistré sur ce dossier de triage. Enregistrez la réévaluation dans le panneau ci-dessous.",idle:"Choisissez un patient pour voir la chronologie du dossier.",invalid:"Choisissez d'abord un patient.",loading:"Chargement de la chronologie…",ready:"Chronologie du dossier chargée.",login:"Votre session a expiré. Reconnectez-vous.",denied:"Vous ne pouvez pas voir la chronologie de ce patient.",unavailable:"La chronologie du dossier est indisponible. Réessayez.",history:"Chronologie du dossier",operation:"Événement",occurred:"Heure",empty:"Aucun événement enregistré.",total:"Événements affichés",complete:"Tous les événements sont affichés.",
-  handoffNav:"Orientations directes du patient",toQueue:"File de triage",toAssess:"Évaluation",toHandover:"Transmission",toChart:"Dossier consultation",toBeds:"Tableau des lits"}
+ en:{more:"Show earlier events",idle:"Choose a patient to see what was recorded on the triage case.",loading:"Loading the case timeline.",login:"Your session has ended. Sign in again to continue.",denied:"You cannot see this patient's timeline. Choose another patient or ask the triage lead.",unavailable:"The case timeline could not be loaded. Check the connection and try again.",history:"Case timeline",operation:"Event",occurred:"Time",empty:"No events recorded yet.",
+  handoffNav:"Next steps for this patient",toQueue:"Triage queue",toAssess:"Assessment",toHandover:"Handover",toChart:"Consultation chart",toBeds:"Bed board"},
+ fr:{more:"Afficher les événements précédents",idle:"Choisissez un patient pour voir ce qui a été enregistré sur le dossier de triage.",loading:"Chargement de la chronologie.",login:"Votre session est terminée. Reconnectez-vous pour continuer.",denied:"Vous ne pouvez pas voir la chronologie de ce patient. Choisissez un autre patient ou adressez-vous au responsable du triage.",unavailable:"La chronologie n'a pas pu être chargée. Vérifiez la connexion et réessayez.",history:"Chronologie du dossier",operation:"Événement",occurred:"Heure",empty:"Aucun événement enregistré.",
+  handoffNav:"Étapes suivantes pour ce patient",toQueue:"File de triage",toAssess:"Évaluation",toHandover:"Transmission",toChart:"Dossier de consultation",toBeds:"Tableau des lits"}
 };
 function validPage(v:unknown,patientId:string,caseId:string,previous:number):v is Page{
  if(!v||typeof v!=="object"||Array.isArray(v))return false;
@@ -48,13 +49,12 @@ export default function TriageReassessmentReview(){
  const [records,setRecords]=useState<RecordEntry[]>([]),[phase,setPhase]=useState<Phase>("idle");
  const [next,setNext]=useState<number|null>(null);
  const abort=useRef<AbortController|null>(null),t=strings[locale];
- const statusRef=useRef<HTMLDivElement>(null);
  const hydrated=useRef(false);
  const clear=useCallback(()=>{abort.current?.abort();abort.current=null;setPatientId("");setCaseId("");setPhase("idle");setRecords([]);setNext(null);},[]);
  useEffect(()=>{window.addEventListener("medicuria:session-reset",clear);return()=>{abort.current?.abort();window.removeEventListener("medicuria:session-reset",clear);};},[clear]);
  const readIds=useCallback(async(pid:string,cid:string,cursor=0)=>{
   abort.current?.abort();const controller=new AbortController();abort.current=controller;
-  if(!uuid.test(pid)||!uuid.test(cid)||!Number.isInteger(cursor)||cursor<0){setPhase("invalid");return;}
+  if(!uuid.test(pid)||!uuid.test(cid)||!Number.isInteger(cursor)||cursor<0){setRecords([]);setNext(null);setPhase("idle");return;}
   setPhase("loading");
   try{
    const path="/api/clinical/triage/"+encodeURIComponent(pid)+"/"+encodeURIComponent(cid)+"/history?afterRevision="+cursor;
@@ -68,7 +68,7 @@ export default function TriageReassessmentReview(){
    if(!validPage(result,pid,cid,cursor)){setRecords([]);setPhase("unavailable");return;}
    const page=result as Page;
    setRecords(previous=>cursor===0?page.history:[...previous,...page.history]);
-   setNext(page.nextAfterRevision);setPhase("ready");requestAnimationFrame(()=>statusRef.current?.focus());
+   setNext(page.nextAfterRevision);setPhase("ready");
   }catch{if(!controller.signal.aborted){setRecords([]);setPhase("unavailable");}}
  },[]);
  const read=useCallback((cursor=0)=>readIds(patientId,caseId,cursor),[patientId,caseId,readIds]);
@@ -88,36 +88,27 @@ export default function TriageReassessmentReview(){
  const handoff=(pid:string)=>(e:MouseEvent<HTMLAnchorElement>)=>{if(isEncounterNavigation(e))setPatientHandoff(pid);};
  const caseQs=patientId&&caseId?new URLSearchParams({patient:patientId,case:caseId}).toString():"";
  const {stale,dismiss}=useSafeVisibilityRefresh({isDirty:!!(patientId||caseId||records.length),onPassiveRefresh:()=>{if(patientId&&caseId)void read(0);}});
- return <section className="syn-audit" data-real-screen-id="M03-S04" lang={locale} aria-label={t.history}>
-  <div id="audit-content" className="syn-audit-panel">
-   <RefreshNotice visible={stale} lang={locale} onRefresh={()=>{dismiss();if(patientId&&caseId)void read(0);}} onDismiss={dismiss}/>
-   <p>{t.intro}</p>
-   <form noValidate onSubmit={e=>{e.preventDefault();setRecords([]);setNext(null);void read(0);}} className="syn-audit-form">
-    <TriageCasePicker id="tr-case" lang={locale} value={caseId} onChange={r=>{setPatientId(r?.patientId??"");setCaseId(r?.caseId??"");}}/>
-    <div className="syn-audit-actions"><button type="submit" disabled={phase==="loading"}><History size={20} aria-hidden="true"/>{t.load}</button><button type="button" onClick={clear}><Eraser size={20} aria-hidden="true"/>{t.clear}</button></div>
-   </form>
-   {patientId&&caseId&&(
-    <div className="syn-audit-context">
-     <PatientBanner
-      name={patientLabel(who[patientId],locale)}
-      identifier={caseId.slice(0,8).toUpperCase()}
-      allergy={allergy}
-      lang={locale}
-     />
-     <nav className="syn-audit-handoff" aria-label={t.handoffNav}>
-      <Link href={`${screenPath("M03-S01")}?${caseQs}`} onClick={handoff(patientId)}><ListOrdered size={16} aria-hidden="true"/>{t.toQueue}</Link>
-      <Link href={`${screenPath("M03-S03")}?${caseQs}`} onClick={handoff(patientId)}><ClipboardCheck size={16} aria-hidden="true"/>{t.toAssess}</Link>
-      <Link href={`${screenPath("M03-S05")}?${caseQs}`} onClick={handoff(patientId)}><MessagesSquare size={16} aria-hidden="true"/>{t.toHandover}</Link>
-      <Link href={`${screenPath("M05-S01")}?${new URLSearchParams({patientId}).toString()}`} onClick={handoff(patientId)}><FileText size={16} aria-hidden="true"/>{t.toChart}</Link>
-      <Link href={`${screenPath("M04-S04")}?${new URLSearchParams({patientId}).toString()}`} onClick={handoff(patientId)}><BedDouble size={16} aria-hidden="true"/>{t.toBeds}</Link>
-     </nav>
-    </div>
-   )}
-   <div role="status" aria-live="polite" tabIndex={-1} ref={statusRef} className="syn-audit-status" data-audit-status={phase}>{t[phase]}</div>
-   {phase==="ready"&&<>
-    {records.length?<div className="syn-audit-scroll"><table><caption>{t.history} · {t.total}: {records.length}</caption><thead><tr><th scope="col">{t.occurred}</th><th scope="col">{t.operation}</th></tr></thead><tbody>{records.map(e=><tr key={e.revision}><td><time dateTime={e.occurredAt}>{showTime(e.occurredAt)}</time></td><td>{triageWord(e.operation,locale)}</td></tr>)}</tbody></table></div>:<p>{t.empty}</p>}
-    {next!==null?<button type="button" className="syn-audit-next" onClick={()=>void read(next)}><ChevronRight size={20} aria-hidden="true"/>{t.more}</button>:<p className="syn-audit-meta">{t.complete}</p>}
-   </>}
-  </div>
+ const pick=(pid:string,cid:string)=>{setPatientId(pid);setCaseId(cid);setRecords([]);setNext(null);void readIds(pid,cid,0);};
+ const columns:Column<RecordEntry>[]=[
+  {key:"time",label:t.occurred,render:e=><time dateTime={e.occurredAt}>{showTime(e.occurredAt)}</time>},
+  {key:"event",label:t.operation,render:e=>triageWord(e.operation,locale)}
+ ];
+ const state:StateProps|undefined=phase==="idle"?{kind:"empty",message:t.idle}:phase==="loading"&&!records.length?{kind:"loading",message:t.loading}:phase==="login"?{kind:"login",message:t.login}
+  :phase==="denied"?{kind:"denied",message:t.denied}:phase==="unavailable"?{kind:"unavailable",message:t.unavailable,onRetry:()=>void read(0),lang:locale}:records.length?undefined:{kind:"empty",message:t.empty};
+ return <section className="syn-audit" data-real-screen-id="M03-S04" data-audit-status={phase} lang={locale} aria-label={t.history}>
+  <RefreshNotice visible={stale} lang={locale} onRefresh={()=>{dismiss();if(patientId&&caseId)void read(0);}} onDismiss={dismiss}/>
+  <TriageCasePicker id="tr-case" lang={locale} value={caseId} onChange={r=>pick(r?.patientId??"",r?.caseId??"")}/>
+  {patientId&&caseId&&<>
+   <PatientBanner name={patientLabel(who[patientId],locale)} identifier={recordNumber(patientId)} allergy={allergy} lang={locale}/>
+   <nav className="syn-audit-next" aria-label={t.handoffNav}>
+    <Link className="button-secondary" href={`${screenPath("M03-S01")}?${caseQs}`} onClick={handoff(patientId)}><ListOrdered aria-hidden="true"/>{t.toQueue}</Link>
+    <Link className="button-secondary" href={`${screenPath("M03-S03")}?${caseQs}`} onClick={handoff(patientId)}><ClipboardCheck aria-hidden="true"/>{t.toAssess}</Link>
+    <Link className="button-secondary" href={`${screenPath("M03-S05")}?${caseQs}`} onClick={handoff(patientId)}><MessagesSquare aria-hidden="true"/>{t.toHandover}</Link>
+    <Link className="button-secondary" href={screenPath("M05-S01")} onClick={handoff(patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link>
+    <Link className="button-secondary" href={screenPath("M04-S04")} onClick={handoff(patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link>
+   </nav>
+  </>}
+  <WorklistTable caption={t.history} columns={columns} rows={records} rowKey={e=>String(e.revision)} state={state}/>
+  {phase==="ready"&&next!==null&&<div><Button icon={ChevronDown} onClick={()=>void read(next)}>{t.more}</Button></div>}
  </section>;
 }

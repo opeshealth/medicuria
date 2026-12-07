@@ -11,7 +11,7 @@ import {bff,uuid,reason,evidence} from "../../lib/clinical-bff";
 import {AttributeCodeGovernance,PatientAttributesPanel,type AttributeLeaveGuard} from "./PatientAttributes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {PatientSearch} from "./PatientSearch";
-import {Panel,Badge,type Tone} from "../dashboards/kit";
+import {Panel,Badge,StateMessage,type Tone} from "../dashboards/kit";
 import {Save,ShieldCheck,GitMerge,RefreshCw,Check} from "lucide-react";
 import {recordNumber,sexLabel,ageYears} from "../../lib/registry/patient-search";
 import s from "./patient-search.module.css";
@@ -22,9 +22,8 @@ import {RegistrationForm,type RegistrationBody} from "./RegistrationForm";
 import {RecordArrival} from "../triage/RecordArrival";
 export type Screen="M01-S02"|"M01-S04"|"M01-S05"|"M01-S06";
 type Locale="en"|"fr";
-type Patient={patientId:string;identityStatus:string;revision:number};
 type Detail={patientId:string;identityStatus:string;revision:number;mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;language:string;administrativeSex?:string|null;history:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
-type Page={items:Patient[];nextCursor?:string};
+type Page={items:unknown[]};
 type Cand={patientId:string;candidateRevision:number;identityStatus:string;basis:string};
 const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M01-S02",en:"New patient registration",fr:"Enregistrement d'un nouveau patient"},
@@ -32,28 +31,28 @@ const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M01-S05",en:"Duplicate identity review",fr:"Examen des doublons d'identité"},
  {id:"M01-S06",en:"Merge approval and lineage",fr:"Approbation de fusion et historique"}];
 const dict={
- en:{language:"Language",refresh:"Refresh",work:"Find the patient",select:"Select",status:"Identity status",revision:"Revision",
-  more:"Load more",empty:"No patients found in your scope.",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
-  unavailable:"Registry service unavailable.",denied:"Action refused: ",success:"The server accepted the action.",invalid:"Check the entered values.",
+ en:{language:"Language",work:"Find the patient",status:"Identity status",
+  
+  denied:"Not saved: ",success:"Saved.",invalid:"Check the entered values.",
   candTitle:"Possible duplicates (same name and date of birth)",candEmpty:"No possible duplicate found for this patient. This does not prove the patient is registered only once.",candUse:"Use as merge target",candNote:"A possible duplicate is never confirmed automatically, and nothing is merged without approval.",candDenied:"The duplicate list is not available to your role.",
   noSelection:"Select a patient first.",warning:"Identity changes are evidence-based and never automatic. Verification and merge decisions need a different person from the one who registered or requested.",
   name:"Full legal name",dob:"Date of birth",birth:"Birth information",language2:"Preferred language",reasonCode:"Reason for the change (code, for example NAME_CORRECTION)",
   correction:"This is a correction (changes a verified name, birth date or administrative sex)",apply:"Save demographic change",verify:"Verify identity",evidence:"Evidence reference (document or form number)",
-  target:"Record to keep",request:"Propose merge (nothing is merged)",requestId:"Merge request",approve:"Approve merge",reject:"Reject merge",
-  decisionReason:"Decision reason code (e.g. CONFIRMED_SAME)",lineage:"Superseded demographic states",none:"No superseded states.",merged:"Merged into",
+  target:"Record to keep",request:"Propose merge (nothing is merged)",
+  lineage:"Superseded demographic states",none:"No superseded states.",merged:"Merged into",
   known:"Known",estimated:"Estimated age",unknown:"Unknown",age:"Estimated age (years)",selected:"Selected patient",record:"Record no.",change:"Change patient",
-  registerTitle:"Provisional registration",unknownNote:"Unknown name or birth date is stored as unknown, never invented.",sex:"Administrative sex",sexMale:"Male",sexFemale:"Female",sexOther:"Other",sexUnknown:"Unknown"},
- fr:{language:"Langue",refresh:"Actualiser",work:"Trouver le patient",select:"Sélectionner",status:"État d'identité",revision:"Révision",
-  more:"Charger la suite",empty:"Aucun patient dans votre périmètre.",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
-  unavailable:"Service du registre indisponible.",denied:"Action refusée : ",success:"Action acceptée par le serveur.",invalid:"Vérifiez les valeurs saisies.",
+  loading:"Loading…",unknownNote:"Record what the patient can tell you now. An unknown name or birth date stays unknown and can be completed later.",sex:"Administrative sex",sexMale:"Male",sexFemale:"Female",sexOther:"Other",sexUnknown:"Unknown"},
+ fr:{language:"Langue",work:"Trouver le patient",status:"État d'identité",
+  
+  denied:"Non enregistré : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",
   candTitle:"Doublons possibles (même nom et même date de naissance)",candEmpty:"Aucun doublon possible trouvé pour ce patient. Cela ne prouve pas qu'il n'est enregistré qu'une fois.",candUse:"Utiliser comme patient conservé",candNote:"Un doublon possible n'est jamais confirmé automatiquement, et rien n'est fusionné sans approbation.",candDenied:"La liste des doublons n'est pas accessible à votre rôle.",
   noSelection:"Sélectionnez d'abord un patient.",warning:"Les changements d'identité reposent sur des preuves et ne sont jamais automatiques. La vérification et la fusion exigent une personne différente de celle qui a enregistré ou demandé.",
   name:"Nom légal complet",dob:"Date de naissance",birth:"Information de naissance",language2:"Langue préférée",reasonCode:"Motif du changement (code, par exemple NAME_CORRECTION)",
   correction:"Il s'agit d'une correction (modifie un nom, une date de naissance ou un sexe administratif vérifiés)",apply:"Enregistrer la modification",verify:"Vérifier l'identité",evidence:"Référence de la preuve (numéro du document ou du formulaire)",
-  target:"Dossier à conserver",request:"Proposer une fusion (rien n'est fusionné)",requestId:"Demande de fusion",approve:"Approuver la fusion",reject:"Rejeter la fusion",
-  decisionReason:"Code du motif de décision (ex. CONFIRMED_SAME)",lineage:"États démographiques remplacés",none:"Aucun état remplacé.",merged:"Fusionné dans",
+  target:"Dossier à conserver",request:"Proposer une fusion (rien n'est fusionné)",
+  lineage:"États démographiques remplacés",none:"Aucun état remplacé.",merged:"Fusionné dans",
   known:"Connue",estimated:"Âge estimé",unknown:"Inconnue",age:"Âge estimé (années)",selected:"Patient sélectionné",record:"N° de dossier",change:"Changer de patient",
-  registerTitle:"Enregistrement provisoire",unknownNote:"Un nom ou une date de naissance inconnus sont enregistrés comme inconnus, jamais inventés.",sex:"Sexe administratif",sexMale:"Masculin",sexFemale:"Féminin",sexOther:"Autre",sexUnknown:"Inconnu"}
+  loading:"Chargement…",unknownNote:"Notez ce que le patient peut indiquer maintenant. Un nom ou une date de naissance inconnus restent inconnus et pourront être complétés plus tard.",sex:"Sexe administratif",sexMale:"Masculin",sexFemale:"Féminin",sexOther:"Autre",sexUnknown:"Inconnu"}
 } as const;
 const tone=(status:string):Tone|undefined=>status==="VERIFIED"?"good":status==="PROVISIONAL"?"warning":status==="MERGED"?"info":undefined;
 const BIRTH=["KNOWN","ESTIMATED_AGE","UNKNOWN"] as const;
@@ -69,7 +68,6 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const attributeGuard=useRef<AttributeLeaveGuard>(proceed=>proceed());
  const registerAttributeGuard=useCallback((guard:AttributeLeaveGuard)=>{attributeGuard.current=guard;},[]);
- const [rows,setRows]=useState<Patient[]>([]),[next,setNext]=useState<string|undefined>();
  const [sel,setSel]=useState<Detail|null>(null);
  const [cands,setCands]=useState<Cand[]|null>(null),[candErr,setCandErr]=useState(false);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
@@ -77,10 +75,11 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const [f,setF]=useState({name:"",dob:"",birth:"KNOWN" as Birth,age:"",lang:"en",sex:"unknown" as Sex,reason:"",correction:false,evidence:"",target:"",request:"",decision:""});
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>setF(s=>({...s,[k]:v}));
  const current=screens.find(x=>x.id===screen)!;
- const load=useCallback(async(after?:string)=>{
-  const r=await bff<Page>("registry","GET","page",{query:after?{limit:25,after}:{limit:25}});
-  if(r.ok){setRows(p=>after?[...p,...r.data.items]:r.data.items);setNext(r.data.nextCursor);setState("ready");}
-  else{setRows([]);setNotice(serverMessage(r.error,lang));setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+ // This read only establishes that the signed-in person may work on patient identities; patients are found by search.
+ const load=useCallback(async()=>{
+  const r=await bff<Page>("registry","GET","page",{query:{limit:25}});
+  if(r.ok)setState("ready");
+  else{setNotice(serverMessage(r.error,lang));setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
  },[]);
  useEffect(()=>{void load();},[load]);
  const pick=async(id:string)=>{
@@ -113,27 +112,27 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const propose=()=>{if(!need())return;if(!uuid.test(f.target)||f.target.toLowerCase()===sel!.patientId||!evidence.test(f.evidence)){setNotice(t.invalid);return;}
   void run("merge-request",{commandId:crypto.randomUUID(),sourcePatientId:sel!.patientId,targetPatientId:f.target.toLowerCase(),evidenceRef:f.evidence});};
  return <section className={styles.root} lang={lang} data-screen-id={screen}>
-  <div className={styles.head}>
+  <div className={styles.head}><div><h1>{current[lang]}</h1>{screen==="M01-S02"&&<p className={styles.muted}>{t.unknownNote}</p>}</div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <p className={styles.warning} role="note">{t.warning}</p>
+  {screen!=="M01-S02"&&<p className={styles.warning} role="note">{t.warning}</p>}
   <OutsideShell><nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Identité des patients":"Patient identity"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav></OutsideShell>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {state==="loading"&&<p role="status">Loading / Chargement</p>}
+  {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
-  {state==="ready"&&!sel&&<Panel title={t.work} headingLevel={2}><PatientSearch lang={lang} showRegister={false} onPick={p=>void pick(p.patientId)}/></Panel>}
+  {state==="ready"&&!sel&&screen!=="M01-S02"&&<Panel title={t.work} headingLevel={2}><PatientSearch lang={lang} showRegister={false} onPick={p=>void pick(p.patientId)}/></Panel>}
   {sel&&<Panel title={t.selected} headingLevel={2} action={<button type="button" className={s.secondary} disabled={busy} aria-pressed={false} onClick={()=>attributeGuard.current(()=>{setSel(null);setCands(null);setCandErr(false);})}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button>}>
    <dl className={s.facts}><div><dt>{t.name}</dt><dd><strong>{sel.legalName??"—"}</strong></dd></div><div><dt>{t.record}</dt><dd className={s.mono}>{recordNumber(sel.patientId)}</dd></div>
     <div><dt>{t.status}</dt><dd><Badge tone={tone(sel.identityStatus)}>{stateLabel(sel.identityStatus,lang)}</Badge></dd></div>
     <div><dt>{t.sex}</dt><dd>{sexLabel(sel.administrativeSex,lang)}</dd></div>
     <div><dt>{t.dob}</dt><dd>{sel.dateOfBirth??(sel.estimatedAgeYears!=null?"~"+sel.estimatedAgeYears:"—")}{sel.dateOfBirth&&ageYears(sel.dateOfBirth)!==null?" ("+ageYears(sel.dateOfBirth)+")":""}</dd></div>
     {sel.mergedInto&&<div><dt>{t.merged}</dt><dd className={s.mono}>{recordNumber(sel.mergedInto)}</dd></div>}</dl></Panel>}
-  {screen==="M01-S02"&&<div className={styles.panel}><h2>{t.registerTitle}</h2><p className={styles.muted}>{t.unknownNote}</p>
+  {screen==="M01-S02"&&<div className={styles.panel}>
    <RegistrationForm lang={lang} register={register} guard={proceed=>attributeGuard.current(proceed)} onRegistered={registered}/>
    {created&&<RecordArrival key={created} patientId={created} lang={lang}/>}
-   <ProvisionalIdentity lang={lang} patientId={created??(sel?.identityStatus==="PROVISIONAL"?sel.patientId:"")}/>{created&&<PatientAttributesPanel key={created} onGuardReady={registerAttributeGuard} patientId={created} lang={lang} editable={true}/>}</div>}
-  {screen==="M01-S04"&&<div className={styles.panel}><h2>{current[lang]}</h2><div className={styles.grid}>
+   <ProvisionalIdentity lang={lang} patientId={created??""}/>{created&&<PatientAttributesPanel key={created} onGuardReady={registerAttributeGuard} patientId={created} lang={lang} editable={true}/>}</div>}
+  {screen==="M01-S04"&&<div className={styles.panel}><div className={styles.grid}>
    <Field id="dx-name" label={t.name} value={f.name} onChange={set("name")}/>
    <label className={styles.field} htmlFor="dx-birth">{t.birth}<select id="dx-birth" value={f.birth} onChange={e=>set("birth")(e.target.value as Birth)}>
     <option value="KNOWN">{t.known}</option><option value="ESTIMATED_AGE">{t.estimated}</option><option value="UNKNOWN">{t.unknown}</option></select></label>
@@ -145,7 +144,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    <label className={styles.field} htmlFor="dx-correction"><span><input id="dx-correction" type="checkbox" checked={f.correction} onChange={e=>set("correction")(e.target.checked)}/> {t.correction}</span></label>
    <div className={styles.actions}><button type="button" className={s.primary} disabled={busy} onClick={applyDemographics}><Save size={20} aria-hidden="true"/>{t.apply}</button></div>
    <h3>{t.lineage}</h3>{!sel||!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>{stateLabel(h.changeKind,lang)} · {h.reasonCode} · {showTime(h.supersededAt)}</li>)}</ul>}</div>}
-  {screen==="M01-S05"&&<div className={styles.panel}><h2>{current[lang]}</h2><div className={styles.grid}>
+  {screen==="M01-S05"&&<div className={styles.panel}><div className={styles.grid}>
    <div className={styles.field}><span>{t.target}</span>{f.target?<span className={s.actions}><span className={s.mono}>{recordNumber(f.target)}</span><button type="button" className={s.secondary} onClick={()=>set("target")("")}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button></span>:<PatientSearch lang={lang} showRegister={false} onPick={p=>set("target")(p.patientId)}/>}</div>
    <Field id="dp-evidence" label={t.evidence} value={f.evidence} onChange={set("evidence")}/></div>
    <h3>{t.candTitle}</h3><p className={styles.muted}>{t.candNote}</p>

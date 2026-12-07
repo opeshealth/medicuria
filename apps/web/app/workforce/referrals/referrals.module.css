@@ -1,4 +1,4 @@
-.root{min-height:100vh;max-width:1320px;margin:auto;padding:clamp(16px,2.5vw,32px);color:var(--text)}
+.root{max-width:1320px;margin:0;color:var(--text)}
 .head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .head h1{font-size:1.75rem;line-height:1.286;margin:9px 0 15px}
 .eyebrow{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:750}
@@ -12,10 +12,6 @@
 .field{display:flex;flex-direction:column;gap:8px;font-size:.875rem;font-weight:700;min-width:0}
 .field input:not([type="checkbox"],[type="radio"]),.field select,.field textarea,.lang select{background:var(--surface);color:var(--text);border:1px solid var(--control-border);
  border-radius:8px;padding:10px;min-height:48px;width:100%;font:inherit;font-size:16px}
-.root button{border:1px solid var(--button-fill);color:var(--button-label);background:var(--button-fill);padding:10px 14px;min-height:44px;
- border-radius:8px;font-weight:650;font-size:14px;cursor:pointer}
-.root button:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b);cursor:not-allowed}
-.root button[aria-pressed="true"]{color:var(--selected-fg);background:var(--selected-bg)}
 .root a:focus-visible,.root button:focus-visible,.root input:focus-visible,.root select:focus-visible{
  outline:2px solid var(--focus);outline-offset:2px}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
@@ -45,4 +41,4 @@
 
 /* v2.2: readable fields and mobile task actions; existing clinical stop and permission states remain distinct. */
 .head h1{color:var(--navy);font-weight:600}.tableWrap{min-width:0;overscroll-behavior-inline:contain}.field input:not([type="checkbox"],[type="radio"]),.field select,.field textarea,.lang select{font-size:1rem;line-height:1.5;min-width:0;max-width:100%}.field textarea{min-height:120px;resize:vertical}.root button,.nav a{max-width:100%;overflow-wrap:anywhere}.table th{font-size:.875rem}.table td{font-size:1rem;line-height:1.5}
-@media(max-width:767px){.root{padding:16px}.head h1{font-size:1.5rem;line-height:1.333}.panel{padding:var(--card-padding)}.root button,.nav a{min-height:48px}.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){.root{}.head h1{font-size:1.5rem;line-height:1.333}.panel{padding:var(--card-padding)}.root button,.nav a{min-height:48px}.grid{grid-template-columns:minmax(0,1fr)}}

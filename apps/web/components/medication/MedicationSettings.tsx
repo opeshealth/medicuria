@@ -14,14 +14,14 @@ import actions from "../shared-pickers/actions.module.css";
 type Row={kind:string;version:number;status:string;payloadHash:string;evidenceRef:string;proposedBy:string;approvedBy:string|null};
 const text={
  en:{title:"Medication content settings",intro:"A new version is used only after another authorised person approves it. Clinical content comes from the hospital's reviewed source; none is provided here.",
-  kind:"Setting",rules:"Rule package (reviewed content)",policy:"Authorization ticket policy",ttl:"Ticket validity (seconds, 1 to 86400)",inputs:"Required inputs, separated by commas",
-  ruleJson:"Rules (JSON list, as approved)",reasons:"Override reason codes, separated by commas (may be empty)",evidence:"Evidence reference (committee decision, document)",
-  propose:"Propose",approve:"Approve",retire:"Retire",version:"Version",status:"Status",none:"No version yet.",ok:"Saved.",invalid:"Check the values and the evidence reference.",
+  kind:"Setting",rules:"Rule package (reviewed content)",policy:"Release request validity",ttl:"How long a release request stays valid (seconds, 1 to 86400)",inputs:"Safety information required, separated by commas",
+  ruleJson:"Rules, pasted exactly as approved",reasons:"Reasons allowed for overriding a warning, separated by commas (may be empty)",evidence:"Evidence reference (committee decision, document)",
+  propose:"Propose",approve:"Approve",retire:"Retire",version:"Version",status:"Status",none:"Nothing has been proposed yet.",ok:"Saved.",invalid:"Check the values and the evidence reference.",
   states:{DRAFT:"Waiting for approval",ACTIVE:"In use",RETIRED:"Retired"} as Record<string,string>},
  fr:{title:"Paramètres du contenu médicamenteux",intro:"Une nouvelle version n'est utilisée qu'après l'approbation d'une autre personne autorisée. Le contenu clinique vient de la source revue de l'hôpital ; aucun n'est fourni ici.",
-  kind:"Paramètre",rules:"Ensemble de règles (contenu revu)",policy:"Politique des tickets d'autorisation",ttl:"Validité du ticket (secondes, 1 à 86400)",inputs:"Données requises, séparées par des virgules",
-  ruleJson:"Règles (liste JSON, telle qu'approuvée)",reasons:"Codes de motif de dérogation, séparés par des virgules (peut être vide)",evidence:"Référence de la preuve (décision du comité, document)",
-  propose:"Proposer",approve:"Approuver",retire:"Retirer",version:"Version",status:"État",none:"Aucune version pour l'instant.",ok:"Enregistré.",invalid:"Vérifiez les valeurs et la référence de la preuve.",
+  kind:"Paramètre",rules:"Ensemble de règles (contenu revu)",policy:"Validité des demandes de libération",ttl:"Durée de validité d'une demande de libération (secondes, 1 à 86400)",inputs:"Données requises, séparées par des virgules",
+  ruleJson:"Règles, collées exactement telles qu'approuvées",reasons:"Motifs admis pour déroger à un avertissement, séparés par des virgules (peut être vide)",evidence:"Référence de la preuve (décision du comité, document)",
+  propose:"Proposer",approve:"Approuver",retire:"Retirer",version:"Version",status:"État",none:"Rien n'a encore été proposé.",ok:"Enregistré.",invalid:"Vérifiez les valeurs et la référence de la preuve.",
   states:{DRAFT:"En attente d'approbation",ACTIVE:"En vigueur",RETIRED:"Retirée"} as Record<string,string>},
 };
 const subject=(r:Row)=>(r.kind==="M08_RULE_PACKAGE"?"rules-":"policy-")+r.version;

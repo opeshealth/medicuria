@@ -12,8 +12,8 @@ import {stateLabel} from "../../lib/clinical/server-message";
  */
 type Mode="safety"|"policy";
 const TEXT={
- en:{title:"Governed configuration (maker-checker)",safety:"Safety configuration kind",policy:"Administration policy",payload:"Configuration payload (JSON, supplied by the hospital)",
-  evidence:"Approval evidence reference",propose:"Propose draft",version:"Draft version",read:"Read draft",approve:"Approve this draft",proposedBy:"Proposed by",status:"Status",invalidJson:"The payload must be a JSON object.",
+ en:{title:"Governed configuration (maker-checker)",safety:"Safety configuration kind",policy:"Administration policy",payload:"Configuration content (JSON, supplied by the hospital)",
+  evidence:"Approval evidence reference",propose:"Propose draft",version:"Draft version",read:"Read draft",approve:"Approve this draft",proposedBy:"Proposed by",status:"Status",invalidJson:"The content must be a JSON object.",
   warn:"No configuration ships with Medicuria. Approval must be a different person from the maker.",done:"Saved. Draft version: ",approved:"Approved.",refused:"Refused: "},
  fr:{title:"Configuration gouvernée (double contrôle)",safety:"Type de configuration de sécurité",policy:"Politique d'administration",payload:"Contenu de la configuration (JSON, fourni par l'hôpital)",
   evidence:"Référence de la preuve d'approbation",propose:"Proposer le brouillon",version:"Version du brouillon",read:"Lire le brouillon",approve:"Approuver ce brouillon",proposedBy:"Proposé par",status:"État",invalidJson:"Le contenu doit être un objet JSON.",

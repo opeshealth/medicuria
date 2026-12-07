@@ -231,10 +231,10 @@ export function codeLabel(code,lang="en"){
 
 export const DOCTOR_TEXT=Object.freeze({
  en:{
-  title:"My work",lists:"Patient lists",subtitle:"Your patients and the work waiting for you, from the services you are authorised to read.",refresh:"Refresh",updated:"Updated {t}",
-  urgent:"Needs attention now",act:"Act now",urgentNone:"No urgent exceptions in the lists that could be read.",urgentPartial:"{n} of your lists could not be read, so this strip may be incomplete.",
+  lists:"Patient lists",updated:"Updated {t}",
+  urgent:"Needs attention now",act:"Act now",urgentNone:"No urgent exceptions in the lists that could be read.",
   labCritical:"Critical lab results to acknowledge",imagingCritical:"Critical imaging findings",obsCritical:"Critical observation alerts",triageEscalated:"Triage escalations and safety holds",referralsUrgent:"Emergency referrals open",medicationStop:"Medication orders with an open stop",
-  actions:"Quick actions",qa_note:"New note",qa_order:"New order",qa_find:"Find patient",qa_handover:"Handover",qa_allergy:"Record allergy",qa_intake:"Emergency intake",qa_assess:"Start assessment",qa_reassess:"Reassess",qa_surgicalCase:"Open surgical case",qa_readiness:"Review readiness",qa_operation:"Record operation",qa_referral:"Open pending referral",qa_prepareReferral:"Prepare referral",qa_handoverReview:"Review handover",qa_result:"Review result",
+  qa_note:"New note",qa_order:"New order",qa_find:"Find patient",qa_handover:"Handover",qa_allergy:"Record allergy",qa_intake:"Emergency intake",qa_assess:"Start assessment",qa_reassess:"Reassess",qa_surgicalCase:"Open surgical case",qa_readiness:"Review readiness",qa_operation:"Record operation",qa_referral:"Open pending referral",qa_prepareReferral:"Prepare referral",qa_handoverReview:"Review handover",qa_result:"Review result",
   patients:"My patients",patientsHint:"Active encounters in your care scope. Inpatients first, longest stay first.",
   clinic:"Today's clinic",clinicHint:"Appointments in your facility with a slot today, earliest first.",
   results:"Results to review",resultsHint:"Critical first, then the longest waiting.",
@@ -249,17 +249,17 @@ export const DOCTOR_TEXT=Object.freeze({
   lab:"Laboratory",imaging:"Imaging",criticalLab:"Critical value",verified:"Verified",escalated:"Escalated",
   SIGN:"Sign",COSIGN:"Co-sign",review:"Review required",stop:"Open stop",reassess:"Reassess",
   REFERRING:"Referring team",RECEIVING:"Receiving team",ready:"Ready",notReady:"Readiness not confirmed",
-  emergency:"Emergency",safetyHold:"Safety hold",paused:"Paused",unassigned:"Unassigned",
+  emergency:"Emergency",safetyHold:"Safety hold",paused:"Paused",
   open:"Open",openList:"Open full list",more:"{n} more in the full list",
   loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",unavailable:"Unavailable. This list could not be read, so this does not mean there is nothing waiting.",
   notConnected:"Not connected",mrn:"Record numbers are not shown: no medical record number scheme is configured. The reference is the first part of the patient identifier.",
-  stats:"At a glance",statPatients:"Active encounters",statInpatients:"Inpatients with a bed",statClinic:"Appointments today",statNotes:"Notes to sign",
+  
  },
  fr:{
-  title:"Mon travail",lists:"Listes de patients",subtitle:"Vos patients et le travail qui vous attend, issus des services que vous êtes autorisé à consulter.",refresh:"Actualiser",updated:"Mis à jour à {t}",
-  urgent:"À traiter maintenant",act:"À traiter",urgentNone:"Aucune urgence dans les listes qui ont pu être lues.",urgentPartial:"{n} de vos listes n’ont pas pu être lues ; ce bandeau peut être incomplet.",
+  lists:"Listes de patients",updated:"Mis à jour à {t}",
+  urgent:"À traiter maintenant",act:"À traiter",urgentNone:"Aucune urgence dans les listes qui ont pu être lues.",
   labCritical:"Résultats de laboratoire critiques à acquitter",imagingCritical:"Résultats d’imagerie critiques",obsCritical:"Alertes critiques de constantes",triageEscalated:"Escalades et blocages de sécurité au triage",referralsUrgent:"Orientations urgentes ouvertes",medicationStop:"Prescriptions avec un arrêt en cours",
-  actions:"Actions rapides",qa_note:"Nouvelle note",qa_order:"Nouvelle prescription",qa_find:"Rechercher un patient",qa_handover:"Transmission",qa_allergy:"Enregistrer une allergie",qa_intake:"Accueil urgence",qa_assess:"Commencer l’évaluation",qa_reassess:"Réévaluer",qa_surgicalCase:"Ouvrir le cas chirurgical",qa_readiness:"Examiner la préparation",qa_operation:"Enregistrer l’intervention",qa_referral:"Ouvrir une orientation en attente",qa_prepareReferral:"Préparer l’orientation",qa_handoverReview:"Examiner la transmission",qa_result:"Examiner le résultat",
+  qa_note:"Nouvelle note",qa_order:"Nouvelle prescription",qa_find:"Rechercher un patient",qa_handover:"Transmission",qa_allergy:"Enregistrer une allergie",qa_intake:"Accueil urgence",qa_assess:"Commencer l’évaluation",qa_reassess:"Réévaluer",qa_surgicalCase:"Ouvrir le cas chirurgical",qa_readiness:"Examiner la préparation",qa_operation:"Enregistrer l’intervention",qa_referral:"Ouvrir une orientation en attente",qa_prepareReferral:"Préparer l’orientation",qa_handoverReview:"Examiner la transmission",qa_result:"Examiner le résultat",
   patients:"Mes patients",patientsHint:"Séjours actifs dans votre périmètre de soins. Patients hospitalisés d’abord, durée de séjour la plus longue d’abord.",
   clinic:"Consultations du jour",clinicHint:"Rendez-vous de votre établissement avec un créneau aujourd’hui, du plus tôt au plus tard.",
   results:"Résultats à examiner",resultsHint:"Critiques d’abord, puis les plus anciens.",
@@ -274,10 +274,10 @@ export const DOCTOR_TEXT=Object.freeze({
   lab:"Laboratoire",imaging:"Imagerie",criticalLab:"Valeur critique",verified:"Validé",escalated:"Escaladé",
   SIGN:"Signer",COSIGN:"Contre-signer",review:"Revue requise",stop:"Arrêt en cours",reassess:"À réévaluer",
   REFERRING:"Équipe d’origine",RECEIVING:"Équipe d’accueil",ready:"Prêt",notReady:"Préparation non confirmée",
-  emergency:"Urgence vitale",safetyHold:"Blocage de sécurité",paused:"En pause",unassigned:"Non attribué",
+  emergency:"Urgence vitale",safetyHold:"Blocage de sécurité",paused:"En pause",
   open:"Ouvrir",openList:"Ouvrir la liste complète",more:"{n} de plus dans la liste complète",
   loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",unavailable:"Indisponible. Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",
   notConnected:"Non connecté",mrn:"Les numéros de dossier ne sont pas affichés : aucun schéma de numéro de dossier n’est configuré. La référence est le début de l’identifiant du patient.",
-  stats:"En bref",statPatients:"Séjours actifs",statInpatients:"Patients hospitalisés avec un lit",statClinic:"Rendez-vous du jour",statNotes:"Notes à signer",
+  
  },
 });

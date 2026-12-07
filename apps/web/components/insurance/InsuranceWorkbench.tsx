@@ -4,7 +4,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {FolderOpen,LogIn,RefreshCw} from "lucide-react";
-import {PanelAction,PatientBanner,StateMessage,useConfirmDialog} from "../dashboards/kit";
+import {PanelAction,PatientBanner,StateMessage,TabList,useConfirmDialog} from "../dashboards/kit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -43,8 +43,8 @@ const dictionary={
   empty:"No records found.",loading:"Loading",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
   unavailable:"Insurance service unavailable.",invalid:"Some values are missing or not in the expected format. Check the 64-character SHA-256 values, the dates and the amounts (whole numbers).",
   success:"Saved.",
-  warning:"Payer rules, accepted codes and prices are set up by the hospital and are never assumed. Anything not set up is refused. Amounts come from billing and are shown in the smallest unit of the currency, without decimals.",
-  notCertified:"Not accepted for production: independent review, payer contracts and the link with billing are outstanding.",
+  
+  
   confirmSubmit:"Send this version to the payer? It cannot be changed or undone afterwards.",confirmSettle:"Record this settlement in billing? This cannot be undone.",
   confirmCancel:"Cancel this record? This cannot be undone.",confirmAppeal:"Submit this appeal to the payer?",
   patient:"Patient",payer:"Payer",policy:"Policy reference",member:"Member reference",holder:"Policy holder reference",from:"Coverage from",to:"Coverage to",
@@ -74,8 +74,8 @@ const dictionary={
   empty:"Aucun dossier.",loading:"Chargement",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Service d'assurance indisponible.",invalid:"Des valeurs manquent ou ne sont pas au format attendu. Vérifiez les valeurs SHA-256 de 64 caractères, les dates et les montants (nombres entiers).",
   success:"Enregistré.",
-  warning:"Les règles du payeur, les codes acceptés et les tarifs sont paramétrés par l'hôpital et jamais supposés. Tout élément non paramétré est refusé. Les montants proviennent de la facturation et sont affichés dans la plus petite unité de la devise, sans décimales.",
-  notCertified:"Non accepté pour la production : revue indépendante, contrats avec les payeurs et liaison avec la facturation en attente.",
+  
+  
   confirmSubmit:"Envoyer cette version au payeur ? Elle ne pourra plus être modifiée ni annulée.",confirmSettle:"Enregistrer ce règlement dans la facturation ? Action irréversible.",
   confirmCancel:"Annuler ce dossier ? Action irréversible.",confirmAppeal:"Soumettre cet appel au payeur ?",
   patient:"Patient",payer:"Payeur",policy:"Référence de la police",member:"Référence du membre",holder:"Référence du titulaire",from:"Couverture du",to:"Couverture au",
@@ -180,10 +180,10 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
    <h1>{current[lang]}</h1>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’assurance":"Insurance tasks"}>
+  {/* The role menu already lists these pages; the strip is only for a page opened outside the menu frame. */}
+  <OutsideShell><nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’assurance":"Insurance tasks"}>
    {screens.map(s=><Link key={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}
-  </nav>
-  <p className={styles.notice} role="note">{t.warning}</p>
+  </nav></OutsideShell>
   <div className={styles.head}><h2>{t.work}{state==="ready"&&first.length>0?" · "+t.waiting+(lang==="fr"?" : ":": ")+waiting:""}</h2><PanelAction onClick={()=>{if(!busy){void refresh();setStamp(s=>s+1);}}} icon={RefreshCw}>{t.refresh}</PanelAction></div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="signin"&&<StateMessage kind="login" message={t.signin} action={<PanelAction href={screenPath("G-S01")} icon={LogIn}>{lang==="fr"?"Se connecter":"Sign in"}</PanelAction>}/>}
@@ -191,8 +191,8 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
   {state==="error"&&<StateMessage kind="error" title={t.unavailable} message={failure?insuranceRefusal(failure,lang):t.unavailable}/>}
   {notice&&usable&&<p className={styles.notice} role={bad?"alert":"status"} aria-live="polite">{notice}</p>}
   {usable&&<div className={styles.panel}>
-   {filters[screen].length>0&&<label className={styles.field}>{t.status}<select value={filter} onChange={e=>setFilter(e.target.value)}>
-    <option value="">{t.all}</option>{filters[screen].map(s=><option key={s} value={s}>{name(s)}</option>)}</select></label>}
+   {filters[screen].length>0&&<TabList idPrefix="m20-status" label={t.status} active={filter} onChange={setFilter}
+    tabs={[{key:"",label:t.all},...filters[screen].map(s=>({key:s,label:name(s)}))].map(tab=>tab.key===filter&&state==="ready"?{...tab,count:rows.length}:tab)}/>}
    {state!=="ready"?null:!rows.length?<StateMessage kind="empty" message={t.empty}/>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.payer}</th><th scope="col">{t.status}</th><th scope="col">{route==="coverages"?t.coveragePeriod:t.total}</th><th scope="col">{t.created}</th><th scope="col">{t.record}</th></tr></thead>
     <tbody>{sorted.map(row=><tr key={row.id}>
@@ -231,7 +231,6 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
    {screen==="M20-S06"&&selected&&status==="ADJUDICATED"&&<div key={selected.id}><AppealForm x={x} claim={selected} decisions={adjudications}/><SettlementForm x={x} claim={selected}/></div>}
    {screen==="M20-S06"&&selected&&status==="APPEALED"&&<AppealDecisionForm key={selected.id} x={x} claim={selected} appeals={appeals}/>}
   </div>}
-  <p className={styles.footer}>{t.notCertified}</p>
   {dialog}
  </section>;
 }

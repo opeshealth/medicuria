@@ -1,11 +1,4 @@
 /* Diagnostics role homes. Medicuria v2.2 clean clinical light mode; tokens from apps/web/app/globals.css only. */
-.home{margin-bottom:clamp(28px,3vw,44px);min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
-.header{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin:0 0 20px}
-.header h2{margin:0;font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);color:var(--navy)}
-@media(max-width:767px){.header h2{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
-.header p{margin:4px 0 0;color:var(--muted);font-size:.875rem;line-height:1.43}
-.headerActions{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
-.headerActions .readAt{margin:0;font-variant-numeric:tabular-nums}
 
 .urgent{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
 .urgent li{min-width:0}
@@ -22,7 +15,7 @@
 .open svg{width:20px;height:20px;fill:none}
 .more{font-size:.875rem;margin:10px 0 0;display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;color:var(--muted);font-variant-numeric:tabular-nums}
 .moreActions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.expandBtn{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.expandBtn{display:inline-flex;align-items:center;gap:var(--space-2);min-height:40px;padding:6px 12px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:600;cursor:pointer;white-space:nowrap}
 .expandBtn:hover{background:var(--surface-hover);border-color:var(--navy)}
 .expandBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
@@ -34,10 +27,6 @@
 .waitValue[data-tone="urgent"]{color:var(--danger);font-weight:700}
 
 /* Priority and type words stay on one line; the table frame scrolls instead. */
-@media(min-width:601px){.home td:first-child>span{white-space:nowrap}}
-
-.gap{margin-top:16px;padding:12px 16px;border-radius:8px;background:var(--subtle);font-size:.875rem;line-height:1.43}
-.gap p{margin:0}.gap strong{display:block;margin-bottom:8px;color:var(--navy)}
 
 /* Interactive filter chips & search toolbar */
 .countRow{display:flex;flex-wrap:wrap;gap:14px 28px;margin:0 0 12px}
@@ -82,43 +71,28 @@
 .chipPrimary:focus-visible,.chipUrgent:focus-visible,.chipAction:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
 @media(max-width:600px){
- .header{align-items:flex-start}
- .headerActions{width:100%}
+ 
+ 
  .urgent a,.urgent li>span{grid-template-columns:22px auto minmax(0,1fr)}
  .urgent a>svg:last-child{display:none}
  .searchBox{max-width:100%}
 }
-@media(forced-colors:active){.urgent a,.urgent li>span,.filterChip,.filterChipActive,.toggleChip,.toggleChipActive,.chipPrimary,.chipUrgent,.chipAction,.gap{border-color:CanvasText}}
+@media(forced-colors:active){.urgent a,.urgent li>span,.filterChip,.filterChipActive,.toggleChip,.toggleChipActive,.chipPrimary,.chipUrgent,.chipAction{border-color:CanvasText}}
 
 .calm{margin:0}
 @media(max-width:767px){.open,.chipPrimary,.chipUrgent,.chipAction,.toggleChip,.toggleChipActive,.expandBtn{min-height:48px}}
-
-.header .area{margin:2px 0 0;font-size:1rem;line-height:1.5;max-width:80ch}
-.date{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-control);color:var(--navy);font-size:.875rem;font-weight:500;white-space:nowrap}
-.date svg{width:20px;height:20px;fill:none;flex-shrink:0}
-.headerActions button{gap:8px;padding:10px 16px;border:1px solid var(--control-border);background:var(--surface);color:var(--navy)}
-.headerActions button:hover{background:var(--surface-hover);text-decoration:none}
 
 .banner{min-width:0}
 .banner[data-alert]>section{background:var(--danger-bg);border-color:var(--danger);padding:var(--card-padding-compact) var(--card-padding)}
 .banner[data-alert]>section h2{color:var(--danger);font-size:1.0625rem;font-weight:700}
 .banner[data-alert]>section h2 svg{color:var(--danger)}
 
-.actions{min-width:0}
-.actions ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.actions a{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-control);color:var(--navy);font-size:.875rem;line-height:1.43;font-weight:600;text-align:center;text-decoration:none;overflow-wrap:anywhere}
-.actions a svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
-.actions a:hover{background:var(--surface-hover)}
-.actions li:first-child a{background:var(--navy);border-color:var(--navy);color:var(--surface)}
-.actions li:first-child a:hover{background:var(--nav-hover)}
-.actions a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-
 .board{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
 @media(min-width:1200px){.board{grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}}
 .queue{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px var(--card-padding) var(--card-padding);min-width:0}
 .queue section,.queue section[data-tone]{border:0;border-radius:0;padding:16px 0 0}
 /* The selected tab already names the list. */
-.queue section>div:first-child h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.queue section>div:first-child h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0 -4px}
 .tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px;white-space:nowrap}
 .tabs button:hover{color:var(--navy);background:var(--surface-hover)}
@@ -145,17 +119,25 @@
 .qcOperator{display:flex;align-items:center;gap:8px;font-size:.8125rem}
 .qcInput{min-height:40px;padding:4px 8px;border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--text);max-width:120px;font:inherit}
 .qcRow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);cursor:pointer}
-.qcRow[data-ok]{background:var(--good-bg)}
+.qcRow[data-ok]{background:var(--success-bg)}
 .qcRowMain{display:flex;align-items:center;gap:8px}
 .qcShift{color:var(--muted);font-size:.75rem}
 .qcSummary{margin:4px 0 0;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
 
 @media(max-width:600px){
- .date{width:100%;justify-content:center}
- .headerActions button{width:100%;justify-content:center}
+ 
+ 
  .queue{padding:4px 12px 12px}
  .tabs button{flex:1 1 45%}
 }
-@media(max-width:767px){.actions a,.headerActions button,.tabs button{min-height:48px}}
-@media(forced-colors:active){.queue,.date,.actions a,.headerActions button{border-color:CanvasText}.tabs button:is([aria-selected="true"],[aria-pressed="true"]){border-bottom-color:Highlight}}
-@media(max-width:600px){.actions ul{display:grid;grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){.tabs button{min-height:48px}}
+@media(forced-colors:active){.queue{border-color:CanvasText}.tabs button:is([aria-selected="true"],[aria-pressed="true"]){border-bottom-color:Highlight}}
+
+/* Counts by status: one compact list, quiet at zero. */
+.statusRows{list-style:none;margin:0;padding:0;display:grid;min-width:0}
+.statusRows li{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);min-height:var(--table-row-height);min-width:0;font-size:var(--type-label)}
+.statusRows li+li{border-top:1px solid var(--divider)}
+.statusRows li>span:first-child{flex:1 1 140px;min-width:0;font-weight:600;color:var(--text)}
+.statusRows li[data-zero]>span:first-child{font-weight:400;color:var(--muted)}
+.statusRows strong{font-size:var(--type-card-title);font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums}
+.statusQuiet{color:var(--muted)}

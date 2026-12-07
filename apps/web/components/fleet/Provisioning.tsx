@@ -63,7 +63,7 @@ function Body(){
      <strong>{x.tenantName}</strong> <span className={styles.mono}>{x.tenantKey}</span> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"prov",x.status)}</Badge>
      <p className={styles.hint}>{x.region} · {t(`pr.${x.tier}` as Key)} · {x.capacityUnits} · {t(`pr.${x.storageIsolation}` as Key)} · {t(`pr.${x.residencyPolicy}` as Key)}</p>
      {x.failureCode&&<p className={styles.hint}>{x.failureCode}</p>}
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setNote("");setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
+     <button type="button" className="button-secondary" aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setNote("");setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
@@ -81,4 +81,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Provisioning(){return <FlFrame active="provisioning" title="pr.title" intro="pr.intro"><Body/></FlFrame>;}
+export default function Provisioning(){return <FlFrame active="provisioning" intro="pr.intro"><Body/></FlFrame>;}

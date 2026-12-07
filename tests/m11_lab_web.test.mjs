@@ -49,19 +49,24 @@ test("the laboratory BFF allows exactly the documented routes", () => {
 
 test("M11-S01..S09 render through the one canonical route, bilingual, labelled, with live regions and no built-in clinical content", () => {
  const page=read(root+"app/workforce/clinical/[screenId]/page.tsx");
- const ui=read(root+"components/lab/LabWorkbench.tsx");
+ // The laboratory screens are split by step; the markers below are looked for across all of them.
+ const code=["LabWorkbench.tsx","lab-kit.tsx","LabSpecimenSteps.tsx","LabResultSteps.tsx","LabSettings.tsx"].map(f=>read(root+"components/lab/"+f));
+ const ui=[...code,read(root+"components/lab/lab-text.ts")].join(" ");
  const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register.filter(s=>s.module==="M11");
  assert.deepEqual(canon.map(s=>s.id),["M11-S01","M11-S02","M11-S03","M11-S04","M11-S05","M11-S06","M11-S07","M11-S08","M11-S09"]);
  assert.ok(page.includes('screen.module==="M11"')&&page.includes("<LabWorkbench screen={screenId as LabScreen}/>"));
  for (const c of canon) assert.ok(ui.includes('"'+c.id+'"'), c.id);
  for (const [en,fr] of [["Laboratory orders","Demandes de laboratoire"],["Specimen receipt and rejection","Réception et rejet d'échantillon"],["Critical result acknowledgement","Accusé de réception des résultats critiques"],["Laboratory report and amendment","Rapport de laboratoire et rectification"]]) assert.ok(ui.includes(en)&&ui.includes(fr), en);
- for (const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}","<WorklistTable","crypto.randomUUID()",'bff<','"lab"','"module_not_authorized"','"cell_not_integrated"']) assert.ok(ui.includes(marker), marker);
+ for (const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"<Field ","<PatientBanner","<StateMessage","<TabList","lang={lang}","<WorklistTable","crypto.randomUUID()",'bff<','"lab"','"module_not_authorized"','"cell_not_integrated"']) assert.ok(ui.includes(marker), marker);
  assert.ok(!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
  // no scope, provenance or server-derived member can be sent from the browser
- assert.ok(!/tenantId|facilityId|actorId|[{,]\s*(enteredBy|verifiedBy|interpretation|status)\s*:/.test(ui.slice(ui.indexOf("function Orders"))), "no forged scope or flag members in request bodies");
+ assert.ok(!/tenantId|facilityId|actorId|[{,]\s*(enteredBy|verifiedBy|interpretation|status)\s*:/.test(code.join(" ")), "no forged scope or flag members in request bodies");
  // no clinical vocabulary, unit, range or threshold literal
  for (const word of ["mmol","mg/dL","g/L","potassium","glucose","haemoglobin","hemoglobin","creatinine","sodium","LOINC"]) assert.ok(!ui.toLowerCase().includes(word.toLowerCase()), word);
- assert.ok(ui.includes("NOT EVALUATED")&&ui.includes("NON ÉVALUÉ")&&ui.includes("NOT CONFIGURED")&&ui.includes("NON CONFIGURÉ"));
+ // a result with no configured range says so in plain words, in both languages, and the missing set-up is named
+ assert.ok(ui.includes("Not checked against a range")&&ui.includes("Non comparé à un intervalle")&&ui.includes("Reference ranges or critical limits are not set up yet")&&ui.includes("ne sont pas encore configurés"));
+ // no enum name in capitals is shown as text
+ assert.ok(!ui.includes("NOT EVALUATED")&&!ui.includes("NOT CONFIGURED"));
  // time alone never closes a critical result: no timeout action exists in the screens
  assert.ok(ui.includes("Time alone never closes a critical result")&&ui.includes("Le temps seul ne clôt jamais")&&!ui.includes("/timeout"));
  // label printing and analyzer binding are not faked
@@ -75,5 +80,5 @@ test("the shared BFF client knows the lab base and nothing else changed in it", 
 
 test("clinical laboratory order workbench mounts the authorized expected-result queue",()=>{
  const workbench=read("apps/web/components/lab/LabWorkbench.tsx");
- assert.ok(workbench.includes('num==="S01"')&&workbench.includes('<ExpectedResultWorklist lang={lang}/>'));
+ assert.ok(workbench.includes("onOrders&&")&&workbench.includes('<ExpectedResultWorklist lang={lang}/>'));
 });

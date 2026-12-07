@@ -13,7 +13,7 @@ type Inc={id:string;number:number;title:string;severity:string;status:string;ser
 type Board={services:{serviceKey:string;name:string}[]};
 
 function Body(){
- const {t,lang}=useRl();
+ const {t,lang,who}=useRl();
  const [page,setPage]=useState(0);const [sel,setSel]=useState("");
  const [title,setTitle]=useState("");const [sev,setSev]=useState("SEV3");const [svc,setSvc]=useState("");const [impact,setImpact]=useState("");
  const [text,setText]=useState("");const [kind,setKind]=useState("NOTE");const [owner,setOwner]=useState("");const [ev,setEv]=useState("");
@@ -52,7 +52,7 @@ function Body(){
      <strong>#{x.number} {x.title}</strong> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"inc",x.status)}</Badge> <Badge tone={x.severity==="SEV1"?"danger":"neutral"}>{enumLabel(lang,"sev",x.severity)}</Badge>
      {x.ackOverdue&&<> <Badge tone="danger">{t("in.overdue")}</Badge></>}
      <p className={styles.hint}>{x.serviceKey??"—"} · {fmtTime(lang,x.declaredAt)}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
+     <button type="button" className="button-secondary" aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
@@ -61,7 +61,7 @@ function Body(){
    <h2 id="w-h">{t("nav.incidents")}</h2>
    {!sel?<p className={styles.hint}>{t("in.pick")}</p>:detail.phase==="loading"&&!i?<Loading/>:detail.phase==="failed"?<FailureView failure={detail.failure!} onRetry={detail.reload}/>:!i?<Empty/>:<>
     <p><strong>#{i.number} {i.title}</strong> · {i.impact}</p>
-    <p className={styles.hint}>{t("in.sla",{n:i.ackSlaMinutes??0})} · {t("in.level")}: {i.escalationLevel} · {t("in.owner")}: <span>{i.ownerId?(people.find(i.ownerId)?.displayName??i.ownerId.slice(0,8)):"—"}</span></p>
+    <p className={styles.hint}>{t("in.sla",{n:i.ackSlaMinutes??0})} · {t("in.level")}: {i.escalationLevel} · {t("in.owner")}: <span>{i.ownerId?(people.find(i.ownerId)?.displayName??who(i.ownerId)):"—"}</span></p>
     <h3>{t("in.timeline")}</h3>
     <ul className={styles.timeline}>{(i.timeline??[]).map((x,k)=><li key={k}><strong>{stateWord(lang,x.kind)}</strong> {x.text} <span className={styles.hint}>{fmtTime(lang,x.at)}</span></li>)}</ul>
     <div className={styles.formGrid}>
@@ -83,4 +83,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Incidents(){return <RlFrame active="incidents" title="in.title" intro="in.intro"><Body/></RlFrame>;}
+export default function Incidents(){return <RlFrame active="incidents" intro="in.intro"><Body/></RlFrame>;}

@@ -23,6 +23,6 @@ export default function ConnectionIndicator(){
  const label=link==="online"?t("ind.online"):link==="offline"?t("ind.offline"):link==="unreachable"?t("ind.unreachable"):t("state.loading");
  return <div className={styles.actions} role="status" aria-live="polite" aria-label={t("ind.label")}>
   <Badge tone={link==="online"?"ok":link==="checking"?"neutral":"warn"}>{label}</Badge>
-  <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>void probe()}><RefreshCw className="icon-md" aria-hidden="true"/>{t("ind.check")}</button>
+  <button type="button" className="button-secondary" onClick={()=>void probe()}><RefreshCw className="icon-md" aria-hidden="true"/>{t("ind.check")}</button>
  </div>;
 }

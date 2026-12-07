@@ -24,15 +24,15 @@ export const PRINT_TEXT={
  en:{printLabel:"Print label",printList:"Print restock list",print:"Print",close:"Close",labelTitle:"Dispense label",listTitle:"Restock list",
   patient:"Patient",medicine:"Medicine",quantity:"Quantity",batch:"Batch",expiry:"Expiry",dispensed:"Dispensed",dispenser:"Dispensed by",ref:"Ref.",printed:"Printed",
   labelNote:"Recorded dispense details only.",
-  product:"Product",location:"Location code",available:"Available",reserved:"Reserved",status:"Status",level:"Reorder level",shown:"Shown",selection:"Selection",items:"batches",
-  noLevel:"No reorder level is configured for these items. The list shows the batches selected by the filter above, as read from the server.",
-  atLevel:"Batches at or below the reorder level reported by the server.",noneAtLevel:"No batch is at or below its reorder level.",empty:"Nothing to show."},
+  product:"Product",location:"Storage location",available:"Available",reserved:"Reserved",status:"Status",level:"Reorder level",shown:"Shown",selection:"Selection",items:"batches",
+  noLevel:"Your hospital has not set a reorder level for these items. The list shows the batches chosen with the filter above.",
+  atLevel:"Batches at or below their reorder level.",noneAtLevel:"No batch is at or below its reorder level.",empty:"Nothing to show."},
  fr:{printLabel:"Imprimer l’étiquette",printList:"Imprimer la liste de réapprovisionnement",print:"Imprimer",close:"Fermer",labelTitle:"Étiquette de dispensation",listTitle:"Liste de réapprovisionnement",
   patient:"Patient",medicine:"Médicament",quantity:"Quantité",batch:"Lot",expiry:"Péremption",dispensed:"Dispensé",dispenser:"Dispensé par",ref:"Réf.",printed:"Imprimé",
   labelNote:"Détails de dispensation enregistrés uniquement.",
-  product:"Produit",location:"Code d’emplacement",available:"Disponible",reserved:"Réservé",status:"État",level:"Seuil de réapprovisionnement",shown:"Affichage",selection:"Sélection",items:"lots",
-  noLevel:"Aucun seuil de réapprovisionnement n’est défini pour ces articles. La liste présente les lots retenus par le filtre ci-dessus, tels que lus sur le serveur.",
-  atLevel:"Lots au seuil de réapprovisionnement ou en dessous, selon le serveur.",noneAtLevel:"Aucun lot n’est au seuil de réapprovisionnement ou en dessous.",empty:"Rien à afficher."},
+  product:"Produit",location:"Emplacement de stockage",available:"Disponible",reserved:"Réservé",status:"État",level:"Seuil de réapprovisionnement",shown:"Affichage",selection:"Sélection",items:"lots",
+  noLevel:"Aucun seuil de réapprovisionnement n’est défini pour ces articles. La liste présente les lots retenus par le filtre ci-dessus.",
+  atLevel:"Lots au seuil de réapprovisionnement ou en dessous.",noneAtLevel:"Aucun lot n’est au seuil de réapprovisionnement ou en dessous.",empty:"Rien à afficher."},
 } as const;
 
 /** Fields of the dispense label, in print order. A field the record does not carry is omitted. Pure, so it can be tested. */

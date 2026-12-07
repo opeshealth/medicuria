@@ -1,16 +1,13 @@
 "use client";
-import {Archive,CalendarClock,Play,Plus,Power,RefreshCw,RotateCcw,Send,Trash2} from "lucide-react";
+import {Archive,CalendarClock,LogIn,Play,Plus,Power,RefreshCw,RotateCcw,Send,Trash2} from "lucide-react";
 import {showTime} from "../../lib/facility-profile";
-import {stateWord} from "../reliability/state-words";
-import {RefusalState} from "../app-shell/RefusalState";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useState} from "react";
 import {api,uuid,code,type Row} from "../../lib/integrations/client";
-import {Field,FormActions,FormError,FormSection,RequiredNote,useConfirmDialog} from "../dashboards/kit";
+import {Badge,Button,Field,FormActions,FormError,FormSection,Panel,PanelAction,RequiredNote,StateMessage,WorklistTable,useConfirmDialog} from "../dashboards/kit";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
-import {messageName,refusal} from "./labels";
-import actions from "../shared-pickers/actions.module.css";
+import {messageName,refusal,statusTone,word} from "./labels";
 import styles from "../../app/workforce/integrations/integrations.module.css";
-import v24 from "./v24.module.css";
 
 type Locale="en"|"fr";
 type Any=Row&{direction?:string;adapter_code?:string;attempt_no?:number;outcome?:string;
@@ -18,40 +15,43 @@ type Any=Row&{direction?:string;adapter_code?:string;attempt_no?:number;outcome?
  attempts_made?:number;replay_id?:string;mapping_version_id?:string};
 type Picks={maps:Any[]|null;replays:Any[]|null;messages:Any[]|null;failure:ReadFailure|null};
 const text={
- en:{title:"Event-type registry, delivery and dead letters",loading:"Loading",signin:"Hospital login required.",
-  forbidden:"Your role cannot access these records.",error:"Integration service unavailable",
-  empty:"No authorized records found.",refresh:"Refresh",ref:"Message",registry:"Event-type registry",
-  eventType:"Event type",direction:"Direction",adapter:"Adapter code (optional)",mapping:"Approved mapping (optional)",
-  create:"Register event type (draft)",activate:"Activate (independent checker)",retire:"Retire",
-  delivery:"Delivery of approved replays",replay:"Approved replay",deadline:"Deadline in seconds (optional)",deadlineHint:"60 to 86400. Empty uses the hospital setting.",
-  schedule:"Start bounded retry schedule",dispatch:"Record one manual attempt",
-  runDue:"Run due deliveries now",confirmRun:"Run the delivery worker now? Configured adapters may contact partners.",
-  schedules:"Retry schedules",attempts:"Delivery attempts",dead:"Dead letters",
-  discard:"Discard",recommend:"Recommend replay",confirmDiscard:"Discard this dead letter permanently? This is recorded and cannot be undone.",
-  status:"Status",invalid:"Check the marked fields.",badCode:"2 to 64 capital letters, digits or underscores, starting with a letter.",badDeadline:"Enter a whole number from 60 to 86400.",pickReplay:"Choose an approved replay.",none:"None",choose:"Select",noReplays:"No approved replay is waiting.",attemptNo:"Attempt",unnamed:"Message not in the recent list",claimed:"deliveries claimed: ",denied:"Action denied: ",done:"Server accepted: ",
-  noAdapter:"No network adapter is shipped; unconfigured delivery fails closed and dead-letters after 3 attempts.",
-  next:"Next attempt",tries:"Attempts",select:"Select"},
- fr:{title:"Registre des événements, livraisons et lettres mortes",loading:"Chargement",signin:"Connexion hospitalière requise.",
-  forbidden:"Votre rôle ne permet pas cet accès.",error:"Service d'intégration indisponible",
-  empty:"Aucun enregistrement autorisé.",refresh:"Actualiser",ref:"Message",registry:"Registre des types d'événements",
-  eventType:"Type d'événement",direction:"Direction",adapter:"Code de l'adaptateur (facultatif)",mapping:"Correspondance approuvée (facultatif)",
-  create:"Enregistrer le type (brouillon)",activate:"Activer (contrôleur indépendant)",retire:"Retirer",
-  delivery:"Livraison des reprises approuvées",replay:"Reprise approuvée",deadline:"Délai en secondes (facultatif)",deadlineHint:"60 à 86400. Vide : paramètre de l'hôpital.",
-  schedule:"Lancer le calendrier de reprises borné",dispatch:"Enregistrer une tentative manuelle",
-  runDue:"Exécuter les livraisons échues",confirmRun:"Exécuter le traitement maintenant ? Les adaptateurs configurés peuvent contacter les partenaires.",
-  schedules:"Calendriers de reprise",attempts:"Tentatives de livraison",dead:"Lettres mortes",
-  discard:"Écarter",recommend:"Recommander la reprise",confirmDiscard:"Écarter définitivement cette lettre morte ? L'action est journalisée et irréversible.",
-  status:"État",invalid:"Vérifiez les champs signalés.",badCode:"2 à 64 majuscules, chiffres ou tirets bas, en commençant par une lettre.",badDeadline:"Saisissez un nombre entier de 60 à 86400.",pickReplay:"Choisissez une reprise approuvée.",none:"Aucune",choose:"Choisir",noReplays:"Aucune reprise approuvée en attente.",attemptNo:"Tentative",unnamed:"Message hors de la liste récente",claimed:"livraisons prises en charge : ",denied:"Action refusée : ",done:"Accepté par le serveur : ",
-  noAdapter:"Aucun adaptateur réseau n'est livré ; une livraison non configurée échoue en sécurité et passe en lettre morte après 3 tentatives.",
-  next:"Prochaine tentative",tries:"Tentatives",select:"Sélectionner"}
+ en:{loading:"Loading message types and deliveries",signin:"Sign in with your hospital account to see this list.",signIn:"Sign in",
+  forbidden:"Your role cannot see these records. Ask an administrator if you need them.",error:"Message types and deliveries could not be loaded. Nothing was changed.",
+  empty:"Nothing here yet.",refresh:"Refresh",ref:"Message",registry:"Message types",newType:"Register a message type",
+  eventType:"Message type",direction:"Direction",adapter:"Connection code",mapping:"Approved mapping",
+  create:"Register message type",activate:"Activate as second person",retire:"Retire",
+  delivery:"Send approved messages again",replay:"Message approved for sending again",deadline:"Deadline in seconds",deadlineHint:"60 to 86400. Empty uses the hospital setting.",
+  schedule:"Start timed attempts",dispatch:"Record one manual attempt",
+  runDue:"Run due deliveries now",confirmRun:"Run the due deliveries now? Partners with a connection set up may be contacted.",
+  schedules:"Planned attempts",attempts:"Delivery attempts",dead:"Messages that could not be delivered",
+  discard:"Set aside",recommend:"Advise sending again",confirmDiscard:"Set aside for good the message {name}? This is recorded with your name and cannot be undone.",
+  confirmOn:"{action}: {name}? The decision is recorded with your name.",
+  status:"Status",outcome:"Outcome",actions:"Actions",invalid:"Check the marked fields.",badCode:"2 to 64 capital letters, digits or underscores, starting with a letter.",badDeadline:"Enter a whole number from 60 to 86400.",pickReplay:"Choose a message approved for sending again.",none:"None",choose:"Select",noReplays:"No approved message is waiting.",attemptNo:"Attempt",unnamed:"Message not in the recent list",claimed:"deliveries started: ",denied:"Not done: ",done:"Saved: ",
+  noAdapter:"No partner connection is set up yet: a delivery with no connection fails and is set aside after 3 attempts.",
+  next:"Next attempt",tries:"Attempts"},
+ fr:{loading:"Chargement des types de messages et des remises",signin:"Connectez-vous avec votre compte hospitalier pour voir cette liste.",signIn:"Se connecter",
+  forbidden:"Votre rôle ne permet pas de voir ces enregistrements. Adressez-vous à un administrateur si nécessaire.",error:"Les types de messages et les remises n’ont pas pu être chargés. Rien n’a été modifié.",
+  empty:"Rien ici pour le moment.",refresh:"Actualiser",ref:"Message",registry:"Types de messages",newType:"Enregistrer un type de message",
+  eventType:"Type de message",direction:"Sens",adapter:"Code de la connexion",mapping:"Correspondance approuvée",
+  create:"Enregistrer le type de message",activate:"Activer en seconde personne",retire:"Retirer",
+  delivery:"Renvoyer les messages approuvés",replay:"Message approuvé pour renvoi",deadline:"Délai en secondes",deadlineHint:"60 à 86400. Vide : paramètre de l'hôpital.",
+  schedule:"Lancer les tentatives planifiées",dispatch:"Enregistrer une tentative manuelle",
+  runDue:"Exécuter les remises échues",confirmRun:"Exécuter les remises échues maintenant ? Les partenaires dont la connexion est configurée peuvent être contactés.",
+  schedules:"Tentatives planifiées",attempts:"Tentatives de remise",dead:"Messages non distribuables",
+  discard:"Écarter",recommend:"Conseiller le renvoi",confirmDiscard:"Écarter définitivement le message {name} ? L'action est enregistrée avec votre nom et irréversible.",
+  confirmOn:"{action} : {name} ? La décision est enregistrée avec votre nom.",
+  status:"État",outcome:"Résultat",actions:"Actions",invalid:"Vérifiez les champs signalés.",badCode:"2 à 64 majuscules, chiffres ou tirets bas, en commençant par une lettre.",badDeadline:"Saisissez un nombre entier de 60 à 86400.",pickReplay:"Choisissez un message approuvé pour renvoi.",none:"Aucune",choose:"Choisir",noReplays:"Aucun message approuvé en attente.",attemptNo:"Tentative",unnamed:"Message hors de la liste récente",claimed:"remises lancées : ",denied:"Non effectué : ",done:"Enregistré : ",
+  noAdapter:"Aucune connexion partenaire n'est encore configurée : une remise sans connexion échoue et le message est écarté après 3 tentatives.",
+  next:"Prochaine tentative",tries:"Tentatives"}
 } as const;
 type Lists={types:Any[];sched:Any[];att:Any[];dead:Any[]};
+/** Message types, deliveries and undelivered messages of the message monitor. Each list is its own titled section. */
 export function RegistryPanel({lang}:{lang:Locale}){
  const t=text[lang];
  const {ask,dialog}=useConfirmDialog(lang);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [lists,setLists]=useState<Lists>({types:[],sched:[],att:[],dead:[]});
- const [notice,setNotice]=useState("");const [busy,setBusy]=useState(false);
+ const [notice,setNotice]=useState("");const [saved,setSaved]=useState("");const [busy,setBusy]=useState(false);
  const [eventType,setEventType]=useState("");const [direction,setDirection]=useState("INBOUND");
  const [adapter,setAdapter]=useState("");const [mapping,setMapping]=useState("");
  const [replay,setReplay]=useState("");const [deadline,setDeadline]=useState("");
@@ -62,7 +62,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
   const res=await Promise.all(names.map(n=>api<Any[]>("GET",n,{query:{limit:50}})));
   const bad=res.find(r=>!r.ok);
   if(bad&&!bad.ok){
-   setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");setNotice(bad.error);return;
+   setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");return;
   }
   const d=res.map(r=>r.ok?r.data:[]);
   setLists({types:d[0],sched:d[1],att:d[2],dead:d[3]});setState("ready");
@@ -72,27 +72,28 @@ export function RegistryPanel({lang}:{lang:Locale}){
    failure:failed&&!failed.ok?{status:failed.status,code:failed.error}:null});
  },[]);
  useEffect(()=>{void refresh();},[refresh]);
+ useAutoRefresh(refresh,!busy&&state!=="signin"&&state!=="forbidden");
  const run=async(path:string,body:object)=>{
   if(busy)return;
-  setBusy(true);setNotice("");
+  setBusy(true);setNotice("");setSaved("");
   try{
    const r=await api<{status?:string;claimed?:number}>("POST",path,{body});
    if(!r.ok){setNotice(t.denied+refusal(r.error,lang));return;}
    setTried("");
    await refresh();
-   setNotice(t.done+(r.data.status?stateWord(lang,r.data.status):t.claimed+(r.data.claimed??0)));
+   setSaved(t.done+(r.data.status?word(lang,r.data.status):t.claimed+(r.data.claimed??0)));
   }finally{setBusy(false);}
  };
  const typeBad={eventType:!code.test(eventType),adapter:!!adapter&&!code.test(adapter)};
  const seconds=deadline.trim()===""?null:Number(deadline);
  const deadlineBad=seconds!==null&&(!Number.isInteger(seconds)||seconds<60||seconds>86400);
  const registerType=()=>{
-  setTried("type");setNotice("");
+  setTried("type");setNotice("");setSaved("");
   if(typeBad.eventType||typeBad.adapter||(mapping&&!uuid.test(mapping))){setNotice(t.invalid);return;}
   void run("event_types",{eventType,direction,adapterCode:adapter||null,mappingVersionId:mapping||null});
  };
  const withReplay=(path:string,extra:object={})=>{
-  setTried("delivery");setNotice("");
+  setTried("delivery");setNotice("");setSaved("");
   if(!uuid.test(replay)){setNotice(t.pickReplay);return;}
   void run(path,{replayId:replay,...extra});
  };
@@ -104,81 +105,90 @@ export function RegistryPanel({lang}:{lang:Locale}){
   const ok=await ask({title:t.runDue,message:t.confirmRun,confirmLabel:t.runDue,tone:"primary"});
   if(ok)void run("deliveries/run-due",{limit:10});
  };
- const resolve=async(x:Any,resolution:"DISCARDED"|"REPLAY_RECOMMENDED")=>{
-  if(resolution==="DISCARDED"){
-   const ok=await ask({title:t.discard,message:t.confirmDiscard,confirmLabel:t.discard,tone:"danger"});
-   if(!ok)return;
-  }
-  void run("dead_letters/"+x.id+"/resolve",{expectedVersion:x.version,resolution});
- };
  const messageOf=(id:unknown)=>{const m=picks.messages?.find(x=>x.id===id);return m?messageName(m):t.unnamed;};
+ const confirmOn=(action:string,name:string)=>t.confirmOn.replace("{action}",action).replace("{name}",name);
+ const decide=async(x:Any,command:"activate"|"retire")=>{
+  const label=command==="activate"?t.activate:t.retire;
+  const ok=await ask({title:label,message:confirmOn(label,x.event_type??t.eventType),confirmLabel:label,tone:command==="retire"?"danger":"primary"});
+  if(ok)void run("event_types/"+x.id+"/"+command,{expectedVersion:x.version});
+ };
+ const resolve=async(x:Any,resolution:"DISCARDED"|"REPLAY_RECOMMENDED")=>{
+  const name=messageOf(x.message_id);
+  const ok=resolution==="DISCARDED"
+   ?await ask({title:t.discard,message:t.confirmDiscard.replace("{name}",name),confirmLabel:t.discard,tone:"danger"})
+   :await ask({title:t.recommend,message:confirmOn(t.recommend,name),confirmLabel:t.recommend,tone:"primary"});
+  if(ok)void run("dead_letters/"+x.id+"/resolve",{expectedVersion:x.version,resolution});
+ };
  const waiting=(picks.replays??[]).filter(r=>r.status==="APPROVED_PENDING_DELIVERY");
  const maps=(picks.maps??[]).filter(m=>m.status==="APPROVED");
- return <section className={styles.panel} aria-labelledby="m35-registry-h">
-  <div className={styles.head}><h2 id="m35-registry-h">{t.title}</h2>
-   <button type="button" className={actions.secondary+" "+v24.secondary} disabled={busy} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
-  <p className={styles.warning}>{t.noAdapter}</p>
-  {state==="loading"&&<p role="status">{t.loading}…</p>}
-  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
-  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<div role="alert"><p>{t.error}</p><RefusalState code={notice}/></div>}
-  {state==="ready"&&<>
-   <h3>{t.registry}</h3>
-   {!lists.types.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>{t.eventType}</th><th>{t.direction}</th><th>{t.status}</th><th>{t.adapter}</th><th>{t.select}</th></tr></thead>
-    <tbody>{lists.types.map(x=><tr key={x.id}><td>{x.event_type}</td><td>{stateWord(lang,x.direction)}</td><td>{stateWord(lang,x.status)}</td>
-     <td>{x.adapter_code??"—"}</td><td>
-      {x.status==="DRAFT"&&<button type="button" className={v24.primary} disabled={busy}
-       onClick={()=>void run("event_types/"+x.id+"/activate",{expectedVersion:x.version})}><Power aria-hidden="true"/>{t.activate}</button>}
-      {x.status==="ACTIVE"&&<button type="button" className={v24.secondary} disabled={busy}
-       onClick={()=>{void ask({title:t.retire,message:`${t.retire} ${x.event_type}?`,confirmLabel:t.retire,tone:"danger"}).then(ok=>{if(ok)void run("event_types/"+x.id+"/retire",{expectedVersion:x.version});});}}><Archive aria-hidden="true"/>{t.retire}</button>}
-     </td></tr>)}</tbody></table></div>}
-   {picks.failure&&<UnreadList failure={picks.failure} reading={false}/>}
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();registerType();}}>
-    <RequiredNote lang={lang}/>
-    <FormSection legend={t.registry} columns={2}>
-     <Field label={t.eventType} lang={lang} required error={tried==="type"&&typeBad.eventType?t.badCode:null}><input value={eventType} maxLength={64} autoComplete="off" spellCheck={false}
-      onChange={e=>setEventType(e.target.value.toUpperCase())}/></Field>
-     <Field label={t.direction} lang={lang} required><select value={direction} onChange={e=>setDirection(e.target.value)}>
-      <option value="INBOUND">{stateWord(lang,"INBOUND")}</option><option value="OUTBOUND">{stateWord(lang,"OUTBOUND")}</option></select></Field>
-     <Field label={t.adapter} lang={lang} error={tried==="type"&&typeBad.adapter?t.badCode:null}><input value={adapter} maxLength={64} autoComplete="off" spellCheck={false}
-      onChange={e=>setAdapter(e.target.value.toUpperCase())}/></Field>
-     <Field label={t.mapping} lang={lang}><select value={mapping} onChange={e=>setMapping(e.target.value)}>
-      <option value="">{t.none}</option>{maps.map(m=><option key={m.id} value={m.id}>{m.map_code} {m.map_version}</option>)}</select></Field>
-    </FormSection>
-    <FormActions primary={t.create} primaryClassName={v24.primary} icon={<Plus aria-hidden="true"/>} busy={busy}/>
-   </form>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();startSchedule();}}>
-    <FormSection legend={t.delivery} columns={2}>
-     <Field label={t.replay} lang={lang} required hint={picks.replays&&!waiting.length?t.noReplays:undefined} error={tried==="delivery"&&!replay?t.pickReplay:null}>
-      <select value={replay} onChange={e=>setReplay(e.target.value)}><option value="">{t.choose}</option>
-       {waiting.map(r=><option key={r.id} value={r.id}>{messageOf(r.message_id)} · {r.reason_code}</option>)}</select></Field>
-     <Field label={t.deadline} lang={lang} hint={t.deadlineHint} error={tried==="delivery"&&deadlineBad?t.badDeadline:null}>
-      <input value={deadline} inputMode="numeric" maxLength={5} onChange={e=>setDeadline(e.target.value)}/></Field>
-    </FormSection>
-    <FormActions primary={t.schedule} primaryClassName={v24.primary} icon={<CalendarClock aria-hidden="true"/>} busy={busy} secondary={<>
-     <button type="button" className={actions.secondary+" "+v24.secondary} disabled={busy} onClick={()=>withReplay("deliveries/dispatch")}><Send aria-hidden="true"/>{t.dispatch}</button>
-     <button type="button" className={actions.secondary+" "+v24.secondary} disabled={busy} onClick={()=>void runDue()}><Play aria-hidden="true"/>{t.runDue}</button></>}/>
-   </form>
-   <h3>{t.schedules}</h3>
-   {!lists.sched.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>{t.ref}</th><th>{t.status}</th><th>{t.tries}</th><th>{t.next}</th></tr></thead>
-    <tbody>{lists.sched.map(x=><tr key={x.id}><td>{messageOf(x.message_id)}</td><td>{stateWord(lang,x.status)}</td>
-     <td>{x.attempts_made}</td><td>{x.next_attempt_at?showTime(x.next_attempt_at,{seconds:true}):"—"}</td></tr>)}</tbody></table></div>}
-   <h3>{t.attempts}</h3>
-   {!lists.att.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>{t.ref}</th><th>{t.attemptNo}</th><th>{t.status}</th></tr></thead>
-    <tbody>{lists.att.map(x=><tr key={x.id}><td>{messageOf(x.message_id)}</td><td>{x.attempt_no}</td><td>{stateWord(lang,x.outcome)}</td></tr>)}</tbody></table></div>}
-   <h3>{t.dead}</h3>
-   {!lists.dead.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>{t.ref}</th><th>{t.status}</th><th>{t.tries}</th><th>{t.select}</th></tr></thead>
-    <tbody>{lists.dead.map(x=><tr key={x.id}><td>{messageOf(x.message_id)}</td>
-     <td>{stateWord(lang,x.status)}{x.resolution?" / "+stateWord(lang,x.resolution):""}</td><td>{x.attempt_count}</td><td>
-      {x.status==="OPEN"&&<div className={v24.actions}><button type="button" className={v24.primary} disabled={busy} onClick={()=>void resolve(x,"REPLAY_RECOMMENDED")}><RotateCcw aria-hidden="true"/>{t.recommend}</button>
-       <button type="button" className={v24.secondary} disabled={busy} onClick={()=>void resolve(x,"DISCARDED")}><Trash2 aria-hidden="true"/>{t.discard}</button></div>}
-     </td></tr>)}</tbody></table></div>}
-   {notice.startsWith(t.done)?<p className={styles.notice} role="status" aria-live="polite">{notice}</p>:<FormError message={notice}/>}
-  </>}
+ const empty={kind:"empty",message:t.empty} as const;
+ const badge=(c:unknown)=><Badge tone={statusTone(c)}>{word(lang,c)}</Badge>;
+ if(state!=="ready")return <Panel title={t.registry}>
+  {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
+  {state==="signin"&&<StateMessage kind="login" message={t.signin} action={<a href="/login"><LogIn aria-hidden="true" className="icon-md"/> {t.signIn}</a>}/>}
+  {state==="forbidden"&&<StateMessage kind="denied" message={t.forbidden}/>}
+  {state==="error"&&<StateMessage kind="error" message={t.error} onRetry={()=>void refresh()} lang={lang}/>}
+ </Panel>;
+ return <>
+  <Panel title={t.registry} description={t.noAdapter} action={<PanelAction icon={RefreshCw} onClick={()=>void refresh()}>{t.refresh}</PanelAction>}>
+   <WorklistTable caption={t.registry} rows={lists.types} rowKey={x=>x.id} state={lists.types.length?undefined:empty} columns={[
+    {key:"type",label:t.eventType,render:x=>x.event_type},
+    {key:"direction",label:t.direction,render:x=>word(lang,x.direction)},
+    {key:"status",label:t.status,render:x=>badge(x.status)},
+    {key:"adapter",label:t.adapter,render:x=>x.adapter_code??"—"},
+    {key:"actions",label:t.actions,render:x=>x.status==="DRAFT"?<Button icon={Power} disabled={busy} onClick={()=>void decide(x,"activate")}>{t.activate}</Button>:
+     x.status==="ACTIVE"?<Button icon={Archive} variant="danger" disabled={busy} onClick={()=>void decide(x,"retire")}>{t.retire}</Button>:"—"}]}/>
+  </Panel>
+  {picks.failure&&<UnreadList failure={picks.failure} reading={false}/>}
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();registerType();}}>
+   <RequiredNote lang={lang}/>
+   <FormSection legend={t.newType} columns={2}>
+    <Field label={t.eventType} lang={lang} required error={tried==="type"&&typeBad.eventType?t.badCode:null}><input value={eventType} maxLength={64} autoComplete="off" spellCheck={false}
+     onChange={e=>setEventType(e.target.value.toUpperCase())}/></Field>
+    <Field label={t.direction} lang={lang} required><select value={direction} onChange={e=>setDirection(e.target.value)}>
+     <option value="INBOUND">{word(lang,"INBOUND")}</option><option value="OUTBOUND">{word(lang,"OUTBOUND")}</option></select></Field>
+    <Field label={t.adapter} lang={lang} optional error={tried==="type"&&typeBad.adapter?t.badCode:null}><input value={adapter} maxLength={64} autoComplete="off" spellCheck={false}
+     onChange={e=>setAdapter(e.target.value.toUpperCase())}/></Field>
+    <Field label={t.mapping} lang={lang} optional><select value={mapping} onChange={e=>setMapping(e.target.value)}>
+     <option value="">{t.none}</option>{maps.map(m=><option key={m.id} value={m.id}>{m.map_code} {m.map_version}</option>)}</select></Field>
+   </FormSection>
+   <FormActions primary={t.create} icon={<Plus aria-hidden="true"/>} busy={busy}/>
+  </form>
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();startSchedule();}}>
+   <FormSection legend={t.delivery} columns={2}>
+    <Field label={t.replay} lang={lang} required hint={picks.replays&&!waiting.length?t.noReplays:undefined} error={tried==="delivery"&&!replay?t.pickReplay:null}>
+     <select value={replay} onChange={e=>setReplay(e.target.value)}><option value="">{t.choose}</option>
+      {waiting.map(r=><option key={r.id} value={r.id}>{messageOf(r.message_id)} · {word(lang,r.reason_code)}</option>)}</select></Field>
+    <Field label={t.deadline} lang={lang} optional hint={t.deadlineHint} error={tried==="delivery"&&deadlineBad?t.badDeadline:null}>
+     <input value={deadline} inputMode="numeric" maxLength={5} onChange={e=>setDeadline(e.target.value)}/></Field>
+   </FormSection>
+   <FormActions primary={t.schedule} icon={<CalendarClock aria-hidden="true"/>} busy={busy} secondary={<>
+    <Button icon={Send} disabled={busy} onClick={()=>withReplay("deliveries/dispatch")}>{t.dispatch}</Button>
+    <Button icon={Play} disabled={busy} onClick={()=>void runDue()}>{t.runDue}</Button></>}/>
+  </form>
+  <FormError message={notice}/>{saved&&<p className={styles.status} role="status" aria-live="polite">{saved}</p>}
+  <Panel title={t.schedules}>
+   <WorklistTable caption={t.schedules} rows={lists.sched} rowKey={x=>x.id} state={lists.sched.length?undefined:empty} columns={[
+    {key:"message",label:t.ref,render:x=>messageOf(x.message_id)},
+    {key:"status",label:t.status,render:x=>badge(x.status)},
+    {key:"tries",label:t.tries,numeric:true,render:x=>x.attempts_made??"—"},
+    {key:"next",label:t.next,render:x=>x.next_attempt_at?showTime(x.next_attempt_at,{seconds:true}):"—"}]}/>
+  </Panel>
+  <Panel title={t.attempts}>
+   <WorklistTable caption={t.attempts} rows={lists.att} rowKey={x=>x.id} state={lists.att.length?undefined:empty} columns={[
+    {key:"message",label:t.ref,render:x=>messageOf(x.message_id)},
+    {key:"no",label:t.attemptNo,numeric:true,render:x=>x.attempt_no??"—"},
+    {key:"outcome",label:t.outcome,render:x=>badge(x.outcome)}]}/>
+  </Panel>
+  <Panel title={t.dead}>
+   <WorklistTable caption={t.dead} rows={lists.dead} rowKey={x=>x.id} state={lists.dead.length?undefined:empty} columns={[
+    {key:"message",label:t.ref,render:x=>messageOf(x.message_id)},
+    {key:"status",label:t.status,render:x=><span className={styles.actions}>{badge(x.status)}{x.resolution&&badge(x.resolution)}</span>},
+    {key:"tries",label:t.tries,numeric:true,render:x=>x.attempt_count??"—"},
+    {key:"actions",label:t.actions,render:x=>x.status==="OPEN"?<span className={styles.actions}>
+     <Button icon={RotateCcw} disabled={busy} onClick={()=>void resolve(x,"REPLAY_RECOMMENDED")}>{t.recommend}</Button>
+     <Button icon={Trash2} variant="danger" disabled={busy} onClick={()=>void resolve(x,"DISCARDED")}>{t.discard}</Button></span>:"—"}]}/>
+  </Panel>
   {dialog}
- </section>;
+ </>;
 }

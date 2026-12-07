@@ -66,15 +66,15 @@ export function StaffBadge({id,number,name,active,lang}:{id:string;number:string
  }
  return <details className={styles.gatePanel} onToggle={e=>{if(!e.currentTarget.open){setImage("");frame.current?.remove();}}}>
   <summary>{t.title}</summary>
-  {command?<><p>{command.action==="issue"?t.replace:t.stop}</p><div className={styles.actions}>
-   <button type="button" className={styles.btn} disabled={busy} onClick={()=>void apply()}>{uncertain?<RotateCw aria-hidden="true" className="icon-md"/>:<Check aria-hidden="true" className="icon-md"/>}{uncertain?t.retry:t.confirm}</button>
-   {!uncertain&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={busy} onClick={()=>setCommand(null)}><X aria-hidden="true" className="icon-md"/>{t.cancel}</button>}
+  {command?<><p><strong>{name}</strong> · {command.action==="issue"?t.replace:t.stop}</p><div className={styles.actions}>
+   <button type="button" className={command.action==="revoke"?"button-danger":"button-primary"} disabled={busy} onClick={()=>void apply()}>{uncertain?<RotateCw aria-hidden="true" className="icon-md"/>:<Check aria-hidden="true" className="icon-md"/>}{uncertain?t.retry:t.confirm}</button>
+   {!uncertain&&<button type="button" className="button-secondary" disabled={busy} onClick={()=>setCommand(null)}><X aria-hidden="true" className="icon-md"/>{t.cancel}</button>}
   </div></>:<div className={styles.actions}>
-   {active&&<button type="button" className={styles.btn} onClick={()=>prepare("issue")}><IdCard aria-hidden="true" className="icon-md"/>{t.issue}</button>}
-   <button type="button" className={styles.btn} onClick={()=>prepare("revoke")}><Ban aria-hidden="true" className="icon-md"/>{t.revoke}</button>
+   {active&&<button type="button" className="button-secondary" onClick={()=>prepare("issue")}><IdCard aria-hidden="true" className="icon-md"/>{t.issue}</button>}
+   <button type="button" className="button-secondary" onClick={()=>prepare("revoke")}><Ban aria-hidden="true" className="icon-md"/>{t.revoke}</button>
   </div>}
   {image&&<><img width="180" height="180" src={image} alt={t.image} className={styles.gateQr}/><p>{name} · {number}</p>
-   <button type="button" className={styles.btn} onClick={()=>void print()}><Printer aria-hidden="true" className="icon-md"/>{t.print}</button></>}
+   <button type="button" className="button-secondary" onClick={()=>void print()}><Printer aria-hidden="true" className="icon-md"/>{t.print}</button></>}
   <p role="status">{message}</p>
  </details>;
 }

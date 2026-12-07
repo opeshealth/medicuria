@@ -166,7 +166,8 @@ test("HR reads roster checks for current rosters only and shows payment account 
  const t=text(render(board,all,loaded));
  assert.match(t,/1 payment account change needs a second person/);assert.match(t,/2 unfilled shifts in current rosters/);
  assert.doesNotMatch(t,/overlapping attendance/,"zero overlaps raise no alert");
- assert.match(t,/\*\*\*\*4321/);assert.match(t,/Leave requests to decide 1/);assert.match(t,/Rosters awaiting review 1/);
+ // UI rules 2.2: a count appears once. A list shown on the page carries its count on its tab; only figures with no list keep a tile.
+ assert.match(t,/\*\*\*\*4321/);assert.match(t,/Leave requests \(1\)/);assert.doesNotMatch(t,/Leave requests to decide/);assert.match(t,/Rosters awaiting review 1/);
  // An officer without compensation access gets a denied panel, not an empty one.
  const {loaded:denied}=await loadAll(board,all,u=>u.pathname.includes("payment-account")?json(403,{error:"permission_denied"}):ok(u));
  const d=text(render(board,all,denied));
@@ -179,13 +180,15 @@ test("HR reads roster checks for current rosters only and shows payment account 
 test("stores, management and system administration render their real rows",async()=>{
  const stores=office.OFFICE_DASHBOARDS.stores,{loaded:s}=await loadAll(stores,all,ok),st=text(render(stores,all,s));
  assert.match(st,/2 stock items are at or below their reorder point/);assert.match(st,/Synthetic gauze/);assert.match(st,/Requisitions to approve 1/);
- assert.match(st,/Purchase orders awaiting delivery 1/);assert.match(st,/Open work orders 2/);assert.match(st,/SYN-ASSET-INFUSION-04/);
+ // Lists on the page carry their own count on the tab instead of a second tile (UI rules 2.2).
+ assert.match(st,/Purchasing in progress \(3\)/);assert.match(st,/Purchasing pipeline Submitted 1 Approved 0 Ordered 1 Received, to match 1/);assert.match(st,/Work orders \(2\)/);assert.match(st,/SYN-ASSET-INFUSION-04/);
+ assert.doesNotMatch(st,/Purchase orders awaiting delivery|Open work orders/);
  const mgmt=office.OFFICE_DASHBOARDS.management,{loaded:m}=await loadAll(mgmt,all,ok),mt=text(render(mgmt,all,m));
  assert.match(mt,/1 ward has no free bed/);assert.match(mt,/Bed occupancy 78.6 %/);assert.match(mt,/Admissions, last 24 hours 6/);
  assert.match(mt,/Deaths: 1/);assert.match(mt,/Average length of stay/);assert.match(mt,/Stale/);assert.match(mt,/SYN-INC-7/);assert.doesNotMatch(mt,/SYN-INC-5/,"resolved incidents are not listed");
  const sys=office.OFFICE_DASHBOARDS.sysadmin,{loaded:y}=await loadAll(sys,all,ok),yt=text(render(sys,all,y));
  assert.match(yt,/Backup posture needs attention/);assert.match(yt,/1 emergency access grant is past its review deadline/);
- assert.match(yt,/Settings changes awaiting a second person 2/);assert.match(yt,/Synthetic physiotherapy service/);assert.match(yt,/Access request/);
+ assert.match(yt,/Settings changes awaiting a second person \(2\)/);assert.match(yt,/Synthetic physiotherapy service/);assert.match(yt,/Access request/);
 });
 
 test("a role with no connected module gets an honest not-connected state",()=>{
@@ -245,14 +248,20 @@ test("the role home hook is one small switch in ModuleHome",()=>{
 });
 
 
-test("v2.2 office homes put attention and actions ahead of secondary metrics",async()=>{
+test("office homes read in one order: page actions, needs attention, the work lists; figures once",async()=>{
  for(const role of ["reception","finance","hr","stores","management","sysadmin"]){
   const board=office.OFFICE_DASHBOARDS[role];
   const {loaded}=await loadAll(board,all,ok);
   const html=render(board,all,loaded);
-  const urgent=html.indexOf('data-office-urgent'),actions=html.indexOf('class="actions"'),figures=html.indexOf('id="office-figures"'),grid=html.indexOf('class="grid"');
-  assert.ok(urgent>=0&&actions>urgent&&figures>actions&&grid>actions,role);
-  assert.ok(role==="management"||role==="sysadmin"?figures<grid:grid<figures,role);
+  const title=html.indexOf('<h1 id="my-work"'),actions=html.indexOf("data-home-actions"),urgent=html.indexOf("data-office-urgent"),queue=html.indexOf("data-office-queue"),figures=html.indexOf('id="office-figures"');
+  assert.ok(title>=0&&urgent>title&&queue>urgent,role);
+  assert.equal((html.match(/<h1[ >]/g)||[]).length,1,role);
+  // Page actions belong to the page header: after the title, before the attention strip, at most three with one primary.
+  if(actions>=0){assert.ok(actions>title&&actions<urgent,role);const nav=html.slice(actions,html.indexOf("</nav>",actions));
+   assert.ok((nav.match(/<a /g)||[]).length<=3,role);assert.equal((nav.match(/data-primary="true"/g)||[]).length,1,role);}
+  // Management and system administration lead with their figures; the other roles keep them beside the work lists. Never twice.
+  assert.ok((html.match(/id="office-figures"/g)||[]).length<=1,role);
+  if(figures>=0)assert.ok(figures>urgent&&(role==="management"||role==="sysadmin"?figures<queue:queue<figures),role);
  }
 });
 

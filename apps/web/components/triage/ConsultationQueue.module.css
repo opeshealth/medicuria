@@ -1,16 +1,15 @@
 /* Doctor consultation queue: flat rows, wraps from 320px to desktop. */
 .list{list-style:none;margin:0;padding:0;display:grid;min-width:0}
-.item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--divider,#D9E0E7);min-width:0}
-.item[data-emergency]{border:1px solid var(--danger-border,#C47B7B);border-radius:6px;background:#FFFBFB;padding:12px}
-.who{display:grid;gap:4px;min-width:0;flex:1 1 240px;overflow-wrap:anywhere}
-.urgent{color:var(--danger,#991B1B)}
-.remove{display:grid;gap:8px;flex:1 1 240px;min-width:0}
+.item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--divider);min-width:0}
+.item[data-emergency]{border:1px solid var(--danger-border);border-radius:var(--radius-control);background:var(--danger-bg);padding:var(--space-3)}
+.who{display:grid;gap:var(--space-1);min-width:0;flex:1 1 240px;overflow-wrap:anywhere}
+.remove{display:grid;gap:var(--space-2);flex:1 1 240px;min-width:0}
 
-/* Status chips: wait time, state, priority label (as named by the service), payment flag. Flat, no shadow. */
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:0 8px;border:1px solid var(--divider,#D9E0E7);border-radius:var(--radius-tag,4px);background:var(--surface-subtle,#F3F5F7);color:var(--text,#16202B);font-size:14px;font-weight:650}
-.chip svg{width:14px;height:14px;flex:none}
-.chip[data-tone="danger"]{background:var(--danger-bg-v3,#FDECEC);border-color:var(--danger-border,#C47B7B);color:var(--danger-fg,#991B1B)}
-.chip[data-tone="warning"]{background:var(--warning-bg-v3,#FFF4D8);border-color:var(--warning-border,#B28A48);color:var(--warning-fg,#854D0E)}
-.chip[data-tone="success"]{background:var(--success-bg-v3,#EAF6ED);border-color:var(--success-border,#72A483);color:var(--success-fg,#166534)}
-.chip[data-tone="info"]{background:var(--info-bg,#EAF2FF);color:var(--info,#174EA6)}
+/* Status chips: wait time, state, priority label (as named by the hospital), payment flag. Flat, no shadow. */
+.chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.chip{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--icon-lg);padding:0 var(--space-2);border:1px solid var(--divider);border-radius:var(--radius-tag);background:var(--surface-subtle);color:var(--text);font-size:var(--type-label);font-weight:650}
+.chip svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
+.chip[data-tone="danger"]{background:var(--danger-bg-v3);border-color:var(--danger-border);color:var(--danger-fg)}
+.chip[data-tone="warning"]{background:var(--warning-bg-v3);border-color:var(--warning-border);color:var(--warning-fg)}
+.chip[data-tone="success"]{background:var(--success-bg-v3);border-color:var(--success-border);color:var(--success-fg)}
+.chip[data-tone="info"]{background:var(--info-bg);color:var(--info)}

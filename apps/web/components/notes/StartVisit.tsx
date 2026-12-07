@@ -5,15 +5,15 @@ import {csrfHeader,uuid} from "../../lib/clinical-bff";
 
 type State="idle"|"saving"|"signin"|"denied"|"conflict"|"unavailable";
 const text={
- en:{lead:"This patient has no visit open. A note needs a visit.",start:"Start a visit for this patient",saving:"Starting the visit",
+ en:{lead:"This patient has no visit open. Start one to continue.",start:"Start a visit for this patient",saving:"Starting the visit",
   signin:"Sign in again, then retry.",denied:"Your role cannot open a visit. Ask reception or the ward to open one, then choose it above.",
   conflict:"This visit already exists. Choose it from the list above.",unavailable:"The visit could not be started. Nothing was changed. Try again."},
- fr:{lead:"Ce patient n’a aucune consultation ouverte. Une note exige une consultation.",start:"Commencer une consultation pour ce patient",saving:"Ouverture de la consultation",
+ fr:{lead:"Ce patient n’a aucune consultation ouverte. Ouvrez-en une pour continuer.",start:"Commencer une consultation pour ce patient",saving:"Ouverture de la consultation",
   signin:"Reconnectez-vous puis réessayez.",denied:"Votre rôle ne peut pas ouvrir de consultation. Demandez à l’accueil ou au service d’en ouvrir une, puis choisissez-la ci-dessus.",
   conflict:"Cette consultation existe déjà. Choisissez-la dans la liste ci-dessus.",unavailable:"La consultation n’a pas pu être ouverte. Rien n’a été modifié. Réessayez."}
 } as const;
 
-/** Shown when the chosen patient has no encounter. Opens one through the same provisioning command as the ward screen; the service decides who may. */
+/** Shown when the chosen patient has no visit. Opens one with the same command as the ward screen; a role that may not is told who to ask. */
 export function StartVisit({patient,lang,onStarted}:{patient:string;lang:"en"|"fr";onStarted:(encounterId:string)=>void}){
  const t=text[lang];
  const [state,setState]=useState<State>("idle");

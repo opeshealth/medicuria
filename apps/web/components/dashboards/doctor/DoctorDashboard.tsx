@@ -1,7 +1,7 @@
 "use client";
-import {useRef,useState,type ReactNode} from "react";
+import {useState,type ReactNode} from "react";
 import Link from "next/link";
-import {Activity,BedDouble,CalendarClock,CalendarDays,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,TriangleAlert,Users,ArrowLeftRight,ArrowRight,X} from "lucide-react";
+import {Activity,BedDouble,CalendarClock,ChevronsDownUp,ChevronsUpDown,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,TriangleAlert,Users,ArrowLeftRight,ArrowRight,X} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -10,13 +10,15 @@ import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {DOCTOR_TEXT,LIMITS,codeLabel,myPatients,panelOrder,quickActions,resultsToReview,shortRef,urgentItems,
  type MyPatient,type PanelId,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
 import {Badge,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
+import {TabList,TabPanel,type TabItem} from "../kit/Controls";
+import {HomeFailed,HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
 import {ConsultationQueue} from "../../triage/ConsultationQueue";
 import styles from "./doctor.module.css";
-import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {setAllergyContext} from "../../allergies/allergy-context";
 import {isEncounterNavigation,setEncounterContext,type EncounterContext} from "../../encounters/encounter-context";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
+import {plainCode} from "../../../lib/dashboards/plain-code";
 
 type Lang="en"|"fr";
 type T=Record<string,string>;
@@ -53,17 +55,18 @@ function combined(phases:Loaded[]):Loaded{
  if(on.every(p=>p==="empty"))return "empty";
  return on.includes("unavailable")?"unavailable":on.includes("login")?"login":on.includes("empty")?"empty":"denied";
 }
-function stateOf(phase:Loaded,t:T):StateProps|undefined{
+/** A list that is not showing rows: a failed read says so and offers "Try again" in its own panel; it never reads as empty. */
+function stateOf(phase:Loaded,t:T,retry?:ReactNode):StateProps|undefined{
  if(phase==="ready"||phase==="off")return undefined;
- return {kind:phase,message:t[phase]};
+ return phase==="unavailable"?{kind:phase,message:t.unavailable,action:retry}:{kind:phase,message:t[phase]};
 }
 
 function PatientCell({id,data,t,screen,encounter,caseId,orderId}:{id:string|null;data:DoctorData;t:T;screen:string;encounter?:string;caseId?:string;orderId?:string}){
  if(!id)return <span className={styles.muted}>{t.nameUnavailable}</span>;
  const n=data.names[id],name=typeof n==="object"?n.name:null;
  return <span className={styles.patient}>
-  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined} patientId={id} caseId={caseId} orderId={orderId}>{name??(n===undefined&&data.namesConnected?t.loading:t.nameUnavailable)}</ScreenLink>
-  <span className={styles.ref}>{t.ref} {shortRef(id)}</span>
+  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined} patientId={id} caseId={caseId} orderId={orderId}>{name??t.ref+" "+shortRef(id)}</ScreenLink>
+  {name&&<span className={styles.ref}>{t.ref} {shortRef(id)}</span>}
   {typeof n==="object"&&n.provisional&&<Badge tone="warning">{t.provisional}</Badge>}
  </span>;
 }
@@ -80,7 +83,7 @@ function Flags({p,data,t}:{p:MyPatient;data:DoctorData;t:T}){
  const alerts=(data.data.alerts??[]).filter(x=>x.patientId===p.patientId&&!x.acknowledged);
  const crit=alerts.some(x=>x.kind==="CRITICAL");
  return <span className={styles.flags}>
-  <AllergyLink patient={p.patientId} t={t}>{data.allergiesConnected?(a===undefined?<span className={styles.muted}>{t.loading}</span>
+  <AllergyLink patient={p.patientId} t={t}>{data.allergiesConnected?(a===undefined?<span className={styles.muted}>{data.settled?t.allergyUnknown:t.loading}</span>
    :typeof a==="object"?(a.state==="present"?<Badge tone={a.high?"urgent":"warning"}>{a.high?t.allergyHigh:t.allergy}{a.count>1?" ×"+a.count:""}</Badge>
     :a.state==="not-assessed"?<Badge tone="warning">{t.notAssessed}</Badge>:<Badge tone="good">{t.nka}</Badge>)
    :<span className={styles.muted}>{t.allergyUnknown}</span>):<span className={styles.muted}>{t.allergy}: {t.notConnected}</span>}</AllergyLink>
@@ -93,23 +96,23 @@ function More({count,shown,t,screen}:{count:number;shown:number;t:T;screen:strin
  return <p className={styles.more}><ScreenLink screen={screen}>{fill(t.more,count-shown)}</ScreenLink></p>;
 }
 
-function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,rowKey,rowTone,t,span=4,caption,expanded=false,onToggleExpand,lang="en",filterActive=false,onClearFilter}:{
+function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,rowKey,rowTone,t,span=4,caption,expanded=false,onToggleExpand,lang="en",filterActive=false,onClearFilter,onRetry}:{
  id:string;title:string;hint:string;icon:typeof Users;screen:string;phase:Loaded;rows:Row[];columns:Column<Row>[];rowKey:(r:Row)=>string;rowTone?:(r:Row)=>Tone|undefined;t:T;span?:4|8;caption?:string;
- expanded?:boolean;onToggleExpand?:()=>void;lang?:Lang;filterActive?:boolean;onClearFilter?:()=>void;
+ expanded?:boolean;onToggleExpand?:()=>void;lang?:Lang;filterActive?:boolean;onClearFilter?:()=>void;onRetry:()=>void;
 }){
  if(phase==="off")return null;
  const href=routes.get(screen),shown=expanded?rows:rows.slice(0,LIMITS.rows);
  const tableState=phase==="ready"&&rows.length===0&&filterActive
   ?{kind:"empty" as const,message:lang==="fr"?"Aucun élément ne correspond au filtre actif.":"No items match the active filter.",
-    action:onClearFilter?<button type="button" className={styles.expandBtn} onClick={onClearFilter}>{lang==="fr"?"Effacer les filtres":"Clear filters"}</button>:undefined}
-  :stateOf(phase,t);
+    action:onClearFilter?<button type="button" className={styles.expandBtn} onClick={onClearFilter}><X aria-hidden="true"/>{lang==="fr"?"Effacer les filtres":"Clear filters"}</button>:undefined}
+  :stateOf(phase,t,<HomeRetry lang={lang} onRetry={onRetry}/>);
  return <Panel id={"doctor-"+id} title={title} description={hint} icon={icon} span={span}
   action={href?<PanelAction href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>:undefined}>
   <div data-doctor-panel={id} data-phase={phase}>
-   <WorklistTable clinical caption={caption??title} columns={columns} rows={shown} rowKey={rowKey} rowTone={rowTone} state={tableState}/>
+   {phase==="loading"?<HomeSkeleton lang={lang}/>:<WorklistTable clinical caption={caption??title} columns={columns} rows={shown} rowKey={rowKey} rowTone={rowTone} state={tableState}/>}
    {phase==="ready"&&(onToggleExpand&&(rows.length>LIMITS.rows||expanded)?<div className={styles.expandRow}>
     <button type="button" className={styles.expandBtn} onClick={onToggleExpand} aria-expanded={expanded}>
-     {lang==="fr"?(expanded?`Réduire (${LIMITS.rows})`:`Tout afficher (${rows.length})`):(expanded?`Show top ${LIMITS.rows}`:`Show all (${rows.length})`)}
+     {expanded?<ChevronsDownUp aria-hidden="true"/>:<ChevronsUpDown aria-hidden="true"/>}{lang==="fr"?(expanded?`Réduire (${LIMITS.rows})`:`Tout afficher (${rows.length})`):(expanded?`Show top ${LIMITS.rows}`:`Show all (${rows.length})`)}
     </button>
     <More count={rows.length} shown={shown.length} t={t} screen={screen}/>
    </div>:<More count={rows.length} shown={shown.length} t={t} screen={screen}/>)}
@@ -122,7 +125,7 @@ const ACTION_ICON={note:FilePen,order:ClipboardList,find:Search,handover:ArrowLe
  referral:Send,prepareReferral:FilePen,handoverReview:ArrowLeftRight,result:FlaskConical} as const;
 
 /**
- * Doctor / clinician role home: urgent strip, quick actions, then two columns of worklists with real rows, then statistics.
+ * Doctor / clinician role home on the shared template (RoleHome): needs attention, the consultation queue, then the patient lists as tabs with results and notes beside them.
  * Rows come only from authorised BFF reads (see lib/dashboards/doctor.mjs); each service re-authorises and scopes them to the clinician's care.
  */
 export function DoctorDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
@@ -137,10 +140,11 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  const ph=(id:SourceId)=>data.phases[id]??"off";
  const d=data.data;
  const anyLoading=Object.values(data.phases).includes("loading");
- const down=Object.values(data.phases).filter(p=>p==="unavailable").length;
  const urgent=urgentItems(d);
- const sidebar=useSidebarRoutes();
- const actions=quickActions(state.statuses,workArea).filter(a=>!sidebar.includes(routes.get(a.screen)??""));
+ // A list behind the strip that failed to load: the strip says so (rule 2.4) and never reads as "nothing urgent".
+ const urgentDown=(["labCritical","imagingResults","alerts","triage","referrals","medication"] as SourceId[]).some(id=>ph(id)==="unavailable");
+ // Page actions: RoleHome leaves out what the role menu already offers and keeps at most three.
+ const actions:HomeAction[]=quickActions(state.statuses,workArea).flatMap(a=>{const href=routes.get(a.screen);return href?[{key:a.id,href,label:t["qa_"+a.id],icon:ACTION_ICON[a.id]}]:[];});
  const patients=myPatients(d.encounters,data.placements,now);
  const results=resultsToReview(d);
  const orders=[...(d.reassessment??[]).map(r=>({...r,reassess:true})),...(d.medication??[]).filter(m=>!(d.reassessment??[]).some(r=>r.id===m.id)).map(r=>({...r,reassess:false}))]
@@ -182,12 +186,12 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  // One screen: the main list takes two thirds, the other lists stack in the right-hand third.
  const span=(id:PanelId):4|8=>id===(lead??"patients")?8:4;
  const panels:Record<PanelId,ReactNode>={
-  patients:<ListPanel key="patients" id="patients" span={span("patients")} title={t.patients} hint={t.patientsHint} icon={BedDouble} screen="M04-S01" t={t} phase={ph("encounters")} rows={fPatients}
+  patients:<ListPanel key="patients" id="patients" span={span("patients")} title={t.patients} hint={t.patientsHint} icon={BedDouble} screen="M04-S01" t={t} onRetry={data.refresh} phase={ph("encounters")} rows={fPatients}
    expanded={Boolean(expandedPanels.patients)} onToggleExpand={()=>toggleExpand("patients")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
    rowKey={p=>p.encounterId} rowTone={p=>(d.alerts??[]).some(a=>a.patientId===p.patientId&&a.kind==="CRITICAL"&&!a.acknowledged)?"urgent":undefined}
    columns={[
     {key:"patient",label:t.patient,render:p=><PatientCell id={p.patientId} encounter={p.encounterId} data={data} t={t} screen="M05-S01"/>},
-    {key:"location",label:t.location,render:p=>p.location==="bed"?<span>{p.ward}{p.bed?" · "+t.bed+" "+p.bed:""}</span>:p.location==="none"?<span className={styles.muted}>{t.outpatient}</span>:<span className={styles.muted}>{p.location==="pending"?t.loading:t.notConnected}</span>},
+    {key:"location",label:t.location,render:p=>p.location==="bed"?<span>{p.ward}{p.bed?" · "+t.bed+" "+p.bed:""}</span>:p.location==="none"?<span className={styles.muted}>{t.outpatient}</span>:<span className={styles.muted}>{p.location==="pending"&&!data.settled?t.loading:t.notConnected}</span>},
     {key:"stay",label:t.stay,numeric:true,render:p=>stayText(t,p.stay)},
     {key:"status",label:t.status,render:p=><Badge tone={p.stage==="DISCHARGE_PLANNED"?"info":undefined}>{codeLabel(p.stage,lang)}</Badge>},
     {key:"flags",label:t.flags,render:p=><Flags p={p} data={data} t={t}/>},
@@ -196,7 +200,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
      <ScreenLink screen="M08-S03" className={styles.rowActionLink} context={{patient:p.patientId,encounter:p.encounterId}}>{lang==="fr"?"Prescrire":"Rx"}</ScreenLink>
     </span>},
    ]}/>,
-  clinic:<ListPanel key="clinic" id="clinic" span={span("clinic")} title={t.clinic} hint={t.clinicHint} icon={CalendarClock} screen="M02-S01" t={t} phase={ph("clinic")} rows={fClinic}
+  clinic:<ListPanel key="clinic" id="clinic" span={span("clinic")} title={t.clinic} hint={t.clinicHint} icon={CalendarClock} screen="M02-S01" t={t} onRetry={data.refresh} phase={ph("clinic")} rows={fClinic}
    expanded={Boolean(expandedPanels.clinic)} onToggleExpand={()=>toggleExpand("clinic")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
    rowKey={a=>a.id}
    columns={[
@@ -205,23 +209,23 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"resource",label:t.clinicResource,render:a=>a.resource??"—"},
     {key:"status",label:t.status,render:a=><Badge tone={a.status==="ARRIVED"?"good":a.status==="NO_SHOW"?"warning":undefined}>{codeLabel(a.status,lang)}</Badge>},
    ]}/>,
-  results:<ListPanel key="results" id="results" span={span("results")} title={t.results} hint={t.resultsHint} icon={FlaskConical} screen={results[0]?.source==="imaging"?"M12-S01":"M11-S08"} t={t}
+  results:<ListPanel key="results" id="results" span={span("results")} title={t.results} hint={t.resultsHint} icon={FlaskConical} screen={results[0]?.source==="imaging"?"M12-S01":"M11-S08"} t={t} onRetry={data.refresh}
    phase={combined([ph("labCritical"),ph("labResults"),ph("imagingResults")])} rows={results} expanded={Boolean(expandedPanels.results)} onToggleExpand={()=>toggleExpand("results")} lang={lang}
    rowKey={r=>(r.source??"")+r.id} rowTone={r=>r.critical?"urgent":undefined}
    columns={[
     {key:"patient",label:t.patient,render:(r:Result)=><PatientCell id={r.patientId} data={data} t={t} screen={r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09"} orderId={r.source==="lab"&&!r.critical?r.id:undefined}/>},
-    {key:"result",label:t.result,render:(r:Result)=><span className={styles.flags}><span>{r.source==="imaging"?t.imaging+(r.procedure?" · "+r.procedure:""):t.lab+(r.interpretation?" · "+r.interpretation:"")}</span>
+    {key:"result",label:t.result,render:(r:Result)=><span className={styles.flags}><span>{r.source==="imaging"?t.imaging+(r.procedure?" · "+r.procedure:""):t.lab+(r.interpretation?" · "+plainCode(r.interpretation,lang):"")}</span>
      {r.critical?<Badge tone="urgent">{r.source==="imaging"?t.critical:t.criticalLab}</Badge>:<Badge tone="info">{t.verified}</Badge>}{r.escalated&&<Badge tone="warning">{t.escalated}</Badge>}</span>},
     {key:"waiting",label:t.waiting,numeric:true,render:(r:Result)=>waited(t,r.at,now)},
    ]}/>,
-  notes:<ListPanel key="notes" id="notes" span={span("notes")} title={t.notes} hint={t.notesHint} icon={FilePen} screen="M05-S04" t={t} phase={ph("notes")} rows={d.notes??[]}
+  notes:<ListPanel key="notes" id="notes" span={span("notes")} title={t.notes} hint={t.notesHint} icon={FilePen} screen="M05-S04" t={t} onRetry={data.refresh} phase={ph("notes")} rows={d.notes??[]}
    expanded={Boolean(expandedPanels.notes)} onToggleExpand={()=>toggleExpand("notes")} lang={lang} rowKey={n=>n.id}
    columns={[
     {key:"patient",label:t.patient,render:n=><PatientCell id={n.patientId} data={data} t={t} screen="M05-S04"/>},
     {key:"kind",label:t.kind,render:n=><Badge tone={n.kind==="COSIGN"?"info":undefined}>{t[n.kind]}</Badge>},
     {key:"waiting",label:t.waiting,numeric:true,render:n=>waited(t,n.since,now)},
    ]}/>,
-  orders:<ListPanel key="orders" id="orders" span={span("orders")} title={t.orders} hint={t.ordersHint} icon={Pill} screen="M08-S01" t={t} phase={combined([ph("medication"),ph("reassessment")])} rows={fOrders}
+  orders:<ListPanel key="orders" id="orders" span={span("orders")} title={t.orders} hint={t.ordersHint} icon={Pill} screen="M08-S01" t={t} onRetry={data.refresh} phase={combined([ph("medication"),ph("reassessment")])} rows={fOrders}
    expanded={Boolean(expandedPanels.orders)} onToggleExpand={()=>toggleExpand("orders")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
    rowKey={o=>o.id}
    rowTone={o=>o.openStop?"urgent":o.reassess?"warning":undefined}
@@ -230,7 +234,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"order",label:t.order,render:o=>o.medication??"—"},
     {key:"status",label:t.status,render:o=><span className={styles.flags}><Badge>{codeLabel(o.status,lang)}</Badge>{o.openStop&&<Badge tone="urgent">{t.stop}</Badge>}{o.reassess&&<Badge tone="warning">{t.reassess}</Badge>}{o.reviewRequired&&<Badge tone="warning">{t.review}</Badge>}</span>},
    ]}/>,
-  referrals:<ListPanel key="referrals" id="referrals" span={span("referrals")} title={t.referrals} hint={t.referralsHint} icon={Send} screen="M16-S01" t={t} phase={ph("referrals")} rows={fReferrals}
+  referrals:<ListPanel key="referrals" id="referrals" span={span("referrals")} title={t.referrals} hint={t.referralsHint} icon={Send} screen="M16-S01" t={t} onRetry={data.refresh} phase={ph("referrals")} rows={fReferrals}
    expanded={Boolean(expandedPanels.referrals)} onToggleExpand={()=>toggleExpand("referrals")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
    rowKey={r=>r.id}
    rowTone={r=>r.urgency==="EMERGENCY"?"urgent":r.urgency==="URGENT"?"warning":undefined}
@@ -240,7 +244,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"status",label:t.status,render:r=><Badge>{codeLabel(r.status,lang)}</Badge>},
     {key:"side",label:t.side,render:r=>r.side?t[r.side]??r.side:"—"},
    ]}/>,
-  theatre:<ListPanel key="theatre" id="theatre" span={span("theatre")} title={t.theatre} hint={t.theatreHint} icon={Scissors} screen="M14-S01" t={t} phase={ph("theatre")} rows={fTheatre}
+  theatre:<ListPanel key="theatre" id="theatre" span={span("theatre")} title={t.theatre} hint={t.theatreHint} icon={Scissors} screen="M14-S01" t={t} onRetry={data.refresh} phase={ph("theatre")} rows={fTheatre}
    expanded={Boolean(expandedPanels.theatre)} onToggleExpand={()=>toggleExpand("theatre")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
    rowKey={c=>c.id}
    rowTone={c=>c.priority==="EMERGENCY"?"urgent":undefined}
@@ -251,7 +255,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"room",label:t.room,render:c=>c.room??"—"},
     {key:"status",label:t.status,render:c=><span className={styles.flags}><Badge>{codeLabel(c.state,lang)}</Badge>{!c.ready&&c.state!=="COMPLETED"&&<Badge tone="warning">{t.notReady}</Badge>}</span>},
    ]}/>,
-  triage:<ListPanel key="triage" id="triage" span={span("triage")} title={t.triage} hint={t.triageHint} icon={Siren} screen="M03-S01" t={t} phase={ph("triage")} rows={fTriage}
+  triage:<ListPanel key="triage" id="triage" span={span("triage")} title={t.triage} hint={t.triageHint} icon={Siren} screen="M03-S01" t={t} onRetry={data.refresh} phase={ph("triage")} rows={fTriage}
    expanded={Boolean(expandedPanels.triage)} onToggleExpand={()=>toggleExpand("triage")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
    rowKey={c=>c.id}
    rowTone={c=>c.emergency||c.safetyHold||c.escalated?"urgent":undefined}
@@ -266,84 +270,41 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  const SIDE:PanelId[]=["results","notes"];
  const counts:Record<PanelId,[Loaded,number]>={patients:[ph("encounters"),patients.length],clinic:[ph("clinic"),clinic.length],results:[combined([ph("labCritical"),ph("labResults"),ph("imagingResults")]),results.length],
   notes:[ph("notes"),(d.notes??[]).length],orders:[combined([ph("medication"),ph("reassessment")]),orders.length],referrals:[ph("referrals"),referrals.length],theatre:[ph("theatre"),theatre.length],triage:[ph("triage"),triage.length]};
- const tabs=order.filter(p=>!SIDE.includes(p)&&counts[p][0]!=="off");
+ // The triage queue has its own page in the menu and the consultation queue above already lists who is waiting for the doctor:
+ // it is a tab here only where it is the lead list (emergency department).
+ const tabIds=order.filter(p=>!SIDE.includes(p)&&counts[p][0]!=="off"&&(p!=="triage"||lead==="triage"));
+ const tabs:TabItem<PanelId>[]=tabIds.map(p=>{const [phase,n]=counts[p];return {key:p,label:t[p],count:phase==="ready"||phase==="empty"?n:undefined};});
  const [picked,setPicked]=useState<PanelId|null>(null);
- const tabRefs=useRef<(HTMLButtonElement|null)[]>([]);
- const tab=picked&&tabs.includes(picked)?picked:tabs[0];
- const today=now.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
- const ready=(id:SourceId)=>ph(id)==="ready"||ph(id)==="empty";
- const stats=[
-  {id:"statPatients",value:patients.length,ok:ready("encounters"),screen:"M04-S01"},
-  {id:"statInpatients",value:patients.filter(p=>p.inpatient).length,ok:ready("encounters")&&patients.every(p=>p.location!=="pending"&&p.location!=="unknown"),screen:"M04-S04"},
-  {id:"statClinic",value:clinic.length,ok:ready("clinic"),screen:"M02-S01",off:ph("clinic")==="off"},
-  {id:"statNotes",value:(d.notes??[]).length,ok:ready("notes"),screen:"M05-S04",off:ph("notes")==="off"},
- ].filter(s=>!s.off);
+ const tab=picked&&tabIds.includes(picked)?picked:tabIds[0];
 
- return <section className={styles.home} aria-labelledby="doctor-home" data-doctor-dashboard data-work-area={workArea}>
-  <div className={styles.head}>
-   <div><h2 id="doctor-home">{t.title}</h2>
-    {workArea&&<p className={styles.area}>{moduleLabel(workArea,lang)}</p>}
-    {data.updatedAt&&<p className={styles.sub} aria-live="polite">{t.updated.replace("{t}",clock(data.updatedAt.toISOString()))}</p>}</div>
-   <div className={styles.toolbar}>
-    <p className={styles.date} suppressHydrationWarning><CalendarDays aria-hidden="true"/>{today}</p>
-    <button type="button" className={styles.button} onClick={data.refresh} aria-busy={anyLoading||undefined}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
-   </div>
-  </div>
-
-  {urgent.length>0||down>0?<div className={styles.urgent}><Panel id="doctor-urgent" title={t.urgent} icon={TriangleAlert} tone={urgent.length?"urgent":undefined}>
-   <div data-doctor-urgent>
-    {down>0&&<p className={styles.partial} role="status">{fill(t.urgentPartial,down)}</p>}
-    {urgent.length>0&&<TileList label={t.urgent}>{urgent.map(u=><StatTile key={u.id} label={t[u.id]} value={u.count} icon={URGENT_ICON[u.id]} tone="urgent" badge={t.act} href={routes.get(u.target)} linkLabel={t.open}/>)}</TileList>}
-   </div>
-  </Panel></div>:<div className={styles.calm} data-doctor-urgent><StateMessage kind={anyLoading?"loading":"empty"} message={anyLoading?t.loading:t.urgentNone}/></div>}
-
-    {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}>
-     <ul>{actions.map(a=>{const I=ACTION_ICON[a.id];return <li key={a.id}><ScreenLink screen={a.screen} className={styles.quickAction}><I aria-hidden="true"/>{t["qa_"+a.id]}</ScreenLink></li>;})}</ul>
-    </nav>}
+ return <RoleHome lang={lang} now={now} role={workArea?moduleLabel(workArea,lang):undefined} note={data.updatedAt?t.updated.replace("{t}",clock(data.updatedAt.toISOString())):undefined}
+  actions={actions} onRefresh={data.refresh} busy={anyLoading} attributes={{"data-doctor-dashboard":true,"data-work-area":workArea}}>
+  {urgent.length>0?<Panel id="doctor-urgent" title={t.urgent} icon={TriangleAlert} tone="urgent">
+   <div data-doctor-urgent>{urgentDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}<TileList label={t.urgent}>{urgent.map(u=><StatTile key={u.id} label={t[u.id]} value={u.count} icon={URGENT_ICON[u.id]} tone="urgent" badge={t.act} href={routes.get(u.target)} linkLabel={t.open}/>)}</TileList></div>
+  </Panel>:<div data-doctor-urgent>{anyLoading?<HomeSkeleton lang={lang} rows={1}/>:urgentDown?<HomeFailed lang={lang} onRetry={data.refresh}/>:<StateMessage kind="empty" message={t.urgentNone}/>}</div>}
 
   <ConsultationQueue lang={lang}/>
 
   <div className={styles.board} data-lead={lead??"patients"}>
    <div className={styles.queue} data-doctor-queue>
-    {tabs.length>1&&<div className={styles.tabs} role="tablist" aria-label={t.lists}>{tabs.map((p,i)=>{const [phase,n]=counts[p];const selected=p===tab;
-     const move=(idx:number)=>{const next=tabs[idx];if(!next)return;setPicked(next);tabRefs.current[idx]?.focus();};
-     return <button key={p} ref={el=>{tabRefs.current[i]=el;}} type="button" role="tab" id={`doctor-tab-${p}`} aria-selected={selected} aria-controls={`doctor-panel-${p}`} tabIndex={selected?0:-1} onClick={()=>setPicked(p)} onKeyDown={e=>{
-      if(e.key==="ArrowRight"){e.preventDefault();move((i+1)%tabs.length);}
-      else if(e.key==="ArrowLeft"){e.preventDefault();move((i-1+tabs.length)%tabs.length);}
-      else if(e.key==="Home"){e.preventDefault();move(0);}
-      else if(e.key==="End"){e.preventDefault();move(tabs.length-1);}
-     }}>{t[p]}{phase==="ready"||phase==="empty"?<span> ({n})</span>:null}</button>;})}</div>}
+    {tabs.length>1&&tab&&<TabList tabs={tabs} active={tab} onChange={setPicked} label={t.lists} idPrefix="doctor"/>}
     {tabs.length>0&&<div className={styles.panelToolbar}>
      <div className={styles.searchBox}>
-      <Search size={18} aria-hidden="true"/>
-      <input
-       type="search"
-       value={query}
-       onChange={e=>setQuery(e.target.value)}
+      <Search aria-hidden="true"/>
+      <input type="search" value={query} onChange={e=>setQuery(e.target.value)}
        placeholder={lang==="fr"?"Filtrer par patient, service, acte ou statut…":"Filter by patient, ward, order, or status…"}
-       aria-label={lang==="fr"?"Filtrer les listes cliniques":"Filter clinical worklists"}
-      />
-      {query&&<button type="button" className={styles.searchClear} onClick={()=>setQuery("")} aria-label={lang==="fr"?"Effacer le filtre":"Clear filter"}><X size={16} aria-hidden="true"/></button>}
+       aria-label={lang==="fr"?"Filtrer les listes cliniques":"Filter clinical worklists"}/>
+      {query&&<button type="button" className={styles.searchClear} onClick={()=>setQuery("")} aria-label={lang==="fr"?"Effacer le filtre":"Clear filter"}><X aria-hidden="true"/></button>}
      </div>
-     <button
-      type="button"
-      className={urgentOnly?styles.toggleChipActive:styles.toggleChip}
-      aria-pressed={urgentOnly}
-      onClick={()=>setUrgentOnly(v=>!v)}
-     >
-      <TriangleAlert size={16} aria-hidden="true"/>
-      {lang==="fr"?"Urgents / à surveiller uniquement":"Urgent / attention only"}
+     <button type="button" className={styles.expandBtn} aria-pressed={urgentOnly} onClick={()=>setUrgentOnly(v=>!v)}>
+      <TriangleAlert aria-hidden="true"/>{lang==="fr"?"Urgents / à surveiller uniquement":"Urgent / attention only"}
      </button>
     </div>}
-    {tabs.map(p=><div key={p} role={tabs.length>1?"tabpanel":undefined} id={tabs.length>1?`doctor-panel-${p}`:undefined} aria-labelledby={tabs.length>1?`doctor-tab-${p}`:undefined} hidden={p!==tab}>{panels[p]}</div>)}
+    {tabs.length>1?tabIds.map(p=><TabPanel key={p} idPrefix="doctor" tabKey={p} active={p===tab}>{panels[p]}</TabPanel>):tab?panels[tab]:null}
    </div>
    <div className={styles.side}>{SIDE.map(p=>panels[p])}</div>
   </div>
 
-  {stats.length>0&&<div id="doctor-stats"><TileList label={t.stats}>{stats.map(s=><StatTile key={s.id} label={t[s.id]} value={s.ok?s.value:undefined}
-   state={s.ok?undefined:{kind:anyLoading?"loading":"unavailable",message:anyLoading?t.loading:t.unavailable}} href={routes.get(s.screen)} linkLabel={t.open}/>)}</TileList></div>}
-
-
   {data.namesConnected&&<p className={styles.note}>{t.mrn}</p>}
- </section>;
+ </RoleHome>;
 }

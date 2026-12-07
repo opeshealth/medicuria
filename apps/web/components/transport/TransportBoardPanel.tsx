@@ -1,7 +1,9 @@
 "use client";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
-import {History,LayoutGrid,RefreshCw,Table2} from "lucide-react";
+import {History,LayoutGrid,Table2} from "lucide-react";
+import {StateMessage} from "../dashboards/kit";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {RefusalState} from "../app-shell/RefusalState";
 import {TransportActionsPanel} from "./TransportActionsPanel";
@@ -22,9 +24,9 @@ const L_K:Record<string,Key>={
  timeline:"board.tripTimeline",none:"board.noActiveTrips",noEvents:"board.noRecordedEvents",
  denied:"board.youDoNotHavePermission",
  unavailable:"board.transportDataIsTemporarilyUnavailable",loading:"board.loading",
- refresh:"board.refresh",gps:"board.gpsProvider",
+ gps:"board.gpsProvider",
  gpsOff:"board.notConfiguredPositionsOnlyArrive",
- tripId:"board.tripIdentifier",show:"board.showTimeline",
+ show:"board.showTimeline",
  patientProofs:"board.patientTransferConsentAndReceiving"
 };
 const FRESH_K:Record<string,Key>={CURRENT:"board.current",STALE:"board.stale",NO_FIX:"board.noFix"};
@@ -34,7 +36,6 @@ const KANBAN_COLS=[
  {id:"enroute",en:"En Route / Arriving",fr:"En route / Arrivée",statuses:["EN_ROUTE","IN_TRANSIT","ARRIVING","ON_SITE","PICKED_UP"]},
  {id:"closed",en:"Completed / Closed",fr:"Terminé / Clôturé",statuses:["COMPLETED","CLOSED","DELIVERED","CANCELLED"]}
 ] as const;
-const uuid=/^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}$/;
 const base="/api/operations/proxy/M25/transport/";
 async function get<T>(path:string):Promise<T>{
  const res=await fetch(base+path,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
@@ -60,12 +61,12 @@ function kanbanBucket(status:unknown):typeof KANBAN_COLS[number]["id"]{
  }
  return "requested";
 }
-function Gate({phase,failure}:{phase:Phase;failure:{status?:number;code?:string}|null}){
- const {t}=useT();const L=useLabels(L_K);
- if(phase==="loading")return <p role="status">{L.loading}</p>;
+function Gate({phase,failure,retry}:{phase:Phase;failure:{status?:number;code?:string}|null;retry:()=>void}){
+ const {lang}=useT();const L=useLabels(L_K);
+ if(phase==="loading")return <StateMessage kind="loading" message={L.loading} lang={lang}/>;
  if(phase==="denied"&&failure?.status===403&&failure.code==="workforce_shift_inactive")return <div role="alert"><RefusalState status={failure.status} code={failure.code}/></div>;
- if(phase==="denied")return <p role="alert">{L.denied}</p>;
- if(phase==="unavailable")return <p role="alert">{L.unavailable}</p>;
+ if(phase==="denied")return <StateMessage kind="denied" message={L.denied} lang={lang}/>;
+ if(phase==="unavailable")return <StateMessage kind="error" message={L.unavailable} onRetry={retry} lang={lang}/>;
  return null;
 }
 function useRead<T>(path:string|null){
@@ -73,14 +74,18 @@ function useRead<T>(path:string|null){
  const [data,setData]=useState<T|null>(null);
  const [failure,setFailure]=useState<{status?:number;code?:string}|null>(null);
  const [tick,setTick]=useState(0);
+ const [quiet,setQuiet]=useState(false);
  useEffect(()=>{
   if(path===null){setData(null);return;}
-  let current=true;setPhase("loading");setFailure(null);
+  // A background refresh keeps the rows on screen; only the first read and a retry show the loading state.
+  let current=true;if(!quiet)setPhase("loading");setFailure(null);
   get<T>(path).then(v=>{if(current){setData(v);setPhase("ready");}})
    .catch(e=>{if(current){setData(null);setFailure({status:(e as {status?:number}).status,code:(e as {code?:string}).code});setPhase((e as {denied?:boolean}).denied?"denied":"unavailable");}});
   return ()=>{current=false;};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
  },[path,tick]);
- return {phase,data,failure,reload:useCallback(()=>setTick(n=>n+1),[])};
+ useAutoRefresh(()=>{setQuiet(true);setTick(n=>n+1);},path!==null&&phase==="ready");
+ return {phase,data,failure,reload:useCallback(()=>{setQuiet(false);setTick(n=>n+1);},[])};
 }
 function BoardView(){
  const {lang,t}=useT();const L=useLabels(L_K);const FRESH=useLabels(FRESH_K);
@@ -91,13 +96,12 @@ function BoardView(){
    <h3 id="m25-board-h">{L.board}</h3>
    <div className={styles.opsToolbar}>
     <div className={styles.opsViewSwitch} role="group" aria-label={lang==="fr"?"Affichage des trajets":"Trip view mode"}>
-     <button type="button" aria-pressed={viewMode==="kanban"} onClick={()=>setViewMode("kanban")}><LayoutGrid size={16} aria-hidden="true"/>Kanban</button>
-     <button type="button" aria-pressed={viewMode==="table"} onClick={()=>setViewMode("table")}><Table2 size={16} aria-hidden="true"/>{lang==="fr"?"Tableau":"Table"}</button>
+     <button type="button" aria-pressed={viewMode==="kanban"} onClick={()=>setViewMode("kanban")}><LayoutGrid aria-hidden="true"/>{lang==="fr"?"Colonnes":"Columns"}</button>
+     <button type="button" aria-pressed={viewMode==="table"} onClick={()=>setViewMode("table")}><Table2 aria-hidden="true"/>{lang==="fr"?"Tableau":"Table"}</button>
     </div>
-    <button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button>
    </div>
   </div>
-  <Gate phase={phase} failure={failure}/>
+  <Gate phase={phase} failure={failure} retry={reload}/>
   {phase==="ready"&&data&&<>
    <p role="note"><strong>{L.gps}:</strong> {data.gpsProvider==="NOT_CONFIGURED"?L.gpsOff:text(data.gpsProvider)}</p>
    <h4>{L.trips}</h4>
@@ -148,11 +152,9 @@ function BoardView(){
 }
 function TimelineView(){
  const {t}=useT();const L=useLabels(L_K);
- const [input,setInput]=useState("");
  const [trip,setTrip]=useState<string|null>(null);
  const board=useRead<Board>("board?limit=30");
  const {phase,data,failure,reload}=useRead<Row[]>(trip===null?null:"trips/"+trip+"/timeline?limit=200");
- const valid=uuid.test(input.trim());
  const trips=board.data?.trips??[];
  return <section className={styles.opsPanel} aria-labelledby="m25-timeline-h">
   <div className={styles.opsHeader}><h3 id="m25-timeline-h">{L.timeline}</h3></div>
@@ -161,17 +163,13 @@ function TimelineView(){
     <thead><tr><th scope="col">{t("board.trip")}</th><th scope="col">{t("board.state")}</th><th scope="col">{t("board.route")}</th><th scope="col">{L.show}</th></tr></thead>
     <tbody>{trips.map(r=>{const id=text(r.trip_id);const selected=trip===id;return <tr key={id}>
      <td>{text(r.title)}</td><td>{codeLabel(t,text(r.status))}</td><td>{text(r.origin_ref)} → {text(r.destination_ref)}</td>
-     <td><button type="button" className="button" aria-pressed={selected} onClick={()=>{setInput(id);setTrip(id);}}><History aria-hidden="true"/>{L.show}</button></td>
+     <td><button type="button" className="button button-secondary" aria-pressed={selected} onClick={()=>setTrip(id)}><History aria-hidden="true"/>{L.show}</button></td>
     </tr>;})}</tbody>
    </table>
   </div>}
-  <form onSubmit={e=>{e.preventDefault();if(valid)setTrip(input.trim());}}>
-   <label className={styles.opsField} htmlFor="m25-timeline-trip"><span>{L.tripId}</span>
-    <input id="m25-timeline-trip" name="tripId" type="text" value={input} onChange={e=>setInput(e.target.value)} aria-invalid={input!==""&&!valid} autoComplete="off"/></label>
-   <button type="submit" className="button" disabled={!valid}><History aria-hidden="true"/>{L.show}</button>{trip!==null&&<button type="button" className="button" onClick={reload}><RefreshCw aria-hidden="true"/>{L.refresh}</button>}
-  </form>
+  <Gate phase={board.phase} failure={board.failure} retry={board.reload}/>
   <p role="note">{L.patientProofs}</p>
-  {trip!==null&&<Gate phase={phase} failure={failure}/>}
+  {trip!==null&&<Gate phase={phase} failure={failure} retry={reload}/>}
   {trip!==null&&phase==="ready"&&data&&(data.length===0?<p>{L.noEvents}</p>:
    <div className={styles.opsTableWrap} role="region" aria-label={L.timeline} tabIndex={0}>
     <table className={styles.opsTable}>

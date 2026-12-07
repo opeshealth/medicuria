@@ -38,9 +38,9 @@ test("all actual issuance remains deny-by-default and both sources are sample-on
 });
 test("unified catalogue supports filters and print-safe no-glow reflow",()=>{
  const page=read("apps/web/app/hospital-documents/UnifiedHospitalDocuments.tsx");
- for(const s of ["type=\"search\"","Hospital module","Document type","Template family","Clear all filters","Alternative PDF layout","Unique template identifiers"])assert.ok(page.includes(s),s);
+ for(const s of ["type=\"search\"","Hospital area","Document type","Layout","Clear all filters","Alternative PDF layout","Document templates"])assert.ok(page.includes(s),s);
  const css=read("apps/web/app/hospital-documents/document-library.css");
- for(const s of ["max-width:350px","focus-visible"])assert.ok(css.includes(s),s);
+ for(const s of ["min-width:768px","focus-visible"])assert.ok(css.includes(s),s);
  assert.doesNotMatch(css,/box-shadow\s*:|text-shadow\s*:|drop-shadow\s*\(|linear-gradient\s*\(/i);
 });
 console.log("Sample source and completeness tests do not imply hospital regulatory or clinical approval.");

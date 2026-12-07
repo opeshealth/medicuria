@@ -55,20 +55,18 @@ test("governance UI: real wiring, confirmations, states, no placeholders",()=>{
  const ui=read("apps/web/components/privacy/GovernancePanels.tsx");
  for(const r of ['"retention-policies"','"legal-holds"','"erasure-requests"','"disclosure-accounting"',
   "/activate","/retire","/release","/review","/fulfil"])assert.ok(ui.includes(r),r);
- assert.ok(ui.includes("<dialog"));
- assert.ok(ui.includes("showModal"));
- for(const m of ["retireConfirm","releaseConfirm","approveConfirm","fulfilConfirm"])assert.ok(ui.includes("ask(t."+m),m);
+ assert.ok(ui.includes("useConfirmDialog")&&ui.includes("patientName"),"kit confirmation dialog that names the patient");
+ for(const m of ["retireConfirm","releaseConfirm","approveConfirm","fulfilConfirm"])assert.ok(ui.includes("message:t."+m)||ui.includes("+t."+m),m);
  for(const s of ["loading","empty","forbidden","signin","offline","error"])assert.ok(ui.includes('"'+s+'"'),s);
- assert.ok(ui.includes('role="tablist"')&&ui.includes('role="tab"')&&ui.includes('role="tabpanel"'));
- assert.ok(ui.includes("ArrowRight"));
- assert.ok(ui.includes("aria-invalid"));
+ assert.ok(ui.includes("<TabList")&&ui.includes("<TabPanel"),"status filters use the kit tabs (keyboard handling lives in the kit)");
+ assert.ok(ui.includes("error={"),"errors are shown next to their fields");
  assert.ok(ui.includes("expectedVersion"));
  assert.ok(!/mockData|fakePatient|setInterval|localStorage|TODO/.test(ui));
  assert.ok(!ui.includes("clinicalDataIncluded:true"));
 });
 test("governance UI is mounted in the canonical M32 workbench",()=>{
  const wb=read("apps/web/components/privacy/PrivacyWorkbench.tsx");
- assert.ok(wb.includes("<GovernanceTabs"));
+ assert.ok(wb.includes('<TabList idPrefix="gov"'));
  assert.ok(wb.includes("<DisclosureAccounting"));
  for(const c of ["<ErasureRequests","<RetentionPolicies","<LegalHolds"])assert.ok(wb.includes(c),c);
  assert.ok(wb.includes("revokeConfirm")&&wb.includes("closeCaseConfirm"));

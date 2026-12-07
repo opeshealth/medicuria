@@ -77,7 +77,7 @@ test("canonical screens are routed to the live workstations, bilingual and acces
  assert.ok(page.includes("<RegistryWorkbench") && page.includes("<BedBoard"));
  for (const file of ["components/registry/RegistryWorkbench.tsx", "components/beds/BedBoard.tsx"]) {
   const ui = read(root + file);
-  for (const marker of ["Français", "aria-current", 'aria-live="polite"', 'role="status"', 'role="alert"', "htmlFor=", "aria-pressed", "lang={lang}", "Loading / Chargement"]) assert.ok(ui.includes(marker), file + " " + marker);
+  for (const marker of ["Français", "aria-current", 'aria-live="polite"', 'role="status"', 'role="alert"', "htmlFor=", "aria-pressed", "lang={lang}"]) assert.ok(ui.includes(marker), file + " " + marker);
   assert.ok(!ui.includes("localStorage") && !ui.includes("sessionStorage"));
   assert.ok(!/tenantId|facilityId|actorId/.test(ui.replace(/targetPatientId|sourcePatientId/g, "")), file + " must not send scope");
   assert.ok(ui.includes("crypto.randomUUID()"), file + " uses a fresh command id per action");

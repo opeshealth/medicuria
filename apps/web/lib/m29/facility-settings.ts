@@ -89,20 +89,16 @@ export function proposal(write:NonNullable<Setting["web"]["write"]>,input:Record
  return {body};
 }
 export const TEXT={
- en:{title:"Facility settings",intro:"Values this hospital can change. Each change is recorded and takes effect at once.",profile:"Hospital profile",notConfigured:"No profile saved yet. The defaults below apply.",
+ en:{
   hospitalName:"Hospital name",defaultCurrency:"Default currency (ISO code)",defaultLanguage:"Default language",dateFormat:"Date format",timeFormat:"Time format",address:"Address on prints",phone:"Telephone on prints",email:"Email on prints",
   city:"City on the seal, for example Douala-CM",seal:"Your own seal (PNG with a transparent background, 64 KB at most)",sealBad:"Choose a PNG of 64 KB or less.",removeSeal:"Use the Medicuria seal",
-  sealDefault:"No seal uploaded. Prints carry the Medicuria seal with your hospital name and city.",sealPreview:"Seal on prints",logo:"Logo (PNG or JPEG, 18 KB at most)",logoBad:"Choose a PNG or JPEG of 18 KB or less.",removeLogo:"Remove logo",reason:"Reason for the change",save:"Save",saved:"Saved.",stale:"Someone else changed this. The latest values are loaded, check them and save again.",
-  denied:"Your role cannot do this.",failed:"Not saved. Check the values.",unavailable:"Not available now.",history:"Changes",by:"Changed by",at:"Changed at",version:"Version",fields:"Fields",
-  modules:"Settings of every module",filter:"Find a setting",show:"Show",hide:"Hide",current:"Current value",standard:"Default",allowed:"Allowed",state:"Review state",owner:"Owner screen",permission:"Permission",basis:"Basis",notSet:"Not set",set:"Set",yes:"Yes",no:"No",
-  notReported:"Not reported by the service",ownerOnly:"See the owner screen.",gap:"Missing",clinical:"Clinical value. It is used only after a second person approves it on the owner service. It cannot be activated here.",
-  propose:"Send proposal",proposed:"Sent.",bad:"Check this field:",approve:"Approve as second person",none:"None",empty:"No entries.",choose:"Choose"},
- fr:{title:"Paramètres de l'établissement",intro:"Valeurs que cet hôpital peut modifier. Chaque modification est enregistrée et prend effet aussitôt.",profile:"Profil de l'hôpital",notConfigured:"Aucun profil enregistré. Les valeurs par défaut ci-dessous s'appliquent.",
+  sealDefault:"No seal uploaded. Prints carry the Medicuria seal with your hospital name and city.",sealPreview:"Seal on prints",logo:"Logo (PNG or JPEG, 18 KB at most)",logoBad:"Choose a PNG or JPEG of 18 KB or less.",removeLogo:"Remove logo",
+  notSet:"Not set",set:"Set",yes:"Yes",no:"No",
+  none:"None",choose:"Choose"},
+ fr:{
   hospitalName:"Nom de l'hôpital",defaultCurrency:"Devise par défaut (code ISO)",defaultLanguage:"Langue par défaut",dateFormat:"Format de date",timeFormat:"Format de l'heure",address:"Adresse sur les impressions",phone:"Téléphone sur les impressions",email:"E-mail sur les impressions",
   city:"Ville sur le sceau, par exemple Douala-CM",seal:"Votre propre sceau (PNG à fond transparent, 64 Ko au plus)",sealBad:"Choisissez un PNG de 64 Ko au plus.",removeSeal:"Utiliser le sceau Medicuria",
-  sealDefault:"Aucun sceau téléversé. Les impressions portent le sceau Medicuria avec le nom et la ville de votre hôpital.",sealPreview:"Sceau sur les impressions",logo:"Logo (PNG ou JPEG, 18 Ko au plus)",logoBad:"Choisissez un PNG ou JPEG de 18 Ko au plus.",removeLogo:"Retirer le logo",reason:"Motif de la modification",save:"Enregistrer",saved:"Enregistré.",stale:"Une autre personne a modifié ces valeurs. Les dernières sont chargées, vérifiez-les puis enregistrez.",
-  denied:"Votre rôle ne le permet pas.",failed:"Non enregistré. Vérifiez les valeurs.",unavailable:"Indisponible pour le moment.",history:"Modifications",by:"Modifié par",at:"Modifié le",version:"Version",fields:"Champs",
-  modules:"Paramètres de chaque module",filter:"Chercher un paramètre",show:"Afficher",hide:"Masquer",current:"Valeur actuelle",standard:"Par défaut",allowed:"Autorisé",state:"État de revue",owner:"Écran propriétaire",permission:"Permission",basis:"Fondement",notSet:"Non défini",set:"Défini",yes:"Oui",no:"Non",
-  notReported:"Non indiqué par le service",ownerOnly:"Voir l'écran propriétaire.",gap:"Manquant",clinical:"Valeur clinique. Elle sert seulement après l'approbation d'une seconde personne dans le service propriétaire. Elle ne peut pas être activée ici.",
-  propose:"Envoyer la proposition",proposed:"Envoyé.",bad:"Vérifiez ce champ :",approve:"Approuver comme seconde personne",none:"Aucun",empty:"Aucune entrée.",choose:"Choisir"}
+  sealDefault:"Aucun sceau téléversé. Les impressions portent le sceau Medicuria avec le nom et la ville de votre hôpital.",sealPreview:"Sceau sur les impressions",logo:"Logo (PNG ou JPEG, 18 Ko au plus)",logoBad:"Choisissez un PNG ou JPEG de 18 Ko au plus.",removeLogo:"Retirer le logo",
+  notSet:"Non défini",set:"Défini",yes:"Oui",no:"Non",
+  none:"Aucun",choose:"Choisir"}
 } satisfies Record<Locale,Record<string,string>>;

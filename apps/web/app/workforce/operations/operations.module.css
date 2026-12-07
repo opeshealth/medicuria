@@ -1,4 +1,4 @@
-.root{min-height:100vh;max-width:1440px;margin:0 auto;padding:clamp(18px,3vw,44px);font:inherit;overflow-wrap:anywhere}
+.root{max-width:1440px;margin:0;font:inherit;overflow-wrap:anywhere}
 .skip{position:absolute;top:-500px;left:12px;background:#fff;padding:12px;z-index:20}
 .skip:focus-visible{top:12px}
 .header{max-width:870px;margin-bottom:28px}.header h1{font-size:1.75rem;line-height:1.286;margin:10px 0}
@@ -22,7 +22,7 @@
 .actions{border-top:1px solid var(--border);margin-top:20px;padding-top:20px}
 .actions button{min-width:160px;min-height:48px;background:var(--action-disabled);border:1px solid var(--border-strong);color:var(--muted);box-shadow:none}
 .footer{font-size:14px;color:var(--muted);margin-top:40px;line-height:1.6}
-@media(max-width:480px){.root{padding:16px 12px}.module{padding:16px}.screenList a{font-size:14px}.actions button{width:100%}}
+@media(max-width:480px){.root{}.module{padding:16px}.screenList a{font-size:14px}.actions button{width:100%}}
 @media(prefers-reduced-motion:reduce){.root *{animation:none!important;transition:none!important}}
 
 /* Production-capable permission-gated operations workbench. No glow. */
@@ -76,8 +76,6 @@
 .opsTableWrap{overflow-x:auto;max-width:100%}
 .opsTable{width:100%;border-collapse:collapse;font-size:14px}
 .opsTable th,.opsTable td{border-bottom:1px solid var(--border);padding:10px;text-align:left}
-.opsBack{display:flex;margin:20px 0}
-.opsBack a{display:inline-flex;padding:10px 0;min-height:44px;align-items:center}
 @media(max-width:900px){.opsColumns{grid-template-columns:minmax(0,1fr)}.opsDetails{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.opsFields,.opsDetails{grid-template-columns:minmax(0,1fr)}
  .opsPanel{padding:16px}.opsToolbar{width:100%}.opsToolbar button{flex:1}
@@ -89,7 +87,7 @@
 
 /* v2.2 operations workbench: no change to print guards or task commands. */
 .opsHeader h2,.opsPanel h3{font-size:1.25rem;line-height:1.4}.opsPanel h4,.opsPanel h5{font-size:1rem;line-height:1.5}.opsPanel{padding:24px}.opsField{gap:8px}.opsField textarea{min-height:120px;max-width:100%}.opsTableWrap{min-width:0;overscroll-behavior-inline:contain}.opsTable td{font-size:1rem;line-height:1.5}.opsAction button,.opsToolbar button{max-width:100%;overflow-wrap:anywhere}
-@media(max-width:767px){.root{padding:16px}.header h1,.opsHeader h1{font-size:1.5rem;line-height:1.333}.opsPanel{padding:16px}.opsWorkbench button,.opsToolbar button,.opsLink{min-height:48px}.opsFields,.opsDetails{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){.root{}.header h1,.opsHeader h1{font-size:1.5rem;line-height:1.333}.opsPanel{padding:16px}.opsWorkbench button,.opsToolbar button,.opsLink{min-height:48px}.opsFields,.opsDetails{grid-template-columns:minmax(0,1fr)}}
 
 /* v2.4 operations workbench: 8px corners, 1px borders, readable secondary text. Presentation only. */
 .opsPanel,.opsGate,.module{border-radius:8px}

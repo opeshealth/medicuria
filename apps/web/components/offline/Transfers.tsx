@@ -1,7 +1,7 @@
 "use client";
 import {useState} from "react";
 import {Ban,Check,CircleCheckBig,Lock,Send,ShieldCheck,SquarePen,X} from "lucide-react";
-import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,Pager,styles,toneFor,useLoad,useOf} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,Pager,styles,toneFor,useLoad,useOf,humanize} from "./ui";
 import {call,newKey,UUID_RE} from "../../lib/offline/client";
 import type {Failure,Page} from "../../lib/offline/client";
 import {enumLabel} from "../../lib/offline/i18n";
@@ -12,7 +12,7 @@ type Tr={id:string;headId:string;recordType:string;recordKey:string;fromOwner:st
 type Head={id:string;recordType:string;recordKey:string;ownerRef:string;ownershipEpoch:number;headVersion:number};
 
 function Body(){
- const {t,lang}=useOf();
+ const {t,lang,who}=useOf();
  const [page,setPage]=useState(0);
  const [headId,setHeadId]=useState("");
  const [dest,setDest]=useState("");
@@ -43,7 +43,7 @@ function Body(){
     <Field id="tr-head" label={t("tr.record")}>
      <select id="tr-head" className={styles.input} value={headId} onChange={e=>setHeadId(e.target.value)}>
       <option value="">{t("tr.pickRecord")}</option>
-      {(heads.data?.items??[]).map(h=><option key={h.id} value={h.id}>{h.recordType} / {h.recordKey} · e{h.ownershipEpoch} · v{h.headVersion}</option>)}
+      {(heads.data?.items??[]).map(h=><option key={h.id} value={h.id}>{humanize(h.recordType)} · e{h.ownershipEpoch} · v{h.headVersion}</option>)}
      </select>
     </Field>
     <Field id="tr-dest" label={t("tr.destination")}><input id="tr-dest" className={`${styles.input} ${styles.mono}`} value={dest} onChange={e=>setDest(e.target.value)}/></Field>
@@ -58,13 +58,13 @@ function Body(){
    {list.phase==="loading"&&!list.data?<Loading/>:list.phase==="failed"||!list.data?<FailureView failure={list.failure!} onRetry={list.reload}/>:
     list.data.items.length===0?<Empty message="tr.none" hint={false}/>:<>
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.id} className={styles.card}>
-     <strong>{x.recordType} / {x.recordKey}</strong> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"transfer",x.status)}</Badge>
+     <strong>{humanize(x.recordType)}</strong> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"transfer",x.status)}</Badge>
      <p className={styles.hint}>{t(`tr.step.${x.status}` as Key)}</p>
-     <dl className={styles.kv}><dt>{t("tr.from")}</dt><dd className={styles.mono}>{x.fromOwner.slice(0,8)}</dd><dt>{t("tr.to")}</dt><dd className={styles.mono}>{x.toOwner.slice(0,8)}</dd>
+     <dl className={styles.kv}><dt>{t("tr.from")}</dt><dd>{who(x.fromOwner)}</dd><dt>{t("tr.to")}</dt><dd>{who(x.toOwner)}</dd>
       <dt>{t("tr.epoch")}</dt><dd>{x.currentEpoch}{x.completedEpoch!==null&&<> → {x.completedEpoch}</>}</dd><dt>{t("tr.frozenNow")}</dt><dd>{x.frozen?"✔":"—"}</dd>
       <dt>{t("common.reason")}</dt><dd>{x.reason}</dd>
       {x.fenceEvidenceRef&&<><dt>{t("tr.evidence")}</dt><dd className={styles.mono}>{x.fenceEvidenceRef} · v{x.fenceLastVersion}</dd></>}</dl>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setEvidence("");setNote("");}}><SquarePen className="icon-md" aria-hidden="true"/>{t("common.actions")}</button>
+     <button type="button" className="button-secondary" aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setEvidence("");setNote("");}}><SquarePen className="icon-md" aria-hidden="true"/>{t("common.actions")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
@@ -89,4 +89,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Transfers(){return <OfFrame active="transfers" title="tr.title" intro="tr.intro"><Body/></OfFrame>;}
+export default function Transfers(){return <OfFrame active="transfers" intro="tr.intro"><Body/></OfFrame>;}

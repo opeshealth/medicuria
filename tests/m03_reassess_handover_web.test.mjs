@@ -14,7 +14,7 @@ test("M03-S04 shows before/after comparison and due/overdue in hospital time",()
  for(const m of ["compareCaption","Avant et après cette réévaluation","showTime(info.reassessmentDueAt)","overdueNow","setBefore(snapshot)"])assert.ok(tcp.includes(m),m);
 });
 test("M03-S05 handover stepper with unaccepted highlight and staff short ref",()=>{
- for(const m of ["cx.stepper",'aria-current={current?"step":undefined}',"t.x.unaccepted","id.slice(0,8)","HANDOVER_ACCEPT","RECEIVER_ACKNOWLEDGEMENT","HANDOVER_FINALIZED","deriveProgress"])assert.ok(tcp.includes(m),m);
+ for(const m of ["cx.stepper",'aria-current={current?"step":undefined}',"t.x.unaccepted","receiverName","HANDOVER_ACCEPT","RECEIVER_ACKNOWLEDGEMENT","HANDOVER_FINALIZED","deriveProgress"])assert.ok(tcp.includes(m),m);
 });
 test("actions hidden after a role refusal and focus returns to status",()=>{
  assert.ok(tcp.includes("setDenied(")&&tcp.includes('denied.has("receive")')&&tcp.includes("statusRef.current?.focus()"));

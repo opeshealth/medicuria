@@ -30,8 +30,8 @@ test("proxy query: bounded limit and offset only where listing is allowed",()=>{
 });
 test("workbench: place/rescind holds, provenance search, confirmation dialogs",()=>{
  const ui=read("apps/web/components/audit/AuditWorkbench.tsx");
- for(const s of ['"retention/holds"','/rescind','"subjects/"','/provenance',"<dialog","showModal","searchProv","placeHold",
-  "rescindConfirm","approveConfirm","aria-invalid","offset:"])assert.ok(ui.includes(s),s);
+ for(const s of ['"retention/holds"','/rescind','"subjects/"','/provenance',"useConfirmDialog","patientName","searchProv","placeHold",
+  "rescindConfirm","approveConfirm","invalidAuthority","offset:"])assert.ok(ui.includes(s),s);
  assert.ok(!/mockData|fakePatient|localStorage|setInterval/.test(ui));
 });
 test("manifest UI states NOT_CONNECTED honestly in EN and FR",()=>{

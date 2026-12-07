@@ -32,12 +32,12 @@ test("the portal brand bar has a Sign out button in both languages",()=>{
  assert.match(words,/signOut:"Sign out"/);
  assert.match(words,/signOut:"Se déconnecter"/);
  assert.equal(words.match(/signOutFailed:"/g).length,2);
- assert.match(ui,/<button type="button" className=\{styles\.signOut\} data-action="patient-sign-out" disabled=\{busy\|\|leaving\} onClick=\{\(\)=>\{void signOut\(\);\}\}>\{t\.signOut\}<\/button>\s*<\/div>\s*<\/div>\s*<nav/,"last control of the brand bar, after the language list");
+ assert.match(ui,/<button type="button" data-action="patient-sign-out" disabled=\{busy\|\|leaving\} onClick=\{signOut\}><LogOut aria-hidden="true"\/>\{t\.signOut\}<\/button>\s*<\/div>\s*<\/div>/,"last control of the brand bar, after the language list, with its icon");
  assert.match(ui,/fetch\("\/api\/m18\/patient-logout",\{method:"POST",cache:"no-store",credentials:"same-origin",\s*headers:\{"Accept":"application\/json","X-Requested-With":"synq-m18-patient"\}\}\)/);
  // Unsent work is asked about before signing out; the page leaves only after the server confirmed.
- const body=ui.slice(ui.indexOf("const signOut=async"),ui.indexOf("const contextTicket"));
- assert.match(body,/if\(leaving\|\|!confirmLeave\(\)\)return;/);
+ const body=ui.slice(ui.indexOf("const executeSignOut=async"),ui.indexOf("const contextTicket"));
+ assert.match(body,/const signOut=\(\)=>\{if\(!leaving\)guardLeave\(\(\)=>\{void executeSignOut\(\);\}\);\};/);
  assert.ok(body.indexOf("if(!done)")<body.indexOf('window.location.assign("/login")'));
  assert.match(body,/setMessage\(t\.signOutFailed\)/);
- assert.match(css,/\.workbench \.tools button\.signOut\{min-height:44px;[^}]*border:1px solid[^}]*background:var\(--surface,#fff\)/,"44px, outlined");
+ assert.ok(!css.includes(".signOut"),"the button uses the shared button style, with no private class");
 });

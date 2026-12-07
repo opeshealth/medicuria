@@ -1,5 +1,5 @@
 "use client";
-import {Activity,ArrowRightLeft,Ban,BedDouble,BedSingle,Building2,Check,ClipboardList,FileText,LayoutGrid,List,LogOut,MessagesSquare,Pill,RefreshCw,Search,UserPlus} from "lucide-react";
+import {Activity,ArrowRightLeft,Ban,BedDouble,BedSingle,Building2,Check,FileText,LayoutGrid,List,LogOut,Pill,Search,UserPlus} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -12,7 +12,7 @@ import {handoffToObservationCapture} from "../../lib/m05/observation-handoff";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
-import {ConfirmDialog,PatientBanner,TabList,type TabItem} from "../dashboards/kit";
+import {ConfirmDialog,PatientBanner,StateMessage,TabList,useConfirmDialog,type TabItem} from "../dashboards/kit";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import Link from "next/link";
@@ -33,26 +33,26 @@ const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M04-S05",en:"Transfer coordination",fr:"Coordination des transferts"}];
 const RELEASE=["DISCHARGED","TRANSFERRED","BED_CHANGE","ASSIGNED_IN_ERROR","DECEASED"] as const;
 const dict={
- en:{language:"Language",refresh:"Refresh",wards:"Wards and occupancy",beds:"Beds",select:"Select ward",bed:"Bed",state:"State",occupant:"Occupant",since:"Since",patient:"Patient",chosen:"Selected bed",noBed:"No bed selected. Select a bed in the table above.",needStay:"Choose the patient and the encounter.",needFree:"Select a free, in-service bed.",needOccupied:"Select an occupied bed.",needTarget:"Select a free destination bed.",serviceTitle:"Bed service status",free:"Free",
+ en:{language:"Language",wards:"Wards and occupancy",beds:"Beds",select:"Select ward",bed:"Bed",state:"State",occupant:"Occupant",since:"Since",patient:"Patient",chosen:"Selected bed",noBed:"No bed selected. Select a bed in the table above.",needStay:"Choose the patient and the stay.",needFree:"Select a free, in-service bed.",needOccupied:"Select an occupied bed.",needTarget:"Select a free destination bed.",serviceTitle:"Bed service status",free:"Free",
   occupied:"Occupied",inService:"In service",outOfService:"Out of service",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
-  unavailable:"Bed service unavailable.",denied:"Action refused: ",success:"The server accepted the action.",invalid:"Check the entered values.",
-  warning:"A bed holds one patient and an encounter holds one bed; the database enforces both. A transfer moves the stay atomically or not at all.",
-  assign:"Place encounter in this bed",release:"Release stay",reason:"Release reason",
-  takeOut:"Take out of service",putIn:"Return to service",transfer:"Transfer encounter to this bed",transferReason:"Transfer reason",
+  unavailable:"Bed information could not be loaded.",denied:"Action refused: ",success:"Saved.",invalid:"Check the entered values.",
+  warning:"A bed holds one patient and a stay holds one bed. A transfer moves the patient completely or not at all.",
+  assign:"Place the patient in this bed",release:"Release the bed",reason:"Release reason",
+  takeOut:"Take out of service",putIn:"Return to service",transfer:"Transfer the patient to this bed",transferReason:"Transfer reason",
   pick:"Select a bed first.",noWards:"No wards in your facility.",noBeds:"No beds in this ward.",notCertified:"Bed information is shown as recorded at your hospital.",
-  lookup:"Show current bed",found:"Current bed",none:"The encounter has no active bed.",
-  all:"All",dirty:"EVS Turnover",isolation:"Isolation",filterLabel:"Filter beds by status",searchBeds:"Search bed or occupant",noMatchingBeds:"No beds match the active filter.",
-  confirmReleaseTitle:"Confirm bed release",confirmReleaseAction:"Release bed"},
- fr:{language:"Langue",refresh:"Actualiser",wards:"Services et occupation",beds:"Lits",select:"Choisir le service",bed:"Lit",state:"État",occupant:"Occupant",since:"Depuis",patient:"Patient",chosen:"Lit sélectionné",noBed:"Aucun lit sélectionné. Choisissez un lit dans le tableau ci-dessus.",needStay:"Choisissez le patient et le séjour.",needFree:"Sélectionnez un lit libre et en service.",needOccupied:"Sélectionnez un lit occupé.",needTarget:"Sélectionnez un lit de destination libre.",serviceTitle:"État de service du lit",free:"Libre",
+  lookup:"Show current bed",found:"Current bed",none:"This stay has no bed at present.",
+  all:"All",dirty:"To clean",isolation:"Isolation",filterLabel:"Filter beds by status",searchBeds:"Search bed or occupant",noMatchingBeds:"No beds match the active filter.",
+  confirmReleaseTitle:"Confirm bed release",confirmReleaseAction:"Release bed",loading:"Loading…",confirmFor:"for",yes:"Confirm",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",discharge:"Discharge",openFor:"Open for this patient"},
+ fr:{language:"Langue",wards:"Services et occupation",beds:"Lits",select:"Choisir le service",bed:"Lit",state:"État",occupant:"Occupant",since:"Depuis",patient:"Patient",chosen:"Lit sélectionné",noBed:"Aucun lit sélectionné. Choisissez un lit dans le tableau ci-dessus.",needStay:"Choisissez le patient et le séjour.",needFree:"Sélectionnez un lit libre et en service.",needOccupied:"Sélectionnez un lit occupé.",needTarget:"Sélectionnez un lit de destination libre.",serviceTitle:"État de service du lit",free:"Libre",
   occupied:"Occupé",inService:"En service",outOfService:"Hors service",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
-  unavailable:"Service des lits indisponible.",denied:"Action refusée : ",success:"Action acceptée par le serveur.",invalid:"Vérifiez les valeurs saisies.",
-  warning:"Un lit accueille un seul patient et un séjour occupe un seul lit ; la base de données l'impose. Un transfert déplace le séjour entièrement ou pas du tout.",
-  assign:"Placer le séjour dans ce lit",release:"Libérer le séjour",reason:"Motif de sortie du lit",
-  takeOut:"Mettre hors service",putIn:"Remettre en service",transfer:"Transférer le séjour vers ce lit",transferReason:"Motif du transfert",
+  unavailable:"Les informations sur les lits n'ont pas pu être chargées.",denied:"Action refusée : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",
+  warning:"Un lit accueille un seul patient et un séjour occupe un seul lit. Un transfert déplace le patient entièrement ou pas du tout.",
+  assign:"Placer le patient dans ce lit",release:"Libérer le lit",reason:"Motif de sortie du lit",
+  takeOut:"Mettre hors service",putIn:"Remettre en service",transfer:"Transférer le patient vers ce lit",transferReason:"Motif du transfert",
   pick:"Sélectionnez d'abord un lit.",noWards:"Aucun service dans votre établissement.",noBeds:"Aucun lit dans ce service.",notCertified:"Les informations de lit sont affichées telles qu'enregistrées dans votre établissement.",
-  lookup:"Afficher le lit actuel",found:"Lit actuel",none:"Le séjour n'a pas de lit actif.",
-  all:"Tous",dirty:"Ménage EVS",isolation:"Isolement",filterLabel:"Filtrer les lits par état",searchBeds:"Rechercher un lit ou un occupant",noMatchingBeds:"Aucun lit ne correspond au filtre actif.",
-  confirmReleaseTitle:"Confirmer la libération du lit",confirmReleaseAction:"Libérer le lit"}
+  lookup:"Afficher le lit actuel",found:"Lit actuel",none:"Ce séjour n'a pas de lit pour le moment.",
+  all:"Tous",dirty:"À nettoyer",isolation:"Isolement",filterLabel:"Filtrer les lits par état",searchBeds:"Rechercher un lit ou un occupant",noMatchingBeds:"Aucun lit ne correspond au filtre actif.",
+  confirmReleaseTitle:"Confirmer la libération du lit",confirmReleaseAction:"Libérer le lit",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer",chart:"Dossier patient",vitals:"Signes vitaux",mar:"Feuille d'administration",discharge:"Sortie",openFor:"Ouvrir pour ce patient"}
 } as const;
 type BedFilter="all"|"free"|"occupied"|"dirty"|"isolation"|"out";
 export function BedBoard({screen}:{screen:Screen}){
@@ -74,6 +74,9 @@ export function BedBoard({screen}:{screen:Screen}){
  const metaOf=(id:string)=>evsMeta[id]??{evs:"CLEAN",iso:"NONE",cohort:"ANY",acuity:"STANDARD",expectedDischarge:""};
  const setMeta=(id:string,patch:Partial<BedMeta>)=>setEvsMeta(m=>{const next={...m,[id]:{...(m[id]??{evs:"CLEAN",iso:"NONE",cohort:"ANY",acuity:"STANDARD",expectedDischarge:""}),...patch}};try{if(ward)window.localStorage.setItem(BED_META_KEY(ward),JSON.stringify(next));}catch{/* storage disabled */}return next;});
  const [confirmRelease,setConfirmRelease]=useState(false);
+ const {ask,dialog}=useConfirmDialog(lang),chosenName=usePatientIdentities(uuid.test(f.patient)?[f.patient]:[]);
+ /** Placing or moving a patient is confirmed with the patient's name and the bed. */
+ const sure=(label:string)=>ask({title:label,message:label+(bed?" ("+t.bed+" "+bed.bed+")":"")+" "+t.confirmFor+" "+patientLabel(chosenName[f.patient],lang)+(lang==="fr"?" ?":"?"),confirmLabel:t.yes,tone:"primary"});
  const current=screens.find(x=>x.id===screen)!;
  const loadBeds=useCallback(async(id:string)=>{
   const r=await bff<{beds:Bed[]}>("beds","GET","board/"+id);
@@ -182,11 +185,11 @@ export function BedBoard({screen}:{screen:Screen}){
   if(!q)return true;
   return b.bed.toLowerCase().includes(q)||occupantOf(b).toLowerCase().includes(q);
  });
- const bedsideLink=(target:string,patientId:string,encounterId:string|null,label:ReactNode,primary=false)=>{
+ const bedsideLink=(target:string,patientId:string,encounterId:string|null,label:ReactNode)=>{
   const q=new URLSearchParams({patientId:patientId.toLowerCase()});
   if(encounterId&&uuid.test(encounterId))q.set("encounterId",encounterId.toLowerCase());
   const href=`${screenPath(target)}?${q.toString()}`;
-  return <Link key={target} href={href} className={primary?`${bb.bedsideChip} ${bb.bedsideChipPrimary}`:bb.bedsideChip} onClick={e=>{
+  return <Link key={target} href={href} className={bb.bedsideChip} onClick={e=>{
    if(!isEncounterNavigation(e))return;
    setPatientHandoff(patientId);
    if(encounterId&&uuid.test(encounterId)){
@@ -200,20 +203,17 @@ export function BedBoard({screen}:{screen:Screen}){
   {bed?.patientId&&<>
    <PatientBanner
     name={occupantOf(bed)}
-    identifier={bed.patientId.slice(0,8)}
     location={`${activeWard?activeWard.ward+" · ":""}${t.bed} ${bed.bed}`}
     demographics={bed.assignedAt?`${t.since}: ${showTime(bed.assignedAt)}`:undefined}
     allergy={bedAllergy}
     lang={lang}
    />
-   <div className={styles.actions} aria-label={lang==="fr"?"Actions cliniques au chevet":"Bedside clinical actions"}>
-    {bedsideLink("M05-S01",bed.patientId,bed.encounterId,<><FileText size={14} aria-hidden="true"/>{lang==="fr"?"Dossier patient":"Patient chart"}</>,true)}
-    {bedsideLink("M06-S01",bed.patientId,bed.encounterId,<><Activity size={14} aria-hidden="true"/>{lang==="fr"?"Constantes / NEWS2":"Vitals / NEWS2"}</>)}
-    {bedsideLink("M09-S01",bed.patientId,bed.encounterId,<><Pill size={14} aria-hidden="true"/>{lang==="fr"?"Feuille MAR 24 h":"24-Hr MAR"}</>)}
-    {bedsideLink("M10-S02",bed.patientId,bed.encounterId,<><ClipboardList size={14} aria-hidden="true"/>{lang==="fr"?"Plan de soins":"Care plan"}</>)}
-    {bedsideLink("M10-S04",bed.patientId,bed.encounterId,<><MessagesSquare size={14} aria-hidden="true"/>{lang==="fr"?"Transmission SBAR":"SBAR handover"}</>)}
-    {bedsideLink("M04-S06",bed.patientId,bed.encounterId,<><LogOut size={14} aria-hidden="true"/>{lang==="fr"?"Sortie":"Discharge"}</>)}
-   </div>
+   <nav className={styles.actions} aria-label={t.openFor}>
+    {bedsideLink("M05-S01",bed.patientId,bed.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
+    {bedsideLink("M06-S01",bed.patientId,bed.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
+    {bedsideLink("M09-S01",bed.patientId,bed.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
+    {bedsideLink("M04-S06",bed.patientId,bed.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
+   </nav>
   </>}
  </>;
  const stayPickers=(prefix:string)=><>
@@ -225,12 +225,12 @@ export function BedBoard({screen}:{screen:Screen}){
    <OutsideShell><label className={styles.lang} htmlFor="bb-lang">{t.language}<select id="bb-lang" value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <OutsideShell><nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Gestion des lits":"Bed management"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={screenPath(s.id)} aria-current={s.id===screen?"page":undefined}>{s.id==="M04-S04"?<BedDouble className="icon-md" aria-hidden="true"/>:<ArrowRightLeft className="icon-md" aria-hidden="true"/>}{s[lang]}</Link>)}</nav></OutsideShell>
-  <div className={styles.head}><h2>{t.wards}</h2><button className={act.secondary+" button"} type="button" disabled={busy} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
+  <h2>{t.wards}</h2>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {state==="loading"&&<p role="status">{lang==="fr"?"Chargement…":"Loading…"}</p>}
+  {state==="loading"&&<StateMessage kind="loading" message={t.loading} lang={lang}/>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
+  {state==="error"&&<StateMessage kind="error" message={t.unavailable} onRetry={()=>void refresh()} lang={lang}/>}
   {state==="ready"&&feed&&read&&<div aria-live="polite" data-bed-projection-state={feed.state} data-bed-figures-old={read.old}>
    <p className={read.old?styles.warning:styles.notice}>{read.message}</p>
    <p className={feed.warn?styles.warning:styles.notice}>{feed.message}</p></div>}
@@ -244,7 +244,7 @@ export function BedBoard({screen}:{screen:Screen}){
    <div className={bb.barHeader}>
     <h2>{t.beds}{activeWard?` — ${activeWard.ward}${activeWard.name?" · "+activeWard.name:""}`:""}</h2>
     <div role="tablist" aria-label={lang==="fr"?"Affichage des lits":"Bed board view"} className={bb.viewSwitch}>
-     <button type="button" role="tab" aria-selected={bedView==="grid"} className={bb.viewBtn} onClick={()=>setBedView("grid")}><LayoutGrid className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Plan visuel":"Floorplan Grid"}</button>
+     <button type="button" role="tab" aria-selected={bedView==="grid"} className={bb.viewBtn} onClick={()=>setBedView("grid")}><LayoutGrid className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Plan":"Floor plan"}</button>
      <button type="button" role="tab" aria-selected={bedView==="table"} className={bb.viewBtn} onClick={()=>setBedView("table")}><List className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Tableau":"Table"}</button>
     </div>
    </div>
@@ -278,29 +278,29 @@ export function BedBoard({screen}:{screen:Screen}){
       <input id="bb-search" type="search" value={bedQuery} onChange={e=>setBedQuery(e.target.value)} placeholder={t.searchBeds} autoComplete="off"/>
      </Field>
     </div>
-    <p className={styles.muted} role="note">{lang==="fr"?"Les repères ménage EVS, isolement, cohorte et acuité sont enregistrés sur ce poste.":"EVS turnover, isolation, cohort, and acuity tags are saved on this station."}</p>
+    <p className={styles.muted} role="note">{lang==="fr"?"Les repères de nettoyage, d'isolement, de cohorte et d'acuité sont enregistrés sur ce poste seulement.":"Cleaning, isolation, cohort and acuity marks are saved on this workstation only."}</p>
    </>}
    {!beds.length?<p role="status">{t.noBeds}</p>:!visibleBeds.length?<p role="status">{t.noMatchingBeds}</p>:bedView==="grid"?<div className={bb.floorplanGrid}>
     {visibleBeds.map(b=>{
      const kind=bedKind(b),m=metaOf(b.bedId),isSel=bed?.bedId===b.bedId;
      return <article key={b.bedId} className={bb.bedTile} data-kind={kind} data-selected={isSel||undefined}>
       <div className={bb.bedTileHead}>
-       <button className={bb.bedSelectBtn} type="button" aria-pressed={isSel} onClick={()=>setBed(b)}><BedSingle size={16} aria-hidden="true"/><span>{b.bed}</span></button>
+       <button className={bb.bedSelectBtn} type="button" aria-pressed={isSel} onClick={()=>setBed(b)}><BedSingle aria-hidden="true"/><span>{b.bed}</span></button>
        <span className={bb.bedStateLabel} data-kind={kind}>{stateOf(b)}</span>
       </div>
       <div className={bb.bedOccupant}>{occupantOf(b)}</div>
       {b.assignedAt&&<div className={bb.bedSince}>{t.since}: {showTime(b.assignedAt)}</div>}
       {(m.iso!=="NONE"||m.acuity!=="STANDARD"||m.evs!=="CLEAN")&&<div className={bb.flagRow}>
        {m.acuity!=="STANDARD"&&<span className={bb.flagItem} data-tone="urgent">{m.acuity==="CRITICAL"?(lang==="fr"?"Acuité critique":"Critical acuity"):(lang==="fr"?"Acuité élevée":"High acuity")}</span>}
-       {m.iso!=="NONE"&&<span className={bb.flagItem} data-tone="warn">{lang==="fr"?"Isolement":"Isolation"}: {m.iso}</span>}
-       {m.evs!=="CLEAN"&&<span className={bb.flagItem}>EVS: {m.evs}</span>}
+       {m.iso!=="NONE"&&<span className={bb.flagItem} data-tone="warn">{lang==="fr"?"Isolement : ":"Isolation: "}{m.iso==="CONTACT"?"Contact":m.iso==="DROPLET"?(lang==="fr"?"Gouttelettes":"Droplet"):(lang==="fr"?"Air":"Airborne")}</span>}
+       {m.evs!=="CLEAN"&&<span className={bb.flagItem}>{m.evs==="DIRTY"?(lang==="fr"?"À nettoyer":"To clean"):(lang==="fr"?"Nettoyage en cours":"Cleaning in progress")}</span>}
       </div>}
       <div className={bb.metaControls}>
-       <label><span>EVS</span>
-        <select aria-label={`${b.bed} EVS`} value={m.evs} onChange={e=>setMeta(b.bedId,{evs:e.target.value as "CLEAN"|"DIRTY"|"IN_PROGRESS"})}>
+       <label><span>{lang==="fr"?"Nettoyage":"Cleaning"}</span>
+        <select aria-label={`${b.bed} ${lang==="fr"?"Nettoyage":"Cleaning"}`} value={m.evs} onChange={e=>setMeta(b.bedId,{evs:e.target.value as "CLEAN"|"DIRTY"|"IN_PROGRESS"})}>
          <option value="CLEAN">{lang==="fr"?"Propre":"Clean"}</option>
-         <option value="DIRTY">{lang==="fr"?"À nettoyer":"Dirty"}</option>
-         <option value="IN_PROGRESS">{lang==="fr"?"En cours":"In Progress"}</option>
+         <option value="DIRTY">{lang==="fr"?"À nettoyer":"To clean"}</option>
+         <option value="IN_PROGRESS">{lang==="fr"?"En cours":"In progress"}</option>
         </select>
        </label>
        <label><span>{lang==="fr"?"Isolement":"Isolation"}</span>
@@ -324,34 +324,32 @@ export function BedBoard({screen}:{screen:Screen}){
       </div>
       {b.patientId&&<>
        <label className={bb.dischargeRow}>
-        <span>{lang==="fr"?"Sortie prévue":"Exp. Discharge"}</span>
+        <span>{lang==="fr"?"Sortie prévue":"Expected discharge"}</span>
         <input type="date" value={m.expectedDischarge} onChange={e=>setMeta(b.bedId,{expectedDischarge:e.target.value})}/>
        </label>
        <div className={bb.bedsideBar}>
-        {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText size={13} aria-hidden="true"/>{lang==="fr"?"Dossier":"Chart"}</>,true)}
-        {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity size={13} aria-hidden="true"/>{lang==="fr"?"Constantes":"Vitals"}</>)}
-        {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill size={13} aria-hidden="true"/>MAR</>)}
-        {bedsideLink("M10-S04",b.patientId,b.encounterId,<><MessagesSquare size={13} aria-hidden="true"/>SBAR</>)}
-        {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut size={13} aria-hidden="true"/>{lang==="fr"?"Sortie":"Discharge"}</>)}
+        {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
+        {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
+        {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
+        {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
        </div>
       </>}
      </article>;
     })}
    </div>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>{t.bed}</th><th>{t.state}</th><th>{t.occupant}</th><th>{t.since}</th><th>{lang==="fr"?"Actions au chevet":"Bedside actions"}</th></tr></thead>
-    <tbody>{visibleBeds.map(b=><tr key={b.bedId}><td><button className={bb.bedSelectBtn} type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>setBed(b)}><BedSingle size={15} aria-hidden="true"/>{b.bed}</button></td>
+    <thead><tr><th>{t.bed}</th><th>{t.state}</th><th>{t.occupant}</th><th>{t.since}</th><th>{t.openFor}</th></tr></thead>
+    <tbody>{visibleBeds.map(b=><tr key={b.bedId}><td><button className={bb.bedSelectBtn} type="button" aria-pressed={bed?.bedId===b.bedId} onClick={()=>setBed(b)}><BedSingle aria-hidden="true"/>{b.bed}</button></td>
      <td>{stateOf(b)}</td><td>{occupantOf(b)}</td><td>{b.assignedAt?showTime(b.assignedAt):"—"}</td>
-     <td>{b.patientId?<div className={bb.bedsideBar} style={{borderTop:0,paddingTop:0}}>
-      {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText size={13} aria-hidden="true"/>{lang==="fr"?"Dossier":"Chart"}</>,true)}
-      {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity size={13} aria-hidden="true"/>{lang==="fr"?"Constantes":"Vitals"}</>)}
-      {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill size={13} aria-hidden="true"/>MAR</>)}
-      {bedsideLink("M10-S04",b.patientId,b.encounterId,<><MessagesSquare size={13} aria-hidden="true"/>SBAR</>)}
-      {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut size={13} aria-hidden="true"/>{lang==="fr"?"Sortie":"Discharge"}</>)}
+     <td>{b.patientId?<div className={bb.bedsideRow}>
+      {bedsideLink("M05-S01",b.patientId,b.encounterId,<><FileText aria-hidden="true"/>{t.chart}</>)}
+      {bedsideLink("M06-S01",b.patientId,b.encounterId,<><Activity aria-hidden="true"/>{t.vitals}</>)}
+      {bedsideLink("M09-S01",b.patientId,b.encounterId,<><Pill aria-hidden="true"/>{t.mar}</>)}
+      {bedsideLink("M04-S06",b.patientId,b.encounterId,<><LogOut aria-hidden="true"/>{t.discharge}</>)}
      </div>:"—"}</td></tr>)}</tbody></table></div>}
   </div>}
   {screen==="M04-S04"&&<div className={styles.panel}>
    {chosenBed}
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();assign();}}>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(assignWhy){assign();return;}void sure(t.assign).then(ok=>{if(ok)assign();});}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.assign} columns={2}>{stayPickers("bb")}</FormSection>
     <div className={styles.actions}><button className="button" type="submit" disabled={busy||Boolean(assignWhy)} aria-describedby={assignWhy?"bb-assign-why":undefined}><UserPlus aria-hidden="true"/>{t.assign}</button></div>
@@ -369,7 +367,7 @@ export function BedBoard({screen}:{screen:Screen}){
   </div>}
   {screen==="M04-S05"&&<div className={styles.panel}>
    {chosenBed}
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();transfer();}}>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(transferWhy){transfer();return;}void sure(t.transfer).then(ok=>{if(ok)transfer();});}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.transfer} columns={2}>
      {stayPickers("tc")}
@@ -396,6 +394,7 @@ export function BedBoard({screen}:{screen:Screen}){
    onCancel={()=>setConfirmRelease(false)}
    onConfirm={executeRelease}
   />
+  {dialog}
   <p className={styles.footer}>{t.notCertified}</p>
  </section>;
 }

@@ -1,28 +1,13 @@
-.workbench{display:grid;gap:1rem;padding:1rem;max-width:72rem;margin:0 auto}
-.header{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
-.eyebrow{font-size:.875rem;letter-spacing:.04em;color:var(--muted);margin:0}
-.lang{display:grid;gap:.25rem;font-size:.875rem}
-.safety{border:1px solid var(--warning-border,#B28A48);background:var(--warning-bg);color:var(--warning);border-radius:8px;padding:12px 14px;margin:0}
-.bar{display:flex;gap:.5rem}
-.tableWrap{overflow-x:auto}
-.table{border-collapse:collapse;width:100%}
-.table th,.table td{text-align:left;padding:.4rem .6rem;border-bottom:1px solid rgba(128,128,128,.4)}
-.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}
-.panel{display:grid;gap:.6rem;align-content:start;border:1px solid var(--border,#dedcd5);border-radius:12px;padding:24px;background:var(--surface,#fff)}
-.field{display:grid;gap:8px;font-size:.875rem}
-.field input{padding:.4rem;font:inherit}
-.danger{border:2px solid currentColor;font-weight:700}
-.workbench button{min-height:44px;padding:0 .9rem;font:inherit;cursor:pointer}
-.workbench button:disabled{cursor:not-allowed;background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
-.workbench button:focus-visible,.workbench input:focus-visible,.workbench select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-
-.nav{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0;margin:0}
-.nav button{background:var(--surface);color:var(--navy)}
-.nav button[aria-current="page"]{background:var(--selected-bg);color:var(--selected-fg);font-weight:700;text-decoration:underline}
-.workbench button.danger:enabled{background:#b42318;color:#fff;border-color:#b42318}
-.field textarea{padding:.4rem;font:inherit}
-
-/* v2.2 portal workbench fallback. */
-.workbench{min-width:0;font-size:1rem;line-height:1.5;overflow-wrap:anywhere}.workbench h1{font-size:1.75rem;line-height:1.286}.bar{flex-wrap:wrap;min-width:0}.field input,.field textarea,.field select{min-width:0;max-width:100%;font-size:1rem;min-height:44px;border:1px solid var(--control-border,#64748b);border-radius:8px;padding:8px 12px}.field textarea{min-height:120px;resize:vertical}.tableWrap{max-width:100%;min-width:0;overscroll-behavior-inline:contain}.nav button{min-height:48px;max-width:100%;overflow-wrap:anywhere}@media(max-width:767px){.workbench h1{font-size:1.5rem;line-height:1.333}.panel{padding:16px}.workbench button,.field input,.field select{min-height:48px}}
-/* Icon and label sit on one line; :where keeps existing button display rules in charge. */
-.workbench :where(button){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
+/* Proxy access management (staff). Layout only: the page padding comes from the shell, and every colour and size is a token of app/globals.css. */
+.workbench{display:grid;gap:var(--space-4);min-width:0;overflow-wrap:anywhere}
+.workbench>*{margin:0;min-width:0}
+.head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-3) var(--space-5)}
+.head>div{flex:1 1 20rem;min-width:0}
+.head h1,.head p{margin:0}
+.head h1{margin-bottom:var(--space-2)}
+.note{padding:var(--space-3) var(--space-4);border:1px solid var(--warning-border);border-radius:var(--radius-control);background:var(--warning-bg);color:var(--warning)}
+.banner{padding:var(--space-3) var(--space-4);border:1px solid var(--info-border);border-radius:var(--radius-control);background:var(--info-bg);color:var(--info)}
+.banner[data-tone="danger"]{border-color:var(--danger-border);background:var(--danger-bg);color:var(--danger)}
+.banner[data-tone="good"]{border-color:var(--success-border);background:var(--success-bg);color:var(--success)}
+.tools{display:grid;gap:var(--space-3);min-width:0}
+.tools :where(.field){max-width:var(--content-reading-max)}

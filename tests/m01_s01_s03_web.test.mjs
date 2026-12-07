@@ -47,11 +47,9 @@ test("panel uses only registry BFF routes that the allow-list permits; no duplic
 
 test("page wiring keeps ClinicalReadWorkspace guarantees and adds the panel on the same canonical routes", () => {
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
- assert.ok(page.includes('if(screenId==="M01-S01"||screenId==="M01-S03")return <><ClinicalReadWorkspace screenId={screenId as LiveScreenId}/><PatientIdentityPanel screen={screenId}/></>;'));
+ assert.ok(page.includes('if(screenId==="M01-S01"||screenId==="M01-S03")return <PatientIdentityPanel screen={screenId}/>;'));
  assert.ok(page.includes("PatientIdentityPanel"));
  assert.ok(page.includes('const registryScreens=new Set(["M01-S02","M01-S04","M01-S05","M01-S06"]);'), "S01/S03 are not moved into the writing workbench");
- const rw=read("apps/web/app/workforce/clinical/ClinicalReadWorkspace.tsx");
- assert.ok(rw.includes('"M01-S01":{en:"Exact-identifier patient lookup"'));
  const smoke=read("tests/ops001_browser_smoke.cjs");
  assert.ok(smoke.includes("New patient registration"));
 });

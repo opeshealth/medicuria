@@ -15,7 +15,7 @@ export function Figure({row}:{row:Shown}){
   <strong className={styles.mono}>{text}</strong>{" "}
   <Badge tone={toneFor(row.state)}>{enumLabel(lang,"state",row.state)}</Badge>
   {row.stale&&<>{" "}<Badge tone="warn">{t("db.stale")}</Badge></>}
-  <span className={styles.hint} style={{display:"block"}}>
+  <span className={styles.note}>
    {row.state==="INCOMPLETE"?t("explain.INCOMPLETE",{n:row.unknownCount??0}):row.state==="SUPPRESSED"?t("explain.SUPPRESSED",{n:MIN_CELL}):row.state==="NO_DATA"?t("explain.NO_DATA"):""}
    {row.stale&&row.state!=="NO_DATA"?" "+t("explain.stale"):""}
   </span>
@@ -27,5 +27,21 @@ export function metricName(lang:string,r:{nameEn?:string;nameFr?:string;metricKe
 export function Watermark({iso}:{iso:string|null|undefined}){
  const {t,lang}=useAn();
  return <span>{iso?fmtTime(lang,iso):t("db.neverReported")}</span>;
+}
+export type Bar={key:string;label:string;value:number;text:string;warn?:boolean};
+/** Flat horizontal bars from zero. Every bar carries its label and its figure as text, so the picture is never the only source. */
+export function BarChart({title,bars}:{title:string;bars:Bar[]}){
+ const {lang}=useAn();
+ const max=bars.reduce((m,b)=>Math.max(m,Math.abs(b.value)),0)||1;
+ const top=max.toLocaleString(lang==="fr"?"fr-FR":"en-GB");
+ return <figure className={styles.chart}>
+  <figcaption>{title}</figcaption>
+  <ul className={styles.bars}>{bars.map(b=><li key={b.key}>
+   <span>{b.label}</span>
+   <span className={styles.barTrack} aria-hidden="true"><span data-warn={b.warn||undefined} style={{inlineSize:`${Math.max(1,Math.round((Math.abs(b.value)/max)*100))}%`}}/></span>
+   <strong className={styles.mono}>{b.text}</strong>
+  </li>)}</ul>
+  <p className={styles.note}>{lang==="fr"?`Échelle des barres : de 0 à ${top}`:`Bar scale: 0 to ${top}`}</p>
+ </figure>;
 }
 export type {ValueRow};

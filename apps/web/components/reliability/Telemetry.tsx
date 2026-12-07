@@ -1,7 +1,7 @@
 "use client";
 import {Search} from "lucide-react";
 import {useState} from "react";
-import {Badge,Empty,Field,FailureView,Loading,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
+import {Badge,Empty,Field,FailureView,Loading,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl,humanize} from "./ui";
 import {call} from "../../lib/reliability/client";
 import type {Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
@@ -13,7 +13,7 @@ type Board={services:{serviceKey:string;name:string}[]};
 const CORR=/^[A-Za-z0-9._-]{8,64}$/;
 
 function Body(){
- const {t,lang}=useRl();
+ const {t,lang,who}=useRl();
  const [corr,setCorr]=useState("");const [svc,setSvc]=useState("");const [level,setLevel]=useState("");const [from,setFrom]=useState("");const [to,setTo]=useState("");
  const [applied,setApplied]=useState({corr:"",svc:"",level:"",from:"",to:""});
  const [page,setPage]=useState(0);const [apage,setApage]=useState(0);
@@ -31,7 +31,7 @@ function Body(){
     <Field id="tl-l" label={t("tl.level")}><select id="tl-l" className={styles.input} value={level} onChange={e=>setLevel(e.target.value)}><option value="">{t("common.any")}</option>{["DEBUG","INFO","WARN","ERROR"].map(x=><option key={x} value={x}>{enumLabel(lang,"level",x)}</option>)}</select></Field>
     <Field id="tl-f" label={t("common.from")}><FacilityDateTimeInput id="tl-f" lang={lang} value={from} onChange={setFrom}/></Field>
     <Field id="tl-t" label={t("common.to")}><FacilityDateTimeInput id="tl-t" lang={lang} value={to} onChange={setTo}/></Field>
-    <button type="button" className={styles.btn} disabled={bad} onClick={search}><Search aria-hidden="true"/>{t("tl.search")}</button>
+    <button type="button" className="button-primary" disabled={bad} onClick={search}><Search aria-hidden="true"/>{t("tl.search")}</button>
    </div>
   </section>
   <section className={styles.panel} aria-labelledby="r-h" aria-live="polite">
@@ -39,9 +39,9 @@ function Body(){
    {ev.phase==="loading"&&!ev.data?<Loading/>:ev.phase==="failed"||!ev.data?<FailureView failure={ev.failure!} onRetry={ev.reload}/>:
     ev.data.items.length===0?<Empty message="tl.none" hint={false}/>:<>
     <ul className={styles.list}>{ev.data.items.map(x=><li key={x.id} className={styles.card}>
-     <Badge tone={toneFor(x.level)}>{enumLabel(lang,"level",x.level)}</Badge> <strong className={styles.mono}>{x.eventType}</strong> {x.serviceKey&&<span className={styles.hint}>{x.serviceKey}</span>}
+     <Badge tone={toneFor(x.level)}>{enumLabel(lang,"level",x.level)}</Badge> <strong>{humanize(x.eventType)}</strong> {x.serviceKey&&<span className={styles.hint}>{x.serviceKey}</span>}
      <p>{x.message}</p>
-     <p className={styles.hint}><span className={styles.mono}>{x.correlationId}</span>{x.traceId?` · ${t("tl.trace")} ${x.traceId.slice(0,8)}`:""} · {fmtTime(lang,x.occurredAt)}{x.redactions>0?` · ${t("tl.redactions",{n:x.redactions})}`:""}</p>
+     <p className={styles.hint}>{fmtTime(lang,x.occurredAt)}{x.redactions>0?` · ${t("tl.redactions",{n:x.redactions})}`:""}</p>
      {Object.keys(x.attributes).length>0&&<StructuredInspector data={x.attributes} lang={lang} title={lang==="fr"?"Attributs de l'événement":"Event attributes"}/>}
     </li>)}</ul>
     <Pager page={page} size={20} total={ev.data.total} onPage={setPage}/>
@@ -52,7 +52,7 @@ function Body(){
    {acc.phase==="loading"&&!acc.data?<Loading/>:acc.phase==="failed"||!acc.data?<FailureView failure={acc.failure!} onRetry={acc.reload}/>:
     acc.data.items.length===0?<Empty message="tl.accessNone" hint={false}/>:<>
     <ul className={styles.list}>{acc.data.items.map(x=><li key={x.id} className={styles.card}>
-     <span className={styles.mono}>{x.actorId.slice(0,8)}</span> · {fmtTime(lang,x.accessedAt)} · {t("tl.returned",{n:x.returned})}
+     <strong>{who(x.actorId)}</strong> · {fmtTime(lang,x.accessedAt)} · {t("tl.returned",{n:x.returned})}
      <p className={styles.hint}>{Object.entries(x.querySummary).map(([k,v])=>`${k}=${v}`).join(" · ")||"—"}</p>
     </li>)}</ul>
     <Pager page={apage} size={10} total={acc.data.total} onPage={setApage}/>
@@ -60,4 +60,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Telemetry(){return <RlFrame active="telemetry" title="tl.title" intro="tl.intro"><Body/></RlFrame>;}
+export default function Telemetry(){return <RlFrame active="telemetry" intro="tl.intro"><Body/></RlFrame>;}

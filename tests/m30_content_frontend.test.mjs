@@ -23,7 +23,7 @@ test("English and French dictionaries define exactly the same keys with matching
   assert.ok(i18n.dictionaries.en[k].trim() && i18n.dictionaries.fr[k].trim(), `empty ${k}`);
   assert.equal(ph(i18n.dictionaries.fr[k]), ph(i18n.dictionaries.en[k]), `placeholder mismatch ${k}`);
  }
- assert.notEqual(i18n.dictionaries.fr["nav.packages"], i18n.dictionaries.en["nav.packages"]);
+ assert.notEqual(i18n.dictionaries.fr["ac.subject"], i18n.dictionaries.en["ac.subject"]);
 });
 
 test("every translation key used by a component exists", () => {

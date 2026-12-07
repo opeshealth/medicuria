@@ -9,15 +9,14 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {setAllergyContext,takeAllergyContext,type AllergyContext} from "./allergy-context";
-import {takeEncounterContext} from "../encounters/encounter-context";
-import {takePatientHandoff} from "../encounters/patient-handoff";
 import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
 import {dict,errorText,label,type Lang,type Key} from "./allergy-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {Field as KitField,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
+import {EncounterPicker} from "../shared-pickers/pickers";
+import {PatientContextBar,takeHandedPatient} from "../encounters/PatientContext";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import actions from "../shared-pickers/actions.module.css";
 import {Check,ClipboardCheck,FilePlus2,History,ListChecks,Minus,PenLine,Plus,RefreshCcw,X} from "lucide-react";
@@ -142,14 +141,8 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  const [options,setOptions]=useState<Item[]>([]);
  const [arrived,setArrived]=useState("");
  useEffect(()=>{
-  const q=new URLSearchParams(location.search);
-  const urlRaw=q.get("patientId")?.trim()??"";
-  const urlPatient=uuid.test(urlRaw)?urlRaw:null;
-  if(q.has("patientId"))history.replaceState(history.state,"",location.pathname);
-  const c=takeAllergyContext();
-  const enc=c?.patient?null:takeEncounterContext();
-  const pat=!c?.patient&&!enc?.patient&&!urlPatient?takePatientHandoff():null;
-  const p=c?.patient??enc?.patient??urlPatient??pat??"";
+  const c=takeAllergyContext(),handed=takeHandedPatient();
+  const p=c?.patient??handed?.patient??"";
   const a=c?.allergy??"";
   if(uuid.test(a))setArrived(a.toLowerCase());
   if(uuid.test(p))setPatient(p.toLowerCase());if(uuid.test(a))setAllergy(a.toLowerCase());
@@ -230,21 +223,20 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   <div className={styles.head}><div><h1>{t(titleKey)}</h1></div>
    <OutsideShell><label className={styles.lang}>{t("language")}<select value={lang} onChange={e=>changeLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>{const ScreenIcon=SCREEN_ICONS[s.id];return go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},<><ScreenIcon className="icon-md" aria-hidden="true"/>{t(s.key)}</>,{key:s.id,current:s.id===screen});})}</nav>
-  <p className={styles.warning} role="note">{t("banner")}</p>
   <RequiredNote lang={lang}/>
   <div aria-live="polite" aria-atomic="true">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}{state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}{state==="refused"&&<div role="alert"><RefusalState code={refusal}/></div>}
 
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(detailScreen)void run(loadHistory);else void run(async()=>{await loadSummary();if(screen==="M07-S03")await loadRecons();});}}>
-   <FormSection legend={t("contextHeading")}>
-    <PatientPicker id="al-patient" lang={lang} value={patient} onChange={choosePatient}/>
-    {detailScreen&&<KitField label={t("allergy")} lang={lang} required hint={t("allergyHint")}><select id="al-allergy" value={allergy} onChange={e=>setAllergy(e.target.value)}>
+  <PatientContextBar idPrefix="al" lang={lang} patient={patient} encounter="" visitRequired={false} disabled={busy} onChange={next=>choosePatient(next.patient)}/>
+  {patientOk&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(detailScreen)void run(loadHistory);else void run(async()=>{await loadSummary();if(screen==="M07-S03")await loadRecons();});}}>
+   {detailScreen&&<FormSection legend={t("allergy")}>
+    <KitField label={t("allergy")} lang={lang} required hint={t("allergyHint")}><select id="al-allergy" value={allergy} onChange={e=>setAllergy(e.target.value)}>
      <option value="">{t("choose")}</option>
      {allergy&&!options.some(o=>o.allergyId===allergy)&&<option value={allergy}>{allergy===arrived?t("fromPrevious"):t("selectedEntry")}</option>}
-     {options.map(o=><option key={o.allergyId} value={o.allergyId}>{substanceName(o)} · {stateLabel(o.verificationStatus,lang)}</option>)}</select></KitField>}
-   </FormSection>
-   <div className="form-actions"><button type="submit" disabled={busy||!(detailScreen?allergyOk:patientOk)} className={actions.secondary}><RefreshCcw className="icon-md" aria-hidden="true"/>{busy?t("loading"):t("load")}</button></div>
-  </form>
+     {options.map(o=><option key={o.allergyId} value={o.allergyId}>{substanceName(o)} · {stateLabel(o.verificationStatus,lang)}</option>)}</select></KitField>
+   </FormSection>}
+   <div className="form-actions"><button type="submit" disabled={busy||!(detailScreen?allergyOk:patientOk)} className={actions.secondary}><RefreshCcw className="icon-md" aria-hidden="true"/>{busy?t("loading"):detailScreen?t("load"):t("reload")}</button></div>
+  </form>}
 
   {screen==="M07-S01"&&<>{stateBanner}
    {summary&&<section className={styles.panel} aria-labelledby="al-entries"><h2 id="al-entries">{t("entries")}</h2>
@@ -329,6 +321,5 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
      if(!body){setNotice(t("invalid"));return;}
      void run(()=>postThen("correct/"+allergy.toLowerCase(),{commandId:crypto.randomUUID(),...body},loadHistory,current.version));
     }} className="button"><Check className="icon-md" aria-hidden="true"/>{t("submitCorrection")}</button></div></>}</section>}
-  <p className={styles.footer}>{t("footer")}</p>
  </section>;
 }

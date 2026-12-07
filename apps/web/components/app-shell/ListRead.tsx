@@ -5,7 +5,7 @@ import {refusalKind} from "../../lib/app-shell/module-status.mjs";
 
 /** A failed read. Status is absent when a client only keeps the refusal code. */
 export type ReadFailure={status?:number;code:string};
-export type ListReadKind="reading"|"unread"|"denied"|"unavailable";
+type ListReadKind="reading"|"unread"|"denied"|"unavailable";
 const TEXT:Record<ListReadKind,{en:string;fr:string}>={
  reading:{en:"Loading…",fr:"Chargement…"},
  unread:{en:"Not loaded yet.",fr:"Pas encore chargé."},
@@ -20,7 +20,7 @@ export function isOutage(failure:ReadFailure){
  if(typeof failure.status==="number")return failure.status===0||failure.status>=500;
  return ["unreachable","setup"].includes(refusalKind(undefined,failure.code));
 }
-export function listReadKind(failure?:ReadFailure|null,reading=false):ListReadKind{
+function listReadKind(failure?:ReadFailure|null,reading=false):ListReadKind{
  if(reading)return "reading";
  if(!failure)return "unread";
  if(isOutage(failure))return "unavailable";

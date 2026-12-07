@@ -26,7 +26,7 @@ export default function FeedSources(){
  const [set,setSet]=useState<Record<"runIntervalSeconds"|"overlapMinutes"|"batchSize"|"maxPages",string>|null>(null);
  const [fail,setFail]=useState<Failure|null>(null);const [msg,setMsg]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const list=useLoad<Source[]>(s=>call("GET","sources",{signal:s}),[]);
- const settings=useLoad<Settings>(s=>call("GET","feed-settings",{signal:s}),[]);
+ const settings=useLoad<Settings>(s=>call("GET","feed-settings",{signal:s}),[],false);
  const saved=settings.data;
  useEffect(()=>{if(saved)setSet({runIntervalSeconds:String(saved.runIntervalSeconds),overlapMinutes:String(saved.overlapMinutes),batchSize:String(saved.batchSize),maxPages:String(saved.maxPages)});},[saved]);
  const act=async(p:ReturnType<typeof call>,done:string)=>{

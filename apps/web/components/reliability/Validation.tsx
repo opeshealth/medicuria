@@ -41,7 +41,7 @@ function Body(){
     validating.length===0?<Empty message="va.none" hint={false}/>:
     <ul className={styles.list}>{validating.map(x=><li key={x.id} className={styles.card}>
      <strong>{enumLabel(lang,"scenario",x.scenario)}</strong> <Badge tone={toneFor(x.state)}>{enumLabel(lang,"rec",x.state)}</Badge> {!x.exercise&&<Badge tone="danger">{t("rc.real")}</Badge>}
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
+     <button type="button" className="button-secondary" aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
     </li>)}</ul>}
   </section>
   <section className={styles.panel} aria-labelledby="it-h" aria-live="polite">
@@ -78,4 +78,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Validation(){return <RlFrame active="validation" title="va.title" intro="va.intro"><Body/></RlFrame>;}
+export default function Validation(){return <RlFrame active="validation" intro="va.intro"><Body/></RlFrame>;}

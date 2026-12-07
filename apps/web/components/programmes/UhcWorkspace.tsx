@@ -5,6 +5,7 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
+import {StateMessage} from "../dashboards/kit";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PatientPicker} from "../shared-pickers/pickers";
@@ -22,7 +23,7 @@ export function Coverage({c,patient}:{c:Ctx;patient:string}){
   void insurance<Row[]>("GET","coverages",{query:{patientRef:patient,limit:25}}).then(r=>{if(!live)return;if(r.ok)setRows(r.data);else setErr(r.error);});
   return()=>{live=false;};},[patient]);
  if(err)return <div className={`${styles.banner} ${styles.bannerWarn}`} role="alert">{c.lang==="fr"?"La couverture n'a pas pu être lue ; cela ne signifie pas qu'il n'y en a aucune.":"Coverage could not be read; this does not mean there is none."} ({err})</div>;
- if(!rows)return <div className={styles.state} role="status"><h3>{c.w("loading")}</h3></div>;
+ if(!rows)return <StateMessage kind="loading" message={c.w("loading")}/>;
  return <Table c={c} rows={rows} cols={[["payerId","Payer","Payeur"],["policyRef","Policy","Police"],["memberRef","Member","Adhérent"],["coverageFrom","From","Du"],["coverageTo","To","Au"],["status","Status","Statut"]]}/>;
 }
 function BeneficiarySearch({c}:{c:Ctx}){
@@ -59,7 +60,7 @@ function Applications({c,kind,money,owner}:{c:Ctx;kind:string;money?:boolean;own
     {money&&<Text id={"a-cur-"+kind} label={c.w("currency")} value={f.cur??""} set={v=>setF({...f,cur:v})}/>}
     <Text id={"a-evidence-"+kind} label={c.w("evidence")} value={f.evidence??""} set={v=>setF({...f,evidence:v})} area/>
     <Text id={"a-reason-"+kind} label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||!patient} onClick={()=>void cmd.run("uhc/applications",{kind,patientRef:patient,schemeRef:f.scheme,subject:f.subject,
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!patient} onClick={()=>void cmd.run("uhc/applications",{kind,patientRef:patient,schemeRef:f.scheme,subject:f.subject,
     evidenceRefs:lines(f.evidence??""),amountMinor:money&&f.amount?Number(f.amount):null,currency:money?f.cur:null,reason:f.reason})}><Send aria-hidden="true"/>{c.w("submit2")}</button></div>{cmd.view}</section></>;
 }
 function AppActions({c,x,after,owner}:{c:Ctx;x:Row;after:()=>void;owner?:boolean}){
@@ -94,7 +95,7 @@ function EligibilityCheck({c}:{c:Ctx}){
  return <><section className={styles.panel}><h2>{c.w("checkEligibility")}</h2>
   <PatientPicker id="e-patient" value={patient} onChange={setPatient} lang={c.lang} label={c.w("patient")}/>
   <div className={styles.formGrid}>{t("payer","payer")}{t("scheme","scheme")}{t("member","memberRef")}{t("provider","providerRef")}{t("encounter","encounterRef")}{t("date","serviceDate",false,"date")}{t("policy","policyVersion")}{t("codes","serviceCodes",true)}</div>
-  <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||!patient} onClick={()=>void cmd.run("uhc/eligibility/check",{payerRef:f.payer,patientRef:patient,encounterRef:f.encounter,schemeRef:f.scheme,
+  <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!patient} onClick={()=>void cmd.run("uhc/eligibility/check",{payerRef:f.payer,patientRef:patient,encounterRef:f.encounter,schemeRef:f.scheme,
    memberRef:f.member,providerRef:f.provider,serviceCodes:lines(f.codes??""),serviceDate:f.date||null,policyVersion:f.policy||null}).then(setAnswer)}><Search aria-hidden="true"/>{c.w("checkEligibility")}</button></div>
   {cmd.view}{answer&&<AnswerView c={c} a={answer}/>}</section>
   {patient&&<Answers c={c} kind="ELIGIBILITY" subject={patient}/>}</>;
@@ -103,20 +104,20 @@ function RegistrySearch({c,patient}:{c:Ctx;patient:string}){
  const [f,setF]=useState<Record<string,string>>({});const [answer,setAnswer]=useState<Row|null>(null);const cmd=useCommand(c,()=>{});
  const t=(k:string,label:string,type?:string)=><Text id={"r-"+k} label={c.w(label)} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={type}/>;
  return <section className={styles.panel}><h2>{c.w("searchRegistry")}</h2><div className={styles.formGrid}>{t("registry","registryRef")}{t("scheme","scheme")}{t("issuer","issuer")}{t("identifier","identifier")}{t("date","serviceDate","date")}</div>
-  <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("uhc/registry/search",{registryRef:f.registry,patientRef:patient,schemeRef:f.scheme,issuer:f.issuer,
+  <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("uhc/registry/search",{registryRef:f.registry,patientRef:patient,schemeRef:f.scheme,issuer:f.issuer,
    identifier:f.identifier,serviceDate:f.date||null}).then(setAnswer)}><Search aria-hidden="true"/>{c.w("searchRegistry")}</button></div>{cmd.view}{answer&&<AnswerView c={c} a={answer}/>}</section>;
 }
 function AskAuthority({c,x,after}:{c:Ctx;x:Row;after:()=>void}){
  const [src,setSrc]=useState("");const [answer,setAnswer]=useState<Row|null>(null);const cmd=useCommand(c,after);
  return <div><Text id={"aa-"+String(x.id)} label={c.w("authoritySource")} value={src} set={setSrc}/>
-  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={cmd.busy||!src} onClick={()=>void cmd.run("uhc/authority/check",{authorityRef:src,applicationId:x.id}).then(setAnswer)}><Send aria-hidden="true"/>{c.w("askAuthority")}</button></div>
+  <div className={styles.actions}><button type="button" className="button-secondary" disabled={cmd.busy||!src} onClick={()=>void cmd.run("uhc/authority/check",{authorityRef:src,applicationId:x.id}).then(setAnswer)}><Send aria-hidden="true"/>{c.w("askAuthority")}</button></div>
   {cmd.view}{answer&&<AnswerView c={c} a={answer}/>}</div>;
 }
 function TariffLookup({c}:{c:Ctx}){
  const [f,setF]=useState<Record<string,string>>({});const [answer,setAnswer]=useState<Row|null>(null);const cmd=useCommand(c,()=>{});
  const t=(k:string,label:string,area?:boolean,type?:string)=><Text id={"t-"+k} label={c.w(label)} value={f[k]??""} set={v=>setF({...f,[k]:v})} area={area} type={type}/>;
  return <section className={styles.panel}><h2>{c.w("lookupTariff")}</h2><div className={styles.formGrid}>{t("payer","payer")}{t("pkg","packageCode")}{t("date","serviceDate",false,"date")}{t("codes","serviceCodes",true)}</div>
-  <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("uhc/tariffs/lookup",{payerRef:f.payer,serviceCodes:lines(f.codes??""),serviceDate:f.date||null,
+  <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("uhc/tariffs/lookup",{payerRef:f.payer,serviceCodes:lines(f.codes??""),serviceDate:f.date||null,
    packageCode:f.pkg||null}).then(setAnswer)}><Search aria-hidden="true"/>{c.w("lookupTariff")}</button></div>{cmd.view}{answer&&<AnswerView c={c} a={answer}/>}</section>;
 }
 /** Packages and tariffs the hospital copies from the payer's publication; a second person approves each one. Shipped empty. */
@@ -130,7 +131,7 @@ function Tariffs({c}:{c:Ctx}){
     :x.status==="ACTIVE"?<Decide c={c} path={"uhc/tariffs/"+String(x.id)+"/retire"} version={x.version} after={reload} buttons={[{label:c.w("retire"),body:{},danger:true}]}/>:null}/>}</Loaded>
   <h3>{c.w("newDraft")}</h3><div className={styles.formGrid}>{t("source","payer")}{t("pkg","packageCode")}{t("svc","code")}{t("en","labelEn")}{t("fr","labelFr")}{t("amount","amount","number")}{t("cur","currency")}
    <Pick id="tf-covered" label={c.w("covered")} value={f.covered??"true"} set={v=>setF({...f,covered:v})} options={["true","false"]}/>{t("from","effectiveFrom","date")}{t("to","effectiveTo","date")}{t("pub","publicationRef")}{t("reason","reason")}</div>
-  <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("uhc/tariffs",{sourceRef:f.source,packageCode:f.pkg,serviceCode:f.svc,labelEn:f.en,labelFr:f.fr,
+  <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("uhc/tariffs",{sourceRef:f.source,packageCode:f.pkg,serviceCode:f.svc,labelEn:f.en,labelFr:f.fr,
    amountMinor:f.amount?Number(f.amount):null,currency:f.cur,covered:f.covered==="true",effectiveFrom:f.from||null,effectiveTo:f.to||null,publicationRef:f.pub,reason:f.reason})}><Send aria-hidden="true"/>{c.w("submit2")}</button></div>{cmd.view}</section>;
 }
 /** X-F-P01 for coverage: one person drafts an adapter, a second activates it; anyone with the right may stop it. Secrets are named, never typed here. */
@@ -150,7 +151,7 @@ function Adapters({c}:{c:Ctx}){
    <Pick id="ad-auth" label={c.w("authMode")} value={f.auth} set={v=>setF({...f,auth:v})} options={["OAUTH_CLIENT_CREDENTIALS","MTLS"]}/>
    {t("source","adapterSource")}{t("base","baseUrl")}{oauth&&t("token","tokenUrl")}{oauth&&t("client","clientRef")}{oauth&&t("secret","secretRefU")}{oauth&&t("scope","tokenScope")}{t("cert","certRef")}
    {t("timeout","timeoutMs","number")}{t("minutes","referenceMinutes","number")}{t("gate","gateRef")}{t("reason","reason")}</div>
-  <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("uhc/adapters",{kind:f.kind,sourceRef:f.source,mode:f.mode,gateEvidenceRef:f.gate||null,baseUrl:f.base,
+  <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("uhc/adapters",{kind:f.kind,sourceRef:f.source,mode:f.mode,gateEvidenceRef:f.gate||null,baseUrl:f.base,
    authMode:f.auth,tokenUrl:oauth?f.token:null,clientRef:oauth?f.client:null,secretRef:oauth?f.secret:null,tokenScope:oauth&&f.scope?f.scope:null,certificateRef:f.cert||null,privateNetworkApproved:false,
    timeoutMs:Number(f.timeout),referenceMinutes:Number(f.minutes),reason:f.reason})}><Send aria-hidden="true"/>{c.w("submit2")}</button></div>{cmd.view}</section>;
 }
@@ -165,7 +166,7 @@ function Feedback({c,dataset}:{c:Ctx;dataset:string}){
  const {r,reload}=useData<Paged>("inbox?page=0&size=100&dataset="+dataset);
  return <section className={styles.panel}><h2>{c.w("feedback")}</h2><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items}
   cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","Insurance record","Enregistrement d’assurance"]]}/>}</Loaded>
-  <p><a className={styles.link} style={{gap:"var(--space-2)"}} href="/workforce/programmes/exchange/inbox"><ArrowRight size={20} aria-hidden="true"/>{c.lang==="fr"?"Messages reçus":"Received messages"}</a></p></section>;
+  <p><a className={styles.link} href="/workforce/programmes/exchange/inbox"><ArrowRight size={20} aria-hidden="true"/>{c.lang==="fr"?"Messages reçus":"Received messages"}</a></p></section>;
 }
 function PatientCoverage({c,children}:{c:Ctx;children?:ReactNode}){
  const [patient,setPatient]=useState("");
@@ -176,7 +177,7 @@ function Benefits({c}:{c:Ctx}){
  return <><OwnerScreens c={c} ids={["M20-S01","M19-S03"]}/>
   <div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.lang==="fr"?"Aucun forfait ni prix n'est livré. Le montant vient du payeur (adaptateur) ou d'un tarif approuvé par deux personnes ; c'est une estimation, pas un règlement. Les frais restent dans la facturation.":"No package or price is shipped. The amount comes from the payer (adapter) or a tariff two people approved; it is an estimate, not a settlement. Charges stay in billing."}</div>
   <TariffLookup c={c}/><Answers c={c} kind="TARIFF"/><Tariffs c={c}/>
-  <PatientCoverage c={c}><div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>window.print()}><Printer aria-hidden="true"/>{c.w("print")}</button></div>
+  <PatientCoverage c={c}><div className={styles.actions}><button type="button" className="button-secondary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{c.w("print")}</button></div>
    <p>{c.w("emergency")}</p></PatientCoverage></>;
 }
 const BODY:Record<UhcSlug,(p:{c:Ctx})=>ReactNode>={
@@ -198,13 +199,12 @@ export function UhcWorkspace({slug}:{slug:UhcSlug}){
  const [lang,setLang]=useShellLanguage();
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const c:Ctx={lang,w:k=>word(lang,k)};const page=UHC_PAGES.find(p=>p.slug===slug)!;const Body=BODY[slug];
- return <div className={styles.root}><div className={styles.shell}>
+ return <div className={styles.root} data-programme-page={page.id}>
   <header className={styles.header}><div className={styles.headerText}>
-   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w("uhcEyebrow")}</p>
-   <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{programmeDisplayText(lang==="fr"?page.introFr:page.introEn,lang)}</p></div>
+   <h1>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{programmeDisplayText(lang==="fr"?page.introFr:page.introEn,lang)}</p></div>
    <OutsideShell><div className={styles.langBox}><label htmlFor="u-lang">{c.w("language")}</label>
     <select id="u-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></OutsideShell></header>
   <nav aria-label={c.w("uhcNav")}><ul className={styles.nav}>{UHC_PAGES.map(p=><li key={p.slug}><Link href={"/workforce/programmes/uhc/"+p.slug} aria-current={p.slug===slug?"page":undefined}><PageIcon slug={p.slug}/>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>
   <section id="content" tabIndex={-1}><Body c={c}/></section>
- </div></div>;
+ </div>;
 }

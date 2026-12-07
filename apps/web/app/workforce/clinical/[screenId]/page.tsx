@@ -1,4 +1,3 @@
-import {printablePath,documentPath} from "../../../../lib/app-shell/public-page-routes.mjs";
 import {cookies} from "next/headers";
 import {OPS_COOKIE} from "../../../../lib/operations-auth";
 import {STAFF_TICKET_COOKIE} from "../../../../lib/opaque-staff-session.mjs";
@@ -7,24 +6,19 @@ import {loadShellState} from "../../../../lib/app-shell/load-shell-state";
 import {requestLanguage} from "../../../../lib/app-shell/request-language";
 import {TabbedScreenStack} from "../../../../components/app-shell/TabbedScreenStack";
 import ClinicalReadWorkspace from "../ClinicalReadWorkspace";
-import type {LiveScreenId} from "../ClinicalReadWorkspace";
 import StaffPreferences from "../StaffPreferences";
 import TriageQueueWorkspace from "../TriageQueueWorkspace";
 import TriageReassessmentReview from "../TriageReassessmentReview";
 import LongitudinalReadWorkspace from "../LongitudinalReadWorkspace";
-import type {LongitudinalScreenId} from "../LongitudinalReadWorkspace";
+import {ScreenHeading} from "../ScreenHeading";
 import HelpAndSafeNavigation from "../HelpAndSafeNavigation";
 import UnintegratedScreen from "../UnintegratedScreen";
 import SharedOps001Workspace from "../SharedOps001Workspace";
 import type {Ops001Screen} from "../SharedOps001Workspace";
-import type {CanonicalRouteSpec,ExtendedSpec,FlowPath,DocumentLink} from "../UnintegratedScreen";
+import type {CanonicalRouteSpec} from "../UnintegratedScreen";
 import canonical from "../../../../../../registers/canonical-screens.json";
-import specials from "../../../../../../registers/ui-specific-252-prototype-contracts.json";
-import flows from "../../../../../../registers/ui-cross-module-workflow-14.json";
-import documents from "../../../../../../registers/hospital-document-template-catalog-v1.json";
 import implementation from "../../../../../../registers/operational-screen-progress-v0.1.json";
-import {DOCUMENT_CATALOG} from "../../../ui/printables/registry";
-import {screenLabel,moduleLabel} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {screenLabel} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {NotificationWorkbench,type Screen as NotificationScreen} from "../../../../components/notifications/NotificationWorkbench";
 import {SchedulingWorkbench,type Screen as SchedulingScreen} from "../../../../components/scheduling/SchedulingWorkbench";
 import {ReferralWorkbench,type Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
@@ -48,7 +42,7 @@ import {PatientIdentityPanel} from "../../../../components/registry/PatientIdent
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
 import {EncounterOverview} from "../../../../components/encounters/EncounterOverview";
 import {EncounterWorklist} from "../../../../components/encounters/EncounterWorklist";
-import {AdmissionWorkbench,DischargeAuthorityWorkbench,DischargePlanningWorkbench,EncounterStatePanel} from "../../../../components/encounters/EncounterCommands";
+import {AdmissionWorkbench,DischargeAuthorityWorkbench,DischargePlanningWorkbench} from "../../../../components/encounters/EncounterCommands";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
 import {LabWorkbench,type Screen as LabScreen} from "../../../../components/lab/LabWorkbench";
 import {PharmacyWorkbench,type Screen as PharmacyScreen} from "../../../../components/pharmacy/PharmacyWorkbench";
@@ -113,7 +107,6 @@ const specialtyScreens=new Set(["M17-S01","M17-S02","M17-S03","M17-S04"]);
 const registryScreens=new Set(["M01-S02","M01-S04","M01-S05","M01-S06"]);
 const bedScreens=new Set(["M04-S04","M04-S05"]);
 const noteScreens=new Set(["M05-S02","M05-S04","M05-S05"]);
-const longitudinal=new Set(["M04-S02","M05-S01","M05-S04","M05-S05","M06-S02","M06-S03","M06-S04","M06-S05"]);
 
 import StatusBoard from "../../../../components/offline/StatusBoard";
 import Queue from "../../../../components/offline/Queue";
@@ -219,15 +212,15 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(screen.module==="M10")return <NursingWorkbench screen={screenId as NursingScreen}/>;
  // M07 allergies: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
  if(screen.module==="M07")return screenId==="M07-S05"?<TabbedScreenStack tabs={[
-  {id:"allergy",labelEn:"Safety & Allergy Review",labelFr:"Sécurité et allergies",content:<AllergyWorkbench screen="M07-S05"/>},
-  {id:"config",labelEn:"Governed Safety Policy",labelFr:"Politique de sécurité gouvernée",content:<GovernedConfigPanel mode="safety"/>},
+  {id:"allergy",labelEn:"Allergies",labelFr:"Allergies",content:<AllergyWorkbench screen="M07-S05"/>},
+  {id:"config",labelEn:"Safety rules",labelFr:"Règles de sécurité",content:<GovernedConfigPanel mode="safety"/>},
  ]}/>:<AllergyWorkbench screen={screenId as AllergyScreen}/>;
  // M08 medication: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
  if(screen.module==="M08")return <MedicationWorkbench screen={screenId as MedicationScreen}/>;
  // M09 medication administration: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
  if(screen.module==="M09")return screenId==="M09-S05"?<TabbedScreenStack tabs={[
-  {id:"mar",labelEn:"Medication Administration",labelFr:"Administration médicamenteuse",content:<DoseAdministrationWorkbench screen="M09-S05"/>},
-  {id:"policy",labelEn:"Governed MAR Policy",labelFr:"Politique MAR gouvernée",content:<GovernedConfigPanel mode="policy"/>},
+  {id:"mar",labelEn:"Medication administration",labelFr:"Administration des médicaments",content:<DoseAdministrationWorkbench screen="M09-S05"/>},
+  {id:"policy",labelEn:"Administration rules",labelFr:"Règles d’administration",content:<GovernedConfigPanel mode="policy"/>},
  ]}/>:<DoseAdministrationWorkbench screen={screenId as DoseAdministrationScreen}/>;
  if(screenId==="M03-S02")return <EmergencyIntakeWorkbench/>;
  if(screenId==="M06-S01")return <ObservationCapture/>;
@@ -262,20 +255,20 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
    action={opsScreen.primaryAction} inputGroups={opsScreen.dataInputGroups}>{operationsModule.id==="M25"&&<TransportBoardPanel screenId={opsScreen.id}/>}</OperationsWorkbench>;
   // M31-S04: the shared workbench creates the document; this panel stores the content that is later signed and printed.
   if(screenId==="M31-S04")return <TabbedScreenStack tabs={[
-   {id:"records",labelEn:"Document Register",labelFr:"Registre des documents",content:workbench},
-   {id:"content",labelEn:"Document Content Editor",labelFr:"Contenu du document",content:<DocumentContentPanel/>},
+   {id:"records",labelEn:"Documents",labelFr:"Documents",content:workbench},
+   {id:"content",labelEn:"Document content",labelFr:"Contenu du document",content:<DocumentContentPanel/>},
   ]}/>;
   // M31-S05: the workbench keeps the record and its evidence; signing and amending use the stored document only.
   if(screenId==="M31-S05")return <TabbedScreenStack tabs={[
-   {id:"records",labelEn:"Signing Queue & Evidence",labelFr:"File de signature et preuves",content:workbench},
-   {id:"signing",labelEn:"Sign & Amend Document",labelFr:"Signature et avenant",content:<DocumentSigningPanel/>},
+   {id:"records",labelEn:"Waiting for signature",labelFr:"En attente de signature",content:workbench},
+   {id:"signing",labelEn:"Sign or amend",labelFr:"Signer ou modifier",content:<DocumentSigningPanel/>},
   ]}/>;
   // M23 only: read-only preventive-maintenance views on the existing M23-S01/S03/S05 screens (no new route).
   // M25 only: read-only dispatch board / trip timeline on the existing M25-S01/S03/S04/S05 screens (no new route).
   if(operationsModule.id==="M25")return <div className={transportStyles.workspace}>{workbench}</div>;
   return operationsModule.id==="M23"?<TabbedScreenStack tabs={[
-   {id:"ops",labelEn:"Asset & Work Order Operations",labelFr:"Équipements et ordres de travail",content:workbench},
-   {id:"pm",labelEn:"Preventive Maintenance & Inspections",labelFr:"Maintenance préventive et inspections",content:<MaintenancePanel screenId={opsScreen.id}/>},
+   {id:"ops",labelEn:"Equipment and work orders",labelFr:"Équipements et ordres de travail",content:workbench},
+   {id:"pm",labelEn:"Preventive maintenance and inspections",labelFr:"Maintenance préventive et inspections",content:<MaintenancePanel screenId={opsScreen.id}/>},
   ]}/>:workbench;
  }
  if(screen.module==="M27"){
@@ -298,40 +291,35 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // Preserve the real, independently tested subset rather than replacing it with a generic renderer.
  if(operational.has(screenId)){
   // M06 governance panels coexist with the existing read workspace.
-  if(screenId==="M06-S02")return <TabbedScreenStack tabs={[
-   {id:"trends",labelEn:"Vitals & Trends",labelFr:"Constantes et tendances",content:<LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>},
-   {id:"alerts",labelEn:"Alert Worklist",labelFr:"File d’alertes",content:<AlertWorklist/>},
-   {id:"quarantine",labelEn:"Quarantine Queue",labelFr:"File de quarantaine",content:<QuarantineQueue/>},
-  ]}/>;
-  if(screenId==="M06-S03")return <TabbedScreenStack tabs={[
-   {id:"workspace",labelEn:"Observations Overview",labelFr:"Vue d’ensemble des constantes",content:<ObservationWorkspace screenId="M06-S03"/>},
-   {id:"policy",labelEn:"Escalation Policy Review",labelFr:"Revue des politiques d’alerte",content:<PolicyReview/>},
-   {id:"settings",labelEn:"Facility Alert Settings",labelFr:"Paramètres d’alerte établissement",content:<FacilityAlertSettings/>},
-  ]}/>;
+  // A tab set has one page title above the tabs: the same words as the sidebar label.
+  if(screenId==="M06-S02")return <><ScreenHeading screenId={screenId}/><TabbedScreenStack tabs={[
+   {id:"trends",labelEn:"Measurements",labelFr:"Mesures",content:<LongitudinalReadWorkspace screenId="M06-S02"/>},
+   {id:"alerts",labelEn:"Alerts",labelFr:"Alertes",content:<AlertWorklist/>},
+   {id:"quarantine",labelEn:"Held for review",labelFr:"En attente de revue",content:<QuarantineQueue/>},
+  ]}/></>;
+  if(screenId==="M06-S03")return <><ScreenHeading screenId={screenId}/><TabbedScreenStack tabs={[
+   {id:"workspace",labelEn:"Measurements",labelFr:"Mesures",content:<ObservationWorkspace screenId="M06-S03"/>},
+   {id:"policy",labelEn:"Alert rules",labelFr:"Règles d’alerte",content:<PolicyReview/>},
+   {id:"settings",labelEn:"Alert settings",labelFr:"Paramètres d’alerte",content:<FacilityAlertSettings/>},
+  ]}/></>;
   if(screenId==="M06-S05")return <ObservationWorkspace screenId="M06-S05"/>;
   if(screenId==="M04-S02")return <EncounterOverview/>;
-  if(longitudinal.has(screenId))return <LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>;
+  // The clinical workspace is the same consultation workspace: a patient opened from the queue lands on the chart, not on a picker.
+  if(screenId==="M05-S01")return <EncounterOverview screen="M05-S01"/>;
+  if(screenId==="M06-S04")return <LongitudinalReadWorkspace screenId="M06-S04"/>;
   if(screenId==="G-S06")return <StaffPreferences/>;
   if(screenId==="M03-S01")return <TriageQueueWorkspace/>;
   if(screenId==="M03-S03")return <TriageAssessmentWorkspace/>;
-  if(screenId==="M03-S04")return <TabbedScreenStack tabs={[
-   {id:"review",labelEn:"Reassessment Review",labelFr:"Revue des réévaluations",content:<TriageReassessmentReview/>},
-   {id:"commands",labelEn:"Triage Actions & Escalation",labelFr:"Actions et escalade triage",content:<TriageCommandPanel screen="M03-S04"/>},
-  ]}/>;
+  if(screenId==="M03-S04")return <><ScreenHeading screenId={screenId}/><TabbedScreenStack tabs={[
+   {id:"review",labelEn:"Case timeline",labelFr:"Chronologie du dossier",content:<TriageReassessmentReview/>},
+   {id:"commands",labelEn:"Reassess and escalate",labelFr:"Réévaluer et escalader",content:<TriageCommandPanel screen="M03-S04"/>},
+  ]}/></>;
   if(screenId==="M03-S05")return <TriageCommandPanel screen="M03-S05"/>;
   if(screenId==="G-S11")return <HelpAndSafeNavigation mode="help"/>;
   if(screenId==="G-S12")return <HelpAndSafeNavigation mode="notFound"/>;
-  if(screenId==="M01-S01"||screenId==="M01-S03")return <><ClinicalReadWorkspace screenId={screenId as LiveScreenId}/><PatientIdentityPanel screen={screenId}/></>;
-  return <ClinicalReadWorkspace screenId={screenId as LiveScreenId}/>;
+  if(screenId==="M01-S01"||screenId==="M01-S03")return <PatientIdentityPanel screen={screenId}/>;
+  if(screenId==="G-S03"||screenId==="G-S10")return <ClinicalReadWorkspace screenId={screenId}/>;
  }
- // Do not map arbitrary UI prototypes to unreviewed API mutations.
- const specific=specials.remainingSpecialized.find(x=>x.id===screenId) as ExtendedSpec|undefined;
- const peers=allScreens.filter(x=>x.module===screen.module).map(x=>({id:x.id,name:x.name}));
- const flowPaths=flows.flows.filter(x=>x.ids.includes(screenId)).map(x=>({id:x.id,title:x.title,path:x.path,exceptionPath:x.exceptionPath})) as FlowPath[];
- const structured=DOCUMENT_CATALOG.filter(x=>x.module===screen.module).slice(0,6).map(x=>({id:x.id,title:x.en,href:printablePath(x.id)}));
- const pdf=documents.templates.filter(x=>x.module===screen.module).slice(0,6).map(x=>({id:x.id,title:x.title,href:documentPath(x.id)}));
- const related=[...structured,...pdf] satisfies DocumentLink[];
- return <UnintegratedScreen screen={screen} detail={specific}
-  moduleName={moduleLabel(screen.module,await requestLanguage())}
-  peers={peers} flowPaths={flowPaths} documents={related}/>;
+ // Everything else is a function this hospital has not switched on: no form, no record and no action is shown.
+ return <UnintegratedScreen screen={screen}/>;
 }

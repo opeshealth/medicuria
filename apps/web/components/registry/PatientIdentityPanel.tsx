@@ -1,34 +1,35 @@
 "use client";
 import {stateLabel} from "../../lib/clinical/server-message";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {Activity,CalendarPlus,ClipboardList,HeartPulse,PencilLine,Users,RefreshCw} from "lucide-react";
+import {CalendarPlus,ClipboardList,HeartPulse,PencilLine,UserCheck,UserPlus,Users,RefreshCw} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 import {canRequestCorrection,duplicatePanelMode,duplicateFlag,DUPLICATE_CANDIDATE_ROUTE_CONNECTED,type DuplicateFlag,type Row} from "../../lib/registry/patient-filter";
-import {ageYears,sexLabel,recordNumber,OPEN_PATIENT_KEY} from "../../lib/registry/patient-search";
+import {ageYears,sexLabel,recordNumber} from "../../lib/registry/patient-search";
 import {PatientAttributesPanel,type AttributeLeaveGuard} from "./PatientAttributes";
 import {PatientSearch} from "./PatientSearch";
-import {Panel,Badge,StateMessage,type StateProps,type Tone} from "../dashboards/kit";
+import {Panel,Badge,PatientBanner,StateMessage,type StateProps,type Tone} from "../dashboards/kit";
 import s from "./patient-search.module.css";
 type Detail=Row&{mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;language:string;administrativeSex?:string|null;history:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
 const dict={
- en:{find:"Find the patient",profile:"Identity profile",name:"Name",sex:"Sex",dob:"Date of birth",age:"Age",years:"years",estimated:"estimated",record:"Record no.",status:"Identity",language:"Preferred language",merged:"Merged into record",
-  lineage:"Earlier versions of these details",none:"No earlier versions.",fix:"Request a correction",bookAppt:"Book appointment",sendTriage:"Send to triage",openEncounters:"Encounters",openChart:"Clinical chart",change:"Change patient",loading:"Opening the patient record…",
-  login:"Sign in to open patient records.",denied:"This record is not available to your role.",unavailable:"The patient registry is not responding. Try again in a moment.",
-  dup:"Possible duplicates",dupUnknown:"Open a patient to check for possible duplicates.",dupNone:"No possible duplicate found. This does not prove the patient is registered only once.",dupLeads:"possible duplicate record(s) found with the same name and date of birth. Review before merging anything.",dupUnavailable:"Duplicate check not available for your role, or the service is not responding. This does not mean there are no duplicates.",review:"Review duplicates",dupOff:"The duplicate check is not available on this screen."},
- fr:{find:"Trouver le patient",profile:"Profil d'identité",name:"Nom",sex:"Sexe",dob:"Date de naissance",age:"Âge",years:"ans",estimated:"estimé",record:"N° de dossier",status:"Identité",language:"Langue préférée",merged:"Fusionné dans le dossier",
-  lineage:"Versions antérieures de ces données",none:"Aucune version antérieure.",fix:"Demander une correction",bookAppt:"Prendre rendez-vous",sendTriage:"Envoyer au triage",openEncounters:"Consultations / ADT",openChart:"Dossier clinique",change:"Changer de patient",loading:"Ouverture du dossier patient…",
-  login:"Connectez-vous pour ouvrir les dossiers patients.",denied:"Ce dossier n'est pas accessible à votre rôle.",unavailable:"Le registre des patients ne répond pas. Réessayez dans un instant.",
-  dup:"Doublons possibles",dupUnknown:"Ouvrez un patient pour vérifier les doublons possibles.",dupNone:"Aucun doublon possible trouvé. Cela ne prouve pas que le patient n'est enregistré qu'une fois.",dupLeads:"dossier(s) en doublon possible avec le même nom et la même date de naissance. Examinez-les avant toute fusion.",dupUnavailable:"Vérification des doublons indisponible pour votre rôle, ou service sans réponse. Cela ne signifie pas qu'il n'y a pas de doublon.",review:"Examiner les doublons",dupOff:"La vérification des doublons n'est pas disponible sur cet écran."}
+ en:{searchIntro:"Find the patient first. Register a new patient only when the search finds no one.",recordIntro:"Identity, contact details and earlier versions of one patient record.",newPatient:"Register new patient",find:"Find the patient",profile:"Identity",sex:"Sex",dob:"Date of birth",years:"years",estimated:"estimated",record:"Record no.",status:"Identity check",unknownName:"Name not recorded",language:"Preferred language",merged:"Merged into record",
+  lineage:"Earlier versions of these details",none:"No earlier versions.",fix:"Request a correction",bookAppt:"Book appointment",sendTriage:"Check in",openEncounters:"Visits",openChart:"Clinical chart",change:"Change patient",loading:"Opening the patient record…",
+  login:"Sign in to open patient records.",denied:"This record is not available to your role.",unavailable:"The patient record could not be read. Try again in a moment.",
+  dup:"Possible duplicates",dupUnknown:"Open a patient to check for possible duplicates.",dupNone:"No possible duplicate found. This does not prove the patient is registered only once.",dupLeads:"possible duplicate record(s) found with the same name and date of birth. Review before merging anything.",dupUnavailable:"Duplicate check not available for your role, or it could not be read. This does not mean there are no duplicates.",review:"Review duplicates",dupOff:"The duplicate check is not available on this screen."},
+ fr:{searchIntro:"Cherchez d'abord le patient. N'enregistrez un nouveau patient que si la recherche ne trouve personne.",recordIntro:"Identité, coordonnées et versions antérieures d'un dossier patient.",newPatient:"Enregistrer un nouveau patient",find:"Trouver le patient",profile:"Identité",sex:"Sexe",dob:"Date de naissance",years:"ans",estimated:"estimé",record:"N° de dossier",status:"Contrôle d'identité",unknownName:"Nom non renseigné",language:"Langue préférée",merged:"Fusionné dans le dossier",
+  lineage:"Versions antérieures de ces données",none:"Aucune version antérieure.",fix:"Demander une correction",bookAppt:"Prendre rendez-vous",sendTriage:"Enregistrer l'arrivée",openEncounters:"Séjours et consultations",openChart:"Dossier clinique",change:"Changer de patient",loading:"Ouverture du dossier patient…",
+  login:"Connectez-vous pour ouvrir les dossiers patients.",denied:"Ce dossier n'est pas accessible à votre rôle.",unavailable:"Le dossier patient n'a pas pu être lu. Réessayez dans un instant.",
+  dup:"Doublons possibles",dupUnknown:"Ouvrez un patient pour vérifier les doublons possibles.",dupNone:"Aucun doublon possible trouvé. Cela ne prouve pas que le patient n'est enregistré qu'une fois.",dupLeads:"dossier(s) en doublon possible avec le même nom et la même date de naissance. Examinez-les avant toute fusion.",dupUnavailable:"Vérification des doublons indisponible pour votre rôle, ou elle n'a pas pu être lue. Cela ne signifie pas qu'il n'y a pas de doublon.",review:"Examiner les doublons",dupOff:"La vérification des doublons n'est pas disponible sur cet écran."}
 } as const;
 const tone=(status:string):Tone|undefined=>status==="VERIFIED"?"good":status==="PROVISIONAL"?"warning":status==="MERGED"?"info":undefined;
 
 /** M01-S01 reception search and M01-S03 identity profile. Read only; scope always comes from the server session. */
 export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
- const [lang]=useShellLanguage();const t=dict[lang];
+ const [lang]=useShellLanguage();const t=dict[lang];const sidebar=useSidebarRoutes();
  const [sel,setSel]=useState<Detail|null>(null),[state,setState]=useState<StateProps|null>(null);
  const attributeGuard=useRef<AttributeLeaveGuard>(proceed=>proceed()),openGeneration=useRef(0);
  const registerAttributeGuard=useCallback((guard:AttributeLeaveGuard)=>{attributeGuard.current=guard;},[]);
@@ -50,31 +51,35 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
  },[screen,t]);
  useEffect(()=>{
   if(screen!=="M01-S03")return;
-  let id=takePatientHandoff()??"";
-  if(!id){try{id=sessionStorage.getItem(OPEN_PATIENT_KEY)??"";sessionStorage.removeItem(OPEN_PATIENT_KEY);}catch{}}
-  if(/^[a-f0-9-]{36}$/i.test(id))void open(id);
+  const id=takePatientHandoff();
+  if(id)void open(id);
  },[screen,open]);
- if(screen==="M01-S01")return <section data-m01-panel={screen} lang={lang}><PatientSearch lang={lang}/></section>;
+ const head=(intro:string,action?:React.ReactNode)=><header className={s.pageHead}><div><h1>{screenLabel(screen,lang)}</h1><p>{intro}</p></div>{action}</header>;
+ if(screen==="M01-S01")return <section className={s.root} data-m01-panel={screen} lang={lang}>
+  {head(t.searchIntro,sidebar.includes(screenPath("M01-S02"))?undefined:<Link className={s.secondary} href={screenPath("M01-S02")}><UserPlus size={20} aria-hidden="true"/>{t.newPatient}</Link>)}
+  <PatientSearch lang={lang}/></section>;
  const age=sel?ageYears(sel.dateOfBirth)??sel.estimatedAgeYears:null;
  const change=()=>attributeGuard.current(()=>{openGeneration.current++;setSel(null);setState(null);setDupFlag({state:"unknown"});});
  return <section className={s.root} lang={lang} data-m01-panel={screen}>
+  {head(t.recordIntro)}
   {!sel&&!state&&<Panel title={t.find} headingLevel={2}><PatientSearch lang={lang} showRegister={false} onPick={p=>attributeGuard.current(()=>void open(p.patientId))}/></Panel>}
   {state&&<StateMessage {...state} action={state.kind!=="loading"?<button type="button" className={s.secondary} onClick={change}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button>:undefined}/>}
-  {sel&&<Panel title={sel.legalName??t.profile} headingLevel={2} action={<button type="button" className={s.secondary} onClick={change}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button>}>
+  {sel&&<PatientBanner lang={lang} name={sel.legalName??t.unknownName} identifier={t.record+" "+recordNumber(sel.patientId)}
+   demographics={[age===null||age===undefined?"":age+" "+t.years+(sel.dateOfBirth?"":" ("+t.estimated+")"),sexLabel(sel.administrativeSex,lang)].filter(x=>x&&x!=="—").join(" · ")||undefined}
+   action={<button type="button" className={s.secondary} onClick={change}><RefreshCw size={20} aria-hidden="true"/>{t.change}</button>}/>}
+  {sel&&<Panel title={t.profile} headingLevel={2}>
    <div className={s.profile} aria-live="polite">
     <dl className={s.facts}>
-     <div><dt>{t.record}</dt><dd className={s.mono}>{recordNumber(sel.patientId)}</dd></div>
      <div><dt>{t.status}</dt><dd><Badge tone={tone(sel.identityStatus)}>{stateLabel(sel.identityStatus,lang)}</Badge></dd></div>
      <div><dt>{t.sex}</dt><dd>{sexLabel(sel.administrativeSex,lang)}</dd></div>
      <div><dt>{t.dob}</dt><dd>{sel.dateOfBirth??"—"}</dd></div>
-     <div><dt>{t.age}</dt><dd>{age===null||age===undefined?"—":age+" "+t.years+(sel.dateOfBirth?"":" ("+t.estimated+")")}</dd></div>
-     <div><dt>{t.language}</dt><dd>{sel.language||"—"}</dd></div>
+     <div><dt>{t.language}</dt><dd>{sel.language==="fr"?"Français":sel.language==="en"?"English":"—"}</dd></div>
      {sel.mergedInto&&<div><dt>{t.merged}</dt><dd className={s.mono}>{recordNumber(sel.mergedInto)}</dd></div>}
     </dl>
     <div className={s.actions}>
      {!sel.mergedInto&&<>
       <Link className={s.primary} href={screenPath("M02-S02")} onClick={()=>setPatientHandoff(sel.patientId)}><CalendarPlus size={20} aria-hidden="true"/>{t.bookAppt}</Link>
-      <Link className={s.secondary} href={screenPath("M03-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><Activity size={20} aria-hidden="true"/>{t.sendTriage}</Link>
+      <Link className={s.secondary} href={screenPath("M03-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><UserCheck size={20} aria-hidden="true"/>{t.sendTriage}</Link>
       <Link className={s.secondary} href={screenPath("M04-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><ClipboardList size={20} aria-hidden="true"/>{t.openEncounters}</Link>
       <Link className={s.secondary} href={screenPath("M05-S01")} onClick={()=>setPatientHandoff(sel.patientId)}><HeartPulse size={20} aria-hidden="true"/>{t.openChart}</Link>
      </>}

@@ -78,4 +78,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Qualification(){return <FlFrame active="qualification" title="ql.title" intro="ql.intro"><Body/></FlFrame>;}
+export default function Qualification(){return <FlFrame active="qualification" intro="ql.intro"><Body/></FlFrame>;}

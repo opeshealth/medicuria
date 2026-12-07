@@ -78,7 +78,7 @@ function Body(){
     <ul className={styles.list}>{rollouts.data.items.map(r=><li key={r.id} className={styles.card}>
      <strong>{r.releaseKey}</strong> <Badge tone={toneFor(r.status)}>{enumLabel(lang,"rollout",r.status)}</Badge>
      <p className={styles.hint}>{t("rl.currentStage")}: {r.currentStage+1}/{r.stageCount}{r.stopReason?` · ${t("rl.autoStop")} ${r.stopReason}`:""}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={open===r.id} onClick={()=>{setOpen(r.id);setCellSel("");}}><Eye aria-hidden="true"/>{t("common.details")}</button>
+     <button type="button" className="button-secondary" aria-pressed={open===r.id} onClick={()=>{setOpen(r.id);setCellSel("");}}><Eye aria-hidden="true"/>{t("common.details")}</button>
     </li>)}</ul>}
   </section>
   <section className={styles.panel} aria-labelledby="rd-h" aria-live="polite">
@@ -87,14 +87,14 @@ function Body(){
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t("fl.cells")}</th><th>{t("rl.stage")}</th><th>{t("common.status")}</th><th>{t("fl.health")}</th><th>{t("common.actions")}</th></tr></thead>
      <tbody>{(ro.cells??[]).map(c=><tr key={c.targetCell} className={cellSel===c.targetCell?styles.sel:undefined}>
-      <td className={styles.mono}>{c.cellKey}</td><td>{c.stageNo+1}</td><td><Badge tone={toneFor(c.status)}>{enumLabel(lang,"dep",c.status)}</Badge>{c.deployedAt&&<span className={styles.hint} style={{display:"block"}}>{fmtTime(lang,c.deployedAt)}</span>}</td>
+      <td className={styles.mono}>{c.cellKey}</td><td>{c.stageNo+1}</td><td><Badge tone={toneFor(c.status)}>{enumLabel(lang,"dep",c.status)}</Badge>{c.deployedAt&&<span className={styles.note}>{fmtTime(lang,c.deployedAt)}</span>}</td>
       <td>{enumLabel(lang,"health",c.health??"UNKNOWN")}</td>
-      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={cellSel===c.targetCell} onClick={()=>setCellSel(c.targetCell)}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></td>
+      <td><button type="button" className="button-secondary" aria-pressed={cellSel===c.targetCell} onClick={()=>setCellSel(c.targetCell)}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></td>
      </tr>)}</tbody>
     </table></div>
     <ul className={styles.cards}>{(ro.cells??[]).map(c=><li key={c.targetCell} className={styles.card}><strong className={styles.mono}>{c.cellKey}</strong> <Badge tone={toneFor(c.status)}>{enumLabel(lang,"dep",c.status)}</Badge>
      <dl><dt>{t("rl.stage")}</dt><dd>{c.stageNo+1}</dd><dt>{t("fl.health")}</dt><dd>{enumLabel(lang,"health",c.health??"UNKNOWN")}</dd></dl>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={cellSel===c.targetCell} onClick={()=>setCellSel(c.targetCell)}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></li>)}</ul>
+     <button type="button" className="button-secondary" aria-pressed={cellSel===c.targetCell} onClick={()=>setCellSel(c.targetCell)}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></li>)}</ul>
     <div className={styles.formGrid}>
      <Field id="rl-er" label={t("rl.evidenceRef")}><input id="rl-er" className={styles.input} maxLength={160} value={evRef} onChange={e=>setEvRef(e.target.value)}/></Field>
      <Field id="rl-ed" label={t("rl.evidenceDigest")} wide><input id="rl-ed" className={`${styles.input} ${styles.mono}`} value={evDigest} onChange={e=>setEvDigest(e.target.value.trim().toLowerCase())}/></Field>
@@ -110,4 +110,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Releases(){return <FlFrame active="releases" title="rl.title" intro="rl.intro"><Body/></FlFrame>;}
+export default function Releases(){return <FlFrame active="releases" intro="rl.intro"><Body/></FlFrame>;}

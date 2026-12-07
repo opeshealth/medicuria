@@ -194,32 +194,6 @@
   font-weight: 700;
 }
 
-.tabBar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--border, #d8d3c9);
-  padding-bottom: 12px;
-}
-
-.tabBtn {
-  background: var(--surface, #ffffff) !important;
-  color: var(--navy, #073656) !important;
-  border: 1px solid var(--control-border, #b7c2cc) !important;
-  border-radius: 8px;
-  padding: 10px 16px;
-  min-height: 44px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.tabBtn[aria-selected="true"] {
-  background: var(--navy, #073656) !important;
-  color: #ffffff !important;
-  border-color: var(--navy, #073656) !important;
-}
-
 .pkgDirectory {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
@@ -259,3 +233,4 @@
     grid-template-columns: 1fr;
   }
 }
+.recordText{white-space:pre-wrap;margin:0}

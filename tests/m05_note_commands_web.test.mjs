@@ -113,11 +113,11 @@ test("note read validation requires bounded, well-formed sections",()=>{
   assert.equal(ok({...note,sections}),false,JSON.stringify(sections).slice(0,40));
 });
 test("M05-S01 hands off to the note editor without identifiers in the URL",()=>{
- const ws=readFileSync("apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx","utf8");
+ const ws=readFileSync("apps/web/components/encounters/EncounterOverview.tsx","utf8");
  const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8");
- assert.ok(ws.includes('href={screenPath("M05-S02")}')&&ws.includes("Start clinical note")&&ws.includes("Commencer une note clinique"));
+ assert.ok(ws.includes("useM05NavigationHandoff(")&&ws.includes("onWriteNote={sendNoteContext}"),"the consultation workspace carries the visit to the note editor");
  assert.ok(!/M05-S02[?]/.test(ws),"no query string on the hand-off link");
- assert.ok(ws.includes("sendNoteContext()")&&ui.includes("takeContext()"));
+ assert.ok(ui.includes("takeContext()"));
  assert.doesNotMatch(ws,/sessionStorage\.setItem/);
  const handoff=readFileSync("apps/web/lib/m05/task-context.ts","utf8");assert.doesNotMatch(handoff,/sessionStorage\.(?:getItem|setItem)/);
 });

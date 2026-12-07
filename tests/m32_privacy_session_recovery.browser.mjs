@@ -54,25 +54,27 @@ try{
      await page.getByRole("table").first().waitFor();
      if(scenario==="governance"){
       await page.locator("#gov-tab-policies").click();
-      await page.getByRole("cell",{name:"PRIVATE_MARKER"}).waitFor();
+      await page.getByRole("cell",{name:"Private marker"}).waitFor();
       await page.getByRole("row").last().getByRole("button").click();
+      await page.getByRole("dialog").getByRole("button").last().click();
      }else{
       await page.getByRole("table").getByRole("button").first().click();
       await page.locator("details").first().evaluate(el=>el.open=true);
       await page.getByText("Private marker").first().waitFor();
       await page.getByRole("button",{name:locale==="fr"?/expirées/i:/mark expired directives/i}).click();
+      await page.getByRole("dialog").getByRole("button").last().click();
      }
     }
     if(scenario==="write-denied"){
-     await page.waitForFunction(()=>document.querySelector("table")&&document.querySelector('[role="status"]')?.textContent.includes("permission denied"));
+     await page.waitForFunction(()=>document.querySelector("table")&&document.querySelector(".form-error"));
      assert.ok(reads>=2);
      assert.equal(await page.getByRole("table").count(),1);
     }else if(scenario==="read-denied"){
-     await page.locator('[data-refusal="role"]').waitFor();
+     await page.locator('[data-kind="denied"]').waitFor();
      assert.equal(await page.getByRole("table").count(),0);
      assert.equal(await page.locator("details").count(),0);
     }else{
-     const login=page.getByRole("alert").getByRole("link");
+     const login=page.locator('[data-kind="login"]').getByRole("link");
      await login.waitFor();
      assert.equal(await login.getAttribute("href"),"/login?workspace=operations&lang="+locale);
      assert.equal(await page.locator("form,table,details,[role=tablist]").count(),0);

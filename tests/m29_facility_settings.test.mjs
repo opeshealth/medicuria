@@ -73,6 +73,16 @@ test("no clinical setting can be activated here and every form path is allowed b
  }
  assert.ok(checked>=25,String(checked));
 });
-test("the area is on M29-S01",()=>{
- assert.ok(readFileSync("apps/web/components/m29/M29Hierarchy.tsx","utf8").includes("<FacilitySettings locale={locale}/>"));
+test("the settings area is on M29-S01, as an index of sections that each save on their own",()=>{
+ const read=p=>readFileSync("apps/web/components/m29/"+p,"utf8");
+ assert.ok(read("M29Hierarchy.tsx").includes("<SettingsArea tree={tree}"));
+ const text=read("text.ts");
+ assert.match(text,/SECTIONS:SectionKey\[\]=\["profile","structure","identity","clinical","billing","documents","users","support","approvals"\]/);
+ const area=read("SettingsArea.tsx");
+ for(const part of ["<ProfileSection","<HierarchySection","<ConsultationPoints","<SettingGroups","<AwaitingApproval"])assert.ok(area.includes(part),part);
+ const profile=read("ProfileSection.tsx");
+ assert.ok(profile.includes("<ConfirmDialog")&&profile.includes("{t.changed}")&&profile.includes('call<Profile>("M29/facility-profile",{method:"PUT"'));
+ // every profile value is saved by exactly one section
+ const fields=[...text.split("PROFILE_FIELDS")[1].split("};")[0].matchAll(/"([A-Za-z0-9]+)"/g)].map(m=>m[1]).sort();
+ assert.deepEqual(fields,Object.keys(lib.NEUTRAL_PROFILE.values).sort());
 });

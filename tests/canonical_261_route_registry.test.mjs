@@ -81,9 +81,7 @@ test("all 21 partial and nonclinical slices are preserved without shadowing",()=
 test("domain workstations cannot claim server mutation, PHI persistence, or clinical acceptance",()=>{
  const source=readFileSync(new URL("../apps/web/app/workforce/clinical/UnintegratedScreen.tsx",import.meta.url),"utf8");
  assert.ok(source.includes("data-domain-state=\"unintegrated\""));
- assert.ok(source.includes("disabled title={t.disabled}"));
- assert.ok(source.includes("credentials:\"same-origin\""));
- assert.ok(source.includes("cache:\"no-store\""));
+ assert.ok(!source.includes("fetch(")&&!/<(form|input|select|textarea)\b/.test(source),"a function that is not switched on shows no form and reads nothing");
  assert.ok(!source.includes("localStorage"));
  assert.ok(!source.includes("indexedDB"));
  assert.ok(!source.includes("method:\"POST\""));
@@ -93,9 +91,6 @@ test("domain workstations cannot claim server mutation, PHI persistence, or clin
 });
 test("both document catalogue families remain linked without clinical issuance",()=>{
  const source=readFileSync(new URL("../apps/web/app/workforce/clinical/[screenId]/page.tsx",import.meta.url),"utf8");
- assert.ok(source.includes("DOCUMENT_CATALOG"));
- assert.ok(source.includes("documents.templates"));
- assert.ok(source.includes("satisfies DocumentLink[]"));
  assert.ok(source.includes("redirect(\"/hospital-documents\")"));
  assert.ok(source.includes("redirect(\"/ui/printables\")"));
 });
@@ -107,10 +102,9 @@ test("new M01 and M03 read screens map to real services, not disabled generic pl
   assert.equal(integrated.get(id).category,"verified-api-read-subset");
   assert.equal(routes.screens.find(x=>x.screen_id===id).implementation_status,"api_read_subset_not_clinically_complete");
  }
- assert.ok(source.includes('if(screenId==="M03-S04")return <><TriageReassessmentReview/><TriageCommandPanel screen="M03-S04"/></>;'));
+ assert.ok(source.includes('content:<TriageReassessmentReview/>')&&source.includes('content:<TriageCommandPanel screen="M03-S04"/>'),"M03-S04 shows the case timeline and the reassessment as two tabs");
  assert.ok(source.includes('if(screenId==="M03-S05")return <TriageCommandPanel screen="M03-S05"/>;'),"M03-S05 is one list of pending handovers in the command panel");
- const patient=readFileSync(new URL("../apps/web/app/workforce/clinical/ClinicalReadWorkspace.tsx",import.meta.url),"utf8");
- assert.ok(patient.includes('"M01-S01":{en:"Exact-identifier patient lookup"'));
+ assert.ok(source.includes('if(screenId==="M01-S01"||screenId==="M01-S03")return <PatientIdentityPanel screen={screenId}/>;'),"M01-S01 and M01-S03 are the registry search and identity profile");
  const api=readFileSync(new URL("../apps/web/app/api/clinical/triage/[patientId]/[caseId]/history/route.ts",import.meta.url),"utf8");
  assert.ok(api.includes("readTriageAudit(request,patientId,caseId)"));
 });

@@ -1,8 +1,7 @@
-.root{font-size:1rem;line-height:1.5;margin:24px auto;max-width:1320px;padding:0 clamp(16px,2.5vw,32px) 32px;color:var(--text);min-width:0}
+.root{font-size:1rem;line-height:1.5;margin:0;max-width:1320px;color:var(--text);min-width:0}
 .intro{display:flex;flex-wrap:wrap;justify-content:space-between;gap:18px;margin:0 0 24px}
 .intro>div:first-child{flex:1 1 300px;min-width:0}
 .intro h1{margin:5px 0 8px;font-size:1.75rem;line-height:1.286;font-weight:600;letter-spacing:-.02em;color:var(--text)}
-.eyebrow{font-size:1rem;font-weight:750;color:var(--muted);text-transform:uppercase;letter-spacing:.09em}
 .subtitle{margin:0 0 10px;font-size:1rem;font-weight:650}
 .hint{font-size:1rem;color:var(--muted);line-height:1.55}
 .controls{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
@@ -39,25 +38,21 @@
 .table th{font-size:1rem;color:var(--muted)}
 .eventList{padding:0;list-style:none;display:grid;gap:8px}
 .eventList li{padding:9px;border-left:2px solid var(--border);background:var(--subtle);font-size:1rem}
-.links{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px}
-.links a{min-height:44px;display:inline-flex;align-items:center;color:var(--link)}
 .root button:focus-visible,.root input:focus-visible,.root a:focus-visible{outline:2px solid var(--focus,#1664d4);outline-offset:2px}
 .record{margin-top:22px;border:1px dashed var(--warning);border-radius:8px;padding:14px;background:var(--warning-bg)}
 .watermark{font-weight:800;letter-spacing:.06em;color:var(--warning);margin:0 0 8px;overflow-wrap:anywhere}
 @media(max-width:900px){.columns{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.facts{grid-template-columns:minmax(0,1fr)}.controls{width:100%}.controls button{flex:1}.panel{padding:16px}}
-@media print{.controls,.list,.links,.actionPanel,.notice,.quiet{display:none}.columns{display:block}.panel{border:0;padding:8px}.root{color:#111}}
+@media print{.controls,.list,.actionPanel,.notice,.quiet{display:none}.columns{display:block}.panel{border:0;padding:8px}.root{color:#111}}
 @media(prefers-reduced-motion:reduce){.root *, .root *::before, .root *::after{transition:none!important;animation:none!important}}
-
 .root :is(button,input,select,textarea){font:inherit}
 .root :is(input,select,textarea){font-size:1rem;line-height:1.5;max-width:100%;min-width:0}
 .root small{font-size:1rem}
-
 /* Preserve clinical and legal values; distinguish labels, metadata and state markers. */
 .root :is(p,a,dd,td){font-size:1rem;line-height:1.5}
 .root :is(dt,th){font-size:.875rem;line-height:1.43}
 .root small,.hint{font-size:.875rem;line-height:1.43}
 .state{font-size:.875rem}.tableWrap{min-width:0;overscroll-behavior-inline:contain}.root textarea{min-height:120px}
-@media screen and (max-width:767px){.intro h1{font-size:1.5rem;line-height:1.333}.panel,.gate{padding:16px}.root button,.root input,.root select,.links a{min-height:48px}.facts{grid-template-columns:minmax(0,1fr)}}
+@media screen and (max-width:767px){.intro h1{font-size:1.5rem;line-height:1.333}.panel,.gate{padding:16px}.root button,.root input,.root select{min-height:48px}.facts{grid-template-columns:minmax(0,1fr)}}
 .primary,.quiet{gap:8px}
 .refs{margin:12px 0}.refs summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.refs p{overflow-wrap:anywhere}

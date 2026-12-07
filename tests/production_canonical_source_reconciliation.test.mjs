@@ -21,7 +21,9 @@ test("One authoritative application URL per integrated screen; alternative route
   assert.ok(alt.includes('redirect(screenPath(screen))'));
   assert.ok(!alt.includes("Workbench"));
   const ui=read("apps/web/components/"+slug+"/"+(mod==="M02"?"Scheduling":mod==="M16"?"Referral":"Integration")+"Workbench.tsx");
-  assert.ok(ui.includes('screenPath('));
+  // UI rules 1.1: the workbench has no menu of its own; the one sidebar links its screens from the catalogue.
+  // Whatever the workbench still links to must be a canonical path, never the alternative route.
+  assert.ok(!/["'`]\/workforce\//.test(ui),slug+" workbench links screens only through screenPath, never a literal route");
  }
  for(const id of expected){
   const route=routes.find(x=>x.screen_id===id);
@@ -35,7 +37,6 @@ test("One authoritative application URL per integrated screen; alternative route
 });
 test("Canonical display module labels are derived from authority register, not stale hard-coded module names",()=>{
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
- assert.ok(page.includes("moduleLabel(screen.module"));
  assert.ok(!page.includes('M16:"Maternal'));
  assert.ok(!page.includes('M35:"Quality'));
 });

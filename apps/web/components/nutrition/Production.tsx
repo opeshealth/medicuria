@@ -5,7 +5,7 @@ import {useRef,useState} from "react";
 import {call,newKey,parseCodes,validCodes} from "../../lib/nutrition/client";
 import type {Batch,Failure,Page} from "../../lib/nutrition/client";
 import {enumLabel,safetyLabel} from "../../lib/nutrition/i18n";
-import {Check,CookingPot,Play,Plus,RefreshCw,Repeat,ShieldCheck,X} from "lucide-react";
+import {Check,CookingPot,Play,Plus,Repeat,ShieldCheck,X} from "lucide-react";
 import {FacilityDateTimeInput,isoToFacilityInput} from "../dashboards/kit";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,useWardPatients} from "./ui";
 
@@ -99,8 +99,7 @@ function Inner(){
      <Field id="pb-status" label={t("or.filterStatus")}><select id="pb-status" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}>
       <option value="">{t("common.any")}</option>{["DRAFT","RELEASED","PREPARED","DISPATCH_APPROVED","CANCELLED"].map(s=><option key={s} value={s}>{enumLabel(lang,"batch",s)}</option>)}</select></Field>
     </div>
-    <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
-    <div aria-busy={list.phase==="loading"} style={{marginTop:12}}>
+    <div className={styles.listBody} aria-busy={list.phase==="loading"}>
      {list.phase==="loading"&&!list.data&&<Loading/>}
      {list.phase==="failed"&&list.failure&&<FailureView failure={list.failure} onRetry={list.reload}/>}
      {list.data&&list.data.items.length===0&&list.phase!=="failed"&&<Empty/>}
@@ -133,7 +132,7 @@ function Inner(){
     <ActionError failure={failure} onReload={()=>{detail.reload();setFailure(null);}}/>
     {done&&<Notice>{done}</Notice>}
     <h3>{t("pr.portions")}</h3>
-    <dl className={styles.kv}>{Object.entries(b.portions??{}).filter(([k])=>k!=="TOTAL").map(([k,v])=><div key={k} style={{display:"contents"}}><dt>{k.replace("DIET:",lang==="fr"?"Régime ":"Diet ")}</dt><dd>{v}</dd></div>)}
+    <dl className={styles.kv}>{Object.entries(b.portions??{}).filter(([k])=>k!=="TOTAL").map(([k,v])=><div key={k} className={styles.contents}><dt>{k.replace("DIET:",lang==="fr"?"Régime ":"Diet ")}</dt><dd>{v}</dd></div>)}
      <dt><strong>{t("pr.total")}</strong></dt><dd><strong>{b.portions?.TOTAL??0}</strong></dd></dl>
     <h3>{t("pr.lines")}</h3>
     {(b.lines??[]).length===0?<Empty hint={false}/>:<ul className={styles.list}>{b.lines!.map(l=><li key={l.id} className={styles.card}>

@@ -1,5 +1,5 @@
 "use client";
-import {ArrowLeft,Blocks,FileSearch,Languages,Printer,Workflow} from "lucide-react";
+import {ArrowLeft,FileSearch,Languages,Printer,Workflow} from "lucide-react";
 import {useState} from "react";
 import Link from "next/link";
 import {moduleLabel,formReference} from "../../lib/app-shell/workforce-routes.mjs";
@@ -53,7 +53,7 @@ function SafetyNotice({template,lang}:{template:DocumentTemplate;lang:Lang}){
  const billing=template.groupKeys.includes("financeLines")||template.groupKeys.includes("payment");
  return <div className="syn-doc-safety">
   <strong>{L("SAMPLE TEMPLATE — NOT ISSUED OR VALID","MODÈLE — NON DÉLIVRÉ NI VALIDE")}</strong>
-  <p>{L("This is an intentionally blank, unauthenticated design specimen. No values, author signatures, medical orders, test results, payments or consent have been recorded. Do not use for real patient care or financial transactions.","Spécimen de présentation volontairement vierge et non authentifié. Aucune valeur, signature, prescription, résultat, paiement ou consentement n'est enregistré. Ne pas utiliser pour des soins réels ni des opérations financières.")}</p>
+  <p>{L("This is a blank sample. No values, author signatures, medical orders, test results, payments or consent have been recorded. Do not use for real patient care or financial transactions.","Spécimen de présentation volontairement vierge et non authentifié. Aucune valeur, signature, prescription, résultat, paiement ou consentement n'est enregistré. Ne pas utiliser pour des soins réels ni des opérations financières.")}</p>
   {consent&&<p><strong>{L("Consent safeguard:","Protection du consentement :")}</strong> {L("The procedure-specific information, material risks, benefits, alternatives, capacity, interpreter, refusal rights and legal wording must be approved by the facility and discussed by an authorized practitioner. This empty form does not establish consent.","L'information propre à l'acte, les risques, bénéfices, alternatives, la capacité, l'interprète, le droit de refus et les mentions légales doivent être approuvés par l'établissement et expliqués par un praticien habilité. Ce formulaire vide n'établit aucun consentement.")}</p>}
   {lab&&<p><strong>{L("Diagnostic safeguard:","Protection diagnostique :")}</strong> {L("Units, methods, specimen source, reference intervals, result flags, critical value handling and licensed release/signature must be verified by the responsible laboratory before any result is issued.","Unités, méthodes, origine du prélèvement, valeurs de référence, alertes, gestion des valeurs critiques et validation signée doivent être vérifiées par le laboratoire responsable avant toute délivrance.")}</p>}
   {prescription&&<p><strong>{L("Medication safeguard:","Protection médicamenteuse :")}</strong> {L("Medication details, dosing, route, frequency, duration, allergy screening, clinical checks and prescriber authorization must come from current reviewed clinical records. Blank lines are not orders.","Médicament, posologie, voie, fréquence, durée, allergies, contrôles cliniques et autorisation du prescripteur doivent venir de dossiers cliniques à jour et relus. Les lignes vierges ne sont pas des prescriptions.")}</p>}
@@ -69,22 +69,22 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
   <div className="syn-doc-toolbar" aria-label={L("Template preview controls","Commandes de l'aperçu")}>
    <div><Link href="/documents"><ArrowLeft className="icon-md" aria-hidden="true"/>{L("All document templates","Tous les modèles")}</Link><span aria-hidden="true"> / </span><strong><PrintText text={template.title} locale={lang}/></strong></div>
    <div className="syn-doc-toolbar-actions">
-    <button type="button" onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{L("Français","English")}</button>
-    <button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}><FileSearch aria-hidden="true"/>{expanded?L("Hide specification","Masquer la fiche"):L("Template specification","Fiche du modèle")}</button>
-    <button type="button" className="syn-doc-print-btn" onClick={()=>window.print()}><Printer aria-hidden="true"/>{L("Print blank SAMPLE / Save PDF","Imprimer le MODÈLE vierge / PDF")}</button>
+    <button type="button" className="button-secondary" onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{L("Français","English")}</button>
+    <button type="button" className="button-secondary" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}><FileSearch aria-hidden="true"/>{expanded?L("Hide template details","Masquer les détails du modèle"):L("About this template","À propos de ce modèle")}</button>
+    <button type="button" className="button-primary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{L("Print blank sample","Imprimer le modèle vierge")}</button>
    </div>
   </div>
-  {expanded&&<section className="syn-doc-meta" aria-label={L("Template status and source","Statut et source du modèle")}>
-   <h2>{L("Template specification","Fiche du modèle")}</h2><dl>
-    {formReference(template.id)&&<div><dt>{L("Template ID","Code du modèle")}</dt><dd>{formReference(template.id)}</dd></div>}
-    <div><dt>{L("Module / owner","Module / responsable")}</dt><dd>{moduleLabel(template.module,lang)} · {L("policy owner pending assignment","responsable de la règle à désigner")}</dd></div>
-    <div><dt>{L("Intended media","Support prévu")}</dt><dd>{requiredLabels[template.media]?.[lang==="fr"?1:0]??template.media}</dd></div>
-    <div><dt>{L("Media calibration","Réglage du support")}</dt><dd>{L("To be checked on each printer before use","À vérifier sur chaque imprimante avant usage")}</dd></div>
+  {expanded&&<section className="syn-doc-meta" aria-label={L("About this template","À propos de ce modèle")}>
+   <h2>{L("About this template","À propos de ce modèle")}</h2><dl>
+    {formReference(template.id)&&<div><dt>{L("Form reference","Référence du formulaire")}</dt><dd>{formReference(template.id)}</dd></div>}
+    <div><dt>{L("Hospital area","Domaine de l'hôpital")}</dt><dd>{moduleLabel(template.module,lang)}</dd></div>
+    <div><dt>{L("Paper or print size","Papier ou format d'impression")}</dt><dd>{requiredLabels[template.media]?.[lang==="fr"?1:0]??template.media}</dd></div>
+    <div><dt>{L("Printer check","Contrôle de l'imprimante")}</dt><dd>{L("To be checked on each printer before use","À vérifier sur chaque imprimante avant usage")}</dd></div>
     <div><dt>{L("Language","Langue")}</dt><dd>{L("French is a draft awaiting approval","Français provisoire en attente d'approbation")}</dd></div>
-    <div><dt>{L("Generation rights","Droits de génération")}</dt><dd>{L("Sample only · real issuance prohibited","Modèle uniquement · délivrance réelle interdite")}</dd></div>
-    <div><dt>{L("Retention and disclosure","Conservation et divulgation")}</dt><dd>{L("Retention rule required · server authorization required","Règle de conservation requise · autorisation du serveur requise")}</dd></div>
+    <div><dt>{L("Use","Usage")}</dt><dd>{L("Sample only. A real document cannot be issued from here.","Exemple uniquement. Aucun document réel ne peut être délivré ici.")}</dd></div>
+    <div><dt>{L("Keeping and sharing","Conservation et partage")}</dt><dd>{L("The hospital must set how long it is kept and who may receive it.","L'hôpital doit fixer la durée de conservation et les destinataires autorisés.")}</dd></div>
    </dl>
-   <p>{L("A template verification QR code is embedded on every sheet to identify template code and provenance; live digital signatures and record-bound verification hashes are attached automatically when issued from a clinical record.","Un code QR de vérification est intégré sur chaque feuille pour identifier le modèle et sa provenance ; les signatures numériques et empreintes liées au dossier sont attachées automatiquement lors de la délivrance.")}</p>
+   <p>{L("Every sheet carries a code that identifies the template. Signatures are added only when the document is issued from a patient record.","Chaque feuille porte un code qui identifie le modèle. Les signatures ne sont ajoutées que lorsque le document est délivré depuis un dossier patient.")}</p>
   </section>}
   <main id="syn-doc-paper" className="syn-doc-paper print-marked" data-template-id={template.id} data-intended-media={template.media} aria-label={title+L(" blank printable sample"," : modèle vierge imprimable")}>
    <PrintMark id={template.id} title={template.title} locale={lang}/>
@@ -97,11 +97,11 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
    </header>
    <div className="syn-doc-sample-ribbon">{L("SAMPLE · UNISSUED · NO PATIENT DATA · NOT VALID FOR CLINICAL OR FINANCIAL USE","MODÈLE · NON DÉLIVRÉ · AUCUNE DONNÉE PATIENT · NON VALABLE POUR UN USAGE CLINIQUE OU FINANCIER")}</div>
    <div className="syn-doc-heading">
-    <div><p className="syn-doc-kicker">{moduleLabel(template.module,lang)} · {template.canonicalPrintCode?L("Canonical output","Document de référence"):L("Supplementary candidate","Modèle complémentaire proposé")}{formReference(template.id)&&" · "+formReference(template.id)}</p><h1><PrintText text={template.title} locale={lang}/></h1><p>{L("Structured blank template for hospital review and printer testing.","Modèle vierge structuré pour relecture par l'hôpital et essais d'impression.")}</p></div>
+    <div><h1><PrintText text={template.title} locale={lang}/></h1><p>{L("Structured blank template for hospital review and printer testing.","Modèle vierge structuré pour relecture par l'hôpital et essais d'impression.")}</p></div>
     <div className="syn-doc-issue-box">
      <div><span>{L("Status","Statut")}</span><strong>{L("UNISSUED SAMPLE","MODÈLE NON DÉLIVRÉ")}</strong></div>
      <div><span>{L("Document No.","N° de document")}</span><strong>{L("Not assigned","Non attribué")}</strong></div>
-     <div><span>Version</span><strong>{L("Template v1 / Source pending","Modèle v1 / source en attente")}</strong></div>
+     <div><span>Version</span><strong>{L("Template 1","Modèle 1")}</strong></div>
      <div><span>{L("Issue time","Date de délivrance")}</span><strong>{L("Not issued","Non délivré")}</strong></div>
     </div>
    </div>
@@ -109,13 +109,13 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
    <FormSections template={template} lang={lang}/>
    <footer className="syn-doc-sheet-footer">
     <div className="syn-doc-footer-verify">
-     <div className="syn-doc-authority"><strong>{L("Verified sign-off","Signature vérifiée")}</strong><p>{L("Not signed. Author, credentials, organization, effective source revision and cryptographic evidence must be provided by an authorized backend service.","Non signé. L'auteur, ses titres, l'organisation, la révision source et la preuve cryptographique doivent être fournis par un service autorisé.")}</p></div>
+     <div className="syn-doc-authority"><strong>{L("Verified sign-off","Signature vérifiée")}</strong><p>{L("Not signed. The author, their role and the hospital are added only when the document is issued from an approved record.","Non signé. L'auteur, sa fonction et l'hôpital ne sont ajoutés que lorsque le document est délivré depuis un dossier approuvé.")}</p></div>
      <DocumentQrCode templateId={template.canonicalPrintCode??template.id} title={title} mode="sample" locale={lang} compact={template.media==="receipt"||template.media==="label"||template.media==="card"}/>
     </div>
-    <div className="syn-doc-footer-row"><span>Medicuria{formReference(template.id)&&" · "+formReference(template.id)} · {L("SAMPLE ONLY","MODÈLE UNIQUEMENT")}</span><span>{L("Retention: facility policy pending","Conservation : règle de l'établissement en attente")}</span><span>{L("Printable sample, not an issued document","Modèle imprimable, non délivré")}</span></div>
+    <div className="syn-doc-footer-row"><span>Medicuria{formReference(template.id)&&" · "+formReference(template.id)} · {L("SAMPLE ONLY","MODÈLE UNIQUEMENT")}</span><span>{L("Retention: to be set by the hospital","Conservation : à fixer par l'hôpital")}</span><span>{L("Printable sample, not an issued document","Modèle imprimable, non délivré")}</span></div>
    </footer>
    {hospital.footer&&<p className="syn-doc-hospital-footer">{hospital.footer}</p>}
   </main>
-  <nav className="syn-doc-outside-nav" aria-label={L("Document navigation","Navigation des documents")}><Link href="/documents"><ArrowLeft className="icon-md" aria-hidden="true"/>{L("Back to full library","Retour à la bibliothèque")}</Link><Link href="/ui/catalog/components"><Blocks className="icon-md" aria-hidden="true"/>{L("Shared components","Composants partagés")}</Link><Link href="/ui/catalog/workflows"><Workflow className="icon-md" aria-hidden="true"/>{L("Hospital workflow maps","Parcours hospitaliers")}</Link></nav>
+  <nav className="syn-doc-outside-nav" aria-label={L("Document navigation","Navigation des documents")}><Link href="/documents"><ArrowLeft className="icon-md" aria-hidden="true"/>{L("All document templates","Tous les modèles")}</Link><Link href="/ui/catalog/workflows"><Workflow className="icon-md" aria-hidden="true"/>{L("Hospital workflow maps","Parcours hospitaliers")}</Link></nav>
  </div>;
 }

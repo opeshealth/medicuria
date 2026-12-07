@@ -28,7 +28,7 @@ function load(relative){
   return from(name);
  },module,module.exports);return module.exports;
 }
-const {RoleDashboard,RoleDashboardCards}=load("apps/web/components/app-shell/RoleDashboard.tsx");
+const {RoleStatusRows,RoleAlerts,RoleWorklists}=load("apps/web/components/app-shell/RoleDashboard.tsx");
 // Each demo staff role and the modules its seeded persona can open (the server derives these statuses from grants).
 const ROLE_MODULES={doctor:["M05","M01","M11","M02"],nurse:["M10","M09","M11"],pharmacist:["M13"],"lab-technician":["M11"],radiographer:["M12"],radiologist:["M12"],"facility-admin":["M29"],"facility-approver":["M29"],"evidence-requester":["M29"],"evidence-issuer":["M29"],receptionist:["M01","M02"],"identity-verifier":["M01"],
  "ward-manager":["M04","M10"],accountant:["M19","M20"],"hr-manager":["M24"],"hr-officer":["M24"],"hr-approver":["M24"],"roster-planner":["M24"],"roster-reviewer":["M24"],"payroll-officer":["M24"],"payroll-approver":["M24"],procurement:["M21"],stores:["M22"],facilities:["M23"],driver:["M25"],dietitian:["M26"],mortuary:["M27"],"blood-bank-technician":["M15"],"blood-bank-reviewer":["M15"],"transfusion-nurse":["M15"],"transfusion-physician":["M15"],"it-admin":["M40"],"reliability-approver":["M40"],auditor:["M34"],"payer-configurer":["M20"],"payer-activator":["M20"],"claims-adjudicator":["M20"],"adjudication-checker":["M20"],"programmes-coverage":[],"programmes-finance":[],"programmes-surveillance":[]};
@@ -87,16 +87,21 @@ test("only a successful readable list may say nothing is waiting",()=>{
  for(const s of [403,404])assert.equal(dash.cardPhase(s).phase,"denied");
  for(const s of [0,500,502,503,400])assert.equal(dash.cardPhase(s).phase,"unavailable");
 });
-const html=(lang,loaded,ids)=>renderToStaticMarkup(React.createElement(RoleDashboardCards,{lang,loaded,cards:dash.DASHBOARD_CARDS.filter(c=>ids.includes(c.id))}));
-test("cards render counts, alerts, empty and unavailable states in EN and FR",()=>{
+const html=(lang,loaded,ids)=>renderToStaticMarkup(React.createElement(RoleStatusRows,{lang,loaded,onRetry(){},cards:dash.DASHBOARD_CARDS.filter(c=>ids.includes(c.id))}));
+test("list rows render counts, alerts, empty and failed states in EN and FR",()=>{
  const loaded={"lab-critical":{phase:"ready",count:3},"lab-worklist":{phase:"empty",count:0},"pharmacy-queue":{phase:"unavailable"},"hr-leave":{phase:"denied"}};
  const en=html("en",loaded,Object.keys(loaded));
  assert.match(en,/data-dashboard-card="lab-critical"[^>]*data-alert="true"/);assert.match(en,/<strong>3<\/strong>/);assert.match(en,/Needs attention/);
- assert.match(en,/Nothing waiting\./);assert.match(en,/Unavailable\. This list could not be read/);
+ assert.match(en,/Nothing waiting\./);
+ // UI rules 2.4: a list that failed to load says so and offers "Try again"; it never shows zero.
+ const failed=en.split('data-dashboard-card="pharmacy-queue"')[1].split("</li>")[0];
+ assert.match(failed,/data-phase="unavailable"/);assert.match(failed,/data-home-failed[\s\S]*Could not be loaded\.[\s\S]*<button type="button"[^>]*data-home-retry[^>]*>.*Try again<\/button>/);
+ assert.doesNotMatch(en,/<strong>0<\/strong>/);
+ assert.match(en.split('data-dashboard-card="hr-leave"')[1],/Your role cannot view this list\./);
  assert.ok(en.includes(`href="${screenPath("M11-S01")}"`));
  assert.doesNotMatch(en.split('data-dashboard-card="hr-leave"')[1],/href=/,"denied card offers no link");
  const fr=html("fr",loaded,Object.keys(loaded));
- assert.match(fr,/Résultats critiques à acquitter/);assert.match(fr,/Rien en attente\./);assert.match(fr,/Indisponible\./);assert.match(fr,/À traiter/);
+ assert.match(fr,/Résultats critiques à acquitter/);assert.match(fr,/Rien en attente\./);assert.match(fr,/Chargement impossible\./);assert.match(fr,/Réessayer/);assert.match(fr,/À traiter/);
  assert.match(html("en",{"pharmacy-queue":{phase:"ready",count:25,more:true}},["pharmacy-queue"]),/more than 25/);
 });
 test("programme cards appear only after an authorised read",()=>{
@@ -105,16 +110,21 @@ test("programme cards appear only after an authorised read",()=>{
  assert.match(html("en",{"programmes-inbox":{phase:"ready",count:2}},["programmes-inbox"]),/Programme feedback inbox/);
 });
 test("loading state and the no-work-list fallback are explicit",()=>{
- const state={signedIn:true,identityReady:true,user:"u",facility:null,statuses:{M11:"available"}};
- const out=renderToStaticMarkup(React.createElement(RoleDashboard,{state,lang:"en",workArea:"M01"}));
- assert.match(out,/Your work today/);assert.match(out,/Loading…/);
- const none=renderToStaticMarkup(React.createElement(RoleDashboard,{state:{...state,statuses:{}},lang:"fr"}));
+ const lists=(statuses,lang)=>renderToStaticMarkup(React.createElement(RoleWorklists,{lang,data:{cards:dash.selectCards(statuses,"M01"),loaded:{},refresh(){},tick:0}}));
+ const out=lists({M11:"available"},"en");
+ assert.match(out,/Your work today/);assert.match(out,/role="status" aria-busy="true"[^>]*data-home-skeleton[^>]*>.*Loading…/);
+ assert.doesNotMatch(out,/data-dashboard-card|<strong>0<\/strong>|Nothing waiting/,"nothing is claimed before the lists answer");
+ const none=lists({},"fr");
  assert.match(none,/Votre travail du jour/);assert.match(none,/Aucune liste de travail/);assert.doesNotMatch(none,/data-dashboard-card/);
 });
 test("dashboard layout adapts to desktop, tablet and phone widths without hardcoded hospital values",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/app-shell/workspace-home.module.css"),"utf8");
- assert.match(css,/\.dashGrid\{[^}]*repeat\(auto-fill,minmax\(min\(100%,260px\),1fr\)\)/);
- assert.match(css,/@media\(max-width:600px\)\{\.dashGrid/);
+ // Rows wrap instead of scrolling sideways; page actions stack and touch targets grow on narrow screens.
+ assert.match(css,/\.rows li\{[^}]*flex-wrap:wrap/);assert.match(css,/\.rowLabel\{[^}]*min-width:0[^}]*overflow-wrap:anywhere/);
+ assert.match(css,/\.homeHead\{[^}]*flex-wrap:wrap/);
+ assert.match(css,/@media\(max-width:767px\)\{[\s\S]*?min-height:var\(--control-height-touch\)/);
+ assert.match(css,/@media\(max-width:600px\)\{[\s\S]*?\.homeActions\{display:grid;grid-template-columns:minmax\(0,1fr\)\}/);
+ assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,""),/#[0-9a-fA-F]{3,8}\b|rgba?\(|box-shadow|gradient\(/,"tokens only, flat");
  const src=readFileSync(path.join(root,"apps/web/lib/app-shell/role-dashboard.mjs"),"utf8")+readFileSync(path.join(root,"apps/web/components/app-shell/RoleDashboard.tsx"),"utf8");
  assert.doesNotMatch(src,/Hospital (?:General|Central)|XAF|FCFA|Yaound|Douala|\+237/);
  
@@ -165,11 +175,19 @@ test("clinical homes never start with finance or programme cards; finance homes 
  assert.ok(dash.selectCards(all,"M05").every(c=>!["M19","M20","probe"].includes(c.module)));
  assert.equal(dash.selectCards(all,"M19")[0].module,"M19");
 });
-test("an unreadable work list is reported as a service status, never as zero",()=>{
- const {RoleAlerts}=load("apps/web/components/app-shell/RoleDashboard.tsx");
+test("an unreadable work list says it could not be loaded and offers Try again, never zero or calm",()=>{
  const cards=dash.DASHBOARD_CARDS.filter(c=>["lab-critical","lab-worklist"].includes(c.id));
- const out=renderToStaticMarkup(React.createElement(RoleAlerts,{lang:"fr",data:{cards,refresh(){},loaded:{"lab-critical":{phase:"unavailable"},"lab-worklist":{phase:"unavailable"}}}}));
- assert.match(out,/data-service-status[^>]*>2 de vos listes de travail/);assert.doesNotMatch(out,/<strong>0<\/strong>/);
+ const data={cards,refresh(){},tick:0,loaded:{"lab-critical":{phase:"unavailable"},"lab-worklist":{phase:"unavailable"}}};
+ const alerts=renderToStaticMarkup(React.createElement(RoleAlerts,{lang:"fr",data}));
+ const lists=renderToStaticMarkup(React.createElement(RoleWorklists,{lang:"fr",data}));
+ // The urgent list stays in the attention strip, the other in the work lists: each list is reported once.
+ assert.match(alerts,/data-dashboard-card="lab-critical" data-phase="unavailable"/);assert.doesNotMatch(alerts,/lab-worklist/);
+ assert.match(lists,/data-dashboard-card="lab-worklist" data-phase="unavailable"/);assert.doesNotMatch(lists,/lab-critical/);
+ for(const out of [alerts,lists]){
+  assert.match(out,/data-home-failed[\s\S]*Chargement impossible\.[\s\S]*data-home-retry[^>]*>.*Réessayer/);
+  assert.doesNotMatch(out,/<strong>0<\/strong>|Rien en attente|Rien à traiter/);
+ }
+ assert.doesNotMatch(alerts,/data-urgent/,"a failed read is not an alarm");
 });
 test("M05 and M09 staff worklist cards call the new paged cell routes and read their totals",()=>{
  const by=id=>dash.DASHBOARD_CARDS.find(c=>c.id===id);
@@ -202,10 +220,16 @@ test("generic role homes lead with their v2.4 quick actions, gated like every ot
  assert.ok(coverage.length===3&&coverage.every(t=>t.startsWith("/workforce/programmes/uhc/")));
  assert.ok(ids({},"programmes",{"programmes-remittances":{phase:"ready",count:1}}).every(t=>t.startsWith("/workforce/programmes/fin/")));
 });
-test("work lists say once, quietly, when every list was read and is empty",()=>{
- const {RoleWorklists}=load("apps/web/components/app-shell/RoleDashboard.tsx");
+test("an empty work list is a quiet 'nothing waiting' on its own row, said once and never as an alarm",()=>{
  const cards=dash.DASHBOARD_CARDS.filter(c=>c.id==="mortuary-cases");
- const out=loaded=>renderToStaticMarkup(React.createElement(RoleWorklists,{lang:"en",data:{cards,refresh(){},loaded}}));
- assert.match(out({"mortuary-cases":{phase:"empty",count:0}}),/data-calm-lists="true"[\s\S]*Nothing is waiting in your work lists\.[\s\S]*data-dashboard-card="mortuary-cases"/);
- for(const phase of ["ready","unavailable","loading","login"]){const html=out({"mortuary-cases":{phase,count:2}});assert.doesNotMatch(html,/data-calm-lists|Nothing is waiting in your work lists/,phase);}
+ const out=loaded=>renderToStaticMarkup(React.createElement(RoleWorklists,{lang:"en",data:{cards,refresh(){},tick:0,loaded}}));
+ const empty=out({"mortuary-cases":{phase:"empty",count:0}});
+ assert.match(empty,/data-dashboard-card="mortuary-cases" data-phase="empty"/);
+ assert.equal((empty.match(/Nothing waiting\./g)||[]).length,1);
+ assert.doesNotMatch(empty,/<strong>|data-alert|Needs attention|data-home-failed/);
+ for(const phase of ["ready","unavailable","login"]){const html=out({"mortuary-cases":{phase,count:2}});assert.doesNotMatch(html,/Nothing waiting/,phase);}
+ // Urgent lists that are all read and empty give one calm line in the attention strip.
+ const urgent=dash.DASHBOARD_CARDS.filter(c=>c.id==="lab-critical");
+ const calm=renderToStaticMarkup(React.createElement(RoleAlerts,{lang:"en",data:{cards:urgent,refresh(){},tick:0,loaded:{"lab-critical":{phase:"empty",count:0}}}}));
+ assert.equal((calm.match(/Nothing needs your attention right now\./g)||[]).length,1);assert.doesNotMatch(calm,/data-urgent|data-dashboard-card/);
 });

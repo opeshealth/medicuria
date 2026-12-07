@@ -12,7 +12,7 @@ const LABELS:Record<string,readonly [string,string]>={
  signerVerified:["Verified signer","Signataire vérifié"],
  retentionPolicyResolved:["Retention rule decided","Règle de conservation fixée"],
  auditOutboxCommitted:["Recorded audit entry","Trace d'audit enregistrée"],
- serverIssueReceiptVerified:["Issue receipt from the server","Accusé de délivrance du serveur"],
+ serverIssueReceiptVerified:["Issue receipt","Accusé de délivrance"],
  nonceReplayProtected:["Protection against duplicate issue","Protection contre une double délivrance"],
  clinicalApproval:["Clinical approval","Approbation clinique"],
  independentReviewCompleted:["Independent review","Relecture indépendante"],

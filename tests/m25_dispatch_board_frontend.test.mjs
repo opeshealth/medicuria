@@ -41,7 +41,7 @@ test("the panel is read-only, sends no client-side scope and states loading, den
  for(const s of ["loading","denied","unavailable"])assert.ok(panel.includes('"'+s+'"'));
  assert.ok(panel.includes('credentials:"same-origin"')&&panel.includes('cache:"no-store"')&&panel.includes("/api/operations/proxy/M25/transport/"));
  for(const t of ["NO_FIX","STALE","CURRENT","NOT_CONFIGURED"])assert.ok(panel.includes(t),t);
- assert.ok(panel.includes("uuid.test(input.trim())"),"trip id is validated before it is requested");
+ assert.ok(panel.includes("onClick={()=>setTrip(id)}")&&!panel.includes('name="tripId"'),"the trip is chosen from the board list, never typed");
 });
 test("the panel is mounted on the existing M25 screens only and the proof fields are on the existing forms",()=>{
  assert.ok(page.includes("TransportBoardPanel screenId={opsScreen.id}")&&page.includes('operationsModule.id==="M25"'));

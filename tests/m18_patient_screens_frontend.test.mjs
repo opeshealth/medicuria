@@ -49,7 +49,7 @@ test("M18 patient screens S01-S06,S08,S09 are bilingual, have all states, confir
  const i18n=read(root+"lib/m18/patient-i18n.ts");
  for(const x of ["en:{","fr:{","emergency","signin","forbidden","unavailable","external","offline","empty"])assert.ok(i18n.includes(x),x);
  for(const x of ["function S01","function S02","function S03","function S04","function S05","function S06","function S08","function S09",
-   "window.confirm","StateView",'role="alert"','role="status"',"lang={lang}","aria-current","actingBanner"])assert.ok(ui.includes(x),x);
+   "ConfirmDialog","StateView",'role="alert"','role="status"',"lang={lang}","aria-current","actingBanner"])assert.ok(ui.includes(x),x);
  for(const bad of ["mockData","fakePatient","setInterval","localStorage","sessionStorage","Math.random"])assert.ok(!ui.includes(bad),bad);
  for(const route of ['"home"','"record"',"record/open","appointments/slots","check-in","bills/pay",'"preferences"','"corrections"','"threads"'])
   assert.ok(ui.includes(route),route);

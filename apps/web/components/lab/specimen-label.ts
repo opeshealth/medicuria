@@ -11,7 +11,7 @@ const CODE39:Record<string,string>={
 };
 const esc=(v:string)=>v.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] as string));
 /** SVG bars for the text, or null when a character cannot be encoded (the label then shows the accession in words only). */
-export function code39Svg(text:string):string|null{
+function code39Svg(text:string):string|null{
  const chars=("*"+text.toUpperCase()+"*").split("");
  if(chars.some(c=>!CODE39[c]))return null;
  let x=0,bars="";const narrow=2,wide=5;
@@ -21,8 +21,8 @@ export function code39Svg(text:string):string|null{
  });
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x} 46" width="${x}" height="46" role="img" aria-label="${esc(text)}" fill="#000">${bars}</svg>`;
 }
-export type LabelData={accession:string;patient:string;tests:string;type:string;facility?:string;lang:"en"|"fr";recollect?:boolean};
-export function labelHtml(d:LabelData):string{
+type LabelData={accession:string;patient:string;tests:string;type:string;lang:"en"|"fr";recollect?:boolean};
+function labelHtml(d:LabelData):string{
  const fr=d.lang==="fr",svg=code39Svg(d.accession);
  return `<!doctype html><html lang="${d.lang}"><head><meta charset="utf-8"><title>${esc(d.accession)}</title><style>
 @page{size:70mm 40mm;margin:2mm}body{margin:0;font:11px/1.25 Arial,sans-serif;color:#000}

@@ -6,11 +6,13 @@ import {CODE,PHARMACY_SETTING_KINDS,pharmacySettingBody,type PharmacySettingKind
 import {Archive,Check,Send,X} from "lucide-react";
 import {Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {UnreadList} from "../app-shell/ListRead";
+import {Badge,StateMessage} from "../dashboards/kit";
+import {staffName,useStaffNames} from "../notes/use-staff-names";
 const I={size:20,"aria-hidden":true} as const;
 /**
- * M13-S03 pharmacy settings (governed configuration). A proposal is a new immutable version; it is used only after a DIFFERENT person approves it
- * (the service refuses the proposer as reviewer), and every step is audited by the service in the same transaction. Nothing is pre-filled:
- * controlled-medicine rules, limits, reason codes and timers are entered by the hospital with their source, never suggested by this screen.
+ * Pharmacy settings: the hospital's own lists and limits (medicines that need a witness, largest quantity, reasons for stock movements, checks, waiting times).
+ * A proposal is a new version; it is used only after a DIFFERENT person approves it (the pharmacy service refuses the proposer as reviewer) and every step is recorded.
+ * Nothing is pre-filled: every value is entered by the hospital with its source, never suggested by this screen.
  */
 type Row=Record<string,unknown>;
 type Locale="en"|"fr";
@@ -18,23 +20,23 @@ const KINDS=PHARMACY_SETTING_KINDS;
 type Kind=PharmacySettingKind;
 const text={
  en:{title:"Pharmacy settings",intro:"A new value is a proposal. It applies only after another authorised person approves it. Clinical values come from the hospital's approved source.",
-  kind:"Setting group",key:"Code",product:"Product code",movement:"Movement type",movements:{RECEIPT:"Receipt",RETURN:"Return",ADJUST_IN:"Adjustment in",ADJUST_OUT:"Adjustment out"} as Record<string,string>,source:"Source of the value (document, committee decision)",codes:"Codes, separated by commas",controlled:"Controlled medicine",witness:"Witness required",
-  maxQty:"Largest quantity per dispense",unit:"Unit",unconfirmed:"Seconds before an unconfirmed release is an exception",escalation:"Seconds before escalation",
-  propose:"Propose",approve:"Approve",reject:"Reject",retire:"Retire",note:"Reason for rejecting",version:"Version",status:"Status",proposedBy:"Proposed by",value:"Value",none:"No version yet.",
-  invalid:"Check the values: codes in capitals, numbers of at least 1, a source of at least 3 characters.",
-  kinds:{PRODUCT_CONTROL:"Product control",MOVEMENT_REASONS:"Stock movement reasons",RECIPIENT_CHECKS:"Recipient checks",PREPARATION_CHECKS:"Preparation checks",RELEASE_TIMING:"Release timing"} as Record<Kind,string>,
+  kind:"Setting group",key:"Applies to",product:"Medicine code",movement:"Movement type",movements:{RECEIPT:"Receipt",RETURN:"Return",ADJUST_IN:"Adjustment in",ADJUST_OUT:"Adjustment out"} as Record<string,string>,source:"Source of the value (document, committee decision)",codes:"List entries, separated by commas",controlled:"Controlled medicine",witness:"Witness required",
+  maxQty:"Largest quantity per dispense",unit:"Unit",unconfirmed:"Seconds before an unconfirmed release becomes an exception",escalation:"Seconds before the exception is escalated",
+  propose:"Propose",approve:"Approve",reject:"Reject",retire:"Retire",note:"Reason for rejecting",version:"Version",status:"Status",proposedBy:"Proposed by",value:"Value",actions:"Decision",none:"Nothing has been proposed for this group yet.",
+  invalid:"Check the values: list entries in capital letters without spaces, numbers of at least 1, and a source of at least 3 characters.",
+  kinds:{PRODUCT_CONTROL:"Controlled medicines and limits",MOVEMENT_REASONS:"Stock movement reasons",RECIPIENT_CHECKS:"Recipient checks",PREPARATION_CHECKS:"Preparation checks",RELEASE_TIMING:"Release timing"} as Record<Kind,string>,
   states:{PROPOSED:"Waiting for review",ACTIVE:"In use",REJECTED:"Rejected",RETIRED:"Retired"} as Record<string,string>},
  fr:{title:"Paramètres de la pharmacie",intro:"Une nouvelle valeur est une proposition. Elle s'applique seulement après l'approbation d'une autre personne autorisée. Les valeurs cliniques viennent de la source approuvée de l'hôpital.",
-  kind:"Groupe de paramètres",key:"Code",product:"Code du produit",movement:"Type de mouvement",movements:{RECEIPT:"Réception",RETURN:"Retour",ADJUST_IN:"Ajustement positif",ADJUST_OUT:"Ajustement négatif"} as Record<string,string>,source:"Source de la valeur (document, décision du comité)",codes:"Codes, séparés par des virgules",controlled:"Médicament contrôlé",witness:"Témoin requis",
-  maxQty:"Quantité maximale par dispensation",unit:"Unité",unconfirmed:"Secondes avant qu'une libération non confirmée devienne une exception",escalation:"Secondes avant l'escalade",
-  propose:"Proposer",approve:"Approuver",reject:"Rejeter",retire:"Retirer",note:"Motif du rejet",version:"Version",status:"État",proposedBy:"Proposé par",value:"Valeur",none:"Aucune version pour l'instant.",
-  invalid:"Vérifiez les valeurs : codes en majuscules, nombres d'au moins 1, une source d'au moins 3 caractères.",
-  kinds:{PRODUCT_CONTROL:"Contrôle du produit",MOVEMENT_REASONS:"Motifs de mouvement de stock",RECIPIENT_CHECKS:"Contrôles du destinataire",PREPARATION_CHECKS:"Contrôles de préparation",RELEASE_TIMING:"Délais de libération"} as Record<Kind,string>,
+  kind:"Groupe de paramètres",key:"S'applique à",product:"Code du médicament",movement:"Type de mouvement",movements:{RECEIPT:"Réception",RETURN:"Retour",ADJUST_IN:"Ajustement positif",ADJUST_OUT:"Ajustement négatif"} as Record<string,string>,source:"Source de la valeur (document, décision du comité)",codes:"Éléments de la liste, séparés par des virgules",controlled:"Médicament contrôlé",witness:"Témoin requis",
+  maxQty:"Quantité maximale par dispensation",unit:"Unité",unconfirmed:"Secondes avant qu'une libération non confirmée devienne une exception",escalation:"Secondes avant l'escalade de l'exception",
+  propose:"Proposer",approve:"Approuver",reject:"Rejeter",retire:"Retirer",note:"Motif du rejet",version:"Version",status:"État",proposedBy:"Proposé par",value:"Valeur",actions:"Décision",none:"Rien n'a encore été proposé pour ce groupe.",
+  invalid:"Vérifiez les valeurs : éléments de liste en majuscules sans espace, nombres d'au moins 1 et une source d'au moins 3 caractères.",
+  kinds:{PRODUCT_CONTROL:"Médicaments contrôlés et limites",MOVEMENT_REASONS:"Motifs de mouvement de stock",RECIPIENT_CHECKS:"Contrôles du destinataire",PREPARATION_CHECKS:"Contrôles de préparation",RELEASE_TIMING:"Délais de libération"} as Record<Kind,string>,
   states:{PROPOSED:"En attente de revue",ACTIVE:"En vigueur",REJECTED:"Rejetée",RETIRED:"Retirée"} as Record<string,string>},
 };
 const s=(v:unknown)=>v==null?"":typeof v==="object"?JSON.stringify(v):String(v);
 export function PharmacySettings({lang,get,post,busy,setNotice}:{lang:Locale;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<boolean>;busy:boolean;setNotice:(s:string)=>void}){
- const t=text[lang];
+ const t=text[lang];const staff=useStaffNames();
  const [kind,setKind]=useState<Kind>("MOVEMENT_REASONS"),[rows,setRows]=useState<Row[]|null>(null);
  const [f,setF]=useState<Record<string,string>>({}),[note,setNote]=useState("");
  const set=(k:string)=>(e:{target:{value:string}})=>setF(x=>({...x,[k]:e.target.value}));
@@ -74,11 +76,11 @@ export function PharmacySettings({lang,get,post,busy,setNotice}:{lang:Locale;get
    <FormActions primary={t.propose} icon={<Send {...I}/>} primaryClassName={styles.primaryAction} disabled={busy}/>
   </form>
   {!rows&&<UnreadList/>}
-  {rows&&!rows.length&&<p role="status">{t.none}</p>}
+  {rows&&!rows.length&&<StateMessage kind="empty" message={t.none}/>}
   {rows&&rows.length>0&&<><div className="form-stack"><Field lang={lang} label={t.note}><input id="m13set-note" value={note} onChange={e=>setNote(e.target.value)}/></Field></div>
-   <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.key}</th><th scope="col">{t.version}</th><th scope="col">{t.value}</th><th scope="col">{t.status}</th><th scope="col">{t.proposedBy}</th><th scope="col"></th></tr></thead>
-   <tbody>{rows.map(r=><tr key={s(r.configId)}><td>{keyText(r.configKey)}</td><td>{s(r.version)}</td><td>{shown(r.body)}</td><td>{t.states[s(r.status)]??stateLabel(r.status,lang)}</td><td>{s(r.proposedBy).slice(0,8)}</td>
-    <td>{r.status==="PROPOSED"&&<><button type="button" disabled={busy} onClick={()=>review(s(r.configId),true)}><Check {...I}/>{t.approve}</button><button type="button" disabled={busy} onClick={()=>review(s(r.configId),false)}><X {...I}/>{t.reject}</button></>}
+   <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.key}</th><th scope="col">{t.version}</th><th scope="col">{t.value}</th><th scope="col">{t.status}</th><th scope="col">{t.proposedBy}</th><th scope="col">{t.actions}</th></tr></thead>
+   <tbody>{rows.map(r=><tr key={s(r.configId)}><td data-label={t.key}>{keyText(r.configKey)}</td><td data-label={t.version}>{s(r.version)}</td><td data-label={t.value}>{shown(r.body)}</td><td data-label={t.status}><Badge tone={r.status==="ACTIVE"?"good":r.status==="PROPOSED"?"info":undefined}>{t.states[s(r.status)]??stateLabel(r.status,lang)}</Badge></td><td data-label={t.proposedBy}>{staffName(staff,s(r.proposedBy),lang)}</td>
+    <td data-label={t.actions}>{r.status==="PROPOSED"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>review(s(r.configId),true)}><Check {...I}/>{t.approve}</button><button type="button" disabled={busy} onClick={()=>review(s(r.configId),false)}><X {...I}/>{t.reject}</button></div>}
      {r.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void post("config/versions/"+s(r.configId)+"/retire",{}).then(ok=>{if(ok)void load();})}><Archive {...I}/>{t.retire}</button>}</td></tr>)}</tbody></table></div></>}
  </section>;
 }

@@ -12,7 +12,6 @@ export const catalogPath=id=>publicPagePath("catalog",id);
 export const printablePath=id=>publicPagePath("printables",id);
 export const documentPath=id=>publicPagePath("documents",id);
 export const portalDocumentPath=id=>publicPagePath("portalDocuments",id);
-export const boundPrintablePath=id=>publicPagePath("boundPrintables",id);
 export function publicPageRedirect(pathname,search){
  const destination=legacy.get(pathname);
  const params=new URLSearchParams(search);

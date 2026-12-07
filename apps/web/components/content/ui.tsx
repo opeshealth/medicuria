@@ -3,9 +3,9 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import type {LucideIcon} from "lucide-react";
-import {BookOpen,ChevronLeft,ChevronRight,ClipboardCheck,LogIn,Package,Pill,Power,RefreshCw,RotateCw} from "lucide-react";
-import Link from "next/link";
-import shellCatalog from "../../lib/app-shell/catalog.json";
+import {ChevronLeft,ChevronRight,LogIn,RefreshCw,RotateCw} from "lucide-react";
+import {StateMessage} from "../dashboards/kit";
+import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "./content.module.css";
@@ -13,24 +13,17 @@ import {dictionaries,errorKey,safetyLabel,translate} from "../../lib/content/i18
 import type {Key,Lang} from "../../lib/content/i18n";
 import type {Failure,Result} from "../../lib/content/client";
 
-const CANONICAL_NAV_HREF=new Map(shellCatalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens.map(screen=>[screen.id,screen.route] as const))));
-
-type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean};
-const ContentContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true});
+type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean;who:(id:string|null|undefined)=>string};
+const ContentContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true,who:id=>staffName({state:"unavailable",people:[]},id,"en")});
 export function useContent(){return useContext(ContentContext);}
 
-const NAV:{href:string;key:Key;id:string;icon:LucideIcon}[]=[
- {href:"/workforce/content/terminology",key:"nav.terminology",id:"M30-S01",icon:BookOpen},
- {href:"/workforce/content/formulary",key:"nav.formulary",id:"M30-S02",icon:Pill},
- {href:"/workforce/content/packages",key:"nav.packages",id:"M30-S03",icon:Package},
- {href:"/workforce/content/approvals",key:"nav.approvals",id:"M30-S04",icon:ClipboardCheck},
- {href:"/workforce/content/activation",key:"nav.activation",id:"M30-S05",icon:Power}
-];
-export {NAV};
+const SCREEN_ID:Record<string,string>={terminology:"M30-S01",formulary:"M30-S02",packages:"M30-S03",approvals:"M30-S04",activation:"M30-S05"};
 
+/** Page frame of the clinical content screens: one title, a one-line description, then the task. Moving between these screens is the sidebar's job. */
 export function ContentFrame({active,title,intro,children}:{active:string;title:Key;intro:Key;children:ReactNode}){
  const [lang,setLang]=useShellLanguage();
  useFacilityProfile();
+ const staff=useStaffNames();
  const [online,setOnline]=useState(true);
  useEffect(()=>{
   setOnline(navigator.onLine);
@@ -43,13 +36,12 @@ export function ContentFrame({active,title,intro,children}:{active:string;title:
  const change=(value:string)=>{
   const next:Lang=value==="fr"?"fr":"en";setLang(next);
  };
- return <ContentContext.Provider value={{lang,t,online}}>
-  <div className={styles.root}>
-   <a className={styles.skip} href="#content">{t("skip")}</a>
+ const who=useCallback((id:string|null|undefined)=>id?staffName(staff,id,lang):"—",[staff,lang]);
+ return <ContentContext.Provider value={{lang,t,online,who}}>
+  <div className={styles.root} data-screen-id={SCREEN_ID[active]}>
    <div className={styles.shell}>
     <header className={styles.header}>
      <div className={styles.headerText}>
-      <p className={styles.eyebrow} data-screen-id={NAV.find(n=>n.href.endsWith(active))?.id}>{t("app.subtitle")}</p>
       <h1 className={styles.title}>{t(title)}</h1>
       <p className={styles.intro}>{t(intro)}</p>
      </div>
@@ -60,14 +52,8 @@ export function ContentFrame({active,title,intro,children}:{active:string;title:
       </select>
      </div></OutsideShell>
     </header>
-    <nav aria-label={t("nav.label")}>
-     <ul className={styles.nav}>
-      {NAV.map(n=><li key={n.href}><Link href={CANONICAL_NAV_HREF.get(n.id)??n.href} data-screen-id={n.id} aria-current={n.href.endsWith(active)?"page":undefined}>
-       <n.icon className="icon-md" aria-hidden="true"/>{t(n.key)}</Link></li>)}
-     </ul>
-    </nav>
     {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
-    <section id="content" tabIndex={-1}>{children}</section>
+    {children}
    </div>
   </div>
  </ContentContext.Provider>;
@@ -75,11 +61,11 @@ export function ContentFrame({active,title,intro,children}:{active:string;title:
 
 export function Loading(){
  const {t}=useContent();
- return <div className={styles.state} role="status" aria-live="polite"><h3>{t("state.loading")}</h3></div>;
+ return <StateMessage kind="loading" message={t("state.loading")}/>;
 }
 export function Empty({hint=true,message}:{hint?:boolean;message?:Key}){
  const {t}=useContent();
- return <div className={styles.state} role="status"><h3>{t(message??"state.empty")}</h3>{hint&&<p>{t("state.emptyHint")}</p>}</div>;
+ return <StateMessage kind="empty" message={t(message??"state.empty")+(hint?" "+t("state.emptyHint"):"")}/>;
 }
 /** Full-panel failure state for a failed load. */
 export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void}){
@@ -182,8 +168,8 @@ export function ActionButton({icon:Icon,label,onClick,reason,tone="primary",busy
 export function fmtTime(_lang:Lang,iso:string|null|undefined):string{return iso?showTime(iso):"—";}
 /** A readable form of an internal key ("WARD_GROUP" → "Ward group"); used only when no proper label exists. */
 export function humanize(key:string|null|undefined):string{if(!key)return "—";const s=String(key).replace(/[_.\-:]+/g," ").replace(/([a-z])([A-Z])/g,"$1 $2").trim().toLowerCase();return s.charAt(0).toUpperCase()+s.slice(1);}
-/** No staff name is read on these screens yet: a plain word plus a short reference for support. */
-export function staffRef(lang:Lang,id:string|null|undefined):string{if(!id)return "—";return (lang==="fr"?"Membre du personnel":"Staff member")+" · "+String(id).slice(0,8);}
+/** The registered name of a member of staff, read once for the whole screen. */
+export function StaffName({id}:{id:string|null|undefined}){const {who}=useContent();return <>{who(id)}</>;}
 const SEV:Record<string,[string,string]>={CRITICAL:["Critical","Critique"],SEVERE:["Severe","Sévère"],HIGH:["High","Élevée"],MAJOR:["Major","Majeure"],MODERATE:["Moderate","Modérée"],MEDIUM:["Medium","Moyenne"],MINOR:["Minor","Mineure"],LOW:["Low","Faible"],INFO:["Information","Information"],INFORMATIONAL:["Information","Information"],NOTICE:["Notice","Avis"],WARNING:["Warning","Avertissement"],WARN:["Warning","Avertissement"],CAUTION:["Caution","Prudence"],ERROR:["Error","Erreur"],BLOCKING:["Blocking","Bloquante"],HARD_STOP:["Hard stop","Arrêt obligatoire"],CONTRAINDICATED:["Contraindicated","Contre-indiquée"],NONE:["None","Aucune"]};
 /** Severity in plain words (EN/FR). An unknown value is shown as the code itself, the same in both languages, never an English guess. */
 export function severityWord(lang:Lang,v:string|null|undefined):string{const raw=String(v??"").trim();const w=SEV[raw.toUpperCase().replace(/[\s-]+/g,"_")];const word=w?(lang==="fr"?w[1]:w[0]).toLowerCase():(raw||"—");return (lang==="fr"?"Gravité : ":"Severity: ")+word;}

@@ -1,21 +1,79 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState,type MouseEvent,type ReactNode} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import Link from "next/link";
-import {AlertTriangle,ArrowRight,CircleCheck,CloudOff,LayoutGrid,LoaderCircle,Lock,LogIn,RefreshCw,Search} from "lucide-react";
+import {AlertTriangle,ArrowRight,CalendarDays,CircleCheck,CloudOff,LayoutGrid,RefreshCw,RotateCw} from "lucide-react";
+import type {LucideIcon} from "lucide-react";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import catalog from "../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
 import {cardPhase,cardUrl,selectCards,zoneOf,DASHBOARD_TEXT,type CardPhase,type DashboardCard} from "../../lib/app-shell/role-dashboard.mjs";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
+import {useSidebarRoutes} from "./ShellControls";
 import styles from "./workspace-home.module.css";
-import {DiagnosticsDashboard} from "../dashboards/diagnostics/DiagnosticsDashboard";
-import {diagnosticsRole,type DiagnosticsRole} from "../../lib/dashboards/diagnostics.mjs";
 
 type Lang="en"|"fr";
-type Loaded=CardPhase|{phase:"loading"};
 const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
 const targetOf=(card:DashboardCard)=>card.target.startsWith("/")?card.target:routes.get(card.target);
+
+/* ---- The one home template (docs/ui/UI_RULES.md section 2). Every role home is built from these parts. ---- */
+
+export const HOME_TEXT={
+ en:{title:"My work",refresh:"Refresh",actions:"Page actions",loading:"Loading…",failed:"Could not be loaded.",retry:"Try again",noLists:"No work lists are available for your role yet."},
+ fr:{title:"Mon travail",refresh:"Actualiser",actions:"Actions de la page",loading:"Chargement…",failed:"Chargement impossible.",retry:"Réessayer",noLists:"Aucune liste de travail n’est encore disponible pour votre rôle."},
+} as const;
+/** At most three page actions on a home; the first one is the primary (rule 2.3). */
+export const HOME_ACTION_LIMIT=3;
+export type HomeAction={key:string;href:string;label:string;icon:LucideIcon};
+const pathOf=(href:string)=>href.split(/[?#]/)[0];
+
+/**
+ * Role home frame: the one visible h1 ("My work"), the role line, the date and Refresh, then up to three page actions
+ * that the role menu does not already offer. The children follow in the fixed order: needs attention, main worklist, secondary lists.
+ */
+export function RoleHome({lang,role,note,controls,actions=[],onRefresh,busy,attributes,now=new Date(),children}:{
+ lang:Lang;role?:string;note?:ReactNode;controls?:ReactNode;actions?:readonly HomeAction[];onRefresh?:()=>void;busy?:boolean;
+ attributes?:Record<`data-${string}`,string|boolean|undefined>;now?:Date;children:ReactNode;
+}){
+ const t=HOME_TEXT[lang],sidebar=useSidebarRoutes();
+ const shown=actions.filter(a=>!sidebar.includes(pathOf(a.href))).slice(0,HOME_ACTION_LIMIT);
+ const today=now.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ return <section className={styles.home} aria-labelledby="my-work" lang={lang} data-role-home {...attributes}>
+  <header className={styles.homeHead}>
+   <div className={styles.homeTitle}>
+    <h1 id="my-work">{t.title}</h1>
+    {role&&<p className={styles.homeRole}>{role}</p>}
+    {note&&<p className={styles.homeNote} aria-live="polite">{note}</p>}
+   </div>
+   <div className={styles.homeTools}>
+    {controls}
+    <p className={styles.homeDate} suppressHydrationWarning><CalendarDays aria-hidden="true"/>{today}</p>
+    {onRefresh&&<button type="button" className={styles.homeButton} onClick={onRefresh} aria-busy={busy||undefined} data-home-refresh><RefreshCw aria-hidden="true"/>{t.refresh}</button>}
+   </div>
+  </header>
+  {shown.length>0&&<nav aria-label={t.actions} data-home-actions><ul className={styles.homeActions}>{shown.map((a,i)=>{const I=a.icon;
+   return <li key={a.key}><Link href={a.href} className={styles.homeButton} data-primary={i===0||undefined} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,pathOf(a.href))}><I aria-hidden="true"/>{a.label}</Link></li>;})}</ul></nav>}
+  {children}
+ </section>;
+}
+
+/** "Try again" for a list that failed to load. Also fits the kit's StateMessage action slot. */
+export function HomeRetry({lang,onRetry}:{lang:Lang;onRetry:()=>void}){
+ return <button type="button" className={styles.homeRetry} onClick={onRetry} data-home-retry><RotateCw aria-hidden="true"/>{HOME_TEXT[lang].retry}</button>;
+}
+/** Inline state of a list that failed to load: says so and offers "Try again"; never zero, never an alarm box. */
+export function HomeFailed({lang,onRetry}:{lang:Lang;onRetry:()=>void}){
+ return <p className={styles.homeFailed} role="status" data-home-failed><CloudOff aria-hidden="true"/><span>{HOME_TEXT[lang].failed}</span><HomeRetry lang={lang} onRetry={onRetry}/></p>;
+}
+/** One loading placeholder for a whole panel, in place of a spinner per card. */
+export function HomeSkeleton({lang,rows=3}:{lang:Lang;rows?:number}){
+ return <div className={styles.homeSkeleton} role="status" aria-busy="true" data-home-skeleton>
+  <span className={styles.srOnly}>{HOME_TEXT[lang].loading}</span>
+  {Array.from({length:rows},(_,i)=><span key={i} aria-hidden="true"/>)}
+ </div>;
+}
+
+/* ---- Generic role home: status rows read from the role's own list routes. ---- */
 
 /** One bounded GET per card on the existing BFF. Failures never read as "nothing waiting". */
 export async function readCard(card:DashboardCard,signal:AbortSignal):Promise<CardPhase>{
@@ -37,93 +95,68 @@ export async function readCard(card:DashboardCard,signal:AbortSignal):Promise<Ca
  }catch{return {phase:"unavailable"};}
 }
 
-/** One icon per non-count state, so a state never relies on colour alone. */
-const STATE_ICONS:Partial<Record<Loaded["phase"],typeof LayoutGrid>>={loading:LoaderCircle,empty:CircleCheck,unavailable:CloudOff,denied:Lock,login:LogIn};
-
-export function RoleDashboardCards({cards,lang,loaded}:{cards:DashboardCard[];lang:Lang;loaded:Record<string,Loaded>}){
- const t=DASHBOARD_TEXT[lang];
- return <ul className={styles.dashGrid}>{cards.map(card=>{
-  const state=loaded[card.id]??{phase:"loading"},target=targetOf(card);
-  if(card.module==="probe"&&state.phase!=="ready"&&state.phase!=="empty")return null;
-  const alert=!!card.urgent&&state.phase==="ready";
-  const Icon=alert?AlertTriangle:(MODULE_ICONS as Record<string,typeof LayoutGrid>)[card.module]??LayoutGrid;
-  const StateIcon=STATE_ICONS[state.phase];
-  return <li key={card.id} className={styles.dashCard} data-dashboard-card={card.id} data-phase={state.phase} data-alert={alert||undefined}>
-   <h3><Icon aria-hidden="true"/>{card[lang]}</h3>
-   {state.phase==="ready"?<p className={styles.dashCount}><strong>{state.more?t.more+" ":""}{state.count}</strong>{alert&&<span className={styles.dashAlert}>{t.alert}</span>}</p>
-    :<p role="status" className={styles.dashState}>{StateIcon&&<StateIcon aria-hidden="true"/>}<span>{state.phase==="loading"?t.loading:t[state.phase]}</span></p>}
-   {target&&state.phase!=="denied"&&<Link className={styles.overviewLink} href={target} onClick={event=>workspaceNavigationIntent(event,target)}>{t.open}<ArrowRight aria-hidden="true"/></Link>}
-  </li>;})}</ul>;
-}
-
-export type RoleDashboardData={cards:DashboardCard[];loaded:Record<string,Loaded>;refresh:()=>void;diagnostics?:DiagnosticsRole|null;session?:string;closed?:string[]};/** One read per selected card; restarts when the session context (user, facility, grants) or a refresh changes. */
+export type RoleDashboardData={cards:DashboardCard[];loaded:Record<string,CardPhase>;refresh:()=>void;tick:number};
+/** One read per selected card; restarts when the session context (user, facility, grants) or a refresh changes. */
 export function useRoleDashboard(state:ShellState,workArea:string|undefined,enabled:boolean):RoleDashboardData{
- const diagnostics=enabled?diagnosticsRole(workArea,state.statuses):null;
- const cards=enabled&&!diagnostics?selectCards(state.statuses,workArea):[];
+ const cards=enabled?selectCards(state.statuses,workArea):[];
  const key=[state.scopeKey,state.user,state.facility,...cards.map(c=>c.id)].join("|");
- const [loaded,setLoaded]=useState<Record<string,Loaded>>({});const [tick,setTick]=useState(0);
- useAutoRefresh(()=>setTick(n=>n+1),enabled&&!diagnostics);
+ const [loaded,setLoaded]=useState<Record<string,CardPhase>>({});const [tick,setTick]=useState(0);
+ const shown=useRef("");
+ useAutoRefresh(()=>setTick(n=>n+1),enabled);
  useEffect(()=>{
-  const controller=new AbortController();setLoaded({});
+  const controller=new AbortController();
+  // A refresh of the same session keeps what is on screen until each new answer arrives; a new session starts empty.
+  if(shown.current!==key){shown.current=key;setLoaded({});}
   for(const card of cards)void readCard(card,controller.signal).then(result=>{if(!controller.signal.aborted)setLoaded(prev=>({...prev,[card.id]:result}));});
   return ()=>controller.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[key,tick]);
- const closed=Object.entries(state.statuses).filter(([,status])=>status!=="available"&&status!=="check").map(([id])=>id);
- return {cards,loaded,closed,refresh:()=>setTick(n=>n+1),diagnostics,session:[state.scopeKey,state.user,state.facility].join("|")};
+ return {cards,loaded,refresh:()=>setTick(n=>n+1),tick};
 }
-const isAlert=(c:DashboardCard)=>!!c.urgent;
-/** Urgent actionable exceptions: shown first on the role home, above quick actions (UIUX v1.1 workforce order). */
+
+/** A compact status row per list: the count, a quiet "nothing waiting" at zero, or "could not be loaded" with Try again. */
+export function RoleStatusRows({cards,lang,loaded,onRetry}:{cards:DashboardCard[];lang:Lang;loaded:Record<string,CardPhase>;onRetry:()=>void}){
+ const t=DASHBOARD_TEXT[lang];
+ return <ul className={styles.rows}>{cards.map(card=>{
+  const state=loaded[card.id],target=targetOf(card);
+  if(!state||(card.module==="probe"&&state.phase!=="ready"&&state.phase!=="empty"))return null;
+  const alert=!!card.urgent&&state.phase==="ready";
+  const Icon=alert?AlertTriangle:(MODULE_ICONS as Record<string,LucideIcon>)[card.module]??LayoutGrid;
+  return <li key={card.id} data-dashboard-card={card.id} data-phase={state.phase} data-alert={alert||undefined}>
+   <Icon aria-hidden="true"/>
+   <span className={styles.rowLabel}>{card[lang]}</span>
+   {state.phase==="ready"?<><strong>{state.more?t.more+" ":""}{state.count}</strong>{alert&&<span className={styles.rowBadge}>{t.alert}</span>}</>
+    :state.phase==="unavailable"?<HomeFailed lang={lang} onRetry={onRetry}/>
+    :<span className={styles.rowQuiet}>{t[state.phase]}</span>}
+   {target&&state.phase!=="denied"&&<Link className={styles.rowOpen} href={target} onClick={event=>workspaceNavigationIntent(event,target)}>{t.open}<ArrowRight aria-hidden="true"/></Link>}
+  </li>;})}</ul>;
+}
+
+const settled=(data:RoleDashboardData,cards:DashboardCard[])=>cards.every(c=>data.loaded[c.id]);
+/** What needs attention now: only urgent lists that returned something or failed. Quiet when every urgent list is empty. */
 export function RoleAlerts({data,lang}:{data:RoleDashboardData;lang:Lang}){
- if(data.diagnostics)return <DiagnosticsDashboard role={data.diagnostics} lang={lang} sessionKey={data.session??""} closed={data.closed}/>;
- const t=DASHBOARD_TEXT[lang],cards=data.cards.filter(c=>isAlert(c)&&data.loaded[c.id]?.phase!=="denied");
- const shown=cards.filter(c=>c.module!=="probe"||["ready","empty"].includes(data.loaded[c.id]?.phase??""));
- const down=data.cards.filter(c=>c.module!=="probe"&&data.loaded[c.id]?.phase==="unavailable").length;
- if(!shown.length&&!down)return null;
- // Presentation only: the red banner is kept for lists that returned something; when every urgent list was read and is empty, one quiet line replaces the cards.
- const urgent=cards.filter(c=>data.loaded[c.id]?.phase==="ready").length;
- const calm=shown.length>0&&!down&&shown.every(c=>data.loaded[c.id]?.phase==="empty");
- return <section className={styles.dashboard} aria-labelledby="role-alerts" data-role-alerts data-urgent={urgent||undefined} data-calm={calm||undefined}>
-  <div className={styles.overviewHeading}><h2 id="role-alerts">{urgent>0&&<AlertTriangle aria-hidden="true"/>}{t.alerts}</h2><button type="button" onClick={data.refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
-  {down>0&&<p role="status" className={styles.dashNotice} data-service-status>{t.service.replace("{n}",String(down))}</p>}
-  {calm&&<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.calm}</p>}
-  {shown.length>0&&<RoleDashboardCards cards={cards} lang={lang} loaded={data.loaded}/>}
+ const t=DASHBOARD_TEXT[lang],cards=data.cards.filter(c=>!!c.urgent&&data.loaded[c.id]?.phase!=="denied"&&(c.module!=="probe"||["ready","empty"].includes(data.loaded[c.id]?.phase??"")));
+ if(!cards.length)return null;
+ const hot=cards.filter(c=>["ready","unavailable","login"].includes(data.loaded[c.id]?.phase??""));
+ const urgent=hot.filter(c=>data.loaded[c.id]?.phase==="ready").length;
+ return <section className={styles.attention} aria-labelledby="role-alerts" data-role-alerts data-urgent={urgent||undefined}>
+  <h2 id="role-alerts">{urgent>0&&<AlertTriangle aria-hidden="true"/>}{t.alerts}</h2>
+  {!settled(data,cards)&&!hot.length?<HomeSkeleton lang={lang} rows={1}/>
+   :hot.length?<RoleStatusRows cards={hot} lang={lang} loaded={data.loaded} onRetry={data.refresh}/>
+   :<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.calm}</p>}
  </section>;
 }
-/** Assigned work lists: after quick actions, before secondary statistics. */
+/** The role's work lists, each shown once: one row per list. */
 export function RoleWorklists({data,lang}:{data:RoleDashboardData;lang:Lang}){
- const [filter,setFilter]=useState("");
- if(data.diagnostics)return null;
- const t=DASHBOARD_TEXT[lang],all=data.cards.filter(c=>!isAlert(c));
- // A list the role may not read is left out.
- const readable=all.filter(c=>data.loaded[c.id]?.phase!=="denied");
- const cards=readable;
- if(all.length&&!cards.length)return null;
+ const t=DASHBOARD_TEXT[lang];
+ // Urgent lists are in the attention strip; a list the role may not read is left out.
+ const cards=data.cards.filter(c=>!c.urgent&&data.loaded[c.id]?.phase!=="denied");
  const own=data.cards.some(c=>c.module!=="probe");
- // Presentation only: when every shown list was read and is empty, one quiet line says so; the tiles and their links stay.
- const shown=cards.filter(c=>c.module!=="probe"||["ready","empty"].includes(data.loaded[c.id]?.phase??""));
- const calm=own&&shown.length>0&&shown.every(c=>data.loaded[c.id]?.phase==="empty");
- const q=filter.trim().toLowerCase();
- const visibleCards=q?cards.filter(c=>c[lang].toLowerCase().includes(q)||c.module.toLowerCase().includes(q)):cards;
- return <section className={styles.dashboard} aria-labelledby="role-dashboard" data-role-dashboard data-calm-lists={calm||undefined}>
-  <div className={styles.sectionHeading}>
-   <div><h2 id="role-dashboard">{t.title}</h2>{own?(calm?<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.listsCalm}</p>:<p className={styles.description}>{t.firstPage}</p>):<p role="status" className={styles.dashState}>{t.none}</p>}</div>
-   <button type="button" onClick={data.refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
-   {cards.length>=4&&<label className={styles.dashFilter}>
-    <Search aria-hidden="true"/>
-    <input type="search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder={lang==="fr"?"Filtrer les listes…":"Filter worklists…"} aria-label={lang==="fr"?"Filtrer les listes de travail":"Filter worklists"} autoComplete="off"/>
-   </label>}
-  </div>
-  {q&&visibleCards.length===0
-   ?<div className={styles.dashEmptyFilter} role="status">
-     <span>{lang==="fr"?"Aucune liste ne correspond à votre recherche.":"No worklists match your filter."}</span>
-     <button type="button" onClick={()=>setFilter("")}>{lang==="fr"?"Effacer le filtre":"Clear filter"}</button>
-    </div>
-   :<RoleDashboardCards cards={visibleCards} lang={lang} loaded={data.loaded}/>}
+ if(own&&!cards.length)return null;
+ return <section className={styles.panel} aria-labelledby="role-dashboard" data-role-dashboard>
+  <h2 id="role-dashboard">{t.title}</h2>
+  {!own?<p role="status" className={styles.calm}>{HOME_TEXT[lang].noLists}</p>
+   :!settled(data,cards)?<HomeSkeleton lang={lang} rows={Math.min(cards.length,4)}/>
+   :<RoleStatusRows cards={cards} lang={lang} loaded={data.loaded} onRetry={data.refresh}/>}
  </section>;
-}
-/** Both parts together (used where the home has no task column). */
-export function RoleDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
- const data=useRoleDashboard(state,workArea,true);
- return <><RoleAlerts data={data} lang={lang}/><RoleWorklists data={data} lang={lang}/></>;
 }

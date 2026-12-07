@@ -106,4 +106,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Posture(){return <RlFrame active="posture" title="po.title" intro="po.intro"><Body/></RlFrame>;}
+export default function Posture(){return <RlFrame active="posture" intro="po.intro"><Body/></RlFrame>;}

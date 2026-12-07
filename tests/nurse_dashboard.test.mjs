@@ -143,7 +143,11 @@ test("the top row leaves out lists the role may not read, never a failed one, an
  assert.equal(nurse.NURSE_TEXT.en.deniedAll,"Your role cannot view these lists. Ask the system administrator if this is wrong.");
  assert.match(nurse.NURSE_TEXT.fr.deniedAll,/^Votre rôle ne permet pas de consulter ces listes\. /);
  const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
- assert.match(tsx,/view\.allLocked\?<p className=\{styles\.note\} role="status" data-nurse-locked>/);assert.match(tsx,/view\.shown\.map\(/);
+ assert.match(tsx,/view\.allLocked\?<p className=\{styles\.note\} role="status" data-nurse-locked>/);
+ // UI rules 2.4: the strip lists what is waiting or could not be loaded (with "Try again"); a list that was read and is empty adds no tile.
+ assert.match(tsx,/const attention=view\.shown\.filter\(f=>f\.count===undefined\?\["unavailable","login"\]\.includes\(f\.phase\?\?"loading"\):f\.count>0\);/);
+ assert.match(tsx,/f\.count===undefined\s*\?<StatTile [^\n]*state=\{\{\.\.\.stateOf\(f\.phase,t\),action:<HomeRetry lang=\{lang\} onRetry=\{home\.refresh\}\/>\}\}\/>/,"a failed list is a tile that says so, never a zero");
+ assert.match(tsx,/:view\.shown\.some\(f=>f\.count===undefined&&\(f\.phase\?\?"loading"\)==="loading"\)\?<HomeSkeleton /,"nothing is called clear while a list is still loading");
  assert.match(tsx,/notRead\.length>0&&hasRows\(home\.board\)/,"the ward board still names the columns it could not read");
 });
 
@@ -209,11 +213,12 @@ test("styles: tokens only, no shadows or gradients, UI/UX v1.1 section 6 type si
 test("v2.2 nurse shortcuts are bilingual, follow attention states and omit unconfirmed work areas",()=>{
  for(const lang of ["en","fr"]){
   const html=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state({M04:"available",M06:"role",M09:"check",M10:"available"}),lang,workArea:"M10"}));
-  const shortcuts=html.match(/<nav class="quickTasks"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-  assert.ok(shortcuts);assert.ok(shortcuts.includes('href="'+screenPath("M04-S04")+'"'));assert.ok(shortcuts.includes('href="'+screenPath("M10-S03")+'"'),"v2.4 R06 Record task");assert.ok(shortcuts.includes('href="'+screenPath("M10-S04")+'"'));
+  const shortcuts=html.match(/<nav [^>]*data-home-actions="true"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(shortcuts);assert.ok((shortcuts.match(/<a /g)||[]).length<=3,"at most three page actions");assert.equal((shortcuts.match(/data-primary="true"/g)||[]).length,1);assert.ok(shortcuts.includes('href="'+screenPath("M04-S04")+'"'));assert.ok(shortcuts.includes('href="'+screenPath("M10-S03")+'"'),"v2.4 R06 Record task");assert.ok(shortcuts.includes('href="'+screenPath("M10-S04")+'"'));
   for(const id of ["M06-S01","M09-S01"])assert.equal(shortcuts.includes('href="'+screenPath(id)+'"'),false,id+" remains permission-gated");
-  assert.ok(html.indexOf('data-nurse-urgent')<html.indexOf('class="quickTasks"'));
-  assert.ok(html.indexOf('class="quickTasks"')<html.indexOf('id="nurse-board"'));
+  // UI rules 2: page actions sit in the page header, then what needs attention, then the main worklist.
+  const order=['<h1 id="my-work"','data-home-actions','data-nurse-urgent','id="nurse-board"'].map(marker=>html.indexOf(marker));
+  assert.ok(order.every(i=>i>=0),String(order));assert.ok(order.every((i,n)=>n===0||i>order[n-1]),String(order));
  }
 });
 
@@ -226,7 +231,9 @@ test("v2.4 role quick actions: R06 ward nurse and R07 supervisor, each to an exi
  for(const k of [...nurse.quickActionKeys(false),...nurse.quickActionKeys(true)].filter(k=>k!=="board"))for(const lang of ["en","fr"])assert.ok(nurse.NURSE_TEXT[lang][k],k+" "+lang);
  assert.equal(nurse.NURSE_TEXT.en.qVitals,"Record vitals");assert.equal(nurse.NURSE_TEXT.fr.qVitals,"Saisir les constantes");
  const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
- assert.match(tsx,/\.filter\(task=>state\.statuses\[task\.screen\.split\("-"\)\[0\]\]==="available"&&/,"the existing module gate stays");
+ assert.match(tsx,/quickActionKeys\(charge\)\.map\([^\n]*\)\.filter\(task=>state\.statuses\[task\.screen\.split\("-"\)\[0\]\]==="available"\)/,"the existing module gate stays");
+ // RoleHome drops what the role menu already offers and keeps three; the dashboard hands it only gated actions.
+ assert.match(tsx,/<RoleHome [^\n]*actions=\{quickTasks\}/);
 });
 
 test("tabs and side lists the role may not read are left out; failed reads stay; one line when all are refused",()=>{

@@ -14,9 +14,9 @@ import {signIn} from "./demo-session.mjs";
 
 const DAY_START = "06:00", DAY_MINUTES = 780, EARLY_START = "03:00", EARLY_MINUTES = 960, DAYS_AHEAD = 14, MIN_REST_H = 11;
 const DEPT = {code: "SYNDEMO", name: "SYNTHETIC Demo Clinical Department"}, POSITION = {code: "SYNDEMOSTAFF", title: "SYNTHETIC Demo Clinical Staff"};
-// persona sign-in name, staff number, given name, family name. SYNJ-001 and SYNJ-002 were created earlier by workflow testing and are reused.
+// persona sign-in name, staff number, given name, family name. SYNJ-001 and SYNJ-002 keep the numbers earlier workflow testing used; they are created like the others when missing.
 const PEOPLE = [
-  ["clinician", "SYNJ-001"], ["wardnurse", "SYNJ-002"],
+  ["clinician", "SYNJ-001", "Doctor"], ["wardnurse", "SYNJ-002", "Ward Nurse"],
   ["triagenurse", "SYND-001", "Triage Nurse"], ["wardmanager", "SYND-002", "Ward Manager"], ["pharmacist", "SYND-003", "Pharmacist"],
   ["labtech", "SYND-004", "Laboratory Technician"], ["labverifier", "SYND-005", "Laboratory Verifier"], ["imagingtech", "SYND-006", "Radiographer"],
   ["imagingreporter", "SYND-007", "Radiologist"], ["registrar", "SYND-008", "Receptionist"], ["marnurse", "SYND-009", "Medication Nurse"],
@@ -115,7 +115,23 @@ await step("roster", async () => {
   const list = must(await officer.get(hr + "rosters?size=100"), "rosters").items.filter(r => r.departmentCode === DEPT.code && r.status === "PUBLISHED");
   const covered = list.reduce((m, r) => r.periodEnd > m ? r.periodEnd : m, "");
   const target = addDays(today, DAYS_AHEAD);
-  if (covered >= target) return `already published to ${covered}`;
+  if (covered >= target) {
+    // A person activated after the roster was published (e.g. created by a later run) has no shift: revise the newest roster and add the missing day shifts.
+    const latest = list.reduce((m, r) => !m || r.periodEnd > m.periodEnd || (r.periodEnd === m.periodEnd && r.revision > m.revision) ? r : m, null);
+    const full = must(await officer.get(hr + `rosters/${latest.id}`), "roster"), staff = await staffByNumber();
+    const has = new Set((full.shifts ?? []).map(s => s.staffId));
+    const missing = PEOPLE.map(p => staff.get(p.staffNumber)).filter(s => s && s.status === "ACTIVE" && !has.has(s.id));
+    if (!missing.length) return `already published to ${covered}`;
+    const draft = must(await officer.post(hr + `rosters/${latest.id}/revise`, {expectedVersion: latest.version}), "revise");
+    let added = 0;
+    for (const s of missing) for (let d = latest.periodStart > today ? latest.periodStart : addDays(today, 1); d <= latest.periodEnd; d = addDays(d, 1)) {
+      must(await officer.post(hr + `rosters/${draft.id}/shifts`, {templateId: day.id, staffId: s.id, date: d, overtime: false}), `shift ${s.staffNumber} ${d}`); added++;
+    }
+    let r = must(await officer.get(hr + `rosters/${draft.id}`), "roster");
+    r = must(await officer.post(hr + `rosters/${draft.id}/submit`, {expectedVersion: r.version ?? draft.version}), "submit");
+    must(await approver.post(hr + `rosters/${draft.id}/review`, {expectedVersion: r.version, approve: true, note: "SYNTHETIC demo roster"}), "review");
+    return `revised to ${covered}: ${added} day shifts added for ${missing.map(s => s.staffNumber).join(", ")}`;
+  }
   const start = covered ? addDays(covered, 1) : today, end = target;
   const staff = await staffByNumber();
   const dates = []; for (let d = start; d <= end; d = addDays(d, 1)) dates.push(d);

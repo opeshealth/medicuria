@@ -34,11 +34,11 @@ test("PARITY: every English key has a non-empty French value; no orphan French k
  assert.ok(Object.keys(i18n.en).length > 700, "table unexpectedly small");
 });
 
-test("the 21 keys listed as missing in PR #314 now have French", () => {
- const keys = ["ops.intro", "ops.warning", "ops.modulesLabel", "ops.screenCount", "ops.screenNav", "ops.mortuaryNavLabel", "ops.mortuaryNote", "ops.footer", "mor.intro",
-  "mor.warning", "mor.screensLabel", "mor.footer", "dir.title", "dir.intro", "dir.find", "dir.module", "dir.implementation", "dir.sort", "dir.routesTitle", "dir.open", "lang.fallbackNotice"];
- assert.equal(keys.length, 21);
- for (const k of keys) assert.ok(i18n.fr[k] && i18n.fr[k] !== i18n.en[k] || k === "dir.module", k);
+test("the keys listed as missing in PR #314 that are still in use have French", () => {
+ // The mor.* and dir.* keys of that list were removed with the screens that read them.
+ const keys = ["ops.intro", "ops.warning", "ops.modulesLabel", "ops.screenCount", "ops.screenNav", "ops.mortuaryNavLabel", "ops.mortuaryNote", "ops.footer", "lang.fallbackNotice"];
+ assert.equal(keys.length, 9);
+ for (const k of keys) assert.ok(i18n.fr[k] && i18n.fr[k] !== i18n.en[k], k);
 });
 
 test("lookup uses French when present and still falls back visibly to English for an unknown key", () => {
@@ -189,7 +189,7 @@ test("a11y: switched containers declare their language; the hook sets html[lang]
  assert.match(mort, /<OpsLangSwitch/);
  assert.ok(!/useState<"en"\|"fr">/.test(mort), "MortuaryWorkbench must not keep its own language state");
  assert.match(mort, /<main[^>]*lang=\{language\}/);
- for (const css of ["apps/web/app/workforce/operations/operations.module.css", "apps/web/app/workforce/clinical/canonical-directory.css", "apps/web/app/workforce/mortuary/mortuary.module.css", "apps/web/components/ops-lang.css"]) {
+ for (const css of ["apps/web/app/workforce/operations/operations.module.css", "apps/web/app/workforce/mortuary/mortuary.module.css", "apps/web/components/ops-lang.css"]) {
   const text = read(css);
   assert.ok(!/text-overflow\s*:\s*ellipsis|line-clamp/.test(text), css + " must not truncate text");
  }

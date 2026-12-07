@@ -1,8 +1,13 @@
+import {cookies} from "next/headers";
 import {AppShell} from "../../components/app-shell/AppShell";
 import {ShellControls} from "../../components/app-shell/ShellControls";
 import {requireStaff} from "../../lib/app-shell/require-staff";
+import {ROLE_HINT_COOKIE,roleHintArea} from "../../lib/app-shell/workforce-routes.mjs";
 export const dynamic="force-dynamic";
 /** One persistent shell for every workforce page. Navigation is a convenience; each BFF and service still enforces access. */
 export default async function WorkforceLayout({children}:{children:React.ReactNode}){
- return <AppShell shell="workforce" state={await requireStaff()}><ShellControls>{children}</ShellControls></AppShell>;
+ const [state,jar]=await Promise.all([requireStaff(),cookies()]);
+ // The role menu shown since this sign-in, so a page opened directly gets the same sidebar as the role home. It grants nothing.
+ const roleHint=roleHintArea(jar.get(ROLE_HINT_COOKIE)?.value,state.sessionTag);
+ return <AppShell shell="workforce" state={state} roleHint={roleHint}><ShellControls>{children}</ShellControls></AppShell>;
 }

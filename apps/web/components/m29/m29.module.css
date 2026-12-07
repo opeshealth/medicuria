@@ -1,0 +1,71 @@
+/* Hospital settings area and publication screens. Tokens from app/globals.css only; flat, 1px borders. */
+.page{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);min-width:0;color:var(--text)}
+.head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-3) var(--space-4)}
+.head>div:first-child{flex:1 1 0;min-width:0}
+.head h1{margin:0}
+.lead{margin:var(--space-1) 0 0;color:var(--secondary);font-size:var(--type-body);line-height:var(--lh-body);max-width:var(--content-reading-max)}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.toolbar button,.row button,.rowActions a{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);cursor:pointer}
+
+/* Index on the left, the open section on the right; stacked below a tablet width. */
+.area{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);align-items:start;min-width:0}
+@media(min-width:1024px){.area{grid-template-columns:minmax(0,1fr) minmax(0,3fr)}}
+.index{display:grid;gap:var(--space-3);min-width:0;border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface);padding:var(--card-padding)}
+.index ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-1)}
+.indexItem{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;column-gap:var(--space-3);row-gap:var(--space-1);width:100%;min-height:var(--control-height);padding:var(--space-2) var(--space-3);border:1px solid transparent;border-radius:var(--radius-control);background:var(--surface);color:var(--text);text-align:start;cursor:pointer}
+.indexItem:hover{background:var(--surface-hover)}
+.indexItem[aria-current="true"]{background:var(--selected-bg);color:var(--selected-text);border-color:var(--selected-fg)}
+.indexItem svg{width:var(--icon-md);height:var(--icon-md);flex:none;margin-top:var(--space-1)}
+.indexItem strong{font-size:var(--type-label);line-height:var(--lh-small);font-weight:var(--weight-label);overflow-wrap:anywhere}
+.indexMeta{grid-column:2;display:flex;flex-wrap:wrap;gap:var(--space-1)}
+.section{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5);min-width:0}
+.section:focus{outline:none}
+.sectionHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4)}
+.sectionHead h2{margin:0}
+.note{margin:0;color:var(--secondary);font-size:var(--type-helper);line-height:var(--lh-helper);overflow-wrap:anywhere}
+.status{min-height:var(--lh-body);margin:0;font-weight:var(--weight-label)}
+
+/* One setting: name and badges, then its values, then where it is changed. */
+.rows{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}
+.row{display:grid;gap:var(--space-3);min-width:0;padding:var(--space-4);border:1px solid var(--divider);border-radius:var(--radius-control);background:var(--surface)}
+.rowHead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3)}
+.rowHead h4{margin:0;font-size:var(--type-body);line-height:var(--lh-body);font-weight:var(--weight-title);overflow-wrap:anywhere}
+.rowActions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9)*3)),1fr));gap:var(--space-2) var(--space-5);margin:0}
+.values div{min-width:0}
+.values dt{color:var(--secondary);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:var(--weight-label)}
+.values dd{margin:0;overflow-wrap:anywhere}
+.group{display:grid;gap:var(--space-3);min-width:0}
+.more summary{cursor:pointer;min-height:var(--control-height);display:flex;align-items:center;color:var(--link);font-weight:var(--weight-label)}
+.more[open]{display:grid;gap:var(--space-3)}
+
+.columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-9)*5)),1fr));gap:var(--space-5);align-items:start;min-width:0}
+.tree{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-1)}
+.treeItem{display:flex;align-items:stretch;gap:var(--space-1);min-width:0;padding-inline-start:calc(var(--level,0)*var(--space-5));border-radius:var(--radius-control)}
+.treeItem:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.treeSpacer{flex:none;width:var(--control-height)}
+.treeToggle{flex:none;width:var(--control-height);padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.treeNode{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);padding:var(--space-2) var(--space-3);text-align:start;cursor:pointer}
+.treeItem[aria-selected="true"] .treeNode{background:var(--selected-bg);color:var(--selected-text);border-color:var(--selected-fg)}
+.treeNode strong{overflow-wrap:anywhere}
+.treeNode small{color:var(--secondary);font-size:var(--type-helper);line-height:var(--lh-helper)}
+
+.tableWrap{max-width:100%;overflow-x:auto}
+.table{width:100%;border-collapse:collapse;font-size:var(--type-body)}
+.table th,.table td{padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--divider);text-align:start;vertical-align:top;overflow-wrap:anywhere}
+.table thead th{color:var(--secondary);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:var(--weight-label)}
+.change{display:grid;gap:var(--space-1);margin:0;padding:0;list-style:none}
+.preview{max-height:var(--space-9);max-width:100%;object-fit:contain;align-self:flex-start}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
+.pick{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-1) var(--space-3);width:100%;min-height:var(--control-height);padding:var(--space-2) var(--space-3);text-align:start;cursor:pointer}
+.pick[aria-pressed="true"]{background:var(--selected-bg);color:var(--selected-text);border-color:var(--selected-fg)}
+.pick small{flex-basis:100%;color:var(--secondary);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.plain{margin:0;padding-inline-start:var(--space-5)}
+/* Stacked rows on a phone: each cell names its column. */
+@media(max-width:767px){
+ .table thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:clip}
+ .table tr{display:grid;padding:var(--space-2) 0;border-bottom:1px solid var(--divider)}
+ .table td,.table tbody th{display:grid;border:0;padding:var(--space-1) 0}
+ .table td::before,.table tbody th::before{content:attr(data-label);color:var(--secondary);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:var(--weight-label)}
+ .toolbar{width:100%}
+}

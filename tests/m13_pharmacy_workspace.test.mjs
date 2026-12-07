@@ -24,8 +24,8 @@ const {PharmacyWorkbench,fixtureNavigation}=load("apps/web/components/pharmacy/P
 const read=p=>readFileSync(path.join(repository,p),"utf8"),source=read("apps/web/components/pharmacy/PharmacyWorkbench.tsx"),css=read("apps/web/components/pharmacy/pharmacy.module.css");
 const render=id=>renderToStaticMarkup(React.createElement(PharmacyWorkbench,{screen:id}));
 test("all existing pharmacy screens render readable task surfaces without a second rail or technical heading",()=>{
- for(let i=1;i<=7;i++){const id="M13-S0"+i,html=render(id);assert.ok(html.includes('data-testid="pharmacy-'+id+'"'));assert.doesNotMatch(html,/<nav|<aside|Medicuria · M13/);assert.match(html,/<fieldset/);assert.match(html,/not yet enabled/);}
- assert.match(render("M13-S01"),/Refresh queue/);assert.match(render("M13-S01"),/Review stock/);assert.match(render("M13-S01"),/Receipts and returns/);
+ for(let i=1;i<=7;i++){const id="M13-S0"+i,html=render(id);assert.ok(html.includes('data-testid="pharmacy-'+id+'"'));assert.doesNotMatch(html,/<nav|<aside|Medicuria · M13/);assert.match(html,/<fieldset/);assert.doesNotMatch(html,/not yet enabled/);}
+ assert.match(render("M13-S01"),/Loading the dispensing queue/);assert.doesNotMatch(render("M13-S01"),/Refresh queue|Review stock|Receipts and returns/);
 });
 test("connected workflow destinations are exactly existing canonical pharmacy screens",()=>{
  const screens=JSON.parse(read("registers/canonical-screens.json")).screen_register.filter(s=>s.module==="M13");
@@ -43,12 +43,13 @@ test("dispensing reference handoffs validate, expire and are consumed once witho
 test("record reads and refusal rendering have explicit scope and pending protections",()=>{
  assert.match(source,/ticket===epoch\.current&&active\.current===requested/);assert.match(source,/s\(r\.dispenseId\)\.toLowerCase\(\)===requested/);assert.match(source,/setD\(null\);setRawId/);
  assert.match(source,/!blocked&&<fieldset key=\{screen\} disabled=\{busy\}/);assert.match(source,/if\(status===403&&!\(action&&/);assert.match(source,/_must_be_independent/);assert.match(source,/admissionDenied\.current=true;handoff=null;dispenseHandoff=null/);
- assert.match(source,/pending\.current\|\|admissionDenied\.current/);assert.match(source,/window\.confirm\(t\.discard\)/);
+ assert.match(source,/pending\.current\|\|admissionDenied\.current/);assert.match(source,/ask\(\{title:t\.dispense,message:t\.discard/);
 });
 test("release uncertainty and backend authorisation remain the action authority",()=>{
  assert.match(source,/d\.status==="CONSUME_PENDING"\?<button/);assert.match(source,/disabled=\{busy\|\|d\.status!=="AUTHORIZED"\|\|Boolean\(d\.stopRequested\)\}/);assert.match(source,/Outcome unknown: do not hand over/);assert.doesNotMatch(source,/MEDICURIA_M13_ENABLED\s*=|AUTHORIZATION_REF\s*=/);
 });
 test("pharmacy typography and responsive controls use v2.2 clinical typography",()=>{
- assert.match(css,/font-size:1rem/);assert.match(css,/font-size:\.875rem/);assert.doesNotMatch(css,/font-size:21px/);assert.match(css,/@media\(max-width:720px\)/);assert.match(css,/min-height:48px/);assert.doesNotMatch(css,/box-shadow|gradient|glow|font-size:1[0-9]px/);
- assert.match(source,/File de dispensation/);assert.match(source,/Continuer vers la remise/);assert.match(source,/Réceptions et retours/);
+ assert.match(css,/var\(--type-page-title\)/);assert.match(css,/var\(--type-label\)/);assert.match(css,/@media\(max-width:767px\)/);assert.match(css,/var\(--control-height-touch\)/);assert.match(css,/content:attr\(data-label\)/);
+ assert.doesNotMatch(css,/box-shadow|gradient|glow|#[0-9a-fA-F]{3,8}\b|[0-9]rem|[3-9]px|[0-9]{2}px(?!\))/,"flat, and sizes and colours only from the shared tokens");
+ assert.match(source,/File de dispensation/);assert.match(source,/Continuer vers la remise/);
 });

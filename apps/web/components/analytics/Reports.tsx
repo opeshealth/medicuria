@@ -1,8 +1,8 @@
 "use client";
-import {BookmarkPlus,Download,Eye,Play,Printer,RefreshCw,Trash2} from "lucide-react";
+import {Bookmark,BookmarkPlus,Download,Eye,Play,Printer,RefreshCw,Trash2} from "lucide-react";
 import {useEffect,useState} from "react";
 import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,dimLabel,fmtDay,fmtTime,humanize,styles,toneFor,useAn,useLoad} from "./ui";
-import {Figure} from "./parts";
+import {BarChart,Figure} from "./parts";
 import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import Governance from "./Governance";
 import FeedSources from "./FeedSources";
@@ -102,8 +102,7 @@ function Body(){
     <h3>{nm(r)}</h3>
     <p className={styles.hint}>{t("common.version")} {r.versionNo} · {t("rp.maxDays",{n:r.maxPeriodDays})}</p>
     <p className={styles.hint}>{t("rp.metrics")}: {r.metricKeys.map(humanize).join(", ")}</p>
-    <p className={styles.hint}>{t("rp.requires",{perm:r.requiredPermission})}</p>
-    <button type="button" className={`${styles.btn} ${sel===r.id?"":styles.btnSecondary}`} aria-pressed={sel===r.id} onClick={()=>{
+    <button type="button" className="button-secondary" aria-pressed={sel===r.id} onClick={()=>{
      setSel(r.id);
      if(!from||!to){
       const end=new Date();
@@ -121,23 +120,21 @@ function Body(){
     <Field id="rp-from" label={t("rp.periodStart")}><input id="rp-from" type="date" className={styles.input} value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></Field>
     <Field id="rp-to" label={t("rp.periodEnd")}><input id="rp-to" type="date" className={styles.input} value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></Field>
    </div>
-   <div className={styles.presetBar}>
-    <div className={styles.presetCreate}>
-     <Field id="rp-preset" label={lang==="fr"?"Enregistrer un filtre prédéfini":"Save filter preset"}>
-      <input id="rp-preset" className={styles.input} value={presetName} onChange={e=>setPresetName(e.target.value)} placeholder={lang==="fr"?"Ex. : Mensuel service":"e.g. Monthly census"} maxLength={60}/>
-     </Field>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={!sel||!from||!to||!presetName.trim()} onClick={()=>{
-      savePresets([{id:String(Date.now()),name:presetName.trim(),reportId:sel,from,to},...presets.slice(0,11)]);
-      setPresetName("");
-     }}><BookmarkPlus size={16} aria-hidden="true"/>{lang==="fr"?"Enregistrer le préréglage":"Save preset"}</button>
-    </div>
-    {presets.length>0&&<div className={styles.presetList} role="list" aria-label={lang==="fr"?"Préréglages enregistrés":"Saved presets"}>
-     {presets.map(p=><div key={p.id} role="listitem" className={styles.presetItem}>
-      <button type="button" className={styles.presetLoad} onClick={()=>{setSel(p.reportId);setFrom(p.from);setTo(p.to);}}>{p.name} ({p.from} → {p.to})</button>
-      <button type="button" className={styles.presetDel} aria-label={lang==="fr"?"Supprimer le préréglage":"Delete preset"} onClick={()=>savePresets(presets.filter(x=>x.id!==p.id))}><Trash2 size={15} aria-hidden="true"/></button>
-     </div>)}
-    </div>}
+   <div className={styles.filters}>
+    <Field id="rp-preset" label={lang==="fr"?"Nom de la période à garder":"Name for this saved period"}>
+     <input id="rp-preset" className={styles.input} value={presetName} onChange={e=>setPresetName(e.target.value)} maxLength={60}/>
+    </Field>
+    <button type="button" className="button-secondary" disabled={!sel||!from||!to||!presetName.trim()} onClick={()=>{
+     savePresets([{id:String(Date.now()),name:presetName.trim(),reportId:sel,from,to},...presets.slice(0,11)]);
+     setPresetName("");
+    }}><BookmarkPlus aria-hidden="true"/>{lang==="fr"?"Garder cette période":"Save this period"}</button>
    </div>
+   {presets.length>0&&<ul className={styles.presets} aria-label={lang==="fr"?"Périodes gardées":"Saved periods"}>
+    {presets.map(p=><li key={p.id}>
+     <button type="button" className="button-secondary" onClick={()=>{setSel(p.reportId);setFrom(p.from);setTo(p.to);}}><Bookmark aria-hidden="true"/>{p.name} ({fmtDay(p.from)} → {fmtDay(p.to)})</button>
+     <button type="button" className="button-quiet" aria-label={(lang==="fr"?"Retirer : ":"Remove: ")+p.name} onClick={()=>savePresets(presets.filter(x=>x.id!==p.id))}><Trash2 aria-hidden="true"/>{lang==="fr"?"Retirer":"Remove"}</button>
+    </li>)}
+   </ul>}
    <div className={styles.actions}>
     <ActionButton icon={Play} label={t("rp.run")} reason={reason} busy={busy} onClick={run}/>
     <ActionButton icon={RefreshCw} label={t("rp.process")} tone="secondary" busy={busy} onClick={process}/>
@@ -155,28 +152,28 @@ function Body(){
       <td>{nm(r)} <span className={styles.hint}>v{r.reportVersion}</span></td><td>{fmtDay(r.periodStart)}</td><td>{fmtDay(r.periodEnd)}</td>
       <td><Badge tone={toneFor(r.status)}>{enumLabel(lang,"run",r.status)}</Badge>{r.errorCode&&<span className={styles.hint}> {t(errorKey(r.errorCode),{code:""})}</span>}</td>
       <td>{fmtTime(lang,r.finishedAt??r.createdAt)}</td>
-      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(r.id)}><Eye aria-hidden="true"/>{t("common.details")}</button></td>
+      <td><button type="button" className="button-secondary" onClick={()=>setOpen(r.id)}><Eye aria-hidden="true"/>{t("common.details")}</button></td>
      </tr>)}</tbody>
     </table></div>
     <ul className={styles.cards}>{runs.data.items.map(r=><li key={r.id} className={styles.card}>
      <strong>{nm(r)}</strong>
      <dl><dt>{t("common.from")}</dt><dd>{fmtDay(r.periodStart)} → {fmtDay(r.periodEnd)}</dd><dt>{t("common.status")}</dt><dd>{enumLabel(lang,"run",r.status)}</dd></dl>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(r.id)}><Eye aria-hidden="true"/>{t("common.details")}</button>
+     <button type="button" className="button-secondary" onClick={()=>setOpen(r.id)}><Eye aria-hidden="true"/>{t("common.details")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={runs.data.total} onPage={setPage}/>
    </>}
   </section>
   <section className={styles.panel} aria-labelledby="res-h" aria-live="polite">
-   <div className={styles.actions} style={{marginTop:0,justifyContent:"space-between"}}>
+   <div className={`${styles.actions} ${styles.spread}`}>
     <h2 id="res-h">{t("rp.result")}</h2>
-    {detail.data&&detail.data.status==="SUCCEEDED"&&<div className={styles.actions} style={{marginTop:0}}>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>downloadCsv(detail.data!)}><Download aria-hidden="true"/>{lang==="fr"?"Exporter CSV":"Download CSV"}</button>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>window.print()}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer le rapport / PDF":"Print report / PDF"}</button>
+    {detail.data&&detail.data.status==="SUCCEEDED"&&<div className={styles.actions}>
+     <button type="button" className="button-secondary" onClick={()=>downloadCsv(detail.data!)}><Download aria-hidden="true"/>{lang==="fr"?"Exporter CSV":"Download CSV"}</button>
+     <button type="button" className="button-secondary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer le rapport / PDF":"Print report / PDF"}</button>
     </div>}
    </div>
    {!open?<p className={styles.hint}>{t("rp.pick")}</p>:detail.phase==="loading"&&!detail.data?<Loading/>:detail.phase==="failed"?<FailureView failure={detail.failure!} onRetry={detail.reload}/>:
     !detail.data?<Empty/>:detail.data.status!=="SUCCEEDED"?<p><Badge tone={toneFor(detail.data.status)}>{enumLabel(lang,"run",detail.data.status)}</Badge> {detail.data.status==="QUEUED"?t("rp.queuedNote"):""}</p>:<>
-     <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"flex-start",gap:16,marginBottom:12}}>
+     <div className={styles.split}>
       <div>
        <strong>{nm(detail.data)}</strong>
        <p className={styles.hint}>{fmtDay(detail.data.periodStart)} → {fmtDay(detail.data.periodEnd)} · v{detail.data.reportVersion}</p>
@@ -185,25 +182,10 @@ function Body(){
      </div>
      {(detail.data.result?.sections??[]).map(s=>{
       const chartRows=s.rows.filter(r=>r.state!=="SUPPRESSED"&&r.value!==null&&Number.isFinite(Number(r.value))).slice(0,10);
-      const secMax=chartRows.reduce((m,r)=>Math.max(m,Math.abs(Number(r.value))),1);
       return <div key={s.metricKey}>
        <h3>{humanize(s.metricKey)} <span className={styles.hint}>v{s.metricVersion??"—"}</span> <Badge tone={toneFor(s.state==="AVAILABLE"?"OK":"INCOMPLETE")}>{enumLabel(lang,"state",s.state)}</Badge></h3>
-       {chartRows.length>1&&<div className={styles.chartCard} style={{marginBottom:12}}>
-        <svg className={styles.chartSvg} viewBox={`0 0 640 ${chartRows.length*30+10}`} role="img" aria-label={humanize(s.metricKey)}>
-         {chartRows.map((x,idx)=>{
-          const v=Number(x.value);
-          const w=Math.max(4,Math.round((Math.abs(v)/secMax)*300));
-          const lbl=dimLabel(lang,x.dimensionKey);
-          const shortLbl=lbl.length>28?lbl.slice(0,26)+"…":lbl;
-          return <g key={idx} transform={`translate(0,${idx*30+5})`}>
-           <text x={0} y={16} fontSize="12" fill="currentColor">{shortLbl}</text>
-           <rect x={220} y={4} width={300} height={16} rx={4} fill="var(--surface)" stroke="var(--border)"/>
-           <rect x={220} y={4} width={w} height={16} rx={4} fill="var(--action,#1664D4)"/>
-           <text x={532} y={16} fontSize="12" fontWeight="700" fill="var(--navy)">{x.value}{x.currency?` ${x.currency}`:""}</text>
-          </g>;
-         })}
-        </svg>
-       </div>}
+       {chartRows.length>1&&<BarChart title={humanize(s.metricKey)}
+        bars={chartRows.map((x,idx)=>({key:String(idx),label:dimLabel(lang,x.dimensionKey),value:Number(x.value),text:`${x.value}${x.currency?` ${x.currency.trim()}`:""}`}))}/>}
        {s.rows.length>0&&<div className={styles.tableWrap}><table className={styles.table}>
         <thead><tr><th>{t("an.dimension")}</th><th>{t("an.currency")}</th><th>{t("an.metric")}</th><th>{t("an.cohort")}</th></tr></thead>
         <tbody>{s.rows.map((x,i)=><tr key={i}><td>{dimLabel(lang,x.dimensionKey)}</td><td>{(x.currency??"").trim()||"—"}</td>
@@ -216,5 +198,5 @@ function Body(){
  </>;
 }
 export default function Reports(){
- return <AnFrame active="reports" title="rp.title" intro="rp.intro"><Body/><Governance/><FeedSources/></AnFrame>;
+ return <AnFrame active="reports" intro="rp.intro"><Body/><Governance/><FeedSources/></AnFrame>;
 }

@@ -10,7 +10,7 @@ test("M16 all canonical screens route to distinct bilingual workstations",()=>{
  const canon=JSON.parse(read("registers/canonical-screens.json"));
  assert.deepEqual(canon.screen_register.filter(r=>r.module==="M16").map(r=>r.id).sort(),ids);
  for(const id of ids){assert.ok(route.includes(id));assert.ok(ui.includes(id));}
- assert.ok(ui.includes("Français"));assert.ok(ui.includes("aria-current"));
+ assert.ok(ui.includes("Français"));assert.ok(!ui.includes("<nav"),"the sidebar owns navigation between the referral screens");
  assert.ok(ui.includes("aria-live"));assert.ok(ui.includes("role=\"status\""));
 });
 test("M16 browser BFF is authenticated, CSRF protected, and origin pinned",()=>{
@@ -61,9 +61,9 @@ test("M16 BFF validates status, limit and cursor query with no pass-through",asy
  assert.equal(scopedQuery("POST",new URLSearchParams("status=DRAFT")),null);
  assert.equal(scopedQuery("POST",new URLSearchParams()).size,0);
 });
-test("M16 workbench wires detail, paging, status filter, links, escalations and withdraw bilingually",()=>{
+test("M16 workbench wires detail, paging, status tabs, links, escalations and withdraw bilingually",()=>{
  const ui=read(root+"components/referrals/ReferralWorkbench.tsx");
- for(const s of ['"GET","page"','"detail/"','"escalations/"','"link/"','"escalate/"','"ack/"','/withdraw','query.status=filter','Charger plus','Retirer la référence','Aucune escalade.','role="alert"','role="status"'])assert.ok(ui.includes(s),s);
+ for(const s of ['"GET","page"','"detail/"','"escalations/"','"link/"','"escalate/"','"ack/"','/withdraw','<TabList tabs={tabs} active={tab}','Charger plus','Retirer la référence','Aucune escalade.','role="alert"','role="status"'])assert.ok(ui.includes(s),s);
  assert.ok(!ui.includes("proof_id")&&!ui.includes("consent_proof_id"));
 });
 test("M16 reject carries a mandatory reason and the workbench captures the UI/UX master fields",async()=>{
@@ -81,7 +81,7 @@ test("M16: the loading and filter labels are localized, one language at a time",
  const {readFileSync}=await import("node:fs");
  const src=readFileSync(new URL("../apps/web/components/referrals/ReferralWorkbench.tsx",import.meta.url),"utf8");
  for(const glued of ["Loading / Chargement","All / Tous"])assert.ok(!src.includes(glued),"no hard-coded bilingual label: "+glued);
- assert.match(src,/<p role="status">\{t\.loading\}<\/p>/,"the loading state uses the dictionary");
+ assert.match(src,/<StateMessage kind="loading" message=\{t\.loading\}\/>/,"the loading state uses the dictionary");
  for(const key of ["loading","all"]){
   assert.match(src,new RegExp(' en:\\{language:"Language",refresh:"Refresh",[^\\n]*\\b'+key+':"'),"English defines "+key);
   assert.match(src,new RegExp(' fr:\\{language:"Langue",refresh:"Actualiser",[^\\n]*\\b'+key+':"'),"French defines "+key);

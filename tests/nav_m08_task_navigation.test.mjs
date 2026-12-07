@@ -39,14 +39,14 @@ test("no identifier is written into a URL; legacy ?patient=/?order= links are sc
 test("the in-page M08 task list marks the current task without a second aria-current item",()=>{
  const s=ui();
  assert.doesNotMatch(s,/aria-current=/,"the shell sidebar and breadcrumb hold the only aria-current");
- assert.match(s,/data-m08-current=\{s\.id\}/);
+ assert.doesNotMatch(s,/<nav\b|data-m08-current/,"moving between the medication screens is the sidebar's job; the page does not repeat it");
  assert.doesNotMatch(s,/<a [^>]*><button/,"no button nested in a link");
 });
 test("unsaved editor or reconciliation input guards refresh/close and in-app task links",()=>{
  const s=ui();
  assert.match(s,/addEventListener\("beforeunload",guard\)/);
  assert.match(s,/removeEventListener\("beforeunload",guard\)/);
- assert.match(s,/if\(dirty&&!window\.confirm\(LEAVE\[lang\]\)\)\{e\.preventDefault\(\);return;\}/);
+ assert.match(s,/if\(dirty\)\{e\.preventDefault\(\);setPendingLeave\(\{href,ctx\}\);return;\}/);
 });
 test("hand-off storage is session-scoped and one-use",()=>{
  const c=src("apps/web/lib/m08/task-context.ts");

@@ -1,326 +1,241 @@
-/* One persistent frame for workforce and platform pages. Warm Clinical tokens from globals.css only. */
-.shell{font-size:16px;line-height:1.55;min-height:100vh;background:var(--canvas);color:var(--text)}
-.skip{position:absolute;left:8px;top:-60px;background:var(--surface);padding:8px 12px;z-index:60;border-radius:8px}
-.skip:focus{top:8px}
+/* The one shell for workforce and platform pages (docs/ui/UI_RULES.md section 1). Colours, type, spacing, radii and icon sizes come
+   from the tokens in app/globals.css. Layout widths and layers that have no token are named once on .shell. Flat: borders and spacing only. */
+.shell{
+ --side-width:252px;--rail-width:72px;--frame-inset:var(--space-5);
+ --side-bg:var(--sidebar-bg,var(--navy));--side-fg:var(--sidebar-fg,var(--surface));
+ --layer-menu:30;--layer-bar:40;--layer-drawer:50;--layer-skip:90;
+ --side-line:color-mix(in srgb,var(--side-fg) 22%,transparent);
+ font-size:var(--type-body);line-height:var(--lh-body);min-height:100dvh;background:var(--canvas);color:var(--text)}
+.skip{position:absolute;left:var(--space-2);top:-60px;background:var(--surface);padding:var(--space-2) var(--space-3);z-index:var(--layer-skip);border-radius:var(--radius-control)}
+.skip:focus{top:var(--space-2)}
 .shell a:focus-visible,.shell button:focus-visible,.shell summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.workspaceReturn{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;max-width:100%;font-size:16px;line-height:1.35}
-.workspaceReturn svg{flex:none}
-/* Keep each workstation's absolute-positioned skip link inside the content area, below the sticky shell header. */
-.shell :global(#app-content){position:relative}
-#app-content:focus{outline:none}
-.top{min-height:64px;position:sticky;top:0;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
-.menu{display:none;gap:8px;min-height:44px;min-width:44px;padding:8px 12px;background:var(--sidebar-bg,var(--navy));color:var(--sidebar-fg,var(--surface));border:0;border-radius:8px;font:inherit}
-.brand{font-weight:700;color:var(--navy);text-decoration:none;letter-spacing:.04em;min-height:44px;display:inline-flex;align-items:center}
-.spaces{display:flex;gap:4px}
-.spaces a{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:8px;border-radius:8px;color:var(--navy);text-decoration:none;font-size:16px}
-.spaces a[aria-current="page"]{background:var(--subtle);font-weight:700}
-.who{margin:0 0 0 auto;display:flex;flex-direction:column;font-size:16px;color:var(--muted);overflow-wrap:anywhere;min-width:0}
-.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.lang{display:inline-flex;gap:4px}
-.lang button{min-width:44px;min-height:44px;background:var(--surface);color:var(--text);border:1px solid var(--control-border);border-radius:8px;font:inherit}
-.lang button[aria-pressed="true"]{background:var(--button-fill,var(--navy));color:var(--button-label,var(--surface));border-color:var(--button-fill,var(--navy))}
-.signout,.signin{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;font:inherit;background:var(--surface);color:var(--navy);border:1px solid var(--control-border);text-decoration:none}
-.signin{background:var(--button-fill);color:var(--button-label);border-color:var(--button-fill)}
-.signoutError{flex-basis:100%;margin:0;color:var(--danger);font-size:16px}
-.body{display:grid;grid-template-columns:248px minmax(0,1fr);align-items:start}
-.sidebar{position:sticky;top:var(--nav-top,64px);height:calc(100dvh - var(--nav-top,64px));overflow-y:auto;overscroll-behavior:contain;background:var(--sidebar-bg,var(--navy));color:var(--sidebar-fg,var(--surface));padding:12px 8px;min-width:0}
-.sidebar h2{font-size:16px;line-height:1.4;letter-spacing:.02em;color:var(--sidebar-fg,var(--surface));margin:24px 12px 8px}
-.sidebar a{color:var(--sidebar-fg,var(--surface));text-decoration:none;display:flex;align-items:center;padding:10px 12px;border-inline-start:3px solid transparent;border-radius:8px;min-height:48px;font-size:.875rem;line-height:1.43;gap:12px;overflow-wrap:anywhere}
-.sidebar a:hover{background:var(--nav-hover,#104766)}
-.sidebar a[aria-current="page"]{background:var(--nav-selected,#165A7A);color:var(--nav-selected-fg,var(--surface));border-inline-start-color:var(--sidebar-fg,var(--surface));font-weight:700}
-.sidebar a:focus-visible,.sidebar summary:focus-visible{outline-color:var(--sidebar-fg,var(--surface))}
-.homeLink{font-weight:700}
-.workArea{margin-top:8px;border-radius:8px}
-.workArea summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:12px;cursor:pointer;list-style:none;font-size:.875rem;line-height:1.43;border-radius:8px}
-.workArea summary::-webkit-details-marker{display:none}
-.workArea summary:hover{background:var(--nav-hover,#104766)}
-.workArea summary span{flex:1;min-width:0;overflow-wrap:anywhere}
-.sidebar svg{flex:none;fill:none;stroke-width:2}
-.sidebar :is(a,summary):is(:hover,:active,:focus,:focus-visible){box-shadow:none;transform:none;filter:none;transition:none;translate:none;scale:none}
+
+/* Top bar: hospital and work area, patient search, connection, language, notifications, the signed-in person, sign out. */
+.top{min-height:64px;position:sticky;top:0;z-index:var(--layer-bar);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:var(--space-2) var(--space-4);background:var(--surface);border-bottom:1px solid var(--border)}
+.menu{display:none;gap:var(--space-2);min-height:var(--control-height);min-width:var(--control-height);padding:var(--space-2) var(--space-3);background:var(--side-bg);color:var(--side-fg);border:0;border-radius:var(--radius-control);font:inherit}
+.brand{min-height:var(--control-height);display:inline-flex;align-items:center;text-decoration:none}
+.place{display:flex;align-items:center;gap:var(--space-3);margin:0;min-width:0;color:var(--navy)}
+.place svg{flex:none;fill:none}
+.place>span{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.place strong{font-size:var(--type-body);font-weight:700;overflow-wrap:anywhere}
+.place span span{font-size:var(--type-small);color:var(--muted);overflow-wrap:anywhere}
+.search{flex:1 1 220px;max-width:480px;min-width:0;display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--space-3);background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-control);color:var(--muted);font:inherit;text-align:start;cursor:pointer}
+.search:hover{background:var(--surface-hover);border-color:var(--control-border)}
+.search svg{flex:none;fill:none;color:var(--navy)}
+.search span{flex:1;min-width:0;overflow:hidden;white-space:nowrap}
+.search kbd{flex:none;padding:2px var(--space-2);border:1px solid var(--border-strong);border-radius:var(--radius-tag);background:var(--surface);color:var(--text);font:inherit;font-size:var(--type-helper);font-weight:600;white-space:nowrap}
+.searchShort{display:none}
+.online{display:inline-flex;align-items:center;gap:var(--space-2);margin:0;padding:var(--space-2) var(--space-3);border:1px solid transparent;border-radius:var(--radius-control);background:var(--success-bg);color:var(--success);font-size:var(--type-small);font-weight:600;white-space:nowrap}
+.online>span:first-child{width:var(--space-2);height:var(--space-2);border-radius:50%;background:currentColor}
+.online[data-online="false"]{background:var(--warning-bg);color:var(--warning);border-color:var(--warning)}
+.controls{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}
+.tools{margin-inline-start:auto;flex-wrap:nowrap}
+.lang{display:inline-flex;gap:var(--space-1)}
+.lang button{min-width:var(--control-height);min-height:var(--control-height);padding:var(--space-2);background:var(--surface);color:var(--text);border:1px solid var(--control-border);border-radius:var(--radius-control);font:inherit}
+.lang button[aria-pressed="true"]{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.signin{min-height:var(--control-height);display:inline-flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);font:inherit;background:var(--action);color:var(--on-action);border:1px solid var(--action);text-decoration:none}
+.signin svg,.menu svg{flex:none;fill:none;color:inherit}
+.signoutError{flex-basis:100%;margin:0;color:var(--danger);font-size:var(--type-body)}
+.iconButton{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--control-height);height:var(--control-height);padding:0;background:var(--surface);color:var(--navy);border:1px solid var(--control-border);border-radius:var(--radius-control);font:inherit;text-decoration:none;cursor:pointer}
+.iconButton:hover{background:var(--surface-hover)}
+.iconButton svg{flex:none;fill:none}
+
+/* Account menu: profile, preferences, help, shortcuts, theme, and the workforce / platform switch. */
+.profile{position:relative;min-width:0}
+.profile>summary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);max-width:100%;padding:var(--space-2) var(--space-3);background:var(--surface);color:var(--navy);border:1px solid var(--control-border);border-radius:var(--radius-control);font-size:var(--type-small);font-weight:600;line-height:1.3;cursor:pointer;list-style:none}
+.profile>summary::-webkit-details-marker{display:none}
+.profile>summary:hover,.profile[open]>summary{background:var(--surface-hover)}
+.profile>summary svg{flex:none;fill:none}
+.profileName{max-width:20ch;overflow:hidden;white-space:nowrap}
+.profileMenu{position:absolute;inset-inline-end:0;top:calc(100% + var(--space-2));z-index:var(--layer-menu);width:max-content;min-width:240px;max-width:min(320px,calc(100vw - var(--space-4)));padding:var(--space-2);background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--radius-card)}
+.profileWho{display:flex;flex-direction:column;margin:0;padding:var(--space-2) var(--space-3) var(--space-3);border-bottom:1px solid var(--border);font-size:var(--type-small);line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.profileWho strong{color:var(--navy)}
+.profileMenu ul{list-style:none;margin:0;padding:var(--space-2) 0}
+.spaces{display:flex;flex-direction:column;padding-top:var(--space-2);border-top:1px solid var(--border)}
+.profileMenu a,.profileMenuAction{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--control-height);padding:var(--space-2) var(--space-3);border:0;border-radius:var(--radius-control);background:transparent;color:var(--navy);font:inherit;font-size:var(--type-body);text-align:start;text-decoration:none;overflow-wrap:anywhere;cursor:pointer}
+.profileMenu a:hover,.profileMenuAction:hover{background:var(--surface-hover)}
+.profileMenu a[aria-current="page"]{background:var(--subtle);font-weight:700}
+.profileMenu a svg,.profileMenuAction svg{flex:none;fill:none}
+
+/* Sidebar: one flat navy column. Rows are one control height with one icon size; the label colour is the icon colour. */
+.body{display:grid;grid-template-columns:var(--side-width) minmax(0,1fr);align-items:start}
+.sidebar{position:sticky;top:var(--nav-top,64px);height:calc(100dvh - var(--nav-top,64px));overflow-y:auto;overscroll-behavior:contain;background:var(--side-bg);color:var(--side-fg);padding:var(--space-3) var(--space-2);min-width:0}
+.sideBrand{display:none}
+.sidebar ul{list-style:none;margin:0;padding:0}
+.sidebar a{display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-3);border-inline-start:3px solid transparent;border-radius:var(--radius-control);color:var(--side-fg);font-size:var(--type-small);line-height:var(--lh-small);text-decoration:none;overflow-wrap:anywhere}
 .sidebar a span{min-width:0;overflow-wrap:anywhere}
-.sidebar a svg{width:var(--icon-md,20px);height:var(--icon-md,20px);flex:none;fill:none}
-.chevron{transition:none}
-.workArea[open] .chevron{rotate:180deg}
-.workArea ul{list-style:none;padding:0 0 8px 24px;margin:0}
-.workArea li+li{margin-top:4px}
-.workArea a[aria-current="true"]{background:var(--nav-selected,#165A7A);border-inline-start-color:var(--surface);font-weight:700}
-.navHint{margin:16px 12px;font-size:16px;line-height:1.6;color:var(--surface)}
-.content{min-width:0;padding:0}
-.areaLink{margin-top:8px}
-.areaNav{color:var(--navy);min-width:0}
-.areaNav ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:8px;list-style:none;padding:12px;margin:0;border-top:1px solid var(--border)}
-.areaNav li{min-width:0}
-.areaNav a{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 12px;color:var(--navy);text-decoration:none;border-inline-start:3px solid transparent}
-.areaNav a svg{fill:none;flex:none}
-.areaNav a[aria-current="page"]{background:var(--subtle);font-weight:650;border-inline-start-color:var(--navy)}
-.areaNav a span{min-width:0;overflow-wrap:anywhere}
-/* v2.2: shared type hierarchy; no blanket important rule overriding clinical component typography. */
-.shell .content :where(h1,h2,h3,h4,h5,h6) :where(span,strong,em){font-size:inherit}
-.crumbs{padding:8px 16px;font-size:16px;color:var(--muted)}
-.crumbs ol{font-size:.875rem;line-height:1.43;display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}
-.crumbs li{overflow-wrap:anywhere}
-.crumbs li+li::before{content:"/";margin-right:4px;color:var(--muted)}
-.crumbs a{color:var(--link)}
-.home{padding:clamp(16px,3vw,32px);max-width:1200px;margin-inline:auto}
-.home h1{font-size:28px;margin:0 0 8px;color:var(--navy)}
-.home h2{font-size:16px;margin:24px 0 8px;color:var(--navy)}
-.home h3{font-size:16px;margin:0}
-.lead{margin:0 0 16px;max-width:70ch}
-.notice{background:var(--info-bg);border:1px solid var(--info);border-radius:8px;padding:12px 16px;margin:12px 0}
-.notice h2{margin:0 0 4px;font-size:16px}
-.notice p{margin:0 0 8px}
-.cta{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;background:var(--button-fill);color:var(--button-label);border-radius:8px;text-decoration:none;font-weight:600}
-.summary{display:flex;flex-wrap:wrap;gap:8px 12px;list-style:none;padding:0;margin:12px 0}
-.quick{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0}
-.quick a{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;text-decoration:none;color:var(--link)}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;list-style:none;padding:0;margin:0}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
-.card p{margin:0}
-.card a{margin-top:auto;display:inline-flex;align-items:center;min-height:44px;color:var(--link)}
-.hint{font-size:16px;color:var(--muted);overflow-wrap:anywhere}
-.refusal{background:var(--warning-bg);border:1px solid var(--warning);color:var(--text);border-radius:8px;padding:16px;margin:16px;overflow-wrap:anywhere}
-.refusal h2{margin:0 0 4px;font-size:16px}
-.refusal p{margin:0}
-.refusal a{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;font-weight:600}
+.sidebar svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;stroke-width:2;color:inherit}
+/* Hover and the current page: white label on the two darker navigation fills (9.9:1 and 7.5:1; 14:1 and 6.7:1 in the dark theme).
+   The current page also carries a bar and bold text, so colour is not the only signal. */
+.sidebar a:hover,.allAreasToggle:hover,.railToggle:hover{background:var(--nav-hover)}
+.sidebar a[aria-current="page"]{background:var(--nav-selected);color:var(--nav-selected-fg,var(--side-fg));border-inline-start-color:var(--nav-selected-fg,var(--side-fg));font-weight:700}
+.sidebar a[data-open]{font-weight:700}
+.sidebar a:focus-visible,.sidebar button:focus-visible{outline:2px solid var(--side-fg);outline-offset:2px}
+.homeLink{font-weight:700}
+.sideLabel{margin:var(--space-4) var(--space-3) var(--space-2);padding-top:var(--space-3);border-top:1px solid var(--side-line);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--sidebar-muted,var(--side-fg))}
+/* The open group lists its pages under it, beside a guide line. */
+.sideTasks{border-inline-start:1px solid var(--side-line);margin-inline-start:var(--space-5);padding-inline-start:var(--space-1)}
+.sideTasks ul{border-inline-start:1px solid var(--side-line);margin-inline-start:var(--space-3);padding-inline-start:var(--space-1)}
+.allAreasToggle,.railToggle{align-items:center;gap:var(--space-2);width:100%;min-height:var(--control-height);padding:var(--space-2) var(--space-3);border:1px solid var(--side-line);border-radius:var(--radius-control);background:transparent;color:var(--side-fg);font:inherit;font-size:var(--type-small);font-weight:600;text-align:start;cursor:pointer}
+.allAreasToggle{display:flex;margin-top:var(--space-2)}
+.railToggle{display:none;margin-bottom:var(--space-2)}
+.navHint{margin:var(--space-4) var(--space-3);font-size:var(--type-small);line-height:var(--lh-small);color:var(--side-fg)}
 .backdrop{display:none}
+
+/* Page frame (UI rules 1.4): the same breadcrumb row and the same padding around the role home and every other page. */
+.content{min-width:0}
+.crumbs{padding:var(--space-4) var(--frame-inset) 0;color:var(--muted)}
+.crumbs ol{display:flex;flex-wrap:wrap;gap:var(--space-1);list-style:none;margin:0;padding:0;font-size:var(--type-small);line-height:var(--lh-small)}
+.crumbs li{overflow-wrap:anywhere}
+.crumbs li+li::before{content:"/";margin-inline-end:var(--space-1)}
+.crumbs a{color:var(--link)}
+.crumbs [aria-current="page"]{color:var(--text);font-weight:600}
+.main{position:relative;padding:var(--space-2) var(--frame-inset) var(--space-5)}
+.main:focus{outline:none}
+/* One heading scale and one small-text size for every screen inside the frame. Two classes of specificity, so a screen's single-class heading rule follows the scale. */
+.shell .content :where(h1){font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);color:var(--navy);margin:var(--space-2) 0 var(--space-4);overflow-wrap:anywhere}
+.shell .content :where(h2){font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);color:var(--navy);overflow-wrap:anywhere}
+.shell .content :where(h3){font-size:var(--type-card-title);line-height:var(--lh-card-title);font-weight:var(--weight-title);color:var(--navy);overflow-wrap:anywhere}
+.shell .content :where(h1,h2,h3,h4,h5,h6) :where(span,strong,em){font-size:inherit}
+.shell .content :where(label,legend,th,td){font-size:var(--type-small);line-height:var(--lh-small)}
+.shell .content :where(label){overflow-wrap:anywhere}
+.shell .content :where(table){max-width:100%}
+.shell .content :where(fieldset){border:1px solid var(--border-strong);border-radius:var(--radius-control);padding:var(--space-3) var(--space-4);min-width:0}
+.refusal{background:var(--warning-bg);border:1px solid var(--warning);color:var(--text);border-radius:var(--radius-card);padding:var(--space-4);margin-block:var(--space-4);overflow-wrap:anywhere}
+.refusal h2{margin:0 0 var(--space-1);font-size:var(--type-card-title)}
+.refusal p{margin:0}
+.refusal a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);margin-top:var(--space-2);font-weight:600}
+.refusal a svg{flex:none;fill:none}
+
+/* 1280 and wider: full-height sidebar with the brand on top; the bar sits beside it. */
+@media(min-width:1280px){
+ .shell{display:grid;grid-template-columns:var(--side-width) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .body{display:contents}
+ /* The left column stays navy for the full page height, even where the sticky sidebar ends. */
+ .shell::before{content:"";grid-column:1;grid-row:1/3;background:var(--side-bg)}
+ .top{grid-column:2;grid-row:1;padding-inline:var(--space-5)}
+ .top .brand{display:none}
+ .sidebar{grid-column:1;grid-row:1/3;top:0;height:100dvh;padding:0 var(--space-3) var(--space-4)}
+ .sideBrand{display:flex;align-items:center;height:64px;padding:0 var(--space-2);margin-bottom:var(--space-2)}
+ .content{grid-column:2;grid-row:2}
+ .place{padding-inline-end:var(--space-4);border-inline-end:1px solid var(--border)}
+}
+/* Below 1440 the bar keeps one row: short search hint, no shortcut key, and the connection chip shows its dot (its words stay for screen readers). */
+@media(min-width:768px) and (max-width:1439px){
+ .searchLong,.search kbd{display:none}
+ .searchShort{display:block}
+ .search{flex-basis:200px}
+ .online{font-size:0;gap:0;padding:var(--space-3)}
+}
+@media(min-width:768px) and (max-width:1199px){.profileName,.profile>summary svg:last-child{display:none}}
+/* 1024 to 1279: an icon rail the user can expand. Labels stay for screen readers and as tooltips. */
+@media(min-width:1024px) and (max-width:1279px){
+ .shell{display:grid;grid-template-columns:var(--rail-width) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .body{display:contents}
+ .shell::before{content:"";grid-column:1;grid-row:1/3;background:var(--side-bg)}
+ .top{grid-column:2;grid-row:1}
+ .content{grid-column:2;grid-row:2}
+ .navHint{display:none}
+ .railToggle{display:inline-flex;justify-content:center;padding:var(--space-2)}
+ .sidebar{grid-column:1;grid-row:1/3;top:0;width:var(--rail-width);height:100dvh;padding:var(--space-2)}
+ .sidebar a{justify-content:center;padding-inline:0;border-inline-start-width:0}
+ .allAreasToggle{justify-content:center;padding-inline:0}
+ .sidebar a span,.sideLabel,.railToggle span,.allAreasToggle span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+ .sideTasks,.sideTasks ul{margin-inline-start:0;padding-inline-start:0;border-inline-start:0}
+ .shell[data-rail-expanded]{grid-template-columns:var(--side-width) minmax(0,1fr)}
+ .shell[data-rail-expanded] .sidebar{width:var(--side-width);padding:var(--space-3)}
+ .shell[data-rail-expanded] .sidebar a{justify-content:flex-start;padding-inline:var(--space-3);border-inline-start-width:3px}
+ .shell[data-rail-expanded] .allAreasToggle{justify-content:flex-start;padding-inline:var(--space-3)}
+ .shell[data-rail-expanded] .railToggle{justify-content:flex-start;padding:var(--space-2) var(--space-3)}
+ .shell[data-rail-expanded] .sidebar a span,.shell[data-rail-expanded] .railToggle span,.shell[data-rail-expanded] .allAreasToggle span{position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none;white-space:normal}
+ .shell[data-rail-expanded] .sideLabel{position:static;width:auto;height:auto;margin:var(--space-4) var(--space-3) var(--space-2);padding-top:var(--space-3);overflow:visible;clip-path:none;white-space:normal;border-top:1px solid var(--side-line)}
+ .shell[data-rail-expanded] .sideTasks{border-inline-start:1px solid var(--side-line);margin-inline-start:var(--space-5);padding-inline-start:var(--space-1)}
+ .shell[data-rail-expanded] .sideTasks ul{border-inline-start:1px solid var(--side-line);margin-inline-start:var(--space-3);padding-inline-start:var(--space-1)}
+}
+/* Below 1024: the sidebar is a drawer opened from the Menu button; the frame inset narrows. */
 @media(max-width:1023px){
+ .shell{--frame-inset:var(--space-4)}
  .body{grid-template-columns:minmax(0,1fr)}
  .menu{display:inline-flex;align-items:center}
- .sidebar{display:none;position:fixed;inset:var(--nav-top,64px) auto 0 0;width:min(320px,calc(100vw - 32px));height:auto;max-height:none;padding-bottom:max(16px,env(safe-area-inset-bottom));z-index:50}
- .sidebar[data-open]{display:block;border-inline-end:1px solid rgba(255,255,255,.16)}
- .backdrop{display:block;position:fixed;inset:var(--nav-top,64px) 0 0 0;background:rgba(7,54,86,.4);z-index:45}
- .who{order:5;flex-basis:100%;margin:0}
+ .sidebar{display:none;position:fixed;inset:var(--nav-top,64px) auto 0 0;width:min(320px,calc(100vw - var(--space-6)));height:auto;padding-bottom:max(var(--space-4),env(safe-area-inset-bottom));z-index:var(--layer-drawer)}
+ .sidebar[data-open]{display:block;border-inline-end:1px solid var(--side-line)}
+ .backdrop{display:block;position:fixed;inset:var(--nav-top,64px) 0 0 0;background:var(--overlay);z-index:var(--layer-bar)}
 }
-@media(max-width:480px){.spaces{order:4;flex-basis:100%}.controls{margin-left:auto}}
-@media(prefers-reduced-motion:reduce){.skip{transition:none}}
-/* One heading scale for every module screen inside the shell (UIUX v1.1 type ramp). Specificity 0,2,0 so single-class module styles follow it. */
-.shell .content :where(h1){font-size:1.75rem;line-height:1.286;font-weight:600;color:var(--navy);margin:8px 0 16px;overflow-wrap:anywhere}
-.shell .content :where(h2){font-size:1.25rem;line-height:1.4;font-weight:600;color:var(--navy);overflow-wrap:anywhere}
-.shell .content :where(h3){font-size:1rem;line-height:1.5;font-weight:600;color:var(--navy);overflow-wrap:anywhere}
-.shell .content :where(table){max-width:100%}
-.shell .content :where(fieldset){border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:12px 16px;min-width:0}
-.shell .content :where(label){overflow-wrap:anywhere}
-/* Phone: form fields span the column, and wide tables scroll inside their own block instead of the page. */
+/* Phone: touch-height controls, search on its own row, the account menu spans the screen, tables scroll inside their own block. */
+@media(max-width:767px){
+ .top{min-height:56px}
+ .place,.online,.search kbd,.profileName,.profile>summary svg:last-child{display:none}
+ .search{order:6;flex-basis:100%;max-width:none}
+ .menu,.lang button,.signin,.profile>summary{min-height:var(--space-8)}
+ .iconButton{width:var(--space-8);height:var(--space-8)}
+ .profile{position:static}
+ .profileMenu{inset-inline:var(--space-2);top:calc(100% + var(--space-1));width:auto;min-width:0;max-width:none}
+ .shell .content :where(h1){font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}
+}
 @media(max-width:600px){
  .shell .content :where(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"]),select,textarea){width:100%}
  .shell .content :where(table){display:block;overflow-x:auto;overscroll-behavior-x:contain}
 }
-/* Phone header: menu, brand and controls on one row; workspace switch and identity share the second. */
 @media(max-width:480px){
- .top{gap:6px 4px;padding:8px}
- .menu{padding:8px 10px}
+ .top{gap:var(--space-2) var(--space-1);padding:var(--space-2)}
  .brand{margin-inline-end:auto}
- .controls{margin-left:0;gap:4px;flex-wrap:nowrap}
- .lang{gap:2px}
- .lang button{min-width:48px;padding:4px 6px}
- .signin,.signout{padding:8px}
- .spaces{order:4;flex-basis:auto}
- .who{order:5;flex:1 1 120px;margin:0;align-items:flex-end;text-align:end}
+ .controls{gap:var(--space-1);flex-wrap:nowrap}
+ .tools{margin-inline-start:0}
+ .lang button{padding:var(--space-1)}
+ .signin{padding:var(--space-2)}
+ .iconButton{width:var(--control-height)}
 }
 
-/* v2.2 responsive typography and accessible touch targets. */
-.sidebar svg{width:var(--icon-md,20px);height:var(--icon-md,20px)}
-.shell .content :where(label,legend,th,td){font-size:.875rem;line-height:1.43}
-@media(max-width:767px){.shell .content :where(h1){font-size:1.5rem;line-height:1.333}.menu,.lang button,.signin,.signout{min-height:48px}}
-
-/* Hospital frame: full-height navy menu with the brand on top; the bar beside it carries the hospital, patient search, connection and user. */
-.sideBrand{display:none}
-.sideLabel{margin:20px 12px 6px;font-size:.75rem;line-height:1.33;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--sidebar-fg,var(--surface));opacity:.78}
-.place{display:flex;align-items:center;gap:12px;margin:0;min-width:0;color:var(--navy)}
-.place svg{flex:none;fill:none}
-.place>span{display:flex;flex-direction:column;min-width:0;line-height:1.3}
-.place strong{font-size:1rem;font-weight:700;overflow-wrap:anywhere}
-.place span span{font-size:.875rem;color:var(--muted);overflow-wrap:anywhere}
-.search{flex:1 1 220px;max-width:480px;min-width:0;display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--muted);font-size:.9375rem;text-decoration:none}
-.search:hover{background:var(--surface-hover);border-color:var(--control-border)}
-.search svg{flex:none;fill:none;color:var(--navy)}
-.search span{flex:1;min-width:0;overflow:hidden;white-space:nowrap}
-.search kbd{flex:none;padding:2px 8px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;font-size:.8125rem;font-weight:600;white-space:nowrap}
-.online{display:inline-flex;align-items:center;gap:8px;margin:0;padding:8px 12px;border-radius:8px;background:var(--success-bg);color:var(--success);font-size:.875rem;font-weight:600;white-space:nowrap}
-.online>span:first-child{width:9px;height:9px;border-radius:50%;background:currentColor}
-.online[data-online="false"]{background:var(--warning-bg);color:var(--warning)}
-.avatar{display:none}
-@media(max-width:767px){.place,.online,.search kbd{display:none}.search{order:6;flex-basis:100%;max-width:none}}
-/* Left column stays navy for the full page height even where the sticky 100dvh sidebar ends (tall pages, full-page captures). */
-@media(min-width:1280px){
- .shell{display:grid;grid-template-columns:252px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
- .body{display:contents}
- .shell::before{content:"";grid-column:1;grid-row:1/3;background:var(--sidebar-bg,var(--navy))}
- .top{grid-column:2;grid-row:1;min-height:68px;padding:10px 24px;gap:8px 18px}
- .top .brand{display:none}
- .sidebar{grid-column:1;grid-row:1/3;top:0;height:100dvh;padding:0 12px 16px}
- .sideBrand{display:flex;align-items:center;height:68px;padding:0 10px;margin-bottom:10px}
- .content{grid-column:2;grid-row:2}
- .place{padding-inline-end:18px;border-inline-end:1px solid var(--border)}
- .spaces a{font-size:.875rem;padding:8px 10px}
- .who{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:10px;font-size:.875rem;line-height:1.35}
- .who strong{color:var(--navy)}
- .who>span+span{display:none}
- .avatar{display:block;color:var(--navy);fill:none}
- .sidebar a{min-height:44px;padding:8px 12px;font-weight:500}
- .sidebar a[aria-current="page"]{font-weight:700}
- .areaLink{margin-top:2px}
-}
-/* The role home is one clean page: the workspace chooser and task strip stay on the task pages, where they are needed. */
-.content:has(:global([data-shell-home]:is([data-dash],[data-my-work]))) .areaNav{display:none}
-.areaNav{margin:12px 24px 0;max-width:520px}
-@media(max-width:1023px){.areaNav{margin-inline:16px}}
-/* One row on a desktop: the name alone identifies the user; the words before it stay for screen readers. */
-@media(min-width:1200px){
- .who>span:first-of-type{font-size:0}
- .who>span:first-of-type strong{font-size:.875rem}
- .lang button{min-width:40px;padding:8px}
- .signout,.signin{padding:8px 10px;font-size:.875rem}
- .search{flex-basis:180px}
-}
-@media(min-width:1200px) and (max-width:1439px){.search{flex-basis:130px}.search kbd,.avatar{display:none}.online{font-size:0;gap:0;padding:10px}.place{padding-inline-end:12px}.top{gap:8px 12px}}
-/* Role menu: the role's own tasks first, as plain labelled rows; the general work areas follow under their own label. */
-.sidebar [data-role-menu] a{padding-inline-start:16px}
-/* Top bar tools (UI/UX v2.4 header): language, notification entry, profile menu. Square 44px controls with a 1px border. */
-.tools{margin-inline-start:auto;flex-wrap:nowrap}
-.iconButton{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;background:var(--surface);color:var(--navy);border:1px solid var(--control-border);border-radius:8px;font:inherit;text-decoration:none;cursor:pointer}
-.iconButton:hover{background:var(--surface-hover)}
-.iconButton svg{flex:none;fill:none}
-.profile{position:relative;min-width:0}
-.profile>summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;max-width:100%;padding:8px 10px;background:var(--surface);color:var(--navy);border:1px solid var(--control-border);border-radius:8px;font-size:.875rem;font-weight:600;line-height:1.3;cursor:pointer;list-style:none}
-.profile>summary::-webkit-details-marker{display:none}
-.profile>summary:hover,.profile[open]>summary{background:var(--surface-hover)}
-.profile>summary svg{flex:none;fill:none}
-.spaces a svg,.menu svg,.signin svg,.profileMenu a svg,.refusal a svg{flex:none;fill:none}
-.profileName{max-width:20ch;overflow:hidden;white-space:nowrap}
-.profileMenu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:60;width:max-content;min-width:240px;max-width:min(320px,calc(100vw - 16px));padding:8px;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:8px;box-shadow:none}
-.profileWho{display:flex;flex-direction:column;margin:0;padding:8px 12px 12px;border-bottom:1px solid var(--border);font-size:.875rem;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
-.profileWho strong{color:var(--navy)}
-.profileMenu ul{list-style:none;margin:0;padding:8px 0}
-.profileMenu .spaces{flex-direction:column;gap:0;padding-top:8px;border-top:1px solid var(--border)}
-.profileMenu a{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:8px;color:var(--navy);font-size:.9375rem;text-decoration:none;overflow-wrap:anywhere}
-.profileMenu a:hover{background:var(--surface-hover)}
-.profileMenu a[aria-current="page"]{background:var(--subtle);font-weight:700}
-@media(min-width:1200px){.lang button{min-width:44px}}
-@media(min-width:1200px) and (max-width:1439px){.profileName{max-width:20ch}}
-@media(max-width:767px){.iconButton{width:48px;height:48px}.profile>summary{min-height:48px;padding:8px 12px}.profileName,.profile>summary svg:last-child{display:none}}
-@media(max-width:480px){.tools{margin-inline-start:0}.iconButton{width:44px}}
-/* Tablet: keep the bar on one row. The name stays inside the account menu. */
-@media(min-width:768px) and (max-width:1199px){.search{flex-basis:120px}.search kbd,.profileName,.profile>summary svg:last-child{display:none}.online{font-size:0;gap:0;padding:10px}.place strong{font-size:.9375rem}}
-/* Phone: the account menu spans the screen under the bar instead of hanging off the left edge. */
-@media(max-width:767px){.profile{position:static}.profileMenu{inset-inline:8px;top:calc(100% + 4px);width:auto;min-width:0;max-width:none}}
-/* Master Styling v3.0 §5 sidebar: rows 44, icon 20, label 14/20, inset 12, gap 8, section gap 16; flat navy, white labels. */
-.sidebar{overflow-y:auto;overscroll-behavior:contain}
-.sidebar a{min-height:44px;padding:12px;gap:8px;font-size:14px;line-height:20px;border-radius:8px;border-inline-start:0;color:var(--sidebar-fg,var(--surface))}
-.sidebar a:hover{background:var(--nav-hover,#164A6B)}
-.sidebar a[aria-current="page"]{background:var(--nav-selected,var(--selected,#E7F0F7));color:var(--nav-selected-fg,var(--navy,#073656));font-weight:700}
-.sidebar a:focus-visible,.sidebar summary:focus-visible{outline:2px solid var(--sidebar-fg,var(--surface));outline-offset:2px}
-.sidebar svg,.sidebar a svg{width:var(--icon-md,20px);height:var(--icon-md,20px);flex:none;fill:none;stroke-width:2}
-.sidebar [data-role-menu] a{padding-inline-start:12px}
-.areaLink{margin-top:0}
-.sideLabel{margin:16px 12px 8px;font-size:12px;line-height:16px}
-/* 1024–1279: 72px icon rail with explicit expand/collapse control; keep top-bar brand visible so logo never vanishes at 1200–1279px. */
-.railToggle{display:none}
-.allAreasToggle{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;margin-top:8px;padding:10px 12px;border:1px solid rgba(255,255,255,.22);border-radius:var(--radius-control);background:transparent;color:var(--sidebar-fg,var(--surface));font:inherit;font-size:.875rem;font-weight:600;text-align:start;cursor:pointer}
-.allAreasToggle:hover{background:var(--nav-hover,#164A6B)}
-.allAreasToggle:focus-visible{outline:2px solid var(--sidebar-fg,var(--surface));outline-offset:2px}
-@media(min-width:1024px) and (max-width:1279px){
- .shell{display:grid;grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
- .body{display:contents}
- .shell::before{content:"";grid-column:1;grid-row:1/3;background:var(--sidebar-bg,var(--navy))}
- .top{grid-column:2;grid-row:1}
- .top .brand{display:inline-flex}
- .content{grid-column:2;grid-row:2}
- .menu,.backdrop,.sideBrand,.navHint{display:none}
- .railToggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-bottom:8px;padding:8px;background:transparent;color:var(--sidebar-fg,var(--surface));border:1px solid rgba(255,255,255,.28);border-radius:8px;font:inherit;font-size:14px;cursor:pointer}
- .railToggle:hover{background:var(--nav-hover,#164A6B)}
- .railToggle:focus-visible{outline:2px solid var(--sidebar-fg,var(--surface));outline-offset:2px}
- .sidebar{display:block;position:sticky;grid-column:1;grid-row:1/3;top:0;width:72px;height:100dvh;padding:8px 10px;z-index:auto}
- .sidebar a,.allAreasToggle{justify-content:center;padding:12px}
- .sidebar a span,.sideLabel,.railToggle span,.allAreasToggle span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
- .shell[data-rail-expanded]{grid-template-columns:252px minmax(0,1fr)}
- .shell[data-rail-expanded] .sidebar{width:252px;padding:12px}
- .shell[data-rail-expanded] .sidebar a,.shell[data-rail-expanded] .allAreasToggle{justify-content:flex-start;padding:10px 12px}
- .shell[data-rail-expanded] .railToggle{justify-content:flex-start;padding:8px 12px}
- .shell[data-rail-expanded] .sidebar a span,.shell[data-rail-expanded] .sideLabel,.shell[data-rail-expanded] .railToggle span,.shell[data-rail-expanded] .allAreasToggle span{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:normal}
-}
-
-/* Sidebar task list: the open area's openable modules and every screen of the current module (the sidebar is the only navigation). */
-.sideTasks,.sideTasks ul{list-style:none;margin:0;padding:0}
-.sideTasks{padding-inline-start:12px}
-.sideTasks ul{padding-inline-start:12px}
-@media(min-width:1024px) and (max-width:1279px){.sideTasks,.sideTasks ul{padding:0;margin-inline-start:0;border-inline-start:0}.shell[data-rail-expanded] .sideTasks{padding-inline-start:4px;margin-inline-start:20px;border-inline-start:1px solid rgba(255,255,255,.22)}.shell[data-rail-expanded] .sideTasks ul{padding-inline-start:4px;margin-inline-start:12px;border-inline-start:1px solid rgba(255,255,255,.16)}}
-/* §5 frame: content inset 24 (16 below 1024); page title 28/36 (24/32 below 768); header 64 (56 on a phone). */
-.content>#app-content,.content>.crumbs{padding-inline:24px}
-.content>#app-content{padding-block:24px}
-.shell .content :where(h1){font-size:28px;line-height:36px}
-.top{min-height:64px}
-@media(max-width:1023px){.content>#app-content,.content>.crumbs{padding-inline:16px}.content>#app-content{padding-block:16px}}
-@media(max-width:767px){.shell .content :where(h1){font-size:24px;line-height:32px}.top{min-height:56px}}
-
-/* Header search: the long hint where the bar has room, a short one where it does not, so the text is never cut mid-word. */
-.searchShort{display:none}
-@media(min-width:768px) and (max-width:1439px){.searchLong{display:none}.searchShort{display:block}.search{flex-basis:200px}}
-
-/* Icons: action blue on light surfaces (globals.css); on the navy menu and the navy menu button they take the label colour so they stay readable. */
-.sidebar svg,.menu svg{color:inherit}
-.sidebar a[aria-current="page"] svg{color:var(--nav-selected-fg,var(--navy))}
-/* Sidebar grouping: a labelled block per list, a quiet rule between blocks, and a guide line beside nested task lists. */
-.sideLabel{padding-top:12px;border-top:1px solid rgba(255,255,255,.16)}
-.sidebar nav>.homeLink+.sideLabel,.sidebar nav>.sideLabel:first-child{border-top:0;padding-top:0}
-.sidebar nav>[data-role-menu]>.sideLabel{margin-top:12px}
-.sideTasks{border-inline-start:1px solid rgba(255,255,255,.22);margin-inline-start:20px;padding-inline-start:4px}
-.sideTasks ul{border-inline-start:1px solid rgba(255,255,255,.16);margin-inline-start:12px;padding-inline-start:4px}
-.sideTasks a{min-height:44px}
-.sideTasks a[aria-current="page"]{font-weight:700}
-/* Phone drawer safe-area padding handled inside @media(max-width:1023px) above so it never collides with the 1024-1279px icon rail. */
-/* Connection chip: the dot pulses never; offline gets a clear warning outline. */
-.online[data-online="false"]{border:1px solid var(--warning)}
-/* Notification entry and sign-out keep the same square control on every width. */
-.iconButton:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.search{cursor:pointer;font:inherit;text-align:start}
-
-/* Global Ctrl+K Search Modal */
-.searchDialog{width:min(640px,calc(100vw - 24px));padding:0;border:1px solid var(--border-strong);border-radius:var(--radius-card);background:var(--surface);color:var(--text);overflow:hidden}
-.searchDialog::backdrop{background:rgba(15,23,42,.52)}
-.searchDialogHeader{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)}
+/* Patient and screen search dialog (Ctrl + K), also the frame of the keyboard-shortcuts dialog. */
+.searchDialog{width:min(640px,calc(100vw - var(--space-5)));padding:0;border:1px solid var(--border-strong);border-radius:var(--radius-dialog);background:var(--surface);color:var(--text);overflow:hidden}
+.searchDialog::backdrop{background:var(--overlay)}
+.searchDialogHeader{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border)}
 .searchDialogHeader:focus-within{border-bottom-color:var(--focus)}
 .searchDialogHeader svg{color:var(--navy);flex-shrink:0}
-.searchDialogInput{flex:1;min-width:0;min-height:44px;border:0;background:transparent;color:var(--text);font:inherit;font-size:1rem;outline:none}
-.searchDialogClose{min-width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:var(--radius-sm)}
+.searchDialogInput{flex:1;min-width:0;min-height:var(--control-height);border:0;background:transparent;color:var(--text);font:inherit;font-size:var(--type-body);outline:none}
+.searchDialogClose{min-width:var(--control-height);min-height:var(--control-height);padding:0;border:0;background:none;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:var(--radius-control)}
 .searchDialogClose:hover{background:var(--surface-hover);color:var(--navy)}
-.searchDialogBody{max-height:min(420px,56dvh);overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:12px}
-.searchDialogMeta{margin:8px 4px;font-size:.875rem;color:var(--muted)}
-.searchGroup{display:flex;flex-direction:column;gap:4px}
-.searchGroupLabel{margin:0;padding:4px 8px;font-size:.75rem;font-weight:700;letter-spacing:.04em;color:var(--muted)}
+.searchDialogBody{max-height:min(420px,56dvh);overflow-y:auto;padding:var(--space-2) var(--space-3);display:flex;flex-direction:column;gap:var(--space-3)}
+.searchDialogMeta{margin:var(--space-2) var(--space-1);font-size:var(--type-small);color:var(--muted)}
+.searchGroup{display:flex;flex-direction:column;gap:var(--space-1)}
+.searchGroupLabel{margin:0;padding:var(--space-1) var(--space-2);font-size:var(--type-helper);font-weight:700;letter-spacing:.04em;color:var(--muted)}
 .searchList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
-.searchItem{width:100%;display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--text);text-align:start;cursor:pointer}
-.searchItem:hover,.searchItem[data-active="true"]{background:var(--selected);border-color:var(--border);color:var(--navy)}
+.searchItem{width:100%;display:flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2);border:1px solid transparent;border-radius:var(--radius-control);background:transparent;color:var(--text);text-align:start;cursor:pointer}
+.searchItem:hover,.searchItem[data-active="true"]{background:var(--selected);border-color:var(--border);color:var(--selected-fg)}
 .searchItem span{flex:1;min-width:0;display:flex;flex-direction:column}
-.searchItem strong{font-size:.9375rem;font-weight:600;color:var(--navy);overflow-wrap:anywhere}
-.searchItem small{font-size:.8125rem;color:var(--muted);overflow-wrap:anywhere}
-.searchDialogFoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-top:1px solid var(--border);background:var(--surface-subtle);font-size:.8125rem;color:var(--muted)}
-.searchFullBtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--navy);font-size:.8125rem;font-weight:600;cursor:pointer}
+.searchItem strong{font-size:var(--type-body);font-weight:600;color:var(--navy);overflow-wrap:anywhere}
+.searchItem small{font-size:var(--type-helper);color:var(--muted);overflow-wrap:anywhere}
+.searchDialogFoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-2) var(--space-4);border-top:1px solid var(--border);background:var(--surface-subtle);font-size:var(--type-helper);color:var(--muted)}
+.searchFullBtn{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--space-3);border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);font-size:var(--type-helper);font-weight:600;cursor:pointer}
+.shortcutsTitle{flex:1;margin:0;font-size:var(--type-card-title);font-weight:700;color:var(--navy)}
+.shortcutsList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-2)}
+.shortcutsList li{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:var(--control-height);padding:var(--space-2) var(--space-3);border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface-subtle);font-size:var(--type-small);color:var(--text)}
+.shortcutsList kbd{flex:none;padding:2px var(--space-2);border:1px solid var(--border-strong);border-radius:var(--radius-tag);background:var(--surface);color:var(--navy);font:inherit;font-size:var(--type-helper);font-weight:700;white-space:nowrap}
 
-/* NotificationBell dropdown + live unread badge */
+/* Notification entry: unread count and a short preview of the inbox. */
 .bellWrap{position:relative}
 .bellWrap .iconButton{position:relative}
-.bellBadge{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--danger);color:#fff;font-size:.75rem;line-height:20px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;border:2px solid var(--surface)}
-.bellMenu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:60;width:min(360px,calc(100vw - 16px));background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-card);overflow:hidden}
-.bellHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface-subtle)}
-.bellHead strong{font-size:.875rem;color:var(--navy)}
-.bellMarkAll{min-height:44px;padding:6px 10px;border:0;background:none;color:var(--link);font-size:.8125rem;font-weight:600;cursor:pointer}
-.bellEmpty{margin:0;padding:18px 14px;font-size:.875rem;color:var(--muted)}
+.bellBadge{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 var(--space-1);border-radius:10px;background:var(--danger);color:var(--on-danger);font-size:var(--type-helper);line-height:20px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;border:2px solid var(--surface)}
+.bellMenu{position:absolute;inset-inline-end:0;top:calc(100% + var(--space-2));z-index:var(--layer-menu);width:min(360px,calc(100vw - var(--space-4)));background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-card);overflow:hidden}
+.bellHead{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--border);background:var(--surface-subtle)}
+.bellHead strong{font-size:var(--type-small);color:var(--navy)}
+.bellMarkAll{min-height:var(--control-height);padding:var(--space-2);border:0;background:none;color:var(--link);font-size:var(--type-helper);font-weight:600;cursor:pointer}
+.bellEmpty{margin:0;padding:var(--space-4);font-size:var(--type-small);color:var(--muted)}
 .bellList{list-style:none;margin:0;padding:0;max-height:280px;overflow-y:auto}
-.bellList li{border-bottom:1px solid var(--border);padding:10px 14px}
+.bellList li{border-bottom:1px solid var(--border);padding:var(--space-2) var(--space-4)}
 .bellList li[data-unread="true"]{background:var(--info-bg-v3)}
-.bellRow{display:flex;align-items:flex-start;gap:10px}
+.bellRow{display:flex;align-items:flex-start;gap:var(--space-2)}
 .bellUrgentIcon{color:var(--danger);flex-shrink:0;margin-top:2px}
 .bellCopy{flex:1;min-width:0}
-.bellCopy strong{display:block;font-size:.875rem;font-weight:600;color:var(--navy);overflow-wrap:anywhere}
-.bellCopy p{margin:2px 0 0;font-size:.8125rem;color:var(--muted);overflow-wrap:anywhere}
-.bellCheck{min-width:44px;min-height:44px;padding:0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--navy);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
-.bellFooterLink{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:10px 14px;background:var(--surface-subtle);color:var(--link);font-size:.875rem;font-weight:600;text-decoration:none}
+.bellCopy strong{display:block;font-size:var(--type-small);font-weight:600;color:var(--navy);overflow-wrap:anywhere}
+.bellCopy p{margin:2px 0 0;font-size:var(--type-helper);color:var(--muted);overflow-wrap:anywhere}
+.bellCheck{min-width:var(--control-height);min-height:var(--control-height);padding:0;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);color:var(--navy);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.bellFooterLink{display:flex;align-items:center;justify-content:space-between;min-height:var(--control-height);padding:var(--space-2) var(--space-4);background:var(--surface-subtle);color:var(--link);font-size:var(--type-small);font-weight:600;text-decoration:none}
 .bellFooterLink:hover{text-decoration:underline}
-.profileMenuAction{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:8px;background:transparent;color:var(--navy);font:inherit;font-size:.9375rem;text-align:start;cursor:pointer}
-.profileMenuAction:hover{background:var(--surface-hover)}
-.profileMenuAction svg{flex:none;fill:none}
-.shortcutsTitle{flex:1;margin:0;font-size:1.0625rem;font-weight:700;color:var(--navy)}
-.shortcutsList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.shortcutsList li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-subtle);font-size:.875rem;color:var(--text)}
-.shortcutsList kbd{flex:none;padding:3px 8px;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface);color:var(--navy);font:inherit;font-size:.8125rem;font-weight:700;white-space:nowrap}
+
+/* Print: the page content only. */
+@media print{
+ .shell{display:block}
+ .shell::before,.sidebar,.crumbs,.skip,.backdrop{display:none}
+ .main{padding:0}
+}

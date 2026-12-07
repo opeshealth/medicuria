@@ -1,24 +1,24 @@
-/* Medicuria document system: clean clinical typography, no gradients, shadows, glow or arbitrary color. */
-.syn-doc-app{--doc-navy:#073656;--doc-action:#1664d4;--doc-ink:#172b4d;--doc-muted:#475569;--doc-border:#d7dce1;--doc-bg:#f7f5f0;--doc-white:#fff;--doc-alert:#74440a;color:var(--doc-ink);font:400 16px/1.5 Inter,system-ui,Segoe UI,sans-serif;max-width:100%;min-width:0;background:var(--doc-bg);padding:22px}
+/* Document preview: screen controls on the global tokens; the sheet keeps paper colours. Flat, no effects. */
+.syn-doc-app{max-width:100%;min-width:0;padding:var(--space-4);background:var(--canvas);color:var(--text);font-size:var(--type-body);line-height:var(--lh-body)}
 .syn-doc-app *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 .syn-doc-app h1,.syn-doc-app h2,.syn-doc-app p{margin-top:0}
-.syn-doc-app a{color:#174ea6;text-underline-offset:3px}
-.syn-doc-app button{font:inherit;line-height:1.4;padding:10px 16px;min-height:44px;border:1px solid #70829a;border-radius:8px;color:#073656;background:#fff;cursor:pointer;white-space:normal}
-.syn-doc-app button:focus-visible,.syn-doc-app a:focus-visible{outline:3px solid #1664d4;outline-offset:3px}
-.syn-doc-app button:hover{background:#edf3f8}
-.syn-doc-app .syn-doc-print-btn{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label);font-weight:700}
-.syn-doc-app .syn-doc-print-btn:hover{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label)}
-.syn-doc-skip{position:absolute;left:-100vw;top:0;padding:12px;background:#fff;z-index:20}
-.syn-doc-skip:focus{left:12px}
-.syn-doc-toolbar,.syn-doc-outside-nav{max-width:1300px;margin:0 auto 18px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
-.syn-doc-toolbar-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.syn-doc-outside-nav{justify-content:flex-start;margin-top:22px}
-.syn-doc-meta{max-width:1180px;margin:0 auto 20px;background:#fff;border:1px solid var(--doc-border);border-radius:var(--radius-card);padding:20px}
-.syn-doc-meta h2{font-size:19px}
-.syn-doc-meta dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
-.syn-doc-meta dt{font-size:13px;color:#475569}
-.syn-doc-meta dd{margin:4px 0 0;font-weight:650;font-size:14px}
-.syn-doc-meta p{font-size:13px;color:#475569}
+.syn-doc-app a{color:var(--link)}
+.syn-doc-app :is(a,button):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.syn-doc-skip{position:absolute;inset-inline-start:-100vw;inset-block-start:0;padding:var(--space-3);background:var(--surface);z-index:20}
+.syn-doc-skip:focus{inset-inline-start:var(--space-3)}
+.syn-doc-toolbar,.syn-doc-outside-nav{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-3);margin:0 auto var(--space-4)}
+.syn-doc-toolbar a,.syn-doc-outside-nav a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height)}
+.syn-doc-toolbar-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.syn-doc-outside-nav{justify-content:flex-start;margin-top:var(--space-5)}
+.syn-doc-app svg{flex:none}
+.syn-doc-meta{max-width:var(--content-form-max);margin:0 auto var(--space-4);padding:var(--card-padding);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}
+.syn-doc-meta h2{font-size:var(--type-section-title);line-height:var(--lh-section-title);color:var(--navy)}
+.syn-doc-meta dl{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
+.syn-doc-meta dt{font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
+.syn-doc-meta dd{margin:var(--space-1) 0 0;font-weight:600}
+.syn-doc-meta p{margin:var(--space-3) 0 0;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
+@media (min-width:768px){.syn-doc-app{padding:var(--space-5)}.syn-doc-meta dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* The sheet below is the paper itself: it stays dark ink on white on screen and in print, in every theme. */
 .syn-doc-paper{width:min(100%,210mm);min-height:297mm;padding:15mm 15mm 18mm;margin:0 auto;background:#fff;border:1px solid #d7dce1;color:#172b4d;font-size:12px;line-height:1.45}
 .syn-doc-letterhead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;border-bottom:2px solid #073656;padding-bottom:11px;margin-bottom:14px;flex-wrap:wrap}
 .syn-doc-brand{display:grid;gap:4px;color:#073656}
@@ -32,7 +32,6 @@
 .syn-doc-heading{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(170px,.75fr);gap:18px;align-items:start;margin-bottom:18px}
 .syn-doc-heading h1{font-size:21px;line-height:1.28;color:#073656;font-weight:750;margin:4px 0 7px}
 .syn-doc-heading p{color:#475569;font-size:11px;line-height:1.35}
-.syn-doc-kicker{font-size:10px!important;letter-spacing:.07em;text-transform:uppercase;font-weight:800;color:#174ea6!important;margin-bottom:6px!important}
 .syn-doc-issue-box{display:grid;gap:5px;padding:10px;background:#f7f5f0;border:1px solid #d7dce1;border-radius:6px;font-size:10px}
 .syn-doc-issue-box>div{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:1px solid #d7dce1;padding-bottom:4px}
 .syn-doc-issue-box>div:last-child{border-bottom:0}
@@ -64,7 +63,7 @@
 .syn-doc-authority strong{font-size:11px;color:#073656}
 .syn-doc-authority p{color:#475569;font-size:10px;margin:4px 0 12px}
 .syn-doc-footer-row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:9px;color:#475569}
-@media(max-width:850px){.syn-doc-paper{padding:22px}.syn-doc-heading{grid-template-columns:1fr}.syn-doc-facility{text-align:left}.syn-doc-field-grid{grid-template-columns:1fr}.syn-doc-app{padding:12px}.syn-doc-toolbar>div,.syn-doc-toolbar-actions{width:100%}.syn-doc-toolbar-actions button{flex:1 1 auto}.syn-doc-letterhead{gap:12px}}
+@media(max-width:850px){.syn-doc-paper{padding:22px}.syn-doc-heading{grid-template-columns:1fr}.syn-doc-facility{text-align:left}.syn-doc-field-grid{grid-template-columns:1fr}.syn-doc-toolbar>div,.syn-doc-toolbar-actions{width:100%}.syn-doc-toolbar-actions button{flex:1 1 auto}.syn-doc-letterhead{gap:12px}}
 @media(max-width:390px){.syn-doc-paper{padding:12px}.syn-doc-heading h1{font-size:19px}.syn-doc-sample-ribbon{font-size:9px}.syn-doc-footer-row{display:block}.syn-doc-footer-row span{display:block;margin:4px 0}}
 @media(prefers-reduced-motion:reduce){.syn-doc-app *{animation:none!important;transition:none!important}}
 @media(forced-colors:active){.syn-doc-safety,.syn-doc-sample-ribbon,.syn-doc-section h2{border:1px solid CanvasText}}
@@ -105,6 +104,3 @@
 .syn-doc-lineitem-card span{border-bottom:1px solid #b9c0c9;color:#475569;font-size:12px;min-height:15px}
 @media(max-width:850px){.syn-doc-lineitem-card{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.syn-doc-lineitem-card{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
-/* Icons beside labels (flat UI rules). */
-.syn-doc-app button,.syn-doc-toolbar a,.syn-doc-outside-nav a{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}
-.syn-doc-app button svg,.syn-doc-app a svg{flex:none}

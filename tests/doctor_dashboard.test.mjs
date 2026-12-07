@@ -170,18 +170,30 @@ test("renders real rows with names, location, stay, flags and canonical links; f
 
 test("French render and persona ordering",()=>{
  const fr=render("fr");
- assert.match(fr,/Mes patients/);assert.match(fr,/Allergie à haut risque/);assert.match(fr,/Contre-signer/);assert.match(fr,/Programmé/);assert.match(fr,/À traiter maintenant/);
+ assert.match(fr,/Mes patients/);assert.match(fr,/Allergie à haut risque/);assert.match(fr,/Contre-signer/);assert.match(fr,/À traiter maintenant/);
+ // The patient lists are tabs of one card: the clinic list is a labelled tab with its count, its rows open with the tab.
+ assert.match(fr,/id="doctor-tab-clinic" aria-selected="false"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<span>Consultations du jour<\/span><span class="tabCount">1<\/span>/);
  assert.doesNotMatch(fr,/Needs attention|My patients|Nothing waiting/);
  const surgeon=render("en",fixture(),"M14");
- assert.ok(surgeon.indexOf('data-doctor-panel="theatre"')<surgeon.indexOf('data-doctor-panel="patients"'),"surgeons see the theatre list first");
- const surgeonActions=surgeon.slice(surgeon.indexOf('class="actions"'),surgeon.indexOf("</nav>",surgeon.indexOf('class="actions"')));
+ assert.match(surgeon,/role="tablist"[^>]*><button[^>]*id="doctor-tab-theatre" aria-selected="true"/,"surgeons see the theatre list first");
+ assert.ok(surgeon.indexOf('id="doctor-tab-theatre"')<surgeon.indexOf('id="doctor-tab-patients"'));
+ assert.match(surgeon,/data-lead="theatre"/);assert.match(surgeon,/data-doctor-panel="theatre" data-phase="ready"/);assert.match(surgeon,/LAP-CHOLE/);assert.match(surgeon,/Readiness not confirmed/);
+ assert.match(render("en"),/role="tablist"[^>]*><button[^>]*id="doctor-tab-patients" aria-selected="true"/);
+ const surgeonActions=surgeon.slice(surgeon.indexOf("data-home-actions"),surgeon.indexOf("</nav>",surgeon.indexOf("data-home-actions")));
  assert.match(surgeonActions,/href="\/workforce\/surgery\/theatre-schedule"[^>]*>.*?Open surgical case/,"the surgeon's first quick action opens the theatre schedule");
  assert.ok(surgeonActions.indexOf("Open surgical case")<surgeonActions.indexOf("Review readiness")&&surgeonActions.indexOf("Review readiness")<surgeonActions.indexOf("Record operation"));
- assert.equal((surgeonActions.match(/<li/g)||[]).length,5,"one compact row of five");
- const surgeonFr=render("fr",fixture(),"M14");assert.match(surgeonFr,/Ouvrir le cas chirurgical/);assert.match(surgeonFr,/Enregistrer l’intervention/);
+ assert.equal((surgeonActions.match(/<li/g)||[]).length,3,"at most three page actions (UI rules 2.3)");
+ assert.equal((surgeonActions.match(/data-primary="true"/g)||[]).length,1);assert.match(surgeonActions,/data-primary="true">(?:<svg[\s\S]*?<\/svg>)?Open surgical case/,"the first is the primary");
+ const surgeonFr=render("fr",fixture(),"M14");assert.match(surgeonFr,/Ouvrir le cas chirurgical/);assert.match(surgeonFr,/Enregistrer l’intervention/);assert.match(surgeonFr,/Programmé/,"the lead list shows its rows with French status words");
  assert.doesNotMatch(render("en"),/Open surgical case|Emergency intake|Open pending referral/,"another work area's actions are not shown");
  const quiet=render("en",fixture({phases:{labCritical:"empty"},data:{labCritical:[]}}));
- assert.match(quiet,/could not be read, so this strip may be incomplete/,"an unreadable list keeps the urgent strip honest");
+ // UI rules 2.4: a list behind the strip that failed to load says so and offers "Try again"; the strip never reads as "nothing urgent".
+ const strip=html=>html.slice(html.indexOf("data-doctor-urgent"),html.indexOf("data-consultation-queue"));
+ assert.match(strip(quiet),/data-home-failed[\s\S]*Could not be loaded\.[\s\S]*data-home-retry[^>]*>.*Try again/,"an unreadable list keeps the urgent strip honest");
+ assert.doesNotMatch(strip(quiet),/No urgent exceptions/);
+ assert.match(strip(render("en")),/data-home-failed[\s\S]*Critical lab results to acknowledge/,"the failed read is reported beside the urgent items that were read");
+ const calm=render("en",fixture({phases:{labCritical:"empty",medication:"empty",reassessment:"empty"},data:{labCritical:[],medication:[],reassessment:[]}}));
+ assert.match(strip(calm),/No urgent exceptions in the lists that could be read\./);assert.doesNotMatch(strip(calm),/data-home-failed|data-tone="urgent"/);
 });
 
 test("the workforce home switches to the doctor dashboard only for clinician areas",()=>{
@@ -201,10 +213,14 @@ test("doctor styles use tokens only: no hex colours, shadows, gradients or text 
 });
 
 
-test("v2.2 doctor visual and reading order prioritizes urgent work before shortcuts and statistics",()=>{
+test("doctor home reading order: page actions, needs attention, the main list, then secondary lists; each list once",()=>{
  for(const lang of ["en","fr"]){
   const html=render(lang);
-  const order=['data-doctor-urgent','class="actions"','data-doctor-panel="patients"','id="doctor-stats"'].map(marker=>html.indexOf(marker));
+  const order=['<h1 id="my-work"','data-home-actions','data-doctor-urgent','data-doctor-panel="patients"','data-doctor-panel="results"','data-doctor-panel="notes"'].map(marker=>html.indexOf(marker));
   assert.ok(order.every(i=>i>=0),String(order));assert.ok(order.every((i,n)=>n===0||i>order[n-1]),String(order));
+  assert.equal((html.match(/<h1[ >]/g)||[]).length,1);
+  // No second block of figures repeating the lists (UI rules 2.2).
+  assert.doesNotMatch(html,/id="doctor-stats"|At a glance|En bref/);
+  for(const panel of ["patients","results","notes"])assert.equal(html.split('data-doctor-panel="'+panel+'"').length,2,panel+" appears once");
  }
 });

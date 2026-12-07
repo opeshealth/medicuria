@@ -44,7 +44,7 @@ function Body(){
     {routes.data.items.length===0?<Empty message="mg.routeNone" hint={false}/>:
     <ul className={styles.list}>{routes.data.items.map(r=><li key={r.id} className={styles.card}><strong className={styles.mono}>{r.routeKey}</strong>
      <p className={styles.hint}>{t("mg.target")}: <span className={styles.mono}>{r.targetCellKey}</span> · {t("fl.epoch")} {r.placementEpoch} · {fmtTime(lang,r.updatedAt)}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={routeId===r.id} onClick={()=>{setRouteId(r.id);setSrc(r.targetCell);setEpoch(String(r.placementEpoch));}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></li>)}</ul>}
+     <button type="button" className="button-secondary" aria-pressed={routeId===r.id} onClick={()=>{setRouteId(r.id);setSrc(r.targetCell);setEpoch(String(r.placementEpoch));}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></li>)}</ul>}
    </>}
   </section>
   <section className={styles.panel} aria-labelledby="pl-h">
@@ -63,7 +63,7 @@ function Body(){
     <ul className={styles.list}>{migs.data.items.map(x=><li key={x.id} className={styles.card}>
      <strong className={styles.mono}>{x.sourceKey} → {x.targetKey}</strong> <Badge tone={toneFor(x.state)}>{enumLabel(lang,"mig",x.state)}</Badge>
      <p className={styles.hint}>{x.routeKey} · {t("fl.epoch")} {x.routeEpoch}{x.switchEpoch!==null?` (→ ${x.switchEpoch})`:""}{NEXT[x.state]?` · ${t("mg.next")}: ${enumLabel(lang,"step",NEXT[x.state])}`:""}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={open===x.id} onClick={()=>{setOpen(x.id);setEpoch(String(x.routeEpoch));setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
+     <button type="button" className="button-secondary" aria-pressed={open===x.id} onClick={()=>{setOpen(x.id);setEpoch(String(x.routeEpoch));setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
     </li>)}</ul>}
   </section>
   <section className={styles.panel} aria-labelledby="ms-h">
@@ -90,4 +90,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Migration(){return <FlFrame active="migration" title="mg.title" intro="mg.intro"><Body/></FlFrame>;}
+export default function Migration(){return <FlFrame active="migration" intro="mg.intro"><Body/></FlFrame>;}

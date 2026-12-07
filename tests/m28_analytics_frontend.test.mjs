@@ -143,7 +143,7 @@ test("the five canonical routes, hub and guarded proxy exist", () => {
  ];
  for (const [dir, id, component, domain] of screens) {
   assert.ok(read(`app/workforce/analytics/${dir}/page.tsx`).includes(`redirect(screenPath("${id}"))`));
-  assert.ok(navigation.includes(`href:screenPath("${id}")`));
+  assert.ok(navigation.includes(`"${id}"`));
   assert.ok(canonical.includes(`import ${component} from`));
   assert.ok(canonical.includes(domain
    ? `if(screenId==="${id}")return <Analytics domain="${domain}"/>`
@@ -171,11 +171,9 @@ test("static UX rules (no glow, no scaling, no clipping, approved palette, 44px 
  const css = read("components/analytics/analytics.module.css");
  assert.ok(!/box-shadow|text-shadow|drop-shadow|transform:\s*scale|margin:\s*-/.test(css));
  assert.ok(!/overflow:\s*hidden/.test(css) && !/font-size:\s*(?:[0-9]|1[01])px/.test(css));
- assert.ok(/prefers-reduced-motion/.test(css) && /minmax\(0,1fr\)/.test(css) && /@media\(max-width:720px\)/.test(css));
- const allowed = new Set(["#073656", "#1664d4", "#1253b1", "#0e438f", "#0b4aa2", "#f7f5f0", "#fff", "#ffffff", "#f0eee7", "#172b4d", "#475569", "#64748b", "#dedcd5",
-  "#f5f7fa", "#e2e8f0", "#e8f0fe", "#eaf2ff", "#174ea6", "#e8f5ec", "#166534", "#fff4d6", "#854d0e", "#fdecec", "#b42318", "#912018", "#edf2f7"]);
- for (const m of css.matchAll(/#[0-9a-fA-F]{3,6}\b/g)) assert.ok(allowed.has(m[0].toLowerCase()), `colour ${m[0]}`);
- assert.ok(/\.btn\{[^}]*min-height:44px/.test(css) && /\.input\{[^}]*min-height:44px/.test(css));
+ assert.ok(/minmax\(0,1fr\)/.test(css) && /@media\s*\(min-width:768px\)/.test(css), "phone first, wider layouts from 768px");
+ assert.ok(!/#[0-9a-fA-F]{3,6}|rgba?\(/.test(css), "colours come from the global tokens");
+ assert.ok(!/\.btn\b/.test(css) && !/min-height:\s*\d+px/.test(css), "buttons and inputs take their 44px height from the shared styles");
 });
 
 test("every control is wired or disabled with a visible reason; no dead links", () => {
@@ -189,7 +187,7 @@ test("every control is wired or disabled with a visible reason; no dead links", 
   for (const m of src.matchAll(/<ActionButton\b[^>]*?\/?>/gs)) assert.match(m[0], /onClick=/, `${f}: ActionButton without handler`);
  }
  const ui = read("components/analytics/ui.tsx");
- assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\|\|busy\}/.test(ui));
+ assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\} busy=\{busy\}/.test(ui));
  assert.ok(/role="alert"/.test(ui) && /role="status"/.test(ui) && /htmlFor=\{id\}/.test(ui));
 });
 

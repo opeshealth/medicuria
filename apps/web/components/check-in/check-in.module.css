@@ -1,13 +1,13 @@
 .page{box-sizing:border-box;width:100%;max-width:40rem;min-width:0;margin:0 auto;padding:var(--space-4);overflow-wrap:anywhere}
 .page *{box-sizing:border-box;max-width:100%}
 .header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3);margin-bottom:var(--space-4)}
-.header a,.link{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:48px}
+.header a,.link{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control-height)}
 .stack{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4)}
 .stack h1{margin:0;font-size:var(--type-page-title)}
 .stack p{margin:0}
-.card{display:grid;gap:var(--space-3);padding:var(--card-padding);border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface,#fff)}
+.card{display:grid;gap:var(--space-3);padding:var(--card-padding);border:1px solid var(--divider);border-radius:var(--radius-card);background:var(--surface)}
 .card h2{display:flex;align-items:center;gap:var(--space-2);margin:0;font-size:var(--type-section-title)}
 .card dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-2);margin:0}
 .card dd{margin:0;font-weight:600}
-.stack button,.stack input,.stack select{min-height:48px}
+.stack button,.stack input,.stack select{min-height:var(--control-height)}
 .stack button{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2)}

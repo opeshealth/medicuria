@@ -214,10 +214,10 @@ export function wardFigures(ward){
 
 export const NURSE_TEXT=Object.freeze({
  en:{
-  home:"My work",lists:"Worklists",listsLocked:"Your role cannot view the ward lists. Ask the system administrator if this is wrong.",panelsLocked:"Your role cannot view the other ward lists. Ask the system administrator if this is wrong.",qVitals:"Record vitals",qDose:"Open due dose",qRecordTask:"Record task",qHandover:"Handover",qOverdue:"Review overdue tasks",qCarePlan:"Review care plan",qReviewHandover:"Review handover",
+  lists:"Worklists",listsLocked:"Your role cannot view the ward lists. Ask the system administrator if this is wrong.",panelsLocked:"Your role cannot view the other ward lists. Ask the system administrator if this is wrong.",qVitals:"Record vitals",qDose:"Open due dose",qRecordTask:"Record task",qHandover:"Handover",qOverdue:"Review overdue tasks",qCarePlan:"Review care plan",qReviewHandover:"Review handover",
   deniedAll:"Your role cannot view these lists. Ask the system administrator if this is wrong.",wardFigures:"Ward occupancy",bedsOccupied:"Beds occupied",bedsFree:"Beds free",bedsOut:"Beds out of service",ofBeds:"{n} of {t}",
-  title:"Ward nursing",subtitle:"Your ward, medicines, observations and handovers for this shift.",chargeSubtitle:"Ward board, capacity and staffing for the shift in charge.",
-  ward:"Ward",chooseWard:"Choose a ward",refresh:"Refresh",asOf:"Updated {t}",urgent:"Needs attention now",
+  title:"Ward nursing",
+  ward:"Ward",chooseWard:"Choose a ward",asOf:"Updated {t}",urgent:"Needs attention now",
   u_doses:"Doses overdue",u_myTasks:"Nursing tasks overdue",u_observations:"Observation alerts open",u_duty:"On-duty alerts waiting",u_handovers:"Handovers to acknowledge",
   attention:"Act now",clear:"None waiting",open:"Open",openList:"Open full list",more:"more than ",firstPage:"From the first page of results.",
   loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",off:"This module is not switched on at this hospital.",unavailable:"Could not be read. This does not mean there is nothing waiting.",
@@ -243,10 +243,10 @@ export const NURSE_TEXT=Object.freeze({
   p_ROUTINE:"Routine",p_URGENT:"Urgent",p_ASAP:"As soon as possible",p_STAT:"Immediately",
  },
  fr:{
-  home:"Mon travail",lists:"Listes de travail",listsLocked:"Votre rôle ne permet pas de consulter les listes du service. Adressez-vous à l’administrateur du système si c’est une erreur.",panelsLocked:"Votre rôle ne permet pas de consulter les autres listes du service. Adressez-vous à l’administrateur du système si c’est une erreur.",qVitals:"Saisir les constantes",qDose:"Ouvrir une dose prévue",qRecordTask:"Enregistrer une tâche",qHandover:"Transmettre",qOverdue:"Examiner les tâches en retard",qCarePlan:"Examiner le plan de soins",qReviewHandover:"Examiner la transmission",
+  lists:"Listes de travail",listsLocked:"Votre rôle ne permet pas de consulter les listes du service. Adressez-vous à l’administrateur du système si c’est une erreur.",panelsLocked:"Votre rôle ne permet pas de consulter les autres listes du service. Adressez-vous à l’administrateur du système si c’est une erreur.",qVitals:"Saisir les constantes",qDose:"Ouvrir une dose prévue",qRecordTask:"Enregistrer une tâche",qHandover:"Transmettre",qOverdue:"Examiner les tâches en retard",qCarePlan:"Examiner le plan de soins",qReviewHandover:"Examiner la transmission",
   deniedAll:"Votre rôle ne permet pas de consulter ces listes. Adressez-vous à l’administrateur du système si c’est une erreur.",wardFigures:"Occupation du service",bedsOccupied:"Lits occupés",bedsFree:"Lits libres",bedsOut:"Lits hors service",ofBeds:"{n} sur {t}",
-  title:"Soins infirmiers du service",subtitle:"Votre service, vos médicaments, observations et transmissions pour ce poste.",chargeSubtitle:"Tableau du service, capacité et effectifs pour le poste en responsabilité.",
-  ward:"Service",chooseWard:"Choisir un service",refresh:"Actualiser",asOf:"Mis à jour à {t}",urgent:"À traiter maintenant",
+  title:"Soins infirmiers du service",
+  ward:"Service",chooseWard:"Choisir un service",asOf:"Mis à jour à {t}",urgent:"À traiter maintenant",
   u_doses:"Doses en retard",u_myTasks:"Tâches infirmières en retard",u_observations:"Alertes d’observation ouvertes",u_duty:"Alertes de garde en attente",u_handovers:"Transmissions à acquitter",
   attention:"À traiter",clear:"Rien en attente",open:"Ouvrir",openList:"Ouvrir la liste complète",more:"plus de ",firstPage:"D’après la première page de résultats.",
   loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",off:"Ce module n’est pas activé dans cet hôpital.",unavailable:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien en attente.",

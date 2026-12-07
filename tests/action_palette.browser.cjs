@@ -81,7 +81,7 @@ async function main() {
         const main = page.locator("main").last();
         await colors(main.getByRole("button", { name: label, exact: true }).first(), navy, white);
         if (id === "doctor") {
-          const search = main.getByRole("button", {name: "Search by name", exact:true});
+          const search = main.getByRole("button", {name: "Search", exact:true});
           assert.ok(await search.isDisabled());
           const contrast = await search.evaluate(el => {
             const s = getComputedStyle(el);

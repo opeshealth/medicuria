@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef} from "react";
 
-export const QUEUE_REFRESH_MS=30_000;
+const QUEUE_REFRESH_MS=30_000;
 /** Re-runs a queue read every 30 s while the page is visible and online, and again when it becomes visible or reconnects.
  * The reader must keep the rows and the selection on screen while it reads. */
 export function useAutoRefresh(refresh:()=>unknown,enabled=true,everyMs=QUEUE_REFRESH_MS){

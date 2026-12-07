@@ -6,5 +6,4 @@ export function catalogPath(id:string):string;
 export function printablePath(id:string):string;
 export function documentPath(id:string):string;
 export function portalDocumentPath(id:string):string;
-export function boundPrintablePath(id:string):string;
 export function publicPageRedirect(pathname:string,search:URLSearchParams|string):string|null;

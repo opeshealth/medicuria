@@ -47,7 +47,7 @@ function Body(){
    <div className={styles.filters}>
     <Field id="bk-k" label={t("bk.filterKind")}><select id="bk-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);setPage(0);}}><option value="">{t("common.any")}</option>{["FULL","INCREMENTAL","WAL_ARCHIVE"].map(x=><option key={x} value={x}>{enumLabel(lang,"kind",x)}</option>)}</select></Field>
     <Field id="bk-s" label={t("bk.filterStatus")}><select id="bk-s" className={styles.input} value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">{t("common.any")}</option>{["RECORDED","VERIFIED","VERIFICATION_FAILED"].map(x=><option key={x} value={x}>{enumLabel(lang,"bk",x)}</option>)}</select></Field>
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
+    <button type="button" className="button-secondary" onClick={list.reload}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
    </div>
    {list.phase==="loading"&&!list.data?<Loading/>:list.phase==="failed"||!list.data?<FailureView failure={list.failure!} onRetry={list.reload}/>:
     list.data.items.length===0?<Empty message="bk.none" hint={false}/>:<>
@@ -57,12 +57,12 @@ function Body(){
       <td className={styles.mono}>{x.snapshotId}</td><td>{enumLabel(lang,"kind",x.kind)}</td><td className={styles.mono}>{x.walStart} → {x.walEnd}</td>
       <td><Badge tone={toneFor(x.status)}>{enumLabel(lang,"bk",x.status)}</Badge></td>
       <td>{fmtTime(lang,x.retentionUntil)}{x.expired&&<> <Badge tone="danger">{t("bk.expired")}</Badge></>}</td>
-      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></td>
+      <td><button type="button" className="button-secondary" aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></td>
      </tr>)}</tbody>
     </table></div>
     <ul className={styles.cards}>{list.data.items.map(x=><li key={x.id} className={styles.card}><strong className={styles.mono}>{x.snapshotId}</strong> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"bk",x.status)}</Badge>
      <dl><dt>{t("bk.filterKind")}</dt><dd>{enumLabel(lang,"kind",x.kind)}</dd><dt>{t("bk.wal")}</dt><dd className={styles.mono}>{x.walStart} → {x.walEnd}</dd></dl>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></li>)}</ul>
+     <button type="button" className="button-secondary" aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
   </section>
@@ -98,4 +98,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Backups(){return <RlFrame active="backups" title="bk.title" intro="bk.intro"><Body/></RlFrame>;}
+export default function Backups(){return <RlFrame active="backups" intro="bk.intro"><Body/></RlFrame>;}

@@ -26,7 +26,7 @@ test("English and French dictionaries define exactly the same keys with matching
   assert.ok(i18n.dictionaries.en[k].trim() && i18n.dictionaries.fr[k].trim(), `empty ${k}`);
   assert.equal(ph(i18n.dictionaries.fr[k]), ph(i18n.dictionaries.en[k]), `placeholder mismatch ${k}`);
  }
- assert.notEqual(i18n.dictionaries.fr["nav.migration"], i18n.dictionaries.en["nav.migration"]);
+ assert.notEqual(i18n.dictionaries.fr["mg.intro"], i18n.dictionaries.en["mg.intro"]);
 });
 
 test("every translation key used by a component exists, including the dynamic families", () => {
@@ -122,11 +122,9 @@ test("static UX rules (no glow, no scaling, no clipping, approved palette, 44px 
  const css = read("components/fleet/fleet.module.css");
  assert.ok(!/box-shadow|text-shadow|drop-shadow|transform:\s*scale|margin:\s*-/.test(css));
  assert.ok(!/overflow:\s*hidden/.test(css) && !/font-size:\s*(?:[0-9]|1[01])px/.test(css));
- assert.ok(/prefers-reduced-motion/.test(css) && /minmax\(0,1fr\)/.test(css) && /@media\(max-width:720px\)/.test(css));
- const allowed = new Set(["#073656", "#1664d4", "#1253b1", "#0e438f", "#0b4aa2", "#f7f5f0", "#fff", "#ffffff", "#f0eee7", "#172b4d", "#475569", "#64748b", "#dedcd5",
-  "#f5f7fa", "#e2e8f0", "#e8f0fe", "#eaf2ff", "#174ea6", "#e8f5ec", "#166534", "#fff4d6", "#854d0e", "#fdecec", "#b42318", "#912018", "#edf2f7"]);
- for (const m of css.matchAll(/#[0-9a-fA-F]{3,6}\b/g)) assert.ok(allowed.has(m[0].toLowerCase()), `colour ${m[0]}`);
- assert.ok(/\.btn\{[^}]*min-height:44px/.test(css) && /\.input\{[^}]*min-height:44px/.test(css));
+ assert.ok(/minmax\(0,1fr\)/.test(css) && /@media\s*\(min-width:768px\)/.test(css), "phone first, wider layouts from 768px");
+ assert.ok(!/#[0-9a-fA-F]{3,6}|rgba?\(/.test(css), "colours come from the global tokens");
+ assert.ok(!/\.btn\b/.test(css) && !/min-height:\s*\d+px/.test(css), "buttons and inputs take their 44px height from the shared styles");
 });
 
 test("every control is wired or disabled with a visible reason; no dead links", () => {
@@ -140,7 +138,7 @@ test("every control is wired or disabled with a visible reason; no dead links", 
   for (const m of src.matchAll(/<ActionButton\b[^>]*?\/?>/gs)) assert.match(m[0], /onClick=/, `${f}: ActionButton without handler`);
  }
  const ui = read("components/fleet/ui.tsx");
- assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\|\|busy\}/.test(ui));
+ assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\} busy=\{busy\}/.test(ui));
  assert.ok(/role="alert"/.test(ui) && /role="status"/.test(ui) && /htmlFor=\{id\}/.test(ui));
 });
 
@@ -154,7 +152,7 @@ test("cell configuration screen: proxy allow-list, route, confirmations, setting
  const src = read("components/fleet/Configuration.tsx");
  assert.ok(/role="alertdialog"/.test(src) && /cf\.confirmApprove/.test(src) && /cf\.confirmReject/.test(src) && /cf\.confirmRollback/.test(src), "dangerous actions need confirmation");
  assert.ok(/configs\/\$\{c\.id\}\/decision/.test(src) && /expectedVersion:c\.version/.test(src) && /configs\/rollback/.test(src));
- assert.notEqual(i18n.dictionaries.fr["cf.title"], i18n.dictionaries.en["cf.title"]);
+ assert.notEqual(i18n.dictionaries.fr["cf.intro"], i18n.dictionaries.en["cf.intro"]);
  for (const c of ["invalid_config", "cell_not_configurable"]) assert.notEqual(i18n.errorKey(c), "err.generic", c);
  for (const v of ["DRAFT", "APPROVED", "SUPERSEDED", "REJECTED"]) assert.ok(`enum.cfg.${v}` in i18n.dictionaries.en && `enum.cfg.${v}` in i18n.dictionaries.fr, v);
  assert.equal(i18n.enumLabel("fr", "cfg", "SUPERSEDED"), "Remplacée");

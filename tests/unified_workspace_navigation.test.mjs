@@ -148,7 +148,7 @@ test("existing HR, analytics and billing task navigation is not duplicated by th
   const html=render({shell:id==="M28"?"platform":"workforce",route:module.screens[0].route,statuses:{[id]:"available"}});
   assert.doesNotMatch(html,/class="taskNav"/);assert.ok(html.includes(module.en));assert.ok((sidebar(html).match(/<a /g)||[]).length<=2);
  }
- for(const [file,marker] of [["apps/web/components/hr/ui.tsx",'<nav aria-label={t("nav.label")}'],["apps/web/components/analytics/ui.tsx",'<nav aria-label={t("nav.label")}'],["apps/web/components/m19/BillingWorkbench.tsx",'role="tablist"']])assert.ok(readFileSync(path.join(root,file),"utf8").includes(marker));
+ for(const [file,marker] of [["apps/web/components/hr/ui.tsx",'<h1 id="hr-heading">{screenLabel(screen,lang)}</h1>'],["apps/web/components/analytics/ui.tsx",'<h1>{screenLabel(SCREEN[active],lang)}</h1>'],["apps/web/components/m19/BillingWorkbench.tsx",'role="tablist"']])assert.ok(readFileSync(path.join(root,file),"utf8").includes(marker));
  assert.match(css,/\.crumbs\{[^}]*font-size:16px/);
 });
 

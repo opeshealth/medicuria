@@ -6,16 +6,14 @@ import {OutsideShell} from "./app-shell/ShellControls";
 import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import {refusalKind} from "../lib/app-shell/module-status.mjs";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import Link from "next/link";
-import {Download} from "lucide-react";
-import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
+import {ArrowRight,Check,Download,LogIn,LogOut,Plus,RefreshCw,RotateCcw,X} from "lucide-react";
 import {OpsLangProvider,OpsLangSwitch,Tx,codeLabel,columnLabel,useOpsLang,type TFn} from "./OpsLang";
 import {lookup,type Key,type Lang} from "../lib/ops-lang/i18n";
 import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
 import {EvidencePanel,EVIDENCE_MODULES} from "./EvidencePanel";
 import {RequiredNote} from "./dashboards/kit/Form";
-import {FacilityDateTimeInput,confirmAccessible} from "./dashboards/kit";
+import {Badge,FacilityDateTimeInput,StateMessage,TabList,TabPanel,confirmAccessible} from "./dashboards/kit";
 import {useSessionDraft} from "../lib/ui/use-session-draft";
 // ===== import slot M21 begin =====
 import {ProcurementPanel} from "./ProcurementPanel";
@@ -635,12 +633,12 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   }
   return ()=>{current=false;};
  },[selected?.id,selected?.version,state,moduleId,moduleRoute]);
- /** A stored identifier is shown as the record's title when it is loaded, otherwise shortened; the full value stays in the tooltip. */
+ /** A stored identifier is shown as the record's title when it is loaded; an identifier itself is never shown to staff. */
  const readable=(value:unknown):ReactNode=>{
   const text=String(value);
   if(!ITEM_UUID.test(text))return text;
   const known=items.find(item=>item.id===text);
-  return <span title={text}>{known?String(known.fields.title||codeLabel(t,known.recordType)):text.slice(0,8)}</span>;
+  return known?String(known.fields.title||codeLabel(t,known.recordType)):"—";
  };
  const printField=(field:Field,value:string,handler:(key:string,v:string)=>void,prefix:string)=>{
   const id=prefix+"-"+moduleId+"-"+field.key;
@@ -709,65 +707,55 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
      if((err as {status?:number}).status===401)clearPrivateDrafts();
      setState((err as {status?:number}).status===401?"signin":"unavailable");setRefusal({status:(err as {status?:number}).status,code:(err as Error).message});
      setNotice(friendly(err,t,lang));
-    })} disabled={busy}>{t("common.refresh")}</button>
-    <OutsideShell><button type="button" onClick={()=>void signOut()} disabled={busy||state!=="authorized"}>{t("wb.signOut")}</button></OutsideShell>
+    })} disabled={busy} className="button-secondary"><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
+    <OutsideShell><button type="button" className="button-secondary" onClick={()=>void signOut()} disabled={busy||state!=="authorized"}><LogOut aria-hidden="true"/>{t("wb.signOut")}</button></OutsideShell>
    </div>
   </div>
   {notice&&!(state==="unavailable"&&refusal.code==="workforce_shift_inactive")&&<p role="alert" className={styles.opsAlert}>{notice}</p>}
-  {state==="loading"&&<p role="status">{t("wb.loading")}</p>}
-  {state==="signin"&&<div className={styles.opsGate}>
-   <h2 className={styles.opsGateTitle}>{t("wb.signinRequired")}</h2>
-   <p>{t("wb.signinNote")}</p>
-   <a href="/login?workspace=operations" className={styles.opsLink}>{t("wb.signinLink")}</a>
-  </div>}
+  {state==="loading"&&<StateMessage kind="loading" message={t("wb.loading")}/>}
+  {state==="signin"&&<StateMessage kind="login" title={t("wb.signinRequired")} message={t("wb.signinNote")}
+   action={<a href="/login?workspace=operations" className={styles.opsLink}><LogIn aria-hidden="true" className="icon-md"/> {t("wb.signinLink")}</a>}/>}
   {state==="unavailable"&&<div role="alert"><RefusalState status={refusal.status} code={refusal.code}>{refusalKind(refusal.status,refusal.code)==="setup"&&<p><strong>{t("wb.unavailableTitle")}</strong> {t("wb.unavailableNote")}</p>}</RefusalState></div>}
   {state==="authorized"&&<>
    {[...attempts.current.values()].some(attempt=>attempt.uncertain)&&<section className={styles.opsPanel} aria-label={t("wb.pendingRequests")}>
     <h2>{t("wb.pendingRequests")}</h2>
     <div className={styles.opsActions}>{[...attempts.current.values()].filter(attempt=>attempt.uncertain).map((attempt,index)=>
-     <div key={attempt.key} className={styles.opsAction}><button type="button" disabled={busy} onClick={()=>void restorePending(attempt)}>
-      {t("wb.reviewRequest",{n:index+1})}
+     <div key={attempt.key} className={styles.opsAction}><button type="button" className="button-secondary" disabled={busy} onClick={()=>void restorePending(attempt)}>
+      <RefreshCw aria-hidden="true"/>{t("wb.reviewRequest",{n:index+1})}
      </button></div>)}</div>
    </section>}
    <h2 className="visually-hidden">{t("wb.workArea")}</h2>
    <div className={canCreate?styles.opsColumns:styles.opsSingle}>
     <section className={styles.opsPanel} aria-label={t("wb.records")}>
      <h3><Tx lang={lang} k="wb.records"/></h3>
-     <p className={styles.caption}>{t("wb.scopedRecords",{n:filteredViewItems.length})}</p>
-     {viewItems.length>0&&<>
-      <div className={styles.opsRecordFilterBar}>
-       <input
-        type="search"
-        value={recordQuery}
-        onChange={e=>setRecordQuery(e.target.value)}
-        placeholder={lang==="fr"?"Rechercher titre, code ou ID…":"Search title, code, or ID…"}
-        aria-label={lang==="fr"?"Filtrer les dossiers":"Filter records"}
-       />
-       {filteredViewItems.length>0&&<button type="button" className={styles.opsExportBtn} onClick={exportRecordsCsv}>
-        <Download size={16} aria-hidden="true"/>{lang==="fr"?"CSV":"Export CSV"}
-       </button>}
-      </div>
-      {statusBuckets.length>1&&<div className={styles.opsFilterChips} role="group" aria-label={lang==="fr"?"Filtrer par statut":"Filter by status"}>
-       <button type="button" aria-pressed={statusFilter==="ALL"} onClick={()=>setStatusFilter("ALL")}>
-        {lang==="fr"?"Tous":"All"} ({viewItems.length})
-       </button>
-       {statusBuckets.map(([st,cnt])=><button key={st} type="button" aria-pressed={statusFilter===st} onClick={()=>setStatusFilter(st)}>
-        {codeLabel(t,st)} ({cnt})
-       </button>)}
-      </div>}
+     {viewItems.length>0&&<div className={styles.opsRecordFilterBar}>
+      <input
+       type="search"
+       value={recordQuery}
+       onChange={e=>setRecordQuery(e.target.value)}
+       placeholder={lang==="fr"?"Rechercher un titre ou un code…":"Search a title or a code…"}
+       aria-label={lang==="fr"?"Rechercher dans la liste":"Search the list"}
+      />
+      {filteredViewItems.length>0&&<button type="button" className={styles.opsExportBtn} onClick={exportRecordsCsv}>
+       <Download size={16} aria-hidden="true"/>{lang==="fr"?"Exporter en CSV":"Export CSV"}
+      </button>}
+     </div>}
+     {viewItems.length===0?<StateMessage kind="empty" message={lang==="fr"?"Rien n'est enregistré ici pour le moment.":"Nothing is recorded here yet."}/>:<>
+      <TabList idPrefix="ops-records" label={lang==="fr"?"Filtrer par statut":"Filter by status"} active={statusFilter} onChange={setStatusFilter}
+       tabs={[{key:"ALL",label:lang==="fr"?"Tous":"All",count:viewItems.length},...statusBuckets.map(([st,cnt])=>({key:st,label:codeLabel(t,st),count:cnt}))]}/>
+      <TabPanel idPrefix="ops-records" tabKey={statusFilter} active>
+       {filteredViewItems.length===0?<StateMessage kind="empty" message={lang==="fr"?"Rien ne correspond à cette recherche.":"Nothing matches this search."}
+         action={<button type="button" className="button-secondary" onClick={()=>{setRecordQuery("");setStatusFilter("ALL");}}><RotateCcw aria-hidden="true"/>{lang==="fr"?"Effacer la recherche":"Clear the search"}</button>}/>
+        :<ul className={styles.opsRecords}>{filteredViewItems.map(item=><li key={item.id}>
+         <button type="button" onClick={()=>open(item)} disabled={busy} className={styles.opsRecord}
+          aria-pressed={selected?.id===item.id}>
+          <strong>{String(item.fields.title||codeLabel(t,item.recordType))}</strong>
+          <small>{codeLabel(t,item.recordType)} · {t("wb.version")} {item.version}</small>
+          <Badge>{codeLabel(t,item.status)}</Badge>
+         </button>
+        </li>)}</ul>}
+      </TabPanel>
      </>}
-     {viewItems.length===0?<p>{t("wb.noRecords")}</p>
-      :filteredViewItems.length===0?<p className={styles.caption}>
-       {lang==="fr"?"Aucun dossier ne correspond au filtre.":"No records match the current filter."}
-       {" "}<button type="button" onClick={()=>{setRecordQuery("");setStatusFilter("ALL");}}>{lang==="fr"?"Réinitialiser":"Reset"}</button>
-      </p>
-      :<ul className={styles.opsRecords}>{filteredViewItems.map(item=><li key={item.id}>
-       <button type="button" onClick={()=>open(item)} disabled={busy} className={styles.opsRecord}
-        aria-pressed={selected?.id===item.id}>
-        <strong>{String(item.fields.title||item.recordType)}</strong>
-        <small>{codeLabel(t,item.recordType)} · {codeLabel(t,item.status)} · v{item.version}</small>
-       </button>
-      </li>)}</ul>}
     </section>
     {canCreate&&<section className={styles.opsPanel} aria-labelledby="create-record-heading">
      <h3 id="create-record-heading">{t("wb.createTitle")}</h3>
@@ -779,28 +767,28 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
      </label>
      <form onSubmit={e=>{e.preventDefault();void createRecord();}}>
       <RequiredNote lang={lang}/>
-      {draftRestored&&<p role="status" className={styles.caption}>{lang==="fr"?"Brouillon local restauré pour cette session.":"Session draft restored."} <button type="button" onClick={()=>{setNewValues({});clearCreateDraft();}}>{lang==="fr"?"Effacer le brouillon":"Discard draft"}</button></p>}
+      {draftRestored&&<p role="status" className={styles.caption}>{lang==="fr"?"Brouillon local restauré pour cette session.":"Session draft restored."} <button type="button" className="button-secondary" onClick={()=>{setNewValues({});clearCreateDraft();}}><RotateCcw aria-hidden="true"/>{lang==="fr"?"Effacer le brouillon":"Discard draft"}</button></p>}
       <div className={styles.opsFields}>
        {fields.filter(f=>!(moduleId==="M31"&&recordType==="DOCUMENT"&&f.key==="signatureRef")&&!(f.key==="stockClass"&&recordType!=="STOCK_ITEM"))
          .map(f=>printField(f,newValues[f.key]||"",(k,v)=>setField(k,v),"create"))}
       </div>
       <button type="submit" disabled={busy||!newValues.title?.trim()||(moduleId==="M22"&&recordType==="STOCK_ITEM"&&!newValues.stockClass)} className={styles.opsPrimary}>
-       {busy?t("wb.processing"):t("wb.createRecord")}
+       <Plus aria-hidden="true"/>{busy?t("wb.processing"):t("wb.createRecord")}
       </button>
-      {createAttempt.current?.uncertain&&<button type="button" disabled={busy} onClick={()=>void createRecord(true)}>{t("wb.retrySubmittedCreate")}</button>}
+      {createAttempt.current?.uncertain&&<button type="button" className="button-secondary" disabled={busy} onClick={()=>void createRecord(true)}><RefreshCw aria-hidden="true"/>{t("wb.retrySubmittedCreate")}</button>}
      </form>
     </section>}
    </div>
    {selected&&<section className={styles.opsPanel} aria-labelledby="record-detail-heading">
     <div className={styles.opsHeader}>
-     <div><h3 id="record-detail-heading" tabIndex={-1}>{String(selected.fields.title||selected.recordType)}</h3>
-      <p className={styles.caption} title={selected.id}>{selected.id.slice(0,8)} · {codeLabel(t,selected.status)} · {t("wb.version")} {selected.version}</p></div>
-     <button type="button" disabled={busy} onClick={()=>open(null)}>{t("wb.closeDetail")}</button>
+     <div><h3 id="record-detail-heading" tabIndex={-1}>{String(selected.fields.title||codeLabel(t,selected.recordType))}</h3>
+      <p className={styles.caption}>{codeLabel(t,selected.recordType)} · {codeLabel(t,selected.status)} · {t("wb.version")} {selected.version}</p></div>
+     <button type="button" className="button-secondary" disabled={busy} onClick={()=>open(null)}><X aria-hidden="true"/>{t("wb.closeDetail")}</button>
     </div>
     {selectedAttempt&&<p className={styles.caption}>
      {codeLabel(t,selectedAttempt.kind==="transition"?
       (selectedAttempt.body as TransitionBody).action:(selectedAttempt.body as MovementBody).movement)} ·
-     <button type="button" disabled={busy} onClick={()=>{const attempt=selectedAttempt;if(attempt)void runRecordAttempt(attempt);}}>{t("wb.recordRetry")}</button>
+     <button type="button" className="button-secondary" disabled={busy} onClick={()=>{const attempt=selectedAttempt;if(attempt)void runRecordAttempt(attempt);}}><RefreshCw aria-hidden="true"/>{t("wb.recordRetry")}</button>
     </p>}
     {[...earlierDrafts.current.entries()].filter(([,draft])=>
      draft.item.cell===selected.cell&&draft.item.facility===selected.facility&&
@@ -853,7 +841,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
     {shown.length===0?<p>{t("wb.noTransition")}</p>:
      <div className={styles.opsActions}>
       {shown.map(step=><div className={styles.opsAction} key={step.action}>
-       <button type="button" disabled={busy} onClick={()=>submitRecord("transition",step)}>{codeLabel(t,step.action)}</button>
+       <button type="button" className="button-secondary" disabled={busy} onClick={()=>submitRecord("transition",step)}><ArrowRight aria-hidden="true"/>{codeLabel(t,step.action)}</button>
        <small>{codeLabel(t,step.to)}{step.makerChecker?" · "+t("wb.independentReviewer"):""}
         {step.evidence?" · "+t("wb.verified",{evidence:step.evidence}):""}</small>
       </div>)}
@@ -884,7 +872,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
        {(["lot","bin"] as const).map(k=><datalist id={"m22-stock-"+k} key={k}>{[...new Set(balances.map(b=>b[k]))].map(v=><option key={v} value={v}/>)}</datalist>)}
        <p className={styles.caption}>{t("wb.stockNote")}</p>
        <button disabled={busy||!stockValues.lot||!stockValues.bin||!stockValues.referenceCode||
-        !(Number(stockValues.quantity)>0)} type="submit">{t("wb.recordMovement")}</button>
+        !(Number(stockValues.quantity)>0)} type="submit"><Check aria-hidden="true"/>{t("wb.recordMovement")}</button>
       </form>
      </section>}
    </section>}
@@ -893,11 +881,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    {moduleId==="M21"&&<ProcurementCodeDatalists call={call}/>}
    {moduleId==="M22"&&<StoresControlPanel screenId={screenId} selectedItemId={selected&&selected.recordType==="STOCK_ITEM"?selected.id:null}/>}
    {["M21-S01","M22-S01","M23-S01","M25-S01"].includes(screenId)&&<ModuleSettingsPanel base={"/api/operations/proxy/"+moduleId+"/facility-settings"} lang={lang}/>}
-   <p className={styles.caption}>{t("wb.footer")}</p>
   </>}
-  <nav className={styles.opsBack} aria-label={t("wb.operationsNavigation")}>
-   <Link href="/workforce#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{t("wb.allModules")}</Link>
-  </nav>
  {children}
  </section></OpsLangProvider>;
 }

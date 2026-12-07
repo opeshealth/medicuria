@@ -53,7 +53,7 @@ function Body(){
       <option value="">{t("common.any")}</option>{STATES.map(x=><option key={x} value={x}>{enumLabel(lang,"cell",x)}</option>)}
      </select>
     </Field>
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{cells.reload();tenants.reload();}}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
+    <button type="button" className="button-secondary" onClick={()=>{cells.reload();tenants.reload();}}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button>
    </div>
    {cells.phase==="loading"&&!cells.data?<Loading/>:cells.phase==="failed"||!cells.data?<FailureView failure={cells.failure!} onRetry={cells.reload}/>:
     cells.data.items.length===0?<Empty message="fl.none" hint={false}/>:<>
@@ -64,15 +64,15 @@ function Body(){
       <td><Badge tone={toneFor(c.state)}>{enumLabel(lang,"cell",c.state)}</Badge></td><td className={styles.mono}>{c.placementEpoch}</td>
       <td>{c.releaseKey??t("fl.noRelease")}</td>
       <td>{c.health?<Badge tone={staleHealth(c)?"warn":toneFor(c.health)}>{enumLabel(lang,"health",c.health)}</Badge>:<Badge tone="neutral">{enumLabel(lang,"health","UNKNOWN")}</Badge>}
-       {c.healthObservedAt&&<span className={styles.hint} style={{display:"block"}}>{fmtTime(lang,c.healthObservedAt)}{staleHealth(c)?` · ${t("fl.stale")}`:""}</span>}</td>
-      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===c.id} onClick={()=>{setSel(c.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></td>
+       {c.healthObservedAt&&<span className={styles.note}>{fmtTime(lang,c.healthObservedAt)}{staleHealth(c)?` · ${t("fl.stale")}`:""}</span>}</td>
+      <td><button type="button" className="button-secondary" aria-pressed={sel===c.id} onClick={()=>{setSel(c.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button></td>
      </tr>)}</tbody>
     </table></div>
     <ul className={styles.cards}>{cells.data.items.map(c=><li key={c.id} className={styles.card}>
      <strong>{c.tenantName}</strong> <Badge tone={toneFor(c.state)}>{enumLabel(lang,"cell",c.state)}</Badge>
      <dl><dt>{t("fl.cells")}</dt><dd className={styles.mono}>{c.cellKey}</dd><dt>{t("fl.epoch")}</dt><dd>{c.placementEpoch}</dd><dt>{t("fl.release")}</dt><dd>{c.releaseKey??t("fl.noRelease")}</dd>
      <dt>{t("fl.health")}</dt><dd>{enumLabel(lang,"health",c.health??"UNKNOWN")}</dd></dl>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===c.id} onClick={()=>{setSel(c.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
+     <button type="button" className="button-secondary" aria-pressed={sel===c.id} onClick={()=>{setSel(c.id);setMsg(null);setFail(null);}}><MousePointerClick aria-hidden="true"/>{t("common.select")}</button>
     </li>)}</ul>
     <Pager page={page} size={15} total={cells.data.total} onPage={setPage}/>
    </>}
@@ -93,4 +93,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Fleet(){return <FlFrame active="fleet" title="fl.title" intro="fl.intro"><Body/></FlFrame>;}
+export default function Fleet(){return <FlFrame active="fleet" intro="fl.intro"><Body/></FlFrame>;}

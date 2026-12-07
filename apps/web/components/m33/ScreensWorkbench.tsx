@@ -1,117 +1,110 @@
 "use client";
-import {Ban,Check,ClipboardCheck,KeyRound,LogIn,MonitorSmartphone,RefreshCw,Send,ShieldAlert,Stethoscope,UserCheck,UserPlus,Users,X,type LucideIcon} from "lucide-react";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {OutsideShell} from "../app-shell/ShellControls";
-import {RefusalState} from "../app-shell/RefusalState";
+import {Ban,Check,Send,ShieldAlert,X,type LucideIcon} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useState} from "react";
-import Link from "next/link";
+import type {ReactNode} from "react";
 import {call,uuid,SCREENS} from "../../lib/m33/client";
 import {stateWord} from "../reliability/state-words";
 import {showTime} from "../../lib/facility-profile";
-import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
-import actions from "../shared-pickers/actions.module.css";
+import {Badge,Button,CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
 import {StaffField} from "./StaffField";
+import {AccessFrame,StatusBadge,refusal,useWho,useWorklist,type LoadState,type Notice} from "./AccessFrame";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
-import v from "./v24.module.css";
 
 export type ScreensId="M33-S01"|"M33-S02"|"M33-S04"|"M33-S06"|"M33-S07";
-type Locale="en"|"fr";
-type State="loading"|"ready"|"signin"|"forbidden"|"error";
 type Row=Record<string,unknown>;
-export const M33_NAV:{id:string;en:string;fr:string}[]=[
- {id:"M33-S01",en:"Workforce accounts",fr:"Comptes du personnel"},
- {id:"M33-S02",en:"Onboarding and verification",fr:"Intégration et vérification"},
- {id:"M33-S03",en:"Role and permission requests",fr:"Demandes de rôles et permissions"},
- {id:"M33-S04",en:"Clinical privilege review",fr:"Revue des privilèges cliniques"},
- {id:"M33-S05",en:"Access reviews and revocation",fr:"Revues d'accès et révocation"},
- {id:"M33-S06",en:"Sessions and authentication",fr:"Sessions et authentification"},
- {id:"M33-S07",en:"Emergency access (break-glass)",fr:"Accès d'urgence (bris de glace)"}];
-const NAV_ICONS:Record<string,LucideIcon>={"M33-S01":Users,"M33-S02":UserCheck,"M33-S03":KeyRound,"M33-S04":Stethoscope,"M33-S05":ClipboardCheck,"M33-S06":MonitorSmartphone,"M33-S07":ShieldAlert};
-export function NavIcon({id}:{id:string}){const Icon=NAV_ICONS[id];return <Icon aria-hidden="true" className={"icon-md "+v.ico}/>;}
+type Decision={kind:"verify"|"priv"|"session"|"bgreview"|"bgrevoke";id:string;person:string;approve?:boolean};
 const T={
- en:{title:"Workforce access administration",language:"Language",refresh:"Refresh",loading:"Loading…",
-  signIn:"Sign in with hospital identity",forbidden:"You are not authorized for this action or scope.",
-  failed:"The administration service is unavailable or returned an error.",none:"No records.",
-  note:"Identity and facility scope come from your verified session. Authority and maker-checker rules are enforced by the database. Evidence, contact and employment values are opaque references, never documents.",
-  ok:"Action accepted.",error:"Rejected: ",invalid:"Check the highlighted values: IDs, codes, dates and required text.",
-  confirm:"Confirm",cancel:"Cancel",status:"Status",expires:"Expires",
-  open:"Open workforce account",subject:"Staff member",org:"Organization",evidence:"Identity evidence reference",
-  contact:"Contact reference",employment:"Employment reference",roles:"Roles",rolesNone:"No role catalog configured: accounts can only be created without roles.",
+ en:{none:"No records.",noMatch:"No record matches this search.",
+  lead:{"M33-S01":"Every workforce account of this hospital, with who submitted it and who verified it.",
+   "M33-S02":"Open an account for a member of staff. A second person verifies it before it becomes active.",
+   "M33-S04":"Ask for a clinical privilege for a member of staff and decide the requests that wait for review.",
+   "M33-S06":"Sign-in sessions of staff. Withdraw a session at once when a device is lost or a person has left.",
+   "M33-S07":"Emergency access for 30 minutes on a named account. Every use is recorded and reviewed by the next staffed shift."},
+  ok:"Done.",invalid:"Complete the required fields and check that the dates are in order.",
+  cancel:"Cancel",status:"Status",expires:"Expires",actions:"Actions",
+  open:"Open workforce account",subject:"Staff member",org:"Organisation",evidence:"Identity evidence reference",
+  contact:"Contact reference",employment:"Employment reference",roles:"Roles",rolesNone:"No roles have been set up yet: accounts can only be created without roles.",
   expiresAt:"Account expiry",submitAccount:"Submit for verification",verify:"Activate verified account",reject:"Reject",
-  confirmVerify:"Confirm verification. You must not be the submitter or the subject.",confirmReject:"Confirm rejection.",
-  accounts:"Workforce accounts",pending:"Awaiting independent verification",submittedBy:"Submitted by",verifiedBy:"Verified by",
-  procedure:"Procedure",noProcedures:"No procedure catalog configured: privilege requests cannot be created until the hospital configures procedures.",
+  confirmVerify:"Activate this account? You must not be the person who submitted it or the account holder.",confirmReject:"Reject this request? Nothing is granted.",
+  accounts:"Workforce accounts",pending:"Waiting for verification by a second person",submittedBy:"Submitted by",verifiedBy:"Verified by",
+  procedure:"Procedure",noProcedures:"No procedures have been set up yet: a privilege cannot be requested until the hospital adds its procedures.",
   credential:"Credential reference",validFrom:"Valid from",validUntil:"Valid until",requestPriv:"Request privilege review",
-  approve:"Approve scoped privilege",privileges:"Clinical privileges",note2:"Decision note (required to reject)",
-  confirmApprove:"Confirm approval. You must not be the requester or the subject.",
-  sessions:"Sessions",actor:"Staff member",authenticator:"Authenticator",lastActivity:"Last activity",revoke:"Revoke session",
-  revokeTitle:"Revoke this session now",reason:"Reason (5-500 characters)",confirmRevoke:"Revoke now",revoked:"Revoked",active:"Active",
-  sessionsEmpty:"No sessions are registered. Sessions appear here once the sign-in service records them; the list of sign-in devices is not available here.",
-  bgQueue:"Emergency access review queue",bgRequest:"Request emergency access (named account, 30 minutes)",
-  bgPerms:"Permissions (eligible only)",bgReason:"Reason (mandatory, 10+ characters)",bgResource:"Patient or resource reference (optional, opaque)",
-  bgAck:"I acknowledge this access is time-boxed, audited, and will be reviewed by the next staffed shift.",
-  bgNoEligible:"No eligible emergency permissions are configured; activation is unavailable.",
-  bgActivate:"Activate policy-approved access",accept:"Record review: accepted",escalate:"Record review: escalate",
-  reviewNote:"Review note (required to escalate)",overdue:"OVERDUE",noShift:"No staffed review shift configured",deadline:"Review deadline",
+  approve:"Approve limited privilege",privileges:"Clinical privileges",note2:"Decision note",noteRequired:"Give a note to reject.",
+  confirmApprove:"Approve this privilege? You must not be the person who asked or the person who receives it.",
+  sessions:"Sessions",actor:"Staff member",authenticator:"Sign-in method",lastActivity:"Last activity",revoke:"Withdraw session",
+  revokeTitle:"Withdraw this session now",reason:"Reason (5 to 500 characters)",reasonShort:"Give a reason of at least 5 characters.",confirmRevoke:"Withdraw now",
+  confirmRevokeText:"This person is signed out at once.",revoked:"Withdrawn",active:"Active",ended:"Ended",
+  sessionsEmpty:"No sessions are recorded yet. A session appears here as soon as a member of staff signs in.",
+  bgQueue:"Emergency access review queue",bgRequest:"Request emergency access",
+  bgPerms:"Permissions",bgReason:"Reason (at least 10 characters)",bgResource:"Patient or record concerned",
+  bgAck:"I acknowledge this access is limited in time, recorded, and will be reviewed by the next staffed shift.",
+  bgNoEligible:"No permission has been set up for emergency access; it cannot be activated.",
+  bgActivate:"Activate emergency access",bgConfirm:"Activate emergency access for 30 minutes on your own account? It is recorded and reviewed.",
+  accept:"Record review: accepted",escalate:"Record review: escalate",
+  reviewNote:"Review note",reviewNoteRequired:"Give a note to escalate.",overdue:"Review overdue",noShift:"No review shift set up",deadline:"Review deadline",
   activeNow:"Active now",revokeBg:"End access now",confirmBgRevoke:"End this emergency access immediately?",reviewStatus:"Review",
-  audit:"Audit trail (hash-chained)",seq:"Seq",kind:"Event",when:"When",entry:"Entry hash",
-  bgAudit:"Emergency access audit (read-only, hash-verified)",bgAuditNote:"Verified in the database over the whole cell chain. Staff identifiers are shortened; reasons and patient references are never shown here.",
-  bgAuditLoading:"Verifying audit chain…",bgAuditForbidden:"Reviewer authority is required to read the emergency access audit.",
-  bgAuditError:"The audit could not be read or verified. Treat it as unverified.",bgAuditEmpty:"No emergency access events recorded.",
-  chainOk:"Chain verified",chainBroken:"CHAIN BROKEN from sequence ",chainLen:"entries in chain",
-  by:"Recorded by",grantRef:"Grant",linkOk:"Link",hashOk:"Hash",pass:"OK",fail:"FAIL",staff:"Staff member",ref:"Reference",hashRef:"Record check"},
- fr:{title:"Administration des accès du personnel",language:"Langue",refresh:"Actualiser",loading:"Chargement…",
-  signIn:"Connexion avec l'identité hospitalière",forbidden:"Vous n'êtes pas autorisé pour cette action ou ce périmètre.",
-  failed:"Le service d'administration est indisponible ou a renvoyé une erreur.",none:"Aucun enregistrement.",
-  note:"L'identité et l'établissement proviennent de votre session vérifiée. Les autorisations et la séparation des tâches sont appliquées par la base de données. Les preuves, contacts et références d'emploi sont des références opaques, jamais des documents.",
-  ok:"Action acceptée.",error:"Rejeté : ",invalid:"Vérifiez les valeurs : ID, codes, dates et textes obligatoires.",
-  confirm:"Confirmer",cancel:"Annuler",status:"Statut",expires:"Expire",
+  audit:"History of changes",seq:"No.",kind:"Change",when:"When",
+  bgAudit:"Emergency access record",bgAuditNote:"Checked over the whole record. Reasons and patient details are never shown here.",
+  bgAuditLoading:"Checking the record…",bgAuditForbidden:"Only a reviewer can read the emergency access record.",
+  bgAuditError:"The record could not be read or checked. Treat it as unchecked.",bgAuditEmpty:"No emergency access has been recorded.",
+  chainOk:"Record checked: complete and unchanged",chainBroken:"The record is not intact from entry ",chainLen:"entries",
+  by:"Recorded by",linkOk:"Order",hashOk:"Content",pass:"Intact",fail:"Changed"},
+ fr:{none:"Aucun enregistrement.",noMatch:"Aucun enregistrement ne correspond à cette recherche.",
+  lead:{"M33-S01":"Tous les comptes du personnel de cet hôpital, avec la personne qui les a soumis et celle qui les a vérifiés.",
+   "M33-S02":"Ouvrez un compte pour un membre du personnel. Une seconde personne le vérifie avant son activation.",
+   "M33-S04":"Demandez un privilège clinique pour un membre du personnel et décidez les demandes en attente de revue.",
+   "M33-S06":"Sessions de connexion du personnel. Retirez une session immédiatement en cas de perte d'appareil ou de départ.",
+   "M33-S07":"Accès d'urgence de 30 minutes sur un compte nominatif. Chaque usage est enregistré et revu par le prochain quart pourvu."},
+  ok:"Terminé.",invalid:"Renseignez les champs obligatoires et vérifiez l'ordre des dates.",
+  cancel:"Annuler",status:"Statut",expires:"Expire",actions:"Actions",
   open:"Ouvrir un compte du personnel",subject:"Membre du personnel",org:"Organisation",evidence:"Référence de preuve d'identité",
-  contact:"Référence de contact",employment:"Référence d'emploi",roles:"Rôles",rolesNone:"Aucun catalogue de rôles configuré : les comptes ne peuvent être créés que sans rôle.",
+  contact:"Référence de contact",employment:"Référence d'emploi",roles:"Rôles",rolesNone:"Aucun rôle n'est encore défini : les comptes ne peuvent être créés que sans rôle.",
   expiresAt:"Expiration du compte",submitAccount:"Soumettre pour vérification",verify:"Activer le compte vérifié",reject:"Rejeter",
-  confirmVerify:"Confirmer la vérification. Vous ne pouvez être ni le soumetteur ni le titulaire.",confirmReject:"Confirmer le rejet.",
-  accounts:"Comptes du personnel",pending:"En attente de vérification indépendante",submittedBy:"Soumis par",verifiedBy:"Vérifié par",
-  procedure:"Procédure",noProcedures:"Aucun catalogue de procédures configuré : aucune demande de privilège possible tant que l'établissement ne les configure pas.",
+  confirmVerify:"Activer ce compte ? Vous ne pouvez être ni la personne qui l'a soumis ni le titulaire.",confirmReject:"Rejeter cette demande ? Rien n'est accordé.",
+  accounts:"Comptes du personnel",pending:"En attente de vérification par une seconde personne",submittedBy:"Soumis par",verifiedBy:"Vérifié par",
+  procedure:"Procédure",noProcedures:"Aucune procédure n'est encore définie : aucun privilège ne peut être demandé tant que l'hôpital n'a pas ajouté ses procédures.",
   credential:"Référence de qualification",validFrom:"Valide à partir du",validUntil:"Valide jusqu'au",requestPriv:"Demander la revue d'un privilège",
-  approve:"Approuver le privilège délimité",privileges:"Privilèges cliniques",note2:"Note de décision (obligatoire pour rejeter)",
-  confirmApprove:"Confirmer l'approbation. Vous ne pouvez être ni le demandeur ni le titulaire.",
-  sessions:"Sessions",actor:"Membre du personnel",authenticator:"Authentificateur",lastActivity:"Dernière activité",revoke:"Révoquer la session",
-  revokeTitle:"Révoquer cette session maintenant",reason:"Motif (5 à 500 caractères)",confirmRevoke:"Révoquer maintenant",revoked:"Révoquée",active:"Active",
-  sessionsEmpty:"Aucune session enregistrée. Les sessions apparaissent ici dès que le service de connexion les enregistre ; la liste des moyens de connexion n'est pas disponible ici.",
-  bgQueue:"File de revue des accès d'urgence",bgRequest:"Demander un accès d'urgence (compte nominatif, 30 minutes)",
-  bgPerms:"Permissions (éligibles uniquement)",bgReason:"Motif (obligatoire, 10 caractères minimum)",bgResource:"Référence patient ou ressource (facultatif, opaque)",
-  bgAck:"Je reconnais que cet accès est limité dans le temps, journalisé et sera revu par le prochain quart de travail pourvu.",
-  bgNoEligible:"Aucune permission d'urgence éligible n'est configurée ; l'activation est indisponible.",
-  bgActivate:"Activer l'accès approuvé par la politique",accept:"Enregistrer la revue : acceptée",escalate:"Enregistrer la revue : escalade",
-  reviewNote:"Note de revue (obligatoire pour escalader)",overdue:"EN RETARD",noShift:"Aucun quart de revue pourvu configuré",deadline:"Échéance de revue",
+  approve:"Approuver le privilège délimité",privileges:"Privilèges cliniques",note2:"Note de décision",noteRequired:"Indiquez une note pour rejeter.",
+  confirmApprove:"Approuver ce privilège ? Vous ne pouvez être ni la personne qui a demandé ni celle qui le reçoit.",
+  sessions:"Sessions",actor:"Membre du personnel",authenticator:"Moyen de connexion",lastActivity:"Dernière activité",revoke:"Retirer la session",
+  revokeTitle:"Retirer cette session maintenant",reason:"Motif (5 à 500 caractères)",reasonShort:"Donnez un motif d'au moins 5 caractères.",confirmRevoke:"Retirer maintenant",
+  confirmRevokeText:"Cette personne est déconnectée immédiatement.",revoked:"Retirée",active:"Active",ended:"Terminée",
+  sessionsEmpty:"Aucune session n'est encore enregistrée. Une session apparaît ici dès qu'un membre du personnel se connecte.",
+  bgQueue:"File de revue des accès d'urgence",bgRequest:"Demander un accès d'urgence",
+  bgPerms:"Permissions",bgReason:"Motif (10 caractères minimum)",bgResource:"Patient ou dossier concerné",
+  bgAck:"Je reconnais que cet accès est limité dans le temps, enregistré et sera revu par le prochain quart de travail pourvu.",
+  bgNoEligible:"Aucune permission n'est définie pour l'accès d'urgence ; il ne peut pas être activé.",
+  bgActivate:"Activer l'accès d'urgence",bgConfirm:"Activer un accès d'urgence de 30 minutes sur votre propre compte ? Il est enregistré et revu.",
+  accept:"Enregistrer la revue : acceptée",escalate:"Enregistrer la revue : escalade",
+  reviewNote:"Note de revue",reviewNoteRequired:"Indiquez une note pour escalader.",overdue:"Revue en retard",noShift:"Aucun quart de revue défini",deadline:"Échéance de revue",
   activeNow:"Actif",revokeBg:"Terminer l'accès maintenant",confirmBgRevoke:"Terminer immédiatement cet accès d'urgence ?",reviewStatus:"Revue",
-  audit:"Piste d'audit (chaînée par empreintes)",seq:"N°",kind:"Événement",when:"Date",entry:"Empreinte",
-  bgAudit:"Audit des accès d'urgence (lecture seule, vérifié)",bgAuditNote:"Vérifié par la base de données sur toute la chaîne de la cellule. Les identifiants sont abrégés ; les motifs et références patient ne sont jamais affichés ici.",
-  bgAuditLoading:"Vérification de la chaîne d'audit…",bgAuditForbidden:"L'autorité de relecture est requise pour lire l'audit des accès d'urgence.",
-  bgAuditError:"L'audit n'a pas pu être lu ni vérifié. Considérez-le comme non vérifié.",bgAuditEmpty:"Aucun événement d'accès d'urgence enregistré.",
-  chainOk:"Chaîne vérifiée",chainBroken:"CHAÎNE ROMPUE à partir du n° ",chainLen:"entrées dans la chaîne",
-  by:"Enregistré par",grantRef:"Accès",linkOk:"Lien",hashOk:"Empreinte",pass:"OK",fail:"ÉCHEC",staff:"Membre du personnel",ref:"Référence",hashRef:"Contrôle"}
+  audit:"Historique des changements",seq:"N°",kind:"Changement",when:"Date",
+  bgAudit:"Registre des accès d'urgence",bgAuditNote:"Vérifié sur tout le registre. Les motifs et les informations des patients ne sont jamais affichés ici.",
+  bgAuditLoading:"Vérification du registre…",bgAuditForbidden:"Seul un relecteur peut lire le registre des accès d'urgence.",
+  bgAuditError:"Le registre n'a pas pu être lu ni vérifié. Considérez-le comme non vérifié.",bgAuditEmpty:"Aucun accès d'urgence n'a été enregistré.",
+  chainOk:"Registre vérifié : complet et inchangé",chainBroken:"Le registre n'est plus intact à partir de l'entrée ",chainLen:"entrées",
+  by:"Enregistré par",linkOk:"Ordre",hashOk:"Contenu",pass:"Intact",fail:"Modifié"}
 } as const;
-const ERR_FR:Record<string,string>={authority_denied:"autorisation refusée",maker_checker_violation:"séparation des tâches",
- self_onboard_forbidden:"auto-intégration interdite",self_review_forbidden:"auto-revue interdite",unknown_role:"rôle inconnu",
- unknown_procedure:"procédure inconnue",invalid_transition:"transition invalide",scope_denied:"périmètre refusé",
- permission_not_eligible:"permission non éligible",active_grant_exists:"un accès actif existe déjà",grant_still_active:"accès encore actif",
- reason_required:"motif obligatoire",note_required:"note obligatoire",account_not_active:"compte non actif",not_found:"introuvable"};
 const s=(v:unknown)=>v==null?"":String(v);
-// Display only: people appear as "Staff member" with a short reference; record hashes as a short check reference.
 const PERSON_KEYS=new Set(["subject_id","submitted_by","verified_by","actor_id","actor_ref","by_ref"]);
-const HASH_KEYS=new Set(["entry_hash","prev_hash"]);
 const TIME_KEYS=new Set(["expires_at","valid_from","valid_until","last_activity_at","granted_at","review_deadline","occurred_at"]);
-const STATE_KEYS=new Set(["status","review_status","kind"]);
+const STATE_KEYS=new Set(["status","review_status"]);
+const PATHS:Record<ScreensId,string>={"M33-S01":"accounts","M33-S02":"accounts","M33-S04":"privileges","M33-S06":"sessions","M33-S07":"break-glass"};
+const PERSON_OF:Record<ScreensId,string>={"M33-S01":"subject_id","M33-S02":"subject_id","M33-S04":"subject_id","M33-S06":"actor_id","M33-S07":"actor_id"};
 const iso=(v:string)=>new Date(v).toISOString();
-const codes=(v:string)=>v.split(",").map(x=>x.trim()).filter(Boolean);
+const sessionState=(r:Row)=>r.revoked_at?"REVOKED":r.active?"ACTIVE":"EXPIRED";
 
 export function ScreensWorkbench({screen}:{screen:ScreensId}){
  const [lang,setLang]=useShellLanguage();
  const t=T[lang];
- const [state,setState]=useState<State>("loading");
- const [notice,setNotice]=useState("");
+ const who=useWho(lang);
+ const {ask,dialog}=useConfirmDialog(lang);
+ const [state,setState]=useState<LoadState>("loading");
+ const [code,setCode]=useState("");
+ const [notice,setNotice]=useState<Notice>(null);
+ const [formError,setFormError]=useState("");
  const [busy,setBusy]=useState(false);
  const [rows,setRows]=useState<Row[]>([]);
  const [audit,setAudit]=useState<Row[]>([]);
@@ -122,20 +115,19 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  const [f,setF]=useState<Record<string,string>>({});
  const [picked,setPicked]=useState<string[]>([]);
  const [ack,setAck]=useState(false);
- const [dlg,setDlg]=useState<{kind:string;id:string;approve?:boolean}|null>(null);
+ const [dlg,setDlg]=useState<Decision|null>(null);
  const [text,setText]=useState("");
  const set=(k:string)=>(e:{target:{value:string}})=>setF({...f,[k]:e.target.value});
- const explain=(code:string)=>t.error+(lang==="fr"?ERR_FR[code]??code:code).replaceAll("_"," ");
- const path:Record<ScreensId,string>={"M33-S01":"accounts","M33-S02":"accounts","M33-S04":"privileges","M33-S06":"sessions","M33-S07":"break-glass"};
- const refresh=useCallback(async()=>{
-  setState("loading");
-  const reqs=[call<{items:Row[]}>("GET",path[screen],{base:SCREENS}),
+ /** Reads the lists. A quiet read (auto refresh, or after an action) keeps the rows and what the user typed on screen. */
+ const refresh=useCallback(async(quiet=false)=>{
+  if(!quiet)setState("loading");
+  const reqs=[call<{items:Row[]}>("GET",PATHS[screen],{base:SCREENS}),
    call<{items:Row[]}>("GET","audit",{base:SCREENS})];
   if(screen==="M33-S02")reqs.push(call<{items:string[]}>("GET","roles",{base:SCREENS}) as never);
   if(screen==="M33-S04")reqs.push(call<{items:string[]}>("GET","procedures",{base:SCREENS}) as never);
   if(screen==="M33-S07")reqs.push(call<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}) as never);
   if(screen==="M33-S07"){
-   setBga(b=>({...b,state:"loading"}));
+   if(!quiet)setBga(b=>({...b,state:"loading"}));
    void call<{chainOk:boolean;firstBadSeq:string|null;chainLength:string;entries:Row[]}>("GET","break-glass-audit",{base:SCREENS}).then(r=>{
     if(r.ok)setBga({state:"ready",chainOk:r.data.chainOk,firstBad:s(r.data.firstBadSeq),len:s(r.data.chainLength),entries:r.data.entries});
     else setBga({state:r.status===403?"forbidden":"error",chainOk:false,firstBad:"",len:"0",entries:[]});
@@ -143,163 +135,188 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   }
   const res=await Promise.all(reqs);
   const bad=res.find(r=>!r.ok);
-  if(bad&&!bad.ok){setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");setNotice(bad.code);return;}
+  if(bad&&!bad.ok){setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");setCode(bad.code);return;}
   const ok=(i:number)=>{const r=res[i];return r&&r.ok?(r.data as {items:never[]}).items:[];};
   setRows(ok(0) as Row[]);setAudit(ok(1) as Row[]);
   if(screen==="M33-S02")setRoleCatalog(ok(2) as unknown as string[]);
   if(screen==="M33-S04"||screen==="M33-S07")setOptions(ok(2) as unknown as string[]);
   setState("ready");
- },[screen]); // eslint-disable-line react-hooks/exhaustive-deps
+ },[screen]);
  useEffect(()=>{void refresh();},[refresh]);
+ useAutoRefresh(()=>refresh(true),state==="ready"&&!busy);
 
- const post=async(p:string,body:unknown,after?:()=>void)=>{
-  setBusy(true);setNotice("");
+ /** Sends one action. A refusal is shown next to the form that sent it (inForm) or as the result of the row action. */
+ const post=async(p:string,body:unknown,inForm:boolean,after?:()=>void)=>{
+  setBusy(true);setNotice(null);setFormError("");
   try{
    const r=await call("POST",p,{body,base:SCREENS});
-   if(!r.ok){setNotice(explain(r.code));return false;}
-   setNotice(t.ok);after?.();await refresh();return true;
+   if(!r.ok){if(inForm)setFormError(refusal(lang,r.code));else setNotice({ok:false,text:refusal(lang,r.code)});return false;}
+   setNotice({ok:true,text:t.ok});after?.();await refresh(true);return true;
   }finally{setBusy(false);}
  };
  const submitAccount=async()=>{
-  if(!uuid.test(f.subject||"")||!f.org?.trim()||!f.evidence?.trim()||!f.contact?.trim()||!f.employment?.trim()||!f.expires){setNotice(t.invalid);return;}
+  if(!uuid.test(f.subject||"")||!f.org?.trim()||!f.evidence?.trim()||!f.contact?.trim()||!f.employment?.trim()||!f.expires){setFormError(t.invalid);return;}
   await post("accounts",{subjectId:f.subject,organization:f.org,evidenceRef:f.evidence,contactRef:f.contact,employmentRef:f.employment,
-   roles:picked,expiresAt:iso(f.expires)},()=>{setF({});setPicked([]);});
+   roles:picked,expiresAt:iso(f.expires)},true,()=>{setF({});setPicked([]);});
  };
  const submitPriv=async()=>{
-  if(!uuid.test(f.subject||"")||!f.proc||!f.cred?.trim()||!f.evidence?.trim()||!f.from||!f.until||Date.parse(f.until)<=Date.parse(f.from)){setNotice(t.invalid);return;}
+  if(!uuid.test(f.subject||"")||!f.proc||!f.cred?.trim()||!f.evidence?.trim()||!f.from||!f.until||Date.parse(f.until)<=Date.parse(f.from)){setFormError(t.invalid);return;}
   await post("privileges",{subjectId:f.subject,procedureCode:f.proc,credentialRef:f.cred,evidenceRef:f.evidence,
-   validFrom:iso(f.from),validUntil:iso(f.until)},()=>setF({}));
+   validFrom:iso(f.from),validUntil:iso(f.until)},true,()=>setF({}));
  };
  const submitBg=async()=>{
-  if(picked.length===0||(f.reason||"").trim().length<10||!ack){setNotice(t.invalid);return;}
-  await post("break-glass",{permissions:picked,reason:f.reason,resourceRef:f.res||undefined,acknowledged:true},()=>{setF({});setPicked([]);setAck(false);});
+  if(picked.length===0||(f.reason||"").trim().length<10||!ack){setFormError(t.invalid);return;}
+  if(!(await ask({title:t.bgActivate,message:t.bgConfirm,confirmLabel:t.bgActivate,cancelLabel:t.cancel,tone:"danger"})))return;
+  await post("break-glass",{permissions:picked,reason:f.reason,resourceRef:f.res||undefined,acknowledged:true},true,()=>{setF({});setPicked([]);setAck(false);});
  };
+ /** A decision that needs no note: asked in a dialog that names the person, then sent. */
+ const decideNow=async(d:Decision)=>{
+  const [title,message]:[string,string]=d.kind==="verify"?[d.approve?t.verify:t.reject,d.approve?t.confirmVerify:t.confirmReject]
+   :d.kind==="priv"?[t.approve,t.confirmApprove]:[t.revokeBg,t.confirmBgRevoke];
+  if(!(await ask({title:title+": "+d.person,message,confirmLabel:title,cancelLabel:t.cancel,tone:d.kind==="bgrevoke"||d.approve===false?"danger":"primary"})))return;
+  if(d.kind==="verify")await post("accounts/"+d.id+"/verify",{decision:d.approve?"approve":"reject"},false);
+  else if(d.kind==="priv")await post("privileges/"+d.id+"/decision",{decision:"approve"},false);
+  else await post("break-glass/"+d.id+"/revoke",{},false);
+ };
+ /** A decision that needs a reason or a note: written in the section under the list, then sent. */
  const runDlg=async()=>{
   if(!dlg)return;
+  const note=text.trim();
   let ok=false;
-  if(dlg.kind==="verify")ok=await post("accounts/"+dlg.id+"/verify",{decision:dlg.approve?"approve":"reject"});
-  else if(dlg.kind==="priv"){
-   if(!dlg.approve&&!text.trim()){setNotice(t.invalid);return;}
-   ok=await post("privileges/"+dlg.id+"/decision",dlg.approve&&!text.trim()?{decision:"approve"}:{decision:dlg.approve?"approve":"reject",note:text.trim()});
+  if(dlg.kind==="priv"){
+   if(!note){setFormError(t.noteRequired);return;}
+   if(!(await ask({title:t.reject+": "+dlg.person,message:t.confirmReject,confirmLabel:t.reject,cancelLabel:t.cancel,tone:"danger"})))return;
+   ok=await post("privileges/"+dlg.id+"/decision",{decision:"reject",note},true);
   }else if(dlg.kind==="session"){
-   if(text.trim().length<5){setNotice(t.invalid);return;}
-   ok=await post("sessions/"+dlg.id+"/revoke",{reason:text.trim()});
+   if(note.length<5){setFormError(t.reasonShort);return;}
+   if(!(await ask({title:t.revokeTitle+": "+dlg.person,message:t.confirmRevokeText,confirmLabel:t.confirmRevoke,cancelLabel:t.cancel,tone:"danger"})))return;
+   ok=await post("sessions/"+dlg.id+"/revoke",{reason:note},true);
   }else if(dlg.kind==="bgreview"){
-   if(!dlg.approve&&!text.trim()){setNotice(t.invalid);return;}
-   ok=await post("break-glass/"+dlg.id+"/review",text.trim()?{decision:dlg.approve?"ACCEPTED":"ESCALATED",note:text.trim()}:{decision:"ACCEPTED"});
-  }else if(dlg.kind==="bgrevoke")ok=await post("break-glass/"+dlg.id+"/revoke",{});
+   if(!dlg.approve&&!note){setFormError(t.reviewNoteRequired);return;}
+   ok=await post("break-glass/"+dlg.id+"/review",note?{decision:dlg.approve?"ACCEPTED":"ESCALATED",note}:{decision:"ACCEPTED"},true);
+  }
   if(ok){setDlg(null);setText("");}
  };
- const label=M33_NAV.find(x=>x.id===screen)!;
- const toggle=(code:string)=>setPicked(p=>p.includes(code)?p.filter(x=>x!==code):[...p,code]);
- const field=(k:string,l:string,type="text",required=true,wide=false)=><Field lang={lang} label={l} required={required} wide={wide}>
+ const openDlg=(d:Decision)=>{setDlg(d);setText("");setFormError("");};
+ const toggle=(c:string)=>setPicked(p=>p.includes(c)?p.filter(x=>x!==c):[...p,c]);
+ const personOf=(r:Row)=>who(r[PERSON_OF[screen]]);
+ const list=useWorklist(screen==="M33-S02"?rows.filter(r=>r.status==="PENDING_VERIFICATION"):rows,
+  r=>screen==="M33-S06"?sessionState(r):s(screen==="M33-S07"?r.review_status:r.status),
+  r=>[personOf(r),s(r.organization),s(r.procedure_code)].join(" "),lang,"access-status");
+
+ const field=(k:string,l:string,type="text",required=true,wide=false)=><Field lang={lang} label={l} required={required} optional={!required} wide={wide}>
   {type==="datetime-local"?<FacilityDateTimeInput lang={lang} required={required} value={f[k]||""} onChange={val=>setF(prev=>({...prev,[k]:val}))}/>:<input type={type} value={f[k]||""} onChange={set(k)} autoComplete="off" spellCheck={false}/>}</Field>;
- const checks=(list:string[],empty:string)=>list.length===0?<p role="note">{empty}</p>:
+ const checks=(items:string[],empty:string)=>items.length===0?<p role="note" className={styles.note}>{empty}</p>:
   <FormSection legend={screen==="M33-S07"?t.bgPerms:t.roles} columns={2}>
-   {list.map(c=><CheckField key={c} lang={lang} label={c} checked={picked.includes(c)} onChange={()=>toggle(c)}/>)}</FormSection>;
+   {items.map(c=><CheckField key={c} lang={lang} label={stateWord(lang,c)} checked={picked.includes(c)} onChange={()=>toggle(c)}/>)}</FormSection>;
  const subject=<StaffField lang={lang} label={t.subject} value={f.subject||""} onChange={value=>setF(old=>({...old,subject:value}))}/>;
- const dialog=dlg&&<div role="alertdialog" aria-labelledby="dlg" className={styles.confirm}>
-  <p id="dlg">{dlg.kind==="verify"?(dlg.approve?t.confirmVerify:t.confirmReject):dlg.kind==="priv"?(dlg.approve?t.confirmApprove:t.confirmReject):
-   dlg.kind==="session"?t.revokeTitle:dlg.kind==="bgrevoke"?t.confirmBgRevoke:(dlg.approve?t.accept:t.escalate)}</p>
-  {(dlg.kind==="session"||(dlg.kind==="priv"&&!dlg.approve)||dlg.kind==="bgreview")&&
-   <label className={styles.field}>{dlg.kind==="session"?t.reason:dlg.kind==="bgreview"?t.reviewNote:t.note2}
-    <input value={text} maxLength={dlg.kind==="session"?500:1000} onChange={e=>setText(e.target.value)} autoFocus/></label>}
-  <div className={v.actions}><button type="button" className={dlg.kind==="session"||dlg.kind==="bgrevoke"||(dlg.kind!=="bgreview"&&!dlg.approve)?v.danger:v.primary} autoFocus={dlg.kind!=="session"&&dlg.kind!=="bgreview"&&!(dlg.kind==="priv"&&!dlg.approve)} disabled={busy} onClick={()=>void runDlg()}><Check aria-hidden="true"/>{t.confirm}</button>
-  <button type="button" className={v.secondary} onClick={()=>{setDlg(null);setText("");}}><X aria-hidden="true"/>{t.cancel}</button></div></div>;
- const table=(cols:[string,string][],data:Row[],act?:(r:Row)=>React.ReactNode,key="id")=>data.length===0?<p>{t.none}</p>:
-  <div className={styles.tableWrap}><table className={styles.table}><thead><tr>{cols.map(([k,l])=><th key={k} scope="col">{l}</th>)}{act&&<th scope="col"></th>}</tr></thead>
-   <tbody>{data.map(r=><tr key={s(r[key])}>{cols.map(([k])=><td key={k}>{cell(k,r[k])}</td>)}{act&&<td><div className={v.actions}>{act(r)}</div></td>}</tr>)}</tbody></table></div>;
- const cell=(k:string,x:unknown)=>Array.isArray(x)?(x as string[]).join(", "):
+ const cell=(k:string,x:unknown):ReactNode=>Array.isArray(x)?(x as string[]).join(", "):
   TIME_KEYS.has(k)&&s(x)?showTime(s(x)):
-  STATE_KEYS.has(k)&&/^[A-Z][A-Z_]+$/.test(s(x))?stateWord(lang,x):
-  PERSON_KEYS.has(k)&&s(x)?<><span className={v.who}>{t.staff}</span><small className={v.ref}>{t.ref} {s(x).slice(0,8)}</small></>:
-  HASH_KEYS.has(k)&&s(x)?<small className={v.ref}>{t.hashRef} {s(x).slice(0,8)}</small>:s(x);
- const btn=(l:string,fn:()=>void,Icon:LucideIcon,primary=false)=><button type="button" className={primary?v.primary:v.secondary} disabled={busy} onClick={fn}><Icon aria-hidden="true"/>{l}</button>;
- return <section className={styles.root}>
-  <header className={styles.head}>
-   <div><h1 data-module-id="M33" data-screen-id={screen} data-shared-screen-id={screen==="M33-S07"?"G-S09":undefined}>{t.title}: {label[lang]}</h1></div>
-   <OutsideShell><label className={styles.lang}>{t.language}
-    <select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
-  </header>
-  <p className={styles.notice}>{t.note}</p>
-  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de gestion des accès":"Access management tasks"}>
-   {M33_NAV.map(n=><Link data-screen-id={n.id} key={n.id} href={screenPath(n.id)} aria-current={n.id===screen?"page":undefined}><NavIcon id={n.id}/>{n[lang]}</Link>)}
-  </nav>
-  <div role="status" aria-live="polite" className={styles.status}>{/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?"":notice}</div>
-  {state==="loading"&&<p>{t.loading}</p>}
-  {state==="signin"&&<p><a href={screenPath("G-S01")}><LogIn aria-hidden="true" className={"icon-md "+v.ico}/>{t.signIn}</a></p>}
-  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" className={v.secondary} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" className={v.secondary} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></p>)}
-  {state==="ready"&&<>
-   {screen==="M33-S01"&&<section className={styles.panel} aria-labelledby="h1"><h2 id="h1">{t.accounts}</h2>
-    <Link href={screenPath("M33-S02")}><UserPlus aria-hidden="true" className={"icon-md "+v.ico}/>{t.open}</Link>
-    {table([["subject_id",t.subject],["organization",t.org],["roles",t.roles],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy],["verified_by",t.verifiedBy]],rows,undefined,"account_id")}</section>}
-   {screen==="M33-S02"&&<>
-    <section className={styles.panel} aria-labelledby="h2"><h2 id="h2">{t.open}</h2>
-     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitAccount();}}>
-      <RequiredNote lang={lang}/>
-      <FormSection legend={t.open} columns={2}>{subject}{field("org",t.org)}{field("evidence",t.evidence)}{field("contact",t.contact)}
-       {field("employment",t.employment)}{field("expires",t.expiresAt,"datetime-local")}</FormSection>
-      {checks(roleCatalog,t.rolesNone)}
-      <FormActions primary={t.submitAccount} primaryClassName={v.primary} icon={<Send aria-hidden="true"/>} busy={busy}/></form></section>
-    <section className={styles.panel} aria-labelledby="h2b"><h2 id="h2b">{t.pending}</h2>
-     {table([["subject_id",t.subject],["organization",t.org],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy]],rows,
-      r=>r.status==="PENDING_VERIFICATION"?<>{btn(t.verify,()=>setDlg({kind:"verify",id:s(r.account_id),approve:true}),Check,true)}
-       {btn(t.reject,()=>setDlg({kind:"verify",id:s(r.account_id),approve:false}),X)}</>:null,"account_id")}
-     {dialog}</section></>}
-   {screen==="M33-S04"&&<>
-    <section className={styles.panel} aria-labelledby="h4"><h2 id="h4">{t.requestPriv}</h2>
-     {options.length===0?<p role="note">{t.noProcedures}</p>:
-     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitPriv();}}>
-      <RequiredNote lang={lang}/>
-      <FormSection legend={t.requestPriv} columns={2}>{subject}
-       <Field lang={lang} label={t.procedure} required><select value={f.proc||""} onChange={set("proc")}>
-        <option value=""></option>{options.map(o=><option key={o} value={o}>{o}</option>)}</select></Field>
-       {field("cred",t.credential)}{field("evidence",t.evidence)}{field("from",t.validFrom,"datetime-local")}{field("until",t.validUntil,"datetime-local")}</FormSection>
-      <FormActions primary={t.requestPriv} primaryClassName={v.primary} icon={<Send aria-hidden="true"/>} busy={busy}/></form>}</section>
-    <section className={styles.panel} aria-labelledby="h4b"><h2 id="h4b">{t.privileges}</h2>
-     {table([["subject_id",t.subject],["procedure_code",t.procedure],["credential_ref",t.credential],["valid_from",t.validFrom],["valid_until",t.validUntil],["status",t.status],["decision_note",t.note2]],rows,
-      r=>r.status==="PENDING"?<>{btn(t.approve,()=>setDlg({kind:"priv",id:s(r.privilege_id),approve:true}),Check,true)}
-       {btn(t.reject,()=>setDlg({kind:"priv",id:s(r.privilege_id),approve:false}),X)}</>:null,"privilege_id")}
-     {dialog}</section></>}
-   {screen==="M33-S06"&&<section className={styles.panel} aria-labelledby="h6"><h2 id="h6">{t.sessions}</h2>
-    {rows.length===0&&<p role="note">{t.sessionsEmpty}</p>}
-    {rows.length>0&&table([["actor_id",t.actor],["authenticator",t.authenticator],["last_activity_at",t.lastActivity],["expires_at",t.expires],["status",t.status]],
-     rows.map(r=>({...r,status:r.revoked_at?t.revoked+(r.revoke_reason?": "+s(r.revoke_reason):""):r.active?t.active:"—"})),
-     r=>r.active&&!r.revoked_at?btn(t.revoke,()=>{setDlg({kind:"session",id:s(r.session_ref)});setText("");},Ban):null,"session_ref")}
-    {dialog}</section>}
-   {screen==="M33-S07"&&<>
-    <section className={styles.panel} aria-labelledby="h7a"><h2 id="h7a">{t.bgRequest}</h2>
-     {options.length===0?<p role="note">{t.bgNoEligible}</p>:
-     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitBg();}}>
-      <RequiredNote lang={lang}/>
-      {checks(options,t.bgNoEligible)}
-      <FormSection legend={t.bgRequest}>{field("reason",t.bgReason)}{field("res",t.bgResource,"text",false)}
-       <CheckField lang={lang} label={t.bgAck} required checked={ack} onChange={setAck}/></FormSection>
-      <FormActions primary={t.bgActivate} primaryClassName={v.danger} icon={<ShieldAlert aria-hidden="true"/>} busy={busy} disabled={!ack}/></form>}</section>
-    <section className={styles.panel} aria-labelledby="h7b"><h2 id="h7b">{t.bgQueue}</h2>
-     {table([["actor_id",t.actor],["permissions",t.bgPerms],["reason",t.bgReason],["granted_at",t.when],["expires_at",t.expires],
-      ["review_deadline",t.deadline],["flag",t.status],["review_status",t.reviewStatus]],
-      rows.map(r=>({...r,flag:[r.overdue?t.overdue:"",r.no_review_shift_configured?t.noShift:"",r.currently_active?t.activeNow:""].filter(Boolean).join(" · ")})),
-      r=><>{r.currently_active&&!r.revoked_at?<>{btn(t.revokeBg,()=>setDlg({kind:"bgrevoke",id:s(r.grant_id)}),Ban)}</>:null}
-       {r.review_status==="PENDING"&&!r.currently_active?<>{btn(t.accept,()=>{setDlg({kind:"bgreview",id:s(r.grant_id),approve:true});setText("");},Check,true)}
-        {btn(t.escalate,()=>{setDlg({kind:"bgreview",id:s(r.grant_id),approve:false});setText("");},ShieldAlert)}</>:null}</>,"grant_id")}
-     {dialog}</section></>}
-   {screen==="M33-S07"&&<section className={styles.panel} aria-labelledby="bga"><h2 id="bga">{t.bgAudit}</h2>
-    <p role="note">{t.bgAuditNote}</p>
-    {bga.state==="loading"&&<p role="status">{t.bgAuditLoading}</p>}
-    {bga.state==="forbidden"&&<p role="alert">{t.bgAuditForbidden}</p>}
-    {bga.state==="error"&&<p role="alert">{t.bgAuditError}</p>}
+  STATE_KEYS.has(k)?<StatusBadge lang={lang} code={x}/>:
+  k==="kind"?stateWord(lang,x):
+  PERSON_KEYS.has(k)?who(x):
+  x as ReactNode;
+ const table=(caption:string,cols:[string,string][],data:Row[],key:string,act?:(r:Row)=>ReactNode,filtered=false)=>
+  <WorklistTable caption={caption} rows={data} rowKey={r=>s(r[key])} state={data.length===0?{kind:"empty",message:filtered?t.noMatch:t.none}:undefined}
+   columns={[...cols.map(([k,l])=>({key:k,label:l,render:(r:Row)=>cell(k,r[k])})),...(act?[{key:"actions",label:t.actions,render:(r:Row)=><div className={styles.actions}>{act(r)}</div>}]:[])]}/>;
+ const btn=(l:string,fn:()=>void,icon:LucideIcon)=><Button icon={icon} disabled={busy} onClick={fn}>{l}</Button>;
+ const tabbed=(node:ReactNode)=><>{list.controls}<TabPanel idPrefix="access-status" tabKey={list.active} active>{node}</TabPanel></>;
+ const decision=dlg&&<form className={styles.decision} noValidate aria-labelledby="decision-title" onSubmit={e=>{e.preventDefault();void runDlg();}}>
+  <h3 id="decision-title">{dlg.kind==="session"?t.revokeTitle:dlg.kind==="priv"?t.reject:dlg.approve?t.accept:t.escalate}: {dlg.person}</h3>
+  <Field lang={lang} label={dlg.kind==="session"?t.reason:dlg.kind==="bgreview"?t.reviewNote:t.note2} required={dlg.kind!=="bgreview"||!dlg.approve} optional={dlg.kind==="bgreview"&&dlg.approve} error={formError||undefined}>
+   <input value={text} maxLength={dlg.kind==="session"?500:1000} onChange={e=>setText(e.target.value)} autoFocus/></Field>
+  <FormActions primary={dlg.kind==="session"?t.confirmRevoke:dlg.kind==="priv"?t.reject:dlg.approve?t.accept:t.escalate} primaryClassName={dlg.kind==="bgreview"?"button-secondary":"button-danger"}
+   icon={dlg.kind==="session"?<Ban aria-hidden="true"/>:dlg.kind==="bgreview"&&dlg.approve?<Check aria-hidden="true"/>:<X aria-hidden="true"/>} busy={busy}
+   secondary={<Button icon={X} onClick={()=>{setDlg(null);setText("");setFormError("");}}>{t.cancel}</Button>}/>
+ </form>;
+ return <AccessFrame screen={screen} lang={lang} setLang={setLang} state={state} code={code} notice={notice} onRetry={()=>void refresh()} lead={t.lead[screen]}>
+  {dialog}
+  {screen==="M33-S01"&&<Panel title={t.accounts}>
+   {tabbed(table(t.accounts,[["subject_id",t.subject],["organization",t.org],["roles",t.roles],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy],["verified_by",t.verifiedBy]],list.shown,"account_id",undefined,list.filtered))}</Panel>}
+  {screen==="M33-S02"&&<>
+   <Panel title={t.pending}>
+    {table(t.pending,[["subject_id",t.subject],["organization",t.org],["status",t.status],["expires_at",t.expires],["submitted_by",t.submittedBy]],list.shown,"account_id",
+     r=><>{btn(t.verify,()=>void decideNow({kind:"verify",id:s(r.account_id),person:personOf(r),approve:true}),Check)}
+      {btn(t.reject,()=>void decideNow({kind:"verify",id:s(r.account_id),person:personOf(r),approve:false}),X)}</>)}</Panel>
+   <Panel title={t.open}>
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitAccount();}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.open} columns={2}>{subject}{field("org",t.org)}{field("evidence",t.evidence)}{field("contact",t.contact)}
+      {field("employment",t.employment)}{field("expires",t.expiresAt,"datetime-local")}</FormSection>
+     {checks(roleCatalog,t.rolesNone)}
+     <FormError message={formError}/>
+     <FormActions primary={t.submitAccount} icon={<Send aria-hidden="true"/>} busy={busy}/></form></Panel></>}
+  {screen==="M33-S04"&&<>
+   <Panel title={t.privileges}>
+    {tabbed(table(t.privileges,[["subject_id",t.subject],["procedure_code",t.procedure],["credential_ref",t.credential],["valid_from",t.validFrom],["valid_until",t.validUntil],["status",t.status],["decision_note",t.note2]],list.shown,"privilege_id",
+     r=>r.status==="PENDING"?<>{btn(t.approve,()=>void decideNow({kind:"priv",id:s(r.privilege_id),person:personOf(r),approve:true}),Check)}
+      {btn(t.reject,()=>openDlg({kind:"priv",id:s(r.privilege_id),person:personOf(r),approve:false}),X)}</>:null,list.filtered))}
+    {decision}</Panel>
+   <Panel title={t.requestPriv}>
+    {options.length===0?<StateMessage kind="unavailable" message={t.noProcedures}/>:
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitPriv();}}>
+     <RequiredNote lang={lang}/>
+     <FormSection legend={t.requestPriv} columns={2}>{subject}
+      <Field lang={lang} label={t.procedure} required><select value={f.proc||""} onChange={set("proc")}>
+       <option value="">—</option>{options.map(o=><option key={o} value={o}>{stateWord(lang,o)}</option>)}</select></Field>
+      {field("cred",t.credential)}{field("evidence",t.evidence)}{field("from",t.validFrom,"datetime-local")}{field("until",t.validUntil,"datetime-local")}</FormSection>
+     <FormError message={dlg?null:formError}/>
+     <FormActions primary={t.requestPriv} icon={<Send aria-hidden="true"/>} busy={busy}/></form>}</Panel></>}
+  {screen==="M33-S06"&&<Panel title={t.sessions}>
+   {rows.length===0?<StateMessage kind="empty" message={t.sessionsEmpty}/>:tabbed(<WorklistTable caption={t.sessions} rows={list.shown} rowKey={r=>s(r.session_ref)}
+    state={list.shown.length===0?{kind:"empty",message:t.noMatch}:undefined} columns={[
+     {key:"actor",label:t.actor,render:r=>who(r.actor_id)},
+     {key:"authenticator",label:t.authenticator,render:r=>stateWord(lang,r.authenticator)},
+     {key:"last",label:t.lastActivity,render:r=>cell("last_activity_at",r.last_activity_at)},
+     {key:"expires",label:t.expires,render:r=>cell("expires_at",r.expires_at)},
+     {key:"status",label:t.status,render:r=>r.revoked_at?<><Badge tone="urgent">{t.revoked}</Badge>{r.revoke_reason?" "+s(r.revoke_reason):""}</>:<Badge tone={r.active?"good":undefined}>{r.active?t.active:t.ended}</Badge>},
+     {key:"actions",label:t.actions,render:r=>r.active&&!r.revoked_at?btn(t.revoke,()=>openDlg({kind:"session",id:s(r.session_ref),person:who(r.actor_id)}),Ban):null}
+    ]}/>)}
+   {decision}</Panel>}
+  {screen==="M33-S07"&&<>
+   <Panel title={t.bgQueue}>
+    {tabbed(<WorklistTable caption={t.bgQueue} rows={list.shown} rowKey={r=>s(r.grant_id)} state={list.shown.length===0?{kind:"empty",message:list.filtered?t.noMatch:t.none}:undefined}
+     rowTone={r=>r.overdue?"urgent":undefined} columns={[
+      {key:"actor",label:t.actor,render:r=>who(r.actor_id)},
+      {key:"perms",label:t.bgPerms,render:r=>cell("permissions",r.permissions)},
+      {key:"reason",label:t.bgReason,render:r=>s(r.reason)},
+      {key:"granted",label:t.when,render:r=>cell("granted_at",r.granted_at)},
+      {key:"expires",label:t.expires,render:r=>cell("expires_at",r.expires_at)},
+      {key:"deadline",label:t.deadline,render:r=>cell("review_deadline",r.review_deadline)},
+      {key:"flag",label:t.status,render:r=><span className={styles.actions}>{Boolean(r.overdue)&&<Badge tone="urgent">{t.overdue}</Badge>}{Boolean(r.no_review_shift_configured)&&<Badge tone="warning">{t.noShift}</Badge>}{Boolean(r.currently_active)&&<Badge tone="info">{t.activeNow}</Badge>}</span>},
+      {key:"review",label:t.reviewStatus,render:r=><StatusBadge lang={lang} code={r.review_status}/>},
+      {key:"actions",label:t.actions,render:r=><div className={styles.actions}>
+       {r.currently_active&&!r.revoked_at?btn(t.revokeBg,()=>void decideNow({kind:"bgrevoke",id:s(r.grant_id),person:who(r.actor_id)}),Ban):null}
+       {r.review_status==="PENDING"&&!r.currently_active?<>{btn(t.accept,()=>openDlg({kind:"bgreview",id:s(r.grant_id),person:who(r.actor_id),approve:true}),Check)}
+        {btn(t.escalate,()=>openDlg({kind:"bgreview",id:s(r.grant_id),person:who(r.actor_id),approve:false}),ShieldAlert)}</>:null}</div>}
+     ]}/>)}
+    {decision}</Panel>
+   <Panel title={t.bgRequest}>
+    {options.length===0?<StateMessage kind="unavailable" message={t.bgNoEligible}/>:
+    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submitBg();}}>
+     <RequiredNote lang={lang}/>
+     {checks(options,t.bgNoEligible)}
+     <FormSection legend={t.bgRequest}>{field("reason",t.bgReason)}{field("res",t.bgResource,"text",false)}
+      <CheckField lang={lang} label={t.bgAck} required checked={ack} onChange={setAck}/></FormSection>
+     <FormError message={dlg?null:formError}/>
+     <FormActions primary={t.bgActivate} primaryClassName="button-danger" icon={<ShieldAlert aria-hidden="true"/>} busy={busy} disabled={!ack}/></form>}</Panel>
+   <Panel title={t.bgAudit} description={t.bgAuditNote}>
+    {bga.state==="loading"&&<StateMessage kind="loading" message={t.bgAuditLoading}/>}
+    {bga.state==="forbidden"&&<StateMessage kind="denied" message={t.bgAuditForbidden}/>}
+    {bga.state==="error"&&<StateMessage kind="error" lang={lang} message={t.bgAuditError} onRetry={()=>void refresh(true)}/>}
     {bga.state==="ready"&&<>
-     <p role={bga.chainOk?"status":"alert"}>{bga.chainOk?t.chainOk:t.chainBroken+bga.firstBad} — {bga.len} {t.chainLen}</p>
-     {bga.entries.length===0?<p role="note">{t.bgAuditEmpty}</p>:
-      table([["seq",t.seq],["kind",t.kind],["grant_id",t.grantRef],["actor_ref",t.actor],["by_ref",t.by],["occurred_at",t.when],
-       ["entry_hash",t.entry],["link",t.linkOk],["hash",t.hashOk]],
-       bga.entries.map(a=>({...a,grant_id:s(a.grant_id).slice(0,8),entry_hash:s(a.entry_hash),
-        link:a.link_ok?t.pass:t.fail,hash:a.hash_ok?t.pass:t.fail})),undefined,"seq")}</>}</section>}
-   {screen!=="M33-S07"&&<section className={styles.panel} aria-labelledby="au"><h2 id="au">{t.audit}</h2>
-    {table([["seq",t.seq],["kind",t.kind],["actor_id",t.actor],["occurred_at",t.when],["entry_hash",t.entry]],
-     audit,undefined,"seq")}</section>}
-  </>}
- </section>;
+     <p role={bga.chainOk?"status":"alert"}><Badge tone={bga.chainOk?"good":"urgent"}>{bga.chainOk?t.chainOk:t.chainBroken+bga.firstBad}</Badge> {bga.len} {t.chainLen}</p>
+     {bga.entries.length===0?<StateMessage kind="empty" message={t.bgAuditEmpty}/>:
+      <WorklistTable caption={t.bgAudit} rows={bga.entries} rowKey={a=>s(a.seq)} columns={[
+       {key:"seq",label:t.seq,numeric:true,render:a=>s(a.seq)},
+       {key:"when",label:t.when,render:a=>cell("occurred_at",a.occurred_at)},
+       {key:"kind",label:t.kind,render:a=>stateWord(lang,a.kind)},
+       {key:"actor",label:t.actor,render:a=>who(a.actor_ref)},
+       {key:"by",label:t.by,render:a=>who(a.by_ref)},
+       {key:"link",label:t.linkOk,render:a=><Badge tone={a.link_ok?"good":"urgent"}>{a.link_ok?t.pass:t.fail}</Badge>},
+       {key:"hash",label:t.hashOk,render:a=><Badge tone={a.hash_ok?"good":"urgent"}>{a.hash_ok?t.pass:t.fail}</Badge>}
+      ]}/>}</>}</Panel></>}
+  {screen!=="M33-S07"&&<Panel title={t.audit}>
+   {table(t.audit,[["occurred_at",t.when],["kind",t.kind],["actor_id",t.actor]],audit,"seq")}</Panel>}
+ </AccessFrame>;
 }

@@ -1,100 +1,120 @@
 "use client";
-import {Check,X} from "lucide-react";
+import {Check,RefreshCw} from "lucide-react";
+import {useCallback,useEffect,useState} from "react";
 import {moduleLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useRef,useState} from "react";
-import styles from "../../app/workforce/operations/operations.module.css";
 import {call,OperationsError} from "../../lib/m29/api";
 import {REVIEWABLE,STRINGS,actionBlocked,actionsFor,transitionBody} from "../../lib/m29/hierarchy";
-import type {Impact,Locale,Strings} from "../../lib/m29/hierarchy";
-import {M29ScreenFrame,type LoadState} from "./M29ScreenFrame";
-import {stateWord} from "../reliability/state-words";
+import type {Impact,Strings} from "../../lib/m29/hierarchy";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-const stamp=(v:string|null|undefined)=>!v?"":Number.isNaN(Date.parse(v))?v:showTime(v);
+import {Badge,ConfirmDialog,Panel,StateMessage,TabList,TabPanel} from "../dashboards/kit";
+import {stateWord} from "../reliability/state-words";
+import {M29ScreenFrame,type LoadState} from "./M29ScreenFrame";
+import {AREA,fieldWord,fill,isId,type Locale} from "./text";
+import styles from "./m29.module.css";
 
 type Item={id:string;recordType:string;status:string;version:number;fields:Record<string,string|number>};
-const label=(t:Strings,prefix:"action_"|"blocker_",code:string)=>(t as Record<string,string>)[prefix+code]||code.replaceAll("_"," ");
-/** M29-S04: dependency impact of the selected change and its publication decision. */
+type Tab="waiting"|"published"|"withdrawn";
+const TABS:Record<Tab,string[]>={waiting:["REVIEWED","SERVICE_REVIEWED"],published:["PUBLISHED","SERVICE_PUBLISHED"],withdrawn:["SUPERSEDED"]};
+const WORDS={
+ en:{lead:"Reviewed changes to departments and services: what they affect, and the decision to publish, withdraw or roll back.",tabs:"Changes by state",
+  waiting:"Awaiting publication",published:"Published",withdrawn:"Withdrawn",noneWaiting:"Nothing is waiting for publication.",nonePublished:"Nothing is published yet.",noneWithdrawn:"Nothing has been withdrawn.",
+  detailLoading:"Loading what this change affects…",detailFailed:"What this change affects could not be loaded.",area:"Work area",
+  confirmBody:"{action}: {name}. The decision is recorded with your name and applies at once.",notDone:"Not done. Nothing was changed; try again.",notAllowed:"Your role cannot take this decision."},
+ fr:{lead:"Modifications révisées des services et prestations : ce qu'elles touchent, et la décision de publier, retirer ou revenir en arrière.",tabs:"Modifications par état",
+  waiting:"En attente de publication",published:"Publié",withdrawn:"Retiré",noneWaiting:"Rien n'attend de publication.",nonePublished:"Rien n'est encore publié.",noneWithdrawn:"Rien n'a été retiré.",
+  detailLoading:"Chargement de ce que cette modification touche…",detailFailed:"Ce que cette modification touche n'a pas pu être chargé.",area:"Domaine",
+  confirmBody:"{action} : {name}. La décision est enregistrée avec votre nom et s'applique aussitôt.",notDone:"Non effectué. Rien n'a été modifié ; réessayez.",notAllowed:"Votre rôle ne permet pas de prendre cette décision."}
+} satisfies Record<Locale,Record<string,string>>;
+const stamp=(v:string|null|undefined)=>!v?"":Number.isNaN(Date.parse(v))?v:showTime(v);
+const label=(t:Strings,prefix:"action_"|"blocker_",code:string,locale:Locale)=>(t as Record<string,string>)[prefix+code]||stateWord(locale,code);
+const shown=(v:string)=>!v||isId(v)?"—":v;
+
+/** Changes to departments and services after review: what each one affects, and its publication decision. */
 export function M29ImpactScreen({name,nameFr}:{name:string;nameFr:string}){
  const [locale,setLocale]=useShellLanguage();
  useFacilityProfile();
- const t=STRINGS[locale];
+ const t=STRINGS[locale],a=AREA[locale],w=WORDS[locale];
  const [state,setState]=useState<LoadState>("loading");
- const [notice,setNotice]=useState("");
  const [items,setItems]=useState<Item[]>([]);
+ const [tab,setTab]=useState<Tab>("waiting");
  const [selected,setSelected]=useState<string|null>(null);
  const [impact,setImpact]=useState<Impact|null>(null);
+ const [impactFailed,setImpactFailed]=useState(false);
  const [pending,setPending]=useState<string|null>(null);
  const [busy,setBusy]=useState(false);
- const confirmRef=useRef<HTMLButtonElement>(null);
- const fail=(e:unknown)=>{
-  const status=e instanceof OperationsError?e.status:0;
-  setState(status===401?"signin":status===403?"forbidden":"unavailable");
-  setNotice(e instanceof Error?e.message.replaceAll("_"," "):"");
- };
+ const [notice,setNotice]=useState<{ok:boolean;text:string}|null>(null);
  const loadItems=useCallback(async()=>{
-  try{setItems(await call<Item[]>("M29/items?limit=100"));setState("authorized");}catch(e){fail(e);}
+  try{setItems(await call<Item[]>("M29/items?limit=100"));setState("authorized");}
+  catch(e){const status=e instanceof OperationsError?e.status:0;setState(status===401?"signin":status===403?"forbidden":"unavailable");}
  },[]);
  const loadImpact=useCallback(async(id:string)=>{
-  setImpact(null);
+  setImpact(null);setImpactFailed(false);
   try{setImpact(await call<Impact>("M29/items/"+id+"/impact"));}
-  catch(e){if(e instanceof OperationsError&&e.status===401)fail(e);else setNotice(e instanceof Error?e.message.replaceAll("_"," "):"");}
+  catch(e){if(e instanceof OperationsError&&e.status===401)setState("signin");else setImpactFailed(true);}
  },[]);
- useEffect(()=>{loadItems();},[loadItems]);
- useEffect(()=>{if(selected)loadImpact(selected);else setImpact(null);},[selected,loadImpact]);
- useEffect(()=>{if(pending)confirmRef.current?.focus();},[pending]);
+ useEffect(()=>{void loadItems();},[loadItems]);
+ useEffect(()=>{if(selected)void loadImpact(selected);else setImpact(null);},[selected,loadImpact]);
+ const queue=items.filter(i=>REVIEWABLE.has(i.status));
+ const inTab=(key:Tab)=>queue.filter(i=>TABS[key].includes(i.status));
+ const chosen=queue.find(i=>i.id===selected);
+ const title=(i:Item)=>String(i.fields.title||stateWord(locale,i.recordType));
  const decide=async()=>{
   if(!impact||!pending)return;
-  setBusy(true);setNotice("");
+  setBusy(true);setNotice(null);
   try{
    await call("M29/items/"+impact.itemId+"/transitions",{method:"POST",body:transitionBody(pending,impact,crypto.randomUUID())});
-   setNotice(t.done);setPending(null);
+   setNotice({ok:true,text:t.done});
    await loadItems();await loadImpact(impact.itemId);
-  }catch(e){setPending(null);setNotice(t.failed+(e instanceof Error?e.message.replaceAll("_"," "):""));}
-  finally{setBusy(false);}
+  }catch(e){setNotice({ok:false,text:e instanceof OperationsError&&(e.status===401||e.status===403)?w.notAllowed:w.notDone});}
+  finally{setBusy(false);setPending(null);}
  };
- const queue=items.filter(i=>REVIEWABLE.has(i.status));
- return <M29ScreenFrame screenId="M29-S04" name={name} nameFr={nameFr} locale={locale} setLocale={setLocale} t={t} state={state} notice={notice} onRefresh={()=>{loadItems();if(selected)loadImpact(selected);}}>
-  <div className={styles.opsColumns}>
-   <section className={styles.opsPanel} aria-labelledby="m29-queue-heading">
-    <h2 id="m29-queue-heading">{t.queue}</h2>
-    {queue.length===0?<p>{t.queueEmpty}</p>:<ul className={styles.opsRecords}>{queue.map(i=><li key={i.id}>
-     <button type="button" className={styles.opsRecord} aria-pressed={selected===i.id} onClick={()=>setSelected(i.id)}>
-      <strong>{String(i.fields.title||i.recordType)}</strong><small>{stateWord(locale,i.recordType)} · {stateWord(locale,i.status)} · v{i.version}</small></button></li>)}</ul>}
-   </section>
-   <section className={styles.opsPanel} aria-labelledby="m29-impact-heading" aria-busy={!!selected&&!impact}>
-    <h2 id="m29-impact-heading">{t.changes}</h2>
-    {!selected&&<p>{t.noSelection}</p>}
+ const tabs=(["waiting","published","withdrawn"] as Tab[]).map(key=>({key,label:w[key],count:inTab(key).length}));
+ const empty={waiting:w.noneWaiting,published:w.nonePublished,withdrawn:w.noneWithdrawn};
+ const table=(caption:string,head:string[],rows:(string|number)[][])=><div className={styles.tableWrap} role="region" aria-label={caption} tabIndex={0}><table className={styles.table}>
+  <thead><tr>{head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
+  <tbody>{rows.map((row,i)=><tr key={i}>{row.map((cell,n)=><td key={n} data-label={head[n]}>{cell}</td>)}</tr>)}</tbody></table></div>;
+ return <M29ScreenFrame screenId="M29-S04" title={locale==="fr"?nameFr:name} lead={w.lead} locale={locale} setLocale={setLocale} state={state}
+  onRefresh={()=>{void loadItems();if(selected)void loadImpact(selected);}}>
+  <div className={styles.columns}>
+   <Panel title={t.queue}>
+    <TabList tabs={tabs} active={tab} onChange={key=>{setTab(key);setSelected(null);setNotice(null);}} label={w.tabs} idPrefix="m29-publication"/>
+    <TabPanel idPrefix="m29-publication" tabKey={tab} active>
+     {inTab(tab).length===0?<StateMessage kind="empty" message={empty[tab]}/>:<ul className={styles.list}>{inTab(tab).map(i=><li key={i.id}>
+      <button type="button" className={styles.pick} aria-pressed={selected===i.id} onClick={()=>{setNotice(null);setSelected(i.id);}}>
+       <strong>{title(i)}</strong><Badge tone={tab==="waiting"?"info":tab==="published"?"good":undefined}>{stateWord(locale,i.status)}</Badge>
+       <small>{stateWord(locale,i.recordType)} · {t.version} {i.version}</small></button></li>)}</ul>}
+    </TabPanel>
+   </Panel>
+   <Panel title={chosen?title(chosen):t.changes}>
+    <p className={styles.status} role="status" aria-live="polite">{notice?.ok?notice.text:""}</p>
+    {notice&&!notice.ok&&<StateMessage kind="error" message={notice.text}/>}
+    {!selected&&<StateMessage kind="empty" message={t.noSelection}/>}
+    {selected&&impactFailed&&<StateMessage kind="error" message={w.detailFailed} action={<button type="button" className="button-secondary" onClick={()=>void loadImpact(selected)}><RefreshCw aria-hidden="true"/>{a.retry}</button>}/>}
+    {selected&&!impact&&!impactFailed&&<StateMessage kind="loading" message={w.detailLoading}/>}
     {impact&&<>
-     <p className={styles.caption}>{t.key}: {impact.key} · {t.effectiveProposed}: {stamp(impact.proposedEffectiveAt)||t.immediately}</p>
-     {impact.changes.length===0?<p>{t.noChanges}</p>:
-      <div className={styles.opsTableWrap} role="region" aria-label={t.changes} tabIndex={0}><table className={styles.opsTable}>
-       <thead><tr><th scope="col">{t.field}</th><th scope="col">{t.inForce}</th><th scope="col">{t.proposed}</th></tr></thead>
-       <tbody>{impact.changes.map(c=><tr key={c.field}><th scope="row">{c.field}</th><td>{c.inForce||"—"}</td><td>{c.proposed||"—"}</td></tr>)}</tbody></table></div>}
+     <dl className={styles.values}>
+      <div><dt>{a.code}</dt><dd>{impact.key}</dd></div>
+      <div><dt>{t.effectiveProposed}</dt><dd>{stamp(impact.proposedEffectiveAt)||t.immediately}</dd></div>
+      <div><dt>{t.approval}</dt><dd>{!impact.approval?t.approvalNotNeeded:impact.approval.present?t.approvalPresent+" "+stamp(impact.approval.validUntil):t.approvalMissing}</dd></div>
+     </dl>
+     <h3>{t.changes}</h3>
+     {impact.changes.length===0?<StateMessage kind="empty" message={t.noChanges}/>:
+      table(t.changes,[t.field,t.inForce,t.proposed],impact.changes.map(c=>[fieldWord(c.field,locale),shown(c.inForce),shown(c.proposed)]))}
      <h3>{t.dependents}</h3>
-     {impact.dependents.length===0?<p>{t.noDependents}</p>:
-      <div className={styles.opsTableWrap} role="region" aria-label={t.dependents} tabIndex={0}><table className={styles.opsTable}>
-       <thead><tr><th scope="col">{t.module}</th><th scope="col">{t.type}</th><th scope="col">{t.status}</th><th scope="col">{t.relation}</th><th scope="col">{t.count}</th></tr></thead>
-       <tbody>{impact.dependents.map(d=><tr key={d.module+d.recordType+d.status+d.relation}><td data-module-id={d.module}>{/^M\d{2}$/.test(d.module)?moduleLabel(d.module,locale):d.module}</td><td>{stateWord(locale,d.recordType)}</td><td>{stateWord(locale,d.status)}</td><td>{d.relation}</td><td>{d.count}</td></tr>)}</tbody></table></div>}
+     {impact.dependents.length===0?<StateMessage kind="empty" message={t.noDependents}/>:
+      table(t.dependents,[w.area,t.type,t.status,t.relation,t.count],impact.dependents.map(d=>[/^M\d{2}$/.test(d.module)?moduleLabel(d.module,locale):stateWord(locale,d.module),stateWord(locale,d.recordType),stateWord(locale,d.status),stateWord(locale,d.relation),d.count]))}
      <h3>{t.descendants}</h3><p>{impact.descendantKeys.length?impact.descendantKeys.join(", "):t.none}</p>
-     <h3>{t.approval}</h3>
-     <p>{!impact.approval?t.approvalNotNeeded:impact.approval.present?t.approvalPresent+" "+stamp(impact.approval.validUntil):t.approvalMissing}</p>
-     {impact.publishBlockers.length>0&&<><h3>{t.blockers}</h3><ul>{impact.publishBlockers.map(b=><li key={b}>{label(t,"blocker_",b)}</li>)}</ul></>}
+     {impact.publishBlockers.length>0&&<><h3>{t.blockers}</h3><ul className={styles.plain}>{impact.publishBlockers.map(b=><li key={b}>{label(t,"blocker_",b,locale)}</li>)}</ul></>}
      <h3>{t.history}</h3>
-     {impact.history.length===0?<p>{t.none}</p>:
-      <div className={styles.opsTableWrap} role="region" aria-label={t.history} tabIndex={0}><table className={styles.opsTable}>
-       <thead><tr><th scope="col">{t.schema}</th><th scope="col">{t.kind}</th><th scope="col">{t.effective}</th><th scope="col">{t.published}</th><th scope="col">{t.superseded}</th></tr></thead>
-       <tbody>{impact.history.map(p=><tr key={p.publicationId}><td>{p.schemaVersion}</td><td>{p.kind}</td><td>{stamp(p.effectiveAt)}</td><td>{stamp(p.publishedAt)}</td><td>{stamp(p.supersededAt)||"—"}</td></tr>)}</tbody></table></div>}
-     <div className={styles.opsActions}>{actionsFor(impact.status).map(a=>
-      <button key={a} type="button" className={styles.opsPrimary} disabled={busy||actionBlocked(a,impact)} onClick={()=>setPending(a)}><Check aria-hidden="true"/>{label(t,"action_",a)}</button>)}</div>
-     {pending&&<div role="alertdialog" aria-labelledby="m29-confirm-title" aria-describedby="m29-confirm-body">
-      <strong id="m29-confirm-title">{t.confirmTitle}</strong>
-      <p id="m29-confirm-body">{t.confirmBody.replace("{key}",impact.key).replace("{version}",String(impact.version))}</p>
-      <button type="button" ref={confirmRef} disabled={busy} onClick={decide}><Check aria-hidden="true"/>{busy?t.busy:t.confirm}</button>{" "}
-      <button type="button" disabled={busy} onClick={()=>setPending(null)}><X aria-hidden="true"/>{t.cancel}</button>
-     </div>}
+     {impact.history.length===0?<StateMessage kind="empty" message={t.none}/>:
+      table(t.history,[t.kind,t.effective,t.published,t.superseded],impact.history.map(p=>[stateWord(locale,p.kind),stamp(p.effectiveAt),stamp(p.publishedAt),stamp(p.supersededAt)||"—"]))}
+     <div className={styles.toolbar}>{actionsFor(impact.status).map(action=>
+      <button key={action} type="button" disabled={busy||actionBlocked(action,impact)} onClick={()=>setPending(action)}><Check aria-hidden="true"/>{label(t,"action_",action,locale)}</button>)}</div>
     </>}
-   </section>
+   </Panel>
   </div>
+  <ConfirmDialog open={pending!==null} lang={locale} tone={pending==="PUBLISH"||pending==="PUBLISH_SERVICE"?"primary":"danger"} busy={busy} title={t.confirmTitle} confirmLabel={t.confirm} cancelLabel={t.cancel}
+   message={pending&&impact?fill(w.confirmBody,{action:label(t,"action_",pending,locale),name:chosen?title(chosen):impact.key}):""} onConfirm={()=>void decide()} onCancel={()=>setPending(null)}/>
  </M29ScreenFrame>;
 }

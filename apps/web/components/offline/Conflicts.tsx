@@ -2,7 +2,7 @@
 import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
 import {useState} from "react";
 import {Check,Eye,RefreshCw} from "lucide-react";
-import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,Pager,fmtTime,styles,toneFor,useLoad,useOf} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,Pager,fmtTime,styles,toneFor,useLoad,useOf,humanize} from "./ui";
 import {call,newKey} from "../../lib/offline/client";
 import type {Failure,Page} from "../../lib/offline/client";
 import {enumLabel} from "../../lib/offline/i18n";
@@ -14,7 +14,7 @@ type Row={id:string;kind:string;status:string;localBaseVersion:number;authoritat
 const REASONS=["CLINICAL_REVIEW","DUPLICATE_ENTRY","SUPERSEDED_BY_NEWER","DATA_ERROR","OTHER"];
 
 function Body(){
- const {t,lang}=useOf();
+ const {t,lang,who}=useOf();
  const reasons=useFacilityCodes("/api/offline/proxy/facility-settings","conflict_reasons",REASONS,lang,x=>enumLabel(lang,"reason",x));
  const [status,setStatus]=useState("OPEN");
  const [page,setPage]=useState(0);
@@ -45,14 +45,14 @@ function Body(){
       <option value="">{t("common.any")}</option><option value="OPEN">{enumLabel(lang,"conflict","OPEN")}</option><option value="RESOLVED">{enumLabel(lang,"conflict","RESOLVED")}</option>
      </select>
     </Field>
-    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={list.reload}><RefreshCw className="icon-md" aria-hidden="true"/>{t("common.refresh")}</button>
+    <button type="button" className="button-secondary" onClick={list.reload}><RefreshCw className="icon-md" aria-hidden="true"/>{t("common.refresh")}</button>
    </div>
    {list.phase==="loading"&&!list.data?<Loading/>:list.phase==="failed"||!list.data?<FailureView failure={list.failure!} onRetry={list.reload}/>:
     list.data.items.length===0?<Empty message="cf.none" hint={false}/>:<>
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.id} className={styles.card}>
-     <strong>{x.recordType} / {x.recordKey}</strong> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"conflict",x.status)}</Badge>
+     <strong>{humanize(x.recordType)}</strong> <Badge tone={toneFor(x.status)}>{enumLabel(lang,"conflict",x.status)}</Badge>
      <p className={styles.hint}>{enumLabel(lang,"kind",x.kind)} · {fmtTime(lang,x.createdAt)}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={open===x.id} onClick={()=>{setOpen(x.id);setMsg(null);setFail(null);}}><Eye className="icon-md" aria-hidden="true"/>{t("common.details")}</button>
+     <button type="button" className="button-secondary" aria-pressed={open===x.id} onClick={()=>{setOpen(x.id);setMsg(null);setFail(null);}}><Eye className="icon-md" aria-hidden="true"/>{t("common.details")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
@@ -64,8 +64,8 @@ function Body(){
     <div className={styles.cols}>
      <div className={styles.card}>
       <h3>{t("cf.local")}</h3>
-      <dl className={styles.kv}><dt>{t("common.operation")}</dt><dd className={styles.mono}>{c.operationType}</dd>
-       <dt>{t("cf.baseSeen")}</dt><dd>v{c.localBaseVersion}</dd><dt>{t("cf.author")}</dt><dd className={styles.mono}>{c.authorId.slice(0,8)}</dd></dl>
+      <dl className={styles.kv}><dt>{t("common.operation")}</dt><dd>{humanize(c.operationType)}</dd>
+       <dt>{t("cf.baseSeen")}</dt><dd>v{c.localBaseVersion}</dd><dt>{t("cf.author")}</dt><dd>{who(c.authorId)}</dd></dl>
       <StructuredInspector data={c.localPayload??{}} lang={lang} title={t("cf.local")}/>
      </div>
      <div className={styles.card}>
@@ -74,7 +74,7 @@ function Body(){
        <dt>{t("cf.differing")}</dt><dd>{c.differingFields.length?c.differingFields.join(", "):"—"}</dd></dl>
      </div>
     </div>
-    {c.status==="RESOLVED"?<Notice>{enumLabel(lang,"res",c.resolution)} · {enumLabel(lang,"reason",c.reasonCode)} · {t("cf.decidedBy")} <span className={styles.mono}>{(c.resolvedBy??"").slice(0,8)}</span> · {t("cf.finalVersion")}: {c.resultingVersion===null?"—":`v${c.resultingVersion}`}</Notice>:
+    {c.status==="RESOLVED"?<Notice>{enumLabel(lang,"res",c.resolution)} · {enumLabel(lang,"reason",c.reasonCode)} · {t("cf.decidedBy")} {who(c.resolvedBy)} · {t("cf.finalVersion")}: {c.resultingVersion===null?"—":`v${c.resultingVersion}`}</Notice>:
     <div className={styles.formGrid}>
      <Field id="cf-res" label={t("cf.resolution")}>
       <select id="cf-res" className={styles.input} value={resolution} onChange={e=>setResolution(e.target.value)}>
@@ -96,4 +96,4 @@ function Body(){
   </section>
  </>;
 }
-export default function Conflicts(){return <OfFrame active="conflicts" title="cf.title" intro="cf.intro"><Body/></OfFrame>;}
+export default function Conflicts(){return <OfFrame active="conflicts" intro="cf.intro"><Body/></OfFrame>;}

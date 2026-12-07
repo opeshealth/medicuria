@@ -5,6 +5,7 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
+import {StateMessage} from "../dashboards/kit";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PatientPicker} from "../shared-pickers/pickers";
@@ -32,13 +33,13 @@ function Conditions({c}:{c:Ctx}){
  return <section className={styles.panel}><h2>{c.w("conditions")}</h2>
   <Loaded c={c} r={r} reload={reload}>{d=>d.items.length?<Table c={c} rows={d.items} cols={[["code","Code","Code"],["revision","Revision","Révision"],["status","Status","Statut"],["labelEn","Name (EN)","Nom (EN)"],["labelFr","Name (FR)","Nom (FR)"],["classifications","Classifications","Classifications"],["notifyWithinHours","Notify within (h)","Notifier sous (h)"],["programmes","Programmes","Programmes"]]}
    action={x=>x.status==="DRAFT"?<Decide c={c} path={`sur/conditions/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/>:null}/>
-   :<div className={styles.state} role="status"><h3>{c.w("noCondition")}</h3></div>}</Loaded>
+   :<StateMessage kind="empty" message={c.w("noCondition")}/>}</Loaded>
   <details><summary>{c.w("newDraft")}</summary><div className={styles.formGrid}>
    {([["code","Condition code","Code de l'affection"],["labelEn","Name in English","Nom en anglais"],["labelFr","Name in French","Nom en français"],["definitionVersion","Approved definition version","Version de la définition approuvée"],
      ["approvalRef","Approval reference","Référence d'approbation"],["hours","Notify within, hours (1 to 720)","Notifier sous, heures (1 à 720)"],["classes","Classification codes, one per line","Codes de classification, un par ligne"],["programmes","Programmes, one per line (for example MAL)","Programmes, un par ligne (par exemple MAL)"]] as const)
     .map(([k,en,fr])=><Text key={k} id={"c-"+k} label={L(c,en,fr)} value={f[k]??""} set={v=>setF({...f,[k]:v})} area={k==="classes"||k==="programmes"} type={k==="hours"?"number":"text"}/>)}
    <Text id="c-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("sur/conditions",{code:f.code,labelEn:f.labelEn,labelFr:f.labelFr,definitionVersion:f.definitionVersion,
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("sur/conditions",{code:f.code,labelEn:f.labelEn,labelFr:f.labelFr,definitionVersion:f.definitionVersion,
     classifications:lines(f.classes??""),notifyWithinHours:Number(f.hours),programmes:lines(f.programmes??""),approvalRef:f.approvalRef,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</details>
  </section>;
 }
@@ -61,7 +62,7 @@ function Signals({c}:{c:Ctx}){
      .map(([k,en,fr])=><Text key={k} id={"s-"+k} label={L(c,en,fr)} value={f[k]??""} set={v=>setF({...f,[k]:v})} area={k==="evidence"}/>)}
     <Pick id="s-type" label="Type" value={f.type} set={v=>setF({...f,type:v})} options={["MANUAL","EVENT","DIAGNOSIS","LAB"]}/>
     <Pick id="s-syn" label={L(c,"Synthetic data","Données synthétiques")} value={f.synthetic} set={v=>setF({...f,synthetic:v})} options={["true","false"]}/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("sur/signals",{sourceRef:f.sourceRef,sourceVersion:1,condition:f.condition,ruleRef:f.ruleRef||null,
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("sur/signals",{sourceRef:f.sourceRef,sourceVersion:1,condition:f.condition,ruleRef:f.ruleRef||null,
     patient:patient||null,encounter:null,observedAt:new Date().toISOString(),signalType:f.type,evidence:lines(f.evidence??""),synthetic:f.synthetic==="true"})}><Send aria-hidden="true"/>{c.w("raise")}</button></div>{cmd.view}</section>
   <Conditions c={c}/></>;
 }
@@ -77,7 +78,7 @@ function CaseList({c,notify,programme,readOnly}:{c:Ctx;notify?:boolean;programme
    <Pick id="k-state" label={c.w("state")} value={state} set={v=>{setState(v);setPage(0);}} options={["","under_review","suspected","confirmed","indeterminate","discarded","retracted"]}/></div>
    <Loaded c={c} r={r} reload={reload}>{d=><><Table c={c} rows={d.items} cols={[["episodeRef","Episode","Épisode"],["conditionCode","Condition","Affection"],["state","State","État"],["classification","Classification","Classification"],["firstObservedAt","First observed","Premier constat"],
     ["notifyDueAt","Notify by","Notifier avant"],["notifiedRevision","Notified revision","Révision notifiée"],["notificationState","Delivery","Envoi"]]}
-    action={x=><><span>{x.notificationOverdue===true&&<Badge v={c.w("overdue")}/>}</span><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(open===x.id?null:String(x.id))}><Eye aria-hidden="true"/>{c.w("details")}</button></>}/>
+    action={x=><><span>{x.notificationOverdue===true&&<Badge v={c.w("overdue")}/>}</span><button type="button" className="button-secondary" onClick={()=>setOpen(open===x.id?null:String(x.id))}><Eye aria-hidden="true"/>{c.w("details")}</button></>}/>
     <Pager c={c} p={d} set={setPage}/></>}</Loaded></section>
   {open&&<CaseDetail key={open} c={c} id={open} notify={notify} readOnly={readOnly} after={reload}/>}</>;
 }
@@ -105,7 +106,7 @@ function ReviseForm({c,k,after}:{c:Ctx;k:Row;after:()=>void}){
    .map(([x,en,fr,t])=><Text key={x} id={"r-"+x} label={L(c,en,fr)} value={f[x]??""} set={v=>setF({...f,[x]:v})} type={t}/>)}</>}
   <Text id="r-evidence" label={L(c,"Evidence references, one per line","Références des preuves, une par ligne")} value={f.evidence??""} set={v=>setF({...f,evidence:v})} area/>
   <Text id="r-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-  <div className={styles.actions}><button type="button" className={`${styles.btn} ${f.action==="RETRACT"?styles.btnDanger:""}`} disabled={cmd.busy}
+  <div className={styles.actions}><button type="button" className={f.action==="RETRACT"?"button-danger":"button-primary"} disabled={cmd.busy}
    onClick={()=>void cmd.run(`sur/cases/${k.id}/revision`,{expectedVersion:Number(k.version),action:f.action,classification:f.classification||null,onsetDate:f.onsetDate||null,
     residenceArea:f.residenceArea||null,exposureArea:f.exposureArea||null,evidence:lines(f.evidence??""),reason:f.reason})}><Check aria-hidden="true"/>{c.w(({CLASSIFY:"classify",CORRECT:"correct",RETRACT:"retract",REOPEN:"reopen"} as Record<string,string>)[f.action])}</button></div>{cmd.view}</div>;
 }
@@ -118,7 +119,7 @@ function NotifyForm({c,k,after}:{c:Ctx;k:Row;after:()=>void}){
   <Text id="n-area" label={L(c,"Reporting area code","Code de la zone de déclaration")} value={f.area??""} set={v=>setF({...f,area:v})}/>
   <Text id="n-fallback" label={L(c,"Fallback reference (telephone or paper report), optional","Référence de secours (rapport par téléphone ou papier), facultatif")} value={f.fallback??""} set={v=>setF({...f,fallback:v})}/>
   <Text id="n-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-  <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||blocked}
+  <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||blocked}
    onClick={()=>void cmd.run(`sur/cases/${k.id}/notification`,{expectedVersion:Number(k.version),reportingArea:f.area,fallbackRef:f.fallback||null,reason:f.reason})}><BellRing aria-hidden="true"/>{c.w("notify")}</button></div>{cmd.view}</div>;
 }
 
@@ -128,13 +129,13 @@ function Reports({c,programme}:{c:Ctx;programme?:string}){
  const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
  return <>
   <section className={styles.panel}><h2>{c.w("roster")}</h2><Loaded c={c} r={r} reload={reload}>{d=>d.items.length?<>{d.items.map(x=><RosterRow key={String(x.id)} c={c} x={x} after={reload}/>)}</>
-   :<div className={styles.state} role="status"><h3>{c.w("empty")}</h3></div>}</Loaded></section>
+   :<StateMessage kind="empty" message={c.w("empty")}/>}</Loaded></section>
   <section className={styles.panel}><h2>{c.w("newDraft")}</h2><div className={styles.formGrid}>
    {([["reportCode","Report code","Code du rapport","text"],["orgUnit","Reporting unit","Unité déclarante","text"],["start","Period start","Début de période","date"],["end","Period end (exclusive)","Fin de période (exclue)","date"],
      ["due","Due at","Échéance","datetime-local"],["conditions","Condition codes, one per line","Codes des affections, un par ligne","text"],["route","Reporting route id (optional)","Identifiant du circuit de rapport (facultatif)","text"]] as const)
     .map(([k,en,fr,t])=><Text key={k} id={"p-"+k} label={L(c,en,fr)} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={t} area={k==="conditions"}/>)}
    <Text id="p-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||!f.due} onClick={()=>void cmd.run("sur/reports/roster",{reportCode:f.reportCode,orgUnit:f.orgUnit,periodStart:f.start,periodEnd:f.end,
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!f.due} onClick={()=>void cmd.run("sur/reports/roster",{reportCode:f.reportCode,orgUnit:f.orgUnit,periodStart:f.start,periodEnd:f.end,
     dueAt:f.due?new Date(f.due).toISOString():null,conditions:lines(f.conditions??""),routeId:f.route||null,reason:f.reason})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</section></>;
 }
 function RosterRow({c,x,after}:{c:Ctx;x:Row;after:()=>void}){
@@ -148,7 +149,7 @@ function RosterRow({c,x,after}:{c:Ctx;x:Row;after:()=>void}){
    action={v=>v.status==="DRAFT"?<SubmitDraft c={c} v={v} after={after}/>:null}/>
   {!draft&&<div><label className={styles.check}><input type="checkbox" checked={zero} onChange={e=>setZero(e.target.checked)}/>{c.w("zero")}</label>
    <Text id={"z-"+String(x.id)} label={c.w("reason")} value={reason} set={setReason}/>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={cmd.busy||reason.trim().length<5}
+   <div className={styles.actions}><button type="button" className="button-secondary" disabled={cmd.busy||reason.trim().length<5}
     onClick={()=>void cmd.run("sur/reports/drafts",{rosterId:x.id,zeroAttestation:zero?true:null,reason})}><FilePlus2 aria-hidden="true"/>{c.w("draft")}</button></div>{cmd.view}</div>}
  </div>;
 }
@@ -164,23 +165,22 @@ const MAL_BODY:Record<MalSlug,(p:{c:Ctx})=>ReactNode>={...MAL_CARE,cases:({c})=>
 
 /** Malaria pages are views over the surveillance kernel: the same cases and reports, filtered by the programme named on each approved condition. */
 export function MalariaWorkspace({slug}:{slug:MalSlug}){
- return <Frame pages={MAL_PAGES} base="/workforce/programmes/mal/" slug={slug} eyebrow="malEyebrow" nav="malNav" Body={MAL_BODY[slug]}/>;
+ return <Frame pages={MAL_PAGES} base="/workforce/programmes/mal/" slug={slug} nav="malNav" Body={MAL_BODY[slug]}/>;
 }
 export function SurveillanceWorkspace({slug}:{slug:SurSlug}){
- return <Frame pages={SUR_PAGES} base="/workforce/programmes/sur/" slug={slug} eyebrow="surEyebrow" nav="surNav" Body={BODY[slug]}/>;
+ return <Frame pages={SUR_PAGES} base="/workforce/programmes/sur/" slug={slug} nav="surNav" Body={BODY[slug]}/>;
 }
-export function Frame({pages,base,slug,eyebrow,nav,Body}:{pages:{slug:string;id:string;en:string;fr:string;introEn:string;introFr:string}[];base:string;slug:string;eyebrow:string;nav:string;Body:(p:{c:Ctx})=>ReactNode}){
+export function Frame({pages,base,slug,nav,Body}:{pages:{slug:string;id:string;en:string;fr:string;introEn:string;introFr:string}[];base:string;slug:string;nav:string;Body:(p:{c:Ctx})=>ReactNode}){
  const [lang,setLang]=useShellLanguage();
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const c:Ctx={lang,w:k=>word(lang,k)};
  const page=pages.find(p=>p.slug===slug)!;
- return <div className={styles.root}><div className={styles.shell}>
+ return <div className={styles.root} data-programme-page={page.id}>
   <header className={styles.header}><div className={styles.headerText}>
-   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w(eyebrow)}</p>
-   <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{programmeDisplayText(lang==="fr"?page.introFr:page.introEn,lang)}</p></div>
+   <h1>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{programmeDisplayText(lang==="fr"?page.introFr:page.introEn,lang)}</p></div>
    <OutsideShell><div className={styles.langBox}><label htmlFor="s-lang">{c.w("language")}</label>
     <select id="s-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></OutsideShell></header>
   <nav aria-label={c.w(nav)}><ul className={styles.nav}>{pages.map(p=><li key={p.slug}><Link href={base+p.slug} aria-current={p.slug===slug?"page":undefined}><PageIcon slug={p.slug}/>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>
   <section id="content" tabIndex={-1}><Body c={c}/></section>
- </div></div>;
+ </div>;
 }

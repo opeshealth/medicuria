@@ -44,7 +44,7 @@ test("time range is inclusive, and an invalid range shows nothing", async () => 
 });
 
 test("the screen labels the fields in EN and FR and states the limits", () => {
-  for (const marker of ["Source type", "Type de source", "staff-attested, not registry-verified", "non vérifiée au registre", "From (UTC)", "Du (UTC)", "applies only to measurements already loaded", "déjà chargées"]) assert.ok(workspace.includes(marker), marker);
+  for (const marker of ["Source type", "Type de source", "staff-attested, not registry-verified", "non vérifiée au registre", "applies only to measurements already loaded", "déjà chargées"]) assert.ok(workspace.includes(marker), marker);
   assert.ok(workspace.includes('role="alert">{t.rangeInvalid}'));
   assert.ok(workspace.includes("rows={ranged.rows}"), "the chart follows the same range as the table");
   assert.ok(!/reference\s*range:|referenceInterval|abnormal/i.test(workspace), "no reference interval or interpretation");

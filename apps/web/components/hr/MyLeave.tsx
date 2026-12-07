@@ -3,6 +3,12 @@
 import {useEffect,useRef,useState} from "react";
 import {call,newKey,type Result} from "../../lib/hr/client";
 import {enumLabel, type Lang} from "../../lib/hr/i18n";
+import {Send} from "lucide-react";
+import {Badge,Field,StateMessage} from "../dashboards/kit";
+import {showTime} from "../../lib/facility-profile";
+import styles from "./gate.module.css";
+
+const day=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)?showTime(value+"T12:00:00Z",{utc:true}).split(" ")[0]:value;
 
 type Own = {linked:boolean; leaveTypes?:{id:string;code:string;paid:boolean}[]; balances?:{leaveType:string;paid:boolean;balance:string}[];
  requests?:{id:string;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string;decisionNote?:string|null}[]};
@@ -49,27 +55,29 @@ function Body({lang}:{lang:Lang}){
   if(r.ok){key.current=newKey();setForm({type:"",from:"",to:""});setNote({ok:true,text:t.sent});setAttempt(n=>n+1);}
   else setNote({ok:false,text:t.codes[r.code]??t.failed});
  }
- if(!result)return <p role="status">{t.loading}</p>;
- if(!result.ok)return <p role="alert">{t.error}</p>;
- if(!data?.linked)return <p role="status">{t.unlinked}</p>;
- return <div>
-  {(data.balances??[]).length>0&&<dl>{data.balances!.map(b=><div key={b.leaveType}><dt>{b.leaveType}</dt><dd>{b.paid?b.balance:"—"}</dd></div>)}</dl>}
-  <form onSubmit={e=>{e.preventDefault();void send();}} noValidate>
-   <label>{t.type} <select value={form.type} onChange={e=>{setForm({...form,type:e.target.value});key.current=newKey();}}>
-    <option value="">—</option>{(data.leaveTypes??[]).map(x=><option key={x.id} value={x.id}>{x.code}</option>)}</select></label>{" "}
-   <label>{t.from} <input type="date" value={form.from} onChange={e=>{setForm({...form,from:e.target.value});key.current=newKey();}}/></label>{" "}
-   <label>{t.to} <input type="date" value={form.to} onChange={e=>{setForm({...form,to:e.target.value});key.current=newKey();}}/></label>{" "}
-   <button type="submit" disabled={busy}>{t.send}</button>
+ if(!result)return <StateMessage kind="loading" message={t.loading}/>;
+ if(!result.ok)return <StateMessage kind="error" lang={lang} message={t.error} onRetry={()=>{setResult(null);setAttempt(n=>n+1);}}/>;
+ if(!data?.linked)return <StateMessage kind="unavailable" message={t.unlinked}/>;
+ return <div className={styles.stack}>
+  {(data.balances??[]).length>0&&<dl className={styles.kv}>{data.balances!.map(b=><div key={b.leaveType}><dt>{b.leaveType}</dt><dd>{b.paid?b.balance:"—"}</dd></div>)}</dl>}
+  <form className={styles.stack} onSubmit={e=>{e.preventDefault();void send();}} noValidate>
+   <div className={styles.inline}>
+    <Field label={t.type} lang={lang} required><select value={form.type} onChange={e=>{setForm({...form,type:e.target.value});key.current=newKey();}}>
+     <option value="">—</option>{(data.leaveTypes??[]).map(x=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field>
+    <Field label={t.from} lang={lang} required><input type="date" value={form.from} onChange={e=>{setForm({...form,from:e.target.value});key.current=newKey();}}/></Field>
+    <Field label={t.to} lang={lang} required><input type="date" value={form.to} onChange={e=>{setForm({...form,to:e.target.value});key.current=newKey();}}/></Field>
+   </div>
+   {note&&<p className={note.ok?undefined:"field-error"} role={note.ok?"status":"alert"}>{note.text}</p>}
+   <div className={styles.actions}><button type="submit" className="button-primary" disabled={busy}><Send aria-hidden="true"/>{t.send}</button></div>
   </form>
-  {note&&<p role={note.ok?"status":"alert"}>{note.text}</p>}
-  {(data.requests??[]).length===0?<p>{t.none}</p>:<ul>{data.requests!.map(x=><li key={x.id}>
-   {x.leaveType} · {x.fromDate} – {x.toDate} · {String(x.days)} · {enumLabel(lang,"leave",x.status)}{x.decisionNote?` · ${x.decisionNote}`:""}</li>)}</ul>}
+  {(data.requests??[]).length===0?<StateMessage kind="empty" message={t.none}/>:<ul className={styles.list}>{data.requests!.map(x=><li key={x.id}>
+   <Badge tone={x.status==="APPROVED"?"good":x.status==="REJECTED"?"urgent":x.status==="SUBMITTED"?"info":undefined}>{enumLabel(lang,"leave",x.status)}</Badge> {x.leaveType} · {day(x.fromDate)} – {day(x.toDate)} · {String(x.days)}{x.decisionNote?` · ${x.decisionNote}`:""}</li>)}</ul>}
  </div>;
 }
 
 export function MyLeave({lang}:{lang:Lang}){
  const [open,setOpen]=useState(false);
- return <details onToggle={event=>setOpen(event.currentTarget.open)}>
+ return <details className={styles.gatePanel} onToggle={event=>setOpen(event.currentTarget.open)}>
   <summary>{copy[lang].title}</summary>
   {open&&<Body lang={lang}/>}
  </details>;

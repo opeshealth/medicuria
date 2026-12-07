@@ -53,7 +53,7 @@ test("all four canonical M37 screens render the live bilingual workstation", () 
  for (const id of canon) assert.ok(ui.includes('"'+id+'"'), id);
  assert.ok(page.includes('screen.module==="M37"')&&page.includes("<NotificationWorkbench"));
  assert.ok(page.indexOf('screen.module==="M37"')<page.indexOf("opsCatalog.modules.find"),"M37 is routed before the generic workbench");
- for (const marker of ["Français","aria-current",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}",'loading:"Loading"','loading:"Chargement"',"{t.loading}"]) assert.ok(ui.includes(marker), marker);
+ for (const marker of ["Français","screenLabel(screen,lang)",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}",'loading:"Loading"','loading:"Chargement"',"{t.loading}"]) assert.ok(ui.includes(marker), marker);
  for (const call of ['"connectors/M37/queue"',"/attempts","/receipts","/acknowledge",'"connectors/M37/templates"','"connectors/M37/templates/activate"','"connectors/M37/preferences"','"connectors/M37/escalations/sweep"','"connectors/M37/unconfirmed/sweep"','"connectors/M37/dispatch"','"connectors/M37/settings"',"/redrive"]) assert.ok(ui.includes(call), call);
 });
 
@@ -62,7 +62,7 @@ test("S01 and S02 show the signed-in person's own messages without naming a reci
  assert.ok(ui.includes('personal=screen==="M37-S01"||screen==="M37-S02"')&&ui.includes("{personal&&<PersonalInbox api={api}"));
  assert.ok(ui.includes('state==="forbidden"&&!(personal&&inbox)'),"a refusal of the staff queue does not hide the personal inbox, and shows when there is none");
  assert.ok(inbox.includes('"connectors/M37/inbox"')&&!/recipient/i.test(inbox));
- assert.ok(inbox.includes('m.state==="DELIVERED"||m.state==="ESCALATED"||(m.local_escalated_at&&m.state!=="ACKNOWLEDGED")'),"only what the server accepts can be acknowledged");
+ assert.ok(inbox.includes('m.state==="DELIVERED"||m.state==="ESCALATED"||(Boolean(m.local_escalated_at)&&m.state!=="ACKNOWLEDGED")'),"only what the server accepts can be acknowledged");
  const share=read(root+"components/notifications/ProviderShare.tsx"),part=l=>[...share.match(new RegExp("\\n "+l+":\\{(.*)\\}"))[1].matchAll(/(?:^|",)([a-z]+):"/g)].map(m=>m[1]);
  assert.deepEqual(part("en"),part("fr"));assert.ok(part("en").length>=11&&ui.includes('screen==="M37-S03"&&cfg&&<><ProviderShare'));
  assert.ok(inbox.includes("M11-S08")&&inbox.includes("M11-S09"));
@@ -75,7 +75,7 @@ test("the UI keeps delivery states honest and sends no scope or clinical content
  const ui=read(root+"components/notifications/NotificationWorkbench.tsx");
  assert.ok(!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
  assert.ok(!/tenantId|facilityId|cellId|actorId/.test(ui));
- assert.ok(ui.includes("SENT means a provider accepted")&&ui.includes("None of these is clinical review"));
+ assert.ok(ui.includes("Sent means the delivery service accepted")&&ui.includes("None of these is a clinical review"));
  assert.ok(ui.includes('x-synq-ops-csrf')&&ui.includes('credentials:"same-origin"'));
  // acknowledgement is offered only for delivered or escalated notifications (the server enforces the same rule)
  assert.ok(ui.includes('["DELIVERED","ESCALATED"].includes(sel.state)'));
@@ -109,13 +109,13 @@ test("UI states are exactly the database notification_jobs.state CHECK (no BOUNC
 test("schedule UI: S02 queued only, future-and-30-day validation, confirmation, EN/FR, exact endpoint body", () => {
  const ui=read(root+"components/notifications/NotificationWorkbench.tsx");
  assert.ok(ui.includes('"/schedule"')||ui.includes('/schedule"'));
- assert.ok(ui.includes('screen==="M37-S02"&&sel.state==="QUEUED"')&&ui.includes('type="datetime-local"'));
+ assert.ok(ui.includes('screen==="M37-S02"&&sel.state==="QUEUED"')&&ui.includes('<FacilityDateTimeInput id="sch-at"'));
  assert.ok(ui.includes("SCHEDULE_MAX_DAYS=30")&&ui.includes("d.getTime()<=now")&&ui.includes("now+SCHEDULE_MAX_DAYS*86400000"));
  assert.ok(ui.includes("{at:d.toISOString()}"));
- assert.ok(ui.includes("ask(t.scheduleConfirm"));
+ assert.ok(ui.includes("ask({title:t.schedule,message:t.scheduleConfirm"));
  for (const k of ["scheduleAt","schedule","scheduleInvalid","scheduleConfirm","confirmRedrive","confirmDispatch","confirmSweep"]) assert.equal(ui.split(k+":").length-1,2,k+" present in EN and FR");
  // dangerous actions are confirmed before they are sent
- for (const needle of ["ask(t.confirmRedrive)","ask(t.confirmDispatch)","ask(t.confirmSweep)"]) assert.ok(ui.includes(needle), needle);
+ for (const needle of ["message:t.confirmRedrive","message:t.confirmDispatch","message:t.confirmSweep"]) assert.ok(ui.includes(needle), needle);
  // the primary S04 action (resolve a failure) also lets the accountable owner acknowledge an escalated item
  assert.ok(ui.includes('(screen==="M37-S02"||screen==="M37-S04")'));
 });
@@ -124,7 +124,7 @@ test("M37: the loading label is localized, one language at a time",async()=>{
  const {readFileSync}=await import("node:fs");
  const src=readFileSync(new URL("../apps/web/components/notifications/NotificationWorkbench.tsx",import.meta.url),"utf8");
  for(const glued of ["Loading / Chargement"])assert.ok(!src.includes(glued),"no hard-coded bilingual label: "+glued);
- assert.match(src,/<p role="status">\{t\.loading\}<\/p>/,"the loading state uses the dictionary");
+ assert.match(src,/<StateMessage kind="loading" message=\{t\.loading\}\/>/,"the loading state uses the dictionary");
  for(const key of ["loading"]){
   assert.match(src,new RegExp(' en:\\{language:"Language",refresh:"Refresh",[^\\n]*\\b'+key+':"'),"English defines "+key);
   assert.match(src,new RegExp(' fr:\\{language:"Langue",refresh:"Actualiser",[^\\n]*\\b'+key+':"'),"French defines "+key);

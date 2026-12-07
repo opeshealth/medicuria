@@ -28,5 +28,5 @@ test("board figures stop being presented as the present situation once they age"
 
 test("the bed board shows both notices and drops earlier beds after a failed read",()=>{
  const ui=readFileSync("apps/web/components/beds/BedBoard.tsx","utf8");
- for(const m of ["projectionNotice(source.bedProjection,lang,at)","readNotice(source.asOf,source.readAt,tick,lang,at)","showTime(d,{seconds:true})","data-bed-projection-state={feed.state}","{read.message}","{feed.message}",'setWards([]);setWard("");setBeds([]);setBed(null);setSource(null);',"onClick={()=>void refresh()}"])assert.ok(ui.includes(m),m);
+ for(const m of ["projectionNotice(source.bedProjection,lang,at)","readNotice(source.asOf,source.readAt,tick,lang,at)","showTime(d,{seconds:true})","data-bed-projection-state={feed.state}","{read.message}","{feed.message}",'setWards([]);setWard("");setBeds([]);setBed(null);setSource(null);',"onRetry={()=>void refresh()}"])assert.ok(ui.includes(m),m);
 });

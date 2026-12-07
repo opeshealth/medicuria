@@ -35,7 +35,9 @@ test("privacy and audit retain independent authority and legal safety explanatio
 });
 test("native fleet configuration and reliability posture tasks remain available", () => {
   for (const [domain, task] of [["fleet", "configuration"], ["reliability", "posture"]]) {
-    assert.ok(read("apps/web/components/" + domain + "/ui.tsx").includes('/workforce/' + domain + '/' + task));
+    // UI rules 1.1: the one sidebar lists the task from the catalogue; the component keeps no menu of its own.
+    const listed = modules.find(item => item.id === entries[domain]).screens.filter(screen => screen.route === '/workforce/' + domain + '/' + task);
+    assert.equal(listed.length, 1, domain + " " + task + " is listed once in the staff menu catalogue");
     assert.ok(existsSync(new URL("../apps/web/app/workforce/" + domain + "/" + task + "/page.tsx", import.meta.url)));
   }
 });

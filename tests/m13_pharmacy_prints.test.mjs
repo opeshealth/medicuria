@@ -28,7 +28,7 @@ test("restock list uses only the loaded stock rows; a reorder level is used only
  assert.match(prints,/if\(!all\.some\(r=>level\(r\)!==null\)\)return \{mode:"view",rows:view\}/);
  assert.match(prints,/Number\(s\(r\.available\)\|\|0\)<=l/);
  assert.doesNotMatch(stripped,/reorderLevel\s*[:=]\s*\d|minThreshold|\|\|\s*\d+\)?\s*;?\s*\/\/\s*default/);
- assert.match(prints,/No reorder level is configured/);
+ assert.match(prints,/has not set a reorder level/);
  assert.match(prints,/Aucun seuil de réapprovisionnement n’est défini/);
 });
 test("English and French strings exist for every printed label",()=>{

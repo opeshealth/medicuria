@@ -156,15 +156,18 @@ test("the six canonical routes, hub and guarded proxy exist", () => {
  for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "MEDICURIA_HR_API_ORIGIN", "/api/v1/hr/"]) assert.ok(proxy.includes(needle), needle);
 });
 
-test("static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)", () => {
+test("static UX rules (flat, tokens only, no clipping, shell-owned page padding)", () => {
+ for (const file of ["components/hr/hr.module.css", "components/hr/gate.module.css"]) {
+  const css = read(file);
+  assert.ok(!/box-shadow|text-shadow|drop-shadow|gradient|transform:\s*scale|margin:\s*-/.test(css), file);
+  assert.ok(!/overflow:\s*hidden/.test(css) && !/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(css), `${file}: literal colour`);
+  assert.deepEqual([...css.matchAll(/\b(\d+)px/g)].map(m => m[1]).filter(n => n !== "1" && n !== "2" && n !== "720"), [], `${file}: pixel sizes`);
+  assert.ok(!/min-height:\s*100vh|max-width:\s*1440/.test(css), `${file}: the shell owns the page frame`);
+ }
  const css = read("components/hr/hr.module.css");
- assert.ok(!/box-shadow|text-shadow|drop-shadow|transform:\s*scale|margin:\s*-/.test(css));
- assert.ok(!/overflow:\s*hidden/.test(css) && !/font-size:\s*(?:[0-9]|1[01])px/.test(css));
  assert.ok(/prefers-reduced-motion/.test(css) && /minmax\(0,1fr\)/.test(css) && /@media\(max-width:720px\)/.test(css));
- const allowed = new Set(["#073656", "#1664d4", "#1253b1", "#0e438f", "#0b4aa2", "#f7f5f0", "#fff", "#ffffff", "#f0eee7", "#172b4d", "#475569", "#64748b", "#dedcd5",
-  "#f5f7fa", "#e2e8f0", "#e8f0fe", "#eaf2ff", "#174ea6", "#e8f5ec", "#166534", "#fff4d6", "#854d0e", "#fdecec", "#b42318", "#912018", "#edf2f7"]);
- for (const m of css.matchAll(/#[0-9a-fA-F]{3,6}\b/g)) assert.ok(allowed.has(m[0].toLowerCase()), `colour ${m[0]}`);
- assert.ok(/\.btn\{[^}]*min-height:44px/.test(css) && /\.input\{[^}]*min-height:44px/.test(css));
+ const ui = read("components/hr/ui.tsx");
+ assert.ok(ui.includes("className={`button-${tone}`}") && ui.includes("<StateMessage") && ui.includes("useConfirmDialog(lang)"));
 });
 
 test("every control is wired or disabled with a visible reason; no dead links", () => {
@@ -219,13 +222,15 @@ test("payment-account change routes are allow-listed (list and independent decis
  for (const k of ["emp.accountRequested", "emp.accountHistory", "enum.acct.REQUESTED"]) for (const l of ["en", "fr"]) assert.ok(i18n.dictionaries[l][k], `${k} ${l}`);
 });
 
-test("in-screen M24 navigation targets the canonical routes and marks exactly one screen (none on the hub)", () => {
+test("HR screens take their title from the menu and repeat no navigation of their own", () => {
  const src = read("components/hr/ui.tsx");
- const nav = src.slice(src.indexOf("const NAV:"), src.indexOf("export {NAV};"));
- assert.ok(!nav.includes("/workforce/hr/"), "in-screen tabs must not link through the legacy redirects");
- for (let i = 1; i <= 6; i++) assert.ok(nav.includes(`href:screenPath("M24-S0${i}")`), `M24-S0${i} canonical link`);
- assert.ok(!src.includes("n.href.endsWith(active)"), "an empty active slug (the hub) must not mark every tab current");
- assert.match(src, /aria-current=\{current\?\.id===n\.id\?"page":undefined\}/);
- assert.match(src, /data-real-screen-id=\{current\?\.id\}/);
- assert.match(read("components/hr/Hub.tsx"), /active=""/);
+ assert.match(src, /<h1 id="hr-heading">\{screenLabel\(screen,lang\)\}<\/h1>/);
+ assert.equal((src.match(/<h1\b/g) ?? []).length, 1);
+ assert.ok(!/<nav\b|aria-current|<Link\b|className=\{styles\.skip\}/.test(src), "the shell owns the menu, the skip link and the current-page mark");
+ assert.ok(!existsSync(join(web, "components/hr/Hub.tsx")), "there is no second HR landing page");
+ assert.match(read("app/workforce/hr/page.tsx"), /redirect\(screenPath\("M24-S01"\)\)/);
+ for (const [file, id] of [["Directory", "M24-S01"], ["Employment", "M24-S02"], ["Roster", "M24-S03"], ["Attendance", "M24-S04"], ["Preparation", "M24-S05"], ["Approval", "M24-S06"]])
+  assert.ok(read(`components/hr/${file}.tsx`).includes(`<HrFrame screen="${id}"`), file);
+ for (const f of readdirSync(join(web, "components/hr")).filter(x => x.endsWith(".tsx")))
+  assert.ok(!/\.slice\(0,\s*8\)/.test(read(`components/hr/${f}`)), `${f}: people are shown by name, never an identifier fragment`);
 });

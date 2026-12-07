@@ -199,12 +199,12 @@ export function serviceLines(loaded){
 
 export const TRIAGE_TEXT=Object.freeze({
  en:{
-  home:"My work",title:"Triage station",subtitle:"Arrivals, first look, assessment, reassessment and handover for this station. The service sets the queue order.",
-  refresh:"Refresh",asOf:"Updated {t}",never:"Not updated yet",stale:"These figures are out of date: the last two refreshes failed. Do not rely on them; check the triage queue.",
+  title:"Triage station",
+  asOf:"Updated {t}",never:"Not updated yet",stale:"These figures are out of date: the last two refreshes failed. Do not rely on them; check the triage queue.",
   offline:"This device is offline. Figures shown are from the last successful update.",
   urgent:"Needs attention now",u_emergency:"Emergency patients waiting",u_reassess:"Reassessments due",u_holds:"Safety holds",u_handovers:"Handovers not accepted",
   attention:"Act now",clear:"None waiting",open:"Open",openList:"Open full list",more:"more than ",
-  quick:"Main actions",qIntake:"Register emergency arrival",qAssess:"Start triage assessment",qReassess:"Reassess",qHandover:"Handovers",
+  qIntake:"Register emergency arrival",qAssess:"Start triage assessment",qReassess:"Reassess",qHandover:"Handovers",
   readFailed:"Some triage lists could not be read: {l}. Figures for them may be missing; this does not mean nothing is waiting.",
   queue:"Triage queue",patient:"Patient",nameUnknown:"Name not known",queueCaption:"Patients in the queue, in the order set by the service",pos:"Queue",arrival:"Arrival",wait:"Wait",stage:"Stage",readiness:"First look and payment",flags:"Flags",reassessDue:"Reassessment",status:"Status",
   dueYes:"Due",none:"—",hold:"Safety hold",paused:"Paused",escalated:"Escalated",
@@ -225,12 +225,12 @@ export const TRIAGE_TEXT=Object.freeze({
   deniedAll:"Your role cannot view the triage lists. Ask the system administrator if this is wrong.",panelsLocked:"Your role cannot view the other triage lists. Ask the system administrator if this is wrong.",
  },
  fr:{
-  home:"Mon travail",title:"Poste de triage",subtitle:"Arrivées, premier regard, évaluation, réévaluation et transmission pour ce poste. Le service fixe l’ordre de la file.",
-  refresh:"Actualiser",asOf:"Mis à jour à {t}",never:"Pas encore mis à jour",stale:"Ces chiffres ne sont plus à jour : les deux dernières actualisations ont échoué. Ne vous y fiez pas ; consultez la file de triage.",
+  title:"Poste de triage",
+  asOf:"Mis à jour à {t}",never:"Pas encore mis à jour",stale:"Ces chiffres ne sont plus à jour : les deux dernières actualisations ont échoué. Ne vous y fiez pas ; consultez la file de triage.",
   offline:"Cet appareil est hors ligne. Les chiffres affichés datent de la dernière mise à jour réussie.",
   urgent:"À traiter maintenant",u_emergency:"Urgences en attente",u_reassess:"Réévaluations prévues",u_holds:"Blocages de sécurité",u_handovers:"Transmissions non acceptées",
   attention:"À traiter",clear:"Rien en attente",open:"Ouvrir",openList:"Ouvrir la liste complète",more:"plus de ",
-  quick:"Actions principales",qIntake:"Enregistrer une arrivée en urgence",qAssess:"Commencer l’évaluation de triage",qReassess:"Réévaluer",qHandover:"Transmissions",
+  qIntake:"Enregistrer une arrivée en urgence",qAssess:"Commencer l’évaluation de triage",qReassess:"Réévaluer",qHandover:"Transmissions",
   readFailed:"Certaines listes du triage n’ont pas pu être lues : {l}. Leurs chiffres peuvent manquer ; cela ne signifie pas qu’il n’y a rien en attente.",
   queue:"File de triage",patient:"Patient",nameUnknown:"Nom inconnu",queueCaption:"Patients de la file, dans l’ordre fixé par le service",pos:"Rang",arrival:"Arrivée",wait:"Attente",stage:"Étape",readiness:"Premier regard et paiement",flags:"Signalements",reassessDue:"Réévaluation",status:"Statut",
   dueYes:"Prévue",none:"—",hold:"Blocage de sécurité",paused:"Suspendu",escalated:"Escaladé",

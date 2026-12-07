@@ -12,7 +12,7 @@ test("M17 shared screens S01-S04 are routed to distinct bilingual workstations",
  const shared=canon.screen_register.filter(r=>r.module==="M17"&&/^M17-S0\d$/.test(r.id)).map(r=>r.id).sort();
  assert.deepEqual(shared,ids);
  for(const id of ids){assert.ok(route.includes(id));assert.ok(ui.includes(id));}
- for(const needle of ["Français","aria-current","aria-live","role=\"status\"","role=\"alert\"","window.confirm","signin","forbidden"])assert.ok(ui.includes(needle),needle);
+ for(const needle of ["Français","aria-live","StateMessage","role=\"alert\"","useConfirmDialog","signin","forbidden"])assert.ok(ui.includes(needle),needle);
  assert.ok(!ui.includes("mockData"));
  assert.ok(read(root+"app/workforce/specialties/page.tsx").includes('redirect(screenPath("M17-S01"))'),"the specialties entry resolves the registered workstation");
 });

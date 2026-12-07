@@ -2,7 +2,8 @@
 /** M16: staff choose an issued authority proof from the evidence register instead of typing its identifier. The service still checks that the proof is
  * bound to this patient, facility, referral and step; this list only narrows what is offered. */
 import {useEffect,useState} from "react";
-import {Field} from "../dashboards/kit";
+import {Field,StateMessage} from "../dashboards/kit";
+import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {listEvidence,type EvidenceRow} from "../../lib/evidence/client";
 import {showTime} from "../../lib/facility-profile";
 
@@ -16,9 +17,8 @@ const T={
 export type IssuedProof={proofId:string;patientRef:string;recipientFacility:string;validUntil:string};
 const text=(v:unknown)=>typeof v==="string"?v:"";
 
-export function EvidenceProofPicker({label,lang,kind,referralId,value,onChange,error,required,version,describe}:{label:string;lang:Lang;kind:string;
- referralId?:string|null;value:string;onChange:(proofId:string,proof:IssuedProof|null)=>void;error?:string|null;required?:boolean;version?:unknown;
- describe?:(proof:IssuedProof)=>string}){
+export function EvidenceProofPicker({label,lang,kind,referralId,value,onChange,error,required,version}:{label:string;lang:Lang;kind:string;
+ referralId?:string|null;value:string;onChange:(proofId:string,proof:IssuedProof|null)=>void;error?:string|null;required?:boolean;version?:unknown}){
  const t=T[lang];
  const [read,setRead]=useState<{rows:EvidenceRow[];failed:boolean}|null>(null);
  useEffect(()=>{let live=true;void listEvidence("M16","ISSUED").then(r=>{if(live)setRead(r.ok?{rows:r.value,failed:false}:{rows:[],failed:true});});
@@ -27,13 +27,14 @@ export function EvidenceProofPicker({label,lang,kind,referralId,value,onChange,e
   &&(referralId===null?!r.claim.referral_id:r.claim.referral_id===referralId)&&Date.parse(text(r.claim.valid_until))>Date.now())
   .map(r=>({proofId:r.proof_id!,patientRef:text(r.claim.patient_ref),recipientFacility:text(r.claim.recipient_facility),validUntil:text(r.claim.valid_until)}));
  const listed=proofs.some(p=>p.proofId===value);
+ const identities=usePatientIdentities(proofs.map(p=>p.patientRef));
  return <div>
   <Field label={label} lang={lang} required={required} error={error} hint={read&&!read.failed&&!proofs.length?t.none:undefined}>
    <select value={listed?value:""} onChange={e=>onChange(e.target.value,proofs.find(p=>p.proofId===e.target.value)??null)}>
     <option value="">{t.choose}</option>
-    {proofs.map(p=><option key={p.proofId} value={p.proofId}>{(describe?describe(p):t.issued)+" · "+t.until+" "+showTime(p.validUntil)}</option>)}
+    {proofs.map(p=><option key={p.proofId} value={p.proofId}>{(p.patientRef?patientLabel(identities[p.patientRef],lang):t.issued)+" · "+t.until+" "+showTime(p.validUntil)}</option>)}
    </select></Field>
-  {read?.failed&&<p role="status">{t.failed}</p>}
+  {read?.failed&&<StateMessage kind="unavailable" message={t.failed}/>}
   <details><summary>{t.manual}</summary>
    <Field label={t.ref} lang={lang}><input value={listed?"":value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value.trim(),null)}/></Field>
   </details>

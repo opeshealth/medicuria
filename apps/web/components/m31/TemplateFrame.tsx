@@ -2,13 +2,12 @@
 import {LogIn,RefreshCw} from "lucide-react";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import Link from "next/link";
-import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {STRINGS} from "../../lib/m31/template-designer";
 import {stateWord} from "../reliability/state-words";
+import {StateMessage} from "../dashboards/kit";
 import type {Item,Locale,Strings} from "../../lib/m31/template-designer";
 
 export class OperationsError extends Error{constructor(code:string,public status:number){super(code);}}
@@ -50,15 +49,15 @@ export function TemplateFrame({screenId,name,nameFr,locale,setLocale,t,state,not
     <OutsideShell><label className={styles.opsField}><span>EN / FR</span>
      <select value={locale} onChange={e=>setLocale(e.target.value as Locale)} aria-label="Language / Langue">
       <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
-    <button type="button" onClick={onRefresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
+    <button type="button" className="button-secondary" onClick={onRefresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
    </div>
   </div>
-  <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}{state==="loading"&&<p>{t.loading}</p>}</div>
-  {state==="signin"&&<div className={styles.opsGate}><h2>{t.signin}</h2><a href="/login?workspace=operations" className={styles.opsLink}><LogIn aria-hidden="true" className="icon-md"/>{t.signinLink}</a></div>}
-  {state==="forbidden"&&<div className={styles.opsGate}><h2>{t.forbidden}</h2></div>}
-  {state==="unavailable"&&<div className={styles.opsGate}><h2>{t.unavailable}</h2></div>}
+  <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
+  {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
+  {state==="signin"&&<StateMessage kind="login" message={t.signin} action={<a href="/login?workspace=operations" className={styles.opsLink}><LogIn aria-hidden="true" className="icon-md"/> {t.signinLink}</a>}/>}
+  {state==="forbidden"&&<StateMessage kind="denied" message={t.forbidden}/>}
+  {state==="unavailable"&&<StateMessage kind="error" message={t.unavailable} action={<button type="button" className="button-secondary" onClick={onRefresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>}/>}
   {state==="authorized"&&children}
-  <nav className={styles.opsBack} aria-label={t.opsNav}><Link href="/workforce#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{t.allModules}</Link></nav>
  </section>;
 }
 export function TemplateList({items,selected,onSelect,empty,title}:{items:Item[];selected:string|null;onSelect:(i:Item)=>void;empty:string;title:string}){

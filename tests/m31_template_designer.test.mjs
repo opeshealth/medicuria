@@ -72,16 +72,10 @@ test("M31 document print: French text is written with its accents (no unaccented
  for(const right of ["événement","dernière","signée","précédentes","enregistrée","détails","Réessayez","Réessayer"])assert.ok(fr.includes(right),"accented French present: "+right);
 });
 
-test("the M31 back link and its menu label are localized, one language at a time",()=>{
- for(const l of ["en","fr"]){
-  assert.ok(lib.STRINGS[l].opsNav&&lib.STRINGS[l].allModules,l+" defines both labels");
-  assert.ok(!lib.STRINGS[l].allModules.includes(" / "),l+": the link text is not two languages glued together");
- }
- assert.notEqual(lib.STRINGS.en.opsNav,lib.STRINGS.fr.opsNav);
- assert.notEqual(lib.STRINGS.en.allModules,lib.STRINGS.fr.allModules);
+test("the template screens leave navigation to the shell and use the shared state messages",()=>{
  const frame=readFileSync(resolve("apps/web/components/m31/TemplateFrame.tsx"),"utf8");
- assert.match(frame,/<nav className=\{styles\.opsBack\} aria-label=\{t\.opsNav\}><Link href="\/workforce#app-content" onClick=\{event=>workspaceNavigationIntent\(event,"\/workforce"\)\}>\{t\.allModules\}<\/Link><\/nav>/,"the frame uses the localized strings");
- assert.ok(!frame.includes("All seven modules / Tous les modules"),"no hard-coded bilingual label");
+ assert.ok(!frame.includes("opsBack")&&!frame.includes("/workforce#app-content"),"no link back to the workspace: the shell breadcrumb does that");
+ for(const kind of ["loading","login","denied","error"])assert.ok(frame.includes('<StateMessage kind="'+kind+'"'),kind);
 });
 
 const print=await import(pathToFileURL(resolve("apps/web/lib/m31/document-print.ts")).href);

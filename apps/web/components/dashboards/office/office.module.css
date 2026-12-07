@@ -1,13 +1,5 @@
 /* Office role homes. Medicuria v2.2 clean clinical light mode; tokens from apps/web/app/globals.css only. */
-.office{display:grid;gap:var(--space-5);min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
-.head{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
-.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-.refresh{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;font:inherit;font-size:.875rem;font-weight:600;color:var(--navy);background:var(--surface);border:1px solid var(--control-border);border-radius:var(--radius-control);cursor:pointer}
-.refresh:hover{background:var(--surface-hover)}
-.refresh svg{width:18px;height:18px;fill:none}
-.refresh:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.head h2{margin:0;font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title);color:var(--navy)}
-@media(max-width:767px){.head h2{font-size:var(--type-page-title-mobile);line-height:var(--lh-page-title-mobile)}}
+
 .quiet{margin:4px 0 0;font-size:.875rem;line-height:1.43;color:var(--muted);font-variant-numeric:tabular-nums}
 .sub{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .atLeast{font-size:1rem;font-weight:600}
@@ -15,9 +7,9 @@
 .urgent{border:1px solid var(--danger);border-radius:var(--radius);background:var(--danger-bg);padding:var(--card-padding-compact) var(--card-padding);min-width:0}
 /* Nothing urgent is one quiet line, not a card. */
 .urgent[data-count="0"]{border:0;padding:0;background:none;margin:0}
-.urgent[data-count="0"] h3{display:none}
-.urgent h3{display:flex;gap:10px;align-items:center;margin:0 0 10px;font-size:1.0625rem;line-height:1.4;font-weight:700;color:var(--danger)}
-.urgent h3 svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
+.urgent[data-count="0"] h2{display:none}
+.urgent h2{display:flex;gap:10px;align-items:center;margin:0 0 10px;font-size:1.0625rem;line-height:1.4;font-weight:700;color:var(--danger)}
+.urgent h2 svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
 .urgent ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px 12px}
 .urgent li a,.urgent li>span{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:8px 16px;border:1px solid var(--danger);border-radius:var(--radius);background:var(--surface);color:var(--danger);font-size:.9375rem;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
 .urgent li a svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
@@ -27,15 +19,6 @@
 .urgent[data-count="0"] .quiet{color:var(--muted)}
 .calm{display:flex;gap:8px;align-items:center;margin:0;color:var(--muted);font-size:.875rem}
 .calm svg{width:20px;height:20px;flex-shrink:0;fill:none}
-
-.actions ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.actions a{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 16px;line-height:1.43;border:1px solid var(--navy);border-radius:var(--radius-control);background:var(--navy);color:var(--surface);font-size:.875rem;font-weight:600;text-align:center;text-decoration:none;white-space:nowrap}
-.actions li:not(:first-child) a{background:var(--surface);color:var(--navy);border-color:var(--border-strong)}
-.actions li:first-child a:hover{background:var(--nav-hover)}
-.actions li:not(:first-child) a:hover{background:var(--surface-hover)}
-.actions a svg{width:var(--icon-md);height:var(--icon-md);flex-shrink:0;fill:none}
-.actions a:hover{text-decoration:underline;text-underline-offset:4px}
-.actions a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
 /* Panel live search, attention filter & expandable controls */
 .panelToolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;margin:0 0 12px}
@@ -74,26 +57,21 @@
 
 .figures{min-width:0}
 /* Each panel already names its table, so the caption stays for screen readers only. Words wrap whole. */
-.office table caption{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.office table td,.office table th{overflow-wrap:break-word;word-break:normal}
+
 .meter{display:block;margin-top:6px;inline-size:100%;min-inline-size:80px;block-size:12px;border:1px solid var(--control-border);border-radius:8px;background:var(--subtle);overflow:hidden}
 .meter>span{display:block;block-size:100%;background:var(--info)}
 .meter>span[data-full]{background:var(--danger)}
 
 @media(max-width:600px){
- .toolbar,.actions{inline-size:100%}
- .refresh{inline-size:100%;justify-content:center}
- .actions ul{display:grid;grid-template-columns:minmax(0,1fr)}
- .actions a{justify-content:space-between;inline-size:100%}
+ 
+ 
+ 
+ 
  .searchBox{max-width:100%}
 }
 @media(forced-colors:active){.urgent,.urgent li a,.meter,.toggleChip,.toggleChipActive,.chipPrimary,.chipUrgent,.chipAction,.expandBtn{border-color:CanvasText}.meter>span{background:Highlight}}
 
-@media(max-width:767px){.actions a,.refresh,.chipPrimary,.chipUrgent,.chipAction,.toggleChip,.toggleChipActive,.expandBtn{min-height:48px}.actions a,.refresh{overflow-wrap:anywhere;white-space:normal}}
-
-.area{margin:2px 0 0;color:var(--muted);font-size:1rem;line-height:1.5}
-.date{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:8px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-control);color:var(--navy);font-size:.875rem;font-weight:500;white-space:nowrap}
-.date svg{width:20px;height:20px;fill:none;flex-shrink:0}
+@media(max-width:767px){.chipPrimary,.chipUrgent,.chipAction,.toggleChip,.toggleChipActive,.expandBtn{min-height:48px}}
 
 .board{min-width:0}
 /* Below the wide layout the card and the column beside it stack at full width. */
@@ -101,7 +79,7 @@
 .queue{align-self:start;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px var(--card-padding) var(--card-padding);min-width:0}
 .queue section{border:0;border-radius:0;padding:16px 0 0}
 /* The selected tab already names the list. */
-.queue[data-tabbed] section h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.queue[data-tabbed] section h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tabs{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--border);margin:0 -4px}
 .tabs button{min-height:var(--tab-height);padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-size:.875rem;font-weight:500;text-align:start;cursor:pointer;margin-bottom:-1px;white-space:nowrap}
 .tabs button:hover{color:var(--navy);background:var(--surface-hover)}
@@ -128,9 +106,9 @@
 }
 
 @media(max-width:600px){
- .date{inline-size:100%;justify-content:center}
+ 
  .queue{padding:4px 12px 12px}
  .tabs button{flex:1 1 45%}
 }
 @media(max-width:767px){.tabs button{min-height:48px}}
-@media(forced-colors:active){.queue,.figures[data-place="side"],.date{border-color:CanvasText}.tabs button:is([aria-selected="true"],[aria-pressed="true"]){border-bottom-color:Highlight}}
+@media(forced-colors:active){.queue,.figures[data-place="side"]{border-color:CanvasText}.tabs button:is([aria-selected="true"],[aria-pressed="true"]){border-bottom-color:Highlight}}

@@ -121,9 +121,9 @@ const fieldNames:Record<string,{en:string;fr:string}>={
 };
 const plainErrors:Record<string,{en:string;fr:string}>={
  select_a_case:{en:"Choose a record from the register first.",fr:"Choisissez d'abord un dossier dans le registre."},
- invalid_server_response:{en:"The server answer could not be read. Nothing was confirmed; try again.",fr:"La réponse du serveur est illisible. Rien n'est confirmé ; réessayez."},
+ invalid_server_response:{en:"The answer could not be read. Nothing was confirmed; try again.",fr:"La réponse est illisible. Rien n'est confirmé ; réessayez."},
  operation_failed:{en:"The request was not completed.",fr:"La demande n'a pas abouti."},
- "Failed to fetch":{en:"The server could not be reached. Check the connection and try again.",fr:"Le serveur est injoignable. Vérifiez la connexion et réessayez."}
+ "Failed to fetch":{en:"The system could not be reached. Check the connection and try again.",fr:"Le système est injoignable. Vérifiez la connexion et réessayez."}
 };
 const applicable:Record<Screen,Partial<Record<string,Action[]>>>={
  "M27-S01":{},
@@ -412,7 +412,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
   finally{setBusy(false);}
  }
  const errorFor=(key:string)=>invalid&&invalid.slice(invalid.indexOf("_")+1)===key?message(new Error(invalid),language):null;
- const staffLabel=(row:Receiver,index:number)=>say("Custody officer ","Agent de garde ")+(index+1)+" · "+row.staffId.slice(0,8)+
+ const staffLabel=(row:Receiver,index:number)=>say("Custody officer ","Agent de garde ")+(index+1)+
   " · "+say("shift until ","garde jusqu'au ")+readableDate(row.shiftUntil);
  const picker=(key:string,label:string,hint:string,source:Pick<unknown>,options:{value:string;text:string}[],empty:string)=>
   <div key={key}>
@@ -502,8 +502,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
      <ul className={styles.list}>{filtered.map(c=><li key={c.caseId}>
       <button type="button" aria-pressed={selectedId===c.caseId}
        className={styles.caseButton} onClick={()=>choose(c.caseId)}>
-       <strong>{say("Case","Dossier")} {c.caseId.slice(0,8)}</strong>
-       <span>{say("Decedent","Défunt")} {nameOf(c.decedentRef)}</span>
+       <strong>{say("Decedent","Défunt")} {nameOf(c.decedentRef)}</strong>
        <span>{codeText(c.state)} · v{c.version}</span>
        <small>{say("Received","Reçu")} {readableDate(c.receivedAt)} · {c.currentStorage||say("Not in storage","Hors stockage")}</small>
        <small>{c.state==="RECEIVED"?say("Identification: pending","Identification : en attente"):say("Identification: recorded","Identification : enregistrée")} · {c.state==="RELEASED"?say("Released","Remis"):c.state==="RELEASE_AUTHORIZED"?say("Release: authorized","Remise : autorisée"):c.state==="RELEASE_REVIEWED"?say("Release: reviewed","Remise : examinée"):say("Not released","Non remis")}</small>
@@ -544,11 +543,10 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
        <span className={styles.state}>{codeText(selected.state)}</span>
       </div>
       <dl className={styles.facts}>
-       <div><dt>{say("Case reference","Référence du dossier")}</dt><dd>{selected.caseId.slice(0,8)}</dd></div>
        <div><dt>{say("Decedent","Défunt")}</dt><dd>{nameOf(selected.decedentRef)}</dd></div>
        <div><dt>{say("Originating unit","Service d'origine")}</dt><dd>{selected.originatingUnitRef}</dd></div>
        <div><dt>{say("Sealed belongings","Effets personnels scellés")}</dt><dd>{selected.belongingsSealRef}</dd></div>
-       <div><dt>{say("Receiving officer","Agent réceptionnaire")}</dt><dd>{selected.intakeReceivingStaff.slice(0,8)}</dd></div>
+       <div><dt>{say("Receiving officer","Agent réceptionnaire")}</dt><dd>{selected.intakeReceivingStaff?say("Staff member","Membre du personnel"):"—"}</dd></div>
        <div><dt>{say("Current storage","Emplacement actuel")}</dt><dd>{selected.currentStorage||"—"}</dd></div>
        <div><dt>{say("Version","Version")}</dt><dd>{selected.version}</dd></div>
        <div><dt>{say("Received","Date de réception")}</dt><dd>{readableDate(selected.receivedAt)}</dd></div>
@@ -592,7 +590,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
          <td>{codeText(e.eventType)}</td><td>{e.fromStorage||"—"}</td><td>{e.toStorage||"—"}</td>
          <td>{e.sealRef||e.belongingsRef||"—"}</td>
          <td>{e.conditionCode?codeText(e.conditionCode):"—"}</td>
-         <td>{e.actorId.slice(0,8)}</td><td>{(e.receivingStaffId||e.witnessStaffId)?.slice(0,8)||"—"}</td>
+         <td>{say("Staff member","Membre du personnel")}</td><td>{(e.receivingStaffId||e.witnessStaffId)?say("Staff member","Membre du personnel"):"—"}</td>
          <td>{readableDate(e.occurredAt)}</td></tr>)}</tbody></table></div>}
       {(screen==="M27-S04"||screen==="M27-S05")&&<>
        <h3>{say("Legal release holds","Oppositions légales à la remise")}</h3>
@@ -618,7 +616,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
           {row(review&&authorize?distinct:false,"Reviewer and authorizer are different people","Examinateur et autorisateur sont deux personnes différentes")}
           {row(holds===null?null:noHold,"No active legal hold","Aucune opposition légale active")}
          </ul>
-         <p className={styles.hint}>{say("This list only reflects stored approvals. The server re-checks every condition, identity evidence and the patient register identity when you submit.",
+         <p className={styles.hint}>{say("This list only reflects stored approvals. Every condition, the identity evidence and the patient register identity are checked again when you submit.",
           "Cette liste reflète seulement les approbations enregistrées. Chaque condition est vérifiée à nouveau, ainsi que les preuves d'identité et l'identité au registre des patients à la soumission.")}</p>
         </>;
        })()}
@@ -626,7 +624,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
        {unread.approvals?unreadList(unread.approvals):approvals.length===0?<p className={styles.hint}>
         {say("No approved release reviews visible to this role.","Aucune approbation accessible à ce rôle.")}</p>:
         <ul className={styles.eventList}>{approvals.map(x=><li key={x.stage}>
-         {codeText(x.stage)} · {x.actorId.slice(0,8)} · v{x.caseVersion} · {readableDate(x.createdAt)}</li>)}</ul>}
+         {codeText(x.stage)} · {say("Staff member","Membre du personnel")} · v{x.caseVersion} · {readableDate(x.createdAt)}</li>)}</ul>}
       </>}
       {screen==="M27-S05"&&<>
        <h3>{say("Authorized audit history","Historique d'audit autorisé")}</h3>
@@ -667,9 +665,5 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
   </div>}
   {state==="authorized"&&screen==="M27-S01"&&<EvidencePanel module="M27" lang={language}/>}
   {state==="authorized"&&screen==="M27-S01"&&<ModuleSettingsPanel base="/api/operations/proxy/M27/facility-settings" lang={language}/>}
-  <nav className={styles.links} aria-label={say("Mortuary navigation","Navigation de la morgue")}>
-   {screen!=="M27-S01"&&<Link href={screenPath("M27-S01")+"#app-content"} onClick={event=>workspaceNavigationIntent(event,screenPath("M27-S01"))}>{say("Back to the mortuary register","Retour au registre mortuaire")}</Link>}
-   <Link href="/workforce#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{say("Back to your workspace","Retour à votre espace de travail")}</Link>
-  </nav>
  </section>;
 }

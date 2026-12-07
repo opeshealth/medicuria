@@ -143,8 +143,8 @@ test("static UX rules from UI/UX Master v1.1 (no glow, no scaling, no clipping, 
  const allowed = new Set(["#073656", "#1664d4", "#1253b1", "#0e438f", "#0b4aa2", "#f7f5f0", "#fff", "#ffffff", "#f0eee7", "#172b4d", "#475569", "#64748b", "#dedcd5",
   "#f5f7fa", "#e2e8f0", "#e8f0fe", "#eaf2ff", "#174ea6", "#e8f5ec", "#166534", "#fff4d6", "#854d0e", "#fdecec", "#b42318", "#912018", "#edf2f7"]);
  for (const m of css.matchAll(/#[0-9a-fA-F]{3,6}\b/g)) assert.ok(allowed.has(m[0].toLowerCase()), `colour ${m[0]} is not an approved token`);
- // minimum 44px touch targets on controls
- assert.ok(/\.btn\{[^}]*min-height:44px/.test(css) && /\.input\{[^}]*min-height:44px/.test(css));
+ // minimum 44px touch targets on controls, through the shared control-height token (44px in app/globals.css)
+ assert.ok(/\.btn\{[^}]*min-height:var\(--control-height\)/.test(css) && /\.input\{[^}]*min-height:var\(--control-height\)/.test(css));
 });
 
 test("every control is wired or disabled with a visible reason; no dead links or empty handlers", () => {

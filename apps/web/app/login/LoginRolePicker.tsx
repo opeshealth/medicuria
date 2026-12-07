@@ -1,11 +1,11 @@
 "use client";
-import {useMemo,useState} from "react";
+import {useId,useMemo,useState} from "react";
 import {
- Activity,Ambulance,Archive,ArrowRight,BadgeCheck,Banknote,BedDouble,Boxes,BriefcaseBusiness,
- Building2,CheckCheck,ClipboardCheck,Droplet,Eye,FileCheck,FileScan,FileSearch,FileSignature,
+ Activity,Ambulance,Archive,BadgeCheck,Banknote,BedDouble,Boxes,BriefcaseBusiness,
+ Building2,CheckCheck,ChevronDown,ChevronUp,ClipboardCheck,Droplet,Eye,FileCheck,FileScan,FileSearch,FileSignature,
  FlaskConical,HandCoins,HeartHandshake,HeartPulse,History,Landmark,Microscope,Pill,Scale,
  ScanLine,ScrollText,Search,Settings,ShieldCheck,ShieldPlus,ShoppingCart,Stamp,Stethoscope,
- Syringe,UserCheck,UserCog,UserRound,Users,Utensils,Wallet,Wrench,X,type LucideIcon
+ Syringe,UserCheck,UserCog,UserRound,Users,Utensils,Wallet,Wrench,X,Zap,type LucideIcon
 } from "lucide-react";
 import styles from "./login.module.css";
 
@@ -151,11 +151,22 @@ const ROLE_DEPT: Record<string, DeptId> = {
 };
 
 const DEPT_LABELS: Record<DeptId, { en: string; fr: string }> = {
- clinical: { en: "Clinical & Wards", fr: "Clinique & Services" },
- diagnostics: { en: "Diagnostics & Pharmacy", fr: "Labo, Radio & Pharmacie" },
- operations: { en: "Reception, Billing & HR", fr: "Accueil, Finances & RH" },
- governance: { en: "Management & IT", fr: "Direction & IT" },
- portal: { en: "Patient Portal", fr: "Portail Patient" },
+ clinical: { en: "Clinical and wards", fr: "Clinique et services" },
+ diagnostics: { en: "Diagnostics and pharmacy", fr: "Laboratoire, imagerie et pharmacie" },
+ operations: { en: "Reception, billing and staff", fr: "Accueil, facturation et personnel" },
+ governance: { en: "Management and IT", fr: "Direction et informatique" },
+ portal: { en: "Patient portal", fr: "Portail patient" },
+};
+
+type TabKey = "quick" | DeptId | "all";
+const TAB_ICONS: Record<TabKey, LucideIcon> = {
+ quick: Zap,
+ clinical: Stethoscope,
+ diagnostics: FlaskConical,
+ operations: BriefcaseBusiness,
+ governance: Building2,
+ portal: UserRound,
+ all: Users,
 };
 
 const DEPT_ORDER: readonly DeptId[] = ["clinical", "diagnostics", "operations", "governance", "portal"];
@@ -173,7 +184,10 @@ const QUICK_ROLES = [
  "patient",
 ];
 
- const CHECKER_ROLE_RE = /(?:checker|verifier|approver|requester|issuer|reviewer|activator|witness|authorizer)$/i;
+/** Second-person roles (approve, verify, witness, issue). Kept out of the lists until asked for, so the everyday roles are easy to find. */
+const CHECKER_ROLE_RE = /(?:checker|verifier|approver|requester|issuer|reviewer|activator|witness|authorizer)$/i;
+const TABS: readonly TabKey[] = ["quick", ...DEPT_ORDER, "all"];
+const deptOf = (role: DemoRoleEntry): DeptId => ROLE_DEPT[role.id] ?? "operations";
 
 export function LoginRolePicker({
  roles,
@@ -188,38 +202,38 @@ export function LoginRolePicker({
 }) {
  const fr = locale === "fr";
  const [query, setQuery] = useState("");
- const [dept, setDept] = useState<"quick" | DeptId | "all">("quick");
+ const [dept, setDept] = useState<TabKey>("quick");
  const [showAdvanced, setShowAdvanced] = useState(false);
+ const uid = useId();
+ const searchId = `${uid}-search`;
+ const panelId = `${uid}-panel`;
+ const tabId = (key: TabKey) => `${uid}-tab-${key}`;
+
+ const q = query.trim().toLowerCase();
+ const hasQuery = Boolean(q);
 
  const quickList = useMemo(
   () => QUICK_ROLES.map((id) => roles.find((r) => r.id === id)).filter((r): r is DemoRoleEntry => !!r),
   [roles],
  );
 
- const hasQuery = Boolean(query.trim());
- const hiddenCheckerCount = useMemo(
-  () => roles.filter((r) => CHECKER_ROLE_RE.test(r.id)).length,
-  [roles],
+ /** Roles of the chosen tab, before the approver and checker roles are taken out. */
+ const inTab = useMemo(
+  () => (dept === "quick" || dept === "all" ? roles : roles.filter((r) => deptOf(r) === dept)),
+  [roles, dept],
  );
+ const advancedCount = useMemo(() => inTab.filter((r) => CHECKER_ROLE_RE.test(r.id)).length, [inTab]);
 
- const filtered = useMemo(() => {
-  const q = query.trim().toLowerCase();
-  return roles.filter((r) => {
-   const d = ROLE_DEPT[r.id] ?? "operations";
-   if (!q && dept !== "all" && dept !== "quick" && d !== dept) return false;
-   if (!q && !showAdvanced && CHECKER_ROLE_RE.test(r.id)) return false;
-   if (!q) return true;
-   return r.en.toLowerCase().includes(q) || r.fr.toLowerCase().includes(q) || r.id.toLowerCase().includes(q);
-  });
- }, [roles, query, dept, showAdvanced]);
+ const shown = useMemo(() => {
+  if (q) return roles.filter((r) => r.en.toLowerCase().includes(q) || r.fr.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
+  if (dept === "quick") return quickList;
+  return showAdvanced ? inTab : inTab.filter((r) => !CHECKER_ROLE_RE.test(r.id));
+ }, [roles, q, dept, quickList, inTab, showAdvanced]);
 
- const grouped = useMemo(() => {
-  return DEPT_ORDER.map((d) => ({
-   id: d,
-   label: DEPT_LABELS[d][locale],
-   items: filtered.filter((r) => (ROLE_DEPT[r.id] ?? "operations") === d),
-  })).filter((g) => g.items.length > 0);
- }, [filtered, locale]);
+ const grouped = useMemo(
+  () => DEPT_ORDER.map((d) => ({ id: d, label: DEPT_LABELS[d][locale], items: shown.filter((r) => deptOf(r) === d) })).filter((g) => g.items.length > 0),
+  [shown, locale],
+ );
 
  const renderRoleButton = (role: DemoRoleEntry) => {
   const Icon = ICONS[role.id] ?? UserRound;
@@ -234,86 +248,88 @@ export function LoginRolePicker({
       data-demo-role={role.id}
       aria-label={`${signInAsLabel} ${role[locale]}`}
      >
-      <span className={styles.roleIcon} aria-hidden="true"><Icon size={18} /></span>
+      <Icon className={styles.roleIcon} aria-hidden="true" />
       <span className={styles.roleLabel}>{role[locale]}</span>
-      <ArrowRight className={styles.roleArrow} size={16} aria-hidden="true" />
      </button>
     </form>
    </li>
   );
  };
 
- const tabs: readonly ("quick" | DeptId | "all")[] = ["quick", ...DEPT_ORDER, "all"];
+ const selectTab = (key: TabKey, focus = false) => {
+  setQuery("");
+  setDept(key);
+  if (focus) document.getElementById(tabId(key))?.focus();
+ };
 
  return (
   <div className={styles.pickerWrap} data-role-picker>
-   <div className={styles.pickerSearchRow}>
+   <div className={styles.pickerSearch}>
+    <label htmlFor={searchId}>{fr ? "Trouver un rôle" : "Find a role"}</label>
     <div className={styles.pickerSearchBox}>
-     <Search size={18} aria-hidden="true" />
+     <Search aria-hidden="true" />
      <input
+      id={searchId}
       type="search"
       value={query}
+      autoComplete="off"
       onChange={(e) => setQuery(e.target.value)}
-      placeholder={fr ? "Rechercher un rôle (ex. médecin, accueil, patient)…" : "Search role (e.g. doctor, receptionist, patient)…"}
-      aria-label={fr ? "Filtrer les comptes de démonstration" : "Filter staff roles"}
+      placeholder={fr ? "Par exemple : médecin, accueil, patient" : "For example: doctor, reception, patient"}
      />
      {query && (
-      <button type="button" onClick={() => setQuery("")} aria-label={fr ? "Effacer" : "Clear"} className={styles.pickerClear}>
-       <X size={16} aria-hidden="true" />
+      <button type="button" onClick={() => setQuery("")} aria-label={fr ? "Effacer la recherche" : "Clear search"} className={styles.pickerClear}>
+       <X aria-hidden="true" />
       </button>
      )}
     </div>
    </div>
 
-   <div className={styles.deptFilter} role="tablist" aria-label={fr ? "Départements" : "Departments"}>
-    {tabs.map((tabKey, idx, allTabs) => {
-     const selected = !hasQuery && dept === tabKey;
-     const move = (nextIdx: number) => {
-      const target = allTabs[nextIdx];
-      if (!target) return;
-      setQuery("");
-      setDept(target);
-      const el = document.getElementById(`login-dept-tab-${target}`);
-      el?.focus();
-     };
+   <div className={styles.deptFilter} role="tablist" aria-label={fr ? "Services" : "Departments"}>
+    {TABS.map((tabKey, idx) => {
+     const current = dept === tabKey;
+     const TabIcon = TAB_ICONS[tabKey];
      const label = tabKey === "quick"
-      ? `${fr ? "Accès rapide" : "Quick access"} (${quickList.length})`
+      ? (fr ? "Accès rapide" : "Quick access")
       : tabKey === "all"
-      ? `${fr ? "Tous" : "All"} (${roles.length})`
+      ? (fr ? "Tous les rôles" : "All roles")
       : DEPT_LABELS[tabKey][locale];
      return (
       <button
        key={tabKey}
-       id={`login-dept-tab-${tabKey}`}
+       id={tabId(tabKey)}
        type="button"
        role="tab"
-       aria-selected={selected}
-       aria-controls="role-picker-panel"
-       tabIndex={selected ? 0 : -1}
+       aria-selected={current && !hasQuery}
+       aria-controls={panelId}
+       tabIndex={current ? 0 : -1}
        className={styles.deptTab}
-       onClick={() => { setQuery(""); setDept(tabKey); }}
+       onClick={() => selectTab(tabKey)}
        onKeyDown={(e) => {
-        if (e.key === "ArrowRight") { e.preventDefault(); move((idx + 1) % allTabs.length); }
-        else if (e.key === "ArrowLeft") { e.preventDefault(); move((idx - 1 + allTabs.length) % allTabs.length); }
-        else if (e.key === "Home") { e.preventDefault(); move(0); }
-        else if (e.key === "End") { e.preventDefault(); move(allTabs.length - 1); }
+        if (e.key === "ArrowRight") { e.preventDefault(); selectTab(TABS[(idx + 1) % TABS.length], true); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); selectTab(TABS[(idx - 1 + TABS.length) % TABS.length], true); }
+        else if (e.key === "Home") { e.preventDefault(); selectTab(TABS[0], true); }
+        else if (e.key === "End") { e.preventDefault(); selectTab(TABS[TABS.length - 1], true); }
        }}
       >
+       <TabIcon aria-hidden="true" />
        {label}
       </button>
      );
     })}
    </div>
 
-   <div id="role-picker-panel" role="tabpanel">
+   <div id={panelId} role="tabpanel" aria-labelledby={tabId(dept)} className={styles.pickerPanel}>
+    <p className="visually-hidden" role="status">
+     {fr ? `${shown.length} rôle(s) affiché(s)` : `${shown.length} role(s) shown`}
+    </p>
     {!hasQuery && dept === "quick" ? (
      <div className={styles.deptGroup}>
-      <h3 className={styles.subheading}>{fr ? "Rôles hospitaliers fréquents" : "Everyday hospital roles"}</h3>
+      <h3 className={styles.subheading}>{fr ? "Rôles hospitaliers courants" : "Everyday hospital roles"}</h3>
       <ul className={styles.roles}>{quickList.map(renderRoleButton)}</ul>
      </div>
     ) : grouped.length === 0 ? (
      <p className={styles.pickerEmpty}>
-      {fr ? "Aucun rôle ne correspond à cette recherche." : "No roles match your search."}
+      {fr ? "Aucun rôle ne correspond. Essayez un autre mot." : "No role matches. Try another word."}
      </p>
     ) : (
      grouped.map((g) => (
@@ -326,19 +342,19 @@ export function LoginRolePicker({
      ))
     )}
 
-    {!hasQuery && dept !== "quick" && hiddenCheckerCount > 0 && (
-     <div className={styles.deptGroup} style={{marginTop:"12px"}}>
-      <button
-       type="button"
-       className={styles.deptToggle}
-       aria-expanded={showAdvanced}
-       onClick={() => setShowAdvanced((v) => !v)}
-      >
-       {showAdvanced
-        ? (fr ? `Masquer les rôles vérificateurs / approbateurs (${hiddenCheckerCount})` : `Hide dual-control / checker roles (${hiddenCheckerCount})`)
-        : (fr ? `Afficher tous les rôles vérificateurs / approbateurs (+${hiddenCheckerCount})` : `Show dual-control / checker roles (+${hiddenCheckerCount})`)}
-      </button>
-     </div>
+    {!hasQuery && dept !== "quick" && advancedCount > 0 && (
+     <button
+      type="button"
+      className={`button-secondary ${styles.deptToggle}`}
+      aria-expanded={showAdvanced}
+      aria-controls={panelId}
+      onClick={() => setShowAdvanced((v) => !v)}
+     >
+      {showAdvanced ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+      {showAdvanced
+       ? (fr ? `Masquer les rôles d’approbation et de vérification (${advancedCount})` : `Hide approver and checker roles (${advancedCount})`)
+       : (fr ? `Afficher les rôles d’approbation et de vérification (${advancedCount})` : `Show approver and checker roles (${advancedCount})`)}
+     </button>
     )}
    </div>
   </div>

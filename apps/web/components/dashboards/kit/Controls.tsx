@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
-import {AlertTriangle,CheckCircle2,ShieldAlert,User,X} from "lucide-react";
+import {AlertTriangle,Check,CheckCircle2,ShieldAlert,User,X} from "lucide-react";
 import styles from "./kit.module.css";
 
 export type TabItem<K extends string = string> = {
@@ -11,8 +11,9 @@ export type TabItem<K extends string = string> = {
 };
 
 /**
- * Accessible WAI-ARIA APG 1.2 tablist with roving tabindex and ArrowLeft/ArrowRight/Home/End keyboard navigation.
- * Pair with TabPanel using the same idPrefix so aria-controls and aria-labelledby match deterministically.
+ * Status filters as tabs with counts (UI_RULES 3.2). One tab stop; ArrowLeft/ArrowRight/Home/End move and select.
+ * Pair with TabPanel using the same idPrefix so aria-controls and aria-labelledby match.
+ * A count of zero is shown as 0; set urgent only for counts that need attention now, and keep the word in the label.
  */
 export function TabList<K extends string>({
  tabs,
@@ -113,13 +114,15 @@ export function TabPanel({
 }
 
 /**
- * Accessible native modal confirmation dialog replacing browser window.confirm() calls.
- * Supports Escape cancellation, backdrop click close, focus return, and destructive/primary tone.
+ * Confirmation in a native modal dialog (never window.confirm). Escape and the backdrop cancel; focus opens on Cancel,
+ * the safe action, and returns to the control that opened the dialog. For a clinical or destructive action pass
+ * patientName so the dialog names the patient, and make the title and confirmLabel name the action (UI_RULES 5.4).
  */
 export function ConfirmDialog({
  open,
  title,
  message,
+ patientName,
  confirmLabel,
  cancelLabel,
  tone = "primary",
@@ -131,6 +134,8 @@ export function ConfirmDialog({
  open: boolean;
  title: string;
  message: string;
+ /** Shown above the message so the dialog names the patient the action applies to. */
+ patientName?: string;
  confirmLabel?: string;
  cancelLabel?: string;
  tone?: "primary" | "danger";
@@ -140,14 +145,18 @@ export function ConfirmDialog({
  onCancel: () => void;
 }) {
  const ref = useRef<HTMLDialogElement>(null);
+ const cancelRef = useRef<HTMLButtonElement>(null);
  const titleId = useId();
  const bodyId = useId();
+ const patientId = useId();
 
  useEffect(() => {
   const el = ref.current;
   if (!el) return;
-  if (open && !el.open) el.showModal();
-  else if (!open && el.open) el.close();
+  if (open && !el.open) {
+   el.showModal();
+   cancelRef.current?.focus();
+  } else if (!open && el.open) el.close();
  }, [open]);
 
  const defaultConfirm = lang === "fr" ? "Confirmer" : "Confirm";
@@ -158,7 +167,7 @@ export function ConfirmDialog({
    ref={ref}
    className={styles.dialog}
    aria-labelledby={titleId}
-   aria-describedby={bodyId}
+   aria-describedby={patientName ? `${patientId} ${bodyId}` : bodyId}
    onCancel={(e) => {
     e.preventDefault();
     if (!busy) onCancel();
@@ -179,9 +188,16 @@ export function ConfirmDialog({
      <X size={20} aria-hidden="true" />
     </button>
    </div>
+   {patientName && (
+    <p id={patientId} className={styles.dialogPatient}>
+     <User aria-hidden="true" />
+     <span><span className="visually-hidden">{lang === "fr" ? "Patient : " : "Patient: "}</span>{patientName}</span>
+    </p>
+   )}
    <p id={bodyId} className={styles.dialogBody}>{message}</p>
    <div className={styles.dialogActions}>
-    <button type="button" className={styles.dialogCancel} disabled={busy} onClick={onCancel}>
+    <button ref={cancelRef} type="button" className={styles.dialogCancel} disabled={busy} onClick={onCancel}>
+     <X aria-hidden="true" />
      {cancelLabel ?? defaultCancel}
     </button>
     <button
@@ -189,8 +205,10 @@ export function ConfirmDialog({
      className={styles.dialogConfirm}
      data-tone={tone}
      disabled={busy}
+     aria-busy={busy || undefined}
      onClick={onConfirm}
     >
+     {tone === "danger" ? <AlertTriangle aria-hidden="true" /> : <Check aria-hidden="true" />}
      {confirmLabel ?? defaultConfirm}
     </button>
    </div>
@@ -204,12 +222,15 @@ export type AllergyState =
  | { status: "unknown" };
 
 /**
- * Persistent clinical patient safety banner for encounter, charting, and medication screens.
- * Displays patient identity, identifier, optional demographics/location, and allergy status with explicit text + icon.
+ * The one patient banner at the top of a task (UI_RULES 3.5): name, age, sex, record number and the allergies flag,
+ * each as words with an icon, never colour alone. identifier is the hospital record number: never pass an internal id.
+ * Pass age and sex, or one ready-made demographics string.
  */
 export function PatientBanner({
  name,
  identifier,
+ age,
+ sex,
  demographics,
  location,
  allergy = { status: "unknown" },
@@ -218,6 +239,10 @@ export function PatientBanner({
 }: {
  name: string;
  identifier?: string;
+ /** Already worded for the reader, for example "42 yrs" or "42 ans". */
+ age?: string;
+ /** Already worded for the reader, for example "Female" or "Femme". */
+ sex?: string;
  demographics?: string;
  location?: string;
  allergy?: AllergyState;
@@ -227,7 +252,7 @@ export function PatientBanner({
  const fr = lang === "fr";
  const allergyLabel =
   allergy.status === "present"
-   ? `${fr ? "Allergies" : "Allergies"}: ${allergy.summary}`
+   ? `${fr ? "Allergies : " : "Allergies: "}${allergy.summary}`
    : allergy.status === "none"
     ? fr ? "Aucune allergie connue (vérifié)" : "No known allergies (verified)"
     : fr ? "Statut allergique non vérifié" : "Allergy status unverified";
@@ -235,7 +260,7 @@ export function PatientBanner({
  return (
   <aside
    className={styles.patientBanner}
-   aria-label={fr ? "Identité du patient actif" : "Active patient identity"}
+   aria-label={fr ? "Patient sélectionné" : "Selected patient"}
    data-allergy-status={allergy.status}
   >
    <div className={styles.patientIdentity}>
@@ -243,13 +268,15 @@ export function PatientBanner({
     <div>
      <strong className={styles.patientName}>{name}</strong>
      <div className={styles.patientMeta}>
-      {identifier && <span>{fr ? "Dossier" : "ID"}: {identifier}</span>}
+      {age && <span>{age}</span>}
+      {sex && <span>{sex}</span>}
       {demographics && <span>{demographics}</span>}
+      {identifier && <span>{fr ? "N° de dossier : " : "Record no.: "}{identifier}</span>}
       {location && <span>{location}</span>}
      </div>
     </div>
    </div>
-   <div className={styles.allergyAlert} data-status={allergy.status} role="status">
+   <div className={styles.allergyAlert} data-status={allergy.status}>
     {allergy.status === "present" ? (
      <ShieldAlert size={18} aria-hidden="true" />
     ) : allergy.status === "none" ? (
@@ -267,14 +294,15 @@ export function PatientBanner({
 export type ConfirmRequest = {
  title?: string;
  message: string;
+ patientName?: string;
  confirmLabel?: string;
  cancelLabel?: string;
  tone?: "primary" | "danger";
 };
 
 /**
- * Promise-based confirmation hook backed by the accessible native <ConfirmDialog> modal.
- * Drop-in async replacement for browser window.confirm() calls that is safe inside iframes and WCAG compliant.
+ * Promise-based confirmation backed by ConfirmDialog: const {ask,dialog}=useConfirmDialog(lang); render {dialog} once,
+ * then if(await ask({title,message,patientName,confirmLabel,tone})) ... A plain string asks with the danger tone.
  */
 export function useConfirmDialog(lang: "en" | "fr" = "en") {
  const [req, setReq] = useState<(ConfirmRequest & { resolve: (ok: boolean) => void }) | null>(null);
@@ -306,6 +334,7 @@ export function useConfirmDialog(lang: "en" | "fr" = "en") {
    tone={req?.tone ?? "danger"}
    title={req?.title ?? (lang === "fr" ? "Confirmer l’action" : "Confirm action")}
    message={req?.message ?? ""}
+   patientName={req?.patientName}
    confirmLabel={req?.confirmLabel}
    cancelLabel={req?.cancelLabel}
    onConfirm={() => finish(true)}
@@ -316,8 +345,8 @@ export function useConfirmDialog(lang: "en" | "fr" = "en") {
 }
 
 /**
- * Imperative, WCAG 2.1 AA native <dialog> confirmation helper safe inside sandboxed iframes.
- * Used by navigation/draft guards where a hook cannot easily render inline JSX.
+ * Imperative confirmation for navigation and draft guards, where a hook cannot render the dialog.
+ * Same look as ConfirmDialog; resolves false on Cancel, Escape or backdrop.
  */
 export function confirmAccessible(
  message: string,
@@ -328,16 +357,20 @@ export function confirmAccessible(
  return new Promise((resolve) => {
   const dlg = document.createElement("dialog");
   dlg.className = styles.dialog;
-  dlg.setAttribute("aria-modal", "true");
+  const uid = `kit-confirm-${Date.now().toString(36)}`;
+  dlg.setAttribute("aria-labelledby", `${uid}-title`);
+  dlg.setAttribute("aria-describedby", `${uid}-body`);
 
   const headEl = document.createElement("div");
   headEl.className = styles.dialogHead;
   const titleEl = document.createElement("h2");
+  titleEl.id = `${uid}-title`;
   titleEl.textContent = options?.title ?? (lang === "fr" ? "Modifications non enregistrées" : "Unsaved changes");
   headEl.append(titleEl);
 
   const bodyEl = document.createElement("p");
   bodyEl.className = styles.dialogBody;
+  bodyEl.id = `${uid}-body`;
   bodyEl.textContent = message;
 
   const actionsEl = document.createElement("div");

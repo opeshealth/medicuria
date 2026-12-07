@@ -6,12 +6,12 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
-import {Badge,FacilityDateTimeInput,PatientBanner,calculateNews2,type AvpuLevel} from "../dashboards/kit";
+import {Badge,FacilityDateTimeInput,PatientBanner,StateMessage,calculateNews2,useConfirmDialog,type AvpuLevel} from "../dashboards/kit";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {setPatientHandoff,takePatientHandoff} from "../encounters/patient-handoff";
 import {isEncounterNavigation} from "../encounters/encounter-context";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
-import {Activity,BedDouble,CircleAlert,CircleCheck,ClipboardList,FileText,HeartPulse,Info,ListOrdered,LoaderCircle,Lock,LogIn,MessagesSquare,PenLine,Play,RefreshCw,RotateCcw,Save,Stethoscope,Users} from "lucide-react";
+import {Activity,BedDouble,CircleAlert,CircleCheck,ClipboardList,FileText,HeartPulse,Info,MessagesSquare,PenLine,Play,RefreshCw,Save,Stethoscope,Users} from "lucide-react";
 import {VITAL_FIELDS,AVPU,bodyMassIndex,buildObservations,readDeepLink} from "../../lib/triage-vitals.mjs";
 import {SecondClinicianStep} from "./TriagePriorityPanel";
 import {ConsultationAssignStep} from "./ConsultationAssignStep";
@@ -40,8 +40,8 @@ const parseNum=(v:string)=>{
 
 export const ASSESSMENT_TEXT={
  en:{title:"Triage assessment",lead:"Choose a patient from your triage queue, start the assessment, record the complaint and vital signs, then sign.",language:"Language",
-  queue:"Your triage queue",queueHint:"Patients waiting or being assessed at your facility.",pick:"Patient",pickNone:"Select a patient",arrived:"Arrived",refresh:"Refresh queue",
-  loading:"Loading the triage queue…",empty:"No patient is waiting for triage.",signin:"Your session has ended. Sign in again.",denied:"You do not have access to the triage queue.",failed:"The triage queue could not be loaded. Try again.",
+  queue:"Your triage queue",pick:"Patient",pickNone:"Select a patient",arrived:"Arrived",retry:"Try again",
+  loading:"Loading the triage queue…",empty:"No patient is waiting for triage.",signin:"Your session has ended. Sign in again.",denied:"You do not have access to the triage queue.",failed:"The triage queue could not be loaded. This does not mean nobody is waiting.",stale:"The queue could not be updated just now. The list below may be out of date.",
   hold:"Safety hold",paused:"Queue paused",escalated:"Escalated",
   stageCalled:"The patient has been called. Start the assessment to record findings.",begin:"Start assessment",
   stageOther:"This patient is not at the assessment step. Assessment opens once the patient is called from the queue.",
@@ -55,21 +55,21 @@ export const ASSESSMENT_TEXT={
   pain:"Pain score (0 none, 10 worst)",glucose:"Blood glucose",weight:"Weight",height:"Height",oxygenFlow:"Oxygen flow rate",range:"Accepted range",
   redFlags:"Red flags observed",redFlagsHint:"Danger signs you saw or were told about. Up to 500 characters. Saving again replaces the earlier complaint and red flags.",redFlagsPrefix:"Red flags: ",
   groupCirculation:"Circulation and breathing",groupNeuro:"Temperature, consciousness and pain",groupBody:"Glucose and body measurements",bmi:"Body mass index (calculated, not saved)",bmiNone:"Enter weight and height",
-  newsHeading:"NEWS2 early-warning preview (decision cue only — priority stays maker-checker)",newsExtreme:"Single parameter score ≥ 3",newsBands:{low:"Low risk",["low-medium"]:"Low-medium risk",medium:"Medium risk",high:"High risk"} as Record<string,string>,
-  handoffLabel:"Direct patient handoffs",toQueue:"Triage queue",toReassess:"Reassessment",toHandover:"Handover",toChart:"Consultation chart",toBeds:"Bed board",
+  newsHeading:"NEWS2 early-warning score, shown as a guide only. A second clinician sets the priority.",newsExtreme:"Single parameter score ≥ 3",newsBands:{low:"Low risk",["low-medium"]:"Low-medium risk",medium:"Medium risk",high:"High risk"} as Record<string,string>,
+  handoffLabel:"Next steps for this patient",toHandover:"Handover",toChart:"Consultation chart",toBeds:"Bed board",stageUnknown:"In triage",
   errFlow:"A flow rate applies only when the patient is on oxygen.",errArrival:"The time is before the patient arrived.",errComplaint:"Enter the presenting complaint with the red flags (2000 characters in total at most).",
   errRange:"Outside the accepted range. Check the value.",errNumber:"Enter a number.",errInteger:"Enter a whole number.",errPair:"Enter both systolic and diastolic, with diastolic lower than systolic.",
   errOxygen:"Say whether the patient is on room air or on oxygen.",errTime:"Enter a valid time that is not in the future.",errEmpty:"Enter the complaint or at least one vital sign.",
   save:"Save complaint and vital signs",saving:"Saving…",saved:"Saved to the patient's triage record.",
-  signHeading:"Sign the assessment",signHint:"Signing confirms the documented complaint and vital signs. After signing, entries can only be added as an addendum.",sign:"Sign assessment",signing:"Signing…",signed:"Assessment signed.",
+  signHeading:"Sign the assessment",signHint:"Signing confirms the documented complaint and vital signs. After signing, entries can only be added as an addendum.",sign:"Sign assessment",signing:"Signing…",signed:"Assessment signed.",signConfirm:"Sign the triage assessment for {name}? After signing, entries can only be added as an addendum.",
   checker:"Priority is set by a second clinician. The nurse who signs this assessment cannot also set the priority.",
-  e401:"Your session has ended. Sign in again.",e404:"Your role cannot perform this step, or the patient is no longer in your scope.",e409:"The patient's record is not at a step that allows this. Refresh the queue.",
-  e412:"Someone else updated this record. Refresh the queue and review before retrying.",e422:"The values were refused. Check them and try again.",e503:"The service is unavailable. Your entries are kept; try again.",
-  partial:"Some entries were saved before the error. Refresh the queue before retrying.",
+  e401:"Your session has ended. Sign in again.",e404:"Your role cannot perform this step, or the patient is no longer in your care area.",e409:"The patient's record is not at a step that allows this. The queue has been updated.",
+  e412:"Someone else updated this record. The queue has been updated; review before retrying.",e422:"The values were refused. Check them and try again.",e503:"The service is unavailable. Your entries are kept; try again.",
+  partial:"Some entries were saved before the error. Review the updated queue before retrying.",
   stages:{ARRIVED:"Arrived",WAITING:"Waiting",CALLED:"Called",ASSESSING:"Being assessed",ASSESSED:"Assessment signed",PRIORITIZED:"Priority set",ASSIGNED:"Assigned",HANDED_OVER:"Handed over",CLOSED:"Closed"} as Record<string,string>},
  fr:{title:"Évaluation de triage",lead:"Choisissez un patient dans votre file de triage, commencez l'évaluation, saisissez le motif et les signes vitaux, puis signez.",language:"Langue",
-  queue:"Votre file de triage",queueHint:"Patients en attente ou en cours d'évaluation dans votre établissement.",pick:"Patient",pickNone:"Sélectionner un patient",arrived:"Arrivé",refresh:"Actualiser la file",
-  loading:"Chargement de la file de triage…",empty:"Aucun patient n'attend le triage.",signin:"Votre session a expiré. Reconnectez-vous.",denied:"Vous n'avez pas accès à la file de triage.",failed:"La file de triage n'a pas pu être chargée. Réessayez.",
+  queue:"Votre file de triage",pick:"Patient",pickNone:"Sélectionner un patient",arrived:"Arrivé",retry:"Réessayer",
+  loading:"Chargement de la file de triage…",empty:"Aucun patient n'attend le triage.",signin:"Votre session a expiré. Reconnectez-vous.",denied:"Vous n'avez pas accès à la file de triage.",failed:"La file de triage n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",stale:"La file n'a pas pu être mise à jour à l'instant. La liste ci-dessous peut être périmée.",
   hold:"Blocage de sécurité",paused:"File suspendue",escalated:"Escaladé",
   stageCalled:"Le patient a été appelé. Commencez l'évaluation pour saisir les constats.",begin:"Commencer l'évaluation",
   stageOther:"Ce patient n'est pas à l'étape d'évaluation. L'évaluation s'ouvre dès que le patient est appelé depuis la file.",
@@ -83,17 +83,17 @@ export const ASSESSMENT_TEXT={
   pain:"Score de douleur (0 aucune, 10 maximale)",glucose:"Glycémie",weight:"Poids",height:"Taille",oxygenFlow:"Débit d'oxygène",range:"Plage acceptée",
   redFlags:"Signes d'alarme observés",redFlagsHint:"Signes de danger observés ou rapportés. 500 caractères maximum. Un nouvel enregistrement remplace le motif et les signes d'alarme précédents.",redFlagsPrefix:"Signes d'alarme : ",
   groupCirculation:"Circulation et respiration",groupNeuro:"Température, conscience et douleur",groupBody:"Glycémie et mesures corporelles",bmi:"Indice de masse corporelle (calculé, non enregistré)",bmiNone:"Saisissez le poids et la taille",
-  newsHeading:"Aperçu NEWS2 (indicateur d'aide — la priorité reste validée par un second clinicien)",newsExtreme:"Paramètre isolé ≥ 3",newsBands:{low:"Risque faible",["low-medium"]:"Risque faible-modéré",medium:"Risque modéré",high:"Risque élevé"} as Record<string,string>,
-  handoffLabel:"Orientations directes du patient",toQueue:"File de triage",toReassess:"Réévaluation",toHandover:"Transmission",toChart:"Dossier consultation",toBeds:"Tableau des lits",
+  newsHeading:"Score d'alerte précoce NEWS2, affiché à titre indicatif. Un second clinicien définit la priorité.",newsExtreme:"Paramètre isolé ≥ 3",newsBands:{low:"Risque faible",["low-medium"]:"Risque faible-modéré",medium:"Risque modéré",high:"Risque élevé"} as Record<string,string>,
+  handoffLabel:"Étapes suivantes pour ce patient",toHandover:"Transmission",toChart:"Dossier consultation",toBeds:"Tableau des lits",stageUnknown:"Au triage",
   errFlow:"Un débit ne s'applique que si le patient est sous oxygène.",errArrival:"L'heure précède l'arrivée du patient.",errComplaint:"Saisissez le motif de consultation avec les signes d'alarme (2000 caractères au total au maximum).",
   errRange:"Hors de la plage acceptée. Vérifiez la valeur.",errNumber:"Saisissez un nombre.",errInteger:"Saisissez un nombre entier.",errPair:"Saisissez la systolique et la diastolique, la diastolique étant inférieure.",
   errOxygen:"Indiquez si le patient est à l'air ambiant ou sous oxygène.",errTime:"Saisissez une heure valide qui n'est pas dans le futur.",errEmpty:"Saisissez le motif ou au moins un signe vital.",
   save:"Enregistrer le motif et les signes vitaux",saving:"Enregistrement…",saved:"Enregistré dans le dossier de triage du patient.",
-  signHeading:"Signer l'évaluation",signHint:"La signature confirme le motif et les signes vitaux saisis. Après signature, seul un addendum est possible.",sign:"Signer l'évaluation",signing:"Signature…",signed:"Évaluation signée.",
+  signHeading:"Signer l'évaluation",signHint:"La signature confirme le motif et les signes vitaux saisis. Après signature, seul un addendum est possible.",sign:"Signer l'évaluation",signing:"Signature…",signed:"Évaluation signée.",signConfirm:"Signer l'évaluation de triage de {name} ? Après signature, seul un addendum est possible.",
   checker:"La priorité est définie par un second clinicien. L'infirmier ou l'infirmière qui signe cette évaluation ne peut pas aussi définir la priorité.",
-  e401:"Votre session a expiré. Reconnectez-vous.",e404:"Votre rôle ne permet pas cette étape, ou le patient n'est plus dans votre périmètre.",e409:"Le dossier du patient n'est pas à une étape qui permet cette action. Actualisez la file.",
-  e412:"Quelqu'un d'autre a modifié ce dossier. Actualisez la file et vérifiez avant de réessayer.",e422:"Les valeurs ont été refusées. Vérifiez-les et réessayez.",e503:"Le service est indisponible. Vos saisies sont conservées ; réessayez.",
-  partial:"Certaines saisies ont été enregistrées avant l'erreur. Actualisez la file avant de réessayer.",
+  e401:"Votre session a expiré. Reconnectez-vous.",e404:"Votre rôle ne permet pas cette étape, ou le patient n'est plus dans votre secteur de soins.",e409:"Le dossier du patient n'est pas à une étape qui permet cette action. La file a été mise à jour.",
+  e412:"Quelqu'un d'autre a modifié ce dossier. La file a été mise à jour ; vérifiez avant de réessayer.",e422:"Les valeurs ont été refusées. Vérifiez-les et réessayez.",e503:"Le service est indisponible. Vos saisies sont conservées ; réessayez.",
+  partial:"Certaines saisies ont été enregistrées avant l'erreur. Vérifiez la file mise à jour avant de réessayer.",
   stages:{ARRIVED:"Arrivé",WAITING:"En attente",CALLED:"Appelé",ASSESSING:"Évaluation en cours",ASSESSED:"Évaluation signée",PRIORITIZED:"Priorité définie",ASSIGNED:"Attribué",HANDED_OVER:"Transféré",CLOSED:"Clôturé"} as Record<string,string>}
 } as const;
 
@@ -106,7 +106,10 @@ const OPEN=["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED"];
 export function TriageAssessmentWorkspace(){
  const [lang,setLang]=useShellLanguage();const locale=(lang==="fr"?"fr":"en") as Locale;const t=ASSESSMENT_TEXT[locale];
  useFacilityProfile();
- const [rows,setRows]=useState<Row[]|null>(null),[queueState,setQueueState]=useState<""|"login"|"denied"|"error">("");
+ const [rows,setRows]=useState<Row[]|null>(null),[queueState,setQueueState]=useState<""|"login"|"denied"|"error">(""),[stale,setStale]=useState(false);
+ /** Once the queue has been read, a failed refresh keeps the rows and the selected patient on screen and says the list may be out of date. */
+ const loaded=useRef(false);
+ const {ask,dialog}=useConfirmDialog(locale);
  const [caseId,setCaseId]=useState("");
  const [form,setForm]=useState<Form>(blank);
  const [errors,setErrors]=useState<Record<string,string>>({});
@@ -119,15 +122,15 @@ export function TriageAssessmentWorkspace(){
  const [signedCount,setSignedCount]=useState(0);
 
  const loadQueue=useCallback(async()=>{
-  setQueueState("");
+  const fail=(state:"login"|"denied"|"error")=>{if(loaded.current)setStale(true);else{setRows([]);setQueueState(state);}return null;};
   try{
    const r=await fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
-   if(r.status!==200){setRows([]);setQueueState(r.status===401?"login":r.status===403||r.status===404?"denied":"error");return null;}
+   if(r.status!==200)return fail(r.status===401?"login":r.status===403||r.status===404?"denied":"error");
    const v=await r.json() as {items?:Row[]};
-   if(!Array.isArray(v.items)){setRows([]);setQueueState("error");return null;}
+   if(!Array.isArray(v.items))return fail("error");
    const open=v.items.filter(x=>OPEN.includes(x.stage));
-   setRows(open);return open;
-  }catch{setRows([]);setQueueState("error");return null;}
+   loaded.current=true;setRows(open);setQueueState("");setStale(false);return open;
+  }catch{return fail("error");}
  },[]);
  useEffect(()=>{void (async()=>{
   const open=await loadQueue();
@@ -209,10 +212,12 @@ export function TriageAssessmentWorkspace(){
    if(await run(steps)){measured.current.clear();setForm(blank());setErrors({});say("ok",t.saved);}
   }finally{setBusy("");}
  }
- async function sign(){if(busy)return;setBusy("sign");setNotice(null);try{if(await run([{action:"ASSESSMENT_ATTEST"}])){setSignedCount(n=>n+1);say("ok",t.signed);}}finally{setBusy("");}}
+ async function sign(){if(busy||!row)return;
+  if(!await ask({title:t.sign,message:t.signConfirm.replace("{name}",patientLabel(who[row.patientId],locale)),confirmLabel:t.sign,tone:"primary"}))return;
+  setBusy("sign");setNotice(null);try{if(await run([{action:"ASSESSMENT_ATTEST"}])){setSignedCount(n=>n+1);say("ok",t.signed);}}finally{setBusy("");}}
 
  const who=usePatientIdentities((rows??[]).map(r=>r.patientId));
- const label=(r:Row)=>patientLabel(who[r.patientId],locale)+" · "+(t.stages[r.stage]??r.stage)+" · "+t.arrived+" "+showTime(r.arrivedAt)+(r.safetyHold?" · "+t.hold:"")+(r.manualEscalation?" · "+t.escalated:"");
+ const label=(r:Row)=>patientLabel(who[r.patientId],locale)+" · "+(t.stages[r.stage]??t.stageUnknown)+" · "+t.arrived+" "+showTime(r.arrivedAt)+(r.safetyHold?" · "+t.hold:"")+(r.manualEscalation?" · "+t.escalated:"");
  const vital=(key:VitalKey)=>{const f=VITAL_FIELDS.find(x=>x.key===key)!;const id="m03-s03-"+key;const err=errText(t,errors[key]);
   return <div className={styles.field} key={key}>
    <label htmlFor={id}>{(t as unknown as Record<string,string>)[key]}</label>
@@ -225,16 +230,19 @@ export function TriageAssessmentWorkspace(){
  const calm=(Icon:typeof Info,text:string,role:"status"|"alert"="status")=><p className={styles.calm} role={role}><Icon aria-hidden="true"/>{text}</p>;
  const handoffClick=(patientId:string)=>(e:MouseEvent<HTMLAnchorElement>)=>{if(isEncounterNavigation(e))setPatientHandoff(patientId);};
  const caseQs=(r:Row)=>new URLSearchParams({patient:r.patientId,case:r.caseId}).toString();
+ const retry=<button type="button" className={styles.secondary} onClick={()=>void loadQueue()}><RefreshCw aria-hidden="true"/>{t.retry}</button>;
 
  return <section className={styles.root} lang={locale} aria-label={t.title} data-m03-assessment="M03-S03">
   <OutsideShell><label className={styles.lang}>{t.language}<select value={locale} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
 
+  <header className={styles.pageHead}><h1 className="page-title">{t.title}</h1><p className={styles.lead}>{t.lead}</p></header>
+
   <div className={styles.card} id="m03-s03-queue">
-   <div className={styles.cardHead}><h2><Users aria-hidden="true"/>{t.queue}</h2>
-    <button type="button" className={styles.secondary} onClick={()=>void loadQueue()} disabled={!!busy}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
-   {rows===null?calm(LoaderCircle,t.loading):
-    queueState?calm(queueState==="login"?LogIn:queueState==="denied"?Lock:CircleAlert,queueState==="login"?t.signin:queueState==="denied"?t.denied:t.failed,queueState==="error"?"alert":"status"):
-    rows.length===0?calm(CircleCheck,t.empty):
+   <h2><Users aria-hidden="true"/>{t.queue}</h2>
+   {stale&&<StateMessage kind="unavailable" message={t.stale} action={retry}/>}
+   {rows===null?<StateMessage kind="loading" message={t.loading}/>:
+    queueState?<StateMessage kind={queueState} message={queueState==="login"?t.signin:queueState==="denied"?t.denied:t.failed} action={queueState==="error"?retry:undefined}/>:
+    rows.length===0?<StateMessage kind="empty" message={t.empty}/>:
     <div className={styles.field}><label htmlFor="m03-s03-case">{t.pick}</label>
      <select id="m03-s03-case" value={caseId} onChange={e=>{setCaseId(e.target.value);setForm(blank());setErrors({});setNotice(null);}}>
       <option value="">{t.pickNone}</option>{rows.map(r=><option key={r.caseId} value={r.caseId}>{label(r)}</option>)}</select></div>}
@@ -245,20 +253,16 @@ export function TriageAssessmentWorkspace(){
   {row&&<>
    <PatientBanner
     name={patientLabel(who[row.patientId],locale)}
-    identifier={row.caseId.slice(0,8).toUpperCase()}
     demographics={`${t.arrived} ${showTime(row.arrivedAt)}`}
-    location={t.stages[row.stage]??row.stage}
     allergy={allergy}
     lang={locale}
    />
    <nav className={styles.handoffBar} aria-label={t.handoffLabel}>
-    <Link className={styles.handoffLink} href={`${screenPath("M03-S01")}?${caseQs(row)}`} onClick={handoffClick(row.patientId)}><ListOrdered aria-hidden="true"/>{t.toQueue}</Link>
-    <Link className={styles.handoffLink} href={`${screenPath("M03-S04")}?${caseQs(row)}`} onClick={handoffClick(row.patientId)}><RotateCcw aria-hidden="true"/>{t.toReassess}</Link>
     <Link className={styles.handoffLink} href={`${screenPath("M03-S05")}?${caseQs(row)}`} onClick={handoffClick(row.patientId)}><MessagesSquare aria-hidden="true"/>{t.toHandover}</Link>
     <Link className={styles.handoffLink} href={`${screenPath("M05-S01")}?${new URLSearchParams({patientId:row.patientId}).toString()}`} onClick={handoffClick(row.patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link>
     <Link className={styles.handoffLink} href={`${screenPath("M04-S04")}?${new URLSearchParams({patientId:row.patientId}).toString()}`} onClick={handoffClick(row.patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link>
    </nav>
-   <div className={styles.badges}><Badge tone="info">{t.stages[row.stage]??row.stage}</Badge>{row.safetyHold&&<Badge tone="urgent">{t.hold}</Badge>}{row.paused&&<Badge tone="warning">{t.paused}</Badge>}{row.manualEscalation&&<Badge tone="urgent">{t.escalated}</Badge>}</div>
+   <div className={styles.badges}><Badge tone="info">{t.stages[row.stage]??t.stageUnknown}</Badge>{row.safetyHold&&<Badge tone="urgent">{t.hold}</Badge>}{row.paused&&<Badge tone="warning">{t.paused}</Badge>}{row.manualEscalation&&<Badge tone="urgent">{t.escalated}</Badge>}</div>
    {row.stage==="CALLED"&&<div className={styles.card}><p className={styles.calm}><Info aria-hidden="true"/>{t.stageCalled}</p>
     <div className={styles.actions}><button type="button" className={styles.primary} disabled={!!busy} onClick={()=>void begin()}><Play aria-hidden="true"/>{busy==="begin"?t.saving:t.begin}</button></div></div>}
    {(row.stage==="ARRIVED"||row.stage==="WAITING")&&calm(Info,t.stageOther)}
@@ -313,12 +317,13 @@ export function TriageAssessmentWorkspace(){
     </form>
     <div className={styles.card}><h2><PenLine aria-hidden="true"/>{t.signHeading}</h2><p className={styles.hint}>{t.signHint}</p>
      <p className={styles.note} role="note"><Stethoscope aria-hidden="true"/>{t.checker}</p>
-     <div className={styles.actions}><button type="button" className={styles.primary} disabled={!!busy||row.safetyHold} onClick={()=>void sign()}><PenLine aria-hidden="true"/>{busy==="sign"?t.signing:t.sign}</button></div></div>
+     <div className={styles.actions}><button type="button" className={styles.secondary} disabled={!!busy||row.safetyHold} onClick={()=>void sign()}><PenLine aria-hidden="true"/>{busy==="sign"?t.signing:t.sign}</button></div></div>
    </>}
    {row.stage!=="ASSESSING"&&<p className={styles.note} role="note"><Stethoscope aria-hidden="true"/>{t.checker}</p>}
   </>}
   <SecondClinicianStep lang={locale} refreshKey={signedCount} onChanged={()=>setSignedCount(n=>n+1)}/>
   <ConsultationAssignStep lang={locale} refreshKey={signedCount}/>
+  {dialog}
  </section>;
 }
 export default TriageAssessmentWorkspace;

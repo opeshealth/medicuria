@@ -1,7 +1,7 @@
 "use client";
-import {useId,type ReactNode,type ComponentType} from "react";
+import {useId,type ReactNode,type ComponentType,type MouseEventHandler} from "react";
 import Link from "next/link";
-import {ArrowRight,CircleAlert,CircleCheck,CloudOff,LoaderCircle,Lock,LogIn} from "lucide-react";
+import {ArrowRight,CircleAlert,CircleCheck,CloudOff,LoaderCircle,Lock,LogIn,RefreshCw} from "lucide-react";
 import styles from "./kit.module.css";
 
 type Icon=ComponentType<{"aria-hidden"?:boolean|"true";size?:number}>;
@@ -24,7 +24,20 @@ export function Panel({title,description,icon:I,action,tone,span=12,headingLevel
  </section>;
 }
 
-/** A link or button styled as a secondary panel action. */
+export type ButtonVariant="primary"|"secondary"|"quiet"|"danger";
+/**
+ * The one button of the app (UI_RULES 4.4): primary is filled (one per view), secondary outlined, quiet text only, danger filled red.
+ * Same height everywhere, one icon on the left. With href it renders a link that looks the same.
+ */
+export function Button({variant="secondary",icon:I,href,type="button",disabled,busy,onClick,children,"aria-label":ariaLabel,"aria-describedby":describedBy}:{
+ variant?:ButtonVariant;icon?:Icon;href?:string;type?:"button"|"submit";disabled?:boolean;busy?:boolean;onClick?:MouseEventHandler<HTMLButtonElement>;children:ReactNode;"aria-label"?:string;"aria-describedby"?:string;
+}){
+ const body=<>{I&&<I aria-hidden="true"/>}{children}</>;
+ if(href&&!disabled)return <Link className={"button-"+variant} href={href} aria-label={ariaLabel} aria-describedby={describedBy}>{body}</Link>;
+ return <button type={type} className={"button-"+variant} disabled={disabled||busy} aria-busy={busy||undefined} onClick={onClick} aria-label={ariaLabel} aria-describedby={describedBy}>{body}</button>;
+}
+
+/** The quiet action of a panel header (for example "Open full list"), as a link or a button. */
 export function PanelAction({href,onClick,icon:I,children}:{href?:string;onClick?:()=>void;icon?:Icon;children:ReactNode}){
  const body=<>{I&&<I aria-hidden="true"/>}{children}</>;
  return href?<Link className={styles.action} href={href}>{body}</Link>:<button type="button" className={styles.action} onClick={onClick}>{body}</button>;
@@ -54,8 +67,9 @@ export function StatTile({label,value,hint,icon:I,tone,badge,href,linkLabel,stat
  </li>;
 }
 
-export function Badge({tone,children}:{tone?:Tone;children:ReactNode}){
- return <span className={styles.badge} data-tone={tone}>{children}</span>;
+/** A status word with a tone. The word says the status; the colour only supports it. Without a tone it is neutral grey. */
+export function Badge({tone,icon:I,children}:{tone?:Tone;icon?:Icon;children:ReactNode}){
+ return <span className={styles.badge} data-tone={tone}>{I&&<I aria-hidden="true"/>}{children}</span>;
 }
 
 export type Column<Row>={key:string;label:string;numeric?:boolean;render:(row:Row)=>ReactNode};
@@ -74,16 +88,21 @@ export function WorklistTable<Row>({caption,columns,rows,rowKey,rowTone,stackOnP
 }
 
 export type StateKind="loading"|"empty"|"unavailable"|"error"|"denied"|"login";
-export type StateProps={kind:StateKind;title?:string;message:string;action?:ReactNode};
+export type StateProps={kind:StateKind;title?:string;message:string;action?:ReactNode;
+ /** Shows a "Try again" button under the message. Use it for unavailable and error. */
+ onRetry?:()=>void;retryLabel?:string;lang?:"en"|"fr"};
 const STATE_ICON:Record<StateKind,Icon>={loading:LoaderCircle,empty:CircleCheck,unavailable:CloudOff,error:CircleAlert,denied:Lock,login:LogIn};
 /**
- * Explicit non-data state. "empty" only after a successful read; a failed read is "unavailable" or "error", never empty.
+ * What a list or figure shows when it has no data to show: loading, empty (a successful read with nothing waiting),
+ * unavailable or error (the read failed: never shown as empty or zero; pass onRetry), denied (not permitted) and login.
  * Uses role=status (polite); errors use role=alert.
  */
-export function StateMessage({kind,title,message,action}:StateProps){
+export function StateMessage({kind,title,message,action,onRetry,retryLabel,lang="en"}:StateProps){
  const I=STATE_ICON[kind];
  return <div className={styles.state} data-kind={kind} role={kind==="error"?"alert":"status"} aria-busy={kind==="loading"||undefined}>
-  <I aria-hidden="true"/><div>{title&&<strong>{title}</strong>}<p>{message}</p>{action}</div>
+  <I aria-hidden="true"/><div>{title&&<strong>{title}</strong>}<p>{message}</p>
+   {(onRetry||action)&&<div className={styles.stateAction}>{onRetry&&<button type="button" className="button-secondary" onClick={onRetry}><RefreshCw aria-hidden="true"/>{retryLabel??(lang==="fr"?"Réessayer":"Try again")}</button>}{action}</div>}
+  </div>
  </div>;
 }
 

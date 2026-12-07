@@ -1,6 +1,5 @@
 "use client";
 
-import {RotateCw} from "lucide-react";
 import {useEffect,useState} from "react";
 import {call, type Result} from "../../lib/hr/client";
 import {showTime} from "../../lib/facility-profile";
@@ -8,6 +7,8 @@ import {enumLabel, type Lang} from "../../lib/hr/i18n";
 import {witness} from "../../lib/hr/gate-witness";
 import {GateAttendance} from "./GateAttendance";
 import {MyLeave} from "./MyLeave";
+import {Field,StateMessage} from "../dashboards/kit";
+import styles from "./gate.module.css";
 
 type Entry = {startsAt:string; endsAt:string|null; status:string};
 type Workday = {date:string; timeZone:string; staffNumber?:string; shifts:Entry[]; attendance:Entry[];
@@ -66,22 +67,22 @@ function Day({lang,date,selectDate,selfScan}:{lang:Lang;date:string;selectDate:(
  const day=result?.ok?result.data:null;
  function records(entries:Entry[],kind:"roster"|"att"){
   const time={format:(d:Date)=>showTime(d)}; // hospital date/time format (M29 profile)
-  return entries.length?<ul>{entries.map((entry,index)=><li key={index}>
+  return entries.length?<ul className={styles.list}>{entries.map((entry,index)=><li key={index}>
    <time dateTime={entry.startsAt}>{time.format(new Date(entry.startsAt))}</time>
    {" – "}{entry.endsAt?<time dateTime={entry.endsAt}>{time.format(new Date(entry.endsAt))}</time>:t.open}
    {" · "}{entry.status==="ON_SITE"?presence[lang].onSite:enumLabel(lang,kind,entry.status)}
   </li>)}</ul>:<p>{kind==="roster"?t.emptyShifts:t.emptyAttendance}</p>;
  }
- return <div>
-  <label>{t.day} <input type="date" value={date||day?.date||""} onChange={event=>selectDate(event.target.value)}/></label>
-  {!result&&<p role="status">{t.loading}</p>}
-  {result&&!result.ok&&<div role="alert"><p>{["unauthorized","forbidden"].includes(result.kind)?t.denied:t.error}</p>
-   <button type="button" style={{display:"inline-flex",alignItems:"center",gap:8}} onClick={()=>{setResult(null);setAttempt(n=>n+1);}}><RotateCw aria-hidden="true" className="icon-md"/>{t.retry}</button></div>}
+ return <div className={styles.stack}>
+  <Field label={t.day} lang={lang}><input type="date" value={date||day?.date||""} onChange={event=>selectDate(event.target.value)}/></Field>
+  {!result&&<StateMessage kind="loading" message={t.loading}/>}
+  {result&&!result.ok&&(["unauthorized","forbidden"].includes(result.kind)?<StateMessage kind="denied" message={t.denied}/>
+   :<StateMessage kind="error" lang={lang} message={t.error} onRetry={()=>{setResult(null);setAttempt(n=>n+1);}} retryLabel={t.retry}/>)}
   {day&&<>{day.staffNumber&&<p>{lang==="fr"?"Matricule":"Staff ID"} · {day.staffNumber}</p>}
    <p>{t.zone} · {day.timeZone}</p><NetworkState key={day.witnessOrigin} origin={day.witnessOrigin} lang={lang}/>
    {selfScan&&<GateAttendance kind="GATE" lang={lang} next={day.lastGate&&!day.lastGate.exitedAt?"OUT":"IN"} onRecorded={()=>setAttempt(n=>n+1)}/>}
    {day.lastGate&&<p>{day.lastGate.exitedAt?presence[lang].exit:presence[lang].entry} · {
-    new Date(day.lastGate.exitedAt??day.lastGate.enteredAt).toLocaleString(lang,{timeZone:day.timeZone})}</p>}
+    showTime(day.lastGate.exitedAt??day.lastGate.enteredAt)}</p>}
    <h3>{t.shifts}</h3>{records(day.shifts,"roster")}
    <h3>{t.attendance}</h3>{records(day.attendance,"att")}</>}
  </div>;
@@ -91,7 +92,7 @@ export function MyWorkday({lang,selfScan=false}:{lang:Lang;selfScan?:boolean}){
  const [open,setOpen]=useState(false);
  const [date,setDate]=useState("");
  return <>
- <details onToggle={event=>setOpen(event.currentTarget.open)}>
+ <details className={styles.gatePanel} onToggle={event=>setOpen(event.currentTarget.open)}>
   <summary>{copy[lang].title}</summary>
   {open&&<Day key={date} date={date} selectDate={setDate} lang={lang} selfScan={selfScan}/>}
  </details>

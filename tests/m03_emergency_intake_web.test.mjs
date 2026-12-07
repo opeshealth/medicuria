@@ -116,7 +116,7 @@ test("the route file is POST-only and the M03-S02 screen is a bedside intake wit
  assert.ok(ui.includes("ARRIVAL=[\"WALK_IN\",\"APPOINTMENT\",\"REFERRAL\",\"TRANSFER\"]"));
  assert.ok(!/acuity\s*:|priority\s*:|tenantId|facilityId|actorId|disposition\s*:|presentingConcern|AMBULANCE|localStorage/i.test(ui),"no acuity, scope, invented fields or storage");
  const css=read("apps/web/components/triage/EmergencyIntakeWorkbench.module.css");
- assert.ok(/min-height:48px/.test(css)&&/@media\(max-width:700px\)/.test(css),"48px bedside controls and a phone layout");
+ assert.ok(css.includes("min-height:var(--control-height-touch)")&&/@media\(max-width:700px\)/.test(css),"48px bedside controls and a phone layout");
 });
 
 test("synthetic display and strict opaque-session mode cannot acknowledge an uncommitted emergency arrival",async()=>{

@@ -13,7 +13,7 @@ import {call,type Failure,type Result} from "../../lib/programmes/client";
 import {PAGES,errorText,word,type Lang,type Slug} from "../../lib/programmes/pages";
 import {cellText,codeLabel} from "../../lib/programmes/codes";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
-import {FacilityDateTimeInput,StructuredInspector} from "../dashboards/kit";
+import {Badge as KitBadge,FacilityDateTimeInput,StateMessage,StructuredInspector,type Tone} from "../dashboards/kit";
 
 /** One icon per programme page, shared by the page navigators of every programme. */
 const PAGE_ICONS:Record<string,LucideIcon>={connection:PlugZap,policy:ShieldCheck,mapping:ArrowLeftRight,outbox:Send,exceptions:TriangleAlert,inbox:InboxIcon,reconciliation:Scale,identity:IdCard,
@@ -29,12 +29,12 @@ export const s=(v:unknown)=>v===null||v===undefined||v===""?"—":Array.isArray(
 export const when=(lang:Lang,v:unknown)=>{if(typeof v!=="string")return "—";const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toLocaleString(lang==="fr"?"fr-FR":"en-GB");};
 export const lines=(t:string)=>t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
 const pairs=(t:string)=>lines(t).map(l=>{const [a,b]=l.split("|").map(x=>x.trim());return {source:a??"",target:b??""};});
-const tone=(v:unknown)=>{const x=String(v).toUpperCase();
- if(["ACTIVE","ON","PASSED","LINKED","APPLIED","RECONCILED","RESOLVED","CONFIGURED","RECEIVED"].includes(x))return styles.bOk;
- if(["FAILED","REJECTED","QUARANTINED","MISMATCH","UNAVAILABLE","REFUSED","FENCED"].includes(x))return styles.bDanger;
- if(["DRAFT","REQUESTED","PROPOSED","OPEN","PENDING","UNKNOWN","RETRY_SCHEDULED","UNLINK_PROPOSED","STORED_ONLY"].includes(x))return styles.bWarn;
- return styles.bNeutral;};
-export function Badge({v}:{v:unknown}){const [lang]=useShellLanguage();return <span className={`${styles.badge} ${tone(v)}`}>{cellText(lang,v)}</span>;}
+const tone=(v:unknown):Tone=>{const x=String(v).toUpperCase();
+ if(["ACTIVE","ON","PASSED","LINKED","APPLIED","RECONCILED","RESOLVED","CONFIGURED","RECEIVED"].includes(x))return "good";
+ if(["FAILED","REJECTED","QUARANTINED","MISMATCH","UNAVAILABLE","REFUSED","FENCED"].includes(x))return "urgent";
+ if(["DRAFT","REQUESTED","PROPOSED","OPEN","PENDING","UNKNOWN","RETRY_SCHEDULED","UNLINK_PROPOSED","STORED_ONLY"].includes(x))return "warning";
+ return "info";};
+export function Badge({v}:{v:unknown}){const [lang]=useShellLanguage();return <KitBadge tone={tone(v)}>{cellText(lang,v)}</KitBadge>;}
 
 export function useData<T>(path:string|null){
  const [r,setR]=useState<Result<T>|null>(null);const [tick,setTick]=useState(0);
@@ -44,12 +44,12 @@ export function useData<T>(path:string|null){
 export function Problem({c,f,onRetry}:{c:Ctx;f:Failure;onRetry?:()=>void}){
  return <div className={`${styles.banner} ${f.status===403||f.status===401?styles.bannerWarn:styles.bannerDanger}`} role="alert">
   <strong>{errorText(c.lang,f.code)}</strong>{f.details.length>0&&<p className={styles.mono}>{f.details.join(" · ")}</p>}
-  {f.status===401&&<p><a className={styles.link} style={{gap:"var(--space-2)"}} href="/login?workspace=operations"><LogIn size={20} aria-hidden="true"/>{c.lang==="fr"?"Se connecter":"Sign in"}</a></p>}
-  {onRetry&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}><RotateCw aria-hidden="true"/>{c.w("retry")}</button></div>}
+  {f.status===401&&<p><a className={styles.link} href="/login?workspace=operations"><LogIn size={20} aria-hidden="true"/>{c.lang==="fr"?"Se connecter":"Sign in"}</a></p>}
+  {onRetry&&<div className={styles.actions}><button type="button" className="button-secondary" onClick={onRetry}><RotateCw aria-hidden="true"/>{c.w("retry")}</button></div>}
  </div>;
 }
 export function Loaded<T>({c,r,reload,children}:{c:Ctx;r:Result<T>|null;reload:()=>void;children:(d:T)=>ReactNode}){
- if(!r)return <div className={styles.state} role="status"><h3>{c.w("loading")}</h3></div>;
+ if(!r)return <StateMessage kind="loading" message={c.w("loading")}/>;
  if(!r.ok)return <Problem c={c} f={r} onRetry={reload}/>;
  return <>{children(r.data)}</>;
 }
@@ -82,16 +82,16 @@ export function Pick({id,label,value,set,options}:{id:string;label:string;value:
 }
 export function Table({rows,cols,c,action}:{rows:Row[];cols:[string,string,string][];c:Ctx;action?:(r:Row)=>ReactNode}){
  const patient=usePatientNames(rows.map(r=>typeof r.patientRef==="string"?r.patientRef:null));
- if(!rows.length)return <div className={styles.state} role="status"><h3>{c.w("empty")}</h3></div>;
+ if(!rows.length)return <StateMessage kind="empty" message={c.w("empty")}/>;
  const cell=(r:Row,k:string)=>k.endsWith("At")||k==="createdAt"?when(c.lang,r[k]):/status|state$/i.test(k)?<Badge v={r[k]}/>:k==="patientRef"?patient(r[k]):cellText(c.lang,r[k]);
- return <div style={{overflowX:"auto"}}><table className={styles.table}><thead><tr>{cols.map(x=><th key={x[0]} scope="col">{c.lang==="fr"?x[2]:x[1]}</th>)}{action&&<th scope="col"><span className={styles.hint}>{c.w("details")}</span></th>}</tr></thead>
+ return <div className={`${styles.tableWrap} ${styles.tableKeep}`}><table className={styles.table}><thead><tr>{cols.map(x=><th key={x[0]} scope="col">{c.lang==="fr"?x[2]:x[1]}</th>)}{action&&<th scope="col"><span className={styles.hint}>{c.w("details")}</span></th>}</tr></thead>
   <tbody>{rows.map((r,i)=><tr key={String(r.id??r.eventId??r.dataset??i)}>{cols.map(x=><td key={x[0]}>{cell(r,x[0])}</td>)}{action&&<td>{action(r)}</td>}</tr>)}</tbody></table></div>;
 }
 /** Approve or reject (or stop) a row by its version, with a reason. The service refuses the same person who drafted it. */
 export function Decide({c,path,version,after,buttons}:{c:Ctx;path:string;version:unknown;after:()=>void;buttons:{label:string;body:object;danger?:boolean;to?:string}[]}){
  const [reason,setReason]=useState("");const cmd=useCommand(c,after);const id="d"+path.replace(/\W/g,"");
  return <div><Text id={id} label={c.w("reason")} value={reason} set={setReason}/>
-  <div className={styles.actions}>{buttons.map(b=><button key={b.label} type="button" disabled={cmd.busy||reason.trim().length<5} className={`${styles.btn} ${b.danger?styles.btnDanger:styles.btnSecondary}`}
+  <div className={styles.actions}>{buttons.map(b=><button key={b.label} type="button" disabled={cmd.busy||reason.trim().length<5} className={b.danger?"button-danger":"button-secondary"}
    onClick={()=>void cmd.run(b.to??path,{expectedVersion:Number(version),reason,...b.body})}>{b.danger?<Ban aria-hidden="true"/>:<Check aria-hidden="true"/>}{b.label}</button>)}</div>{cmd.view}</div>;
 }
 
@@ -125,7 +125,7 @@ function Connection({c}:{c:Ctx}){
   for(const [k,,,t] of CONN_FIELDS){const v=(f[k]??"").trim();body[k]=v===""?null:t==="number"?Number(v):v;}
   void cmd.run("connection",body);};
  return <Loaded c={c} r={r} reload={reload}>{d=><>
-  <div className={`${styles.banner} ${d.state==="CONFIGURED"?styles.bannerOk:styles.bannerInfo}`} role="status"><strong>{d.state==="CONFIGURED"?c.w("configured"):c.w("notConfigured")}</strong>
+  <div className={`${styles.banner} ${d.state==="CONFIGURED"?styles.bannerOk:""}`} role="status"><strong>{d.state==="CONFIGURED"?c.w("configured"):c.w("notConfigured")}</strong>
    {!d.realDataAuthorized&&<p>{c.w("realOff")}</p>}</div>
   <section className={styles.panel} aria-labelledby="conn-revs"><h2 id="conn-revs">{c.w("revision")}</h2>
    <Table c={c} rows={d.revisions} cols={[["revision","Revision","Révision"],["status","Status","Statut"],["mode","Mode","Mode"],["profile","Profile","Profil"],["baseUrl","Address","Adresse"],["handshakeStatus","Test","Test"],["authorityEpoch","Epoch","Époque"],["createdAt","Created","Créé"]]}
@@ -151,13 +151,13 @@ function Connection({c}:{c:Ctx}){
      {d.datasets.map(x=>{const k=String(x.dataset);return <label key={k} className={styles.check}><input type="checkbox" checked={scope.includes(k)} onChange={e=>setScope(e.target.checked?[...scope,k]:scope.filter(y=>y!==k))}/>{k}</label>;})}</div></fieldset>
     <Text id="c-reason" label={c.w("reason")} value={reason} set={setReason} area/>
    </div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={create}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</section>
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={create}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</section>
   <section className={styles.panel} aria-labelledby="conn-set"><h2 id="conn-set">{c.w("settings")}</h2><ModuleSettingsPanel base="/api/programmes/proxy/facility-settings" lang={c.lang}/></section>
  </>}</Loaded>;
 }
 function HandshakeButton({c,id,version,after}:{c:Ctx;id:string;version:unknown;after:()=>void}){
  const cmd=useCommand(c,after);
- return <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={cmd.busy} onClick={()=>void cmd.run(`connection/${id}/handshake`,{expectedVersion:Number(version)})}><PlugZap aria-hidden="true"/>{c.w("test")}</button>{cmd.view}</div>;
+ return <div className={styles.actions}><button type="button" className="button-secondary" disabled={cmd.busy} onClick={()=>void cmd.run(`connection/${id}/handshake`,{expectedVersion:Number(version)})}><PlugZap aria-hidden="true"/>{c.w("test")}</button>{cmd.view}</div>;
 }
 
 // ---- X-F-P02
@@ -180,7 +180,7 @@ function Policy({c}:{c:Ctx}){
    {ds&&<fieldset className={`${styles.fieldset} ${styles.wide}`}><legend>{c.w("field")}</legend><div className={styles.checkRow}>
     {[...ds.required,...ds.optional].map(k=><label key={k} className={styles.check}><input type="checkbox" disabled={ds.required.includes(k)} checked={fields.includes(k)} onChange={e=>setFields(e.target.checked?[...fields,k]:fields.filter(y=>y!==k))}/>{k}</label>)}</div></fieldset>}
    <Text id="p-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("policies",{...f,effectiveTo:f.effectiveTo||null,fieldAllowlist:fields})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</section></>;}}</Loaded>;
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("policies",{...f,effectiveTo:f.effectiveTo||null,fieldAllowlist:fields})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</section></>;}}</Loaded>;
 }
 
 // ---- X-F-P03
@@ -200,12 +200,12 @@ function Mapping({c}:{c:Ctx}){
    <Text id="m-from" type="date" label={c.lang==="fr"?"Effet du":"Effective from"} value={f.effectiveFrom??""} set={v=>setF({...f,effectiveFrom:v})}/>
    <Text id="m-lines" label={c.w("lines")} value={f.lines??""} set={v=>setF({...f,lines:v})} area/>
    <Text id="m-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("mappings",{...f,approvalRef:f.approvalRef||null,lines:pairs(f.lines??"")})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</section></>}</Loaded>;
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy} onClick={()=>void cmd.run("mappings",{...f,approvalRef:f.approvalRef||null,lines:pairs(f.lines??"")})}><Save aria-hidden="true"/>{c.w("save")}</button></div>{cmd.view}</section></>}</Loaded>;
 }
 function FixtureForm({c,id,version,after}:{c:Ctx;id:string;version:unknown;after:()=>void}){
  const [known,setKnown]=useState(""),[unknown,setUnknown]=useState("");const cmd=useCommand(c,after);
  return <div><Text id={"k"+id} label={c.w("known")} value={known} set={setKnown} area/><Text id={"u"+id} label={c.w("unknown")} value={unknown} set={setUnknown} area/>
-  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={cmd.busy} onClick={()=>void cmd.run(`mappings/${id}/test`,{expectedVersion:Number(version),known:pairs(known),unknown:lines(unknown)})}><FlaskConical aria-hidden="true"/>{c.lang==="fr"?"Tester les codes":"Test the codes"}</button></div>{cmd.view}</div>;
+  <div className={styles.actions}><button type="button" className="button-secondary" disabled={cmd.busy} onClick={()=>void cmd.run(`mappings/${id}/test`,{expectedVersion:Number(version),known:pairs(known),unknown:lines(unknown)})}><FlaskConical aria-hidden="true"/>{c.lang==="fr"?"Tester les codes":"Test the codes"}</button></div>{cmd.view}</div>;
 }
 
 // ---- X-F-P04
@@ -213,21 +213,21 @@ export type Paged={items:Row[];page:number;size:number;total:number};
 export function Pager({c,p,set}:{c:Ctx;p:Paged;set:(n:number)=>void}){
  const pages=Math.max(1,Math.ceil(p.total/p.size));
  return <div className={styles.pager}><span role="status">{c.w("page")} {p.page+1} / {pages} · {p.total}</span><span className={styles.actions}>
-  <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={p.page<=0} onClick={()=>set(p.page-1)}><ChevronLeft aria-hidden="true"/>{c.w("previous")}</button>
-  <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={p.page+1>=pages} onClick={()=>set(p.page+1)}>{c.w("next")}<ChevronRight aria-hidden="true"/></button></span></div>;
+  <button type="button" className="button-secondary" disabled={p.page<=0} onClick={()=>set(p.page-1)}><ChevronLeft aria-hidden="true"/>{c.w("previous")}</button>
+  <button type="button" className="button-secondary" disabled={p.page+1>=pages} onClick={()=>set(p.page+1)}>{c.w("next")}<ChevronRight aria-hidden="true"/></button></span></div>;
 }
 function Outbox({c}:{c:Ctx}){
  const [page,setPage]=useState(0),[state,setState]=useState(""),[open,setOpen]=useState<string|null>(null);
  const {r,reload}=useData<Paged&{connection:string;counts:Row[];pausedUntil:string|null}>(`outbox?page=${page}&size=25${state?"&state="+state:""}`);
  const one=useData<Row>(open?"outbox/"+open:null);
  return <><div className={styles.filters}><Pick id="o-state" label={c.w("state")} value={state} set={v=>{setState(v);setPage(0);}} options={["","committed_local","queued","transmitting","retry_scheduled","unknown","received","applied","rejected","quarantined","reconciled"]}/>
-  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={reload}><RefreshCw aria-hidden="true"/>{c.w("refresh")}</button></div></div>
+  <div className={styles.actions}><button type="button" className="button-secondary" onClick={reload}><RefreshCw aria-hidden="true"/>{c.w("refresh")}</button></div></div>
  <Loaded c={c} r={r} reload={reload}>{d=><>
-  {d.connection!=="CONFIGURED"&&<div className={`${styles.banner} ${styles.bannerInfo}`} role="status">{c.w("notConfigured")}</div>}
+  {d.connection!=="CONFIGURED"&&<div className={styles.banner} role="status">{c.w("notConfigured")}</div>}
   {d.pausedUntil&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.w("paused")} {when(c.lang,d.pausedUntil)}</div>}
-  <p className={styles.badges} aria-label={c.w("counts")}>{d.counts.map(x=><span key={String(x.state)} className={`${styles.badge} ${tone(x.state)}`}>{cellText(c.lang,x.state)}: {s(x.n)}</span>)}</p>
+  <p className={styles.badges} aria-label={c.w("counts")}>{d.counts.map(x=><KitBadge key={String(x.state)} tone={tone(x.state)}>{cellText(c.lang,x.state)}: {s(x.n)}</KitBadge>)}</p>
   <Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["state","State","État"],["aggregateVersion","Version","Version"],["operation","Operation","Opération"],["attempts","Attempts","Tentatives"],["lastCode","Last answer","Dernière réponse"],["holdReason","Held because","Retenu car"],["createdAt","Created","Créé"]]}
-   action={x=><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(String(x.eventId))}><Eye aria-hidden="true"/>{c.w("details")}</button>}/>
+   action={x=><button type="button" className="button-secondary" onClick={()=>setOpen(String(x.eventId))}><Eye aria-hidden="true"/>{c.w("details")}</button>}/>
   <Pager c={c} p={d} set={setPage}/></>}</Loaded>
  {open&&<section className={styles.panel} aria-labelledby="o-one"><h2 id="o-one">{c.w("receipts")} <span className={styles.mono}>{open}</span></h2>
   <Loaded c={c} r={one.r} reload={one.reload}>{m=><Table c={c} rows={(m.receipts as Row[])??[]} cols={[["status","Status","Statut"],["httpStatus","HTTP","HTTP"],["remoteReceiptRef","Receipt","Accusé"],["appliedVersion","Applied version","Version appliquée"],["reasonCode","Reason","Motif"],["recordedAt","Recorded","Enregistré"]]}/>}</Loaded></section>}</>;
@@ -247,7 +247,7 @@ function ProposeFix({c,x,after}:{c:Ctx;x:Row;after:()=>void}){
  return <div><Pick id={"h"+x.id} label={c.w("resolution")} value={how} set={setHow} options={["REDRIVE","REQUEST_REVISION","CLOSE"]}/>
   {how==="REQUEST_REVISION"&&<Text id={"r"+x.id} label={c.lang==="fr"?"Référence de la révision à la source":"Source revision reference"} value={ref} set={setRef}/>}
   <Text id={"w"+x.id} label={c.w("reason")} value={reason} set={setReason}/>
-  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={cmd.busy||reason.trim().length<5} onClick={()=>void cmd.run(`exceptions/${x.id}/resolution`,{expectedVersion:Number(x.version),action:"PROPOSE",resolution:how,correctedSourceRef:ref||null,reason})}><Send aria-hidden="true"/>{c.w("propose")}</button></div>{cmd.view}</div>;
+  <div className={styles.actions}><button type="button" className="button-secondary" disabled={cmd.busy||reason.trim().length<5} onClick={()=>void cmd.run(`exceptions/${x.id}/resolution`,{expectedVersion:Number(x.version),action:"PROPOSE",resolution:how,correctedSourceRef:ref||null,reason})}><Send aria-hidden="true"/>{c.w("propose")}</button></div>{cmd.view}</div>;
 }
 
 // ---- X-F-P06
@@ -258,7 +258,7 @@ function Inbox({c}:{c:Ctx}){
  const [ref,setRef]=useState("");
  return <><div className={styles.filters}><Pick id="i-state" label={c.w("state")} value={state} set={v=>{setState(v);setPage(0);}} options={["","ROUTED","APPLIED","REFUSED","QUARANTINED"]}/></div>
  <Loaded c={c} r={r} reload={reload}>{d=><><Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["ownerModule","Owner","Responsable"],["state","State","État"],["sourceVersion","Version","Version"],["failureCode","Problem","Problème"],["ackState","Acknowledgement","Accusé"],["receivedAt","Received","Reçu"]]}
-  action={x=><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(String(x.id))}><Eye aria-hidden="true"/>{c.w("details")}</button>}/><Pager c={c} p={d} set={setPage}/></>}</Loaded>
+  action={x=><button type="button" className="button-secondary" onClick={()=>setOpen(String(x.id))}><Eye aria-hidden="true"/>{c.w("details")}</button>}/><Pager c={c} p={d} set={setPage}/></>}</Loaded>
  {open&&<section className={styles.panel}><h2>{c.w("details")}</h2><Loaded c={c} r={one.r} reload={one.reload}>{m=><>
   {"payload" in m?<StructuredInspector data={m.payload} lang={c.lang} title={c.w("details")}/>:<p>{c.w("payloadHidden")}</p>}
   {m.canDecide===true&&<><Text id="i-ref" label={c.w("ownerRecord")} value={ref} set={setRef}/>
@@ -274,7 +274,7 @@ function Reconciliation({c}:{c:Ctx}){
   <section className={styles.panel}><h2>{c.w("runs")}</h2><Loaded c={c} r={runs.r} reload={runs.reload}>{d=><Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["status","Status","Statut"],["automatic","Automatic","Automatique"],["periodStart","From","Du"],["periodEnd","To","Au"],["localCount","Local","Local"],["remoteCount","OHN","OHN"],["reasonCode","Reason","Motif"],["finishedAt","Finished","Terminé"]]}/>}</Loaded>
    <div className={styles.formGrid}><Text id="r-ds" label={c.w("dataset")} value={f.rds??""} set={v=>setF({...f,rds:v})}/>
     <Text id="r-s" type="datetime-local" label={c.w("periodStart")} value={f.rs??""} set={v=>setF({...f,rs:v})}/><Text id="r-e" type="datetime-local" label={c.w("periodEnd")} value={f.re??""} set={v=>setF({...f,re:v})}/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={run.busy} onClick={()=>void run.run("reconciliations",{dataset:f.rds,periodStart:iso(f.rs??""),periodEnd:iso(f.re??"")})}><Play aria-hidden="true"/>{c.w("run")}</button></div>{run.view}</section>
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={run.busy} onClick={()=>void run.run("reconciliations",{dataset:f.rds,periodStart:iso(f.rs??""),periodEnd:iso(f.re??"")})}><Play aria-hidden="true"/>{c.w("run")}</button></div>{run.view}</section>
   <section className={styles.panel}><h2>{c.w("routes")}</h2><Loaded c={c} r={routes.r} reload={routes.reload}>{d=><Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["recipient","Recipient","Destinataire"],["orgUnit","Unit","Unité"],["periodStart","From","Du"],["periodEnd","To","Au"],["publisher","Publisher","Éditeur"],["epoch","Epoch","Époque"],["status","Status","Statut"]]}
     action={x=>x.status==="PROPOSED"?<Decide c={c} path={`report-routes/${x.id}/decision`} version={x.version} after={routes.reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/>:null}/>}</Loaded>
    <div className={styles.formGrid}>
@@ -283,7 +283,7 @@ function Reconciliation({c}:{c:Ctx}){
     {([["recipient","Recipient","Destinataire"],["orgUnit","Organisation unit","Unité d'organisation"],["approvalRef","Approval reference","Référence d'approbation"],["replaces","Replaces route id (optional)","Remplace le circuit (facultatif)"]] as const).map(([k,en,fr])=><Text key={k} id={"t-"+k} label={c.lang==="fr"?fr:en} value={f[k]??""} set={v=>setF({...f,[k]:v})}/>)}
     <Text id="t-s" type="date" label={c.w("periodStart")} value={f.periodStart??""} set={v=>setF({...f,periodStart:v})}/><Text id="t-e" type="date" label={c.w("periodEnd")} value={f.periodEnd??""} set={v=>setF({...f,periodEnd:v})}/>
     <Text id="t-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={route.busy} onClick={()=>void route.run("report-routes",{dataset:f.dataset,recipient:f.recipient,orgUnit:f.orgUnit,periodStart:f.periodStart,periodEnd:f.periodEnd,publisher:f.publisher,replaces:f.replaces||null,approvalRef:f.approvalRef,reason:f.reason})}><Send aria-hidden="true"/>{c.w("propose")}</button></div>{route.view}</section></>;
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={route.busy} onClick={()=>void route.run("report-routes",{dataset:f.dataset,recipient:f.recipient,orgUnit:f.orgUnit,periodStart:f.periodStart,periodEnd:f.periodEnd,publisher:f.publisher,replaces:f.replaces||null,approvalRef:f.approvalRef,reason:f.reason})}><Send aria-hidden="true"/>{c.w("propose")}</button></div>{route.view}</section></>;
 }
 
 // ---- X-F-P08
@@ -295,17 +295,17 @@ export function HealthIdPanel({c,patient,after}:{c:Ctx;patient:string;after:()=>
  const t=(k:string,en:string,fr:string,type="text")=><Text key={k} id={"h-"+k} label={c.lang==="fr"?fr:en} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={type}/>;
  return <section className={styles.panel}><h2>{c.w("healthId")}</h2>
   <div className={styles.formGrid}>{t("hid","Health ID (HID-…)","Identifiant de santé (HID-…)")}</div>
-  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={look.busy} onClick={()=>void look.run("health-ids/lookup",{healthId:f.hid}).then(r=>setFound(r))}><Search aria-hidden="true"/>{c.w("findHealthId")}</button></div>{look.view}
+  <div className={styles.actions}><button type="button" className="button-secondary" disabled={look.busy} onClick={()=>void look.run("health-ids/lookup",{healthId:f.hid}).then(r=>setFound(r))}><Search aria-hidden="true"/>{c.w("findHealthId")}</button></div>{look.view}
   {found&&<><p><Badge v={found.status}/> {s(found.healthId)}</p>{t("reason","Reason (5 to 300 characters)","Motif (5 à 300 caractères)")}
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={link.busy||!patient} onClick={()=>void link.run("health-ids/links",{patientRef:patient,healthId:found.healthId,candidateRef:null,reason:f.reason})}><Link2 aria-hidden="true"/>{c.w("linkHealthId")}</button></div>{link.view}</>}
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={link.busy||!patient} onClick={()=>void link.run("health-ids/links",{patientRef:patient,healthId:found.healthId,candidateRef:null,reason:f.reason})}><Link2 aria-hidden="true"/>{c.w("linkHealthId")}</button></div>{link.view}</>}
   <h3>{c.w("matchDemo")}</h3><div className={styles.formGrid}>{t("family","Family name","Nom de famille")}{t("given","Given name","Prénom")}{t("birth","Birth date","Date de naissance","date")}
    <Pick id="h-sex" label={c.lang==="fr"?"Sexe à la naissance":"Sex at birth"} value={f.sex??""} set={v=>setF({...f,sex:v})} options={["","female","male","intersex","unknown"]}/></div>
-  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={demo.busy} onClick={()=>void demo.run("health-ids/match",{familyName:f.family,givenName:f.given||null,birthDate:f.birth||null,sexAtBirth:f.sex||null,localIdentifier:null}).then(r=>setMatch(r))}><Search aria-hidden="true"/>{c.w("findHealthId")}</button></div>{demo.view}
+  <div className={styles.actions}><button type="button" className="button-secondary" disabled={demo.busy} onClick={()=>void demo.run("health-ids/match",{familyName:f.family,givenName:f.given||null,birthDate:f.birth||null,sexAtBirth:f.sex||null,localIdentifier:null}).then(r=>setMatch(r))}><Search aria-hidden="true"/>{c.w("findHealthId")}</button></div>{demo.view}
   {match&&<><div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.w("uncertain")}</div><p className={styles.mono}>OHN {s(match.ohnPatientRef)}</p>
    <Table c={c} rows={(match.candidates as Row[])??[]} cols={[["id","Candidate","Candidat"],["score","Score","Score"],["status","Status","Statut"]]}/></>}
   <h3>{c.w("requestHealthId")}</h3><div className={styles.formGrid}>{t("identity","OHN patient identity id (from the search)","Identifiant de l'identité patient OHN (issu de la recherche)")}{t("proofing","OHN identity proofing case id","Identifiant du dossier de vérification d'identité OHN")}
    <Pick id="h-lang" label={c.w("language")} value={f.language??"en"} set={v=>setF({...f,language:v})} options={["en","fr"]}/>{t("why","Reason (5 to 300 characters)","Motif (5 à 300 caractères)")}</div>
-  <div className={styles.actions}><button type="button" className={styles.btn} disabled={ask.busy||!patient} onClick={()=>void ask.run("health-ids/requests",{patientRef:patient,ohnIdentityRef:f.identity||null,proofingCaseRef:f.proofing||null,language:f.language,reason:f.why}).then(()=>reqs.reload())}><Send aria-hidden="true"/>{c.w("requestHealthId")}</button></div>{ask.view}
+  <div className={styles.actions}><button type="button" className="button-primary" disabled={ask.busy||!patient} onClick={()=>void ask.run("health-ids/requests",{patientRef:patient,ohnIdentityRef:f.identity||null,proofingCaseRef:f.proofing||null,language:f.language,reason:f.why}).then(()=>reqs.reload())}><Send aria-hidden="true"/>{c.w("requestHealthId")}</button></div>{ask.view}
   {patient&&<Loaded c={c} r={reqs.r} reload={reqs.reload}>{d=><Table c={c} rows={d.items} cols={[["createdAt","Requested","Demandé"],["status","Status","Statut"],["attempts","Attempts","Essais"],["lastCode","Last answer","Dernière réponse"],["healthId","Health ID","Identifiant de santé"]]}/>}</Loaded>}
  </section>;
 }
@@ -324,7 +324,7 @@ function Identity({c}:{c:Ctx}){
     .map(([k,en,fr])=><Text key={k} id={"l-"+k} label={c.lang==="fr"?fr:en} value={f[k]??""} set={v=>setF({...f,[k]:v})} area={k==="evidence"}/>)}
    <Pick id="l-as" label="Assurance" value={f.assurance} set={v=>setF({...f,assurance:v})} options={["ISSUER_CONFIRMED","DOCUMENT_VERIFIED","DEMOGRAPHIC_ONLY"]}/>
    <Text id="l-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
-   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||!patient} onClick={()=>void cmd.run("identity-links",{patientRef:patient,issuer:f.issuer,externalIdentifier:f.externalIdentifier,assurance:f.assurance,candidateRef:f.candidateRef||null,evidenceRefs:lines(f.evidence??""),reason:f.reason})}><Send aria-hidden="true"/>{c.w("propose")}</button></div>{cmd.view}</section></>;
+   <div className={styles.actions}><button type="button" className="button-primary" disabled={cmd.busy||!patient} onClick={()=>void cmd.run("identity-links",{patientRef:patient,issuer:f.issuer,externalIdentifier:f.externalIdentifier,assurance:f.assurance,candidateRef:f.candidateRef||null,evidenceRefs:lines(f.evidence??""),reason:f.reason})}><Send aria-hidden="true"/>{c.w("propose")}</button></div>{cmd.view}</section></>;
 }
 
 const BODY:Record<Slug,(p:{c:Ctx})=>ReactNode>={connection:Connection,policy:Policy,mapping:Mapping,outbox:Outbox,exceptions:Exceptions,inbox:Inbox,reconciliation:Reconciliation,identity:Identity};
@@ -334,13 +334,12 @@ export function ExchangeWorkspace({slug}:{slug:Slug}){
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const c:Ctx={lang,w:k=>word(lang,k)};
  const page=PAGES.find(p=>p.slug===slug)!;const Body=BODY[slug];
- return <div className={styles.root}><div className={styles.shell}>
+ return <div className={styles.root} data-programme-page={page.id}>
   <header className={styles.header}><div className={styles.headerText}>
-   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w("eyebrow")}</p>
-   <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{programmeDisplayText(lang==="fr"?page.introFr:page.introEn,lang)}</p></div>
+   <h1>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{programmeDisplayText(lang==="fr"?page.introFr:page.introEn,lang)}</p></div>
    <OutsideShell><div className={styles.langBox}><label htmlFor="x-lang">{c.w("language")}</label>
     <select id="x-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></OutsideShell></header>
   <nav aria-label={c.w("nav")}><ul className={styles.nav}>{PAGES.map(p=><li key={p.slug}><Link href={"/workforce/programmes/exchange/"+p.slug} aria-current={p.slug===slug?"page":undefined}><PageIcon slug={p.slug}/>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>
   <div id="content" tabIndex={-1}><Body c={c}/></div>
- </div></div>;
+ </div>;
 }

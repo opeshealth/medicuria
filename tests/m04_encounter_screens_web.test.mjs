@@ -26,11 +26,18 @@ test("screens mount on the canonical M04 routes",()=>{
  }
 });
 
-test("overview preserves both existing panes through one shared selection",()=>{
- const overview=read(dir+"EncounterOverview.tsx");
- assert.ok(overview.includes('<LongitudinalReadWorkspace screenId="M04-S02"'));
- assert.ok(overview.includes('<EncounterStatePanel embedded initialContext={authorized}'));
- assert.ok(overview.includes('takeEncounterContext()')&&overview.includes('onContextCleared={clear}')&&overview.includes('contextLocked={actionBusy}'));
+test("the consultation workspace opens on the handed-over patient, with one shared picker and the patient banner",()=>{
+ const overview=read(dir+"EncounterOverview.tsx"),bar=read(dir+"PatientContext.tsx");
+ // one picker and one banner for every clinical screen; the hand-over is read once and never from storage
+ assert.ok(overview.includes("<PatientContextBar")&&overview.includes("takeHandedPatient()")&&overview.includes("<ConsultationOverview"));
+ assert.ok(bar.includes("<PatientBanner")&&bar.includes("<PatientPicker")&&bar.includes("<EncounterPicker")&&bar.includes("takeEncounterContext()")&&bar.includes("takePatientHandoff()"));
+ for(const bad of ["localStorage","sessionStorage","useSearchParams"])assert.ok(!bar.includes(bad)&&!overview.includes(bad),bad);
+ // arrival and start stay available for a visit that has not begun; no second picker is rendered for them
+ assert.ok(overview.includes('<EncounterStatePanel embedded initialContext={visit}'));
+ // each state has its own message and a failed read offers a retry
+ for(const kind of ['kind="loading"','kind="login"','kind="denied"','kind="unavailable"'])assert.ok(overview.includes(kind),kind);
+ assert.ok(!overview.includes("LongitudinalReadWorkspace")&&!overview.includes("WorkspaceHomeLink"));
+ assert.ok(page.includes('<EncounterOverview screen="M05-S01"/>'));
 });
 
 test("EN/FR, live regions and role-denied states on each screen",()=>{

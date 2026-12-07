@@ -1,55 +1,60 @@
 "use client";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell} from "../app-shell/ShellControls";
-import {RefusalState} from "../app-shell/RefusalState";
-import {UnreadList} from "../app-shell/ListRead";
-import {FacilityDateTimeInput,Field as KitField,FormActions,FormSection,RequiredNote,useConfirmDialog} from "../dashboards/kit";
-import {PatientPicker} from "../shared-pickers/pickers";
-import actionStyles from "../shared-pickers/actions.module.css";
-import {stateWord} from "../reliability/state-words";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {Badge,Button,FacilityDateTimeInput,Field as KitField,FormActions,FormError,FormSection,Panel,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
+import {PatientPicker,usePatientIdentities} from "../shared-pickers/pickers";
+import {personName,statusTone,word} from "../integrations/labels";
+import {useStaffNames} from "../notes/use-staff-names";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
-import Link from "next/link";
-import {Activity,Archive,Check,ClipboardCheck,Cpu,Eye,Gauge,Link2,MapPin,Play,PlusCircle,RefreshCw,Send,ShieldAlert,ShieldCheck,Unlock,Unlink,X} from "lucide-react";
+import type {ReactNode} from "react";
+import {Activity,Archive,Check,Eye,Link2,LogIn,MapPin,Play,PlusCircle,Send,ShieldAlert,ShieldCheck,Unlock,Unlink,X} from "lucide-react";
 import {api,gatewayKey,ref,unitRe,uuid,str,type Row} from "../../lib/m36/client";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-/** Facility time zone and format (M02 zone, M29 profile), never the browser clock. */
-const when=(v:unknown,_lang:string)=>typeof v==="string"&&!Number.isNaN(new Date(v).getTime())?showTime(v):"—";
+import type {Screen} from "../../lib/m36/screens";
 import styles from "./m36.module.css";
+/** Facility time zone and format (M02 zone, M29 profile), never the browser clock. */
+const when=(v:unknown)=>typeof v==="string"&&!Number.isNaN(new Date(v).getTime())?showTime(v):"—";
 
-import {screens,type Screen} from "../../lib/m36/screens";
 type Locale="en"|"fr";
 type Load="loading"|"ready"|"signin"|"forbidden"|"error";
-const NAV_ICON:Record<Screen,typeof Cpu>={"M36-S01":Cpu,"M36-S02":PlusCircle,"M36-S03":Link2,"M36-S04":ClipboardCheck,"M36-S05":Gauge};
+// One line under the page title: what the screen is for.
+const LEADS:Record<Screen,[string,string]>={
+ "M36-S01":["Devices and gateways registered at this hospital, with their state and connection.","Appareils et passerelles enregistrés dans cet hôpital, avec leur état et leur connexion."],
+ "M36-S02":["Approve device models, enrol devices and match their fields to observations. A second person approves each proposal.","Approuver les modèles, enrôler les appareils et faire correspondre leurs champs aux observations. Une seconde personne approuve chaque proposition."],
+ "M36-S03":["Link a device to a patient at the bedside. The link counts once a second person has checked identity and bed.","Associer un appareil à un patient au chevet. L’association compte dès qu’une seconde personne a vérifié l’identité et le lit."],
+ "M36-S04":["Readings held back before they reach the chart. Release a reading to the linked patient or reject it.","Mesures retenues avant d’atteindre le dossier. Transmettez une mesure au patient associé ou refusez-la."],
+ "M36-S05":["Gateway health, signing keys and the clock rules that decide when a reading is held back.","État des passerelles, clés de signature et règles d’horloge qui décident quand une mesure est retenue."]
+};
 const T={
- en:{language:"Language",refresh:"Refresh",loading:"Loading",signin:"Hospital login required.",forbidden:"Your role cannot access these records.",
-  unavailable:"Device integration service unavailable.",none:"No records found. Nothing has been configured yet.",
-  actionDenied:"Action refused: ",done:"Saved.",invalid:"Check the highlighted values: references use letters, digits and . _ : / -.",
-  select:"Select",state:"State",created:"Created",confirmTitle:"Please confirm",busy:"Saving",
-  warning:"Device integration is a governed intake path. No device protocol, credential or clinical limit is built in: approved models, mappings and clock tolerances are configured data and everything unconfigured fails closed.",
-  footer:"Not complete or production-ready. No physical device, vendor protocol or patient identity service has been exercised.",
-  device:"Device",serial:"Serial reference",model:"Model",location:"Location",firmware:"Firmware",connectivity:"Connectivity",lastSeen:"Last seen",
-  filter:"State filter",all:"All",reason:"Reason code",relocate:"Relocate",newLocation:"New location reference",
-  markMapped:"Mark mapped",activate:"Activate",quarantine:"Quarantine",release:"Release from quarantine",retire:"Retire permanently",
-  confirmActivate:"Activate this device for clinical data intake?",confirmQuarantine:"Quarantine this device? New readings will be held for review.",
-  confirmRelease:"Release this device from quarantine?",confirmRetire:"Retire this device permanently? This cannot be undone.",
-  gateways:"Gateways",gateway:"Gateway",queue:"Queue depth",
-  models:"Approved device models",vendor:"Vendor reference",modelRef:"Model reference",protocol:"Protocol reference",proposeModel:"Propose model",
+ en:{language:"Language",loading:"Loading the list",signin:"Sign in with your hospital account to see this list.",signIn:"Sign in",forbidden:"Your role cannot see these records. Ask an administrator if you need them.",
+  unavailable:"The list could not be loaded. Nothing was changed.",none:"Nothing has been set up here yet.",noMatch:"Nothing matches the search or the state chosen.",
+  actionDenied:"Not done: ",done:"Saved.",invalid:"Check the values: references use letters, digits and . _ : / -.",
+  select:"Select",state:"State",actions:"Actions",busy:"Saving",search:"Search by serial, model or location",
+  device:"Device",devices:"Devices",serial:"Serial reference",model:"Model",location:"Location",firmware:"Firmware",connectivity:"Connection",lastSeen:"Last seen",
+  all:"All",reason:"Reason code",relocate:"Move",newLocation:"New location reference",
+  markMapped:"Mark fields as matched",activate:"Activate",quarantine:"Hold for review",release:"Release from review",retire:"Retire for good",
+  confirmActivate:"Activate this device to receive clinical readings?",confirmQuarantine:"Hold this device for review? New readings will wait for a decision.",
+  confirmRelease:"Release this device from review?",confirmRetire:"Retire it for good? This cannot be undone.",
+  gateways:"Gateways",gateway:"Gateway",queue:"Waiting messages",
+  models:"Approved device models",vendor:"Supplier reference",modelRef:"Model reference",protocol:"Protocol reference",proposeModel:"Propose model",
   approve:"Approve",reject:"Reject",retireModel:"Retire",decision:"Decision",pendingHint:"Approval must come from a different person than the proposer.",
   enrol:"Enrol device",credentialRef:"Credential reference (vault pointer only)",noModels:"No approved model exists. Propose and approve a model first.",
-  mappings:"Field mappings",source:"Source field code",observation:"Observation code",unit:"Unit (as declared, no conversion)",proposeMapping:"Propose mapping",
-  mapNote:"No unit conversion or plausibility limit is applied: a reading whose unit differs from the approved mapping is quarantined.",
+  mappings:"Field matching",source:"Source field code",observation:"Observation code",unit:"Unit (as declared, no conversion)",proposeMapping:"Propose a field match",
+  mapNote:"No unit conversion or plausibility limit is applied: a reading whose unit differs from the approved match is held for review.",
   selectDevice:"Select a device",
-  assocNew:"Request association",patient:"Patient reference (from the identity service)",startsAt:"Starts at",ends:"Ends",verifier:"Verified by",
-  verify:"Verify identity and bed",rejectAssoc:"Reject",end:"End association",confirmEnd:"End this patient-device association now?",
-  assocNote:"Patient identity is attested by the verifying person; this module does not look up or create patient identities.",noActive:"No ACTIVE device available.",
-  readings:"Device readings",status:"Status",value:"Value",deviceTime:"Device time",skew:"Clock skew (s)",why:"Quarantine reason",
-  association:"Verified association",note:"Review note code",releaseReading:"Release to chart queue",rejectReading:"Reject reading",
-  confirmRelease2:"Release this reading? It will be queued for the chart for the associated patient.",confirmReject:"Reject this reading permanently?",
-  releaseHint:"Unit, mapping and inactive-device faults can only be rejected. Other faults need a verified association covering the device time.",
+  assocNew:"Request a patient link",patient:"Patient",startsAt:"Starts at",ends:"Ends",verifier:"Checked by",
+  verify:"Confirm identity and bed",rejectAssoc:"Reject",end:"End the link",confirmEnd:"End this link between patient and device now?",
+  assocNote:"The person who confirms attests the patient's identity at the bedside.",noActive:"No active device is available.",
+  readings:"Device readings",status:"Status",value:"Value",deviceTime:"Device time",skew:"Clock difference (s)",why:"Why it is held",
+  association:"Patient links",assocPick:"Checked patient link",note:"Review note code",releaseReading:"Release to the chart",rejectReading:"Reject reading",
+  confirmRelease2:"Release this reading? It will be sent to the chart of the linked patient.",confirmReject:"Reject this reading for good?",
+  releaseHint:"Readings held for a unit, field match or inactive device can only be rejected. The others need a checked patient link covering the device time.",
   register:"Register gateway",gatewayRef:"Gateway reference",reports:"Recent reports",reported:"Reported",drift:"Clock drift (s)",retry:"Retries",lastDelivery:"Last delivery",error:"Error",
-  policy:"Clock and heartbeat policy",maxSkew:"Max clock skew (s)",stale:"Heartbeat stale after (s)",proposePolicy:"Propose policy",
-  policyNone:"No approved policy: connectivity is UNKNOWN and every reading is quarantined.",
+  policy:"Clock and signal rules",maxSkew:"Largest clock difference (s)",stale:"Signal out of date after (s)",proposePolicy:"Propose rules",
+  policyNone:"No rules are approved: the connection state is not known and every reading is held for review.",
   diagnostics:"Requested diagnostics",runDiagnostic:"Run authorized diagnostic",requested:"Requested",answerBy:"Answer due by",outcome:"Outcome",
   diagNote:"A request is not a result. A result appears here only after the gateway returns it with a valid signature.",
   confirmDiagnostic:"Ask this gateway to run a diagnostic now?",diagSent:"Diagnostic requested. No result has been received yet.",
@@ -61,34 +66,32 @@ const T={
   errRole:"Your role is not authorized to run gateway diagnostics.",
   keys:"Gateway signing keys",publicKey:"Ed25519 public key (base64)",proposeKey:"Propose key",
   invalidKey:"Enter the gateway's Ed25519 public key in base64 (60 characters). Never enter a private key."},
- fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
-  unavailable:"Service d'intégration des appareils indisponible.",none:"Aucun enregistrement. Rien n'est encore configuré.",
-  actionDenied:"Action refusée : ",done:"Enregistré.",invalid:"Vérifiez les valeurs : références en lettres, chiffres et . _ : / -.",
-  select:"Sélectionner",state:"État",created:"Créé",confirmTitle:"Veuillez confirmer",busy:"Enregistrement",
-  warning:"L'intégration des appareils est un canal d'entrée contrôlé. Aucun protocole, identifiant ou limite clinique n'est intégré : modèles approuvés, correspondances et tolérances d'horloge sont des données configurées et tout ce qui n'est pas configuré est refusé.",
-  footer:"Non terminé ni prêt pour la production. Aucun appareil physique, protocole fournisseur ni service d'identité patient n'a été exercé.",
-  device:"Appareil",serial:"Référence de série",model:"Modèle",location:"Emplacement",firmware:"Micrologiciel",connectivity:"Connectivité",lastSeen:"Dernière activité",
-  filter:"Filtre d'état",all:"Tous",reason:"Code du motif",relocate:"Déplacer",newLocation:"Nouvelle référence d'emplacement",
-  markMapped:"Marquer comme mis en correspondance",activate:"Activer",quarantine:"Mettre en quarantaine",release:"Sortir de quarantaine",retire:"Retirer définitivement",
-  confirmActivate:"Activer cet appareil pour la saisie de données cliniques ?",confirmQuarantine:"Mettre cet appareil en quarantaine ? Les nouvelles mesures seront retenues pour revue.",
-  confirmRelease:"Sortir cet appareil de quarantaine ?",confirmRetire:"Retirer définitivement cet appareil ? Action irréversible.",
-  gateways:"Passerelles",gateway:"Passerelle",queue:"File d'attente",
+ fr:{language:"Langue",loading:"Chargement de la liste",signin:"Connectez-vous avec votre compte hospitalier pour voir cette liste.",signIn:"Se connecter",forbidden:"Votre rôle ne permet pas de voir ces enregistrements. Adressez-vous à un administrateur si nécessaire.",
+  unavailable:"La liste n'a pas pu être chargée. Rien n'a été modifié.",none:"Rien n'est encore configuré ici.",noMatch:"Rien ne correspond à la recherche ou à l'état choisi.",
+  actionDenied:"Non effectué : ",done:"Enregistré.",invalid:"Vérifiez les valeurs : références en lettres, chiffres et . _ : / -.",
+  select:"Sélectionner",state:"État",actions:"Actions",busy:"Enregistrement",search:"Rechercher par série, modèle ou emplacement",
+  device:"Appareil",devices:"Appareils",serial:"Référence de série",model:"Modèle",location:"Emplacement",firmware:"Micrologiciel",connectivity:"Connexion",lastSeen:"Dernière activité",
+  all:"Tous",reason:"Code du motif",relocate:"Déplacer",newLocation:"Nouvelle référence d'emplacement",
+  markMapped:"Marquer les champs comme mis en correspondance",activate:"Activer",quarantine:"Retenir pour revue",release:"Lever la retenue",retire:"Retirer définitivement",
+  confirmActivate:"Activer cet appareil pour recevoir des mesures cliniques ?",confirmQuarantine:"Retenir cet appareil pour revue ? Les nouvelles mesures attendront une décision.",
+  confirmRelease:"Lever la retenue de cet appareil ?",confirmRetire:"Le retirer définitivement ? Action irréversible.",
+  gateways:"Passerelles",gateway:"Passerelle",queue:"Messages en attente",
   models:"Modèles d'appareils approuvés",vendor:"Référence fournisseur",modelRef:"Référence du modèle",protocol:"Référence du protocole",proposeModel:"Proposer le modèle",
   approve:"Approuver",reject:"Refuser",retireModel:"Retirer",decision:"Décision",pendingHint:"L'approbation doit venir d'une autre personne que le proposant.",
   enrol:"Enrôler l'appareil",credentialRef:"Référence d'identifiant (pointeur du coffre uniquement)",noModels:"Aucun modèle approuvé. Proposez et approuvez d'abord un modèle.",
-  mappings:"Correspondances de champs",source:"Code du champ source",observation:"Code d'observation",unit:"Unité (déclarée, sans conversion)",proposeMapping:"Proposer la correspondance",
-  mapNote:"Aucune conversion d'unité ni limite de plausibilité n'est appliquée : une mesure dont l'unité diffère de la correspondance approuvée est mise en quarantaine.",
+  mappings:"Correspondance des champs",source:"Code du champ source",observation:"Code d'observation",unit:"Unité (déclarée, sans conversion)",proposeMapping:"Proposer une correspondance",
+  mapNote:"Aucune conversion d'unité ni limite de plausibilité n'est appliquée : une mesure dont l'unité diffère de la correspondance approuvée est retenue pour revue.",
   selectDevice:"Sélectionnez un appareil",
-  assocNew:"Demander l'association",patient:"Référence patient (Identifiant du service d'identité)",startsAt:"Début",ends:"Fin",verifier:"Vérifié par",
-  verify:"Vérifier identité et lit",rejectAssoc:"Refuser",end:"Terminer l'association",confirmEnd:"Terminer maintenant cette association patient-appareil ?",
-  assocNote:"L'identité du patient est attestée par la personne qui vérifie ; ce module ne recherche ni ne crée d'identité patient.",noActive:"Aucun appareil ACTIF disponible.",
-  readings:"Mesures d'appareil",status:"Statut",value:"Valeur",deviceTime:"Heure de l'appareil",skew:"Écart d'horloge (s)",why:"Motif de quarantaine",
-  association:"Association vérifiée",note:"Code de la note de revue",releaseReading:"Libérer vers la file du dossier",rejectReading:"Refuser la mesure",
-  confirmRelease2:"Libérer cette mesure ? Elle sera mise en file pour le dossier du patient associé.",confirmReject:"Refuser définitivement cette mesure ?",
-  releaseHint:"Les erreurs d'unité, de correspondance ou d'appareil inactif ne peuvent qu'être refusées. Les autres exigent une association vérifiée couvrant l'heure de l'appareil.",
+  assocNew:"Demander une association au patient",patient:"Patient",startsAt:"Début",ends:"Fin",verifier:"Contrôlé par",
+  verify:"Confirmer l'identité et le lit",rejectAssoc:"Refuser",end:"Terminer l'association",confirmEnd:"Terminer maintenant cette association entre le patient et l'appareil ?",
+  assocNote:"La personne qui confirme atteste l'identité du patient au chevet.",noActive:"Aucun appareil actif disponible.",
+  readings:"Mesures d'appareil",status:"État",value:"Valeur",deviceTime:"Heure de l'appareil",skew:"Écart d'horloge (s)",why:"Motif de la retenue",
+  association:"Associations au patient",assocPick:"Association contrôlée",note:"Code de la note de revue",releaseReading:"Transmettre au dossier",rejectReading:"Refuser la mesure",
+  confirmRelease2:"Transmettre cette mesure ? Elle sera envoyée au dossier du patient associé.",confirmReject:"Refuser définitivement cette mesure ?",
+  releaseHint:"Les mesures retenues pour l'unité, la correspondance ou un appareil inactif ne peuvent qu'être refusées. Les autres exigent une association contrôlée couvrant l'heure de l'appareil.",
   register:"Enregistrer la passerelle",gatewayRef:"Référence de la passerelle",reports:"Rapports récents",reported:"Signalé",drift:"Dérive d'horloge (s)",retry:"Reprises",lastDelivery:"Dernière livraison",error:"Erreur",
-  policy:"Politique d'horloge et de signal de vie",maxSkew:"Écart d'horloge max. (s)",stale:"Signal périmé après (s)",proposePolicy:"Proposer la politique",
-  policyNone:"Aucune politique approuvée : la connectivité est INCONNUE et toute mesure est mise en quarantaine.",
+  policy:"Règles d'horloge et de signal",maxSkew:"Écart d'horloge maximal (s)",stale:"Signal périmé après (s)",proposePolicy:"Proposer les règles",
+  policyNone:"Aucune règle approuvée : l'état de la connexion n'est pas connu et toute mesure est retenue pour revue.",
   diagnostics:"Diagnostics demandés",runDiagnostic:"Lancer un diagnostic autorisé",requested:"Demandé",answerBy:"Réponse attendue avant",outcome:"Issue",
   diagNote:"Une demande n'est pas un résultat. Un résultat n'apparaît ici qu'après son renvoi par la passerelle avec une signature valide.",
   confirmDiagnostic:"Demander à cette passerelle de lancer un diagnostic maintenant ?",diagSent:"Diagnostic demandé. Aucun résultat n'a encore été reçu.",
@@ -102,6 +105,7 @@ const T={
   invalidKey:"Saisissez la clé publique Ed25519 de la passerelle en base64 (60 caractères). Ne saisissez jamais une clé privée."}
 } as const;
 type Dict=Record<keyof (typeof T)["en"],string>;
+type Shared={t:Dict;lang:Locale};
 
 function loadState(status:number):Load{return status===401?"signin":status===403?"forbidden":"error";}
 function Field({lang,label,value,onChange,type="text",required=false}:{lang:Locale;label:string;value:string;onChange:(v:string)=>void;type?:string;required?:boolean}){
@@ -111,256 +115,300 @@ function Field({lang,label,value,onChange,type="text",required=false}:{lang:Loca
 }
 /** Device names come from the device list; an identifier is never shown. */
 const deviceName=(rows:Row[],id:unknown)=>{const d=rows.find(x=>x.device_id===id);return d?str(d.serial_ref):"—";};
-function useList(route:string,query?:Record<string,string|number>){
+const modelName=(m:Row)=>str(m.vendor_ref)+" / "+str(m.model_ref);
+/** A list that loads when the screen opens and refreshes itself. A null route reads nothing. */
+function useList(route:string|null,query?:Record<string,string|number>){
  const [rows,setRows]=useState<Row[]>([]);
  const [state,setState]=useState<Load>("loading");
- const [err,setErr]=useState("");
  const key=JSON.stringify(query??{});
  const reload=useCallback(async()=>{
+  if(!route){setRows([]);setState("ready");return;}
   const r=await api<Row[]>("GET",route,{query:JSON.parse(key)});
-  if(!r.ok){setRows([]);setErr(r.error);setState(loadState(r.status));return;}
-  setRows(r.data);setErr("");setState("ready");
+  if(!r.ok){setRows([]);setState(loadState(r.status));return;}
+  setRows(r.data);setState("ready");
  },[route,key]);
  useEffect(()=>{void reload();},[reload]);
- return {rows,state,err,reload};
+ useAutoRefresh(reload,!!route&&state!=="signin"&&state!=="forbidden");
+ return {rows,state,reload};
 }
-function Gate({state,err,t,children}:{state:Load;err:string;t:Dict;children:React.ReactNode}){
- if(state==="loading")return <p role="status">{t.loading}…</p>;
- if(state==="signin")return <div role="alert"><RefusalState kind="signin"/></div>;
- if(state==="forbidden")return <div role="alert"><RefusalState kind="role"/></div>;
- if(state==="error")return <div role="alert"><RefusalState code={err}/></div>;
+type List=ReturnType<typeof useList>;
+/** Loading, sign-in, not-permitted and failed states of a list; the rows only after a successful read. */
+function Gate({list,t,lang,children}:Shared&{list:List;children:ReactNode}){
+ if(list.state==="loading")return <StateMessage kind="loading" message={t.loading}/>;
+ if(list.state==="signin")return <StateMessage kind="login" message={t.signin} action={<a href="/login"><LogIn aria-hidden="true" className="icon-md"/> {t.signIn}</a>}/>;
+ if(list.state==="forbidden")return <StateMessage kind="denied" message={t.forbidden}/>;
+ if(list.state==="error")return <StateMessage kind="error" message={t.unavailable} onRetry={()=>void list.reload()} lang={lang}/>;
  return <>{children}</>;
 }
-function DataTable({head,rows,render,selectedId,onSelect,idKey,nameKey,t}:{head:string[];rows:Row[];render:(r:Row)=>React.ReactNode[];
- selectedId?:string;onSelect?:(r:Row)=>void;idKey:string;nameKey?:string;t:Dict}){
- if(!rows.length)return <p role="status">{t.none}</p>;
- return <div className={styles.tableWrap}><table className={styles.table}>
-  <thead><tr>{onSelect&&<th>{t.select}</th>}{head.map(h=><th key={h}>{h}</th>)}</tr></thead>
-  <tbody>{rows.map(r=><tr key={str(r[idKey])}>
-   {onSelect&&<td><button type="button" className={actionStyles.secondary} aria-pressed={selectedId===r[idKey]} aria-label={nameKey?t.select+" "+str(r[nameKey]):undefined} onClick={()=>onSelect(r)}><Eye aria-hidden="true"/>{t.select}</button></td>}
-   {render(r).map((c,i)=><td key={i}>{c}</td>)}</tr>)}</tbody></table></div>;
+function StateBadge({lang,code}:{lang:Locale;code:unknown}){return <Badge tone={statusTone(code)}>{word(lang,code)}</Badge>;}
+function DataTable({caption,head,rows,render,selectedId,onSelect,idKey,nameKey,empty,t}:{caption:string;head:string[];rows:Row[];render:(r:Row)=>ReactNode[];
+ selectedId?:string;onSelect?:(r:Row)=>void;idKey:string;nameKey?:string;empty?:string;t:Dict}){
+ const pick:Column<Row>[]=onSelect?[{key:"select",label:t.select,render:r=><button type="button" className="button-secondary" aria-pressed={selectedId===r[idKey]}
+  aria-label={nameKey?t.select+" "+str(r[nameKey]):undefined} onClick={()=>onSelect(r)}><Eye aria-hidden="true"/>{t.select}</button>}]:[];
+ const columns:Column<Row>[]=[...pick,...head.map((label,i)=>({key:"c"+i,label,render:(r:Row)=>render(r)[i]}))];
+ return <WorklistTable caption={caption} columns={columns} rows={rows} rowKey={r=>str(r[idKey])}
+  state={rows.length?undefined:{kind:"empty",message:empty??t.none}}/>;
 }
-function useRunner(t:Dict,lang:Locale,after:()=>Promise<void>|void){
+type Confirm={label:string;name:string;text?:string;danger?:boolean};
+/** Runs one change, after a confirmation that names the action and the record when one is asked for. */
+function useRunner(t:Dict,lang:Locale,after:()=>Promise<unknown>|void){
  const {ask,dialog}=useConfirmDialog(lang);
  const [busy,setBusy]=useState(false);
- const [notice,setNotice]=useState("");
- const run=async(route:string,body:Record<string,unknown>,confirmText?:string)=>{
+ const [notice,setNoticeText]=useState("");
+ const [failed,setFailed]=useState(false);
+ const setNotice=(message:string)=>{setFailed(true);setNoticeText(message);};
+ const run=async(route:string,body:Record<string,unknown>,confirm?:Confirm)=>{
   if(busy)return false;
-  if(confirmText){
-   const ok=await ask({title:t.confirmTitle,message:confirmText,tone:"danger"});
+  if(confirm){
+   const question=confirm.text?confirm.name+". "+confirm.text:(lang==="fr"?confirm.label+" : "+confirm.name+" ?":confirm.label+": "+confirm.name+"?");
+   const ok=await ask({title:confirm.label,message:question,confirmLabel:confirm.label,tone:confirm.danger?"danger":"primary"});
    if(!ok)return false;
   }
-  setBusy(true);setNotice("");
+  setBusy(true);setNoticeText("");
   try{
    const r=await api<Row>("POST",route,{body});
-   if(!r.ok){setNotice(t.actionDenied+r.error.replaceAll("_"," "));return false;}
-   await after();setNotice(t.done);return true;
+   if(!r.ok){setNotice(t.actionDenied+serverMessage(r.error,lang));return false;}
+   await after();setFailed(false);setNoticeText(t.done);return true;
   }finally{setBusy(false);}
  };
- return {busy,notice,setNotice,run,dialog};
+ const feedback=failed?<FormError message={notice}/>:notice?<p className={styles.status} role="status" aria-live="polite">{notice}</p>:null;
+ return {busy,setNotice,run,dialog,feedback};
+}
+type Runner=ReturnType<typeof useRunner>;
+/** Approve, reject or retire one proposal; each is confirmed by name. */
+function Decision({row,route,name,r,t,retire=true}:{row:Row;route:string;name:string;r:Runner;t:Dict;retire?:boolean}){
+ const decide=(decision:string,label:string,danger=false)=>void r.run(route,{decision},{label,name,danger,text:decision==="RETIRE"?t.confirmRetire:undefined});
+ return <span className={styles.actions}>
+  {row.decision==="PENDING"&&<><Button icon={Check} disabled={r.busy} onClick={()=>decide("APPROVE",t.approve)}>{t.approve}</Button>
+   <Button icon={X} disabled={r.busy} onClick={()=>decide("REJECT",t.reject,true)}>{t.reject}</Button></>}
+  {retire&&row.decision==="APPROVED"&&<Button icon={Archive} variant="danger" disabled={r.busy} onClick={()=>decide("RETIRE",t.retireModel,true)}>{t.retireModel}</Button>}
+ </span>;
 }
 
-function Fleet({t,lang}:{t:Dict;lang:Locale}){
- const [filter,setFilter]=useState("");
- const dev=useList("devices",{limit:100,...(filter?{state:filter}:{})});
+function Fleet({t,lang}:Shared){
+ const [filter,setFilter]=useState("all");
+ const [query,setQuery]=useState("");
+ const dev=useList("devices",{limit:100});
  const gws=useList("gateways",{limit:100});
  const [sel,setSel]=useState<Row|null>(null);
  const [reason,setReason]=useState("");
  const [loc,setLoc]=useState("");
- const r=useRunner(t,lang,async()=>{await dev.reload();});
+ const r=useRunner(t,lang,dev.reload);
  useEffect(()=>{setSel(p=>dev.rows.find(x=>x.device_id===p?.device_id)??null);},[dev.rows]);
- const act=(action:string,confirm?:string)=>{
+ const act=(action:string,label:string,text?:string,danger=false)=>{
   if(!sel)return;
   if(["QUARANTINE","RETIRE"].includes(action)&&!ref.test(reason)){r.setNotice(t.invalid);return;}
   if(action==="RELOCATE"&&!ref.test(loc)){r.setNotice(t.invalid);return;}
   void r.run("devices/"+sel.device_id+"/actions",{action,expectedVersion:sel.version,
-   reasonCode:["QUARANTINE","RETIRE"].includes(action)?reason:null,locationRef:action==="RELOCATE"?loc:null},confirm);
+   reasonCode:["QUARANTINE","RETIRE"].includes(action)?reason:null,locationRef:action==="RELOCATE"?loc:null},{label,name:str(sel.serial_ref),text,danger});
  };
  const s=sel?String(sel.state):"";
+ const states=["ENROLLED","MAPPED","ACTIVE","QUARANTINED","RETIRED"];
+ const needle=query.trim().toLowerCase();
+ const shown=dev.rows.filter(x=>(filter==="all"||x.state===filter)&&(!needle||[x.serial_ref,x.vendor_ref,x.model_ref,x.location_ref].map(str).join(" ").toLowerCase().includes(needle)));
  return <>
-  <div className={styles.panel}><h2>{t.device}</h2>
-   <KitField lang={lang} label={t.filter}><select value={filter} onChange={e=>setFilter(e.target.value)}>
-    <option value="">{t.all}</option>{["ENROLLED","MAPPED","ACTIVE","QUARANTINED","RETIRED"].map(x=><option key={x} value={x}>{stateWord(lang,x)}</option>)}</select></KitField>
-   <Gate state={dev.state} err={dev.err} t={t}>
-    <DataTable t={t} idKey="device_id" nameKey="serial_ref" rows={dev.rows} selectedId={sel?String(sel.device_id):undefined} onSelect={setSel}
-     head={[t.serial,t.model,t.location,t.state,t.connectivity,t.firmware,t.lastSeen]}
-     render={x=>[str(x.serial_ref),str(x.vendor_ref)+" / "+str(x.model_ref),str(x.location_ref),<span className={styles.badge} key="s">{stateWord(lang,x.state)}</span>,
-      stateWord(lang,x.connectivity),str(x.firmware_ref),when(x.last_seen_at,lang)]}/></Gate>
-   {sel&&<div className={styles.section}>
-    <FormSection legend={str(sel.serial_ref)} columns={2}>
+  <Panel title={t.devices}>
+   <Gate list={dev} t={t} lang={lang}><div className={styles.stack}>
+    <SearchFilterBar query={query} onQueryChange={setQuery} placeholder={t.search} lang={lang} totalCount={dev.rows.length} filteredCount={shown.length}/>
+    <TabList idPrefix="m36-device-state" label={t.state} active={filter} onChange={setFilter}
+     tabs={[{key:"all",label:t.all,count:dev.rows.length},...states.map(x=>({key:x,label:word(lang,x),count:dev.rows.filter(d=>d.state===x).length,urgent:x==="QUARANTINED"&&dev.rows.some(d=>d.state===x)}))]}/>
+    <TabPanel idPrefix="m36-device-state" tabKey={filter} active>
+     <DataTable t={t} caption={t.devices} idKey="device_id" nameKey="serial_ref" rows={shown} selectedId={sel?String(sel.device_id):undefined} onSelect={setSel}
+      empty={dev.rows.length?t.noMatch:t.none} head={[t.serial,t.model,t.location,t.state,t.connectivity,t.firmware,t.lastSeen]}
+      render={x=>[str(x.serial_ref),modelName(x),str(x.location_ref),<StateBadge key="s" lang={lang} code={x.state}/>,
+       word(lang,x.connectivity),str(x.firmware_ref),when(x.last_seen_at)]}/>
+    </TabPanel></div></Gate>
+  </Panel>
+  {sel&&<Panel title={str(sel.serial_ref)} action={<StateBadge lang={lang} code={sel.state}/>}>
+   <div className={styles.stack}>
+    <FormSection legend={t.device} columns={2}>
      <Field lang={lang} label={t.reason} value={reason} onChange={setReason}/>
      <Field lang={lang} label={t.newLocation} value={loc} onChange={setLoc}/></FormSection>
     <div className={styles.actions}>
-     {s==="ENROLLED"&&<button type="button" disabled={r.busy} onClick={()=>act("MARK_MAPPED")}><Check aria-hidden="true"/>{t.markMapped}</button>}
-     {s==="MAPPED"&&<button type="button" disabled={r.busy} onClick={()=>act("ACTIVATE",t.confirmActivate)}><Play aria-hidden="true"/>{t.activate}</button>}
-     {s==="ACTIVE"&&<button type="button" className={styles.danger} disabled={r.busy} onClick={()=>act("QUARANTINE",t.confirmQuarantine)}><ShieldAlert aria-hidden="true"/>{t.quarantine}</button>}
-     {s==="QUARANTINED"&&<button type="button" disabled={r.busy} onClick={()=>act("RELEASE",t.confirmRelease)}><Unlock aria-hidden="true"/>{t.release}</button>}
-     {s!=="RETIRED"&&<button type="button" className={actionStyles.secondary} disabled={r.busy} onClick={()=>act("RELOCATE")}><MapPin aria-hidden="true"/>{t.relocate}</button>}
-     {s!=="RETIRED"&&<button type="button" className={styles.danger} disabled={r.busy} onClick={()=>act("RETIRE",t.confirmRetire)}><Archive aria-hidden="true"/>{t.retire}</button>}
-    </div></div>}
-   {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}
-  </div>
-  <div className={styles.panel}><h2>{t.gateways}</h2>
-   <Gate state={gws.state} err={gws.err} t={t}>
-    <DataTable t={t} idKey="gateway_id" rows={gws.rows}
+     {s==="ENROLLED"&&<Button variant="primary" icon={Check} disabled={r.busy} onClick={()=>act("MARK_MAPPED",t.markMapped)}>{t.markMapped}</Button>}
+     {s==="MAPPED"&&<Button variant="primary" icon={Play} disabled={r.busy} onClick={()=>act("ACTIVATE",t.activate,t.confirmActivate)}>{t.activate}</Button>}
+     {s==="QUARANTINED"&&<Button variant="primary" icon={Unlock} disabled={r.busy} onClick={()=>act("RELEASE",t.release,t.confirmRelease)}>{t.release}</Button>}
+     {s!=="RETIRED"&&<Button icon={MapPin} disabled={r.busy} onClick={()=>act("RELOCATE",t.relocate)}>{t.relocate}</Button>}
+     {s==="ACTIVE"&&<Button icon={ShieldAlert} variant="danger" disabled={r.busy} onClick={()=>act("QUARANTINE",t.quarantine,t.confirmQuarantine,true)}>{t.quarantine}</Button>}
+     {s!=="RETIRED"&&<Button icon={Archive} variant="danger" disabled={r.busy} onClick={()=>act("RETIRE",t.retire,t.confirmRetire,true)}>{t.retire}</Button>}
+    </div>
+   </div>
+  </Panel>}
+  {r.feedback}
+  <Panel title={t.gateways}>
+   <Gate list={gws} t={t} lang={lang}>
+    <DataTable t={t} caption={t.gateways} idKey="gateway_id" rows={gws.rows}
      head={[t.gateway,t.location,t.state,t.connectivity,t.queue,t.reported]}
-     render={x=>[str(x.gateway_ref),str(x.location_ref),stateWord(lang,x.status_code),stateWord(lang,x.connectivity),str(x.queue_depth),when(x.reported_at,lang)]}/></Gate></div>
+     render={x=>[str(x.gateway_ref),str(x.location_ref),<StateBadge key="s" lang={lang} code={x.status_code}/>,word(lang,x.connectivity),str(x.queue_depth),when(x.reported_at)]}/></Gate>
+  </Panel>
   {r.dialog}
  </>;
 }
 
-function Enrolment({t,lang}:{t:Dict;lang:Locale}){
+function Enrolment({t,lang}:Shared){
  const models=useList("models",{limit:100});
  const devs=useList("devices",{limit:100});
  const [vendor,setVendor]=useState("");const [modelRef,setModelRef]=useState("");const [proto,setProto]=useState("");
  const [modelId,setModelId]=useState("");const [serial,setSerial]=useState("");const [loc,setLoc]=useState("");
  const [fw,setFw]=useState("");const [cred,setCred]=useState("");
  const [devId,setDevId]=useState("");const [src,setSrc]=useState("");const [obs,setObs]=useState("");const [unit,setUnit]=useState("");
- const maps=useList(devId&&uuid.test(devId)?"devices/"+devId+"/mappings":"policy");
- const r=useRunner(t,lang,async()=>{await Promise.all([models.reload(),devs.reload(),maps.reload()]);});
+ const maps=useList(devId&&uuid.test(devId)?"devices/"+devId+"/mappings":null);
+ const r=useRunner(t,lang,()=>Promise.all([models.reload(),devs.reload(),maps.reload()]));
  const approved=models.rows.filter(m=>m.decision==="APPROVED");
  return <>
-  <div className={styles.panel}><h2>{t.models}</h2><p className={styles.muted}>{t.pendingHint}</p>
-   <Gate state={models.state} err={models.err} t={t}>
-    <DataTable t={t} idKey="model_id" rows={models.rows} head={[t.vendor,t.modelRef,t.protocol,t.decision,""]}
-     render={m=>[str(m.vendor_ref),str(m.model_ref),str(m.protocol_ref),<span className={styles.badge} key="d">{stateWord(lang,m.decision)}</span>,
-      <span className={styles.actions} key="a">
-       {m.decision==="PENDING"&&<><button type="button" disabled={r.busy} onClick={()=>void r.run("models/"+m.model_id+"/decision",{decision:"APPROVE"})}><Check aria-hidden="true"/>{t.approve}</button>
-        <button type="button" className={actionStyles.secondary} disabled={r.busy} onClick={()=>void r.run("models/"+m.model_id+"/decision",{decision:"REJECT"})}><X aria-hidden="true"/>{t.reject}</button></>}
-       {m.decision==="APPROVED"&&<button type="button" className={styles.danger} disabled={r.busy}
-        onClick={()=>void r.run("models/"+m.model_id+"/decision",{decision:"RETIRE"},t.confirmRetire)}><Archive aria-hidden="true"/>{t.retireModel}</button>}</span>]}/></Gate>
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
-    if(![vendor,modelRef,proto].every(v=>ref.test(v))){r.setNotice(t.invalid);return;}
-    void r.run("models",{vendorRef:vendor,modelRef,protocolRef:proto});}}>
-    <RequiredNote lang={lang}/>
-    <FormSection legend={t.proposeModel} columns={2}><Field lang={lang} label={t.vendor} value={vendor} onChange={setVendor} required/>
-     <Field lang={lang} label={t.modelRef} value={modelRef} onChange={setModelRef} required/>
-     <Field lang={lang} label={t.protocol} value={proto} onChange={setProto} required/></FormSection>
-    <FormActions primary={t.proposeModel} icon={<Send aria-hidden="true"/>} busy={r.busy}/></form></div>
-  <div className={styles.panel}><h2>{t.enrol}</h2>
-   {models.state!=="ready"?<Gate state={models.state} err={models.err} t={t}>{null}</Gate>:!approved.length?<p role="status">{t.noModels}</p>:
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
-    if(!uuid.test(modelId)||!ref.test(serial)||(loc&&!ref.test(loc))||(fw&&!ref.test(fw))||(cred&&!ref.test(cred))){r.setNotice(t.invalid);return;}
-    void r.run("devices",{modelId,serialRef:serial,locationRef:loc||null,firmwareRef:fw||null,credentialRef:cred||null,gatewayId:null});}}>
-    <RequiredNote lang={lang}/>
-    <FormSection legend={t.enrol} columns={2}>
-     <KitField lang={lang} label={t.model} required><select value={modelId} onChange={e=>setModelId(e.target.value)}>
-      <option value="">{t.select}</option>{approved.map(m=><option key={String(m.model_id)} value={String(m.model_id)}>{str(m.vendor_ref)} / {str(m.model_ref)}</option>)}</select></KitField>
-     <Field lang={lang} label={t.serial} value={serial} onChange={setSerial} required/>
-     <Field lang={lang} label={t.location} value={loc} onChange={setLoc}/>
-     <Field lang={lang} label={t.firmware} value={fw} onChange={setFw}/>
-     <Field lang={lang} label={t.credentialRef} value={cred} onChange={setCred}/></FormSection>
-    <FormActions primary={t.enrol} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy}/></form>}</div>
-  <div className={styles.panel}><h2>{t.mappings}</h2><p className={styles.warning}>{t.mapNote}</p>
-   {devs.state!=="ready"?<Gate state={devs.state} err={devs.err} t={t}>{null}</Gate>:
-   <KitField lang={lang} label={t.device}><select value={devId} onChange={e=>setDevId(e.target.value)}>
-    <option value="">{t.selectDevice}</option>{devs.rows.filter(d=>d.state!=="RETIRED").map(d=>
-     <option key={String(d.device_id)} value={String(d.device_id)}>{str(d.serial_ref)} — {stateWord(lang,d.state)}</option>)}</select></KitField>}
-   {devId&&<Gate state={maps.state} err={maps.err} t={t}>
-    <DataTable t={t} idKey="mapping_id" rows={maps.rows} head={[t.source,t.observation,t.unit,t.decision,""]}
-     render={m=>[str(m.source_code),str(m.observation_code),str(m.unit),<span className={styles.badge} key="d">{stateWord(lang,m.decision)}</span>,
-      <span className={styles.actions} key="a">
-       {m.decision==="PENDING"&&<><button type="button" disabled={r.busy} onClick={()=>void r.run("mappings/"+m.mapping_id+"/decision",{decision:"APPROVE"})}><Check aria-hidden="true"/>{t.approve}</button>
-        <button type="button" className={actionStyles.secondary} disabled={r.busy} onClick={()=>void r.run("mappings/"+m.mapping_id+"/decision",{decision:"REJECT"})}><X aria-hidden="true"/>{t.reject}</button></>}
-       {m.decision==="APPROVED"&&<button type="button" className={styles.danger} disabled={r.busy}
-        onClick={()=>void r.run("mappings/"+m.mapping_id+"/decision",{decision:"RETIRE"},t.confirmRetire)}><Archive aria-hidden="true"/>{t.retireModel}</button>}</span>]}/></Gate>}
-   {devId&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
-    if(!ref.test(src)||!ref.test(obs)||!unitRe.test(unit)){r.setNotice(t.invalid);return;}
-    void r.run("devices/"+devId+"/mappings",{sourceCode:src,observationCode:obs,unit});}}>
-    <RequiredNote lang={lang}/>
-    <FormSection legend={t.proposeMapping} columns={2}><Field lang={lang} label={t.source} value={src} onChange={setSrc} required/>
-     <Field lang={lang} label={t.observation} value={obs} onChange={setObs} required/>
-     <Field lang={lang} label={t.unit} value={unit} onChange={setUnit} required/></FormSection>
-    <FormActions primary={t.proposeMapping} icon={<Send aria-hidden="true"/>} busy={r.busy}/></form>}
-  </div>
-  {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}
+  <Panel title={t.models} description={t.pendingHint}>
+   <Gate list={models} t={t} lang={lang}>
+    <DataTable t={t} caption={t.models} idKey="model_id" rows={models.rows} head={[t.vendor,t.modelRef,t.protocol,t.decision,t.actions]}
+     render={m=>[str(m.vendor_ref),str(m.model_ref),str(m.protocol_ref),<StateBadge key="d" lang={lang} code={m.decision}/>,
+      <Decision key="a" row={m} route={"models/"+m.model_id+"/decision"} name={modelName(m)} r={r} t={t}/>]}/></Gate>
+  </Panel>
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+   if(![vendor,modelRef,proto].every(v=>ref.test(v))){r.setNotice(t.invalid);return;}
+   void r.run("models",{vendorRef:vendor,modelRef,protocolRef:proto});}}>
+   <RequiredNote lang={lang}/>
+   <FormSection legend={t.proposeModel} columns={2}><Field lang={lang} label={t.vendor} value={vendor} onChange={setVendor} required/>
+    <Field lang={lang} label={t.modelRef} value={modelRef} onChange={setModelRef} required/>
+    <Field lang={lang} label={t.protocol} value={proto} onChange={setProto} required/></FormSection>
+   <FormActions primary={t.proposeModel} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form>
+  {models.state==="ready"&&(!approved.length?<Panel title={t.enrol}><StateMessage kind="empty" message={t.noModels}/></Panel>:
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+   if(!uuid.test(modelId)||!ref.test(serial)||(loc&&!ref.test(loc))||(fw&&!ref.test(fw))||(cred&&!ref.test(cred))){r.setNotice(t.invalid);return;}
+   void r.run("devices",{modelId,serialRef:serial,locationRef:loc||null,firmwareRef:fw||null,credentialRef:cred||null,gatewayId:null});}}>
+   <FormSection legend={t.enrol} columns={2}>
+    <KitField lang={lang} label={t.model} required><select value={modelId} onChange={e=>setModelId(e.target.value)}>
+     <option value="">{t.select}</option>{approved.map(m=><option key={String(m.model_id)} value={String(m.model_id)}>{modelName(m)}</option>)}</select></KitField>
+    <Field lang={lang} label={t.serial} value={serial} onChange={setSerial} required/>
+    <Field lang={lang} label={t.location} value={loc} onChange={setLoc}/>
+    <Field lang={lang} label={t.firmware} value={fw} onChange={setFw}/>
+    <Field lang={lang} label={t.credentialRef} value={cred} onChange={setCred}/></FormSection>
+   <FormActions primary={t.enrol} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form>)}
+  <Panel title={t.mappings} description={t.mapNote}>
+   <Gate list={devs} t={t} lang={lang}><div className={styles.stack}>
+    <KitField lang={lang} label={t.device}><select value={devId} onChange={e=>setDevId(e.target.value)}>
+     <option value="">{t.selectDevice}</option>{devs.rows.filter(d=>d.state!=="RETIRED").map(d=>
+      <option key={String(d.device_id)} value={String(d.device_id)}>{str(d.serial_ref)} — {word(lang,d.state)}</option>)}</select></KitField>
+    {devId&&<Gate list={maps} t={t} lang={lang}>
+     <DataTable t={t} caption={t.mappings} idKey="mapping_id" rows={maps.rows} head={[t.source,t.observation,t.unit,t.decision,t.actions]}
+      render={m=>[str(m.source_code),str(m.observation_code),str(m.unit),<StateBadge key="d" lang={lang} code={m.decision}/>,
+       <Decision key="a" row={m} route={"mappings/"+m.mapping_id+"/decision"} name={str(m.source_code)+" → "+str(m.observation_code)} r={r} t={t}/>]}/></Gate>}
+   </div></Gate>
+  </Panel>
+  {devId&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+   if(!ref.test(src)||!ref.test(obs)||!unitRe.test(unit)){r.setNotice(t.invalid);return;}
+   void r.run("devices/"+devId+"/mappings",{sourceCode:src,observationCode:obs,unit});}}>
+   <FormSection legend={t.proposeMapping+" · "+deviceName(devs.rows,devId)} columns={2}><Field lang={lang} label={t.source} value={src} onChange={setSrc} required/>
+    <Field lang={lang} label={t.observation} value={obs} onChange={setObs} required/>
+    <Field lang={lang} label={t.unit} value={unit} onChange={setUnit} required/></FormSection>
+   <FormActions primary={t.proposeMapping} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form>}
+  {r.feedback}
   {r.dialog}
  </>;
 }
 
-function Associations({t,lang}:{t:Dict;lang:Locale}){
+function Associations({t,lang}:Shared){
  const devs=useList("devices",{limit:100,state:"ACTIVE"});
  const as=useList("associations",{limit:100});
  const all=useList("devices",{limit:100});
+ const staff=useStaffNames();
+ const patients=usePatientIdentities(as.rows.map(a=>str(a.patient_ref)));
  const [devId,setDevId]=useState("");const [patient,setPatient]=useState("");const [loc,setLoc]=useState("");const [start,setStart]=useState("");
- const r=useRunner(t,lang,async()=>{await Promise.all([devs.reload(),as.reload()]);});
+ const r=useRunner(t,lang,()=>Promise.all([devs.reload(),as.reload()]));
+ const noName=lang==="fr"?"Nom non disponible":"Name not available";
+ const patientOf=(a:Row)=>patients[str(a.patient_ref)]?.name??noName;
+ const linkName=(a:Row)=>deviceName(all.rows,a.device_id)+" · "+patientOf(a);
+ const step=(a:Row,action:string,label:string,danger=false,text?:string)=>void r.run("associations/"+a.association_id+"/actions",{action},{label,name:linkName(a),danger,text});
  return <>
-  <div className={styles.panel}><h2>{t.assocNew}</h2><p className={styles.warning}>{t.assocNote}</p>
-   <Gate state={devs.state} err={devs.err} t={t}>
-    {!devs.rows.length?<p role="status">{t.noActive}</p>:
-    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
-     const when_=start?new Date(start):null;
-     if(!uuid.test(devId)||!uuid.test(patient)||!ref.test(loc)||!when_||Number.isNaN(when_.getTime())){r.setNotice(t.invalid);return;}
-     void r.run("associations",{deviceId:devId,patientRef:patient,locationRef:loc,startsAt:when_.toISOString()});}}>
-     <RequiredNote lang={lang}/>
-     <FormSection legend={t.assocNew} columns={2}>
-      <KitField lang={lang} label={t.device} required><select value={devId} onChange={e=>setDevId(e.target.value)}>
-       <option value="">{t.select}</option>{devs.rows.map(d=><option key={String(d.device_id)} value={String(d.device_id)}>{str(d.serial_ref)}</option>)}</select></KitField>
-      <div className="field-wide"><PatientPicker id="m36-patient" lang={lang} value={patient} onChange={setPatient} label={t.patient}/></div>
-      <Field lang={lang} label={t.location} value={loc} onChange={setLoc} required/>
-      <Field lang={lang} label={t.startsAt} type="datetime-local" value={start} onChange={setStart} required/></FormSection>
-     <FormActions primary={t.assocNew} icon={<Link2 aria-hidden="true"/>} busy={r.busy}/></form>}</Gate></div>
-  <div className={styles.panel}><h2>{t.association}</h2>
-   <Gate state={as.state} err={as.err} t={t}>
-    <DataTable t={t} idKey="association_id" rows={as.rows} head={[t.device,t.location,t.startsAt,t.ends,t.state,t.verifier,""]}
-     render={a=>[deviceName(all.rows,a.device_id),str(a.location_ref),when(a.starts_at,lang),when(a.ends_at,lang),
-      <span className={styles.badge} key="s">{stateWord(lang,a.state)}</span>,a.verified_by?(lang==="fr"?"Membre du personnel":"Staff member"):"—",
+  <Gate list={devs} t={t} lang={lang}>
+   {!devs.rows.length?<Panel title={t.assocNew}><StateMessage kind="empty" message={t.noActive}/></Panel>:
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+    const when_=start?new Date(start):null;
+    if(!uuid.test(devId)||!uuid.test(patient)||!ref.test(loc)||!when_||Number.isNaN(when_.getTime())){r.setNotice(t.invalid);return;}
+    void r.run("associations",{deviceId:devId,patientRef:patient,locationRef:loc,startsAt:when_.toISOString()});}}>
+    <RequiredNote lang={lang}/>
+    <FormSection legend={t.assocNew} columns={2} note={t.assocNote}>
+     <KitField lang={lang} label={t.device} required><select value={devId} onChange={e=>setDevId(e.target.value)}>
+      <option value="">{t.select}</option>{devs.rows.map(d=><option key={String(d.device_id)} value={String(d.device_id)}>{str(d.serial_ref)}</option>)}</select></KitField>
+     <div className="field-wide"><PatientPicker id="m36-patient" lang={lang} value={patient} onChange={setPatient} label={t.patient}/></div>
+     <Field lang={lang} label={t.location} value={loc} onChange={setLoc} required/>
+     <Field lang={lang} label={t.startsAt} type="datetime-local" value={start} onChange={setStart} required/></FormSection>
+    <FormActions primary={t.assocNew} icon={<Link2 aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form>}</Gate>
+  {r.feedback}
+  <Panel title={t.association}>
+   <Gate list={as} t={t} lang={lang}>
+    <DataTable t={t} caption={t.association} idKey="association_id" rows={as.rows} head={[t.device,t.patient,t.location,t.startsAt,t.ends,t.state,t.verifier,t.actions]}
+     render={a=>[deviceName(all.rows,a.device_id),patientOf(a),str(a.location_ref),when(a.starts_at),when(a.ends_at),
+      <StateBadge key="s" lang={lang} code={a.state}/>,a.verified_by?personName(staff,a.verified_by,lang):"—",
       <span className={styles.actions} key="a">
-       {a.state==="PENDING_VERIFICATION"&&<><button type="button" disabled={r.busy} onClick={()=>void r.run("associations/"+a.association_id+"/actions",{action:"VERIFY"})}><ShieldCheck aria-hidden="true"/>{t.verify}</button>
-        <button type="button" className={actionStyles.secondary} disabled={r.busy} onClick={()=>void r.run("associations/"+a.association_id+"/actions",{action:"REJECT"})}><X aria-hidden="true"/>{t.rejectAssoc}</button></>}
-       {a.state==="ACTIVE"&&<button type="button" className={styles.danger} disabled={r.busy}
-        onClick={()=>void r.run("associations/"+a.association_id+"/actions",{action:"END"},t.confirmEnd)}><Unlink aria-hidden="true"/>{t.end}</button>}</span>]}/></Gate>
-   {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}</div>
+       {a.state==="PENDING_VERIFICATION"&&<><Button icon={ShieldCheck} disabled={r.busy} onClick={()=>step(a,"VERIFY",t.verify)}>{t.verify}</Button>
+        <Button icon={X} disabled={r.busy} onClick={()=>step(a,"REJECT",t.rejectAssoc,true)}>{t.rejectAssoc}</Button></>}
+       {a.state==="ACTIVE"&&<Button icon={Unlink} variant="danger" disabled={r.busy} onClick={()=>step(a,"END",t.end,true,t.confirmEnd)}>{t.end}</Button>}</span>]}/></Gate>
+  </Panel>
   {r.dialog}
  </>;
 }
 
-function Review({t,lang}:{t:Dict;lang:Locale}){
+const READING_STATES=["QUARANTINED","ACCEPTED","RELEASED","REJECTED"];
+function Review({t,lang}:Shared){
  const [status,setStatus]=useState("QUARANTINED");
- const rd=useList("readings",{limit:100,status});
+ const held=useList("readings",{limit:100,status:"QUARANTINED"});
+ const accepted=useList("readings",{limit:100,status:"ACCEPTED"});
+ const released=useList("readings",{limit:100,status:"RELEASED"});
+ const rejected=useList("readings",{limit:100,status:"REJECTED"});
+ const lists:Record<string,List>={QUARANTINED:held,ACCEPTED:accepted,RELEASED:released,REJECTED:rejected};
+ const rd=lists[status]??held;
  const devs=useList("devices",{limit:100});
  const [sel,setSel]=useState<Row|null>(null);
  const [assocId,setAssocId]=useState("");const [note,setNote]=useState("");
- const as=useList("associations",{limit:100,...(sel?{deviceId:String(sel.device_id)}:{})});
- const r=useRunner(t,lang,async()=>{setSel(null);await rd.reload();});
+ const as=useList(sel?"associations":null,sel?{limit:100,deviceId:String(sel.device_id)}:undefined);
+ const r=useRunner(t,lang,async()=>{setSel(null);await Promise.all(READING_STATES.map(x=>lists[x].reload()));});
  const pick=(x:Row)=>{setSel(x);setAssocId("");};
+ const readingName=(x:Row)=>deviceName(devs.rows,x.device_id)+" · "+str(x.source_code)+" · "+when(x.device_time);
  const releasable=sel&&["NO_ASSOCIATION","CLOCK_POLICY_MISSING","CLOCK_SKEW_EXCEEDED"].includes(String(sel.quarantine_reason));
  const covering=sel?as.rows.filter(a=>["ACTIVE","ENDED"].includes(String(a.state))&&a.verified_by):[];
- return <div className={styles.panel}><h2>{t.readings}</h2>
-  <KitField lang={lang} label={t.status}><select value={status} onChange={e=>{setStatus(e.target.value);setSel(null);}}>
-   {["QUARANTINED","ACCEPTED","RELEASED","REJECTED"].map(x=><option key={x} value={x}>{stateWord(lang,x)}</option>)}</select></KitField>
-  <Gate state={rd.state} err={rd.err} t={t}>
-   <DataTable t={t} idKey="reading_id" nameKey="source_code" rows={rd.rows} selectedId={sel?String(sel.reading_id):undefined} onSelect={pick}
-    head={[t.device,t.source,t.value,t.deviceTime,t.skew,t.status,t.why]}
-    render={x=>[deviceName(devs.rows,x.device_id),str(x.source_code),str(x.value_num)+" "+str(x.unit),when(x.device_time,lang),str(x.clock_skew_seconds),
-     <span className={styles.badge} key="s">{stateWord(lang,x.status)}</span>,x.quarantine_reason?stateWord(lang,x.quarantine_reason):"—"]}/></Gate>
-  {sel&&sel.status==="QUARANTINED"&&<div className={styles.section}>
-   <p className={styles.muted}>{t.releaseHint}</p>
-   {releasable&&as.state!=="ready"&&<UnreadList failure={as.state==="loading"?null:{status:as.state==="forbidden"?403:as.state==="signin"?401:503,code:as.err}} reading={as.state==="loading"}/>}
-   <FormSection legend={deviceName(devs.rows,sel.device_id)+" · "+str(sel.source_code)} columns={2}>
-    {releasable&&<KitField lang={lang} label={t.association}><select value={assocId} onChange={e=>setAssocId(e.target.value)}>
-     <option value="">{t.select}</option>{covering.map(a=><option key={String(a.association_id)} value={String(a.association_id)}>
-      {str(a.location_ref)} · {when(a.starts_at,lang)}</option>)}</select></KitField>}
-    <Field lang={lang} label={t.note} value={note} onChange={setNote}/></FormSection>
-   <div className={styles.actions}>
-    {releasable&&<button type="button" disabled={r.busy} onClick={()=>{
-     if(!uuid.test(assocId)||!ref.test(note)){r.setNotice(t.invalid);return;}
-     void r.run("readings/"+sel.reading_id+"/review",{decision:"RELEASE",associationId:assocId,noteCode:note},t.confirmRelease2);}}><Unlock aria-hidden="true"/>{t.releaseReading}</button>}
-    <button type="button" className={styles.danger} disabled={r.busy} onClick={()=>{
-     if(!ref.test(note)){r.setNotice(t.invalid);return;}
-     void r.run("readings/"+sel.reading_id+"/review",{decision:"REJECT",associationId:null,noteCode:note},t.confirmReject);}}><X aria-hidden="true"/>{t.rejectReading}</button>
-   </div></div>}
-  {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}{r.dialog}</div>;
+ return <>
+  <Panel title={t.readings}>
+   <div className={styles.stack}>
+    <TabList idPrefix="m36-reading-status" label={t.status} active={status} onChange={x=>{setStatus(x);setSel(null);}}
+     tabs={READING_STATES.map(x=>({key:x,label:word(lang,x),count:lists[x].state==="ready"?lists[x].rows.length:undefined,urgent:x==="QUARANTINED"&&held.rows.length>0}))}/>
+    <TabPanel idPrefix="m36-reading-status" tabKey={status} active>
+     <Gate list={rd} t={t} lang={lang}>
+      <DataTable t={t} caption={t.readings} idKey="reading_id" nameKey="source_code" rows={rd.rows} selectedId={sel?String(sel.reading_id):undefined} onSelect={pick}
+       head={[t.device,t.source,t.value,t.deviceTime,t.skew,t.status,t.why]}
+       render={x=>[deviceName(devs.rows,x.device_id),str(x.source_code),str(x.value_num)+" "+str(x.unit),when(x.device_time),str(x.clock_skew_seconds),
+        <StateBadge key="s" lang={lang} code={x.status}/>,x.quarantine_reason?word(lang,x.quarantine_reason):"—"]}/></Gate>
+    </TabPanel>
+   </div>
+  </Panel>
+  {sel&&sel.status==="QUARANTINED"&&<Panel title={readingName(sel)} description={t.releaseHint}>
+   <div className={styles.stack}>
+    {releasable&&as.state!=="ready"&&<Gate list={as} t={t} lang={lang}>{null}</Gate>}
+    <FormSection legend={t.readings} columns={2}>
+     {releasable&&<KitField lang={lang} label={t.assocPick}><select value={assocId} onChange={e=>setAssocId(e.target.value)}>
+      <option value="">{t.select}</option>{covering.map(a=><option key={String(a.association_id)} value={String(a.association_id)}>
+       {str(a.location_ref)} · {when(a.starts_at)}</option>)}</select></KitField>}
+     <Field lang={lang} label={t.note} value={note} onChange={setNote}/></FormSection>
+    <div className={styles.actions}>
+     {releasable&&<Button variant="primary" icon={Unlock} disabled={r.busy} onClick={()=>{
+      if(!uuid.test(assocId)||!ref.test(note)){r.setNotice(t.invalid);return;}
+      void r.run("readings/"+sel.reading_id+"/review",{decision:"RELEASE",associationId:assocId,noteCode:note},{label:t.releaseReading,name:readingName(sel),text:t.confirmRelease2});}}>{t.releaseReading}</Button>}
+     <Button icon={X} variant="danger" disabled={r.busy} onClick={()=>{
+      if(!ref.test(note)){r.setNotice(t.invalid);return;}
+      void r.run("readings/"+sel.reading_id+"/review",{decision:"REJECT",associationId:null,noteCode:note},{label:t.rejectReading,name:readingName(sel),text:t.confirmReject,danger:true});}}>{t.rejectReading}</Button>
+    </div>
+   </div>
+  </Panel>}
+  {r.feedback}{r.dialog}
+ </>;
 }
 
 const diagState:Record<string,keyof Dict>={REQUESTED:"stREQUESTED",PICKED_UP:"stPICKED_UP",OBSERVED:"stOBSERVED",FAILED:"stFAILED",TIMED_OUT:"stTIMED_OUT"};
 const diagError:Record<string,keyof Dict>={gateway_key_required:"errKey",diagnostic_already_open:"errOpen",capability_denied:"errRole",workforce_grant_not_current:"errRole"};
 /** Operator request and its outcome. Mounted per gateway (key=gateway_id), so a pending command never crosses gateways. */
-function DiagnosticRuns({gatewayId,t,lang,onClosed}:{gatewayId:string;t:Dict;lang:Locale;onClosed:()=>void}){
+function DiagnosticRuns({gatewayId,gatewayName,t,lang,onClosed}:Shared&{gatewayId:string;gatewayName:string;onClosed:()=>void}){
  const {ask,dialog}=useConfirmDialog(lang);
  const runs=useList("gateways/"+gatewayId+"/diagnostics",{limit:20});
  const keys=useList("gateways/"+gatewayId+"/keys");
- const [busy,setBusy]=useState(false);const [notice,setNotice]=useState("");
+ const [busy,setBusy]=useState(false);const [notice,setNotice]=useState("");const [failed,setFailed]=useState(false);
  const [pending,setPending]=useState<string|null>(null);
  const [pk,setPk]=useState("");
  const k=useRunner(t,lang,keys.reload);
@@ -375,98 +423,96 @@ function DiagnosticRuns({gatewayId,t,lang,onClosed}:{gatewayId:string;t:Dict;lan
  const request=async()=>{
   if(busy)return;
   if(!pending){
-   const ok=await ask({title:t.runDiagnostic,message:t.confirmDiagnostic,confirmLabel:t.runDiagnostic,tone:"primary"});
+   const ok=await ask({title:t.runDiagnostic,message:gatewayName+". "+t.confirmDiagnostic,confirmLabel:t.runDiagnostic,tone:"primary"});
    if(!ok)return;
   }
   const commandId=pending??crypto.randomUUID();
-  setBusy(true);setNotice("");setPending(commandId);
+  setBusy(true);setNotice("");setFailed(false);setPending(commandId);
   try{
    const r=await api<Row>("POST","gateways/"+gatewayId+"/diagnostics",{commandId});
-   if(!r.ok&&(r.status===0||r.status>=500)){setNotice(t.diagUnconfirmed);return;}
+   if(!r.ok&&(r.status===0||r.status>=500)){setFailed(true);setNotice(t.diagUnconfirmed);return;}
    setPending(null);
    if(r.ok){setNotice(t.diagSent);}
-   else{const m=diagError[r.error];setNotice(m?t[m]:t.actionDenied+r.error.replaceAll("_"," "));}
+   else{const m=diagError[r.error];setFailed(true);setNotice(m?t[m]:t.actionDenied+serverMessage(r.error,lang));}
    await reload();
   }finally{setBusy(false);}
  };
  return <>
-  <div className={styles.section}><h3>{t.diagnostics}</h3>
-   <p className={styles.muted}>{t.diagNote}</p>
-   <div className={styles.actions}><button type="button" disabled={busy||open} onClick={()=>void request()}><Activity aria-hidden="true"/>{t.runDiagnostic}</button>
-    <button type="button" disabled={busy} onClick={()=>void reload()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
-   {notice&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
-   <Gate state={runs.state} err={runs.err} t={t}>
-    <DataTable t={t} idKey="diagnostic_id" rows={runs.rows} head={[t.requested,t.outcome,t.answerBy,t.reported,t.state,t.queue,t.retry,t.drift,t.lastDelivery,t.error]}
-     render={x=>{const m=diagState[str(x.state)];return [when(x.requested_at,lang),<span className={styles.badge} key="s">{m?t[m]:str(x.state)}</span>,
-      when(x.expires_at,lang),when(x.reported_at,lang),str(x.status_code),str(x.queue_depth),str(x.retry_count),str(x.clock_drift_seconds),
-      when(x.last_delivery_at,lang),str(x.error_code)];}}/></Gate></div>
-  <div className={styles.section}><h3>{t.keys}</h3>
-   <Gate state={keys.state} err={keys.err} t={t}>
-    <DataTable t={t} idKey="key_id" rows={keys.rows} head={[t.publicKey,t.decision,""]}
-     render={x=>[str(x.public_key),<span className={styles.badge} key="d">{stateWord(lang,x.decision)}</span>,
-      <span className={styles.actions} key="a">
-       {x.decision==="PENDING"&&<><button type="button" disabled={k.busy} onClick={()=>void k.run("gateway-keys/"+x.key_id+"/decision",{decision:"APPROVE"})}><Check aria-hidden="true"/>{t.approve}</button>
-        <button type="button" className={actionStyles.secondary} disabled={k.busy} onClick={()=>void k.run("gateway-keys/"+x.key_id+"/decision",{decision:"REJECT"})}><X aria-hidden="true"/>{t.reject}</button></>}
-       {x.decision==="APPROVED"&&<button type="button" className={styles.danger} disabled={k.busy}
-        onClick={()=>void k.run("gateway-keys/"+x.key_id+"/decision",{decision:"RETIRE"})}><Archive aria-hidden="true"/>{t.retireModel}</button>}</span>]}/>
-    <p className={styles.muted}>{t.pendingHint}</p>
-    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
-     if(!gatewayKey.test(pk)){k.setNotice(t.invalidKey);return;}
-     void k.run("gateways/"+gatewayId+"/keys",{publicKey:pk});}}>
-     <RequiredNote lang={lang}/>
-     <FormSection legend={t.proposeKey}><Field lang={lang} label={t.publicKey} value={pk} onChange={setPk} required/></FormSection>
-     <FormActions primary={t.proposeKey} icon={<Send aria-hidden="true"/>} busy={k.busy}/></form></Gate>
-   {k.notice&&<p className={styles.notice} role="status" aria-live="polite">{k.notice}</p>}</div>
+  <Panel title={t.diagnostics+" · "+gatewayName} description={t.diagNote}>
+   <div className={styles.stack}>
+    <div className={styles.actions}><Button icon={Activity} disabled={busy||open} onClick={()=>void request()}>{t.runDiagnostic}</Button></div>
+    {failed?<FormError message={notice}/>:notice&&<p className={styles.status} role="status" aria-live="polite">{notice}</p>}
+    <Gate list={runs} t={t} lang={lang}>
+     <DataTable t={t} caption={t.diagnostics} idKey="diagnostic_id" rows={runs.rows} head={[t.requested,t.outcome,t.answerBy,t.reported,t.state,t.queue,t.retry,t.drift,t.lastDelivery,t.error]}
+      render={x=>{const m=diagState[str(x.state)];return [when(x.requested_at),<Badge key="s" tone={statusTone(x.state)}>{m?t[m]:word(lang,x.state)}</Badge>,
+       when(x.expires_at),when(x.reported_at),x.status_code?word(lang,x.status_code):"—",str(x.queue_depth),str(x.retry_count),str(x.clock_drift_seconds),
+       when(x.last_delivery_at),x.error_code?serverMessage(x.error_code,lang):"—"];}}/></Gate>
+   </div>
+  </Panel>
+  <Panel title={t.keys+" · "+gatewayName} description={t.pendingHint}>
+   <Gate list={keys} t={t} lang={lang}>
+    <DataTable t={t} caption={t.keys} idKey="key_id" rows={keys.rows} head={[t.publicKey,t.decision,t.actions]}
+     render={x=>[str(x.public_key),<StateBadge key="d" lang={lang} code={x.decision}/>,
+      <Decision key="a" row={x} route={"gateway-keys/"+x.key_id+"/decision"} name={gatewayName} r={k} t={t}/>]}/></Gate>
+  </Panel>
+  {keys.state==="ready"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+   if(!gatewayKey.test(pk)){k.setNotice(t.invalidKey);return;}
+   void k.run("gateways/"+gatewayId+"/keys",{publicKey:pk});}}>
+   <RequiredNote lang={lang}/>
+   <FormSection legend={t.proposeKey+" · "+gatewayName}><Field lang={lang} label={t.publicKey} value={pk} onChange={setPk} required/></FormSection>
+   <FormActions primary={t.proposeKey} icon={<Send aria-hidden="true"/>} busy={k.busy} busyLabel={t.busy}/></form>}
+  {k.feedback}
   {k.dialog}{dialog}
  </>;
 }
 
-function Diagnostics({t,lang}:{t:Dict;lang:Locale}){
+function Diagnostics({t,lang}:Shared){
  const gws=useList("gateways",{limit:100});
  const pol=useList("policy");
  const [sel,setSel]=useState<Row|null>(null);
- const reps=useList(sel?"gateways/"+sel.gateway_id+"/reports":"policy",sel?{limit:20}:undefined);
+ const reps=useList(sel?"gateways/"+sel.gateway_id+"/reports":null,sel?{limit:20}:undefined);
  const [gref,setGref]=useState("");const [gloc,setGloc]=useState("");
  const [skew,setSkew]=useState("");const [stale,setStale]=useState("");
- const r=useRunner(t,lang,async()=>{await Promise.all([gws.reload(),pol.reload()]);});
+ const r=useRunner(t,lang,()=>Promise.all([gws.reload(),pol.reload()]));
+ const fault=(x:Row)=>x.error_code?serverMessage(x.error_code,lang):"—";
  return <>
-  <div className={styles.panel}><h2>{t.gateways}</h2>
-   <Gate state={gws.state} err={gws.err} t={t}>
-    <DataTable t={t} idKey="gateway_id" nameKey="gateway_ref" rows={gws.rows} selectedId={sel?String(sel.gateway_id):undefined} onSelect={setSel}
+  <Panel title={t.gateways}>
+   <Gate list={gws} t={t} lang={lang}>
+    <DataTable t={t} caption={t.gateways} idKey="gateway_id" nameKey="gateway_ref" rows={gws.rows} selectedId={sel?String(sel.gateway_id):undefined} onSelect={setSel}
      head={[t.gateway,t.location,t.state,t.connectivity,t.queue,t.retry,t.drift,t.lastDelivery,t.error]}
-     render={x=>[str(x.gateway_ref),str(x.location_ref),stateWord(lang,x.status_code),stateWord(lang,x.connectivity),str(x.queue_depth),str(x.retry_count),
-      str(x.clock_drift_seconds),when(x.last_delivery_at,lang),str(x.error_code)]}/></Gate>
-   {sel&&<div className={styles.section}><h3>{t.reports}</h3>
-    <Gate state={reps.state} err={reps.err} t={t}>
-     <DataTable t={t} idKey="report_id" rows={reps.rows} head={[t.reported,t.state,t.queue,t.retry,t.drift,t.error]}
-      render={x=>[when(x.reported_at,lang),stateWord(lang,x.status_code),str(x.queue_depth),str(x.retry_count),str(x.clock_drift_seconds),str(x.error_code)]}/></Gate></div>}
-   {sel&&<DiagnosticRuns key={String(sel.gateway_id)} gatewayId={String(sel.gateway_id)} t={t} lang={lang}
-    onClosed={()=>{void gws.reload();void reps.reload();}}/>}
-   <form className={"form-stack "+styles.section} noValidate onSubmit={e=>{e.preventDefault();
-    if(!ref.test(gref)||!ref.test(gloc)){r.setNotice(t.invalid);return;}
-    void r.run("gateways",{gatewayRef:gref,locationRef:gloc});}}>
-    <RequiredNote lang={lang}/>
-    <FormSection legend={t.register} columns={2}><Field lang={lang} label={t.gatewayRef} value={gref} onChange={setGref} required/>
-     <Field lang={lang} label={t.location} value={gloc} onChange={setGloc} required/></FormSection>
-    <FormActions primary={t.register} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy}/></form></div>
-  <div className={styles.panel}><h2>{t.policy}</h2>
-   <Gate state={pol.state} err={pol.err} t={t}>
-    {!pol.rows.some(p=>p.decision==="APPROVED")&&<p className={styles.warning}>{t.policyNone}</p>}
-    <DataTable t={t} idKey="policy_id" rows={pol.rows} head={[t.maxSkew,t.stale,t.decision,""]}
-     render={p=>[str(p.max_clock_skew_seconds),str(p.heartbeat_stale_seconds),<span className={styles.badge} key="d">{stateWord(lang,p.decision)}</span>,
-      <span className={styles.actions} key="a">
-       {p.decision==="PENDING"&&<><button type="button" disabled={r.busy} onClick={()=>void r.run("policy/"+p.policy_id+"/decision",{decision:"APPROVE"})}><Check aria-hidden="true"/>{t.approve}</button>
-        <button type="button" className={actionStyles.secondary} disabled={r.busy} onClick={()=>void r.run("policy/"+p.policy_id+"/decision",{decision:"REJECT"})}><X aria-hidden="true"/>{t.reject}</button></>}</span>]}/>
-    <p className={styles.muted}>{t.pendingHint}</p>
-    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
-     const a=Number(skew),b=Number(stale);
-     if(!Number.isInteger(a)||!Number.isInteger(b)||a<1||a>86400||b<1||b>604800){r.setNotice(t.invalid);return;}
-     void r.run("policy",{maxClockSkewSeconds:a,heartbeatStaleSeconds:b});}}>
-     <RequiredNote lang={lang}/>
-     <FormSection legend={t.proposePolicy} columns={2}><Field lang={lang} label={t.maxSkew} type="number" value={skew} onChange={setSkew} required/>
-      <Field lang={lang} label={t.stale} type="number" value={stale} onChange={setStale} required/></FormSection>
-     <FormActions primary={t.proposePolicy} icon={<Send aria-hidden="true"/>} busy={r.busy}/></form></Gate>
-   {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}</div>
+     render={x=>[str(x.gateway_ref),str(x.location_ref),<StateBadge key="s" lang={lang} code={x.status_code}/>,word(lang,x.connectivity),str(x.queue_depth),str(x.retry_count),
+      str(x.clock_drift_seconds),when(x.last_delivery_at),fault(x)]}/></Gate>
+  </Panel>
+  {sel&&<Panel title={t.reports+" · "+str(sel.gateway_ref)}>
+   <Gate list={reps} t={t} lang={lang}>
+    <DataTable t={t} caption={t.reports} idKey="report_id" rows={reps.rows} head={[t.reported,t.state,t.queue,t.retry,t.drift,t.error]}
+     render={x=>[when(x.reported_at),<StateBadge key="s" lang={lang} code={x.status_code}/>,str(x.queue_depth),str(x.retry_count),str(x.clock_drift_seconds),fault(x)]}/></Gate>
+  </Panel>}
+  {sel&&<DiagnosticRuns key={String(sel.gateway_id)} gatewayId={String(sel.gateway_id)} gatewayName={str(sel.gateway_ref)} t={t} lang={lang}
+   onClosed={()=>{void gws.reload();void reps.reload();}}/>}
+  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+   if(!ref.test(gref)||!ref.test(gloc)){r.setNotice(t.invalid);return;}
+   void r.run("gateways",{gatewayRef:gref,locationRef:gloc});}}>
+   <RequiredNote lang={lang}/>
+   <FormSection legend={t.register} columns={2}><Field lang={lang} label={t.gatewayRef} value={gref} onChange={setGref} required/>
+    <Field lang={lang} label={t.location} value={gloc} onChange={setGloc} required/></FormSection>
+   <FormActions primary={t.register} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form>
+  <Panel title={t.policy} description={t.pendingHint}>
+   <Gate list={pol} t={t} lang={lang}><div className={styles.stack}>
+    {!pol.rows.some(p=>p.decision==="APPROVED")&&<p className={styles.note} role="status">{t.policyNone}</p>}
+    <DataTable t={t} caption={t.policy} idKey="policy_id" rows={pol.rows} head={[t.maxSkew,t.stale,t.decision,t.actions]}
+     render={p=>[str(p.max_clock_skew_seconds),str(p.heartbeat_stale_seconds),<StateBadge key="d" lang={lang} code={p.decision}/>,
+      <Decision key="a" row={p} route={"policy/"+p.policy_id+"/decision"} name={t.policy} r={r} t={t} retire={false}/>]}/>
+   </div></Gate>
+  </Panel>
+  {pol.state==="ready"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
+   const a=Number(skew),b=Number(stale);
+   if(!Number.isInteger(a)||!Number.isInteger(b)||a<1||a>86400||b<1||b>604800){r.setNotice(t.invalid);return;}
+   void r.run("policy",{maxClockSkewSeconds:a,heartbeatStaleSeconds:b});}}>
+   <FormSection legend={t.proposePolicy} columns={2}><Field lang={lang} label={t.maxSkew} type="number" value={skew} onChange={setSkew} required/>
+    <Field lang={lang} label={t.stale} type="number" value={stale} onChange={setStale} required/></FormSection>
+   <FormActions primary={t.proposePolicy} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form>}
+  {r.feedback}
   {r.dialog}
  </>;
 }
@@ -474,18 +520,16 @@ function Diagnostics({t,lang}:{t:Dict;lang:Locale}){
 export function M36Workbench({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t:Dict=T[lang];
- const current=screens.find(s=>s.id===screen)!;
- return <section className={styles.root}>
-  <div className={styles.head}><div><h1 data-module-id="M36" data-screen-id={screen}>{current[lang]}</h1></div>
-   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
-    <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <p className={styles.warning}>{t.warning}</p>
-  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches des appareils":"Device tasks"}>{screens.map(s=>{const Icon=NAV_ICON[s.id];return <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)} aria-current={screen===s.id?"page":undefined}><Icon className="icon-md" aria-hidden="true"/>{s[lang]}</Link>;})}</nav>
+ return <section className={styles.page} lang={lang} aria-labelledby="m36-heading" data-module-id="M36" data-screen-id={screen}>
+  <div className={styles.head}>
+   <div><h1 id="m36-heading">{screenLabel(screen,lang)}</h1><p className={styles.lead}>{LEADS[screen][lang==="fr"?1:0]}</p></div>
+   <OutsideShell><select value={lang} aria-label={t.language} onChange={e=>setLang(e.target.value as Locale)}>
+    <option value="en">English</option><option value="fr">Français</option></select></OutsideShell>
+  </div>
   {screen==="M36-S01"&&<Fleet t={t} lang={lang}/>}
   {screen==="M36-S02"&&<Enrolment t={t} lang={lang}/>}
   {screen==="M36-S03"&&<Associations t={t} lang={lang}/>}
   {screen==="M36-S04"&&<Review t={t} lang={lang}/>}
   {screen==="M36-S05"&&<Diagnostics t={t} lang={lang}/>}
-  <p className={styles.footer}>{t.footer}</p>
  </section>;
 }

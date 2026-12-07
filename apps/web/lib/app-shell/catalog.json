@@ -326,8 +326,8 @@
       },
       {
        "id": "M18-S07",
-       "en": "Proxy access management",
-       "fr": "Gestion des accès par procuration",
+       "en": "Family and carer access",
+       "fr": "Accès des proches et aidants",
        "route": "/workforce/patient-portal/proxy-access-management"
       },
       {
@@ -1211,8 +1211,8 @@
       },
       {
        "id": "M36-S04",
-       "en": "Device data review and quarantine",
-       "fr": "Revue et quarantaine des données d’appareils",
+       "en": "Device readings to check",
+       "fr": "Mesures d’appareils à vérifier",
        "route": "/workforce/devices/device-data-review-and-quarantine",
        "legacyRoute": "/workforce/devices/M36-S04"
       },
@@ -1845,8 +1845,8 @@
      "screens": [
       {
        "id": "M29-S01",
-       "en": "Facility hierarchy",
-       "fr": "Hiérarchie de l’établissement",
+       "en": "Hospital settings",
+       "fr": "Paramètres de l’hôpital",
        "route": "/workforce/facility/facility-hierarchy"
       },
       {
@@ -2107,8 +2107,8 @@
       },
       {
        "id": "M35-S06",
-       "en": "Quarantine and replay review",
-       "fr": "Revue de quarantaine et de rejeu",
+       "en": "Held messages to review",
+       "fr": "Messages retenus à revoir",
        "route": "/workforce/integrations/quarantine-and-replay-review"
       }
      ],
@@ -2116,8 +2116,8 @@
     },
     {
      "id": "M38",
-     "en": "Offline synchronization",
-     "fr": "Synchronisation hors ligne",
+     "en": "Work saved offline",
+     "fr": "Travail enregistré hors ligne",
      "service": "offline",
      "originEnv": "MEDICURIA_OFFLINE_API_ORIGIN",
      "gated": false,
@@ -2127,36 +2127,36 @@
      "screens": [
       {
        "id": "M38-S01",
-       "en": "Offline synchronization status",
-       "fr": "État de la synchronisation hors ligne",
+       "en": "Offline work status",
+       "fr": "État du travail hors ligne",
        "route": "/workforce/offline/offline-synchronization-status",
        "legacyRoute": "/workforce/offline/status"
       },
       {
        "id": "M38-S02",
-       "en": "Pending changes queue",
-       "fr": "File des changements en attente",
+       "en": "Changes waiting to be sent",
+       "fr": "Changements en attente d’envoi",
        "route": "/workforce/offline/pending-changes-queue",
        "legacyRoute": "/workforce/offline/queue"
       },
       {
        "id": "M38-S03",
-       "en": "Synchronization conflict review",
-       "fr": "Revue des conflits de synchronisation",
+       "en": "Conflicting changes to review",
+       "fr": "Changements en conflit à revoir",
        "route": "/workforce/offline/synchronization-conflict-review",
        "legacyRoute": "/workforce/offline/conflicts"
       },
       {
        "id": "M38-S04",
-       "en": "Ownership transfer review",
-       "fr": "Revue des transferts de propriété",
+       "en": "Record transfers to review",
+       "fr": "Transferts de dossiers à revoir",
        "route": "/workforce/offline/ownership-transfer-review",
        "legacyRoute": "/workforce/offline/transfers"
       },
       {
        "id": "M38-S05",
-       "en": "Reconciliation history",
-       "fr": "Historique de rapprochement",
+       "en": "Offline work history",
+       "fr": "Historique du travail hors ligne",
        "route": "/workforce/offline/reconciliation-history",
        "legacyRoute": "/workforce/offline/history"
       }
@@ -2165,8 +2165,8 @@
     },
     {
      "id": "M39",
-     "en": "Tenant and cell fleet",
-     "fr": "Parc de locataires et cellules",
+     "en": "Hospital sites and systems",
+     "fr": "Sites et systèmes hospitaliers",
      "service": "fleet",
      "originEnv": "MEDICURIA_FLEET_API_ORIGIN",
      "gated": false,
@@ -2176,43 +2176,43 @@
      "screens": [
       {
        "id": "M39-S01",
-       "en": "Tenant and cell fleet",
-       "fr": "Parc de locataires et cellules",
+       "en": "Hospital sites and systems",
+       "fr": "Sites et systèmes hospitaliers",
        "route": "/workforce/fleet/tenant-and-cell-fleet",
        "legacyRoute": "/workforce/fleet/fleet"
       },
       {
        "id": "M39-S02",
-       "en": "Tenant provisioning",
-       "fr": "Provisionnement des locataires",
+       "en": "Add a hospital site",
+       "fr": "Ajouter un site hospitalier",
        "route": "/workforce/fleet/tenant-provisioning",
        "legacyRoute": "/workforce/fleet/provisioning"
       },
       {
        "id": "M39-S03",
-       "en": "Cell qualification",
-       "fr": "Qualification des cellules",
+       "en": "System checks before opening",
+       "fr": "Vérifications avant ouverture d’un système",
        "route": "/workforce/fleet/cell-qualification",
        "legacyRoute": "/workforce/fleet/qualification"
       },
       {
        "id": "M39-S04",
-       "en": "Fleet release rollout",
-       "fr": "Déploiement des versions du parc",
+       "en": "Software updates",
+       "fr": "Mises à jour du logiciel",
        "route": "/workforce/fleet/fleet-release-rollout",
        "legacyRoute": "/workforce/fleet/releases"
       },
       {
        "id": "M39-S05",
-       "en": "Cell migration and routing",
-       "fr": "Migration et routage des cellules",
+       "en": "Move a site to another system",
+       "fr": "Déplacer un site vers un autre système",
        "route": "/workforce/fleet/cell-migration-and-routing",
        "legacyRoute": "/workforce/fleet/migration"
       },
       {
        "id": "M39-S06",
-       "en": "Cell configuration",
-       "fr": "Configuration des cellules",
+       "en": "System settings",
+       "fr": "Paramètres des systèmes",
        "route": "/workforce/fleet/configuration"
       }
      ],
@@ -2266,15 +2266,15 @@
       },
       {
        "id": "M40-S06",
-       "en": "Operational telemetry explorer",
-       "fr": "Explorateur de télémétrie opérationnelle",
+       "en": "System activity log",
+       "fr": "Journal d’activité du système",
        "route": "/workforce/reliability/operational-telemetry-explorer",
        "legacyRoute": "/workforce/reliability/telemetry"
       },
       {
        "id": "M40-S07",
-       "en": "Reliability posture",
-       "fr": "Posture de fiabilité",
+       "en": "Backup rules and status",
+       "fr": "Règles et état des sauvegardes",
        "route": "/workforce/reliability/posture"
       }
      ],

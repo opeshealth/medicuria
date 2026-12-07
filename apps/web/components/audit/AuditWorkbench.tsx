@@ -1,173 +1,148 @@
 "use client";
-import {Check,ChevronLeft,ChevronRight,Download,Eye,FileText,History,Lock,RefreshCw,Search,Send,ShieldCheck,Undo2,X} from "lucide-react";
-import {containDialogFocus} from "../../lib/ui/dialog";
-
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {Check,ChevronLeft,ChevronRight,Eye,FileText,History,List,Lock,LogIn,RefreshCw,Search,Send,ShieldCheck,Undo2,X} from "lucide-react";
+import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useId,useRef,useState} from "react";
-import Link from "next/link";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {useCallback,useEffect,useState} from "react";
 import {call,uuid,code,type EventRow,type RequestRow,type HoldRow,
  type ChainStatus,type IntegrityManifest} from "../../lib/audit/client";
 import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import styles from "../../app/workforce/audit/audit.module.css";
-import actions from "../shared-pickers/actions.module.css";
-import {FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit";
-import {usePatientNames} from "../../lib/app-shell/patient-names";
+import {Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
+ TabList,TabPanel,WorklistTable,useConfirmDialog,type Column,type Tone} from "../dashboards/kit";
 import {SubjectPicker} from "../privacy/SubjectPicker";
+import {toCode,usePatientLabel,useStaffLabel} from "../privacy/people";
 
 export type Screen="M34-S01"|"M34-S02"|"M34-S03"|"M34-S04"|"M34-S05";
 type Locale="en"|"fr";
-const screens:{id:Screen;en:string;fr:string}[]=[
- {id:"M34-S01",en:"Audit search",fr:"Recherche dans l'audit"},
- {id:"M34-S02",en:"Audit event detail",fr:"Détail de l'événement d'audit"},
- {id:"M34-S03",en:"Clinical provenance timeline",fr:"Chronologie de provenance clinique"},
- {id:"M34-S04",en:"Audit evidence export",fr:"Exportation des preuves d'audit"},
- {id:"M34-S05",en:"Retention hold and disposal review",fr:"Contrôle des mesures de conservation"}
-];
 const texts={
  en:{
-  title:"Audit and evidence governance",language:"Language",refresh:"Refresh",loading:"Loading authorized evidence…",
-  noAccess:"You are not authorized to view this evidence.",signIn:"Sign in with hospital identity",
-  failed:"The audit service is unavailable or returned an error.",none:"No authorized records match.",
-  select:"Select event",open:"Inspect",stream:"Stream ID",subject:"Opaque subject",action:"Action",
-  outcome:"Outcome",sequence:"Sequence",recorded:"Recorded",search:"Filter by action, outcome or subject",
-  details:"Immutable evidence detail",source:"Source reference",hash:"Event SHA-256",
-  previous:"Previous digest",input:"Evidence payload digest",proof:"Independent attestation",
-  timeline:"Verified provenance timeline",verify:"Verify complete stream integrity",
-  good:"Chain integrity verified",bad:"Integrity not verified. Do not use this stream as trusted evidence.",
-  export:"Request controlled evidence manifest",purpose:"Purpose code",recipient:"Recipient code",
-  from:"From sequence",to:"To sequence",expires:"Expiry (UTC)",request:"Submit request",
-  approve:"Approve independently",deny:"Deny request",reason:"Decision reason",
-  selected:"Selected record",noSelection:"Select a request before reviewing.",
-  manifest:"Inspect approved integrity manifest",notSigned:"This is a digest manifest, not a signed clinical export.",
-  holds:"External retention/legal holds",retention:"Request retention review",
-  policy:"Retention policy code",holdActive:"Active hold",holdEnded:"Rescinded",
+  refresh:"Refresh",loading:"Loading the audit records…",
+  noAccess:"You are not permitted to view these audit records.",signInNeeded:"Your session has ended. Sign in to continue.",signIn:"Sign in with your hospital account",
+  failed:"The audit records could not be loaded. Nothing was changed.",none:"No audit events match.",
+  open:"Inspect",subject:"Patient",action:"Action",
+  outcome:"Outcome",sequence:"Position in the record",recorded:"Recorded",search:"Search by patient, action or outcome",
+  details:"Event detail",hash:"Event fingerprint (SHA-256)",
+  previous:"Previous fingerprint",input:"Content fingerprint",
+  timeline:"Show the full history",verify:"Check integrity",
+  good:"Integrity verified.",bad:"Integrity not verified. Do not use this record as trusted evidence.",checked:"Events checked",
+  export:"Request an evidence manifest",purpose:"Purpose",recipient:"Recipient",
+  from:"From position",to:"To position",expires:"Valid until",request:"Submit request",
+  approve:"Approve",deny:"Deny",reason:"Reason",
+  selected:"Selected request",noSelection:"Select a request to decide on it.",
+  manifest:"Show the integrity manifest",notSigned:"This is a fingerprint manifest, not a signed clinical export.",
+  holds:"Retention and legal holds",retention:"Request a retention review",
+  policy:"Retention policy",holdActive:"Active",holdEnded:"Lifted",
   noDelete:"A retention approval never deletes medical or audit records.",
-  status:"Status",version:"Version",review:"Review",busy:"Saving",success:"Action accepted by the service.",
-  invalid:"Enter valid identifiers, codes, ranges and a future expiry.",error:"Request rejected: ",
-  warning:"Metadata only. Source attestations, legal holds and original clinical documents are controlled by independent institutional authorities.",
+  status:"Status",review:"Requests",busy:"Saving",success:"Saved.",
+  invalid:"Check the fields marked below.",error:"This could not be done: ",
+  warning:"Record information only. Source attestations, legal holds and original clinical documents are controlled by independent institutional authorities.",
   notProven:"Integrity checks do not establish a qualified digital signature or legal certification.",
-  placeHold:"Place legal hold",authorityRef:"Authority reference (order or case number)",rescind:"Rescind hold",
-  rescindConfirm:"Rescind this retention hold? The stream becomes eligible for retention review again. Rescission is recorded permanently and must be performed by a different person than the one who placed the hold.",
-  approveConfirm:"Record this decision? It is permanent and audited.",confirmTitle:"Confirm action",confirm:"Confirm",cancel:"Cancel",
-  provTitle:"Provenance search by subject",provSubject:"Subject reference",provRun:"Search provenance",
-  provEmpty:"No provenance events found for this subject in your facility.",sourceActor:"Source actor",
+  placeHold:"Place legal hold",authorityRef:"Authority reference (order or case number)",rescind:"Lift hold",
+  rescindConfirm:"The record becomes eligible for retention review again. Lifting is recorded permanently and must be done by a different person than the one who placed the hold.",
+  approveConfirm:"This decision is permanent and audited.",approveTitle:"Approve this request",denyTitle:"Deny this request",holdFor:"Hold on",requestFor:"Request for",
+  provTitle:"History by patient",provRun:"Search the history",
+  provEmpty:"No events were found for this patient in your facility.",
   prevPage:"Previous page",nextPage:"Next page",page:"Page",
-  signedLabel:"Signed export object",
+  signedLabel:"Signed export",notConnectedWord:"not connected",
   signedNOT_CONNECTED:"NOT CONNECTED. No signing service or qualified signature provider is configured. This manifest is a digest only and must not be presented as a signed or certified export.",
   signedOther:"Unrecognised signing status; treat as not signed: ",clinicalExported:"Clinical data exported",
-  yes:"Yes",no:"No",invalidAuthority:"Authority reference must be 3 to 160 characters: letters, numbers or . _ : / -",
-  holdBlocks:"An active hold blocks disposal approval for its stream.",
-  choose:"Select",streamPick:"Record stream",streamUnread:"Streams could not be listed. Enter the stream reference.",noSubject:"No patient subject",
-  actor:"Actor",anyValue:"All",after:"Recorded from",before:"Recorded until",bounded:"Filters apply to the latest 100 events read, not to the whole audit trail.",
-  codeHint:"Upper-case code, for example AUDIT_REVIEW.",codeError:"Enter an upper-case code (letters, digits, underscore).",streamError:"Choose the stream.",
-  subjectError:"Choose the patient.",rangeError:"Enter a first sequence of 1 or more and a last sequence not before it (at most 10000 apart).",
-  expiryError:"Enter a date and time in the future.",rescindReason:"Rescission reason code",sourceId:"Source",manifestHash:"Manifest SHA-256",
-  filters:"Search filters",scope:"Scope",release:"Recipient and expiry",holdForm:"Hold",none2:"No requests are recorded.",noHolds:"No retention holds are recorded.",
-  related:"Inspect related events",created:"Requested",range:"Sequences",streamRef:"Stream"
+  yes:"Yes",no:"No",invalidAuthority:"Use 3 to 160 characters: letters, numbers or . _ : / -",
+  holdBlocks:"An active hold blocks disposal approval for its record.",
+  choose:"Select",streamPick:"Record",streamUnread:"The list of records could not be read. Refresh and try again.",noSubject:"No patient concerned",streamUnknown:"Record outside the latest events",
+  actor:"Recorded by",anyValue:"All",after:"Recorded from",before:"Recorded until",bounded:"The search covers the latest 100 events read, not the whole audit trail.",
+  codeHint:"A few plain words, for example: Audit review.",codeError:"Enter a few words, starting with a letter.",streamError:"Choose the record.",
+  subjectError:"Choose the patient.",rangeError:"Enter a first position of 1 or more and a last position not before it (at most 10000 apart).",
+  expiryError:"Enter a date and time in the future.",rescindReason:"Reason for lifting a hold",manifestHash:"Manifest fingerprint (SHA-256)",
+  filters:"Search filters",scope:"What to include",release:"Recipient and validity",holdForm:"Hold",none2:"No requests are recorded.",noHolds:"No retention holds are recorded.",
+  related:"Show the history of this record",range:"Positions",streamRef:"Record",
+  allTab:"All",outcomeTabs:"Filter by outcome",statusTabs:"Filter by status",latest:"Back to the latest events",events:"Audit events",historyOf:"History of the selected record",
+  s01:"Search the latest audit events and inspect one.",s02:"Open an audit event to see who recorded it and its fingerprints.",
+  s03:"Follow the history of one record or one patient and check its integrity.",s04:"Request, approve and inspect evidence manifests.",
+  s05:"Place and lift holds, and review retention requests."
  },
  fr:{
-  title:"Gouvernance de l'audit et des preuves",language:"Langue",refresh:"Actualiser",loading:"Chargement des preuves autorisées…",
-  noAccess:"Vous n'êtes pas autorisé à consulter ces preuves.",signIn:"Connexion avec l'identité hospitalière",
-  failed:"Le service d'audit est indisponible ou a renvoyé une erreur.",none:"Aucun enregistrement autorisé correspondant.",
-  select:"Choisir l'événement",open:"Examiner",stream:"Identifiant du flux",subject:"Sujet de référence",action:"Action",
-  outcome:"Résultat",sequence:"Séquence",recorded:"Enregistré le",search:"Filtrer par action, résultat ou sujet",
-  details:"Détail des preuves immuables",source:"Référence source",hash:"SHA-256 de l'événement",
-  previous:"Empreinte précédente",input:"Empreinte des données",proof:"Attestation indépendante",
-  timeline:"Chronologie de provenance vérifiée",verify:"Vérifier l'intégrité du flux complet",
-  good:"Intégrité de la chaîne vérifiée",bad:"Intégrité non vérifiée. Ne pas utiliser ce flux comme preuve fiable.",
-  export:"Demander un manifeste de preuves contrôlé",purpose:"Code de finalité",recipient:"Code du destinataire",
-  from:"Séquence initiale",to:"Séquence finale",expires:"Expiration (UTC)",request:"Soumettre",
-  approve:"Approuver indépendamment",deny:"Refuser la demande",reason:"Motif de décision",
-  selected:"Enregistrement sélectionné",noSelection:"Sélectionnez une demande pour décider.",
-  manifest:"Examiner le manifeste d'intégrité approuvé",notSigned:"Ceci est un manifeste d'empreintes, pas un export clinique signé.",
-  holds:"Mesures de conservation imposées",retention:"Demander une révision de conservation",
-  policy:"Code de politique de conservation",holdActive:"Mesure active",holdEnded:"Mesure levée",
+  refresh:"Actualiser",loading:"Chargement des enregistrements d'audit…",
+  noAccess:"Vous n'êtes pas autorisé à consulter ces enregistrements d'audit.",signInNeeded:"Votre session est terminée. Connectez-vous pour continuer.",signIn:"Connexion avec le compte hospitalier",
+  failed:"Les enregistrements d'audit n'ont pas pu être chargés. Rien n'a été modifié.",none:"Aucun événement d'audit ne correspond.",
+  open:"Examiner",subject:"Patient",action:"Action",
+  outcome:"Résultat",sequence:"Position dans l'enregistrement",recorded:"Enregistré le",search:"Rechercher par patient, action ou résultat",
+  details:"Détail de l'événement",hash:"Empreinte de l'événement (SHA-256)",
+  previous:"Empreinte précédente",input:"Empreinte du contenu",
+  timeline:"Afficher l'historique complet",verify:"Vérifier l'intégrité",
+  good:"Intégrité vérifiée.",bad:"Intégrité non vérifiée. Ne pas utiliser cet enregistrement comme preuve fiable.",checked:"Événements contrôlés",
+  export:"Demander un manifeste de preuves",purpose:"Finalité",recipient:"Destinataire",
+  from:"De la position",to:"À la position",expires:"Valable jusqu'au",request:"Soumettre la demande",
+  approve:"Approuver",deny:"Refuser",reason:"Motif",
+  selected:"Demande sélectionnée",noSelection:"Sélectionnez une demande pour décider.",
+  manifest:"Afficher le manifeste d'intégrité",notSigned:"Ceci est un manifeste d'empreintes, pas un export clinique signé.",
+  holds:"Mesures de conservation et gels juridiques",retention:"Demander une révision de conservation",
+  policy:"Politique de conservation",holdActive:"Actif",holdEnded:"Levé",
   noDelete:"Une approbation de conservation ne supprime jamais les dossiers médicaux ou d'audit.",
-  status:"État",version:"Version",review:"Examiner",busy:"Enregistrement",success:"Action acceptée par le service.",
-  invalid:"Vérifiez les identifiants, codes, plages et l'expiration future.",error:"Demande rejetée : ",
-  warning:"Métadonnées uniquement. Attestations, mesures légales et documents cliniques demeurent sous contrôle des autorités institutionnelles indépendantes.",
+  status:"État",review:"Demandes",busy:"Enregistrement",success:"Enregistré.",
+  invalid:"Vérifiez les champs signalés ci-dessous.",error:"Action impossible : ",
+  warning:"Informations d'enregistrement uniquement. Attestations, mesures légales et documents cliniques demeurent sous contrôle des autorités institutionnelles indépendantes.",
   notProven:"Les empreintes ne constituent pas une signature numérique qualifiée ou une certification légale.",
   placeHold:"Poser un gel juridique",authorityRef:"Référence de l'autorité (ordonnance ou n° de dossier)",rescind:"Lever le gel",
-  rescindConfirm:"Lever ce gel de conservation ? Le flux redevient éligible à la révision de conservation. La levée est consignée définitivement et doit être faite par une autre personne que celle qui a posé le gel.",
-  approveConfirm:"Consigner cette décision ? Elle est définitive et journalisée.",confirmTitle:"Confirmer l'action",confirm:"Confirmer",cancel:"Annuler",
-  provTitle:"Recherche de provenance par sujet",provSubject:"Référence du sujet",provRun:"Rechercher la provenance",
-  provEmpty:"Aucun événement de provenance pour ce sujet dans votre établissement.",sourceActor:"Acteur source",
+  rescindConfirm:"L'enregistrement redevient éligible à la révision de conservation. La levée est consignée définitivement et doit être faite par une autre personne que celle qui a posé le gel.",
+  approveConfirm:"Cette décision est définitive et journalisée.",approveTitle:"Approuver cette demande",denyTitle:"Refuser cette demande",holdFor:"Gel sur",requestFor:"Demande pour",
+  provTitle:"Historique par patient",provRun:"Rechercher l'historique",
+  provEmpty:"Aucun événement trouvé pour ce patient dans votre établissement.",
   prevPage:"Page précédente",nextPage:"Page suivante",page:"Page",
-  signedLabel:"Objet d'export signé",
+  signedLabel:"Export signé",notConnectedWord:"non connecté",
   signedNOT_CONNECTED:"NON CONNECTÉ. Aucun service de signature ni fournisseur de signature qualifiée n'est configuré. Ce manifeste est une simple empreinte et ne doit pas être présenté comme un export signé ou certifié.",
   signedOther:"Statut de signature non reconnu ; considérer comme non signé : ",clinicalExported:"Données cliniques exportées",
-  yes:"Oui",no:"Non",invalidAuthority:"La référence doit comporter 3 à 160 caractères : lettres, chiffres ou . _ : / -",
-  holdBlocks:"Un gel actif bloque l'approbation d'élimination de son flux.",
-  choose:"Choisir",streamPick:"Flux d'enregistrements",streamUnread:"Les flux n'ont pas pu être listés. Saisissez la référence du flux.",noSubject:"Aucun patient concerné",
-  actor:"Acteur",anyValue:"Tous",after:"Enregistré à partir du",before:"Enregistré jusqu'au",bounded:"Les filtres portent sur les 100 derniers événements lus, pas sur tout le journal d'audit.",
-  codeHint:"Code en majuscules, par exemple AUDIT_REVIEW.",codeError:"Saisissez un code en majuscules (lettres, chiffres, tiret bas).",streamError:"Choisissez le flux.",
-  subjectError:"Choisissez le patient.",rangeError:"Saisissez une séquence initiale d'au moins 1 et une séquence finale non antérieure (écart de 10000 au plus).",
-  expiryError:"Saisissez une date et une heure futures.",rescindReason:"Code du motif de levée",sourceId:"Source",manifestHash:"SHA-256 du manifeste",
-  filters:"Filtres de recherche",scope:"Périmètre",release:"Destinataire et expiration",holdForm:"Gel",none2:"Aucune demande enregistrée.",noHolds:"Aucune mesure de conservation enregistrée.",
-  related:"Examiner les événements liés",created:"Demandée le",range:"Séquences",streamRef:"Flux"
+  yes:"Oui",no:"Non",invalidAuthority:"Utilisez 3 à 160 caractères : lettres, chiffres ou . _ : / -",
+  holdBlocks:"Un gel actif bloque l'approbation d'élimination de son enregistrement.",
+  choose:"Choisir",streamPick:"Enregistrement",streamUnread:"La liste des enregistrements n'a pas pu être lue. Actualisez puis réessayez.",noSubject:"Aucun patient concerné",streamUnknown:"Enregistrement hors des derniers événements",
+  actor:"Enregistré par",anyValue:"Tous",after:"Enregistré à partir du",before:"Enregistré jusqu'au",bounded:"La recherche porte sur les 100 derniers événements lus, pas sur tout le journal d'audit.",
+  codeHint:"Quelques mots simples, par exemple : Audit review.",codeError:"Saisissez quelques mots, en commençant par une lettre.",streamError:"Choisissez l'enregistrement.",
+  subjectError:"Choisissez le patient.",rangeError:"Saisissez une première position d'au moins 1 et une dernière position non antérieure (écart de 10000 au plus).",
+  expiryError:"Saisissez une date et une heure futures.",rescindReason:"Motif de levée d'un gel",manifestHash:"Empreinte du manifeste (SHA-256)",
+  filters:"Filtres de recherche",scope:"Contenu à inclure",release:"Destinataire et validité",holdForm:"Gel",none2:"Aucune demande enregistrée.",noHolds:"Aucune mesure de conservation enregistrée.",
+  related:"Afficher l'historique de cet enregistrement",range:"Positions",streamRef:"Enregistrement",
+  allTab:"Tous",outcomeTabs:"Filtrer par résultat",statusTabs:"Filtrer par état",latest:"Revenir aux derniers événements",events:"Événements d'audit",historyOf:"Historique de l'enregistrement sélectionné",
+  s01:"Recherchez dans les derniers événements d'audit et examinez-en un.",s02:"Ouvrez un événement d'audit pour voir qui l'a enregistré et ses empreintes.",
+  s03:"Suivez l'historique d'un enregistrement ou d'un patient et vérifiez son intégrité.",s04:"Demandez, approuvez et examinez les manifestes de preuves.",
+  s05:"Posez et levez des gels, et examinez les demandes de conservation."
  }
 } as const;
+const LEAD={"M34-S01":"s01","M34-S02":"s02","M34-S03":"s03","M34-S04":"s04","M34-S05":"s05"} as const;
 type Fields={
- streamId:string;subject:string;filter:string;purpose:string;recipient:string;
+ streamId:string;search:string;purpose:string;recipient:string;
  fromSequence:string;toSequence:string;expiresAt:string;policy:string;reason:string;
- authorityRef:string;provSubject:string;patient:string;actor:string;action:string;outcome:string;after:string;before:string;rescindReason:string
+ authorityRef:string;provSubject:string;patient:string;actor:string;action:string;after:string;before:string;rescindReason:string
 };
-const initial:Fields={streamId:"",subject:"",filter:"",purpose:"AUDIT_REVIEW",recipient:"REGULATOR",
- fromSequence:"1",toSequence:"1",expiresAt:"",policy:"REVIEW_REQUIRED",reason:"AUDIT_REQUEST",authorityRef:"",provSubject:"",patient:"",actor:"",action:"",outcome:"",after:"",before:"",rescindReason:"AUDIT_REQUEST"};
-function Input({label,value,onChange,lang,type="text",hint,error,required=true}:{label:string;value:string;
- onChange:(text:string)=>void;lang:Locale;type?:string;hint?:string;error?:string|null;required?:boolean}){
- if(type==="datetime-local"){
-  return <Field label={label} lang={lang} required={required} hint={hint} error={error}><FacilityDateTimeInput lang={lang} required={required} value={value} onChange={onChange}/></Field>;
- }
- return <Field label={label} lang={lang} required={required} hint={hint} error={error}><input value={value} type={type}
-  onChange={event=>onChange(event.target.value)} autoComplete="off" spellCheck={false}/></Field>;
-}
-/** A stream picked from the latest events; the typed reference appears only when that list cannot be read. */
-function StreamField({value,onChange,events,failed,name,lang,error}:{value:string;onChange:(v:string)=>void;events:EventRow[];
- failed:boolean;name:(id:unknown)=>string;lang:Locale;error?:string|null}){
- const t=texts[lang];
- if(failed)return <Input lang={lang} label={t.stream} hint={t.streamUnread} value={value} onChange={v=>onChange(v.trim())} error={error}/>;
- const latest=new Map<string,EventRow>();
- for(const e of events)if(!latest.has(e.stream_id))latest.set(e.stream_id,e);
- return <Field label={t.streamPick} lang={lang} required error={error}><select value={value} onChange={e=>onChange(e.target.value)}>
-  <option value="">{t.choose}</option>
-  {[...latest.values()].map(e=><option key={e.stream_id} value={e.stream_id}>{streamLabel(e.stream_id,events,name,lang)}</option>)}
- </select></Field>;
-}
-function streamLabel(stream:string,events:EventRow[],name:(id:unknown)=>string,lang:Locale){
- const e=events.find(x=>x.stream_id===stream);
- if(!e)return stream.slice(0,8);
- return (e.subject_ref?name(e.subject_ref):texts[lang].noSubject)+" · "+codeLabel(e.action,lang)+" · "+showTime(e.recorded_at)+" · "+stream.slice(0,8);
-}
+// Codes are typed as plain words and sent in the stored form (see toCode).
+const initial:Fields={streamId:"",search:"",purpose:"Audit review",recipient:"Regulator",
+ fromSequence:"1",toSequence:"1",expiresAt:"",policy:"Review required",reason:"Audit request",authorityRef:"",provSubject:"",patient:"",actor:"",action:"",after:"",before:"",rescindReason:"Audit request"};
+type Attempt=""|"prov"|"hold"|"retention"|"export"|"review"|"rescind";
+type Notice={kind:"ok"|"err";text:string}|null;
 type ProvRow={id:string;stream_id:string;sequence:number;source_id:string;source_actor:string;action:string;
  outcome:string;payload_sha256:string;event_sha256:string;occurred_at:string};
 const PAGE=25;
-const NAV_ICONS={"M34-S01":Search,"M34-S02":FileText,"M34-S03":History,"M34-S04":Download,"M34-S05":Lock} as const;
-function NavIcon({id}:{id:Screen}){const I=NAV_ICONS[id];return <I aria-hidden="true"/>;}
 const authorityOk=(v:string)=>/^[A-Za-z0-9._:\/-]{3,160}$/.test(v);
-function Confirm({open,message,title,yes,no,onYes,onNo}:{open:boolean;message:string;title:string;yes:string;
- no:string;onYes:()=>void;onNo:()=>void}){
- const ref=useRef<HTMLDialogElement>(null);
- const id=useId();
- useEffect(()=>{
-  const d=ref.current;if(!d)return;
-  if(open&&!d.open){if(typeof d.showModal==="function")d.showModal();else d.setAttribute("open","");}
-  if(!open&&d.open){if(typeof d.close==="function")d.close();else d.removeAttribute("open");}
- },[open]);
- return <dialog onKeyDown={containDialogFocus} ref={ref} className={styles.dialog} aria-labelledby={id} onCancel={e=>{e.preventDefault();onNo();}}>
-  <h3 id={id}>{title}</h3><p>{message}</p>
-  <div className={styles.actions}><button type="button" className={actions.secondary} autoFocus onClick={onNo}><X aria-hidden="true"/>{no}</button>
-   <button type="button" onClick={onYes}><Check aria-hidden="true"/>{yes}</button></div>
- </dialog>;
+const codeOk=(words:string)=>code.test(toCode(words));
+const requestTone=(status:string):Tone|undefined=>status==="PROPOSED"?"warning":status==="APPROVED"?"good":undefined;
+const outcomeTone=(outcome:string):Tone|undefined=>/DENI|FAIL|REJECT|ERROR|REFUS/.test(outcome)?"warning":undefined;
+
+function Pager({page,more,onPage,busy,lang}:{page:number;more:boolean;onPage:(n:number)=>void;busy:boolean;lang:Locale}){
+ const t=texts[lang];
+ if(page===0&&!more)return null;
+ return <nav className={styles.actions} aria-label={t.page}>
+  <Button icon={ChevronLeft} disabled={busy||page===0} onClick={()=>onPage(page-1)}>{t.prevPage}</Button>
+  <span aria-live="polite">{t.page} {page+1}</span>
+  <Button icon={ChevronRight} disabled={busy||!more} onClick={()=>onPage(page+1)}>{t.nextPage}</Button>
+ </nav>;
 }
+
 export function AuditWorkbench({screen}:{screen:Screen}){
  useFacilityProfile();
- const [lang,setLang]=useShellLanguage();
+ const [lang]=useShellLanguage();
  const [form,setForm]=useState<Fields>(initial);
  const [records,setRecords]=useState<EventRow[]>([]);
+ const [history,setHistory]=useState<EventRow[]|null>(null);
  const [requests,setRequests]=useState<RequestRow[]>([]);
  const [holds,setHolds]=useState<HoldRow[]>([]);
  const [selectedEvent,setSelectedEvent]=useState<EventRow|null>(null);
@@ -176,337 +151,360 @@ export function AuditWorkbench({screen}:{screen:Screen}){
  const [chain,setChain]=useState<ChainStatus|null>(null);
  const [manifest,setManifest]=useState<IntegrityManifest|null>(null);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
- const [notice,setNotice]=useState("");
+ const [notice,setNotice]=useState<Notice>(null);
  const [busy,setBusy]=useState(false);
  const [holdPage,setHoldPage]=useState(0);
  const [holdMore,setHoldMore]=useState(false);
  const [prov,setProv]=useState<ProvRow[]|null>(null);
  const [provPage,setProvPage]=useState(0);
  const [provMore,setProvMore]=useState(false);
- const [pending,setPending]=useState<{message:string;run:()=>void}|null>(null);
- const [tried,setTried]=useState(false);
- const [pool,setPool]=useState<EventRow[]>([]);
  const [poolFailed,setPoolFailed]=useState(false);
- const [attempted,setAttempted]=useState<""|"prov"|"hold"|"retention"|"export"|"review">("");
- const name=usePatientNames([...pool,...records].map(e=>e.subject_ref));
+ const [attempted,setAttempted]=useState<Attempt>("");
+ const [tab,setTab]=useState("all");
+ const {ask,dialog}=useConfirmDialog(lang);
+ const name=usePatientLabel([...records,...(history??[])].map(e=>e.subject_ref),lang);
+ const staff=useStaffLabel(lang);
  const t=texts[lang];
- const labels=screens.find(s=>s.id===screen)!;
+ const title=screenLabel(screen,lang);
  const change=(field:keyof Fields)=>(v:string)=>setForm(x=>({...x,[field]:v}));
+ const fail=(codeValue:string)=>setNotice({kind:"err",text:t.error+codeLabel(codeValue,lang)});
  const collection=screen==="M34-S04"?"exports":screen==="M34-S05"?"retention/reviews":"events";
  const refresh=useCallback(async()=>{
   const result=await call<EventRow[]|RequestRow[]>("GET",collection,{query:{limit:collection==="events"?100:50}});
   if(!result.ok){
    setState(result.status===401?"signin":result.status===403?"forbidden":"error");
-   setNotice(result.code);setRecords([]);setRequests([]);setSelectedRequest(null);setSelectedEvent(null);
+   setRecords([]);setRequests([]);setSelectedRequest(null);setSelectedEvent(null);
    return;
   }
-  if(collection==="events"){setRecords(result.data as EventRow[]);setPool(result.data as EventRow[]);setPoolFailed(false);}
+  if(collection==="events"){setRecords(result.data as EventRow[]);setPoolFailed(false);}
   else{
-   setRequests(result.data as RequestRow[]);
+   const list=result.data as RequestRow[];
+   setRequests(list);setSelectedRequest(previous=>list.find(r=>r.id===previous?.id)??null);
    const events=await call<EventRow[]>("GET","events",{query:{limit:100}});
-   setPool(events.ok?events.data:[]);setPoolFailed(!events.ok);
+   setRecords(events.ok?events.data:[]);setPoolFailed(!events.ok);
   }
   if(screen==="M34-S05"){
    const h=await call<HoldRow[]>("GET","retention/holds",{query:{limit:PAGE+1,offset:holdPage*PAGE}});
    if(h.ok){setHolds(h.data.slice(0,PAGE));setHoldMore(h.data.length>PAGE);}
-   else{setState(h.status===403?"forbidden":"error");setNotice(h.code);return;}
+   else{setState(h.status===403?"forbidden":"error");return;}
   }
   setState("ready");
  },[collection,screen,holdPage]);
  useEffect(()=>{void refresh();},[refresh]);
+ useAutoRefresh(refresh,!busy);
+ useEffect(()=>{setTab("all");},[screen]);
+
+ const streamLabel=(stream:string)=>{
+  const e=records.find(x=>x.stream_id===stream)??history?.find(x=>x.stream_id===stream);
+  if(!e)return t.streamUnknown;
+  return (e.subject_ref?name(e.subject_ref):t.noSubject)+" · "+codeLabel(e.action,lang)+" · "+showTime(e.recorded_at);
+ };
+ const streamPatient=(stream:string)=>{
+  const e=records.find(x=>x.stream_id===stream);
+  return e?.subject_ref?name(e.subject_ref):undefined;
+ };
  const action=async(route:string,body:object)=>{
   if(busy)return;
-  setBusy(true);setNotice("");
+  setBusy(true);setNotice(null);
   try{
    const r=await call<{id:string;status:string;version:number}>("POST",route,{body});
-   if(!r.ok){setNotice(t.error+codeLabel(r.code,lang));return;}
-   await refresh();setNotice(t.success);
-   setSelectedRequest(null);
+   if(!r.ok){fail(r.code);return;}
+   await refresh();setNotice({kind:"ok",text:t.success});setAttempted("");
   }finally{setBusy(false);}
  };
  const inspect=async(record:EventRow)=>{
-  setSelectedEvent(record);setDetail(null);
+  setSelectedEvent(record);setDetail(null);setChain(null);
   const result=await call<EventRow>("GET","events/"+record.id);
-  if(result.ok)setDetail(result.data);
-  else setNotice(t.error+codeLabel(result.code,lang));
+  if(result.ok)setDetail(result.data);else fail(result.code);
  };
  const verify=async(stream=form.streamId)=>{
-  if(!uuid.test(stream)){setNotice(t.invalid);return;}
+  if(!uuid.test(stream)){setAttempted("prov");return;}
   setBusy(true);setChain(null);
   try{
    const result=await call<ChainStatus>("GET","streams/"+stream+"/verify");
-   if(result.ok)setChain(result.data);else setNotice(t.error+codeLabel(result.code,lang));
+   if(result.ok)setChain(result.data);else fail(result.code);
   }finally{setBusy(false);}
  };
  const timeline=async(stream=form.streamId)=>{
-  if(!uuid.test(stream)){setNotice(t.invalid);return;}
+  if(!uuid.test(stream)){setAttempted("prov");return;}
   setBusy(true);
   try{
    const r=await call<EventRow[]>("GET","streams/"+stream+"/timeline",{query:{limit:100}});
-   if(r.ok)setRecords(r.data);else setNotice(t.error+codeLabel(r.code,lang));
+   if(r.ok){setHistory(r.data);setNotice(null);}else fail(r.code);
   }finally{setBusy(false);}
  };
+ const from=Number(form.fromSequence),to=Number(form.toSequence);
+ const rangeOk=Number.isSafeInteger(from)&&from>=1&&Number.isSafeInteger(to)&&to>=from&&to-from<=10000;
+ const expiryOk=!!form.expiresAt&&Date.parse(form.expiresAt)>Date.now();
  const requestExport=()=>{
   setAttempted("export");
-  const from=Number(form.fromSequence),to=Number(form.toSequence);
-  if(!uuid.test(form.streamId)||!code.test(form.purpose)||!code.test(form.recipient)||
-   !Number.isSafeInteger(from)||from<1||!Number.isSafeInteger(to)||to<from||to-from>10000||
-   !form.expiresAt||Date.parse(form.expiresAt)<=Date.now()){
-   setNotice(t.invalid);return;
+  if(!uuid.test(form.streamId)||!codeOk(form.purpose)||!codeOk(form.recipient)||!rangeOk||!expiryOk){
+   setNotice({kind:"err",text:t.invalid});return;
   }
-  void action("exports",{streamId:form.streamId,purpose:form.purpose,recipient:form.recipient,
+  void action("exports",{streamId:form.streamId,purpose:toCode(form.purpose),recipient:toCode(form.recipient),
    fromSequence:from,toSequence:to,expiresAt:new Date(form.expiresAt).toISOString()});
  };
  const searchProv=async(page:number)=>{
   setAttempted("prov");
-  if(!uuid.test(form.provSubject.trim())){setNotice(t.invalid);return;}
+  if(!uuid.test(form.provSubject.trim()))return;
   setBusy(true);
   try{
    const r=await call<ProvRow[]>("GET","subjects/"+form.provSubject.trim()+"/provenance",
     {query:{limit:PAGE+1,offset:page*PAGE}});
-   if(r.ok){setProv(r.data.slice(0,PAGE));setProvMore(r.data.length>PAGE);setProvPage(page);setNotice("");}
-   else{setProv(null);setNotice(t.error+codeLabel(r.code,lang));}
+   if(r.ok){setProv(r.data.slice(0,PAGE));setProvMore(r.data.length>PAGE);setProvPage(page);setNotice(null);}
+   else{setProv(null);fail(r.code);}
   }finally{setBusy(false);}
  };
  const placeHold=()=>{
-  setTried(true);setAttempted("hold");
-  if(!uuid.test(form.streamId)||!code.test(form.reason)||!authorityOk(form.authorityRef)){setNotice(t.invalid);return;}
-  void action("retention/holds",{streamId:form.streamId,reason:form.reason,authorityRef:form.authorityRef});
+  setAttempted("hold");
+  if(!uuid.test(form.streamId)||!codeOk(form.reason)||!authorityOk(form.authorityRef)){setNotice({kind:"err",text:t.invalid});return;}
+  void action("retention/holds",{streamId:form.streamId,reason:toCode(form.reason),authorityRef:form.authorityRef});
  };
  const requestRetention=()=>{
   setAttempted("retention");
-  if(!uuid.test(form.streamId)||!code.test(form.policy)||!code.test(form.reason)){
-   setNotice(t.invalid);return;
-  }
-  void action("retention/reviews",{streamId:form.streamId,policy:form.policy,reason:form.reason});
+  if(!uuid.test(form.streamId)||!codeOk(form.policy)||!codeOk(form.reason)){setNotice({kind:"err",text:t.invalid});return;}
+  void action("retention/reviews",{streamId:form.streamId,policy:toCode(form.policy),reason:toCode(form.reason)});
  };
- const review=(approve:boolean)=>{
-  if(!selectedRequest){setNotice(t.noSelection);return;}
+ const review=async(approve:boolean)=>{
+  if(!selectedRequest){setNotice({kind:"err",text:t.noSelection});return;}
   setAttempted("review");
-  if(!code.test(form.reason)){setNotice(t.invalid);return;}
+  if(!codeOk(form.reason)){setNotice({kind:"err",text:t.invalid});return;}
   const route=(screen==="M34-S04"?"exports/":"retention/reviews/")+selectedRequest.id+"/review";
-  const body={expectedVersion:selectedRequest.version,approve,reason:form.reason};
-  setPending({message:t.approveConfirm,run:()=>void action(route,body)});
+  const body={expectedVersion:selectedRequest.version,approve,reason:toCode(form.reason)};
+  const label=streamLabel(selectedRequest.stream_id);
+  if(await ask({title:approve?t.approveTitle:t.denyTitle,patientName:streamPatient(selectedRequest.stream_id),
+   message:t.requestFor+" "+label+". "+t.approveConfirm,confirmLabel:approve?t.approve:t.deny,tone:approve?"primary":"danger"}))void action(route,body);
+ };
+ const rescind=async(h:HoldRow)=>{
+  setAttempted("rescind");
+  if(!codeOk(form.rescindReason)){setNotice({kind:"err",text:t.invalid});return;}
+  if(await ask({title:t.rescind,patientName:streamPatient(h.stream_id),
+   message:t.holdFor+" "+streamLabel(h.stream_id)+" ("+h.authority_ref+"). "+t.rescindConfirm,confirmLabel:t.rescind,tone:"danger"}))
+   void action("retention/holds/"+h.hold_id+"/rescind",{reason:toCode(form.rescindReason)});
  };
  const viewManifest=async()=>{
   if(!selectedRequest||selectedRequest.status!=="APPROVED")return;
   setManifest(null);
   const r=await call<IntegrityManifest>("GET","exports/"+selectedRequest.id+"/manifest");
-  if(r.ok)setManifest(r.data);else setNotice(t.error+codeLabel(r.code,lang));
+  if(r.ok)setManifest(r.data);else fail(r.code);
  };
+
  const instant=(v:string)=>v?Date.parse(v):NaN;
- const eventList=records.filter(r=>(screen!=="M34-S01"||(
+ const needle=form.search.trim().toLowerCase();
+ const searched=(history??records).filter(r=>(history||screen!=="M34-S01"||(
    (!form.patient||r.subject_ref===form.patient)&&(!form.actor||r.source_actor===form.actor)&&
-   (!form.action||r.action===form.action)&&(!form.outcome||r.outcome===form.outcome)&&
+   (!form.action||r.action===form.action)&&
    (!form.after||Date.parse(r.recorded_at)>=instant(form.after))&&(!form.before||Date.parse(r.recorded_at)<=instant(form.before))))&&
-   (!form.filter||[r.action,r.outcome,r.subject_ref||"",r.stream_id].some(x=>x.toLowerCase().includes(form.filter.toLowerCase()))));
- const options=(key:"subject_ref"|"source_actor"|"action"|"outcome")=>[...new Set(pool.map(e=>e[key]).filter(Boolean))] as string[];
- const pick=(key:"patient"|"actor"|"action"|"outcome",label:string,values:string[],text:(v:string)=>string)=>
+   (!needle||[codeLabel(r.action,lang),codeLabel(r.outcome,lang),r.subject_ref?name(r.subject_ref):""].some(x=>x.toLowerCase().includes(needle))));
+ const outcomes=[...new Set(searched.map(e=>e.outcome))];
+ const eventTabs=[{key:"all",label:t.allTab,count:searched.length},...outcomes.map(o=>({key:o,label:codeLabel(o,lang),count:searched.filter(e=>e.outcome===o).length}))];
+ const eventTab=eventTabs.some(x=>x.key===tab)?tab:"all";
+ const eventList=searched.filter(e=>eventTab==="all"||e.outcome===eventTab);
+ const statuses=[...new Set(requests.map(r=>r.status))].sort((a,b)=>Number(b==="PROPOSED")-Number(a==="PROPOSED"));
+ const requestTabs=[{key:"all",label:t.allTab,count:requests.length},...statuses.map(s=>({key:s,label:codeLabel(s,lang),
+  count:requests.filter(r=>r.status===s).length,urgent:s==="PROPOSED"}))];
+ const requestTab=requestTabs.some(x=>x.key===tab)?tab:"all";
+ const requestList=requests.filter(r=>requestTab==="all"||r.status===requestTab)
+  .sort((a,b)=>Number(b.status==="PROPOSED")-Number(a.status==="PROPOSED")||Date.parse(a.created_at)-Date.parse(b.created_at));
+ const options=(key:"subject_ref"|"source_actor"|"action")=>[...new Set(records.map(e=>e[key]).filter(Boolean))] as string[];
+ const pick=(key:"patient"|"actor"|"action",label:string,values:string[],text:(v:string)=>string)=>
   <Field label={label} lang={lang}><select value={form[key]} onChange={e=>change(key)(e.target.value)}><option value="">{t.anyValue}</option>
    {values.map(v=><option key={v} value={v}>{text(v)}</option>)}</select></Field>;
- const codeInput=(key:"purpose"|"recipient"|"policy"|"reason"|"rescindReason",label:string,owner:typeof attempted)=>
-  <Input lang={lang} label={label} hint={t.codeHint} value={form[key]} onChange={v=>change(key)(v.toUpperCase())}
-   error={owner&&attempted===owner&&!code.test(form[key])?t.codeError:null}/>;
- const stream=(owner:typeof attempted)=><StreamField lang={lang} value={form.streamId} onChange={change("streamId")} events={pool} failed={poolFailed}
-  name={name} error={owner&&attempted===owner&&!uuid.test(form.streamId)?t.streamError:null}/>;
- const from=Number(form.fromSequence),to=Number(form.toSequence);
- const rangeBad=attempted==="export"&&(!Number.isSafeInteger(from)||from<1||!Number.isSafeInteger(to)||to<from||to-from>10000);
- const detailLabel:Record<string,string>={subject_ref:t.subject,action:t.action,outcome:t.outcome,sequence:t.sequence,recorded_at:t.recorded,
-  occurred_at:t.recorded,payload_sha256:t.input,event_sha256:t.hash,previous_sha256:t.previous,source_actor:t.actor,source_id:t.sourceId,
-  source_event_id:t.source,stream_id:t.streamRef};
- const detailValue=(key:string,value:unknown)=>key==="subject_ref"&&value?name(value):key==="action"||key==="outcome"?codeLabel(String(value),lang):
-  (key==="recorded_at"||key==="occurred_at")&&value?showTime(String(value),{seconds:true}):String(value??"—");
+ const codeInput=(key:"purpose"|"recipient"|"policy"|"reason"|"rescindReason",label:string,owner:Attempt)=>
+  <Field label={label} lang={lang} required hint={t.codeHint} error={attempted===owner&&!codeOk(form[key])?t.codeError:null}>
+   <input value={form[key]} maxLength={64} autoComplete="off" onChange={e=>change(key)(e.target.value)}/></Field>;
+ const stream=(owner:Attempt)=>{
+  const latest=new Map<string,EventRow>();
+  for(const e of records)if(!latest.has(e.stream_id))latest.set(e.stream_id,e);
+  return <Field label={t.streamPick} lang={lang} required error={poolFailed?t.streamUnread:attempted===owner&&!uuid.test(form.streamId)?t.streamError:null}>
+   <select value={form.streamId} onChange={e=>change("streamId")(e.target.value)}><option value="">{t.choose}</option>
+    {[...latest.keys()].map(id=><option key={id} value={id}>{streamLabel(id)}</option>)}</select></Field>;
+ };
  const shown=detail||selectedEvent;
- return <section className={styles.workbench} aria-label={labels[lang]}>
-  <div className={styles.head}><div>
-
-   <h1 data-module-id="M34" data-screen-id={screen}>{labels[lang]}</h1></div>
-   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang}
-    onChange={e=>setLang(e.target.value as Locale)}>
-    <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
-  </div>
-  <p className={styles.notice} role="note">{t.warning} {t.notProven}</p>
-  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’audit":"Audit tasks"}>{screens.map(s=>
-   <Link data-screen-id={s.id} key={s.id} href={screenPath(s.id)}
-    aria-current={screen===s.id?"page":undefined}><NavIcon id={s.id}/>{s[lang]}</Link>)}</nav>
-  <div className={styles.toolbar}><h2>{t.title}</h2>
-   <button type="button" onClick={()=>void refresh()} disabled={busy}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
-  {state==="loading"&&<p role="status">{t.loading}</p>}
-  {state==="signin"&&<p role="alert"><a href="/login?workspace=operations">{t.signIn}</a></p>}
-  {state==="forbidden"&&<p role="alert">{t.noAccess}</p>}
-  {state==="error"&&<p role="alert">{t.failed} ({codeLabel(notice,lang)})</p>}
-  {state==="ready"&&<>
-   {["M34-S01","M34-S02","M34-S03"].includes(screen)&&<div className={styles.panel}>
-    {screen==="M34-S01"&&<form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}>
-     <FormSection legend={t.filters} columns={2} note={t.bounded}>
-      {pick("patient",t.subject,options("subject_ref"),v=>name(v))}
-      {pick("actor",t.actor,options("source_actor"),v=>v.slice(0,8))}
-      {pick("action",t.action,options("action"),v=>codeLabel(v,lang))}
-      {pick("outcome",t.outcome,options("outcome"),v=>codeLabel(v,lang))}
-      <Input lang={lang} required={false} type="datetime-local" label={t.after} value={form.after} onChange={change("after")}/>
-      <Input lang={lang} required={false} type="datetime-local" label={t.before} value={form.before} onChange={change("before")}/>
-      <Input lang={lang} required={false} label={t.search} value={form.filter} onChange={change("filter")}/>
-     </FormSection></form>}
-    {screen==="M34-S03"&&<div className="form-stack">
-     {stream("")}
+ const facts:[string,string][]=shown?[[t.subject,shown.subject_ref?name(shown.subject_ref):t.noSubject],[t.action,codeLabel(shown.action,lang)],
+  [t.outcome,codeLabel(shown.outcome,lang)],[t.actor,staff(shown.source_actor)],[t.recorded,showTime(shown.recorded_at,{seconds:true})],
+  [t.sequence,String(shown.sequence)],[t.hash,shown.event_sha256],[t.previous,shown.previous_sha256],[t.input,shown.payload_sha256]]:[];
+ const eventColumns:Column<EventRow>[]=[
+  {key:"subject",label:t.subject,render:e=>e.subject_ref?name(e.subject_ref):t.noSubject},
+  {key:"action",label:t.action,render:e=>codeLabel(e.action,lang)},
+  {key:"outcome",label:t.outcome,render:e=><Badge tone={outcomeTone(e.outcome)}>{codeLabel(e.outcome,lang)}</Badge>},
+  {key:"actor",label:t.actor,render:e=>staff(e.source_actor)},
+  {key:"recorded",label:t.recorded,render:e=>showTime(e.recorded_at,{seconds:true})},
+  {key:"open",label:t.open,render:e=><button type="button" className="button-secondary" aria-pressed={selectedEvent?.id===e.id}
+   aria-label={t.open+" "+codeLabel(e.action,lang)+", "+showTime(e.recorded_at,{seconds:true})} onClick={()=>void inspect(e)}><Eye aria-hidden="true"/>{t.open}</button>}
+ ];
+ const provColumns:Column<ProvRow>[]=[
+  {key:"recorded",label:t.recorded,render:r=>showTime(r.occurred_at,{seconds:true})},
+  {key:"action",label:t.action,render:r=>codeLabel(r.action,lang)},
+  {key:"outcome",label:t.outcome,render:r=><Badge tone={outcomeTone(r.outcome)}>{codeLabel(r.outcome,lang)}</Badge>},
+  {key:"actor",label:t.actor,render:r=>staff(r.source_actor)},
+  {key:"sequence",label:t.sequence,numeric:true,render:r=>r.sequence}
+ ];
+ const requestColumns:Column<RequestRow>[]=[
+  {key:"record",label:t.streamRef,render:r=><button type="button" className="button-secondary" aria-pressed={selectedRequest?.id===r.id}
+   onClick={()=>{setSelectedRequest(r);setManifest(null);}}><Eye aria-hidden="true"/>{streamLabel(r.stream_id)}</button>},
+  ...(screen==="M34-S04"?[
+   {key:"purpose",label:t.purpose,render:(r:RequestRow)=>codeLabel(r.purpose,lang)},
+   {key:"recipient",label:t.recipient,render:(r:RequestRow)=>codeLabel(r.recipient,lang)},
+   {key:"range",label:t.range,render:(r:RequestRow)=>r.from_sequence+"–"+r.to_sequence}
+  ]:[
+   {key:"policy",label:t.policy,render:(r:RequestRow)=>codeLabel(r.policy,lang)},
+   {key:"reason",label:t.reason,render:(r:RequestRow)=>codeLabel(r.reason,lang)}
+  ]),
+  {key:"status",label:t.status,render:r=><Badge tone={requestTone(r.status)}>{codeLabel(r.status,lang)}</Badge>}
+ ];
+ const holdColumns:Column<HoldRow>[]=[
+  {key:"record",label:t.streamRef,render:h=>streamLabel(h.stream_id)},
+  {key:"reason",label:t.reason,render:h=>codeLabel(h.reason,lang)},
+  {key:"authority",label:t.authorityRef,render:h=>h.authority_ref},
+  {key:"status",label:t.status,render:h=><Badge tone={h.rescinded_at?undefined:"warning"}>{h.rescinded_at?t.holdEnded:t.holdActive}</Badge>},
+  {key:"lift",label:t.rescind,render:h=>h.rescinded_at?null:<button type="button" className="button-secondary" disabled={busy}
+   aria-label={t.rescind+" "+h.authority_ref} onClick={()=>void rescind(h)}><Undo2 aria-hidden="true"/>{t.rescind}</button>}
+ ];
+ const requestsPanel=<Panel title={t.review} headingLevel={2}>
+  <div className={styles.stack}>
+   <TabList tabs={requestTabs} active={requestTab} onChange={setTab} label={t.statusTabs} idPrefix="m34-req"/>
+   <TabPanel idPrefix="m34-req" tabKey={requestTab} active>
+    <WorklistTable caption={t.review} columns={requestColumns} rows={requestList} rowKey={r=>r.id}
+     state={requestList.length?undefined:{kind:"empty",message:t.none2}}/>
+   </TabPanel>
+   {!selectedRequest&&requests.some(r=>r.status==="PROPOSED")&&<p className={styles.muted}>{t.noSelection}</p>}
+   {selectedRequest&&<div className={styles.stack}>
+    <p><strong>{t.selected}:</strong> {streamLabel(selectedRequest.stream_id)} <Badge tone={requestTone(selectedRequest.status)}>{codeLabel(selectedRequest.status,lang)}</Badge>
+     {selectedRequest.expires_at?" · "+t.expires+" "+showTime(selectedRequest.expires_at):""}</p>
+    {selectedRequest.status==="PROPOSED"&&<>
+     {codeInput("reason",t.reason,"review")}
      <div className={styles.actions}>
-      <button type="button" disabled={busy||!form.streamId} onClick={()=>void timeline()}><History aria-hidden="true"/>{t.timeline}</button>
-      <button type="button" className={actions.secondary} disabled={busy||!form.streamId} onClick={()=>void verify()}><ShieldCheck aria-hidden="true"/>{t.verify}</button>
-     </div></div>}
-    {screen==="M34-S03"&&<section aria-labelledby="prov-h">
-     <h3 id="prov-h">{t.provTitle}</h3>
-     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void searchProv(0);}}>
-      <SubjectPicker id="m34-prov-subject" lang={lang} label={t.provSubject} value={form.provSubject} onChange={change("provSubject")}
-       error={attempted==="prov"&&!uuid.test(form.provSubject.trim())?t.subjectError:null}/>
-      <FormActions primary={t.provRun} busy={busy} icon={<Search aria-hidden="true"/>}/>
-     </form>
-     {prov&&(prov.length===0?<p className={styles.muted} role="status">{t.provEmpty}</p>:
-      <div className={styles.tableWrap}><table className={styles.table}>
-       <caption>{t.provTitle}</caption>
-       <thead><tr><th scope="col">{t.recorded}</th><th scope="col">{t.stream}</th><th scope="col">{t.sequence}</th>
-        <th scope="col">{t.action}</th><th scope="col">{t.outcome}</th><th scope="col">{t.sourceActor}</th>
-        <th scope="col">{t.hash}</th></tr></thead>
-       <tbody>{prov.map(r=><tr key={r.id}>
-        <td>{showTime(r.occurred_at,{seconds:true})}</td><td>{streamLabel(r.stream_id,pool,name,lang)}</td>
-        <td>{r.sequence}</td><td>{codeLabel(r.action,lang)}</td><td>{codeLabel(r.outcome,lang)}</td><td><code>{r.source_actor.slice(0,8)}</code></td>
-        <td><code>{r.event_sha256.slice(0,16)}…</code></td></tr>)}</tbody>
-      </table></div>)}
-     {prov&&<nav className={styles.actions} aria-label={t.page}>
-      <button type="button" disabled={busy||provPage===0} onClick={()=>void searchProv(provPage-1)}><ChevronLeft aria-hidden="true"/>{t.prevPage}</button>
-      <span aria-live="polite">{t.page} {provPage+1}</span>
-      <button type="button" disabled={busy||!provMore} onClick={()=>void searchProv(provPage+1)}><ChevronRight aria-hidden="true"/>{t.nextPage}</button>
-     </nav>}
-    </section>}
-    {chain&&<p className={chain.verified?styles.success:styles.error} role="status">
-     {chain.verified?t.good:t.bad} ({chain.count})</p>}
-    {eventList.length===0?<p className={styles.muted}>{t.none}</p>:
-     <div className={styles.tableWrap}><table className={styles.table}>
-      <thead><tr><th scope="col">{t.open}</th><th scope="col">{t.subject}</th><th scope="col">{t.action}</th>
-       <th scope="col">{t.outcome}</th><th scope="col">{t.sequence}</th>
-       <th scope="col">{t.recorded}</th></tr></thead>
-      <tbody>{eventList.map(e=><tr key={e.id}>
-       <td><button type="button" aria-pressed={selectedEvent?.id===e.id}
-        className={actions.secondary} aria-label={t.open+" "+codeLabel(e.action,lang)+" "+e.sequence}
-        onClick={()=>void inspect(e)}><Eye aria-hidden="true"/>{t.open}</button></td>
-       <td>{e.subject_ref?name(e.subject_ref):t.noSubject}</td>
-       <td>{codeLabel(e.action,lang)}</td><td>{codeLabel(e.outcome,lang)}</td><td>{e.sequence}</td>
-       <td>{showTime(e.recorded_at,{seconds:true})}</td>
-      </tr>)}</tbody>
-     </table></div>}
-    {shown&&<div className={styles.details}>
-     <h3>{t.details}</h3><dl>
-      {Object.entries(shown).filter(([key])=>detailLabel[key]).map(([key,value])=><div key={key}>
-       <dt>{detailLabel[key]}</dt><dd>{detailValue(key,value)}</dd>
-      </div>)}</dl>
-     <div className={styles.actions}>
-      <button type="button" disabled={busy} onClick={()=>void timeline(shown.stream_id)}><History aria-hidden="true"/>{t.related}</button>
-      <button type="button" className={actions.secondary} disabled={busy} onClick={()=>void verify(shown.stream_id)}><ShieldCheck aria-hidden="true"/>{t.verify}</button>
-     </div></div>}
+      <Button icon={Check} disabled={busy} onClick={()=>void review(true)}>{t.approve}</Button>
+      <Button icon={X} disabled={busy} onClick={()=>void review(false)}>{t.deny}</Button>
+     </div></>}
+    {screen==="M34-S04"&&selectedRequest.status==="APPROVED"&&<div className={styles.actions}>
+     <Button icon={FileText} onClick={()=>void viewManifest()}>{t.manifest}</Button></div>}
+    {manifest&&<>
+     <p className={styles.result} role="alert">
+      <strong>{t.signedLabel}: {manifest.signedObjectStatus==="NOT_CONNECTED"?t.notConnectedWord:codeLabel(manifest.signedObjectStatus,lang)}.</strong>{" "}
+      {manifest.signedObjectStatus==="NOT_CONNECTED"?t.signedNOT_CONNECTED:t.signedOther+codeLabel(manifest.signedObjectStatus,lang)}</p>
+     <dl className={styles.facts}>
+      <div><dt>{t.manifestHash}</dt><dd>{manifest.manifestSha256}</dd></div>
+      <div><dt>{t.streamRef}</dt><dd>{streamLabel(manifest.streamId)}</dd></div>
+      <div><dt>{t.clinicalExported}</dt><dd>{manifest.clinicalDataExported?t.yes:t.no}</dd></div>
+      <div><dt>{t.expires}</dt><dd>{showTime(manifest.validUntil,{seconds:true})}</dd></div>
+     </dl></>}
    </div>}
-   {screen==="M34-S04"&&<div className={styles.panel}>
-    <h2>{t.export}</h2><p className={styles.muted}>{t.notSigned}</p>
+  </div>
+ </Panel>;
+
+ return <section className={styles.page} aria-labelledby="m34-heading" lang={lang} data-module-id="M34" data-screen-id={screen}>
+  <div className={styles.head}>
+   <div><h1 id="m34-heading">{title}</h1><p className={styles.lead}>{t[LEAD[screen]]}</p></div>
+   {state==="ready"&&<Button icon={RefreshCw} disabled={busy} onClick={()=>void refresh()}>{t.refresh}</Button>}
+  </div>
+  <p className={styles.note} role="note">{t.warning} {t.notProven}</p>
+  {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
+  {state==="signin"&&<StateMessage kind="login" message={t.signInNeeded} action={<a href="/login?workspace=operations"><LogIn aria-hidden="true" className="icon-md"/> {t.signIn}</a>}/>}
+  {state==="forbidden"&&<StateMessage kind="denied" message={t.noAccess}/>}
+  {state==="error"&&<StateMessage kind="error" message={t.failed} onRetry={()=>void refresh()} lang={lang}/>}
+  {notice&&state==="ready"&&(notice.kind==="ok"
+   ?<p className={styles.result} data-tone="good" role="status" aria-live="polite">{notice.text}</p>
+   :<FormError message={notice.text}/>)}
+  {state==="ready"&&<>
+   {screen==="M34-S03"&&<Panel title={t.historyOf}>
+    <div className="form-stack">
+     {stream("prov")}
+     <div className={styles.actions}>
+      <Button variant="primary" icon={History} disabled={busy||!form.streamId} onClick={()=>void timeline()}>{t.timeline}</Button>
+      <Button icon={ShieldCheck} disabled={busy||!form.streamId} onClick={()=>void verify()}>{t.verify}</Button>
+     </div>
+    </div>
+   </Panel>}
+   {screen==="M34-S03"&&<Panel title={t.provTitle}>
+    <div className={styles.stack}>
+     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void searchProv(0);}}>
+      <SubjectPicker id="m34-prov-subject" lang={lang} value={form.provSubject} onChange={change("provSubject")}
+       error={attempted==="prov"&&!uuid.test(form.provSubject.trim())?t.subjectError:null}/>
+      <FormActions primary={t.provRun} primaryClassName="button-secondary" busy={busy} icon={<Search aria-hidden="true"/>}/>
+     </form>
+     {prov&&<WorklistTable caption={t.provTitle} columns={provColumns} rows={prov} rowKey={r=>r.id}
+      state={prov.length?undefined:{kind:"empty",message:t.provEmpty}}/>}
+     {prov&&<Pager page={provPage} more={provMore} onPage={n=>void searchProv(n)} busy={busy} lang={lang}/>}
+    </div>
+   </Panel>}
+   {collection==="events"&&<Panel title={history?t.historyOf:t.events} description={screen==="M34-S01"&&!history?t.bounded:undefined}
+    action={history?<Button icon={List} onClick={()=>{setHistory(null);setChain(null);}}>{t.latest}</Button>:undefined}>
+    <div className={styles.stack}>
+     {screen==="M34-S01"&&!history&&<div className={styles.filters} role="group" aria-label={t.filters}>
+      {pick("patient",t.subject,options("subject_ref"),v=>name(v))}
+      {pick("actor",t.actor,options("source_actor"),v=>staff(v))}
+      {pick("action",t.action,options("action"),v=>codeLabel(v,lang))}
+      <Field label={t.after} lang={lang}><FacilityDateTimeInput lang={lang} value={form.after} onChange={change("after")}/></Field>
+      <Field label={t.before} lang={lang}><FacilityDateTimeInput lang={lang} value={form.before} onChange={change("before")}/></Field>
+     </div>}
+     <Field label={t.search} lang={lang}><input type="search" value={form.search} maxLength={80} autoComplete="off" onChange={e=>change("search")(e.target.value)}/></Field>
+     {chain&&<p className={styles.result} data-tone={chain.verified?"good":undefined} role="status">{chain.verified?t.good:t.bad} ({t.checked} {chain.count})</p>}
+     <TabList tabs={eventTabs} active={eventTab} onChange={setTab} label={t.outcomeTabs} idPrefix="m34-ev"/>
+     <TabPanel idPrefix="m34-ev" tabKey={eventTab} active>
+      <WorklistTable caption={history?t.historyOf:t.events} columns={eventColumns} rows={eventList} rowKey={e=>e.id}
+       state={eventList.length?undefined:{kind:"empty",message:t.none}}/>
+     </TabPanel>
+    </div>
+   </Panel>}
+   {collection==="events"&&shown&&<Panel title={t.details}>
+    <div className={styles.stack}>
+     <dl className={styles.facts}>{facts.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+     <div className={styles.actions}>
+      <Button icon={History} disabled={busy} onClick={()=>void timeline(shown.stream_id)}>{t.related}</Button>
+      <Button icon={ShieldCheck} disabled={busy} onClick={()=>void verify(shown.stream_id)}>{t.verify}</Button>
+     </div>
+    </div>
+   </Panel>}
+   {screen==="M34-S04"&&<Panel title={t.export} description={t.notSigned}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();requestExport();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.scope} columns={2}>
       {stream("export")}{codeInput("purpose",t.purpose,"export")}
-      <Input lang={lang} label={t.from} type="number" value={form.fromSequence} onChange={change("fromSequence")} error={rangeBad?t.rangeError:null}/>
-      <Input lang={lang} label={t.to} type="number" value={form.toSequence} onChange={change("toSequence")} error={rangeBad?t.rangeError:null}/>
+      <Field label={t.from} lang={lang} required error={attempted==="export"&&!rangeOk?t.rangeError:null}>
+       <input type="number" min={1} value={form.fromSequence} onChange={e=>change("fromSequence")(e.target.value)}/></Field>
+      <Field label={t.to} lang={lang} required error={attempted==="export"&&!rangeOk?t.rangeError:null}>
+       <input type="number" min={1} value={form.toSequence} onChange={e=>change("toSequence")(e.target.value)}/></Field>
      </FormSection>
      <FormSection legend={t.release} columns={2}>
       {codeInput("recipient",t.recipient,"export")}
-      <Input lang={lang} label={t.expires} type="datetime-local" value={form.expiresAt} onChange={change("expiresAt")}
-       error={attempted==="export"&&!(Date.parse(form.expiresAt)>Date.now())?t.expiryError:null}/>
+      <Field label={t.expires} lang={lang} required error={attempted==="export"&&!expiryOk?t.expiryError:null}>
+       <FacilityDateTimeInput lang={lang} required value={form.expiresAt} onChange={change("expiresAt")}/></Field>
+      <FormActions primary={t.request} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
      </FormSection>
-     <FormActions primary={t.request} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
     </form>
-    <h3>{t.review}</h3>
-    {requests.length===0?<p className={styles.muted} role="status">{t.none2}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-     <thead><tr><th scope="col">{t.select}</th><th scope="col">{t.purpose}</th><th scope="col">{t.recipient}</th><th scope="col">{t.range}</th><th scope="col">{t.status}</th></tr></thead>
-     <tbody>{[...requests].sort((a,b)=>Number(b.status==="PROPOSED")-Number(a.status==="PROPOSED")).map(e=><tr key={e.id}>
-      <td><button type="button" className={actions.secondary} aria-pressed={selectedRequest?.id===e.id}
-       onClick={()=>{setSelectedRequest(e);setManifest(null);}}><Eye aria-hidden="true"/>{streamLabel(e.stream_id,pool,name,lang)}</button></td>
-      <td>{codeLabel(e.purpose,lang)}</td><td>{codeLabel(e.recipient,lang)}</td><td>{e.from_sequence}–{e.to_sequence}</td><td>{codeLabel(e.status,lang)}</td>
-     </tr>)}</tbody></table></div>}
-    {selectedRequest&&<div className={styles.review}>
-     <p>{t.selected}: {streamLabel(selectedRequest.stream_id,pool,name,lang)} ({codeLabel(selectedRequest.status,lang)}){selectedRequest.expires_at?" · "+t.expires+" "+showTime(selectedRequest.expires_at):""}</p>
-     {selectedRequest.status==="PROPOSED"&&<>
-      {codeInput("reason",t.reason,"review")}
-      <div className={styles.actions}>
-       <button type="button" disabled={busy} onClick={()=>review(true)}><Check aria-hidden="true"/>{t.approve}</button>
-       <button type="button" className={actions.secondary} disabled={busy} onClick={()=>review(false)}><X aria-hidden="true"/>{t.deny}</button>
-      </div></>}
-     {selectedRequest.status==="APPROVED"&&<button type="button" onClick={()=>void viewManifest()}><FileText aria-hidden="true"/>
-      {t.manifest}</button>}
-     {manifest&&<div className={styles.details}>
-      <p className={manifest.signedObjectStatus==="NOT_CONNECTED"?styles.error:styles.alert} role="alert">
-       <strong>{t.signedLabel}: {manifest.signedObjectStatus}</strong>{" "}
-       {manifest.signedObjectStatus==="NOT_CONNECTED"?t.signedNOT_CONNECTED:t.signedOther+manifest.signedObjectStatus}</p>
-      <dl>
-       <div><dt>{t.manifestHash}</dt><dd><code>{manifest.manifestSha256}</code></dd></div>
-       <div><dt>{t.streamRef}</dt><dd>{streamLabel(manifest.streamId,pool,name,lang)}</dd></div>
-       <div><dt>{t.clinicalExported}</dt><dd>{manifest.clinicalDataExported?t.yes:t.no}</dd></div>
-       <div><dt>{t.expires}</dt><dd>{showTime(manifest.validUntil,{seconds:true})}</dd></div>
-      </dl></div>}
-    </div>}
-   </div>}
-   {screen==="M34-S05"&&<div className={styles.panel}>
-    <h2>{t.holds}</h2><p className={styles.muted}>{t.noDelete}</p>
-    {codeInput("rescindReason",t.rescindReason,"")}
-    {holds.length===0?<p className={styles.muted} role="status">{t.noHolds}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-     <caption>{t.holds}</caption>
-     <thead><tr><th scope="col">{t.stream}</th><th scope="col">{t.reason}</th><th scope="col">{t.authorityRef}</th>
-      <th scope="col">{t.status}</th><th scope="col">{t.review}</th></tr></thead>
-     <tbody>{holds.map(h=><tr key={h.hold_id}>
-      <td>{streamLabel(h.stream_id,pool,name,lang)}</td><td>{codeLabel(h.reason,lang)}</td><td>{h.authority_ref}</td>
-      <td>{h.rescinded_at?t.holdEnded:t.holdActive}</td>
-      <td>{!h.rescinded_at&&<button type="button" disabled={busy}
-       className={actions.secondary} aria-label={t.rescind+" "+h.authority_ref}
-       onClick={()=>setPending({message:t.rescindConfirm,
-        run:()=>void action("retention/holds/"+h.hold_id+"/rescind",{reason:form.rescindReason})})}><Undo2 aria-hidden="true"/>{t.rescind}</button>}</td>
-     </tr>)}</tbody>
-    </table></div>}
-    <nav className={styles.actions} aria-label={t.page}>
-     <button type="button" disabled={busy||holdPage===0} onClick={()=>setHoldPage(holdPage-1)}><ChevronLeft aria-hidden="true"/>{t.prevPage}</button>
-     <span aria-live="polite">{t.page} {holdPage+1}</span>
-     <button type="button" disabled={busy||!holdMore} onClick={()=>setHoldPage(holdPage+1)}><ChevronRight aria-hidden="true"/>{t.nextPage}</button>
-    </nav>
-    <p className={styles.muted}>{t.holdBlocks}</p>
+   </Panel>}
+   {screen==="M34-S04"&&requestsPanel}
+   {screen==="M34-S05"&&<Panel title={t.holds} description={t.holdBlocks}>
+    <div className={styles.stack}>
+     <WorklistTable caption={t.holds} columns={holdColumns} rows={holds} rowKey={h=>h.hold_id}
+      state={holds.length?undefined:{kind:"empty",message:t.noHolds}}/>
+     <Pager page={holdPage} more={holdMore} onPage={setHoldPage} busy={busy} lang={lang}/>
+     {holds.some(h=>!h.rescinded_at)&&<div className="form-stack">{codeInput("rescindReason",t.rescindReason,"rescind")}</div>}
+    </div>
+   </Panel>}
+   {screen==="M34-S05"&&<Panel title={t.placeHold}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();placeHold();}}>
-     <h3>{t.placeHold}</h3><RequiredNote lang={lang}/>
+     <RequiredNote lang={lang}/>
      <FormSection legend={t.holdForm} columns={2}>
       {stream("hold")}{codeInput("reason",t.reason,"hold")}
-      <Field label={t.authorityRef} lang={lang} required error={tried&&!authorityOk(form.authorityRef)?t.invalidAuthority:null}>
-       <input value={form.authorityRef} onChange={e=>change("authorityRef")(e.target.value)} autoComplete="off"
-        spellCheck={false} aria-invalid={tried&&!authorityOk(form.authorityRef)||undefined}/></Field>
+      <Field label={t.authorityRef} lang={lang} required error={attempted==="hold"&&!authorityOk(form.authorityRef)?t.invalidAuthority:null}>
+       <input value={form.authorityRef} maxLength={160} onChange={e=>change("authorityRef")(e.target.value)} autoComplete="off" spellCheck={false}/></Field>
+      <FormActions primary={t.placeHold} busyLabel={t.busy} busy={busy} icon={<Lock aria-hidden="true"/>}/>
      </FormSection>
-     <FormActions primary={t.placeHold} busyLabel={t.busy} busy={busy} icon={<Lock aria-hidden="true"/>}/>
     </form>
+   </Panel>}
+   {screen==="M34-S05"&&<Panel title={t.retention} description={t.noDelete}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();requestRetention();}}>
-     <h3>{t.retention}</h3>
-     <FormSection legend={t.review} columns={2}>
+     <FormSection legend={t.retention} columns={2}>
       {stream("retention")}{codeInput("policy",t.policy,"retention")}{codeInput("reason",t.reason,"retention")}
+      <FormActions primary={t.request} primaryClassName="button-secondary" busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
      </FormSection>
-     <FormActions primary={t.request} busyLabel={t.busy} busy={busy} icon={<Send aria-hidden="true"/>}/>
     </form>
-    {requests.length===0?<p className={styles.muted} role="status">{t.none2}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-     <thead><tr><th scope="col">{t.select}</th><th scope="col">{t.policy}</th><th scope="col">{t.reason}</th><th scope="col">{t.status}</th></tr></thead>
-     <tbody>{[...requests].sort((a,b)=>Number(b.status==="PROPOSED")-Number(a.status==="PROPOSED")).map(e=><tr key={e.id}>
-      <td><button type="button" className={actions.secondary} aria-pressed={selectedRequest?.id===e.id}
-       onClick={()=>setSelectedRequest(e)}><Eye aria-hidden="true"/>{streamLabel(e.stream_id,pool,name,lang)}</button></td>
-      <td>{codeLabel(e.policy,lang)}</td><td>{codeLabel(e.reason,lang)}</td><td>{codeLabel(e.status,lang)}</td></tr>)}</tbody>
-    </table></div>}
-    {selectedRequest?.status==="PROPOSED"&&<div className={styles.review}>
-     <p>{t.selected}: {streamLabel(selectedRequest.stream_id,pool,name,lang)}</p>
-     {codeInput("reason",t.reason,"review")}
-     <div className={styles.actions}>
-      <button type="button" disabled={busy} onClick={()=>review(true)}><Check aria-hidden="true"/>{t.approve}</button>
-      <button type="button" className={actions.secondary} disabled={busy} onClick={()=>review(false)}><X aria-hidden="true"/>{t.deny}</button>
-     </div></div>}
-   </div>}
+   </Panel>}
+   {screen==="M34-S05"&&requestsPanel}
   </>}
-  {notice&&state==="ready"&&<p className={styles.alert} role="status" aria-live="polite">{notice}</p>}
-  <Confirm open={pending!==null} message={pending?.message||""} title={t.confirmTitle} yes={t.confirm} no={t.cancel}
-   onNo={()=>setPending(null)} onYes={()=>{const p=pending;setPending(null);p?.run();}}/>
-  <p className={styles.footer}>{t.notProven} {t.noDelete}</p>
+  {dialog}
  </section>;
 }

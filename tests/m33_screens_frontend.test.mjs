@@ -11,10 +11,11 @@ test("M33-S01/S02/S04/S06/S07 and G-S09 are in the canonical register and routed
  for(const id of ["M33-S01","M33-S02","M33-S04","M33-S06","M33-S07"]){assert.ok(page.includes(id),id);assert.ok(ui.includes(id),id);}
 });
 test("workbench: EN/FR, loading/empty/error/forbidden/signin, confirmations, no unlabeled controls",()=>{
- for(const s of ["loading","signin","forbidden","error","none:","fr:{","alertdialog","aria-live",'role="status"',
+ for(const s of ["loading","signin","forbidden","error","none:","fr:{","useConfirmDialog","<AccessFrame",
   "confirmVerify","confirmApprove","confirmBgRevoke","bgAck","sessionsEmpty","noProcedures","bgNoEligible","rolesNone","aria-labelledby"])
   assert.ok(ui.includes(s),s);
  assert.ok(!/onClick=\{\(\)=>\{\}\}/.test(ui));
+ assert.ok(!/<nav|aria-current|slice\(0,8\)/.test(ui),"no in-page menu and no identifier fragments");
 });
 test("route is server-side, CSRF/origin guarded, identity only from the verified session, no secrets",()=>{
  for(const s of ["opsCheckOrigin","opsCheckCsrf","resolveAdminIdentity","m33_not_configured","rejectUnauthorized:true","MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL"])

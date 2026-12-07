@@ -1,9 +1,9 @@
 "use client";
-import {Activity,Archive,Ban,CalendarPlus,Check,ClipboardCheck,ClipboardList,Link2,Pause,Play,Plus,RefreshCw,RotateCw,Save,Send,UserPlus,X} from "lucide-react";
-import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {Archive,Ban,CalendarPlus,Check,FolderOpen,Link2,Pause,Play,Plus,RefreshCw,RotateCw,Save,Send,UserPlus,X} from "lucide-react";
+import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
-import {RefusalState} from "../app-shell/RefusalState";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -16,67 +16,63 @@ import {RequestFence} from "../../lib/specialty/request-fence";
 import {refusalText,statusLabel} from "../../lib/specialty/labels";
 import {useSpecialtyCommand} from "./useSpecialtyCommand";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {PatientBanner,StaffPicker,useConfirmDialog} from "../dashboards/kit";
-import {PatientPicker} from "../shared-pickers/pickers";
+import {Badge,Panel,PanelAction,PatientBanner,StaffPicker,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog} from "../dashboards/kit";
+import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
-import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {SPECIALTY_PACKAGES,packageName} from "../../lib/specialty/package-screens";
 import clinicalStyles from "./specialty-clinical.module.css";
-import actions from "../shared-pickers/actions.module.css";
 type Locale="en"|"fr";
-const SCREEN_ICONS={"M17-S01":ClipboardList,"M17-S02":UserPlus,"M17-S03":Activity,"M17-S04":ClipboardCheck};
-function NavIcon({id}:{id:Screen}){const Icon=SCREEN_ICONS[id];return <Icon size={20} aria-hidden="true"/>;}
-const screens:{id:Screen;en:string;fr:string}[]=[
- {id:"M17-S01",en:"Specialty service worklist",fr:"Liste de travail des spécialités"},
- {id:"M17-S02",en:"Specialty episode enrolment",fr:"Inscription à un épisode de spécialité"},
- {id:"M17-S03",en:"Specialty longitudinal overview",fr:"Vue longitudinale de la spécialité"},
- {id:"M17-S04",en:"Specialty outcome and closure",fr:"Résultat et clôture de l'épisode"}
-];
+/** The page heading is the sidebar label of the screen. */
+const screens:{id:Screen;en:string;fr:string}[]=(["M17-S01","M17-S02","M17-S03","M17-S04"] as const).map(id=>({id,en:screenLabel(id,"en"),fr:screenLabel(id,"fr")}));
+const secondary="button button-secondary";
+/** What the clinician typed, as the stored code: "Baseline review" is kept as BASELINE_REVIEW and shown back as words. */
+const toCode=(value:string)=>value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"");
+const words=(value:string)=>{const text=value.replace(/_+/g," ").toLowerCase();return text.charAt(0).toUpperCase()+text.slice(1);};
 const dictionary={
  en:{language:"Language",refresh:"Refresh",work:"Specialty episodes",select:"Open",status:"Status",pkg:"Package",
-  patient:"Patient",pathway:"Approved pathway",clinician:"Responsible clinician ID",start:"Episode start date",
-  referral:"Referral ID (optional)",team:"Team note (optional)",enrol:"Enrol patient",all:"All",dueOnly:"Follow-up due only",
-  empty:"No specialty episodes found.",noConfig:"No specialty package is activated for this facility. Packages, pathways and closure reasons must be configured and independently approved before enrolment.",
-  invalid:"Check the highlighted values: IDs, upper-case codes and required fields.",denied:"Action denied: ",success:"Server accepted the action.",
-  signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",unavailable:"Specialty service unavailable.",
-  loading:"Loading",noSelection:"Open an episode first.",kind:"Assessment kind code",content:"Clinician-authored assessment text",
+  patient:"Patient",pathway:"Approved pathway",clinician:"Responsible clinician",start:"Episode start date",
+  referral:"Referral reference (optional)",team:"Team note (optional)",enrol:"Enrol patient",all:"All",dueOnly:"Follow-up due",
+  empty:"No episodes in this list.",noConfig:"No specialty programme is active yet. An administrator must set one up before patients can be enrolled.",
+  invalid:"Check the highlighted fields.",denied:"Not saved: ",success:"Saved.",
+  signin:"Sign in to continue.",signinLink:"Sign in",forbidden:"You do not have access to these records. Ask your administrator.",unavailable:"The episodes could not be loaded. Nothing was changed.",
+  loading:"Loading…",noSelection:"Choose an episode to continue.",kind:"Assessment type",content:"Assessment",
   record:"Record assessment",supersedes:"Corrects assessment",none:"None",startTreatment:"Start treatment and follow-up",
-  followups:"Follow-ups",due:"Due date",purpose:"Purpose code",schedule:"Schedule follow-up",completed:"Mark completed",missed:"Mark missed",
-  links:"Shared orders and results (owned by other modules)",linkKind:"Link kind",ownerModule:"Owning service",extRef:"Reference ID",link:"Record link",
-  assessments:"Assessments",history:"Transition history",version:"Version",from:"From",to:"To",reason:"Reason",
-  closeTitle:"Close episode",closureReason:"Configured closure reason",outcomeText:"Outcome summary (clinician-authored)",
-  transfer:"Transfer facility ID (optional)",close:"Close episode",cancel:"Cancel enrolment (before assessment only)",
+  followups:"Follow-ups",due:"Due date",nextDue:"Next follow-up",purpose:"Purpose",schedule:"Schedule follow-up",completed:"Mark completed",missed:"Mark missed",
+  links:"Linked orders and results",linkKind:"Type",ownerModule:"Department",extRef:"Reference",link:"Record link",
+  assessments:"Assessments",history:"History",from:"From",to:"To",reason:"Reason",
+  closeTitle:"Close episode",closureReason:"Closure reason",outcomeText:"Outcome summary",
+  transfer:"Receiving facility reference (optional)",close:"Close episode",cancel:"Cancel enrolment (before assessment only)",
   confirmClose:"Close this episode? Closure is final and cannot be reopened.",confirmCancel:"Cancel this enrolment? This is final.",
-  config:"Configuration (maker-checker)",proposePkg:"Propose package activation",protocol:"Approved protocol reference",
+  config:"Programme settings",proposePkg:"Propose package activation",protocol:"Approved protocol reference",
   approve:"Approve",suspend:"Suspend",retire:"Retire",proposePath:"Propose pathway",pathCode:"Pathway code",pathVersion:"Pathway version",
   labelEn:"Label (English)",labelFr:"Label (French)",addReason:"Add closure reason",reasonCode:"Reason code",
-  notice:"No clinical protocol, score or threshold is built in. Packages, pathways and closure reasons are configured data approved by a second person. Orders and results stay with their owning modules.",
   legacyLink:"Historical link · owner confirmation unavailable",ownerUnavailable:"The owning service has not confirmed this record for this patient and episode.",
   withdrawnLink:"Withdrawn or changed by the owning service · do not rely on this link",referralUsed:"This referral already belongs to another specialty episode.",
-  unverified:"Patient identity could not be verified by the identity service.",
-  footer:"Not clinically accepted. Specialty protocols require independent clinical sign-off."},
+  unverified:"The patient's identity could not be checked. Nothing was saved.",episode:"Episode",directory:"Specialty programmes",
+  directoryLine:"Assessment · Treatment · Follow-up",linked:"Linked",correction:"correction",nameMissing:"Name not available",
+  noneYet:"Nothing recorded yet.",tryAgain:"Try again"},
  fr:{language:"Langue",refresh:"Actualiser",work:"Épisodes de spécialité",select:"Ouvrir",status:"État",pkg:"Programme",
-  patient:"Patient",pathway:"Parcours approuvé",clinician:"Identifiant du clinicien responsable",start:"Date de début",
-  referral:"Identifiant de référence (facultatif)",team:"Note d'équipe (facultatif)",enrol:"Inscrire le patient",all:"Tous",dueOnly:"Suivi échu seulement",
-  empty:"Aucun épisode de spécialité.",noConfig:"Aucun programme de spécialité n'est activé pour cet établissement. Programmes, parcours et motifs de clôture doivent être configurés et approuvés par une seconde personne avant l'inscription.",
-  invalid:"Vérifiez les valeurs : ID, codes en majuscules et champs obligatoires.",denied:"Action refusée : ",success:"Action acceptée par le serveur.",
-  signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",unavailable:"Service de spécialité indisponible.",
-  loading:"Chargement",noSelection:"Ouvrez d'abord un épisode.",kind:"Code du type d'évaluation",content:"Texte d'évaluation rédigé par le clinicien",
+  patient:"Patient",pathway:"Parcours approuvé",clinician:"Clinicien responsable",start:"Date de début",
+  referral:"Référence de l’orientation (facultatif)",team:"Note d'équipe (facultatif)",enrol:"Inscrire le patient",all:"Tous",dueOnly:"Suivi échu",
+  empty:"Aucun épisode dans cette liste.",noConfig:"Aucun programme de spécialité n’est encore actif. Un administrateur doit en configurer un avant toute inscription.",
+  invalid:"Vérifiez les champs signalés.",denied:"Non enregistré : ",success:"Enregistré.",
+  signin:"Connectez-vous pour continuer.",signinLink:"Se connecter",forbidden:"Vous n’avez pas accès à ces dossiers. Adressez-vous à votre administrateur.",unavailable:"Les épisodes n’ont pas pu être chargés. Rien n’a été modifié.",
+  loading:"Chargement…",noSelection:"Choisissez un épisode pour continuer.",kind:"Type d’évaluation",content:"Évaluation",
   record:"Enregistrer l'évaluation",supersedes:"Corrige l'évaluation",none:"Aucune",startTreatment:"Démarrer le traitement et le suivi",
-  followups:"Suivis",due:"Date d'échéance",purpose:"Code d'objet",schedule:"Planifier le suivi",completed:"Marquer réalisé",missed:"Marquer manqué",
-  links:"Demandes et résultats partagés (propriété d'autres modules)",linkKind:"Type de lien",ownerModule:"Service propriétaire",extRef:"Identifiant de référence",link:"Enregistrer le lien",
-  assessments:"Évaluations",history:"Historique des transitions",version:"Version",from:"De",to:"Vers",reason:"Motif",
-  closeTitle:"Clôturer l'épisode",closureReason:"Motif de clôture configuré",outcomeText:"Résumé du résultat (rédigé par le clinicien)",
-  transfer:"Identifiant de l'établissement de transfert (facultatif)",close:"Clôturer l'épisode",cancel:"Annuler l'inscription (avant évaluation seulement)",
+  followups:"Suivis",due:"Date d’échéance",nextDue:"Prochain suivi",purpose:"Objet",schedule:"Planifier le suivi",completed:"Marquer réalisé",missed:"Marquer manqué",
+  links:"Demandes et résultats liés",linkKind:"Type",ownerModule:"Service",extRef:"Référence",link:"Enregistrer le lien",
+  assessments:"Évaluations",history:"Historique",from:"De",to:"Vers",reason:"Motif",
+  closeTitle:"Clôturer l'épisode",closureReason:"Motif de clôture",outcomeText:"Résumé du résultat",
+  transfer:"Référence de l’établissement d’accueil (facultatif)",close:"Clôturer l'épisode",cancel:"Annuler l'inscription (avant évaluation seulement)",
   confirmClose:"Clôturer cet épisode ? La clôture est définitive.",confirmCancel:"Annuler cette inscription ? C'est définitif.",
-  config:"Configuration (double validation)",proposePkg:"Proposer l'activation d'un programme",protocol:"Référence du protocole approuvé",
+  config:"Réglages des programmes",proposePkg:"Proposer l'activation d'un programme",protocol:"Référence du protocole approuvé",
   approve:"Approuver",suspend:"Suspendre",retire:"Retirer",proposePath:"Proposer un parcours",pathCode:"Code du parcours",pathVersion:"Version du parcours",
   labelEn:"Libellé (anglais)",labelFr:"Libellé (français)",addReason:"Ajouter un motif de clôture",reasonCode:"Code du motif",
-  notice:"Aucun protocole, score ou seuil clinique n'est intégré. Programmes, parcours et motifs sont des données configurées approuvées par une seconde personne. Les demandes et résultats restent chez leurs modules propriétaires.",
   legacyLink:"Lien historique · confirmation du service indisponible",ownerUnavailable:"Le service responsable n’a pas confirmé ce dossier pour ce patient et cet épisode.",
   withdrawnLink:"Retiré ou modifié par le service responsable · ne pas se fier à ce lien",referralUsed:"Cette référence appartient déjà à un autre épisode de spécialité.",
-  unverified:"L'identité du patient n'a pas pu être vérifiée par le service d'identité.",
-  footer:"Non accepté cliniquement. Les protocoles de spécialité exigent une validation clinique indépendante."}
+  unverified:"L’identité du patient n’a pas pu être vérifiée. Rien n’a été enregistré.",episode:"Épisode",directory:"Programmes de spécialité",
+  directoryLine:"Évaluation · Traitement · Suivi",linked:"Liée",correction:"correction",nameMissing:"Nom non disponible",
+  noneYet:"Rien d’enregistré.",tryAgain:"Réessayer"}
 } as const;
 function Text({label,value,onChange,type,lang,required,hint,error}:{label:string;value:string;onChange:(v:string)=>void;type?:string;lang:Locale;required?:boolean;hint?:string;error?:string|null}){
  return <Field label={label} lang={lang} required={required} hint={hint} error={error}><input value={value} type={type??"text"} spellCheck={false}
@@ -96,7 +92,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  const command=useSpecialtyCommand(),{busy,pending}=command;const [notice,setNotice]=useState("");
  const lists=useRef(new RequestFence()),details=useRef(new RequestFence());
  useEffect(()=>()=>{lists.current.cancel();details.current.cancel();},[]);
- const [filter,setFilter]=useState(""),[pkgFilter,setPkgFilter]=useState(""),[dueOnly,setDueOnly]=useState(false);
+ const [tab,setTab]=useState("all"),[pkgFilter,setPkgFilter]=useState("");
  const [selected,setSelected]=useState<string>("");
  const [detail,setDetail]=useState<Detail|null>(null),[hist,setHist]=useState<History[]>([]);
  const detailAllergy=usePatientAllergyStatus(detail?.patient_ref??null,lang);
@@ -106,30 +102,34 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   protocol:"",pathCode:"",pathVersion:"1",labelEn:"",labelFr:"",cfgPackage:"",pathPackage:"",pathProtocol:"",newReason:"",reasonEn:"",reasonFr:""});
  const set=(k:string)=>(v:string)=>setF(s=>({...s,[k]:v}));
  const current=screens.find(x=>x.id===screen)!;
- const patientName=usePatientNames([...rows.map(r=>r.patient_ref),detail?.patient_ref]);
+ const identities=usePatientIdentities([...rows.map(r=>r.patient_ref),...(detail?[detail.patient_ref]:[])]);
+ const patientName=(ref:string)=>identities[ref]?.name?patientLabel(identities[ref],lang):t.nameMissing;
  const [s02Tab,setS02Tab]=useState<"enrol"|"config">("enrol");
  const [tried,setTried]=useState(false);
  const say=(en:string,fr:string)=>lang==="fr"?fr:en;
- const idHint=say("Identifier of 36 characters, as given by the hospital directory.","Identifiant de 36 caractères, tel qu'indiqué par l'annuaire de l'hôpital.");
+ const idHint=say("Copy the reference given by the receiving facility.","Copiez la référence fournie par l’établissement d’accueil.");
  const codeHint=say("Capital letters, digits and underscores.","Majuscules, chiffres et tirets bas.");
  const missing=(bad:boolean)=>tried&&bad?say("Complete this field.","Renseignez ce champ."):null;
- const badId=(v:string,optional?:boolean)=>tried&&!(optional&&!v)&&!uuid.test(v)?say("Enter a complete identifier.","Saisissez un identifiant complet."):null;
+ const badId=(v:string,optional?:boolean)=>tried&&!(optional&&!v)&&!uuid.test(v)?say("Choose a value from the list, or paste the complete reference.","Choisissez une valeur dans la liste ou collez la référence complète."):null;
  const mod=(code:string)=>{const found=OWNERS.find(o=>o[0]===code);return found?found[lang==="fr"?2:1]:code;};
  const reasonText=(code:string)=>{const found=cfg?.closureReasons.find(r=>r.code===code);return found?(lang==="fr"?found.label_fr:found.label_en):code;};
  const fail=useCallback((status:number,error:string)=>{
   setNotice(error);setState(status===401?"signin":status===403?"forbidden":"error");
  },[]);
- const refresh=useCallback(async()=>{
+ // The list is read whole and sorted here, so the tabs can show how many episodes wait in each state.
+ const refresh=useCallback(async(quiet?:boolean)=>{
   const request=lists.current.begin();
-  const query:Record<string,string|number>={limit:100};
-  if(filter)query.status=filter;if(pkgFilter)query.package=pkgFilter;if(dueOnly)query.followupDue="true";
-  const [list,conf]=await Promise.all([api<Row[]>("GET","list",{query,signal:request.signal}),api<Config>("GET","config",{signal:request.signal})]);
+  const [list,conf]=await Promise.all([api<Row[]>("GET","list",{query:{limit:100},signal:request.signal}),api<Config>("GET","config",{signal:request.signal})]);
   if(!request.current())return;
-  if(list.ok&&conf.ok){setRows(list.data);setCfg(conf.data);setState("ready");}
-  else if(!list.ok)fail(list.status,list.error);
-  else if(!conf.ok){setRows(list.ok?list.data:[]);setCfg(null);fail(conf.status,conf.error);}
- },[filter,pkgFilter,dueOnly,fail]);
+  if(list.ok&&conf.ok){setRows(list.data);setCfg(conf.data);setState("ready");return;}
+  const refused=!list.ok?list:!conf.ok?conf:null;
+  // A background refresh that fails for a passing reason keeps the list on screen; the next one tries again.
+  if(!refused||(quiet===true&&refused.status!==401&&refused.status!==403))return;
+  if(list.ok)setCfg(null);
+  fail(refused.status,refused.error);
+ },[fail]);
  useEffect(()=>{void refresh();},[refresh]);
+ useAutoRefresh(()=>{if(!busy&&!pending)void refresh(true);},state==="ready");
  useEffect(()=>{
   const id=takeEpisode();
   if(id)setSelected(id);
@@ -163,14 +163,16 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  };
  const assess=()=>{
   if(!need()||!detail)return;
-  if(!code.test(f.kind)||f.content.trim().length<1||(f.supersedes&&!uuid.test(f.supersedes))){setNotice(t.invalid);return;}
-  void run("assess/"+detail.id,{kindCode:f.kind,content:{text:f.content.trim()},supersedesId:f.supersedes||null});
+  const kind=toCode(f.kind);
+  if(!code.test(kind)||f.content.trim().length<1||(f.supersedes&&!uuid.test(f.supersedes))){setNotice(t.invalid);return;}
+  void run("assess/"+detail.id,{kindCode:kind,content:{text:f.content.trim()},supersedesId:f.supersedes||null});
  };
  const startTreatment=()=>{if(need()&&detail)void run("start/"+detail.id,{expectedVersion:detail.version});};
  const schedule=()=>{
   if(!need()||!detail)return;
-  if(!f.due||!code.test(f.purpose)){setNotice(t.invalid);return;}
-  void run("followup/"+detail.id,{dueOn:f.due,purposeCode:f.purpose});
+  const purpose=toCode(f.purpose);
+  if(!f.due||!code.test(purpose)){setNotice(t.invalid);return;}
+  void run("followup/"+detail.id,{dueOn:f.due,purposeCode:purpose});
  };
  const link=()=>{
   if(!need()||!detail)return;
@@ -180,7 +182,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  const close=async()=>{
   if(!need()||!detail)return;
   if(!code.test(f.reasonCode)||f.outcome.trim().length<1||(f.transfer&&!uuid.test(f.transfer))){setNotice(t.invalid);return;}
-  const ok=await ask({title:t.close,message:t.confirmClose,confirmLabel:t.close,tone:"danger"});
+  const ok=await ask({title:t.close,message:packageName(detail.package_code,lang)+". "+t.confirmClose,patientName:patientName(detail.patient_ref),confirmLabel:t.close,tone:"danger"});
   if(!ok)return;
   void run("close/"+detail.id,{expectedVersion:detail.version,closureReasonCode:f.reasonCode,
    transferFacility:f.transfer||null,outcome:{text:f.outcome.trim()}});
@@ -188,7 +190,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  const cancel=async()=>{
   if(!need()||!detail)return;
   if(!code.test(f.reasonCode)){setNotice(t.invalid);return;}
-  const ok=await ask({title:t.cancel,message:t.confirmCancel,confirmLabel:t.cancel,tone:"danger"});
+  const ok=await ask({title:t.cancel,message:packageName(detail.package_code,lang)+". "+t.confirmCancel,patientName:patientName(detail.patient_ref),confirmLabel:t.cancel,tone:"danger"});
   if(!ok)return;
   void run("cancel/"+detail.id,{expectedVersion:detail.version,reasonCode:f.reasonCode});
  };
@@ -196,55 +198,52 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  const activePkgs=(cfg?.packages??[]).filter(p=>p.status==="ACTIVE");
  const parsedOutcome=(s:string|null)=>{try{const x=s?JSON.parse(s):null;return x&&typeof x.text==="string"?x.text:s??"—";}catch{return s??"—";}};
  const ownerNote=(status:OwnerStatus|null)=>status==="CONFIRMED"?null:<> · {status==="WITHDRAWN"?<strong>{t.withdrawnLink}</strong>:t.legacyLink}</>;
- const selector=<label className={styles.field}>{t.select}
+ const selector=<Field label={t.episode} lang={lang}>
   <select value={selected} onChange={e=>{details.current.cancel();setDetail(null);setHist([]);setNotice("");setF(v=>({...v,kind:"",content:"",supersedes:"",due:"",purpose:"",ext:"",outcome:"",transfer:"",reasonCode:""}));setSelected(e.target.value);}}>
    <option value="">—</option>
    {rows.map(r=><option key={r.id} value={r.id}>{patientName(r.patient_ref)} · {packageName(r.package_code,lang)} · {statusLabel(r.status,lang)}</option>)}
-  </select></label>;
+  </select></Field>;
+ const shownRows=rows.filter(r=>!pkgFilter||r.package_code===pkgFilter);
+ const listTabs=[{key:"all",label:t.all,count:shownRows.length},{key:"due",label:t.dueOnly,count:shownRows.filter(r=>r.followups_due>0).length,urgent:shownRows.some(r=>r.followups_due>0)},
+  ...STATUSES.filter(x=>shownRows.some(r=>r.status===x)).map(x=>({key:x as string,label:statusLabel(x,lang),count:shownRows.filter(r=>r.status===x).length}))];
+ const activeTab=listTabs.some(x=>x.key===tab)?tab:"all";
+ // Episodes with a follow-up due come first, then the earliest next follow-up date.
+ const listed=shownRows.filter(r=>activeTab==="all"||(activeTab==="due"?r.followups_due>0:r.status===activeTab))
+  .sort((a,b)=>Number(b.followups_due>0)-Number(a.followups_due>0)||String(a.next_followup_due??"9").localeCompare(String(b.next_followup_due??"9")));
  return <section className={styles.root} data-workstation-state={state}>
   <div className={styles.head}><div><h1 data-screen-id={screen}>{current[lang]}</h1></div>
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <p className={styles.warning} role="note">{t.notice}</p>
-  <nav className={styles.nav} aria-label={lang==="fr"?"Postes de spécialité":"Specialty workstations"}>{screens.map(s=>
-   <Link key={s.id} href={screenPath(s.id)} data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}><NavIcon id={s.id}/>{s[lang]}</Link>)}</nav>
-  {state==="loading"&&<p role="status">{t.loading}…</p>}
-  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
-  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
-  <fieldset disabled={busy||!!pending} className={styles.commandScope}>{state==="ready"&&screen==="M17-S01"&&<div className={styles.panel}>
-   <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
-   <div className={styles.grid}>
-    <label className={styles.field}>{t.status}<select value={filter} onChange={e=>setFilter(e.target.value)}>
-     <option value="">{t.all}</option>{STATUSES.map(x=><option key={x} value={x}>{statusLabel(x,lang)}</option>)}</select></label>
-    <label className={styles.field}>{t.pkg}<select value={pkgFilter} onChange={e=>setPkgFilter(e.target.value)}>
-     <option value="">{t.all}</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></label>
-   </div>
-   <label><input type="checkbox" checked={dueOnly} onChange={e=>setDueOnly(e.target.checked)}/> {t.dueOnly}</label>
-   {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>{t.select}</th><th>{t.pkg}</th><th>{t.status}</th><th>{t.patient}</th><th>{t.followups}</th></tr></thead>
-    <tbody>{rows.map(r=><tr key={r.id}>
-     <td><Link href={screenPath("M17-S03")} onClick={e=>{setSelected(r.id);if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)handOffEpisode(r.id);}}>{t.select} {r.id.slice(0,8)}</Link></td>
-     <td>{packageName(r.package_code,lang)}</td><td>{statusLabel(r.status,lang)}</td><td>{patientName(r.patient_ref)}</td>
-     <td>{r.next_followup_due??"—"}{r.followups_due>0?" ("+r.followups_due+")":""}</td></tr>)}</tbody></table></div>}
-   <h3 style={{marginTop:"22px",marginBottom:"8px"}}>{lang==="fr"?"Programmes cliniques spécialisés":"Clinical specialty packages"}</h3>
-   <div className={clinicalStyles.pkgDirectory}>
-    {SPECIALTY_PACKAGES.map(pkg=>(
-     <Link key={pkg.prefix} href={screenPath(`${pkg.prefix}-S01`)} className={clinicalStyles.pkgCard}>
-      <strong>{pkg[lang]}</strong>
-      <span>{lang==="fr"?"Évaluation · Traitement · Suivi":"Assessment · Treatment · Follow-up"}</span>
-     </Link>
-    ))}
-   </div>
-  </div>}
+  {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
+  {state==="signin"&&<div role="alert"><StateMessage kind="login" message={t.signin} action={<a href="/login">{t.signinLink}</a>}/></div>}
+  {state==="forbidden"&&<div role="alert"><StateMessage kind="denied" message={t.forbidden}/></div>}
+  {state==="error"&&<div role="alert"><StateMessage kind="unavailable" message={t.unavailable} onRetry={()=>{setState("loading");void refresh();}} retryLabel={t.tryAgain}/></div>}
+  <fieldset disabled={busy||!!pending} className={styles.commandScope}>{state==="ready"&&screen==="M17-S01"&&<>
+   <Panel title={t.work} action={<PanelAction icon={RefreshCw} onClick={()=>void refresh()}>{t.refresh}</PanelAction>}>
+    <div className={styles.grid}><Field label={t.pkg} lang={lang}><select value={pkgFilter} onChange={e=>setPkgFilter(e.target.value)}>
+     <option value="">{t.all}</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></Field></div>
+    <TabList tabs={listTabs} active={activeTab} onChange={setTab} label={t.work} idPrefix="m17-list"/>
+    <TabPanel idPrefix="m17-list" tabKey={activeTab} active>
+     <WorklistTable caption={t.work} clinical rows={listed} rowKey={r=>r.id} rowTone={r=>r.followups_due>0?"warning":undefined}
+      state={listed.length===0?{kind:"empty",message:t.empty}:undefined} columns={[
+       {key:"patient",label:t.patient,render:r=>patientName(r.patient_ref)},
+       {key:"pkg",label:t.pkg,render:r=>packageName(r.package_code,lang)},
+       {key:"status",label:t.status,render:r=><Badge tone={r.status==="TREATMENT_FOLLOWUP"?"info":undefined}>{statusLabel(r.status,lang)}</Badge>},
+       {key:"due",label:t.nextDue,render:r=><>{r.next_followup_due??"—"}{r.followups_due>0&&<Badge tone="warning">{t.dueOnly}: {r.followups_due}</Badge>}</>},
+       {key:"open",label:t.select,render:r=><Link className={secondary} href={screenPath("M17-S03")} onClick={e=>{if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)handOffEpisode(r.id);}}><FolderOpen aria-hidden="true"/>{t.select}</Link>},
+      ]}/>
+    </TabPanel>
+   </Panel>
+   <Panel title={t.directory}>
+    <div className={clinicalStyles.pkgDirectory}>
+     {SPECIALTY_PACKAGES.map(pkg=><Link key={pkg.prefix} href={screenPath(`${pkg.prefix}-S01`)} className={clinicalStyles.pkgCard}><strong>{pkg[lang]}</strong><span>{t.directoryLine}</span></Link>)}
+    </div>
+   </Panel>
+  </>}
   {state==="ready"&&screen==="M17-S02"&&<div className={styles.panel}>
-   <div role="tablist" aria-label={lang==="fr"?"Sections d'inscription":"Enrolment sections"} className={clinicalStyles.tabBar}>
-    <button type="button" role="tab" aria-selected={s02Tab==="enrol"} className={clinicalStyles.tabBtn} onClick={()=>setS02Tab("enrol")}>{t.enrol}</button>
-    <button type="button" role="tab" aria-selected={s02Tab==="config"} className={clinicalStyles.tabBtn} onClick={()=>setS02Tab("config")}>{t.config}</button>
-   </div>
-   {s02Tab==="enrol"&&<div role="tabpanel">
-    <h2>{t.enrol}</h2>
-    {!activePkgs.length&&<p role="status" className={styles.muted}>{t.noConfig}</p>}
+   <TabList tabs={[{key:"enrol" as const,label:t.enrol},{key:"config" as const,label:t.config}]} active={s02Tab} onChange={setS02Tab} label={current[lang]} idPrefix="m17-s02"/>
+   {s02Tab==="enrol"&&<TabPanel idPrefix="m17-s02" tabKey="enrol" active>
+    {!activePkgs.length&&<StateMessage kind="unavailable" message={t.noConfig}/>}
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();enrol();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.patient}>
@@ -263,13 +262,12 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
      </FormSection>
      <FormActions primary={t.enrol} icon={<UserPlus aria-hidden="true"/>} busy={busy}/>
     </form>
-   </div>}
-   {s02Tab==="config"&&<div role="tabpanel">
-    <h2>{t.config}</h2>
-    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pkg}</th><th>{t.protocol}</th><th>{t.status}</th><th/></tr></thead>
+   </TabPanel>}
+   {s02Tab==="config"&&<TabPanel idPrefix="m17-s02" tabKey="config" active>
+    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pkg}</th><th>{t.protocol}</th><th>{t.status}</th><th>{say("Action","Action")}</th></tr></thead>
      <tbody>{(cfg?.packages??[]).map(p=><tr key={p.id}><td>{packageName(p.package_code,lang)}</td><td>{p.protocol_ref}</td><td>{statusLabel(p.status,lang)}</td><td>
-      {p.status!=="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
-      {p.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>{void ask({title:t.suspend,message:`${t.suspend} ${packageName(p.package_code,lang)}?`,confirmLabel:t.suspend,tone:"danger"}).then(ok=>{if(ok)void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});});}}><Pause aria-hidden="true"/>{t.suspend}</button>}
+      {p.status!=="ACTIVE"&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
+      {p.status==="ACTIVE"&&<button type="button" className={secondary} disabled={busy} onClick={()=>{void ask({title:t.suspend,message:`${t.suspend} ${packageName(p.package_code,lang)}?`,confirmLabel:t.suspend,tone:"danger"}).then(ok=>{if(ok)void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});});}}><Pause aria-hidden="true"/>{t.suspend}</button>}
      </td></tr>)}</tbody></table></div>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.cfgPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.cfgPackage))||f.protocol.trim().length<3){setNotice(t.invalid);return;}void run("cfg-package",{packageCode:f.cfgPackage,protocolRef:f.protocol.trim()},()=>setF(s=>({...s,cfgPackage:"",protocol:""})));}}>
      <FormSection legend={t.proposePkg} columns={2}>
@@ -277,11 +275,11 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
        <option value="">—</option>{PACKAGES.map(x=><option key={x} value={x}>{packageName(x,lang)}</option>)}</select></Field>
       <Text lang={lang} label={t.protocol} value={f.protocol} onChange={set("protocol")} required/>
      </FormSection>
-     <FormActions primary={t.proposePkg} icon={<Send aria-hidden="true"/>} busy={busy}/></form>
-    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th/></tr></thead>
+     <FormActions primary={t.proposePkg} icon={<Send aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
+    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th>{say("Action","Action")}</th></tr></thead>
      <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{p.pathway_code} v{p.pathway_version}</td><td>{packageName(p.package_code,lang)}</td><td>{statusLabel(p.status,lang)}</td><td>
-      {p.status==="PROPOSED"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
-      {p.status==="APPROVED"&&<button type="button" disabled={busy} onClick={()=>{void ask({title:t.retire,message:`${t.retire} ${p.pathway_code} v${p.pathway_version}?`,confirmLabel:t.retire,tone:"danger"}).then(ok=>{if(ok)void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});});}}><Archive aria-hidden="true"/>{t.retire}</button>}
+      {p.status==="PROPOSED"&&<button type="button" className={secondary} disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}><Check aria-hidden="true"/>{t.approve}</button>}
+      {p.status==="APPROVED"&&<button type="button" className={secondary} disabled={busy} onClick={()=>{void ask({title:t.retire,message:`${t.retire} ${p.pathway_code} v${p.pathway_version}?`,confirmLabel:t.retire,tone:"danger"}).then(ok=>{if(ok)void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});});}}><Archive aria-hidden="true"/>{t.retire}</button>}
      </td></tr>)}</tbody></table></div>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if((!PACKAGES.includes(f.pathPackage as (typeof PACKAGES)[number])&&!SPECIALTY_PACKAGES.some(sp=>sp.code===f.pathPackage))||!code.test(f.pathCode)||f.labelEn.trim().length<3||f.labelFr.trim().length<3||f.pathProtocol.trim().length<3||!(Number(f.pathVersion)>=1)){setNotice(t.invalid);return;}
      void run("cfg-pathway",{packageCode:f.pathPackage,pathwayCode:f.pathCode,pathwayVersion:Number(f.pathVersion),labelEn:f.labelEn.trim(),labelFr:f.labelFr.trim(),protocolRef:f.pathProtocol.trim()},()=>setF(s=>({...s,pathCode:"",pathVersion:"1",labelEn:"",labelFr:"",pathProtocol:""})));}}>
@@ -293,43 +291,43 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <Text lang={lang} label={t.pathVersion} type="number" value={f.pathVersion} onChange={set("pathVersion")} required/>
       <Text lang={lang} label={t.labelEn} value={f.labelEn} onChange={set("labelEn")} required/><Text lang={lang} label={t.labelFr} value={f.labelFr} onChange={set("labelFr")} required/>
      </FormSection>
-     <FormActions primary={t.proposePath} icon={<Send aria-hidden="true"/>} busy={busy}/></form>
+     <FormActions primary={t.proposePath} icon={<Send aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!code.test(f.newReason)||f.reasonEn.trim().length<3||f.reasonFr.trim().length<3){setNotice(t.invalid);return;}
      void run("cfg-reason",{code:f.newReason,labelEn:f.reasonEn.trim(),labelFr:f.reasonFr.trim()},()=>setF(s=>({...s,newReason:"",reasonEn:"",reasonFr:""})));}}>
      <FormSection legend={t.addReason} columns={2}><Text lang={lang} label={t.reasonCode} value={f.newReason} onChange={set("newReason")} required hint={codeHint}/>
       <Text lang={lang} label={t.labelEn} value={f.reasonEn} onChange={set("reasonEn")} required/><Text lang={lang} label={t.labelFr} value={f.reasonFr} onChange={set("reasonFr")} required/></FormSection>
-     <FormActions primary={t.addReason} icon={<Plus aria-hidden="true"/>} busy={busy}/></form>
-   </div>}
+     <FormActions primary={t.addReason} icon={<Plus aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>
+   </TabPanel>}
   </div>}
   {state==="ready"&&(screen==="M17-S03"||screen==="M17-S04")&&<div className={styles.panel}>
    {selector}
-   {!selected&&<p role="status">{t.noSelection}</p>}
-   {detail&&<PatientBanner name={patientName(detail.patient_ref)} identifier={detail.patient_ref.slice(0,8)} demographics={`${packageName(detail.package_code,lang)} · ${statusLabel(detail.status,lang)} · v${detail.version}`} allergy={detailAllergy} lang={lang}/>}
+   {!selected&&<StateMessage kind="empty" message={t.noSelection}/>}
+   {selected&&!detail&&!notice&&<StateMessage kind="loading" message={t.loading}/>}
+   {detail&&<PatientBanner name={patientName(detail.patient_ref)} demographics={`${packageName(detail.package_code,lang)} · ${statusLabel(detail.status,lang)}`} allergy={detailAllergy} lang={lang}/>}
    {detail&&<dl><div><dt>{t.pkg}</dt><dd>{packageName(detail.package_code,lang)}</dd></div><div><dt>{t.status}</dt><dd>{statusLabel(detail.status,lang)}</dd></div>
-    <div><dt>{t.version}</dt><dd>{detail.version}</dd></div><div><dt>{t.patient}</dt><dd>{patientName(detail.patient_ref)}</dd></div>
-    {detail.referral_ref&&<div><dt>{lang==="fr"?"Référence":"Referral"}</dt><dd>{detail.referral_ref.slice(0,8)}{ownerNote(detail.referral_owner_status)}</dd></div>}
+    {detail.referral_ref&&<div><dt>{lang==="fr"?"Orientation":"Referral"}</dt><dd>{t.linked}{ownerNote(detail.referral_owner_status)}</dd></div>}
     {detail.closure_reason_code&&<div><dt>{t.reason}</dt><dd>{reasonText(detail.closure_reason_code)}</dd></div>}
     {detail.outcome&&<div><dt>{t.outcomeText}</dt><dd>{parsedOutcome(detail.outcome)}</dd></div>}</dl>}
    {detail&&screen==="M17-S03"&&<>
     <h2>{t.assessments} ({detail.assessments.length})</h2>
-    <ul>{detail.assessments.map(a=><li key={a.id}>{a.kind_code} · {showTime(a.recorded_at,{seconds:true})} · {parsedOutcome(a.content)}{a.supersedes_id?" ↺ "+a.supersedes_id.slice(0,8):""}</li>)}</ul>
+    {!detail.assessments.length?<StateMessage kind="empty" message={t.noneYet}/>:<ul>{detail.assessments.map(a=><li key={a.id}>{words(a.kind_code)} · {showTime(a.recorded_at)} · {parsedOutcome(a.content)}{a.supersedes_id?" ("+t.correction+")":""}</li>)}</ul>}
     {["REGISTERED","ASSESSED","TREATMENT_FOLLOWUP"].includes(detail.status)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();assess();}}>
      <RequiredNote lang={lang}/>
-     <FormSection legend={t.record} columns={2}><Text lang={lang} label={t.kind} value={f.kind} onChange={set("kind")} required hint={codeHint}/>
+     <FormSection legend={t.record} columns={2}><Text lang={lang} label={t.kind} value={f.kind} onChange={set("kind")} required/>
       <Field label={t.supersedes} lang={lang}><select value={f.supersedes} onChange={e=>set("supersedes")(e.target.value)}>
-       <option value="">{t.none}</option>{detail.assessments.map(a=><option key={a.id} value={a.id}>{a.kind_code} · {showTime(a.recorded_at,{seconds:true})}</option>)}</select></Field>
+       <option value="">{t.none}</option>{detail.assessments.map(a=><option key={a.id} value={a.id}>{words(a.kind_code)} · {showTime(a.recorded_at)}</option>)}</select></Field>
       <Field label={t.content} lang={lang} required wide><textarea rows={5} value={f.content} onChange={e=>set("content")(e.target.value)}/></Field></FormSection>
-     <FormActions primary={t.record} icon={<Save aria-hidden="true"/>} busy={busy}/></form>}
+     <FormActions primary={t.record} icon={<Save aria-hidden="true"/>} busy={busy} primaryClassName={detail.status==="ASSESSED"?secondary:undefined}/></form>}
     {detail.status==="ASSESSED"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={startTreatment}><Play aria-hidden="true"/>{t.startTreatment}</button></div>}
     <h2>{t.followups}</h2>
-    <ul>{detail.followups.map(x=><li key={x.id}>{x.due_on} · {x.purpose_code} · {statusLabel(x.status,lang)}{x.status==="SCHEDULED"&&<>{" "}
-     <button type="button" disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"COMPLETED"})}><Check aria-hidden="true"/>{t.completed}</button>{" "}
-     <button type="button" disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"MISSED"})}><X aria-hidden="true"/>{t.missed}</button></>}</li>)}</ul>
+    {!detail.followups.length?<StateMessage kind="empty" message={t.noneYet}/>:<ul>{detail.followups.map(x=><li key={x.id}>{x.due_on} · {words(x.purpose_code)} · {statusLabel(x.status,lang)}{x.status==="SCHEDULED"&&<>{" "}
+     <button type="button" className={secondary} disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"COMPLETED"})}><Check aria-hidden="true"/>{t.completed}</button>{" "}
+     <button type="button" className={secondary} disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"MISSED"})}><X aria-hidden="true"/>{t.missed}</button></>}</li>)}</ul>}
     {detail.status==="TREATMENT_FOLLOWUP"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();schedule();}}>
-     <FormSection legend={t.schedule} columns={2}><Text lang={lang} label={t.due} type="date" value={f.due} onChange={set("due")} required/><Text lang={lang} label={t.purpose} value={f.purpose} onChange={set("purpose")} required hint={codeHint}/></FormSection>
+     <FormSection legend={t.schedule} columns={2}><Text lang={lang} label={t.due} type="date" value={f.due} onChange={set("due")} required/><Text lang={lang} label={t.purpose} value={f.purpose} onChange={set("purpose")} required/></FormSection>
      <FormActions primary={t.schedule} icon={<CalendarPlus aria-hidden="true"/>} busy={busy}/></form>}
     <h2>{t.links}</h2>
-    <ul>{detail.orderLinks.map(o=><li key={o.id}>{LINK_KINDS[o.link_kind]?.[lang==="fr"?1:0]??o.link_kind} · {mod(o.owner_module)} · {o.external_ref.slice(0,8)}{ownerNote(o.owner_status)}</li>)}</ul>
+    <ul>{detail.orderLinks.map(o=><li key={o.id}>{LINK_KINDS[o.link_kind]?.[lang==="fr"?1:0]??o.link_kind} · {mod(o.owner_module)}{ownerNote(o.owner_status)}</li>)}</ul>
     {!["CLOSED","CANCELLED"].includes(detail.status)&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();link();}}>
      <FormSection legend={t.link} columns={2}>
       <Field label={t.linkKind} lang={lang} required><select value={f.linkKind} onChange={e=>set("linkKind")(e.target.value)}>
@@ -337,10 +335,10 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <Field label={t.ownerModule} lang={lang} required><select value={f.owner} onChange={e=>set("owner")(e.target.value)}>
        <option value="">—</option>{OWNERS.map(o=><option key={o[0]} value={o[0]}>{o[lang==="fr"?2:1]}</option>)}</select></Field>
       <Text lang={lang} label={t.extRef} value={f.ext} onChange={set("ext")} required hint={say("Copy the reference from the owning record.","Copiez la référence depuis le dossier d'origine.")}/></FormSection>
-     <FormActions primary={t.link} icon={<Link2 aria-hidden="true"/>} busy={busy}/></form>}
+     <FormActions primary={t.link} icon={<Link2 aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>}
     <h2>{t.history}</h2>
-    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.from}</th><th>{t.to}</th><th>{t.version}</th><th>{t.reason}</th></tr></thead>
-     <tbody>{hist.map(h=><tr key={h.version}><td>{statusLabel(h.from_status,lang)}</td><td>{statusLabel(h.to_status,lang)}</td><td>{h.version}</td><td>{h.reason_code?reasonText(h.reason_code):"—"}</td></tr>)}</tbody></table></div>
+    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.from}</th><th>{t.to}</th><th>{t.reason}</th></tr></thead>
+     <tbody>{hist.map(h=><tr key={h.version}><td>{statusLabel(h.from_status,lang)}</td><td>{statusLabel(h.to_status,lang)}</td><td>{h.reason_code?reasonText(h.reason_code):"—"}</td></tr>)}</tbody></table></div>
    </>}
    {detail&&screen==="M17-S04"&&<>
     <h2>{t.closeTitle}</h2>
@@ -352,14 +350,13 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <Text lang={lang} label={t.transfer} value={f.transfer} onChange={set("transfer")} hint={idHint}/>
       <Field label={t.outcomeText} lang={lang} required={detail.status==="TREATMENT_FOLLOWUP"} wide><textarea rows={5} value={f.outcome} onChange={e=>set("outcome")(e.target.value)}/></Field></FormSection>
      {detail.status==="TREATMENT_FOLLOWUP"?<FormActions primary={t.close} icon={<Check aria-hidden="true"/>} busy={busy}/>
-      :<div className={styles.actions}><button type="button" className={actions.secondary} disabled={busy} onClick={()=>void cancel()}><Ban aria-hidden="true"/>{t.cancel}</button></div>}
-    </form>:<p role="status">{statusLabel(detail.status,lang)}</p>}
+      :<div className={styles.actions}><button type="button" className="button button-danger" disabled={busy} onClick={()=>void cancel()}><Ban aria-hidden="true"/>{t.cancel}</button></div>}
+    </form>:<StateMessage kind="empty" message={statusLabel(detail.status,lang)}/>}
    </>}
   </div>}
   </fieldset>
-  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Résultat non confirmé. Vérifiez la même demande avant toute nouvelle action.":"Outcome not confirmed. Resolve the same request before another action."}</p><button type="button" disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(t.denied+refusalText(r.error,lang));})}><RotateCw aria-hidden="true"/>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
+  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Nous ne savons pas si la dernière action a été enregistrée. Réessayez-la avant toute autre action.":"We could not tell whether your last action was saved. Retry it before doing anything else."}</p><button type="button" className={secondary} disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(t.denied+refusalText(r.error,lang));})}><RotateCw aria-hidden="true"/>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
-  <p className={styles.footer}>{t.footer}</p>
   {dialog}
  </section>;
 }

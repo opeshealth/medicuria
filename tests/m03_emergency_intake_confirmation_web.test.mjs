@@ -13,15 +13,15 @@ test("EN and FR dictionaries carry the same keys, including the confirmation and
  assert.ok(ui.includes("assess:\"Commencer l’évaluation de triage\"")&&ui.includes("another:\"Enregistrer une autre arrivée\""));
 });
 test("after success the primary action opens M03-S03 with the case selected and the secondary resets for another arrival",()=>{
- assert.ok(ui.includes('screenPath("M03-S03")+"?"+new URLSearchParams({patient:d.patientId,case:d.caseId})'));
- assert.ok(/<Link className=\{styles\.linkPrimary\} href=\{assessHref\(done\)\}>(?:<[A-Za-z]+ aria-hidden="true"\/>)?\{t\.assess\}<\/Link>/.test(ui));
- assert.ok(/<button className=\{act\.secondary\} type="button" onClick=\{nextPatient\}>\{t\.another\}<\/button>/.test(ui));
+ assert.ok(ui.includes('screenPath("M03-S03")+"?"+caseParams(d)')&&ui.includes('new URLSearchParams({patient:d.patientId,case:d.caseId})'));
+ assert.ok(ui.includes('<Link className={styles.linkPrimary} href={assessHref(done)} onClick={handoff(done.patientId)}><ClipboardCheck aria-hidden="true"/>{t.assess}</Link>'));
+ assert.ok(ui.includes('<button className={act.secondary} type="button" onClick={()=>void nextPatient()}><UserPlus aria-hidden="true"/>{t.another}</button>'));
  assert.ok(!/<dd>\{done\.(patientId|caseId)\}<\/dd>/.test(ui),"raw UUIDs are not displayed");
  assert.ok(!/clipboard/.test(ui));
 });
 test("inline field validation is announced per field and styled at 14px+ with 48px targets",()=>{
  for(const id of ["ei-dob-err","ei-age-err","ei-name-err"])assert.ok(ui.includes(`aria-describedby={err==="${id.split("-")[1]}"?"${id}":undefined}`),id);
- assert.ok(/\.fieldError\{[^}]*font-size:\.875rem/.test(css));
- assert.ok(/\.root button\{min-height:48px\}/.test(css)&&/@media\(max-width:700px\)/.test(css));
+ assert.ok(/\.fieldError\{[^}]*font-size:var\(--type-label\)/.test(css));
+ assert.ok(css.includes(".root button{min-height:var(--control-height-touch)}")&&/@media\(max-width:700px\)/.test(css));
  assert.ok(!/synthetic|demo/i.test(ui));
 });

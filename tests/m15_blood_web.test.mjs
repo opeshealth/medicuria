@@ -15,8 +15,9 @@ test("M15 canonical screens are all mounted on the blood bank workbench",()=>{
  assert.ok(page.includes('redirect(screenPath(screen))'));
  assert.ok(read(root+"app/workforce/clinical/[screenId]/page.tsx").includes('screen.module==="M15")return <BloodBankWorkbench'));
  assert.ok(!ui.includes('<option value="fr">Francais</option>'),"the French option is spelled with its cedilla");
- for(const needed of ['<option value="fr">Français</option>',"aria-current","aria-live",'role="status"','role="alert"',"window.confirm","bedside_identity_mismatch","not configured".slice(0,0)])assert.ok(ui.includes(needed),needed);
+ for(const needed of ['<option value="fr">Français</option>',"<TabList","<SearchFilterBar","<PatientBanner","<StateMessage","aria-live",'role="status"','role="alert"',"useConfirmDialog","useAutoRefresh","bedside_identity_mismatch","not configured".slice(0,0)])assert.ok(ui.includes(needed),needed);
  assert.ok(!ui.includes("mockData")&&!ui.includes("localStorage"));
+ assert.ok(!ui.includes("window.confirm")&&!ui.includes("style={"),"confirmations use the shared dialog and nothing is styled inline");
 });
 test("M15 browser BFF is authenticated, CSRF protected and exposes no evidence route nor a direct authority write",async()=>{
  const proxy=read(root+"app/api/m15/proxy/[...segments]/route.ts");

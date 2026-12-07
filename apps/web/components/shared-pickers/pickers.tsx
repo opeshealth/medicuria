@@ -4,6 +4,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useRef,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
+import css from "./pickers.module.css";
 
 /** M01-M06 patient, encounter, ward and triage-case pickers. They replace free-typed identifiers. Data comes only from authorized same-origin BFF routes, and every
  * refusal is shown as what it is: search that is not configured or not permitted is reported, never hidden behind an empty list. The server stays authoritative. */
@@ -16,21 +17,20 @@ export type EncounterRow={patientId:string;encounterId:string;stage:string;revis
 export type WardRow={wardId:string;ward:string;name:string;free?:number};
 export type TriageRow={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean};
 const text={
- en:{patient:"Patient",encounter:"Encounter",ward:"Ward",triageCase:"Triage case",none:"Select",name:"Legal name",dob:"Date of birth (optional)",needDob:"Enter a name or date of birth to search.",search:"Search by name",list:"Patients",unnamed:"Name not shown",ref:"Ref",
+ en:{patient:"Patient",encounter:"Encounter",ward:"Ward",triageCase:"Triage case",none:"Select",name:"Patient name",dob:"Date of birth (optional)",needDob:"Enter a name or date of birth to search.",search:"Search",list:"Matching patients",unnamed:"Name not shown",ref:"Ref",
   noSearch:"Name search is not configured for this facility. Choose from the facility list.",cannotSearch:"Your role cannot search patients by name. Choose from the facility list.",noResults:"No patient matched. Absence of a match is not proof that the patient is absent.",
   searchFail:"Name search is unavailable.",listSignin:"Hospital sign-in required.",listDenied:"Your role cannot list patients.",listFail:"Patient list unavailable.",listEmpty:"No patients in your facility list.",selected:"Selected",
   encPick:"Select a patient first.",encEmpty:"No encounter is visible for this patient in your care scope.",encDenied:"Your role cannot list encounters, or the patient is outside your care scope.",encFail:"Encounter list unavailable.",started:"started",notStarted:"not started",
   wardDenied:"Your role cannot list wards.",wardFail:"Ward list unavailable.",wardEmpty:"No wards in your facility.",free:"free",
   caseEmpty:"No triage cases are visible in your care scope.",caseDenied:"Your role cannot view the triage queue.",caseFail:"Triage queue unavailable.",caseTrunc:"The list was truncated by the service; not every case is shown.",arrived:"arrived"},
- fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom légal",dob:"Date de naissance (facultative)",needDob:"Saisissez un nom ou une date de naissance pour rechercher.",search:"Rechercher par nom",list:"Patients",unnamed:"Nom non affiché",ref:"Réf",
+ fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom du patient",dob:"Date de naissance (facultative)",needDob:"Saisissez un nom ou une date de naissance pour rechercher.",search:"Rechercher",list:"Patients correspondants",unnamed:"Nom non affiché",ref:"Réf",
   noSearch:"La recherche par nom n'est pas configurée pour cet établissement. Choisissez dans la liste.",cannotSearch:"Votre rôle ne permet pas de rechercher un patient par nom. Choisissez dans la liste.",noResults:"Aucun patient trouvé. L'absence de résultat ne prouve pas que le patient est absent.",
   searchFail:"Recherche par nom indisponible.",listSignin:"Connexion hospitalière requise.",listDenied:"Votre rôle ne permet pas de lister les patients.",listFail:"Liste des patients indisponible.",listEmpty:"Aucun patient dans la liste de votre établissement.",selected:"Sélection",
   encPick:"Choisissez d'abord un patient.",encEmpty:"Aucune consultation visible pour ce patient dans votre périmètre de soins.",encDenied:"Votre rôle ne permet pas de lister les consultations, ou le patient est hors de votre périmètre.",encFail:"Liste des consultations indisponible.",started:"début",notStarted:"non démarrée",
   wardDenied:"Votre rôle ne permet pas de lister les services.",wardFail:"Liste des services indisponible.",wardEmpty:"Aucun service dans votre établissement.",free:"libres",
   caseEmpty:"Aucun dossier de triage visible dans votre périmètre de soins.",caseDenied:"Votre rôle ne permet pas de voir la file de triage.",caseFail:"File de triage indisponible.",caseTrunc:"La liste a été tronquée par le service ; tous les dossiers ne sont pas affichés.",arrived:"arrivée"}
 } as const;
-const box={display:"grid",gap:"0.3rem"} as const;
-const when=(v:string|null|undefined,lang:PickerLocale)=>{if(!v)return "—";return showTime(v);};
+const when=(v:string|null|undefined)=>v?showTime(v):"—";
 
 /** Picks one patient by keyed name search or from the facility list. onChange receives the canonical patient id. */
 export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=false,"aria-describedby":describedBy}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;includeMerged?:boolean;"aria-describedby"?:string}){
@@ -68,22 +68,22 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
  })();return()=>{live=false;};},[optionKey]);// eslint-disable-line react-hooks/exhaustive-deps
  const rowLabel=(id:string)=>{const d=names[id];return (d?.legalName??t.unnamed)+" · "+(d?.dateOfBirth??"—")+" · "+t.ref+" "+id.slice(0,8).toUpperCase();};
  const known=!value||options.some(r=>r.patientId===value);
- return <div style={box} data-patient-picker={id}>
-  <span>{label??t.patient}</span>
-  <div style={{display:"flex",gap:"0.4rem",flexWrap:"wrap",alignItems:"end"}}>
-   <label htmlFor={id+"-name"} style={box}>{t.name}<input id={id+"-name"} value={name} maxLength={200} autoComplete="off" onChange={e=>setName(e.target.value)}/></label>
-   <label htmlFor={id+"-dob"} style={box}>{t.dob}<input id={id+"-dob"} type="date" value={dob} onChange={e=>setDob(e.target.value)}/></label>
-   <button type="button" disabled={busy||!name.trim()} onClick={()=>void search()} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:"var(--space-2)"}}><SearchIcon size={20} aria-hidden="true"/>{t.search}</button>
+ return <div className={css.picker} data-patient-picker={id} role="group" aria-labelledby={id+"-group"}>
+  <span id={id+"-group"} className={css.legend}>{label??t.patient}</span>
+  <div className={css.search}>
+   <label htmlFor={id+"-name"} className={css.label}>{t.name}<input id={id+"-name"} value={name} maxLength={200} autoComplete="off" onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();void search();}}}/></label>
+   <label htmlFor={id+"-dob"} className={css.label}>{t.dob}<input id={id+"-dob"} type="date" value={dob} onChange={e=>setDob(e.target.value)}/></label>
+   <button type="button" className="button-secondary" disabled={busy||!name.trim()} aria-busy={busy||undefined} onClick={()=>void search()}><SearchIcon aria-hidden="true"/>{t.search}</button>
   </div>
-  {note&&<p role="status" aria-live="polite">{note}</p>}
-  <label htmlFor={id} style={box}>{t.list}
+  {note&&<p className={css.note} role="status" aria-live="polite">{note}</p>}
+  <label htmlFor={id} className={css.label}>{t.list}
    <select id={id} value={value} aria-describedby={describedBy} onChange={e=>onChange(e.target.value)}>
     <option value="">{t.none}</option>
     {!known&&<option value={value}>{detail?.patient===value?(detail.data.legalName??t.unnamed)+" · "+(detail.data.dateOfBirth??"—")+" · ":""}{t.ref+" "+value.slice(0,8).toUpperCase()}</option>}
     {options.map(r=><option key={r.patientId} value={r.patientId}>{rowLabel(r.patientId)}</option>)}
    </select></label>
-  {listNote&&<p role="status">{listNote}</p>}
-  {value&&detail?.patient===value&&<p>{t.selected}: <strong>{detail.data.legalName??"—"}</strong>{detail.data.dateOfBirth?" · "+detail.data.dateOfBirth:""}</p>}
+  {listNote&&<p className={css.note} role="status">{listNote}</p>}
+  {value&&detail?.patient===value&&<p className={css.note}>{t.selected}: <strong>{detail.data.legalName??"—"}</strong>{detail.data.dateOfBirth?" · "+detail.data.dateOfBirth:""}</p>}
  </div>;
 }
 
@@ -118,14 +118,14 @@ export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoa
  const rows=current?result.rows:[];
  const note=current?result.note:(patient?"":t.encPick);
  const known=!value||rows.some(r=>r.encounterId===value);
- return <div style={box} data-encounter-picker={id}>
-  <label htmlFor={id} style={box}>{label??t.encounter}
+ return <div className={css.picker} data-encounter-picker={id}>
+  <label htmlFor={id} className={css.label}>{label??t.encounter}
    <select id={id} value={value} disabled={!patient||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.encounterId===e.target.value))onChange(e.target.value);}}>
     <option value="">{t.none}</option>
     {!known&&<option value={value}>{t.selected}</option>}
-    {rows.map(r=><option key={r.encounterId} value={r.encounterId}>{stateLabel(r.stage,lang)} · {r.startedAt?t.started+" "+when(r.startedAt,lang):t.notStarted} · {r.encounterId.slice(0,8)}</option>)}
+    {rows.map(r=><option key={r.encounterId} value={r.encounterId}>{stateLabel(r.stage,lang)} · {r.startedAt?t.started+" "+when(r.startedAt):t.notStarted} · {r.encounterId.slice(0,8)}</option>)}
    </select></label>
-  {note&&<p role="status">{note}</p>}
+  {note&&<p className={css.note} role="status">{note}</p>}
  </div>;
 }
 
@@ -139,10 +139,10 @@ export function WardPicker({id,value,onChange,lang="en",label}:{id:string;value:
   if(r.ok){setRows(r.data.wards);setNote(r.data.wards.length?"":t.wardEmpty);}
   else setNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.wardDenied:t.wardFail);
  })();return()=>{live=false;};},[t]);
- return <div style={box}><label htmlFor={id} style={box}>{label??t.ward}
+ return <div className={css.picker}><label htmlFor={id} className={css.label}>{label??t.ward}
   <select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value="">{t.none}</option>
    {rows.map(w=><option key={w.wardId} value={w.wardId}>{w.ward}{w.name&&w.name!==w.ward?" · "+w.name:""}{typeof w.free==="number"?" · "+w.free+" "+t.free:""}</option>)}</select></label>
-  {note&&<p role="status">{note}</p>}</div>;
+  {note&&<p className={css.note} role="status">{note}</p>}</div>;
 }
 
 /** Name and age of each patient, read one by one from the patient registry. A refused or failed read leaves the patient unnamed. */
@@ -197,11 +197,11 @@ export function TriageCasePicker({id,value,onChange,lang="en",label}:{id:string;
   }catch{if(live)setNote("caseFail");}
  })();return()=>{live=false;};},[]);
  const who=usePatientIdentities(rows.map(r=>r.patientId));
- return <div style={box} data-triage-case-picker={id}><label htmlFor={id} style={box}>{label??t.patient}
+ return <div className={css.picker} data-triage-case-picker={id}><label htmlFor={id} className={css.label}>{label??t.patient}
   <select id={id} value={value} onChange={e=>onChange(rows.find(r=>r.caseId===e.target.value)??null)}><option value="">{t.none}</option>
-   {rows.map(r=><option key={r.caseId} value={r.caseId}>{patientLabel(who[r.patientId],lang)} · {stateLabel(r.stage,lang)} · {t.arrived} {when(r.arrivedAt,lang)}</option>)}</select></label>
-  {truncated&&<p role="note">{t.caseTrunc}</p>}
-  {note&&<p role="status">{t[note]}</p>}</div>;
+   {rows.map(r=><option key={r.caseId} value={r.caseId}>{patientLabel(who[r.patientId],lang)} · {stateLabel(r.stage,lang)} · {t.arrived} {when(r.arrivedAt)}</option>)}</select></label>
+  {truncated&&<p className={css.note} role="note">{t.caseTrunc}</p>}
+  {note&&<p className={css.note} role="status">{t[note]}</p>}</div>;
 }
 
 type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null};
@@ -232,7 +232,7 @@ export function BedPicker({id,ward,value,onChange,lang="en"}:{id:string;ward:str
  const current=result.ward===ward;
  const rows=current?result.rows:[];
  const note=current?result.note:(ward?"":copy.pick);
- return <div style={box}><label htmlFor={id} style={box}>{copy.label}<select id={id} value={value} disabled={!ward||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.bedId===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.bedId===value)&&<option value={value}>{copy.selected}</option>}{rows.map(bed=><option key={bed.bedId} value={bed.bedId}>{bed.bed}</option>)}</select></label>{note&&<p role="status">{note}</p>}</div>;
+ return <div className={css.picker}><label htmlFor={id} className={css.label}>{copy.label}<select id={id} value={value} disabled={!ward||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.bedId===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.bedId===value)&&<option value={value}>{copy.selected}</option>}{rows.map(bed=><option key={bed.bedId} value={bed.bedId}>{bed.bed}</option>)}</select></label>{note&&<p className={css.note} role="status">{note}</p>}</div>;
 }
 
 type NoteRow={id:string;status:string;title:string;confidential:boolean};
@@ -262,5 +262,5 @@ export function NotePicker({id,patient,encounter,value,onChange,lang="en",label}
  const current=result.patient===patient&&result.encounter===encounter;
  const rows=current?result.rows:[];
  const note=current?result.note:(patient&&encounter?"":copy.pick);
- return <div style={box}><label htmlFor={id} style={box}>{label??copy.label}<select id={id} value={value} disabled={!patient||!encounter||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.id===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.id===value)&&<option value={value}>{copy.selected}</option>}{rows.map(row=><option key={row.id} value={row.id}>{row.title} · {stateLabel(row.status,lang)}</option>)}</select></label>{note&&<p role="status">{note}</p>}</div>;
+ return <div className={css.picker}><label htmlFor={id} className={css.label}>{label??copy.label}<select id={id} value={value} disabled={!patient||!encounter||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.id===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.id===value)&&<option value={value}>{copy.selected}</option>}{rows.map(row=><option key={row.id} value={row.id}>{row.title} · {stateLabel(row.status,lang)}</option>)}</select></label>{note&&<p className={css.note} role="status">{note}</p>}</div>;
 }

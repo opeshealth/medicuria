@@ -51,13 +51,13 @@ function Body(){
   <p className={styles.hint}>{t("hl.freshness",{n:b.data.freshnessSeconds})}</p>
   <section className={styles.panel} aria-labelledby="sv-h">
    <h2 id="sv-h">{t("hl.services")}</h2>
-   <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{b.reload();open.reload();}}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
+   <div className={styles.actions}><button type="button" className="button-secondary" onClick={()=>{b.reload();open.reload();}}><RefreshCw aria-hidden="true"/>{t("common.refresh")}</button></div>
    {sv.length===0?<Empty message="hl.none" hint={false}/>:<>
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t("common.service")}</th><th>{t("common.status")}</th><th>{t("hl.saturation")}</th><th>{t("hl.backlog")}</th><th>{t("hl.latency")}</th><th>{t("hl.errors")}</th><th>{t("hl.boundary")}</th></tr></thead>
      <tbody>{sv.map(x=><tr key={x.id}>
       <td><strong>{x.name}</strong><br/><span className={styles.mono}>{x.serviceKey}</span> · {enumLabel(lang,"tier",x.tier)} · {t("hl.owner")}: {x.ownerRef}</td>
-      <td><Badge tone={toneFor(x.health)}>{enumLabel(lang,"health",x.health)}</Badge>{x.dependencyDegraded&&<span className={styles.hint} style={{display:"block"}}>{t("hl.dependency")}</span>}</td>
+      <td><Badge tone={toneFor(x.health)}>{enumLabel(lang,"health",x.health)}</Badge>{x.dependencyDegraded&&<span className={styles.note}>{t("hl.dependency")}</span>}</td>
       <td>{num(x.signals.SATURATION_PCT)}</td><td>{num(x.signals.BACKLOG)}</td><td>{num(x.signals.LATENCY_P95_MS)}</td><td>{num(x.signals.ERROR_RATE_PCT)}</td><td>{x.recoveryBoundary}</td>
      </tr>)}</tbody>
     </table></div>
@@ -71,4 +71,4 @@ function Body(){
   <ModuleSettingsPanel base="/api/reliability/proxy/facility-settings" lang={lang}/>
  </>;
 }
-export default function Health(){return <RlFrame active="health" title="hl.title" intro="hl.intro"><Body/></RlFrame>;}
+export default function Health(){return <RlFrame active="health" intro="hl.intro"><Body/></RlFrame>;}
