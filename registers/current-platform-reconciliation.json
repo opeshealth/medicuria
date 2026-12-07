@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-07T13:18:07+00:00",
-  "mainShaInspected": "b74dbf4156d881b9fe81eb32d77eaae9d0d3c847",
+  "generatedAtUtc": "2026-12-07T15:48:55+00:00",
+  "mainShaInspected": "56979e4d42ef774401bb247bc334f09d744191c9",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -939,7 +939,7 @@
     },
     {
       "id": "M33",
-      "codeSignals": 16,
+      "codeSignals": 17,
       "exampleSourcePaths": [
         "apps/web/app/api/m33/grant-admin/[...segments]/route.ts",
         "apps/web/app/api/m33/screens/[...segments]/route.ts",
@@ -952,7 +952,7 @@
         "apps/web/lib/m33/grant-admin-service.mjs",
         "apps/web/lib/m33/screens-http.mjs",
         "apps/web/lib/m33/screens-service.mjs",
-        "services/clinical-core/db/migration/V208__m33_revocation_closes_clinical_grants.sql"
+        "apps/web/lib/synthetic-preview/m33.mjs"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -1041,20 +1041,20 @@
     },
     {
       "id": "M38",
-      "codeSignals": 72,
+      "codeSignals": 71,
       "exampleSourcePaths": [
         "apps/web/components/offline/Conflicts.tsx",
         "apps/web/components/offline/ConnectionIndicator.tsx",
         "apps/web/components/offline/DevicePanel.tsx",
         "apps/web/components/offline/History.tsx",
-        "apps/web/components/offline/Hub.tsx",
         "apps/web/components/offline/OfflineAdmin.tsx",
         "apps/web/components/offline/Queue.tsx",
         "apps/web/components/offline/QueueVisibility.tsx",
         "apps/web/components/offline/StatusBoard.tsx",
         "apps/web/components/offline/Transfers.tsx",
         "apps/web/components/offline/ui.tsx",
-        "apps/web/lib/offline/client.ts"
+        "apps/web/lib/offline/client.ts",
+        "apps/web/lib/offline/device.ts"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -1067,11 +1067,10 @@
     },
     {
       "id": "M39",
-      "codeSignals": 70,
+      "codeSignals": 69,
       "exampleSourcePaths": [
         "apps/web/components/fleet/Configuration.tsx",
         "apps/web/components/fleet/Fleet.tsx",
-        "apps/web/components/fleet/Hub.tsx",
         "apps/web/components/fleet/Migration.tsx",
         "apps/web/components/fleet/Provisioning.tsx",
         "apps/web/components/fleet/Qualification.tsx",
@@ -1080,7 +1079,8 @@
         "apps/web/lib/fleet/client.ts",
         "apps/web/lib/fleet/i18n.ts",
         "apps/web/lib/fleet/proxy-policy.ts",
-        "services/analytics-core/db/migration/V007__m39_cell_write_fence.sql"
+        "services/analytics-core/db/migration/V007__m39_cell_write_fence.sql",
+        "services/analytics-feed/db/migration/V003__m39_cell_write_fence.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -1093,20 +1093,20 @@
     },
     {
       "id": "M40",
-      "codeSignals": 49,
+      "codeSignals": 48,
       "exampleSourcePaths": [
         "apps/web/components/reliability/BackupRuns.tsx",
         "apps/web/components/reliability/Backups.tsx",
         "apps/web/components/reliability/Destinations.tsx",
         "apps/web/components/reliability/Health.tsx",
-        "apps/web/components/reliability/Hub.tsx",
         "apps/web/components/reliability/Incidents.tsx",
         "apps/web/components/reliability/Posture.tsx",
         "apps/web/components/reliability/Recovery.tsx",
         "apps/web/components/reliability/ServerPanel.tsx",
         "apps/web/components/reliability/Telemetry.tsx",
         "apps/web/components/reliability/Validation.tsx",
-        "apps/web/components/reliability/state-words.ts"
+        "apps/web/components/reliability/state-words.ts",
+        "apps/web/components/reliability/ui.tsx"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
