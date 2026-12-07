@@ -51,6 +51,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
+  emergency-and-worklist-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: M03-S02 emergency intake BFF and screen wiring (static, fail-closed)
+        run: node --test tests/m03_emergency_intake_web.test.mjs tests/m03_connected_screens_web.test.mjs
   triage-pg18:
     name: M03 triage over HTTP handlers -> coordinator -> JDBC -> PostgreSQL 18.6 as a restricted non-owner NOBYPASSRLS role
     runs-on: ubuntu-latest
@@ -62,18 +71,13 @@ jobs:
           python-version: '3.13'
       - name: M03 acuity policy contract parity (static)
         run: pip install pyyaml && python -m unittest tests.test_m03_acuity_policy_contract tests.test_m03_emergency_intake_contract tests.test_m03_queue_annotations_contract -v
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
-      - name: M03-S02 emergency intake BFF and screen wiring (static, fail-closed)
-        run: node --test tests/m03_emergency_intake_web.test.mjs tests/m03_connected_screens_web.test.mjs
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
           cache-dependency-path: services/clinical-core/pom.xml
-      - name: Disposable PostgreSQL18.6, restricted roles, V001-V0xx then the R-overlays
+      - name: Disposable PostgreSQL 18.6 with all migrations and restricted runtime roles
         run: |
           set -euo pipefail
           docker run -d --name medicuria-m03-pg -e POSTGRES_PASSWORD=cc-ci-admin -e POSTGRES_DB=cc_ci -p 127.0.0.1:5432:5432 postgres:18.6
@@ -81,10 +85,10 @@ jobs:
             docker exec medicuria-m03-pg psql -U postgres -d cc_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
             sleep 1
           done
-          for role in medicuria_clinical_runtime medicuria_outbox_dispatcher; do
+          for role in medicuria_clinical_runtime medicuria_outbox_dispatcher medicuria_lookup_indexer; do
             docker exec medicuria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
+          for migration in services/clinical-core/db/migration/V*.sql services/clinical-core/db/runtime-authority/R*.sql; do
             docker exec -i medicuria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: M03 triage PostgreSQL integration tests (restricted role)
@@ -97,7 +101,7 @@ jobs:
           MEDICURIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
           MEDICURIA_CC_TEST_ADMIN_USER: postgres
           MEDICURIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
-        run: mvn -B -ntp test -Dtest=TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,EmergencyIntakePgIntegrationTest,EmergencyIntakeHttpPgIntegrationTest,TriageSyntheticFlowPgIntegrationTest,TriageArrivalGatePgIntegrationTest,TriageEvidenceGatePgIntegrationTest,TriageCoordinatorGateMandatoryTest
+        run: mvn -B -ntp test -Dtest=ConsultationQueueOrderingPgIntegrationTest,TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,EmergencyIntakePgIntegrationTest,EmergencyIntakeHttpPgIntegrationTest,TriageSyntheticFlowPgIntegrationTest,TriageArrivalGatePgIntegrationTest,TriageEvidenceGatePgIntegrationTest,TriageCoordinatorGateMandatoryTest
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/m03-triage.txt --allow tools/pg_skip_allowlist.txt
       - name: Print exact test evidence

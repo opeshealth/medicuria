@@ -49,7 +49,7 @@ public final class ConsultationJdbc {
    for(var row:SafetySql.query(c,"SELECT point_id,staff_id,staff_role,display_name FROM consultation_point_staff WHERE removed_at IS NULL ORDER BY staff_role,display_name,staff_id",
       r->Map.entry(r.getObject(1,UUID.class),new Staff(r.getObject(2,UUID.class),r.getString(3),r.getString(4)))))
     staff.computeIfAbsent(row.getKey(),k->new ArrayList<>()).add(row.getValue());
-   return SafetySql.query(c,"SELECT point_id,code,name_en,name_fr,department,active,revision,qr_token FROM consultation_points ORDER BY active DESC,name_en,code LIMIT 60",
+   return SafetySql.query(c,"SELECT point_id,code,name_en,name_fr,department,active,revision,qr_token FROM consultation_points ORDER BY active DESC,name_en,code",
     r->new Point(r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getString(4),r.getString(5),r.getBoolean(6),r.getInt(7),r.getString(8),staff.getOrDefault(r.getObject(1,UUID.class),List.of())));
   });
  }
@@ -157,13 +157,43 @@ public final class ConsultationJdbc {
   return new Entry(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getString(5),r.getString(6),r.getString(7),r.getString(8),r.getInt(9),
    r.getObject(10,UUID.class),r.getObject(11,UUID.class),r.getString(12),r.getBoolean(13),r.getString(14),instant(r,15),instant(r,16),instant(r,17));
  }
- /** Live entries of the given points, longest wait first. */
+ /** Live entries in the supplied points. The caller applies the facility's clinical ordering. */
  public List<Entry> live(Collection<UUID> points){
-  if(points.isEmpty())return List.of();
+  return liveQueue(points,Optional.empty()).candidates();
+ }
+
+ /** Rows outside the care scope contribute only to the count. Both parts use one database snapshot. */
+ public record LiveQueue(List<Entry> candidates,long outsideScope){}
+ public LiveQueue liveQueue(Collection<UUID> points,Set<UUID> permittedPatients){
+  return liveQueue(points,Optional.of(permittedPatients));
+ }
+ private LiveQueue liveQueue(Collection<UUID> points,Optional<Set<UUID>> permittedPatients){
+  if(points.isEmpty())return new LiveQueue(List.of(),0);
   return tx(c->{
-   List<Entry> out=new ArrayList<>();
-   for(UUID p:points)out.addAll(SafetySql.query(c,ENTRY+"WHERE e.point_id=? AND e.state IN "+LIVE+" ORDER BY e.emergency DESC,e.queued_at,e.entry_id LIMIT 200",ConsultationJdbc::entry,p));
-   return out;
+   String sql="WITH live AS ("+ENTRY+"WHERE e.point_id=ANY(?) AND e.state IN "+LIVE+"), "
+     +"eligible AS (SELECT * FROM live WHERE ? OR patient_id=ANY(?)), "
+     +"counts AS (SELECT (SELECT count(*) FROM live)-(SELECT count(*) FROM eligible) AS hidden) "
+     +"SELECT eligible.*,counts.hidden FROM counts LEFT JOIN eligible ON true "
+     +"ORDER BY eligible.emergency DESC,eligible.queued_at,eligible.entry_id";
+   Array pointIds=c.createArrayOf("uuid",points.toArray(UUID[]::new));
+   try(var statement=c.prepareStatement(sql)){
+    Array patientIds=c.createArrayOf("uuid",permittedPatients.orElse(Set.of()).toArray(UUID[]::new));
+    try{
+     statement.setArray(1,pointIds);
+     statement.setBoolean(2,permittedPatients.isEmpty());
+     statement.setArray(3,patientIds);
+     statement.setFetchSize(200);
+     try(var rows=statement.executeQuery()){
+      List<Entry> candidates=new ArrayList<>();
+      long outsideScope=0;
+      while(rows.next()){
+       outsideScope=rows.getLong("hidden");
+       if(rows.getObject("entry_id")!=null)candidates.add(entry(rows));
+      }
+      return new LiveQueue(candidates,outsideScope);
+     }
+    }finally{patientIds.free();}
+   }finally{pointIds.free();}
   });
  }
  public Entry find(UUID entryId){
