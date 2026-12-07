@@ -93,7 +93,7 @@ export default function ObservationCapture(){
  useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty||pending.current){event.preventDefault();event.returnValue="";}};window.addEventListener("beforeunload",unload);return()=>{window.removeEventListener("beforeunload",unload);};},[dirty]);
  const liveScore=useMemo(()=>{
   const input={respiratoryRate:vitals.rr?Number(vitals.rr):undefined,spo2:vitals.spo2?Number(vitals.spo2):undefined,onSupplementalOxygen:vitals.onO2,systolicBp:vitals.sbp?Number(vitals.sbp):undefined,heartRate:vitals.hr?Number(vitals.hr):undefined,temperatureC:vitals.temp?Number(vitals.temp):undefined,avpu:vitals.avpu};
-  return vitals.scale==="PEWS"?calculatePews(input):calculateNews2(input);
+  return calculateNews2(input);
  },[vitals]);
  const loaded=loadedFor===scope&&revision!==null;
  const ids=uuid.test(patient)&&uuid.test(encounter);
@@ -256,8 +256,8 @@ export default function ObservationCapture(){
   {loaded&&mode==="vitals"&&<form className="syn-m06-capture" noValidate onSubmit={e=>{e.preventDefault();void submitVitalsBatch();}} aria-label={lang==="fr"?"Jeu de constantes":"Multiparameter Vitals Set"}>
    <div className="syn-m06-wide" style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:"0.75rem",padding:"0.75rem 1rem",border:`1px solid ${bandColor}`,borderRadius:"8px",background:"#FFFFFF"}}>
     <div>
-     <strong style={{color:bandColor,fontVariantNumeric:"tabular-nums"}}>{vitals.scale} {lang==="fr"?"Score":"Score"}: {liveScore.score} — {liveScore.label[lang]}</strong>
-     <div style={{fontSize:"0.84rem",color:"#475569"}}>{liveScore.escalation[lang]}</div>
+     <strong style={{color:bandColor,fontVariantNumeric:"tabular-nums"}}>{vitals.scale} {lang==="fr"?"Score":"Score"}: {liveScore.total} — {liveScore.band}</strong>
+     <div style={{fontSize:"0.84rem",color:"#475569"}}>{liveScore.clinicalResponse[lang]}</div>
     </div>
     <label style={{display:"inline-flex",alignItems:"center",gap:"0.4rem",fontSize:"0.84rem"}}>
      <span>{lang==="fr"?"Échelle":"Scale"}</span>

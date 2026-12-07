@@ -122,7 +122,7 @@ export function S01(){
 }
 /** Decision 1: the routine payment state of one account. It informs the routine queue only; emergency care never waits for it and the debt stays. */
 function Clearance({account,patient,open}:{account:string;patient:string;open:boolean}){
- const {t}=useBilling();const act=useAction();const n=useNotes();
+ const {t,lang}=useBilling();const act=useAction();const n=useNotes();
  const [visit,setVisit]=useState("");const [kind,setKind]=useState("CREDIT");const [limit,setLimit]=useState("");const [basis,setBasis]=useState("");const [until,setUntil]=useState("");
  const [dlg,setDlg]=useState<{kind:"APPROVE"|"REJECT"|"REVOKE"|"VERIFY";id:string;version?:number}|null>(null);const [note,setNote]=useState("");
  const load=useLoad<Row>(s=>call("GET","accounts/"+account+"/clearance",{signal:s}),[account,act.done]);

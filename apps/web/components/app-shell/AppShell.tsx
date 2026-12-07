@@ -42,8 +42,8 @@ const staffTitle=(raw:string|null,lang:string)=>{const name=raw??"";return lang=
 // only when the server-derived status lets this session open its work area, and every page still re-authorises.
 const ROLE_AREAS=roleNav.areas as Record<string,string>;
 const ROLE_MENUS=roleNav.roles as Record<string,{name:string;groups:{en:string;fr:string;ids:string[]}[]}>;
-const SCREEN_INDEX=new Map<string,{route:string;module:string}>([...catalog.shared.screens.map(s=>[s.id,{route:s.route,module:"SHARED"}] as const),
- ...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>[s.id,{route:s.route,module:m.id}] as const)))]);
+const SCREEN_INDEX=new Map<string,{route:string;module:string;en:string;fr:string}>([...catalog.shared.screens.map(s=>[s.id,{route:s.route,module:"SHARED",en:s.en,fr:s.fr}] as const),
+ ...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>[s.id,{route:s.route,module:m.id,en:s.en,fr:s.fr}] as const)))]);
 const ROLE_KEY="medicuria.roleHome";
 const ROLE_SCOPE_KEY="medicuria.roleScope";
 
@@ -248,7 +248,7 @@ const router=useRouter();
  const [allAreasOpen,setAllAreasOpen]=useState(false);
  const roleMenu=shell==="workforce"&&state.signedIn&&roleArea&&ROLE_MENUS[ROLE_AREAS[roleArea]]?ROLE_MENUS[ROLE_AREAS[roleArea]].groups.flatMap(group=>{
   if(group.ids.includes("G-S04"))return [];
-  const open=group.ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).filter((x):x is {id:string;screen:{route:string;module:string}}=>!!x.screen&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||canOpen(x.screen.module)));
+  const open=group.ids.map(id=>({id,screen:SCREEN_INDEX.get(id)})).filter((x):x is {id:string;screen:{route:string;module:string;en:string;fr:string}}=>!!x.screen&&x.screen.route.startsWith("/workforce/")&&(x.screen.module==="SHARED"||canOpen(x.screen.module)));
   if(!open.length)return [];
   const first=open.find(x=>x.screen.module==="SHARED"||state.statuses[x.screen.module]==="available")??open[0];
   const current=open.find(x=>x.id===activeScreenId);

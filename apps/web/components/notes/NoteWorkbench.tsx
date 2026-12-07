@@ -256,6 +256,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    plan:prev.plan?.trim()?prev.plan:templates.plan
   }));
  };
+ const status=note?.status??"";
  const saveAllDraft=useCallback(async()=>{
   if(!note||status!=="DRAFT"||commandPending.current)return;
   let rev=loadedRevision;
@@ -280,7 +281,6 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  useUnsavedNavigation({dirty,pending:commandPending,lang});
  const nid={noteId};
  const busy=phase==="loading"||phase==="saving";
- const status=note?.status??"";
  const active=dx.rows.filter(d=>d.status==="ACTIVE");
  const btn=(label:string,on:()=>void,ok:boolean,Icon:LucideIcon,primary=false)=><button type="button" className={primary?undefined:actions.secondary} disabled={busy||acceptedReadbackPending.current||!loadedCurrent||!ok} onClick={on}><Icon className="icon-md" aria-hidden="true"/>{label}</button>;
  const reviewerChange=(v:string)=>{if(!commandPending.current)setReviewer(v.trim().toLowerCase());};

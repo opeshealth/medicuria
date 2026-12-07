@@ -205,7 +205,7 @@ export function GlobalSearchModal({
   } else if (e.key === "Enter" && allResults[activeIndex]) {
    e.preventDefault();
    const item = allResults[activeIndex];
-   go(item.href, item.kind === "patient" ? item.patientId : undefined);
+   go(item.href, (item as { patientId?: string }).patientId);
   }
  };
 
@@ -260,7 +260,7 @@ export function GlobalSearchModal({
            className={styles.searchItem}
            data-active={idx === activeIndex ? "true" : undefined}
            onMouseEnter={() => setActiveIndex(idx)}
-           onClick={() => go(item.href, item.kind === "patient" ? item.patientId : undefined)}
+           onClick={() => go(item.href, (item as { patientId?: string }).patientId)}
           >
            <UserRound size={18} aria-hidden="true" />
            <span>
@@ -288,7 +288,7 @@ export function GlobalSearchModal({
            className={styles.searchItem}
            data-active={idx === activeIndex ? "true" : undefined}
            onMouseEnter={() => setActiveIndex(idx)}
-           onClick={() => go(item.href, item.kind === "patient" ? item.patientId : undefined)}
+           onClick={() => go(item.href, (item as { patientId?: string }).patientId)}
           >
            <LayoutGrid size={18} aria-hidden="true" />
            <span>
