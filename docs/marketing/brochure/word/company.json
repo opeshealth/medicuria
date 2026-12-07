@@ -1,0 +1,10 @@
+{
+  "name": "Opes Health Systems",
+  "role": { "en": "Developed by", "fr": "Développé par" },
+  "logo": "",
+  "address": "",
+  "phone": "",
+  "email": "",
+  "website": "",
+  "note": "Fill the empty fields and set logo to a PNG or JPG path (relative to this folder), then run: node build_docx.js"
+}

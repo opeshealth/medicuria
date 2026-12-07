@@ -1,0 +1,2561 @@
+[
+ {
+  "page": "p01-02",
+  "dark": true,
+  "blocks": [
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Hospital information system",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Africa medical intelligence synchronized",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "A hospital information system for on-premises use in Africa, in English and French.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "img",
+    "key": "cover-ill"
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Illustration with synthetic data",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p01-02",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "The case for Medicuria",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Care slows down where records sit on paper or stay locked in separate systems.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "The problem",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "cards",
+    "cells": [
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Paper records",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "One file, one place at a time. Staff repeat the same questions.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Split systems",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Lab, pharmacy and billing on separate tools. Results travel by hand.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Network drops",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "A tool that needs a remote service stops when the network does.",
+         "b": false
+        }
+       ]
+      }
+     ]
+    ],
+    "cols": 3
+   },
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "The answer",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "One system for the whole hospital",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Medicuria is a hospital information system for on-premises use in Africa. It brings every desk of the hospital into role-based workspaces, from registration to billing.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "It works in English and French. It is built to keep working when the network drops, using a secure local queue.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Registration · Triage · Clinical records · Nursing · Laboratory · Pharmacy · Billing · Operations",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "facts",
+    "cells": [
+     {
+      "big": "40 modules",
+      "p": "From registration to hospital operations."
+     },
+     {
+      "big": "261 screens",
+      "p": "Each in English and French."
+     },
+     {
+      "big": "On site",
+      "p": "Runs on your own servers, inside the hospital."
+     }
+    ]
+   },
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Who it is for",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "cards",
+    "cells": [
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Hospital leaders",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "One place to follow patients, stock, staff and billing.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Clinical teams",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Each role opens a workspace built for its work.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Ministries of health",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Facility by facility, with patient records kept separate.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Partners and IT teams",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Plan the installation and check signed offline packages.",
+         "b": false
+        }
+       ]
+      }
+     ]
+    ],
+    "cols": 2
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Medicuria is in engineering acceptance and is not certified. The back cover shows what you can run today.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p03-04",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "The clinical journey",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "One patient, one record, from the front desk to the ward",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "On paper, a patient's story is split across registers, forms and folders. Medicuria follows the patient through eight stages in one record.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "cards",
+    "cells": [
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Step 1",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Registration",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Find or register the patient and book the visit.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Step 2",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Triage",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Queue, assessment, priority and hand-over.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Step 3",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Consultation and records",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Notes, diagnoses, vitals and the encounter.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Step 4",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Nursing and medication",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Prescribing, bedside dose checks, ward care.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Step 5",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Laboratory and imaging",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Requests, specimens, results and reports.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Step 6",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Theatre",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Booking, checklists, operative record, recovery.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Step 7",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Blood bank",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Units, compatibility, issue and transfusion checks.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Step 8",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Discharge",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Planning, authorisation, referral and hand-over.",
+         "b": false
+        }
+       ]
+      }
+     ]
+    ],
+    "cols": 4
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "1 Registration",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Search first, register only if the patient is new. Duplicate identity review and approved merges help hold one record per person. Appointments and waitlists live in the same system.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Patient registration · Appointments and scheduling",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "2 Triage",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Arrivals join the triage queue or go to emergency intake. One clinician assesses and signs; a second sets the priority. Priority labels come from your hospital's own policy.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Triage and emergency intake",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "3 Consultation and records",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Encounters, admissions and the bed board sit beside notes and diagnoses. Vitals carry an adult (NEWS2) or paediatric (PEWS) score. A signed note is amended by a linked amendment.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Encounters, admission and beds · Clinical notes and diagnoses · Observations and vitals",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "4 Nursing and medication",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Prescribers see a medication safety review and the allergy status. At the bedside the nurse scans the wristband and the unit-dose barcode and confirms the required checks. Refused, omitted and held doses are recorded.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Medication prescribing · Pharmacy dispensing · Medication administration · Nursing care",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p03-04",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "The clinical journey, continued",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "At the bedside, the checks stay in the workflow",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "img",
+    "key": "med-shot"
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Illustration with synthetic data. Drawn from the bedside dose verification screen.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "What the screen enforces",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Wristband and unit-dose barcodes fill the identity fields.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Administration is blocked when safety inputs are incomplete.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Allergy status is an explicit assessment: not assessed is never shown as no known allergies.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "5 Laboratory and imaging",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Request, collect and receive specimens; enter, verify and release results. A critical result closes only when a clinician records acknowledgement, never by time alone. Images open in your own PACS viewer; Medicuria holds none.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Laboratory · Imaging and radiology",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "6 Theatre",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Book cases, confirm readiness, then keep the anaesthesia record, the operative record and the recovery hand-over. Checklists use your hospital's approved items; if none are set, the screen says so.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Surgery and theatre",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "7 Blood bank",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Follow each unit from intake and screening to compatibility, reservation and issue. Two people verify at the bedside. With no approved compatibility rule from your transfusion service, the action is blocked.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "8 Discharge",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Discharge is planned, then authorised, as separate steps. Referrals are prepared, accepted, handed over and followed up until closed.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Encounters, admission and beds · Referrals and transitions",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Set by your hospital.",
+      "b": true
+     },
+     {
+      "x": " Priority labels, checklists, lab ranges and compatibility rules are set by each hospital. Medicuria claims no clinical approval of them.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p05-06",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Running the whole hospital",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Run the whole hospital.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Money, stock, staff and equipment often sit in separate books. Medicuria brings them into the same system as the patient record.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "band",
+    "title": "Billing and insurance",
+    "count": "13 screens",
+    "items": [
+     [
+      "Charges and invoices",
+      "Reviewed, then invoiced."
+     ],
+     [
+      "Cashier and receipts",
+      "Payments, receipts, reconciliation."
+     ],
+     [
+      "Refunds and reversals",
+      "Separate, recorded steps."
+     ],
+     [
+      "Insurance and claims",
+      "Eligibility, appeals, settlement."
+     ]
+    ]
+   },
+   {
+    "t": "band",
+    "title": "Pharmacy and stores",
+    "count": "18 screens",
+    "items": [
+     [
+      "Dispensing",
+      "Queue, release review, handover."
+     ],
+     [
+      "Stock and expiry",
+      "Batches in a stock ledger."
+     ],
+     [
+      "Stores",
+      "Receipt, issue, transfer, count."
+     ],
+     [
+      "Procurement",
+      "Requisitions, orders, goods receipt."
+     ]
+    ]
+   },
+   {
+    "t": "band",
+    "title": "People and rostering",
+    "count": "6 screens",
+    "items": [
+     [
+      "Staff directory",
+      "Employment records."
+     ],
+     [
+      "Staff roster",
+      "Duty rosters in the same system."
+     ],
+     [
+      "Attendance and leave",
+      "Review of requests."
+     ],
+     [
+      "Payroll",
+      "Prepared by one, approved by another."
+     ]
+    ]
+   },
+   {
+    "t": "band",
+    "title": "Facilities and support",
+    "count": "23 screens",
+    "items": [
+     [
+      "Assets and maintenance",
+      "Register, work orders, retirement."
+     ],
+     [
+      "Facility set-up",
+      "Sites, departments, service catalogue."
+     ],
+     [
+      "Transport and ambulances",
+      "Requests, dispatch board, handover."
+     ],
+     [
+      "Catering and mortuary",
+      "Diet orders; custody records."
+     ]
+    ]
+   },
+   {
+    "t": "band",
+    "title": "Analytics and reports",
+    "count": "5 screens",
+    "items": [
+     [
+      "Operations dashboard",
+      "One view of how the hospital runs."
+     ],
+     [
+      "Clinical analytics",
+      "Activity indicators by service."
+     ],
+     [
+      "Financial analytics",
+      "Indicators for the facility."
+     ],
+     [
+      "Reports",
+      "Catalogue, exports, run history."
+     ]
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Next page: who can see what, and what happens when the network fails.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Counts from Medicuria's register of 40 modules and 261 screens. A screen is a designed workspace, not an accepted one.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p05-06",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Trust and resilience",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Safe by design. Working when the network is not.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Patient records are sensitive, and a steady connection cannot always be assumed. Medicuria is built around both.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "cards",
+    "cells": [
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Access by role",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Each role has a fixed list of permitted actions, held on the server. A sign-in cannot grant more.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Records by facility",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "The database itself refuses rows from another facility. Recognising a patient elsewhere does not open their file.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Audit trail",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Refused actions are recorded too. Entries are hash-chained, so a gap or an edit can be detected.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Works offline",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Approved actions wait in an encrypted queue on the device and send when the link returns. Conflicts go to a person.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "English and French",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Workspaces in English and in French. Each person chooses.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Your own servers",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Installed in an isolated cell on the hospital's servers. Essential clinical work needs no central service.",
+         "b": false
+        }
+       ]
+      }
+     ]
+    ],
+    "cols": 3
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "How the facility wall works Simplified diagram",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Staff at A",
+      "sees A refused B C"
+     ],
+     [
+      "Staff at B",
+      "sees B refused A C"
+     ],
+     [
+      "Staff at C",
+      "sees C refused A B"
+     ]
+    ],
+    "cols": [
+     40,
+     60
+    ],
+    "plain": true
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Each row carries its facility. The database, not only the application, refuses the rest.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Built toward, not certified",
+      "b": true
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Engineering follows a readiness map for IEC 62304, ISO 14971, ISO/IEC 27001 technical controls, OWASP ASVS and WCAG 2.2 AA. None has been independently assessed. Medicuria holds no certification today.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p07-08-modules",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "The platform",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Forty modules, one system",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Every module opens inside the same role-based workspace. Each person sees only the modules their role needs.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Patient access",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "5 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Patient registration",
+      "6 screens"
+     ],
+     [
+      "Appointments and scheduling",
+      "5 screens"
+     ],
+     [
+      "Triage and emergency intake",
+      "5 screens"
+     ],
+     [
+      "Referrals and transitions",
+      "5 screens"
+     ],
+     [
+      "Patient portal",
+      "9 screens"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Clinical",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "9 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Encounters, admission and beds",
+      "7 screens"
+     ],
+     [
+      "Clinical notes and diagnoses",
+      "5 screens"
+     ],
+     [
+      "Observations and vitals",
+      "5 screens"
+     ],
+     [
+      "Allergies",
+      "5 screens"
+     ],
+     [
+      "Medication prescribing",
+      "7 screens"
+     ],
+     [
+      "Medication administration",
+      "5 screens"
+     ],
+     [
+      "Nursing care",
+      "5 screens"
+     ],
+     [
+      "Surgery and theatre",
+      "6 screens"
+     ],
+     [
+      "Specialty clinical packages",
+      "28 screens"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Diagnostics and pharmacy",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "5 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Laboratory",
+      "9 screens"
+     ],
+     [
+      "Imaging and radiology",
+      "7 screens"
+     ],
+     [
+      "Pharmacy dispensing",
+      "7 screens"
+     ],
+     [
+      "Blood bank",
+      "6 screens"
+     ],
+     [
+      "Devices and gateways",
+      "5 screens"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Support services",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "7 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Procurement and suppliers",
+      "6 screens"
+     ],
+     [
+      "Stores",
+      "5 screens"
+     ],
+     [
+      "Assets and maintenance",
+      "5 screens"
+     ],
+     [
+      "Transport and ambulances",
+      "5 screens"
+     ],
+     [
+      "Catering and diets",
+      "4 screens"
+     ],
+     [
+      "Mortuary",
+      "5 screens"
+     ],
+     [
+      "Notifications",
+      "4 screens"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   }
+  ]
+ },
+ {
+  "page": "p07-08-modules",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "The platform",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "The platform, continued",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Money, people and the shared services that keep every workspace running.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Revenue",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "2 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Billing and cashier",
+      "7 screens"
+     ],
+     [
+      "Insurance and claims",
+      "6 screens"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Workforce",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "2 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Human resources and payroll",
+      "6 screens"
+     ],
+     [
+      "Identity and access",
+      "7 screens"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Platform",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "10 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Operations and analytics",
+      "5 screens"
+     ],
+     [
+      "Facility configuration",
+      "4 screens"
+     ],
+     [
+      "Terminology and clinical content",
+      "5 screens"
+     ],
+     [
+      "Forms and documents",
+      "6 screens"
+     ],
+     [
+      "Consent and privacy",
+      "5 screens"
+     ],
+     [
+      "Audit and provenance",
+      "5 screens"
+     ],
+     [
+      "Interoperability",
+      "6 screens"
+     ],
+     [
+      "Offline synchronization",
+      "5 screens"
+     ],
+     [
+      "Tenant and cell fleet",
+      "5 screens"
+     ],
+     [
+      "Reliability and recovery",
+      "6 screens"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "40 modules · 261 screens · English and French",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Source: the module and screen register. Counts are designed screens, not a statement of acceptance. Twelve shared screens, such as sign-in and help, are in the 261 but belong to no single module.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p09-10-extra",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Specialty care",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Eight specialties, one record",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Each specialty has assessment, treatment and follow-up screens in the same patient record.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Obstetrics and gynecology",
+    "rows": [
+     [
+      "Assessment",
+      "Obstetric history, GPAL & gestational age"
+     ],
+     [
+      "Treatment",
+      "Antenatal / intrapartum intervention & uterotonics"
+     ],
+     [
+      "Follow-up",
+      "Postnatal maternal recovery & blood pressure"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Pediatrics and neonatology",
+    "rows": [
+     [
+      "Assessment",
+      "Presenting symptoms, feeding & caregiver history"
+     ],
+     [
+      "Treatment",
+      "Weight-based therapy & maintenance fluid plan"
+     ],
+     [
+      "Follow-up",
+      "Weight gain, catch-up growth & feeding tolerance"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Cardiology",
+    "rows": [
+     [
+      "Assessment",
+      "Cardiovascular symptoms, chest pain & NYHA class"
+     ],
+     [
+      "Treatment",
+      "Guideline-directed medical therapy & anticoagulation"
+     ],
+     [
+      "Follow-up",
+      "Symptom tolerance, BP/HR control & medication adherence"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Dentistry",
+    "rows": [
+     [
+      "Assessment",
+      "Chief dental complaint & pain history"
+     ],
+     [
+      "Treatment",
+      "Dental procedure, tooth FDI numbers & anaesthesia"
+     ],
+     [
+      "Follow-up",
+      "Wound healing, occlusion & suture / prosthesis check"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Dermatology",
+    "rows": [
+     [
+      "Assessment",
+      "Lesion onset, evolution, pruritus & exposure history"
+     ],
+     [
+      "Treatment",
+      "Topical / systemic regimen & phototherapy plan"
+     ],
+     [
+      "Follow-up",
+      "Lesion clearance, adverse effects & lab monitoring"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Endocrinology and chronic disease",
+    "rows": [
+     [
+      "Assessment",
+      "Metabolic / chronic cohort history & adherence"
+     ],
+     [
+      "Treatment",
+      "Medication titration, insulin / cohort regimen"
+     ],
+     [
+      "Follow-up",
+      "HbA1c / viral load / target achievement & adherence"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Oncology",
+    "rows": [
+     [
+      "Assessment",
+      "Primary tumour site, histology & TNM staging"
+     ],
+     [
+      "Treatment",
+      "Systemic regimen, cycle number & BSA-adjusted doses"
+     ],
+     [
+      "Follow-up",
+      "Interval toxicity, CBC/biochemistry & symptom control"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Rehabilitation",
+    "rows": [
+     [
+      "Assessment",
+      "Functional baseline, mobility & Barthel / ADL status"
+     ],
+     [
+      "Treatment",
+      "Physiotherapy / occupational / speech session summary"
+     ],
+     [
+      "Follow-up",
+      "Functional gains, discharge readiness & home programme"
+     ]
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Set by your clinical leads",
+      "b": true
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Scores, ranges and protocols are set by each hospital. The specialty modules await independent clinical review and stay off until your clinical leads authorise them. Medicuria claims no clinical validation.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Source: specialty package definitions and screen register. 8 specialties × 3 stages = 24 screens, plus 4 shared specialty screens = 28.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p09-10-extra",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Every workspace",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "One workspace for everyone",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Twelve shared screens carry the same safeguards for every role, whichever module a person works in.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Getting in",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Sign in",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "MFA and account recovery",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Facility role and shift selection",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Session lock and reauthentication",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Finding and working",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Role home and task hub",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Global patient search",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Personal settings and accessibility",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Help and support",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "When something goes wrong",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Access denied and access request",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Emergency access request",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Connectivity and service interruption",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Not found or retired feature",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Your role decides what you see",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Each role has a fixed list of permitted actions, kept on the server. A refused request opens its own screen and is recorded in the audit trail.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Source: the shared screens in the app catalogue, and the access-control and audit facts stated on page 6.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p07-08",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "From first look to your own servers",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Getting started",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "It runs on your own servers and installs in approved steps.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Rollout in six steps",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Try it.",
+      "b": true
+     },
+     {
+      "x": " Sign in to the demo as a synthetic role.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Check the site.",
+      "b": true
+     },
+     {
+      "x": " Inventory the servers and run preflight checks. Hardware is only read.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Plan.",
+      "b": true
+     },
+     {
+      "x": " Save a plan from a versioned specification. A plan changes nothing.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Approve.",
+      "b": true
+     },
+     {
+      "x": " A second, named person signs for that exact plan.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Install.",
+      "b": true
+     },
+     {
+      "x": " Fixed steps with checkpoints. Server changes need explicit authorisation.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Verify.",
+      "b": true
+     },
+     {
+      "x": " Check services and a synthetic workflow. Modules awaiting clinical review stay off until authorised.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Signed offline package",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Without internet, a release travels as one signed package. The manager checks the signature and every file before unpacking. A signature shows authenticity, not authorisation for hospital use. The full payload is still being assembled.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "cards",
+    "cells": [
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Deployment Manager",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Lab evaluation",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "A local tool: a command line, ",
+         "b": false
+        },
+        {
+         "x": "medicuriactl",
+         "b": true
+        },
+        {
+         "x": ", and a browser console in English and French with twenty installation stages.",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "img",
+       "key": "dm-ill"
+      },
+      {
+       "t": "note",
+       "r": [
+        {
+         "x": "Illustration with synthetic data.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Training",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Practise on the demo with synthetic roles. No fixed training programme is published yet.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Support",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Status and diagnostics from the command line, a sanitised support file and written guides.",
+         "b": false
+        }
+       ]
+      }
+     ]
+    ],
+    "cols": 3
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "What a site must prepare",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Servers.",
+      "b": true
+     },
+     {
+      "x": " Ubuntu Server 24.04 LTS on x86-64. No minimum size is published; an inventory does not prove capacity.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Platform and database.",
+      "b": true
+     },
+     {
+      "x": " Kubernetes 1.29 or newer, and PostgreSQL 18.6 over verified TLS.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Sign-in.",
+      "b": true
+     },
+     {
+      "x": " Your own OpenID Connect service over HTTPS.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Keys and names.",
+      "b": true
+     },
+     {
+      "x": " Key custody, a TLS certificate and DNS names.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Backup.",
+      "b": true
+     },
+     {
+      "x": " A backup destination and a rehearsed restore.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "People.",
+      "b": true
+     },
+     {
+      "x": " Facility settings, a named installer and a separate approver.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Evaluation and planning guidance. Hospital production use is not yet released: see the back cover.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p07-08",
+  "dark": true,
+  "blocks": [
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Africa medical intelligence synchronized",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "To learn more, visit medicuria.com",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "What you can run today",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Where Medicuria stands, so you can plan with confidence.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "The demo",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Available to evaluate",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "English and French workspaces with synthetic records, on a desktop computer.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "The installation manager",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Available to evaluate",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Build and run it in a lab to inventory a site, save an installation plan and verify signed offline packages.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Use in a hospital",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Not yet released",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Hospital production use is not released. Independent engineering acceptance is not yet complete for any of the 40 modules, and each hospital must finish its own identity, installation, recovery and clinical acceptance steps. Until then, use the demo and the manager to evaluate and plan.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Status as published in the project README, 29 November 2026.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ }
+]

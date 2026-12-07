@@ -1,0 +1,2561 @@
+[
+ {
+  "page": "p01-02",
+  "dark": true,
+  "blocks": [
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Système d’information hospitalier",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "L’intelligence médicale de l’Afrique, synchronisée",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Un système d’information hospitalier, sur place, en français et en anglais.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "img",
+    "key": "cover-ill"
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Illustration avec données synthétiques",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p01-02",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Pourquoi Medicuria",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Les soins ralentissent quand les dossiers restent sur papier ou dans des systèmes séparés.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Le problème",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "cards",
+    "cells": [
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Dossiers papier",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Un dossier, un seul endroit à la fois. On repose les mêmes questions.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Outils séparés",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Laboratoire, pharmacie et facturation sur des outils distincts.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Réseau fragile",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Un outil qui dépend d’un service distant s’arrête avec le réseau.",
+         "b": false
+        }
+       ]
+      }
+     ]
+    ],
+    "cols": 3
+   },
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "La réponse",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Un seul système pour tout l’hôpital",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Medicuria est un système d’information hospitalier à installer sur place, en Afrique. Il réunit tous les services de l’hôpital dans des espaces de travail par rôle, de l’enregistrement à la facturation.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Il fonctionne en français et en anglais. Il est conçu pour continuer quand le réseau tombe, avec une file locale sécurisée.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Enregistrement · Triage · Dossiers cliniques · Soins infirmiers · Laboratoire · Pharmacie · Facturation · Exploitation",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "facts",
+    "cells": [
+     {
+      "big": "40 modules",
+      "p": "De l’enregistrement à la gestion de l’hôpital."
+     },
+     {
+      "big": "261 écrans",
+      "p": "Chacun en français et en anglais."
+     },
+     {
+      "big": "Sur site",
+      "p": "Sur vos propres serveurs, dans l’hôpital."
+     }
+    ]
+   },
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "À qui il s’adresse",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "cards",
+    "cells": [
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Directions d’hôpital",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Patients, stocks, personnel et facturation au même endroit.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Équipes cliniques",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Chaque rôle ouvre un espace conçu pour son travail.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Ministères de la santé",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Établissement par établissement, dossiers patients séparés.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Partenaires et équipes IT",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Planifier l’installation et vérifier les paquets signés.",
+         "b": false
+        }
+       ]
+      }
+     ]
+    ],
+    "cols": 2
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Medicuria est en validation technique et n’est pas certifié. Voir la quatrième de couverture.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p03-04",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Le parcours clinique",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Un patient, un dossier, de l'accueil jusqu'au service",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Sur papier, l'histoire d'un patient est éparpillée entre registres, formulaires et chemises. Medicuria suit le patient en huit étapes dans un seul dossier.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "cards",
+    "cells": [
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Étape 1",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Enregistrement",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Retrouver ou enregistrer le patient, planifier la visite.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Étape 2",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Triage",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "File d'attente, évaluation, priorité et transmission.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Étape 3",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Consultation et dossier",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Notes, diagnostics, constantes et séjour.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Étape 4",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Soins et médicaments",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Prescription, contrôle de dose au lit, soins du service.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Étape 5",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Laboratoire et imagerie",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Demandes, prélèvements, résultats et comptes rendus.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Étape 6",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Bloc opératoire",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Programmation, listes de contrôle, compte rendu, réveil.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Étape 7",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Banque de sang",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Poches, compatibilité, délivrance, contrôles transfusionnels.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Étape 8",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Sortie",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Planification, autorisation, référence et transmission.",
+         "b": false
+        }
+       ]
+      }
+     ]
+    ],
+    "cols": 4
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "1 Enregistrement",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Cherchez d'abord ; n'enregistrez que si le patient est nouveau. La revue des doublons et les fusions approuvées aident à garder un seul dossier par personne. Rendez-vous et listes d'attente sont dans le même système.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Enregistrement des patients · Rendez-vous et planification",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "2 Triage",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Les arrivées rejoignent la file de triage ou l'accueil des urgences. Un clinicien évalue et signe ; un second fixe la priorité. Les libellés de priorité viennent de la politique de votre hôpital.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Triage et accueil des urgences",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "3 Consultation et dossier",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Séjours, admissions et tableau des lits côtoient notes et diagnostics. Les constantes portent un score adulte (NEWS2) ou pédiatrique (PEWS). Une note signée s'amende par un amendement lié.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Séjours, admission et lits · Notes cliniques et diagnostics · Observations et constantes",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "4 Soins infirmiers et médicaments",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Le prescripteur voit une revue de sécurité médicamenteuse et le statut allergique. Au lit, l'infirmier scanne le bracelet et le code-barres de la dose et confirme les vérifications requises. Doses refusées, omises ou suspendues : consignées.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Prescription · Dispensation pharmaceutique · Administration des médicaments · Soins infirmiers",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p03-04",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Le parcours clinique, suite",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Au lit du patient, les contrôles font partie du flux",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "img",
+    "key": "med-shot"
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Illustration avec données synthétiques. Dessinée d'après l'écran de vérification de dose au lit du patient.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Ce que l'écran impose",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Les codes-barres du bracelet et de la dose remplissent l'identification.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "L'administration est bloquée si les données de sécurité sont incomplètes.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Le statut allergique est une évaluation explicite : « non évalué » n'est jamais « aucune allergie connue ».",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "5 Laboratoire et imagerie",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Demander, prélever et réceptionner ; saisir, valider et libérer les résultats. Un résultat critique ne se clôt que par la prise en compte enregistrée d'un clinicien, jamais par le temps. Les images s'ouvrent dans votre visionneuse PACS ; Medicuria n'en stocke aucune.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Laboratoire · Imagerie et radiologie",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "6 Bloc opératoire",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Réserver les interventions, confirmer la préparation, puis tenir le dossier d'anesthésie, le compte rendu opératoire et la transmission de réveil. Les listes de contrôle reprennent vos points approuvés ; s'il n'y en a pas, l'écran le dit.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Chirurgie et bloc opératoire",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "7 Banque de sang",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Suivre chaque poche de l'entrée et du dépistage à la compatibilité, la réservation et la délivrance. Deux personnes vérifient au lit. Sans règle de compatibilité approuvée par votre service de transfusion, l'action est bloquée.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "8 Sortie",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "La sortie est planifiée puis autorisée, en deux étapes. Les références sont préparées, acceptées, transmises et suivies jusqu'à leur clôture.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "tag",
+    "r": [
+     {
+      "x": "Séjours, admission et lits · Références et transitions",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Réglé par votre hôpital.",
+      "b": true
+     },
+     {
+      "x": " Libellés de priorité, listes de contrôle, plages de laboratoire et règles de compatibilité sont fixés par chaque hôpital. Medicuria n'en revendique aucune validation.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p05-06",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Piloter tout l'hôpital",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Piloter tout l'hôpital.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "L'argent, les stocks, le personnel et le matériel vivent souvent dans des registres séparés. Medicuria les réunit dans le système du dossier patient.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "band",
+    "title": "Facturation et assurances",
+    "count": "13 écrans",
+    "items": [
+     [
+      "Actes et factures",
+      "Vérifiés, puis facturés."
+     ],
+     [
+      "Caisse et reçus",
+      "Paiements, reçus, rapprochement."
+     ],
+     [
+      "Remboursements",
+      "Étapes distinctes et tracées."
+     ],
+     [
+      "Assurances et dossiers",
+      "Éligibilité, recours, règlement."
+     ]
+    ]
+   },
+   {
+    "t": "band",
+    "title": "Pharmacie et magasins",
+    "count": "18 écrans",
+    "items": [
+     [
+      "Dispensation",
+      "File, validation, remise."
+     ],
+     [
+      "Stock et péremption",
+      "Lots dans un registre de stock."
+     ],
+     [
+      "Magasins",
+      "Réception, sortie, transfert, inventaire."
+     ],
+     [
+      "Achats",
+      "Demandes, commandes, réception."
+     ]
+    ]
+   },
+   {
+    "t": "band",
+    "title": "Personnel et plannings",
+    "count": "6 écrans",
+    "items": [
+     [
+      "Annuaire du personnel",
+      "Dossiers d'emploi."
+     ],
+     [
+      "Planning",
+      "Tableaux de service, même système."
+     ],
+     [
+      "Présences et congés",
+      "Revue des demandes."
+     ],
+     [
+      "Paie",
+      "Préparée par l'un, approuvée par l'autre."
+     ]
+    ]
+   },
+   {
+    "t": "band",
+    "title": "Installations et soutien",
+    "count": "23 écrans",
+    "items": [
+     [
+      "Équipements et maintenance",
+      "Registre, ordres de travail, retrait."
+     ],
+     [
+      "Paramétrage",
+      "Sites, services, catalogue de services."
+     ],
+     [
+      "Transport et ambulances",
+      "Demandes, affectation, remise."
+     ],
+     [
+      "Restauration et morgue",
+      "Régimes ; registre de garde."
+     ]
+    ]
+   },
+   {
+    "t": "band",
+    "title": "Analyses et rapports",
+    "count": "5 écrans",
+    "items": [
+     [
+      "Tableau de bord",
+      "La marche de l'hôpital d'un coup d'œil."
+     ],
+     [
+      "Analyses cliniques",
+      "Activité par service."
+     ],
+     [
+      "Analyses financières",
+      "Indicateurs de l'établissement."
+     ],
+     [
+      "Rapports",
+      "Catalogue, exports, historique."
+     ]
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Page suivante : qui voit quoi, et ce qui se passe quand le réseau tombe.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Chiffres du registre de Medicuria (40 modules, 261 écrans). Un écran est un espace conçu, pas un espace réceptionné.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p05-06",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Confiance et résilience",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Sûr et actif, même sans réseau.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Les dossiers patients sont sensibles, et une connexion stable n'est pas toujours acquise. Medicuria est conçu pour les deux.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "cards",
+    "cells": [
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Accès selon le rôle",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Chaque rôle a une liste fixe d'actions permises, conservée sur le serveur. Une connexion ne donne pas plus.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Dossiers par établissement",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "La base de données refuse elle-même les lignes d'un autre établissement. Reconnaître un patient ailleurs n'ouvre pas son dossier.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Piste d'audit",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Les refus sont aussi enregistrés. Les entrées sont chaînées par empreinte : un manque ou une modification se détecte.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Fonctionne hors réseau",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Les actions autorisées attendent dans une file chiffrée sur l'appareil et partent au retour du réseau. Les conflits vont à une personne.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Français et anglais",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Espaces de travail en français et en anglais. Chacun choisit.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Vos propres serveurs",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Installé dans une cellule isolée sur les serveurs de l'hôpital. Le travail clinique essentiel n'exige aucun service central.",
+         "b": false
+        }
+       ]
+      }
+     ]
+    ],
+    "cols": 3
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Comment fonctionne la séparation Schéma simplifié",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Personnel de A",
+      "voit A refusé B C"
+     ],
+     [
+      "Personnel de B",
+      "voit B refusé A C"
+     ],
+     [
+      "Personnel de C",
+      "voit C refusé A B"
+     ]
+    ],
+    "cols": [
+     40,
+     60
+    ],
+    "plain": true
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Chaque ligne porte son établissement. La base de données, pas seulement l'application, refuse le reste.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Conçu en vue de normes, non certifié",
+      "b": true
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Le développement suit une feuille de route de préparation pour l'IEC 62304, l'ISO 14971, les mesures techniques de l'ISO/CEI 27001, l'OWASP ASVS et les WCAG 2.2 AA. Aucune n'a été évaluée de façon indépendante ; Medicuria ne détient aucune certification à ce jour.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p07-08-modules",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "La plateforme",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Quarante modules, un seul système",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Chaque module s’ouvre dans le même espace de travail par rôle. Chaque personne ne voit que les modules dont son rôle a besoin.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Accueil des patients",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "5 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Enregistrement des patients",
+      "6 écrans"
+     ],
+     [
+      "Rendez-vous et planification",
+      "5 écrans"
+     ],
+     [
+      "Triage et accueil des urgences",
+      "5 écrans"
+     ],
+     [
+      "Références et transitions",
+      "5 écrans"
+     ],
+     [
+      "Portail patient",
+      "9 écrans"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Soins cliniques",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "9 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Séjours, admissions et lits",
+      "7 écrans"
+     ],
+     [
+      "Notes cliniques et diagnostics",
+      "5 écrans"
+     ],
+     [
+      "Observations et constantes",
+      "5 écrans"
+     ],
+     [
+      "Allergies",
+      "5 écrans"
+     ],
+     [
+      "Prescription des médicaments",
+      "7 écrans"
+     ],
+     [
+      "Administration des médicaments",
+      "5 écrans"
+     ],
+     [
+      "Soins infirmiers",
+      "5 écrans"
+     ],
+     [
+      "Chirurgie et bloc opératoire",
+      "6 écrans"
+     ],
+     [
+      "Modules de spécialités",
+      "28 écrans"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Diagnostics et pharmacie",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "5 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Laboratoire",
+      "9 écrans"
+     ],
+     [
+      "Imagerie et radiologie",
+      "7 écrans"
+     ],
+     [
+      "Dispensation en pharmacie",
+      "7 écrans"
+     ],
+     [
+      "Banque de sang",
+      "6 écrans"
+     ],
+     [
+      "Appareils et passerelles",
+      "5 écrans"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Services de soutien",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "7 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Achats et fournisseurs",
+      "6 écrans"
+     ],
+     [
+      "Magasins",
+      "5 écrans"
+     ],
+     [
+      "Équipements et maintenance",
+      "5 écrans"
+     ],
+     [
+      "Transport et ambulances",
+      "5 écrans"
+     ],
+     [
+      "Restauration et régimes",
+      "4 écrans"
+     ],
+     [
+      "Morgue",
+      "5 écrans"
+     ],
+     [
+      "Notifications",
+      "4 écrans"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   }
+  ]
+ },
+ {
+  "page": "p07-08-modules",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "La plateforme",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "La plateforme, suite",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Les finances, les équipes et les services communs qui font tourner chaque espace de travail.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Recettes",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "2 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Facturation et caisse",
+      "7 écrans"
+     ],
+     [
+      "Assurance et remboursements",
+      "6 écrans"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Personnel",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "2 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Ressources humaines et paie",
+      "6 écrans"
+     ],
+     [
+      "Identités et accès",
+      "7 écrans"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Plateforme",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "10 modules",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "table",
+    "rows": [
+     [
+      "Opérations et analyses",
+      "5 écrans"
+     ],
+     [
+      "Configuration de l’établissement",
+      "4 écrans"
+     ],
+     [
+      "Terminologie et contenu clinique",
+      "5 écrans"
+     ],
+     [
+      "Formulaires et documents",
+      "6 écrans"
+     ],
+     [
+      "Consentement et confidentialité",
+      "5 écrans"
+     ],
+     [
+      "Audit et provenance",
+      "5 écrans"
+     ],
+     [
+      "Interopérabilité",
+      "6 écrans"
+     ],
+     [
+      "Synchronisation hors ligne",
+      "5 écrans"
+     ],
+     [
+      "Parc de locataires et cellules",
+      "5 écrans"
+     ],
+     [
+      "Fiabilité et reprise",
+      "6 écrans"
+     ]
+    ],
+    "cols": [
+     78,
+     22
+    ],
+    "plain": true
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "40 modules · 261 écrans · anglais et français",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Source : le registre des modules et des écrans. Les chiffres comptent des écrans conçus, pas une déclaration d’acceptation. Douze écrans communs, comme la connexion et l’aide, sont dans les 261 mais n’appartiennent à aucun module.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p09-10-extra",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Soins spécialisés",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Huit spécialités, un seul dossier",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Chaque spécialité a ses écrans d’évaluation, de traitement et de suivi, dans le même dossier.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Obstétrique et gynécologie",
+    "rows": [
+     [
+      "Évaluation",
+      "Antécédents obstétricaux, GPAL et âge gestationnel"
+     ],
+     [
+      "Traitement",
+      "Intervention prénatale / intrapartum et utérotoniques"
+     ],
+     [
+      "Suivi",
+      "Récupération maternelle post-natale et tension artérielle"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Pédiatrie et néonatologie",
+    "rows": [
+     [
+      "Évaluation",
+      "Symptômes, alimentation et récit de l'accompagnant"
+     ],
+     [
+      "Traitement",
+      "Traitement pondéral et plan de réhydratation"
+     ],
+     [
+      "Suivi",
+      "Prise de poids, croissance et tolérance alimentaire"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Cardiologie",
+    "rows": [
+     [
+      "Évaluation",
+      "Symptômes cardiovasculaires, douleur thoracique et classe NYHA"
+     ],
+     [
+      "Traitement",
+      "Traitement médical optimal et anticoagulation"
+     ],
+     [
+      "Suivi",
+      "Tolérance des symptômes, contrôle TA/FC et observance"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Dentisterie",
+    "rows": [
+     [
+      "Évaluation",
+      "Motif dentaire principal et antécédents douloureux"
+     ],
+     [
+      "Traitement",
+      "Acte dentaire, dents FDI et anesthésie"
+     ],
+     [
+      "Suivi",
+      "Cicatrisation, occlusion et contrôle sutures / prothèse"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Dermatologie",
+    "rows": [
+     [
+      "Évaluation",
+      "Début des lésions, évolution, prurit et expositions"
+     ],
+     [
+      "Traitement",
+      "Traitement topique / systémique et photothérapie"
+     ],
+     [
+      "Suivi",
+      "Régression des lésions, effets indésirables et biologie"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Endocrinologie et maladies chroniques",
+    "rows": [
+     [
+      "Évaluation",
+      "Historique métabolique / cohorte chronique et observance"
+     ],
+     [
+      "Traitement",
+      "Titration thérapeutique, insuline / schéma de cohorte"
+     ],
+     [
+      "Suivi",
+      "HbA1c / charge virale / cibles atteintes et observance"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Oncologie",
+    "rows": [
+     [
+      "Évaluation",
+      "Site tumoral primitif, histologie et stadification TNM"
+     ],
+     [
+      "Traitement",
+      "Protocole systémique, cycle et doses ajustées à la SC"
+     ],
+     [
+      "Suivi",
+      "Toxicité d'intervalle, NFS/biochimie et contrôle des symptômes"
+     ]
+    ]
+   },
+   {
+    "t": "spec",
+    "title": "Réadaptation",
+    "rows": [
+     [
+      "Évaluation",
+      "Niveau fonctionnel, mobilité et autonomie (Barthel)"
+     ],
+     [
+      "Traitement",
+      "Résumé des séances de kinésithérapie / ergothérapie / orthophonie"
+     ],
+     [
+      "Suivi",
+      "Progrès fonctionnels, préparation à la sortie et programme à domicile"
+     ]
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Réglé par vos responsables cliniques",
+      "b": true
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Les scores, les plages et les protocoles sont fixés par chaque hôpital. Les modules de spécialités attendent une revue clinique indépendante et restent désactivés tant que vos responsables cliniques ne les autorisent pas. Medicuria ne revendique aucune validation clinique.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Source : définitions des spécialités et registre des écrans. 8 spécialités × 3 étapes = 24 écrans, plus 4 écrans communs = 28.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p09-10-extra",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Chaque espace de travail",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Un espace de travail pour tous",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Douze écrans communs offrent les mêmes garde-fous à chaque rôle, quel que soit le module utilisé.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Se connecter",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Connexion",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "MFA et récupération du compte",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Choix de l’établissement, du rôle et du poste",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Verrouillage de session et réauthentification",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Trouver et travailler",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Accueil du rôle et tâches",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Recherche globale de patient",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Paramètres personnels et accessibilité",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Aide et assistance",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Quand quelque chose ne va pas",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Accès refusé et demande d’accès",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Demande d’accès d’urgence",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Connectivité et interruption de service",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "bullet",
+    "r": [
+     {
+      "x": "Page introuvable ou fonction retirée",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Votre rôle décide de ce que vous voyez",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Chaque rôle a une liste fixe d’actions permises, conservée sur le serveur. Une demande refusée ouvre son propre écran et est consignée dans la piste d’audit.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Source : les écrans communs du catalogue de l’application, et les faits d’accès et d’audit énoncés page 6.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p07-08",
+  "dark": false,
+  "blocks": [
+   {
+    "t": "eyebrow",
+    "r": [
+     {
+      "x": "Du premier essai à vos propres serveurs",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Mise en route",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Il fonctionne sur vos serveurs et s’installe par étapes approuvées.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Un déploiement en six étapes",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Essayer.",
+      "b": true
+     },
+     {
+      "x": " Connectez-vous à la démonstration avec un rôle fictif.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Examiner le site.",
+      "b": true
+     },
+     {
+      "x": " Inventaire des serveurs et contrôles préalables. Matériel lu, jamais modifié.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Planifier.",
+      "b": true
+     },
+     {
+      "x": " Enregistrez un plan issu d’une spécification versionnée. Il ne modifie rien.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Approuver.",
+      "b": true
+     },
+     {
+      "x": " Une seconde personne nommée signe pour ce plan précis.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Installer.",
+      "b": true
+     },
+     {
+      "x": " Étapes fixes avec points de reprise. Toute modification des serveurs exige une autorisation.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Vérifier.",
+      "b": true
+     },
+     {
+      "x": " Contrôle des services et d’un parcours synthétique. Modules en attente de revue clinique : désactivés.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Paquet hors ligne signé",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Sans internet, une version voyage dans un seul paquet signé. Le gestionnaire vérifie la signature et chaque fichier avant le déballage. Une signature prouve l’authenticité, pas l’autorisation d’usage. Le contenu complet est encore en assemblage.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "cards",
+    "cells": [
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Gestionnaire de déploiement",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "À évaluer en labo",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Un outil local : ligne de commande ",
+         "b": false
+        },
+        {
+         "x": "medicuriactl",
+         "b": true
+        },
+        {
+         "x": " et console web en français et en anglais, avec vingt étapes d’installation.",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "img",
+       "key": "dm-ill"
+      },
+      {
+       "t": "note",
+       "r": [
+        {
+         "x": "Illustration avec données synthétiques.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Formation",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "Exercez-vous sur la démonstration avec des rôles fictifs. Aucun programme de formation établi n’est publié.",
+         "b": false
+        }
+       ]
+      }
+     ],
+     [
+      {
+       "t": "h3",
+       "r": [
+        {
+         "x": "Assistance",
+         "b": false
+        }
+       ]
+      },
+      {
+       "t": "p",
+       "r": [
+        {
+         "x": "État et diagnostics en ligne de commande, fichier d’assistance nettoyé et guides écrits.",
+         "b": false
+        }
+       ]
+      }
+     ]
+    ],
+    "cols": 3
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Ce que le site doit préparer",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Serveurs.",
+      "b": true
+     },
+     {
+      "x": " Ubuntu Server 24.04 LTS sur x86-64. Aucune taille minimale publiée ; un inventaire ne prouve pas la capacité.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Plateforme et base.",
+      "b": true
+     },
+     {
+      "x": " Kubernetes 1.29 ou plus récent, et PostgreSQL 18.6 par TLS vérifié.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Authentification.",
+      "b": true
+     },
+     {
+      "x": " Votre propre service OpenID Connect en HTTPS.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Clés et noms.",
+      "b": true
+     },
+     {
+      "x": " Garde des clés, certificat TLS et noms DNS.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Sauvegarde.",
+      "b": true
+     },
+     {
+      "x": " Un lieu de sauvegarde et une restauration répétée.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Personnes.",
+      "b": true
+     },
+     {
+      "x": " Paramètres de l’établissement, un installateur nommé et un approbateur distinct.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "Évaluation et préparation. L’usage en production hospitalière n’est pas encore ouvert : voir la quatrième de couverture.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "page": "p07-08",
+  "dark": true,
+  "blocks": [
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "L’intelligence médicale africaine synchronisée",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Pour en savoir plus, rendez-vous sur medicuria.com",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "title",
+    "r": [
+     {
+      "x": "Ce que vous pouvez utiliser aujourd’hui",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "lead",
+    "r": [
+     {
+      "x": "Où en est Medicuria, pour que vous planifiiez en confiance.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "La démonstration",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "À évaluer",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Espaces de travail en français et en anglais, avec des dossiers fictifs, sur un ordinateur de bureau.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Le gestionnaire d’installation",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "À évaluer",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Compilez-le et lancez-le en laboratoire pour inventorier un site, enregistrer un plan d’installation et vérifier des paquets hors ligne signés.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "h3",
+    "r": [
+     {
+      "x": "Usage en hôpital",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "Pas encore disponible",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "p",
+    "r": [
+     {
+      "x": "L’usage en production hospitalière n’est pas encore ouvert. L’acceptation technique indépendante n’est terminée pour aucun des 40 modules, et chaque hôpital doit mener ses propres étapes d’identité, d’installation, de reprise et d’acceptation clinique. D’ici là, utilisez la démonstration et le gestionnaire pour évaluer et préparer.",
+      "b": false
+     }
+    ]
+   },
+   {
+    "t": "note",
+    "r": [
+     {
+      "x": "État publié dans le fichier README du projet, 29 novembre 2026.",
+      "b": false
+     }
+    ]
+   }
+  ]
+ }
+]
