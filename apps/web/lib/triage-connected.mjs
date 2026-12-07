@@ -3,10 +3,14 @@
  * Scope (tenant, facility, actor, time) is never read from the browser. Every route fails closed (503 cell_not_integrated) until a trusted clinical cell is
  * configured; the backend stays authoritative for stage guards, maker-checker policy labels and revisions. No priority label, score or interval exists here.
  */
+import {demoLoginEnabled} from "./demo-login.mjs";
 import {csrfMatches} from "./clinical-csrf.mjs";
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 
 /** action -> {capability (mirrors TriageAuthenticatedCommandGateway.capability), screens allowed to send it, extra members}. */
+function disconnectedDemo(env){
+ return demoLoginEnabled(env)&&!env.MEDICURIA_TRUSTED_CELL_ORIGIN&&!["staging","production"].includes(env.MEDICURIA_RUNTIME_MODE);
+}
 export const TRIAGE_ACTIONS=Object.freeze({
  FIRST_LOOK:{cap:"triage:assess",screens:["M03-S01"],shape:"text",rationale:"emergency"},
  ARRIVAL_REASON:{cap:"triage:intake",screens:["M03-S02"],shape:"text"},
@@ -126,6 +130,7 @@ export async function readQueueAnnotations(request,patientId,options={}){
  if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).some(k=>k!=="caseIds"&&k!=="overdueOnly")||
     !Array.isArray(v.caseIds)||v.caseIds.length<1||v.caseIds.length>50||!v.caseIds.every(validUuid)||new Set(v.caseIds).size!==v.caseIds.length||
     ("overdueOnly" in v&&typeof v.overdueOnly!=="boolean"))return reject(400,"invalid_request");
+ if(disconnectedDemo(options.env??process.env))return ok({policy:null,cases:[]});
  const scope=await admission(request,{...options,capability:"triage:read"});
  if(scope.error)return scope.error;
  const path="/api/v1/triage/patients/"+encodeURIComponent(patientId)+(v.overdueOnly===true?"/overdue-reassessments":"/queue-annotations");
@@ -136,6 +141,7 @@ export async function readQueueAnnotations(request,patientId,options={}){
 }
 /** GET the ACTIVE acuity policy labels (governed configuration) so the screen offers only labels the facility approved. */
 export async function readActiveAcuityLabels(request,options={}){
+ if(disconnectedDemo(options.env??process.env))return ok({active:null});
  const scope=await admission(request,{...options,capability:"triage:prioritize"});
  if(scope.error)return scope.error;
  const r=await safeFetch(scope.origin,"/api/v1/triage/acuity-policy",scope.staff.bearer,scope.fetcher,{maxBytes:16384});
