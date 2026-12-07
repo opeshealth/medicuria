@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-07T20:54:29+00:00",
-  "mainShaInspected": "bb9f50e92eb31832e65387e6d31cdbb3d535cd1f",
+  "generatedAtUtc": "2026-12-07T22:38:38+00:00",
+  "mainShaInspected": "c2c76893344f66747ee19dee0fd603f1108bdcbd",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -228,8 +228,8 @@
   "openPullRequests": [
     {
       "number": 544,
-      "title": "chore(deps): bump actions/setup-node from 7.1.0 to 7.2.0 in the actions group",
-      "head": "a2257dff8c8026c3d16eac854a610cd3ba77f4d6",
+      "title": "chore(deps): bump actions/setup-node from 7.1.0 to 7.2.0 in the actions group across 1 directory",
+      "head": "df678ea205729d221d86d75ff614b537dd6d5b08",
       "branch": "dependabot/github_actions/actions-321546ba53",
       "base": "main",
       "draft": false
@@ -799,19 +799,20 @@
     },
     {
       "id": "M29",
-      "codeSignals": 11,
+      "codeSignals": 16,
       "exampleSourcePaths": [
-        "apps/web/components/m29/FacilitySettings.tsx",
+        "apps/web/components/m29/AwaitingApproval.tsx",
+        "apps/web/components/m29/HierarchySection.tsx",
         "apps/web/components/m29/M29Hierarchy.tsx",
         "apps/web/components/m29/M29Impact.tsx",
         "apps/web/components/m29/M29ScreenFrame.tsx",
+        "apps/web/components/m29/ProfileSection.tsx",
+        "apps/web/components/m29/SettingsArea.tsx",
+        "apps/web/components/m29/SettingsRegister.tsx",
+        "apps/web/components/m29/text.ts",
         "apps/web/lib/m29/api.ts",
         "apps/web/lib/m29/facility-settings.ts",
-        "apps/web/lib/m29/hierarchy.ts",
-        "services/operations-core/db/migration/V031__m29_publication_effective_dating_immutability.sql",
-        "services/operations-core/db/migration/V060__m29_atomic_supersession_lineage.sql",
-        "services/operations-core/db/migration/V195__m29_facility_profile.sql",
-        "services/operations-core/db/migration/V219__m29_facility_profile_city_seal.sql"
+        "apps/web/lib/m29/hierarchy.ts"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -883,10 +884,11 @@
     },
     {
       "id": "M33",
-      "codeSignals": 17,
+      "codeSignals": 18,
       "exampleSourcePaths": [
         "apps/web/app/api/m33/grant-admin/[...segments]/route.ts",
         "apps/web/app/api/m33/screens/[...segments]/route.ts",
+        "apps/web/components/m33/AccessFrame.tsx",
         "apps/web/components/m33/GrantAdminWorkbench.tsx",
         "apps/web/components/m33/M33Workstation.tsx",
         "apps/web/components/m33/ScreensWorkbench.tsx",
@@ -895,8 +897,7 @@
         "apps/web/lib/m33/grant-admin-http.mjs",
         "apps/web/lib/m33/grant-admin-service.mjs",
         "apps/web/lib/m33/screens-http.mjs",
-        "apps/web/lib/m33/screens-service.mjs",
-        "apps/web/lib/synthetic-preview/m33.mjs"
+        "apps/web/lib/m33/screens-service.mjs"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
