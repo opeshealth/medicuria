@@ -62,7 +62,7 @@
 .table tr[data-tone="urgent"] td{background:var(--danger-bg)}
 .table tr[data-tone="warning"] td{background:var(--warning-bg)}
 .table td[data-numeric],.table th[data-numeric]{text-align:end;font-variant-numeric:tabular-nums}
-.table a{color:var(--link);font-weight:600;text-underline-offset:3px}
+:where(.table) a{color:var(--link);font-weight:600;text-underline-offset:3px}
 .table td :is(a,button){display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);white-space:nowrap}
 /* Narrow container: each row becomes a labelled block, so no column is cut off. */
 @container (max-width:520px){
