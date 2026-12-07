@@ -131,7 +131,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[stop,setStop]=useState(false);
  const [bbTab,setBbTab]=useState<"work"|"policy">("work");
- const [screenRows,setScreenRows]=useState<{testCode:string;resultCode:string}[]>([{testCode:"HIV_1_2",resultCode:"NON_REACTIVE"},{testCode:"HBSAG",resultCode:"NON_REACTIVE"},{testCode:"HCV",resultCode:"NON_REACTIVE"}]);
+ const [screenRows,setScreenRows]=useState<{testCode:string;resultCode:string}[]>([{testCode:"HIV_1_2",resultCode:""},{testCode:"HBSAG",resultCode:""},{testCode:"HCV",resultCode:""}]);
  const syncScreenRows=(next:{testCode:string;resultCode:string}[])=>{
   setScreenRows(next);
   setForm(s=>({...s,results:next.filter(r=>r.testCode.trim()&&r.resultCode.trim()).map(r=>`${r.testCode.trim()}=${r.resultCode.trim()}`).join("\n")}));
@@ -281,13 +281,13 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
         </KitField>
         <KitField label={lang==="fr"?"Résultat":"Result"} lang={lang}>
          <select value={row.resultCode} onChange={e=>syncScreenRows(screenRows.map((r,i)=>i===idx?{...r,resultCode:e.target.value}:r))}>
-          {SCREEN_RESULTS.map(sr=><option key={sr} value={sr}>{stateLabel(sr,lang)}</option>)}
+          <option value="">{lang==="fr"?"Choisir le résultat…":"Choose result…"}</option>{SCREEN_RESULTS.map(sr=><option key={sr} value={sr}>{stateLabel(sr,lang)}</option>)}
          </select>
         </KitField>
         {screenRows.length>1&&<button type="button" className={actions.secondary} aria-label={lang==="fr"?"Retirer la ligne":"Remove row"} onClick={()=>syncScreenRows(screenRows.filter((_,i)=>i!==idx))}><Trash2 className="icon-sm" aria-hidden="true"/></button>}
        </div>)}
        <datalist id="m15-test-codes">{DEFAULT_SCREEN_TESTS.map(tc=><option key={tc} value={tc}/>)}</datalist>
-       <div><button type="button" className={actions.secondary} onClick={()=>syncScreenRows([...screenRows,{testCode:"",resultCode:"NON_REACTIVE"}])}><Plus className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Ajouter un test":"Add screening test"}</button></div>
+       <div><button type="button" className={actions.secondary} onClick={()=>syncScreenRows([...screenRows,{testCode:"",resultCode:""}])}><Plus className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Ajouter un test":"Add screening test"}</button></div>
       </div>
      </FormSection>
      {submit(t.addResults,<FlaskConical aria-hidden="true"/>)}</form>
@@ -374,10 +374,10 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
       <div style={{fontSize:"0.84rem",fontWeight:600}}>{lang==="fr"?"Résultats de dépistage initiaux (optionnel)":"Initial Screening Results (optional)"}</div>
       {screenRows.map((row,idx)=><div key={idx} style={{display:"grid",gridTemplateColumns:"1fr 1fr auto",gap:"0.5rem",alignItems:"end"}}>
        <KitField label={lang==="fr"?"Test":"Test"} lang={lang}><input value={row.testCode} list="m15-test-codes" onChange={e=>syncScreenRows(screenRows.map((r,i)=>i===idx?{...r,testCode:e.target.value}:r))}/></KitField>
-       <KitField label={lang==="fr"?"Résultat":"Result"} lang={lang}><select value={row.resultCode} onChange={e=>syncScreenRows(screenRows.map((r,i)=>i===idx?{...r,resultCode:e.target.value}:r))}>{SCREEN_RESULTS.map(sr=><option key={sr} value={sr}>{stateLabel(sr,lang)}</option>)}</select></KitField>
+       <KitField label={lang==="fr"?"Résultat":"Result"} lang={lang}><select value={row.resultCode} onChange={e=>syncScreenRows(screenRows.map((r,i)=>i===idx?{...r,resultCode:e.target.value}:r))}><option value="">{lang==="fr"?"Choisir le résultat…":"Choose result…"}</option>{SCREEN_RESULTS.map(sr=><option key={sr} value={sr}>{stateLabel(sr,lang)}</option>)}</select></KitField>
        {screenRows.length>1&&<button type="button" className={actions.secondary} aria-label="Remove" onClick={()=>syncScreenRows(screenRows.filter((_,i)=>i!==idx))}><Trash2 className="icon-sm" aria-hidden="true"/></button>}
       </div>)}
-      <div><button type="button" className={actions.secondary} onClick={()=>syncScreenRows([...screenRows,{testCode:"",resultCode:"NON_REACTIVE"}])}><Plus className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Ajouter un test":"Add test"}</button></div>
+      <div><button type="button" className={actions.secondary} onClick={()=>syncScreenRows([...screenRows,{testCode:"",resultCode:""}])}><Plus className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Ajouter un test":"Add test"}</button></div>
      </div>
     </FormSection>
     {submit(t.submitIntake,<PackagePlus aria-hidden="true"/>)}</form>

@@ -375,13 +375,13 @@ function EndocrinologyCohortTool({ lang, disabled, onInsertSummary }: Omit<Speci
 /* ---------- 5. ONCOLOGY BSA & CHEMOTHERAPY REGIMEN (P07) ---------- */
 function OncologyTool({ lang, disabled, onInsertSummary }: Omit<SpecialtyClinicalPanelProps, "packageCode" | "stage">) {
   const fr = lang === "fr";
-  const [heightCm, setHeightCm] = useState("168");
-  const [weightKg, setWeightKg] = useState("68");
-  const [regimen, setRegimen] = useState("FOLFOX-6");
-  const [cycle, setCycle] = useState("3");
-  const [dosePerM2, setDosePerM2] = useState("85");
-  const [ecog, setEcog] = useState("1");
-  const [tnm, setTnm] = useState("T2 N1 M0");
+  const [heightCm, setHeightCm] = useState("");
+  const [weightKg, setWeightKg] = useState("");
+  const [regimen, setRegimen] = useState("");
+  const [cycle, setCycle] = useState("");
+  const [dosePerM2, setDosePerM2] = useState("");
+  const [ecog, setEcog] = useState("");
+  const [tnm, setTnm] = useState("");
   const [toxicity, setToxicity] = useState("Grade 0 (None)");
 
   const bsa = useMemo(() => {
@@ -421,6 +421,7 @@ function OncologyTool({ lang, disabled, onInsertSummary }: Omit<SpecialtyClinica
         <label className={styles.field}>{fr ? "Dose cible (mg/m²)" : "Target dose (mg/m²)"}<input type="number" step="1" value={dosePerM2} onChange={e => setDosePerM2(e.target.value)} /></label>
         <label className={styles.field}>ECOG PS
           <select value={ecog} onChange={e => setEcog(e.target.value)}>
+            <option value="">{fr ? "Choisir…" : "Choose…"}</option>
             <option value="0">0 — Fully active</option>
             <option value="1">1 — Restricted strenuous activity</option>
             <option value="2">2 — Ambulatory &gt;50% waking hours</option>

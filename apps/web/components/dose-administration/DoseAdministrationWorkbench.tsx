@@ -154,7 +154,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   const wb=bcmaWristband.trim(),mc=bcmaMedCode.trim();
   if(!wb&&!mc)return;
   const parts=selected?.medication?.includes(" | ")?selected.medication.split(" | "):null;
-  setF(x=>({...x,identityMethod:"BARCODE_WRISTBAND",scanRef:[wb,mc].filter(Boolean).join(" / "),...(mc&&!x.medCode?{medCode:mc,medSystem:x.medSystem||parts?.[0]||"LOCAL"}:{})}));
+  setF(x=>({...x,identityMethod:"BARCODE_WRISTBAND",scanRef:[wb,mc].filter(Boolean).join("/"),...(mc&&!x.medCode?{medCode:mc,medSystem:x.medSystem||parts?.[0]||"LOCAL"}:{})}));
   setNotice(lang==="fr"?"Scan BCMA appliqué aux contrôles. Vérifiez la correspondance avant de confirmer.":"BCMA barcode scan populated verification fields. Confirm all 5 Rights before submitting.");
  };
  const picker=<FormSection legend={t("whoWhich")} columns={2}>

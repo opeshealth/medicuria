@@ -265,7 +265,7 @@ export function FallbackRoleWidgets({workArea,state,lang}:{workArea?:string;stat
        <div>{occupant?str(occupant.caseNumber??occupant.reference??occupant.id):(lang==="fr"?"Disponible":"Available")}</div>
       </div>;
      })}
-    </div>
+    </div>}
    </div>;
   })()}
 

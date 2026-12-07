@@ -18,6 +18,7 @@ import {useSpecialtyCommand} from "./useSpecialtyCommand";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {PatientBanner,StaffPicker,useConfirmDialog} from "../dashboards/kit";
 import {PatientPicker} from "../shared-pickers/pickers";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {SPECIALTY_PACKAGES,packageName} from "../../lib/specialty/package-screens";
 import clinicalStyles from "./specialty-clinical.module.css";
@@ -98,6 +99,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  const [filter,setFilter]=useState(""),[pkgFilter,setPkgFilter]=useState(""),[dueOnly,setDueOnly]=useState(false);
  const [selected,setSelected]=useState<string>("");
  const [detail,setDetail]=useState<Detail|null>(null),[hist,setHist]=useState<History[]>([]);
+ const detailAllergy=usePatientAllergyStatus(detail?.patient_ref??null,lang);
  const [cfg,setCfg]=useState<Config|null>(null);
  const [f,setF]=useState<Record<string,string>>({packageCode:"",pathwayId:"",kind:"",content:"",supersedes:"",due:"",purpose:"",
   linkKind:"ORDER",owner:"",ext:"",reasonCode:"",outcome:"",transfer:"",patient:"",clinician:"",start:"",referral:"",team:"",
@@ -302,7 +304,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   {state==="ready"&&(screen==="M17-S03"||screen==="M17-S04")&&<div className={styles.panel}>
    {selector}
    {!selected&&<p role="status">{t.noSelection}</p>}
-   {detail&&<PatientBanner name={patientName(detail.patient_ref)} identifier={detail.patient_ref.slice(0,8)} demographics={`${packageName(detail.package_code,lang)} · ${statusLabel(detail.status,lang)} · v${detail.version}`} allergy={{status:"unknown"}} lang={lang}/>}
+   {detail&&<PatientBanner name={patientName(detail.patient_ref)} identifier={detail.patient_ref.slice(0,8)} demographics={`${packageName(detail.package_code,lang)} · ${statusLabel(detail.status,lang)} · v${detail.version}`} allergy={detailAllergy} lang={lang}/>}
    {detail&&<dl><div><dt>{t.pkg}</dt><dd>{packageName(detail.package_code,lang)}</dd></div><div><dt>{t.status}</dt><dd>{statusLabel(detail.status,lang)}</dd></div>
     <div><dt>{t.version}</dt><dd>{detail.version}</dd></div><div><dt>{t.patient}</dt><dd>{patientName(detail.patient_ref)}</dd></div>
     {detail.referral_ref&&<div><dt>{lang==="fr"?"Référence":"Referral"}</dt><dd>{detail.referral_ref.slice(0,8)}{ownerNote(detail.referral_owner_status)}</dd></div>}

@@ -80,15 +80,16 @@ export function isoToFacilityInput(value?: string | Date | null, timeZone = DEFA
  }
 }
 
-/** Converts a `YYYY-MM-DDTHH:mm` input string into an explicit-offset ISO 8601 timestamp in the facility timezone. */
+/** Converts a `YYYY-MM-DDTHH:mm` input string, read in the facility timezone, into a UTC instant such as `2026-12-07T09:30:00Z`. */
 export function facilityInputToIso(localValue: string, timeZone = DEFAULT_FACILITY_TIMEZONE): string {
  if (!localValue) return "";
  const match = localValue.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/);
  if (!match) return localValue;
  const [, y, m, d, hh, mm, ss = "00"] = match;
  const approxUtc = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss)));
- const offset = formatOffset(getOffsetMinutesForZone(approxUtc, timeZone));
- return `${y}-${m}-${d}T${hh}:${mm}:${ss}${offset}`;
+ // The services accept an instant ending in Z only, so the facility wall-clock time is converted to UTC here.
+ const offsetMinutes = getOffsetMinutesForZone(approxUtc, timeZone);
+ return new Date(approxUtc.getTime() - offsetMinutes * 60000).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 export function facilityNowInput(timeZone = DEFAULT_FACILITY_TIMEZONE): string {

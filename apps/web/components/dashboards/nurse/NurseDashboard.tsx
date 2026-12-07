@@ -409,30 +409,33 @@ function taskColumns(t:T,lang:Lang,screen:string):Column<Task>[]{
 }
 function News2QuickCard({lang,recordLabel,occupiedBeds}:{lang:Lang;recordLabel:string;occupiedBeds:(BoardRow&{patientId:string;encounterId:string})[]}){
  const [selectedBedKey,setSelectedBedKey]=useState("");
- const [rr,setRr]=useState("16");
- const [spo2,setSpo2]=useState("97");
- const [sbp,setSbp]=useState("120");
- const [hr,setHr]=useState("78");
- const [temp,setTemp]=useState("36.8");
+ const [rr,setRr]=useState("");
+ const [spo2,setSpo2]=useState("");
+ const [sbp,setSbp]=useState("");
+ const [hr,setHr]=useState("");
+ const [temp,setTemp]=useState("");
  const [o2,setO2]=useState(false);
  const [avpu,setAvpu]=useState<"A"|"C"|"V"|"P"|"U">("A");
  const [saving,setSaving]=useState(false);
  const [saveMsg,setSaveMsg]=useState<{kind:"ok"|"err";text:string}|null>(null);
  const target=occupiedBeds.find(b=>`${b.patientId}:${b.encounterId}`===selectedBedKey)??null;
+ // Every measurement must be typed in. A blank field is never scored as normal.
+ const reading=(v:string)=>v.trim()!==""&&Number.isFinite(Number(v))?Number(v):undefined;
+ const complete=[rr,spo2,sbp,hr,temp].every(v=>reading(v)!==undefined);
  const res=calculateNews2({
-  respiratoryRate:Number(rr)||undefined,
-  spo2:Number(spo2)||undefined,
+  respiratoryRate:reading(rr),
+  spo2:reading(spo2),
   onSupplementalOxygen:o2,
-  systolicBp:Number(sbp)||undefined,
-  heartRate:Number(hr)||undefined,
-  temperatureC:Number(temp)||undefined,
+  systolicBp:reading(sbp),
+  heartRate:reading(hr),
+  temperatureC:reading(temp),
   avpu,
  });
  const tone=res.band==="high"?"urgent":res.band==="medium"||res.band==="low-medium"?"warning":"good";
  const bandLabel=res.band==="high"?(lang==="fr"?"Risque élevé":"High risk"):res.band==="medium"?(lang==="fr"?"Risque moyen":"Medium risk"):res.band==="low-medium"?(lang==="fr"?"Alerte paramètre":"Single extreme"):(lang==="fr"?"Risque faible":"Low risk");
 
  const saveToObservations=async()=>{
-  if(!target||saving)return;
+  if(!target||saving||!complete)return;
   const entries:[string,string,string][]=[];
   if(rr.trim())entries.push(["RESPIRATORY_RATE",rr.trim(),"/min"]);
   if(spo2.trim())entries.push([o2?"SPO2_ON_OXYGEN":"SPO2_ROOM_AIR",spo2.trim(),"%"]);
@@ -480,7 +483,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds}:{lang:Lang;recordLabel:s
   <div style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"center",gap:"0.5rem",marginBottom:"0.5rem"}}>
    <strong style={{fontSize:"0.875rem"}}>{lang==="fr"?"Calculateur rapide NEWS2 (Score d'alerte précoce)":"Bedside NEWS2 Quick-Score"}</strong>
    <div style={{display:"flex",alignItems:"center",gap:"0.5rem",flexWrap:"wrap"}}>
-    <Badge tone={tone}>NEWS2: {res.total} · {bandLabel}</Badge>
+    <Badge tone={complete?tone:"info"}>{complete?`NEWS2: ${res.total} · ${bandLabel}`:(lang==="fr"?"NEWS2 : saisie incomplète":"NEWS2: enter all readings")}</Badge>
     <Link href={screenRoute(SCREENS.capture)} className={styles.go} onClick={e=>{if(target)handoffToObservationCapture({patient:target.patientId,encounter:target.encounterId});workspaceNavigationIntent(e,screenRoute(SCREENS.capture));}}>{recordLabel}<ArrowRight aria-hidden="true"/></Link>
    </div>
   </div>
@@ -492,7 +495,7 @@ function News2QuickCard({lang,recordLabel,occupiedBeds}:{lang:Lang;recordLabel:s
      {occupiedBeds.map(b=><option key={`${b.patientId}:${b.encounterId}`} value={`${b.patientId}:${b.encounterId}`}>{b.bed} · {b.patientId.slice(0,8)}</option>)}
     </select>
    </label>
-   <button type="button" className="button" disabled={!target||saving} onClick={()=>void saveToObservations()}>{saving?(lang==="fr"?"Enregistrement…":"Saving…"):(lang==="fr"?"Enregistrer dans M06":"Save NEWS2 to Chart")}</button>
+   <button type="button" className="button" disabled={!target||saving||!complete} onClick={()=>void saveToObservations()}>{saving?(lang==="fr"?"Enregistrement…":"Saving…"):(lang==="fr"?"Enregistrer dans M06":"Save NEWS2 to Chart")}</button>
   </div>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(88px,1fr))",gap:"0.5rem",fontSize:"0.8125rem"}}>
    <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>{lang==="fr"?"FR /min":"RR /min"}</span><input type="number" value={rr} onChange={e=>setRr(e.target.value)} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}/></label>
@@ -503,9 +506,9 @@ function News2QuickCard({lang,recordLabel,occupiedBeds}:{lang:Lang;recordLabel:s
    <label style={{display:"flex",flexDirection:"column",gap:"2px"}}><span>AVPU</span><select value={avpu} onChange={e=>setAvpu(e.target.value as "A"|"C"|"V"|"P"|"U")} style={{padding:"4px 6px",border:"1px solid var(--border-strong,#CBD2D5)",borderRadius:"var(--radius-status,4px)",background:"var(--surface,#fff)"}}><option value="A">A</option><option value="C">C</option><option value="V">V</option><option value="P">P</option><option value="U">U</option></select></label>
    <label style={{display:"flex",alignItems:"center",gap:"4px",paddingTop:"16px"}}><input type="checkbox" checked={o2} onChange={e=>setO2(e.target.checked)}/><span>{lang==="fr"?"Sous O₂":"On O₂"}</span></label>
   </div>
-  {res.total>=5&&<p role="alert" style={{margin:"0.5rem 0 0",padding:"0.45rem 0.65rem",borderRadius:"var(--radius-sm,6px)",border:"1px solid var(--danger-border,#C47B7B)",background:"var(--danger-bg-v3,#FDECEC)",color:"var(--danger-fg,#991B1B)",fontSize:"0.8125rem",fontWeight:600}}>{res.total>=7?(lang==="fr"?"Alerte critique NEWS2 ≥ 7 : évaluation médicale d'urgence immédiate et surveillance continue requises.":"Critical NEWS2 ≥ 7: Immediate emergency clinical review & continuous monitoring required."):(lang==="fr"?"Alerte NEWS2 ≥ 5 : revue médicale urgente recommandée.":"Elevated NEWS2 ≥ 5: Urgent clinician review recommended.")}</p>}
+  {complete&&res.total>=5&&<p role="alert" style={{margin:"0.5rem 0 0",padding:"0.45rem 0.65rem",borderRadius:"var(--radius-sm,6px)",border:"1px solid var(--danger-border,#C47B7B)",background:"var(--danger-bg-v3,#FDECEC)",color:"var(--danger-fg,#991B1B)",fontSize:"0.8125rem",fontWeight:600}}>{res.total>=7?(lang==="fr"?"Alerte critique NEWS2 ≥ 7 : évaluation médicale d'urgence immédiate et surveillance continue requises.":"Critical NEWS2 ≥ 7: Immediate emergency clinical review & continuous monitoring required."):(lang==="fr"?"Alerte NEWS2 ≥ 5 : revue médicale urgente recommandée.":"Elevated NEWS2 ≥ 5: Urgent clinician review recommended.")}</p>}
   {saveMsg&&<p role="status" aria-live="polite" style={{margin:"0.45rem 0 0",fontSize:"0.8125rem",fontWeight:600,color:saveMsg.kind==="ok"?"var(--success-fg,#166534)":"var(--danger-fg,#991B1B)"}}>{saveMsg.text}</p>}
-  <p style={{margin:"0.5rem 0 0",fontSize:"0.8125rem",color:"var(--text-muted,#526174)"}}>{res.clinicalResponse[lang]}</p>
+  {complete&&<p style={{margin:"0.5rem 0 0",fontSize:"0.8125rem",color:"var(--text-muted,#526174)"}}>{res.clinicalResponse[lang]}</p>}
  </div>;
 }
 function Adt({loaded,t}:{loaded:Loaded;t:T}){

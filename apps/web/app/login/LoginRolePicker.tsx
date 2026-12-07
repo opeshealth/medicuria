@@ -172,7 +172,7 @@ const QUICK_ROLES = [
  "patient",
 ];
 
- const CHECKER_ROLE_RE = /(?:checker|verifier|approver|requester|issuer|reviewer|activator|maker|witness|authorizer)$/i;
+ const CHECKER_ROLE_RE = /(?:checker|verifier|approver|requester|issuer|reviewer|activator|witness|authorizer)$/i;
 
 export function LoginRolePicker({
  roles,
@@ -233,7 +233,7 @@ export function LoginRolePicker({
       data-demo-role={role.id}
       aria-label={`${signInAsLabel} ${role[locale]}`}
      >
-      <Icon size={22} aria-hidden="true" />
+      <Icon size={20} aria-hidden="true" />
       <span>{role[locale]}</span>
       <ArrowRight size={18} aria-hidden="true" />
      </button>
@@ -267,10 +267,11 @@ export function LoginRolePicker({
      type="button"
      role="tab"
      aria-selected={dept === "all"}
+     aria-controls="role-picker-panel"
      className={styles.deptTab}
      onClick={() => setDept("all")}
     >
-     {fr ? "Tous" : "All"} ({roles.length})
+     {fr ? "Tous" : "All"} ({showAdvanced || searchingOrFiltered ? roles.length : roles.length - hiddenCheckerCount})
     </button>
     {DEPT_ORDER.map((d) => (
      <button
@@ -278,13 +279,15 @@ export function LoginRolePicker({
       type="button"
       role="tab"
       aria-selected={dept === d}
+      aria-controls="role-picker-panel"
       className={styles.deptTab}
       onClick={() => setDept(d)}
      >
-      {DEPT_LABELS[d][locale].split(/[,&]/)[0].trim()}
+      {DEPT_LABELS[d][locale]}
      </button>
     ))}
    </div>
+   <div id="role-picker-panel" role="tabpanel">
 
    {!query.trim() && dept === "all" && (
     <div className={styles.deptGroup}>

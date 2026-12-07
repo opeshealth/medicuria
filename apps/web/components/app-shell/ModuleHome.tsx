@@ -93,14 +93,15 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
  const [lang]=useShellLanguage();const t=T[lang];
  const allowed=state.identityReady&&state.signedIn;
  const userRole=(state.user??"").toLowerCase();
- const isPhysicianUser=/doctor|physician|surgeon|specialist|médecin|chirurgien|clinician/.test(userRole);
- const isClerkOrAdmission=/clerk|secrétaire|admission/.test(userRole);
+ const hasPhysicianCaps=state.statuses.M05==="available"&&state.statuses.M08==="available";
+ const isPhysicianUser=hasPhysicianCaps||/\b(dr\.?|doctor|physician|surgeon|specialist|médecin|chirurgien|clinician)\b/.test(userRole);
+ const isClerkOrAdmission=(workArea==="M04"&&state.statuses.M01==="available"&&state.statuses.M10!=="available")||/clerk|secrétaire|admission/.test(userRole);
  // Role-aware precedence: Emergency/M06 physicians reach DoctorDashboard; triage nurses reach TriageDashboard;
  // ward clerks & admission approvers reach OfficeDashboard (reception/admission) rather than Charge Nurse.
  const triage=scope==="workforce"&&allowed&&isTriageArea(workArea)&&!isPhysicianUser;
  const clerkOffice=scope==="workforce"&&allowed&&workArea==="M04"&&isClerkOrAdmission;
  const nurse=scope==="workforce"&&allowed&&!triage&&!clerkOffice&&isNursingArea(workArea)&&!(workArea==="M06"&&isPhysicianUser);
- const doctor=scope==="workforce"&&allowed&&!triage&&!nurse&&!clerkOffice&&isDoctorHome(workArea);
+ const doctor=scope==="workforce"&&allowed&&!triage&&!nurse&&!clerkOffice&&(isDoctorHome(workArea)||(workArea==="M03"&&isPhysicianUser)||(workArea==="M06"&&isPhysicianUser));
  const effectiveOfficeArea=clerkOffice?"M01":workArea;
  const office=scope==="workforce"&&allowed&&!triage&&!nurse&&!doctor&&!!officeRoleFor(effectiveOfficeArea);
  const roleHome=triage?<TriageDashboard state={state} lang={lang} workArea={workArea}/>:nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={effectiveOfficeArea} lang={lang}/>:null;
@@ -132,8 +133,9 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
  const moreTasks=candidates.filter(candidate=>!tasks.some(task=>task.id===candidate.id)&&!actionRoutes.has(screenById.get(candidate.id)?.route));
  const groups=scope==="platform"?["platform"] as const:["care","coordination","operations"] as const;
  const shared=(id:string)=>catalog.shared.screens.find(screen=>screen.id===id)?.route;
- // A role with its own dashboard gets that dashboard alone: one screen, no second list of starting tasks under it.
- const dash=scope==="workforce"&&state.identityReady&&state.signedIn&&(!!roleHome||!!roleWork.diagnostics);
+ // A role with its own dashboard (or dedicated fallback role workbench) gets that view alone without stacking generic home lists beneath it.
+ const hasFallbackWidget=!!workArea&&["M25","M26","M27","M34","programmes","M18","M30","M31","M32","M35","M36","M38"].includes(workArea);
+ const dash=scope==="workforce"&&state.identityReady&&state.signedIn&&(!!roleHome||!!roleWork.diagnostics||hasFallbackWidget);
  // The generic role home follows the same page pattern as the role dashboards: "My work", then the work area the staff member came from.
  const myWork=scope==="workforce"&&allowed&&!dash&&!roleWork.diagnostics;
  const area=workArea?workAreas.get(workArea):undefined;

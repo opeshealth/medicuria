@@ -56,7 +56,7 @@ export const DEMO_ROLES=Object.freeze([
  role("facility-approver","orgreviewer",home("M29"),"Facility settings approver","Approbateur des paramètres de l’établissement"),
  role("evidence-requester","evidencerequester",home("M29"),"Change evidence requester (settings)","Demandeur de preuves de changement (paramètres)"),
  role("evidence-issuer","evidenceissuer",home("M29"),"Change evidence issuer (settings)","Émetteur de preuves de changement (paramètres)"),
- role("it-admin","itadmin",home("M40"),"IT / Platform administrator","Administrateur informatique / plateforme"),
+ role("it-admin","itadmin",home("M39"),"IT / Platform administrator","Administrateur informatique / plateforme"),
  role("reliability-approver","reliabilityapprover",home("M40"),"IT incident and backup verifier","Vérificateur des incidents et sauvegardes informatiques"),
  role("auditor","auditor",home("M34"),"Auditor","Auditeur"),
  role("audit-reviewer","auditreviewer",home("M34"),"Audit reviewer","Réviseur d’audit"),
