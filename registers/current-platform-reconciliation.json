@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-08T11:13:00+00:00",
-  "mainShaInspected": "e531a407a0abcfbb02ab67f5af6f9cf43cce39ea",
+  "generatedAtUtc": "2026-12-08T11:33:05+00:00",
+  "mainShaInspected": "5fb1fa6d62a6dc371224089db452118b7a525814",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -624,20 +624,20 @@
     },
     {
       "id": "M19",
-      "codeSignals": 28,
+      "codeSignals": 31,
       "exampleSourcePaths": [
         "apps/web/app/api/m19/proxy/[...segments]/route.ts",
         "apps/web/app/api/operations/m19/print-documents/[documentId]/route.ts",
         "apps/web/components/m19/BillingWorkbench.tsx",
+        "apps/web/components/m19/ExpensesReconciliationScreen.tsx",
+        "apps/web/components/m19/LedgerScreen.tsx",
         "apps/web/components/m19/Screens.tsx",
         "apps/web/components/m19/ui.tsx",
         "apps/web/lib/m19/amount.ts",
         "apps/web/lib/m19/client.ts",
         "apps/web/lib/m19/format.ts",
         "apps/web/lib/m19/i18n.ts",
-        "apps/web/lib/m19/proxy-policy.ts",
-        "apps/web/lib/m19/stored-print.mjs",
-        "services/operations-core/db/migration/V120__m19_config_ledger_foundation.sql"
+        "apps/web/lib/m19/proxy-policy.ts"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
