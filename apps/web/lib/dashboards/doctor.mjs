@@ -115,8 +115,8 @@ export function parseName(body){
 }
 export function parsePlacement(body){
  if(!body||typeof body!=="object")return null;
- const ward=str(body.ward),bed=str(body.bed);
- return ward||bed?{ward,bed,assignedAt:time(body.assignedAt)}:null;
+ const ward=str(body.ward),bed=str(body.bed),wardId=isId(body.wardId)?body.wardId.toLowerCase():null;
+ return ward||bed?{wardId,ward,bed,assignedAt:time(body.assignedAt)}:null;
 }
 /** Allergy flag: "none-known", "not-assessed", or the active entries (high criticality first). null when unreadable. */
 export function parseAllergies(body){
@@ -143,7 +143,7 @@ export function myPatients(encounters,placements={},now=new Date()){
   const raw=placements[e.encounterId],place=raw&&raw!=="unavailable"?raw:null,start=place?.assignedAt??e.startedAt;
   // location: pending (read not back), unknown (read failed: never shown as "no bed"), bed, or none (no active bed).
   const location=raw===undefined?"pending":raw==="unavailable"?"unknown":place?"bed":"none";
-  return {...e,ward:place?.ward??null,bed:place?.bed??null,inpatient:!!place,location,stay:lengthOfStay(start,now),since:start};
+  return {...e,wardId:place?.wardId??null,ward:place?.ward??null,bed:place?.bed??null,inpatient:!!place,location,stay:lengthOfStay(start,now),since:start};
  }).sort((a,b)=>Number(b.inpatient)-Number(a.inpatient)||(Date.parse(a.since??"")||Infinity)-(Date.parse(b.since??"")||Infinity));
 }
 

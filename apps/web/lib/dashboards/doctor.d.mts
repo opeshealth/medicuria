@@ -12,10 +12,10 @@ export type SourceId="encounters"|"clinic"|"labCritical"|"labResults"|"imagingRe
 export type Source={id:SourceId;module:string;url:(now:Date)=>string;parse:(body:unknown)=>unknown[]|null;target:string};
 export type Data={encounters?:Encounter[];clinic?:Appointment[];labCritical?:Result[];labResults?:Result[];imagingResults?:Result[];notes?:Note[];medication?:MedicationOrder[];reassessment?:MedicationOrder[];referrals?:Referral[];theatre?:TheatreCase[];triage?:TriageCase[];alerts?:ObsAlert[]};
 export type Stay={unit:"h"|"d";value:number};
-export type Placement={ward:string|null;bed:string|null;assignedAt:string|null};
+export type Placement={wardId?:string|null;ward:string|null;bed:string|null;assignedAt:string|null};
 export type PatientName={name:string|null;dateOfBirth:string|null;provisional:boolean};
 export type Allergy={state:"present"|"none-known"|"not-assessed";count:number;high:boolean};
-export type MyPatient=Encounter&{ward:string|null;bed:string|null;inpatient:boolean;location:"pending"|"unknown"|"bed"|"none";stay:Stay|null;since:string|null};
+export type MyPatient=Encounter&{wardId?:string|null;ward:string|null;bed:string|null;inpatient:boolean;location:"pending"|"unknown"|"bed"|"none";stay:Stay|null;since:string|null};
 export type Urgent={id:"labCritical"|"imagingCritical"|"obsCritical"|"triageEscalated"|"referralsUrgent"|"medicationStop";count:number;target:string};
 export type PanelId="patients"|"clinic"|"results"|"notes"|"orders"|"referrals"|"theatre"|"triage";
 export const DOCTOR_AREAS:readonly string[];

@@ -27,7 +27,10 @@
 .censusCard:hover{background:var(--surface-hover);border-color:var(--navy)}
 .censusCard[aria-pressed="true"]{border-color:var(--navy);background:var(--subtle);box-shadow:inset 0 0 0 1px var(--navy)}
 .censusCardTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.censusWardIdent{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.censusIconBox{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;border:1px solid var(--border);background:var(--canvas,var(--subtle));color:var(--navy);flex-shrink:0}
 .censusWardCode{font-weight:700;font-size:.9375rem;color:var(--navy)}
+.censusWardNum{font-family:var(--font-mono,ui-monospace,monospace);font-size:.75rem;color:var(--muted);font-weight:700}
 .censusPct{font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--navy)}
 .censusPct[data-pressure="high"]{color:var(--warning,#92400E)}
 .censusPct[data-pressure="full"]{color:var(--danger)}
@@ -124,6 +127,10 @@
 .bedCard[data-tone="out"]{border-style:dashed;background:var(--subtle)}
 .bedCardHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .bedNumber{font-size:1rem;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.bedRoomTag{font-size:.8125rem;font-weight:500;color:var(--muted)}
+.bedEquipLine{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:.75rem;color:var(--muted)}
+.bedEquipItem{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.bedRoundLate{color:var(--danger);font-weight:700}
 .bedPatient{font-size:.9375rem;font-weight:600;color:var(--navy);text-decoration:none}
 .bedPatient:hover{text-decoration:underline}
 .bedCardMeta{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:.8125rem;color:var(--muted);font-variant-numeric:tabular-nums}

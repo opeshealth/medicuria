@@ -29,7 +29,7 @@ const stayText=(t:T,stay:Stay|null)=>stay?fill(stay.unit==="h"?t.h:t.d,stay.valu
 /** Waiting time from an instant, for result and note rows. */
 const waited=(t:T,iso:string|null,now:Date)=>{if(!iso)return "—";const ms=now.getTime()-Date.parse(iso);if(!(ms>=0))return "—";const h=Math.floor(ms/3600000);return h<24?fill(t.h,h):fill(t.d,Math.floor(h/24));};
 
-function ScreenLink({screen,children,className,context,patientId,caseId,orderId}:{screen:string;children:ReactNode;className?:string;context?:EncounterContext;patientId?:string;caseId?:string;orderId?:string}){
+function ScreenLink({screen,children,className,context,patientId,caseId,orderId,wardId,tab}:{screen:string;children:ReactNode;className?:string;context?:EncounterContext;patientId?:string;caseId?:string;orderId?:string;wardId?:string;tab?:string}){
  const base=routes.get(screen);
  if(!base)return <>{children}</>;
  const params=new URLSearchParams();
@@ -41,6 +41,8 @@ function ScreenLink({screen,children,className,context,patientId,caseId,orderId}
   if(pid)params.set("patientId",pid);
   if(context?.encounter)params.set("encounterId",context.encounter);
   if(orderId)params.set("order",orderId);
+  if(wardId)params.set("ward",wardId);
+  if(tab)params.set("tab",tab);
  }
  const href=params.size?`${base}?${params.toString()}`:base;
  return <Link className={className} href={href} onClick={e=>{if(isEncounterNavigation(e)){if(context)setEncounterContext(context);else if(patientId)setPatientHandoff(patientId);}workspaceNavigationIntent(e,base);}}>{children}</Link>;
@@ -198,6 +200,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
     {key:"act",label:t.open,render:p=><span className={styles.rowActions}>
      <ScreenLink screen="M05-S02" className={styles.rowActionLink} context={{patient:p.patientId,encounter:p.encounterId}}>{lang==="fr"?"Note":"Note"}</ScreenLink>
      <ScreenLink screen="M08-S03" className={styles.rowActionLink} context={{patient:p.patientId,encounter:p.encounterId}}>{lang==="fr"?"Prescrire":"Rx"}</ScreenLink>
+     {p.inpatient&&<ScreenLink screen="M04-S04" className={styles.rowActionLink} patientId={p.patientId} wardId={p.wardId??undefined} tab="rounds">{lang==="fr"?"Visite":"Rounds"}</ScreenLink>}
     </span>},
    ]}/>,
   clinic:<ListPanel key="clinic" id="clinic" span={span("clinic")} title={t.clinic} hint={t.clinicHint} icon={CalendarClock} screen="M02-S01" t={t} onRetry={data.refresh} phase={ph("clinic")} rows={fClinic}

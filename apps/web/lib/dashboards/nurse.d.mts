@@ -1,9 +1,10 @@
 export type Lang="en"|"fr";
 export type Phase="loading"|"ready"|"empty"|"denied"|"login"|"off"|"unavailable";
 export type Read<Row>={phase:Phase;rows?:Row[];more?:boolean;total?:number;overdue?:number};
-export type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfService:number;occupied:number;free:number;occupancyPercent?:number|null};
+export type Ward={wardId:string;ward:string;wardNumber?:string;name:string;specialty?:string;floor?:string;wing?:string;roundingHours?:number;bedsInService:number;bedsOutOfService:number;occupied:number;free:number;occupancyPercent?:number|null};
 export type Throughput={admissions:number|null;discharged:number|null;deceased:number|null;transfersOut:number|null};
-export type Bed={bedId:string;bed:string;status:string;patientId:string|null;encounterId:string|null;assignedAt:string|null};
+export type BedMeta={evs?:"CLEAN"|"DIRTY"|"IN_PROGRESS";iso?:"NONE"|"CONTACT"|"DROPLET"|"AIRBORNE";cohort?:"ANY"|"F"|"M";acuity?:"STANDARD"|"HIGH"|"CRITICAL";expectedDischarge?:string};
+export type Bed={bedId:string;bed:string;room?:string;status:string;revision?:number;assignmentId?:string|null;patientId:string|null;encounterId:string|null;assignedAt:string|null;equipment?:string[];meta?:BedMeta|null;lastRoundAt?:string|null;lastRoundBy?:string|null;nextRoundDueAt?:string|null;lastNews2?:number|null};
 export type Encounter={encounterId:string;patientId:string;stage:string;startedAt:string|null;updatedAt:string|null};
 export type Dose={doseId:string;patientId:string|null;medication:string;scheduledAt:string|null;overdue:boolean};
 export type Task={taskId:string;patientId:string|null;encounterId:string|null;description:string;category:string;priority:string;status:string;dueAt:string|null;overdue:boolean;critical:boolean;verificationPending:boolean};
