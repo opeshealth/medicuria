@@ -10,8 +10,8 @@
 .skip:focus{top:var(--space-2)}
 .shell a:focus-visible,.shell button:focus-visible,.shell summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
-/* Top bar: hospital and work area, patient search, connection, language, notifications, the signed-in person, sign out. */
-.top{min-height:64px;position:sticky;top:0;z-index:var(--layer-bar);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:var(--space-2) var(--space-4);background:var(--surface);border-bottom:1px solid var(--border)}
+/* Top bar: frosted clinical glass header with hospital context, search, status, language, notifications, profile. */
+.top{min-height:64px;position:sticky;top:0;z-index:var(--layer-bar);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:var(--space-2) var(--space-4);background:var(--glass-surface,var(--surface));backdrop-filter:var(--glass-blur,blur(16px));border-bottom:1px solid var(--border)}
 .menu{display:none;gap:var(--space-2);min-height:var(--control-height);min-width:var(--control-height);padding:var(--space-2) var(--space-3);background:var(--side-bg);color:var(--side-fg);border:0;border-radius:var(--radius-control);font:inherit}
 .brand{min-height:var(--control-height);display:inline-flex;align-items:center;text-decoration:none}
 .place{display:flex;align-items:center;gap:var(--space-3);margin:0;min-width:0;color:var(--navy)}
@@ -86,13 +86,13 @@
 .crumbs li+li::before{content:"/";margin-inline-end:var(--space-1)}
 .crumbs a{color:var(--link)}
 .crumbs [aria-current="page"]{color:var(--text);font-weight:600}
-/* Top-level horizontal workflow tabs: single-row, scrollable on overflow, flat 1px bottom rule, 44px touch target. */
-.workspaceTabs{padding:var(--space-2) var(--frame-inset) 0;margin-bottom:var(--space-2);border-bottom:1px solid var(--border)}
-.workspaceTabs ul{display:flex;align-items:stretch;gap:var(--space-1);list-style:none;margin:0;padding:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+/* Top-level horizontal workflow tabs: frosted clinical glass strip, single-row, scrollable on overflow, 44px touch target. */
+.workspaceTabs{padding:var(--space-2) var(--frame-inset);margin-bottom:var(--space-2);background:var(--glass-surface,var(--surface));backdrop-filter:var(--glass-blur,blur(16px));border-bottom:1px solid var(--border)}
+.workspaceTabs ul{display:flex;align-items:center;gap:var(--space-1);list-style:none;margin:0;padding:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
 .workspaceTabs li{flex:none;display:flex}
-.workspaceTabs a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--space-3);border-bottom:2px solid transparent;border-radius:var(--radius-control) var(--radius-control) 0 0;margin-bottom:-1px;color:var(--muted);font-size:var(--type-small);line-height:var(--lh-small);font-weight:500;text-decoration:none;white-space:nowrap;transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease}
-.workspaceTabs a:hover{color:var(--navy);background:var(--surface-hover);border-bottom-color:var(--border-strong)}
-.workspaceTabs a[aria-current="page"]{color:var(--selected-fg);background:var(--selected-bg);border-bottom-color:var(--selected-fg);font-weight:700}
+.workspaceTabs a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:var(--space-2) var(--space-3);border:1px solid transparent;border-radius:var(--radius-control);color:var(--muted);font-size:var(--type-small);line-height:var(--lh-small);font-weight:600;text-decoration:none;white-space:nowrap;transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease}
+.workspaceTabs a:hover{color:var(--navy);background:var(--surface-hover);border-color:var(--border)}
+.workspaceTabs a[aria-current="page"]{color:var(--on-action);background:var(--navy);border-color:var(--navy);font-weight:700}
 .workspaceTabs a svg{width:var(--icon-sm);height:var(--icon-sm);flex:none;fill:none;stroke-width:2;color:inherit}
 .main{position:relative;padding:var(--space-2) var(--frame-inset) var(--space-5)}
 .main:focus{outline:none}

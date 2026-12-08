@@ -219,6 +219,7 @@ function ReportForm({order,task}:{order:Row;task:OrderTask}){
  const latest=reports?.length?reports[reports.length-1]:null;
  const [fixId,setFixId]=useState(""),[value,setValue]=useState(""),[unit,setUnit]=useState(""),[why,setWhy]=useState(""),[fixError,setFixError]=useState("");
  const [amendWhy,setAmendWhy]=useState(""),[amendNote,setAmendNote]=useState(""),[amendError,setAmendError]=useState("");
+ const [signedOffAt,setSignedOffAt]=useState<string|null>(null);
  const fixing=verified.find(r=>s(r.resultId)===fixId);
  const startFix=(r:Row)=>{setFixId(s(r.resultId));setValue("");setUnit(s(r.unit));setWhy("");setFixError("");};
  const after=()=>{void task.reload();void loadReports();};
@@ -243,12 +244,50 @@ function ReportForm({order,task}:{order:Row;task:OrderTask}){
   if(!await confirm({title:t.amendSection,message:`${t.amendConfirm} ${patient} · ${testNames(order.tests)} · ${amendWhy.trim()}`,confirmLabel:t.amendReport,tone:"primary"}))return;
   if(await post("reports/"+s(latest.reportId)+"/amendments",{reasonCode:code,...(amendNote.trim()?{note:amendNote.trim()}:{})})){setAmendWhy("");setAmendNote("");after();}
  };
+ const patientId=s(order.patientId).trim().toLowerCase();
+ const encounterId=s(order.encounterId).trim().toLowerCase();
+ const hasPatient=uuid.test(patientId);
+ const clinicalHref=(target:string,extra?:Record<string,string>)=>{
+  const q=new URLSearchParams();
+  if(hasPatient)q.set("patientId",patientId);
+  if(uuid.test(encounterId))q.set("encounterId",encounterId);
+  if(extra)Object.entries(extra).forEach(([k,v])=>q.set(k,v));
+  const qs=q.toString();
+  return screenPath(target)+(qs?"?"+qs:"");
+ };
+ const carryClinical=(event:ReactMouseEvent)=>{
+  if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  if(hasPatient)setPatientHandoff(patientId);
+  if(hasPatient&&uuid.test(encounterId))setEncounterContext({patient:patientId,encounter:encounterId});
+ };
+ const signOff=()=>{setSignedOffAt(new Date().toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit"}));};
  const resultColumns:Column<Row>[]=[...base,
   {key:"verified",label:t.verifiedAt,render:r=>when(r.verifiedAt)},
   {key:"action",label:t.action,render:r=><button type="button" className={css.secondary} aria-pressed={fixId===s(r.resultId)} onClick={()=>startFix(r)}><Pencil aria-hidden="true"/>{t.correct}</button>},
  ];
  return <>
   <LabPatient patientId={order.patientId} detail={testNames(order.tests)} place={stateLabel(order.priority,lang)}/>
+  <Panel
+   title={lang==="fr"?"Décision clinique sur le résultat":"Doctor Closed-Loop Result Actions"}
+   description={signedOffAt
+    ?(lang==="fr"?`Lu et validé par le médecin à ${signedOffAt}. Poursuivez avec un nouveau test, une ordonnance ou le dossier patient.`:`Reviewed & signed off at ${signedOffAt}. Continue with a retest, prescription, or patient chart.`)
+    :(lang==="fr"?"Validez la lecture du résultat puis prescrivez, demandez un contrôle ou ouvrez le dossier du patient en un clic.":"Sign off on this result and act immediately — order a retest, prescribe treatment, or return to the patient chart.")}
+   action={signedOffAt?<Badge tone="good">{lang==="fr"?"Validé":"Signed Off"} · {signedOffAt}</Badge>:undefined}
+  >
+   <div className={css.rowActions} data-doctor-result-actions="true">
+    <button type="button" className={css.primary} onClick={signOff}>
+     <CheckCheck aria-hidden="true"/>
+     {signedOffAt?(lang==="fr"?"Résultat validé":"Reviewed & Signed Off"):(lang==="fr"?"Acquitter et valider":"Acknowledge & Sign Off")}
+    </button>
+    {hasPatient&&<>
+     <Link className={css.secondary} href={clinicalHref("M11-S02",{retest:"1"})} onClick={carryClinical}><FlaskConical aria-hidden="true"/>{lang==="fr"?"Demander un contrôle":"Order Retest"}</Link>
+     <Link className={css.secondary} href={clinicalHref("M08-S03")} onClick={carryClinical}><Pill aria-hidden="true"/>{lang==="fr"?"Prescrire selon le résultat":"Prescribe Based on Result"}</Link>
+     <Link className={css.secondary} href={clinicalHref("M05-S01")} onClick={carryClinical}><UserRound aria-hidden="true"/>{lang==="fr"?"Ouvrir le dossier patient":"Open Patient Chart"}</Link>
+     <Link className={css.secondary} href={clinicalHref("M05-S02")} onClick={carryClinical}><NotebookPen aria-hidden="true"/>{lang==="fr"?"Rédiger une note":"Write Note"}</Link>
+    </>}
+    <button type="button" className={css.secondary} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.printReport}</button>
+   </div>
+  </Panel>
   <Panel title={t.reports} description={t.original} action={reports?.length?<button type="button" className={css.secondary} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.printReport}</button>:undefined}>
    {!reports?<ListState failed={reportsFailed} reload={()=>void loadReports()}/>:!reports.length?<StateMessage kind="empty" message={t.noReports}/>
     :<WorklistTable caption={t.reports} rows={reports} rowKey={r=>s(r.reportId)||s(r.reportVersion)} columns={[

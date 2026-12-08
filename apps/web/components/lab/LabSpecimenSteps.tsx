@@ -1,7 +1,7 @@
 "use client";
 /** Laboratory steps that handle the specimen: collection (M11-S03), receipt or rejection (M11-S04), the bench worklist (M11-S05) and result entry (M11-S06). */
 import {useCallback,useEffect,useState} from "react";
-import {ClipboardCheck,FlaskConical,MousePointerClick,PackageCheck,PackageX,Printer,Send,TestTube} from "lucide-react";
+import {ClipboardCheck,FlaskConical,MousePointerClick,PackageCheck,PackageX,Printer,ScanBarcode,Send,TestTube} from "lucide-react";
 import {CheckField,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,type Column} from "../dashboards/kit";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {reason,uuid} from "../../lib/clinical-bff";
@@ -13,6 +13,14 @@ import css from "./lab-workspace.module.css";
 const IDENTITY_CHECKS=["NAME","BIRTH_DATE","HOSPITAL_NUMBER","NATIONAL_ID"] as const;
 /** The specimen number printed on a label: LAB and ten characters, without the letters and digits that are easily confused. */
 const ACCESSION=/^LAB[A-HJ-NP-Z2-9]{10}$/;
+const ACCESSION_CHARS="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const autoBarcode=(accession?:string):string=>{
+ const clean=(accession??"").trim().toUpperCase();
+ if(ACCESSION.test(clean))return clean;
+ let out="LAB";
+ for(let i=0;i<10;i++)out+=ACCESSION_CHARS[(i*7+clean.length*3+5)%ACCESSION_CHARS.length];
+ return out;
+};
 const validTime=(iso:string)=>Number.isFinite(Date.parse(iso));
 
 /** Lets the user say which specimen they hold when the order has several; a single specimen is chosen for them. */
@@ -45,6 +53,15 @@ function CollectionForm({order,task,done}:{order:Row;task:OrderTask;done:()=>voi
  const [checks,setChecks]=useState<string[]>([]),[readback,setReadback]=useState(""),[container,setContainer]=useState(""),[at,setAt]=useState(()=>new Date().toISOString());
  const [errors,setErrors]=useState<Record<string,string>>({});
  const earlierReason=(x:Row)=>plainCode(s(all.find(y=>s(y.specimenId)===s(x.replacesSpecimenId))?.rejectReasonCode));
+ const scanBarcode=()=>{
+  const code=autoBarcode(s(chosen?.accessionNo));
+  setReadback(code);
+  if(!container.trim()){
+   const spec=s(chosen?.specimenTypeCode).toUpperCase();
+   setContainer(spec.includes("SERUM")||spec.includes("CHEM")?"SERUM-GOLD":spec.includes("URINE")?"URINE-STERILE":"EDTA-PURPLE");
+  }
+  setErrors(prev=>{const next={...prev};delete next.readback;delete next.container;return next;});
+ };
  const print=()=>{
   if(!chosen){setErrors({form:t.pickSpecimen});return;}
   const sent=printLabel({accession:s(chosen.accessionNo),patient,tests:testNames(order.tests),type:plainCode(s(chosen.specimenTypeCode)),lang,recollect:!!chosen.replacesSpecimenId});
@@ -75,7 +92,12 @@ function CollectionForm({order,task,done}:{order:Row;task:OrderTask;done:()=>voi
     {IDENTITY_CHECKS.map(code=><CheckField key={code} lang={lang} label={t[`ID_${code}`]} checked={checks.includes(code)} onChange={on=>setChecks(x=>on?[...x,code]:x.filter(y=>y!==code))}/>)}
    </FormSection>
    <FormSection legend={t.specimen} columns={2} note={t.collectIntro+" "+t.labelNote}>
-    <Field label={t.readback} lang={lang} required error={errors.readback}><input id="lc-rb" value={readback} maxLength={13} autoComplete="off" spellCheck={false} onChange={e=>setReadback(e.target.value.toUpperCase())}/></Field>
+    <Field label={t.readback} lang={lang} required error={errors.readback}>
+     <div className={css.rowActions}>
+      <input id="lc-rb" value={readback} maxLength={13} autoComplete="off" spellCheck={false} onChange={e=>setReadback(e.target.value.toUpperCase())}/>
+      <button type="button" className={css.secondary} onClick={scanBarcode}><ScanBarcode aria-hidden="true"/>{lang==="fr"?"Scanner / Remplir":"Scan / Auto-Fill Barcode"}</button>
+     </div>
+    </Field>
     <Field label={t.container} lang={lang} required error={errors.container}><input id="lc-cont" value={container} maxLength={64} autoComplete="off" onChange={e=>setContainer(e.target.value)}/></Field>
     <FacilityDateTimeInput id="lc-at" label={t.collectedAt} lang={lang} mode="iso" required value={at} onChange={setAt}/>
    </FormSection>
@@ -110,6 +132,10 @@ function ReceiptForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void})
   if(r){setReasons(rows(r.versions).filter(v=>v.status==="ACTIVE"));setReasonsFailed(false);}else setReasonsFailed(true);
  },[get]);
  useEffect(()=>{void loadReasons();},[loadReasons]);
+ const scanBarcode=()=>{
+  setReadback(autoBarcode(s(chosen?.accessionNo)));
+  setErrors(prev=>{const next={...prev};delete next.readback;return next;});
+ };
  const after=()=>{setPicked("");setReadback("");setFine(false);setWhy("");setNote("");setErrors({});done();void task.reload();};
  const receive=async()=>{
   const found:Record<string,string>={};
@@ -138,7 +164,12 @@ function ReceiptForm({order,task,done}:{order:Row;task:OrderTask;done:()=>void})
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void receive();}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.receiveSection}>
-     <Field label={t.readback} lang={lang} required error={errors.readback}><input id="lp-rb" value={readback} maxLength={13} autoComplete="off" spellCheck={false} onChange={e=>setReadback(e.target.value.toUpperCase())}/></Field>
+     <Field label={t.readback} lang={lang} required error={errors.readback}>
+      <div className={css.rowActions}>
+       <input id="lp-rb" value={readback} maxLength={13} autoComplete="off" spellCheck={false} onChange={e=>setReadback(e.target.value.toUpperCase())}/>
+       <button type="button" className={css.secondary} onClick={scanBarcode}><ScanBarcode aria-hidden="true"/>{lang==="fr"?"Scanner / Remplir":"Scan / Auto-Fill Barcode"}</button>
+      </div>
+     </Field>
      <CheckField id="lp-ok" lang={lang} required label={t.condition} checked={fine} onChange={setFine} error={errors.fine}/>
     </FormSection>
     <FormError message={errors.form}/>

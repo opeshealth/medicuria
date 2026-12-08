@@ -20,8 +20,10 @@
 @media (min-width:768px){.syn-doc-app{padding:var(--space-5)}.syn-doc-meta dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* The sheet below is the paper itself: it stays dark ink on white on screen and in print, in every theme. */
 .syn-doc-paper{width:min(100%,210mm);min-height:297mm;padding:15mm 15mm 18mm;margin:0 auto;background:#fff;border:1px solid #d7dce1;color:#172b4d;font-size:12px;line-height:1.45}
-.syn-doc-letterhead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;border-bottom:2px solid #073656;padding-bottom:11px;margin-bottom:14px;flex-wrap:wrap}
-.syn-doc-brand{display:grid;gap:4px;color:#073656}
+.syn-doc-letterhead{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:2px solid #073656;padding-bottom:12px;margin-bottom:14px;flex-wrap:wrap}
+.syn-doc-brand-row{display:flex;align-items:center;gap:12px}
+.syn-doc-seal-wrap{display:inline-flex;align-items:center;justify-content:center;flex:none;padding:3px;border-radius:999px;background:#f4f8fb;border:1px solid rgba(7,54,86,.16)}
+.syn-doc-brand{display:grid;gap:3px;color:#073656}
 .syn-doc-brand strong{font-size:23px;letter-spacing:.03em;line-height:1.1}
 .syn-doc-brand small{font-size:10px;font-weight:500;color:#475569;max-width:230px}
 .syn-doc-facility{font-size:11px;display:grid;gap:4px;max-width:300px;text-align:right}
@@ -49,6 +51,9 @@
 .syn-doc-field.is-wide{grid-column:1/-1}
 .syn-doc-field-label{font-size:10.8px;color:#475569;font-weight:700;line-height:1.5;margin-bottom:6px}
 .syn-doc-blank{min-height:20px;display:grid;gap:4px;font-size:12px;color:#70829a}
+.syn-doc-filled{min-height:20px;font-size:12px;font-weight:600;color:#0f172a}
+.syn-doc-filled-multiline{min-height:54px;padding:8px 10px;border-radius:4px;background:#f8fafc;border:1px solid #e2e8f0;font-size:11.5px;color:#0f172a;line-height:1.5}
+.syn-doc-filled-cell{display:block;min-height:14px;color:#0f172a;font-weight:500}
 .syn-doc-blank small{color:#475569;font-size:10px;font-weight:400}
 .syn-doc-blank-multiline{min-height:65px;display:grid;grid-template-rows:repeat(3,minmax(18px,auto));gap:5px}
 .syn-doc-blank-multiline span{border-bottom:1px solid #b9c0c9;color:#70829a;font-size:10px}

@@ -1,7 +1,7 @@
 "use client";
 import {useId,useMemo,useState} from "react";
 import {
- Activity,Ambulance,Archive,BadgeCheck,Banknote,BedDouble,Boxes,BriefcaseBusiness,
+ Activity,Ambulance,Archive,ArrowRight,BadgeCheck,Banknote,BedDouble,Boxes,BriefcaseBusiness,
  Building2,CheckCheck,ChevronDown,ChevronUp,ClipboardCheck,Droplet,Eye,FileCheck,FileScan,FileSearch,FileSignature,
  FlaskConical,HandCoins,HeartHandshake,HeartPulse,History,Landmark,Microscope,Pill,Scale,
  ScanLine,ScrollText,Search,Settings,ShieldCheck,ShieldPlus,ShoppingCart,Stamp,Stethoscope,
@@ -248,8 +248,9 @@ export function LoginRolePicker({
       data-demo-role={role.id}
       aria-label={`${signInAsLabel} ${role[locale]}`}
      >
-      <Icon className={styles.roleIcon} aria-hidden="true" />
+      <span className={styles.roleBadge} aria-hidden="true"><Icon className={styles.roleIcon} /></span>
       <span className={styles.roleLabel}>{role[locale]}</span>
+      <ArrowRight className={styles.roleArrow} aria-hidden="true" />
      </button>
     </form>
    </li>

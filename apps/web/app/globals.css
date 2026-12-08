@@ -1,20 +1,13 @@
 @import "../../../packages/ux-core/src/action-colors.css";
 
-/* Inter 4.1, unmodified SIL OFL 1.1 assets. Served locally, including offline hospital deployments. */
-@font-face{font-family:Inter;src:url('/fonts/inter/InterVariable.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
-@font-face{font-family:Inter;src:url('/fonts/inter/InterVariable-Italic.woff2') format('woff2');font-style:italic;font-weight:100 900;font-display:swap}
-
+/* Clinical typography stack: crisp local/system sans with zero broken font requests. */
 /* ==========================================================================
-   DESIGN TOKENS (docs/ui/UI_RULES.md, section 4). The only source of colour, type size, spacing, radius, icon size and control height.
-   Each group gives the tokens to use. "Older names" at the end are aliases that screens still use: each one points at a token
-   above, so change the value above and never the alias. Dark mode (end of this file) overrides the tokens above only.
-   Action colours (--action, --action-hover, --action-pressed, --on-action, --action-disabled, --on-action-disabled) and their older
-   names (--button-fill, --button-label) are set in packages/ux-core/src/action-colors.css, imported on line 1.
-   Every text colour below reaches 4.5:1 on every background it is paired with (ratios in components/dashboards/kit/README.md).
+   DESIGN TOKENS (Refined Clinical Glass + High-Contrast Hospital Data Surfaces)
    ========================================================================== */
 :root{color-scheme:light;
- /* Surfaces: page, card, quiet band, row hover, row pressed, backdrop behind a dialog. */
- --canvas:#F7F5F0;--surface:#FFFFFF;--surface-subtle:#F3F5F7;--surface-hover:#F5F7FA;--surface-pressed:#E2E8F0;--overlay:rgba(15,23,42,.48);
+ /* Surfaces: cool clinical glass canvas, crisp data cards, quiet band, row hover, row pressed, dialog backdrop. */
+ --canvas:#F2F6F9;--surface:#FFFFFF;--surface-subtle:#F4F7FA;--surface-hover:#EEF4FA;--surface-pressed:#E2EAF2;--overlay:rgba(15,23,42,.48);
+ --glass-surface:rgba(255,255,255,.82);--glass-border:rgba(15,23,42,.09);--glass-blur:blur(16px) saturate(145%);
  /* Text: body, supporting, headings and outlined-button labels, links. */
  --text:#172B4D;--muted:#526174;--navy:#073656;--link:#0B4AA2;
  /* Lines: card and divider, stronger divider, input and outlined-button edge (3:1 on the surface), focus ring. */
@@ -69,8 +62,8 @@
    BASE ELEMENTS. Flat: 1px borders and spacing, no shadows or gradients.
    ========================================================================== */
 *,*::before,*::after{box-sizing:border-box}
-html{font-family:Inter,system-ui,-apple-system,Arial,sans-serif;font-size:16px;line-height:var(--lh-body)}
-body{margin:0;background:var(--canvas);color:var(--text)}
+html{font-family:"Plus Jakarta Sans","Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px;line-height:var(--lh-body)}
+body{margin:0;background:radial-gradient(ellipse 90% 45% at 85% 0%,rgba(14,116,144,.06),transparent 60%),var(--canvas);color:var(--text)}
 a{color:var(--link);text-underline-offset:3px}
 button,input,select,textarea{font:inherit}
 :focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -281,6 +274,13 @@ html body dialog:modal :is(h2,h3){font-size:var(--type-section-title);line-heigh
 /* Tabular numerals for vitals, doses, wait times, bed counts, and financial columns. */
 :where(table,td,th,time,[data-kpi],[data-dashboard-card] strong){font-variant-numeric:tabular-nums}
 :where(td,th){vertical-align:middle}
+
+/* Deployment Manager & clinical loading skeleton shimmer states. */
+@keyframes medicuria-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.data-skeleton{display:block;min-height:1rem;border-radius:var(--radius-control);background:linear-gradient(90deg,var(--surface-subtle) 25%,var(--surface-hover) 50%,var(--surface-subtle) 75%);background-size:200% 100%;animation:medicuria-shimmer 1.5s ease-in-out infinite}
+.data-skeleton-row{height:44px;width:100%}
+.data-skeleton-card{height:120px;width:100%;border-radius:var(--radius-card)}
+@media(prefers-reduced-motion:reduce){.data-skeleton{animation:none}}
 
 /* Print: strip navigation chrome and interactive controls when printing clinical screens. */
 @media print{

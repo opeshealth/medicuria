@@ -53,3 +53,131 @@
  .cvw-noprint,.cvw-pick,.cvw-tabs{display:none}
  .cvw-card,.cvw-note-card,.cvw-table-wrap{break-inside:avoid}
 }
+
+/* Inline Clinical Glass Slide-Over Drawers (ConsultationDrawers.tsx) */
+.cvw-drawer-backdrop{
+ position:fixed;inset:0;z-index:200;
+ background:rgba(4,36,61,.44);
+ backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+ display:flex;justify-content:flex-end;align-items:stretch;
+}
+.cvw-drawer{
+ width:min(640px,100vw);height:100vh;height:100dvh;
+ background:rgba(255,255,255,.94);
+ backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);
+ border-left:1px solid rgba(7,54,86,.16);
+ box-shadow:-16px 0 48px rgba(4,36,61,.22);
+ display:flex;flex-direction:column;overflow:hidden;
+ color:var(--text);
+}
+.cvw-drawer-head{
+ display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+ padding:18px 22px;
+ background:linear-gradient(135deg,#04243D 0%,#073656 62%,#0A4D68 100%);
+ color:#fff;border-bottom:1px solid rgba(255,255,255,.16);flex:none;
+}
+.cvw .cvw-drawer-head h3,.cvw-drawer-head h3{
+ margin:0;display:inline-flex;align-items:center;gap:9px;
+ font-size:18px;font-weight:700;color:#ffffff!important;line-height:1.25;
+}
+.cvw-drawer-sub{margin:4px 0 0;font-size:12.5px;color:rgba(255,255,255,.84);line-height:1.35}
+.cvw-drawer-close{
+ display:inline-flex;align-items:center;justify-content:center;
+ width:36px;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.28);
+ background:rgba(255,255,255,.12);color:#fff;cursor:pointer;flex:none;
+}
+.cvw-drawer-close:hover{background:rgba(255,255,255,.22)}
+.cvw-drawer-body{flex:1;overflow-y:auto;padding:20px 22px;display:grid;gap:16px;align-content:start}
+.cvw-drawer-ok,.cvw-drawer-err{
+ display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;
+ font-size:13.5px;font-weight:600;
+}
+.cvw-drawer-ok{background:#ecfdf5;border:1px solid #86efac;color:#14532d}
+.cvw-drawer-err{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}
+.cvw-form{display:grid;gap:14px}
+.cvw-form label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--navy)}
+.cvw-form :is(input[type="text"],input[type="search"],input[type="number"],select,textarea){
+ width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--control-border);
+ background:#fff;color:var(--text);font:inherit;font-size:14px;font-weight:400;
+}
+.cvw-form textarea{resize:vertical;line-height:1.45}
+.cvw-form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.cvw-check{display:flex!important;align-items:center;gap:9px;font-weight:500!important;cursor:pointer}
+.cvw-check input[type="checkbox"]{width:18px;height:18px;accent-color:var(--navy);flex:none}
+.cvw-preset-list{
+ display:grid;gap:7px;max-height:180px;overflow-y:auto;padding:4px;
+ border:1px solid var(--divider);border-radius:10px;background:#f8fafc;
+}
+.cvw-preset{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+ padding:9px 12px;border-radius:8px;border:1px solid transparent;background:#fff;
+ color:var(--text);text-align:left;cursor:pointer;font-size:13px;
+}
+.cvw-preset:hover{border-color:rgba(7,54,86,.26);background:#f0f7fb}
+.cvw-preset-active{border-color:#073656;background:#e6f2fa;color:#04243D}
+.cvw-preset code{font-weight:700;color:#073656;background:#edf3f8;padding:2px 6px;border-radius:5px}
+.cvw-preset small{color:var(--text-muted);font-size:12px}
+.cvw-allergy-stop{
+ display:flex;align-items:flex-start;gap:12px;padding:13px 15px;border-radius:10px;
+ background:#fef2f2;border:1.5px solid #dc2626;color:#7f1d1d;
+}
+.cvw-allergy-stop strong{display:block;font-size:13.5px;margin-bottom:3px;color:#991b1b}
+.cvw-allergy-stop p{margin:0;font-size:13px;line-height:1.4}
+.cvw-sig-box{
+ padding:12px 14px;border-radius:10px;background:#f0f9ff;
+ border:1px solid #bae6fd;color:#0c4a6e;font-size:13.5px;line-height:1.45;
+}
+.cvw-panel-checks{
+ display:grid;gap:8px;padding:12px 14px;margin:0;
+ border:1px solid var(--divider);border-radius:10px;background:#f8fafc;
+}
+.cvw-panel-checks legend{font-size:13px;font-weight:700;color:var(--navy);padding:0 6px}
+.cvw-check-card{
+ display:flex!important;align-items:center;gap:10px;padding:9px 11px;border-radius:8px;
+ border:1px solid var(--divider);background:#fff;cursor:pointer;font-weight:500!important;
+}
+.cvw-check-card-on{border-color:#073656;background:#e6f2fa}
+.cvw-drawer-foot{
+ display:flex;justify-content:flex-end;gap:10px;padding-top:12px;margin-top:4px;
+ border-top:1px solid var(--divider);
+}
+.cvw-inline-btn{width:auto!important;cursor:pointer}
+
+/* Official Sealed Patient Document Preview inside Print Drawer */
+.cvw-doc-sheet{
+ background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:20px;
+ color:#0f172a;display:grid;gap:14px;box-shadow:0 4px 16px rgba(15,23,42,.06);
+}
+.cvw-doc-head{
+ display:flex;align-items:center;gap:14px;padding-bottom:12px;
+ border-bottom:2px solid #073656;
+}
+.cvw-doc-seal{
+ flex:none;display:inline-flex;align-items:center;justify-content:center;
+ padding:4px;border-radius:999px;background:#f4f8fb;border:1px solid rgba(7,54,86,.18);
+}
+.cvw-doc-inst{display:grid;gap:3px}
+.cvw-doc-inst strong{font-size:14px;letter-spacing:.03em;color:#073656}
+.cvw-doc-inst span{font-size:11.5px;color:#475569}
+.cvw-doc-title{
+ margin:0;text-align:center;font-size:14.5px;font-weight:800;letter-spacing:.05em;
+ color:#073656;padding:6px 10px;background:#edf3f8;border-radius:6px;
+}
+.cvw-doc-meta{
+ margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+ padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;
+}
+.cvw-doc-meta dt{font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase}
+.cvw-doc-meta dd{margin:2px 0 0;font-size:13px;font-weight:600;color:#0f172a}
+.cvw-doc-allergy{
+ margin:0;padding:9px 12px;border-radius:8px;background:#fef2f2;
+ border:1px solid #fecaca;color:#991b1b;font-size:12.5px;
+}
+.cvw-doc-body{display:grid;gap:8px;font-size:13px;line-height:1.45}
+.cvw-doc-body ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.cvw-doc-body p{margin:0;color:#475569}
+.cvw-doc-foot{
+ display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;
+ padding-top:12px;border-top:1px solid #cbd5e1;font-size:11.5px;color:#475569;
+}
+

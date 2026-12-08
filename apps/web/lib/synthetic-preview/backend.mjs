@@ -511,16 +511,17 @@ function handleClinical(path, url, method, claims) {
     return jsonRes(place || {ward: null, bed: null, assignedAt: null});
   }
   if (path === "/api/v1/clinical/encounters/worklist") {
-    return jsonRes({
-      items: [
-        {patientId: P.jean, encounterId: E.jean, stage: "ACTIVE", startedAt: nowIso(-4300), updatedAt: nowIso(-20)},
-        {patientId: P.amadou, encounterId: E.amadou, stage: "ACTIVE", startedAt: nowIso(-2900), updatedAt: nowIso(-35)},
-        {patientId: P.aminata, encounterId: E.aminata, stage: "DISCHARGE_PLANNED", startedAt: nowIso(-1500), updatedAt: nowIso(-55)},
-        {patientId: P.fatoumata, encounterId: E.fatoumata, stage: "ACTIVE", startedAt: nowIso(-620), updatedAt: nowIso(-15)},
-        {patientId: P.kwame, encounterId: E.kwame, stage: "ACTIVE", startedAt: nowIso(-180), updatedAt: nowIso(-10)},
-        {patientId: P.mariama, encounterId: E.mariama, stage: "ACTIVE", startedAt: nowIso(-80), updatedAt: nowIso(-5)},
-      ],
-    });
+    const allItems = [
+      {patientId: P.jean, encounterId: E.jean, stage: "ACTIVE", revision: 1, startedAt: nowIso(-4300), updatedAt: nowIso(-20)},
+      {patientId: P.amadou, encounterId: E.amadou, stage: "ACTIVE", revision: 1, startedAt: nowIso(-2900), updatedAt: nowIso(-35)},
+      {patientId: P.aminata, encounterId: E.aminata, stage: "DISCHARGE_PLANNED", revision: 1, startedAt: nowIso(-1500), updatedAt: nowIso(-55)},
+      {patientId: P.fatoumata, encounterId: E.fatoumata, stage: "ACTIVE", revision: 1, startedAt: nowIso(-620), updatedAt: nowIso(-15)},
+      {patientId: P.kwame, encounterId: E.kwame, stage: "ACTIVE", revision: 1, startedAt: nowIso(-180), updatedAt: nowIso(-10)},
+      {patientId: P.mariama, encounterId: E.mariama, stage: "ACTIVE", revision: 1, startedAt: nowIso(-80), updatedAt: nowIso(-5)},
+    ];
+    const patientFilter = (url.searchParams.get("patient") || "").trim().toLowerCase();
+    const items = patientFilter ? allItems.filter(x => x.patientId.toLowerCase() === patientFilter) : allItems;
+    return jsonRes({items});
   }
 
   // 5. Allergies (M07)
@@ -664,49 +665,80 @@ function handleClinical(path, url, method, claims) {
 
   // 10. Laboratory (M11)
   if (path.startsWith("/api/v1/clinical/lab/")) {
+    const LO = {
+      o1: "10100001-cccc-4ccc-8ccc-000000000001",
+      o2: "10100002-cccc-4ccc-8ccc-000000000002",
+      o3: "10100003-cccc-4ccc-8ccc-000000000003",
+      o4: "10100004-cccc-4ccc-8ccc-000000000004",
+      o5: "10100005-cccc-4ccc-8ccc-000000000005",
+      o6: "10100006-cccc-4ccc-8ccc-000000000006",
+      o7: "10100007-cccc-4ccc-8ccc-000000000007",
+      o8: "10100008-cccc-4ccc-8ccc-000000000008",
+    };
+    const SP = {
+      s1: "20100001-cccc-4ccc-8ccc-000000000001",
+      s2: "20100002-cccc-4ccc-8ccc-000000000002",
+      s3: "20100003-cccc-4ccc-8ccc-000000000003",
+      s4: "20100004-cccc-4ccc-8ccc-000000000004",
+      s6: "20100006-cccc-4ccc-8ccc-000000000006",
+      s7: "20100007-cccc-4ccc-8ccc-000000000007",
+    };
+    const allOrders = [
+      {orderId: LO.o1, patientId: P.ibrahim, encounterId: E.amadou, priority: "URGENT", status: "REQUESTED", requestedAt: nowIso(-25), tests: ["HBA1C", "GLUCOSE"], testDisplay: "HbA1c + Fasting Glucose", specimens: [{specimenId: SP.s1, accessionNo: "LAB7K9M3P2Q4R", specimenTypeCode: "WHOLE_BLOOD", status: "AWAITING_COLLECTION"}], panels: [{testCode: "HBA1C", requiredAnalytes: ["HBA1C"], missingAnalytes: ["HBA1C"]}]},
+      {orderId: LO.o2, patientId: P.nadine, encounterId: E.aminata, priority: "ROUTINE", status: "ACCEPTED", acceptedAt: nowIso(-40), tests: ["LFT"], testDisplay: "Liver Function Panel", specimens: [{specimenId: SP.s2, accessionNo: "LAB8N4R5T6V7W", specimenTypeCode: "SERUM", status: "AWAITING_COLLECTION"}], panels: [{testCode: "LFT", requiredAnalytes: ["ALT", "AST"], missingAnalytes: ["ALT", "AST"]}]},
+      {orderId: LO.o3, patientId: P.kwame, encounterId: E.kwame, priority: "STAT", status: "COLLECTED", acceptedAt: nowIso(-30), tests: ["MALARIA", "CBC"], testDisplay: "Malaria Thick Film + CBC", specimens: [{specimenId: SP.s3, accessionNo: "LAB3C5D7F9H2J", specimenTypeCode: "EDTA_BLOOD", status: "COLLECTED", collectedAt: nowIso(-22)}], panels: [{testCode: "CBC", requiredAnalytes: ["HB", "WBC", "PLT"], missingAnalytes: ["HB", "WBC", "PLT"]}]},
+      {orderId: LO.o4, patientId: P.jean, encounterId: E.jean, priority: "STAT", status: "RECEIVED", acceptedAt: nowIso(-20), tests: ["BMP"], testDisplay: "ABG + Electrolytes", specimens: [{specimenId: SP.s4, accessionNo: "LAB5G6H8K9M2N", specimenTypeCode: "HEPARIN_BLOOD", status: "RECEIVED", collectedAt: nowIso(-18)}], panels: [{testCode: "BMP", requiredAnalytes: ["K", "NA", "CREAT"], missingAnalytes: ["K", "NA", "CREAT"]}]},
+      {orderId: LO.o5, patientId: P.aminata, encounterId: E.aminata, priority: "URGENT", status: "PROCESSED", acceptedAt: nowIso(-70), tests: ["BMP"], testDisplay: "Creatinine & Electrolytes", specimens: [{specimenId: SP.s4, accessionNo: "LAB2P4Q6R8S9T", specimenTypeCode: "SERUM", status: "RECEIVED", collectedAt: nowIso(-60)}], panels: [{testCode: "BMP", requiredAnalytes: ["CREAT", "K"], missingAnalytes: []}]},
+      {orderId: LO.o6, patientId: P.amadou, encounterId: E.amadou, priority: "URGENT", status: "VERIFIED", acceptedAt: nowIso(-90), requestedAt: nowIso(-95), tests: ["TROP", "CBC"], testDisplay: "Troponin I & Full Blood Count", specimens: [{specimenId: SP.s6, accessionNo: "LAB9X4Y5Z6B7C", specimenTypeCode: "SERUM", status: "RECEIVED", collectedAt: nowIso(-85)}], panels: [{testCode: "TROP", requiredAnalytes: ["TROP_I"], missingAnalytes: []},{testCode: "CBC", requiredAnalytes: ["HB", "WBC"], missingAnalytes: []}]},
+      {orderId: LO.o7, patientId: P.mariama, encounterId: E.mariama, priority: "ROUTINE", status: "VERIFIED", acceptedAt: nowIso(-120), requestedAt: nowIso(-125), tests: ["CBC", "URINE"], testDisplay: "Complete Blood Count & Urinalysis", specimens: [{specimenId: SP.s7, accessionNo: "LAB4D5F6G7H8J", specimenTypeCode: "WHOLE_BLOOD", status: "RECEIVED", collectedAt: nowIso(-115)}], panels: [{testCode: "CBC", requiredAnalytes: ["HB"], missingAnalytes: []}]},
+      {orderId: LO.o8, patientId: P.chidi, encounterId: E.mariama, priority: "URGENT", status: "RECOLLECT_REQUIRED", acceptedAt: nowIso(-55), tests: ["COAG"], testDisplay: "Coagulation Profile (hemolysed)", specimens: [{specimenId: SP.s1, accessionNo: "LAB6M7N8P9Q2R", specimenTypeCode: "CITRATE_BLOOD", status: "AWAITING_COLLECTION"}], panels: [{testCode: "COAG", requiredAnalytes: ["INR"], missingAnalytes: ["INR"]}]},
+    ];
     if (path.includes("/critical/open")) {
       return jsonRes({
         notifications: [
-          {notificationId: "f5000001-cccc-4ccc-8ccc-000000000001", patientId: P.jean, testDisplay: "Serum Potassium (K+)", value: "6.4 mmol/L", interpretation: "CRITICAL_HIGH", status: "OPEN", createdAt: nowIso(-38), dueAt: nowIso(-8), escalatedAt: nowIso(-5)},
-          {notificationId: "f5000002-cccc-4ccc-8ccc-000000000002", patientId: P.amadou, testDisplay: "Troponin I (hs)", value: "420 ng/L", interpretation: "CRITICAL_HIGH", status: "OPEN", createdAt: nowIso(-14), dueAt: nowIso(16), escalatedAt: null},
+          {notificationId: "f5000001-cccc-4ccc-8ccc-000000000001", patientId: P.jean, encounterId: E.jean, testCode: "BMP", analyteCode: "Serum Potassium (K+)", value: "6.4", unit: "mmol/L", interpretation: "CRITICAL_HIGH", status: "OPEN", attempts: 1, createdAt: nowIso(-38), dueAt: nowIso(-8), escalatedAt: nowIso(-5)},
+          {notificationId: "f5000002-cccc-4ccc-8ccc-000000000002", patientId: P.amadou, encounterId: E.amadou, testCode: "TROP", analyteCode: "Troponin I (hs)", value: "420", unit: "ng/L", interpretation: "CRITICAL_HIGH", status: "OPEN", attempts: 0, createdAt: nowIso(-14), dueAt: nowIso(16), escalatedAt: null},
         ],
       });
+    }
+    if (path.includes("/config/REJECTION_REASON")) {
+      return jsonRes({versions: [{configId: "c1", reasonCode: "HEMOLYZED", display: "Hemolysed specimen", status: "ACTIVE"},{configId: "c2", reasonCode: "INSUFFICIENT_VOLUME", display: "Insufficient volume", status: "ACTIVE"},{configId: "c3", reasonCode: "UNLABELED", display: "Unlabeled or mismatched tube", status: "ACTIVE"}]});
+    }
+    if (path.includes("/config/REFERENCE_INTERVAL")) {
+      return jsonRes({versions: [{testCode: "TROP", analyteCode: "TROP_I", lowerBound: 0, upperBound: 14, unit: "ng/L", status: "ACTIVE"},{testCode: "CBC", analyteCode: "HB", lowerBound: 12.0, upperBound: 16.5, unit: "g/dL", status: "ACTIVE"},{testCode: "CBC", analyteCode: "WBC", lowerBound: 4.0, upperBound: 11.0, unit: "10^9/L", status: "ACTIVE"}]});
     }
     if (path.includes("/worklist")) {
       return jsonRes({
         specimens: [
-          {specimenId: "sp-001", orderId: "lo-001", patientId: P.kwame, accessionNumber: "LAB-26-4091", testDisplay: "Malaria RDT + Thick Smear + CBC", priority: "STAT", status: "RECEIVED", receivedAt: nowIso(-32)},
-          {specimenId: "sp-002", orderId: "lo-002", patientId: P.jean, accessionNumber: "LAB-26-4088", testDisplay: "Arterial Blood Gas + Lactate", priority: "STAT", status: "IN_PROGRESS", receivedAt: nowIso(-21)},
-          {specimenId: "sp-003", orderId: "lo-003", patientId: P.aminata, accessionNumber: "LAB-26-4082", testDisplay: "Renal Panel (Urea / Creatinine / eGFR)", priority: "URGENT", status: "AWAITING_VERIFICATION", receivedAt: nowIso(-65)},
-          {specimenId: "sp-004", orderId: "lo-004", patientId: P.fatoumata, accessionNumber: "LAB-26-4079", testDisplay: "Full Blood Count & Group/Save", priority: "ROUTINE", status: "RECEIVED", receivedAt: nowIso(-45)},
+          {specimenId: SP.s3, orderId: LO.o3, patientId: P.kwame, accessionNo: "LAB3C5D7F9H2J", testDisplay: "Malaria RDT + Thick Smear + CBC", tests: ["MALARIA", "CBC"], priority: "STAT", orderStatus: "RECEIVED", status: "RECEIVED", receivedAt: nowIso(-32)},
+          {specimenId: SP.s4, orderId: LO.o4, patientId: P.jean, accessionNo: "LAB5G6H8K9M2N", testDisplay: "Arterial Blood Gas + Lactate", tests: ["BMP"], priority: "STAT", orderStatus: "RECEIVED", status: "RECEIVED", receivedAt: nowIso(-21)},
         ],
       });
     }
+    const reportsMatch = /\/orders\/([0-9a-f-]{36})\/reports$/i.exec(path);
+    if (reportsMatch) {
+      return jsonRes({reports: [{reportId: "30100001-cccc-4ccc-8ccc-000000000001", reportVersion: 1, releasedAt: nowIso(-45), amendmentReasonCode: null, amendmentNote: null, resultIds: ["40100001-cccc-4ccc-8ccc-000000000001", "40100002-cccc-4ccc-8ccc-000000000002"]}]});
+    }
+    const resultsMatch = /\/orders\/([0-9a-f-]{36})\/results$/i.exec(path);
+    if (resultsMatch) {
+      return jsonRes({
+        results: [
+          {resultId: "40100001-cccc-4ccc-8ccc-000000000001", testCode: "TROP", analyteCode: "Troponin I (hs)", valueKind: "QUANTITY", valueNumeric: 420, unit: "ng/L", referenceLower: 0, referenceUpper: 14, interpretation: "CRITICAL_HIGH", status: "VERIFIED", sourceSystem: "ANALYZER_ROCHE", observedAt: nowIso(-65), enteredAt: nowIso(-60), verifiedAt: nowIso(-48)},
+          {resultId: "40100002-cccc-4ccc-8ccc-000000000002", testCode: "CBC", analyteCode: "Haemoglobin (Hb)", valueKind: "QUANTITY", valueNumeric: 13.4, unit: "g/dL", referenceLower: 12.0, referenceUpper: 16.5, interpretation: "NORMAL", status: "VERIFIED", sourceSystem: "ANALYZER_SYSMEX", observedAt: nowIso(-65), enteredAt: nowIso(-60), verifiedAt: nowIso(-48)},
+          {resultId: "40100003-cccc-4ccc-8ccc-000000000003", testCode: "CBC", analyteCode: "WBC Count", valueKind: "QUANTITY", valueNumeric: 12.8, unit: "10^9/L", referenceLower: 4.0, referenceUpper: 11.0, interpretation: "HIGH", status: "VERIFIED", sourceSystem: "ANALYZER_SYSMEX", observedAt: nowIso(-65), enteredAt: nowIso(-60), verifiedAt: nowIso(-48)},
+        ],
+      });
+    }
+    const singleOrder = /\/orders\/([0-9a-f-]{36})$/i.exec(path);
+    if (singleOrder) {
+      const found = allOrders.find(o => o.orderId === singleOrder[1].toLowerCase()) || allOrders[5];
+      return jsonRes(found);
+    }
     const statusMatch = /\/orders\/status\/([A-Z_]+)$/.exec(path);
-    const st = statusMatch?.[1] || "VERIFIED";
-    const ordersByStatus = {
-      REQUESTED: [
-        {orderId: "lo100001-cccc-4ccc-8ccc-000000000001", patientId: P.ibrahim, priority: "URGENT", status: "REQUESTED", requestedAt: nowIso(-25), testDisplay: "HbA1c + Fasting Glucose"},
-      ],
-      ACCEPTED: [
-        {orderId: "lo100002-cccc-4ccc-8ccc-000000000002", patientId: P.nadine, priority: "ROUTINE", status: "ACCEPTED", acceptedAt: nowIso(-40), testDisplay: "Liver Function Panel"},
-      ],
-      IN_PROGRESS: [
-        {orderId: "lo100003-cccc-4ccc-8ccc-000000000003", patientId: P.kwame, priority: "STAT", status: "IN_PROGRESS", acceptedAt: nowIso(-30), testDisplay: "Malaria Thick Film + CBC"},
-        {orderId: "lo100004-cccc-4ccc-8ccc-000000000004", patientId: P.jean, priority: "STAT", status: "IN_PROGRESS", acceptedAt: nowIso(-20), testDisplay: "ABG + Electrolytes"},
-      ],
-      AWAITING_VERIFICATION: [
-        {orderId: "lo100005-cccc-4ccc-8ccc-000000000005", patientId: P.aminata, priority: "URGENT", status: "AWAITING_VERIFICATION", acceptedAt: nowIso(-70), testDisplay: "Creatinine & Electrolytes"},
-      ],
-      VERIFIED: [
-        {orderId: "lo100006-cccc-4ccc-8ccc-000000000006", patientId: P.amadou, priority: "URGENT", status: "VERIFIED", acceptedAt: nowIso(-90), testDisplay: "Troponin I & D-Dimer"},
-        {orderId: "lo100007-cccc-4ccc-8ccc-000000000007", patientId: P.mariama, priority: "ROUTINE", status: "VERIFIED", acceptedAt: nowIso(-120), testDisplay: "Beta-hCG & Urinalysis"},
-      ],
-      RECOLLECT_REQUIRED: [
-        {orderId: "lo100008-cccc-4ccc-8ccc-000000000008", patientId: P.chidi, priority: "URGENT", status: "RECOLLECT_REQUIRED", acceptedAt: nowIso(-55), testDisplay: "Coagulation Profile (hemolysed)"},
-      ],
-    };
-    return jsonRes({orders: ordersByStatus[st] || []});
+    if (statusMatch) {
+      return jsonRes({orders: allOrders.filter(o => o.status === statusMatch[1])});
+    }
+    return jsonRes({orders: allOrders});
   }
 
   // 11. Imaging (M12)

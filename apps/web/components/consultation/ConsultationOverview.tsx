@@ -20,10 +20,11 @@ import {showTime} from "../../lib/facility-profile";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {setEncounterContext} from "../encounters/encounter-context";
 import {setAllergyContext} from "../allergies/allergy-context";
-import {useSidebarRoutes} from "../app-shell/ShellControls";
+import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {Badge,StateMessage,TabList,TabPanel,type TabItem,type Tone} from "../dashboards/kit";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import VitalsTrendChart from "../observations/VitalsTrendChart";
+import {ConsultationDrawers,type DrawerKind,type DrawerPatient} from "./ConsultationDrawers";
 import "./consultation-overview.css";
 
 type Lang="en"|"fr";
@@ -238,9 +239,11 @@ export default function ConsultationOverview({
  patientId:string;encounterId:string;locale:Lang;onWriteNote?:()=>void;
 }){
  const t=T[locale];
- const sidebar=useSidebarRoutes(),staff=useStaffNames();
+ const staff=useStaffNames();
+ const identities=usePatientIdentities([patientId]);
  const [reload,setReload]=useState(0);
  const [activeTab,setActiveTab]=useState<TabKey>("vitals");
+ const [drawer,setDrawer]=useState<DrawerKind>(null);
 
  // Header and vitals
  const [placement,setPlacement]=useState<Placement|null|"none">(null);
@@ -536,11 +539,23 @@ export default function ConsultationOverview({
 
  const activeDx=useMemo(()=>diagnoses.filter(d=>d.status.toUpperCase()==="ACTIVE"),[diagnoses]);
  const steps=useMemo(()=>STEPS.map(([key,screen,Icon,label])=>{
-  let base="";try{base=screenPath(screen);}catch{return null;}
-  if(sidebar.length>0&&!sidebar.includes(base))return null;
   const href=safeHref(screen,{patientId,encounterId});
   return href?{key,Icon,label,href}:null;
- }).filter((a):a is NonNullable<typeof a>=>a!==null),[sidebar,patientId,encounterId]);
+ }).filter((a):a is NonNullable<typeof a>=>a!==null),[patientId,encounterId]);
+ const INLINE_DRAWER_KEYS:Partial<Record<string,DrawerKind>>={note:"note",dx:"dx",rx:"rx",lab:"lab",img:"img"};
+ const identity=identities[patientId];
+ const drawerPatient:DrawerPatient=useMemo(()=>({
+  patientId,
+  encounterId,
+  name:patientLabel(identity,locale),
+  dob:null,
+  age:identity?.age??null,
+  sex:"—",
+  wardBed:placement&&placement!=="none"?[placement.ward,placement.bed?`${t.bed} ${placement.bed}`:""].filter(Boolean).join(" · "):t.outpatient,
+  allergies:liveAllergies.map(e=>e.substance.display||e.substance.text||"").filter(Boolean),
+  activeDx:activeDx.map(d=>({code:d.code,display:d.display})),
+  activeMeds:medOrders.map(m=>({medication:m.medication,doseLine:m.doseLine})),
+ }),[patientId,encounterId,identity,locale,placement,t.bed,t.outpatient,liveAllergies,activeDx,medOrders]);
 
  const diagCount=(labStatus==="ready"?labOrders.length:0)+(imgStatus==="ready"?imgRequests.length+imgResults.length:0);
  const hasCritDiag=imgResults.some(r=>r.criticalFinding)||Object.values(labResults).some(list=>list.some(r=>interpTone(r.interpretation)==="urgent"));
@@ -564,7 +579,7 @@ export default function ConsultationOverview({
  return <section className="cvw" aria-label={t.chart}>
   <div className="cvw-bar">
    <p className="cvw-loc">{placement&&placement!=="none"?<><BedDouble aria-hidden="true"/>{[placement.ward,placement.bed?`${t.bed} ${placement.bed}`:""].filter(Boolean).join(" · ")}</>:placement==="none"?t.outpatient:null}</p>
-   <button type="button" className="button-secondary cvw-noprint" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button>
+   <button type="button" className="button-secondary cvw-noprint" data-open-drawer="print" onClick={()=>setDrawer("print")}><Printer aria-hidden="true"/>{t.print}</button>
   </div>
 
   {liveAllergies.length>0&&<div className="cvw-allergies" role="region" aria-label={t.allergies}>
@@ -581,9 +596,13 @@ export default function ConsultationOverview({
 
   {steps.length>0&&<nav className="cvw-steps cvw-noprint" aria-label={t.steps}>
    <h3 className="cvw-h">{t.steps}</h3>
-   <ol className="cvw-actions">{steps.map(({key,Icon,label,href})=><li key={key}>
-    <Link href={href} className={key==="note"?"cvw-primary":"cvw-secondary"} onClick={()=>handoffContext(key==="allergy",key==="note")}><Icon aria-hidden="true"/>{t[label]}</Link>
-   </li>)}</ol>
+   <ol className="cvw-actions">{steps.map(({key,Icon,label,href})=>{
+    const inlineKind=INLINE_DRAWER_KEYS[key];
+    if(inlineKind){
+     return <li key={key}><button type="button" data-open-drawer={inlineKind} className={key==="note"?"cvw-primary":"cvw-secondary"} onClick={()=>setDrawer(inlineKind)}><Icon aria-hidden="true"/>{t[label]}</button></li>;
+    }
+    return <li key={key}><Link href={href} className="cvw-secondary" onClick={()=>handoffContext(key==="allergy",key==="note")}><Icon aria-hidden="true"/>{t[label]}</Link></li>;
+   })}</ol>
   </nav>}
 
   <TabList tabs={tabItems} active={activeTab} onChange={key=>setActiveTab(key as TabKey)} label={t.tabsLabel} idPrefix="chart" className="cvw-tabs"/>
@@ -769,5 +788,16 @@ export default function ConsultationOverview({
      </table></div>}
    </div>
   </TabPanel>
+  <ConsultationDrawers
+   kind={drawer}
+   locale={locale}
+   patient={drawerPatient}
+   onClose={()=>setDrawer(null)}
+   onNoteSaved={note=>{setNotes(prev=>[note,...(prev??[])]);setActiveTab("notes");}}
+   onDxSaved={dx=>{setDiagnoses(prev=>[dx,...prev]);setDxStatus("ready");setActiveTab("notes");}}
+   onRxSaved={rx=>{setMedOrders(prev=>[rx,...prev]);setMedStatus("ready");setActiveTab("meds");}}
+   onLabSaved={ord=>{setLabOrders(prev=>[ord,...prev]);setLabStatus("ready");setActiveTab("diagnostics");}}
+   onImgSaved={req=>{setImgRequests(prev=>[req,...prev]);setImgStatus("ready");setActiveTab("diagnostics");}}
+  />
  </section>;
 }
