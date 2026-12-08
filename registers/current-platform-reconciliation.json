@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-08T11:33:05+00:00",
-  "mainShaInspected": "5fb1fa6d62a6dc371224089db452118b7a525814",
+  "generatedAtUtc": "2026-12-08T12:06:26+00:00",
+  "mainShaInspected": "4fb2c0daf795eacde5bd1e2d70aa93a73aa462db",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -624,20 +624,20 @@
     },
     {
       "id": "M19",
-      "codeSignals": 31,
+      "codeSignals": 34,
       "exampleSourcePaths": [
         "apps/web/app/api/m19/proxy/[...segments]/route.ts",
         "apps/web/app/api/operations/m19/print-documents/[documentId]/route.ts",
+        "apps/web/app/api/operations/m19/verify/route.ts",
         "apps/web/components/m19/BillingWorkbench.tsx",
         "apps/web/components/m19/ExpensesReconciliationScreen.tsx",
         "apps/web/components/m19/LedgerScreen.tsx",
+        "apps/web/components/m19/PrintPreview.tsx",
         "apps/web/components/m19/Screens.tsx",
+        "apps/web/components/m19/VerifyPanel.tsx",
         "apps/web/components/m19/ui.tsx",
         "apps/web/lib/m19/amount.ts",
-        "apps/web/lib/m19/client.ts",
-        "apps/web/lib/m19/format.ts",
-        "apps/web/lib/m19/i18n.ts",
-        "apps/web/lib/m19/proxy-policy.ts"
+        "apps/web/lib/m19/client.ts"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
