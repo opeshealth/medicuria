@@ -120,6 +120,8 @@ services:
   clinical-peer-tokens:
     logging: *logs
     image: medicuria-synthetic/web
+    # Token renewer with no web server: the web image's own health check does not apply.
+    healthcheck: { disable: true }
     restart: "unless-stopped"
     user: "0:0"
     networks: [backend]
@@ -170,6 +172,8 @@ services:
   m37-roster-token:
     logging: *logs
     image: medicuria-synthetic/web
+    # Token renewer with no web server: the web image's own health check does not apply.
+    healthcheck: { disable: true }
     restart: "unless-stopped"
     user: "0:0"
     networks: [backend]
