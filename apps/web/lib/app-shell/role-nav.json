@@ -30,7 +30,7 @@
   "M20": "R27",
   "M24": "R31",
   "M33": "R43",
-  "M28": "R38",
+  "M28": "R38S",
   "M29": "R39",
   "M30": "R40",
   "M31": "R37",
@@ -1297,6 +1297,16 @@
       "G-S11"
      ]
     }
+   ]
+  },
+  "R38S": {
+   "name": "Statistician",
+   "groups": [
+    {"en": "Dashboard", "fr": "Tableau de bord", "ids": ["M28-S21"]},
+    {"en": "Reporting areas", "fr": "Domaines de rapport", "ids": ["M28-S22"]},
+    {"en": "Data requiring attention", "fr": "Données à vérifier", "ids": ["M28-S23"]},
+    {"en": "Reports", "fr": "Rapports", "ids": ["M28-S24", "M28-S25", "M28-S27"]},
+    {"en": "Indicators and exports", "fr": "Indicateurs et exports", "ids": ["M28-S01", "M28-S02", "M28-S03", "M28-S04", "M28-S05"]}
    ]
   },
   "R38": {

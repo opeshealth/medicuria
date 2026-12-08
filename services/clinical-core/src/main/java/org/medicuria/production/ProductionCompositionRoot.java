@@ -220,6 +220,8 @@ public final class ProductionCompositionRoot {
   var projection=new BedProjectionStatus(clock);
   var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate),projection);
   var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate);
+  // Hospital statistician: read-only facility aggregates on the same scoped connections; needs the permission statistics:read.
+  var statistics=new org.medicuria.statistics.StatisticsHttpHandler(bearer,beds,clock,org.medicuria.statistics.StatisticsAreas.all());
   var encounterWorklist=new EncounterWorklistHttpHandler(bearer,beds,clock);
   var noteSignatures=new org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler(bearer,beds,clock);
   DiagnosisHttpHandler.ScopedConnections diagnosesScope=a->()->scoped.open(a);
@@ -318,6 +320,7 @@ public final class ProductionCompositionRoot {
     route("health",u->"/health/live".equals(u.getRawPath())||"/health/ready".equals(u.getRawPath()),health),
     route("staff-cell",u->StaffCellHttpHandler.handles(u.getRawPath()),new StaffCellHttpHandler(bearer,clinical,consent,clock)),
     route("adt",u->startsWith(u,"/api/v1/clinical/adt/"),adt),
+    route("statistics",u->org.medicuria.statistics.StatisticsHttpHandler.handles(u.getRawPath()),statistics),
     route("allergies",u->AllergyHttpHandler.handles(u.getRawPath()),allergies),
     route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),provisioning),
     route("longitudinal",u->LongitudinalHttpHandler.handles(u.getRawPath()),longitudinalHandler),

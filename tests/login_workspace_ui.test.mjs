@@ -49,7 +49,7 @@ test("the public login carries the Medicuria name in both languages",async()=>{
   assert.match(html,/<p class="brand"><img[^>]*alt="Medicuria"[^>]*data-brand-logo/);
  }
 });
-const QUICK=["doctor","nurse","triage-nurse","receptionist","surgeon","pharmacist","lab-technician","cashier","hospital-director","patient"];
+const QUICK=["doctor","nurse","triage-nurse","receptionist","surgeon","pharmacist","lab-technician","cashier","hospital-director","statistician","statistics-approver","statistics-submitter","patient"];
 const rolesIn=html=>[...html.matchAll(/data-demo-role="([^"]+)"/g)].map(m=>m[1]);
 test("sign-in gate and role POST contracts are preserved in EN/FR",async()=>{
  for(const language of ["en","fr"]){

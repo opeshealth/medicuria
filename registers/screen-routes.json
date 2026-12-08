@@ -1579,7 +1579,7 @@
     {
       "screen_id": "M24-S01",
       "module": "M24",
-      "route": "/workforce/hr/staff-directory",
+      "route": "/workforce/human-resources/staff-directory",
       "implementation_status": "existing_module_source_integrated_unaccepted",
       "clinical_accepted": false,
       "clinical_commands_enabled": false,
@@ -1588,7 +1588,7 @@
     {
       "screen_id": "M24-S02",
       "module": "M24",
-      "route": "/workforce/hr/employment-record",
+      "route": "/workforce/human-resources/employment-record",
       "implementation_status": "existing_module_source_integrated_unaccepted",
       "clinical_accepted": false,
       "clinical_commands_enabled": false,
@@ -1597,7 +1597,7 @@
     {
       "screen_id": "M24-S03",
       "module": "M24",
-      "route": "/workforce/hr/staff-roster",
+      "route": "/workforce/human-resources/staff-roster",
       "implementation_status": "existing_module_source_integrated_unaccepted",
       "clinical_accepted": false,
       "clinical_commands_enabled": false,
@@ -1606,7 +1606,7 @@
     {
       "screen_id": "M24-S04",
       "module": "M24",
-      "route": "/workforce/hr/attendance-and-leave-review",
+      "route": "/workforce/human-resources/attendance-and-leave-review",
       "implementation_status": "existing_module_source_integrated_unaccepted",
       "clinical_accepted": false,
       "clinical_commands_enabled": false,
@@ -1615,7 +1615,7 @@
     {
       "screen_id": "M24-S05",
       "module": "M24",
-      "route": "/workforce/hr/payroll-preparation",
+      "route": "/workforce/human-resources/payroll-preparation",
       "implementation_status": "existing_module_source_integrated_unaccepted",
       "clinical_accepted": false,
       "clinical_commands_enabled": false,
@@ -1624,7 +1624,7 @@
     {
       "screen_id": "M24-S06",
       "module": "M24",
-      "route": "/workforce/hr/payroll-approval-and-payment-reconciliation",
+      "route": "/workforce/human-resources/payroll-approval-and-payment-reconciliation",
       "implementation_status": "existing_module_source_integrated_unaccepted",
       "clinical_accepted": false,
       "clinical_commands_enabled": false,
@@ -1800,6 +1800,69 @@
       "clinical_accepted": false,
       "clinical_commands_enabled": false,
       "legacyRoute": "/workforce/clinical/M28-S05"
+    },
+    {
+      "screen_id": "M28-S21",
+      "module": "M28",
+      "route": "/workforce/statistics/dashboard",
+      "implementation_status": "existing_module_source_integrated_unaccepted",
+      "clinical_accepted": false,
+      "clinical_commands_enabled": false,
+      "legacyRoute": "/workforce/clinical/M28-S21"
+    },
+    {
+      "screen_id": "M28-S22",
+      "module": "M28",
+      "route": "/workforce/statistics/areas",
+      "implementation_status": "existing_module_source_integrated_unaccepted",
+      "clinical_accepted": false,
+      "clinical_commands_enabled": false,
+      "legacyRoute": "/workforce/clinical/M28-S22"
+    },
+    {
+      "screen_id": "M28-S23",
+      "module": "M28",
+      "route": "/workforce/statistics/attention",
+      "implementation_status": "existing_module_source_integrated_unaccepted",
+      "clinical_accepted": false,
+      "clinical_commands_enabled": false,
+      "legacyRoute": "/workforce/clinical/M28-S23"
+    },
+    {
+      "screen_id": "M28-S24",
+      "module": "M28",
+      "route": "/workforce/statistics/reports",
+      "implementation_status": "existing_module_source_integrated_unaccepted",
+      "clinical_accepted": false,
+      "clinical_commands_enabled": false,
+      "legacyRoute": "/workforce/clinical/M28-S24"
+    },
+    {
+      "screen_id": "M28-S25",
+      "module": "M28",
+      "route": "/workforce/statistics/archive",
+      "implementation_status": "existing_module_source_integrated_unaccepted",
+      "clinical_accepted": false,
+      "clinical_commands_enabled": false,
+      "legacyRoute": "/workforce/clinical/M28-S25"
+    },
+    {
+      "screen_id": "M28-S26",
+      "module": "M28",
+      "route": "/workforce/statistics/patient-records",
+      "implementation_status": "existing_module_source_integrated_unaccepted",
+      "clinical_accepted": false,
+      "clinical_commands_enabled": false,
+      "legacyRoute": "/workforce/clinical/M28-S26"
+    },
+    {
+      "screen_id": "M28-S27",
+      "module": "M28",
+      "route": "/workforce/statistics/report-forms",
+      "implementation_status": "existing_module_source_integrated_unaccepted",
+      "clinical_accepted": false,
+      "clinical_commands_enabled": false,
+      "legacyRoute": "/workforce/clinical/M28-S27"
     },
     {
       "screen_id": "M29-S01",
@@ -2315,6 +2378,15 @@
       "legacyRoute": "/workforce/clinical/M39-S05"
     },
     {
+      "screen_id": "M39-S06",
+      "module": "M39",
+      "route": "/workforce/fleet/configuration",
+      "implementation_status": "existing_module_source_integrated_unaccepted",
+      "clinical_accepted": false,
+      "clinical_commands_enabled": false,
+      "legacyRoute": "/workforce/clinical/M39-S06"
+    },
+    {
       "screen_id": "M40-S01",
       "module": "M40",
       "route": "/workforce/reliability/service-health-and-capacity",
@@ -2367,15 +2439,24 @@
       "clinical_accepted": false,
       "clinical_commands_enabled": false,
       "legacyRoute": "/workforce/clinical/M40-S06"
+    },
+    {
+      "screen_id": "M40-S07",
+      "module": "M40",
+      "route": "/workforce/reliability/posture",
+      "implementation_status": "existing_module_source_integrated_unaccepted",
+      "clinical_accepted": false,
+      "clinical_commands_enabled": false,
+      "legacyRoute": "/workforce/clinical/M40-S07"
     }
   ],
   "route_summary": {
-    "registered": 261,
+    "registered": 270,
     "apiReadSubsets": 16,
     "nonclinicalFunctional": 3,
     "domainLocked": 156,
     "sourceApiCiVerified": 16,
-    "existingModuleSourceIntegrated": 70,
+    "existingModuleSourceIntegrated": 79,
     "clinicallyAccepted": 0,
     "clinicallyCertifiedModules": 0
   }

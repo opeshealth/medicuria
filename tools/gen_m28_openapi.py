@@ -12,12 +12,12 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/analytics-core/src/main/java/org/medicuria/analytics"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("IngestService", "MetricService", "ReportService", "FacilitySettings", "ProgrammeIndicatorService")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("IngestService", "MetricService", "ReportService", "FacilitySettings", "ProgrammeIndicatorService", "StatReportService")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="(m28:[a-z_]+)"', perm_src))
 JAVA_SCALAR = {"String": {"type": "string"}, "UUID": {"type": "string", "format": "uuid"}, "LocalDate": {"type": "string", "format": "date"},
-               "Instant": {"type": "string", "format": "date-time"}, "int": {"type": "integer"}, "long": {"type": "integer"}, "Long": {"type": "integer"}, "boolean": {"type": "boolean"}, "Object": {}}
+               "Instant": {"type": "string", "format": "date-time"}, "int": {"type": "integer"}, "long": {"type": "integer"}, "Long": {"type": "integer"}, "boolean": {"type": "boolean"}, "Boolean": {"type": "boolean"}, "Integer": {"type": "integer"}, "Object": {}}
 
 
 def schema_of(t: str):
@@ -51,7 +51,7 @@ def split_components(s: str):
 
 schemas = {}
 for body in services.values():
-    for name, comps in re.findall(r"public record (\w+)\((.*?)\)\s*\{\}", body, re.S):
+    for name, comps in re.findall(r"public record (\w+)\(([^()]*)\)\s*\{", body, re.S):
         props, required = {}, []
         for c in split_components(comps):
             t, n = c.strip().rsplit(" ", 1)
@@ -65,7 +65,7 @@ perm_by_method = {}
 for sname, body in services.items():
     for m in re.finditer(r"public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\(([^)]*)\)\{\s*a\.require\(Perm\.([A-Z_]+)\);", body):
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
-FIELD_TO_SERVICE = {"ingest": "IngestService", "metrics": "MetricService", "reports": "ReportService", "settings": "FacilitySettings", "programmes": "ProgrammeIndicatorService"}
+FIELD_TO_SERVICE = {"ingest": "IngestService", "metrics": "MetricService", "reports": "ReportService", "settings": "FacilitySettings", "programmes": "ProgrammeIndicatorService", "stats": "StatReportService"}
 method_source = {
     (service, match.group(1)): match.group(2)
     for service, source in services.items()
@@ -84,6 +84,11 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
     service_method = (FIELD_TO_SERVICE[field], method)
     perm = perm_by_method.get(service_method)
     implementation = method_source[service_method]
+    alternatives = []
+    if not perm:
+        # The permission can depend on what is recorded (for example the subject of an output); list every one the method can require.
+        alternatives = list(dict.fromkeys(PERM_CONST[c] for c in re.findall(r"a\.require\(Perm\.([A-Z_]+)\)", implementation) if c in PERM_CONST))
+        perm = alternatives[0] if alternatives else None
     parameters, body_ref = [], None
     for pm in re.finditer(r'@PathVariable (\w+) (\w+)', params):
         parameters.append({"name": pm.group(2), "in": "path", "required": True, "schema": schema_of(pm.group(1))})
@@ -92,11 +97,17 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         opts = opts or ""
         sch = schema_of(typ)
         if "defaultValue" in opts:
-            sch["default"] = int(re.search(r'defaultValue="(\d+)"', opts).group(1))
+            dv = re.search(r'defaultValue="([^"]*)"', opts).group(1)
+            sch["default"] = int(dv) if dv.isdigit() else (dv == "true" if dv in ("true", "false") else dv)
         if name == "page":
             sch["minimum"] = 0
         if name in ("size", "limit"):
             maximum = re.search(rf"\b{name}>(\d+)", implementation)
+            if not maximum:
+                # A bound may be a named constant of the service, for example size>MAX_CONTENT_PAGE.
+                const = re.search(rf"\b(?:{name}|size)>([A-Z][A-Z0-9_]+)", implementation)
+                if const:
+                    maximum = re.search(rf"\b{const.group(1)}=(\d+)", services[service_method[0]])
             if not maximum:
                 sys.exit(f"missing runtime bound for {op}.{name}")
             sch.update(minimum=1, maximum=int(maximum.group(1)))
@@ -112,7 +123,8 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         body_ref = rb.group(1).split(".")[-1]
         if body_ref not in schemas:
             sys.exit(f"unknown request record {body_ref} for {op}")
-    desc = f"Requires `{perm}`." if perm else "Requires a read permission checked in the service."
+    desc = (("Requires one of " + ", ".join(f"`{x}`" for x in alternatives) + ", depending on the request.") if len(alternatives) > 1
+            else f"Requires `{perm}`." if perm else "Requires a read permission checked in the service.")
     if op == "metricCompute":
         desc += " Returns a deterministic publicationDigest and audits the previous publication digest."
     operation = {"operationId": op, "summary": re.sub(r"([a-z])([A-Z])", r"\1 \2", op).capitalize(), "description": desc, "parameters": parameters,

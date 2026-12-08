@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {existsSync,readFileSync} from "node:fs";
 import {join,resolve} from "node:path";
 import {stripTypeScriptTypes} from "node:module";
 import {screens,roleHomes,screenPath,screenLabel,moduleLabel,homePath,homeArea,canonicalRedirect,screenIdForHref,billingTabPath,billingTabForHref,patientTabForHref,specificationLabel} from "../apps/web/lib/app-shell/workforce-routes.mjs";
@@ -9,10 +9,10 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const screenRegister=JSON.parse(read("registers/canonical-screens.json")).screen_register;
 const moduleRegister=JSON.parse(read("registers/canonical-modules.json")).module_register;
 const code=/\b(?:M\d{2}(?:-P\d{2})?(?:-S\d{2})?|G-S\d{2}|S\d{2})\b/i;
-test("all 261 registered English slugs are unique and carry bilingual labels; 40 modules remain",()=>{
- assert.equal(screenRegister.length,261);assert.equal(moduleRegister.length,40);
- assert.equal(new Set(screenRegister.map(s=>s.slug)).size,261);
- assert.equal(new Set(screens.map(s=>s.route)).size,261);
+test("all 270 registered English slugs are unique and carry bilingual labels; 40 modules remain",()=>{
+ assert.equal(screenRegister.length,270);assert.equal(moduleRegister.length,40);
+ assert.equal(new Set(screenRegister.map(s=>s.slug)).size,270);
+ assert.equal(new Set(screens.map(s=>s.route)).size,screens.length);assert.equal(screens.length,270);for(const s of screens)assert.match(s.route,new RegExp("^/(workforce|portal)/[a-z0-9-]+/[a-z0-9-]+$"));
  for(const s of screenRegister){
   const path=screenPath(s.id);
   assert.match(path,/^\/(workforce|portal)\/[a-z0-9-]+\/[a-z0-9-]+$/);
@@ -62,7 +62,9 @@ test("real Next configuration rewrites every named address to its retained rende
  const rewrites=(await config.rewrites()).beforeFiles;
  for(const s of screens){const destination=s.route.startsWith("/portal/")?"/portal/patient?screen="+s.id:"/workforce/clinical/"+s.id;assert.deepEqual(rewrites.filter(x=>x.source===s.route),[{source:s.route,destination}]);}
  for(const [area,path] of Object.entries(roleHomes))assert.deepEqual(rewrites.filter(x=>x.source===path),[{source:path,destination:"/workforce?area="+area}]);
- const redirects=await config.redirects();for(const rule of redirects){assert.ok(screens.some(s=>s.route===rule.destination));assert.ok(!redirects.some(x=>x.source===rule.destination));}
+ // A redirect lands on a screen, or on a health-programme area page that exists in the app (an abbreviated programme address redirects to its words).
+ const programmePage=d=>{const m=/^\/workforce\/programmes\/([a-z0-9-]+)(\/:page)?$/.exec(d);return Boolean(m)&&existsSync(resolve("apps/web/app/workforce/programmes",m[1],m[2]?"[page]/page.tsx":"page.tsx"));};
+ const redirects=await config.redirects();for(const rule of redirects){assert.ok(screens.some(s=>s.route===rule.destination)||programmePage(rule.destination),rule.destination);assert.ok(!redirects.some(x=>x.source===rule.destination));}
 });
 test("static specification labels become names without touching clinical values",()=>{
  assert.equal(specificationLabel("M05-S01","fr"),screenLabel("M05-S01","fr"));
@@ -85,7 +87,7 @@ test("all existing coded alias families preserve query context and refuse foreig
 test("every governed setting retains its canonical or supplemental page without a code label",async()=>{
  const {programmePageReference,programmeDisplayText}=await import("../apps/web/lib/programmes/pages.ts");
  const settings=JSON.parse(read("apps/web/lib/m29/facility-settings.json"));
- assert.equal(settings.length,184); // Main added hospital city and custom seal settings.
+ assert.equal(settings.length,199); // Main added hospital city and custom seal settings; the statistician added 15 report settings.
  for(const setting of settings){
   const canonical=screens.find(s=>s.id===setting.screenId);
   for(const lang of ["en","fr"]){

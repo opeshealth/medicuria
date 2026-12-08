@@ -283,6 +283,10 @@ html body dialog:modal :is(h2,h3){font-size:var(--type-section-title);line-heigh
 @media(prefers-reduced-motion:reduce){.data-skeleton{animation:none}}
 
 /* Print: strip navigation chrome and interactive controls when printing clinical screens. */
+/* Statistics preview: while it is open, printing shows its in-flow print copy alone (a direct child of body). */
+@media print{
+  body:has(>[data-m28-print])>*:not([data-m28-print]){display:none!important}
+}
 @media print{
   [data-shell-header],[data-shell-sidebar],.sidebar,.topbar,.mobile-bottom,.mobile-more-panel,.skip-link,
   [data-workspace-peer-navigation],.form-actions,button[type="button"],button[type="submit"]{display:none!important}

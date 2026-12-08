@@ -126,6 +126,13 @@ import Recovery from "../../../../components/reliability/Recovery";
 import Validation from "../../../../components/reliability/Validation";
 import Telemetry from "../../../../components/reliability/Telemetry";
 import Posture from "../../../../components/reliability/Posture";
+import {StatDashboard} from "../../../../components/statistics/StatDashboard";
+import {StatAreas} from "../../../../components/statistics/StatAreas";
+import {StatAttention} from "../../../../components/statistics/StatAttention";
+import {StatReports} from "../../../../components/statistics/StatReports";
+import {StatArchive} from "../../../../components/statistics/StatArchive";
+import {StatRecords} from "../../../../components/statistics/StatRecords";
+import {StatTemplates} from "../../../../components/statistics/StatTemplates";
 import {M33Workstation} from "../../../../components/m33/M33Workstation";
 
 // Existing module owners' screen components, not newly generated copies.
@@ -156,16 +163,26 @@ const sourceScreenComponents={
 const extendedScreens:Record<string,{module:string;Component:typeof Configuration}>={
  "M39-S06":{module:"M39",Component:Configuration},
  "M40-S07":{module:"M40",Component:Posture},
+ "M28-S21":{module:"M28",Component:StatDashboard},"M28-S22":{module:"M28",Component:StatAreas},"M28-S23":{module:"M28",Component:StatAttention},
+ "M28-S24":{module:"M28",Component:StatReports},"M28-S25":{module:"M28",Component:StatArchive},
+ "M28-S27":{module:"M28",Component:StatTemplates},
 };
-if(allScreens.length!==261||new Set(allScreens.map(s=>s.id)).size!==261)throw new Error("CANONICAL_SCREEN_REGISTER_MISMATCH");
+// The register and the catalogue must list the same screens once each (270 since the statistician workspace and its two supplements were registered).
+if(allScreens.length!==270||new Set(allScreens.map(s=>s.id)).size!==270)throw new Error("CANONICAL_SCREEN_REGISTER_MISMATCH");
 export function generateStaticParams(){return allScreens.map(s=>({screenId:s.id}));}
 export async function generateMetadata({params}:{params:Promise<{screenId:string}>}){
  const {screenId}=await params;const screen=allScreens.find(s=>s.id===screenId);
  const lang=await requestLanguage();
  return {title:screen||extendedScreens[screenId]?screenLabel(screenId,lang)+" · Medicuria":"Medicuria"};
 }
-export default async function OperationalScreen({params,searchParams}:{params:Promise<{screenId:string}>;searchParams?:Promise<{tab?:string|string[]}>}){
+export default async function OperationalScreen({params,searchParams}:{params:Promise<{screenId:string}>;searchParams?:Promise<Record<string,string|string[]|undefined>>}){
  const {screenId}=await params;
+ // The patient records behind a figure: the address names the figure (area, indicator, breakdown, period), never a person.
+ if(screenId==="M28-S26"){
+  const access=(await loadShellState()).statuses.M28;
+  if(access==="role"||access==="off")redirect("/workforce");
+  return <StatRecords query={searchParams?await searchParams:{}}/>;
+ }
  const ext=extendedScreens[screenId];
  if(ext){
   const access=(await loadShellState()).statuses[ext.module];

@@ -67,7 +67,7 @@ export function CheckIn({lang,token,patientSession}:{lang:Lang;token:string|null
  },[token]);
  useEffect(()=>{void load();},[load]);
  const signIn=token&&<a className={styles.link} href={"/check-in/sign-in?point="+token+"&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/>{t.signIn}</a>;
- const portalLink=<a className={styles.link} href={"/portal/patient?screen=M18-S04&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/>{t.portalCheckIn}</a>;
+ const portalLink=<a className={styles.link} href={"/portal/patient?screen=appointment&lang="+lang}><LogIn className="icon-md" aria-hidden="true"/>{t.portalCheckIn}</a>;
  const notice=(title:string,body:string,extra?:React.ReactNode)=><section className={styles.card} role="alert"><h2><QrCode className="icon-md" aria-hidden="true"/>{title}</h2><p>{body}</p>{extra}</section>;
  const retry=<button type="button" className={actions.secondary} onClick={()=>void load()}><RefreshCw className="icon-sm" aria-hidden="true"/>{t.retry}</button>;
  return <div className={styles.stack}>

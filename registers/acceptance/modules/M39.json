@@ -8,7 +8,8 @@
     "M39-S02",
     "M39-S03",
     "M39-S04",
-    "M39-S05"
+    "M39-S05",
+    "M39-S06"
   ],
   "implementationProgress": [
     "2026-11-09 CI repair (test only, engineering evidence, no requirement claimed verified): CellEpochProofTest forged-signature case no longer flakes when the signature ends in A.",
@@ -81,6 +82,15 @@
       "evidence": [],
       "source": "registers/canonical-screens.json",
       "screenId": "M39-S05"
+    },
+    {
+      "id": "M39-S06",
+      "type": "screen",
+      "description": "System settings: inputs [filters, records, actions]; primary action [Open record]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M39-S06"
     },
     {
       "id": "M39-GATE-FUNCTIONAL",

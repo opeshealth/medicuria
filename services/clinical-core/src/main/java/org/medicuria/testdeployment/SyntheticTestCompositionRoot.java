@@ -103,6 +103,8 @@ public final class SyntheticTestCompositionRoot {
   Map<String,HttpHandler> routes=new LinkedHashMap<>();
   routes.put("/api/v1/clinical/synthetic",marked(new SyntheticSupportHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock)));
   routes.put("/api/v1/clinical/adt",marked(new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway,patients)));
+  // Hospital statistician: read-only facility aggregates on the same scoped connections; needs the capability statistics:read.
+  routes.put(org.medicuria.statistics.StatisticsHttpHandler.PATH,marked(new org.medicuria.statistics.StatisticsHttpHandler(bearer,scoped,clock,org.medicuria.statistics.StatisticsAreas.all())));
   // M01 registry shares the /patients prefix with the longitudinal handler; dispatch on the handler's own route test, as ProductionRouter does.
   // M05 note signing as production wires it: the registry gate (professional_authority_grants, filled through the authority-grants API by the credential
   // personas) plus the accepted privilege codes per operation from MEDICURIA_NOTE_SIGNING_CODES. Without that setting every signature is refused, as in production.

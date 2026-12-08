@@ -7,8 +7,8 @@ import {screens,roleHomes,canonicalRedirect,screenPath} from '../apps/web/lib/ap
 const prefixes=publicPagePrefixes;
 const code=/(?:^|\/)(?:M\d{2}(?:-S\d{2})?|G-S\d{2}|P\d{2})(?:\/|$)/i;
 test('every existing screen and all document families have distinct readable addresses',()=>{
- assert.deepEqual(Object.fromEntries(Object.entries(publicPageRoutes).map(([k,v])=>[k,Object.keys(v).length])),{catalog:261,printables:376,documents:304,portalDocuments:6,boundPrintables:6});
- assert.equal(new Set(Object.values(publicPageRoutes).flatMap(Object.values)).size,953);
+ assert.deepEqual(Object.fromEntries(Object.entries(publicPageRoutes).map(([k,v])=>[k,Object.keys(v).length])),{catalog:270,printables:376,documents:304,portalDocuments:6,boundPrintables:6});
+ assert.equal(new Set(Object.values(publicPageRoutes).flatMap(Object.values)).size,962);
  for(const [kind,entries] of Object.entries(publicPageRoutes))for(const path of Object.values(entries)){
   assert.ok(path.startsWith(prefixes[kind]));assert.match(path,/^\/[a-z0-9/-]+$/);assert.doesNotMatch(path,code);
  }
@@ -22,7 +22,7 @@ test('every existing screen and all document families have distinct readable add
  for(const file of readdirSync(directory).filter(x=>/^catalog-.*\.json$/.test(x)))for(const template of JSON.parse(readFileSync(new URL(file,directory))))assert.ok(printablePath(template.id));
  for(const template of JSON.parse(readFileSync(new URL('../registers/hospital-document-template-catalog-v1.json',import.meta.url))).templates)assert.ok(documentPath(template.id));
 });
-test('all 953 original bookmarks redirect once and preserve language/context without selector codes',()=>{
+test('all 960 original bookmarks redirect once and preserve language/context without selector codes',()=>{
  for(const [kind,entries] of Object.entries(publicPageRoutes))for(const [id,path] of Object.entries(entries)){
   assert.equal(publicPageRedirect(prefixes[kind]+id,'lang=fr&view=sample&area=M02&screen=M02-S01'),path+'?lang=fr&view=sample');
   assert.equal(publicPageRedirect(path,'lang=fr'),null);

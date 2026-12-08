@@ -215,8 +215,8 @@
   {
     "key": "m12.pacs.worklistUrl",
     "module": "M12",
-    "labelEn": "Worklist server address",
-    "labelFr": "Adresse du serveur de liste de travail",
+    "labelEn": "Worklist service address",
+    "labelFr": "Adresse du service de liste de travail",
     "type": "https-url",
     "default": null,
     "scope": "facility",

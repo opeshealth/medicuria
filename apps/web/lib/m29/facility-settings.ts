@@ -2,7 +2,7 @@
 type Locale="en"|"fr";
 export type Field={name:string;labelEn:string;labelFr:string;type:"text"|"integer"|"boolean"|"select"|"json"|"list";required?:boolean;min?:number;max?:number;options?:string[]};
 export type Setting={key:string;module:string;labelEn:string;labelFr:string;type:string;default?:unknown;min?:number;max?:number;allowed?:string|string[];
- ownerService:string;readApi:string;writeApi:string;screenId:string;permission:string;effect:string;basis:string;state:"working"|"form_here"|"gap";clinical?:boolean;gapEn?:string;gapFr?:string;
+ ownerService:string;readApi:string;writeApi:string;screenId:string;permission:string;effect:string;basis:string;state:"working"|"form_here"|"gap";clinical?:boolean;gapEn?:string;gapFr?:string;helpEn?:string;helpFr?:string;
  web:{read:string;valuePath?:string;write?:{path:string;command?:boolean;fixed?:Record<string,unknown>;fields:Field[]};decision?:{path:string;idField:string;statusField:string;statusValue:string}}};
 export type ProfileValues={hospitalName:string|null;defaultCurrency:string|null;defaultLanguage:string;dateFormat:string;timeFormat:string;address:string|null;phone:string|null;email:string|null;logoMediaType:string|null;logoBase64:string|null;
  city?:string|null;sealMediaType?:string|null;sealBase64?:string|null};
@@ -52,8 +52,17 @@ export function rowsOf(data:unknown):Record<string,unknown>[]{
  if(lists.length===1)return rowsOf(lists[0]);
  return [data as Record<string,unknown>];
 }
+/**
+ * The value at a dotted path. A step `field=value` picks the first entry of a list whose field has that value, so one setting of a
+ * module's settings list is read by its key: `settings.key=export_ttl_hours.value`.
+ */
 export function valueAt(data:unknown,path:string):unknown{
- return path.split(".").reduce<unknown>((at,key)=>at&&typeof at==="object"?(at as Record<string,unknown>)[key]:undefined,data);
+ return path.split(".").reduce<unknown>((at,key)=>{
+  if(!at||typeof at!=="object")return undefined;
+  const pick=/^([A-Za-z_][A-Za-z0-9_]*)=(.+)$/.exec(key);
+  if(pick&&Array.isArray(at))return at.find(item=>item&&typeof item==="object"&&(item as Record<string,unknown>)[pick[1]]===pick[2]);
+  return (at as Record<string,unknown>)[key];
+ },data);
 }
 const first=(row:Record<string,unknown>,names:string[])=>{
  const key=Object.keys(row).find(k=>names.includes(k.replaceAll("_","").toLowerCase())&&row[k]!==null&&row[k]!=="");

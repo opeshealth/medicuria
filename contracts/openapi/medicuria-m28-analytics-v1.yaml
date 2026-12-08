@@ -27,8 +27,8 @@ paths:
     get:
       operationId: settingsView
       summary: Settings view
-      description: Requires `m28:report_read`.
-      x-permission: m28:report_read
+      description: Requires a read permission checked in the service.
+      x-permission: null
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1395,6 +1395,37 @@ paths:
           $ref: '#/components/responses/Invalid'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /outputs:
+    post:
+      operationId: outputRecord
+      summary: Output record
+      description: Requires one of `m28:stat_read`, `m28:report_read`, depending on the request.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '201':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutputRequest'
   /exports/expire-due:
     post:
       operationId: exportExpire
@@ -1496,6 +1527,945 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ComputeRequest'
+  /stat-report-types:
+    get:
+      operationId: statTypes
+      summary: Stat types
+      description: Requires `m28:stat_read`.
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/ListResult'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /stat-reports:
+    get:
+      operationId: statList
+      summary: Stat list
+      description: Requires `m28:stat_read`.
+      parameters:
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 25
+          minimum: 1
+          maximum: 100
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: statCreate
+      summary: Stat create
+      description: Requires `m28:stat_prepare`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m28:stat_prepare
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '201':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequest'
+  /stat-reports/{id}:
+    get:
+      operationId: statGet
+      summary: Stat get
+      description: Requires `m28:stat_read`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: withContent
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: true
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /stat-reports/{id}/content:
+    get:
+      operationId: statContentPage
+      summary: Stat content page
+      description: Requires `m28:stat_read`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2000
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: statContent
+      summary: Stat content
+      description: Requires `m28:stat_prepare`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_prepare
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentRequest'
+  /stat-templates:
+    get:
+      operationId: statTemplates
+      summary: Stat templates
+      description: Requires `m28:stat_read`.
+      parameters:
+      - name: reportType
+        in: query
+        required: false
+        schema:
+          type: string
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: statTemplateCreate
+      summary: Stat template create
+      description: Requires `m28:stat_template_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m28:stat_template_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '201':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateRequest'
+  /stat-templates/active:
+    get:
+      operationId: statTemplateActive
+      summary: Stat template active
+      description: Requires `m28:stat_read`.
+      parameters:
+      - name: reportType
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: period
+        in: query
+        required: false
+        schema:
+          type: string
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /stat-templates/{id}:
+    get:
+      operationId: statTemplate
+      summary: Stat template
+      description: Requires `m28:stat_read`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /stat-templates/{id}/activation:
+    post:
+      operationId: statTemplateActivate
+      summary: Stat template activate
+      description: Requires `m28:stat_template_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_template_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '201':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivationRequest'
+  /stat-reports/{id}/dhis2:
+    get:
+      operationId: statDhis2
+      summary: Stat dhis2
+      description: Requires `m28:stat_read`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /stat-reports/{id}/transmission:
+    post:
+      operationId: statTransmit
+      summary: Stat transmit
+      description: Requires `m28:stat_submit`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_submit
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '201':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransmissionRequest'
+  /stat-reports/{id}/transmission/{tid}/outcome:
+    post:
+      operationId: statTransmissionOutcome
+      summary: Stat transmission outcome
+      description: Requires `m28:stat_submit`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: tid
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_submit
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutcomeRequest'
+  /stat-reports/{id}/transmissions:
+    get:
+      operationId: statTransmissions
+      summary: Stat transmissions
+      description: Requires `m28:stat_read`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /stat-reports/{id}/ready:
+    post:
+      operationId: statReady
+      summary: Stat ready
+      description: Requires `m28:stat_prepare`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_prepare
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadyRequest'
+  /stat-reports/{id}/decision:
+    post:
+      operationId: statDecision
+      summary: Stat decision
+      description: Requires `m28:stat_approve`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+  /stat-reports/{id}/submission:
+    post:
+      operationId: statSubmission
+      summary: Stat submission
+      description: Requires `m28:stat_submit`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_submit
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Submission'
+  /stat-reports/{id}/acknowledgement:
+    post:
+      operationId: statAcknowledgement
+      summary: Stat acknowledgement
+      description: Requires `m28:stat_submit`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_submit
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Acknowledgement'
+  /stat-reports/{id}/revision:
+    post:
+      operationId: statRevision
+      summary: Stat revision
+      description: Requires `m28:stat_reopen`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_reopen
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '201':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevisionRequest'
+  /stat-calendar:
+    get:
+      operationId: statCalendar
+      summary: Stat calendar
+      description: Requires `m28:stat_read`.
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /stat-manual-entries:
+    get:
+      operationId: statManualList
+      summary: Stat manual list
+      description: Requires `m28:stat_read`.
+      parameters:
+      - name: area
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: statManualEnter
+      summary: Stat manual enter
+      description: Requires `m28:stat_manual_entry`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m28:stat_manual_entry
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '201':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualEntryRequest'
+  /stat-manual-entries/{id}/review:
+    post:
+      operationId: statManualReview
+      summary: Stat manual review
+      description: Requires `m28:stat_manual_review`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_manual_review
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Review'
+  /stat-corrections:
+    get:
+      operationId: statCorrectionList
+      summary: Stat correction list
+      description: Requires `m28:stat_read`.
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: area
+        in: query
+        required: false
+        schema:
+          type: string
+      x-permission: m28:stat_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: statCorrectionRaise
+      summary: Stat correction raise
+      description: Requires `m28:stat_correction`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m28:stat_correction
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '201':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectionRequest'
+  /stat-corrections/{id}/resolution:
+    post:
+      operationId: statCorrectionResolve
+      summary: Stat correction resolve
+      description: Requires `m28:stat_correction`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:stat_correction
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Resolution'
 components:
   securitySchemes:
     oidc:
@@ -1626,9 +2596,6 @@ components:
           type: boolean
         note:
           type: string
-      required:
-      - expectedVersion
-      - approve
     Transition:
       type: object
       additionalProperties: false
@@ -1825,6 +2792,34 @@ components:
           type: string
         purpose:
           type: string
+    OutputRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+        subject:
+          type: string
+        runId:
+          type: string
+          format: uuid
+        domain:
+          type: string
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        rows:
+          type: integer
+        area:
+          type: string
+        reportId:
+          type: string
+          format: uuid
+      required:
+      - rows
     ExportDecision:
       type: object
       additionalProperties: false
@@ -1847,6 +2842,171 @@ components:
           type: integer
         reason:
           type: string
+    CreateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reportType:
+          type: string
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        templateKey:
+          type: string
+        templateVersion: {}
+        cutoffAt:
+          type: string
+        content: {}
+        templateId:
+          type: string
+          format: uuid
+    TemplateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reportType:
+          type: string
+        formName:
+          type: string
+        revision:
+          type: string
+        layout: {}
+    ActivationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        effectiveFrom:
+          type: string
+    TransmissionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        payloadSha256:
+          type: string
+    OutcomeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+        responseSummary:
+          type: string
+        imported: {}
+        updated: {}
+        ignored: {}
+        deleted: {}
+    ContentRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        cutoffAt:
+          type: string
+        content: {}
+    ReadyRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+    Submission:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        route:
+          type: string
+        recipient:
+          type: string
+        receiptRef:
+          type: string
+    Acknowledgement:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        receiptRef:
+          type: string
+    RevisionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        reason:
+          type: string
+        content: {}
+        cutoffAt:
+          type: string
+    ManualEntryRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        area:
+          type: string
+        indicatorKey:
+          type: string
+        breakdown:
+          type: object
+          additionalProperties: true
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        registerName:
+          type: string
+        service:
+          type: string
+        value: {}
+        coverage:
+          type: string
+        note:
+          type: string
+    Review:
+      type: object
+      additionalProperties: false
+      properties:
+        approve:
+          type: boolean
+        note:
+          type: string
+    CorrectionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        area:
+          type: string
+        indicatorKey:
+          type: string
+        sourceRef:
+          type: string
+        issue:
+          type: string
+        ownerService:
+          type: string
+        reportingNote:
+          type: string
+        reportId:
+          type: string
+          format: uuid
+    Resolution:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        resolution:
+          type: string
+        withdraw:
+          type: boolean
 x-permissions:
   vocabulary:
   - m28:cell_aggregate_read
@@ -1871,6 +3031,15 @@ x-permissions:
   - m28:schedule_manage
   - m28:source_manage
   - m28:source_verify
+  - m28:stat_approve
+  - m28:stat_correction
+  - m28:stat_manual_entry
+  - m28:stat_manual_review
+  - m28:stat_prepare
+  - m28:stat_read
+  - m28:stat_reopen
+  - m28:stat_submit
+  - m28:stat_template_manage
   checker:
   - m28:export_approve
   - m28:metric_approve

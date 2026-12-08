@@ -862,7 +862,10 @@
   "screenId": "M28-S05",
   "permission": "m28:source_manage",
   "effect": "immediate",
-  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one"
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "web": {
+   "valuePath": "settings.key=export_ttl_hours.value"
+  }
  },
  {
   "key": "retry_base_seconds",

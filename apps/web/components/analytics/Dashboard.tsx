@@ -2,6 +2,11 @@
 import {AnFrame,Badge,Empty,FailureView,Loading,fmtDay,fmtTime,styles,useAn,useLoad} from "./ui";
 import {BarChart,Figure,Watermark,metricName} from "./parts";
 import {RefreshCw} from "lucide-react";
+import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
+import {SheetActions} from "./SheetPreview";
+import {runSheet,span,tilesSheet} from "./sheets";
+import type {RunLike} from "./sheets";
+import type {Page} from "../../lib/analytics/client";
 import {DistributionBar,PanelAction,StatTile,TileList} from "../dashboards/kit";
 import {call,showValue} from "../../lib/analytics/client";
 import {enumLabel} from "../../lib/analytics/i18n";
@@ -10,6 +15,27 @@ type Tile={metricKey:string;nameEn:string;nameFr:string;unit:string;periodStart:
  cohortSize:number;unknownCount:number;stale:boolean;computedAt:string};
 type Fresh={sourceKey:string;name:string;domain:string;status:string;watermark:string|null;stale:boolean;quarantined:number|null;factCount:number|null};
 type Dash={tiles:Tile[];freshness:Fresh[]};
+type Run=RunLike&{id:string;status:string;finishedAt:string|null;createdAt:string};
+
+/** The latest finished reports, each ready to preview, print or export in one click. */
+function RecentReports(){
+ const {lang}=useAn();
+ const runs=useLoad<Page<Run>>(s=>call("GET","runs",{query:{status:"SUCCEEDED",size:5},signal:s}),[]);
+ const nm=(x:{nameEn:string;nameFr:string})=>lang==="fr"?x.nameFr:x.nameEn;
+ const load=async(id:string)=>{const r=await call<Run>("GET",`runs/${id}`);return r.ok?runSheet(lang,r.data):null;};
+ return <section className={styles.panel} aria-labelledby="recent-h">
+  <h2 id="recent-h">{lang==="fr"?"Derniers rapports terminés":"Latest finished reports"}</h2>
+  {runs.phase==="loading"&&!runs.data?<Loading/>:runs.phase==="failed"||!runs.data?<FailureView failure={runs.failure!} onRetry={runs.reload}/>:
+   runs.data.items.length===0?<Empty message="rp.noRuns" hint={false}/>:
+   <ul className={styles.reportList}>{runs.data.items.map(r=><li key={r.id}>
+    <div>
+     <strong>{nm(r)}</strong>
+     <span className={styles.hint}>{span(lang,r.periodStart,r.periodEnd)} · {fmtTime(lang,r.finishedAt??r.createdAt)}</span>
+    </div>
+    <SheetActions label={nm(r)} build={()=>load(r.id)}/>
+   </li>)}</ul>}
+ </section>;
+}
 
 function Body(){
  const {t,lang}=useAn();
@@ -27,6 +53,10 @@ function Body(){
     <h2 id="tiles-h">{t("nav.dashboard")}</h2>
     <PanelAction onClick={d.reload} icon={RefreshCw}>{t("common.refresh")}</PanelAction>
    </div>
+   <div className={styles.toolbar}>
+    <p className={styles.hint}>{lang==="fr"?`${tiles.length} ${tiles.length===1?"indicateur":"indicateurs"} · sources à jour : ${freshCount} sur ${freshness.length}`:`${tiles.length} ${tiles.length===1?"indicator":"indicators"} · sources up to date: ${freshCount} of ${freshness.length}`}</p>
+    <SheetActions disabled={tiles.length===0} build={()=>tilesSheet(lang,screenLabel("M28-S01",lang),tiles)}/>
+   </div>
    {tiles.length===0?<Empty message="db.noTiles"/>:<>
     <TileList label={t("nav.dashboard")}>
      {tiles.map(x=><StatTile key={x.metricKey} label={metricName(lang,x)} value={<Figure row={x}/>}
@@ -37,6 +67,7 @@ function Body(){
      bars={numericTiles.map(x=>({key:x.metricKey,label:metricName(lang,x),value:Number(x.value),text:showValue(x,lang),warn:x.stale}))}/>}
    </>}
   </section>
+  <RecentReports/>
   <section className={styles.panel} aria-labelledby="fresh-h">
    <h2 id="fresh-h">{t("db.freshness")}</h2>
    {freshness.length>0&&<DistributionBar quiet label={t("db.freshness")} empty={t("state.empty")} segments={[

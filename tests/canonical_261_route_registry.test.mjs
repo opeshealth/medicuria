@@ -9,13 +9,17 @@ const implementation=read("registers/operational-screen-progress-v0.1.json");
 const allowed=new Set(["api_read_subset_not_clinically_complete","nonclinical_functional","route_registered_domain_adapter_missing","existing_module_source_integrated_unaccepted","source_api_workflow_ci_verified_unaccepted"]);
 // Screens whose nonclinical slice has since been replaced by real module source; every other slice keeps its original status.
 const upgradedNonclinicalSlices=new Set(["M31-S01","M31-S03"]);
+// Screens registered after the original 261 (fleet configuration, reliability posture and the statistician workspace). The historical registers cover the original 261 only.
+const LATER=new Set(["M39-S06","M40-S07","M28-S21","M28-S22","M28-S23","M28-S24","M28-S25","M28-S26","M28-S27"]);
 const integrated=new Map(implementation.rows.map(s=>[s.id,s]));
-test("all 261 canonical IDs have exactly one real application URL with no route omissions",()=>{
- assert.equal(canonical.length,261);
- assert.equal(routes.screens.length,261);
- assert.equal(new Set(canonical.map(s=>s.id)).size,261);
- assert.equal(new Set(routes.screens.map(s=>s.screen_id)).size,261);
- assert.equal(new Set(routes.screens.map(s=>s.route)).size,261);
+test("all 261 original and 9 later canonical IDs have exactly one real application URL with no route omissions",()=>{
+ assert.equal(canonical.filter(s=>!LATER.has(s.id)).length,261);
+ assert.equal(canonical.filter(s=>LATER.has(s.id)).length,LATER.size);
+ assert.equal(canonical.length,270);
+ assert.equal(routes.screens.length,270);
+ assert.equal(new Set(canonical.map(s=>s.id)).size,270);
+ assert.equal(new Set(routes.screens.map(s=>s.screen_id)).size,270);
+ assert.equal(new Set(routes.screens.map(s=>s.route)).size,270);
  for(const [index,s] of canonical.entries()){
   const r=routes.screens[index];
   assert.equal(r.screen_id,s.id);
@@ -28,14 +32,16 @@ test("all 261 canonical IDs have exactly one real application URL with no route 
  }
 });
 test("route-only integration is never misreported as completed clinical work",()=>{
- assert.equal(routes.route_summary.registered,261);
+ assert.equal(routes.route_summary.registered,270);
  assert.equal(routes.route_summary.domainLocked,156);
  assert.equal(routes.route_summary.apiReadSubsets,16);
  assert.equal(routes.route_summary.nonclinicalFunctional,3);
  assert.equal(routes.route_summary.sourceApiCiVerified,16);
- assert.equal(routes.route_summary.existingModuleSourceIntegrated,70);
+ // The 9 later screens are mounted module screens: 70 original ones plus 9.
+ assert.equal(routes.route_summary.existingModuleSourceIntegrated,79);
+ for(const id of LATER)assert.equal(routes.screens.find(r=>r.screen_id===id).implementation_status,"existing_module_source_integrated_unaccepted",id);
  assert.equal(routes.route_summary.clinicallyAccepted,0);
- assert.equal(implementation.routedScreenUrls,261);
+ assert.equal(implementation.routedScreenUrls,261,"the progress register is a historical record of the original 261");
  assert.equal(implementation.routeSlices,21);
  assert.equal(implementation.routeOnlyLocked,routes.route_summary.domainLocked);
  assert.equal(implementation.remainingWithoutOperationalRoute,routes.route_summary.domainLocked);
@@ -45,7 +51,7 @@ test("route-only integration is never misreported as completed clinical work",()
  assert.equal(implementation.clinicalRelease,"DENIED");
  const totals={};
  for(const r of routes.screens)totals[r.implementation_status]=(totals[r.implementation_status]||0)+1;
- assert.deepEqual(totals,{route_registered_domain_adapter_missing:156,api_read_subset_not_clinically_complete:16,nonclinical_functional:3,existing_module_source_integrated_unaccepted:70,source_api_workflow_ci_verified_unaccepted:16});
+ assert.deepEqual(totals,{route_registered_domain_adapter_missing:156,api_read_subset_not_clinically_complete:16,nonclinical_functional:3,existing_module_source_integrated_unaccepted:79,source_api_workflow_ci_verified_unaccepted:16});
  // The summary is a claim about the rows: it must equal what the rows actually say.
  assert.equal(routes.route_summary.domainLocked,totals.route_registered_domain_adapter_missing);
  assert.equal(routes.route_summary.apiReadSubsets,totals.api_read_subset_not_clinically_complete);

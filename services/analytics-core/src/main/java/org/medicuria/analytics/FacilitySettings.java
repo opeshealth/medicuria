@@ -11,7 +11,32 @@ import org.medicuria.analytics.domain.Domain.*;
 @Service
 public class FacilitySettings {
  static final List<SettingSpec> SPECS=List.of(
-  SettingSpec.number("export_ttl_hours","Hours an approved export can be downloaded","Heures pendant lesquelles un export approuvé peut être téléchargé",24,1,168));
+  SettingSpec.number("export_ttl_hours","Hours an approved export can be downloaded","Heures pendant lesquelles un export approuvé peut être téléchargé",24,1,168),
+  SettingSpec.number("stat_rma_due_day","Day of the following month a monthly statistical report is due","Jour du mois suivant où un rapport statistique mensuel est dû",5,1,28),
+  SettingSpec.number("stat_mape_due_weekday","Weekday after the week ends a weekly statistical report is due (1 = Monday)","Jour de la semaine suivante où un rapport statistique hebdomadaire est dû (1 = lundi)",1,1,7),
+  SettingSpec.number("stat_daily_due_hour","Hour of the next day a daily statistical report is due","Heure du lendemain où un rapport statistique quotidien est dû",9,0,23),
+  // Wards that keep their census on a paper register: their figures are the totals the statistician enters, and a ward without one is shown as not submitted.
+  SettingSpec.ownCodes("stat_paper_register_wards","Wards whose figures come from a paper register","Unités dont les chiffres viennent d'un registre papier",40,100),
+  // The facility identity printed on a statistical report and written into it at the signature. All optional; empty means "not configured".
+  // DHIS2 settings are identifiers only: no DHIS2 address, user name, password or token is ever a setting.
+  SettingSpec.text("stat_facility_code","Facility code on statistical reports","Code de la formation sanitaire sur les rapports statistiques",40,"[A-Za-z0-9 ._/-]+"),
+  SettingSpec.text("stat_facility_name_on_reports","Facility name printed on statistical reports","Nom de la formation sanitaire imprimé sur les rapports statistiques",160,SettingSpec.NAME_PATTERN),
+  SettingSpec.text("stat_district","Health district","District de santé",120,SettingSpec.NAME_PATTERN),
+  SettingSpec.text("stat_region","Region","Région",120,SettingSpec.NAME_PATTERN),
+  SettingSpec.text("stat_dhis2_org_unit","DHIS2 organisation unit identifier of the facility","Identifiant DHIS2 de l'unité d'organisation de la formation sanitaire",11,SettingSpec.DHIS2_UID),
+  SettingSpec.text("stat_dhis2_dataset_rma","DHIS2 data set identifier of the monthly activity report","Identifiant DHIS2 de l'ensemble de données du rapport mensuel d'activités",11,SettingSpec.DHIS2_UID),
+  SettingSpec.text("stat_preparer_title","Title of the person who prepares statistical reports","Titre de la personne qui établit les rapports statistiques",120,SettingSpec.NAME_PATTERN),
+  SettingSpec.text("stat_approver_title","Title of the person who signs statistical reports","Titre de la personne qui signe les rapports statistiques",120,SettingSpec.NAME_PATTERN),
+  SettingSpec.text("stat_submitter_title","Title of the person who submits statistical reports","Titre de la personne qui transmet les rapports statistiques",120,SettingSpec.NAME_PATTERN),
+  SettingSpec.text("stat_surveillance_focal_person","Surveillance focal person","Point focal de la surveillance",120,SettingSpec.NAME_PATTERN),
+  SettingSpec.choice("stat_census_method","How the inpatient census is counted (EXACT_TIME: each stay to the minute; MIDNIGHT: patients present at midnight)",
+   "Mode de calcul du recensement des hospitalisations (EXACT_TIME : chaque séjour à la minute ; MIDNIGHT : patients présents à minuit)","EXACT_TIME","EXACT_TIME","MIDNIGHT"));
+ /** Setting keys of the facility identity, in the order and under the names a signed report keeps them. */
+ static final List<String[]> IDENTITY=List.of(
+  new String[]{"facilityCode","stat_facility_code"},new String[]{"facilityNameOnReports","stat_facility_name_on_reports"},new String[]{"district","stat_district"},
+  new String[]{"region","stat_region"},new String[]{"dhis2OrgUnit","stat_dhis2_org_unit"},new String[]{"dhis2DatasetRma","stat_dhis2_dataset_rma"},
+  new String[]{"preparerTitle","stat_preparer_title"},new String[]{"approverTitle","stat_approver_title"},new String[]{"submitterTitle","stat_submitter_title"},
+  new String[]{"surveillanceFocalPerson","stat_surveillance_focal_person"},new String[]{"censusMethod","stat_census_method"});
  public record Change(Object value,Long expectedVersion,String reason){}
  private final Db db;
  public FacilitySettings(Db db){this.db=db;}
@@ -25,8 +50,18 @@ public class FacilitySettings {
   return out;
  }
  static long number(Map<String,Object> current,String key){return ((Number)current.get(key)).longValue();}
+ /** A text or choice setting in force, or null when it is empty. */
+ static String text(Map<String,Object> current,String key){return current.get(key) instanceof String s&&!s.isBlank()?s:null;}
+ /** The facility identity in force now, keyed as a signed report keeps it; an empty setting is null, never an empty text. */
+ static Map<String,Object> identity(Map<String,Object> current){
+  Map<String,Object> out=new LinkedHashMap<>();
+  for(String[] k:IDENTITY)out.put(k[0],text(current,k[1]));
+  return out;
+ }
+ /** Read by the report managers and, for the facility identity, by the statistician. */
  public Map<String,Object> view(Actor a){
-  a.require(Perm.REPORT_READ);return db.scoped(a,()->viewOf(a));
+  if(!a.has(Perm.REPORT_READ)&&!a.has(Perm.STAT_READ))throw new Violation("permission_denied");
+  return db.scoped(a,()->viewOf(a));
  }
  private Map<String,Object> viewOf(Actor a){
   Map<String,Map<String,Object>> rows=new HashMap<>();

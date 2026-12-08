@@ -26,9 +26,10 @@ public final class Domain {
    RELEASE_REQUEST="medication:release:request", RELEASE_CONSUME="medication:release:consume", RELEASE_READ="medication:release:read", RELEASE_CONFIRM="medication:release:confirm",
    STOCK_PROPOSE="pharmacy.stock.propose", STOCK_APPROVE="pharmacy.stock.approve",
    CONFIG_PROPOSE="pharmacy.config.propose", CONFIG_REVIEW="pharmacy.config.review",
-   EXCEPTION_RESOLVE="pharmacy.exception.resolve", SUBSTITUTION_APPROVE="pharmacy.substitution.approve", FEED="pharmacy.feed";
+   EXCEPTION_RESOLVE="pharmacy.exception.resolve", SUBSTITUTION_APPROVE="pharmacy.substitution.approve", FEED="pharmacy.feed",
+   STATISTICS_READ="pharmacy.statistics_read"; // facility aggregates only (hospital statistician); never implies pharmacy.read
   public static final Set<String> ALL=Set.of(READ,RESERVE,DISPENSE,RELEASE_REQUEST,RELEASE_CONSUME,RELEASE_READ,RELEASE_CONFIRM,STOCK_PROPOSE,STOCK_APPROVE,
-   CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED);
+   CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED,STATISTICS_READ);
  }
 
  /**

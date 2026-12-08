@@ -1,0 +1,362 @@
+openapi: 3.1.0
+info:
+  title: Medicuria hospital statistician figures API
+  version: 1.0.0
+  description: >
+    Read-only facility aggregates that each owning service computes over its own tables for the hospital statistician
+    (docs/statistics/STATISTICS_CONTRACT.md). Every service answers the same shape. Cell and facility come only from the
+    verified bearer; the service's own row-level security or bound connection applies. Aggregate answers carry no patient,
+    encounter or staff identifier and no free text. Only the clinical patient-records route returns identifiers; it needs
+    statistics:detail and every answer, released or refused, is audited before any row leaves (clinical-core V460).
+    Zero, missing, not applicable and undefined stay distinct; a figure that cannot be computed is listed in notCaptured
+    with a reason, never estimated. Engineering contract; no statistical or clinical validation is claimed.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Area:
+      name: area
+      in: path
+      required: true
+      description: Area key of the owning service. An area the service does not own is 404 unknown_area.
+      schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,31}$'}
+    From:
+      name: from
+      in: query
+      required: true
+      description: First local date of the period, inclusive, in zone.
+      schema: {type: string, format: date}
+    To:
+      name: to
+      in: query
+      required: true
+      description: Last local date of the period, inclusive, in zone; on or after from and at most 366 days after it.
+      schema: {type: string, format: date}
+    Zone:
+      name: zone
+      in: query
+      required: false
+      description: IANA time zone of the period. Missing means UTC; invalid is 400 invalid_zone.
+      schema: {type: string, default: UTC}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string}
+        details: {}
+    AreaList:
+      type: object
+      description: The area keys this service answers for.
+      properties:
+        areas:
+          type: array
+          items: {type: string}
+    Indicator:
+      type: object
+      required: [key, en, fr, unit, counts]
+      properties:
+        key: {type: string, pattern: '^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$'}
+        en: {type: string}
+        fr: {type: string}
+        unit: {type: string, enum: [COUNT, PERCENT, RATIO, DAYS, HOURS, MINUTES, AMOUNT, QUANTITY]}
+        counts: {type: string, enum: [PEOPLE, VISITS, EVENTS, ITEMS, BED_DAYS, MONEY, STOCK]}
+    Row:
+      type: object
+      required: [indicator, breakdown, value, numerator, denominator, status]
+      properties:
+        indicator: {type: string}
+        breakdown:
+          type: object
+          description: Empty for the facility total. Keys only service, ward, clinic, ageBand, sex, outcome, category, code, codeSystem, modality, priority, product, unit, currency, payer, facility, status, date, rank.
+          additionalProperties: {type: string}
+        value: {type: [string, 'null'], description: Decimal text, never a float.}
+        numerator: {type: [string, 'null']}
+        denominator: {type: [string, 'null']}
+        status: {type: string, enum: [OBSERVED, MISSING, NOT_APPLICABLE, UNDEFINED]}
+    NotCaptured:
+      type: object
+      required: [key, en, fr, reason]
+      properties:
+        key: {type: string}
+        en: {type: string}
+        fr: {type: string}
+        reason: {type: string, enum: [NO_SOURCE_FIELD, RESTRICTED_SOURCE, MODULE_DISABLED, NEEDS_HOSPITAL_DEFINITION]}
+    Quality:
+      type: object
+      required: [key, en, fr, count]
+      properties:
+        key: {type: string}
+        en: {type: string}
+        fr: {type: string}
+        count: {type: integer, minimum: 0}
+    AreaFigures:
+      type: object
+      required: [area, from, to, zone, cutoff, indicators, rows, notCaptured, quality]
+      properties:
+        area: {type: string}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        zone: {type: string}
+        cutoff: {type: string, format: date-time}
+        indicators: {type: array, items: {$ref: '#/components/schemas/Indicator'}}
+        rows: {type: array, items: {$ref: '#/components/schemas/Row'}}
+        notCaptured: {type: array, items: {$ref: '#/components/schemas/NotCaptured'}}
+        quality: {type: array, items: {$ref: '#/components/schemas/Quality'}}
+    RecordPage:
+      type: object
+      description: One page of the patient records behind one figure. Returned only to a holder of statistics:detail, after the read is audited.
+      additionalProperties: true
+  responses:
+    Areas:
+      description: The area keys of the service
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AreaList'}
+    Figures:
+      description: Facility aggregates of one area for the period
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AreaFigures'}
+    BadPeriod:
+      description: invalid_period or invalid_zone
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unauthorized: {description: Authentication required}
+    Forbidden: {description: The caller lacks the statistics permission of this service}
+    UnknownArea:
+      description: unknown_area
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+paths:
+  /api/v1/clinical/statistics:
+    get:
+      operationId: listClinicalStatisticsAreas
+      description: 'Areas outpatient, triage, inpatient, mortality, maternity, laboratory, imaging and quality. Requires statistics:read.'
+      x-permission: statistics:read
+      responses:
+        '200': {$ref: '#/components/responses/Areas'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/clinical/statistics/{area}:
+    get:
+      operationId: getClinicalStatistics
+      description: Requires statistics:read, which never implies a patient-level read.
+      x-permission: statistics:read
+      parameters:
+        - $ref: '#/components/parameters/Area'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Zone'
+      responses:
+        '200': {$ref: '#/components/responses/Figures'}
+        '400': {$ref: '#/components/responses/BadPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/UnknownArea'}
+  /api/v1/clinical/statistics/{area}/records:
+    get:
+      operationId: getClinicalStatisticsRecords
+      description: >
+        The patient records behind one figure. Requires statistics:detail (statistics:read is not enough). The facility's
+        records are read inside a read-only transaction on a connection bound to the caller's tenant and facility. Every
+        answer, released or refused, is written to statistics_record_read_audit with who asked, which figure, which period,
+        the stated reason and how many rows left; when the audit entry cannot be written nothing is released.
+      x-permission: statistics:detail
+      parameters:
+        - $ref: '#/components/parameters/Area'
+        - name: indicator
+          in: query
+          required: true
+          schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,31}\.[a-z][a-z0-9_]{0,79}$'}
+        - name: breakdown
+          in: query
+          required: false
+          description: The breakdown of the figure as JSON text, at most 1200 characters.
+          schema: {type: string, maxLength: 1200}
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Zone'
+        - name: reason
+          in: query
+          required: true
+          description: Why the records are opened, 10 to 200 characters. Kept in the audit.
+          schema: {type: string, minLength: 10, maxLength: 200}
+        - name: cursor
+          in: query
+          required: false
+          schema: {type: string, maxLength: 512}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+      responses:
+        '200':
+          description: One audited page of records
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordPage'}
+        '400': {$ref: '#/components/responses/BadPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/UnknownArea'}
+        '503': {description: The audit entry could not be written; nothing was released}
+  /api/v1/operations/statistics:
+    get:
+      operationId: listOperationsStatisticsAreas
+      description: 'Areas surgery, blood and finance. Requires ops:statistics_read and a current workforce grant.'
+      x-permission: ops:statistics_read
+      responses:
+        '200': {$ref: '#/components/responses/Areas'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/operations/statistics/{area}:
+    get:
+      operationId: getOperationsStatistics
+      description: Requires ops:statistics_read. Amounts are one row per currency and are never added across currencies.
+      x-permission: ops:statistics_read
+      parameters:
+        - $ref: '#/components/parameters/Area'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Zone'
+      responses:
+        '200': {$ref: '#/components/responses/Figures'}
+        '400': {$ref: '#/components/responses/BadPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/UnknownArea'}
+  /api/v1/pharmacy/statistics:
+    get:
+      operationId: listPharmacyStatisticsAreas
+      description: 'Area pharmacy. Requires pharmacy.statistics_read, which never implies pharmacy.read.'
+      x-permission: pharmacy.statistics_read
+      responses:
+        '200': {$ref: '#/components/responses/Areas'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/pharmacy/statistics/{area}:
+    get:
+      operationId: getPharmacyStatistics
+      description: Requires pharmacy.statistics_read.
+      x-permission: pharmacy.statistics_read
+      parameters:
+        - $ref: '#/components/parameters/Area'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Zone'
+      responses:
+        '200': {$ref: '#/components/responses/Figures'}
+        '400': {$ref: '#/components/responses/BadPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/UnknownArea'}
+  /api/v1/scheduling/statistics:
+    get:
+      operationId: listSchedulingStatisticsAreas
+      description: 'Area appointments. Requires m02:statistics_read.'
+      x-permission: m02:statistics_read
+      responses:
+        '200': {$ref: '#/components/responses/Areas'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/scheduling/statistics/{area}:
+    get:
+      operationId: getSchedulingStatistics
+      description: Requires m02:statistics_read.
+      x-permission: m02:statistics_read
+      parameters:
+        - $ref: '#/components/parameters/Area'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Zone'
+      responses:
+        '200': {$ref: '#/components/responses/Figures'}
+        '400': {$ref: '#/components/responses/BadPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/UnknownArea'}
+  /api/v1/referrals/statistics:
+    get:
+      operationId: listReferralStatisticsAreas
+      description: 'Area referrals. Requires m16:statistics_read.'
+      x-permission: m16:statistics_read
+      responses:
+        '200': {$ref: '#/components/responses/Areas'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/referrals/statistics/{area}:
+    get:
+      operationId: getReferralStatistics
+      description: Requires m16:statistics_read.
+      x-permission: m16:statistics_read
+      parameters:
+        - $ref: '#/components/parameters/Area'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Zone'
+      responses:
+        '200': {$ref: '#/components/responses/Figures'}
+        '400': {$ref: '#/components/responses/BadPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/UnknownArea'}
+  /api/v1/programmes/statistics:
+    get:
+      operationId: listProgrammeStatisticsAreas
+      description: 'Area programmes. Requires programmes:statistics:read.'
+      x-permission: programmes:statistics:read
+      responses:
+        '200': {$ref: '#/components/responses/Areas'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/programmes/statistics/{area}:
+    get:
+      operationId: getProgrammeStatistics
+      description: Requires programmes:statistics:read.
+      x-permission: programmes:statistics:read
+      parameters:
+        - $ref: '#/components/parameters/Area'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Zone'
+      responses:
+        '200': {$ref: '#/components/responses/Figures'}
+        '400': {$ref: '#/components/responses/BadPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/UnknownArea'}
+  /api/v1/specialty/statistics:
+    get:
+      operationId: listSpecialtyStatisticsAreas
+      description: 'Area specialty. Requires m17:statistics_read.'
+      x-permission: m17:statistics_read
+      responses:
+        '200': {$ref: '#/components/responses/Areas'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/specialty/statistics/{area}:
+    get:
+      operationId: getSpecialtyStatistics
+      description: Requires m17:statistics_read.
+      x-permission: m17:statistics_read
+      parameters:
+        - $ref: '#/components/parameters/Area'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Zone'
+      responses:
+        '200': {$ref: '#/components/responses/Figures'}
+        '400': {$ref: '#/components/responses/BadPeriod'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/UnknownArea'}
+x-permissions:
+  aggregate: [statistics:read, ops:statistics_read, pharmacy.statistics_read, m02:statistics_read, m16:statistics_read, programmes:statistics:read, m17:statistics_read]
+  patientDetail: [statistics:detail]

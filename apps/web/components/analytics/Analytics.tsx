@@ -1,5 +1,7 @@
 "use client";
-import {Download,Printer,RefreshCw} from "lucide-react";
+import {Download,RefreshCw} from "lucide-react";
+import {SheetActions} from "./SheetPreview";
+import {valuesSheet} from "./sheets";
 import {useEffect,useMemo,useState} from "react";
 import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Pager,dimLabel,fmtDay,fmtTime,styles,toneFor,useAn,useLoad} from "./ui";
 import {Figure,metricName} from "./parts";
@@ -66,6 +68,18 @@ function Body({domain}:{domain:"CLINICAL"|"FINANCIAL"}){
   const r=await call<Agg>("GET","cell-aggregates",{query:{metricKey,from,to}});
   if(r.ok)setAgg(r.data);else setAggFail(r);
  };
+ // Preview, print and export cover the whole period: every page of the values is read, not only the one on screen.
+ const allRows=async()=>{
+  const all:ValueRow[]=[];
+  for(let p=0;p<40;p++){
+   const r=await call<Page<ValueRow>>("GET","metric-values",{query:{domain,metricKey,from,to,page:p,size:100}});
+   if(!r.ok)return null;
+   all.push(...r.data.items);
+   if(all.length>=r.data.total||r.data.items.length===0)break;
+  }
+  const rowsOf=domain==="FINANCIAL"?all.filter(r=>(r.currency??"").trim()===activeCur):all;
+  return valuesSheet(lang,domain,selected?metricName(lang,selected):metricKey,from,to,rowsOf,activeCur);
+ };
  if(defs.phase==="loading"&&!defs.data)return <Loading/>;
  if(defs.phase==="failed"||!defs.data)return <FailureView failure={defs.failure!} onRetry={defs.reload}/>;
  const name=selected?metricName(lang,selected):"";
@@ -99,7 +113,7 @@ function Body({domain}:{domain:"CLINICAL"|"FINANCIAL"}){
        {domain==="FINANCIAL"&&activeCur&&<p><Badge tone="info">{activeCur}</Badge></p>}
       </div>
       <div className={styles.actions}>
-       <button type="button" className="button-secondary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer / PDF":"Print / PDF"}</button>
+       <SheetActions build={allRows}/>
        <DocumentQrCode templateId={metricKey} title={name||metricKey} reference={`${from}_${to}`} mode="report" locale={lang} compact/>
       </div>
      </div>

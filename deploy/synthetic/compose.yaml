@@ -164,7 +164,7 @@ services:
       MEDICURIA_ANALYTICS_DB_USERNAME: medicuria_analytics_runtime
       MEDICURIA_ANALYTICS_OIDC_ISSUER: *issuer
       MEDICURIA_ANALYTICS_OIDC_AUDIENCE: medicuria-synthetic-analytics
-      MEDICURIA_ANALYTICS_FACILITY_ZONE: UTC
+      MEDICURIA_ANALYTICS_FACILITY_ZONE: Africa/Douala
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: analytics-core } }
 

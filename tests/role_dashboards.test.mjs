@@ -205,7 +205,7 @@ test("generic role homes lead with their v2.4 quick actions, gated like every ot
   assert.ok(list.length>=3,area+" has its spec quick actions");
   for(const a of list){
    assert.ok(a.en&&a.fr&&a.en!==a.fr,area+" "+a.target);
-   if(a.probe){assert.match(a.target,/^\/workforce\/programmes\/(?:uhc|fin|exchange|sur)\/[a-z-]+$/);assert.ok(dash.DASHBOARD_CARDS.some(c=>c.id===a.probe&&c.module==="probe"),a.probe);}
+   if(a.probe){assert.match(a.target,/^\/workforce\/programmes\/(?:universal-health-coverage|health-financing|exchange|surveillance)\/[a-z-]+$/);assert.ok(dash.DASHBOARD_CARDS.some(c=>c.id===a.probe&&c.module==="probe"),a.probe);}
    else assert.ok(screenSet.has(a.target),a.target);
   }
  }
@@ -217,8 +217,8 @@ test("generic role homes lead with their v2.4 quick actions, gated like every ot
  assert.deepEqual(ids({},"programmes",{}),[],"programme pages only after an authorised read");
  assert.deepEqual(ids({},"programmes",{"programmes-coverage":{phase:"denied"}}),[]);
  const coverage=ids({},"programmes",{"programmes-coverage":{phase:"empty"}});
- assert.ok(coverage.length===3&&coverage.every(t=>t.startsWith("/workforce/programmes/uhc/")));
- assert.ok(ids({},"programmes",{"programmes-remittances":{phase:"ready",count:1}}).every(t=>t.startsWith("/workforce/programmes/fin/")));
+ assert.ok(coverage.length===3&&coverage.every(t=>t.startsWith("/workforce/programmes/universal-health-coverage/")));
+ assert.ok(ids({},"programmes",{"programmes-remittances":{phase:"ready",count:1}}).every(t=>t.startsWith("/workforce/programmes/health-financing/")));
 });
 test("an empty work list is a quiet 'nothing waiting' on its own row, said once and never as an alarm",()=>{
  const cards=dash.DASHBOARD_CARDS.filter(c=>c.id==="mortuary-cases");

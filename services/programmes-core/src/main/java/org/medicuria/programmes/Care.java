@@ -31,7 +31,7 @@ public class Care {
  // ================================================================== approved code lists (shared by MAL, UHC and FIN pages)
  public record CodeListRequest(String programme,String purpose,List<String> codes,String approvalRef,String reason){}
  public record CodeListDecision(Long expectedVersion,Boolean approve,String reason){}
- static final Map<String,Set<String>> PURPOSES=Map.of("MAL",Set.of("TEST","PRODUCT","COMMODITY","TEST_SYSTEM","ORGANISM_MAP"),"UHC",Set.of(),"FIN",Set.of("SHA_CROSSWALK"));
+ static final Map<String,Set<String>> PURPOSES=Map.of("MAL",Set.of("TEST","PRODUCT","COMMODITY","TEST_SYSTEM","ORGANISM_MAP","POSITIVE_RESULT"),"UHC",Set.of(),"FIN",Set.of("SHA_CROSSWALK"));
  /** Lists whose entries are tuples: the first part is the local code, which maps once. TEST_SYSTEM is test|system|version, the others local|target. */
  static final Map<String,Integer> TUPLES=Map.of("SHA_CROSSWALK",2,"ORGANISM_MAP",2,"TEST_SYSTEM",3);
  private static String perm(String programme,String kind){

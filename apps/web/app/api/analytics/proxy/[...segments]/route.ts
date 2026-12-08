@@ -3,7 +3,7 @@ import {getM28StaffAuthorization} from "../staff-authorization.mjs";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
 import {serviceBearer} from "../../../../../lib/service-token";
 import {syntheticAnalyticsExchange} from "../../../../../lib/analytics/synthetic-exchange.mjs";
-import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/analytics/proxy-policy";
+import {isAllowed,isSafeSegments,requestBodyLimit,safeQuery} from "../../../../../lib/analytics/proxy-policy";
 
 /**
  * Same-origin proxy for the M28 workstations. Only a verified P03 opaque staff
@@ -75,7 +75,8 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(key))return send("idempotency_key_required",422);
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";
   let raw:string|null;
-  try{raw=await boundedText(request.body,32*1024);}
+  // 32 KB, except a statistical report snapshot (2 MB).
+  try{raw=await boundedText(request.body,requestBodyLimit(method,path));}
   catch{return send("malformed_request",400);}
   if(raw===null)return send("payload_too_large",413);
   body=raw;

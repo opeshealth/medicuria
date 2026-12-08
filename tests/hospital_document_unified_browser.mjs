@@ -41,7 +41,7 @@ try{
   await page.close();
  }
  const sample=await browser.newPage();
- await sample.goto(base+"/ui/catalog/M40-S01",{waitUntil:"domcontentloaded"});
+ await sample.goto(base+"/ui/catalog/reliability/service-health-and-capacity",{waitUntil:"domcontentloaded"});
  const links=await sample.locator('a[href^="/documents/"]').count();
  if(links<1)report.failures.push({problem:"M40 screen has no linked PDF forms",links});
  await sample.close();

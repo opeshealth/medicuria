@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 function read(path){return JSON.parse(readFileSync(new URL("../"+path,import.meta.url),"utf8"));}
-const canonical=read("registers/canonical-screens.json").screen_register;
+// Screens registered after the original 261 (fleet configuration, reliability posture and the statistician workspace). The historical registers cover the original 261 only.
+const LATER=new Set(["M39-S06","M40-S07","M28-S21","M28-S22","M28-S23","M28-S24","M28-S25","M28-S26","M28-S27"]);
+const canonical=read("registers/canonical-screens.json").screen_register.filter(s=>!LATER.has(s.id));
 const gaps=read("registers/operational-completion-gaps-v1.json").capabilities;
 const batches=read("registers/operational-240-one-cycle-batches-v1.json");
 const locked=gaps.filter(x=>x.implementationState==="domain_locked");
@@ -57,7 +59,7 @@ test("every module with a missing integration is covered without changing canoni
  assert.deepEqual(actual,expected);
  assert.equal(actual.size,41);
  const routed=read("registers/screen-routes.json");
- assert.equal(routed.screens.length,261);
+ assert.equal(routed.screens.length,261+LATER.size);
  // This is the pinned historical 240-work-item plan: later separately merged
  // modules can progress from missing to source/API evidence, but never be
  // silently counted as clinically accepted by this plan.

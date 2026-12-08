@@ -165,10 +165,10 @@ const MAL_BODY:Record<MalSlug,(p:{c:Ctx})=>ReactNode>={...MAL_CARE,cases:({c})=>
 
 /** Malaria pages are views over the surveillance kernel: the same cases and reports, filtered by the programme named on each approved condition. */
 export function MalariaWorkspace({slug}:{slug:MalSlug}){
- return <Frame pages={MAL_PAGES} base="/workforce/programmes/mal/" slug={slug} nav="malNav" Body={MAL_BODY[slug]}/>;
+ return <Frame pages={MAL_PAGES} base="/workforce/programmes/malaria/" slug={slug} nav="malNav" Body={MAL_BODY[slug]}/>;
 }
 export function SurveillanceWorkspace({slug}:{slug:SurSlug}){
- return <Frame pages={SUR_PAGES} base="/workforce/programmes/sur/" slug={slug} nav="surNav" Body={BODY[slug]}/>;
+ return <Frame pages={SUR_PAGES} base="/workforce/programmes/surveillance/" slug={slug} nav="surNav" Body={BODY[slug]}/>;
 }
 export function Frame({pages,base,slug,nav,Body}:{pages:{slug:string;id:string;en:string;fr:string;introEn:string;introFr:string}[];base:string;slug:string;nav:string;Body:(p:{c:Ctx})=>ReactNode}){
  const [lang,setLang]=useShellLanguage();

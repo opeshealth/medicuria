@@ -92,11 +92,11 @@ const ROLE_CONFIGS:Record<string,RoleWidgetConfig>={
  programmes:{
   area:"programmes",icon:Globe2,mode:"programmes",
   title:{en:"Public Health Surveillance & Programme Operations",fr:"Surveillance de santé publique et programmes"},
-  primaryScreen:"/workforce/programmes/sur",
+  primaryScreen:"/workforce/programmes/surveillance",
   endpoint:"/api/programmes/proxy/sur/signals?status=OPEN&page=0&size=25",
   secondaryEndpoint:"/api/programmes/proxy/uhc/applications?status=SUBMITTED",
   secondaryTitle:{en:"UHC Coverage Applications Awaiting Review",fr:"Demandes de couverture CSU à examiner"},
-  secondaryTarget:"/workforce/programmes/uhc",
+  secondaryTarget:"/workforce/programmes/universal-health-coverage",
  },
  M18:{
   area:"M18",icon:UserCheck,mode:"portal",
@@ -344,7 +344,7 @@ export function FallbackRoleWidgets({workArea,state,lang,refreshKey=0}:{workArea
   </Panel>
   {side&&<div className={styles.side} data-span={4}>
    {bayItems.length>0&&<Panel title={t.bays} span={12}><PriorityList label={t.bays} items={bayItems}/></Panel>}
-   {sourceItems.length>0&&<Panel title={t.sources} span={12} action={<PanelAction href={routeOf("M28-S06")}>{t.open}<ArrowRight aria-hidden="true"/></PanelAction>}><PriorityList label={t.sources} items={sourceItems}/></Panel>}
+   {sourceItems.length>0&&<Panel title={t.sources} span={12} action={<PanelAction href={routeOf("M28-S04")}>{t.open}<ArrowRight aria-hidden="true"/></PanelAction>}><PriorityList label={t.sources} items={sourceItems}/></Panel>}
    {linked&&<Panel title={config.secondaryTitle?.[lang]??t.linked} span={12} action={<PanelAction href={routeOf(config.secondaryTarget??config.primaryScreen)}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>}>
     {secondaryPhase==="loading"?<HomeSkeleton lang={lang} rows={2}/>:secondaryPhase==="unavailable"?<HomeFailed lang={lang} onRetry={again}/>:<PriorityList label={config.secondaryTitle?.[lang]??t.linked} items={linkedItems} empty={quiet}/>}
    </Panel>}

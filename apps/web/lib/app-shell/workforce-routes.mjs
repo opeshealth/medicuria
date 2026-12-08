@@ -68,6 +68,8 @@ export function billingTabForHref(href){
  const id=screenIdForHref(href);return id?.startsWith("M19-")?id.slice(4):null;
 }
 export function patientTabForHref(href){const id=screenIdForHref(href);return id&&/^M18-S(?:01|02|03|04|05|06|08|09)$/.test(id)?id.slice(4):null;}
+// Health-programme areas were once addressed by an abbreviation. A saved link is an input only: it redirects to the words.
+export const programmeAreaPaths=Object.freeze({fin:"health-financing",mal:"malaria",sur:"surveillance",uhc:"universal-health-coverage"});
 /** A redirect result is a local, registered route only. Never uses a URL parameter as authority. */
 export function canonicalRedirect(pathname,search){
  const params=new URLSearchParams(search);
@@ -79,6 +81,11 @@ export function canonicalRedirect(pathname,search){
  }
  // A URL's registered path, not a query selector, chooses the task or work area.
  if((homeArea(pathname)||pathScreenId(pathname)||pathname===billingSettingsPath)&&(params.has("area")||params.has("screen")))return local(pathname,["area","screen"]);
+ const programme=pathname.match(/^\/workforce\/programmes\/([a-z]+)((?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?)\/?$/);
+ if(programme&&Object.hasOwn(programmeAreaPaths,programme[1]))return local("/workforce/programmes/"+programmeAreaPaths[programme[1]]+programme[2],[]);
+ // The staff office was once addressed by an abbreviation. A saved link is an input only: it redirects to the words.
+ const staffOffice=pathname.match(/^\/workforce\/hr(-manager|\/[a-z0-9-]+)$/);
+ if(staffOffice){const words="/workforce/human-resources"+staffOffice[1];if(byPath.has(words)||byHome.has(words))return local(words,["area","screen"]);}
  const legacy=legacyScreenId(pathname);
  if(legacy)return local(screenPath(legacy),["area","screen"]);
  if(pathname==="/workforce/revenue/billing"&&params.has("screen")&&params.getAll("screen").length===1){

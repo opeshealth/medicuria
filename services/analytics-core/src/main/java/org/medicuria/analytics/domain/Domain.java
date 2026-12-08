@@ -28,10 +28,16 @@ public final class Domain {
    METRIC_MANAGE="m28:metric_manage", METRIC_APPROVE="m28:metric_approve", POLICY_MANAGE="m28:policy_manage", POLICY_APPROVE="m28:policy_approve", COMPUTE="m28:compute", REBUILD="m28:rebuild",
    READ_OPERATIONS="m28:read_operations", READ_CLINICAL="m28:read_clinical", READ_FINANCIAL="m28:read_financial", CELL_AGGREGATE_READ="m28:cell_aggregate_read",
    REPORT_MANAGE="m28:report_manage", REPORT_APPROVE="m28:report_approve", REPORT_RUN="m28:report_run", REPORT_READ="m28:report_read", SCHEDULE_MANAGE="m28:schedule_manage",
-   EXPORT_REQUEST="m28:export_request", EXPORT_APPROVE="m28:export_approve", EXPORT_DOWNLOAD="m28:export_download";
+   EXPORT_REQUEST="m28:export_request", EXPORT_APPROVE="m28:export_approve", EXPORT_DOWNLOAD="m28:export_download",
+   // the hospital statistician's workflow: a prepared report is signed by a second person; register totals are reviewed by a second person
+   STAT_READ="m28:stat_read", STAT_PREPARE="m28:stat_prepare", STAT_APPROVE="m28:stat_approve", STAT_SUBMIT="m28:stat_submit", STAT_REOPEN="m28:stat_reopen",
+   STAT_MANUAL_ENTRY="m28:stat_manual_entry", STAT_MANUAL_REVIEW="m28:stat_manual_review", STAT_CORRECTION="m28:stat_correction",
+   // creates a version of the hospital's official report form and puts one in force
+   STAT_TEMPLATE_MANAGE="m28:stat_template_manage";
   public static final Set<String> ALL=Set.of(SOURCE_MANAGE,SOURCE_VERIFY,INGEST,QUARANTINE_MANAGE,METRIC_MANAGE,METRIC_APPROVE,POLICY_MANAGE,POLICY_APPROVE,COMPUTE,REBUILD,READ_OPERATIONS,READ_CLINICAL,READ_FINANCIAL,
-   CELL_AGGREGATE_READ,REPORT_MANAGE,REPORT_APPROVE,REPORT_RUN,REPORT_READ,SCHEDULE_MANAGE,EXPORT_REQUEST,EXPORT_APPROVE,EXPORT_DOWNLOAD);
-  public static final Set<String> CHECKER=Set.of(SOURCE_VERIFY,METRIC_APPROVE,POLICY_APPROVE,REPORT_APPROVE,EXPORT_APPROVE);
+   CELL_AGGREGATE_READ,REPORT_MANAGE,REPORT_APPROVE,REPORT_RUN,REPORT_READ,SCHEDULE_MANAGE,EXPORT_REQUEST,EXPORT_APPROVE,EXPORT_DOWNLOAD,
+   STAT_READ,STAT_PREPARE,STAT_APPROVE,STAT_SUBMIT,STAT_REOPEN,STAT_MANUAL_ENTRY,STAT_MANUAL_REVIEW,STAT_CORRECTION,STAT_TEMPLATE_MANAGE);
+  public static final Set<String> CHECKER=Set.of(SOURCE_VERIFY,METRIC_APPROVE,POLICY_APPROVE,REPORT_APPROVE,EXPORT_APPROVE,STAT_APPROVE,STAT_MANUAL_REVIEW);
   public static String readFor(String domain){
    return switch(domain){case "OPERATIONS"->READ_OPERATIONS;case "CLINICAL"->READ_CLINICAL;case "FINANCIAL"->READ_FINANCIAL;default->throw new Violation("invalid_domain");};
   }

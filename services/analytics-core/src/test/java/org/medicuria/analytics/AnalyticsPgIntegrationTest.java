@@ -664,6 +664,45 @@ class AnalyticsPgIntegrationTest {
   assertEquals("invalid_schedule",code(()->reports.schedule(f1.maker,k(),id(draft),new ScheduleRequest(1,1))));
   assertEquals("permission_denied",code(()->reports.schedule(f1.reader,k(),id(draft),new ScheduleRequest(60,1))));
  }
+ @Test void directPrintsAndExportsAreAuditedUnderTheReadPermissionOfWhatWasTakenOut(){
+  UUID metric=bedsAndMetric(f1);ok(metrics.compute(f1.maker,k(),metric,new ComputeRequest(DAY,DAY)));
+  Map<String,Object> draft=body(ok(reports.createReport(f1.maker,k(),new ReportRequest("ops.daily","Daily","Quotidien",List.of("bed.occupancy"),31,Perm.READ_OPERATIONS))));
+  ok(reports.decideReport(f1.checker,k(),id(draft),new ReportService.Decision(ver(draft),true,null)));
+  UUID run=id(body(ok(reports.requestRun(f1.maker,k(),id(draft),new RunRequest(DAY,DAY)))));
+  ok(reports.processQueued(f1.maker,k(),10));
+  // the dashboard sheet: the person, the kind and the row count are recorded, and an outbox event follows
+  UUID key=k();
+  Reply printed=ok(reports.recordOutput(f1.reader,key,new ReportService.OutputRequest("PRINT","DASHBOARD",null,null,null,null,3)));
+  assertEquals(201,printed.status());
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_analytics.audit_events WHERE aggregate_type='OUTPUT' AND action='PRINT' AND to_status='RECORDED' AND actor_id=? AND details->>'subject'='DASHBOARD' AND details->>'rows'='3'",f1.reader.id()));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_analytics.outbox WHERE event_type='m28.output.print'"));
+  // a retry with the same key records nothing more
+  assertEquals(printed.body(),reports.recordOutput(f1.reader,key,new ReportService.OutputRequest("PRINT","DASHBOARD",null,null,null,null,3)).body());
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_analytics.audit_events WHERE aggregate_type='OUTPUT'"));
+  // a figures sheet names its domain and period, and needs that domain's read permission
+  ok(reports.recordOutput(f1.reader,k(),new ReportService.OutputRequest("EXPORT_CSV","METRIC_VALUES",null,"OPERATIONS",DAY,DAY,40)));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_analytics.audit_events WHERE aggregate_type='OUTPUT' AND action='EXPORT_CSV' AND details->>'domain'='OPERATIONS' AND details->>'periodStart'=?",DAY.toString()));
+  assertEquals("permission_denied",code(()->reports.recordOutput(f1.reader,k(),new ReportService.OutputRequest("EXPORT_CSV","METRIC_VALUES",null,"FINANCIAL",DAY,DAY,1))));
+  assertEquals("permission_denied",code(()->reports.recordOutput(f1.clinicalReader,k(),new ReportService.OutputRequest("PRINT","DASHBOARD",null,null,null,null,1))));
+  // a report result is recorded against the run itself, only for someone who may read that run
+  ok(reports.recordOutput(f1.reader,k(),new ReportService.OutputRequest("EXPORT_CSV","RUN",run,null,null,null,6)));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_analytics.audit_events WHERE aggregate_type='RUN' AND aggregate_id=? AND action='EXPORT_CSV' AND to_status='SUCCEEDED' AND actor_id=?",run,f1.reader.id()));
+  Actor noOps=new Actor(UUID.randomUUID(),cell,f1.facility,Set.of(Perm.REPORT_RUN,Perm.REPORT_READ));
+  assertEquals("permission_denied",code(()->reports.recordOutput(noOps,k(),new ReportService.OutputRequest("PRINT","RUN",run,null,null,null,6))));
+  assertEquals("not_found",code(()->reports.recordOutput(f1.reader,k(),new ReportService.OutputRequest("PRINT","RUN",UUID.randomUUID(),null,null,null,6))));
+  // nothing outside the fixed vocabulary is stored
+  for(ReportService.OutputRequest bad:List.of(
+    new ReportService.OutputRequest("PDF","DASHBOARD",null,null,null,null,1),
+    new ReportService.OutputRequest("PRINT","PATIENTS",null,null,null,null,1),
+    new ReportService.OutputRequest("PRINT","DASHBOARD",null,null,null,null,-1),
+    new ReportService.OutputRequest("PRINT","DASHBOARD",null,null,null,null,100001),
+    new ReportService.OutputRequest("PRINT","RUN",null,null,null,null,1),
+    new ReportService.OutputRequest("PRINT","METRIC_VALUES",null,null,DAY,DAY,1),
+    new ReportService.OutputRequest("PRINT","METRIC_VALUES",null,"OPERATIONS",DAY,DAY.minusDays(1),1),
+    new ReportService.OutputRequest("PRINT","DASHBOARD",run,null,null,null,1)))
+   assertEquals("invalid_output",code(()->reports.recordOutput(f1.reader,k(),bad)),bad.toString());
+  assertEquals(3L,count("SELECT count(*) FROM medicuria_analytics.audit_events WHERE action IN ('PRINT','EXPORT_CSV')"));
+ }
  @Test void exportsAreApprovedWatermarkedInjectionSafeAuditedAndExpire()throws Exception{
   UUID s=source(f1,"beds","OPERATIONS","ward","status");
   List<EventIn> ev=new ArrayList<>(beds("=cmd|x",6,2));ev.addAll(beds("B",6,1));

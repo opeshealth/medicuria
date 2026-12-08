@@ -9,7 +9,7 @@ import {homePath as roleHomePath,homeArea,roleHomes,ROLE_HINT_COOKIE,roleHintVal
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {Activity,ArrowRightLeft,BarChart3,Building2,ChevronDown,ChevronLeft,ChevronRight,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Home,Keyboard,LayoutGrid,ListOrdered,LogIn,LogOut,Menu,Moon,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Sun,Truck,UserPlus,Users,Wallet,X,type LucideIcon} from "lucide-react";
+import {Activity,ArrowRightLeft,Banknote,BarChart3,Building2,Download,HeartPulse,LayoutDashboard,ChevronDown,ChevronLeft,ChevronRight,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Home,Keyboard,LayoutGrid,ListOrdered,LogIn,LogOut,Menu,Moon,Pill,RefreshCw,Search,Settings,ShieldAlert,Stethoscope,Sun,Truck,UserPlus,Users,Wallet,X,type LucideIcon} from "lucide-react";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import styles from "./app-shell.module.css";
 import {Logo} from "../brand/Brand";
@@ -22,7 +22,7 @@ import {MODULE_ICONS} from "./module-icons.mjs";
 import {decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/workforce-preferences.mjs";
 
 // Role-menu items get an icon from what they do, so items of one module are told apart at a glance.
-const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/preferences|settings/i,Settings],[/regist|arriv|intake/i,UserPlus],[/queue|waiting|list/i,ListOrdered],[/reassess|sync|refresh/i,RefreshCw],[/assess|vital|monitor|observ/i,Activity],[/hand ?over|transfer|referral/i,ArrowRightLeft],[/hold|safety|alert|allerg|warn/i,ShieldAlert],[/medic|pharm|dispens|dose/i,Pill],[/lab|result|specimen|blood/i,FlaskConical],[/note|record|chart|doc|report/i,FileText],[/schedul|plan|roster|task/i,ClipboardList],[/patient|staff|user/i,Users]];
+const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/preferences|settings/i,Settings],[/^(dashboard|tableau de bord)$/i,LayoutDashboard],[/^(clinical figures|chiffres cliniques)$/i,HeartPulse],[/^(financial figures|chiffres financiers)$/i,Banknote],[/^exports$/i,Download],[/regist|arriv|intake/i,UserPlus],[/queue|waiting|list/i,ListOrdered],[/reassess|sync|refresh/i,RefreshCw],[/assess|vital|monitor|observ/i,Activity],[/hand ?over|transfer|referral/i,ArrowRightLeft],[/hold|safety|alert|allerg|warn/i,ShieldAlert],[/medic|pharm|dispens|dose/i,Pill],[/lab|result|specimen|blood/i,FlaskConical],[/note|record|chart|doc|report/i,FileText],[/schedul|plan|roster|task/i,ClipboardList],[/patient|staff|user/i,Users]];
 const roleItemIcon=(label:string)=>ROLE_ITEM_ICONS.find(([re])=>re.test(label))?.[1];
 
 const T={

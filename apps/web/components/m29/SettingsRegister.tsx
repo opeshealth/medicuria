@@ -74,7 +74,7 @@ function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read?:Read;
  const t=AREA[locale],words=TEXT[locale];
  const [editing,setEditing]=useState(false);
  const [done,setDone]=useState("");
- const name=settingName(s,locale),gap=locale==="fr"?s.gapFr:s.gapEn;
+ const name=settingName(s,locale),gap=locale==="fr"?s.gapFr:s.gapEn,help=locale==="fr"?s.helpFr:s.helpEn;
  const owner=ownerOf(s,locale);
  const data=read?.data;
  const rows=read?.state!=="ready"?[]:s.web.valuePath?[{value:valueAt(data,s.web.valuePath)}]:rowsOf(data);
@@ -88,6 +88,7 @@ function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read?:Read;
   <div className={styles.rowHead}><h4>{name}</h4>
    {s.clinical&&<Badge tone="info">{t.secondPerson}</Badge>}{s.state==="gap"&&<Badge tone="warning">{t.notReady}</Badge>}</div>
   {s.clinical&&<p className={styles.note}>{t.clinicalValueNote}</p>}
+  {help&&<p className={styles.note}>{help}</p>}
   {gap&&<p className={styles.note}>{programmeDisplayText(gap,locale)}</p>}
   <dl className={styles.values}>
    <div><dt>{t.current}</dt><dd>{current??<StateMessage kind="error" message={t.valueFailed} action={<button type="button" className="button-secondary" onClick={reload}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>}

@@ -42,7 +42,7 @@ public class SpecialtyApplication{
   }
  }
  public static final Set<String> PERMISSIONS=Set.of("m17:read","m17:enrol","m17:assess","m17:advance",
-  "m17:followup","m17:link","m17:close","m17:cancel","m17:configure","m17:approve_config");
+  "m17:followup","m17:link","m17:close","m17:cancel","m17:configure","m17:approve_config","m17:statistics_read");
  public static final class Problem extends RuntimeException{
   public final String code;
   public Problem(String code){super(code);this.code=code;}

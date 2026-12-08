@@ -1683,40 +1683,40 @@
        "id": "M24-S01",
        "en": "Staff directory",
        "fr": "Annuaire du personnel",
-       "route": "/workforce/hr/staff-directory"
+       "route": "/workforce/human-resources/staff-directory"
       },
       {
        "id": "M24-S02",
        "en": "Employment record",
        "fr": "Dossier d’emploi",
-       "route": "/workforce/hr/employment-record"
+       "route": "/workforce/human-resources/employment-record"
       },
       {
        "id": "M24-S03",
        "en": "Staff roster",
        "fr": "Planning du personnel",
-       "route": "/workforce/hr/staff-roster"
+       "route": "/workforce/human-resources/staff-roster"
       },
       {
        "id": "M24-S04",
        "en": "Attendance and leave review",
        "fr": "Revue des présences et congés",
-       "route": "/workforce/hr/attendance-and-leave-review"
+       "route": "/workforce/human-resources/attendance-and-leave-review"
       },
       {
        "id": "M24-S05",
        "en": "Payroll preparation",
        "fr": "Préparation de la paie",
-       "route": "/workforce/hr/payroll-preparation"
+       "route": "/workforce/human-resources/payroll-preparation"
       },
       {
        "id": "M24-S06",
        "en": "Payroll approval and payment reconciliation",
        "fr": "Approbation de la paie et rapprochement des paiements",
-       "route": "/workforce/hr/payroll-approval-and-payment-reconciliation"
+       "route": "/workforce/human-resources/payroll-approval-and-payment-reconciliation"
       }
      ],
-     "home": "/workforce/hr-manager"
+     "home": "/workforce/human-resources-manager"
     },
     {
      "id": "M33",
@@ -1828,6 +1828,48 @@
        "en": "Report export and history",
        "fr": "Export et historique des rapports",
        "route": "/workforce/analytics/report-export-and-history"
+      },
+      {
+       "id": "M28-S21",
+       "en": "Statistician dashboard",
+       "fr": "Tableau de bord du statisticien",
+       "route": "/workforce/statistics/dashboard"
+      },
+      {
+       "id": "M28-S22",
+       "en": "Reporting areas",
+       "fr": "Domaines de rapportage",
+       "route": "/workforce/statistics/areas"
+      },
+      {
+       "id": "M28-S23",
+       "en": "Data requiring attention",
+       "fr": "Données à vérifier",
+       "route": "/workforce/statistics/attention"
+      },
+      {
+       "id": "M28-S24",
+       "en": "Prepare and submit reports",
+       "fr": "Préparer et transmettre les rapports",
+       "route": "/workforce/statistics/reports"
+      },
+      {
+       "id": "M28-S25",
+       "en": "Report archive",
+       "fr": "Archives des rapports",
+       "route": "/workforce/statistics/archive"
+      },
+      {
+       "id": "M28-S26",
+       "en": "Patient records behind a figure",
+       "fr": "Dossiers patients derrière un chiffre",
+       "route": "/workforce/statistics/patient-records"
+      },
+      {
+       "id": "M28-S27",
+       "en": "Report forms",
+       "fr": "Formulaires de rapport",
+       "route": "/workforce/statistics/report-forms"
       }
      ],
      "home": "/workforce/analytics-team"

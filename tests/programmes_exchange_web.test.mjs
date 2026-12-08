@@ -44,9 +44,9 @@ test("no product address of OHN is written in the web code",()=>{
 test("the first four surveillance pages exist with EN/FR text and their routes",()=>{
  assert.deepEqual(SUR_PAGES.map(p=>p.id),["SUR-F-P02","SUR-F-P03","SUR-F-P04","SUR-F-P10"]);
  for(const p of SUR_PAGES){assert.ok(p.en&&p.fr&&p.introEn&&p.introFr&&p.en!==p.fr,p.id);}
- assert.ok(existsSync("apps/web/app/workforce/programmes/sur/[page]/page.tsx"));
+ assert.ok(existsSync("apps/web/app/workforce/programmes/surveillance/[page]/page.tsx"));
  const reg=JSON.parse(readFileSync("registers/health-programmes.json","utf8"));
- for(const p of SUR_PAGES){const r=reg.pages.find(x=>x.id===p.id);assert.equal(r.route,"/workforce/programmes/sur/"+p.slug,p.id);}
+ for(const p of SUR_PAGES){const r=reg.pages.find(x=>x.id===p.id);assert.equal(r.route,"/workforce/programmes/surveillance/"+p.slug,p.id);}
 });
 test("surveillance commands are allowlisted and the browser cannot write a case directly",()=>{
  assert.ok(allowed("GET","sur/cases"));assert.ok(allowed("GET","sur/cases/"+id));assert.ok(allowed("POST","sur/cases/"+id+"/revision"));assert.ok(allowed("POST","sur/cases/"+id+"/notification"));
@@ -65,7 +65,7 @@ test("malaria pages are views over the surveillance kernel",async()=>{
  const {MAL_PAGES}=await import("../apps/web/lib/programmes/pages.ts");
  assert.deepEqual(MAL_PAGES.map(p=>p.id),Array.from({length:14},(_,i)=>"MAL-F-P"+String(i+1).padStart(2,"0")));
  const reg=JSON.parse(readFileSync("registers/health-programmes.json","utf8"));
- for(const p of MAL_PAGES){assert.ok(p.en!==p.fr&&p.introEn&&p.introFr,p.id);assert.equal(reg.pages.find(x=>x.id===p.id).route,"/workforce/programmes/mal/"+p.slug,p.id);}
+ for(const p of MAL_PAGES){assert.ok(p.en!==p.fr&&p.introEn&&p.introFr,p.id);assert.equal(reg.pages.find(x=>x.id===p.id).route,"/workforce/programmes/malaria/"+p.slug,p.id);}
  const src=readFileSync("apps/web/components/programmes/SurveillanceWorkspace.tsx","utf8");
  assert.ok(src.includes('programme="MAL"')&&!/mal_cases|malaria_cases/.test(src),"no separate malaria record");
  assert.equal(query("GET","sur/reports",new URLSearchParams("programme=MAL"))?.toString(),"programme=MAL");
@@ -74,7 +74,7 @@ test("UHC-F-P02 reads the Health ID link and M20 coverage and keeps no copy",asy
  const {UHC_PAGES}=await import("../apps/web/lib/programmes/pages.ts");
  assert.deepEqual(UHC_PAGES.map(p=>p.id),Array.from({length:12},(_,i)=>"UHC-F-P"+String(i+1).padStart(2,"0")));
  const reg=JSON.parse(readFileSync("registers/health-programmes.json","utf8"));
- assert.equal(reg.pages.find(x=>x.id==="UHC-F-P02").route,"/workforce/programmes/uhc/beneficiary-search");
+ assert.equal(reg.pages.find(x=>x.id==="UHC-F-P02").route,"/workforce/programmes/universal-health-coverage/beneficiary-search");
  const src=readFileSync("apps/web/components/programmes/UhcWorkspace.tsx","utf8");
  assert.ok(src.includes('"identity-links?patient="')&&src.includes('"coverages"')&&src.includes("HealthIdPanel"));
  assert.ok(!/opeshealthnetwork/i.test(src));
@@ -83,7 +83,7 @@ test("UHC-F-P02 reads the Health ID link and M20 coverage and keeps no copy",asy
 test("malaria care, coverage and finance pages have their routes, EN/FR text and no copied owner record",async()=>{
  const {MAL_PAGES,UHC_PAGES,FIN_PAGES}=await import("../apps/web/lib/programmes/pages.ts");
  const reg=JSON.parse(readFileSync("registers/health-programmes.json","utf8"));
- for(const [pages,dir] of [[MAL_PAGES,"mal"],[UHC_PAGES,"uhc"],[FIN_PAGES,"fin"]]){
+ for(const [pages,dir] of [[MAL_PAGES,"malaria"],[UHC_PAGES,"universal-health-coverage"],[FIN_PAGES,"health-financing"]]){
   for(const p of pages){const r=reg.pages.find(x=>x.id===p.id);assert.ok(r,p.id);assert.equal(r.route,"/workforce/programmes/"+dir+"/"+p.slug,p.id);
    assert.ok(p.en!==p.fr&&p.introEn&&p.introFr&&p.introEn!==p.introFr,p.id);assert.equal(r.status,"built-unverified",p.id);}
   assert.ok(existsSync("apps/web/app/workforce/programmes/"+dir+"/[page]/page.tsx"),dir);

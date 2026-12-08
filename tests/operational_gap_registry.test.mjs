@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>JSON.parse(readFileSync(new URL("../"+p,import.meta.url),"utf8"));
-const canonical=read("registers/canonical-screens.json").screen_register;
+// Screens registered after the original 261 (fleet configuration, reliability posture and the statistician workspace). The historical registers cover the original 261 only.
+const LATER=new Set(["M39-S06","M40-S07","M28-S21","M28-S22","M28-S23","M28-S24","M28-S25","M28-S26","M28-S27"]);
+const canonical=read("registers/canonical-screens.json").screen_register.filter(s=>!LATER.has(s.id));
 const gaps=read("registers/operational-completion-gaps-v1.json");
 const routes=read("registers/screen-routes.json").screens;
 const status=new Map(read("registers/operational-screen-progress-v0.1.json").rows.map(x=>[x.id,x]));
@@ -29,5 +31,5 @@ test("gap register cannot count source-read subsets as completed clinical comman
  assert.equal(gaps.capabilities.filter(x=>x.implementationState==="scoped_read_only_partial").length,16);
  assert.equal(gaps.capabilities.filter(x=>x.implementationState==="functional_nonclinical_partial").length,5);
  for(const p of gaps.capabilities)assert.ok(status.has(p.screenId)!==(p.implementationState==="domain_locked"));
- assert.equal(routes.length,261);
+ assert.equal(routes.length,261+LATER.size);
 });

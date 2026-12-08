@@ -21,7 +21,8 @@ public class Api {
  private final MetricService metrics;
  private final ReportService reports;
  private final ProgrammeIndicatorService programmes;
- public Api(Clock clock,IngestService ingest,MetricService metrics,ReportService reports,FacilitySettings settings,ProgrammeIndicatorService programmes){this.programmes=programmes;this.settings=settings;this.clock=clock;this.ingest=ingest;this.metrics=metrics;this.reports=reports;}
+ private final StatReportService stats;
+ public Api(Clock clock,IngestService ingest,MetricService metrics,ReportService reports,FacilitySettings settings,ProgrammeIndicatorService programmes,StatReportService stats){this.stats=stats;this.programmes=programmes;this.settings=settings;this.clock=clock;this.ingest=ingest;this.metrics=metrics;this.reports=reports;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -88,6 +89,7 @@ public class Api {
  @GetMapping("/exports") public ResponseEntity<Map<String,Object>> exportList(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(reports.listExports(actor(j),status,page,size));}
  @PostMapping("/exports/{id}/decision") public ResponseEntity<Object> exportDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody ReportService.ExportDecision b,@AuthenticationPrincipal Jwt j){return out(reports.decideExport(actor(j),key(k),id,req(b)));}
  @PostMapping("/exports/{id}/download") public ResponseEntity<Object> exportDownload(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(reports.download(actor(j),key(k),id));}
+ @PostMapping("/outputs") public ResponseEntity<Object> outputRecord(@RequestHeader(value=K,required=false)String k,@RequestBody ReportService.OutputRequest b,@AuthenticationPrincipal Jwt j){return out(reports.recordOutput(actor(j),key(k),req(b)));}
  @PostMapping("/exports/expire-due") public ResponseEntity<Object> exportExpire(@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(reports.expireDue(actor(j),key(k)));}
  // ---- programme indicators (MAL-F-P01, UHC-F-P12, FIN-F-P13) from definitions approved in programmes-core
  @GetMapping("/programme-indicators") public ResponseEntity<Map<String,Object>> programmeIndicators(@RequestParam String pageId,
@@ -95,4 +97,40 @@ public class Api {
    @AuthenticationPrincipal Jwt j){return ok(programmes.read(actor(j),pageId,from,to));}
  @PostMapping("/programme-indicators/{id}/values") public ResponseEntity<Object> programmeIndicatorCompute(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,
    @RequestBody ProgrammeIndicatorService.ComputeRequest b,@AuthenticationPrincipal Jwt j){return out(programmes.compute(actor(j),key(k),id,req(b)));}
+ // ---- hospital statistician: report types, signed report instances and their revisions, calendar, register totals, correction requests
+ @GetMapping("/stat-report-types") public ResponseEntity<List<Map<String,Object>>> statTypes(@AuthenticationPrincipal Jwt j){return ok(stats.types(actor(j)));}
+ @GetMapping("/stat-reports") public ResponseEntity<Map<String,Object>> statList(@RequestParam(required=false)String type,@RequestParam(required=false)String status,
+   @RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate from,@RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate to,
+   @RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(stats.list(actor(j),type,status,from,to,page,size));}
+ @GetMapping("/stat-reports/{id}") public ResponseEntity<Map<String,Object>> statGet(@PathVariable UUID id,@RequestParam(defaultValue="true")boolean withContent,@AuthenticationPrincipal Jwt j){return ok(stats.get(actor(j),id,withContent));}
+ @GetMapping("/stat-reports/{id}/content") public ResponseEntity<Map<String,Object>> statContentPage(@PathVariable UUID id,@RequestParam(required=false)Integer offset,@RequestParam(required=false)Integer limit,
+   @AuthenticationPrincipal Jwt j){return ok(stats.content(actor(j),id,offset,limit));}
+ // ---- assigned report forms: append-only versions, and which one is in force from which month
+ @GetMapping("/stat-templates") public ResponseEntity<Map<String,Object>> statTemplates(@RequestParam(required=false)String reportType,@AuthenticationPrincipal Jwt j){return ok(stats.listTemplates(actor(j),reportType));}
+ @GetMapping("/stat-templates/active") public ResponseEntity<Map<String,Object>> statTemplateActive(@RequestParam(required=false)String reportType,@RequestParam(required=false)String period,@AuthenticationPrincipal Jwt j){
+  return ok(stats.activeTemplate(actor(j),reportType,period));}
+ @GetMapping("/stat-templates/{id}") public ResponseEntity<Map<String,Object>> statTemplate(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(stats.getTemplate(actor(j),id));}
+ @PostMapping("/stat-templates") public ResponseEntity<Object> statTemplateCreate(@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.TemplateRequest b,@AuthenticationPrincipal Jwt j){return out(stats.createTemplate(actor(j),key(k),req(b)));}
+ @PostMapping("/stat-templates/{id}/activation") public ResponseEntity<Object> statTemplateActivate(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.ActivationRequest b,@AuthenticationPrincipal Jwt j){return out(stats.activate(actor(j),key(k),id,req(b)));}
+ // ---- DHIS2: the data value set of a signed report, and the record of each manual upload (nothing is sent from this service)
+ @GetMapping("/stat-reports/{id}/dhis2") public ResponseEntity<Map<String,Object>> statDhis2(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(stats.dhis2(actor(j),id));}
+ @PostMapping("/stat-reports/{id}/transmission") public ResponseEntity<Object> statTransmit(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.TransmissionRequest b,@AuthenticationPrincipal Jwt j){return out(stats.transmit(actor(j),key(k),id,req(b)));}
+ @PostMapping("/stat-reports/{id}/transmission/{tid}/outcome") public ResponseEntity<Object> statTransmissionOutcome(@PathVariable UUID id,@PathVariable UUID tid,@RequestHeader(value=K,required=false)String k,
+   @RequestBody StatReportService.OutcomeRequest b,@AuthenticationPrincipal Jwt j){return out(stats.outcome(actor(j),key(k),id,tid,req(b)));}
+ @GetMapping("/stat-reports/{id}/transmissions") public ResponseEntity<Map<String,Object>> statTransmissions(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(stats.listTransmissions(actor(j),id));}
+ @PostMapping("/stat-reports") public ResponseEntity<Object> statCreate(@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.CreateRequest b,@AuthenticationPrincipal Jwt j){return out(stats.create(actor(j),key(k),req(b)));}
+ @PostMapping("/stat-reports/{id}/content") public ResponseEntity<Object> statContent(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.ContentRequest b,@AuthenticationPrincipal Jwt j){return out(stats.replaceContent(actor(j),key(k),id,req(b)));}
+ @PostMapping("/stat-reports/{id}/ready") public ResponseEntity<Object> statReady(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.ReadyRequest b,@AuthenticationPrincipal Jwt j){return out(stats.ready(actor(j),key(k),id,req(b)));}
+ @PostMapping("/stat-reports/{id}/decision") public ResponseEntity<Object> statDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.Decision b,@AuthenticationPrincipal Jwt j){return out(stats.decide(actor(j),key(k),id,req(b)));}
+ @PostMapping("/stat-reports/{id}/submission") public ResponseEntity<Object> statSubmission(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.Submission b,@AuthenticationPrincipal Jwt j){return out(stats.submit(actor(j),key(k),id,req(b)));}
+ @PostMapping("/stat-reports/{id}/acknowledgement") public ResponseEntity<Object> statAcknowledgement(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.Acknowledgement b,@AuthenticationPrincipal Jwt j){return out(stats.acknowledge(actor(j),key(k),id,req(b)));}
+ @PostMapping("/stat-reports/{id}/revision") public ResponseEntity<Object> statRevision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.RevisionRequest b,@AuthenticationPrincipal Jwt j){return out(stats.revise(actor(j),key(k),id,req(b)));}
+ @GetMapping("/stat-calendar") public ResponseEntity<Map<String,Object>> statCalendar(@RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate from,@RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate to,@AuthenticationPrincipal Jwt j){return ok(stats.calendar(actor(j),from,to));}
+ @GetMapping("/stat-manual-entries") public ResponseEntity<Map<String,Object>> statManualList(@RequestParam(required=false)String area,@RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate from,@RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate to,
+   @RequestParam(required=false)String status,@AuthenticationPrincipal Jwt j){return ok(stats.listManual(actor(j),area,from,to,status));}
+ @PostMapping("/stat-manual-entries") public ResponseEntity<Object> statManualEnter(@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.ManualEntryRequest b,@AuthenticationPrincipal Jwt j){return out(stats.enterManual(actor(j),key(k),req(b)));}
+ @PostMapping("/stat-manual-entries/{id}/review") public ResponseEntity<Object> statManualReview(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.Review b,@AuthenticationPrincipal Jwt j){return out(stats.reviewManual(actor(j),key(k),id,req(b)));}
+ @GetMapping("/stat-corrections") public ResponseEntity<Map<String,Object>> statCorrectionList(@RequestParam(required=false)String status,@RequestParam(required=false)String area,@AuthenticationPrincipal Jwt j){return ok(stats.listCorrections(actor(j),status,area));}
+ @PostMapping("/stat-corrections") public ResponseEntity<Object> statCorrectionRaise(@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.CorrectionRequest b,@AuthenticationPrincipal Jwt j){return out(stats.raiseCorrection(actor(j),key(k),req(b)));}
+ @PostMapping("/stat-corrections/{id}/resolution") public ResponseEntity<Object> statCorrectionResolve(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StatReportService.Resolution b,@AuthenticationPrincipal Jwt j){return out(stats.resolveCorrection(actor(j),key(k),id,req(b)));}
 }

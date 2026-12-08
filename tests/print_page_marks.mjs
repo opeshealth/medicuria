@@ -81,7 +81,7 @@ try{
   assert.ok(await print(page,id+"-fr-overflow",id)>=6,id+" overflow");
  }
  for(const lang of ["en","fr"]){
-  await open("/portal/documents/DOC-M18-01?lang="+lang);
+  await open("/portal/documents/patient-services/patient-portal-visit-summary?lang="+lang);
   await print(page,"DOC-M18-01-"+lang,"DOC-M18-01");
  }
 }finally{await browser.close();}

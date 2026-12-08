@@ -7,7 +7,9 @@ import {fileURLToPath} from "node:url";
 const root=resolve(fileURLToPath(new URL("..",import.meta.url)));
 const read=p=>readFileSync(resolve(root,p),"utf8");
 const register=JSON.parse(read("registers/canonical-screens.json"));
-const all=register.screen_register;
+// Screens registered after the original 261 (fleet configuration, reliability posture and the statistician workspace); the historical lists cover the original 261 only.
+const LATER=new Set(["M39-S06","M40-S07","M28-S21","M28-S22","M28-S23","M28-S24","M28-S25","M28-S26","M28-S27"]);
+const all=register.screen_register.filter(s=>!LATER.has(s.id));
 const manifest=JSON.parse(read("registers/ui-specific-252-prototype-contracts.json"));
 const specs=manifest.remainingSpecialized;
 const identities=new Set(manifest.identitySpecialized);
@@ -18,6 +20,7 @@ const dispatcher=read("apps/web/app/ui/catalog/ScreenPreviewClient.tsx");
 const css=read("apps/web/app/ui/catalog/specific-screen.css");
 test("all 261 canonical routes are accounted for by 9 identity + 252 remaining contracts",()=>{
  assert.equal(all.length,261);
+ assert.equal(register.screen_register.length,261+LATER.size);
  assert.equal(identities.size,9);
  assert.equal(specs.length,252);
  assert.equal(new Set(specs.map(s=>s.id)).size,252);

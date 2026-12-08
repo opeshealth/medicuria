@@ -34,7 +34,9 @@ imagingverifier|clinical||imaging:pacs-launch
 # adjudicating and configuring stay with their separate checkers.
 billing|insurance||m20:read,m20:coverage,m20:eligibility,m20:auth_request,m20:auth_record,m20:claim_prepare,m20:claim_validate,m20:claim_submit,m20:appeal,m20:cancel
 clinician|specialty||m17:read,m17:enrol,m17:assess,m17:advance,m17:followup,m17:close,m17:cancel,m17:link
-orgeditor|analytics||m28:read_operations,m28:report_read,m28:report_run
+orgeditor|analytics||m28:read_operations,m28:report_read,m28:report_run,m28:stat_read,m28:stat_submit,m28:stat_reopen,m28:stat_template_manage
+# Statistician (and hospital director): reads the clinical figures too. Approving and downloading a governed export stays with a second person.
+analyticsviewer|analytics||m28:read_clinical,m28:stat_read,m28:stat_prepare,m28:stat_manual_entry,m28:stat_correction
 # Doctor: drafts, sends, withdraws and cancels referrals. Authorizing a referral and receiving it stay with their separate personas.
 clinician|referrals||m16:read,m16:create,m16:send,m16:withdraw,m16:cancel
 # HR manager decides what the HR officer drafts (staff changes, account links, credentials, contracts, attendance) and drafts none of it.
@@ -98,3 +100,27 @@ labtech|clinical||lab:amend
 portalsupport|operations||m37:inbox
 portalverifier|operations||m37:inbox
 portalactivator|operations||m37:inbox
+# Demo only: stands in for the metric scheduler that is not deployed in this stack (see e2e/compute-demo-analytics.mjs).
+analyticsengineer|analytics||m28:compute
+# Hospital statistician workspace. Four separate assignments: the statistician views facility aggregates and prepares reports; a second person
+# approves them; a third records that a report was sent and may open a revision. Every grant is aggregates only, except the one line
+# marked below that lets the statistician alone open the patient records behind a figure.
+analyticsviewer|clinical|aggregate|statistics:read,statistics:detail
+analyticsviewer|operations||ops:statistics_read
+analyticsviewer|pharmacy||pharmacy.statistics_read
+analyticsviewer|scheduling||m02:statistics_read
+analyticsviewer|referrals||m16:statistics_read
+analyticsviewer|programmes||programmes:statistics:read
+analyticsviewer|specialty||m17:statistics_read
+analyticschecker|analytics||m28:stat_read,m28:stat_approve,m28:stat_manual_review
+# The approver checks a report against the same facility aggregates the statistician sees (aggregates only, no patient details).
+analyticschecker|clinical|aggregate|statistics:read
+analyticschecker|operations||ops:statistics_read
+analyticschecker|pharmacy||pharmacy.statistics_read
+analyticschecker|scheduling||m02:statistics_read
+analyticschecker|referrals||m16:statistics_read
+analyticschecker|programmes||programmes:statistics:read
+analyticschecker|specialty||m17:statistics_read
+# Patient records behind a figure (statistics:detail): the statistician only, never the approver or the submitter. A reason is asked for and
+# every read is audited by the service. Scope "aggregate": the grant still lists no patient.
+# Assigned report templates: the facility administrator creates a template version and puts it in force. Reading needs only m28:stat_read.

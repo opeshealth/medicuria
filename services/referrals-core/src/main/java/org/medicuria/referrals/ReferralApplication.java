@@ -35,7 +35,7 @@ public class ReferralApplication{
  public static final Set<String> PERMISSIONS=Set.of("m16:read","m16:create","m16:authorize",
   "m16:send","m16:receiving_review","m16:transfer","m16:attend","m16:close","m16:cancel",
   "m16:withdraw","m16:link","m16:escalate","m16:escalation_ack",
-  "m16:evidence_request","m16:evidence_issue","m16:evidence_configure");
+  "m16:evidence_request","m16:evidence_issue","m16:evidence_configure","m16:statistics_read");
  public static final class Problem extends RuntimeException{
   public final String code;
   public Problem(String code){super(code);this.code=code;}

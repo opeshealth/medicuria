@@ -29,6 +29,12 @@ public class ReportService {
  public record RunRequest(LocalDate periodStart,LocalDate periodEnd){}
  public record ScheduleRequest(int everyMinutes,int lookbackDays){}
  public record ExportRequest(String format,String purpose){}
+ /** A sheet printed or saved straight from a screen. Only fixed words and a row count are accepted: no title, no free text. */
+ public record OutputRequest(String kind,String subject,UUID runId,String domain,LocalDate periodStart,LocalDate periodEnd,int rows,String area,UUID reportId){
+  public OutputRequest(String kind,String subject,UUID runId,String domain,LocalDate periodStart,LocalDate periodEnd,int rows){this(kind,subject,runId,domain,periodStart,periodEnd,rows,null,null);}
+ }
+ // EXPORT_DHIS2: the DHIS2 data value set of a statistical report, downloaded or sent; it belongs to a report and to nothing else
+ private static final Set<String> OUTPUT_KINDS=Set.of("PRINT","EXPORT_CSV","EXPORT_XLSX","EXPORT_PDF","EXPORT_DHIS2"),OUTPUT_SUBJECTS=Set.of("DASHBOARD","METRIC_VALUES","RUN","STAT_AREA","STAT_REPORT");
  public record ExportDecision(long expectedVersion,boolean approve,String note){}
 
  private Map<String,Object> report(UUID id){return db.one("SELECT * FROM medicuria_analytics.report_definitions WHERE id=?",id);}
@@ -344,6 +350,52 @@ public class ReportService {
    Object[] args=Arrays.copyOf(base,base.length+2);args[base.length]=size;args[base.length+1]=(long)page*size;
    return db.pageOf(db.rows("SELECT e.id,e.run_id,d.report_key,r.period_start,r.period_end,e.format,e.status,e.purpose,e.requested_by,e.approved_by,e.artifact_sha256,e.artifact_bytes,e.expires_at,e.version,e.created_at,"+
     "(SELECT count(*) FROM medicuria_analytics.export_downloads x WHERE x.export_id=e.id) AS downloads"+f+w+" ORDER BY e.created_at DESC,e.id LIMIT ? OFFSET ?",args),page,size,total);
+  });
+ }
+ /**
+  * Records that a person printed or saved figures they were already allowed to read. The screen asks for this before it hands anything over.
+  * It is evidence of who took what out and when, not an approval: the governed export above stays the controlled route.
+  */
+ public Reply recordOutput(Actor a,UUID cmd,OutputRequest r){
+  if(r==null||r.kind()==null||!OUTPUT_KINDS.contains(r.kind())||r.subject()==null||!OUTPUT_SUBJECTS.contains(r.subject())||r.rows()<0||r.rows()>100000)throw new Violation("invalid_output");
+  boolean run="RUN".equals(r.subject()),values="METRIC_VALUES".equals(r.subject()),statArea="STAT_AREA".equals(r.subject()),statReport="STAT_REPORT".equals(r.subject()),period=values||statArea;
+  if(run!=(r.runId()!=null)||values!=(r.domain()!=null)||statArea!=(r.area()!=null)||statReport!=(r.reportId()!=null)||(!period&&(r.periodStart()!=null||r.periodEnd()!=null))||
+     (period&&(r.periodStart()==null)!=(r.periodEnd()==null))||(r.periodStart()!=null&&r.periodEnd().isBefore(r.periodStart()))||
+     ("EXPORT_DHIS2".equals(r.kind())&&!statReport))throw new Violation("invalid_output");
+  if(values&&!Set.of("OPERATIONS","CLINICAL","FINANCIAL").contains(r.domain()))throw new Violation("invalid_output");
+  if(statArea&&!r.area().matches("[a-z]{3,20}"))throw new Violation("invalid_output");
+  if(statArea||statReport)a.require(Perm.STAT_READ);else if(run)a.require(Perm.REPORT_READ);else a.require(values?Perm.readFor(r.domain()):Perm.READ_OPERATIONS);
+  return db.command(a,cmd,"OUTPUT_RECORD",r,()->{
+   Map<String,Object> details=m("subject",r.subject(),"rows",r.rows());
+   UUID id;
+   if(statReport){
+    // a delivery event of one revision of a statistical report: kept beside the report, never a status of it
+    List<Map<String,Object>> found=db.rows("SELECT id,status,revision_no,content_sha256,version FROM medicuria_analytics.stat_reports WHERE id=?",r.reportId());
+    if(found.isEmpty())throw new Violation("not_found");
+    Map<String,Object> report=found.getFirst();
+    String status=(String)report.get("status"),sha=(String)report.get("contentSha256");
+    db.jdbc.update("INSERT INTO medicuria_analytics.stat_report_outputs(id,cell_id,facility_id,report_id,kind,revision_no,content_sha256,row_count,actor_id,occurred_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+     UUID.randomUUID(),a.cell(),a.facility(),r.reportId(),r.kind(),report.get("revisionNo"),sha,r.rows(),a.id(),Timestamp.from(db.clock.instant()));
+    details.put("revisionNo",report.get("revisionNo"));details.put("sha256",sha);
+    db.audit(a,cmd,"STAT_REPORT",r.reportId(),r.kind(),status,status,((Number)report.get("version")).longValue(),details);
+    id=r.reportId();
+   }else if(statArea){
+    details.put("area",r.area());
+    if(r.periodStart()!=null){details.put("periodStart",r.periodStart().toString());details.put("periodEnd",r.periodEnd().toString());}
+    id=UUID.randomUUID();
+    db.audit(a,cmd,"OUTPUT",id,r.kind(),null,"RECORDED",1,details);
+   }else if(run){
+    Map<String,Object> view=runView(r.runId());
+    requireRunAccess(a,view);
+    String status=(String)view.get("status");
+    db.audit(a,cmd,"RUN",r.runId(),r.kind(),status,status,((Number)view.get("version")).longValue(),details);
+    id=r.runId();
+   }else{
+    if(values){details.put("domain",r.domain());if(r.periodStart()!=null){details.put("periodStart",r.periodStart().toString());details.put("periodEnd",r.periodEnd().toString());}}
+    id=UUID.randomUUID();
+    db.audit(a,cmd,"OUTPUT",id,r.kind(),null,"RECORDED",1,details);
+   }
+   return new Reply(201,m("recorded",true,"kind",r.kind(),"subject",r.subject(),"aggregateId",id.toString()));
   });
  }
 }

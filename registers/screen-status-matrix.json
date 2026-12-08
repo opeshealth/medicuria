@@ -1983,6 +1983,76 @@
       "accepted": false
     },
     {
+      "id": "M28-S21",
+      "specified": "supplement",
+      "designed": true,
+      "implemented": true,
+      "tested": false,
+      "independently_reviewed": false,
+      "clinically_reviewed": false,
+      "accepted": false
+    },
+    {
+      "id": "M28-S22",
+      "specified": "supplement",
+      "designed": true,
+      "implemented": true,
+      "tested": false,
+      "independently_reviewed": false,
+      "clinically_reviewed": false,
+      "accepted": false
+    },
+    {
+      "id": "M28-S23",
+      "specified": "supplement",
+      "designed": true,
+      "implemented": true,
+      "tested": false,
+      "independently_reviewed": false,
+      "clinically_reviewed": false,
+      "accepted": false
+    },
+    {
+      "id": "M28-S24",
+      "specified": "supplement",
+      "designed": true,
+      "implemented": true,
+      "tested": false,
+      "independently_reviewed": false,
+      "clinically_reviewed": false,
+      "accepted": false
+    },
+    {
+      "id": "M28-S25",
+      "specified": "supplement",
+      "designed": true,
+      "implemented": true,
+      "tested": false,
+      "independently_reviewed": false,
+      "clinically_reviewed": false,
+      "accepted": false
+    },
+    {
+      "id": "M28-S26",
+      "specified": "supplement",
+      "designed": true,
+      "implemented": true,
+      "tested": false,
+      "independently_reviewed": false,
+      "clinically_reviewed": false,
+      "accepted": false
+    },
+    {
+      "id": "M28-S27",
+      "specified": "supplement",
+      "designed": true,
+      "implemented": true,
+      "tested": false,
+      "independently_reviewed": false,
+      "clinically_reviewed": false,
+      "accepted": false
+    },
+    {
       "id": "M29-S01",
       "specified": "baseline",
       "designed": true,
@@ -2553,6 +2623,16 @@
       "accepted": false
     },
     {
+      "id": "M39-S06",
+      "specified": "supplement",
+      "designed": true,
+      "implemented": true,
+      "tested": false,
+      "independently_reviewed": false,
+      "clinically_reviewed": false,
+      "accepted": false
+    },
+    {
       "id": "M40-S01",
       "specified": "baseline",
       "designed": false,
@@ -2607,6 +2687,16 @@
       "specified": "baseline",
       "designed": false,
       "implemented": false,
+      "tested": false,
+      "independently_reviewed": false,
+      "clinically_reviewed": false,
+      "accepted": false
+    },
+    {
+      "id": "M40-S07",
+      "specified": "supplement",
+      "designed": true,
+      "implemented": true,
       "tested": false,
       "independently_reviewed": false,
       "clinically_reviewed": false,

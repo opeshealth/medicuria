@@ -1,0 +1,172 @@
+/* Hospital statistician screens. Layout only: colours, type sizes, spacing, radii and control heights are the tokens of app/globals.css,
+   and the panels, filters and print preview are the classes of components/analytics/analytics.module.css.
+   Flat: 1px borders and spacing. Written for a phone first (320px): tables are stacked, labelled rows until their own frame is wide enough,
+   controls are at least the touch height, nothing has a fixed width and nothing scrolls the page sideways. No motion is used here. */
+.root{min-width:0;overflow-wrap:break-word}
+.head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-3) var(--space-5);margin-bottom:var(--space-4)}
+.pageActions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-width:0}
+.sectionHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);margin-bottom:var(--space-3)}
+.sectionHead h2{margin:0}
+.helper{display:block;font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:400;color:var(--muted)}
+.quiet{margin:0;color:var(--muted)}
+.digest{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.alert{display:flex;align-items:flex-start;gap:var(--space-2);margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border:1px solid var(--danger);border-radius:var(--radius-control);background:var(--danger-bg);color:var(--danger);font-weight:600}
+.alert svg{flex:0 0 auto;inline-size:var(--icon-md);block-size:var(--icon-md)}
+.period{display:grid;gap:var(--space-2);margin-top:var(--space-3)}
+.period p{margin:0}
+/* Two dates of a period: side by side when both fit, one above the other on a phone. */
+.dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:var(--space-3);min-width:0;margin:0;padding:0;border:0}
+/* A field typed into on a phone: body-size text, so that the browser does not zoom the page, and the touch height. */
+.fieldBody :is(select,input,textarea){font-size:var(--type-body);min-block-size:var(--control-height)}
+/* Status tabs: each a full thumb target; a long label wraps inside its tab instead of pushing the row off the screen. */
+.statTabs>button{flex:1 1 auto;min-block-size:var(--control-height);white-space:normal;text-align:start}
+/* A link that is the action of a row: the touch height, its words wrapping between words. */
+.rowLink{display:inline-flex;align-items:center;min-block-size:var(--control-height)}
+.tabBody{display:grid;gap:var(--space-4);margin-top:var(--space-4);min-width:0}
+.tabBody>section{margin-bottom:0}
+
+/* Lists of rows: a name with its details on the left, its state and its action on the right. */
+.rowList{display:grid;gap:0;list-style:none;margin:0;padding:0}
+.rowList li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--border)}
+.rowList li:first-child{border-top:0}
+.rowList li>div{display:grid;gap:var(--space-1);min-width:0;flex:1 1 60%}
+.marks{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
+.overdue{display:inline-flex;align-items:center;gap:var(--space-1);color:var(--danger);font-weight:600}
+.overdue svg{inline-size:var(--icon-md);block-size:var(--icon-md)}
+.plainList{display:grid;gap:var(--space-3);list-style:none;margin:0;padding:0}
+.plainList li{display:grid;gap:var(--space-1);min-width:0}
+.quickList{display:flex;flex-wrap:wrap;gap:var(--space-2);list-style:none;margin:0;padding:0}
+.rowActions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin-top:var(--space-3)}
+.cardList{display:grid;gap:var(--space-3);list-style:none;margin:0;padding:0}
+.cardList>li{min-width:0;padding:var(--card-padding);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}
+.cardHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.paperValue{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:var(--space-2) 0}
+.inlineForm{display:grid;gap:var(--space-2);margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--border)}
+.inlineForm p{margin:0}
+.formTitle{grid-column:1/-1;margin:0;color:var(--navy)}
+.completeness{display:grid;gap:var(--space-3);margin-top:var(--space-4);padding-top:var(--space-4);border-top:1px solid var(--border);min-width:0}
+.completeness h3{margin:0;color:var(--navy)}
+
+/* Facts of a record: label above value on a phone, in as many columns as fit. */
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--space-3) var(--space-5);margin:var(--space-3) 0 0}
+.facts div{min-width:0}
+.facts dt{font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;color:var(--muted)}
+.facts dd{margin:0;overflow-wrap:anywhere}
+.wideFact{grid-column:1/-1}
+
+/* The figures table. Stacked, each row a block and each cell carrying its column name, until the frame of the table (not the window:
+   beside the sidebar a 768px screen leaves far less) is wide enough for the columns. The text columns wrap between words, figures and
+   status badges stay on one line, and a table that still does not fit scrolls inside its own frame, never the page. */
+.figureWrap{min-width:0;max-inline-size:100%;overflow-x:auto;container:statfigures/inline-size}
+.figures{inline-size:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.figures caption{display:block;padding-bottom:var(--space-2);text-align:start;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
+.figures thead{position:absolute;inline-size:1px;block-size:1px;margin:-1px;padding:0;border:0;clip-path:inset(50%);white-space:nowrap}
+.figures tbody tr{display:block;padding:var(--space-3) 0;border-top:1px solid var(--border)}
+.figures tbody th,.figures tbody td{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--space-2);padding:var(--space-1) 0;text-align:start;font-weight:400;overflow-wrap:break-word;hyphens:auto}
+.figures tbody th::before,.figures tbody td::before{content:attr(data-label);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;color:var(--muted)}
+.figures tbody tr[data-total] th,.figures tbody tr[data-total] td[data-num]{font-weight:600}
+.statusCell>span:first-of-type{white-space:nowrap}
+.cellBody{display:block;min-width:0}
+
+/* Department activity: one row per ward or clinic, the indicators across, inside its own bordered frame. */
+.crossWrap{min-width:0;max-inline-size:100%;overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius-control);container:statcross/inline-size}
+.cross tbody tr{padding-inline:var(--space-3)}
+.cross tbody tr:first-child{border-top:0}
+.cross tbody tr[data-total]{background:var(--surface-subtle)}
+.tableNote{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-5);margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--border);font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
+
+/* The monthly activity report laid over the figures, and the note saying its layout is a draft. */
+.rmaNote{margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border:1px solid var(--warning-border);border-radius:var(--radius-control);background:var(--warning-bg);color:var(--warning)}
+.rmaNote p{margin:0}
+.rmaNote p+p{margin-top:var(--space-1)}
+.rma{display:grid;gap:var(--space-4);min-width:0;overflow-x:auto}
+.rmaCell{display:inline-block;margin-inline-end:var(--space-4)}
+
+/* The printed document: its facts, its captions, the signature block and the stamp box. */
+.doc h4{margin:var(--space-4) 0 var(--space-2);font-size:var(--type-card-title);line-height:var(--lh-card-title);color:var(--navy)}
+.docMeta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:var(--space-2) var(--space-4);margin:var(--space-3) 0 var(--space-4)}
+.docMeta dt{font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;color:var(--muted)}
+.docMeta dd{margin:0}
+.docCaption{padding:var(--space-4) 0 var(--space-2);text-align:start;font-weight:600;color:var(--navy)}
+.docBlock{margin-top:var(--space-4)}
+/* The printed tables: headers and figures are never broken inside a word; the indicator column takes the wrapping. */
+.doc .docTable th{overflow-wrap:normal;word-break:normal}
+.doc .docTable td{overflow-wrap:break-word}
+.doc .docTable [data-num]{white-space:nowrap}
+.signatures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:var(--space-4);margin-top:var(--space-6);break-inside:avoid}
+.signature{display:grid;gap:var(--space-6);padding:var(--space-3);border:1px solid var(--border-strong)}
+.signature span{padding-bottom:var(--space-1);border-bottom:1px solid var(--border-strong);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.stamp{display:flex;align-items:flex-start;justify-content:center;min-block-size:calc(var(--space-9)*2);padding:var(--space-3);border:1px dashed var(--border-strong);font-size:var(--type-helper);line-height:var(--lh-helper)}
+
+/* A phone: the page actions take the full width, one under the other, each a full thumb target. */
+@media(max-width:30rem){
+ .pageActions{inline-size:100%}
+ .pageActions>*{flex:1 1 100%;justify-content:center}
+}
+
+/* The table layout, inside a frame of at least 40rem (the figures) or 60rem (a ward or clinic row and its ten indicators). */
+@container statfigures (min-width:40rem){
+ .figures caption{display:table-caption}
+ .figures thead{position:static;inline-size:auto;block-size:auto;margin:0;clip-path:none;white-space:normal}
+ .figures tbody tr{display:table-row;padding:0;border-top:0}
+ .figures thead th{padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--navy);font-size:var(--type-helper);line-height:var(--lh-helper);text-align:start;vertical-align:bottom;overflow-wrap:normal;word-break:normal}
+ .figures tbody th,.figures tbody td{display:table-cell;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border);vertical-align:top;hyphens:manual}
+ .figures tbody th::before,.figures tbody td::before{content:none}
+ .figures [data-num]{text-align:end;white-space:nowrap}
+}
+@container statcross (min-width:60rem){
+ .figures caption{display:table-caption}
+ .figures thead{position:static;inline-size:auto;block-size:auto;margin:0;clip-path:none;white-space:normal}
+ .figures tbody tr{display:table-row;padding:0;border-top:0}
+ .figures thead th{padding:var(--space-2);border-bottom:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--navy);font-size:var(--type-helper);line-height:var(--lh-helper);text-align:start;vertical-align:bottom;overflow-wrap:normal;word-break:normal;white-space:nowrap}
+ .figures tbody th,.figures tbody td{display:table-cell;padding:var(--space-2);border-bottom:1px solid var(--border);vertical-align:top;hyphens:manual}
+ .figures tbody th::before,.figures tbody td::before{content:none}
+ .figures [data-num]{text-align:end}
+ .figures tbody tr:last-child th,.figures tbody tr:last-child td{border-bottom:0}
+}
+
+/* A4 with page numbers. The print copy is the only thing printed while the preview is open (globals.css, data-m28-print). */
+@page stat-document{size:A4;margin:14mm 12mm 16mm;@bottom-right{content:counter(page) " / " counter(pages);font-size:8pt}}
+@media print{
+ .printPage{page:stat-document}
+ .printPage .rmaNote{border:1pt solid;background:none;color:inherit}
+ .signatures,.docBlock h4,.docCaption{break-after:avoid}
+ .signature,.stamp{break-inside:avoid}
+}
+
+/* patient records */
+/* The patients behind one figure. The statement that the access is recorded, the reason form, the pager, and the rule that the list is never printed. */
+.recNotice{display:flex;align-items:flex-start;gap:var(--space-2);margin:0 0 var(--space-3);padding:var(--space-3) var(--space-4);border:1px solid var(--info-border);border-radius:var(--radius-control);background:var(--info-bg);color:var(--info)}
+.recNotice svg{flex:0 0 auto;inline-size:var(--icon-md);block-size:var(--icon-md)}
+.recForm{display:grid;gap:var(--space-3);min-width:0}
+.recList{margin-top:var(--space-3)}
+.recPager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);margin-top:var(--space-3)}
+.recPager p{margin:0}
+.recPrintNote{display:none}
+@media print{.recList{display:none}.recPager{display:none}.recPrintNote{display:block}}
+
+/* report forms */
+/* Official report forms, the notes of partial figures with their legend, the signature block of a stored report, and DHIS2 uploads. */
+.noteMark{font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
+.legend{display:grid;gap:var(--space-1);margin:var(--space-3) 0 0;padding:var(--space-3) 0 0;border-top:1px solid var(--border);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.legend>div{display:flex;gap:var(--space-2);min-width:0}
+.legend dt{font-weight:600}
+.legend dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.signed{display:grid;align-content:start;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--border-strong)}
+.signed dl{display:grid;gap:var(--space-1);margin:0}
+.signed dl>div{display:grid;gap:0}
+.signed dt{font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted)}
+.signed dd{margin:0;overflow-wrap:anywhere}
+.signed p{margin:0;color:var(--muted)}
+.signed>span{margin-top:var(--space-6);padding-bottom:var(--space-1);border-bottom:1px solid var(--border-strong);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.formItem>.inlineForm{flex:1 1 100%}
+.formActivations{display:grid;gap:var(--space-1);margin:0;padding-inline-start:var(--space-5)}
+.formPreview{display:grid;gap:var(--space-3);min-width:0}
+.formPreview h3,.formPreview p{margin:0}
+.formProblems{margin:var(--space-3) 0;padding:var(--space-3) var(--space-4);border:1px solid var(--danger);border-radius:var(--radius-control);background:var(--danger-bg);color:var(--danger)}
+.formProblems p,.formProblems ul{margin:0}
+.formProblems ul{display:grid;gap:var(--space-1);padding-inline-start:var(--space-5);overflow-wrap:anywhere}
+.formRefusal{margin:0;padding:var(--space-3) var(--space-4);border:1px solid var(--border-strong);border-radius:var(--radius-control);background:var(--surface-subtle)}
+.formDetails{margin:var(--space-2) 0}
+.formDetails summary{min-block-size:var(--space-6);cursor:pointer;font-weight:600}
+@media print{.signed{break-inside:avoid}.legend{break-inside:avoid}}

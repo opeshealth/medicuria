@@ -1,8 +1,10 @@
 "use client";
-import {Bookmark,BookmarkPlus,Download,Eye,Play,Printer,RefreshCw,Trash2} from "lucide-react";
+import {Bookmark,BookmarkPlus,Eye,Play,RefreshCw,Trash2} from "lucide-react";
 import {useEffect,useState} from "react";
 import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,dimLabel,fmtDay,fmtTime,humanize,styles,toneFor,useAn,useLoad} from "./ui";
 import {BarChart,Figure} from "./parts";
+import {SheetActions} from "./SheetPreview";
+import {runSheet} from "./sheets";
 import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import Governance from "./Governance";
 import FeedSources from "./FeedSources";
@@ -16,11 +18,6 @@ type Section={metricKey:string;metricVersion?:number;domain?:string;state:string
 type Result={sections:Section[];periodStart:string;periodEnd:string};
 type ReportPreset={id:string;name:string;reportId:string;from:string;to:string};
 const PRESET_KEY="medicuria.m28.reportPresets.v1";
-const csvCell=(v:string|number|null|undefined)=>{
- const s=String(v??"");
- return /[",\r\n]/.test(s)?`"${s.replaceAll('"','""')}"`:s;
-};
-
 function Body(){
  const {t,lang}=useAn();
  const [page,setPage]=useState(0);
@@ -67,33 +64,6 @@ function Body(){
  if(reps.phase==="loading"&&!reps.data)return <Loading/>;
  if(reps.phase==="failed"||!reps.data)return <FailureView failure={reps.failure!} onRetry={reps.reload}/>;
  const nm=(x:{nameEn:string;nameFr:string})=>lang==="fr"?x.nameFr:x.nameEn;
- const downloadCsv=(runData:Run)=>{
-  const lines=[["report_key","period_start","period_end","metric_key","dimension","currency","value","cohort_size","state"].map(csvCell).join(",")];
-  for(const sec of runData.result?.sections??[]){
-   for(const row of sec.rows){
-    lines.push([
-     runData.reportKey,
-     runData.periodStart,
-     runData.periodEnd,
-     sec.metricKey,
-     dimLabel(lang,row.dimensionKey),
-     row.currency??"",
-     row.state==="SUPPRESSED"?"":(row.value??""),
-     row.state==="SUPPRESSED"?"":row.cohortSize,
-     row.state
-    ].map(csvCell).join(","));
-   }
-  }
-  const blob=new Blob(["\uFEFF"+lines.join("\r\n")],{type:"text/csv;charset=utf-8;"});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  a.href=url;
-  a.download=`${runData.reportKey}-${runData.periodStart.slice(0,10)}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
- };
  return <>
   <section className={styles.panel} aria-labelledby="cat-h">
    <h2 id="cat-h">{t("rp.catalogue")}</h2>
@@ -166,10 +136,7 @@ function Body(){
   <section className={styles.panel} aria-labelledby="res-h" aria-live="polite">
    <div className={`${styles.actions} ${styles.spread}`}>
     <h2 id="res-h">{t("rp.result")}</h2>
-    {detail.data&&detail.data.status==="SUCCEEDED"&&<div className={styles.actions}>
-     <button type="button" className="button-secondary" onClick={()=>downloadCsv(detail.data!)}><Download aria-hidden="true"/>{lang==="fr"?"Exporter CSV":"Download CSV"}</button>
-     <button type="button" className="button-secondary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer le rapport / PDF":"Print report / PDF"}</button>
-    </div>}
+    {detail.data&&detail.data.status==="SUCCEEDED"&&<SheetActions build={()=>runSheet(lang,detail.data!)}/>}
    </div>
    {!open?<p className={styles.hint}>{t("rp.pick")}</p>:detail.phase==="loading"&&!detail.data?<Loading/>:detail.phase==="failed"?<FailureView failure={detail.failure!} onRetry={detail.reload}/>:
     !detail.data?<Empty/>:detail.data.status!=="SUCCEEDED"?<p><Badge tone={toneFor(detail.data.status)}>{enumLabel(lang,"run",detail.data.status)}</Badge> {detail.data.status==="QUEUED"?t("rp.queuedNote"):""}</p>:<>

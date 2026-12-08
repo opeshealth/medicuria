@@ -253,7 +253,7 @@
     {
       "id": "M28",
       "verifiedRequirements": 0,
-      "trackedRequirements": 40,
+      "trackedRequirements": 47,
       "verifiedPercent": 0.0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -352,7 +352,7 @@
     {
       "id": "M39",
       "verifiedRequirements": 0,
-      "trackedRequirements": 40,
+      "trackedRequirements": 41,
       "verifiedPercent": 0.0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -361,7 +361,7 @@
     {
       "id": "M40",
       "verifiedRequirements": 0,
-      "trackedRequirements": 46,
+      "trackedRequirements": 47,
       "verifiedPercent": 0.0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -381,6 +381,6 @@
     "verifiedPercent": 0.0,
     "accepted": false
   },
-  "totalTrackedAcceptanceItems": 1903,
+  "totalTrackedAcceptanceItems": 1912,
   "evidenceScope": "source-traceability-only, not exact deployed runtime evidence"
 }

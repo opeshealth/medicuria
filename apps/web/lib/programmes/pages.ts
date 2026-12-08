@@ -323,7 +323,7 @@ export const FIN_PAGES:{slug:FinSlug;id:string;en:string;fr:string;introEn:strin
 export const finPageOf=(slug:string)=>FIN_PAGES.find(p=>p.slug===slug);
 
 /** Existing supplemental workspaces are not added to the 261-screen register. */
-const programmePages=[["exchange",PAGES],["sur",SUR_PAGES],["mal",MAL_PAGES],["uhc",UHC_PAGES],["fin",FIN_PAGES]] as const;
+const programmePages=[["exchange",PAGES],["surveillance",SUR_PAGES],["malaria",MAL_PAGES],["universal-health-coverage",UHC_PAGES],["health-financing",FIN_PAGES]] as const;
 export function programmePageReference(id:string,lang:Lang){
  for(const [area,pages] of programmePages){const page=pages.find(p=>p.id===id);if(page)return {href:"/workforce/programmes/"+area+"/"+page.slug,label:page[lang]};}
  return null;

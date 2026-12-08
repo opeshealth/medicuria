@@ -7,3 +7,4 @@ export function printablePath(id:string):string;
 export function documentPath(id:string):string;
 export function portalDocumentPath(id:string):string;
 export function publicPageRedirect(pathname:string,search:URLSearchParams|string):string|null;
+export function readableAddress<T>(href:T):T;

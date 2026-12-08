@@ -4,6 +4,7 @@ import Link from "next/link";
 import {ArrowRight,Bell,Check,CircleAlert,Clock,ExternalLink,Stethoscope,X} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {readableAddress} from "../../lib/app-shell/public-page-routes.mjs";
 import styles from "./app-shell.module.css";
 
 type NotificationItem = {
@@ -115,7 +116,7 @@ export function NotificationBell({
      category: typeof x.category === "string" ? x.category : undefined,
      patientName: typeof x.patient_name === "string" ? x.patient_name : typeof x.patientName === "string" ? x.patientName : undefined,
      department: typeof x.department === "string" ? x.department : undefined,
-     deepLink: typeof x.deep_link === "string" ? x.deep_link : typeof x.deepLink === "string" ? x.deepLink : undefined,
+     deepLink: readableAddress(typeof x.deep_link === "string" ? x.deep_link : typeof x.deepLink === "string" ? x.deepLink : undefined),
      ackDeadlineAt: typeof x.ack_deadline_at === "string" ? x.ack_deadline_at : typeof x.ackDeadlineAt === "string" ? x.ackDeadlineAt : undefined,
      createdAt: typeof x.created_at === "string" ? x.created_at : typeof x.createdAt === "string" ? x.createdAt : undefined,
      read: x.acknowledged === true || x.read === true || x.state === "ACKNOWLEDGED" || x.status === "ACKNOWLEDGED" || x.status === "READ",

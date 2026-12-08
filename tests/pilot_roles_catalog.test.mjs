@@ -12,8 +12,8 @@ test("pilot roles name known personas, one audience each, with well-formed permi
  for(const r of rows){
   const minted=readFileSync(new URL("../deploy/synthetic/init/personas.catalog",import.meta.url),"utf8");
   assert.ok(secrets.includes("\n"+r.key+"|SYNTHETIC ")||minted.includes("|"+r.key+"|SYNTHETIC "),r.key+" is a persona in secrets.sh or personas.catalog");
-  assert.match(r.audience,/^(clinical|pharmacy|scheduling|operations|content|insurance|specialty|analytics|referrals|hr|audit|reliability|nutrition)$/);
-  assert.match(r.scope,/^(care)?$/);
+  assert.match(r.audience,/^(clinical|pharmacy|scheduling|operations|content|insurance|specialty|analytics|referrals|programmes|hr|audit|reliability|nutrition)$/);
+  assert.match(r.scope,/^(care|aggregate)?$/);
   for(const p of r.perms)assert.match(p,/^[a-z][a-z0-9._:-]{1,63}$/,r.key+" "+p);
  }
  assert.equal(new Set(rows.map(r=>r.key+"|"+r.audience)).size,rows.length,"one row per persona and audience");

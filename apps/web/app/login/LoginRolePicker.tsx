@@ -1,7 +1,7 @@
 "use client";
 import {useId,useMemo,useState} from "react";
 import {
- Activity,Ambulance,Archive,ArrowRight,BadgeCheck,Banknote,BedDouble,Boxes,BriefcaseBusiness,
+ Activity,Ambulance,Archive,ArrowRight,BadgeCheck,Banknote,BarChart3,BedDouble,Boxes,BriefcaseBusiness,
  Building2,CheckCheck,ChevronDown,ChevronUp,ClipboardCheck,Droplet,Eye,FileCheck,FileScan,FileSearch,FileSignature,
  FlaskConical,HandCoins,HeartHandshake,HeartPulse,History,Landmark,Microscope,Pill,Scale,
  ScanLine,ScrollText,Search,Settings,ShieldCheck,ShieldPlus,ShoppingCart,Stamp,Stethoscope,
@@ -67,6 +67,9 @@ const ICONS: Record<string, LucideIcon> = {
  dietitian: Utensils,
  mortuary: Archive,
  "hospital-director": Building2,
+ statistician: BarChart3,
+ "statistics-approver": BarChart3,
+ "statistics-submitter": BarChart3,
  "facility-admin": Building2,
  "facility-approver": ShieldCheck,
  "evidence-requester": Stamp,
@@ -133,6 +136,9 @@ const ROLE_DEPT: Record<string, DeptId> = {
  dietitian: "operations",
  mortuary: "operations",
  "hospital-director": "governance",
+ statistician: "governance",
+ "statistics-approver": "governance",
+ "statistics-submitter": "governance",
  "facility-admin": "governance",
  "facility-approver": "governance",
  "evidence-requester": "governance",
@@ -181,6 +187,9 @@ const QUICK_ROLES = [
  "lab-technician",
  "cashier",
  "hospital-director",
+ "statistician",
+ "statistics-approver",
+ "statistics-submitter",
  "patient",
 ];
 
