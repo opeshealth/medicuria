@@ -191,7 +191,7 @@ transfusionnurse|clinical|care|patient:read,allergy:read
 # Patient documents (attachments): clinicians and nurses read them; clinicians register them; withdrawing consent for a document is a
 # clinician or privacy reviewer action. Virus-scan results stay with the scanning service. The clinician, ward nurse and prescriber rows above
 # also carry these, and the prescriber's worklist and allergy read (prescribing rights are unchanged).
-surgeon|clinical||attachment:read,attachment:register
+surgeon|clinical|care|attachment:read,attachment:register
 # Payer authorization: whoever drafts the request (insurance clerk, billing) never records the payer's decision; the claims reviewer records it.
 # Workflow steps that had no holder: the dispatcher dispatches, tracks, cancels, escalates and records the cost of a trip; the purchase
 # approver closes a purchase order; the storekeeper raises a reorder (approval stays with the stores supervisor); the gate clerk records gate events.

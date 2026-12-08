@@ -1,0 +1,18 @@
+#!/bin/sh
+# Refreshes the personas of an EXISTING synthetic stack after init/personas.catalog or init/pilot-roles.catalog change: mints the
+# personas the volume does not have yet (same rule as secrets.sh), then re-applies the pilot role catalog. Never regenerates a secret,
+# never changes an existing persona's subject. SYNTHETIC stack only. Restart oidc-issuer and clinical-core afterwards.
+set -eu
+OUT=/secrets
+[ -f "$OUT/.done" ] || { echo "no generated secrets in this volume" >&2; exit 1; }
+base=$(grep '^clinician|' "$OUT/issuer/personas.txt")
+TENANT=$(printf '%s' "$base" | cut -d'|' -f4); FACILITY=$(printf '%s' "$base" | cut -d'|' -f5); CELL=$(printf '%s' "$base" | cut -d'|' -f6)
+grep -v '^#' /init/personas.catalog | while IFS='|' read -r module key label audience perms; do
+  [ -n "$key" ] && [ "$audience" != existing ] || continue
+  grep -q "^$key|" "$OUT/issuer/personas.txt" && continue
+  sub=$(cat /proc/sys/kernel/random/uuid)
+  printf '%s|%s|%s|%s|%s|%s|medicuria-synthetic-%s=%s\n' "$key" "$label" "$sub" "$TENANT" "$FACILITY" "$CELL" "$audience" "$perms" >> "$OUT/issuer/personas.txt"
+  if [ "$audience" = operations ]; then printf '%s %s\n' "$sub" "$perms" >> "$OUT/seed/ops_roster.txt"; fi
+  echo "persona minted: $key ($audience)"
+done
+sh /init/pilot-roles.sh "$OUT" /init/pilot-roles.catalog
