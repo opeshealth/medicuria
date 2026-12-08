@@ -24,8 +24,6 @@ import {decodePreferences,encodePreferences,PREFERENCE_KEY} from "../../lib/work
 // Role-menu items get an icon from what they do, so items of one module are told apart at a glance.
 const ROLE_ITEM_ICONS:[RegExp,LucideIcon][]=[[/preferences|settings/i,Settings],[/regist|arriv|intake/i,UserPlus],[/queue|waiting|list/i,ListOrdered],[/reassess|sync|refresh/i,RefreshCw],[/assess|vital|monitor|observ/i,Activity],[/hand ?over|transfer|referral/i,ArrowRightLeft],[/hold|safety|alert|allerg|warn/i,ShieldAlert],[/medic|pharm|dispens|dose/i,Pill],[/lab|result|specimen|blood/i,FlaskConical],[/note|record|chart|doc|report/i,FileText],[/schedul|plan|roster|task/i,ClipboardList],[/patient|staff|user/i,Users]];
 const roleItemIcon=(label:string)=>ROLE_ITEM_ICONS.find(([re])=>re.test(label))?.[1];
-// Modules whose screens carry their own complete page navigator; the work-area tree lists the module, not each page.
-const DOMAIN_TASK_NAV_MODULES=new Set(["M01","M02","M03","M04","M05","M07","M08","M09","M10","M12","M15","M16","M17","M18","M19","M20","M24","M26","M27","M28","M29","M30","M31","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
 
 const T={
  en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",expandRail:"Expand navigation",collapseRail:"Collapse navigation",sidebar:"Sidebar navigation",nav:"Work areas",areaPages:"Pages in this work area",noAreas:"Your work areas appear here after your access is verified.",workforce:"Workforce",platform:"Platform",spaces:"Spaces",administration:"Administration",analytics:"Analytics and reports",management:"Hospital management",programmes:"Health programmes",user:"Signed in as",myWork:"My work",areas:"Work areas",workspace:"Workspace",allAreas:"All work areas",hideAreas:"Hide all work areas",search:"Find a patient",searchFull:"Search patient (name with date of birth, or record number)",searchShort:"Search patient",online:"Online",offline:"Offline",connection:"Connection",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French",account:"Account menu",preferences:"Preferences",help:"Help",myProfile:"My profile",shortcuts:"Keyboard shortcuts (?)",themeDarkOn:"Theme: Dark (Preview)",themeLightOn:"Theme: Warm Clinical"},
@@ -233,7 +231,8 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
 
  // Work areas this session can open. Once the server confirms any module, unconfirmed ones are hidden.
  const platformGroups=catalog.groups.filter(group=>group.id==="platform");
- const selectedHome=homeArea(new URL(currentHref,"https://medicuria.invalid").pathname);
+ const currentPath=new URL(currentHref,"https://medicuria.invalid").pathname;
+ const selectedHome=homeArea(currentPath);
  const contextualPlatform=platformGroups.map(group=>({...group,modules:group.modules.filter(module=>module.id!=="M28"&&(module.id===selectedHome||module.screens.some(screen=>screen.id===activeScreenId)))})).filter(group=>group.modules.length>0);
  const groups=shell==="platform"?platformGroups:[...catalog.groups.filter(g=>g.id!=="platform"),...platformGroups.map(g=>({...g,id:"analytics",en:T.en.analytics,fr:T.fr.analytics,modules:g.modules.filter(m=>m.id==="M28")})),...contextualPlatform];
  const anyConfirmed=Object.values(state.statuses).some(status=>status==="available");
@@ -241,8 +240,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const workAreas=groups.map(group=>({...group,modules:group.modules.filter(module=>canOpen(module.id)).map(module=>({...module,screens:module.screens.filter(screen=>shell!=="workforce"||!screen.route.startsWith("/portal/"))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
  const currentModule=workAreas.flatMap(group=>group.modules).find(module=>module.id===selectedHome||module.screens.some(screen=>screen.id===activeScreenId));
  // Health programmes are reporting/public-health work: one link, listed with the work areas.
- const inProgrammes=pathname.startsWith("/workforce/programmes");
- const currentArea=workAreas.find(group=>group.modules.some(module=>module.id===currentModule?.id))??(inProgrammes?workAreas.find(group=>group.id==="analytics"):undefined);
+ const inProgrammes=currentPath.startsWith("/workforce/programmes");
  const programmes=shell==="workforce"&&state.signedIn&&state.statuses.programmes==="available";
 
  // One role menu per sign-in (UI rules 1.1). The role is the one remembered for this sign-in, else the role home being opened, else
@@ -283,7 +281,7 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
 
  const homePath=shell==="platform"?"/platform":"/workforce";
  const home=shell==="workforce"&&state.identityReady&&roleArea?roleHomePath(roleArea)+"#app-content":homePath;
- const onHome=pathname===homePath||!!homeArea(pathname);
+ const onHome=currentPath===homePath||!!selectedHome;
  const homeLabel=useRoleMenu?t.myWork:t.home;
  // Top bar: the hospital and the role's own work area, the same on every page (UI rules 1.3).
  const roleGroup=roleArea?catalog.groups.find(group=>group.modules.some(module=>module.id===roleArea)):undefined;
@@ -293,6 +291,23 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
  const page=activeScreenId?SCREEN_INDEX.get(activeScreenId)?.[lang]:undefined;
  const parent=openGroup?.label??currentModule?.[lang]??(inProgrammes?t.programmes:undefined);
  const trail:Crumb[]=onHome?[{label:homeLabel,current:true}]:[{label:homeLabel,href:home},...(parent&&parent!==page?[{label:parent,current:!page}]:[]),...(page?[{label:page,current:true}]:[])];
+ // Top-level horizontal workspace tabs for the active clinical workflow or multi-screen work area.
+ const workspaceTabs=openGroup&&openGroup.items.length>1
+  ?openGroup.items
+  :!onHome&&!openGroup&&currentModule&&currentModule.screens.length>1
+   ?currentModule.screens.map(screen=>({
+    id:screen.id,
+    label:screen[lang],
+    href:screen.route,
+    active:screen.id===activeScreenId,
+    icon:roleItemIcon(screen.en)??MODULE_ICONS[currentModule.id]??FileText,
+   }))
+   :[];
+ const workspaceTabsLabel=openGroup?.label??currentModule?.[lang]??t.areaPages;
+ const activeTabRef=useRef<HTMLAnchorElement>(null);
+ useEffect(()=>{
+  activeTabRef.current?.scrollIntoView({block:"nearest",inline:"nearest"});
+ },[activeScreenId]);
 
  // Global Ctrl+K patient and screen search; available for signed-in workforce and platform sessions.
  const searchHref=shell==="workforce"&&state.signedIn&&isNavigableStatus(state.statuses.M01)?SCREEN_INDEX.get("M01-S01")?.route??null:null;
@@ -380,44 +395,35 @@ export function AppShell({shell,state,roleHint=null,children}:{shell:"workforce"
     {state.signedIn&&<button type="button" className={styles.railToggle} aria-expanded={railExpanded} aria-label={railExpanded?t.collapseRail:t.expandRail} title={railExpanded?t.collapseRail:t.expandRail} onClick={()=>setRailExpanded(v=>!v)}>{railExpanded?<ChevronLeft size={20} aria-hidden="true"/>:<ChevronRight size={20} aria-hidden="true"/>}<span>{railExpanded?t.collapseRail:t.expandRail}</span></button>}
     {state.signedIn&&<nav aria-label={t.nav}>
      <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} title={homeLabel} aria-current={onHome?"page":undefined}><Home size={20} aria-hidden="true"/><span>{homeLabel}</span></Link>
-     {/* The role menu: the same groups on the role home and on every page. The open group lists its pages; only the page itself is marked current. */}
+     {/* Flat single-level role menu: workflow pages render as top-level horizontal tabs in the workspace pane. */}
      {useRoleMenu&&<div data-role-menu={effectiveRoleKey}><p className={styles.sideLabel}>{t.workspace}</p>
-      <ul>{roleMenu.map(item=>{const listed=item.active&&item.items.length>1;
-       return <li key={item.key}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} data-open={listed||undefined} aria-current={item.active&&!listed?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link>
-        {listed&&<ul className={styles.sideTasks} aria-label={item.label}>{item.items.map(sub=><li key={sub.id}><Link href={sub.href} onClick={event=>navigateIntent(event,sub.href)} title={sub.label} aria-current={sub.active?"page":undefined}><sub.icon size={20} aria-hidden="true"/><span>{sub.label}</span></Link></li>)}</ul>}</li>;})}</ul>
+      <ul>{roleMenu.map(item=><li key={item.key}><Link href={item.href} onClick={event=>navigateIntent(event,item.href)} title={item.label} aria-current={item.active?"page":undefined}><item.icon size={20} aria-hidden="true"/><span>{item.label}</span></Link></li>)}</ul>
       {roleArea==="programmes"&&programmesLink}</div>}
      {useRoleMenu&&(workAreas.length>0||programmes&&roleArea!=="programmes")&&<button type="button" className={styles.allAreasToggle} aria-expanded={allAreasOpen} title={allAreasOpen?t.hideAreas:t.allAreas} onClick={()=>setAllAreasOpen(v=>!v)}><LayoutGrid size={20} aria-hidden="true"/><span>{allAreasOpen?t.hideAreas:t.allAreas}</span></button>}
-     {showAreas&&workAreas.length>0&&<p className={styles.sideLabel}>{useRoleMenu?t.allAreas:t.areas}</p>}
      {showAreas&&workAreas.map(group=>{
-      const Icon=AREA_ICONS[group.id]??LayoutGrid;
-      const active=currentArea?.id===group.id;
-      const confirmed=group.modules.filter(module=>state.statuses[module.id]==="available");
-      const choices=confirmed.length?confirmed:group.modules;
-      const entry=active&&currentModule&&group.modules.some(module=>module.id===currentModule.id)?currentModule:choices.find(module=>group.id==="clinical"&&module.id==="M05")??choices[0];
-      const destination=(active?entry.screens.find(screen=>screen.id===activeScreenId):null)?.route??entry.screens[0].route;
-      // Without a role menu the open area lists its other openable modules and every screen of the current module,
-      // except modules whose page already renders their complete task navigator. With one, its groups already hold the pages.
-      const siblings=group.modules.filter(module=>module.id===currentModule?.id||state.statuses[module.id]==="available");
-      const tasks=currentModule&&!DOMAIN_TASK_NAV_MODULES.has(currentModule.id)?currentModule.screens:[];
-      const listed=active&&!useRoleMenu&&(siblings.length>1||tasks.length>1);
-      const link=<Link key={group.id} href={destination} onClick={event=>navigateIntent(event,destination)} title={group[lang]} data-open={listed||undefined} aria-current={active&&!listed&&!openGroup?"page":undefined}><Icon size={20} aria-hidden="true"/><span>{group[lang]}</span></Link>;
-      if(!listed)return link;
-      return <div key={group.id}>{link}<ul className={styles.sideTasks} aria-label={t.areaPages}>
-       {siblings.length>1&&siblings.map(module=>{const ModuleIcon=MODULE_ICONS[module.id]??LayoutGrid;const here=module.id===currentModule?.id;const href=module.screens[0].route;
-        return <li key={module.id}><Link href={href} onClick={event=>navigateIntent(event,href)} title={module[lang]} data-open={here&&tasks.length>1||undefined} aria-current={here&&tasks.length<2?"page":undefined}><ModuleIcon size={20} aria-hidden="true"/><span>{module[lang]}</span></Link>
-         {here&&tasks.length>1&&<ul>{tasks.map(screen=>{const TaskIcon=roleItemIcon(screen.en)??FileText;return <li key={screen.id}><Link href={screen.route} onClick={event=>navigateIntent(event,screen.route)} title={screen[lang]} aria-current={screen.id===activeScreenId?"page":undefined}><TaskIcon size={20} aria-hidden="true"/><span>{screen[lang]}</span></Link></li>;})}</ul>}</li>;})}
-       {siblings.length<2&&tasks.map(screen=>{const TaskIcon=roleItemIcon(screen.en)??(currentModule?MODULE_ICONS[currentModule.id]:undefined)??FileText;return <li key={screen.id}><Link href={screen.route} onClick={event=>navigateIntent(event,screen.route)} title={screen[lang]} aria-current={screen.id===activeScreenId?"page":undefined}><TaskIcon size={20} aria-hidden="true"/><span>{screen[lang]}</span></Link></li>;})}
-      </ul></div>;
+      const AreaIcon=AREA_ICONS[group.id]??LayoutGrid;
+      return <div key={group.id} data-work-area={group.id}>
+       <p className={styles.sideLabel}>{group[lang]}</p>
+       <ul>{group.modules.map(module=>{
+        const ModuleIcon=MODULE_ICONS[module.id]??AreaIcon;
+        const activeModule=module.id===currentModule?.id&&!openGroup;
+        const destination=(activeModule?module.screens.find(screen=>screen.id===activeScreenId):null)?.route??module.screens[0].route;
+        return <li key={module.id}><Link href={destination} onClick={event=>navigateIntent(event,destination)} title={module[lang]} aria-current={activeModule?"page":undefined}><ModuleIcon size={20} aria-hidden="true"/><span>{module[lang]}</span></Link></li>;
+       })}</ul>
+      </div>;
      })}
      {showAreas&&roleArea!=="programmes"&&programmesLink}
      {!useRoleMenu&&workAreas.length===0&&!programmes&&<p className={styles.navHint}>{t.noAreas}</p>}
     </nav>}
    </aside>
-   {/* One page frame for the role home and every other page (UI rules 1.4): breadcrumb, then the page's own title and content, inside one padding. */}
+   {/* One page frame for the role home and every other page: breadcrumb, top-level horizontal workflow tabs, then page content. */}
    <div className={styles.content}>
     <nav className={styles.crumbs} aria-label={t.crumb}>
      <ol>{trail.map((crumb,i)=><li key={i}>{crumb.href?<Link href={crumb.href} onClick={event=>navigateIntent(event,crumb.href!)}>{crumb.label}</Link>:<span aria-current={crumb.current?"page":undefined}>{crumb.label}</span>}</li>)}</ol>
     </nav>
+    {workspaceTabs.length>0&&<nav className={styles.workspaceTabs} data-workspace-tabs aria-label={workspaceTabsLabel}>
+     <ul>{workspaceTabs.map(tab=><li key={tab.id}><Link ref={tab.active?activeTabRef:undefined} href={tab.href} onClick={event=>navigateIntent(event,tab.href)} aria-current={tab.active?"page":undefined}><tab.icon size={16} aria-hidden="true"/><span>{tab.label}</span></Link></li>)}</ul>
+    </nav>}
     <SidebarRoutes.Provider value={sidebarRoutes}><main id="app-content" className={styles.main} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}</main></SidebarRoutes.Provider>
    </div>
   </div>

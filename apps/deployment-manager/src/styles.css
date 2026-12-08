@@ -46,3 +46,17 @@ small{font-size:.875rem}fieldset{min-width:0;margin:1.25rem 0;padding:1rem;borde
 .kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:.75rem;padding:1rem 1.25rem;display:flex;flex-direction:column;gap:.25rem;min-width:0}
 .kpi-label{font-size:.8125rem;line-height:1.35;font-weight:600;color:var(--secondary)}
 .kpi-value{font-size:1.0625rem;line-height:1.35;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+/* DataView skeleton shimmer loading states */
+@keyframes dm-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.data-skeleton{display:grid;gap:1rem;padding:.5rem 0}
+.data-skeleton-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.75rem}
+.data-skeleton-card{background:var(--surface);border:1px solid var(--border);border-radius:.75rem;padding:1rem;display:grid;gap:.5rem}
+.data-skeleton-bar{height:.875rem;border-radius:.375rem;background:linear-gradient(90deg,var(--subtle) 25%,#E5E9EF 50%,var(--subtle) 75%);background-size:200% 100%;animation:dm-shimmer 1.4s ease-in-out infinite}
+.data-skeleton-bar.short{width:42%}
+.data-skeleton-bar.medium{width:68%}
+.data-skeleton-bar.tall{height:1.5rem;width:54%}
+.data-skeleton-table{display:grid;gap:.5rem;border:1px solid var(--border);border-radius:.5rem;padding:.875rem;background:var(--surface)}
+.data-skeleton-row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:.75rem}
+@media(prefers-reduced-motion:reduce){.data-skeleton-bar{animation:none;background:var(--subtle)}}
+

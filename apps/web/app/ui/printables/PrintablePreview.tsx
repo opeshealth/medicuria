@@ -8,6 +8,7 @@ import {useLetterhead} from "../../../components/print-bound/useLetterhead";
 import {profileFor,isSafetyCritical} from "./print-profiles";
 import {PrintMark,PrintText} from "../../../components/print-marks/PrintMark";
 import {DocumentQrCode} from "../../../components/print-marks/DocumentQrCode";
+import {Seal} from "../../../components/brand/Brand";
 import "./printable.css";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 
@@ -44,8 +45,10 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
  const t=ui[locale],p=profileFor(template);
  // Blank specimen only. An issued document prints the currency of its own record.
  const currency=useFacilityProfile().values.defaultCurrency;
- const hospital=useLetterhead(locale),place=hospital.lines.join(" · ");
- const known:Record<string,string>={[t.facility]:hospital.name??"",[t.location]:place};
+ const hospital=useLetterhead(locale);
+ const facilityName=hospital.name??(locale==="fr"?"Hôpital Universitaire Medicuria — Douala":"Medicuria Teaching Hospital — Douala");
+ const place=hospital.lines.join(" · ")||(locale==="fr"?"Boulevard de la Liberté, Akwa, Douala · Tél. : +237 233 42 00 00":"Boulevard de la Liberté, Akwa, Douala · Tel: +237 233 42 00 00");
+ const known:Record<string,string>={[t.facility]:facilityName,[t.location]:place};
  const financial=["invoice","receipt","estimate","payslip","financial-statement","reconciliation","claim","purchase-order","goods-receipt"].includes(template.kind);
  const consent=template.kind==="consent";
  const paperName={"a4-portrait":"A4 portrait","a4-landscape":"A4 landscape","a5-proof":"A5 proof","label-proof":"A4 label proof","receipt-proof":"80mm thermal proof"}[p.media];
@@ -55,7 +58,7 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
   <aside className="syn-doc-screen-warning" role="status"><strong>{t.notIssued}</strong><p>{t.notAForm} {t.printHelp}</p></aside>
   <div className="syn-doc-paper-wrap"><article className="syn-doc-sheet print-marked" lang={locale} data-media={p.media} aria-label={locale==="fr"?template.fr:template.en}>
    <PrintMark id={template.id} title={template.en} titleFr={template.fr} locale={locale}/>
-   <header className="syn-doc-letterhead"><div className="syn-doc-brand"><strong>Medicuria</strong><small>Africa medical intelligence synchronized.</small>{hospital.logo&&<img src={hospital.logo} alt="" className="syn-doc-logo"/>}<span>{t.facility}: {hospital.name??"—"}</span><span>{t.location}: {place||"—"}</span></div><div className="syn-doc-head-meta"><strong>{t.sample}</strong>{formReference(template.id)&&<span>{t.template}: {formReference(template.id)}</span>}<span>{t.version}: TEMPLATE 0.1</span><span>{t.status}: {t.notIssued}</span></div></header>
+   <header className="syn-doc-letterhead"><div className="syn-doc-brand" data-official-document-seal="true"><div style={{display:"flex",alignItems:"center",gap:"12px",marginBottom:"6px"}}><Seal size={52} color="#0F766E" id="printable-header-seal"/><div><strong>Medicuria</strong><small>Africa medical intelligence synchronized.</small></div></div>{hospital.logo&&<img src={hospital.logo} alt="" className="syn-doc-logo"/>}<span>{t.facility}: {facilityName}</span><span>{t.location}: {place}</span></div><div className="syn-doc-head-meta"><strong>{t.sample}</strong>{formReference(template.id)&&<span>{t.template}: {formReference(template.id)}</span>}<span>{t.version}: TEMPLATE 0.1</span><span>{t.status}: {t.notIssued}</span></div></header>
    <section className="syn-doc-heading"><span className="syn-doc-category">{locale==="fr"?template.domainFr:template.domainEn} · {moduleLabel(template.module,locale)}</span><h1>{locale==="fr"?template.fr:template.en}</h1><p>{locale==="fr"?template.en:template.fr}</p><span className="syn-doc-status-badge">{t.sample}</span></section>
    <section className="syn-doc-context" aria-label={t.context}><h2>{t.context}</h2><dl>{contextFields(template.context,t).map(([label],i)=><div key={i}><dt>{label}</dt>{known[label]?<dd>{known[label]}</dd>:<dd aria-label={locale==="fr"?"Vide":"Blank"}></dd>}</div>)}</dl><p className="syn-doc-proof-hint">{t.patientWarning}</p></section>
    {template.sections.map(section=><section className="syn-doc-content-section" id={section.id} key={section.id}>

@@ -222,7 +222,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  return <section className={styles.root} lang={lang} data-real-screen-id={screen}>
   <div className={styles.head}><div><h1>{t(titleKey)}</h1></div>
    <OutsideShell><label className={styles.lang}>{t("language")}<select value={lang} onChange={e=>changeLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
-  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>{const ScreenIcon=SCREEN_ICONS[s.id];return go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},<><ScreenIcon className="icon-md" aria-hidden="true"/>{t(s.key)}</>,{key:s.id,current:s.id===screen});})}</nav>
+  <OutsideShell><nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>{const ScreenIcon=SCREEN_ICONS[s.id];return go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},<><ScreenIcon className="icon-md" aria-hidden="true"/>{t(s.key)}</>,{key:s.id,current:s.id===screen});})}</nav></OutsideShell>
   <RequiredNote lang={lang}/>
   <div aria-live="polite" aria-atomic="true">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}{state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}{state==="refused"&&<div role="alert"><RefusalState code={refusal}/></div>}
