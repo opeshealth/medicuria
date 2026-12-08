@@ -1039,6 +1039,16 @@
         "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS; recipient is the verified actor, never a request value",
         "parameters": [
           {
+            "name": "itemId",
+            "in": "query",
+            "required": false,
+            "description": "Restrict to this item within the caller's authorized inbox. An unavailable item yields an empty array.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "beforeAt",
             "in": "query",
             "required": false,

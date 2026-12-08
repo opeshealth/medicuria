@@ -410,12 +410,16 @@ public class DispenseService {
   a.require(Perm.READ);
   return db.scoped(a,()->disclosed(a,"QUEUE",db.rows("SELECT o.order_ref,o.patient_ref,o.patient_label,o.order_version,o.product_code,o.quantity,o.unit,o.priority,o.status,"+
    "(SELECT count(*) FROM "+S+"dispenses d WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref) AS dispense_count,"+
-   "(SELECT d.status FROM "+S+"dispenses d WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref ORDER BY d.reserved_at DESC LIMIT 1) AS latest_dispense_status "+
-   "FROM "+S+"order_feed o WHERE o.status='ACTIVE' ORDER BY o.updated_at LIMIT 200")));
+   "latest.status AS latest_dispense_status,latest.dispense_id AS latest_dispense_id "+
+   "FROM "+S+"order_feed o LEFT JOIN LATERAL (SELECT d.status,d.dispense_id FROM "+S+"dispenses d "+
+   "WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref "+
+   "ORDER BY d.reserved_at DESC,d.dispense_id DESC LIMIT 1) latest ON true WHERE o.status='ACTIVE' ORDER BY o.updated_at LIMIT 200")));
  }
  /** Showing patient names is a disclosure: it is audited with the list and the patients shown. Call inside the read transaction. */
  private List<Map<String,Object>> disclosed(Actor a,String list,List<Map<String,Object>> rows){
-  List<String> named=rows.stream().filter(r->r.get("patient_label")!=null&&!String.valueOf(r.get("patient_label")).equals(String.valueOf(r.get("patient_ref")))).map(r->String.valueOf(r.get("patient_ref"))).distinct().sorted().toList();
+  List<String> named=rows.stream()
+   .filter(r->r.get("patientLabel")!=null&&r.get("patientRef")!=null&&!r.get("patientLabel").toString().equals(r.get("patientRef").toString()))
+   .map(r->r.get("patientRef").toString()).distinct().sorted().toList();
   if(!named.isEmpty())db.audit(a,null,"PATIENT_LABELS",a.facility(),"DISCLOSED",null,null,Map.of("list",list,"patients",named));
   return rows;
  }

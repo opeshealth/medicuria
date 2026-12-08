@@ -1,0 +1,38 @@
+"use client";
+import {useEffect,useState} from "react";
+import {showTime} from "../../lib/facility-profile";
+import {StateMessage} from "../dashboards/kit";
+import styles from "./TriageAssessmentWorkspace.module.css";
+const BASE="/api/clinical/triage/consultation/queue";
+const labels={
+  en:{viewLoading:"Loading the triage record…",viewFailed:"The triage record could not be loaded. This does not mean nothing was recorded.",complaint:"Reason for visit",narrative:"Assessment",addenda:"Addenda",vitals:"Observations",noVitals:"No observation recorded.",unsigned:"The assessment is not signed yet.",other:"Other observation"},
+  fr:{viewLoading:"Chargement du dossier de triage…",viewFailed:"Le dossier de triage n'a pas pu être chargé. Cela ne signifie pas que rien n'a été saisi.",complaint:"Motif de la visite",narrative:"Évaluation",addenda:"Addenda",vitals:"Observations",noVitals:"Aucune observation saisie.",unsigned:"L'évaluation n'est pas encore signée.",other:"Autre observation"}
+} as const;
+const VITALS:Record<string,[string,string]>={HEART_RATE:["Heart rate","Fréquence cardiaque"],RESPIRATORY_RATE:["Respiratory rate","Fréquence respiratoire"],SPO2:["Oxygen saturation","Saturation en oxygène"],
+ SPO2_ROOM_AIR:["Oxygen saturation (room air)","Saturation (air ambiant)"],SPO2_ON_OXYGEN:["Oxygen saturation (on oxygen)","Saturation (sous oxygène)"],BODY_TEMPERATURE:["Temperature","Température"],
+ BP_SYSTOLIC:["Systolic blood pressure","Pression systolique"],BP_DIASTOLIC:["Diastolic blood pressure","Pression diastolique"],AVPU:["Consciousness (AVPU)","Conscience (AVPU)"],
+ BODY_WEIGHT:["Weight","Poids"],HEIGHT:["Height","Taille"],PAIN_SCORE:["Pain score","Score de douleur"],BLOOD_GLUCOSE:["Blood glucose","Glycémie"]};
+type Triage={signed:boolean;arrivalReason:string|null;narrative:string|null;addenda:string[];observations:{code:string;value:string|number;unit:string|null;takenAt:string}[]};
+
+export function QueueTriageRecord({entryId,lang}:{entryId:string;lang:"en"|"fr"}){
+ const t=labels[lang];
+ const [record,setRecord]=useState<Triage|"failed"|null>(null);
+ useEffect(()=>{let live=true;(async()=>{
+  try{
+   const r=await fetch(BASE+"/"+entryId+"/triage",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+   const v=r.status===200?await r.json() as Triage:null;
+   if(live)setRecord(v&&Array.isArray(v.observations)?v:"failed");
+  }catch{if(live)setRecord("failed");}
+ })();return()=>{live=false;};},[entryId]);
+ if(record===null)return <StateMessage kind="loading" message={t.viewLoading}/>;
+ if(record==="failed")return <StateMessage kind="error" message={t.viewFailed}/>;
+ return <div>
+  {!record.signed&&<p className={styles.hint} role="note">{t.unsigned}</p>}
+  {record.arrivalReason&&<p><strong>{t.complaint}:</strong> {record.arrivalReason}</p>}
+  {record.narrative&&<p><strong>{t.narrative}:</strong> {record.narrative}</p>}
+  {record.addenda.length>0&&<p><strong>{t.addenda}:</strong> {record.addenda.join(" · ")}</p>}
+  <p><strong>{t.vitals}</strong></p>
+  {record.observations.length===0?<p className={styles.hint}>{t.noVitals}</p>:
+   <ul>{record.observations.map((o,i)=><li key={i}>{VITALS[o.code]?.[lang==="fr"?1:0]??t.other}: {String(o.value)} {o.unit??""} ({showTime(o.takenAt)})</li>)}</ul>}
+ </div>;
+}

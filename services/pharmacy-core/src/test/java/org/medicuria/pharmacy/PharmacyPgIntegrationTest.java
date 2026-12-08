@@ -134,6 +134,27 @@ class PharmacyPgIntegrationTest {
  String bal(UUID batch,String col){return scalar("SELECT "+col+"::text FROM medicuria_pharmacy.stock_balances WHERE batch_id=?",batch);}
  static void same(String expected,String actual){assertEquals(0,new java.math.BigDecimal(expected).compareTo(new java.math.BigDecimal(actual)),expected+" vs "+actual);}
 
+ @Test void queueReturnsTheMatchingDispenseIdentifierAndStatus(){
+  configure();
+  batch(PROD,"QUEUE-BATCH",days(90),"10");
+  UUID older=order("2"),newer=order("2"),unfilled=order("1");
+  UUID prepared=prepared(older,"1"),reserved=reserved(newer,"1");
+  var rows=dispense.queue(pharm);
+  var first=rows.stream().filter(row->older.equals(row.get("orderRef"))).findFirst().orElseThrow();
+  var second=rows.stream().filter(row->newer.equals(row.get("orderRef"))).findFirst().orElseThrow();
+  var empty=rows.stream().filter(row->unfilled.equals(row.get("orderRef"))).findFirst().orElseThrow();
+  assertEquals(prepared,first.get("latestDispenseId"));
+  assertEquals("PREPARED",first.get("latestDispenseStatus"));
+  assertEquals(reserved,second.get("latestDispenseId"));
+  assertEquals("RESERVED",second.get("latestDispenseStatus"));
+  assertNull(empty.get("latestDispenseId"));
+  assertNull(empty.get("latestDispenseStatus"));
+  String audit=" FROM medicuria_pharmacy.audit_events WHERE cell_id=? AND facility_id=? AND actor_id=? AND aggregate_type='PATIENT_LABELS' AND action='DISCLOSED' AND details->>'list'='QUEUE'";
+  assertEquals(1L,count("SELECT count(*)"+audit,cell,fac,pharm.id()));
+  assertEquals("3",scalar("SELECT jsonb_array_length(details->'patients')::text"+audit,cell,fac,pharm.id()));
+  assertFalse(scalar("SELECT details::text"+audit,cell,fac,pharm.id()).contains("Synthetic Patient"));
+ }
+
  @Test void withEmptyConfigurationTheModuleRefusesToAct(){
   UUID o=order("5");
   assertEquals("product_control_not_configured",refused(()->dispense.reserve(pharm,k(),res(o,"1"))),"no rule never means allow");

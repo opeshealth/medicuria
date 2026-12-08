@@ -1090,6 +1090,24 @@
           "required": "REQUIRED",
           "source": "IMAGING_SERVICE",
           "recordValue": false
+        },
+        {
+          "id": "imagingReport_2",
+          "label": "Study timestamp",
+          "labelFr": "Date et heure de l'examen",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "imagingReport_8",
+          "label": "Radiologist sign-off status",
+          "labelFr": "Statut de signature du radiologue",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
         }
       ]
     },
@@ -3478,6 +3496,328 @@
           "source": "authoritative-service-required",
           "recordValue": false,
           "labelFr": "V\u00e9rification par le personnel"
+        }
+      ]
+    },
+    "guardian": {
+      "id": "guardian",
+      "title": "Guardian",
+      "titleFr": "Repr\u00e9sentant l\u00e9gal",
+      "fields": [
+        {
+          "id": "guardian_1",
+          "label": "Guardian or representative name",
+          "labelFr": "Nom du tuteur ou repr\u00e9sentant",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "guardian_2",
+          "label": "Relationship and authority",
+          "labelFr": "Lien et pouvoir de repr\u00e9sentation",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "guardian_3",
+          "label": "Authority verified on",
+          "labelFr": "Pouvoir v\u00e9rifi\u00e9 le",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "guardian_4",
+          "label": "Scope and expiry of representation",
+          "labelFr": "P\u00e9rim\u00e8tre et expiration de la repr\u00e9sentation",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "guardian_5",
+          "label": "Interpreter and communication needs",
+          "labelFr": "Besoins d'interpr\u00e8te et de communication",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "docControl": {
+      "id": "docControl",
+      "title": "Doc Control",
+      "titleFr": "Ma\u00eetrise documentaire",
+      "fields": [
+        {
+          "id": "docControl_1",
+          "label": "Template identifier and version",
+          "labelFr": "Identifiant et version du mod\u00e8le",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "docControl_2",
+          "label": "Author/owner and approver",
+          "labelFr": "Auteur, responsable et approbateur",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "docControl_3",
+          "label": "Review date and next review",
+          "labelFr": "Date de revue et prochaine revue",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "docControl_4",
+          "label": "Effective/expiry date",
+          "labelFr": "Date d'effet et d'expiration",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "docControl_5",
+          "label": "Controlled copies and distribution",
+          "labelFr": "Exemplaires contr\u00f4l\u00e9s et diffusion",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "docControl_6",
+          "label": "Retirement / supersession",
+          "labelFr": "Retrait / remplacement",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "facility": {
+      "id": "facility",
+      "title": "Facility",
+      "titleFr": "\u00c9tablissement",
+      "fields": [
+        {
+          "id": "facility_1",
+          "label": "Hospital cell and facility",
+          "labelFr": "Cellule hospitali\u00e8re et \u00e9tablissement",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "facility_2",
+          "label": "Department and service",
+          "labelFr": "D\u00e9partement et service",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "facility_3",
+          "label": "Physical location",
+          "labelFr": "Emplacement physique",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "facility_4",
+          "label": "Licensed capacity/status",
+          "labelFr": "Capacit\u00e9 autoris\u00e9e et statut",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "facility_5",
+          "label": "Responsible manager",
+          "labelFr": "Responsable",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "facility_6",
+          "label": "Effective date and change reference",
+          "labelFr": "Date d'effet et r\u00e9f\u00e9rence du changement",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "vitals": {
+      "id": "vitals",
+      "title": "Vitals",
+      "titleFr": "Signes vitaux",
+      "fields": [
+        {
+          "id": "vitals_1",
+          "label": "Measurement time",
+          "labelFr": "Heure de la mesure",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_2",
+          "label": "Measurement site/method",
+          "labelFr": "Site / m\u00e9thode de mesure",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_3",
+          "label": "Temperature",
+          "labelFr": "Temp\u00e9rature",
+          "type": "measurement",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_4",
+          "label": "Pulse",
+          "labelFr": "Pouls",
+          "type": "measurement",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_5",
+          "label": "Blood pressure",
+          "labelFr": "Pression art\u00e9rielle",
+          "type": "measurement",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_6",
+          "label": "Respiratory rate",
+          "labelFr": "Fr\u00e9quence respiratoire",
+          "type": "measurement",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_7",
+          "label": "Oxygen saturation",
+          "labelFr": "Saturation en oxyg\u00e8ne",
+          "type": "measurement",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "vitals_8",
+          "label": "Source and observer",
+          "labelFr": "Source et observateur",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        }
+      ]
+    },
+    "custodyHandover": {
+      "title": "Custody",
+      "titleFr": "Garde",
+      "fields": [
+        {
+          "id": "custodyHandover_1",
+          "label": "Received date/time",
+          "labelFr": "Date et heure de r\u00e9ception",
+          "type": "datetime",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "custodyHandover_2",
+          "label": "Sender",
+          "labelFr": "Remettant",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "custodyHandover_3",
+          "label": "Storage location",
+          "labelFr": "Lieu de conservation",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "custodyHandover_4",
+          "label": "Condition/seal",
+          "labelFr": "\u00c9tat / scell\u00e9",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "custodyHandover_5",
+          "label": "Authorized recipient",
+          "labelFr": "Destinataire autoris\u00e9",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "custodyHandover_6",
+          "label": "Legal authority and identity check",
+          "labelFr": "Habilitation l\u00e9gale et contr\u00f4le d'identit\u00e9",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
+        },
+        {
+          "id": "custodyHandover_7",
+          "label": "Handover signatures and timestamp",
+          "labelFr": "Signatures et horodatage de la remise",
+          "type": "text",
+          "required": "policy-pending",
+          "source": "authoritative-service-required",
+          "recordValue": false
         }
       ]
     }

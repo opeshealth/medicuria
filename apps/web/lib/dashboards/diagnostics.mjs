@@ -93,8 +93,8 @@ export function localDay(now){const d=new Date(now);return d.getFullYear()+"-"+S
 export function dispenseStage(latest){
  switch(latest){
   case null:case undefined:case "RESERVATION_RELEASED":return "verify";
-  case "RESERVED":case "RELEASE_REQUESTED":return "release";
-  case "PREPARED":case "CONSUME_PENDING":case "AUTHORIZED":return "handover";
+  case "RELEASE_REQUESTED":case "PREPARED":case "CONSUME_PENDING":return "release";
+  case "AUTHORIZED":return "handover";
   case "DENIED":return "denied";
   default:return "other";
  }

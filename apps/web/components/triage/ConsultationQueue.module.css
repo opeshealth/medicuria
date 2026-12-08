@@ -13,3 +13,12 @@
 .chip[data-tone="warning"]{background:var(--warning-bg-v3);border-color:var(--warning-border);color:var(--warning-fg)}
 .chip[data-tone="success"]{background:var(--success-bg-v3);border-color:var(--success-border);color:var(--success-fg)}
 .chip[data-tone="info"]{background:var(--info-bg);color:var(--info)}
+.patientLink{width:fit-content;font-weight:700;color:var(--link);text-underline-offset:.16em}
+.filter,.rowActions,.options{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2)}
+.filter{font-size:var(--type-label);font-weight:600;color:var(--text)}
+.filter select,.more summary{min-height:var(--control-height);padding:var(--space-2) var(--space-3);background:var(--surface);color:var(--text);border:1px solid var(--control-border);border-radius:var(--radius-control);font:inherit}
+.more summary{align-content:center;cursor:pointer}
+.options{padding-top:var(--space-2)}
+.rowActions{align-items:flex-start}
+.rowActions a{text-decoration:none}
+@media(max-width:600px){.rowActions{width:100%}}

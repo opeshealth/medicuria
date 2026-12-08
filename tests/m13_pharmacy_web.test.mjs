@@ -80,7 +80,11 @@ test("S01 queue opens S02 with the selected order held in memory (never in the U
  assert.ok(ui.includes('<Link key="o" href={screenPath("M13-S02")} onClick={()=>stashOrder(r)}>'),"client-side link carries the order hand-off");
  assert.ok(!/href=\{?[`"'][^`"']*M13-S02\?/.test(ui),"no order or patient identifier in the S02 URL");
  assert.ok(!ui.includes('<a key="o" href='),"no full-page reload from the queue");
- assert.match(ui,/function takeOrder\(\)[^\n]*handoff=null/,"the hand-off is read once");
+ // PR #545 moved the hand-off to task-context.ts, shared with the diagnostics home: one selection, read once, never in the URL or storage.
+ const handoff=read(root+"components/pharmacy/task-context.ts");
+ assert.ok(ui.includes('from "./task-context"'),"the workbench reads the shared hand-off");
+ assert.match(handoff,/const selection=pending;[^]*?pending=null;/,"the hand-off is read once");
+ assert.doesNotMatch(handoff,/localStorage|sessionStorage|location/,"the hand-off stays in memory");
  assert.ok(!ui.includes('href={screenPath("M13-S01")}'),"the queue is reached from the sidebar and the breadcrumb; no page button repeats it");
  for(const gone of ["Refresh queue","Review stock","Receipts and returns","not yet enabled"])assert.ok(!ui.includes(gone),gone);
  for(const tab of ["To verify","To prepare","Awaiting second check","Ready to hand over","Exceptions","À vérifier","Prêt à remettre"])assert.ok(ui.includes(tab),tab);

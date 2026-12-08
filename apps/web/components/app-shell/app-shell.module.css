@@ -72,9 +72,6 @@
 .sidebar a:focus-visible,.sidebar button:focus-visible{outline:2px solid var(--side-fg);outline-offset:2px}
 .homeLink{font-weight:700}
 .sideLabel{margin:var(--space-4) var(--space-3) var(--space-2);padding-top:var(--space-3);border-top:1px solid var(--side-line);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--sidebar-muted,var(--side-fg))}
-/* The open group lists its pages under it, beside a guide line. */
-.sideTasks{border-inline-start:1px solid var(--side-line);margin-inline-start:var(--space-5);padding-inline-start:var(--space-1)}
-.sideTasks ul{border-inline-start:1px solid var(--side-line);margin-inline-start:var(--space-3);padding-inline-start:var(--space-1)}
 .allAreasToggle,.railToggle{align-items:center;gap:var(--space-2);width:100%;min-height:var(--control-height);padding:var(--space-2) var(--space-3);border:1px solid var(--side-line);border-radius:var(--radius-control);background:transparent;color:var(--side-fg);font:inherit;font-size:var(--type-small);font-weight:600;text-align:start;cursor:pointer}
 .allAreasToggle{display:flex;margin-top:var(--space-2)}
 .railToggle{display:none;margin-bottom:var(--space-2)}
@@ -151,7 +148,6 @@
  .sidebar a{justify-content:center;padding-inline:0;border-inline-start-width:0}
  .allAreasToggle{justify-content:center;padding-inline:0}
  .sidebar a span,.sideLabel,.railToggle span,.allAreasToggle span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
- .sideTasks,.sideTasks ul{margin-inline-start:0;padding-inline-start:0;border-inline-start:0}
  .shell[data-rail-expanded]{grid-template-columns:var(--side-width) minmax(0,1fr)}
  .shell[data-rail-expanded] .sidebar{width:var(--side-width);padding:var(--space-3)}
  .shell[data-rail-expanded] .sidebar a{justify-content:flex-start;padding-inline:var(--space-3);border-inline-start-width:3px}
@@ -159,8 +155,6 @@
  .shell[data-rail-expanded] .railToggle{justify-content:flex-start;padding:var(--space-2) var(--space-3)}
  .shell[data-rail-expanded] .sidebar a span,.shell[data-rail-expanded] .railToggle span,.shell[data-rail-expanded] .allAreasToggle span{position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none;white-space:normal}
  .shell[data-rail-expanded] .sideLabel{position:static;width:auto;height:auto;margin:var(--space-4) var(--space-3) var(--space-2);padding-top:var(--space-3);overflow:visible;clip-path:none;white-space:normal;border-top:1px solid var(--side-line)}
- .shell[data-rail-expanded] .sideTasks{border-inline-start:1px solid var(--side-line);margin-inline-start:var(--space-5);padding-inline-start:var(--space-1)}
- .shell[data-rail-expanded] .sideTasks ul{border-inline-start:1px solid var(--side-line);margin-inline-start:var(--space-3);padding-inline-start:var(--space-1)}
 }
 /* Below 1024: the sidebar is a drawer opened from the Menu button; the frame inset narrows. */
 @media(max-width:1023px){
@@ -261,3 +255,10 @@
 @media(max-width:359px){.tools>[data-bar-lang],.tools>[data-shell-signout]{display:none}.menuOnlySmall{display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--border)}}
 /* Icon rail tooltips (CSS-16): the label of the focused or hovered row, beside the rail, fixed so the scrolling sidebar does not clip it. */
 @media(min-width:1024px) and (max-width:1279px){.shell:not([data-rail-expanded]) .sidebar a:is(:focus-visible,:hover)>span,.shell:not([data-rail-expanded]) .railToggle:is(:focus-visible,:hover)>span,.shell:not([data-rail-expanded]) .allAreasToggle:is(:focus-visible,:hover)>span{position:fixed;inset-inline-start:calc(var(--rail-width) + var(--space-2));top:var(--tip-top,50%);transform:translateY(-50%);width:auto;height:auto;margin:0;padding:var(--space-1) var(--space-2);overflow:visible;clip-path:none;white-space:nowrap;z-index:var(--layer-tooltip);background:var(--navy);color:var(--surface);border-radius:var(--radius-control);font-size:var(--type-small);pointer-events:none}}
+/* Pages of the open work area, as flat tabs above the page content; each carries its icon. */
+.workspaceTabs{display:flex;align-items:stretch;flex-wrap:wrap;gap:var(--space-1);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-control);padding:0 var(--space-1);margin:0 0 var(--space-4)}
+.workspaceTabs a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px;max-width:100%;padding:var(--space-2) var(--space-3);box-sizing:border-box;border-bottom:3px solid transparent;color:var(--text);font-weight:500;text-decoration:none;overflow-wrap:anywhere}
+.workspaceTabs svg{width:var(--icon-md);height:var(--icon-md);flex:none}
+.workspaceTabs a:hover,.workspaceTabs a:focus-visible{background:var(--subtle)}
+.workspaceTabs a[aria-current]{border-bottom-color:var(--brand,var(--text));color:var(--text);font-weight:700}
+@media(max-width:767px){.workspaceTabs{flex-wrap:nowrap;max-width:100%;overflow-x:auto}.workspaceTabs a{min-height:48px;flex:none;max-width:min(80vw,25rem)}}

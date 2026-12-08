@@ -1,9 +1,9 @@
 "use client";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
-import catalog from "../../lib/app-shell/catalog.json";
-import {setPatientHandoff} from "../encounters/patient-handoff";
-import {Check,CircleAlert,ClipboardList,Clock,CreditCard,PhoneCall,PhoneMissed,Play,RefreshCw,Siren,Stethoscope,UserRound,UserX,X} from "lucide-react";
+import {clinicalWorkspaceSessionBoundary,CLINICAL_WORKSPACE_ROUTE,handoffQueueWorkspace} from "../../lib/m05/clinical-workspace-entry";
+import {QueueTriageRecord} from "./QueueTriageRecord";
+import {Check,CircleAlert,ClipboardList,Clock,CreditCard,PhoneCall,PhoneMissed,Play,RefreshCw,Siren,Stethoscope,UserX,X} from "lucide-react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -14,7 +14,7 @@ import styles from "./TriageAssessmentWorkspace.module.css";
 import q from "./ConsultationQueue.module.css";
 
 /** The signed-in clinician's consultation queue (points they are assigned to). Server order is kept: emergency, acuity, longest wait. */
-type Entry={entryId:string;patientId:string;pointId:string;pointNameEn:string;pointNameFr:string;source:"SCAN"|"TRIAGE"|"REGISTRATION";state:"WAITING"|"CALLED"|"IN_CONSULTATION";revision:number;
+type Entry={entryId:string;patientId:string;encounterId?:string|null;triageCaseId?:string|null;pointId:string;pointNameEn:string;pointNameFr:string;source:"SCAN"|"TRIAGE"|"REGISTRATION";state:"WAITING"|"CALLED"|"IN_CONSULTATION";revision:number;
  priorityCode:string|null;priorityLabelEn:string|null;priorityLabelFr:string|null;emergency:boolean;paymentState:string|null;queuedAt:string;calledAt:string|null};
 type Data={entries:Entry[];assignedPoints:number;hidden:number;truncated:boolean};
 type QueueStage="all"|"emergency"|"waiting"|"called"|"in_consultation";
@@ -25,54 +25,24 @@ const TEXT={
   emergency:"Emergency",unranked:"Priority not set",ranked:"Priority set",unpaid:"Payment not cleared",waiting:"min waiting",SCAN:"Checked in by QR",TRIAGE:"Sent by triage",REGISTRATION:"From registration",
   WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",call:"Call",recall:"Call again",noAnswer:"No answer",start:"Start consultation",resume:"Resume chart",complete:"Finish",remove:"Remove",reason:"Reason for removing",confirm:"Confirm removal",cancel:"Cancel",
   refused:"The action could not be confirmed. Check the updated queue before trying again.",
-  openChart:"Open chart",view:"Triage",hide:"Hide triage",viewLoading:"Loading the triage record…",viewFailed:"The triage record could not be loaded. This does not mean nothing was recorded.",complaint:"Reason for visit",narrative:"Assessment",addenda:"Addenda",vitals:"Observations",noVitals:"No observation recorded.",unsigned:"The assessment is not signed yet.",other:"Other observation"},
+  view:"Triage",hide:"Hide triage",handoffFailed:"The chart could not be opened for this session. Refresh the queue and try again."},
  fr:{title:"Ma file de consultation",retry:"Réessayer",updated:"Mis à jour à",loading:"Chargement de la file…",failed:"La file de consultation n'a pas pu être chargée. Cela ne signifie pas que personne n'attend.",stale:"La dernière actualisation a échoué ; cette liste peut être périmée.",
   noPoint:"Vous n'êtes affecté à aucun point de consultation. Contactez l'administrateur.",empty:"Aucun patient n'attend à vos points de consultation.",stageEmpty:"Aucun patient dans cette étape.",hidden:"Patients en attente hors de votre secteur de soins, non affichés",truncated:"La liste est longue ; tous les patients ne sont pas affichés.",
   tabAll:"Tous",tabEmergency:"Urgence",tabWaiting:"En attente",tabCalled:"Appelés",tabActive:"En consultation",tabsLabel:"Étapes de la file",
   emergency:"Urgence",unranked:"Priorité non définie",ranked:"Priorité définie",unpaid:"Paiement non validé",waiting:"min d'attente",SCAN:"Arrivée par code QR",TRIAGE:"Orienté par le triage",REGISTRATION:"Depuis l'accueil",
   WAITING:"En attente",CALLED:"Appelé",IN_CONSULTATION:"En consultation",call:"Appeler",recall:"Rappeler",noAnswer:"Sans réponse",start:"Commencer la consultation",resume:"Reprendre le dossier",complete:"Terminer",remove:"Retirer",reason:"Motif du retrait",confirm:"Confirmer le retrait",cancel:"Annuler",
   refused:"L’action n’a pas pu être confirmée. Vérifiez la file actualisée avant de réessayer.",
-  openChart:"Ouvrir le dossier",view:"Triage",hide:"Masquer le triage",viewLoading:"Chargement du dossier de triage…",viewFailed:"Le dossier de triage n'a pas pu être chargé. Cela ne signifie pas que rien n'a été saisi.",complaint:"Motif de la visite",narrative:"Évaluation",addenda:"Addenda",vitals:"Observations",noVitals:"Aucune observation saisie.",unsigned:"L'évaluation n'est pas encore signée.",other:"Autre observation"}
+  view:"Triage",hide:"Masquer le triage",handoffFailed:"Le dossier n’a pas pu être ouvert pour cette session. Actualisez la file et réessayez."}
 } as const;
 const CLEARED=["PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS"];
 const BASE="/api/clinical/triage/consultation/queue";
-const ROUTES=new Map<string,string>(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
-const VITALS:Record<string,[string,string]>={HEART_RATE:["Heart rate","Fréquence cardiaque"],RESPIRATORY_RATE:["Respiratory rate","Fréquence respiratoire"],SPO2:["Oxygen saturation","Saturation en oxygène"],
- SPO2_ROOM_AIR:["Oxygen saturation (room air)","Saturation (air ambiant)"],SPO2_ON_OXYGEN:["Oxygen saturation (on oxygen)","Saturation (sous oxygène)"],BODY_TEMPERATURE:["Temperature","Température"],
- BP_SYSTOLIC:["Systolic blood pressure","Pression systolique"],BP_DIASTOLIC:["Diastolic blood pressure","Pression diastolique"],AVPU:["Consciousness (AVPU)","Conscience (AVPU)"],
- BODY_WEIGHT:["Weight","Poids"],HEIGHT:["Height","Taille"],PAIN_SCORE:["Pain score","Score de douleur"],BLOOD_GLUCOSE:["Blood glucose","Glycémie"]};
-type Triage={signed:boolean;arrivalReason:string|null;narrative:string|null;addenda:string[];observations:{code:string;value:string|number;unit:string|null;takenAt:string}[]};
-
-function TriageRecord({entryId,lang}:{entryId:string;lang:"en"|"fr"}){
- const t=TEXT[lang];
- const [record,setRecord]=useState<Triage|"failed"|null>(null);
- useEffect(()=>{let live=true;(async()=>{
-  try{
-   const r=await fetch(BASE+"/"+entryId+"/triage",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
-   const v=r.status===200?await r.json() as Triage:null;
-   if(live)setRecord(v&&Array.isArray(v.observations)?v:"failed");
-  }catch{if(live)setRecord("failed");}
- })();return()=>{live=false;};},[entryId]);
- if(record===null)return <StateMessage kind="loading" message={t.viewLoading}/>;
- if(record==="failed")return <StateMessage kind="error" message={t.viewFailed}/>;
- return <div>
-  {!record.signed&&<p className={styles.hint} role="note">{t.unsigned}</p>}
-  {record.arrivalReason&&<p><strong>{t.complaint}:</strong> {record.arrivalReason}</p>}
-  {record.narrative&&<p><strong>{t.narrative}:</strong> {record.narrative}</p>}
-  {record.addenda.length>0&&<p><strong>{t.addenda}:</strong> {record.addenda.join(" · ")}</p>}
-  <p><strong>{t.vitals}</strong></p>
-  {record.observations.length===0?<p className={styles.hint}>{t.noVitals}</p>:
-   <ul>{record.observations.map((o,i)=><li key={i}>{VITALS[o.code]?.[lang==="fr"?1:0]??t.other}: {String(o.value)} {o.unit??""} ({showTime(o.takenAt)})</li>)}</ul>}
- </div>;
-}
-
 export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
  const t=TEXT[lang];
- /** After START the chart opens through a client-side link (no router hook, so the queue also renders outside the app router, e.g. on role homes). */
+ /** After a confirmed START the chart opens through a client-side link (no router hook, so the queue also renders outside the app router, e.g. on role homes). */
  const [go,setGo]=useState(""),goRef=useRef<HTMLAnchorElement>(null);
  useEffect(()=>{if(go){goRef.current?.click();setGo("");}},[go]);
  const [data,setData]=useState<Data|null>(null),[state,setState]=useState<"loading"|"ready"|"failed"|"hidden">("loading"),[stale,setStale]=useState(false);
- const [stage,setStage]=useState<QueueStage>("all");
+ const [stage,setStage]=useState<QueueStage>("all"),[handoffFailed,setHandoffFailed]=useState(false);
  const [at,setAt]=useState<Date|null>(null),[removing,setRemoving]=useState(""),[reason,setReason]=useState(""),[refused,setRefused]=useState(false),[busy,setBusy]=useState(false),[viewing,setViewing]=useState("");
  const sending=useRef(false);
  const load=useCallback(async()=>{
@@ -87,7 +57,12 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
  useEffect(()=>{void load();},[load]);
  useAutoRefresh(load,state!=="hidden",15_000);
  const who=usePatientIdentities((data?.entries??[]).map(e=>e.patientId));
- const chartHref=(patientId:string)=>{const base=ROUTES.get("M05-S01")??"/workforce/clinical-notes/clinical-workspace";return `${base}?patientId=${encodeURIComponent(patientId)}`;};
+ /** The selected patient, visit and triage ticket go to the chart in memory only (never in the address), bound to this session. */
+ function prepareChart(entry:Entry){
+  const allowed=handoffQueueWorkspace({patient:entry.patientId,encounter:entry.encounterId??"",...(entry.triageCaseId?{triageEntryId:entry.entryId}:{})},clinicalWorkspaceSessionBoundary());
+  setHandoffFailed(!allowed);
+  return allowed;
+ }
 
  async function act(entry:Entry,action:"CALL"|"NO_ANSWER"|"START"|"COMPLETE"|"REMOVE",why?:string){
   if(sending.current)return;
@@ -96,13 +71,15 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
   try{
    const r=await fetch(BASE+"/"+entry.entryId,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",
     body:JSON.stringify({action,expectedRevision:entry.revision,...(why?{reason:why}:{})})});
-   if(r.status===200){ok=true;setRemoving("");setReason("");}else setRefused(true);
+   if(r.status===200){
+    const receipt=await r.json() as {entryId?:unknown;revision?:unknown;state?:unknown}|null;
+    // Only a receipt for this ticket at the next revision (and, for START, now in consultation) counts as confirmed.
+    if(receipt?.entryId!==entry.entryId||receipt.revision!==entry.revision+1||(action==="START"&&receipt.state!=="IN_CONSULTATION"))setRefused(true);
+    else{ok=true;setRemoving("");setReason("");}
+   }else setRefused(true);
   }catch{setRefused(true);}
   await load();sending.current=false;setBusy(false);
-  if(ok&&action==="START"){
-   setPatientHandoff(entry.patientId);
-   setGo(chartHref(entry.patientId));
-  }
+  if(ok&&action==="START"&&prepareChart(entry))setGo(CLINICAL_WORKSPACE_ROUTE);
  }
 
  const entries=useMemo(()=>data?.entries??[],[data]);
@@ -135,6 +112,7 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
   </div>
   {state==="loading"&&<StateMessage kind="loading" message={t.loading}/>}
   {state==="failed"&&<StateMessage kind="error" message={t.failed} action={retry}/>}
+  {handoffFailed&&<p className={styles.alert} role="alert">{t.handoffFailed}</p>}
   {refused&&<p className={styles.alert} role="alert"><CircleAlert aria-hidden="true"/>{t.refused}</p>}
   {state==="ready"&&data&&<>
    {stale&&<StateMessage kind="unavailable" message={t.stale} action={retry}/>}
@@ -145,10 +123,9 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
    {data.hidden>0&&<p className={styles.note} role="note"><CircleAlert aria-hidden="true"/>{t.hidden}: {data.hidden}</p>}
    {data.truncated&&<p className={styles.hint} role="note">{t.truncated}</p>}
    <ol className={q.list}>{filtered.map(e=>{const minutes=Math.max(0,Math.floor((now-Date.parse(e.queuedAt))/60000));
-    const href=chartHref(e.patientId);
     return <li key={e.entryId} className={q.item} data-emergency={e.emergency||undefined}>
      <div className={q.who}>
-      <Link href={href} onClick={()=>setPatientHandoff(e.patientId)}><strong>{patientLabel(who[e.patientId],lang)}</strong></Link>
+      <Link href={CLINICAL_WORKSPACE_ROUTE} className={q.patientLink} prefetch={false} onNavigate={ev=>{if(!prepareChart(e))ev.preventDefault();}}><strong>{patientLabel(who[e.patientId],lang)}</strong></Link>
       <span className={styles.hint}>{lang==="fr"?e.pointNameFr:e.pointNameEn} · {t[e.source]} · {showTime(e.queuedAt)}</span>
       <span className={q.chips}>
        {e.emergency&&<span className={q.chip} data-tone="danger"><Siren aria-hidden="true"/>{t.emergency}</span>}
@@ -161,17 +138,17 @@ export function ConsultationQueue({lang}:{lang:"en"|"fr"}){
        <label className={styles.field}>{t.reason}<input value={reason} maxLength={200} onChange={ev=>setReason(ev.target.value)} autoComplete="off"/></label>
        <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||!reason.trim()}><Check aria-hidden="true"/>{t.confirm}</button>
         <button type="button" className={styles.secondary} onClick={()=>setRemoving("")}><X aria-hidden="true"/>{t.cancel}</button></div></form>:
-      <div className={styles.actions}>
+      <div className={q.rowActions}>
        {e.state==="WAITING"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"CALL")}><PhoneCall aria-hidden="true"/>{e.calledAt?t.recall:t.call}</button>}
        {e.state==="CALLED"&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void act(e,"START")}><Play aria-hidden="true"/>{t.start}</button>}
-       {e.state==="IN_CONSULTATION"&&<Link href={href} className={styles.primary} onClick={()=>setPatientHandoff(e.patientId)}><UserRound aria-hidden="true"/>{t.resume}</Link>}
+       {e.state==="IN_CONSULTATION"&&<Link href={CLINICAL_WORKSPACE_ROUTE} prefetch={false} className={styles.primary} onNavigate={ev=>{if(!prepareChart(e))ev.preventDefault();}}><Stethoscope aria-hidden="true"/>{t.resume}</Link>}
        {e.state==="IN_CONSULTATION"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void act(e,"COMPLETE")}><Check aria-hidden="true"/>{t.complete}</button>}
        {e.state==="WAITING"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void act(e,"START")}><Play aria-hidden="true"/>{t.start}</button>}
        {e.state==="CALLED"&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void act(e,"NO_ANSWER")}><PhoneMissed aria-hidden="true"/>{t.noAnswer}</button>}
        <button type="button" className={styles.secondary} aria-expanded={viewing===e.entryId} onClick={()=>setViewing(viewing===e.entryId?"":e.entryId)}><ClipboardList aria-hidden="true"/>{viewing===e.entryId?t.hide:t.view}</button>
        <button type="button" className={styles.secondary} disabled={busy} onClick={()=>{setRemoving(e.entryId);setReason("");}}><UserX aria-hidden="true"/>{t.remove}</button>
       </div>}
-     {viewing===e.entryId&&<TriageRecord entryId={e.entryId} lang={lang}/>}
+     {viewing===e.entryId&&<QueueTriageRecord entryId={e.entryId} lang={lang}/>}
     </li>;})}</ol>
   </>}
  </section>;

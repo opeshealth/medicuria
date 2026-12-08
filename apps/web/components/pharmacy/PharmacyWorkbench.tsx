@@ -14,6 +14,7 @@ import {bff,uuid} from "../../lib/clinical-bff";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import styles from "./pharmacy.module.css";
+import {stashOrder,takeOrder,stashDispense,takeDispense,clearPharmacySelection} from "./task-context";
 import {PharmacySettings} from "./PharmacySettings";
 import {LabelSheet,ManifestSheet,PRINT_TEXT} from "./PharmacyPrints";
 import {CheckField,Field,FormActions,FormSection,RequiredNote} from "../dashboards/kit/Form";
@@ -80,15 +81,6 @@ type T=(typeof dict)["en"];
 type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<boolean>;busy:boolean;setNotice:(s:string)=>void};
 const s=(v:unknown)=>v==null?"":String(v);
 const qty=/^[0-9]{1,14}([.][0-9]{1,4})?$/;
-// Worklist > record hand-off: the selected order is held in memory for one read across the client-side navigation to S02.
-// It never goes in the URL or in browser storage (no patient-linked identifiers in URLs, logs or storage); a reload starts empty.
-type Handoff={order:string;product:string;quantity:string;unit:string};
-let handoff:Handoff|null=null;
-function stashOrder(r:Row){handoff={order:s(r.orderRef),product:s(r.productCode),quantity:s(r.quantity),unit:s(r.unit)};}
-function takeOrder():Handoff|null{const h=handoff;handoff=null;return h&&uuid.test(h.order)?h:null;}
-let dispenseHandoff:{id:string;at:number}|null=null;
-function stashDispense(value:unknown){const id=s(value);dispenseHandoff=uuid.test(id)?{id:id.toLowerCase(),at:Date.now()}:null;}
-function takeDispense(){const value=dispenseHandoff;dispenseHandoff=null;return value&&Date.now()-value.at<120000?value.id:"";}
 // The queue's "not set up" state opens the release screen on its settings tab: one read, in memory only.
 let settingsTabHandoff=false;
 function openSettingsTab(){settingsTabHandoff=true;}
@@ -213,7 +205,7 @@ let pharmacyResetBound=false;
 function ensurePharmacySessionReset(){
  if(pharmacyResetBound||typeof window==="undefined")return;
  pharmacyResetBound=true;
- window.addEventListener("medicuria:session-reset",()=>{medicineRead=null;handoff=null;dispenseHandoff=null;});
+ window.addEventListener("medicuria:session-reset",()=>{medicineRead=null;clearPharmacySelection();});
 }
 function readMedicines(){
  ensurePharmacySessionReset();
@@ -253,7 +245,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
  const {value:reads,track,reset}=useListReads(),[attempt,setAttempt]=useState(0);
  useEffect(()=>{admissionDenied.current=false;setBlocked("");setNotice("");return()=>{admissionDenied.current=true;reset();};},[screen,reset]);
  const explain=useCallback((status:number,error:string,action=false)=>{
-  if(status===401||(status===403&&!(action&&(error==="permission_denied"||error.endsWith("_must_be_independent"))))||error==="module_not_authorized"||error==="cell_not_integrated"){admissionDenied.current=true;handoff=null;dispenseHandoff=null;}
+  if(status===401||(status===403&&!(action&&(error==="permission_denied"||error.endsWith("_must_be_independent"))))||error==="module_not_authorized"||error==="cell_not_integrated"){admissionDenied.current=true;clearPharmacySelection();}
   if(error==="module_not_authorized"){setBlocked("dark");return;}
   if(error==="cell_not_integrated"){setBlocked("nocell");return;}
   if(status===401){setBlocked("signin");return;}
@@ -379,7 +371,7 @@ function Workbench({t,get,post,busy,setNotice}:Props){
  const {ask,dialog}=useConfirmDialog(lang);
  const [f,setF]=useState(()=>emptyOrderDraft()),[errors,setErrors]=useState<Err>({});
  const [rows,setRows]=useState<Row[]|null>(null),[subs,setSubs]=useState<Row[]|null>(null);
- const orderRead=useRef(0),activeOrder=useRef("");
+ const orderRead=useRef(0),activeOrder=useRef(""),initialOrder=useRef("");
  const [queue]=useList(get,"queue");
  const [stock]=useList(get,"stock");
  const checks=useCodes(get,"PREPARATION_CHECKS","DEFAULT");
@@ -387,7 +379,7 @@ function Workbench({t,get,post,busy,setNotice}:Props){
  // Changing prescription removes the previous record's actionable review links.
  const set=(k:keyof typeof f)=>(v:string)=>{
   setErrors(x=>({...x,[k]:""}));
-  if(k==="order"){const normalized=v.toLowerCase();if(activeOrder.current===normalized){setF(x=>({...x,order:v}));return;}orderRead.current++;activeOrder.current=normalized;setRows(null);setSubs(null);setErrors({});setF(emptyOrderDraft(v));}
+  if(k==="order"){initialOrder.current="";const normalized=v.toLowerCase();if(activeOrder.current===normalized){setF(x=>({...x,order:v}));return;}orderRead.current++;activeOrder.current=normalized;setRows(null);setSubs(null);setErrors({});setF(emptyOrderDraft(v));}
   else setF(x=>({...x,[k]:v}));
  };
  const load=useCallback(async()=>{
@@ -403,7 +395,16 @@ function Workbench({t,get,post,busy,setNotice}:Props){
   setRows(r);
  },[get,f.order,setNotice,t.invalid]);
  useEffect(()=>()=>{orderRead.current++;},[]);
- useEffect(()=>{const h=takeOrder();if(h){activeOrder.current=h.order.toLowerCase();setF(x=>({...x,...h}));}},[]);
+ useEffect(()=>{
+  initialOrder.current ||= takeOrder();
+  if(!initialOrder.current||!queue)return;
+  const selected=queue.find(row=>s(row.orderRef).toLowerCase()===initialOrder.current);
+  initialOrder.current="";
+  if(!selected){setNotice(lang==="fr"?"L’ordonnance choisie ne figure plus dans la file.":"The selected prescription is no longer in the queue.");return;}
+  const order=s(selected.orderRef).toLowerCase();
+  activeOrder.current=order;
+  setF({...emptyOrderDraft(order),product:s(selected.productCode),quantity:s(selected.quantity),unit:s(selected.unit)});
+ },[queue,lang,setNotice]);
  // A newly chosen or handed-over prescription reads its dispenses and substitutions without a second click.
  useEffect(()=>{void load();},[load]);
  const choose=(value:string)=>{

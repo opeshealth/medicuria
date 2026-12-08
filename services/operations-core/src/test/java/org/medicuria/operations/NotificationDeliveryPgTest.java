@@ -375,6 +375,11 @@ final class NotificationDeliveryPgTest {
   Function<OperationWorkflow.Actor,List<Object>> seen=x->rig.svc.inbox(x,null,null,50).stream().map(m->m.get("item_id")).toList();
   assertTrue(seen.apply(accountable).contains(urgent));assertFalse(seen.apply(accountable).contains(routine));
   assertTrue(seen.apply(own).contains(urgent));assertEquals(List.of(),seen.apply(other));
+  assertEquals(List.of(urgent),rig.svc.inbox(own,null,null,1,urgent).stream().map(row->row.get("item_id")).toList());
+  assertTrue(rig.svc.inbox(other,null,null,1,urgent).isEmpty());
+  assertTrue(rig.svc.inbox(accountable,null,null,1,routine).isEmpty());
+  var otherFacility=new OperationWorkflow.Actor(own.actor(),cell,UUID.randomUUID(),Set.of("m37:inbox"));
+  assertTrue(rig.svc.inbox(otherFacility,null,null,1,urgent).isEmpty());
   assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(other,urgent));
   assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(accountable,routine));
   // no dispatcher running at all: the sweep needs the database only

@@ -17067,6 +17067,7 @@
         "document",
         "patient",
         "encounter",
+        "provider",
         "specimen",
         "labResults",
         "labSafety",
@@ -17076,6 +17077,7 @@
         "document",
         "patient",
         "encounter",
+        "provider",
         "specimen",
         "labResults",
         "labSafety",
@@ -17188,6 +17190,7 @@
       "groupKeys": [
         "document",
         "patient",
+        "encounter",
         "allergy",
         "prescription",
         "provider",
@@ -17196,6 +17199,7 @@
       "fieldGroups": [
         "document",
         "patient",
+        "encounter",
         "allergy",
         "prescription",
         "provider",
@@ -17312,6 +17316,7 @@
         "patient",
         "encounter",
         "discharge",
+        "provider",
         "signature"
       ],
       "fieldGroups": [
@@ -17319,6 +17324,7 @@
         "patient",
         "encounter",
         "discharge",
+        "provider",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -17369,6 +17375,7 @@
       "groupKeys": [
         "document",
         "patient",
+        "encounter",
         "provider",
         "referral",
         "clinical",
@@ -17377,6 +17384,7 @@
       "fieldGroups": [
         "document",
         "patient",
+        "encounter",
         "provider",
         "referral",
         "clinical",
@@ -17549,7 +17557,9 @@
       "canonicalPrintCode": "P12",
       "groupKeys": [
         "document",
+        "docControl",
         "patient",
+        "guardian",
         "encounter",
         "consent",
         "provider",
@@ -17557,7 +17567,9 @@
       ],
       "fieldGroups": [
         "document",
+        "docControl",
         "patient",
+        "guardian",
         "encounter",
         "consent",
         "provider",
@@ -17672,6 +17684,7 @@
         "patient",
         "encounter",
         "transfusion",
+        "vitals",
         "signature"
       ],
       "fieldGroups": [
@@ -17679,6 +17692,7 @@
         "patient",
         "encounter",
         "transfusion",
+        "vitals",
         "signature"
       ],
       "audience": "Clinical staff",
@@ -17899,11 +17913,13 @@
       "canonicalPrintCode": "P15",
       "groupKeys": [
         "document",
+        "facility",
         "purchase",
         "signature"
       ],
       "fieldGroups": [
         "document",
+        "facility",
         "purchase",
         "signature"
       ],
@@ -17954,12 +17970,14 @@
       "canonicalPrintCode": "P16",
       "groupKeys": [
         "document",
+        "facility",
         "goodsReceipt",
         "operationInventory",
         "signature"
       ],
       "fieldGroups": [
         "document",
+        "facility",
         "goodsReceipt",
         "operationInventory",
         "signature"
@@ -18011,13 +18029,17 @@
       "canonicalPrintCode": "P17",
       "groupKeys": [
         "document",
+        "patient",
         "mortuary",
+        "custodyHandover",
         "identity",
         "signature"
       ],
       "fieldGroups": [
         "document",
+        "patient",
         "mortuary",
+        "custodyHandover",
         "identity",
         "signature"
       ],
@@ -18068,12 +18090,16 @@
       "canonicalPrintCode": "P18",
       "groupKeys": [
         "document",
+        "facility",
+        "docControl",
         "audit",
         "privacy",
         "signature"
       ],
       "fieldGroups": [
         "document",
+        "facility",
+        "docControl",
         "audit",
         "privacy",
         "signature"

@@ -40,9 +40,9 @@ type AllergyItem={clinicalStatus:string|null;verificationStatus:string;criticali
 type Diagnosis={diagnosisId:string;code:string;display:string;certainty?:string;role?:string;status:string};
 type MedOrder={orderId:string;medication:string;doseLine:string;status:string;openStop:boolean;reviewRequired:boolean};
 type DispenseRow={dispenseId:string;status:string;quantity:string;unit:string;handedOverAt:string|null;handedOverQuantity:string|null;handedOverUnit:string|null};
-type LabOrder={orderId:string;status:string;tests:string[];specimenStatus:string|null};
+type LabOrder={orderId:string;encounter:string;requestedAt:string;status:string;tests:string[];specimenStatus:string|null};
 type LabResult={resultId:string;testCode:string;analyteCode:string;value:string;unit:string;interpretation:string;status:string};
-type ImagingReq={requestId:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;lifecycleState:string};
+type ImagingReq={requestId:string;encounter:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;lifecycleState:string};
 type ImagingRes={id:string;requestId:string;accessionNumber:string;procedureDisplay:string;criticalFinding:boolean;verifiedAt:string|null;kind:string};
 type ReferralRow={id:string;status:string;urgency:string;side:string;updatedAt:string|null};
 type AppointmentRow={id:string;status:string;startsAt:string|null;resourceCode:string};
@@ -72,58 +72,58 @@ const NOTE_SECTIONS:Record<string,{en:string;fr:string}>={
 
 const T={
  en:{
-  chart:"Patient chart for this visit",bed:"Bed",outpatient:"Outpatient, no bed",print:"Print summary",
+  chart:"Patient chart",thisVisit:"This visit",otherVisit:"Another visit",unknownVisit:"Visit unconfirmed",visit:"Visit",bed:"Bed",outpatient:"Outpatient, no bed",print:"Print summary",
   allergies:"Active allergies",high:"high risk",
   steps:"Consultation steps",
   a_vitals:"Record vitals",a_note:"Write note",a_dx:"Record diagnosis",a_rx:"Prescribe",a_lab:"Order lab test",a_img:"Order imaging",
   a_allergy:"Allergies",a_followup:"Book follow-up",a_refer:"Refer",a_discharge:"Finish visit",
   tabsLabel:"Chart sections",
   tab_vitals:"Vitals",tab_notes:"Notes and diagnoses",tab_meds:"Medicines",tab_diagnostics:"Lab and imaging",tab_followup:"Referrals and follow-up",
-  vitals:"Latest vitals",noVitals:"No vitals recorded for this visit yet.",trend:"Trend",chartFor:"Show trend for",systolic:"Systolic",diastolic:"Diastolic",
+  vitals:"Latest vitals for this visit",noVitals:"No vitals recorded for this visit yet.",trend:"Trend",chartFor:"Show trend for",systolic:"Systolic",diastolic:"Diastolic",
   alerts:"Needs attention",unverified:"Not yet verified",critical:"Critical value",critNote:"recorded as critical",
-  diagnoses:"Active diagnoses",noDiagnoses:"No active diagnosis recorded for this visit.",
+  diagnoses:"Active diagnoses for this visit",noDiagnoses:"No active diagnosis recorded for this visit.",
   dxCode:"Code",dxDisplay:"Diagnosis",dxCertainty:"Certainty",dxRole:"Role",status:"Status",
-  notes:"Clinical notes",noNotes:"No notes yet for this visit.",readNote:"Read note",hideNote:"Hide note",openEditor:"Open note",
+  notes:"Clinical notes for this visit",noNotes:"No notes yet for this visit.",readNote:"Read note",hideNote:"Hide note",openEditor:"Open note",
   noteLoading:"Opening the note.",noteFailed:"This note could not be opened. Try again.",confidential:"Confidential",noteBody:"Note text",noteAuthor:"Written by",
-  meds:"Medicines and dispensing",noMeds:"No medicine prescribed for this patient.",
+  meds:"Medicines and dispensing across visits",noMeds:"No medicine prescribed for this patient.",
   colMed:"Medicine",colDose:"Dose, route, frequency",colOrderStatus:"Prescription",colDispense:"Pharmacy",colHandover:"Given to patient",colOpen:"Open",
-  openOrder:"View prescription",noDispense:"Not yet dispensed",handedOver:"Given",openStop:"Stop requested",reviewReq:"Review needed",
-  labTitle:"Laboratory tests and verified results",noLab:"No laboratory test requested for this patient.",labRef:"Request ref.",
+  openOrder:"View prescription",detailNotLoaded:"Details not loaded",detailsUnavailable:"Details unavailable",noDispense:"Not yet dispensed",handedOver:"Given",openStop:"Stop requested",reviewReq:"Review needed",
+  labTitle:"Laboratory orders and verified results across visits",noLab:"No laboratory test requested for this patient.",labRef:"Request ref.",
   colTests:"Test",colAnalyte:"Measure",colValue:"Result",colUnit:"Unit",colInterp:"Reading",colOrderStep:"Progress",colSpecimen:"Sample",
   noResults:"Waiting for verified results.",viewReport:"View report",
-  imgTitle:"Imaging requests and verified reports",noImg:"No imaging request or report for this patient.",
+  imgTitle:"Imaging worklist for this patient across visits",noImg:"No matching imaging record in the loaded worklists.",
   colAccession:"Request number",colProcedure:"Examination",colModality:"Type",colLifecycle:"Progress",colFinding:"Report",
   criticalFinding:"Critical finding",verifiedReport:"Verified report",
-  refTitle:"Referrals",noRefs:"No referral for this patient.",colUrgency:"Urgency",colSide:"Direction",colUpdated:"Updated",
-  apptTitle:"Appointments",noAppts:"No appointment booked for this patient.",colWhen:"Starts",colResource:"Clinic",
+  refTitle:"Referral worklist for this patient across visits",noRefs:"No matching referral in the loaded worklist.",colUrgency:"Urgency",colSide:"Direction",colUpdated:"Updated",
+  apptTitle:"Appointment worklist for this patient across visits",noAppts:"No matching appointment in the loaded worklist.",colWhen:"Starts",colResource:"Clinic",
   loading:"Loading this section.",denied:"Your role cannot see this section.",unavailable:"This section could not be loaded.",retry:"Try again",
   stage_REQUESTED:"Requested",stage_COLLECTED:"Collected",stage_RECEIVED:"Received",stage_PROCESSED:"Processed",stage_VERIFIED:"Verified"
  },
  fr:{
-  chart:"Dossier du patient pour cette consultation",bed:"Lit",outpatient:"Ambulatoire, sans lit",print:"Imprimer le résumé",
+  chart:"Dossier du patient",thisVisit:"Cette consultation",otherVisit:"Autre consultation",unknownVisit:"Consultation non confirmée",visit:"Consultation",bed:"Lit",outpatient:"Ambulatoire, sans lit",print:"Imprimer le résumé",
   allergies:"Allergies actives",high:"risque élevé",
   steps:"Étapes de la consultation",
   a_vitals:"Saisir les constantes",a_note:"Rédiger la note",a_dx:"Saisir le diagnostic",a_rx:"Prescrire",a_lab:"Demander une analyse",a_img:"Demander une imagerie",
   a_allergy:"Allergies",a_followup:"Programmer le suivi",a_refer:"Orienter",a_discharge:"Terminer la consultation",
   tabsLabel:"Sections du dossier",
   tab_vitals:"Constantes",tab_notes:"Notes et diagnostics",tab_meds:"Médicaments",tab_diagnostics:"Laboratoire et imagerie",tab_followup:"Orientations et suivi",
-  vitals:"Dernières constantes",noVitals:"Aucune constante enregistrée pour cette consultation.",trend:"Tendance",chartFor:"Afficher la tendance de",systolic:"Systolique",diastolic:"Diastolique",
+  vitals:"Dernières constantes de cette consultation",noVitals:"Aucune constante enregistrée pour cette consultation.",trend:"Tendance",chartFor:"Afficher la tendance de",systolic:"Systolique",diastolic:"Diastolique",
   alerts:"À surveiller",unverified:"Non vérifiée",critical:"Valeur critique",critNote:"valeur enregistrée comme critique",
-  diagnoses:"Diagnostics actifs",noDiagnoses:"Aucun diagnostic actif enregistré pour cette consultation.",
+  diagnoses:"Diagnostics actifs de cette consultation",noDiagnoses:"Aucun diagnostic actif enregistré pour cette consultation.",
   dxCode:"Code",dxDisplay:"Diagnostic",dxCertainty:"Certitude",dxRole:"Rôle",status:"Statut",
-  notes:"Notes cliniques",noNotes:"Aucune note pour cette consultation.",readNote:"Lire la note",hideNote:"Masquer la note",openEditor:"Ouvrir la note",
+  notes:"Notes cliniques de cette consultation",noNotes:"Aucune note pour cette consultation.",readNote:"Lire la note",hideNote:"Masquer la note",openEditor:"Ouvrir la note",
   noteLoading:"Ouverture de la note.",noteFailed:"Cette note n’a pas pu être ouverte. Réessayez.",confidential:"Confidentielle",noteBody:"Texte de la note",noteAuthor:"Rédigée par",
-  meds:"Médicaments et dispensation",noMeds:"Aucun médicament prescrit à ce patient.",
+  meds:"Médicaments et dispensation, toutes consultations",noMeds:"Aucun médicament prescrit à ce patient.",
   colMed:"Médicament",colDose:"Dose, voie, fréquence",colOrderStatus:"Prescription",colDispense:"Pharmacie",colHandover:"Remis au patient",colOpen:"Ouvrir",
-  openOrder:"Voir la prescription",noDispense:"Pas encore dispensé",handedOver:"Remis",openStop:"Arrêt demandé",reviewReq:"Revue nécessaire",
-  labTitle:"Analyses de laboratoire et résultats vérifiés",noLab:"Aucune analyse demandée pour ce patient.",labRef:"Demande réf.",
+  openOrder:"Voir la prescription",detailNotLoaded:"Détails non chargés",detailsUnavailable:"Détails indisponibles",noDispense:"Pas encore dispensé",handedOver:"Remis",openStop:"Arrêt demandé",reviewReq:"Revue nécessaire",
+  labTitle:"Analyses et résultats vérifiés, toutes consultations",noLab:"Aucune analyse demandée pour ce patient.",labRef:"Demande réf.",
   colTests:"Analyse",colAnalyte:"Mesure",colValue:"Résultat",colUnit:"Unité",colInterp:"Lecture",colOrderStep:"Avancement",colSpecimen:"Prélèvement",
   noResults:"En attente de résultats vérifiés.",viewReport:"Voir le compte rendu",
-  imgTitle:"Demandes d’imagerie et comptes rendus vérifiés",noImg:"Aucune demande ni compte rendu d’imagerie pour ce patient.",
+  imgTitle:"Liste d’imagerie du patient, toutes consultations",noImg:"Aucun dossier correspondant dans les listes chargées.",
   colAccession:"Numéro de demande",colProcedure:"Examen",colModality:"Type",colLifecycle:"Avancement",colFinding:"Compte rendu",
   criticalFinding:"Résultat critique",verifiedReport:"Compte rendu vérifié",
-  refTitle:"Orientations",noRefs:"Aucune orientation pour ce patient.",colUrgency:"Urgence",colSide:"Sens",colUpdated:"Mise à jour",
-  apptTitle:"Rendez-vous",noAppts:"Aucun rendez-vous pour ce patient.",colWhen:"Début",colResource:"Consultation",
+  refTitle:"Orientations du patient, toutes consultations",noRefs:"Aucune orientation correspondante dans la liste chargée.",colUrgency:"Urgence",colSide:"Sens",colUpdated:"Mise à jour",
+  apptTitle:"Rendez-vous du patient, toutes consultations",noAppts:"Aucun rendez-vous correspondant dans la liste chargée.",colWhen:"Début",colResource:"Consultation",
   loading:"Chargement de cette section.",denied:"Votre rôle ne permet pas de voir cette section.",unavailable:"Cette section n’a pas pu être chargée.",retry:"Réessayer",
   stage_REQUESTED:"Demandé",stage_COLLECTED:"Prélevé",stage_RECEIVED:"Reçu",stage_PROCESSED:"Traité",stage_VERIFIED:"Vérifié"
  }
@@ -217,7 +217,8 @@ function labStageIndex(status:string):number{
  if(s==="PROCESSED"||s==="ENTERED")return 3;
  if(s==="RECEIVED")return 2;
  if(s==="COLLECTED")return 1;
- return 0;
+ if(s==="REQUESTED"||s==="ACCEPTED")return 0;
+ return -1;
 }
 
 function interpTone(code:string):Tone|undefined{
@@ -266,12 +267,12 @@ export default function ConsultationOverview({
  // Medications & Dispensing state
  const [medStatus,setMedStatus]=useState<ReadStatus>("loading");
  const [medOrders,setMedOrders]=useState<MedOrder[]>([]);
- const [dispenses,setDispenses]=useState<Record<string,DispenseRow[]>>({});
+ const [dispenses,setDispenses]=useState<Record<string,DispenseRow[]|null>>({});
 
  // Lab & Imaging state
  const [labStatus,setLabStatus]=useState<ReadStatus>("loading");
  const [labOrders,setLabOrders]=useState<LabOrder[]>([]);
- const [labResults,setLabResults]=useState<Record<string,LabResult[]>>({});
+ const [labResults,setLabResults]=useState<Record<string,LabResult[]|null>>({});
  const [imgStatus,setImgStatus]=useState<ReadStatus>("loading");
  const [imgRequests,setImgRequests]=useState<ImagingReq[]>([]);
  const [imgResults,setImgResults]=useState<ImagingRes[]>([]);
@@ -293,6 +294,8 @@ export default function ConsultationOverview({
   if(!uuid.test(patientId)||!uuid.test(encounterId))return;
   const abort=new AbortController(),{signal}=abort;
   const pidLower=patientId.toLowerCase();
+  // These two reads are patient-scoped. Ignore an explicitly inconsistent patient on a returned row.
+  const belongsToPatient=(row:Record<string,unknown>)=>!str(row.patientId)||str(row.patientId).toLowerCase()===pidLower;
 
   // Audit SY-11: a timed refresh keeps what is on screen (open notes, chosen chart) and replaces it when the new answers arrive;
   // only a different patient or visit starts again from empty.
@@ -366,7 +369,7 @@ export default function ConsultationOverview({
     if(r.status!==200){setMedStatus("unavailable");return;}
     const list=listFrom(r.body,["items","orders"]);
     if(!list){setMedStatus("unavailable");return;}
-    const parsed:MedOrder[]=list.map(o=>{
+    const parsed:MedOrder[]=list.filter(belongsToPatient).map(o=>{
      const fhir=o.fhir&&typeof o.fhir==="object"?o.fhir as Record<string,unknown>:null;
      const ref=fhir?.medicationReference&&typeof fhir.medicationReference==="object"?fhir.medicationReference as Record<string,unknown>:null;
      return {
@@ -384,9 +387,9 @@ export default function ConsultationOverview({
      const subset=parsed.slice(0,12);
      await Promise.allSettled(subset.map(async ord=>{
       const dr=await fetchStatus("/api/pharmacy/proxy/orders/"+encodeURIComponent(ord.orderId)+"/dispenses",signal);
-      if(signal.aborted||dr.status!==200)return;
-      const dlist=listFrom(dr.body,["dispenses","items"]);
-      if(!dlist)return;
+      if(signal.aborted)return;
+      const dlist=dr.status===200?listFrom(dr.body,["dispenses","items"]):null;
+      if(!dlist){setDispenses(prev=>({...prev,[ord.orderId]:null}));return;}
       const mapped:DispenseRow[]=dlist.map(d=>({
        dispenseId:str(d.dispenseId)||str(d.id),
        status:str(d.status)||"—",
@@ -408,12 +411,14 @@ export default function ConsultationOverview({
     if(r.status!==200){setLabStatus("unavailable");return;}
     const list=listFrom(r.body,["orders","items"]);
     if(!list){setLabStatus("unavailable");return;}
-    const parsed:LabOrder[]=list.map(o=>{
+    const parsed:LabOrder[]=list.filter(belongsToPatient).map(o=>{
      const specs=Array.isArray(o.specimens)?o.specimens.filter((x):x is Record<string,unknown>=>Boolean(x&&typeof x==="object")):[];
-     const tests=Array.isArray(o.tests)?o.tests.map(x=>typeof x==="string"?x:str((x as Record<string,unknown>)?.testCode)).filter(Boolean):[];
+     const testRows=Array.isArray(o.testCodes)?o.testCodes:o.tests;
+     const tests=Array.isArray(testRows)?testRows.map(x=>typeof x==="string"?x:str((x as Record<string,unknown>)?.testCode)).filter(Boolean):[];
      return {
       orderId:str(o.orderId)||str(o.id),
-      status:str(o.status)||"REQUESTED",
+      encounter:str(o.encounterId),requestedAt:str(o.requestedAt),
+      status:str(o.status),
       tests,
       specimenStatus:specs.length?specs.map(sp=>str(sp.status)).filter(Boolean).join(", "):str(o.specimenStatus)||null
      };
@@ -423,10 +428,10 @@ export default function ConsultationOverview({
     const subset=parsed.slice(0,10);
     await Promise.allSettled(subset.map(async ord=>{
      const rr=await fetchStatus("/api/lab/proxy/orders/"+encodeURIComponent(ord.orderId)+"/results",signal);
-     if(signal.aborted||rr.status!==200)return;
-     const rlist=listFrom(rr.body,["results","items"]);
-     if(!rlist)return;
-     const mapped:LabResult[]=rlist.map(res=>({
+     if(signal.aborted)return;
+     const rlist=rr.status===200?listFrom(rr.body,["results","items"]):null;
+     if(!rlist){setLabResults(prev=>({...prev,[ord.orderId]:null}));return;}
+     const mapped:LabResult[]=rlist.filter(res=>res.status==="VERIFIED").map(res=>({
       resultId:str(res.resultId)||str(res.id),
       testCode:str(res.testCode),
       analyteCode:str(res.analyteCode),
@@ -455,6 +460,7 @@ export default function ConsultationOverview({
     const resList=resR.status===200?listFrom(resR.body,["items","results"])??[]:[];
     setImgRequests(reqList.filter(x=>(str(x.patientId)||str(x.patient_id)).toLowerCase()===pidLower).map(x=>({
      requestId:str(x.requestId)||str(x.request_id),
+     encounter:str(x.encounterId)||str(x.encounter_id),
      accessionNumber:str(x.accessionNumber)||str(x.accession_number),
      procedureDisplay:str(x.procedureDisplay)||str(x.procedure_display)||str(x.procedureCode)||"—",
      modalityCode:str(x.modalityCode)||str(x.modality_code)||"—",
@@ -496,11 +502,11 @@ export default function ConsultationOverview({
     if(r.status!==200){setApptStatus("unavailable");return;}
     const list=listFrom(r.body,["items","appointments"]);
     if(!list){setApptStatus("unavailable");return;}
-    setAppointments(list.filter(x=>(str(x.patientRef)||str(x.patientId)).toLowerCase()===pidLower).map(x=>({
+    setAppointments(list.filter(x=>(str(x.patient_ref)||str(x.patientRef)||str(x.patientId)).toLowerCase()===pidLower).map(x=>({
      id:str(x.appointmentId)||str(x.id),
      status:str(x.status)||"—",
-     startsAt:str(x.startsAt)||null,
-     resourceCode:str(x.resourceCode)||str(x.clinicCode)||"—"
+     startsAt:str(x.starts_at)||str(x.startsAt)||null,
+     resourceCode:str(x.resource_code)||str(x.resourceCode)||str(x.clinicCode)||"—"
     })));
     setApptStatus("ready");
    });
@@ -568,7 +574,7 @@ export default function ConsultationOverview({
  }),[patientId,encounterId,identity,locale,placement,t.bed,t.outpatient,liveAllergies,activeDx,medOrders]);
 
  const diagCount=(labStatus==="ready"?labOrders.length:0)+(imgStatus==="ready"?imgRequests.length+imgResults.length:0);
- const hasCritDiag=imgResults.some(r=>r.criticalFinding)||Object.values(labResults).some(list=>list.some(r=>interpTone(r.interpretation)==="urgent"));
+ const hasCritDiag=imgResults.some(r=>r.criticalFinding)||Object.values(labResults).some(list=>list?.some(r=>interpTone(r.interpretation)==="urgent"));
  const followupCount=(refStatus==="ready"?referrals.length:0)+(apptStatus==="ready"?appointments.length:0);
 
  const tabItems:TabItem<TabKey>[]=[
@@ -579,6 +585,7 @@ export default function ConsultationOverview({
   {key:"followup",label:t.tab_followup,count:(refStatus==="ready"||apptStatus==="ready")?followupCount:undefined},
  ];
 
+ const visitLabel=(id:string)=>!uuid.test(id)?t.unknownVisit:id.toLowerCase()===encounterId.toLowerCase()?t.thisVisit:t.otherVisit;
  const retry=<button type="button" className="button-secondary" onClick={()=>setReload(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.retry}</button>;
  /** Loading, not permitted and failed are three different messages; a failed read is never shown as an empty list. */
  const notReady=(status:ReadStatus)=>status==="loading"?<StateMessage kind="loading" message={t.loading}/>
@@ -684,7 +691,8 @@ export default function ConsultationOverview({
     <div className="cvw-table-wrap"><table className="cvw-table">
      <thead><tr><th scope="col">{t.colMed}</th><th scope="col">{t.colDose}</th><th scope="col">{t.colOrderStatus}</th><th scope="col">{t.colDispense}</th><th scope="col">{t.colHandover}</th><th scope="col">{t.colOpen}</th></tr></thead>
      <tbody>{medOrders.map(o=>{
-      const latestD=(dispenses[o.orderId]??[])[0]??null;
+      const history=dispenses[o.orderId];
+      const latestD=history?.[0];
       const orderHref=safeHref("M08-S05",{patientId,order:o.orderId});
       return <tr key={o.orderId}>
        <td><strong>{o.medication}</strong></td>
@@ -694,9 +702,9 @@ export default function ConsultationOverview({
         {o.openStop&&<Badge tone="urgent">{t.openStop}</Badge>}
         {o.reviewRequired&&<Badge tone="warning">{t.reviewReq}</Badge>}
        </span></td>
-       <td>{latestD?<Badge>{stateLabel(latestD.status,locale)}</Badge>:<span className="cvw-muted">{t.noDispense}</span>}</td>
+       <td>{latestD?<Badge>{stateLabel(latestD.status,locale)}</Badge>:<span className="cvw-muted">{history===undefined?t.detailNotLoaded:history===null?t.detailsUnavailable:t.noDispense}</span>}</td>
        <td>{latestD?.handedOverAt?<span>{t.handedOver}: {latestD.handedOverQuantity??latestD.quantity} {latestD.handedOverUnit??latestD.unit} · {showTime(latestD.handedOverAt)}</span>:"—"}</td>
-       <td>{orderHref&&<Link href={orderHref} className="cvw-secondary cvw-noprint" onClick={()=>handoffContext()}><Pill aria-hidden="true"/>{t.openOrder}</Link>}</td>
+       <td>{orderHref&&<Link href={orderHref} className="cvw-secondary cvw-noprint"><Pill aria-hidden="true"/>{t.openOrder}</Link>}</td>
       </tr>;})}</tbody>
     </table></div>}
   </TabPanel>
@@ -707,7 +715,7 @@ export default function ConsultationOverview({
     {labStatus!=="ready"?notReady(labStatus):labOrders.length===0?nothing(t.noLab):
      <div className="cvw-cards">{labOrders.map(ord=>{
       const stageIdx=labStageIndex(ord.status);
-      const resList=(labResults[ord.orderId]??[]).filter(r=>r.status.toUpperCase()==="VERIFIED"||r.status.toUpperCase()==="AMENDED"||!r.status);
+      const resList=labResults[ord.orderId];
       const reportHref=safeHref("M11-S09",{patientId,order:ord.orderId});
       return <article key={ord.orderId} className="cvw-card">
        <div className="cvw-card-head">
@@ -716,14 +724,16 @@ export default function ConsultationOverview({
          {ord.specimenStatus&&<span className="cvw-muted"> · {t.colSpecimen}: {ord.specimenStatus.split(", ").map(s=>stateLabel(s,locale)).join(", ")}</span>}
         </div>
         <div className="cvw-tags">
+         <Badge>{visitLabel(ord.encounter)}</Badge>
+         {ord.requestedAt&&<span className="cvw-muted">{showTime(ord.requestedAt)}</span>}
          <Badge>{stateLabel(ord.status,locale)}</Badge>
-         {reportHref&&<Link href={reportHref} className="cvw-secondary cvw-noprint" onClick={()=>handoffContext()}><FileText aria-hidden="true"/>{t.viewReport}</Link>}
+         {reportHref&&<Link href={reportHref} className="cvw-secondary cvw-noprint"><FileText aria-hidden="true"/>{t.viewReport}</Link>}
         </div>
        </div>
        <ol className="cvw-stepper" aria-label={t.colOrderStep}>
         {LAB_STAGES.map((st,i)=><li key={st}><Badge tone={i<=stageIdx?"good":undefined}>{t[`stage_${st}`]}</Badge></li>)}
        </ol>
-       {resList.length===0?<p className="cvw-muted">{t.noResults}</p>:
+       {!resList?.length?<p className="cvw-muted">{resList===undefined?t.detailNotLoaded:resList===null?t.detailsUnavailable:t.noResults}</p>:
         <div className="cvw-table-wrap"><table className="cvw-table">
          <thead><tr><th scope="col">{t.colTests}</th><th scope="col">{t.colAnalyte}</th><th scope="col">{t.colValue}</th><th scope="col">{t.colUnit}</th><th scope="col">{t.colInterp}</th></tr></thead>
          <tbody>{resList.map(r=><tr key={r.resultId||`${r.testCode}-${r.analyteCode}`}>
@@ -741,12 +751,12 @@ export default function ConsultationOverview({
     <h3 className="cvw-h"><ScanLine aria-hidden="true"/>{t.imgTitle}</h3>
     {imgStatus!=="ready"?notReady(imgStatus):imgRequests.length===0&&imgResults.length===0?nothing(t.noImg):
      <div className="cvw-table-wrap"><table className="cvw-table">
-      <thead><tr><th scope="col">{t.colAccession}</th><th scope="col">{t.colProcedure}</th><th scope="col">{t.colModality}</th><th scope="col">{t.colLifecycle}</th><th scope="col">{t.colFinding}</th></tr></thead>
+      <thead><tr><th scope="col">{t.colAccession}</th><th scope="col">{t.visit}</th><th scope="col">{t.colProcedure}</th><th scope="col">{t.colModality}</th><th scope="col">{t.colLifecycle}</th><th scope="col">{t.colFinding}</th></tr></thead>
       <tbody>
        {imgRequests.map(req=>{
         const match=imgResults.find(r=>r.requestId===req.requestId);
         return <tr key={req.requestId}>
-         <td>{req.accessionNumber||"—"}</td>
+         <td>{req.accessionNumber||"—"}</td><td>{visitLabel(req.encounter)}</td>
          <td><strong>{req.procedureDisplay}</strong></td>
          <td>{req.modalityCode}</td>
          <td><Badge>{stateLabel(req.lifecycleState,locale)}</Badge></td>
@@ -756,7 +766,7 @@ export default function ConsultationOverview({
          </span>:"—"}</td>
         </tr>;})}
        {imgResults.filter(res=>!imgRequests.some(req=>req.requestId===res.requestId)).map(res=><tr key={res.id}>
-        <td>{res.accessionNumber||"—"}</td>
+        <td>{res.accessionNumber||"—"}</td><td>{t.unknownVisit}</td>
         <td><strong>{res.procedureDisplay}</strong></td>
         <td>—</td>
         <td><Badge>{stateLabel(res.kind,locale)}</Badge></td>
@@ -806,8 +816,8 @@ export default function ConsultationOverview({
    onNoteSaved={note=>{setNotes(prev=>[note,...(prev??[])]);setActiveTab("notes");}}
    onDxSaved={dx=>{setDiagnoses(prev=>[dx,...prev]);setDxStatus("ready");setActiveTab("notes");}}
    onRxSaved={rx=>{setMedOrders(prev=>[rx,...prev]);setMedStatus("ready");setActiveTab("meds");}}
-   onLabSaved={ord=>{setLabOrders(prev=>[ord,...prev]);setLabStatus("ready");setActiveTab("diagnostics");}}
-   onImgSaved={req=>{setImgRequests(prev=>[req,...prev]);setImgStatus("ready");setActiveTab("diagnostics");}}
+   onLabSaved={ord=>{setLabOrders(prev=>[{...ord,encounter:encounterId},...prev]);setLabStatus("ready");setActiveTab("diagnostics");}}
+   onImgSaved={req=>{setImgRequests(prev=>[{...req,encounter:encounterId},...prev]);setImgStatus("ready");setActiveTab("diagnostics");}}
   />
  </section>;
 }

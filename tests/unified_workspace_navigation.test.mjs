@@ -90,7 +90,8 @@ test("the sidebar contains primary work areas while existing module choices rema
 test("denied, missing, disabled and unavailable statuses never create module links",()=>{
  for(const status of [undefined,"setup","role","off","unreachable","signin"]){const rail=sidebar(render({statuses:{M05:status}}));for(const id of ["M05-S01","M05-S02","M05-S03","M05-S04","M05-S05"])assert.ok(!rail.includes('href="'+screenPath(id)+'"'));assert.doesNotMatch(rail,/Clinical notes and diagnoses/);}
  assert.match(sidebar(render({statuses:{M05:"check"}})),/Clinical/,"existing check status remains a server-gated navigation entry");
- const html=render({route:"/workforce/clinical-notes/clinical-workspace",statuses:{M05:"available",M06:"role"}});assert.match(sidebar(html),/Clinical/);assert.doesNotMatch(html,/Observations and vitals/);
+ // PR #545: the sidebar is one level deep; an available module is a sidebar entry and its pages are tabs above the content.
+ const html=render({route:"/workforce/clinical-notes/clinical-workspace",statuses:{M05:"available",M06:"role"}});assert.ok(sidebar(html).includes('href="'+screenPath("M05-S01")+'"'));assert.doesNotMatch(html,/Observations and vitals/);
 });
 // 2026-12-05: the frame no longer repeats the sidebar. The "Tasks in this work area" strip and the
 // "Change workspace" chooser were removed; the sidebar WORKSPACE section is the only navigation.

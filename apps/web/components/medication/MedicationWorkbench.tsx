@@ -203,7 +203,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  useAutoRefresh(readRows,!busy&&(screen==="M08-S01"||screen==="M08-S07"));
  const [review,setReview]=useState<Review|null>(null);
  const [listFail,setListFail]=useState<{status:number;code:string}|null>(null);const [reconFail,setReconFail]=useState<{status:number;code:string}|null>(null);const [reconRead,setReconRead]=useState(false);
- const name=usePatientNames([...(rows??[]).map(r=>r.patientId),...(review?.held??[]).map(h=>h.patientId),detail?.patientId]);
+ const name=usePatientNames([editor.patient,detail?.patientId,...(rows??[]).map(r=>r.patientId),...(review?.held??[]).map(h=>h.patientId)]);
  const staff=useStaffNames(),who=(id:string|null|undefined)=>staffName(staff,id,lang);
  const contentReview=()=>run(async()=>{setReview(null);const r=await send<Review>("content-review","contentReview",{});if(r){setReview(r);const q=await medicationCall<{items:Row[]}>("GET","queue");if(q.ok)setRows(q.data.items);}});
  const loadDetail=async(id=order)=>{if(!uuid.test(id.trim()))return fail("not_found");const r=await medicationCall<Detail>("GET","detail/"+id.trim());if(r.ok)setDetail(r.data);else fail(r.error);};

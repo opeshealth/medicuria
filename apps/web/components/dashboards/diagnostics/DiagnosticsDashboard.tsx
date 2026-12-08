@@ -6,6 +6,8 @@ import {plainCode} from "../../../lib/dashboards/plain-code";
 import {AlertTriangle,ArrowRight,CheckCircle2,ChevronsDownUp,ChevronsUpDown,ClipboardCheck,Clock,Droplet,FileCheck2,FlaskConical,Microscope,PackageX,Pill,ScanLine,Search,ShieldAlert,Siren,TestTubes,Warehouse,X} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
+import {handoffLabTask,handoffCriticalNotification} from "../../lab/lab-workflow";
+import {stashOrder,stashDispense} from "../../pharmacy/task-context";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -129,15 +131,15 @@ function Open({screen,t,label}:{screen:string;t:T;label?:string}){
  const target=href(screen);if(!target)return null;
  return <Link className={styles.open} href={target} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,target)}>{label??t.open}<ArrowRight aria-hidden="true"/></Link>;
 }
-function RowChip({screen,params,patientId,variant="secondary",children}:{
- screen:string;params?:Record<string,string|null|undefined>;patientId?:unknown;variant?:"primary"|"urgent"|"secondary";children:ReactNode;
+function RowChip({screen,params,patientId,onNavigate,variant="secondary",children}:{
+ screen:string;params?:Record<string,string|null|undefined>;patientId?:unknown;onNavigate?:()=>void;variant?:"primary"|"urgent"|"secondary";children:ReactNode;
 }){
  const target=screenWithQuery(screen,params);
  if(!target)return null;
  const cls=variant==="urgent"?styles.chipUrgent:variant==="primary"?styles.chipPrimary:styles.chipAction;
  const pid=typeof patientId==="string"&&UUID_RE.test(patientId)?patientId:null;
  return <Link className={cls} href={target} onClick={(e:MouseEvent<HTMLAnchorElement>)=>{
-  if(pid&&isEncounterNavigation(e))setPatientHandoff(pid);
+  if(isEncounterNavigation(e)){if(pid)setPatientHandoff(pid);onNavigate?.();}
   workspaceNavigationIntent(e,target);
  }}>{children}</Link>;
 }
@@ -307,29 +309,14 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
    badge={list.length?(tone==="urgent"?t.attention:t.check):undefined} href={href(screen)} linkLabel={t.open}/>:ph==="denied"?null:<StatTile label={label} state={stateFor(ph,t)}/>;};
 
  const pharmacyAction=(r:Row)=>{
-  const ref=r.orderRef?String(r.orderRef):undefined;
-  const pid=r.patientId??r.patientRef;
-  if(r.stage==="denied"){
-   return <div className={styles.rowActions}>
-    <RowChip screen={g.release} params={{order:ref}} patientId={pid} variant="urgent">{fr?"Revoir refus":"Review denial"}<ArrowRight aria-hidden="true"/></RowChip>
-   </div>;
+  if(!UUID_RE.test(String(r.orderRef??"")))return <span>—</span>;
+  const dispense=String(r.latestDispenseId??"");
+  if(UUID_RE.test(dispense)&&["release","denied","handover"].includes(r.stage)){
+   const target=r.stage==="handover"?g.handover:g.release;
+   const label=r.stage==="handover"?(fr?"Remettre":"Hand over"):r.stage==="denied"?(fr?"Revoir refus":"Review denial"):(fr?"Revoir la libération":"Review release");
+   return <RowChip screen={target} onNavigate={()=>stashDispense(dispense)} variant={r.stage==="denied"?"urgent":"primary"}>{label}<ArrowRight aria-hidden="true"/></RowChip>;
   }
-  if(r.stage==="handover"){
-   return <div className={styles.rowActions}>
-    <RowChip screen={g.handover} params={{order:ref}} patientId={pid} variant="primary">{fr?"Remettre":"Hand over"}<ArrowRight aria-hidden="true"/></RowChip>
-    <RowChip screen={g.exceptions} params={{order:ref}} patientId={pid}>{fr?"Exception":"Exception"}</RowChip>
-   </div>;
-  }
-  if(r.stage==="release"){
-   return <div className={styles.rowActions}>
-    <RowChip screen={g.release} params={{order:ref}} patientId={pid} variant="primary">{fr?"Libérer":"Release"}<ArrowRight aria-hidden="true"/></RowChip>
-    <RowChip screen={g.exceptions} params={{order:ref}} patientId={pid}>{fr?"Exception":"Exception"}</RowChip>
-   </div>;
-  }
-  return <div className={styles.rowActions}>
-   <RowChip screen={g.workbench} params={{order:ref}} patientId={pid} variant={priorityRank(r.priority)<=1?"urgent":"primary"}>{fr?"Valider & préparer":"Verify & dispense"}<ArrowRight aria-hidden="true"/></RowChip>
-   <RowChip screen={g.exceptions} params={{order:ref}} patientId={pid}>{fr?"Exception":"Exception"}</RowChip>
-  </div>;
+  return <RowChip screen={g.workbench} onNavigate={()=>stashOrder(r)} variant={priorityRank(r.priority)<=1?"urgent":"primary"}>{fr?"Ouvrir l’ordonnance":"Open prescription"}<ArrowRight aria-hidden="true"/></RowChip>;
  };
 
  return <>
@@ -435,13 +422,13 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
   const term=benchSearch.trim().toLowerCase();
   return v.bench.filter(r=>{
    if(statOnly&&priorityRank(r.priority)>1)return false;
-   if(needsVerifyOnly&&!(Number(r.enteredResults??0)>Number(r.verifiedResults??0)))return false;
+   if(needsVerifyOnly&&!(Number(r.enteredResults??0)>0))return false;
    if(!term)return true;
    return [show(r.accessionNo),show(r.specimenTypeCode),show(r.priority)].join(" ").toLowerCase().includes(term);
   });
  },[v.bench,benchSearch,statOnly,needsVerifyOnly]);
 
- const verifyPendingCount=useMemo(()=>v.bench.filter(r=>Number(r.enteredResults??0)>Number(r.verifiedResults??0)).length,[v.bench]);
+ const verifyPendingCount=useMemo(()=>v.bench.filter(r=>Number(r.enteredResults??0)>0).length,[v.bench]);
 
  return <>
   <Board t={t} tabs={[
@@ -466,7 +453,7 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
        </span>;
       }},
       {key:"state",label:c.state,render:r=>r.escalatedAt?<Badge tone="warning">{l.escalated}</Badge>:plainCode(r.status,lang)},
-      {key:"act",label:fr?"Action":"Action",render:r=><RowChip screen={g.critical} params={{notification:r.notificationId?String(r.notificationId):undefined}} variant="urgent">{fr?"Acquitter":"Acknowledge"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
+      {key:"act",label:fr?"Action":"Action",render:r=><RowChip screen={g.critical} onNavigate={()=>handoffCriticalNotification(String(r.notificationId??""))} variant="urgent">{fr?"Acquitter":"Acknowledge"}<ArrowRight aria-hidden="true"/></RowChip>}]}/>
     </Panel>},
    {id:"bench",label:l.bench,phase:combinedPhase(reads,["bench"]),count:v.bench.length,capped:!!(reads.bench as Read)?.capped,node:
     <Panel id="diag-lab-bench" span={6} icon={Microscope} title={l.bench} description={l.benchDesc} action={<Open screen={g.bench} t={t}/>}>
@@ -490,15 +477,13 @@ function LabPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       }},
       {key:"progress",label:fr?"Saisis / Validés":"Entered / Verified",numeric:true,render:r=><span className={styles.mono}>{show(r.enteredResults)} / {show(r.verifiedResults)}</span>},
       {key:"act",label:fr?"Paillasse":"Bench actions",render:r=>{
-       const acc=r.accessionNo?String(r.accessionNo):undefined;
-       const spec=r.specimenId?String(r.specimenId):undefined;
-       const readyToVerify=Number(r.enteredResults??0)>Number(r.verifiedResults??0);
-       return <div className={styles.rowActions}>
-        <RowChip screen={readyToVerify?g.verify:g.results} params={{accession:acc,specimen:spec}} variant={readyToVerify?"primary":priorityRank(r.priority)<=1?"urgent":"primary"}>
-         {readyToVerify?(fr?"Valider":"Verify"):(fr?"Saisir":"Enter")}<ArrowRight aria-hidden="true"/>
-        </RowChip>
-        {!readyToVerify&&<RowChip screen={g.verify} params={{accession:acc,specimen:spec}}>{fr?"Valider":"Verify"}</RowChip>}
-       </div>;
+       const order=String(r.orderId??""),specimen=String(r.specimenId??"");
+       if(!UUID_RE.test(order)||!UUID_RE.test(specimen))return <span>—</span>;
+       const readyToVerify=Number(r.enteredResults??0)>0;
+       const screen=readyToVerify?"M11-S07":"M11-S06";
+       return <RowChip screen={screen} onNavigate={()=>handoffLabTask(screen,{order,specimen})} variant={priorityRank(r.priority)<=1?"urgent":"primary"}>
+        {readyToVerify?(fr?"Valider":"Verify"):(fr?"Saisir":"Enter")}<ArrowRight aria-hidden="true"/>
+       </RowChip>;
       }}]}/>
     </Panel>},
   ]} side={

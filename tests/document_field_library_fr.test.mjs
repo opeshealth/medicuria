@@ -10,13 +10,14 @@ const groups=Object.entries(lib.fieldGroups);
 
 test("every group title and field label has a non-empty French value",()=>{
  // 61 groups and 346 fields: the specimen and label groups and the field sets cut by commit 1f9568815 are restored from 11241f109.
- assert.equal(groups.length,61);
+ // PR #545 adds the guardian, docControl, facility, vitals and custodyHandover groups and two imaging report fields: 66 groups, 380 fields.
+ assert.equal(groups.length,66);
  let fields=0;
  for(const [key,g] of groups){
   assert.ok(typeof g.titleFr==="string"&&g.titleFr.trim(),"group "+key);
   for(const f of g.fields){fields++;assert.ok(typeof f.labelFr==="string"&&f.labelFr.trim(),"field "+f.id);}
  }
- assert.equal(fields,346);
+ assert.equal(fields,380);
 });
 test("the renderers' French table gives the same French, and each new entry waits for review",()=>{
  for(const [,g] of groups){
